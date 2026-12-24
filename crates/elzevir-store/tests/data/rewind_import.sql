@@ -1,15 +1,17 @@
--- Undo migration 345 (the statuses whose Items fill no hold).
+-- Undo migration 346 (the statuses whose Items fill no hold).
 DROP TABLE statuses_without_holds;
--- Undo migration 344 (where a hold is picked up and its note).
+-- Undo migration 345 (where a hold is picked up and its note).
 ALTER TABLE circulation_settings DROP COLUMN patron_notes;
 ALTER TABLE holds DROP COLUMN note;
 ALTER TABLE patron_categories DROP COLUMN shelf_pickup_allowed;
 ALTER TABLE circulation_settings DROP COLUMN pickup_where_on_shelf;
--- Undo migration 343 (the choices about an ended enrolment and about renewals).
+-- Undo migration 344 (the choices about an ended enrolment and about renewals).
 ALTER TABLE circulation_settings DROP COLUMN renew_when_fine_is_paid;
 ALTER TABLE circulation_settings DROP COLUMN staff_set_automatic_renewal;
 ALTER TABLE circulation_settings DROP COLUMN expired_patron_may_not;
 ALTER TABLE circulation_settings DROP COLUMN credits_lower_renewal_debt;
+-- Undo migration 343 (what the public searched for and did not find).
+DROP TABLE missed_searches;
 -- Undo migration 342 (the sets offered for harvest).
 DROP TABLE oai_sets_read;
 DROP TABLE oai_set_records;

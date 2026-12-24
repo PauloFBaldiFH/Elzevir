@@ -1409,15 +1409,18 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 342: the sets offered for harvest and what is in each (oai-pmh.md, items 11 to 11h).
     include_str!("oai_sets.sql"),
-    // 343: the choices about an ended enrolment and about renewals (policy-choices.md, items 53
+    // 343: what the public searched for and did not find, by day
+    // (searches-without-result.md, item 8).
+    include_str!("missed_searches.sql"),
+    // 344: the choices about an ended enrolment and about renewals (policy-choices.md, items 53
     // to 55), columns added by `circulation_settings::add_expired_patron_columns`,
     // `circulation_settings::add_staff_set_automatic_column`,
     // `circulation_settings::add_renew_when_paid_column`.
     "",
-    // 344: where a hold is picked up and its note (policy-choices.md, items 56 and 57), columns
+    // 345: where a hold is picked up and its note (policy-choices.md, items 56 and 57), columns
     // added by `shelf_pickup::add_columns`, `circulation_settings::add_hold_note_columns`.
     "",
-    // 345: the statuses whose Items fill no hold (holds.md, item 13).
+    // 346: the statuses whose Items fill no hold (holds.md, item 13).
     include_str!("statuses_without_holds.sql"),
 ];
 
@@ -1647,9 +1650,9 @@ const HOLD_DAYS_VERSION: i64 = 339;
 pub(crate) const TABLE_SYSTEM_VERSION: i64 = 341;
 
 /// The migration that adds the choices about an ended enrolment and about renewals.
-const RENEWAL_CHOICES_VERSION: i64 = 343;
+const RENEWAL_CHOICES_VERSION: i64 = 344;
 /// The migration that adds where a hold is picked up and its note.
-const HOLD_PLACES_VERSION: i64 = 344;
+const HOLD_PLACES_VERSION: i64 = 345;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
