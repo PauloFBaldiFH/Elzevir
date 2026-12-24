@@ -9,7 +9,7 @@ use elzevir_domain::notice_text::NoticeTextKind;
 use elzevir_domain::suggestion::SuggestionDecision;
 
 use super::{Cause, Footprint, Table, TableCheck, Unexplained, sorted};
-use crate::koha_migration::{KohaPlan, notice_of};
+use crate::koha_migration::{KohaPlan, LetterLeftOut, notice_of};
 use crate::staff::Permission;
 
 /// The notices the switch reads from Koha's letters (koha-cutover.md, item 9d).
@@ -62,6 +62,20 @@ pub fn notice_texts(plan: &KohaPlan, found: &Footprint) -> TableCheck {
             Some(_) => check.explain(Cause::NoticeKept, &number),
         }
     }
+    for (id, kind, language, text) in &planned.translations {
+        let number = id.to_string();
+        check.in_dump += 1;
+        let stored = found
+            .other_notice_texts
+            .iter()
+            .find(|(spoken, known, _)| (spoken, known) == (language, kind));
+        match stored {
+            Some((_, _, stored)) if stored == text => check.arrived += 1,
+            Some(_) => check.explain(Cause::NoticeKept, &number),
+            // The text of the library's own language is the one of every language.
+            None => check.explain(Cause::Letter(LetterLeftOut::Language), &number),
+        }
+    }
     for (id, _, _, why) in &planned.left {
         check.in_dump += 1;
         check.explain(Cause::Letter(why.clone()), &id.to_string());
@@ -106,7 +120,7 @@ mod tests {
     use elzevir_domain::notice_text::NoticeText;
 
     use super::*;
-    use crate::koha_migration::{KohaLetter, LetterLeftOut};
+    use crate::koha_migration::KohaLetter;
 
     fn letter(id: u64, module: &str, code: &str, title: &str) -> KohaLetter {
         KohaLetter {

@@ -13,6 +13,7 @@ use elzevir_app::koha_migration::{
 use elzevir_app::patrons::{CategoryChange, PatronOutput, checked_category};
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::due_notice::DueNotices;
+use elzevir_domain::language::Language;
 use elzevir_domain::patron::PatronCategoryId;
 use elzevir_domain::suspension::RestrictionOrigin;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -253,8 +254,12 @@ fn add_patron(
         .map_err(StoreError::from)?;
     connection
         .execute(
-            "UPDATE patrons SET auto_renew = ?2 WHERE id = ?1",
-            params![id.0, patron.auto_renew],
+            "UPDATE patrons SET auto_renew = ?2, notice_language = ?3 WHERE id = ?1",
+            params![
+                id.0,
+                patron.auto_renew,
+                patron.notice_language.map(Language::tag)
+            ],
         )
         .map_err(StoreError::from)?;
     done.passwords += set_password(connection, id.0, patron, "1")?;
