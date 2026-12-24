@@ -468,6 +468,7 @@ fn staff(command: &StaffCommand, output: &WriteOutput) -> Touched {
             .id(E::Branch, change.to)
             .or(Untouched::Run),
         StaffCommand::Navigation(saved) => one(E::StaffAccount, saved.staff.0),
+        StaffCommand::Preferences(saved) => one(E::StaffAccount, saved.staff.0),
     }
 }
 
@@ -914,6 +915,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
                 .maybe(E::Patron, ended.map(|(_, patron)| patron.0))
                 .or(Untouched::Run)
         }
+        CirculationCommand::Discharge(command) => one(E::Patron, command.patron().0),
         CirculationCommand::ReturnClaim(command) => {
             let (patron, item) = command.about();
             patron_and_item(patron, item)

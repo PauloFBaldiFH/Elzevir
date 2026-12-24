@@ -12,14 +12,15 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use elzevir_app::reports::compiler::{
-    Access, Published, Storage, columns, key, published, rows, storage,
+    Access, Given, Published, Storage, columns, key, published, rows, storage,
 };
+use elzevir_app::reports::definition::MAX_QUESTIONS;
 use elzevir_app::reports::model::{EntityId, Exposure, Scope};
 use elzevir_app::reports::projections::STUDIO;
 use elzevir_app::reports::run::{MAX_PAGE, Piece, Visited};
 use elzevir_app::reports::sql::{
-    Asked, Flaw, MAX_COLUMNS, MAX_COPY, MAX_PAGE_BYTES, MAX_STATEMENT, MAX_VALUE, SqlError,
-    SqlPage, TODAY, Wrong, is_function, place_of, reads_clock, reads_sample,
+    Asked, Filled, Flaw, MAX_COLUMNS, MAX_COPY, MAX_PAGE_BYTES, MAX_STATEMENT, MAX_VALUE, Query,
+    SqlError, SqlPage, TODAY, VALUE, Wrong, is_function, place_of, reads_clock, reads_sample,
 };
 use elzevir_app::reports::studio::Cell;
 use elzevir_app::staff::{Permission, StaffId};
@@ -29,7 +30,7 @@ use rusqlite::config::DbConfig;
 use rusqlite::functions::FunctionFlags;
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use rusqlite::limits::Limit;
-use rusqlite::types::{ToSqlOutput, ValueRef};
+use rusqlite::types::{ToSqlOutput, Value, ValueRef};
 use rusqlite::{Connection, Error, ErrorCode, PrepFlags, Statement, params_from_iter};
 
 use super::run::{self, Account, Closed};
@@ -48,17 +49,11 @@ pub(super) fn page(
     limit: Duration,
 ) -> Result<SqlPage, SqlError> {
     let needed = [STUDIO, &[Permission::ReportSql]].concat();
-    let mut copy = Copied::new(
-        library,
-        operator,
-        &needed,
-        (asked.statement, asked.today, asked.funds),
-        limit,
-    )?;
+    let mut copy = Copied::new(library, operator, &needed, asked.filled, limit)?;
     let most = asked.most.min(MAX_PAGE);
     let (mut lines, mut total, mut bytes) = (Vec::new(), 0_u64, 0);
     let mut headings = Vec::new();
-    copy.answer(asked.statement, asked.today, &mut |found| {
+    copy.answer(asked.filled, &mut |found| {
         let line = match found {
             Found::Headings(names) => {
                 headings = names.to_vec();
@@ -94,13 +89,13 @@ pub(super) fn page(
 pub(super) fn visit(
     library: Connection,
     operator: StaffId,
-    (statement, today, funds): (&str, Date, FundValues),
+    filled: Filled<'_>,
     limit: Duration,
     visit: &mut dyn FnMut(Piece) -> ControlFlow<()>,
 ) -> Result<Visited, SqlError> {
     let needed = [STUDIO, &[Permission::ReportSql, Permission::ReportExport]].concat();
-    let mut copy = Copied::new(library, operator, &needed, (statement, today, funds), limit)?;
-    copy.answer(statement, today, &mut |found| {
+    let mut copy = Copied::new(library, operator, &needed, filled, limit)?;
+    copy.answer(filled, &mut |found| {
         Ok(visit(match found {
             Found::Headings(names) => Piece::Heads(
                 (names.iter())
@@ -116,11 +111,14 @@ pub(super) fn visit(
     })
 }
 
-/// Whether a statement can run, whoever runs it.
-pub(super) fn accepts(statement: &str) -> bool {
-    if reads_sample(statement) {
-        return super::studio::accepts_sql(statement);
+/// Whether a statement the library keeps, with its questions, can run, whoever runs it.
+pub(super) fn accepts(text: &str) -> bool {
+    if reads_sample(text) {
+        return super::studio::accepts_sql(text);
     }
+    let Ok(query) = Query::read(text) else {
+        return false;
+    };
     let every: Vec<_> = (EntityId::ALL.into_iter())
         .map(|entity| Published {
             entity,
@@ -128,7 +126,7 @@ pub(super) fn accepts(statement: &str) -> bool {
         })
         .collect();
     let deadline = Instant::now() + Duration::from_millis(250);
-    learn(statement, &every, deadline).is_ok()
+    learn(&query, &every, deadline).is_ok()
 }
 
 /// The relations a statement reads, apart from the library.
@@ -146,9 +144,15 @@ impl Copied {
         mut library: Connection,
         operator: StaffId,
         needed: &[Permission],
-        (statement, today, funds): (&str, Date, FundValues),
+        Filled {
+            query,
+            answers,
+            today,
+            funds,
+        }: Filled<'_>,
         limit: Duration,
     ) -> Result<Self, SqlError> {
+        query.fits(answers)?;
         let database = |error: Error| failed(error, limit, &[]);
         run::lend(&library).map_err(database)?;
         // The first statement of a connection reads the whole schema, which is not of the
@@ -173,11 +177,12 @@ impl Copied {
             funds: &usable,
         };
         let open = published(access);
-        let reads = learn(statement, &open, deadline)
-            .map_err(|error| explained(statement, access, deadline, error))?;
+        let reads = learn(query, &open, deadline)
+            .map_err(|error| explained(query, access, deadline, error))?;
 
         let mut db = Connection::open("").map_err(database)?;
         prepare(&mut db, deadline).map_err(database)?;
+        list_answers(&mut db, query, answers).map_err(database)?;
         for (at, (entity, only)) in reads.iter().enumerate() {
             let left = || -> Vec<_> { reads.iter().skip(at).map(|(entity, _)| *entity).collect() };
             create(&db, *entity, only)
@@ -205,19 +210,31 @@ impl Copied {
     /// it breaks.
     fn answer(
         &mut self,
-        statement: &str,
-        today: Date,
+        Filled {
+            query,
+            answers,
+            today,
+            ..
+        }: Filled<'_>,
         visit: &mut dyn FnMut(Found<'_>) -> Result<ControlFlow<()>, SqlError>,
     ) -> Result<(), SqlError> {
         let limit = self.limit;
-        let seen =
-            guard(&mut self.db, &self.relations).map_err(|error| failed(error, limit, &[]))?;
-        let mut prepared =
-            one_read(&self.db, statement).map_err(|error| wrong(statement, error, &seen))?;
+        let seen = guard(&mut self.db, &self.relations, query)
+            .map_err(|error| failed(error, limit, &[]))?;
+        let mut prepared = one_read(&self.db, &query.statement)
+            .map_err(|error| wrong(&query.statement, error, &seen))?;
         let headings: Vec<_> = prepared.column_names().map(str::to_owned).collect();
         let running = |error| failed(error, limit, &[]);
         if let Some(place) = prepared.parameter_index(TODAY).map_err(running)? {
             (prepared.raw_bind_parameter(place, today.to_string())).map_err(running)?;
+        }
+        for (question, given) in query.questions.iter().zip(answers) {
+            if let (false, [one]) = (question.several, given.as_slice())
+                && let Some(place) =
+                    (prepared.parameter_index(&format!(":{}", question.name))).map_err(running)?
+            {
+                (prepared.raw_bind_parameter(place, value(one))).map_err(running)?;
+            }
         }
         if visit(Found::Headings(&headings))?.is_break() {
             return Ok(());
@@ -251,12 +268,15 @@ enum Found<'a> {
 #[derive(Default)]
 struct Seen {
     read: BTreeSet<(EntityId, &'static str)>,
+    /// The questions whose several answers are read, by their place.
+    asked: BTreeSet<usize>,
     refused: Option<Wrong>,
 }
 
 /// The columns this statement reads, as SQLite says while it prepares it over relations with
 /// no row.
-fn learn(statement: &str, open: &[Published], deadline: Instant) -> Result<Reads, SqlError> {
+fn learn(query: &Query, open: &[Published], deadline: Instant) -> Result<Reads, SqlError> {
+    let statement = query.statement.as_str();
     if statement.len() > MAX_STATEMENT {
         return Err(Wrong::Long.into());
     }
@@ -269,16 +289,35 @@ fn learn(statement: &str, open: &[Published], deadline: Instant) -> Result<Reads
     for Published { entity, columns } in open {
         create(&db, *entity, columns).map_err(database)?;
     }
-    let seen = guard(&mut db, open).map_err(database)?;
+    let none = vec![Vec::new(); query.questions.len()];
+    list_answers(&mut db, query, &none).map_err(database)?;
+    let seen = guard(&mut db, open, query).map_err(database)?;
     let prepared = one_read(&db, statement).map_err(|error| wrong(statement, error, &seen))?;
-    if let Some(other) = (1..=prepared.parameter_count())
-        .map(|place| prepared.parameter_name(place).unwrap_or("?"))
-        .find(|name| *name != TODAY)
-    {
-        return Err(Wrong::Parameter(other.to_owned()).into());
-    }
+    let parameters: Vec<_> = (1..=prepared.parameter_count())
+        .map(|place| prepared.parameter_name(place).unwrap_or("?").to_owned())
+        .collect();
     drop(prepared);
+    let named =
+        |name: &str| (parameters.iter()).any(|parameter| parameter.strip_prefix(':') == Some(name));
+    let one = |parameter: &str| {
+        (query.questions.iter()).any(|question| {
+            !question.several && parameter.strip_prefix(':') == Some(&question.name)
+        })
+    };
+    if let Some(other) = (parameters.iter()).find(|name| *name != TODAY && !one(name)) {
+        return Err(Wrong::Parameter(other.clone()).into());
+    }
     let seen = seen.lock().unwrap_or_else(PoisonError::into_inner);
+    for (at, question) in query.questions.iter().enumerate() {
+        let used = if question.several {
+            seen.asked.contains(&at)
+        } else {
+            named(&question.name)
+        };
+        if !used {
+            return Err(Wrong::Unused(question.name.clone()).into());
+        }
+    }
     Ok((open.iter())
         .filter_map(|Published { entity, columns }| {
             let of = |column| seen.read.contains(&(*entity, column));
@@ -295,7 +334,7 @@ fn learn(statement: &str, open: &[Published], deadline: Instant) -> Result<Reads
 
 /// Why a statement this account cannot run is refused: when it would run over all there is,
 /// what is missing is a permission, and the answer says which.
-fn explained(statement: &str, access: Access<'_>, deadline: Instant, error: SqlError) -> SqlError {
+fn explained(query: &Query, access: Access<'_>, deadline: Instant, error: SqlError) -> SqlError {
     let unknown = |what: &Wrong| matches!(what, Wrong::Relation(_) | Wrong::Column(_));
     if !matches!(&error, SqlError::Wrong(Flaw { what, .. }) if unknown(what)) {
         return error;
@@ -306,7 +345,7 @@ fn explained(statement: &str, access: Access<'_>, deadline: Instant, error: SqlE
             columns: columns(entity).collect(),
         })
         .collect();
-    let Ok(reads) = learn(statement, &every, deadline) else {
+    let Ok(reads) = learn(query, &every, deadline) else {
         return error;
     };
     (reads.iter())
@@ -361,17 +400,20 @@ fn until(db: &mut Connection, deadline: Instant) -> rusqlite::Result<()> {
 }
 
 /// Creates the relation of an entity with these columns and those of its key, and returns
-/// them in their order.
+/// them in their order. One with no key has a column at least, because its rows can be counted.
 fn create(
     db: &Connection,
     entity: EntityId,
     only: &[&'static str],
 ) -> rusqlite::Result<Vec<&'static str>> {
     let key = key(entity);
-    let kept: Vec<_> = columns(entity)
+    let mut kept: Vec<_> = columns(entity)
         .filter(|column| only.contains(column) || key.contains(column))
         .collect();
-    let columns: Vec<_> = (kept.iter())
+    if kept.is_empty() {
+        kept.extend(columns(entity).next());
+    }
+    let mut columns: Vec<_> = (kept.iter())
         .map(|column| {
             let kind = match storage(entity, column) {
                 Storage::Integer => "INTEGER",
@@ -380,12 +422,14 @@ fn create(
             format!("{column} {kind}")
         })
         .collect();
-    let rowid = if key.len() == 1 { "" } else { " WITHOUT ROWID" };
+    if !key.is_empty() {
+        columns.push(format!("PRIMARY KEY ({})", key.join(", ")));
+    }
+    let rowid = if key.len() > 1 { " WITHOUT ROWID" } else { "" };
     db.execute_batch(&format!(
-        "CREATE TABLE {}({}, PRIMARY KEY ({})){rowid}",
+        "CREATE TABLE {}({}){rowid}",
         entity.entity().name,
-        columns.join(", "),
-        key.join(", ")
+        columns.join(", ")
     ))?;
     Ok(kept)
 }
@@ -417,9 +461,48 @@ fn fill(
     tx.commit()
 }
 
-/// From here on the connection prepares only a statement that reads these relations, and notes
-/// what it was asked for.
-fn guard(db: &mut Connection, open: &[Published]) -> rusqlite::Result<Arc<Mutex<Seen>>> {
+/// Creates the relation of each question with several answers, and puts them there.
+fn list_answers(
+    db: &mut Connection,
+    query: &Query,
+    answers: &[Vec<Given>],
+) -> rusqlite::Result<()> {
+    for (question, given) in query.questions.iter().zip(answers) {
+        if !question.several {
+            continue;
+        }
+        // The name is a plain word that the query was checked for, and can still be one that
+        // the language keeps for itself.
+        let name = format!("\"{}\"", question.name);
+        let tx = db.transaction()?;
+        tx.execute_batch(&format!("CREATE TABLE {name}({VALUE})"))?;
+        let mut insert = tx.prepare(&format!("INSERT INTO {name} VALUES (?1)"))?;
+        for given in given {
+            insert.execute([value(given)])?;
+        }
+        drop(insert);
+        tx.commit()?;
+    }
+    Ok(())
+}
+
+/// An answer as the columns hold what it is compared with.
+fn value(given: &Given) -> Value {
+    match given {
+        Given::Text(text) => Value::Text(text.clone()),
+        Given::Number(number) => Value::Integer(*number),
+        Given::Day(day) => Value::Text(day.to_string()),
+        Given::Amount(amount) => Value::Integer(amount.0),
+    }
+}
+
+/// From here on the connection prepares only a statement that reads these relations and the
+/// answers to its questions, and notes what it was asked for.
+fn guard(
+    db: &mut Connection,
+    open: &[Published],
+    query: &Query,
+) -> rusqlite::Result<Arc<Mutex<Seen>>> {
     run::lend(db)?;
     let pure = FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC;
     // Those of the database know no accent.
@@ -454,7 +537,10 @@ fn guard(db: &mut Connection, open: &[Published]) -> rusqlite::Result<Arc<Mutex<
         (Limit::SQLITE_LIMIT_EXPR_DEPTH, 24),
         (Limit::SQLITE_LIMIT_COMPOUND_SELECT, 4),
         (Limit::SQLITE_LIMIT_VDBE_OP, 2000),
-        (Limit::SQLITE_LIMIT_VARIABLE_NUMBER, 1),
+        (
+            Limit::SQLITE_LIMIT_VARIABLE_NUMBER,
+            i32::try_from(MAX_QUESTIONS + 1).unwrap_or(i32::MAX),
+        ),
         (Limit::SQLITE_LIMIT_ATTACHED, 0),
         (Limit::SQLITE_LIMIT_PARSER_DEPTH, 64),
     ] {
@@ -462,8 +548,22 @@ fn guard(db: &mut Connection, open: &[Published]) -> rusqlite::Result<Arc<Mutex<
     }
     let seen: Arc<Mutex<Seen>> = Arc::default();
     let (noted, open) = (Arc::clone(&seen), open.to_vec());
+    let lists: Vec<_> = (query.questions.iter())
+        .map(|question| question.several.then(|| question.name.clone()))
+        .collect();
     db.authorizer(Some(move |ctx: AuthContext<'_>| {
         let mut seen = noted.lock().unwrap_or_else(PoisonError::into_inner);
+        let list = match ctx.action {
+            AuthAction::Read {
+                table_name,
+                column_name: "" | VALUE,
+            } => (lists.iter()).position(|list| list.as_deref() == Some(table_name)),
+            _ => None,
+        };
+        if let Some(at) = list {
+            seen.asked.insert(at);
+            return Authorization::Allow;
+        }
         match asked_for(&open, ctx.action) {
             Ok(read) => {
                 seen.read.extend(read);
