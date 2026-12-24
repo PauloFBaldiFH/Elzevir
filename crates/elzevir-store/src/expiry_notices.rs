@@ -7,6 +7,7 @@ use elzevir_app::circulation_rules::CirculationOutput;
 use elzevir_app::circulation_settings::Impact;
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::patrons::{PatronOutput, PatronRefusal};
+use elzevir_app::tasks::Task;
 use elzevir_domain::due_notice::Transports;
 use elzevir_domain::expiry_notice::{Reach, ends_to_tell, ways};
 use elzevir_domain::notice::Transport;
@@ -22,7 +23,7 @@ use crate::patrons::refused;
 use crate::{CommandFailed, StoreError};
 
 /// The run's name in `daily_runs`.
-pub(crate) const RUN: &str = "expiry_notices";
+pub(crate) const RUN: &str = Task::ExpiryNotices.as_str();
 
 /// The last day of a patron's enrolment, and how a message about it reaches them.
 struct Ending {

@@ -120,7 +120,10 @@ const LISTS: &[(&str, &str)] = &[
     // item 12).
     (
         "donor",
-        "SELECT id, notes, created_on FROM donors WHERE patron_id = ?1",
+        "SELECT id, notes, created_on,
+                (SELECT group_concat(received_on, ', ') FROM gift_entries
+                 WHERE donor_id = donors.id) AS gifts_received_on
+         FROM donors WHERE patron_id = ?1",
     ),
     // Messages about and to the patron, by the name of the branch
     // (docs/specs/circulation/patron-messages.md, item 7).

@@ -1296,7 +1296,15 @@ const MIGRATIONS: &[&str] = &[
     // (category-ages.md, item 16), a column added by
     // `circulation_settings::add_age_move_column` when missing.
     "SELECT 1;",
-    // 307: the message to who renewed their own enrolment (self-renewal.md, item 13).
+    // 307: what enters without a purchase, and how the library came to have an Item
+    // (gifts.md, items 17 to 26).
+    include_str!("gifts.sql"),
+    // 308: the history of the tasks the server runs by itself (tasks.md, items 5 to 12).
+    include_str!("task_runs.sql"),
+    // 309: the lost Items, few among many, so the count of overdue loans takes theirs off
+    // without looking up the Item of each loan (docs/performance/t-med-05-volume.md).
+    "CREATE INDEX IF NOT EXISTS items_lost ON items (id) WHERE lost <> 0;",
+    // 310: the message to who renewed their own enrolment (self-renewal.md, item 13).
     include_str!("enrolment_renewed_notice.sql"),
 ];
 
@@ -1488,7 +1496,7 @@ const MONEY_CHOICES_VERSION: i64 = 304;
 /// The version that adds the choice of changing the category by age.
 const AGE_MOVE_VERSION: i64 = 306;
 /// The version that lets notices tell of an enrolment the patron renewed.
-const RENEWED_NOTICE_VERSION: i64 = 307;
+const RENEWED_NOTICE_VERSION: i64 = 310;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.

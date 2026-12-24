@@ -10,10 +10,12 @@ use std::time::Duration;
 
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::serial_issues::{IssueCommand, IssueOutput, LateNumbering, LateRun};
+use elzevir_app::tasks::{Task, TaskEnd};
 use elzevir_store::ElzevirStore;
 use jiff::tz::TimeZone;
 
 use crate::logging::{self, Event, LateEvent};
+use crate::task_runs::Tasks;
 
 /// How long after the start the first try waits.
 const FIRST: Duration = Duration::from_mins(10);
@@ -49,6 +51,13 @@ fn count(value: usize) -> u64 {
     u64::try_from(value).unwrap_or(u64::MAX)
 }
 
+/// What a run did, for the history of the tasks.
+fn end(run: Option<&LateRun>) -> TaskEnd {
+    run.map_or(TaskEnd::FAILED, |run| {
+        TaskEnd::done(count(run.marked.len())).leaving(count(run.failed.len()))
+    })
+}
+
 /// Logs what a try did: nothing on the day's later tries, the counts on the first, and
 /// each subscription that failed (item 7).
 fn log(instance: &str, run: Option<LateRun>) {
@@ -79,7 +88,7 @@ fn log(instance: &str, run: Option<LateRun>) {
 /// library's time zone, until `shutdown` turns true. `numbering` reads the numbers staff
 /// never typed (item 8); `carry_notes` is `[serials] carry_notes`.
 pub(crate) async fn run(
-    store: Arc<ElzevirStore>,
+    (tasks, store): (Tasks, Arc<ElzevirStore>),
     time_zone: TimeZone,
     (numbering, carry_notes): (LateNumbering, bool),
     instance: String,
@@ -96,10 +105,13 @@ pub(crate) async fn run(
             }
         }
         wait = EVERY;
-        let today = jiff::Timestamp::now().to_zoned(time_zone.clone()).date();
-        log(
-            &instance,
-            mark_late(&store, today, &numbering, carry_notes).await,
-        );
+        let at = jiff::Timestamp::now().to_zoned(time_zone.clone());
+        let work = async {
+            let run = mark_late(&store, at.date(), &numbering, carry_notes).await;
+            let end = end(run.as_ref());
+            log(&instance, run);
+            end
+        };
+        tasks.run(Task::LateIssues, &at, work).await;
     }
 }

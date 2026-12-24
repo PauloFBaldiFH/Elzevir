@@ -835,6 +835,16 @@ fn a_line_ordered_makes_its_items_on_order() {
         line_items(&library, line),
         [on_order(Some("A100")), on_order(Some("A101"))]
     );
+    // They say they were bought (gifts.md, item 24).
+    let bought: i64 = library
+        .connection()
+        .query_row(
+            "SELECT count(*) FROM item_sources WHERE source = 'purchase' AND title_id IS NULL",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(bought, 2);
     // A barcode another Item has refuses the whole line.
     assert_eq!(
         refusal(add(

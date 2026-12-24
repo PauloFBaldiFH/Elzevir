@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 307: the message to who renewed their own enrolment (docs/specs/circulation/self-renewal.md,
+-- 310: the message to who renewed their own enrolment (docs/specs/circulation/self-renewal.md,
 -- item 13). Notices and their texts take the kind `MEMBERSHIP_RENEWED`, so the two are
 -- rebuilt; it runs with foreign keys off (schema.rs, `NOTICE_REBUILDS`).
 CREATE TABLE notices_new (
