@@ -244,6 +244,10 @@ hub-pending-unrecorded-headings = { $count ->
     [one] 1 heading without an authority record
    *[other] { $count } headings without an authority record
 }
+hub-pending-headings-to-link = { $count ->
+    [one] 1 heading to link to its authority record
+   *[other] { $count } headings to link to their authority records
+}
 hub-pending-unused-authorities = { $count ->
     [one] 1 authority no Work names
    *[other] { $count } authorities no Work names
@@ -2919,6 +2923,12 @@ choice-approve-details-search = patron, account, details, approve, automatic, st
 choice-password-change = May signed-in patrons change their own password in the OPAC?
 choice-password-change-search = patron, account, password, change, opac, OpacPasswordChange
 
+choice-group-staff-access = Staff and access
+choice-protect-system-accounts = May only who has the system permission change the accounts and profiles that have it?
+choice-protect-system-accounts-search = staff, account, profile, permission, password, administrator, system, superlibrarian, ProtectSuperlibrarianPrivileges
+choice-record-sign-ins = Is each staff sign-in recorded in the history of the account?
+choice-record-sign-ins-search = staff, account, sign-in, login, record, history, AuthSuccessLog
+
 choice-group-desk-blocks = Desk blocks and exceptions
 choice-allow-fine-override = Above the checkout debt limit, may someone with the desk exception permission lend anyway, giving a reason?
 choice-allow-fine-override-search = debt, limit, exception, override, block, desk, confirm, matrix, AllowFineOverride
@@ -2947,6 +2957,8 @@ choice-lost-item-checkout-alert = Lends and warns
 choice-lost-item-checkout-nothing = Lends and says nothing
 choice-auto-return-checked-out = When an item still on loan to someone else is lent, does the desk return it and lend it without asking? With "No", the desk asks to confirm first.
 choice-auto-return-checked-out-search = on loan, another, return, lend, checkout, item, confirm, desk, matrix, AutoReturnCheckedOutItems
+choice-allow-several-copies = May a patron take a second copy of a title they already have on loan? With "No", the desk asks to confirm. Issues of a subscription never count.
+choice-allow-several-copies-search = copy, title, several, multiple, two, loan, textbook, confirm, desk, matrix, AllowMultipleIssuesOnABiblio
 choice-overdues-block-checkout = What does the desk do when the patron has an overdue loan and borrows again? A suspended patron is refused before this question.
 choice-overdues-block-checkout-search = overdue, late, borrow, loan, checkout, patron, block, confirm, desk, matrix, OverduesBlockCirc
 choice-overdues-block-checkout-noblock = Lends
@@ -3044,6 +3056,23 @@ choice-claim-returned-charge-fee-charge = Always
 choice-claim-returned-charge-fee-no_charge = Never while the book is looked for
 choice-claim-returned-lost-value = Which lost status number does an item get when a patron says it was already returned? Zero uses number 1.
 choice-claim-returned-lost-value-search = claim, returned, already returned, lost, status, number, ClaimReturnedLostValue
+choice-claim-returned-term-days = After how many days is a book still being looked for given up as lost, when a patron says it was returned? Zero waits for the staff.
+choice-claim-returned-term-days-search = claim, returned, already returned, lost, days, term, deadline, give up
+choice-claim-returned-term-days-no-origin = Koha has no preference for this: a claim stays open there until somebody resolves it.
+choice-claim-returned-warning-threshold = Above how many claims of returned books does the patron record warn? Zero warns at the first.
+choice-claim-returned-warning-threshold-search = claim, returned, already returned, warning, many, threshold, ClaimReturnedWarningThreshold
+choice-clean-up-return-claims-days = For how many days is a settled claim of a returned book kept? Zero keeps it always.
+choice-clean-up-return-claims-days-search = claim, returned, already returned, erase, days, keep, cleanup, CleanUpDatabaseReturnClaims
+choice-preview-claims-to-give-up = { $claims ->
+        [0] No open claim is given up at the next run.
+        [one] 1 open claim is given up at the next run: its loan ends and the patron is charged for the loss.
+       *[other] { $claims } open claims are given up at the next run: their loans end and the patrons are charged for the loss.
+    }
+choice-preview-claims-to-forget = { $claims ->
+        [0] No settled claim is erased at the next run.
+        [one] 1 settled claim is erased at the next run, for good.
+       *[other] { $claims } settled claims are erased at the next run, for good.
+    }
 choice-preview-prints-shortened = { $waiting ->
     [0] No overdue notice waits to be printed now.
    *[other] Of { $waiting } overdue notices waiting to be printed now, { $shortened } would list part of their items.
@@ -3062,6 +3091,12 @@ choice-expire-waiting-holds = Is a hold cancelled when its last day to pick up h
 choice-expire-waiting-holds-search = hold, waiting, pickup, expired, cancel, last day, ExpireReservesMaxPickUpDelay
 choice-total-holds-limit = How many holds may a patron have at one time? Zero is no limit.
 choice-total-holds-limit-search = hold, limit, maximum, total, how many, maxreserves
+choice-fill-holds-at-checkin = Does the desk set an item aside for its hold as soon as it is returned? With "No", the desk shows a button to press.
+choice-fill-holds-at-checkin-search = hold, return, aside, automatic, fill, shelf, pickup, HoldsAutoFill
+choice-holds-on-damaged-items = May a damaged item be held and fill a hold? With "No", it is passed over until its status changes.
+choice-holds-on-damaged-items-search = hold, damaged, broken, repair, status, item, AllowHoldsOnDamagedItems
+choice-holds-on-own-loans = May a patron hold a title they already have on loan? With "No", they return it first.
+choice-holds-on-own-loans-search = hold, loan, same, title, again, queue, AllowHoldsOnPatronsPossessions
 choice-group-enrolment = Enrolment
 choice-membership-expiry-days-notice = How many days before an enrolment ends does its notice go to the patron? Zero sends no notice.
 choice-membership-expiry-days-notice-search = enrolment, membership, expiry, end, notice, days, renew, MembershipExpiryDaysNotice
@@ -3300,6 +3335,7 @@ block-matrix-not-for-loan = The item is not for loan
 block-matrix-lost-item = Lending an item marked as lost
 block-matrix-overdue-renewal = Renewing while the patron has overdue loans
 block-matrix-on-loan-to-another = Lending an item still on loan to someone else
+block-matrix-title-on-loan = Lending a second copy of a title the patron already has
 block-matrix-overdue-checkout = Lending to a patron with overdue loans
 block-matrix-restricted-renewal = Renewing for a suspended patron
 block-matrix-withdrawn-return = Returning an item withdrawn from the collection
@@ -3349,6 +3385,7 @@ notices-text-password-change = Warning that the password changed
 notices-text-account-payment = Receipt of a payment
 notices-text-account-writeoff = Receipt of a write-off
 notices-text-membership-expiry = Notice that an enrolment is about to end
+notices-text-membership-renewed = Confirmation to who renewed their own enrolment
 notices-text-checkout = Checkout notice
 notices-text-renewed = Renewal notice
 notices-text-checkin = Return notice
@@ -3647,13 +3684,6 @@ notice-center-runs = { $late ->
     [one] Daily runs: 1 has not gone through today.
    *[other] Daily runs: { $late } have not gone through today.
 }
-notice-center-run-overdue-notices = Overdue notices
-notice-center-run-due-notices = Notices before and on the due date
-notice-center-run-renewals = Automatic renewals
-notice-center-run-expiry-notices = Notices of enrolments about to end
-notice-center-run-hold-reminders = Reminders of holds still waiting
-notice-center-run-fines = Fines
-notice-center-run-holds = Expired holds
 notice-center-run-never = Has never run.
 notice-center-run-off = Off in this library: a hold not picked up waits until the staff cancel it. Whoever looks after the server turns it on with expire_waiting in the [circulation.holds] section of elzevir.toml.
 notice-center-run-off-choice = Off in this library: the number of days is zero. Whoever administers the library turns it on under Administration, Policy choices.
@@ -3715,6 +3745,110 @@ notice-center-refused-not-waiting = No hold of this reminder still waits until t
 notice-center-pages = Pages of the list
 notice-center-previous = Previous page
 notice-center-next = Next page
+# What the server does by itself (docs/specs/operations/tasks.md).
+tasks-title = Automatic tasks
+tasks-intro = What the server does by itself while it is on: when it last did it, with what result, and when it does it again.
+tasks-total = { $count ->
+    [one] 1 task.
+   *[other] { $count } tasks.
+}
+tasks-behind = { $count ->
+    [one] 1 needs attention.
+   *[other] { $count } need attention.
+}
+tasks-task = Task
+tasks-last = Last time
+tasks-next = Next time
+tasks-run-now = Run now
+task-hourly = Every hour
+task-daily = Once a day
+task-next-soon = In a few minutes
+task-never = Has not run yet since the history began.
+task-last-day = Done on { $date }.
+task-last = { $when }: { $outcome }.
+task-done = done
+task-failed = failed
+task-interrupted = interrupted, because the server stopped in the middle
+task-running = running
+task-handled = { $count ->
+    [0] There was nothing to do.
+    [one] Handled 1 record.
+   *[other] Handled { $count } records.
+}
+task-left-out = { $count ->
+    [one] Had to leave 1.
+   *[other] Had to leave { $count }.
+}
+task-asked-by = Asked by { $login }.
+task-by-server = The server
+task-done-today = Done today
+task-behind-failed = The last try failed. The server tries again every hour. Next step: use “Run now”; if it fails again, show this to whoever looks after the server.
+task-behind-since = Not done since { $date }. Next step: use “Run now”; if it does not work, show this to whoever looks after the server.
+task-off = Off in this library.
+task-off-age-moves = Off in this library: who grew past the ages of their category waits for the staff to change it. The choice is in Administration, Policy choices.
+task-off-return-claims = Off in this library: an open claim waits until the staff settles it, and settled claims are kept. The choices are in Administration, Policy choices.
+task-off-long-overdue = Off in this library: a very late loan stays open. Whoever looks after the server turns it on with days in the section [circulation.long_overdue] of elzevir.toml.
+task-off-bin-purge = Off: nothing in the bin is deleted for good by itself. Turned on, or with the period changed, it waits a day before it starts. The choice is in Administration, Bin period.
+task-ran = { $task }: done now. { $did }
+task-goes-on = { $task }: it started and is still running. Open this page again in a few minutes to see how it ended.
+task-ran-and-failed = { $task }: it started and failed. The reason is in the server log. Next step: wait a few minutes and try again; if it fails again, show this to whoever looks after the server.
+task-refused-today = { $task }: already done today, so it did not run again. This task runs once a day, and that keeps anybody from getting the same notice twice. Next time: { $next }.
+task-refused-off = { $task }: nothing ran. { $why }
+task-refused-running = { $task }: it is running at this moment, so it did not start again. Next step: open this page again in a few minutes.
+task-refused-busy = { $task }: nothing ran, because the server could not record the start. Next step: wait a minute and try again.
+task-runs-back = Back to the automatic tasks
+task-runs-which = Which runs
+task-runs-every = All
+task-runs-eventful = Only those that did something or failed
+task-runs-range = Runs { $first } to { $last } of { $total }, the newest first. The history keeps 90 days.
+task-runs-empty = No runs here yet.
+task-runs-started = Started
+task-runs-ended = Ended
+task-runs-outcome = Result
+task-runs-did = What it did
+task-runs-asked-by = Asked by
+task-runs-history = History: who asked for this task to run
+trail-task-about = { $name }: who asked for it to run
+trail-task-back = Back to the task
+trail-tasks-run-now = Asked for the task to run
+hub-pending-late-tasks = { $count ->
+    [one] 1 automatic task needs attention
+   *[other] { $count } automatic tasks need attention
+}
+task-name-fines = Fines
+task-about-fines = Calculates the fines of overdue loans, as they stand today.
+task-name-expired-holds = Holds not picked up
+task-about-expired-holds = Cancels the holds that waited past their last day to pick up.
+task-name-suspended-holds = Suspended holds
+task-about-suspended-holds = Puts back in the queue the holds whose suspension ended.
+task-name-auto-renewals = Automatic renewals
+task-about-auto-renewals = Renews the loans marked for automatic renewal.
+task-name-overdue-notices = Overdue notices
+task-about-overdue-notices = Prepares the notices of late loans.
+task-name-due-notices = Notices before and on the due date
+task-about-due-notices = Prepares the reminders of loans about to be due.
+task-name-expiry-notices = Notices of enrolments about to end
+task-about-expiry-notices = Tells patrons that their enrolment is about to end.
+task-name-hold-reminders = Reminders of holds still waiting
+task-about-hold-reminders = Reminds patrons of a hold that waits to be picked up.
+task-name-long-overdue = Long overdue loans
+task-about-long-overdue = Marks as lost the items that are very late.
+task-name-return-claims = Claims of returned items
+task-about-return-claims = Gives up as lost the items whose return claim passed the term, and erases the settled claims past the days they are kept.
+task-name-account-closing = Accounts to close
+task-about-account-closing = Closes the accounts of patrons who refused the privacy policy, once their days to change their mind are over.
+task-name-age-moves = Category by age
+task-about-age-moves = Moves to the next category the patrons who grew past the ages of theirs.
+task-name-patrons-retention = Retention of patron data
+task-about-patrons-retention = Removes the patron data that is past the period the library keeps.
+task-name-serials-late = Late serial issues
+task-about-serials-late = Marks as late the serial issues that did not arrive.
+task-name-unused-images = Unused images
+task-about-unused-images = Removes the images that no news or page of the portal uses.
+task-name-bin-purge = Bin
+task-about-bin-purge = Deletes for good what is past the period of the bin.
+task-name-import-batches = Import batches
+task-about-import-batches = Removes the import batches that nobody finished and are past their period.
 patron-notices-title = Notices sent
 patron-notices-all = Every notice to this patron, to see and send again
 print-notices-title = Printed notices
@@ -4674,6 +4808,7 @@ checkout-confirm-family-debt-over = The patron's family owes { $amount }, over t
 checkout-confirm-too-many = The loan limit is reached: { $count } of { $max }.
 checkout-confirm-not-for-loan = The item is not for loan.
 checkout-confirm-lost = The item is lost.
+checkout-confirm-title-on-loan = The patron already has another copy of this title on loan.
 checkout-confirm-held-waiting = The item is waiting for another patron's hold.
 checkout-confirm-held-in-transit = The item is in transit for another patron's hold.
 checkout-confirm-held = The item can fill another patron's hold.
@@ -4732,6 +4867,7 @@ loan-next-confirm-past-date = Next: confirm to lend until that date, such as for
 loan-next-confirm-found = Next: confirm to lend it; the loan marks it found.
 loan-next-confirm-shortened = Next: confirm to lend for the shorter period, or tick “Keep the loan period” before confirming.
 loan-next-confirm-or-leave = Next: confirm to lend it anyway, or leave it for the hold.
+loan-next-confirm-another-copy = Next: confirm to lend it anyway, or lend another title.
 loan-next-return-today = Next: return it by the end of the day.
 loan-next-return-and-lend = Next: return the item and lend it again, if no hold waits for it.
 loan-next-return-overdue-or-exception = Next: return the overdue loans first, or open a desk exception with its reason to renew anyway.
@@ -5386,6 +5522,7 @@ trail-policy-about = Circulation policy { $name }
 trail-policy-gone = Circulation policy number { $number }, deleted
 trail-staff-create = Account created
 trail-staff-sign-in-refused = Sign-in refused
+trail-staff-signed-in = Signed in
 trail-staff-save-profile = Profile saved
 trail-staff-remove-profile = Profile deleted
 trail-staff-give-profile = Profile given to an account
@@ -5485,6 +5622,7 @@ trail-appearance-remove-background-image = OPAC background image deleted
 trail-appearance-icon = Browser icon replaced
 trail-appearance-remove-icon = Browser icon deleted
 trail-appearance-carousel = Carousel changed
+trail-appearance-languages = OPAC languages changed
 trail-subscriptions-create = Subscription created
 trail-subscriptions-edit = Subscription changed
 trail-subscriptions-edit-history = Subscription history changed
@@ -5574,6 +5712,8 @@ hold-error-not-reservable = This item cannot be held.
 hold-error-other-branch = Only patrons of the item's branch may hold it.
 hold-error-transfer-limit = The item may not travel to that pickup library.
 hold-error-out-of-circulation = This item is lost, withdrawn or not for loan, so it cannot be held. Choose another item, or any item of the record.
+hold-error-damaged = This item is damaged, and the library takes no hold on damaged items (Administration, Holds). Choose another item, or change its status when it is repaired.
+hold-error-already-lent = The patron already has this title on loan, and the library takes no hold on it then (Administration, Holds). Renew the loan, or place the hold after the return.
 hold-error-on-shelf = This item is on the shelf, and the rule “Holds on items on the shelf” here is “If any unavailable” (0, also its value when no rule is set): only an item on loan or set aside can be held. Lend the item now, or change the rule under Administration, Circulation rules.
 hold-error-other-on-shelf = An item of this record is on the shelf, and the rule “Holds on items on the shelf” here is “If all unavailable” (2): holds wait until every item is out. Lend the item on the shelf now, or change the rule under Administration, Circulation rules.
 hold-error-item-choice-not-allowed = The rule “Item-level holds in the OPAC” here is “N”: the patron holds the next item available only. Hold the record, or change the rule under Administration, Circulation rules.
@@ -5707,6 +5847,15 @@ notice-expiry-body =
     Come to the library to renew it and keep borrowing.
 
     { $library }
+notice-enrolment-renewed-subject = Your enrolment at { $library } was renewed
+notice-enrolment-renewed-body =
+    Dear { $name },
+
+    You renewed your enrolment at { $library }. It is now valid until { $date }.
+
+    If you did not ask for this, please contact the library.
+
+    { $library }
 notice-advance-subject = Items due soon at { $library }
 notice-advance-body =
     Dear { $name },
@@ -5788,6 +5937,7 @@ notice-mobile-overdue = { $library }: overdue items: { $items }.
 notice-mobile-hold = { $library }: your hold { $items } is waiting for you until { $date }.
 notice-mobile-hold-reminder = { $library }: your hold { $items } still waits for you, until { $date }.
 notice-mobile-expiry = { $library }: your enrolment ends on { $date }. Renew it to keep borrowing.
+notice-mobile-enrolment-renewed = { $library }: your enrolment was renewed. It is valid until { $date }.
 notice-mobile-advance = { $library }: due soon: { $items }.
 notice-mobile-due = { $library }: due today: { $items }.
 notice-mobile-renewal = { $library }: automatic renewal: { $items }.
@@ -6279,6 +6429,7 @@ opac-hold-unknown = This hold was not found on your account.
 opac-hold-restricted = While a restriction holds, holds are placed at the library desk.
 opac-hold-debt = You owe more than the limit for placing holds; please pay at the library desk.
 opac-hold-already = You already have a hold on this record.
+opac-hold-already-lent = You already have this title on loan; you can hold it again after you return it.
 opac-hold-too-many = You have as many holds as allowed.
 opac-hold-not-allowed = This record cannot be held under the library's rules.
 opac-hold-on-shelf = A copy is on the shelf at the library, so the library’s rules take no hold now: borrow it at the desk.
@@ -6685,6 +6836,15 @@ return-claims-total = { $count ->
         [one] 1 claim
        *[other] { $count } claims
     }, { $open } open
+return-claims-warning = { $count ->
+        [one] This patron said once that a book was already returned.
+       *[other] This patron said { $count } times that a book was already returned.
+    }
+return-claims-see = See the claims
+return-claims-term = { $days ->
+        [one] A claim still open after 1 day is given up as lost by itself.
+       *[other] A claim still open after { $days } days is given up as lost by itself.
+    }
 return-claims-new = The patron says they already returned a book
 return-claims-no-loans = No loan of this patron can be claimed: there is none, or each one already has its claim.
 return-claims-hint = The loan stays open and its fine stops growing while the book is looked for. When the book turns up at a desk or in an inventory, the claim settles by itself in the patron's favor.
@@ -7472,6 +7632,20 @@ studio-hold-by-patron = The patron, on the OPAC or by the API
 studio-hold-by-routing-list = Routing list
 studio-hold-imported = Brought from another system
 studio-hold-by-suggestion = A purchase suggestion
+studio-entity-account-line = Account line
+studio-many-account-lines = Account lines
+studio-field-line-id = Line number
+studio-field-line-debit = Is a debit
+studio-field-line-kind = Type of account line
+studio-field-line-void = Voided
+studio-field-line-amount = Amount
+studio-field-line-outstanding = Outstanding
+studio-field-line-owed = Owed
+studio-field-line-created-on = Posted on
+studio-field-line-created-at = Posted at
+studio-field-line-changed-on = Last changed on
+studio-field-line-payment-method = Payment method
+studio-relation-line-branch = Branch of the account line
 studio-export = Download preview
 studio-rerun = Each download runs the current draft again. It includes up to 100 result rows from the current sample.
 studio-sampled = Source rows in sample
@@ -8189,6 +8363,8 @@ contents-reach-home = It is listed under the board of the home page.
 contents-reach-footer = It is linked at the foot of every OPAC page.
 contents-reach-standalone = No list shows it: share its address to bring patrons to it.
 contents-error-footer = Only an OPAC page for every branch can go in the footer links.
+# The choice of the OPAC's language, in the bar and at the foot (docs/specs/opac/language.md, item 13).
+language-choice = Language
 footer-links-label = Library pages
 contents-tabs = Kinds of content
 contents-filter = Filter by title
@@ -8423,6 +8599,7 @@ staff-profile-last-administrator = No account would keep the staff profiles and 
 staff-permission-staff_interface = Staff interface
 staff-permission-assistant = Assistant: ask about the catalog in your own words
 staff-permission-system = System: Koha switch report, previous copies and the AI Center
+staff-permission-tasks = Automatic tasks: what the server does by itself, and running one now
 staff-permission-circulation_policy = Circulation policy: loan, renewal and hold rules, calendar and transfer limits
 staff-permission-money_policy = Money and patron blocks: fines, fees, suspensions, debt limits and exception reasons
 staff-permission-privacy_policy = Privacy policy: how long a service in progress stays on an idle screen
@@ -8488,7 +8665,8 @@ staff-permission-delete_baskets = Delete baskets they manage, cancelling their l
 staff-permission-basket_groups = Basket groups: group closed baskets, print, reopen and delete the groups
 staff-permission-about-staff_interface = Sign in and see the catalog, the reports of the whole institution and the internal noticeboard. Every account that works needs it.
 staff-permission-about-assistant = Opens the conversation beside the screens, once the library turns it on in the AI Center. What the person writes and what is found in the catalog go to the library's AI provider, and each question counts in the daily limits. Shows nothing the account could not already see, and no patron.
-staff-permission-about-system = Opens the report of the switch from Koha and the memory report. Changes no rule and shows no patron.
+staff-permission-about-system = Opens the report of the switch from Koha and the memory report, and changes the "Staff and access" choices, such as who may change the accounts that have this permission. Changes no other rule and shows no patron.
+staff-permission-about-tasks = Shows when fines, notices, renewals and the other tasks of the server ran, and lets the person run one now. A task already done today does not run twice.
 staff-permission-about-circulation_policy = Opens Circulation rules, Policy choices, Library calendar and Transfer limits. Risk: a change holds for every loan made from then on.
 staff-permission-about-money_policy = In Circulation rules and Policy choices, changes what is charged and what stops a patron; also the block matrix and the reasons for an exception. Risk: a wrong value charges or blocks patrons.
 staff-permission-about-privacy_policy = In Policy choices, changes the privacy choices, such as how long a service in progress at the desk lasts without activity. Shows no patron.
@@ -8598,6 +8776,7 @@ staff-reach-saved = Saved where this account works.
 staff-reach-now-everywhere = Works at every branch.
 staff-reach-holds-at = Works at: { $branches }.
 staff-reach-nowhere = Works at no branch: the ones it had were deleted.
+staff-system-protected = Nothing was saved: this account or profile has the "System" permission, or would get it, and yours does not have it. The library chose that only who has it makes this change ("Staff and access", under Administration, Policy choices). Ask someone whose account has it.
 staff-reach-own = This is your own account: another account that manages staff accounts changes where it works.
 staff-reach-empty = Tick at least one branch, or choose every branch. To stop an account from working anywhere, disable it.
 staff-reach-branch-gone = A branch on the form no longer exists; nothing was changed. Tick the branches again.
@@ -9859,6 +10038,7 @@ assistant-lost-patrons = The patrons could not be read. Try again in a moment.
 assistant-patrons-off = The library does not accept questions about patrons to the assistant. Whoever looks after the AI Center can change that.
 assistant-failed-patrons = The assistant answers about patrons only to people whose account may operate the circulation desk. Whoever manages the staff profiles can give this permission.
 assistant-failed-cataloguing = The assistant prepares changes to records only for people whose account may catalog. Whoever manages the staff profiles can give this permission.
+assistant-failed-reports = The assistant finds reports only for people whose account may use the Report Studio. Whoever manages the staff profiles can give this permission.
 assistant-patron-loans = { $loans ->
     [0] No loans
     [one] 1 loan
@@ -10015,6 +10195,13 @@ assistant-found = { $count ->
 }
 assistant-approximate = Only words with a similar spelling were found.
 assistant-open-search = Open in search
+assistant-report = Report found by the assistant
+assistant-report-own = From your reports
+assistant-report-received = Shared with you
+assistant-report-ready = Ready report: take your copy on the page that opens
+assistant-report-blank = you answer it on the page
+assistant-report-open = Open the report
+assistant-report-not-run = Nothing was run. Check the answers and run it on its page.
 assistant-empty = Write a question.
 assistant-too-long = The question is too long. It can have up to { $limit } characters.
 assistant-busy = The previous question is still being answered. Wait for it to finish.
@@ -10153,7 +10340,7 @@ ai-center-key-removed = The library's key was deleted and its AI is off.
 ai-use-conversation = Conversation
 ai-use-photos = Reading photographs
 ai-use-suggestions = Cataloging suggestions
-ai-sends-conversation = Sends what the staff member asks, the catalog records, names and subjects found for it, how many digital files a record has and how many tasks wait at the desk when they ask about that. When asked, it prepares the change of a field, more subjects for a record, the correction of a name or the publication of digital files, which only the button of someone who may catalog makes. The conversation is not saved.
+ai-sends-conversation = Sends what the staff member asks, the catalog records, names and subjects found for it, how many digital files a record has and how many tasks wait at the desk when they ask about that. When they ask for a report, sends the names of the reports they may open and of what each one shows and asks, with short lists to choose from, such as the branches, and never a line of a report. When asked, it prepares the change of a field, more subjects for a record, the correction of a name or the publication of digital files, which only the button of someone who may catalog makes. The conversation is not saved.
 ai-sends-photos = Sends the images of the book that the cataloger chooses, of its pages or covers.
 ai-sends-suggestions = Sends the ISBN and the names of the missing fields, when the cataloger asks while reviewing a photograph.
 ai-proof-no-model = Without a model, this use stays off.
@@ -10592,6 +10779,22 @@ appearance-background-own = Your own background
 appearance-background-send = Send background
 appearance-background-hint = A PNG, JPEG, GIF or WebP picture up to 12 MiB, with at least 600 pixels on its shorter side. A photo from a phone works: it is made smaller by itself, and the place where it was taken is not published.
 appearance-background-remove = Delete background image
+appearance-languages = OPAC languages
+appearance-languages-intro = Whoever visits the OPAC reads it in their own language, among those you offer here. The staff pages stay in the language of this installation.
+appearance-languages-first = Main language
+appearance-languages-first-hint = Shown to whoever asks for none of the languages offered, and to search engines.
+appearance-languages-offered = Languages offered
+appearance-languages-offered-hint = The main language is always offered. With two or more, each visitor starts in the language their browser prefers. What the library wrote itself, such as news, is shown as it was written.
+appearance-languages-place = Where visitors change the language
+appearance-languages-place-hint = Shown only when there are two or more languages. The browser remembers the choice for a year.
+appearance-languages-place-both = In the bar and at the foot of the page
+appearance-languages-place-top = In the bar
+appearance-languages-place-footer = At the foot of the page
+appearance-languages-place-hidden = Nowhere: only the browser decides
+appearance-languages-save = Save languages
+appearance-languages-saved = OPAC languages saved.
+appearance-languages-error = Choose languages from the list.
+appearance-languages-error-place = Choose one of the places of the list.
 appearance-background-image-saved = Background image saved and in use.
 appearance-background-image-removed = Background image deleted. The drawing chosen before is in use.
 appearance-error-background = Choose a background from the list.
@@ -13186,6 +13389,25 @@ call-audit-empty = No item has this result.
 call-audit-download = Download these items (CSV)
 call-audit-file = call-numbers.csv
 call-audit-pin = Mark of the profiles and author tables used: { $mark }. It changes when one of them changes.
+call-audit-back-list = Back to the list of items
+call-audit-scheme = Classification of the record
+call-audit-scheme-any = Any
+call-audit-scheme-ddc = Dewey (DDC)
+call-audit-scheme-udc = Universal Decimal (UDC)
+call-audit-scheme-lcc = Library of Congress (LCC)
+call-audit-scheme-other = Another scheme, or none named
+call-audit-scheme-none = No classification
+call-audit-read = Items read: {"{"}read{"}"}. Still to read: {"{"}left{"}"}.
+call-audit-next = Read the next part
+call-audit-part = These numbers are of this part only.
+call-audit-go = Read all the rest
+call-audit-stop = Stop
+call-audit-done = All the items were read.
+call-audit-stopped = Stopped. “Read all the rest” goes on from here.
+call-audit-failed = The reading did not answer. “Read all the rest” goes on from here.
+call-audit-changed = A profile or an author table changed during the reading, so these numbers mix two rules. Choose “Compare” to start again.
+call-audit-more = The page shows the first {"{"}max{"}"} items. The file has all of them.
+call-audit-download-whole = Download every item with this result (CSV)
 item-batches-change = Change these Items
 item-batches-change-hint = Each field starts at "No change". Choose a value, or Clear to empty it. Each Item is checked on its own: one that fails is reported and the others change.
 item-batches-keep = No change

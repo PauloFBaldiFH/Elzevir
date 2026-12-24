@@ -39,7 +39,7 @@ fn to_account(code: &str) -> Response {
 /// The patron's loan of the Item, or the way back to the account: someone else's loan says
 /// nothing (item 3).
 async fn loan(state: &AppState, patron: &PatronIdentity, item: i64) -> Result<NotedLoan, Response> {
-    let Some(notes) = state.loan_notes.clone() else {
+    let Some(notes) = state.loan_words.notes.clone() else {
         return Err(StatusCode::NOT_FOUND.into_response());
     };
     let patron = patron.id;
@@ -104,7 +104,7 @@ async fn write(
     Path(item): Path<i64>,
     Form(form): Form<NoteFields>,
 ) -> Response {
-    let Some(notes) = state.loan_notes.clone() else {
+    let Some(notes) = state.loan_words.notes.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let Some(session) = current_patron(&state, &headers) else {
