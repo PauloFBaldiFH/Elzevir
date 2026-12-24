@@ -291,7 +291,8 @@ for version 3 merges.
   member and cancellation still refuse.
 - A blank cell never equals any value, another blank included, and the
   inventory reports `nulls: "never_equal"`.
-- Overlap is weighted by value frequency (definition `keys-1`) in place of
+- Overlap is weighted by value frequency (definition `keys-1`, kept by
+  `keys-2`) in place of
   the integer veto. For a child column and a parent column, each distinct
   child value that the parent column holds adds
   log2((O + 2) / (o + 1)), where `o` counts the cells holding that value in
@@ -305,7 +306,8 @@ for version 3 merges.
   give about once in 64) is `ambiguous` where version 1 would have made a
   numeric column ambiguous; `numeric_only` stays in the
   profile but no longer decides. Each pair reports `weight`, and the
-  inventory reports `weights: "keys-1"`. Any change to these numbers is a
+  inventory reports `weights: "keys-2"` (see "Competing small codes by
+  coverage"). Any change to these numbers is a
   new definition version.
 - The engine is `keys::pass` with the scratch port in `import::scratch`.
   Until it replaces the pairwise engine, `tests/import_keys_pass.rs`
@@ -457,6 +459,47 @@ inventory stays version 3 and reports `orphans: "orphans-1"` beside
 cargo test --locked -p elzevir-app --test import_keys_orphans
 python3 -I docs/evidence/import-v4/holdout/keys.py score PREDICTIONS ORACLE
 ```
+
+## Competing small codes by coverage (definition `keys-2`)
+
+Status: accepted with [ADR 0037](../../adr/0037-competing-small-codes-and-one-to-one-references.md)
+(rule 1, Paulo, 2026-12-24). It changes when a version 3 pair counts as
+`competing`, and nothing else. The inventory stays version 3 and reports
+`weights: "keys-2"`; the weights of `keys-1` are unchanged.
+
+- A small code table (4 branches, 8 staff members) hides behind every other
+  key column that numbers from 1: the child's values sit in all of them,
+  with almost the same weight. Values still tell them apart: the child uses
+  every branch code, and only a few of the other numbers.
+- The **share** of a pair is the parent key's distinct values the child
+  uses (`distinct` less `orphan_values`, over the parent's `distinct`).
+- The tie-break applies to a single-column child whose nonblank values
+  repeat (more nonblank rows than distinct values) and to a pair that the
+  version 3 rules make `competing`: a clean cover among two or more clean
+  covers, or a pair in the review band among two or more rivals (ADR 0022,
+  competition), with a unique parent key. Its rivals are those same pairs
+  of the same child whose parent key is unique too: a column with repeated
+  values cannot be referenced, is `incompatible` whatever it covers, and
+  is no parent to win against (it still makes the version 3 rules count
+  the child as competing).
+- The pair wins when its share is at least 90% and every rival's share is
+  at most half of its own. Shares are compared with integers
+  (`100 · used ≥ 90 · distinct`, `2 · used′ · distinct ≤ used · distinct′`).
+  A winning pair is not `competing` and reports `share`: `used`,
+  `distinct`, and `runner_up_used` and `runner_up_distinct` of the rival
+  with the largest share. Every other rule still applies, so the pair can
+  become `candidate`, `candidate_with_orphans` within ADR 0022's bands, or
+  stay `ambiguous` for another reason (blanks, fewer than 3 distinct
+  values, a weight below 600 centibits). The rivals keep competing.
+- Composite children, children whose values are each used once, and a child
+  with one parent are not touched. Labels play no part: only values count.
+- The pairwise engine (versions 1 and 2) and composite pairs keep their
+  rules. `tests/import_keys_pass.rs` compares the engines with the
+  tie-break read as competing.
+- A recipe's `engine.keys` stays `3`. A recipe records reviewed foreign
+  keys, which the rehearsal checks against the data whatever proposed
+  them; the tie-break only adds proposals, so a recipe drafted under
+  `keys-1` is not refused for it.
 
 ## Evidence for junction tables (phase 4e)
 

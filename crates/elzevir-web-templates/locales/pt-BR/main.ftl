@@ -1019,6 +1019,13 @@ rules-not-scoped-policy = Não se define por política de circulação.
 rules-save = Gravar as regras
 policy-locked = Só uma conta com a permissão “{ $permission }” altera isto.
 rules-saved = Gravado.
+loss-charge-title = Exemplares perdidos de { $policy }
+loss-charge-hint = O que se cobra do leitor quando um exemplar desta política se perde e não tem preço de reposição próprio. A nota acompanha a tarifa de processamento, e a equipe a lê na conta do leitor.
+loss-charge-price = Preço de reposição padrão
+loss-charge-note = Nota da tarifa de processamento
+loss-charge-none = Nenhum
+loss-charge-error-price = O preço de reposição padrão precisa ser um valor acima de zero, como 45,00. Para não cobrar nada, deixe o campo vazio.
+loss-charge-error-note = A nota da tarifa de processamento tem mais de 255 caracteres. Encurte o texto.
 rules-group-loans = Empréstimo
 rules-group-renewals = Renovação
 rules-group-fines = Multas e suspensão
@@ -1338,6 +1345,11 @@ choice-on-site-checkouts = O balcão empresta exemplares para uso dentro da bibl
 choice-on-site-checkouts-search = empréstimo local, sala de leitura, uso local, dentro da biblioteca, OnSiteCheckouts
 choice-record-local-use = Quando chega à devolução um exemplar que não está emprestado, conta como uso dentro da biblioteca?
 choice-record-local-use-search = uso local, consulta, devolução, estatística, RecordLocalUseOnReturn
+choice-default-pickup = Com que unidade de retirada começa uma reserva feita pela equipe?
+choice-default-pickup-loggedinlibrary = A unidade onde a pessoa da equipe trabalha
+choice-default-pickup-homebranch = A unidade de origem do exemplar
+choice-default-pickup-holdingbranch = A unidade onde o exemplar está
+choice-default-pickup-search = reserva, retirada, unidade, biblioteca, origem, padrão, DefaultHoldPickupLocation
 choice-barcode-filter = O que se faz com o código de barras lido antes de procurar o exemplar?
 choice-barcode-filter-OFF = Nada, só saem os espaços em volta
 choice-barcode-filter-whitespace = Saem todos os espaços, também os de dentro
@@ -4182,6 +4194,8 @@ trail-circ-set-rules = Regras de circulação alteradas
 trail-circ-set-starting-rules = Regra inicial da biblioteca nova gravada na instalação
 trail-circ-change-calendar = Calendário alterado
 trail-circ-set-transfer-limits = Limites de transferência alterados
+trail-circ-set-loss-charge = Cobrança por exemplares perdidos alterada
+trail-circ-change-desk-status = Situação ao passar no balcão alterada
 trail-circ-set-overdue-notice-rules = Regras de aviso de atraso alteradas
 trail-categories-back = Voltar às categorias de leitores
 trail-category-about = Categoria de leitor { $name }
@@ -4305,6 +4319,8 @@ holds-place-title = Reservar
 holds-level-record = Qualquer exemplar do registro
 holds-level-item = Este exemplar
 holds-pickup-label = Retirar em
+holds-pickup-item-home = A unidade de origem do exemplar
+holds-pickup-item-holding = A unidade onde o exemplar está
 holds-place = Reservar
 hold-placed = Reserva feita, { $position }º na fila.
 hold-cancelled = Reserva cancelada.
@@ -5613,6 +5629,22 @@ status-names-hint = Dê nome aos números que a biblioteca usa em cada situaçã
 status-names-number = Número
 status-names-label = Nome
 status-names-remove = Tirar o nome
+desk-status-title = Quando o exemplar passa no balcão
+desk-status-hint = A biblioteca pode dizer que situação de "não circula" o exemplar recebe ao ser devolvido ou emprestado: por exemplo, um exemplar encomendado fica disponível na primeira devolução. Uma política de circulação com regra própria não segue as regras de todas.
+desk-status-empty = Nenhuma regra: devolver e emprestar deixam a situação como está.
+desk-status-moment = Quando
+desk-status-check-in = O exemplar é devolvido
+desk-status-check-out = O exemplar é emprestado
+desk-status-from = Situação que ele tem
+desk-status-to = Situação que ele recebe
+desk-status-only-tell = Manter a situação e avisar a equipe
+desk-status-remove = Tirar a regra
+desk-status-saved = Regras do balcão gravadas.
+desk-status-error-number = A situação precisa ser um número de -99 a 99.
+desk-status-error-same = A regra dá a situação que o exemplar já tem. Escolha outra.
+desk-status-error-checkout = No empréstimo, a regra precisa dar uma situação. Só avisar a equipe vale apenas na devolução.
+checkin-status-moved = A situação do exemplar passou de "{ $from }" para "{ $to }".
+checkin-status-told = Situação deste exemplar: { $status }.
 checkin-lost-refunded = A cobrança da reposição foi devolvida: { $amount }.
 checkin-processing-refunded = A tarifa de processamento foi devolvida: { $amount }.
 checkin-lost-fine-restored = A multa interrompida pela perda volta a valer.
@@ -14226,6 +14258,55 @@ call-fate-gone = Não alterado: foi apagado
 call-fate-kept = Não alterado: a biblioteca mantém o número dele
 call-fate-changed-meanwhile = Não alterado: o exemplar ou o registro foi editado depois da revisão
 call-fate-taken = Não alterado: outro livro tem este número
+call-batch-labels = { $count ->
+    [one] { $count } etiqueta a trocar
+   *[other] { $count } etiquetas a trocar
+}
+spine-labels-title = Etiquetas a trocar
+spine-labels-hint = O número de chamada destes exemplares mudou, e o livro ainda está com a etiqueta antiga. Eles estão na ordem do número antigo, que é onde os livros estão na estante. Imprima as etiquetas novas, cole nos livros e depois informe aqui.
+spine-labels-of-batch = Só as etiquetas do lote { $batch } de números de chamada.
+spine-labels-open-batch = Abrir o lote
+spine-labels-every-batch = Ver todas as etiquetas
+spine-labels-every-branch = Todas as filiais
+spine-labels-views = Situação das etiquetas
+spine-labels-waiting = A trocar
+spine-labels-set-aside = Para depois
+spine-labels-replaced = Trocadas
+spine-labels-came-back = Não precisa trocar
+spine-labels-came-back-hint = O número mudou e voltou antes de a etiqueta ser trocada. A etiqueta que está no livro está certa.
+spine-labels-empty = Nenhuma etiqueta aqui.
+spine-labels-on-book = No livro
+spine-labels-number = Etiqueta nova
+spine-labels-batch = Lote
+spine-labels-told = Informado em
+spine-labels-no-label = Sem etiqueta
+spine-labels-take-off = Tire a etiqueta: o exemplar está sem número
+spine-labels-do-print = Imprimir as etiquetas…
+spine-labels-do-replaced = A etiqueta nova está no livro
+spine-labels-do-set-aside = Deixar para depois
+spine-labels-do-again = Voltar para as que faltam trocar
+spine-labels-done-hint = Informe só com a etiqueta já colada no livro. Se a impressão falhou, é só imprimir de novo: nada muda aqui.
+spine-labels-again-hint = Para uma etiqueta que afinal não estava no livro ou que precisa ser impressa mais uma vez.
+spine-labels-none-to-print = Marque pelo menos um exemplar que tenha número de chamada.
+spine-labels-none-picked = Marque pelo menos um exemplar.
+spine-labels-failed = Não foi possível registrar agora. Tente de novo.
+spine-labels-back = Voltar às etiquetas a trocar
+spine-labels-done-replaced = { $count ->
+    [one] { $count } etiqueta trocada.
+   *[other] { $count } etiquetas trocadas.
+}
+spine-labels-done-set-aside = { $count ->
+    [one] { $count } etiqueta ficou para depois.
+   *[other] { $count } etiquetas ficaram para depois.
+}
+spine-labels-done-waits = { $count ->
+    [one] { $count } etiqueta está entre as que faltam trocar.
+   *[other] { $count } etiquetas estão entre as que faltam trocar.
+}
+spine-labels-done-other = { $count ->
+    [one] { $count } exemplar ficou como estava: o número dele mudou depois que esta página foi aberta, ou ele foi apagado. Confira a etiqueta antes de colar no livro.
+   *[other] { $count } exemplares ficaram como estavam: os números mudaram depois que esta página foi aberta, ou eles foram apagados. Confira as etiquetas antes de colar nos livros.
+}
 item-batches-change = Alterar estes exemplares
 item-batches-change-hint = Cada campo começa em "Sem alteração". Escolha um valor, ou Limpar para esvaziá-lo. Cada exemplar é conferido sozinho: o que falhar é apontado e os outros mudam.
 item-batches-keep = Sem alteração

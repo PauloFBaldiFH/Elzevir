@@ -165,6 +165,7 @@ mod staff_routing_list;
 mod staff_serials;
 mod staff_shelf_inventory;
 mod staff_source_servers;
+mod staff_spine_labels;
 mod staff_subscription_form;
 mod staff_subscription_history;
 mod staff_subscription_renew;
@@ -325,7 +326,7 @@ pub use staff_catalog::{
     SignalCountLine, StaffCatalog, StaffItemPill, StaffLendServed, WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{
-    Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
+    Choice, LossPart, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
 };
 pub use staff_claims_to_look_for::{ClaimLookedFor, StaffClaimsToLookFor};
 pub use staff_cords::{
@@ -385,8 +386,8 @@ pub use staff_item_grid::{
 };
 pub use staff_item_move::{ItemMoveDialog, MoveChoice, MoveRecord};
 pub use staff_item_status::{
-    ItemStatusView, StaffHoldReasons, StaffItemStatus, StaffStatusNames, StatusForm,
-    StatusKindNames,
+    DeskStatusLine, DeskStatusPart, ItemStatusView, StaffHoldReasons, StaffItemStatus,
+    StaffStatusNames, StatusForm, StatusKindNames,
 };
 pub use staff_items_found::{FoundItemLine, ItemColumn, StaffItemsFound};
 pub use staff_koha_switch::{
@@ -501,6 +502,7 @@ pub use staff_source_servers::{
     ServerPreview, ServerRow, ServerTab, ServerTestResult, ServerTestStep, SourceChoice,
     SourceChoiceAnswer, SourceServerPage, SourceServersPage, SourceSlot, StationSources,
 };
+pub use staff_spine_labels::{SpineLabelRow, SpineLabelView, StaffSpineLabels};
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
     SubscriptionCounter, SubscriptionInstance, SubscriptionPreview, WeekdayBox,
