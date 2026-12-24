@@ -1,27 +1,46 @@
 {
-    "version": 2, "entity": "patron_category",
-    "questions": [
-        {"name": "branches", "title": "studio-ready-branches"},
-        {"name": "since", "title": "studio-ready-since"}
-    ],
-    "show": {"rows": {
-        "columns": [
-            {"field": "name"},
-            {"title": "studio-ready-registered",
-             "list": {"of": "patrons", "where": {"all": [
+  "version": 2,
+  "entity": "patron_category",
+  "questions": [
+    {"name": "branches", "title": "studio-ready-branches"},
+    {"name": "since", "title": "studio-ready-since"}
+  ],
+  "show": {
+    "rows": {
+      "columns": [
+        {"field": "name"},
+        {
+          "title": "studio-ready-registered",
+          "list": {
+            "of": "patrons",
+            "where": {
+              "all": [
                 {"where": {"field": "anonymized", "is": "no"}},
                 {"where": {"field": "branch.id", "is": {"one_of_answers": "branches"}}}
-             ]}},
-             "read": {"measure": {"count": "id"}}},
-            {"title": "studio-ready-active",
-             "list": {"of": "patrons", "where": {"all": [
+              ]
+            }
+          },
+          "read": {"measure": {"count": "id"}}
+        },
+        {
+          "title": "studio-ready-active",
+          "list": {
+            "of": "patrons",
+            "where": {
+              "all": [
                 {"where": {"field": "anonymized", "is": "no"}},
                 {"where": {"field": "branch.id", "is": {"one_of_answers": "branches"}}},
-                {"where": {"field": "last_issued_on", "is": {"at_least": {"question": "since"}}}}
-             ]}},
-             "read": {"measure": {"count": "id"}}}
-        ],
-        "order": [{"by": "name"}],
-        "totals": [2, 3]
-    }}
+                {
+                  "where": {"field": "last_issued_on", "is": {"at_least": {"question": "since"}}}
+                }
+              ]
+            }
+          },
+          "read": {"measure": {"count": "id"}}
+        }
+      ],
+      "order": [{"by": "name"}],
+      "totals": [2, 3]
+    }
+  }
 }
