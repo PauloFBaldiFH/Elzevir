@@ -214,7 +214,7 @@ const RETURN_CLAIM_DAYS_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
-/// What the list of holds to pull does with an Item not found (migration 320;
+/// What the list of holds to pull does with an Item not found (migration 319;
 /// holds-to-pull.md, item 10).
 const PULL_LOSS_COLUMNS: [(&str, &str); 2] = [
     (
@@ -230,7 +230,7 @@ const PULL_LOSS_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 320: adds the columns of an Item not found that the row lacks.
+/// Migration 319: adds the columns of an Item not found that the row lacks.
 pub(crate) fn add_pull_loss_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PULL_LOSS_COLUMNS)
 }
