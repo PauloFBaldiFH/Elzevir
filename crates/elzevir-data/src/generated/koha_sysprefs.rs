@@ -243,7 +243,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "1",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "AllowHoldDateInFuture",
@@ -1391,12 +1391,12 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Rule,
     },
     KohaSyspref {
         name: "DefaultLongOverdueSkipLostStatuses",
         default: "",
-        field: None,
+        field: Some("[circulation.long_overdue] skip_lost_statuses"),
         secret: false,
         destination: SysprefDestination::Config,
     },
@@ -1405,7 +1405,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Rule,
     },
     KohaSyspref {
         name: "DefaultPatronSearchFields",
@@ -1930,7 +1930,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Fixed,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "FallbackToSMSIfNoEmail",
@@ -5598,14 +5598,14 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "UpdateItemLostStatusWhenWriteoff",
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "UpdateItemWhenLostFromHoldList",
@@ -6123,7 +6123,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "itemcallnumber",
@@ -6333,7 +6333,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "1d",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "todaysIssuesDefaultSortOrder",

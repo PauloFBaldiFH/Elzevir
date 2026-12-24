@@ -598,6 +598,26 @@ const ALLOW_FINE_OVERRIDE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
+/// `circulation.desk_blocks.allow_held_item_checkout`.
+const ALLOW_HELD_ITEM_CHECKOUT: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.allow_held_item_checkout",
+    domain: ChoiceDomain::Circulation,
+    column: "allow_held_item_checkout",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowHoldCheckoutOverride"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-allow-held-item-checkout",
+    search_words: "choice-allow-held-item-checkout-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.desk_blocks.allow_not_for_loan_override`.
 const ALLOW_NOT_FOR_LOAN_OVERRIDE: ChoiceInfo = ChoiceInfo {
     key: "circulation.desk_blocks.allow_not_for_loan_override",
@@ -1798,6 +1818,29 @@ const AUTOMATIC_RENEWAL_NOTICES: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::PeriodicRun],
 };
 
+/// `circulation.loans.barcode_filter`.
+const BARCODE_FILTER: ChoiceInfo = ChoiceInfo {
+    key: "circulation.loans.barcode_filter",
+    domain: ChoiceDomain::Circulation,
+    column: "barcode_filter",
+    value: ChoiceType::Options {
+        values: &["OFF", "whitespace", "cuecat", "T-prefix", "EAN13"],
+        koha_default: "OFF",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["itemBarcodeInputFilter"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-loans-and-due-dates",
+    question: "choice-barcode-filter",
+    search_words: "choice-barcode-filter-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
+};
+
 /// `circulation.loans.loan_count_fields`.
 const LOAN_COUNT_FIELDS: ChoiceInfo = ChoiceInfo {
     key: "circulation.loans.loan_count_fields",
@@ -1930,6 +1973,46 @@ const RENEWAL_BASE: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
+};
+
+/// `circulation.lost_items.update_item_lost_status_when_paid`.
+const UPDATE_ITEM_LOST_STATUS_WHEN_PAID: ChoiceInfo = ChoiceInfo {
+    key: "circulation.lost_items.update_item_lost_status_when_paid",
+    domain: ChoiceDomain::Circulation,
+    column: "update_item_lost_status_when_paid",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["UpdateItemLostStatusWhenPaid"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-lost-items",
+    question: "choice-lost-status-when-paid",
+    search_words: "choice-lost-status-when-paid-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.lost_items.update_item_lost_status_when_writeoff`.
+const UPDATE_ITEM_LOST_STATUS_WHEN_WRITEOFF: ChoiceInfo = ChoiceInfo {
+    key: "circulation.lost_items.update_item_lost_status_when_writeoff",
+    domain: ChoiceDomain::Circulation,
+    column: "update_item_lost_status_when_writeoff",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["UpdateItemLostStatusWhenWriteoff"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-lost-items",
+    question: "choice-lost-status-when-writeoff",
+    search_words: "choice-lost-status-when-writeoff-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
 };
 
 /// `circulation.printed_notices.email_overdues_no_email`.
@@ -2279,6 +2362,46 @@ const RECORD_SIGN_INS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `staff.accounts.session_minutes`.
+const SESSION_MINUTES: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.session_minutes",
+    domain: ChoiceDomain::Staff,
+    column: "session_minutes",
+    value: ChoiceType::WholeNumber { koha_default: 1440 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["timeout"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-session-minutes",
+    search_words: "choice-session-minutes-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `staff.accounts.wrong_passwords_before_wait`.
+const WRONG_PASSWORDS_BEFORE_WAIT: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.wrong_passwords_before_wait",
+    domain: ChoiceDomain::Staff,
+    column: "wrong_passwords_before_wait",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["FailedLoginAttempts"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-wrong-passwords-before-wait",
+    search_words: "choice-wrong-passwords-before-wait-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
+};
+
 /// A policy choice of `circulation` or `opac` or `staff`, one per entry of the registry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ChoiceKey {
@@ -2330,6 +2453,8 @@ pub enum ChoiceKey {
     AllFinesNeedOverride,
     /// `circulation.desk_blocks.allow_fine_override`.
     AllowFineOverride,
+    /// `circulation.desk_blocks.allow_held_item_checkout`.
+    AllowHeldItemCheckout,
     /// `circulation.desk_blocks.allow_not_for_loan_override`.
     AllowNotForLoanOverride,
     /// `circulation.desk_blocks.allow_several_copies`.
@@ -2434,6 +2559,8 @@ pub enum ChoiceKey {
     AutomaticRenewalBase,
     /// `circulation.loans.automatic_renewal_notices`.
     AutomaticRenewalNotices,
+    /// `circulation.loans.barcode_filter`.
+    BarcodeFilter,
     /// `circulation.loans.loan_count_fields`.
     LoanCountFields,
     /// `circulation.loans.on_site_checkouts`.
@@ -2446,6 +2573,10 @@ pub enum ChoiceKey {
     RecordLocalUse,
     /// `circulation.loans.renewal_base`.
     RenewalBase,
+    /// `circulation.lost_items.update_item_lost_status_when_paid`.
+    UpdateItemLostStatusWhenPaid,
+    /// `circulation.lost_items.update_item_lost_status_when_writeoff`.
+    UpdateItemLostStatusWhenWriteoff,
     /// `circulation.printed_notices.email_overdues_no_email`.
     EmailOverduesNoEmail,
     /// `circulation.printed_notices.print_notices_max_lines`.
@@ -2478,11 +2609,15 @@ pub enum ChoiceKey {
     ProtectSystemAccounts,
     /// `staff.accounts.record_sign_ins`.
     RecordSignIns,
+    /// `staff.accounts.session_minutes`.
+    SessionMinutes,
+    /// `staff.accounts.wrong_passwords_before_wait`.
+    WrongPasswordsBeforeWait,
 }
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 98] = [
+    pub const ALL: [Self; 104] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -2507,6 +2642,7 @@ impl ChoiceKey {
         Self::RequirePaymentMethod,
         Self::AllFinesNeedOverride,
         Self::AllowFineOverride,
+        Self::AllowHeldItemCheckout,
         Self::AllowNotForLoanOverride,
         Self::AllowSeveralCopies,
         Self::AllowTooManyOverride,
@@ -2559,12 +2695,15 @@ impl ChoiceKey {
         Self::TotalHoldsLimit,
         Self::AutomaticRenewalBase,
         Self::AutomaticRenewalNotices,
+        Self::BarcodeFilter,
         Self::LoanCountFields,
         Self::OnSiteCheckouts,
         Self::PatronLoanNotes,
         Self::PatronsControlAutomaticRenewal,
         Self::RecordLocalUse,
         Self::RenewalBase,
+        Self::UpdateItemLostStatusWhenPaid,
+        Self::UpdateItemLostStatusWhenWriteoff,
         Self::EmailOverduesNoEmail,
         Self::PrintNoticesMaxLines,
         Self::PolicyConsent,
@@ -2581,6 +2720,8 @@ impl ChoiceKey {
         Self::PatronDetails,
         Self::ProtectSystemAccounts,
         Self::RecordSignIns,
+        Self::SessionMinutes,
+        Self::WrongPasswordsBeforeWait,
     ];
 
     /// What the registry declares about this choice.
@@ -2612,6 +2753,7 @@ impl ChoiceKey {
             Self::RequirePaymentMethod => &REQUIRE_PAYMENT_METHOD,
             Self::AllFinesNeedOverride => &ALL_FINES_NEED_OVERRIDE,
             Self::AllowFineOverride => &ALLOW_FINE_OVERRIDE,
+            Self::AllowHeldItemCheckout => &ALLOW_HELD_ITEM_CHECKOUT,
             Self::AllowNotForLoanOverride => &ALLOW_NOT_FOR_LOAN_OVERRIDE,
             Self::AllowSeveralCopies => &ALLOW_SEVERAL_COPIES,
             Self::AllowTooManyOverride => &ALLOW_TOO_MANY_OVERRIDE,
@@ -2666,12 +2808,15 @@ impl ChoiceKey {
             Self::TotalHoldsLimit => &TOTAL_HOLDS_LIMIT,
             Self::AutomaticRenewalBase => &AUTOMATIC_RENEWAL_BASE,
             Self::AutomaticRenewalNotices => &AUTOMATIC_RENEWAL_NOTICES,
+            Self::BarcodeFilter => &BARCODE_FILTER,
             Self::LoanCountFields => &LOAN_COUNT_FIELDS,
             Self::OnSiteCheckouts => &ON_SITE_CHECKOUTS,
             Self::PatronLoanNotes => &PATRON_LOAN_NOTES,
             Self::PatronsControlAutomaticRenewal => &PATRONS_CONTROL_AUTOMATIC_RENEWAL,
             Self::RecordLocalUse => &RECORD_LOCAL_USE,
             Self::RenewalBase => &RENEWAL_BASE,
+            Self::UpdateItemLostStatusWhenPaid => &UPDATE_ITEM_LOST_STATUS_WHEN_PAID,
+            Self::UpdateItemLostStatusWhenWriteoff => &UPDATE_ITEM_LOST_STATUS_WHEN_WRITEOFF,
             Self::EmailOverduesNoEmail => &EMAIL_OVERDUES_NO_EMAIL,
             Self::PrintNoticesMaxLines => &PRINT_NOTICES_MAX_LINES,
             Self::PolicyConsent => &POLICY_CONSENT,
@@ -2688,6 +2833,8 @@ impl ChoiceKey {
             Self::PatronDetails => &PATRON_DETAILS,
             Self::ProtectSystemAccounts => &PROTECT_SYSTEM_ACCOUNTS,
             Self::RecordSignIns => &RECORD_SIGN_INS,
+            Self::SessionMinutes => &SESSION_MINUTES,
+            Self::WrongPasswordsBeforeWait => &WRONG_PASSWORDS_BEFORE_WAIT,
         }
     }
 

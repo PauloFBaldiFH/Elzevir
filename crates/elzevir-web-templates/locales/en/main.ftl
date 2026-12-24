@@ -3001,6 +3001,13 @@ choice-on-site-checkouts = Does the desk lend items to be used inside the librar
 choice-on-site-checkouts-search = on-site, reading room, local use, inside the library, OnSiteCheckouts
 choice-record-local-use = When an item that is not on loan is returned, is it counted as used inside the library?
 choice-record-local-use-search = local use, in-house use, return, statistics, RecordLocalUseOnReturn
+choice-barcode-filter = What is done to a scanned barcode before the Item is looked for?
+choice-barcode-filter-OFF = Nothing, only the spaces around it go
+choice-barcode-filter-whitespace = Every space goes, inside it too
+choice-barcode-filter-cuecat = It is decoded, for a CueCat scanner
+choice-barcode-filter-T-prefix = T and a number become T and seven digits, without the first digit after the T unless it is a zero
+choice-barcode-filter-EAN13 = A valid shorter code gets zeros up to the 13 digits of an EAN-13
+choice-barcode-filter-search = barcode, scanner, filter, spaces, prefix, ean, cuecat, itemBarcodeInputFilter
 choice-group-debt-and-fines = Debt and fines
 choice-checkout-debt-limit = Above what debt can a patron not borrow?
 choice-checkout-debt-limit-search = debt, checkout, borrow, limit, ceiling, owes, charges, desk, self-check, noissuescharge
@@ -3025,6 +3032,10 @@ choice-protect-system-accounts = May only who has the system permission change t
 choice-protect-system-accounts-search = staff, account, profile, permission, password, administrator, system, superlibrarian, ProtectSuperlibrarianPrivileges
 choice-record-sign-ins = Is each staff sign-in recorded in the history of the account?
 choice-record-sign-ins-search = staff, account, sign-in, login, record, history, AuthSuccessLog
+choice-wrong-passwords-before-wait = After how many wrong passwords in a row must staff and patrons wait before trying again? Zero is five.
+choice-wrong-passwords-before-wait-search = password, wrong, attempts, sign-in, login, wait, lock, staff, patron, FailedLoginAttempts
+choice-session-minutes = After how many minutes without use does a staff session end? Zero is ten.
+choice-session-minutes-search = session, minutes, time, idle, sign-in, staff, desk, timeout
 
 choice-group-desk-blocks = Desk blocks and exceptions
 choice-allow-fine-override = Above the checkout debt limit, may someone with the desk exception permission lend anyway, giving a reason?
@@ -3056,6 +3067,8 @@ choice-auto-return-checked-out = When an item still on loan to someone else is l
 choice-auto-return-checked-out-search = on loan, another, return, lend, checkout, item, confirm, desk, matrix, AutoReturnCheckedOutItems
 choice-allow-several-copies = May a patron take a second copy of a title they already have on loan? With "No", the desk asks to confirm. Issues of a subscription never count.
 choice-allow-several-copies-search = copy, title, several, multiple, two, loan, textbook, confirm, desk, matrix, AllowMultipleIssuesOnABiblio
+choice-allow-held-item-checkout = May the desk lend an item that is held for another patron, after confirming? With "No", the loan is refused while the hold waits.
+choice-allow-held-item-checkout-search = hold, held, reserved, waiting, another patron, loan, confirm, block, desk, matrix, AllowHoldCheckoutOverride
 choice-overdues-block-checkout = What does the desk do when the patron has an overdue loan and borrows again? A suspended patron is refused before this question.
 choice-overdues-block-checkout-search = overdue, late, borrow, loan, checkout, patron, block, confirm, desk, matrix, OverduesBlockCirc
 choice-overdues-block-checkout-noblock = Lends
@@ -3158,6 +3171,11 @@ choice-print-notices-max-lines = How many items does a printed overdue notice li
 choice-print-notices-max-lines-search = printed notice, overdue, paper, form, lines, items, limit, PrintNoticesMaxLines
 choice-email-overdues-no-email = Is the library told by e-mail of the day's overdue notices that wait on paper because the patron has no e-mail address?
 choice-email-overdues-no-email-search = overdue, notice, paper, print, no e-mail, staff, library, report, EmailOverduesNoEmail, AddressForFailedOverdueNotices
+choice-group-lost-items = Lost items
+choice-lost-status-when-paid = Which lost status number does an item get once its loss is paid in full? Zero leaves the one it has.
+choice-lost-status-when-paid-search = lost, paid, payment, replacement, status, number, UpdateItemLostStatusWhenPaid
+choice-lost-status-when-writeoff = Which lost status number does an item get once its loss is written off? Zero leaves the one it has.
+choice-lost-status-when-writeoff-search = lost, written off, write-off, status, number, UpdateItemLostStatusWhenWriteoff
 choice-group-return-claims = Returns the patron claims
 choice-claim-returned-charge-fee = When a patron says a book on loan was already returned, is the loss of the book charged at once?
 choice-claim-returned-charge-fee-search = claim, returned, already returned, lost, charge, fee, replacement, ClaimReturnedChargeFee
@@ -3450,6 +3468,7 @@ block-matrix-lost-item = Lending an item marked as lost
 block-matrix-overdue-renewal = Renewing while the patron has overdue loans
 block-matrix-on-loan-to-another = Lending an item still on loan to someone else
 block-matrix-title-on-loan = Lending a second copy of a title the patron already has
+block-matrix-held-for-another = Lending an item held for another patron
 block-matrix-overdue-checkout = Lending to a patron with overdue loans
 block-matrix-restricted-renewal = Renewing for a suspended patron
 block-matrix-withdrawn-return = Returning an item withdrawn from the collection
@@ -3485,6 +3504,10 @@ notices-error-days = Days overdue are a whole number above zero.
 notices-due-hint = What a new patron of each category starts with. A patron, or the staff on the patron's record, can change it afterwards; a change here does not reach patrons already enrolled.
 notices-texts = Notice texts
 notices-texts-hint = Each notice starts from the built-in text in the server's language. Change it here to use the library's own; placeholders between braces are filled in when the notice goes out, and {"{items}"} becomes one line per item.
+notices-languages = Language of the texts
+notices-language-hint = The texts for the patrons who chose to get the library's messages in { $language }. While a notice has no text here, they get the one the library wrote in its own language or, without it, the built-in text in { $language }.
+notices-text-main = the text in the library's language
+notices-text-remove = Remove this text
 notices-text-overdue1 = First overdue notice
 notices-text-overdue2 = Second overdue notice
 notices-text-overdue3 = Third overdue notice
@@ -4000,6 +4023,16 @@ health-notices-off = this library did not set it up. Waiting now: { $waiting }.
 health-notices-stuck = { $channel }: a notice has been waiting for more than two hours. Ask whoever looks after the server to check this channel.
 health-notices-failing = { $channel }: the last notices failed, and not because of the patrons' addresses. Ask whoever looks after the server to check this channel.
 health-notices-see = See the notices
+health-writes = Recording what is done
+health-writes-about = Every loan, return and edit waits its turn to be recorded. With too many at once, the system refuses the next ones instead of losing them in silence.
+health-writes-refused = { $count ->
+    [0] Nothing was refused in the last { $days } days.
+    [one] One change refused in the last { $days } days.
+   *[other] { $count } changes refused in the last { $days } days.
+}
+health-writes-last = The last time was on { $last }.
+health-writes-peak = The most that waited at once since the server was started: { $peak }, of { $capacity } places.
+health-writes-trouble = What was refused was not recorded, and the screen told whoever did it to try again. If it repeats, ask whoever looks after the server to see what keeps it busy.
 health-disk = Disk
 health-disk-about = The space where the data is.
 health-disk-free = Free: { $size }.
@@ -5082,6 +5115,7 @@ loan-next-confirm-past-date = Next: confirm to lend until that date, such as for
 loan-next-confirm-found = Next: confirm to lend it; the loan marks it found.
 loan-next-confirm-shortened = Next: confirm to lend for the shorter period, or tick “Keep the loan period” before confirming.
 loan-next-confirm-or-leave = Next: confirm to lend it anyway, or leave it for the hold.
+loan-next-leave-for-hold = Next: lend another copy, or cancel the hold if it no longer stands.
 loan-next-confirm-another-copy = Next: confirm to lend it anyway, or lend another title.
 loan-next-return-today = Next: return it by the end of the day.
 loan-next-return-and-lend = Next: return the item and lend it again, if no hold waits for it.
@@ -5541,6 +5575,7 @@ trail-patrons-set-reading-history = Reading history { $state ->
    *[off] not kept
 }
 trail-patrons-set-due-notices = Due-date notices changed
+trail-patrons-set-notice-language = Language of the messages changed
 trail-patrons-set-auto-renew = Automatic renewal { $state ->
     [on] turned on
    *[off] turned off
@@ -5818,6 +5853,7 @@ trail-patrons-create-category = Category added: { $name }
 trail-patrons-update-category = Category saved: { $name }
 trail-patrons-delete-category = Category deleted
 trail-patrons-set-category-guarantee = Guarantor rules changed
+trail-patrons-set-category-long-overdue = Whether overdue Items are declared lost by themselves changed
 trail-patrons-set-category-expiry-notice = Whether everyone is told that the enrolment is about to end changed
 trail-patrons-set-category-ages = Ages of the category changed
 trail-patrons-set-category-self-renewal = Renewal by the patron changed
@@ -5848,6 +5884,9 @@ trail-subscriptions-create = Subscription created
 trail-subscriptions-edit = Subscription changed
 trail-subscriptions-edit-history = Subscription history changed
 trail-subscriptions-renew = Subscription renewed
+trail-subscriptions-renew-batch = Subscription renewed together with others, in a batch
+trail-subscriptions-change-batch = Subscription changed together with others, in a batch
+trail-subscriptions-undo-batch = Batch { $batch } undone
 trail-subscriptions-close = Subscription closed
 trail-subscriptions-reopen = Subscription reopened
 trail-subscriptions-delete = Subscription deleted
@@ -6245,6 +6284,7 @@ notice-serial-alert-body =
 notice-serial-alert-no-date = not given
 due-notices-title = Notices about loans
 due-notices-hint = E-mails about loans and holds: loans due soon or today, the result of automatic renewals, a hold waiting for pickup, and each checkout and return. "One e-mail for all" sends a single e-mail for the day instead of one per loan or hold.
+due-notices-language = Language of the library's messages
 due-notices-advance = E-mail before the due date
 due-notices-days = Days before
 due-notices-digest = One e-mail for all loans due that day
@@ -9067,6 +9107,11 @@ staff-refusal-next-review = Ask whoever manages staff accounts at your library t
 staff-not-found-title = Nothing at this address
 staff-not-found-text = Nothing answers at { $address }. The address may be mistyped, or what it showed no longer exists.
 staff-not-found-search = Type in the search field above to look for what you wanted.
+staff-busy-title = The system did not finish
+staff-busy-fact = The system is busy at this moment and did not finish what was asked.
+staff-busy-check = Go back, see whether it was recorded, and if it was not, try again. What was already recorded before is safe.
+staff-busy-next = If this repeats, tell whoever looks after the server.
+opac-busy-next = If this repeats, tell the library.
 staff-page-home = Back to the home
 staff-account-password = Password
 staff-account-set-password = Set password
@@ -9210,6 +9255,7 @@ self-renewal-refusal-hint = Empty: "This renewal has to be made at the library. 
 self-renewal-error-days = The days go from 0 to 32,767, in whole numbers.
 self-renewal-error-debt = Type the debt as an amount, such as 12.50.
 self-renewal-error-text = There are at most 10 questions, and each text has at most 500 characters.
+patron-category-long-overdue = Never declare these patrons' overdue Items lost by themselves
 guarantor-view-title = What the guarantors see
 guarantor-view-staff-hint = The guarantors who are patrons see these on their own OPAC account.
 guarantor-view-checkouts = Current loans
@@ -11344,17 +11390,110 @@ expiry-tick = Select { $title }
 expiry-public-note = OPAC note
 expiry-staff-note = Staff note
 expiry-renew-selected = Renew selected
-expiry-renewed = { $count ->
-    [one] { $count } subscription renewed.
-   *[other] { $count } subscriptions renewed.
-}
-expiry-skipped = These were not renewed:
 expiry-skipped-line = { $title }: { $reason }
 expiry-skipped-closed = it is closed.
 expiry-skipped-no-end = it has no end date to start again on.
 expiry-skipped-no-length = it has no length to keep. Renew it on its own form.
 expiry-skipped-irregular = its frequency is irregular, so its end date must be typed. Renew it on its own form.
-expiry-skipped-failed = it could not be saved now. Try again.
+subscription-batches-title = Changes to many subscriptions
+subscription-batches-hint = Each change to many subscriptions at once has a number. Open one to see which subscriptions changed, or to undo it as a whole.
+subscription-batches-found = { $count ->
+    [0] No batch yet
+    [one] { $count } batch
+   *[other] { $count } batches
+}
+subscription-batch-change-these = Change or renew these subscriptions…
+subscription-batch-number = Batch
+subscription-batch-change = Change
+subscription-batch-made = Made on
+subscription-batch-state = Result
+subscription-batch-title = Batch { $batch }
+subscription-batch-changed = { $count ->
+    [one] { $count } subscription changed
+   *[other] { $count } subscriptions changed
+}
+subscription-batch-undone = { $changed }; undone on { $about }
+subscription-batch-change-renew = Renewal
+subscription-batch-change-vendor = Vendor: { $vendor }
+subscription-batch-change-place = Where new items go: { $place }
+subscription-batch-vendor-gone = deleted vendor
+subscription-batch-no-vendor = No vendor
+subscription-batch-place-gone = (deleted)
+subscription-batch-term = { $start } to { $end }
+subscription-batch-term-open = From { $start }, without an end date
+subscription-batch-new-title = Change many subscriptions
+subscription-batch-new-hint = Choose what to change, see what would change, and only then confirm. A change of many subscriptions can be undone as a whole.
+subscription-batch-what = What to change
+subscription-batch-what-hint = A batch changes one thing. Mark which, and fill in the field beside it; the other fields do not count.
+subscription-batch-renew = Renew
+subscription-batch-renew-hint = Each one starts again on its end date and keeps its own length.
+subscription-batch-vendor = Vendor
+subscription-batch-new-vendor = New vendor
+subscription-batch-place = Where new items go
+subscription-batch-new-branch = Library
+subscription-batch-new-sublocation = Shelving place
+subscription-batch-new-collection = Collection
+subscription-batch-place-hint = The shelving place and the collection are optional, and must be of the chosen library. Left empty, a subscription already in that library keeps its own.
+subscription-batch-choose = Choose
+subscription-batch-see = See what will change
+subscription-batch-which = { $count ->
+    [one] Which subscription ({ $count })
+   *[other] Which subscriptions ({ $count })
+}
+subscription-batch-preview = What will change
+subscription-batch-changing = { $count ->
+    [0] No subscription will change
+    [one] { $count } subscription will change
+   *[other] { $count } subscriptions will change
+}
+subscription-batch-right = { $count ->
+    [one] { $count } is already like this
+   *[other] { $count } are already like this
+}
+subscription-batch-left = { $count ->
+    [one] { $count } will be left as it is, listed below with the reason
+   *[other] { $count } will be left as they are, listed below with the reason
+}
+subscription-batch-left-title = These will be left as they are:
+subscription-batch-do = { $count ->
+    [one] Change { $count } subscription
+   *[other] Change { $count } subscriptions
+}
+subscription-batch-do-renew = { $count ->
+    [one] Renew { $count } subscription
+   *[other] Renew { $count } subscriptions
+}
+subscription-batch-before = Before
+subscription-batch-after = After
+subscription-batch-now = (now: { $value })
+subscription-batch-given-back = (given back the value before)
+subscription-batch-moved = Nothing was changed: someone edited one of these subscriptions after the preview. This is the preview as it is now; check it and confirm again.
+subscription-batch-moved-again = Nothing was changed: someone edited one of these subscriptions at the same moment. Ask to see what will change again.
+subscription-batch-done = Done. If something is wrong, this batch can be undone below.
+subscription-batch-undone-now = The batch was undone.
+subscription-batch-changed-since = { $count ->
+    [one] { $count } subscription changed again since; undoing leaves it as it is now.
+   *[other] { $count } subscriptions changed again since; undoing leaves them as they are now.
+}
+subscription-batch-kept = { $count ->
+    [one] { $count } subscription had changed since, and was left as it was.
+   *[other] { $count } subscriptions had changed since, and were left as they were.
+}
+subscription-batch-undo = Undo this batch…
+subscription-batch-undo-hint = Each subscription gets back what it had before. The purchase suggestions a renewal added leave too, while nobody has decided on them.
+subscription-batch-undo-do = { $count ->
+    [one] Undo it in { $count } subscription
+   *[other] Undo it in { $count } subscriptions
+}
+subscription-batch-none-left = No subscription of this batch is left to show: they were deleted since.
+subscription-batch-none-found = The search found no subscription to change.
+subscription-batch-none-picked = No subscription is ticked. Tick at least one.
+subscription-batch-no-change = Mark what to change.
+subscription-batch-too-many = There are { $count } subscriptions here, and a batch takes at most { $limit }. Narrow the search by library, vendor or title.
+subscription-batch-size = A batch takes from 1 to 500 subscriptions.
+subscription-batch-nothing = None of these subscriptions would change.
+subscription-batch-unknown = There is no such batch of subscriptions.
+subscription-batch-undone-before = This batch was already undone.
 subscription-new = New subscription
 subscription-edit = Edit subscription
 subscription-pick-intro = Which serial will the library receive? Search the catalog by title, ISSN or any words.
