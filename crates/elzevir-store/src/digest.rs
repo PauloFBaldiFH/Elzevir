@@ -109,7 +109,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
         // random per-database value, so either would make two equal imports differ.
         "SELECT name FROM sqlite_master
          WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB 'repo_*' AND name NOT GLOB 'patron_field*' AND name NOT GLOB 'patron_names*'
-           AND name NOT IN ('report_definitions', 'report_revisions', 'report_favorites', 'report_categories', 'report_shares', 'report_groups', 'report_branch_grants', 'staff_profiles', 'staff_profile_permissions', 'staff_profile_members', 'disabled_staff', 'staff_reach', 'staff_reach_branches', 'staff_navigation', 'staff_pins', 'staff_hub_order', 'saved_lists', 'saved_list_families', 'saved_searches', 'patrons',
+           AND name NOT IN ('report_definitions', 'report_revisions', 'report_favorites', 'report_categories', 'report_shares', 'report_groups', 'report_branch_grants', 'staff_profiles', 'staff_profile_permissions', 'staff_profile_members', 'disabled_staff', 'staff_reach', 'staff_reach_branches', 'staff_navigation', 'staff_pins', 'staff_hub_order', 'saved_lists', 'saved_list_families', 'saved_searches', 'change_templates', 'patrons',
                             'patron_categories', 'patron_origins', 'circulation_rules',
                             'calendar_weekly', 'calendar_annual', 'calendar_dates', 'opening_hours',
                             'loans', 'returned_loans', 'loan_renewals', 'desk_exceptions', 'opac_sign_ins', 'local_uses', 'movement_receipts', 'transfers', 'transfer_limits',
@@ -119,7 +119,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'hold_notice_preferences', 'due_notice_preferences', 'notice_texts', 'notice_short_texts',
                             'telegram_links', 'telegram_offset', 'patron_relationships', 'patron_guarantors',
                             'patron_password_recovery', 'patron_registration_requests', 'patron_former_cards', 'patron_detail_requests', 'patron_erasure_requests', 'patron_policy_answers',
-                            'board_notes', 'contents', 'content_images', 'content_versions', 'appearance', 'page_former_slugs',
+                            'board_notes', 'contents', 'content_images', 'content_versions', 'content_translations', 'appearance', 'page_former_slugs',
                             'item_status_names', 'return_claims', 'hold_cancellation_reasons', 'hold_cancellation_requests',
                             'instance_datestamps', 'koha_keys', 'koha_external_id_type', 'covers', 'cover_lookups', 'cover_links', 'cover_searches',
                             'capture_confirmations', 'capture_institution', 'capture_settings', 'ai_center', 'ai_own_keys',
@@ -137,7 +137,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'budgets', 'funds', 'fund_users', 'suggestion_costs',
                             'control_numbers', 'host_keys', 'instance_hosts',
                             'part_keys', 'instance_parts', 'work_link_keys', 'instance_link_keys', 'import_catalog_cursors', 'import_activities', 'import_source_rows', 'deleted_items',
-                            'deleted_instances', 'deleted_works', 'deleted_hubs', 'deleted_instance_files', 'operation_batches', 'record_batches', 'record_batch_rows', 'call_batches', 'call_batch_rows', 'record_merges', 'records_apart', 'authority_merge_undo', 'authority_merge_works', 'last_renamings', 'last_saves', 'serial_alerts', 'routing_lists', 'routing_list_patrons')
+                            'deleted_instances', 'deleted_works', 'deleted_hubs', 'deleted_instance_files', 'operation_batches', 'record_batches', 'record_batch_rows', 'call_batches', 'call_batch_rows', 'kept_call_numbers', 'record_merges', 'records_apart', 'authority_merge_undo', 'authority_merge_works', 'last_renamings', 'last_saves', 'serial_alerts', 'routing_lists', 'routing_list_patrons')
          ORDER BY name",
     )?;
     statement

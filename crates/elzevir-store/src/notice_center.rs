@@ -35,7 +35,7 @@ fn unreadable(column: usize, what: &str) -> rusqlite::Error {
     rusqlite::Error::FromSqlConversionFailure(column, Type::Text, what.into())
 }
 
-fn transport_at(row: &Row<'_>, column: usize) -> rusqlite::Result<Transport> {
+pub(crate) fn transport_at(row: &Row<'_>, column: usize) -> rusqlite::Result<Transport> {
     let name: String = row.get(column)?;
     Transport::from_name(&name).ok_or_else(|| unreadable(column, "no such transport"))
 }
@@ -169,7 +169,7 @@ fn line(row: &Row<'_>) -> rusqlite::Result<NoticeLine> {
 
 /// Why the sender says `notice` failed, from the last time it was marked: the command is
 /// logged with the patron as one of its entities, so only theirs are read.
-fn said(
+pub(crate) fn said(
     connection: &Connection,
     patron: PatronId,
     notice: NoticeId,
