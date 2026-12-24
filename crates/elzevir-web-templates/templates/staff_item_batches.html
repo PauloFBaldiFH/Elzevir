@@ -103,6 +103,14 @@
   <h3 class="item-batch-missing-title">{{ t.get("item-batches-not-found") }}</h3>
   <ul class="item-batch-missing">{% for entry in view.missing %}<li><code>{{ entry }}</code></li>{% endfor %}</ul>
   {% endif %}
+  {% if change.is_some() && !view.rows.is_empty() %}
+  <form method="post" action="/equipe/acervo/exemplares/lote/conferencia" class="item-batch-labels">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="kind" value="{% if numbers %}numbers{% else %}barcodes{% endif %}">
+    <input type="hidden" name="list" value="{{ list }}">
+    <button type="submit" class="quiet">{{ t.get("call-audit-title") }}</button>
+  </form>
+  {% endif %}
   {% if !view.label_items.is_empty() %}
   <form method="get" action="/equipe/etiquetas/lotes/adicionar" class="item-batch-labels">
     {% for item in view.label_items %}<input type="hidden" name="item" value="{{ item }}">{% endfor %}

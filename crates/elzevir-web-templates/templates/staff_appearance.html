@@ -87,6 +87,32 @@
     <button type="submit" class="danger">{{ t.get("appearance-background-remove") }}</button>
   </form>{% endif %}
 </section>
+<section class="appearance-languages" aria-labelledby="appearance-languages-title">
+  <h2 id="appearance-languages-title">{{ t.get("appearance-languages") }}</h2>
+  <p class="muted">{{ t.get("appearance-languages-intro") }}</p>
+  <form method="post" action="/equipe/admin/aparencia/idiomas" id="appearance-languages-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="row_version" value="{{ row_version }}">
+    <label for="appearance-languages-first">{{ t.get("appearance-languages-first") }}</label>
+    <select id="appearance-languages-first" name="first" aria-describedby="appearance-languages-first-hint">
+      {% for choice in languages.first %}<option value="{{ choice.value }}" lang="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+    </select>
+    <p class="form-hint" id="appearance-languages-first-hint">{{ t.get("appearance-languages-first-hint") }}</p>
+    <fieldset class="language-choices" aria-describedby="appearance-languages-offered-hint">
+      <legend>{{ t.get("appearance-languages-offered") }}</legend>
+      {% for choice in languages.offered %}<label class="check-line"><input type="checkbox" name="offered" value="{{ choice.value }}"{% if choice.selected %} checked{% endif %}> <span lang="{{ choice.value }}">{{ choice.label }}</span></label>{% endfor %}
+    </fieldset>
+    <p class="form-hint" id="appearance-languages-offered-hint">{{ t.get("appearance-languages-offered-hint") }}</p>
+    <label for="appearance-languages-place">{{ t.get("appearance-languages-place") }}</label>
+    <select id="appearance-languages-place" name="place" aria-describedby="appearance-languages-place-hint">
+      {% for choice in languages.places %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+    </select>
+    <p class="form-hint" id="appearance-languages-place-hint">{{ t.get("appearance-languages-place-hint") }}</p>
+    <div class="form-actions">
+      <button type="submit">{{ t.get("appearance-languages-save") }}</button>
+    </div>
+  </form>
+</section>
 <section class="appearance-carousel" aria-labelledby="appearance-carousel-title">
   <h2 id="appearance-carousel-title">{{ t.get("appearance-carousel") }}</h2>
   <p class="muted">{{ t.get("appearance-carousel-intro") }}</p>

@@ -3371,6 +3371,7 @@ notices-text-password-change = Warning that the password changed
 notices-text-account-payment = Receipt of a payment
 notices-text-account-writeoff = Receipt of a write-off
 notices-text-membership-expiry = Notice that an enrolment is about to end
+notices-text-membership-renewed = Confirmation to who renewed their own enrolment
 notices-text-checkout = Checkout notice
 notices-text-renewed = Renewal notice
 notices-text-checkin = Return notice
@@ -5507,6 +5508,7 @@ trail-appearance-remove-background-image = OPAC background image deleted
 trail-appearance-icon = Browser icon replaced
 trail-appearance-remove-icon = Browser icon deleted
 trail-appearance-carousel = Carousel changed
+trail-appearance-languages = OPAC languages changed
 trail-subscriptions-create = Subscription created
 trail-subscriptions-edit = Subscription changed
 trail-subscriptions-edit-history = Subscription history changed
@@ -5731,6 +5733,15 @@ notice-expiry-body =
     Come to the library to renew it and keep borrowing.
 
     { $library }
+notice-enrolment-renewed-subject = Your enrolment at { $library } was renewed
+notice-enrolment-renewed-body =
+    Dear { $name },
+
+    You renewed your enrolment at { $library }. It is now valid until { $date }.
+
+    If you did not ask for this, please contact the library.
+
+    { $library }
 notice-advance-subject = Items due soon at { $library }
 notice-advance-body =
     Dear { $name },
@@ -5812,6 +5823,7 @@ notice-mobile-overdue = { $library }: overdue items: { $items }.
 notice-mobile-hold = { $library }: your hold { $items } is waiting for you until { $date }.
 notice-mobile-hold-reminder = { $library }: your hold { $items } still waits for you, until { $date }.
 notice-mobile-expiry = { $library }: your enrolment ends on { $date }. Renew it to keep borrowing.
+notice-mobile-enrolment-renewed = { $library }: your enrolment was renewed. It is valid until { $date }.
 notice-mobile-advance = { $library }: due soon: { $items }.
 notice-mobile-due = { $library }: due today: { $items }.
 notice-mobile-renewal = { $library }: automatic renewal: { $items }.
@@ -8342,6 +8354,8 @@ contents-reach-home = It is listed under the board of the home page.
 contents-reach-footer = It is linked at the foot of every OPAC page.
 contents-reach-standalone = No list shows it: share its address to bring patrons to it.
 contents-error-footer = Only an OPAC page for every branch can go in the footer links.
+# The choice of the OPAC's language, in the bar and at the foot (docs/specs/opac/language.md, item 13).
+language-choice = Language
 footer-links-label = Library pages
 contents-tabs = Kinds of content
 contents-filter = Filter by title
@@ -10746,6 +10760,22 @@ appearance-background-own = Your own background
 appearance-background-send = Send background
 appearance-background-hint = A PNG, JPEG, GIF or WebP picture up to 12 MiB, with at least 600 pixels on its shorter side. A photo from a phone works: it is made smaller by itself, and the place where it was taken is not published.
 appearance-background-remove = Delete background image
+appearance-languages = OPAC languages
+appearance-languages-intro = Whoever visits the OPAC reads it in their own language, among those you offer here. The staff pages stay in the language of this installation.
+appearance-languages-first = Main language
+appearance-languages-first-hint = Shown to whoever asks for none of the languages offered, and to search engines.
+appearance-languages-offered = Languages offered
+appearance-languages-offered-hint = The main language is always offered. With two or more, each visitor starts in the language their browser prefers. What the library wrote itself, such as news, is shown as it was written.
+appearance-languages-place = Where visitors change the language
+appearance-languages-place-hint = Shown only when there are two or more languages. The browser remembers the choice for a year.
+appearance-languages-place-both = In the bar and at the foot of the page
+appearance-languages-place-top = In the bar
+appearance-languages-place-footer = At the foot of the page
+appearance-languages-place-hidden = Nowhere: only the browser decides
+appearance-languages-save = Save languages
+appearance-languages-saved = OPAC languages saved.
+appearance-languages-error = Choose languages from the list.
+appearance-languages-error-place = Choose one of the places of the list.
 appearance-background-image-saved = Background image saved and in use.
 appearance-background-image-removed = Background image deleted. The drawing chosen before is in use.
 appearance-error-background = Choose a background from the list.
@@ -13201,6 +13231,32 @@ item-batches-error-empty = The list names no barcode or Item number.
 item-batches-error-too-many = The list has { $count } distinct entries; one list takes at most { $max }.
 item-batches-error-too-big = The list is larger than 1 MiB.
 item-batches-error-encoding = The file is not UTF-8 text.
+call-audit-title = Check call numbers
+call-audit-intro = Compares the call number each item has with the one its profile would give. Nothing changes. A different number may be a choice of the library, so check the book before you change it.
+call-audit-back = Back to item batches
+call-audit-with = Compare with
+call-audit-compare = Compare
+call-audit-results = Results
+call-audit-all = All items
+call-audit-missing = No call number
+call-audit-unreadable = No classification to read
+call-audit-other-class = Another classification
+call-audit-other-ending = Same classification, another ending
+call-audit-longer = The number of the profile with more after it
+call-audit-written = Same number, written differently
+call-audit-same = Same number
+call-audit-unchecked = Not compared
+call-audit-shared = Shared with another book
+call-audit-shared-with = Other books with this number: { $count }. For example, “{ $title }”.
+call-audit-no-profile = No profile covers this item.
+call-audit-saved = On the book
+call-audit-proposed = By the profile
+call-audit-result = Result
+call-audit-reason = Reason
+call-audit-empty = No item has this result.
+call-audit-download = Download these items (CSV)
+call-audit-file = call-numbers.csv
+call-audit-pin = Mark of the profiles and author tables used: { $mark }. It changes when one of them changes.
 item-batches-change = Change these Items
 item-batches-change-hint = Each field starts at "No change". Choose a value, or Clear to empty it. Each Item is checked on its own: one that fails is reported and the others change.
 item-batches-keep = No change
