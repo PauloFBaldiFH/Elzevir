@@ -6,9 +6,9 @@ use elzevir_domain::notice::Transport;
 use elzevir_domain::notice_text::NoticeTextKind;
 use elzevir_domain::patron::PatronId;
 use jiff::civil::Date;
-use jiff::tz::TimeZone;
 
 use crate::notices::{NoticeFailure, NoticeId};
+use crate::tasks::Task;
 
 /// Lines of one page of the center.
 pub const NOTICES_PER_PAGE: usize = 50;
@@ -29,6 +29,17 @@ pub enum NoticeState {
 impl NoticeState {
     /// Every state, in the order the page shows them.
     pub const ALL: [Self; 4] = [Self::ToSend, Self::ToPrint, Self::Sent, Self::Failed];
+
+    /// What a report in SQL has for it, whatever the language.
+    #[must_use]
+    pub const fn term(self) -> &'static str {
+        match self {
+            Self::ToSend => "to-send",
+            Self::ToPrint => "to-print",
+            Self::Sent => "sent",
+            Self::Failed => "failed",
+        }
+    }
 
     /// The number a report has for it.
     #[must_use]
@@ -172,6 +183,20 @@ impl RunName {
         Self::Fines,
         Self::ExpiredHolds,
     ];
+
+    /// The task it is in the registry (docs/specs/operations/tasks.md, item 1).
+    #[must_use]
+    pub const fn task(self) -> Task {
+        match self {
+            Self::OverdueNotices => Task::OverdueNotices,
+            Self::DueNotices => Task::DueNotices,
+            Self::AutoRenewals => Task::AutoRenewals,
+            Self::ExpiryNotices => Task::ExpiryNotices,
+            Self::HoldReminders => Task::HoldReminders,
+            Self::Fines => Task::Fines,
+            Self::ExpiredHolds => Task::ExpiredHolds,
+        }
+    }
 }
 
 /// When a run last went through.
@@ -235,14 +260,6 @@ impl ResendRefusal {
     }
 }
 
-/// The day in the library's time zone of a time the audit log stored in UTC.
-#[must_use]
-pub fn day_of(at: &str, zone: &TimeZone) -> Option<Date> {
-    at.parse::<jiff::Timestamp>()
-        .ok()
-        .map(|at| at.to_zoned(zone.clone()).date())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -272,15 +289,5 @@ mod tests {
         };
         assert_eq!(page.total(None), 15);
         assert_eq!(page.total(Some(NoticeState::Sent)), 4);
-    }
-
-    #[test]
-    fn a_logged_time_belongs_to_the_librarys_day() {
-        let zone = TimeZone::get("America/Sao_Paulo").unwrap();
-        assert_eq!(
-            day_of("2026-12-22T01:30:00Z", &zone),
-            Some(jiff::civil::date(2026, 12, 21))
-        );
-        assert_eq!(day_of("yesterday", &zone), None);
     }
 }

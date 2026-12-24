@@ -95,10 +95,7 @@ pub(crate) enum Event {
     /// The late run of serial issues (docs/specs/serials/late-issues.md, item 7).
     LateIssues(LateEvent),
     /// Images of news and pages no text mentions, removed by the hourly run.
-    ImagesForgotten {
-        removed: u64,
-    },
-    ImagesForgetFailed,
+    ImagesForgotten(Option<u64>),
     /// The daily removal of staged import batches past their retention: batches removed,
     /// source sets being read and removals that failed, or `None` when it could not run
     /// (docs/specs/catalog/import-recipe.md, Keeping preserved cells and lineage, point 10).
@@ -114,6 +111,9 @@ pub(crate) enum Event {
     /// The accounts the daily run closed after a refusal of the privacy policy or a request to
     /// erase, or `None` when it failed (docs/specs/opac/privacy-policy-consent.md, item 15).
     AccountsClosed(Option<u64>),
+    /// The history of the tasks could not be written for a run of this task, or for the runs
+    /// a stopped server left (docs/specs/operations/tasks.md).
+    TaskNotRecorded(Option<elzevir_app::tasks::Task>),
     /// Patrons moved to the next category by their age; `None` when the run failed.
     PatronsMovedByAge(Option<AgeMovesDone>),
     /// Notices sent and failed in one run, `by` e-mail or to the phone.
@@ -272,6 +272,12 @@ fn bin_purged(instance: &str, counts: Option<[u64; 2]>) {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "catalog.bin_purge_failed", "deleting for good what is past the period of the bin failed; retried next hour");
         }
     }
+}
+
+/// A run the history could not take.
+fn task_not_recorded(instance: &str, task: Option<elzevir_app::tasks::Task>) {
+    let task = task.map_or("all", elzevir_app::tasks::Task::as_str);
+    tracing::warn!(target: TARGET, institution = "local", instance, event = "tasks.not_recorded", task, "the history of the tasks could not be written; retried at the next run");
 }
 
 /// The reports the server ran on their schedule.
@@ -537,12 +543,12 @@ pub(crate) fn emit(instance: &str, event: Event) {
         ),
         Event::RetentionFailed => retention_failed(instance),
         Event::LateIssues(late) => late_issues(instance, late),
-        Event::ImagesForgotten { removed } => images_forgotten(instance, Some(removed)),
-        Event::ImagesForgetFailed => images_forgotten(instance, None),
+        Event::ImagesForgotten(removed) => images_forgotten(instance, removed),
         Event::ImportBatchesExpired(counts) => import_batches_expired(instance, counts),
         Event::BinPurged(counts) => bin_purged(instance, counts),
         Event::ReportsScheduled(counts) => reports_scheduled(instance, counts),
         Event::AccountsClosed(closed) => accounts_closed(instance, closed),
+        Event::TaskNotRecorded(task) => task_not_recorded(instance, task),
         Event::PatronsMovedByAge(done) => patrons_moved(instance, done),
         Event::NoticesSent { by, sent, failed } => {
             tracing::info!(target: TARGET, institution = "local", instance, event = "notices.sent", by, sent, failed, "notices sent");

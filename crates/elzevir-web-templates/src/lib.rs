@@ -26,6 +26,9 @@ pub use staff_repository::{
     DepositCardFile, DepositCardVersion, DepositCardView, DeskFileFormat, DeskVersionRow,
     StaffDeposit, StaffDepositCard, StaffDepositFile,
 };
+pub use staff_return_claims::{
+    ClaimActions, ClaimTyped, ClaimableRow, ReturnClaimRow, StaffReturnClaims,
+};
 mod ai_settings;
 mod assistant;
 pub use assistant::{
@@ -109,6 +112,7 @@ pub use staff_capture::StaffCapture;
 mod patron_sections;
 mod relation_map;
 mod staff_account;
+mod staff_call_audit;
 mod staff_card_batches;
 mod staff_card_designs;
 mod staff_card_print;
@@ -146,6 +150,7 @@ mod staff_print_images;
 mod staff_print_settings;
 mod staff_profiles;
 mod staff_quality_rules;
+mod staff_record_batch;
 mod staff_record_defaults;
 mod staff_record_duplicates;
 mod staff_record_fields;
@@ -153,6 +158,7 @@ mod staff_record_form;
 mod staff_record_merge;
 mod staff_registries;
 mod staff_reports;
+mod staff_return_claims;
 mod staff_routing_list;
 mod staff_serials;
 mod staff_shelf_inventory;
@@ -295,6 +301,7 @@ pub use staff_budget_funds::{
 pub use staff_budget_move::{MoveTarget, MovedFundRow, StaffBudgetMove};
 pub use staff_budgets::{BudgetForm, BudgetRow, StaffBudgets};
 pub use staff_calendar::{DayCell, EntryLine, HoursLine, StaffCalendar};
+pub use staff_call_audit::{CallAuditCount, CallAuditRow, StaffCallAudit};
 pub use staff_card_batches::{
     CardBatchEntryRow, StaffCardBatch, StaffCardBatchChoose, StaffCardBatchNew, StaffCardBatches,
 };
@@ -412,14 +419,14 @@ pub use staff_patrons::{
     CodeList, DeleteSection, DependentView, DeskFound, DeskFoundItem, DeskOption, DuplicateRow,
     DuplicatesView, EnrolmentEnding, EntryTyped, ExtraInput, FieldRule, FirstCategoryView,
     GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, LentNowRow, ListedCode,
-    LoanCountLine, LoanLine, Notice, PasswordSection, PatronFieldForm, PatronFormRules,
-    PatronFormValues, PatronHeader, PatronLine, PatronWarnings, ReductionTyped, RestrictionLift,
-    RestrictionRow, RestrictionTyped, SheetChoices, SheetLineView, SheetResult, SituationAction,
-    SituationRow, SlipLine, SlipSection, StaffChargeReduction, StaffCheckin, StaffCheckoutSlip,
-    StaffHoldHistory, StaffLoanCounts, StaffManualEntry, StaffPatron, StaffPatronCategories,
-    StaffPatronFields, StaffPatronForm, StaffPatronGuarantors, StaffPatronPaymentMethods,
-    StaffPatronRestrictions, StaffPatronSheet, StaffPatrons, StaffRenewal, StaffRestrictionTypes,
-    StatusChip,
+    LoanCountLine, LoanLine, Notice, PasswordSection, PatronClaims, PatronFieldForm,
+    PatronFormRules, PatronFormValues, PatronHeader, PatronLine, PatronWarnings, ReductionTyped,
+    RestrictionLift, RestrictionRow, RestrictionTyped, SheetChoices, SheetLineView, SheetResult,
+    SituationAction, SituationRow, SlipLine, SlipSection, StaffChargeReduction, StaffCheckin,
+    StaffCheckoutSlip, StaffHoldHistory, StaffLoanCounts, StaffManualEntry, StaffPatron,
+    StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors,
+    StaffPatronPaymentMethods, StaffPatronRestrictions, StaffPatronSheet, StaffPatrons,
+    StaffRenewal, StaffRestrictionTypes, StatusChip,
 };
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};
 pub use staff_print_settings::{
@@ -432,6 +439,10 @@ pub use staff_profiles::{
 pub use staff_quality_rules::{
     IncompleteMenu, IncompleteOption, MissingMark, QualityEntity, QualityGroup, QualityOption,
     QualityRulesPage, QualitySuggestion,
+};
+pub use staff_record_batch::{
+    RecordBatchChoice, RecordBatchLeft, RecordBatchPage, RecordBatchPreview, RecordBatchResult,
+    RecordBatchRow, RecordBatchValues,
 };
 pub use staff_record_defaults::{DefaultsLine, DefaultsPart, DefaultsSet, RecordDefaultsPage};
 pub use staff_record_duplicates::{
@@ -1674,6 +1685,7 @@ mod tests {
             include_str!("../templates/staff_items_found.html"),
             include_str!("../templates/facet_menus.html"),
             include_str!("../templates/shelf_line.html"),
+            include_str!("../templates/staff_call_audit.html"),
             include_str!("../templates/staff_item_batches.html"),
             include_str!("../templates/staff_reports.html"),
             include_str!("../templates/report_templates.html"),

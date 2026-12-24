@@ -11,7 +11,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
-use elzevir_web_templates::ReadingLine;
+use elzevir_web_templates::{Notice, ReadingLine};
 
 use crate::AppState;
 use crate::circulation::Outcome;
@@ -35,6 +35,8 @@ pub(crate) enum Kept {
     Checkin(Box<(ReadingLine, Option<BranchId>, ReturnChoice)>),
     /// For the renewal desk.
     Renewal(Answer),
+    /// For the page of what a patron says they already returned.
+    Claims(Vec<Notice>),
 }
 
 /// The address of a patron's record.

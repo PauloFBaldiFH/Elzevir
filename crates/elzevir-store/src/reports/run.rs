@@ -186,34 +186,55 @@ pub(super) fn lend(db: &Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
+/// Why an account runs nothing.
+pub(super) enum Closed {
+    NotAllowed,
+    Unavailable(String),
+    Database(rusqlite::Error),
+}
+
+/// The account, enabled and with what `may` asks of its permissions.
+pub(super) fn account(
+    db: &Connection,
+    operator: StaffId,
+    may: impl Fn(&BTreeSet<Permission>) -> bool,
+) -> Result<Granted, Closed> {
+    let standing =
+        standing(db, operator.0).map_err(|error| Closed::Unavailable(error.to_string()))?;
+    let Standing::Active(permissions) = standing else {
+        return Err(Closed::NotAllowed);
+    };
+    if !may(&permissions) {
+        return Err(Closed::NotAllowed);
+    }
+    let (branches, names) = super::circulation::assigned_to(db, operator)
+        .map_err(Closed::Database)?
+        .into_iter()
+        .unzip();
+    let funds = usable_funds(db, operator, &permissions).map_err(Closed::Database)?;
+    Ok(Granted {
+        permissions,
+        branches,
+        names,
+        funds,
+    })
+}
+
 /// What this account may read now, if it runs reports.
 pub(super) fn granted(
     db: &Connection,
     operator: StaffId,
     export: bool,
 ) -> Result<Granted, RunError> {
-    let unavailable = |error: rusqlite::Error| RunError::Unavailable(error.to_string());
-    let standing =
-        standing(db, operator.0).map_err(|error| RunError::Unavailable(error.to_string()))?;
-    let Standing::Active(permissions) = standing else {
-        return Err(RunError::NotAllowed);
-    };
-    let may = permissions.contains(&Permission::StaffInterface)
-        && may_run(&permissions)
-        && (!export || permissions.contains(&Permission::ReportExport));
-    if !may {
-        return Err(RunError::NotAllowed);
-    }
-    let (branches, names) = super::circulation::assigned_to(db, operator)
-        .map_err(unavailable)?
-        .into_iter()
-        .unzip();
-    let funds = usable_funds(db, operator, &permissions).map_err(unavailable)?;
-    Ok(Granted {
-        permissions,
-        branches,
-        names,
-        funds,
+    account(db, operator, |held| {
+        held.contains(&Permission::StaffInterface)
+            && may_run(held)
+            && (!export || held.contains(&Permission::ReportExport))
+    })
+    .map_err(|error| match error {
+        Closed::NotAllowed => RunError::NotAllowed,
+        Closed::Unavailable(error) => RunError::Unavailable(error),
+        Closed::Database(error) => RunError::Unavailable(error.to_string()),
     })
 }
 
@@ -353,7 +374,7 @@ fn cell(value: Value) -> rusqlite::Result<Option<Cell>> {
     }))
 }
 
-struct Parameter<'a>(&'a Bound);
+pub(super) struct Parameter<'a>(&'a Bound);
 
 impl ToSql for Parameter<'_> {
     fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
@@ -364,6 +385,6 @@ impl ToSql for Parameter<'_> {
     }
 }
 
-fn bound(statement: &Statement) -> impl Iterator<Item = Parameter<'_>> {
+pub(super) fn bound(statement: &Statement) -> impl Iterator<Item = Parameter<'_>> {
     statement.values.iter().map(Parameter)
 }

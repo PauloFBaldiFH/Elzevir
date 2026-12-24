@@ -93,6 +93,8 @@ pub enum AuditEntity {
     SourceServer,
     /// A donor of the library (docs/specs/acquisitions/gifts.md, item 14).
     Donor,
+    /// An entry without a purchase (docs/specs/acquisitions/gifts.md, item 26).
+    GiftEntry,
     /// A saved report, of a person or of the institution.
     Report,
     /// An address outside the accounts that gets results of reports.
@@ -118,7 +120,7 @@ pub const RECORD_DEFAULTS: i64 = 7;
 
 impl AuditEntity {
     /// Every kind, in number order.
-    pub const ALL: [Self; 27] = [
+    pub const ALL: [Self; 28] = [
         Self::Hub,
         Self::Work,
         Self::Instance,
@@ -144,6 +146,7 @@ impl AuditEntity {
         Self::Settings,
         Self::SourceServer,
         Self::Donor,
+        Self::GiftEntry,
         Self::Report,
         Self::ReportDestination,
     ];
@@ -178,8 +181,9 @@ impl AuditEntity {
             Self::Settings => 23,
             Self::SourceServer => 24,
             Self::Donor => 25,
-            Self::Report => 26,
-            Self::ReportDestination => 27,
+            Self::GiftEntry => 26,
+            Self::Report => 27,
+            Self::ReportDestination => 28,
         }
     }
 
@@ -345,6 +349,7 @@ fn one(entity: AuditEntity, id: i64) -> Touched {
 #[must_use]
 #[expect(clippy::too_many_lines, reason = "one arm for each group of commands")]
 pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
+    use crate::reports::delivery::Outcome as O;
     use AuditEntity as E;
     match command {
         WriteCommand::SelectCapture(_) | WriteCommand::AiCenter(_) | WriteCommand::OwnAi(_) => {
@@ -362,8 +367,8 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         | WriteCommand::NoteReportSchedule(_) => Touched::Nothing(Untouched::Internal),
         WriteCommand::NoteReportDelivery(note) => match note.outcome {
             // A message about to leave; what became of it is another line.
-            crate::reports::delivery::Outcome::Waiting => Touched::Nothing(Untouched::Internal),
-            _ => one(E::Report, note.report_id),
+            O::Waiting => Touched::Nothing(Untouched::Internal),
+            O::Shown | O::Told | O::Sent | O::Not(_) => one(E::Report, note.report_id),
         },
         WriteCommand::ChangeReportDestination(staff, change) => {
             use crate::reports::delivery::DestinationChange as C;
@@ -479,12 +484,15 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::Vendors(command) => families::vendor(command, output),
         WriteCommand::SourceServers(command) => families::source_server(command, output),
         WriteCommand::Donors(command) => families::donor(command, output),
+        WriteCommand::Gifts(command) => families::gift(command, output),
         WriteCommand::Baskets(command) => families::basket(command, output),
         WriteCommand::BasketGroups(command) => families::group(command),
         WriteCommand::OrderLines(command) => families::line(command, output),
         WriteCommand::Invoices(command) => families::invoice(command, output),
         WriteCommand::LateOrders(command) => families::late_order(command),
         WriteCommand::Budgets(command) => families::budget(command, output),
+        // The run is in the history of its task (tasks.md, item 5).
+        WriteCommand::Tasks(_) => Touched::Nothing(Untouched::Run),
     }
 }
 

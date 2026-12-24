@@ -43,6 +43,18 @@ impl TransferWhy {
         Self::HoldCancelled,
     ];
 
+    /// What a report in SQL has for it, whatever the language.
+    #[must_use]
+    pub const fn term(self) -> &'static str {
+        match self {
+            Self::Manual => "manual",
+            Self::ToHome => "to-home",
+            Self::ToHolding => "to-holding",
+            Self::ForHold => "for-hold",
+            Self::HoldCancelled => "hold-cancelled",
+        }
+    }
+
     /// The name stored with the transfer, which is Koha's.
     #[must_use]
     pub const fn stored(self) -> &'static str {

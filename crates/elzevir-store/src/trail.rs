@@ -168,6 +168,7 @@ impl TrailReader for ElzevirStore {
             AuditEntity::SourceServer => "SELECT name FROM source_servers WHERE id = ?1",
             // The heading says the number: the name may be a patron's (gifts.md, item 9).
             AuditEntity::Donor => "SELECT CAST(id AS TEXT) FROM donors WHERE id = ?1",
+            AuditEntity::GiftEntry => "SELECT CAST(id AS TEXT) FROM gift_entries WHERE id = ?1",
             AuditEntity::Report => "SELECT name FROM report_definitions WHERE id = ?1",
             AuditEntity::ReportDestination => "SELECT name FROM report_destinations WHERE id = ?1",
             AuditEntity::Subscription => {
