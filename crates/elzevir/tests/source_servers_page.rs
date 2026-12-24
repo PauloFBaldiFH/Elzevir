@@ -11,10 +11,18 @@ mod running_server;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener};
 use std::path::Path;
+use std::time::Duration;
 
 use elzevir_app::commands::{StaffCommand, WriteCommand};
+use elzevir_app::source_health::{
+    DaySums, Health, Heard, Misconfigured, PauseReason, Sign, Standing,
+};
+use elzevir_app::source_search::NoAnswer;
+use elzevir_app::source_servers::{ServerCommand, ServerId, SourceServers};
 use elzevir_app::staff::{Permission, hash_password};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use jiff::tz::TimeZone;
+use jiff::{SignedDuration, Timestamp};
 use running_server::{Server, between, header, request, sign_in, start};
 
 const LIST: &str = "/equipe/admin/servidores";
@@ -522,20 +530,29 @@ fn only_who_keeps_the_list_opens_it_and_a_forged_form_changes_nothing() {
     assert!(forged.get(LIST).contains("No server yet."));
 }
 
-/// A Z39.50 server on this computer that takes one conversation and answers each message
-/// with the next of `answers`, then closes.
-fn neighbour(answers: &'static [&'static [u8]]) -> u16 {
+/// What a server answers to each message of one conversation.
+type Conversation = &'static [&'static [u8]];
+
+/// A Z39.50 server on this computer that takes one conversation, then closes.
+fn neighbour(answers: Conversation) -> u16 {
+    taking(vec![answers])
+}
+
+/// A Z39.50 server on this computer that takes one conversation after the other.
+fn taking(conversations: Vec<Conversation>) -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     std::thread::spawn(move || {
-        let (mut stream, _) = listener.accept().unwrap();
-        let mut message = vec![0_u8; 4096];
-        for answer in answers {
-            // Each request of the client is one short write.
-            if stream.read(&mut message).unwrap_or(0) == 0 {
-                return;
+        for answers in conversations {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut message = vec![0_u8; 4096];
+            for answer in answers {
+                // Each request of the client is one short write.
+                if stream.read(&mut message).unwrap_or(0) == 0 {
+                    break;
+                }
+                stream.write_all(answer).unwrap();
             }
-            stream.write_all(answer).unwrap();
         }
     });
     port
@@ -589,6 +606,118 @@ fn a_test_reads_one_record_and_saves_nothing() {
         history.matches("class=\"history-when\"").count(),
         1,
         "{history}"
+    );
+}
+
+/// What the searches found out of the servers of the list, written while the program is
+/// not running: `Quiet` (1) is paused, `Gone` (2) has a wrong name, `Well` (3) answers.
+fn searched(data: &Path) {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let now = Timestamp::now();
+    let later = now + SignedDuration::from_mins(4 * 60 + 30);
+    let yesterday = (now - SignedDuration::from_hours(24))
+        .to_zoned(TimeZone::UTC)
+        .date();
+    let paused = Standing::Paused {
+        why: PauseReason::Failures,
+        until: later,
+    };
+    let wrong = Standing::Misconfigured(Misconfigured::NoAddress);
+    let answered = DaySums::of(Sign::Answered, Duration::from_millis(800));
+    let silent = DaySums::of(Sign::Silent(NoAnswer::Broken), Duration::from_secs(2));
+    let heard = [
+        (
+            1,
+            Health::kept(paused, 3, 1, Some(later)),
+            answered.and(silent),
+        ),
+        (2, Health::kept(wrong, 4, 1, None), silent),
+        (3, Health::default(), answered),
+    ];
+    let heard = heard.map(|(id, health, sums)| Heard {
+        server: ServerId(id),
+        health,
+        day: yesterday,
+        sums,
+    });
+    store
+        .change_server(None, ServerCommand::Heard(heard.to_vec()))
+        .unwrap();
+    store.shutdown().unwrap();
+}
+
+#[test]
+fn a_server_left_alone_says_why_and_is_asked_again_once_it_answers() {
+    let data = tempfile::tempdir().unwrap();
+    let quiet = taking(vec![&[GREETING, REFUSED], &[GREETING, FOUND, RECORDS]]);
+    {
+        let (_server, address) = library(data.path());
+        let ana = Person::of(address, "ana");
+        let here = format!("em_uso=1&host=127.0.0.1&porta={quiet}");
+        ana.add("Quiet", &here);
+        ana.add("Gone", "em_uso=1");
+        ana.add("Well", "em_uso=1");
+        let page = ana.get(&format!("{LIST}/1"));
+        assert!(page.contains("Nothing stands in the way"), "{page}");
+        assert!(page.contains("No search asked it in the last 90 days."));
+        assert!(!page.contains("Try now"), "{page}");
+        assert!(!ana.get(LIST).contains("not asked now: see why"));
+    }
+    searched(data.path());
+    let (_server, address) = start(data.path());
+    let ana = Person::of(address, "ana");
+
+    // The list says who and why, and shows only them.
+    let list = ana.get(LIST);
+    assert!(
+        list.contains("2 servers are not asked now: see why"),
+        "{list}"
+    );
+    assert!(list.contains("paused: several times without an answer"));
+    assert!(list.contains("to correct: the address"));
+    assert!(list.contains("aria-label=\"Try now: Quiet\">Try now</button>"));
+    assert!(list.contains("aria-label=\"Test: Well\">Test</button>"));
+    let alone = ana.get(&format!("{LIST}?situacao=parados"));
+    assert_eq!(names(&alone), ["Quiet", "Gone"]);
+    assert!(alone.contains("Status: Not asked now"), "{alone}");
+
+    // The page says it in full, with the days.
+    let page = ana.get(&format!("{LIST}/1"));
+    let again = "A search asks it again in 4 h.";
+    assert!(page.contains(again), "{page}");
+    assert!(page.contains("Next step: use “Try now”"), "{page}");
+    assert!(page.contains("the servers of the same provider are asked one at a time"));
+    assert!(page.contains("it answered 1 of the 2 times a search asked it"));
+    let line = "<td>1</td><td>800 ms</td><td>0</td><td>0</td><td>1</td><td>0</td><td>0</td>";
+    assert_eq!(page.matches(line).count(), 2, "a day and the total: {page}");
+    let gone = ana.get(&format!("{LIST}/2"));
+    assert!(gone.contains("correct the server above and save"), "{gone}");
+
+    // Refused, it stays as it was; so does it when other fields are what works.
+    let page = ana.post(&format!("{LIST}/1"), "testar=guardado");
+    assert!(page.contains("The test stopped at “Search”"), "{page}");
+    assert!(page.contains(again), "{page}");
+    let port = neighbour(&[GREETING, FOUND, RECORDS]);
+    let typed = format!("host=127.0.0.1&porta={port}&testar=digitado");
+    let page = ana.post(&format!("{LIST}/1"), &fields("Quiet", &typed));
+    assert!(page.contains("It works."), "{page}");
+    assert!(page.contains(again), "{page}");
+
+    // Once it answers, the next search asks it.
+    let page = ana.post(&format!("{LIST}/1"), "testar=guardado");
+    assert!(page.contains("It works."), "{page}");
+    assert!(page.contains("The next search asks this server again."));
+    assert!(page.contains("Nothing stands in the way"), "{page}");
+    assert!(!page.contains("Try now"), "{page}");
+    let list = ana.get(LIST);
+    assert!(
+        list.contains("1 server is not asked now: see why"),
+        "{list}"
     );
 }
 
