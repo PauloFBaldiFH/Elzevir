@@ -32,6 +32,11 @@ bar-hint-subscriptions = Title, ISSN or call number…
 bar-hint-orders = Title of the ordered work…
 bar-hint-contents = Words of a news item or a page…
 bar-advanced = Advanced search
+bar-suggestions = Suggestions
+bar-suggestions-count = { $count ->
+    [one] 1 suggestion. The down arrow chooses it.
+   *[other] { $count } suggestions. The down arrow chooses one.
+}
 bar-strip = What the readings did
 bar-strip-count = In this sequence: { $done } done, { $refused } refused.
 bar-strip-failed = { $code }: the server did not answer; read it again.

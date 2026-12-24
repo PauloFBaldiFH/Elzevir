@@ -252,6 +252,9 @@ jobs:
       - name: Check that subjects from a photograph go in only when a person marks them, in Chromium and Firefox
         working-directory: e2e
         run: npm run photo-subjects -- ../target/debug/elzevir chromium firefox
+      - name: Check that the bar suggests while typing and never loses a barcode reading, in Chromium and Firefox
+        working-directory: e2e
+        run: npm run bar-suggestions -- ../target/debug/elzevir chromium firefox
       - name: Start Elzevir with a test account
         env:
           ELZEVIR_STAFF_PASSWORD: e2e-password-123
