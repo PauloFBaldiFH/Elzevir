@@ -8,9 +8,13 @@
 )]
 
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::drafts::DraftField;
+use elzevir_app::source_health::{
+    DaySums, Health, Heard, Misconfigured, PauseReason, Sign, Standing,
+};
 use elzevir_app::source_servers::{
     PasswordState, QuerySettings, RecordCharset, RecordSyntax, ServerAccess, ServerCommand,
     ServerEntry, ServerError, ServerId, ServerLogin, ServerOutput, ServerProblem, ServerRecords,
@@ -347,6 +351,92 @@ fn only_who_keeps_the_list_changes_it_and_who_catalogs_marks_their_own_searches(
         refusal(by(Some(CATALOGER), mark(Some(true)))),
         ServerRefusal::Gone
     );
+}
+
+/// docs/specs/catalog/copy-cataloging.md, items 17 to 21.
+#[test]
+fn how_a_server_answers_is_kept_by_the_installation_alone_until_the_server_changes() {
+    let (dir, store) = institution();
+    let server = add(&store, sru("Example"));
+    let day = |text: &str| text.parse().unwrap();
+    let until = "2026-12-23T15:00:00Z".parse().unwrap();
+    let heard = |standing, sign, at: &str| {
+        ServerCommand::Heard(vec![Heard {
+            server,
+            health: Health::kept(standing, 3, 1, Some(until)),
+            day: day(at),
+            sums: DaySums::of(sign, Duration::from_millis(1_500)),
+        }])
+    };
+    let kept = |command| store.change_server(None, command).unwrap();
+    let standings = [
+        Standing::Asked,
+        Standing::Paused {
+            why: PauseReason::Failures,
+            until,
+        },
+        Standing::Paused {
+            why: PauseReason::Blocked,
+            until,
+        },
+        Standing::Paused {
+            why: PauseReason::AskedForLess,
+            until,
+        },
+        Standing::Misconfigured(Misconfigured::NoAddress),
+        Standing::Misconfigured(Misconfigured::NotListening),
+        Standing::Misconfigured(Misconfigured::Insecure),
+    ];
+    for standing in standings {
+        kept(heard(standing, Sign::Answered, "2026-12-23"));
+        let expected = Health::kept(standing, 3, 1, Some(until));
+        assert_eq!(
+            store.health().unwrap(),
+            BTreeMap::from([(server, expected)])
+        );
+    }
+    let by_staff = heard(Standing::Asked, Sign::Answered, "2026-12-23");
+    assert_eq!(
+        store.change_server(Some(KEEPER), by_staff),
+        Err(ServerError::Denied)
+    );
+
+    // The sums of a day add up, and those of 90 days before go.
+    let sums = || -> Vec<(String, i64, i64, i64)> {
+        let db = rusqlite::Connection::open(dir.path().join("library.db")).unwrap();
+        let mut read = db
+            .prepare("SELECT day, answered, blocked, answered_in FROM source_server_days")
+            .unwrap();
+        let rows = read.query_map([], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+        });
+        rows.unwrap().map(Result::unwrap).collect()
+    };
+    kept(heard(Standing::Asked, Sign::Blocked, "2026-12-23"));
+    assert_eq!(sums(), [("2026-12-23".to_owned(), 7, 1, 10_500)]);
+    kept(heard(Standing::Asked, Sign::Answered, "2027-03-22"));
+    assert_eq!(sums().len(), 2);
+    kept(heard(Standing::Asked, Sign::Answered, "2027-03-23"));
+    let days: Vec<_> = sums().into_iter().map(|(day, ..)| day).collect();
+    assert_eq!(days, ["2027-03-22", "2027-03-23"]);
+
+    // Changed, the server is asked again; removed, nothing of it stays, and what a search
+    // that was under way says of it is lost.
+    let edit = ServerCommand::Edit {
+        id: server,
+        row_version: 1,
+        entry: Box::new(sru("Example")),
+    };
+    change(&store, edit).unwrap();
+    assert!(store.health().unwrap().is_empty());
+    assert_eq!(sums().len(), 2);
+    let remove = ServerCommand::Remove {
+        id: server,
+        row_version: 2,
+    };
+    change(&store, remove).unwrap();
+    kept(heard(Standing::Asked, Sign::Answered, "2027-03-23"));
+    assert!(sums().is_empty() && store.health().unwrap().is_empty());
 }
 
 #[test]

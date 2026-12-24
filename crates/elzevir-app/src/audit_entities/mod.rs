@@ -602,6 +602,13 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         CatalogCommand::DeleteItems(_) | CatalogCommand::ChangeItemList(_) => {
             records.ids(E::Item, items_changed(output))
         }
+        CatalogCommand::CallNumbers(_) => records.ids(
+            E::Item,
+            as_variant!(output, CatalogOutput::CallNumbers)
+                .into_iter()
+                .flat_map(|slice| &slice.changed)
+                .map(|(item, _)| item.0),
+        ),
         CatalogCommand::AddItem(_) => records.maybe(
             E::Item,
             as_variant!(output, CatalogOutput::Item).map(|i| i.0),
