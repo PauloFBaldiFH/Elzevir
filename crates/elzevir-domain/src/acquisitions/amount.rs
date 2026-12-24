@@ -25,17 +25,21 @@ pub enum DecimalMark {
 }
 
 impl DecimalMark {
-    const fn decimal(self) -> char {
+    /// The mark itself.
+    #[must_use]
+    pub const fn character(self) -> char {
         match self {
             Self::Point => '.',
             Self::Comma => ',',
         }
     }
 
-    const fn grouping(self) -> char {
+    /// What may group thousands beside this mark, in the ways an amount is written
+    /// (docs/specs/opac/written-forms.md, item 5).
+    const fn groupings(self) -> [char; 3] {
         match self {
-            Self::Point => ',',
-            Self::Comma => '.',
+            Self::Point => [',', '\'', '\u{2019}'],
+            Self::Comma => ['.', ' ', '\u{a0}'],
         }
     }
 }
@@ -69,8 +73,13 @@ pub fn parse_scaled(
 ) -> Result<i64, NumberRefusal> {
     let malformed = NumberRefusal::Malformed { places };
     let text = text.trim();
-    let (whole, fraction) = text.split_once(mark.decimal()).unwrap_or((text, ""));
-    let groups: Vec<&str> = whole.split(mark.grouping()).collect();
+    let (whole, fraction) = text.split_once(mark.character()).unwrap_or((text, ""));
+    let [usual, others @ ..] = mark.groupings();
+    let grouping = others
+        .into_iter()
+        .find(|grouping| whole.contains(*grouping))
+        .unwrap_or(usual);
+    let groups: Vec<&str> = whole.split(grouping).collect();
     let grouped = groups.len() > 1;
     let digits = |part: &str| part.bytes().all(|byte| byte.is_ascii_digit());
     let well_grouped = groups.iter().enumerate().all(|(index, group)| {
@@ -229,6 +238,28 @@ mod tests {
         }
         assert_eq!(amount("1,5", Point), malformed);
         assert_eq!(amount("1.0000001", Point), malformed);
+    }
+
+    #[test]
+    fn thousands_are_read_in_every_form_they_are_written() {
+        use DecimalMark::{Comma, Point};
+        for (text, mark) in [
+            ("1.234.567,89", Comma),
+            ("1 234 567,89", Comma),
+            ("1\u{a0}234\u{a0}567,89", Comma),
+            ("1,234,567.89", Point),
+            ("1'234'567.89", Point),
+        ] {
+            assert_eq!(amount(text, mark), Ok(1_234_567_890_000), "{text}");
+        }
+        for (text, mark) in [
+            ("1 234.567,89", Comma),
+            ("12 34,00", Comma),
+            ("1'234,567.89", Point),
+            ("1'234,56", Comma),
+        ] {
+            assert!(amount(text, mark).is_err(), "{text}");
+        }
     }
 
     #[test]

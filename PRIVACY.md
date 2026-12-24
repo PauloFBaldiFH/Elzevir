@@ -2,7 +2,7 @@
 
 # Elzevir privacy policy
 
-Version of 2026-12-23. It describes Elzevir as published in this repository.
+Version of 2026-12-24. It describes Elzevir as published in this repository.
 
 Elzevir is a library system that each library installs on its own computer or server. This policy keeps two things apart:
 
@@ -26,7 +26,7 @@ Everything below is stored in the installation's data folder, on the computer wh
 | Data | What it holds |
 | --- | --- |
 | Patron record | Name, card number, ID number (CPF), date of birth, e-mail, phone, mobile number, address, guarantor, staff note and any additional fields the library creates. Most are optional. |
-| Library use | Current loans and holds, fines and payments, suspensions, purchase suggestions, lists, alerts and routing lists. |
+| Library use | Current loans and holds, fines and payments, suspensions, statements that the patron owed nothing, purchase suggestions, lists, alerts and routing lists. |
 | Reading history | Returned loans and ended holds linked to the patron, **only if the patron chose to keep a reading history**. Otherwise they are kept without the patron's name. |
 | Donors | For who gave books to the library: name and, if the library fills them in, address, e-mail, phone and notes. A donor who is a patron is kept as a link to the patron record, with nothing copied. |
 | Messages | The language the patron asked for them in, if any, the notices sent to the patron, the address each one went to and, if the patron linked it, their Telegram chat. |

@@ -44,6 +44,28 @@ A library imports the wrong file, or the right file with the wrong rule, and has
 
 14. Keeping what an import did is part of the transaction of each record. The cost is measured against the import without it, in section 3.
 
+### Undoing
+
+15. **An import is undone whole, by its number.** What it created goes to the [bin](record-bin.md), with the refusals of deleting; what it wrote over is as it was, by the images it kept. Works also for an import that stopped midway: the undoing ends it first, and a program still writing it is refused from then on.
+16. **The record of the file is the part** (ADR 0026, decision 9): its Instance, the Items the import brought, and what it wrote over with them. It goes back whole, or is left whole and listed with the reason.
+17. **A record is left when it is no longer what the import made:**
+    - it left the catalog, or was merged into another record;
+    - someone changed it in the catalog after the import: its Work, its Instance or an Item the import brought. What the desk does with an Item (lending it, moving it between branches) is not such a change;
+    - it has Items the import did not bring.
+18. **A record is left when it is in use:** an Item on loan, on hold, in transit or named by another description ([batches of Items](item-batches.md), items 23 to 25), or a hold on the record. A deletion made by a person cancels the holds of a record; the undoing does not, because nobody looks at each record.
+19. **What was written over goes back part by part,** as when a save is undone ([undoing a change](undo.md), items 8 to 12): the parts the import changed, in the Work, in the Instance and in the Items it replaced. When one of them changed since, the record is left. With the Instance go back the records it had been read from, and its keys, origins and numbers of then. A barcode another Item has by now, or a branch or policy that is gone, leaves the record too.
+20. **A part and its host go together.** A record another one keeps (a subscription, an order, a deposit, a host or a part, a description that names it) is left, unless what keeps it is also of this import and goes too. When one of a set tied like this stays, the others it keeps stay.
+21. **The ties of a recipe** to records that were already there (item 10) are taken back, with the rows of the source kept for them. A record they were all the import did is as before, and counts as undone.
+22. **What came along** (item 11) is looked at when no record waits any more. A Hub without Works, an authority no Work names, a term, a shelving place or a collection nothing uses goes; one that another record uses, that has an authority record, or that someone renamed or merged, stays. The names of ontology terms and of concepts of the Library of Congress stay in the dictionaries the catalog looks them up in: they are no one's data.
+23. **History.** Each record that went back says which import was undone and by whom. Restoring one from the bin gives it its headings again: one that went with the undoing is created again by its name, never taken for what has its number by then.
+
+### Slices
+
+24. The undoing runs in slices of 5 records, and of 100 headings, terms and places after them, each one transaction: the desk waits for a slice, never for the import. It goes from the last record written to the first, so that a Work two records of the file wrote over goes back through both.
+25. An undoing that stopped midway keeps what it did. Asking again goes on from there, and looks only at what was not looked at yet.
+26. **Permission:** the one that deletes records, because that is what it does. Importing asks for cataloging.
+27. **Refused, with the reason:** a number that is no import, an import already undone, and one of which nothing is kept.
+
 ## 2. In Koha
 
 Koha stages each file in `import_batches` and `import_records`, keeps the record it wrote over in `marcxml_old`, and reverts the batch with `C4::ImportBatch::BatchRevertRecords` (`tools/manage-marc-import.pl`). It deletes the items the batch added and the record it created, and puts `marcxml_old` back over a replaced one, even when it was edited since. An item on loan is not deleted and its record stays, counted without being named. The differences here are to list what stays with the reason, and never to write over a later edit. Its `import_batches` do not come in the switch.
@@ -62,3 +84,16 @@ Undoing an import is outside the required parity.
 | Under a number | 15.74 s | 1,270 |
 
 That is about 0.08 ms for each record, 12% of the writing itself, and less of a whole import, which also builds the index.
+
+**PR 2 (N2).** `import_register/undoing.rs` in `crates/elzevir-store/tests/matching.rs` compares every row of every table before an import of 150 records and after its undoing, and covers the records left (on loan, on hold, edited, with other Items), the headings another record uses, a replacement given back, an undoing stopped midway, a part with its host, and a restoration from the bin. `import_recipe_write.rs`: the ties of a recipe. `crates/elzevir/tests/import_undone.rs`: 1,000 records imported and undone leave the counts of the database and of the index as before; with one Item on loan, 999 are undone and 1 is listed.
+
+**The desk beside the undoing** of imports of 1,000 records, in a library with 5,200 records (`cargo bench -p elzevir --bench writer_queue`, filter `nothing else|undoing`; budget: p95 of a checkout under 50 ms):
+
+| | p50 | p95 | p99 | The whole undoing |
+|---|---|---|---|---|
+| Nothing else, first run | 10.7 ms | 17.0 ms | 18.9 ms | |
+| Slices of 10, first run | 32.0 ms | 50.5 ms | 65.1 ms | 3.4 s |
+| Nothing else, second run | 11.8 ms | 20.2 ms | 25.8 ms | |
+| **Slices of 5**, second run | 24.5 ms | 45.2 ms | 57.9 ms | 5.2 s |
+
+Before the correction below, an undoing took 128 s and kept a checkout waiting 1.4 s: the deletion of any record read the whole table of statements twice. The index of what a statement names, and asking only for the first statements of a record, are for every deletion, not only for the undoing.

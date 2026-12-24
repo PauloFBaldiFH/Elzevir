@@ -220,7 +220,7 @@
   </div>
   {% if let Some(note) = form.preview_note %}<p class="print-hint">{{ note }}</p>{% endif %}
   <p class="print-hint" id="card-drag-hint" hidden>{{ t.get("card-design-drag-hint") }}</p>
-  <div class="print-preview-drawing label-design-drawing card-design-drawing" data-separator="{{ t.get("money-decimal-separator") }}" data-name="{{ t.get_texts("card-design-drag-name", [("element", "{element}"), ("part", "{part}")]) }}" data-at="{{ t.get_texts("card-design-drag-at", [("across", "{across}"), ("down", "{down}")]) }}">
+  <div class="print-preview-drawing label-design-drawing card-design-drawing" data-separator="{{ t.decimal_separator() }}" data-name="{{ t.get_texts("card-design-drag-name", [("element", "{element}"), ("part", "{part}")]) }}" data-at="{{ t.get_texts("card-design-drag-at", [("across", "{across}"), ("down", "{down}")]) }}">
   {% match form.preview %}
   {% when Some(svg) %}{{ svg|safe }}
   {% when None %}<p class="currency-empty">{{ t.get("print-sheets-preview-invalid") }}</p>

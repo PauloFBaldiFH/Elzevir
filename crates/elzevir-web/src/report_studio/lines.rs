@@ -22,7 +22,9 @@ use elzevir_domain::notice::Transport;
 use elzevir_domain::notice_text::NoticeTextKind;
 use elzevir_domain::serial::receiving::IssueState;
 use elzevir_domain::suggestion::SuggestionStatus;
-use elzevir_web_templates::{CsvOptions, I18n, ReportHeading, ReportRunChart, ReportRunLines};
+use elzevir_web_templates::{
+    CsvOptions, I18n, ReportCell, ReportHeading, ReportRunChart, ReportRunLines,
+};
 use jiff::civil::{Date, DateTime};
 
 use crate::circulation::money;
@@ -435,20 +437,24 @@ pub(super) fn shown(
             &[("total", total), ("page", view.page), ("pages", pages)],
         ),
     };
-    let written = |line: Vec<Option<Cell>>| -> Vec<String> {
+    let written = |line: Vec<Option<Cell>>| -> Vec<ReportCell> {
         line.into_iter()
             .zip(&headings)
             .map(|(cell, heading)| cell.map_or_else(String::new, |cell| heading.cell(t, cell)))
+            .map(|text| ReportCell { text, opens: None })
             .collect()
     };
     let lines = page.lines.into_iter().map(written).collect();
     let mut totals = page.totals.map_or_else(Vec::new, written);
-    if let Some(empty) = totals.iter_mut().find(|cell| cell.is_empty()) {
-        *empty = t.get("studio-run-totals");
+    if let Some(empty) = totals.iter_mut().find(|cell| cell.text.is_empty()) {
+        empty.text = t.get("studio-run-totals");
     }
     ReportRunLines {
         count,
         chart: None,
+        opens: None,
+        apart: None,
+        carried: Vec::new(),
         branches: page.branches.map(|names| branches(t, &names)),
         lines,
         totals,
@@ -585,7 +591,7 @@ fn balance(cell: &Cell) -> Option<Balance> {
 }
 
 pub(super) fn decimal(t: &I18n, number: f64) -> String {
-    format!("{number:.2}").replace('.', &t.get("money-decimal-separator"))
+    format!("{number:.2}").replace('.', &t.decimal_separator().to_string())
 }
 
 impl Heading {
@@ -611,7 +617,10 @@ impl Heading {
             }
             (Holds::Money | Holds::Mean, cell @ (Cell::Integer(_) | Cell::Real(_))) => {
                 let shown = self.holds.write(t, cell);
-                number(shown.replace(&t.get("money-decimal-separator"), "."), shown)
+                number(
+                    shown.replace(&t.decimal_separator().to_string(), "."),
+                    shown,
+                )
             }
             (Holds::AsIs, cell @ (Cell::Integer(_) | Cell::Real(_))) => {
                 let plain = cell.to_string();
@@ -663,11 +672,7 @@ impl Holds {
                 Err(_) => day,
             },
             (Self::Moment, Cell::Text(moment)) => match moment.parse::<DateTime>() {
-                Ok(at) => format!(
-                    "{} {}",
-                    crate::patrons::shown(t, at.date()),
-                    at.strftime("%H:%M")
-                ),
+                Ok(at) => crate::patrons::moment_text(t, at),
                 Err(_) => moment,
             },
             (_, cell) => cell.to_string(),
