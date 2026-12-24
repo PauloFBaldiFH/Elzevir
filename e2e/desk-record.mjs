@@ -60,10 +60,15 @@ async function serve(dir) {
   return { server, base };
 }
 
-const focused = (page) => page.evaluate(() => {
-  const at = document.activeElement;
-  return at.id || at.getAttribute("name") || at.textContent.trim();
-});
+// The browser gives the focus (`autofocus`) as it draws the page, which may be after the page
+// is loaded: it is read once some element has it.
+const focused = async (page) => {
+  await page.waitForFunction(() => document.activeElement !== document.body);
+  return page.evaluate(() => {
+    const at = document.activeElement;
+    return at.id || at.getAttribute("name") || at.textContent.trim();
+  });
+};
 
 /** What the reader does: a code and Enter, wherever the focus is. */
 async function scan(page, code) {
