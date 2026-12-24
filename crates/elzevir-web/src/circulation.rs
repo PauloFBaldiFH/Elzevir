@@ -24,7 +24,7 @@ use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::checkout::{Alert, Confirm};
 use elzevir_domain::high_holds::HighHolds;
-use elzevir_domain::hold::HoldMatch;
+use elzevir_domain::hold::{HoldMatch, HoldPickup};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
@@ -856,12 +856,16 @@ pub(crate) async fn answer(
 }
 
 /// What the record shows beside the operations: whether an Item may be used in the library
-/// without leaving it, the branches the desk may stand at, the messages of the patron, the
-/// loans as lines, what the patron says they already returned, what was sent to them or waits
-/// to be, and the name of the account form (account.md, item 37).
+/// without leaving it, the pickup branch a hold starts with, the branches the desk may stand
+/// at, the messages of the patron, the loans as lines, what the patron says they already
+/// returned, what was sent to them or waits to be, and the name of the account form
+/// (account.md, item 37).
 struct Beside {
     send: String,
     on_site: bool,
+    default_pickup: HoldPickup,
+    hold_later: bool,
+    set_renewal: bool,
     desks: Vec<DeskOption>,
     messages: Option<MessagesPanel>,
     loans: Vec<elzevir_web_templates::LoanLine>,
@@ -888,12 +892,18 @@ async fn beside(
     messages: crate::patron_messages::Shown,
 ) -> Result<Beside, Response> {
     let id = patron.id;
-    // Only the choice asked for is kept: the whole policy would live through every wait below.
-    let on_site = crate::policy_in_force::read(state)
+    // Only the choices asked for are kept: the whole policy would live through every wait below.
+    let (on_site, default_pickup, hold_later, set_renewal) = crate::policy_in_force::read(state)
         .await
-        .map_err(IntoResponse::into_response)?
-        .on_site_checkouts()
-        .value;
+        .map(|policy| {
+            (
+                policy.on_site_checkouts().value,
+                policy.default_pickup().value,
+                policy.holds_for_later_day().value,
+                policy.staff_set_automatic_renewal().value,
+            )
+        })
+        .map_err(IntoResponse::into_response)?;
     // The patron's own branch stands in only without branches to read.
     let desks = desks(state, at.or(Some(patron.fields.branch))).await?;
     let messages = crate::patron_messages::panel(state, patron, messages).await?;
@@ -904,6 +914,9 @@ async fn beside(
     Ok(Beside {
         send,
         on_site,
+        default_pickup,
+        hold_later,
+        set_renewal,
         desks,
         messages,
         loans,
@@ -916,8 +929,8 @@ async fn beside(
 
 /// The box that marks a loan to renew itself, for a patron who has automatic renewal on or
 /// off (docs/specs/circulation/automatic-renewal.md, item 1).
-fn automatic_box(policy: &CirculationPolicy, patron_on: bool, ticked: bool) -> AutomaticRenewalBox {
-    if !policy.staff_set_automatic_renewal().value {
+fn automatic_box(staff_set: bool, patron_on: bool, ticked: bool) -> AutomaticRenewalBox {
+    if !staff_set {
         AutomaticRenewalBox::Hidden
     } else if patron_on {
         AutomaticRenewalBox::Offered(ticked)
@@ -1014,7 +1027,11 @@ pub(crate) async fn page(
         found: outcome.found,
         exception_focus: outcome.exception_focus,
         on_site: beside.on_site.then_some(outcome.on_site),
-        automatic_renewal: automatic_box(&policy, patron.auto_renew, outcome.automatic_renewal),
+        automatic_renewal: automatic_box(
+            beside.set_renewal,
+            patron.auto_renew,
+            outcome.automatic_renewal,
+        ),
         credits_wait: crate::patron_account::credits_wait(&account),
         may_discount: session.identity.can(Permission::Discount),
         may_refund: session.identity.can(Permission::Refund),
@@ -1027,8 +1044,8 @@ pub(crate) async fn page(
         may_hold,
         hold_note: outcome.hold_note,
         hold_exception: outcome.hold_exception,
-        hold_later: policy.holds_for_later_day().value,
-        pickup_of_item: crate::patron_holds::pickup_of_item(policy.default_pickup().value)
+        hold_later: beside.hold_later,
+        pickup_of_item: crate::patron_holds::pickup_of_item(beside.default_pickup)
             .map(|(value, name)| (value, t.get(name))),
         sent_notices: beside.sent_notices,
         may_pay: session.identity.can(Permission::ReceivePayments),
@@ -1418,7 +1435,7 @@ pub(crate) async fn operate(
                 Err(response) => return response,
             };
             outcome.notices = crate::checkin_line::card_notices(state, barcode, &back, &names);
-            let moved = crate::desk_statuses::moved_notice(&state, &back).await;
+            let moved = crate::desk_statuses::moved_notice(state, &back).await;
             outcome.notices.extend(moved);
         }
         Ok(Ok(_)) => {}
