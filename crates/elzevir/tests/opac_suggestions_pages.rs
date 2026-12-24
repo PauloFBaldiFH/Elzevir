@@ -572,3 +572,35 @@ fn a_library_that_asks_for_a_day_offers_no_one_press_hold() {
     let form = get(address, "/conta/reservar/1", &ana);
     assert!(form.contains("name=\"last_day\""), "{form}");
 }
+
+/// The fee charged is the one the patron saw, so a hold with a fee is placed on the form that
+/// shows it (docs/specs/acquisitions/suggestions.md, item 6).
+#[test]
+fn a_hold_with_a_fee_is_not_placed_with_one_press() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path(), CONFIG);
+    arrived(data.path());
+    let path = data.path().join("elzevir.db");
+    let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+    submit(
+        &store,
+        WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
+            scope: RuleScopeKey::default(),
+            values: [("hold_fee".to_owned(), Some("2.50".to_owned()))].into(),
+        })),
+    );
+    store.shutdown().unwrap();
+    rusqlite::Connection::open(path)
+        .unwrap()
+        .execute_batch(
+            "UPDATE circulation_settings SET hold_fee_mode = 'any_time_is_placed' WHERE id = 1;",
+        )
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let ana = reader(address, "000123");
+    let list = get(address, "/conta/sugestoes", &ana);
+    assert!(list.contains("<a href=\"/record/1\">A fictional novel</a>"));
+    assert!(!list.contains("action=\"/conta/reservar/"), "{list}");
+    let form = get(address, "/conta/reservar/1", &ana);
+    assert!(form.contains("2.50"), "{form}");
+}
