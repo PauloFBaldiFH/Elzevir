@@ -162,7 +162,7 @@ pub(super) fn listed(
     most: u64,
     limit: Duration,
 ) -> Result<Listed, RunError> {
-    reading(db, operator, false, numbered, limit, |tx, query, _, _| {
+    reading(db, operator, For::Page, numbered, limit, |tx, query, _, _| {
         let mut numbers = Vec::new();
         read(tx, &query.lines(0, most), |line| {
             if let Some(Some(Cell::Integer(number))) = line.last() {
