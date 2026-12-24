@@ -370,6 +370,30 @@ pub(crate) async fn form_page(
     form_page_with(state, session, desk, page, DeskExtras::default()).await
 }
 
+/// The categories the form offers, with their ages and their fees beside the name. Who is on
+/// file pays only while the library charges a change of category, and a dependent needs one
+/// that has guarantors.
+async fn offered(
+    state: &AppState,
+    mut categories: Vec<elzevir_app::patrons::PatronCategory>,
+    (on_file, dependent): (bool, bool),
+) -> Vec<(i64, String)> {
+    let t = &state.inner.i18n;
+    if on_file {
+        categories = crate::enrolment_fee::charged_on_change(state, categories).await;
+    }
+    categories
+        .into_iter()
+        .filter(|category| !dependent || category.guarantee != GuaranteeRule::Never)
+        .map(|category| {
+            let range = category.ages.range;
+            let name = crate::category_ages::option_name(t, category.name, range);
+            let name = crate::enrolment_fee::beside(t, name, category.fee);
+            (category.id.0, name)
+        })
+        .collect()
+}
+
 /// The form with what registration at the desk adds (patrons.md, items 18b and 18c).
 pub(crate) async fn form_page_with(
     state: &AppState,
@@ -430,6 +454,7 @@ pub(crate) async fn form_page_with(
         first_only,
         ..section
     });
+    let on_file = page.action.ends_with("/editar");
     let mut response = render(&StaffPatronForm {
         extra_fields,
         card_length,
@@ -445,16 +470,7 @@ pub(crate) async fn form_page_with(
             .into_iter()
             .map(|branch| (branch.id.0, branch.name))
             .collect(),
-        categories: categories
-            .into_iter()
-            .filter(|category| dependent.is_none() || category.guarantee != GuaranteeRule::Never)
-            .map(|category| {
-                let range = category.ages.range;
-                let name =
-                    crate::category_ages::option_name(&state.inner.i18n, category.name, range);
-                (category.id.0, name)
-            })
-            .collect(),
+        categories: offered(state, categories, (on_file, dependent.is_some())).await,
         saved: page.saved,
         refused,
         password,

@@ -71,7 +71,7 @@ When the enrolment is about to end, the patron renews it from their account, wit
 - **The reason is said** (item 6). Koha hides the button without a word.
 - **The details are shown, and changed on their own page.** Koha puts the whole form of the details inside the renewal. The page the account already has does it here, with its approval by the staff.
 - **The confirmation is printed only for who has no other way.** Koha asks for a printed letter for everybody, besides the e-mail. Here the patron has just read the new day on the page, and a letter nobody asked for would wait at the desk for each renewal made from home.
-- **The enrolment fee**, which Koha charges here too, comes with the fee itself.
+- **The enrolment fee** is charged here as in Koha, and the page says the amount before the patron confirms ([the enrolment fee](enrolment-fee.md), items 5 and 12).
 - **By category and not in the policy choices**, as in Koha: it belongs with the period of the enrolment, which is the category's.
 
 ## 5. Parity
