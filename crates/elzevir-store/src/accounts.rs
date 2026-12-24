@@ -842,7 +842,7 @@ pub(crate) fn lines(
     let mut statement = connection.prepare_cached(
         "SELECT a.id, a.debit_type, a.credit_type, a.created_at, a.amount, a.outstanding,
                 i.barcode, a.status = 'VOID',
-                CASE WHEN a.debit_type IN ('MANUAL', 'PAYOUT')
+                CASE WHEN a.debit_type IN ('MANUAL', 'PAYOUT', 'PROCESSING')
                        OR a.credit_type IN ('CREDIT', 'DISCOUNT', 'REFUND') THEN a.note END,
                 a.payment_method
          FROM account_lines a LEFT JOIN items i ON i.id = a.item_id

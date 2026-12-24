@@ -1,4 +1,4 @@
--- Undo migration 332 (the Works with no Instance, in an index of their own).
+-- Undo migration 335 (the Works with no Instance, in an index of their own).
 DROP TRIGGER lone_work_contributor_renamed;
 DROP TRIGGER lone_work_contributor_removed;
 DROP TRIGGER lone_work_contributor_changed;
@@ -10,6 +10,12 @@ DROP TRIGGER lone_work_removed;
 DROP TRIGGER lone_work_retitled;
 DROP TRIGGER lone_work_stored;
 DROP TABLE lone_work_changes;
+-- Undo migration 334 (the pickup branch a hold starts with).
+ALTER TABLE circulation_settings DROP COLUMN default_pickup;
+-- Undo migration 333 (the status an Item gets at the desk).
+DROP TABLE desk_status_rules;
+-- Undo migration 332 (what a circulation policy says of its lost Items).
+DROP TABLE policy_loss_charges;
 -- Undo migration 331 (the spine labels to replace).
 DROP TABLE spine_labels;
 -- Undo migration 330 (which servers records are copied from may be on the library's own network).

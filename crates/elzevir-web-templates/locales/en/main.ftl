@@ -2745,6 +2745,13 @@ rules-not-scoped-policy = Not set per circulation policy.
 rules-save = Save the rules
 policy-locked = Only an account with the “{ $permission }” permission changes this.
 rules-saved = Saved.
+loss-charge-title = Lost Items of { $policy }
+loss-charge-hint = What the patron is charged when an Item of this policy is lost and has no replacement price of its own. The note goes with the processing fee, and the staff read it in the account of the patron.
+loss-charge-price = Default replacement price
+loss-charge-note = Note of the processing fee
+loss-charge-none = None
+loss-charge-error-price = The default replacement price must be an amount above zero, such as 45.00. To charge nothing, leave the field empty.
+loss-charge-error-note = The note of the processing fee has more than 255 characters. Shorten it.
 rules-group-loans = Loans
 rules-group-renewals = Renewals
 rules-group-fines = Fines and suspensions
@@ -2957,7 +2964,6 @@ koha-left-table = { $table }: { koha-left-count-rows }
 koha-left-topic-offline-operations = offline operations not processed
 koha-left-topic-patron-changes = patron changes and registrations waiting for approval
 koha-left-topic-unsent-notices = notices written and not sent
-koha-left-topic-open-return-claims = open claims that an item was returned
 koha-left-topic-mail-servers = mail servers
 koha-left-topic-sip-accounts = SIP2 terminal accounts
 koha-left-topic-interlibrary-loans = interlibrary loan requests
@@ -3064,6 +3070,11 @@ choice-on-site-checkouts = Does the desk lend items to be used inside the librar
 choice-on-site-checkouts-search = on-site, reading room, local use, inside the library, OnSiteCheckouts
 choice-record-local-use = When an item that is not on loan is returned, is it counted as used inside the library?
 choice-record-local-use-search = local use, in-house use, return, statistics, RecordLocalUseOnReturn
+choice-default-pickup = Which pickup branch does a hold placed by the staff start with?
+choice-default-pickup-loggedinlibrary = The branch where the staff member works
+choice-default-pickup-homebranch = The home branch of the Item
+choice-default-pickup-holdingbranch = The branch where the Item is
+choice-default-pickup-search = hold, pickup, branch, home, default, DefaultHoldPickupLocation
 choice-barcode-filter = What is done to a scanned barcode before the Item is looked for?
 choice-barcode-filter-OFF = Nothing, only the spaces around it go
 choice-barcode-filter-whitespace = Every space goes, inside it too
@@ -3983,6 +3994,7 @@ tasks-next = Next time
 tasks-run-now = Run now
 task-hourly = Every hour
 task-daily = Once a day
+task-monthly = Once every 30 days
 task-scheduled = On the days the library chose
 task-next-soon = In a few minutes
 task-next-remote-copy = After the next backup, or at the time chosen for it
@@ -4009,6 +4021,7 @@ task-done-today = Done today
 task-behind-failed = The last try failed. The server tries again every hour. Next step: use “Run now”; if it fails again, show this to whoever looks after the server.
 task-behind-failed-backup = The last backup failed. The server tries again by itself up to three times in the day. Next step: use “Run now”; if it fails again, show this to whoever looks after the server.
 task-behind-failed-remote-copy = The last copy did not leave this computer. The server tries again by itself when it can. Next step: if this is still here tomorrow, show it to whoever looks after the server.
+task-behind-failed-restore-rehearsal = The last backup did not open in the rehearsal, so it may not serve if it is needed. The server tries again tomorrow. Next step: make a new backup and use “Run now” here; if it fails again, show this to whoever looks after the server.
 task-behind-since = Not done since { $date }. Next step: use “Run now”; if it does not work, show this to whoever looks after the server.
 task-off = Off in this library.
 task-off-age-moves = Off in this library: who grew past the ages of their category waits for the staff to change it. The choice is in Administration, Policy choices.
@@ -4018,6 +4031,7 @@ task-off-bin-purge = Off: nothing in the bin is deleted for good by itself. Turn
 task-off-covers = Off in this library: no outside source of covers is asked. Whoever looks after the server chooses the sources in the section [covers] of elzevir.toml.
 task-off-backup = No days chosen: a backup is made only when somebody asks. Whoever looks after the server chooses the days in the server’s panel, Backup.
 task-off-remote-copy = Off: no copy leaves this computer by itself. If the computer breaks, the backups on it are lost too. Whoever looks after the server chooses the place in the server’s panel, Backup.
+task-off-restore-rehearsal = Waits for the first backup made on this server.
 task-ran = { $task }: done now. { $did }
 task-ran-copy = { $task }: done now.
 task-goes-on = { $task }: it started and is still running. Open this page again in a few minutes to see how it ended.
@@ -4046,6 +4060,10 @@ hub-pending-late-tasks = { $count ->
     [one] 1 automatic task needs attention
    *[other] { $count } automatic tasks need attention
 }
+hub-pending-health-troubles = { $count ->
+    [one] 1 part of the system needs attention
+   *[other] { $count } parts of the system need attention
+}
 
 ## The health of the system (docs/specs/operations/system-health.md)
 
@@ -4071,8 +4089,10 @@ health-backup = Backup
 health-backup-about = The copy of all the data, and the one that leaves this computer.
 health-backup-now = On the server: { $last }
 health-backup-remote = Outside the computer: { $last }
+health-backup-rehearsal = Restore rehearsal: { $last }
 health-backup-never = No backup was ever made. Whoever looks after the server chooses its days in the panel; one can be made now in Automatic tasks.
 health-backup-stays = No copy leaves this computer: if it breaks, the backup is lost with it. Whoever looks after the server chooses a place in the panel, under Cloud.
+health-backup-unrehearsed = Nobody knows yet whether the backup can be restored: it was never rehearsed. The server does it by itself; it can also be done now in Automatic tasks.
 health-search = Changes on their way to the search
 health-search-about = What was changed and the search does not have yet. The desk goes on working by barcode.
 health-search-now = { $count ->
@@ -4169,6 +4189,8 @@ task-name-backup = Backup
 task-about-backup = Saves a copy of all the library’s data on the server.
 task-name-remote-copy = Copy outside the computer
 task-about-remote-copy = Sends the backup to the place the library chose, so that it is not lost with the computer.
+task-name-restore-rehearsal = Restore rehearsal
+task-about-restore-rehearsal = Opens the last backup in a separate place, to prove that it can be restored, and then deletes what it opened. The library’s data is not touched.
 task-index-name = Search index
 task-index-about = Puts in the search what was cataloged or changed.
 task-index-next = Follows each change, within seconds
@@ -5904,6 +5926,8 @@ trail-circ-set-rules = Circulation rules changed
 trail-circ-set-starting-rules = Starting rule of the new library written by the installation
 trail-circ-change-calendar = Calendar changed
 trail-circ-set-transfer-limits = Transfer limits changed
+trail-circ-set-loss-charge = Charge for lost Items changed
+trail-circ-change-desk-status = Status at the desk changed
 trail-circ-set-overdue-notice-rules = Overdue notice rules changed
 trail-categories-back = Back to the patron categories
 trail-category-about = Patron category { $name }
@@ -6027,6 +6051,8 @@ holds-place-title = Place a hold
 holds-level-record = Any item of the record
 holds-level-item = This item
 holds-pickup-label = Pick up at
+holds-pickup-item-home = The home branch of the Item
+holds-pickup-item-holding = The branch where the Item is
 holds-place = Place hold
 hold-placed = Hold placed, place { $position } in the queue.
 hold-cancelled = Hold cancelled.
@@ -7260,6 +7286,22 @@ status-names-hint = Name the numbers your library uses for each status. A number
 status-names-number = Number
 status-names-label = Name
 status-names-remove = Remove name
+desk-status-title = When the Item passes the desk
+desk-status-hint = The library can say which "not for loan" status an Item gets when it is returned or lent: for example, an Item on order becomes available when it is returned for the first time. A circulation policy with a rule of its own does not follow the rules for all.
+desk-status-empty = No rule: returning and lending leave the status as it is.
+desk-status-moment = When
+desk-status-check-in = The Item is returned
+desk-status-check-out = The Item is lent
+desk-status-from = Status it has
+desk-status-to = Status it gets
+desk-status-only-tell = Keep the status and tell the staff
+desk-status-remove = Remove rule
+desk-status-saved = Rules of the desk saved.
+desk-status-error-number = The status must be a number from -99 to 99.
+desk-status-error-same = The rule gives the status the Item already has. Choose another one.
+desk-status-error-checkout = When an Item is lent, the rule must give a status. Telling the staff works only for returns.
+checkin-status-moved = The status of the Item changed from "{ $from }" to "{ $to }".
+checkin-status-told = Status of this Item: { $status }.
 checkin-lost-refunded = The replacement charge was refunded: { $amount }.
 checkin-processing-refunded = The processing fee was refunded: { $amount }.
 checkin-lost-fine-restored = The overdue fine stopped by the loss counts again.
@@ -8281,6 +8323,8 @@ studio-run-no-value = No value
 studio-run-too-wide = The report has a column for each value of a field, and here it can have { $most }. There are more. Filter the report to fewer values, or group its lines by that field.
 studio-run-totals = Total of the report
 studio-chart-name = { $measure }, for each { $groups }
+studio-chart-series = { $chart }, with a series for each { $field }
+studio-chart-first-series = The chart has the first { $count } values of { $field }. The table has the others.
 studio-chart-table = The table below has the same numbers.
 studio-chart-first = The chart draws the first { $shown } lines of { $total }, in the order of the table. To see others in it, sort the report by a heading, or give it a filter.
 studio-chart-rest = The rest
@@ -8337,7 +8381,9 @@ studio-block-total = the column { $column }
 studio-block-last-line = last line with the totals: { $totals }
 studio-block-keep = only the lines where
 studio-block-chart = with the chart
-studio-block-drawing = { $drawing } of { $measure }
+studio-block-drawing = { $drawing } of { $measure }, { $series }
+studio-block-series-single = one for each line
+studio-block-series-of = with a series for each { $field }
 studio-block-chart-bars = bars
 studio-block-chart-lines = lines
 studio-block-chart-shares = parts of the whole
@@ -8356,6 +8402,7 @@ studio-block-gap-again = This is in the report already. Choose another, or delet
 studio-block-gap-total = Choose a column of numbers or amounts to add up.
 studio-block-gap-joined = These values cannot be joined in one text. Choose how to count or measure them.
 studio-block-gap-chart = Choose one of the measures of this summary to draw.
+studio-block-gap-chart-series = The series come from the last of two groups, or from the values that are columns. Add one of them, or choose “one for each line”.
 studio-block-gap-chart-group = A chart needs groups. Add one under “one line for each”.
 studio-block-gap-chart-share = Parts of the whole are of a measure shown as a percentage. Add one under “measuring” and choose it here.
 studio-block-gap-instead = Choose another field to read when the first one has no value.
@@ -14257,6 +14304,55 @@ call-fate-gone = Left: it was deleted
 call-fate-kept = Left: the library keeps its number
 call-fate-changed-meanwhile = Left: the item or its record was edited after the review
 call-fate-taken = Left: another book has this number
+call-batch-labels = { $count ->
+    [one] { $count } label to replace
+   *[other] { $count } labels to replace
+}
+spine-labels-title = Labels to replace
+spine-labels-hint = The call number of these items changed, and the book still has the old label. They are in the order of the old number, which is where the books are on the shelf. Print the new labels, put them on the books and then say so here.
+spine-labels-of-batch = Only the labels of batch { $batch } of call numbers.
+spine-labels-open-batch = Open the batch
+spine-labels-every-batch = See all the labels
+spine-labels-every-branch = All branches
+spine-labels-views = How the labels stand
+spine-labels-waiting = To replace
+spine-labels-set-aside = Left for later
+spine-labels-replaced = Replaced
+spine-labels-came-back = No need to replace
+spine-labels-came-back-hint = The number changed and came back before the label was replaced. The label on the book is right.
+spine-labels-empty = No label here.
+spine-labels-on-book = On the book
+spine-labels-number = New label
+spine-labels-batch = Batch
+spine-labels-told = Said on
+spine-labels-no-label = No label
+spine-labels-take-off = Take the label off: the item has no number now
+spine-labels-do-print = Print the labels…
+spine-labels-do-replaced = The new label is on the book
+spine-labels-do-set-aside = Leave for later
+spine-labels-do-again = Put back among the ones to replace
+spine-labels-done-hint = Say it only with the label already on the book. If the print failed, just print again: nothing changes here.
+spine-labels-again-hint = For a label that was not on the book after all, or has to be printed once more.
+spine-labels-none-to-print = Pick at least one item that has a call number.
+spine-labels-none-picked = Pick at least one item.
+spine-labels-failed = It was not possible to record it now. Try again.
+spine-labels-back = Back to the labels to replace
+spine-labels-done-replaced = { $count ->
+    [one] { $count } label replaced.
+   *[other] { $count } labels replaced.
+}
+spine-labels-done-set-aside = { $count ->
+    [one] { $count } label left for later.
+   *[other] { $count } labels left for later.
+}
+spine-labels-done-waits = { $count ->
+    [one] { $count } label is among the ones to replace.
+   *[other] { $count } labels are among the ones to replace.
+}
+spine-labels-done-other = { $count ->
+    [one] { $count } item was left as it was: its number changed since this page was opened, or it was deleted. Look at the label before you put it on the book.
+   *[other] { $count } items were left as they were: their numbers changed since this page was opened, or they were deleted. Look at the labels before you put them on the books.
+}
 item-batches-change = Change these Items
 item-batches-change-hint = Each field starts at "No change". Choose a value, or Clear to empty it. Each Item is checked on its own: one that fails is reported and the others change.
 item-batches-keep = No change

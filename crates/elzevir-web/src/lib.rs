@@ -104,6 +104,7 @@ mod desk_record_loan;
 mod desk_records;
 mod desk_registration;
 mod desk_search;
+mod desk_statuses;
 mod detail_lines;
 mod donors;
 mod draft_comparing;
@@ -309,6 +310,7 @@ mod shipments;
 mod short_notices;
 mod source_servers;
 mod source_stream;
+mod spine_labels;
 mod sru;
 mod staff;
 mod staff_account;
@@ -2047,6 +2049,7 @@ fn patron_routes() -> Router<AppState> {
         )
         .merge(patron_batches::routes())
         .merge(call_batches::routes())
+        .merge(spine_labels::routes())
         .route("/idioma", post(opac_language::choose))
         .route("/conta", get(opac_account::account))
         .route("/conta/renovar", post(opac_account::renew))
@@ -2867,6 +2870,10 @@ fn admin_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/regras",
             get(circulation_rules::rules).post(circulation_rules::set_rules),
+        )
+        .route(
+            "/equipe/admin/regras/perda",
+            post(circulation_rules::set_loss_charge),
         )
         .route(koha_switch::PATH, get(koha_switch::page))
         .route(

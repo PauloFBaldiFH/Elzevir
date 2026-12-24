@@ -38,10 +38,12 @@ mod circulation_reports;
 #[path = "../../elzevir-web/tests/contract/mod.rs"]
 mod contract;
 mod cords;
+mod desk_statuses_page;
 mod desk_without_search;
 mod entity_history;
 mod entries;
 mod hold_cancellation_requests;
+mod hold_default_pickup;
 mod hold_pickup_change;
 mod holds_filled_at_checkin;
 mod item_history;
