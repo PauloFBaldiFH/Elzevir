@@ -373,6 +373,27 @@ impl SearchParams {
         }
     }
 
+    /// Counts a search that found nothing, when only its words can be why: one row of words
+    /// in the whole catalog, with no filter, years or headings
+    /// (docs/specs/opac/searches-without-result.md, items 1 to 3).
+    fn count_missed(&self, state: &AppState) {
+        let only_words = self.scope == OpacScope::Catalog
+            && self.collection.is_none()
+            && self.browse.is_none()
+            && self.rows.later.is_empty()
+            && self.filters.is_empty()
+            && self.years.is_none()
+            && self.page <= 1;
+        if only_words {
+            let zone = &state.inner.config.time_zone;
+            // Whether it counted says nothing to the page.
+            let _ = state
+                .inner
+                .missed
+                .note(&self.rows.first.text, jiff::Timestamp::now(), zone);
+        }
+    }
+
     /// The search as its chips and links carry it, in its scope.
     fn asked(&self) -> facets::Asked<'_> {
         facets::Asked {
@@ -486,6 +507,9 @@ pub(crate) async fn search(
         return unavailable();
     };
     let (headings, suggestion, library_pages, seen) = shown;
+    if results.total == 0 {
+        params.count_missed(&state);
+    }
     let (counts, codes) = &panel;
     let refined = Some(refinement(&state, &params, counts.as_ref(), codes));
     let holding = crate::opac_several_holds::offered(&state).await;
