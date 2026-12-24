@@ -542,15 +542,7 @@ fn run_row(t: &I18n, run: &DailyRun, (on, waiting_stay): (bool, bool), today: Da
         said = format!("{said} {}", t.get("notice-center-run-waiting-stay"));
     }
     RunRow {
-        name: t.get(match run.name {
-            RunName::OverdueNotices => "notice-center-run-overdue-notices",
-            RunName::DueNotices => "notice-center-run-due-notices",
-            RunName::AutoRenewals => "notice-center-run-renewals",
-            RunName::ExpiryNotices => "notice-center-run-expiry-notices",
-            RunName::HoldReminders => "notice-center-run-hold-reminders",
-            RunName::Fines => "notice-center-run-fines",
-            RunName::ExpiredHolds => "notice-center-run-holds",
-        }),
+        name: crate::tasks::name(t, run.name.task()),
         said,
         late: (on && run.day != Some(today)).then(|| t.get("notice-center-run-late")),
     }

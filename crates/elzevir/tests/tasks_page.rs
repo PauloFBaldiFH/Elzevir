@@ -1,0 +1,444 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The page of the server's tasks and "Run now", through the running server
+//! (docs/specs/operations/tasks.md, items 14 to 20).
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration helpers fail the test on error"
+)]
+
+mod running_server;
+
+use std::net::SocketAddr;
+use std::path::Path;
+use std::time::{Duration, Instant};
+
+use elzevir_app::catalog::{
+    CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemNotes, ItemStatus, NewInstance,
+    NewItem, NewRecord, RecordItems,
+};
+use elzevir_app::circulation_rules::{CirculationCommand, OverdueNoticeRule, RuleChange};
+use elzevir_app::codes::{CodeTable, NamedCode};
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::loans::CheckoutRequest;
+use elzevir_app::patrons::{
+    CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
+};
+use elzevir_app::staff::{Permission, hash_password};
+use elzevir_domain::catalog::BranchId;
+use elzevir_domain::circulation_rules::RuleScopeKey;
+use elzevir_domain::notice::{NoticeLevel, OverdueLevel, Transports};
+use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use jiff::civil::date;
+use jiff::{ToSpan as _, Zoned};
+use running_server::{request, sign_in, start};
+
+const PASSWORD: &str = "synthetic-password";
+const PAGE: &str = "/equipe/admin/tarefas";
+/// The numbers of the tasks in the forms and in the addresses.
+const FINES: i64 = 1;
+const EXPIRED_HOLDS: i64 = 2;
+const OVERDUE_NOTICES: i64 = 5;
+const IMPORT_BATCHES: i64 = 15;
+
+fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
+    store.submit(command).unwrap().wait().unwrap()
+}
+
+fn named(store: &ElzevirStore, table: CodeTable, code: &str, name: &str) {
+    submit(
+        store,
+        WriteCommand::Catalog(CatalogCommand::NameCodes(vec![NamedCode {
+            table,
+            code: code.to_owned(),
+            name: name.to_owned(),
+        }])),
+    );
+}
+
+/// A fictional patron and their category.
+fn patron(store: &ElzevirStore, branch: BranchId) -> (PatronId, PatronCategoryId) {
+    let WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(category))) = submit(
+        store,
+        WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
+            name: "Estudante".to_owned(),
+            enrolment: Enrolment::Until(date(2099, 12, 31)),
+        })),
+    ) else {
+        panic!("no category");
+    };
+    let WriteOutput::Patrons(PatronOutput::Added(patron)) = submit(
+        store,
+        WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
+            cardnumber: "00012345".to_owned(),
+            surname: "Fictícia".to_owned(),
+            first_name: Some("Bia".to_owned()),
+            preferred_name: None,
+            second_email: None,
+            external_id: None,
+            cpf: None,
+            date_of_birth: None,
+            email: None,
+            phone: None,
+            mobile_number: None,
+            address: None,
+            branch,
+            category,
+            enrolled: date(2026, 1, 31),
+            expires: None,
+            staff_note: None,
+            reading_history: ReadingHistory::NotKept,
+            extra: Vec::new(),
+        }))),
+    ) else {
+        panic!("no patron");
+    };
+    (patron, category)
+}
+
+/// A library that lends for 14 days, charges a fine a day and sends its first notice on the
+/// tenth day late.
+fn rules(store: &ElzevirStore, category: PatronCategoryId) {
+    let rules = [
+        ("maxissueqty", "9"),
+        ("issuelength", "14"),
+        ("fine", "0.50"),
+        ("chargeperiod", "1"),
+    ];
+    submit(
+        store,
+        WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
+            scope: RuleScopeKey::default(),
+            values: rules
+                .iter()
+                .map(|(rule, value)| ((*rule).to_owned(), Some((*value).to_owned())))
+                .collect(),
+        })),
+    );
+    submit(
+        store,
+        WriteCommand::Circulation(CirculationCommand::SetOverdueNoticeRule(
+            OverdueNoticeRule {
+                branch: None,
+                category,
+                levels: vec![OverdueLevel {
+                    level: NoticeLevel::First,
+                    delay: 10,
+                    transports: Transports {
+                        print: true,
+                        ..Transports::default()
+                    },
+                    restrict: false,
+                }],
+            },
+        )),
+    );
+}
+
+/// One book, on the shelf.
+fn book(store: &ElzevirStore, barcode: &str) {
+    let WriteOutput::Catalog(CatalogOutput::Record { instance, .. }) = submit(
+        store,
+        WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(NewRecord {
+            work_title: "Um romance inventado".to_owned(),
+            work_description: elzevir_domain::statement::Description::default(),
+            hub: None,
+            relations: Vec::new(),
+            classification: None,
+            classification_scheme: None,
+            summary: None,
+            audience: None,
+            languages: Vec::new(),
+            contributions: Vec::new(),
+            subjects: Vec::new(),
+            items: RecordItems::default(),
+            source: None,
+            instance: NewInstance {
+                title: "Um romance inventado".to_owned(),
+                ..NewInstance::default()
+            },
+        }))),
+    ) else {
+        panic!("no record");
+    };
+    submit(
+        store,
+        WriteCommand::Catalog(CatalogCommand::AddItem(Box::new(NewItem {
+            instance,
+            item: ItemData {
+                issue_statement: None,
+                enumeration: None,
+                chronology: None,
+                barcode: Some(barcode.to_owned()),
+                inventory_number: None,
+                home_branch: "B1".to_owned(),
+                holding_branch: "B1".to_owned(),
+                item_type: "P1".to_owned(),
+                call_number: None,
+                location: None,
+                collection: None,
+                price: None,
+                replacement_price: None,
+                copy_number: None,
+                status: ItemStatus::default(),
+                acquired_on: None,
+                notes: ItemNotes::default(),
+            },
+        }))),
+    );
+}
+
+/// A fictional patron with one loan ten days late, in a library that charges a fine a day
+/// and sends its first notice on that day; Ana, who may run the tasks, and an account that
+/// only works at the desk.
+fn library(data: &Path) {
+    std::fs::write(data.join("elzevir.toml"), "").unwrap();
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    named(&store, CodeTable::Branch, "B1", "Central");
+    named(&store, CodeTable::ItemType, "P1", "Livros");
+    let branch = store.codes().unwrap().branches.first().unwrap().id;
+    let (patron, category) = patron(&store, branch);
+    rules(&store, category);
+    book(&store, "FIC01");
+    submit(
+        &store,
+        WriteCommand::Circulation(CirculationCommand::Checkout(CheckoutRequest {
+            patron,
+            barcode: "FIC01".to_owned(),
+            desk: branch,
+            on_site: false,
+            confirmed: false,
+            exception: None,
+            keep_loan_period: false,
+            chosen_due: None,
+            at: Zoned::now().checked_sub(24.days()).unwrap(),
+        })),
+    );
+    for (login, permission) in [
+        ("ana", Permission::Tasks),
+        ("balcao", Permission::OperateDesk),
+    ] {
+        submit(
+            &store,
+            WriteCommand::Staff(StaffCommand::Create {
+                login: login.to_owned(),
+                password_hash: hash_password(PASSWORD).unwrap(),
+                permissions: [Permission::StaffInterface, permission].into(),
+            }),
+        );
+    }
+    store.shutdown().unwrap();
+}
+
+/// A person at a browser.
+#[derive(Clone)]
+struct Person {
+    address: SocketAddr,
+    session: String,
+    csrf: String,
+}
+
+impl Person {
+    fn of(address: SocketAddr, login: &str) -> Self {
+        let (session, csrf) = sign_in(address, login, PASSWORD);
+        Self {
+            address,
+            session,
+            csrf,
+        }
+    }
+
+    fn get(&self, path: &str) -> String {
+        let headers = format!("{}Accept: text/html\r\n", self.session);
+        request(self.address, "GET", path, &headers, "")
+    }
+
+    /// Presses "Run now" of a task.
+    fn run(&self, task: i64) -> String {
+        let headers = format!(
+            "{}Content-Type: application/x-www-form-urlencoded\r\n",
+            self.session
+        );
+        let body = format!("csrf={}&tarefa={task}", self.csrf);
+        request(self.address, "POST", PAGE, &headers, &body)
+    }
+}
+
+/// What a query over the database counts or adds up.
+fn number(data: &Path, sql: &str) -> i64 {
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .query_row(sql, [], |row| row.get(0))
+        .unwrap()
+}
+
+const OWED: &str = "SELECT coalesce(sum(amount), 0) FROM account_lines";
+const LINES: &str = "SELECT count(*) FROM account_lines";
+const NOTICES: &str = "SELECT count(*) FROM notices";
+
+/// Waits for the first round of a server that has just started.
+fn first_round(data: &Path) {
+    let deadline = Instant::now() + Duration::from_mins(1);
+    let ended = "SELECT count(*) FROM task_runs
+                 WHERE task = 'patrons.retention' AND outcome = 'done'";
+    while number(data, ended) == 0 {
+        assert!(Instant::now() < deadline, "the first round did not end");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// The row of a task on the page.
+fn row(page: &str, task: i64) -> &str {
+    let link = format!("<a href=\"{PAGE}/{task}\">");
+    let (_, rest) = page
+        .split_once(&link)
+        .unwrap_or_else(|| panic!("no {task}: {page}"));
+    rest.split_once("</tr>").unwrap().0
+}
+
+#[track_caller]
+fn says(html: &str, parts: &[&str]) {
+    for part in parts {
+        assert!(html.contains(part), "{part} not in {html}");
+    }
+}
+
+/// Item 18: asking again charges nobody and tells nobody twice, whoever asks and at the
+/// same time as whom.
+#[test]
+fn running_a_task_again_neither_charges_nor_notifies_twice() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    library(data);
+    let (_server, address) = start(data);
+    first_round(data);
+    let ana = Person::of(address, "ana");
+    let before = [OWED, LINES, NOTICES].map(|sql| number(data, sql));
+    assert_eq!(before, [500, 1, 1], "ten days at 0.50 and one notice");
+    let page = ana.get(PAGE);
+    says(
+        row(&page, FINES),
+        &["Handled 1 record.", "Every hour", "Run now"],
+    );
+    let notices = row(&page, OVERDUE_NOTICES);
+    says(notices, &["Handled 1 record.", "Once a day", "Done today"]);
+    assert!(!notices.contains("<button"), "{notices}");
+
+    // The fines run every hour: once more goes over the same loan.
+    let ran = ana.run(FINES);
+    says(
+        &ran,
+        &["200 OK", "Fines: done now. Handled 1 record.", "autofocus"],
+    );
+    says(row(&ran, FINES), &["Asked by ana."]);
+    // The notices of the day are out: a form sent anyway is refused, with the reason.
+    let refused = ana.run(OVERDUE_NOTICES);
+    says(
+        &refused,
+        &["422", "Overdue notices: already done today", "Next time: "],
+    );
+    // A task the library did not choose says who turns it on.
+    says(
+        &ana.run(EXPIRED_HOLDS),
+        &["422", "Holds not picked up: nothing ran.", "expire_waiting"],
+    );
+
+    // Several people at the same moment: each run is whole, or is refused.
+    let answers: Vec<String> = std::thread::scope(|scope| {
+        let asked: Vec<_> = (0..4)
+            .flat_map(|_| [FINES, OVERDUE_NOTICES])
+            .map(|task| {
+                let person = ana.clone();
+                scope.spawn(move || person.run(task))
+            })
+            .collect();
+        asked.into_iter().map(|one| one.join().unwrap()).collect()
+    });
+    for answer in &answers {
+        assert!(
+            ["done now", "already done today", "running at this moment"]
+                .iter()
+                .any(|end| answer.contains(end)),
+            "{answer}"
+        );
+    }
+    assert_eq!([OWED, LINES, NOTICES].map(|sql| number(data, sql)), before);
+    let open = "SELECT count(*) FROM task_runs WHERE ended_at IS NULL";
+    assert_eq!(number(data, open), 0);
+
+    // Who asked is in the History of the task, and not what the server does every hour.
+    let history = ana.get(&format!("{PAGE}/{FINES}/historico"));
+    says(&history, &["Fines: who asked for it to run", "ana"]);
+    let asked = "SELECT count(*) FROM audit_log WHERE kind = 'tasks.run_now'";
+    let told = "SELECT count(*) FROM audit_entities WHERE entity_kind =
+                    (SELECT max(entity_kind) FROM audit_entities)";
+    assert_eq!(number(data, asked), number(data, told));
+    says(
+        &ana.get(&format!("{PAGE}/{FINES}")),
+        &["Runs 1 to", "The server", "ana"],
+    );
+    let eventful = ana.get(&format!("{PAGE}/{OVERDUE_NOTICES}?mostrar=com-trabalho"));
+    says(&eventful, &["Runs 1 to 1 of 1", "The server"]);
+}
+
+/// Items 19 and 20: a failure is pending work until the task runs well, and the pages are
+/// for who has the permission.
+#[test]
+fn a_failed_task_is_pending_until_it_runs_well() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    library(data);
+    let (_server, address) = start(data);
+    first_round(data);
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "INSERT INTO task_runs (task, day, started_at, ended_at, outcome)
+             VALUES ('import_batches', '2026-12-01', '2026-12-01T11:00:00Z',
+                     '2026-12-01T11:00:01Z', 'failed')",
+            [],
+        )
+        .unwrap();
+    let ana = Person::of(address, "ana");
+    let pending = "1 automatic task needs attention";
+    says(&ana.get("/equipe/admin"), &[pending, PAGE]);
+    let page = ana.get(PAGE);
+    says(&page, &["17 tasks.", "1 needs attention."]);
+    says(
+        row(&page, IMPORT_BATCHES),
+        &["The last try failed.", "Run now"],
+    );
+    // Neither a path of the disk nor a patron.
+    for hidden in [data.to_str().unwrap(), "Fictícia", "00012345"] {
+        assert!(!page.contains(hidden), "{hidden} in {page}");
+    }
+    says(
+        &ana.run(IMPORT_BATCHES),
+        &["200 OK", "Import batches: done now."],
+    );
+    let hub = ana.get("/equipe/admin");
+    assert!(!hub.contains(pending), "{hub}");
+
+    let desk = Person::of(address, "balcao");
+    for answer in [
+        desk.get(PAGE),
+        desk.get(&format!("{PAGE}/{FINES}")),
+        desk.get(&format!("{PAGE}/{FINES}/historico")),
+    ] {
+        says(&answer, &["403", "Automatic tasks"]);
+    }
+    says(&desk.run(FINES), &["403"]);
+    let by_the_desk = "SELECT count(*) FROM task_runs WHERE staff_id IS NOT NULL
+                          AND staff_id <> (SELECT id FROM staff_accounts WHERE login = 'ana')";
+    assert_eq!(number(data, by_the_desk), 0);
+    says(&ana.get(&format!("{PAGE}/99")), &["404"]);
+    says(&ana.get(&format!("{PAGE}/99/historico")), &["404"]);
+    says(&ana.get(&format!("{PAGE}/1?mostrar=falhas")), &["400"]);
+    says(&ana.run(99), &["404"]);
+}

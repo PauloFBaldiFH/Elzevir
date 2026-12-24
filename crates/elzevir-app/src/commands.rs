@@ -37,6 +37,7 @@ use crate::source_servers::ServerCommand;
 use crate::staff::{Permission, StaffId};
 use crate::staff_profiles::{ProfileCommand, ProfileOutput, ProfileRefusal};
 use crate::subscriptions::{SubscriptionCommand, SubscriptionOutput, SubscriptionRefusal};
+use crate::tasks::TaskCommand;
 
 /// Every write the application can make.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -228,7 +229,7 @@ pub enum WriteCommand {
     /// Adds, edits or deletes a budget or a fund (docs/specs/acquisitions/budgets.md).
     Budgets(crate::budgets::BudgetCommand),
     /// Records a run of a task of the server (docs/specs/operations/tasks.md, item 7).
-    Tasks(crate::tasks::TaskCommand),
+    Tasks(TaskCommand),
 }
 
 /// Staff account commands.
@@ -840,6 +841,7 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::MergeHubs(_) => "catalog.merge_hubs",
         CatalogCommand::UndoMerge(_) => "catalog.undo_merge",
         CatalogCommand::Batch(command) => command.kind(),
+        CatalogCommand::CallNumbers(command) => command.kind(),
         CatalogCommand::TellApart(_) => "catalog.tell_records_apart",
         CatalogCommand::ChangeSavedList(_) => "catalog.change_saved_list",
         CatalogCommand::ChangeSavedSearch(_) => "catalog.change_saved_search",
@@ -1258,6 +1260,8 @@ impl WriteCommand {
             // their own searches, below (copy-cataloging.md, item 4).
             Self::SourceServers(command) if !command.is_mark() => Permission::CatalogServers,
             Self::OwnAi(command) => command.change.permission(),
+            // Koha: `parameters.manage_background_jobs` (tasks.md, item 20).
+            Self::Tasks(_) => Permission::Tasks,
             // Koha: `parameters_remaining_permissions`. The installation's own work comes
             // with no staff member.
             Self::KohaSwitchReported(_)
@@ -1266,7 +1270,6 @@ impl WriteCommand {
             | Self::PreviousCopyRemoved(_)
             | Self::PreviousCopyPutBack(_)
             | Self::RestoreLeftoversRemoved(_)
-            | Self::Tasks(_)
             | Self::SelectCapture(_)
             | Self::AiCenter(_) => Permission::System,
             // Koha: `tools.upload_local_cover_images`; here editing the record is enough
@@ -1329,8 +1332,12 @@ impl WriteCommand {
             // Only the patron reads a message meant for them (patron-messages.md, item 4).
             Self::PatronLists(_)
             | Self::MigrateKohaList(_)
-            // Only the server records its own runs (tasks.md, item 7).
-            | Self::Tasks(_)
+            // Only the server records its own runs (tasks.md, items 7 and 17).
+            | Self::Tasks(
+                TaskCommand::Begin { .. }
+                | TaskCommand::Finish { .. }
+                | TaskCommand::Interrupted { .. },
+            )
             | Self::Patrons(PatronCommand::Message(MessageCommand::Read { .. }))
             // Nor does the staff write a note of theirs (loan-notes.md, item 2).
             | Self::Circulation(CirculationCommand::LoanNote(LoanNoteCommand::Write { .. })) => {
@@ -1599,6 +1606,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::ChargeOverdues { .. }
         | CirculationCommand::MarkLongOverdue { .. }
         | CirculationCommand::ExpireHolds { .. }
+        | CirculationCommand::ForgetReturnClaims { .. }
         | CirculationCommand::AutoRenew { .. } => Permission::CirculationPolicy,
         // Koha: `parameters.manage_auth_values`, where `PAYMENT_TYPE` is, and
         // `parameters.manage_itemtypes`, where the default replacement cost is.
