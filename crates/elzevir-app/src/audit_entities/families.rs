@@ -61,6 +61,21 @@ pub(super) fn subscription(command: &SubscriptionCommand, output: &WriteOutput) 
         | SubscriptionCommand::Renew { id, .. }
         | SubscriptionCommand::Close { id, .. }
         | SubscriptionCommand::Reopen { id, .. } => one(E::Subscription, id.0),
+        SubscriptionCommand::ChangeSeveral(_) | SubscriptionCommand::UndoSeveral { .. } => {
+            let changed = as_variant!(output, WriteOutput::Subscriptions).and_then(|done| {
+                if let SubscriptionOutput::Batch(done) = done {
+                    Some(&done.changed)
+                } else {
+                    None
+                }
+            });
+            Touches::default()
+                .ids(
+                    E::Subscription,
+                    changed.into_iter().flatten().map(|id| id.0),
+                )
+                .or(Untouched::Run)
+        }
         SubscriptionCommand::MigrateKoha { .. } => Touched::Nothing(Untouched::Bulk),
     }
 }

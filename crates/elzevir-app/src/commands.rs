@@ -1716,7 +1716,16 @@ const fn subscription_permission(command: &SubscriptionCommand) -> Permission {
         | SubscriptionCommand::Reopen { .. } => Permission::EditSubscriptions,
         SubscriptionCommand::Delete { .. } => Permission::DeleteSubscriptions,
         // Koha: `serials.renew_subscription` (renewal-and-expiry.md, item 14).
-        SubscriptionCommand::Renew { .. } => Permission::RenewSubscriptions,
+        SubscriptionCommand::Renew { .. }
+        | SubscriptionCommand::UndoSeveral { renewal: true, .. } => Permission::RenewSubscriptions,
+        // A batch asks for the permission of what it changes (subscription-batches.md,
+        // items 4 and 13).
+        SubscriptionCommand::ChangeSeveral(batch) if batch.change.renews() => {
+            Permission::RenewSubscriptions
+        }
+        SubscriptionCommand::ChangeSeveral(_) | SubscriptionCommand::UndoSeveral { .. } => {
+            Permission::EditSubscriptions
+        }
     }
 }
 

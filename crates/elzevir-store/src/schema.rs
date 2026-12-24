@@ -1349,7 +1349,10 @@ const MIGRATIONS: &[&str] = &[
     // 323: the lost status of an Item whose loss is paid or written off (lost-items.md),
     // columns added by `circulation_settings::add_settled_loss_columns` when missing.
     "SELECT 1;",
-    // 324: the choices about held Items, sign-ins, long overdues and scanned barcodes
+    // 324: the subscriptions changed at once, and their domain in the register of batches
+    // (subscription-batches.md, item 11).
+    include_str!("subscription_batches.sql"),
+    // 325: the choices about held Items, sign-ins, long overdues and scanned barcodes
     // (policy-choices.md, items 47 to 49; account.md, item 25a), columns added by
     // `circulation_settings::add_held_items_columns`,
     // `circulation_settings::add_sign_in_columns`,
@@ -1457,6 +1460,9 @@ const BLOCK_CHOICES_VERSION: i64 = 226;
 /// The overdue-renewal row of the block matrix of the circulation choices (W1-8c).
 const OVERDUE_CHOICE_VERSION: i64 = 229;
 
+/// The migration that gives the register of batches the domain of the subscriptions.
+const SUBSCRIPTION_BATCHES_VERSION: i64 = 324;
+
 /// The migration that adds the columns of the group "Closed days" to `circulation_settings`.
 const CLOSED_DAYS_VERSION: i64 = 230;
 /// The migration that adds the columns of the group "Holds and loan period" (W2-20).
@@ -1562,7 +1568,7 @@ const ENROLMENT_FEE_VERSION: i64 = 322;
 /// The migration of the lost status of a loss paid or written off (W3-19).
 const SETTLED_LOSS_VERSION: i64 = 323;
 /// The migration that adds the choices about held Items, sign-ins, long overdues and scanned barcodes.
-const DESK_CHOICES_VERSION: i64 = 324;
+const DESK_CHOICES_VERSION: i64 = 325;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1653,14 +1659,16 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
 
 /// The migrations that rebuild `notices`: for the decisions on purchase suggestions, for
 /// the alerts of new serial issues, for the end of an enrolment and for its renewal by the
-/// patron.
-const NOTICE_REBUILDS: [i64; 6] = [
+/// patron. The last rebuilds the register of batches, which the merges of records and the
+/// batches of patrons and of records point at.
+const NOTICE_REBUILDS: [i64; 7] = [
     132,
     177,
     ENROLMENT_NOTICE_VERSION,
     EVENT_NOTICES_VERSION,
     PATRON_CHOICES_VERSION,
     RENEWED_NOTICE_VERSION,
+    SUBSCRIPTION_BATCHES_VERSION,
 ];
 
 fn migrate_range(
