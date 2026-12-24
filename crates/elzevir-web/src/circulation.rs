@@ -925,6 +925,10 @@ fn automatic_box(staff_set: bool, patron_on: bool, ticked: bool) -> AutomaticRen
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "one line for each field of the record"
+)]
 pub(crate) async fn page(
     state: &AppState,
     session: &ActiveSession,
