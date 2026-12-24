@@ -10,6 +10,7 @@ pub(super) mod kept;
 mod numbers;
 pub(crate) mod scheduled;
 pub(crate) mod schedules;
+mod sending;
 
 use std::sync::Arc;
 
@@ -481,6 +482,20 @@ async fn answer(
         }
         return file;
     }
+    if let Some(to) = field(sending::TO).filter(|_| matches!(saved, Saved::List)) {
+        let to = match opened.destination(&state, to) {
+            Ok(to) => to,
+            Err(refused) => return refuse(refused),
+        };
+        let listed = match opened.running.listed(&state, answers, view).await {
+            Ok(listed) => listed,
+            Err(stopped) => return refuse(stopped.words(t)),
+        };
+        if !(opened.record(Operation::Browse, None, &listed.personal)).await {
+            return StatusCode::SERVICE_UNAVAILABLE.into_response();
+        }
+        return opened.sent(&state, to, &listed);
+    }
     match opened.running.run(&state, answers, view).await {
         Ok((_, page)) if !opened.record(Operation::Browse, None, &page.personal).await => {
             StatusCode::SERVICE_UNAVAILABLE.into_response()
@@ -586,6 +601,7 @@ impl Opened {
                 };
                 let mut shown = self.running.report.shown(t, view, *page, answers, file);
                 shown.carried.clone_from(&carried);
+                self.offer(state, &mut shown);
                 if let (Some(numbers), Some(blocks)) = (numbers, &self.running.blocks) {
                     numbers.place(t, &self.running.name, blocks, &mut shown);
                 }

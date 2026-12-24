@@ -8,7 +8,7 @@ use crate::{I18n, Notice};
 
 /// The results sent to an account, and the address it gives for them.
 #[derive(Template)]
-#[template(path = "report_sent.html")]
+#[template(path = "report_delivered.html")]
 pub struct ReportsSent<'a> {
     /// Interface texts.
     pub t: &'a I18n,
