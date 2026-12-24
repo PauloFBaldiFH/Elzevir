@@ -603,7 +603,7 @@ A report can ask something each time it runs ("Report definition", item 6). `elz
 5. **Refusals.** An empty answer, a value of another type, a number that is not in the list offered, two values where one is asked, or a list over its limit. Every question is read, so all the mistakes are said at once, each at its field, with the line of the first wrong value of a list. The report does not run.
 6. **Bound.** An answer is a value of the statement, never part of its text, and a list is one value whatever its length ("Report query").
 
-7. **The screen.** `/equipe/relatorios/estudio/{id}/rodar` asks the questions of a report of the operator's library and, once they are answered, shows its lines under them ("Report result"). The answers stay on the page to be changed and run again. It is a form of plain HTML and needs no script. A report shared with the operator is asked and run the same way at the address it is received.
+7. **The screen.** `/equipe/relatorios/estudio/{id}/rodar` asks the questions of a report of the operator's library and, once they are answered, shows its lines under them ("Report result"). The answers stay on the page to be changed and run again. It is a form of plain HTML and needs no script. A report shared with the operator is asked and run the same way at the address it is received. A form that brings answers with the field `fill` shows the page with them filled in and runs nothing: the card of the assistant opens a report this way ([assistant.md](../interface/assistant.md), section 5.17).
 8. **Which reports.** Any report of blocks that opens in format version 2, so one of version 1 too. The library and the received reports lead there for a definition of version 2, which the form editor cannot show; one of version 1 opens in the editor, which runs it too. What has no version 2 yet goes to the form editor.
 9. **How a definition of version 2 gets in.** From the block editor ("Page of the block editor"), or by its definition file. A file is checked and opens in the block editor, not saved yet, so its title can be changed first. It can be downloaded, shared, and marked like any other, and its revisions are listed. It is changed and copied in the block editor.
 10. **What is kept.** The run is listed under "My recent runs" with the report and its revision, and shown only once it is noted. The answers are kept nowhere.
@@ -1621,6 +1621,15 @@ A search with no matches produces only a header in those formats.
    - **A subject, an Agent, or a language picked by its name.** The form had to turn a name into the number the old sources held. The blocks compare the heading itself, exactly or by its words, and offer the lists of languages and roles by name.
    - **Blocks to SQL.** A query in SQL reads one source of integers at a time, from the first 1,000 rows. A report of blocks reads fields of several entities, as text, dates, and names, from the whole collection, and no source holds that. The other way stays: SQL that has blocks opens as blocks.
 6. **Proof.** An integration test opens in blocks every template of the catalog, a saved report of version 1 of each source, its earlier revision, its copy, and its file, and runs each saved one with the form of the page alone. Another refuses a report of the catalog sent to the old form. The browser test opens one of them, saves it, and runs it, and answers its question with scripts off.
+
+### Building with keys alone
+
+> `RS3-06`. A person has not built a report in a validation session yet: this awaits N4.
+
+1. **No step needs a pointer.** From the page of the Studio, keys alone name a report, put its blocks, choose what they say, run it, answer its questions, and save it.
+2. **Where the keys are.** Tab enters and leaves the board. In it, arrows go from a block to its fields and places, T opens the groups of blocks, and Enter takes a block and puts it where the keyboard was. A block taken from a group lands in the place that was chosen, not beside the report.
+3. **What is typed whole comes first.** In a choice with a box to type in, an offer that begins with all that was typed comes before one that only has its words: "has a value" before "has no value".
+4. **Proof.** A browser test presses keys and does nothing else. It builds, runs, and saves three reports of the [acceptance corpus](report-acceptance-corpus.md): the Items in a range of call numbers (C-21), the 50 publishers with the most titles (C-24), and the overdue loans, with the patron and the days, longest overdue first (C-05). It compares the lines with those of a small library and the saved definition with the one expected.
 
 ### Texts of the library
 

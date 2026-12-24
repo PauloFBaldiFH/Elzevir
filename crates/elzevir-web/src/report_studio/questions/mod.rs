@@ -12,6 +12,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::reports::compiler::{CompileError, Filled, Given};
 use elzevir_app::reports::definition::{self, Answer, Asked, Checked, Choice, Question};
+use elzevir_app::reports::model::CodeList;
 use elzevir_app::reports::questions::{MAX_VALUES, Mistake, read};
 use elzevir_app::reports::run::{self, Narrow, ReportPage, RunError};
 use elzevir_app::reports::sql::{self, SqlError};
@@ -79,6 +80,9 @@ pub(super) fn runs_here(draft: &Draft) -> bool {
         mode => mode == "sql" && !sql::reads_sample(&draft.body),
     }
 }
+
+/// The values of a list, each a number with its name.
+pub(super) type Offer = Vec<(i64, String)>;
 
 /// What was answered: the values of each field of the form.
 type Typed = Vec<(String, String)>;
@@ -216,7 +220,7 @@ struct Opened {
     saved: Saved,
     revision: i64,
     /// For each question, the values to pick from, when it has a list.
-    offered: Vec<Option<Vec<(i64, String)>>>,
+    offered: Vec<Option<Offer>>,
 }
 
 async fn open(
@@ -247,13 +251,10 @@ async fn open(
             },
             _ => return Ok(Some((draft, None))),
         };
-        let lists = (report.questions())
-            .filter_map(|(_, asked)| match asked.choice {
-                Some(Choice::Named(list)) => Some(list),
-                _ => None,
-            })
-            .collect();
-        let lists = from.list_choices(lists)?;
+        let lists = match &report {
+            Runs::Blocks(report) => from.list_choices(lists_of(report))?,
+            Runs::Sql(_) => Vec::new(),
+        };
         Ok::<_, ReportError>(Some((draft, Some((report, lists)))))
     })
     .await;
@@ -273,15 +274,10 @@ async fn open(
         });
     };
     let t = &state.inner.i18n;
-    let mut lists = lists.into_iter();
-    let offered = report
-        .questions()
-        .map(|(_, asked)| match asked.choice? {
-            Choice::Named(_) => lists.next(),
-            Choice::Fixed(list) => Some(lines::fixed(t, list)),
-            Choice::YesNo => Some(lines::yes_or_no(t)),
-        })
-        .collect();
+    let offered = match &report {
+        Runs::Blocks(report) => offers(t, report, lists),
+        Runs::Sql(_) => Vec::new(),
+    };
     Ok(Opened {
         session,
         running: Running {
@@ -295,6 +291,29 @@ async fn open(
         revision: draft.revision,
         offered,
     })
+}
+
+/// The lists of the library that the questions pick from, in order.
+pub(super) fn lists_of(report: &Checked) -> Vec<CodeList> {
+    (report.questions())
+        .filter_map(|(_, asked)| match asked.choice {
+            Some(Choice::Named(list)) => Some(list),
+            _ => None,
+        })
+        .collect()
+}
+
+/// What each question offers to pick from, with what the lists of [`lists_of`] have.
+pub(super) fn offers(t: &I18n, report: &Checked, lists: Vec<Offer>) -> Vec<Option<Offer>> {
+    let mut lists = lists.into_iter();
+    report
+        .questions()
+        .map(|(_, asked)| match asked.choice? {
+            Choice::Named(_) => lists.next(),
+            Choice::Fixed(list) => Some(lines::fixed(t, list)),
+            Choice::YesNo => Some(lines::yes_or_no(t)),
+        })
+        .collect()
 }
 
 /// The page before anything is answered.
@@ -346,6 +365,10 @@ async fn answer(
     let token = values(&typed, "csrf").next().unwrap_or_default();
     if !tokens_match(&opened.session.csrf, token) {
         return StatusCode::FORBIDDEN.into_response();
+    }
+    // The answers come from elsewhere, for the person to check before anything runs.
+    if values(&typed, "fill").next().is_some() {
+        return opened.page(&state, StatusCode::OK, &typed, Outcome::NotAsked);
     }
     // The page of the editor asks for the questions the first time, with nothing to answer yet.
     if matches!(saved, Saved::Unsaved)
@@ -411,7 +434,7 @@ fn values<'a>(typed: &'a Typed, field: &'a str) -> impl Iterator<Item = &'a str>
         .map(|(_, value)| value.as_str())
 }
 
-fn field_of(question: &Question) -> String {
+pub(super) fn field_of(question: &Question) -> String {
     format!("q.{}", question.name)
 }
 
@@ -602,7 +625,7 @@ impl Running {
 }
 
 /// The words of a question whose author gave none.
-fn label(t: &I18n, asked: Asked) -> String {
+pub(super) fn label(t: &I18n, asked: Asked) -> String {
     match (asked.choice, asked.through) {
         // A branch is asked for by what it is to the Item, not by its number.
         (Some(Choice::Named(_)), Some(relation)) if asked.field.name == "id" => {

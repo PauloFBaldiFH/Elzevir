@@ -6,21 +6,13 @@
 //! the server starts, so a server opened for a moment, as in a test, changes no issue.
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::serial_issues::{IssueCommand, IssueOutput, LateNumbering, LateRun};
-use elzevir_app::tasks::{Task, TaskEnd};
+use elzevir_app::tasks::TaskEnd;
 use elzevir_store::ElzevirStore;
-use jiff::tz::TimeZone;
 
 use crate::logging::{self, Event, LateEvent};
-use crate::task_runs::Tasks;
-
-/// How long after the start the first try waits.
-const FIRST: Duration = Duration::from_mins(10);
-/// How long between tries.
-const EVERY: Duration = Duration::from_hours(1);
 
 /// Submits the run for `today`; `None` when the writer could not run it.
 async fn mark_late(
@@ -84,34 +76,16 @@ fn log(instance: &str, run: Option<LateRun>) {
     }
 }
 
-/// Tries the late run ten minutes after the start and then every hour, with today in the
-/// library's time zone, until `shutdown` turns true. `numbering` reads the numbers staff
-/// never typed (item 8); `carry_notes` is `[serials] carry_notes`.
-pub(crate) async fn run(
-    (tasks, store): (Tasks, Arc<ElzevirStore>),
-    time_zone: TimeZone,
-    (numbering, carry_notes): (LateNumbering, bool),
-    instance: String,
-    mut shutdown: tokio::sync::watch::Receiver<bool>,
-) {
-    let mut wait = FIRST;
-    loop {
-        tokio::select! {
-            () = tokio::time::sleep(wait) => {}
-            changed = shutdown.changed() => {
-                if changed.is_err() || *shutdown.borrow() {
-                    return;
-                }
-            }
-        }
-        wait = EVERY;
-        let at = jiff::Timestamp::now().to_zoned(time_zone.clone());
-        let work = async {
-            let run = mark_late(&store, at.date(), &numbering, carry_notes).await;
-            let end = end(run.as_ref());
-            log(&instance, run);
-            end
-        };
-        tasks.run(Task::LateIssues, &at, work).await;
-    }
+/// Marks the late issues of `today` in the library's time zone. `numbering` reads the numbers
+/// staff never typed (item 8); `carry_notes` is `[serials] carry_notes`.
+pub(crate) async fn mark(
+    store: &Arc<ElzevirStore>,
+    today: jiff::civil::Date,
+    (numbering, carry_notes): (&LateNumbering, bool),
+    instance: &str,
+) -> TaskEnd {
+    let run = mark_late(store, today, numbering, carry_notes).await;
+    let end = end(run.as_ref());
+    log(instance, run);
+    end
 }
