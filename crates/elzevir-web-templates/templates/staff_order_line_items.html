@@ -1,23 +1,23 @@
-{# The Items of an order line whose basket makes them on ordering (orders.md, item 18): one set of fields for every copy the line adds, and the Items it already made. #}
+{# The Items of an order line whose basket makes them on ordering (orders.md, item 18): one set of fields for every copy the line adds, and the Items it already made. An accepted title of a gift takes the same ones (gifts.md, item 31). #}
 <fieldset class="receive-items order-line-items">
-  <legend>{{ t.get("order-line-items-title") }}</legend>
-  <p class="muted receive-hint">{{ t.get("order-line-items-hint") }}</p>
+  <legend>{{ items.title }}</legend>
+  <p class="muted receive-hint">{{ items.hint }}</p>
   {% if let Some((count, url)) = items.made %}<p class="order-line-items-made">{{ count }} <a class="currency-link" href="{{ url }}">{{ t.get("receive-items-see") }}</a></p>{% endif %}
   <div class="receive-fields">
     <label>{{ t.get("receive-items-branch") }}
-      <select name="item_branch"{% if form.refused("item_branch") %} aria-invalid="true"{% endif %}><option value="">{{ t.get("receive-items-choose") }}</option>{% for branch in items.branches %}<option value="{{ branch.value }}"{% if branch.selected %} selected{% endif %}>{{ branch.label }}</option>{% endfor %}</select></label>
+      <select name="item_branch"{% if form.refused("item_branch") %} aria-invalid="true"{% endif %}{% if items.lead == "item_branch" %} autofocus{% endif %}><option value="">{{ t.get("receive-items-choose") }}</option>{% for branch in items.branches %}<option value="{{ branch.value }}"{% if branch.selected %} selected{% endif %}>{{ branch.label }}</option>{% endfor %}</select></label>
     <label>{{ t.get("subscription-page-sublocation") }}
       <select name="item_location"><option value="">{{ t.get("subscription-page-none") }}</option>{% for group in items.locations %}<optgroup label="{{ group.label }}">{% for place in group.choices %}<option value="{{ place.value }}"{% if place.selected %} selected{% endif %}>{{ place.label }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
     <label>{{ t.get("subscription-page-collection") }}
       <select name="item_collection"><option value="">{{ t.get("subscription-page-none") }}</option>{% for group in items.collections %}<optgroup label="{{ group.label }}">{% for place in group.choices %}<option value="{{ place.value }}"{% if place.selected %} selected{% endif %}>{{ place.label }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
     <label>{{ t.get("receive-items-policy") }}
-      <select name="item_policy"{% if form.refused("item_policy") %} aria-invalid="true"{% endif %}><option value="">{{ t.get("receive-items-choose") }}</option>{% for policy in items.policies %}<option value="{{ policy.value }}"{% if policy.selected %} selected{% endif %}>{{ policy.label }}</option>{% endfor %}</select></label>
+      <select name="item_policy"{% if form.refused("item_policy") %} aria-invalid="true"{% endif %}{% if items.lead == "item_policy" %} autofocus{% endif %}><option value="">{{ t.get("receive-items-choose") }}</option>{% for policy in items.policies %}<option value="{{ policy.value }}"{% if policy.selected %} selected{% endif %}>{{ policy.label }}</option>{% endfor %}</select></label>
     <label>{{ t.get("receive-items-call-number") }}
       <input name="item_call_number" type="text" maxlength="250" value="{{ items.call_number }}"></label>
     <label>{{ t.get("receive-items-copy-number") }}
       <input name="item_copy_number" type="text" maxlength="250" value="{{ items.copy_number }}"></label>
     <label class="receive-barcode">{{ t.get("receive-items-barcode") }}
-      <input name="item_barcode" type="text" maxlength="250" value="{{ items.barcode }}" aria-describedby="order-line-barcode-hint"{% if form.refused("item_barcode") %} aria-invalid="true"{% endif %}>
+      <input name="item_barcode" type="text" maxlength="250" value="{{ items.barcode }}" aria-describedby="order-line-barcode-hint"{% if form.refused("item_barcode") %} aria-invalid="true"{% endif %}{% if items.lead == "item_barcode" %} autofocus{% endif %}>
       <span class="receive-field-hint" id="order-line-barcode-hint">{{ items.barcode_hint }}</span></label>
   </div>
 </fieldset>

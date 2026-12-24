@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The pages of what enters without a purchase (docs/specs/acquisitions/gifts.md, items 27
-//! to 30): the list, the page of an entry with its titles, and the page of a title.
+//! to 31): the list, the page of an entry with its titles, and the page of a title.
 
 use askama::Template;
 
-use crate::{ContentChoice, I18n, Notice};
+use crate::{
+    BasketFact, ContentChoice, DraftOutcome, I18n, Notice, OrderLineChoice, OrderLineDraft,
+    OrderLineDuplicate, OrderLineItems, OrderLineSource, SuggestionInput, SuggestionInputKind,
+};
 
 /// One entry of the list.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -185,6 +188,83 @@ pub enum GiftTitleState {
     Accepted,
 }
 
+/// The record found for an accepted title.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GiftRecord {
+    /// Its number.
+    pub id: i64,
+    /// Its title.
+    pub title: String,
+    /// Its publisher and date.
+    pub detail: String,
+    /// Its page.
+    pub url: String,
+}
+
+/// The search for the record of a title.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GiftSearch {
+    /// Where the search is sent.
+    pub action: String,
+    /// What was searched.
+    pub words: String,
+    /// The records of the catalog found.
+    pub choices: Vec<OrderLineChoice>,
+    /// The draft sources.
+    pub sources: Vec<OrderLineSource>,
+    /// Where a new record is typed.
+    pub type_url: String,
+}
+
+/// The form that accepts a title.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GiftAcceptForm {
+    /// Where it is sent.
+    pub action: String,
+    /// Where another record is searched.
+    pub other_url: String,
+    /// The version of the title read.
+    pub row_version: i64,
+    /// The stored record.
+    pub record: Option<GiftRecord>,
+    /// What the library already has of it.
+    pub facts: Vec<BasketFact>,
+    /// The draft that describes a new record.
+    pub draft: Option<OrderLineDraft>,
+    /// The fields of a new record typed.
+    pub inputs: Option<Vec<SuggestionInput>>,
+    /// How many copies are accepted, as typed.
+    pub accepted: String,
+    /// How many came.
+    pub came: u16,
+    /// The place of the Items.
+    pub items: OrderLineItems,
+    /// The stored records the new one may repeat.
+    pub duplicates: Vec<OrderLineDuplicate>,
+    /// Whether the new record was confirmed over them.
+    pub confirmed: bool,
+    /// The field a refusal names, empty for none.
+    pub refused_field: &'static str,
+    /// Whether the form holds something typed that is not saved.
+    pub unsaved: bool,
+}
+
+impl GiftAcceptForm {
+    /// Whether the refusal names `field`.
+    fn refused(&self, field: &str) -> bool {
+        self.refused_field == field
+    }
+}
+
+/// How a title still to decide is accepted.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GiftAccept {
+    /// Its record comes first.
+    Search(GiftSearch),
+    /// It has a record: the place of its Items.
+    Form(Box<GiftAcceptForm>),
+}
+
 /// The page of one title of an entry.
 #[derive(Template)]
 #[template(path = "staff_gift_title.html")]
@@ -205,6 +285,8 @@ pub struct StaffGiftTitle<'a> {
     pub row_version: i64,
     /// What can be done.
     pub state: GiftTitleState,
+    /// How it is accepted, while it was not.
+    pub accept: Option<GiftAccept>,
     /// What became of it, in words.
     pub decision: String,
     /// The record it is a copy of.
