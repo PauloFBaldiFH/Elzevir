@@ -78,6 +78,41 @@ impl IssueState {
         Self::Stopped,
     ];
 
+    /// The number a report has for it.
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::Expected => 1,
+            Self::Arrived => 2,
+            Self::Circulating => 3,
+            Self::OutForBinding => 4,
+            Self::Bound => 5,
+            Self::Late => 6,
+            Self::Missing(Missing::Plain) => 7,
+            Self::Missing(Missing::NeverReceived) => 8,
+            Self::Missing(Missing::SoldOut) => 9,
+            Self::Missing(Missing::Damaged) => 10,
+            Self::Missing(Missing::Lost) => 11,
+            Self::Claimed => 12,
+            Self::NotIssued => 13,
+            Self::Stopped => 14,
+        }
+    }
+
+    /// What a report in SQL has for it, whatever the language.
+    #[must_use]
+    pub const fn term(self) -> &'static str {
+        match self {
+            Self::OutForBinding => "out-for-binding",
+            Self::Missing(Missing::NeverReceived) => "missing-never-received",
+            Self::Missing(Missing::SoldOut) => "missing-sold-out",
+            Self::Missing(Missing::Damaged) => "missing-damaged",
+            Self::Missing(Missing::Lost) => "missing-lost",
+            Self::NotIssued => "not-issued",
+            state => state.as_str(),
+        }
+    }
+
     /// The state as stored.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
