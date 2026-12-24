@@ -29,9 +29,12 @@ const MAX_REPORTS: usize = 100;
 
 const STUDIO: &str = "/equipe/relatorios/estudio";
 
+/// Where a report that is not saved yet is built.
+pub(super) const BLANK: &str = "/equipe/relatorios/estudio/montar";
+
 pub(super) fn routes() -> Router<AppState> {
     Router::new()
-        .route("/equipe/relatorios/estudio/montar", get(blank).post(create))
+        .route(BLANK, get(blank).post(create))
         .route(
             "/equipe/relatorios/estudio/{id}/montar",
             get(open).post(change),
@@ -81,6 +84,10 @@ struct Blocks {
     definition: String,
     /// A newer revision the person saw and saves over.
     over: Option<i64>,
+    /// Whether the blocks come from elsewhere, for the person to check before anything is
+    /// saved.
+    #[serde(default)]
+    check: bool,
 }
 
 /// What the page shows.
@@ -121,7 +128,7 @@ impl Shown {
     pub(super) fn answer(&self, status: StatusCode, t: &I18n, csrf: &str) -> Response {
         let number = |key, n: i64| t.get_texts(key, &[("revision", &n.to_string())]);
         let action = if self.id == 0 {
-            format!("{STUDIO}/montar")
+            BLANK.to_owned()
         } else {
             address(self.id)
         };
@@ -243,6 +250,19 @@ async fn save(
         mode: "blocks".into(),
         body: blocks.definition,
     };
+    if blocks.check && id == 0 {
+        let t = &state.inner.i18n;
+        let refusal = mistake(&draft);
+        let status = refusal.as_ref().map_or(StatusCode::OK, Refusal::status);
+        let shown = Shown {
+            name: draft.name,
+            definition: draft.body,
+            changed: true,
+            refusal: refusal.map(|one| one.text(t)),
+            ..Shown::default()
+        };
+        return shown.answer(status, t, &session.csrf);
+    }
     let sent = draft.clone();
     let refusal = match keep(reader, &account, draft).await {
         Ok(id) => {

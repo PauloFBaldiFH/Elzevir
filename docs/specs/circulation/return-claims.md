@@ -50,6 +50,12 @@ A patron says a book on loan was already returned, and it is not on the shelf. E
 25. **On the record**, a loan with an open claim says so where the others offer the link, and a line says how many claims the patron made and how many are open. Withdrawn ones do not count (item 15).
 26. After a change the browser goes back to the page's address, which says once what was done and what was charged, forgiven or given back, so a reload repeats nothing ([barcode-scan](../catalog/barcode-scan.md), item 31).
 
+### Looking for the book (part 5)
+
+27. `GET /equipe/circulacao/alegacoes` lists the Items of the open claims, so that somebody walks the shelves with it. It is of the session's active branch, by the branch each Item should be at, and an institution without branches lists everything. A claim on a loan that ended by payment is on it while it is open (item 5): the book is still looked for. One settled leaves the list, and so does one whose Item was deleted.
+28. The order is that of the shelves: shelving location by name, then call number by the contract of [shelf order](../catalog/shelf-order.md), read as Dewey as in the inventory (Koha has no such list). What the scheme does not place comes after what it does, and an Item with no location or no call number comes last. Fifty rows a page, with the total.
+29. It shows the location, the call number, the title, the barcode, which opens the Item's status page for staff who may use it, and the day of the claim. **No patron**, neither name nor link, and not the note, which may name somebody. It needs the permission to operate the desk. The Circulation hub counts it at the active branch and leads to it.
+
 ## 2. Edge cases
 
 1. The same loan claimed twice: refused, and nothing is charged (item 1).
