@@ -11,7 +11,7 @@ use jiff::civil::{Date, date};
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
-use super::corpus;
+use super::corpus::ready;
 use super::run::{page, visit};
 
 /// Sees patrons and operates the desk, with the first branch granted.
@@ -265,7 +265,7 @@ fn the_loans_overdue_come_with_whom_to_ask() {
             (23, 4, 2, 1, '2024-02-01T09:00:00-05:00', '2024-02-28T23:59:00-05:00', 0);",
     )
     .unwrap();
-    let overdue = |today| ask_on(today, &dir, EAST, &corpus::c_05()).unwrap();
+    let overdue = |today| ask_on(today, &dir, EAST, &ready("overdue-loans")).unwrap();
     // Due today is not overdue. February had 29 days, and the clock changed meanwhile.
     let of_eva = "Imaginary, Eva | P2 | 555-0202 | eva@example.org | Tides | A4 | 869.3 | \
                   2024-02-01 | 2024-02-28";
@@ -296,7 +296,7 @@ fn the_loans_overdue_come_with_whom_to_ask() {
         assert_eq!(overdue(day.parse().unwrap()).total, counted(day), "{day}");
     }
     // Who works at the desk and does not see patrons gets none of it.
-    let refused = ask(&dir, DESK, &corpus::c_05()).unwrap_err();
+    let refused = ask(&dir, DESK, &ready("overdue-loans")).unwrap_err();
     assert!(matches!(refused, RunError::Refused(_)), "{refused:?}");
     // How late a loan came back stays in the history.
     db.execute_batch("UPDATE returned_loans SET returned_at = '2024-02-02T10:00:00-05:00'")

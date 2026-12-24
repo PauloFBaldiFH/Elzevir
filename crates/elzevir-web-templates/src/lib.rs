@@ -153,6 +153,7 @@ mod staff_order_file;
 mod staff_order_lines;
 mod staff_outside_ages;
 mod staff_overdue_loans;
+mod staff_past_imports;
 mod staff_patrons;
 mod staff_preferences;
 mod staff_print_images;
@@ -447,6 +448,9 @@ pub use staff_order_lines::{
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
 pub use staff_outside_ages::{OutsideAgesCount, OutsideAgesRow, StaffOutsideAges};
 pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
+pub use staff_past_imports::{
+    PastImport, PastImportLeft, PastImportListed, PastImportProgress, PastImportUndo, PastImports,
+};
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, AutomaticRenewalBox, CategoryLine, CategoryMoveView,
     ChosenDueField, CodeList, DeleteSection, DependentView, DeskFound, DeskFoundItem, DeskOption,
@@ -495,9 +499,9 @@ pub use staff_record_merge::{ComparedRow, ComparedValue, MergedSide, RecordMerge
 pub use staff_refusal::{OpacBusy, StaffBranchRefused, StaffBusy, StaffNotFound, StaffRefusal};
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
-    CsvOptions, DailyReturns, FundParameters, GuidedReport, OpenLoans, ReportChart, ReportHistory,
-    ReportStudio, ReportTable, ReportTemplates, StaffReports, StudioCirculation, StudioDictionary,
-    StudioForm, StudioFundOrders, StudioResult, StudioRun, StudioSaved,
+    CsvOptions, DailyReturns, FundParameters, GuidedReport, OpenLoans, ReadyGroup, ReportChart,
+    ReportHistory, ReportStudio, ReportTable, ReportTemplates, StaffReports, StudioCirculation,
+    StudioDictionary, StudioForm, StudioFundOrders, StudioResult, StudioRun, StudioSaved,
 };
 pub use staff_routing_list::{RoutingRow, SlipIssue, StaffRoutingList, StaffRoutingSlip};
 pub use staff_serial_alerts::{AlertPatronRow, PatronAlertRow, SubscriptionAlerts};

@@ -1,17 +1,22 @@
 {
-    "version": 2, "entity": "movement",
-    "questions": [
-        {"name": "from", "title": "studio-ready-from"},
-        {"name": "to", "title": "studio-ready-to"}
-    ],
-    "show": {"summary": {
-        "groups": [{"field": "branch.name"}, {"field": "category"}],
-        "across": "kind",
-        "measures": [{"of": {"count": "kind"}}],
-        "totals": true
-    }},
-    "filter": {"all": [
-        {"where": {"field": "happened_on", "is": {"at_least": {"question": "from"}}}},
-        {"where": {"field": "happened_on", "is": {"at_most": {"question": "to"}}}}
-    ]}
+  "version": 2,
+  "entity": "movement",
+  "questions": [
+    {"name": "from", "title": "studio-ready-from"},
+    {"name": "to", "title": "studio-ready-to"}
+  ],
+  "show": {
+    "summary": {
+      "groups": [{"field": "branch.name"}, {"field": "category"}],
+      "across": "kind",
+      "measures": [{"of": {"count": "kind"}}],
+      "totals": true
+    }
+  },
+  "filter": {
+    "all": [
+      {"where": {"field": "happened_on", "is": {"at_least": {"question": "from"}}}},
+      {"where": {"field": "happened_on", "is": {"at_most": {"question": "to"}}}}
+    ]
+  }
 }
