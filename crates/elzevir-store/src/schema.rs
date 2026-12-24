@@ -1322,6 +1322,8 @@ const MIGRATIONS: &[&str] = &[
     // 315: the term, the warning and the keeping of claims (return-claims.md), columns added
     // by `circulation_settings::add_return_claim_days_columns` when missing.
     "SELECT 1;",
+    // 316: the batches that apply call numbers to many Items (call-number.md, section 43).
+    include_str!("call_batches.sql"),
 ];
 
 /// The migration that creates `match_keys`.
