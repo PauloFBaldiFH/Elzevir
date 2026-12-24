@@ -94,6 +94,8 @@ pub enum AuditEntity {
     SourceServer,
     /// A donor of the library (docs/specs/acquisitions/gifts.md, item 14).
     Donor,
+    /// An entry without a purchase (docs/specs/acquisitions/gifts.md, item 26).
+    GiftEntry,
     /// A task the server runs by itself, by its number (docs/specs/operations/tasks.md,
     /// item 18).
     Task,
@@ -144,6 +146,7 @@ impl AuditEntity {
         Self::Settings,
         Self::SourceServer,
         Self::Donor,
+        Self::GiftEntry,
         Self::Task,
     ];
 
@@ -177,7 +180,8 @@ impl AuditEntity {
             Self::Settings => 23,
             Self::SourceServer => 24,
             Self::Donor => 25,
-            Self::Task => 26,
+            Self::GiftEntry => 26,
+            Self::Task => 27,
         }
     }
 
@@ -424,6 +428,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::Vendors(command) => families::vendor(command, output),
         WriteCommand::SourceServers(command) => families::source_server(command, output),
         WriteCommand::Donors(command) => families::donor(command, output),
+        WriteCommand::Gifts(command) => families::gift(command, output),
         WriteCommand::Baskets(command) => families::basket(command, output),
         WriteCommand::BasketGroups(command) => families::group(command),
         WriteCommand::OrderLines(command) => families::line(command, output),

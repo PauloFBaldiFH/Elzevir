@@ -370,7 +370,7 @@ fn whoever_held_system_sees_the_tasks_after_the_migration() {
     )
     .unwrap();
     // The migration before the permission's, whatever came after it.
-    db.pragma_update(None, "user_version", 307).unwrap();
+    db.pragma_update(None, "user_version", 308).unwrap();
     drop(db);
     let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
     store.shutdown().unwrap();
