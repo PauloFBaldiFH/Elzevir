@@ -710,7 +710,7 @@ A statement an operator writes in SQL reads the entities of the report model, wh
 3. **Whose rows.** Those a block report would show to the account ("Report query", items 11 and 12). A row that points to one out of reach has NULL there. An entity that asks for a permission the account lacks is not published, and naming it is refused with the permission.
 4. **Patrons.** `patron` has the patrons of the granted branches and, only when the statement reads the column of a loan that leads to a patron, those patrons too, whatever their home branch. Without the permission that sees patrons, `patron` has no personal column: naming one is refused with the name of the field and the permission. An anonymized patron has NULL in every one of them.
 5. **What is read.** The statement is prepared first over empty relations, and SQLite says which columns it uses, in the answer or in a condition. Only those are copied, with the key of each relation, in one read of the database at one instant. The connection to the library is closed before the statement runs.
-6. **What may be written.** One `SELECT`, with joins, subqueries, `WITH`, `UNION`, groups, and names the author gives. No recursion, no parameter other than `:today`, no other table, and no text in double quotes, which SQL keeps for names. Functions: `count`, `sum`, `total`, `avg`, `min`, `max`, `group_concat`; `coalesce`, `ifnull`, `nullif`, `iif`, `abs`, `round`; `length`, `lower`, `upper`, `trim`, `ltrim`, `rtrim`, `substr`, `instr`, `replace`, `like`; `date`, `strftime`, `julianday`; and three rules of Elzevir: `folded` (as a search compares), `filed` (as the catalog sorts), and `shelf` (as call numbers stand).
+6. **What may be written.** One `SELECT`, with joins, subqueries, `WITH`, `UNION`, groups, and names the author gives. No recursion, no parameter other than `:today` and [its questions](#questions-in-sql), no other table, and no text in double quotes, which SQL keeps for names. Functions: `count`, `sum`, `total`, `avg`, `min`, `max`, `group_concat`; `coalesce`, `ifnull`, `nullif`, `iif`, `abs`, `round`; `length`, `lower`, `upper`, `trim`, `ltrim`, `rtrim`, `substr`, `instr`, `replace`, `like`; `date`, `strftime`, `julianday`; and three rules of Elzevir: `folded` (as a search compares), `filed` (as the catalog sorts), and `shelf` (as call numbers stand).
    - `lower` and `upper` know accents, unlike those of SQLite.
    - The day is `:today`, the day of the library. `'now'` and a date function with no day are refused, because they answer with the day of another time zone.
 7. **The answer** is every line, in the order of the statement, in pages and in files like any report ("Report result", items 1 and 3; "Report files"), with the number of lines. The headings are the names the statement gives its columns. A day, an amount, or a yes is shown as the statement returns it: what comes out of an expression has no type of the model any more.
@@ -724,6 +724,26 @@ A statement an operator writes in SQL reads the entities of the report model, wh
    - Saving works as in the page of the blocks: a query that cannot run is not saved, and a revision that came in between can be seen in another tab or saved over. With a script, leaving with a query that is not in the library asks first, also after it ran.
    - A query over a source of version 1 goes to the form it had.
 13. **From the library** a report in SQL opens where every report runs, `/equipe/relatorios/estudio/{id}/rodar`, with **Change the query**, which opens `/equipe/relatorios/estudio/{id}/sql`. One shared by a colleague runs at the address it was received, for an account with the permission of SQL, over what that account may see.
+
+## Questions in SQL
+
+> Status: `RS7-03`. Basis: "Report questions", whose answers these are, and [ADR 0035](../../adr/0035-sql-mode-over-the-report-model.md).
+
+A report in SQL asks whoever runs it, with the same fields, the same refusals, and the same limits as a report of blocks.
+
+1. **What it asks.** A text, a whole number, a date, an amount, or a choice from a list of the library: at most 16 questions, each with a short name and, if the author gives them, the words the person reads. A question takes one answer or several. Several typed ones are pasted, one on each line, up to 10,000; several from a list are ticked. Every question needs an answer.
+2. **How the query reads an answer.**
+   - One is the parameter `:name`: `WHERE home_branch = :branch`.
+   - Several are a relation with the name of the question and one column, `value`, with a row for each answer: `WHERE barcode IN codes`. It joins like any other, so the pasted codes the library does not have are a `LEFT JOIN` away.
+   - An answer is given to the database as a value, never as part of the text. A quote, a comment, or a second statement in an answer is only a text that matches nothing.
+3. **What the value is.** A date is `YYYY-MM-DD` and an amount is in cents, as in the columns. A choice is what the column holds: the name for a list of names, and the number of the branch, which is what every column that leads to a branch has. Two values of one name are picked together.
+4. **The lists** are those of the columns of the report model that have one, named by the column (`item.policy`, `branch.id`), so a new list of the model is offered the day it is added. An account is offered those of the columns it can read. The values are those of the moment the report runs.
+5. **Names.** Lower-case letters without accents, digits, and `_`, starting with a letter, up to 40. `today` is taken; the name of a relation is taken for a question of several answers. A word SQL keeps for itself, such as `order`, goes between double quotes when it is a relation.
+6. **The query and the questions agree.** A parameter that is not a question, and a question the query does not use, are refused with what to write. Running a query with `:codes` that no question has adds the question to the page, as a text, for the author to say what it takes.
+7. **The page that writes the query** has the questions under it, one row for each and an empty one, without a script. **Run report** asks them there before it runs. The answers stay on the page and are not saved with the report.
+8. **Where it runs.** `/equipe/relatorios/estudio/{id}/rodar` and the address of a shared report ask as for any report. The way to another page of the lines and the file take the answers along.
+9. **What is kept.** A query with no question is kept as its text, as before. One with questions is kept as an object with `statement` and `questions`, under the same 8,192 characters of any definition; the definition file has that object in place of the text. The History of the report shows each question; the History of a run has no answer.
+10. **A source of version 1** takes no question: its form keeps the one value it had.
 
 ## Loans in a report
 

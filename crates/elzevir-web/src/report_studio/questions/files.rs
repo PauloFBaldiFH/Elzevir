@@ -12,7 +12,7 @@ use elzevir_app::reports::definition::Checked;
 use elzevir_app::reports::file::{FileCell, FileError, FileFormat, ReportFile};
 use elzevir_app::reports::kept::Content;
 use elzevir_app::reports::run::{Piece, RunError, Totals};
-use elzevir_app::reports::sql::SqlError;
+use elzevir_app::reports::sql::{self, SqlError};
 use elzevir_app::reports::studio::{Cell, Download};
 use elzevir_app::staff::Permission;
 use elzevir_web_templates::{CsvOptions, I18n, url_encode};
@@ -334,9 +334,15 @@ impl Job {
                 };
                 (reader.visit_report(*operator, filled, &mut visit)).map_err(Stopped::Blocks)
             }
-            Runs::Sql(statement) => (reader
-                .visit_sql(*operator, statement, today, funds, &mut visit))
-            .map_err(Stopped::Sql),
+            Runs::Sql(query) => {
+                let filled = sql::Filled {
+                    query,
+                    answers: &self.answers,
+                    today,
+                    funds,
+                };
+                (reader.visit_sql(*operator, filled, &mut visit)).map_err(Stopped::Sql)
+            }
         }?;
         if let Some(stopped) = stopped {
             return Err(stopped);

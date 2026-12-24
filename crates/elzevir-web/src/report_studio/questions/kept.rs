@@ -23,9 +23,7 @@ use elzevir_web_templates::{I18n, KeptRow, ReportKept, ReportRunLines};
 
 use super::super::lines::View;
 use super::super::{institution, run_access};
-use super::{
-    Opened, Outcome, Refused, Runs, Saved, Typed, field_of, files, open, refusal, values, word,
-};
+use super::{Opened, Outcome, Refused, Runs, Saved, Typed, files, open, refusal, values, word};
 use crate::label_batches::moment;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -145,7 +143,7 @@ impl Opened {
             name: self.running.name.clone(),
             body: self.body.clone(),
             ran_on: today,
-            answered: self.answered(t, typed),
+            answered: self.answered(typed),
             whole: Whole::default(),
         };
         let kept = tokio::task::spawn_blocking(move || {
@@ -176,23 +174,8 @@ impl Opened {
     }
 
     /// The questions with their answers in the words of the page, and the form as it was sent.
-    fn answered(&self, t: &I18n, typed: &Typed) -> Answered {
-        let shown = (self.running.report.questions().zip(&self.offered))
-            .map(|((question, asked), offered)| {
-                let field = field_of(question);
-                let label = (question.title.clone()).unwrap_or_else(|| super::label(t, asked));
-                let answers = values(typed, &field)
-                    .map(|value| {
-                        let picked = offered.as_ref().and_then(|offered| {
-                            let mut offered = offered.iter();
-                            offered.find(|(number, _)| number.to_string() == value)
-                        });
-                        picked.map_or_else(|| value.trim().to_owned(), |(_, name)| name.clone())
-                    })
-                    .collect();
-                (label, answers)
-            })
-            .collect();
+    fn answered(&self, typed: &Typed) -> Answered {
+        let shown = self.questions.answered(typed);
         let typed = (typed.iter())
             .filter(|(name, _)| name.starts_with("q."))
             .cloned()
