@@ -214,6 +214,26 @@ const RETURN_CLAIM_DAYS_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
+/// The lost status an Item gets when its loss is settled (migration 323; lost-items.md, item
+/// 21).
+const SETTLED_LOSS_COLUMNS: [(&str, &str); 2] = [
+    (
+        "update_item_lost_status_when_paid",
+        "ALTER TABLE circulation_settings ADD COLUMN update_item_lost_status_when_paid INTEGER
+             CHECK (update_item_lost_status_when_paid BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "update_item_lost_status_when_writeoff",
+        "ALTER TABLE circulation_settings ADD COLUMN update_item_lost_status_when_writeoff INTEGER
+             CHECK (update_item_lost_status_when_writeoff BETWEEN 0 AND 4294967295)",
+    ),
+];
+
+/// Migration 323: adds the columns of the status of a settled loss that the row lacks.
+pub(crate) fn add_settled_loss_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &SETTLED_LOSS_COLUMNS)
+}
+
 /// Migration 315: adds the columns of the term, the warning and the keeping of claims that
 /// the row lacks.
 pub(crate) fn add_return_claim_days_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -799,7 +819,7 @@ pub(crate) fn add_hold_subject_columns(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &HOLD_SUBJECT_COLUMNS)
 }
 
-/// Migration 319: adds whether the OPAC is closed for maintenance (maintenance.md, item 1) to
+/// Migration 328: adds whether the OPAC is closed for maintenance (maintenance.md, item 1) to
 /// the row of the OPAC, when it lacks the column.
 pub(crate) fn add_maintenance_column(connection: &Connection) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -853,6 +873,19 @@ pub(crate) fn add_age_move_column(connection: &Connection) -> rusqlite::Result<(
     add_missing(connection, &AGE_MOVE_COLUMN)
 }
 
+/// Whether a change of category charges the enrolment fee of the new one
+/// (enrolment-fee.md, item 6); empty means Koha's default, yes.
+const ENROLMENT_FEE_COLUMN: [(&str, &str); 1] = [(
+    "fee_on_category_change",
+    "ALTER TABLE circulation_settings ADD COLUMN fee_on_category_change INTEGER
+         CHECK (fee_on_category_change IN (0, 1))",
+)];
+
+/// Migration 322: adds that column when the row lacks it.
+pub(crate) fn add_enrolment_fee_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &ENROLMENT_FEE_COLUMN)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -862,6 +895,70 @@ pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> 
 /// Migration 226: adds each debt row's column of the block matrix that the row lacks.
 pub(crate) fn add_block_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &BLOCK_COLUMNS)
+}
+
+/// Closed days in the pickup of a hold (migration 317; policy-choices.md, item 43), empty at first.
+const HOLD_CLOSED_DAYS_COLUMNS: [(&str, &str); 2] = [
+    (
+        "pickup_skips_closed_days",
+        "ALTER TABLE circulation_settings ADD COLUMN pickup_skips_closed_days INTEGER
+             CHECK (pickup_skips_closed_days IN (0, 1))",
+    ),
+    (
+        "expire_holds_on_closed_days",
+        "ALTER TABLE circulation_settings ADD COLUMN expire_holds_on_closed_days INTEGER
+             CHECK (expire_holds_on_closed_days IN (0, 1))",
+    ),
+];
+
+/// Migration 317: adds the columns of the choices above.
+pub(crate) fn add_hold_closed_days_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &HOLD_CLOSED_DAYS_COLUMNS)
+}
+
+/// The end of an overdue restriction and the automatic renewal of who owes (migration 317; policy-choices.md, item 44), empty at first.
+const OVERDUE_ENDS_COLUMNS: [(&str, &str); 2] = [
+    (
+        "debt_blocks_automatic_renewal",
+        "ALTER TABLE circulation_settings ADD COLUMN debt_blocks_automatic_renewal INTEGER
+             CHECK (debt_blocks_automatic_renewal IN (0, 1))",
+    ),
+    (
+        "overdue_restriction_end",
+        "ALTER TABLE circulation_settings ADD COLUMN overdue_restriction_end TEXT
+             CHECK (overdue_restriction_end IN
+                 ('no', 'when_no_overdue', 'when_no_overdue_causing_debarment'))",
+    ),
+];
+
+/// Migration 317: adds the columns of the choices above.
+pub(crate) fn add_overdue_ends_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &OVERDUE_ENDS_COLUMNS)
+}
+
+/// Renewing a loan whose holds other copies can fill (migration 317; policy-choices.md, item 45), empty at first.
+const RENEW_WITH_COPIES_COLUMNS: [(&str, &str); 1] = [(
+    "renew_when_copies_fill_holds",
+    "ALTER TABLE circulation_settings ADD COLUMN renew_when_copies_fill_holds INTEGER
+             CHECK (renew_when_copies_fill_holds IN (0, 1))",
+)];
+
+/// Migration 317: adds the columns of the choices above.
+pub(crate) fn add_renew_with_copies_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &RENEW_WITH_COPIES_COLUMNS)
+}
+
+/// What keeps an Item from being withdrawn (migration 317; policy-choices.md, item 46), empty
+/// at first.
+const BLOCK_WITHDRAWING_COLUMNS: [(&str, &str); 1] = [(
+    "block_withdrawing_when",
+    "ALTER TABLE circulation_settings ADD COLUMN block_withdrawing_when TEXT
+         CHECK (length(block_withdrawing_when) <= 64)",
+)];
+
+/// Migration 317: adds the column of the choice above.
+pub(crate) fn add_block_withdrawing_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &BLOCK_WITHDRAWING_COLUMNS)
 }
 
 /// Adds each of `columns` that `circulation_settings` lacks.
@@ -909,6 +1006,7 @@ const fn table(domain: ChoiceDomain) -> &'static str {
 }
 
 /// The column that holds the choice in its domain's row.
+#[expect(clippy::too_many_lines, reason = "one match arm per choice")]
 const fn column(choice: ChoiceKey) -> &'static str {
     match choice {
         ChoiceKey::ReturnBeforeExpiry => "return_before_expiry",
@@ -932,6 +1030,12 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::FillHoldsAtCheckin => "fill_holds_at_checkin",
         ChoiceKey::HoldsOnDamagedItems => "holds_on_damaged_items",
         ChoiceKey::HoldsOnOwnLoans => "holds_on_own_loans",
+        ChoiceKey::PickupSkipsClosedDays => "pickup_skips_closed_days",
+        ChoiceKey::ExpireHoldsOnClosedDays => "expire_holds_on_closed_days",
+        ChoiceKey::DebtBlocksAutomaticRenewal => "debt_blocks_automatic_renewal",
+        ChoiceKey::RenewWhenCopiesFillHolds => "renew_when_copies_fill_holds",
+        ChoiceKey::BlockWithdrawingWhen => "block_withdrawing_when",
+        ChoiceKey::OverdueRestrictionEnd => "overdue_restriction_end",
         ChoiceKey::PatronDetails => "patron_details",
         ChoiceKey::ApproveDetails => "approve_details",
         ChoiceKey::PasswordChange => "password_change",
@@ -969,6 +1073,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         }
         ChoiceKey::ShowPatronFirstName => "show_patron_first_name",
         ChoiceKey::NoticeEmail => "notice_email",
+        ChoiceKey::FeeOnCategoryChange => "fee_on_category_change",
         ChoiceKey::CategoryChangeByAge => "category_change_by_age",
         ChoiceKey::PatronRequiredFields => "patron_required_fields",
         ChoiceKey::PatronHiddenFields => "patron_hidden_fields",
@@ -992,6 +1097,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::ClaimReturnedTermDays => "claim_returned_term_days",
         ChoiceKey::ClaimReturnedWarningThreshold => "claim_returned_warning_threshold",
         ChoiceKey::CleanUpReturnClaimsDays => "clean_up_return_claims_days",
+        ChoiceKey::UpdateItemLostStatusWhenPaid => "update_item_lost_status_when_paid",
+        ChoiceKey::UpdateItemLostStatusWhenWriteoff => "update_item_lost_status_when_writeoff",
         ChoiceKey::PolicyConsent => "policy_consent",
         ChoiceKey::UnsubscribeReflectionDays => "unsubscribe_reflection_days",
         ChoiceKey::ChangeStaffPassword => "change_staff_password",

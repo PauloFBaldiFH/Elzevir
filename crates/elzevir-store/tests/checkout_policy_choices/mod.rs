@@ -26,10 +26,13 @@ mod due_preview;
 mod exception_reasons;
 mod file_values;
 mod high_holds;
+mod hold_closed_days;
 mod hold_subjects;
 mod holds;
 mod lost_items;
 mod opac_account;
+mod other_copies;
+mod overdue_ends;
 mod overdue_renewals;
 mod patron_blocks;
 mod renewal_fines;
@@ -38,6 +41,7 @@ mod several_copies;
 mod situation;
 mod staff_access;
 mod undo;
+mod withdrawal;
 
 /// When the choices screen is opened, after every loan of these tests is due.
 fn previewed() -> Zoned {

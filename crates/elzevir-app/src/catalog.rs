@@ -138,6 +138,12 @@ pub enum CatalogCommand {
     /// Opens a batch that changes one property in many records, or runs a slice of it
     /// (docs/specs/catalog/record-batches.md, item 3).
     Batch(Box<crate::record_batches::RecordBatchCommand>),
+    /// Applies reviewed call numbers to many Items, by slices of a batch, or undoes the batch
+    /// (docs/specs/catalog/call-number.md, section 43).
+    CallNumbers(Box<crate::call_batches::CallBatchCommand>),
+    /// Marks call numbers as chosen by the library, or takes the marks away
+    /// (docs/specs/catalog/call-number.md, section 44).
+    KeepNumbers(crate::kept_numbers::KeepNumbers),
     /// Says that Instances with a number in common are not one, or takes that back
     /// (docs/specs/catalog/record-merge.md, items 46 and 47).
     TellApart(crate::record_duplicates::TellApart),
@@ -147,6 +153,9 @@ pub enum CatalogCommand {
     /// Creates, renames, replaces or deletes a saved search
     /// (docs/specs/catalog/advanced-search.md, item 56).
     ChangeSavedSearch(crate::saved_searches::SavedSearchChange),
+    /// Creates, replaces, renames or deletes a template of a change of many records
+    /// (docs/specs/catalog/record-batches.md, items 42 to 46).
+    ChangeTemplate(Box<crate::record_batches::TemplateEdit>),
     /// Gives codes of the code tables their names, creating the missing ones
     /// (docs/specs/catalog/code-tables.md).
     NameCodes(Vec<NamedCode>),
@@ -1316,12 +1325,20 @@ pub enum CatalogOutput {
     /// A batch of records was opened, or a slice of it ran
     /// (docs/specs/catalog/record-batches.md).
     Batch(crate::record_batches::RecordSlice),
+    /// A batch of call numbers was opened, or a slice of it or of its undoing ran
+    /// (docs/specs/catalog/call-number.md, section 43).
+    CallNumbers(crate::call_batches::CallSlice),
+    /// Marks of kept call numbers were made or taken away
+    /// (docs/specs/catalog/call-number.md, section 44).
+    NumbersKept(crate::kept_numbers::NumbersKept),
     /// A block went to the bin with everything under it.
     BlockDeleted(crate::block_deletion::DeletedBlock),
     /// A saved list changed (docs/specs/catalog/batch.md, item 21).
     SavedListChanged(crate::worklist::SavedListId),
     /// A saved search changed (docs/specs/catalog/advanced-search.md, item 56).
     SavedSearchChanged(crate::saved_searches::SavedSearchId),
+    /// A template of a change changed (docs/specs/catalog/record-batches.md, item 43).
+    TemplateChanged(crate::record_batches::TemplateId),
     /// Codes were named, counted per table in [`crate::codes::CodeTable::ALL`] order.
     CodesNamed([NamingCount; 4]),
     /// A registry changed; the row, when it was created, renamed or given contact data.
@@ -1454,6 +1471,9 @@ pub enum CatalogRefusal {
     /// (docs/specs/catalog/record-batches.md, items 4 and 17).
     #[error("batch refused: {0}")]
     Batch(crate::record_batches::RecordBatchRefusal),
+    /// A batch of call numbers was refused (docs/specs/catalog/call-number.md, section 43).
+    #[error("call numbers refused: {0}")]
+    CallNumbers(crate::call_batches::CallBatchRefusal),
     /// The merge of two authorities was not undone (docs/specs/catalog/authority-merge.md,
     /// item 60).
     #[error("undoing the merge refused: {0}")]
@@ -1481,6 +1501,9 @@ pub enum CatalogRefusal {
     /// A change of the saved searches was refused.
     #[error("saved search change refused: {0:?}")]
     SavedSearch(crate::saved_searches::SavedSearchRefusal),
+    /// A write of a template of a change was refused.
+    #[error("template refused: {0}")]
+    Template(crate::record_batches::TemplateRefusal),
     /// A native Item failed revalidation in the writer.
     #[error("item {position}{barcode}: {problem}", barcode = barcode_label(.barcode.as_deref()))]
     NativeItem {

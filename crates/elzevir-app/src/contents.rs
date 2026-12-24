@@ -3,14 +3,17 @@
 //! (docs/specs/interface/news-and-pages.md and appearance.md, items 10 to 13).
 
 use std::cmp::Ordering;
+use std::collections::HashMap;
 
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::language::Language;
 use elzevir_domain::patron::PatronId;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::content_images::{ContentImage, ImageBytes, ImageId};
+use crate::content_translations::{ContentTranslation, StoredTranslation, WrittenLanguage};
 use crate::page_address::PageSlug;
 use crate::page_document::{BlockType, PageDocument};
 use crate::staff::StaffId;
@@ -875,6 +878,31 @@ pub enum ContentCommand {
         /// Images uploaded since are kept, mentioned or not.
         uploaded_before: Timestamp,
     },
+    /// What a content says in another language, written for the first time or again
+    /// (docs/specs/opac/language.md, item 16).
+    Translate {
+        /// The content.
+        id: ContentId,
+        /// The language.
+        language: Language,
+        /// The version of that text the person edited; 0 when there was none.
+        row_version: i64,
+        /// What it says there now.
+        said: ContentTranslation,
+        /// Who wrote it.
+        author: StaffId,
+        /// When.
+        at: Timestamp,
+    },
+    /// A content's text in another language taken away; its own stays.
+    RemoveTranslation {
+        /// The content.
+        id: ContentId,
+        /// The language.
+        language: Language,
+        /// The version of that text the person saw.
+        row_version: i64,
+    },
     /// The switch: Koha's news and pages and their images, replacing what an earlier
     /// switch brought (spec, items 20 to 24).
     MigrateKoha {
@@ -900,6 +928,8 @@ impl ContentCommand {
                 ..
             } => "content.unpublish",
             Self::Remove { .. } => "content.remove",
+            Self::Translate { .. } => "content.translate",
+            Self::RemoveTranslation { .. } => "content.remove_translation",
             Self::AddImage { .. } => "content.image",
             Self::ForgetImages { .. } => "content.forget_images",
             Self::MigrateKoha { .. } => "content.migrate_koha",
@@ -937,6 +967,9 @@ pub enum ContentRefusal {
     /// The branch does not exist.
     #[error("no such branch")]
     UnknownBranch,
+    /// A text in blocks for a content that takes only Markdown.
+    #[error("this content takes only a formatted text")]
+    BlocksNotHere,
     /// The institution already keeps [`crate::content_images::MAX_IMAGES`] images.
     #[error(
         "the institution keeps at most {} images",
@@ -968,6 +1001,9 @@ pub struct Content {
     pub id: ContentId,
     /// What it says.
     pub draft: ContentDraft,
+    /// The language of the title and the text when they are a translation; `None` for the
+    /// content's own (docs/specs/opac/language.md, item 17).
+    pub language: Option<Language>,
     /// A page's address name; news and blocks have none (page-builder.md, item 1).
     pub slug: Option<PageSlug>,
     /// The login of who changed it last, if that account still exists.
@@ -1169,6 +1205,30 @@ pub trait ContentLibrary: Send + Sync {
         version: crate::page_history::VersionId,
     ) -> Result<Option<crate::page_history::PageVersion>, ContentError>;
 
+    /// `contents` as whoever reads `language` sees them, in [`display_order`]: each with its
+    /// text in that language when it has one, else with its own
+    /// (docs/specs/opac/language.md, item 17).
+    ///
+    /// # Errors
+    /// [`ContentError::Unavailable`] when storage fails.
+    fn said_in(
+        &self,
+        language: Language,
+        contents: Vec<Content>,
+    ) -> Result<Vec<Content>, ContentError>;
+
+    /// The texts of `content` in other languages, in the order of [`Language::ALL`].
+    ///
+    /// # Errors
+    /// [`ContentError::Unavailable`] when storage fails.
+    fn translations(&self, content: ContentId) -> Result<Vec<StoredTranslation>, ContentError>;
+
+    /// The languages each content is also written in; a content with none is left out.
+    ///
+    /// # Errors
+    /// [`ContentError::Unavailable`] when storage fails.
+    fn written_languages(&self) -> Result<HashMap<ContentId, Vec<WrittenLanguage>>, ContentError>;
+
     /// Applies `command` as `actor`, waiting for the writer.
     ///
     /// # Errors
@@ -1313,6 +1373,7 @@ mod tests {
                 branch: None,
                 position: position.map(|number| Position::new(number).unwrap()),
             },
+            language: None,
             slug: None,
             author: None,
             updated_at: Timestamp::UNIX_EPOCH,

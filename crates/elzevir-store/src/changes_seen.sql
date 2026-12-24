@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 318: the version up to which each staff account saw what changed
+-- 327: the version up to which each staff account saw what changed
 -- (docs/specs/operations/what-changed.md, items 12 and 13). An account created later starts
 -- at the version of its first day, so nothing older is new to it. Runs twice.
 CREATE TABLE IF NOT EXISTS staff_changes_seen (

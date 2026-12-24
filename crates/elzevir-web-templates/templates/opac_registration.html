@@ -7,7 +7,7 @@
   <p class="eyebrow">{{ t.get("opac-account") }}</p>
   <h2 id="registration-title">{{ t.get("opac-registration-title") }}</h2>
   {% match step %}
-  {% when RegistrationStep::Form with { csrf, values, rules, age_limit, branches, policy, error } %}
+  {% when RegistrationStep::Form with { csrf, values, rules, age_limit, fee, branches, policy, error } %}
   <p class="muted">{{ t.get("opac-registration-hint") }}</p>
   {% if let Some(key) = error %}<p class="login-error" role="alert">{{ t.get(key) }}</p>{% endif %}
   <form class="patron-login-form" method="post" action="/conta/cadastro">
@@ -42,6 +42,7 @@
       <input type="password" name="repetir" required minlength="8" maxlength="128" autocomplete="new-password"></label>
     {% if let Some(url) = policy %}<label class="check-line"><input type="checkbox" name="politica" value="1" required{% if values.accepts_policy %} checked{% endif %}> {{ t.get("opac-policy-accept") }}</label>
     <p><a href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ t.get("opac-policy-read") }}</a></p>{% endif %}
+    {% if let Some(text) = fee %}<p>{{ text }}</p>{% endif %}
     {# Left empty by people, who do not see it; filled in by programs (item 36). #}
     <div class="visually-hidden" aria-hidden="true"><input type="text" name="site" value="" tabindex="-1" autocomplete="off"></div>
     <button type="submit">{{ t.get("opac-registration-submit") }}</button>

@@ -10,6 +10,7 @@ use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_domain::account::{CreditType, DebitType, Reducible, Reduction, RefundTo};
 use elzevir_domain::catalog::Money;
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::CirculationPolicy;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::accounts::{owed, recorded, settle};
@@ -162,10 +163,11 @@ fn refused(refusal: ReduceRefusal) -> CommandFailed<WriteRefusal> {
 pub(crate) fn reduce(
     connection: &Connection,
     request: &ReduceCharge,
+    policy: &CirculationPolicy,
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
     let request = request.checked().map_err(refused)?;
     let charge = checked(connection, &request)?;
-    post(connection, &request, charge)
+    post(connection, &request, charge, policy)
         .map(|reduced| WriteOutput::Circulation(CirculationOutput::Reduced(reduced)))
         .map_err(|error| CommandFailed::from(StoreError::from(error)))
 }
@@ -175,8 +177,10 @@ fn post(
     connection: &Connection,
     request: &ReduceCharge,
     charge: Reducible,
+    policy: &CirculationPolicy,
 ) -> rusqlite::Result<Reduced> {
     let (at, amount) = (request.at.to_string(), request.amount);
+    let terms = (&request.at, policy);
     connection.execute(
         "INSERT INTO account_lines (patron_id, credit_type, amount, outstanding, item_id,
                                     branch_id, note, created_at, updated_at, send_id)
@@ -202,14 +206,10 @@ fn post(
     };
     offset(Some(credit), None, "CREATE", -amount.0)?;
     let handed = request.reduction == Reduction::Refund(RefundTo::Patron);
+    let mut items = Vec::new();
     if !handed && charge.outstanding >= amount {
-        settle(
-            connection,
-            credit,
-            amount,
-            &[(request.line.0, charge.outstanding)],
-            &at,
-        )?;
+        let owing = [(request.line.0, charge.outstanding)];
+        items = settle(connection, (credit, amount), &owing, terms)?.items;
         spent(connection, credit)?;
     } else {
         // A movement of zero ties the credit to the charge it is about, as Koha's does.
@@ -233,7 +233,7 @@ fn post(
         )?;
         let line = connection.last_insert_rowid();
         offset(None, Some(line), "CREATE", amount.0)?;
-        settle(connection, credit, amount, &[(line, amount)], &at)?;
+        settle(connection, (credit, amount), &[(line, amount)], terms)?;
         spent(connection, credit)?;
         payout = Some(AccountLineId(line));
     }
@@ -241,7 +241,38 @@ fn post(
         credit: AccountLineId(credit),
         payout,
         owed: owed(connection, request.patron)?,
+        items,
     })
+}
+
+/// Cancels a charge nobody paid any of: a `CANCELLATION` credit of its amount, of its patron
+/// and branch, spent on it.
+///
+/// Koha: `Koha::Account::Line::cancel`.
+pub(crate) fn cancel_whole(
+    connection: &Connection,
+    line: i64,
+    terms: (&jiff::Zoned, &CirculationPolicy),
+) -> rusqlite::Result<()> {
+    let at = terms.0.to_string();
+    let amount: i64 = connection.query_row(
+        "INSERT INTO account_lines (patron_id, credit_type, amount, outstanding, branch_id,
+                                    created_at, updated_at)
+         SELECT patron_id, ?2, -amount, -amount, branch_id, ?3, ?3
+         FROM account_lines WHERE id = ?1
+         RETURNING -amount",
+        params![line, CreditType::Cancellation.code(), at],
+        |row| row.get(0),
+    )?;
+    let credit = connection.last_insert_rowid();
+    connection.execute(
+        "INSERT INTO account_offsets (credit_id, kind, amount, created_at)
+         VALUES (?1, 'CREATE', ?2, ?3)",
+        params![credit, -amount, at],
+    )?;
+    let charge = (line, Money(amount));
+    settle(connection, (credit, charge.1), &[charge], terms)?;
+    spent(connection, credit).map(drop)
 }
 
 /// The credit has nothing left.

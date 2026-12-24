@@ -454,7 +454,11 @@ const fn stored_field(refusal: SubscriptionRefusal) -> &'static str {
         | SubscriptionRefusal::History(_)
         | SubscriptionRefusal::Closed
         | SubscriptionRefusal::Renewal(_)
-        | SubscriptionRefusal::Suggestion(_) => "form",
+        | SubscriptionRefusal::Suggestion(_)
+        | SubscriptionRefusal::BatchSize
+        | SubscriptionRefusal::BatchChangesNothing
+        | SubscriptionRefusal::UnknownBatch
+        | SubscriptionRefusal::BatchUndone => "form",
     }
 }
 
@@ -1176,6 +1180,7 @@ async fn apply(
             Ok(
                 SubscriptionOutput::Deleted
                 | SubscriptionOutput::HistorySaved
+                | SubscriptionOutput::Batch(_)
                 | SubscriptionOutput::Switched { .. },
             )
             | Err(SubscriptionsError::Unavailable(_)),

@@ -5,7 +5,8 @@
 // can be stopped, and the record open on the catalog screen, or the name of the screen,
 // goes with the question unless it is taken off. A patron is found by the search of the
 // panel, by name or by card, once the library accepts such questions. The card of a report
-// opens it filled in and runs nothing. Then what is refused: a provider that
+// opens it filled in and runs nothing, and the card of a new one opens it as blocks, saved
+// only when the person saves it. Then what is refused: a provider that
 // does not answer and an AI that was turned off. The panel fits a phone and leaves room for
 // the page on a wide screen, in both languages.
 //
@@ -396,6 +397,43 @@ async function withReport(page, name, base, dir) {
   await page.waitForSelector("#assistant:not([hidden])");
 }
 
+/** A new report the assistant wrote: its card opens it as blocks, whole and not saved, and it
+    is saved only when the person says so. */
+async function withNewReport(page, name, base, dir) {
+  const csrf = await page.evaluate(() => document.querySelector('#staff-bar input[name="csrf"]').value);
+  const drawn = card("new-report").replace('value="token"', `value="${csrf}"`);
+  await page.route("**/equipe/ia/assistente", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({ status: 202, contentType: "text/html", body: drawn })
+      : route.fallback());
+  await page.fill("#assistant-input", "a list of our dear items");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector('#assistant input[name="definition"]', { state: "attached" });
+  assert.equal(await focused(page), "assistant-input", `${name}: the focus stays in the question`);
+  await look(page, name, "new-report");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.unrouteAll();
+  await Promise.all([page.waitForURL(`${base}/equipe/relatorios/estudio/montar`), page.locator("#assistant form.assistant-actions button").press("Enter")]);
+  await page.locator("#report-editor [data-does=undo]:enabled").waitFor();
+  assert.equal(await page.inputValue("#report-name"), "Dear <items>");
+  assert.equal(await page.locator("#report-editor").getAttribute("data-unsaved"), "true", `${name}: leaving asks first`);
+  // The blocks are drawn with no-break spaces.
+  const board = (await page.locator("#report-board").innerText()).replaceAll("\u00a0", " ");
+  for (const word of ["Dearer <than>", "Made up"]) assert.ok(board.includes(word), `${name}: ${word} is not in the blocks: ${board}`);
+  const reports = () => {
+    const db = new DatabaseSync(join(dir, "elzevir.db"));
+    const { count } = db.prepare("SELECT count(*) AS count FROM report_definitions WHERE name = 'Dear <items>'").get();
+    db.close();
+    return count;
+  };
+  assert.equal(reports(), 0, `${name}: nothing was saved`);
+  await Promise.all([page.waitForURL(/\/estudio\/\d+\/montar\?saved=true$/), page.press("#report-name", "Enter")]);
+  assert.equal(reports(), 1, `${name}: the person saved it`);
+  await page.locator("#report-editor [data-does=undo]:enabled").waitFor();
+  await page.goto(`${base}/equipe`);
+  await page.waitForSelector("#assistant:not([hidden])");
+}
+
 async function check(name, browser, base, dir) {
   const page = await signIn(browser, base);
   const errors = [];
@@ -515,6 +553,7 @@ async function check(name, browser, base, dir) {
   await withRecord(page, name, base);
   await withPatron(page, name, base);
   await withReport(page, name, base, dir);
+  await withNewReport(page, name, base, dir);
   await page.focus("#bar-query");
   await page.keyboard.press("Alt+i");
   await page.fill(field, "and then");

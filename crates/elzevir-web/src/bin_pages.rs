@@ -141,7 +141,7 @@ async fn period(state: &AppState, session: &ActiveSession) -> Option<BinPeriodVi
     let period = settings.bin_period_in_force();
     let past = crate::bin_period::past(state, period)
         .await
-        .filter(|past| past.count > 0);
+        .filter(|past| past.count > 0 || past.batches > 0);
     Some(BinPeriodView {
         kept: t.get_with(
             if settings.bin_auto_purge && period != BinPeriod::ForEver {
@@ -153,7 +153,11 @@ async fn period(state: &AppState, session: &ActiveSession) -> Option<BinPeriodVi
             &crate::bin_period::period_text(t, period),
         ),
         purge: (past.is_some() && purges(state, session)).then_some(crate::bin_past::PATH),
-        past: past.map(|past| {
+        batch_list: crate::record_batches_done::list_for(state, session),
+        batches: past
+            .filter(|past| past.batches > 0)
+            .map(|past| t.get_numbers("bin-period-batches", &[("count", count(past.batches))])),
+        past: past.filter(|past| past.count > 0).map(|past| {
             (
                 past.href(),
                 t.get_numbers("bin-period-past", &[("count", count(past.count))]),
