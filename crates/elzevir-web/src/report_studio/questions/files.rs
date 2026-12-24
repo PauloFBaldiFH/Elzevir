@@ -256,12 +256,14 @@ impl Job {
         };
         let (reader, operator) = &self.opened;
         let today = crate::patrons::today(&self.state);
+        let funds = self.state.inner.config.fund_values;
         let visited = match &self.report {
             Runs::Blocks(report) => {
                 let filled = Filled {
                     report,
                     answers: &self.answers,
                     today,
+                    funds,
                 };
                 (reader.visit_report(*operator, filled, &mut visit)).map_err(Stopped::Blocks)
             }
@@ -270,6 +272,7 @@ impl Job {
                     query,
                     answers: &self.answers,
                     today,
+                    funds,
                 };
                 (reader.visit_sql(*operator, filled, &mut visit)).map_err(Stopped::Sql)
             }

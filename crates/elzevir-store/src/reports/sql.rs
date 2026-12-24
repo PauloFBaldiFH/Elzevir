@@ -24,6 +24,7 @@ use elzevir_app::reports::sql::{
 };
 use elzevir_app::reports::studio::Cell;
 use elzevir_app::staff::{Permission, StaffId};
+use elzevir_domain::acquisitions::totals::FundValues;
 use jiff::civil::Date;
 use rusqlite::config::DbConfig;
 use rusqlite::functions::FunctionFlags;
@@ -147,6 +148,7 @@ impl Copied {
             query,
             answers,
             today,
+            funds,
         }: Filled<'_>,
         limit: Duration,
     ) -> Result<Self, SqlError> {
@@ -163,6 +165,7 @@ impl Copied {
             permissions,
             branches,
             names,
+            funds: usable,
         } = run::account(&tx, operator, needed).map_err(|error| match error {
             Closed::NotAllowed => SqlError::NotAllowed,
             Closed::Unavailable(error) => SqlError::Unavailable(error),
@@ -171,6 +174,7 @@ impl Copied {
         let access = Access {
             branches: &branches,
             permissions: &permissions,
+            funds: &usable,
         };
         let open = published(access);
         let reads = learn(query, &open, deadline)
@@ -183,7 +187,7 @@ impl Copied {
             let left = || -> Vec<_> { reads.iter().skip(at).map(|(entity, _)| *entity).collect() };
             create(&db, *entity, only)
                 .and_then(|kept| {
-                    let rows = rows(*entity, &kept, &reads, today, access)
+                    let rows = rows(*entity, &kept, &reads, today, funds, access)
                         .map_err(|_| Error::InvalidQuery)?;
                     fill(&tx, &mut db, *entity, kept.len(), &rows)
                 })
@@ -210,6 +214,7 @@ impl Copied {
             query,
             answers,
             today,
+            ..
         }: Filled<'_>,
         visit: &mut dyn FnMut(Found<'_>) -> Result<ControlFlow<()>, SqlError>,
     ) -> Result<(), SqlError> {
@@ -350,7 +355,15 @@ fn explained(query: &Query, access: Access<'_>, deadline: Instant, error: SqlErr
             } else {
                 columns
             };
-            rows(*entity, columns, &[], Date::MIN, access).err()
+            rows(
+                *entity,
+                columns,
+                &[],
+                Date::MIN,
+                FundValues::default(),
+                access,
+            )
+            .err()
         })
         .map_or(error, SqlError::Refused)
 }

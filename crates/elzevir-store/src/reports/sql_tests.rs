@@ -15,6 +15,7 @@ use elzevir_app::reports::sql::{
 use elzevir_app::reports::studio::Cell;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_data::personal_data::PERSONAL_TABLES;
+use elzevir_domain::acquisitions::totals::FundValues;
 use elzevir_domain::catalog::Money;
 use jiff::civil::date;
 use rusqlite::Connection;
@@ -38,7 +39,9 @@ fn library() -> tempfile::TempDir {
          INSERT INTO staff_permissions (staff_id, permission) VALUES
             (9, 'staff_interface'), (9, 'report_studio'), (9, 'report_sql'), (9, 'report_export'),
             (7, 'report_sql'), (7, 'cataloguing'), (7, 'holds'), (7, 'circulation_back_office'), (7, 'receive_issues'),
-            (8, 'report_sql'), (8, 'holds'), (8, 'circulation_back_office'), (8, 'receive_issues');
+            (7, 'vendors'), (7, 'all_funds'), (7, 'all_orders'), (7, 'purchase_suggestions'),
+            (8, 'report_sql'), (8, 'holds'), (8, 'circulation_back_office'), (8, 'receive_issues'),
+            (8, 'all_funds'), (8, 'all_orders'), (8, 'purchase_suggestions');
          INSERT INTO works (id, title) VALUES (2, 'Álgebra'), (3, 'Zebras');
          INSERT INTO agents (id, kind, heading) VALUES (1, 1, 'Fictional, Author'), (2, 2, 'Some Press');
          INSERT INTO contributions (work_id, position, agent_id, is_primary) VALUES
@@ -60,6 +63,7 @@ fn filled<'a>(query: &'a Query, answers: &'a [Vec<Given>]) -> Answered<'a> {
         query,
         answers,
         today: date(2024, 3, 15),
+        funds: FundValues::default(),
     }
 }
 
@@ -232,6 +236,7 @@ fn a_statement_reads_what_blocks_read() {
             report: &report,
             answers: &[],
             today: date(2024, 3, 15),
+            funds: FundValues::default(),
         };
         let blocks = super::run::page(
             &mut reader(&dir),

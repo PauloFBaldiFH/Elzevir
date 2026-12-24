@@ -232,6 +232,8 @@ async fn template_input(
             super::circulation_access(state, account).await?;
             fixed_template(t, kind)
         }
+        // The blocks tell nothing of the funds, but nobody starts what they may not run.
+        Template::FundOrders if !super::fund_orders::allowed(account) => Err(StatusCode::FORBIDDEN),
         kind => fixed_template(t, kind),
     }
 }
@@ -610,17 +612,14 @@ pub(super) mod tests {
                     Show::Rows(_) => rows += 1,
                     Show::Summary(_) => summaries += 1,
                 },
-                // Loans, patrons, and funds enter the report model with their own cards.
+                // Loans and patrons by branch enter the report model with their own card.
                 Err(OpenError::Unconverted(Unconverted::NotInTheModel)) => assert!(
-                    matches!(
-                        template,
-                        Template::FundOrders | Template::Circulation | Template::Patrons
-                    ),
+                    matches!(template, Template::Circulation | Template::Patrons),
                     "{template:?}"
                 ),
                 Err(error) => panic!("{template:?}: {error}"),
             }
         }
-        assert_eq!((rows, summaries), (35, 3));
+        assert_eq!((rows, summaries), (36, 3));
     }
 }
