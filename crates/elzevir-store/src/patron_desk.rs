@@ -447,7 +447,7 @@ impl PatronDesk for ElzevirStore {
                         ages: crate::category_ages::ages(row, 16)?,
                         fee: enrolment_fee(&fees, id),
                         long_overdue_spared: row.get(19)?,
-                        shelf_pickup_allowed: row.get(17)?,
+                        shelf_pickup_allowed: row.get("shelf_pickup_allowed")?,
                     })
                 })?;
                 rows.collect::<rusqlite::Result<Vec<_>>>()
