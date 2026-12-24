@@ -177,6 +177,9 @@ jobs:
       - name: The Items of a search as a list
         working-directory: e2e
         run: npm run items-as-a-list -- ../target/debug/elzevir chromium firefox
+      - name: Change a property in many records, only as the preview said
+        working-directory: e2e
+        run: npm run record-batch -- ../target/debug/elzevir chromium firefox
       - name: Check that a call number preview applies only while its table and profile are current in Chromium and Firefox
         working-directory: e2e
         run: npm run call-number-apply -- ../target/debug/elzevir chromium firefox
@@ -213,6 +216,9 @@ jobs:
       - name: Check the preview of a notice's text in Chromium and Firefox
         working-directory: e2e
         run: npm run notice-preview -- ../target/debug/elzevir chromium firefox
+      - name: Check that each visitor of the OPAC reads their own language in Chromium and Firefox
+        working-directory: e2e
+        run: npm run visitor-language -- ../target/debug/elzevir chromium firefox
       - name: Check the pages of rules the library marks in Chromium and Firefox
         working-directory: e2e
         run: npm run opac-rules -- ../target/debug/elzevir chromium firefox

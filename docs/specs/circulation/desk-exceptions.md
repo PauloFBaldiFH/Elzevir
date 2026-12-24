@@ -291,6 +291,25 @@ becomes data.
     2026-12-22, in `koha-auto-return-oracle.tsv`). The domain test replays
     each line, and the store test proves the same end: one loan closed, one
     open. Exit class: N3 for the row, N2 for the desk.
+33. **A second copy of a title** (evolution roadmap item `W2-28`). The choice
+    `circulation.desk_blocks.allow_several_copies` (Koha:
+    `AllowMultipleIssuesOnABiblio`, default yes) says what happens when the
+    patron already has another Item of the same Instance on loan: on, it is
+    **allowed** and nothing is said; off, the checkout **asks to confirm**,
+    which suits a library with few copies of each textbook. Any account at
+    the desk may confirm; a SIP2 terminal refuses, as it cannot ask.
+    - An Instance the library subscribes to never asks: each issue is an Item
+      of it, and a reader takes several.
+    - Two editions of one Work are two Instances, so they do not ask, as
+      Koha's two records do not.
+    - A copy the patron already has is renewed, not lent, and its own
+      question answers alone.
+34. **Proof against the oracle.** `tools/koha-parity/several_copies.pl` runs
+    Koha's `CanBookBeIssued` with the preference at each value, with and
+    without a subscription, with the other copy, this copy, both or none on
+    loan, in one transaction that is undone (16 lines, recorded on Koha
+    26.05.06 on 2026-12-22, in `koha-several-copies-oracle.tsv`). The domain
+    test replays each line. Exit class: N3 for the row, N2 for the desk.
 
 ## 2. Out of scope
 
