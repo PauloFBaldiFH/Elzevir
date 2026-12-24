@@ -2,7 +2,7 @@
 //! The list of servers records are copied from (docs/specs/catalog/copy-cataloging.md,
 //! section 1).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::drafts::DraftField;
@@ -209,7 +209,8 @@ fn edit(db: &Connection, id: ServerId, entry: &ServerEntry) -> Result<ServerOutp
     Ok(ServerOutput::Saved { id, row_version })
 }
 
-/// Runs `sql` with the columns of `entry`, and writes its search fields and its login.
+/// Runs `sql` with the columns of `entry`, and writes its search fields, its login and its
+/// exception.
 fn write(
     db: &Connection,
     sql: &str,
@@ -267,6 +268,16 @@ fn write(
             "INSERT INTO source_server_logins (server_id, group_name, login, password, file)
              VALUES (?1, ?2, ?3, ?4, ?5)",
             params![id, entry.login.group, entry.login.name, password, file],
+        )?;
+    }
+    db.execute(
+        "DELETE FROM source_server_own_network WHERE server_id = ?1",
+        [id],
+    )?;
+    if entry.own_network {
+        db.execute(
+            "INSERT INTO source_server_own_network (server_id) VALUES (?1)",
+            [id],
         )?;
     }
     Ok((ServerId(id), row_version))
@@ -561,11 +572,14 @@ fn read(db: &Connection) -> rusqlite::Result<Vec<SourceServer>> {
             .insert(row.get(1)?, row.get(2)?);
     }
     let mut logins = logins(db)?;
+    let own_network = on_own_network(db)?;
     db.prepare_cached("SELECT * FROM source_servers ORDER BY position, id")?
         .query_map([], |row| {
             let id = row.get("id")?;
             let login = logins.remove(&id).unwrap_or_default();
-            server(row, id, fields.remove(&id).unwrap_or_default(), login)
+            let mut server = server(row, id, fields.remove(&id).unwrap_or_default(), login)?;
+            server.entry.own_network = own_network.contains(&id);
+            Ok(server)
         })?
         .collect()
 }
@@ -594,6 +608,17 @@ fn logins(db: &Connection) -> rusqlite::Result<BTreeMap<i64, ServerLogin>> {
         Ok((row.get(0)?, login))
     })?
     .collect()
+}
+
+/// The servers that may be on the library's own network (item 22), in a database that may be
+/// of the version before the table.
+fn on_own_network(db: &Connection) -> rusqlite::Result<BTreeSet<i64>> {
+    if !has_table(db, "source_server_own_network")? {
+        return Ok(BTreeSet::new());
+    }
+    db.prepare_cached("SELECT server_id FROM source_server_own_network")?
+        .query_map([], |row| row.get(0))?
+        .collect()
 }
 
 fn has_table(db: &Connection, name: &str) -> rusqlite::Result<bool> {
@@ -643,6 +668,7 @@ fn server(
             country: row.get("country")?,
             state: named(row, "state", ServerState::from_name)?,
             login,
+            own_network: false,
         },
     })
 }

@@ -4,6 +4,7 @@
 //! given back.
 
 use elzevir_app::item_status::NoRefund;
+use elzevir_domain::patron::PatronCategoryId;
 use jiff::ToSpan;
 
 use super::*;
@@ -191,6 +192,7 @@ fn the_long_overdue_run_follows_the_choices() {
         lost_status: 1,
         charge: true,
         mark_returned: false,
+        skip_lost_statuses: Vec::new(),
     };
     let marked = mark_long_overdue(&library, "2026-12-27T10:00:00-03:00", settings);
     assert_eq!((marked.lost, marked.charged), (1, 0));
@@ -198,6 +200,37 @@ fn the_long_overdue_run_follows_the_choices() {
         item_lines(&library, "0001"),
         "OVERDUE LOST 100 0, FORGIVEN - -100 0"
     );
+}
+
+/// The run leaves alone the category the library spared and the lost statuses it keeps out
+/// (account.md, items 20 and 25a).
+#[test]
+fn the_long_overdue_run_spares_a_category_and_a_lost_status() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = overdue(&dir);
+    let run = |skip: &[i64]| {
+        let settings = LongOverdueSettings {
+            days: 30,
+            max_days: DEFAULT_MAX_DAYS,
+            lost_status: 1,
+            charge: false,
+            mark_returned: false,
+            skip_lost_statuses: skip.to_vec(),
+        };
+        mark_long_overdue(&library, "2026-12-27T10:00:00-03:00", settings).lost
+    };
+    let category = PatronCategoryId(library.read("SELECT category_id FROM patrons LIMIT 1"));
+    let spare = |spared| {
+        let change =
+            PatronCommand::ChangeCategory(CategoryChange::SetLongOverdue { category, spared });
+        submit(&library.store, WriteCommand::Patrons(change)).unwrap();
+    };
+    spare(true);
+    assert_eq!(run(&[]), 0);
+    spare(false);
+    // Not lost is a status like any other for the list, as in Koha's SQL.
+    assert_eq!(run(&[0]), 0);
+    assert_eq!(run(&[4]), 1);
 }
 
 /// What Koha wrote on the account, recorded by `tools/koha-parity/lost_items.pl`.

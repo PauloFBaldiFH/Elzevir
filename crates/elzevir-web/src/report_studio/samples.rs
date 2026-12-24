@@ -210,7 +210,7 @@ fn drawn() -> impl Iterator<Item = (String, Value)> {
 #[test]
 fn the_browser_test_opens_every_kind_of_report() {
     let templates = super::templates::tests::converted();
-    assert_eq!(templates.len(), 38);
+    assert_eq!(templates.len(), 39);
     let all = (corpus().into_iter())
         .map(|(name, body)| (name.to_owned(), body))
         .chain([("odd".to_owned(), odd())])

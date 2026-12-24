@@ -259,7 +259,7 @@
   function draws(measure, how) {
     const kind = measure.getFieldValue("MEASURE");
     if (how === "shares") return kind.endsWith(SHARE);
-    return !["least", "greatest"].includes(kind) || ["number", "money"].includes(reachOf(measure)?.kind);
+    return !["least", "greatest"].includes(kind) || ["number", "money", "price"].includes(reachOf(measure)?.kind);
   }
 
   /** What can tell the series of a chart apart: the last of several groups, and the field whose

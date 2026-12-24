@@ -537,7 +537,13 @@ fn without_the_sru_section_there_is_no_server() {
 struct Routed(Router);
 
 impl Transport for Routed {
-    fn get(&self, url: &str, _: Option<&str>, _: Duration) -> Result<HttpAnswer, TransportError> {
+    fn get(
+        &self,
+        url: &str,
+        _: Option<&str>,
+        _: bool,
+        _: Duration,
+    ) -> Result<HttpAnswer, TransportError> {
         let path = url
             .strip_prefix("https://biblioteca.example")
             .ok_or(TransportError::NoResponse)?;
@@ -546,6 +552,7 @@ impl Transport for Routed {
             status: status.as_u16(),
             body: body.into_bytes(),
             retry_after: None,
+            moved_to: None,
         })
     }
 }
@@ -580,6 +587,7 @@ fn elzevirs_own_client_finds_the_records() {
                 (DraftField::Title, "dc.title".to_owned()),
                 (DraftField::Author, "dc.creator".to_owned()),
             ]),
+            own_network: false,
             credentials: Credentials::default(),
         })
     };

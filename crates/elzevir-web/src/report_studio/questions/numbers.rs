@@ -199,7 +199,7 @@ pub(in crate::report_studio) async fn open(
             typed.push((
                 REFUSED.to_owned(),
                 state.inner.i18n.get(match why {
-                    Unlisted::NoSuchNumber | Unlisted::Instant => "studio-number-none",
+                    Unlisted::NoSuchNumber | Unlisted::TooFine => "studio-number-none",
                     Unlisted::NoDay => "studio-number-no-day",
                     Unlisted::TooMuch => "studio-number-too-much",
                 }),

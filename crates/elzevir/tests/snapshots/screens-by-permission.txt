@@ -10,6 +10,7 @@
 /equipe/acervo/duplicados: merge_records
 /equipe/acervo/exemplares: cataloguing
 /equipe/acervo/exemplares/lote: cataloguing delete_items
+/equipe/acervo/exemplares/numeros: cataloguing
 /equipe/acervo/importar: cataloguing
 /equipe/acervo/importar/todos: cataloguing
 /equipe/acervo/inventario: cataloguing
@@ -138,6 +139,8 @@
 /equipe/mural/nova: everyone
 /equipe/navegacao: everyone
 /equipe/periodicos/assinaturas: create_subscriptions edit_subscriptions delete_subscriptions receive_issues renew_subscriptions check_expiry routing_lists
+/equipe/periodicos/assinaturas/lotes: edit_subscriptions renew_subscriptions
+/equipe/periodicos/assinaturas/lotes/nova: edit_subscriptions renew_subscriptions
 /equipe/periodicos/assinaturas/nova: create_subscriptions
 /equipe/periodicos/frequencias: serial_settings
 /equipe/periodicos/frequencias/nova: serial_settings

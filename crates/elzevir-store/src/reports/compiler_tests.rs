@@ -81,19 +81,14 @@ fn catalog() -> (tempfile::TempDir, Connection) {
 fn compile(report: &Checked, answers: &[Vec<Given>]) -> Result<Query, CompileError> {
     let access = Access {
         branches: &[BranchId(1)],
-        permissions: &BTreeSet::from([
-            Permission::Cataloguing,
-            Permission::OperateDesk,
-            Permission::SeePatrons,
-            Permission::Holds,
-            Permission::CirculationBackOffice,
-            Permission::ReceiveIssues,
-        ]),
+        permissions: &BTreeSet::from(Permission::ALL),
+        funds: &[],
     };
     let filled = Filled {
         report,
         answers,
         today: jiff::civil::date(2026, 3, 15),
+        funds: elzevir_domain::acquisitions::totals::FundValues::default(),
     };
     reports::compiler::compile(filled, access)
 }
@@ -1013,9 +1008,10 @@ fn a_count_of_a_grouped_report_of_the_corpus_opens_its_rows() {
             }}
         }}),
     ];
-    let mut found = Opened::default();
-    let mut corpus = 0;
+    let mut corpus = Opened::default();
+    let mut reports = 0;
     for sample in samples.into_iter().chain(desk) {
+        let of_corpus = sample["name"].as_str().unwrap().starts_with("C-");
         let text = sample["definition"].to_string();
         let report = definition::open(&text).unwrap();
         let answers: Vec<_> = (report.questions())
@@ -1028,11 +1024,13 @@ fn a_count_of_a_grouped_report_of_the_corpus_opens_its_rows() {
                 }]
             })
             .collect();
-        let grouped = found.every_number(&db, &text, &answers);
-        corpus += usize::from(grouped && sample["name"].as_str().unwrap().starts_with("C-"));
+        // The other samples are drawn, so how many numbers they have changes with the model.
+        let mut others = Opened::default();
+        let found = if of_corpus { &mut corpus } else { &mut others };
+        reports += usize::from(found.every_number(&db, &text, &answers) && of_corpus);
     }
-    assert_eq!(corpus, 8);
-    assert!(found.numbers > 40, "{}", found.numbers);
+    assert_eq!(reports, 8);
+    assert!(corpus.numbers > 10, "{}", corpus.numbers);
 }
 
 /// How many numbers opened their rows, all as many as each said.
@@ -1184,11 +1182,13 @@ fn wide_with(report: &Checked, answers: &[Vec<Given>], heads: &[Option<Bound>]) 
     let access = Access {
         branches: &[BranchId(1)],
         permissions: &BTreeSet::from(Permission::ALL),
+        funds: &[],
     };
     let filled = Filled {
         report,
         answers,
         today: jiff::civil::date(2026, 3, 15),
+        funds: elzevir_domain::acquisitions::totals::FundValues::default(),
     };
     reports::compiler::compile_across(filled, access, heads).unwrap()
 }
@@ -1369,10 +1369,12 @@ fn a_day_is_counted_from_the_day_of_the_run() {
             report: &report,
             answers: &[],
             today: jiff::civil::date(2024, 2, 29),
+            funds: elzevir_domain::acquisitions::totals::FundValues::default(),
         };
         let access = Access {
             branches: &[],
             permissions: &BTreeSet::new(),
+            funds: &[],
         };
         let lines = reports::compiler::compile(filled, access)
             .unwrap()

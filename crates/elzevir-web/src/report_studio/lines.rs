@@ -15,10 +15,13 @@ use elzevir_app::reports::model::{DayPart, Field, FixedList, Kind, Relation};
 use elzevir_app::reports::run::{Heads, ReportPage};
 use elzevir_app::reports::studio::Cell;
 use elzevir_app::transfers::TransferWhy;
+use elzevir_domain::acquisitions::order_line::LineStatus;
+use elzevir_domain::acquisitions::totals::Balance;
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, Money, SubjectKind, WorkRelationKind};
 use elzevir_domain::notice::Transport;
 use elzevir_domain::notice_text::NoticeTextKind;
 use elzevir_domain::serial::receiving::IssueState;
+use elzevir_domain::suggestion::SuggestionStatus;
 use elzevir_web_templates::{
     CsvOptions, I18n, ReportCell, ReportHeading, ReportRunChart, ReportRunLines,
 };
@@ -69,14 +72,7 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
             t.get(carrier_badge(kind).label_key)
         }),
         FixedList::HoldStanding => all(HoldStanding::ALL, HoldStanding::code, |standing| {
-            t.get(match standing {
-                HoldStanding::Queued => "studio-hold-queued",
-                HoldStanding::Suspended => "studio-hold-suspended",
-                HoldStanding::InTransit => "studio-hold-in-transit",
-                HoldStanding::Waiting => "studio-hold-waiting",
-                HoldStanding::Filled => "hold-history-filled",
-                HoldStanding::Cancelled => "hold-history-cancelled",
-            })
+            t.get(standing_key(standing))
         }),
         FixedList::AccountLineKind => (LineKind::all())
             .map(|kind| {
@@ -108,14 +104,16 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
         FixedList::IssueState => all(&IssueState::ALL, IssueState::code, |state| {
             t.get(&format!("issue-state-{}", state.as_str()))
         }),
-        FixedList::HoldChannel => all(HoldChannel::ALL, HoldChannel::code, |channel| {
-            t.get(match channel {
-                HoldChannel::Staff => "studio-hold-by-staff",
-                HoldChannel::Patron => "studio-hold-by-patron",
-                HoldChannel::RoutingList => "studio-hold-by-routing-list",
-                HoldChannel::Imported => "studio-hold-imported",
-                HoldChannel::Suggestion => "studio-hold-by-suggestion",
+        FixedList::LineStatus => all(&LineStatus::ALL, LineStatus::code, |status| {
+            crate::order_line_pages::status_text(t, status)
+        }),
+        FixedList::SuggestionStatus => {
+            all(&SuggestionStatus::ALL, SuggestionStatus::code, |status| {
+                t.get(&format!("suggestion-status-{}", status.as_str()))
             })
+        }
+        FixedList::HoldChannel => all(HoldChannel::ALL, HoldChannel::code, |channel| {
+            t.get(channel_key(channel))
         }),
         FixedList::Weekday => (0..7)
             .map(|day| (day, t.get(&format!("calendar-weekday-{day}"))))
@@ -126,6 +124,27 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
         FixedList::MonthOfYear => (1..13)
             .map(|month| (month, t.get(&format!("calendar-month-{month}"))))
             .collect(),
+    }
+}
+
+const fn standing_key(standing: HoldStanding) -> &'static str {
+    match standing {
+        HoldStanding::Queued => "studio-hold-queued",
+        HoldStanding::Suspended => "studio-hold-suspended",
+        HoldStanding::InTransit => "studio-hold-in-transit",
+        HoldStanding::Waiting => "studio-hold-waiting",
+        HoldStanding::Filled => "hold-history-filled",
+        HoldStanding::Cancelled => "hold-history-cancelled",
+    }
+}
+
+const fn channel_key(channel: HoldChannel) -> &'static str {
+    match channel {
+        HoldChannel::Staff => "studio-hold-by-staff",
+        HoldChannel::Patron => "studio-hold-by-patron",
+        HoldChannel::RoutingList => "studio-hold-by-routing-list",
+        HoldChannel::Imported => "studio-hold-imported",
+        HoldChannel::Suggestion => "studio-hold-by-suggestion",
     }
 }
 
@@ -179,6 +198,7 @@ fn named(t: &I18n, field: &Reach) -> String {
 enum Holds {
     AsIs,
     Money,
+    Price,
     /// A number with two decimals: a mean or a percentage.
     Mean,
     Day,
@@ -479,6 +499,7 @@ fn holds(t: &I18n, field: &Reach) -> Holds {
             Holds::AsIs
         }
         Kind::Money => Holds::Money,
+        Kind::Price => Holds::Price,
         Kind::Date if field.part == Some(DayPart::Month) => Holds::Month,
         Kind::Date => Holds::Day,
         Kind::Moment => Holds::Moment,
@@ -530,7 +551,9 @@ fn measured(t: &I18n, of: &Measurement<Reach>, name: &str) -> Heading {
     let field = of.field();
     let holds = match of {
         Measurement::Count(_) | Measurement::Distinct(_) => Holds::AsIs,
-        Measurement::Average(_) if field.kind() != Kind::Money => Holds::Mean,
+        Measurement::Average(_) if !matches!(field.kind(), Kind::Money | Kind::Price) => {
+            Holds::Mean
+        }
         Measurement::Sum(_)
         | Measurement::Average(_)
         | Measurement::Least(_)
@@ -555,6 +578,19 @@ pub(super) fn measuring<F>(t: &I18n, of: &Measurement<F>, name: &str) -> String 
     t.get_with(key, "field", name)
 }
 
+/// An amount in millionths, or the mean of some.
+fn balance(cell: &Cell) -> Option<Balance> {
+    match cell {
+        Cell::Integer(millionths) => Some(Balance::from_millionths((*millionths).into())),
+        Cell::Real(mean) => format!("{mean:.0}")
+            .parse()
+            .ok()
+            .map(Balance::from_millionths),
+        Cell::Amount(amount) => Some(*amount),
+        Cell::Text(_) => None,
+    }
+}
+
 pub(super) fn decimal(t: &I18n, number: f64) -> String {
     format!("{number:.2}").replace('.', &t.get("money-decimal-separator"))
 }
@@ -573,6 +609,13 @@ impl Heading {
         };
         let number = |plain: String, shown| FileCell::Number { plain, shown };
         match (&self.holds, cell) {
+            (Holds::Price, cell @ (Cell::Integer(_) | Cell::Real(_))) => {
+                let plain = match balance(&cell) {
+                    Some(amount) => amount.to_string(),
+                    None => cell.to_string(),
+                };
+                number(plain, self.holds.write(t, cell))
+            }
             (Holds::Money | Holds::Mean, cell @ (Cell::Integer(_) | Cell::Real(_))) => {
                 let shown = self.holds.write(t, cell);
                 number(shown.replace(&t.get("money-decimal-separator"), "."), shown)
@@ -598,6 +641,10 @@ impl Holds {
             (Self::Money, Cell::Real(cents)) => match format!("{cents:.0}").parse() {
                 Ok(cents) => money(t, Money(cents)),
                 Err(_) => cents.to_string(),
+            },
+            (Self::Price, cell) => match balance(&cell) {
+                Some(amount) => crate::budgets::balance_text(t, amount),
+                None => cell.to_string(),
             },
             (Self::Mean, Cell::Real(mean)) => decimal(t, mean),
             (Self::YesNo, Cell::Integer(0)) => t.get("choice-no"),

@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::serials::{FrequencyId, PatternId};
 use elzevir_app::staff::StaffId;
+use elzevir_app::subscription_batches::ItemPlace;
 use elzevir_app::subscription_search::REINDEX_SUBSCRIPTION;
 use elzevir_app::subscriptions::{
     InstanceHeading, Subscription, SubscriptionCommand, SubscriptionDraft, SubscriptionId,
@@ -69,14 +70,23 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &SubscriptionCommand) -> Applied 
             form,
             today,
             suggestion,
-        } => crate::subscription_renewal::renew(
-            tx,
-            *id,
-            *row_version,
-            form,
-            *today,
-            suggestion.as_deref(),
-        )?,
+        } => {
+            crate::subscription_renewal::renew(
+                tx,
+                *id,
+                *row_version,
+                form,
+                *today,
+                suggestion.as_deref(),
+            )?
+            .0
+        }
+        SubscriptionCommand::ChangeSeveral(batch) => {
+            crate::subscription_batches::change(tx, batch)?
+        }
+        SubscriptionCommand::UndoSeveral { batch, renewal, at } => {
+            crate::subscription_batches::undo(tx, *batch, *renewal, *at)?
+        }
         SubscriptionCommand::Close { id, row_version } => {
             crate::subscription_renewal::close(tx, *id, *row_version)?
         }
@@ -128,34 +138,14 @@ pub(crate) fn check(
         .optional()
         .map_err(storage)?
         .ok_or_else(|| refused(SubscriptionRefusal::UnknownInstance))?;
-    let branch_exists = exists(
+    check_place(
         connection,
-        "SELECT 1 FROM branches WHERE id = ?1",
-        draft.branch.0,
+        ItemPlace {
+            branch: draft.branch,
+            sublocation: draft.sublocation,
+            collection: draft.collection,
+        },
     )?;
-    if !branch_exists {
-        return Err(refused(SubscriptionRefusal::UnknownBranch));
-    }
-    let of_branch = |sql: &str, id: Option<i64>| -> Result<bool, CommandFailed<WriteRefusal>> {
-        let Some(id) = id else { return Ok(true) };
-        connection
-            .query_row(sql, params![id, draft.branch.0], |_| Ok(()))
-            .optional()
-            .map(|found| found.is_some())
-            .map_err(storage)
-    };
-    if !of_branch(
-        "SELECT 1 FROM sublocations WHERE id = ?1 AND branch_id = ?2",
-        draft.sublocation.map(|place| place.0),
-    )? {
-        return Err(refused(SubscriptionRefusal::SublocationOfAnotherBranch));
-    }
-    if !of_branch(
-        "SELECT 1 FROM collections WHERE id = ?1 AND branch_id = ?2",
-        draft.collection.map(|collection| collection.0),
-    )? {
-        return Err(refused(SubscriptionRefusal::CollectionOfAnotherBranch));
-    }
     for (policy, refusal) in [
         (draft.item_policy, SubscriptionRefusal::UnknownPolicy),
         (
@@ -211,9 +201,44 @@ pub(crate) fn check(
     })
 }
 
+/// Refuses an unknown branch, and a shelving place or a collection of another one.
+pub(crate) fn check_place(
+    connection: &Connection,
+    place: ItemPlace,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    if !exists(
+        connection,
+        "SELECT 1 FROM branches WHERE id = ?1",
+        place.branch.0,
+    )? {
+        return Err(refused(SubscriptionRefusal::UnknownBranch));
+    }
+    let of_branch = |sql: &str, id: Option<i64>| -> Result<bool, CommandFailed<WriteRefusal>> {
+        let Some(id) = id else { return Ok(true) };
+        connection
+            .query_row(sql, params![id, place.branch.0], |_| Ok(()))
+            .optional()
+            .map(|found| found.is_some())
+            .map_err(storage)
+    };
+    if !of_branch(
+        "SELECT 1 FROM sublocations WHERE id = ?1 AND branch_id = ?2",
+        place.sublocation.map(|place| place.0),
+    )? {
+        return Err(refused(SubscriptionRefusal::SublocationOfAnotherBranch));
+    }
+    if !of_branch(
+        "SELECT 1 FROM collections WHERE id = ?1 AND branch_id = ?2",
+        place.collection.map(|collection| collection.0),
+    )? {
+        return Err(refused(SubscriptionRefusal::CollectionOfAnotherBranch));
+    }
+    Ok(())
+}
+
 /// Refuses an unknown vendor, and an inactive one unless the subscription already named
 /// it (docs/specs/acquisitions/vendors.md, item 11).
-fn check_vendor(
+pub(crate) fn check_vendor(
     connection: &Connection,
     vendor: Option<VendorId>,
     kept: Option<VendorId>,
@@ -358,7 +383,7 @@ fn write_policies(
 }
 
 /// Writes the vendor the subscription names; a row only when it names one.
-fn write_vendor(
+pub(crate) fn write_vendor(
     connection: &Connection,
     id: i64,
     vendor: Option<VendorId>,
@@ -598,7 +623,7 @@ fn delete(
     Ok(())
 }
 
-fn unavailable(error: &impl std::fmt::Display) -> SubscriptionsError {
+pub(crate) fn unavailable(error: &impl std::fmt::Display) -> SubscriptionsError {
     SubscriptionsError::Unavailable(error.to_string())
 }
 

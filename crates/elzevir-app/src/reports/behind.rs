@@ -46,9 +46,10 @@ pub enum Unlisted {
     /// It is of no line or measure of this summary.
     #[error("no such number in the report")]
     NoSuchNumber,
-    /// Its line is of one instant, and a report is asked for days.
-    #[error("a line of one instant cannot be asked for")]
-    Instant,
+    /// Its line is of one instant or of a part of a cent, and a report is asked for days and
+    /// cents.
+    #[error("a line finer than a day or a cent cannot be asked for")]
+    TooFine,
     /// Its line has a text where a day goes.
     #[error("a line of a text that is no day cannot be asked for")]
     NoDay,
@@ -58,7 +59,7 @@ pub enum Unlisted {
 }
 
 /// Whether the numbers of this summary can open their rows: not when its lines or columns are
-/// of an instant each.
+/// of an instant each, or of an amount kept finer than the cent a report is asked for.
 #[must_use]
 pub fn opens(report: &Checked) -> bool {
     match &report.definition().show {
@@ -66,7 +67,7 @@ pub fn opens(report: &Checked) -> bool {
         Show::Summary(Summary { groups, across, .. }) => (groups.iter())
             .map(|group| &group.field)
             .chain(across)
-            .all(|field| field.kind() != Kind::Moment),
+            .all(|field| !matches!(field.kind(), Kind::Moment | Kind::Price)),
     }
 }
 
@@ -269,7 +270,7 @@ const fn plain(field: Path) -> Column {
 /// A value of a field of this type, as a person would give it.
 fn given(kind: Kind, value: &Bound) -> Result<Given, Unlisted> {
     match (kind, value) {
-        (Kind::Moment, _) => Err(Unlisted::Instant),
+        (Kind::Moment | Kind::Price, _) => Err(Unlisted::TooFine),
         (Kind::Date, Bound::Text(day)) => {
             (day.parse()).map(Given::Day).map_err(|_| Unlisted::NoDay)
         }
@@ -385,7 +386,8 @@ fn sees(entity: EntityId, path: &Path, may: &BTreeSet<Permission>) -> bool {
             return false;
         };
         at = relation.target;
-        if (at.entity().needs).is_some_and(|needed| !may.contains(&needed)) {
+        let needs = at.entity().needs;
+        if !needs.is_empty() && !needs.iter().any(|one| may.contains(one)) {
             return false;
         }
     }
@@ -474,6 +476,20 @@ const fn known_by(entity: EntityId) -> &'static [&'static str] {
             "state",
             "subscription.branch.name",
         ],
+        EntityId::Vendor => &["name", "active"],
+        EntityId::Budget => &["description", "first_day", "last_day", "total"],
+        EntityId::Fund => &["code", "name", "budget.description", "allocated_amount"],
+        EntityId::Basket => &["name", "vendor.name", "created_on", "closed_on"],
+        EntityId::OrderLine => &[
+            "instance.title",
+            "basket.name",
+            "basket.vendor.name",
+            "status",
+            "quantity",
+            "fund.name",
+        ],
+        EntityId::Invoice => &["number", "vendor.name", "billed_on", "closed"],
+        EntityId::Suggestion => &["title", "author", "status", "suggested_on", "branch.name"],
     }
 }
 

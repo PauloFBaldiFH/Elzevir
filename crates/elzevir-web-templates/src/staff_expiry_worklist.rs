@@ -39,8 +39,10 @@ pub struct StaffExpiryWorklist<'a> {
     pub t: &'a I18n,
     /// The session token of the renewal of several.
     pub csrf: &'a str,
-    /// The worklist's address, where the form goes.
+    /// The worklist's address, where the filter goes.
     pub action: &'static str,
+    /// Where the ticks go: the preview of their renewal (subscription-batches.md, item 2).
+    pub renew_action: &'static str,
     /// "Expiring before", as typed.
     pub before: String,
     /// Why the date was refused, if it was.
@@ -61,8 +63,4 @@ pub struct StaffExpiryWorklist<'a> {
     pub more: Option<String>,
     /// Whether the staff member may renew, so the tick boxes and the button show.
     pub renews: bool,
-    /// How many were renewed, after "Renew selected".
-    pub done: Option<String>,
-    /// The subscriptions left alone, with why.
-    pub skipped: Vec<String>,
 }
