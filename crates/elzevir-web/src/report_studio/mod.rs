@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Staff-only preview of bounded analytical projections.
 
+mod assisted;
 mod blocks;
 mod circulation;
 mod editor;
@@ -18,6 +19,8 @@ mod sharing;
 mod templates;
 mod transfer;
 mod vocabulary;
+
+pub(crate) use assisted::{Shelf, card as assistant_card};
 
 use std::sync::Arc;
 

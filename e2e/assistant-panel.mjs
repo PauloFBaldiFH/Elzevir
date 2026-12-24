@@ -4,7 +4,8 @@
 // goes back to the panel, starts again and closes it. The answer shows as it is written and
 // can be stopped, and the record open on the catalog screen, or the name of the screen,
 // goes with the question unless it is taken off. A patron is found by the search of the
-// panel, by name or by card, once the library accepts such questions. Then what is refused: a provider that
+// panel, by name or by card, once the library accepts such questions. The card of a report
+// opens it filled in and runs nothing. Then what is refused: a provider that
 // does not answer and an AI that was turned off. The panel fits a phone and leaves room for
 // the page on a wide screen, in both languages.
 //
@@ -342,6 +343,59 @@ async function proposal(page, name, field) {
   await page.unrouteAll();
 }
 
+/** A report found by the assistant: its card, reached by keyboard, opens the page of the
+    report with the answers filled in, and nothing runs until the person says so. */
+async function withReport(page, name, base, dir) {
+  const definition = JSON.stringify({
+    version: 2,
+    entity: "item",
+    questions: [{ name: "since", title: "Bought <since> Iolanda left" }, { name: "where" }, { name: "codes" }],
+    show: { rows: { columns: [{ field: "barcode" }] } },
+    filter: { all: [
+      { where: { field: "acquired_on", is: { at_least: { question: "since" } } } },
+      { where: { field: "home_branch.id", is: { equal: { question: "where" } } } },
+      { where: { field: "barcode", is: { one_of_answers: "codes" } } },
+    ] },
+  });
+  const csrf = await page.evaluate(() => document.querySelector('#staff-bar input[name="csrf"]').value);
+  const saved = await page.evaluate(async (form) => {
+    const reply = await fetch("/equipe/relatorios/estudio/montar", { method: "POST", body: new URLSearchParams(form) });
+    return reply.url;
+  }, { csrf, revision: "0", name: "Bought <lately>", definition });
+  const { pathname } = new URL(saved);
+  const run = pathname.replace("/montar", "/rodar");
+  assert.match(run, /\/estudio\/\d+\/rodar$/, `${name}: the report was saved, at ${saved}`);
+  const drawn = card("report").replace('value="token"', `value="${csrf}"`).replace("/equipe/relatorios/estudio/1/rodar", run);
+  await page.route("**/equipe/ia/assistente", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({ status: 202, contentType: "text/html", body: drawn })
+      : route.fallback());
+  await page.fill("#assistant-input", "what did we buy since november");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector('#assistant input[name="fill"]', { state: "attached" });
+  assert.equal(await focused(page), "assistant-input", `${name}: the focus stays in the question`);
+  await look(page, name, "report");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.unrouteAll();
+  await Promise.all([page.waitForURL(`${base}${run}`), page.locator("#assistant form.assistant-actions button").press("Enter")]);
+  assert.equal(await page.inputValue('[name="q.since"]'), "2026-11-01");
+  assert.equal(await page.inputValue('[name="q.where"]'), "1");
+  assert.equal(await page.inputValue('[name="q.codes"]'), "FIC00\nFIC01");
+  assert.equal(await page.isVisible("#assistant"), true, `${name}: the conversation stays beside the report`);
+  const runs = () => {
+    const db = new DatabaseSync(join(dir, "elzevir.db"));
+    const { count } = db.prepare("SELECT count(*) AS count FROM audit_log WHERE kind = 'reports.run'").get();
+    db.close();
+    return count;
+  };
+  assert.equal(runs(), 0, `${name}: nothing ran`);
+  await page.locator("form.report-questions button").press("Enter");
+  await page.waitForFunction(() => /No line passes/.test(document.querySelector(".report-studio").innerText));
+  assert.equal(runs(), 1, `${name}: the person ran it`);
+  await page.goto(`${base}/equipe`);
+  await page.waitForSelector("#assistant:not([hidden])");
+}
+
 async function check(name, browser, base, dir) {
   const page = await signIn(browser, base);
   const errors = [];
@@ -460,6 +514,7 @@ async function check(name, browser, base, dir) {
 
   await withRecord(page, name, base);
   await withPatron(page, name, base);
+  await withReport(page, name, base, dir);
   await page.focus("#bar-query");
   await page.keyboard.press("Alt+i");
   await page.fill(field, "and then");
