@@ -189,16 +189,27 @@ fn policy_choices(
     Ok(choices)
 }
 
-/// The Markdown pages generated with the code, relative to the workspace root.
+/// The Markdown pages generated with the code, and the factory values, relative to the workspace root.
 fn pages(root: &Path) -> Result<Vec<(PathBuf, String)>, String> {
     let lock = read_json(&root.join("koha-lock.json"))?;
     let series = str_field(&lock, "series")?;
     let inventory = read_json(&root.join(data_path(series, "sysprefs.json")))?;
     let triage = read_json(&root.join(crate::sysprefs::TRIAGE))?;
-    Ok(vec![(
-        root.join(crate::sysprefs::PAGE),
-        crate::sysprefs::page(&inventory, &triage)?,
-    )])
+    let factory = root.join(crate::factory_values::JSON);
+    // The first run of all finds no file; `--check` then reports it as stale.
+    let kept = if factory.exists() {
+        read_json(&factory)?
+    } else {
+        Value::Null
+    };
+    let choices = read_json(&root.join(crate::policy_choices::JSON))?;
+    Ok(vec![
+        (
+            root.join(crate::sysprefs::PAGE),
+            crate::sysprefs::page(&inventory, &triage)?,
+        ),
+        (factory, crate::factory_values::with_new(&choices, &kept)?),
+    ])
 }
 
 pub(crate) fn run(root: &Path, mode: Mode) -> Result<(), String> {

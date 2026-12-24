@@ -1402,7 +1402,9 @@ const MIGRATIONS: &[&str] = &[
     // `circulation_settings::add_hold_end_columns`,
     // `circulation_settings::add_later_hold_columns`.
     "",
-    // 340: the choices about an ended enrolment and about renewals (policy-choices.md, items 53
+    // 340: what each version of this installation had (what-changed.md, items 1 to 5).
+    include_str!("what_changed.sql"),
+    // 341: the choices about an ended enrolment and about renewals (policy-choices.md, items 53
     // to 55), columns added by `circulation_settings::add_expired_patron_columns`,
     // `circulation_settings::add_staff_set_automatic_column`,
     // `circulation_settings::add_renew_when_paid_column`.
@@ -1633,7 +1635,7 @@ const DISCHARGE_VERSION: i64 = 337;
 const HOLD_DAYS_VERSION: i64 = 339;
 
 /// The migration that adds the choices about an ended enrolment and about renewals.
-const RENEWAL_CHOICES_VERSION: i64 = 340;
+const RENEWAL_CHOICES_VERSION: i64 = 341;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.

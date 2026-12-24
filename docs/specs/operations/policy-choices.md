@@ -874,7 +874,7 @@
     [holds](../circulation/holds.md), item 3b, and
     [renewal](../circulation/renewal.md), item 2b.
 53. **The patron whose enrolment ended, and credits in the renewal debt**
-    (evolution roadmap item `W2-28`, twenty-seventh group). Migration 340 adds
+    (evolution roadmap item `W2-28`, twenty-seventh group). Migration 341 adds
     two columns, empty at first:
 
     1. `circulation.enrolment.expired_patron_may_not` (Koha:
@@ -893,14 +893,14 @@
     [renewal](../circulation/renewal.md), item 2, and
     [automatic renewal](../circulation/automatic-renewal.md), item 5.
 54. **Marking one loan to renew itself, in the group "Loans and due dates"**
-    (evolution roadmap item `W2-28`, twenty-eighth group). Migration 340 adds
+    (evolution roadmap item `W2-28`, twenty-eighth group). Migration 341 adds
     `circulation.loans.staff_set_automatic_renewal` (Koha:
     `AllowSetAutomaticRenewal`, on), empty at first: whether the desk may mark
     one loan for automatic renewal when the rule does not. It has no key in the
     file and is saved by the switch from Koha. Its effect is in
     [automatic renewal](../circulation/automatic-renewal.md), item 1.
 55. **Renewing a loan when its fine is paid, in the group "Loans and due
-    dates"** (evolution roadmap item `W2-28`, twenty-ninth group). Migration 340
+    dates"** (evolution roadmap item `W2-28`, twenty-ninth group). Migration 341
     adds `circulation.loans.renew_when_fine_is_paid` (Koha:
     `RenewAccruingItemWhenPaid`, off), empty at first. It has no key in the file
     and is saved by the switch from Koha. Its effect is in

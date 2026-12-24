@@ -1,8 +1,11 @@
--- Undo migration 340 (the choices about an ended enrolment and about renewals).
+-- Undo migration 341 (the choices about an ended enrolment and about renewals).
 ALTER TABLE circulation_settings DROP COLUMN renew_when_fine_is_paid;
 ALTER TABLE circulation_settings DROP COLUMN staff_set_automatic_renewal;
 ALTER TABLE circulation_settings DROP COLUMN expired_patron_may_not;
 ALTER TABLE circulation_settings DROP COLUMN credits_lower_renewal_debt;
+-- Undo migration 340 (what each version of the installation had).
+DROP TABLE release_entries;
+DROP TABLE release_photographs;
 -- Undo migration 339 (the days of a hold).
 ALTER TABLE circulation_settings DROP COLUMN later_day;
 ALTER TABLE circulation_settings DROP COLUMN patrons_choose_later_day;
