@@ -8,12 +8,14 @@ use elzevir_app::patron_batches::{
     PatronChange, PatronFilter, Preview, SAMPLE, SLICE, checked_new_value,
 };
 use elzevir_app::patrons::{PatronDeskError, PatronOutput, PatronRefusal};
+use elzevir_domain::category_ages::{AgeRange, AgeSide};
 use elzevir_domain::patron::{PatronCategoryId, PatronFieldId, PatronId};
 use jiff::Timestamp;
-use jiff::civil::Date;
+use jiff::civil::{Date, DateTime};
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, ToSql, params};
 
+use crate::outside_ages::{OVER, UNDER, rest, year};
 use crate::patrons::refused;
 use crate::{CommandFailed, ElzevirStore, StoreError};
 
@@ -588,6 +590,7 @@ struct Candidate {
     cardnumber: String,
     surname: String,
     first_name: Option<String>,
+    born: Option<Date>,
     decision: Decision,
 }
 
@@ -595,18 +598,23 @@ struct Candidate {
 fn candidates() -> String {
     format!(
         "SELECT p.id, p.cardnumber, p.surname, coalesce(p.preferred_name, p.first_name),
-                {CURRENT}, {OBSTACLE}
+                p.date_of_birth, {CURRENT}, {OBSTACLE}
          FROM patrons p WHERE p.anonymized_at IS NULL"
     )
 }
 
 fn candidate(row: &Row<'_>, change: &PatronChange) -> rusqlite::Result<Candidate> {
+    let born: Option<String> = row.get(4)?;
     Ok(Candidate {
         patron: PatronId(row.get(0)?),
         cardnumber: row.get(1)?,
         surname: row.get(2)?,
         first_name: row.get(3)?,
-        decision: decided(row, change, 4)?,
+        born: born
+            .map(|day| crate::pending::civil(&day, 4))
+            .transpose()?
+            .map(DateTime::date),
+        decision: decided(row, change, 5)?,
     })
 }
 
@@ -615,25 +623,39 @@ fn filtered(
     connection: &Connection,
     filter: &PatronFilter,
     change: &PatronChange,
+    day: Date,
 ) -> rusqlite::Result<Result<Vec<Candidate>, usize>> {
-    const MATCHES: &str = " AND (:of IS NULL OR p.category_id = :of)
+    let matches = format!(
+        " AND (:of IS NULL OR p.category_id = :of)
          AND (:at IS NULL OR p.branch_id = :at)
          AND (:from IS NULL OR p.expires >= :from) AND (:to IS NULL OR p.expires <= :to)
-         AND (:not IS NULL OR p.category_id IS :of OR p.category_id <> :not)";
+         AND (:not IS NULL OR p.category_id IS :of OR p.category_id <> :not)
+         AND (:ages = 0 OR EXISTS (SELECT 1 FROM patron_categories c WHERE c.id = p.category_id
+              AND iif(:ages = 1, {OVER}, {UNDER})))"
+    );
     let of = filter.category.map(|id| id.0);
     let branch = filter.branch.map(|id| id.0);
     let from = filter.expires_from.map(|day| day.to_string());
     let to = filter.expires_to.map(|day| day.to_string());
     let not = filter.waiting.map(|id| id.0);
-    let values: [(&'static str, &dyn ToSql); 5] = [
+    let ages = match filter.ages {
+        None => 0,
+        Some(AgeSide::Over) => 1,
+        Some(AgeSide::Under) => 2,
+    };
+    let (year, rest) = (year(day), rest(day));
+    let values: [(&'static str, &dyn ToSql); 8] = [
         (":of", &of),
         (":at", &branch),
         (":from", &from),
         (":to", &to),
         (":not", &not),
+        (":ages", &ages),
+        (":year", &year),
+        (":rest", &rest),
     ];
     let total: i64 = connection.query_row(
-        &format!("SELECT count(*) FROM patrons p WHERE p.anonymized_at IS NULL{MATCHES}"),
+        &format!("SELECT count(*) FROM patrons p WHERE p.anonymized_at IS NULL{matches}"),
         &values,
         |row| row.get(0),
     )?;
@@ -644,7 +666,7 @@ fn filtered(
     let asked = Asked::of(change);
     connection
         .prepare(&format!(
-            "{}{MATCHES} ORDER BY p.surname, coalesce(p.preferred_name, p.first_name), p.id",
+            "{}{matches} ORDER BY p.surname, coalesce(p.preferred_name, p.first_name), p.id",
             candidates()
         ))?
         .query_map(asked.deciding(&values).as_slice(), |row| {
@@ -691,13 +713,19 @@ fn preview(
     connection: &Connection,
     choice: &Choice,
     change: &PatronChange,
+    day: Date,
 ) -> rusqlite::Result<Result<Preview, ChoiceRefusal>> {
     let (patrons, not_found) = match choice {
         Choice::Cards(cards) => listed(connection, cards, change)?,
-        Choice::Filter(filter) => match filtered(connection, filter, change)? {
+        Choice::Filter(filter) => match filtered(connection, filter, change, day)? {
             Ok(patrons) => (patrons, Vec::new()),
             Err(total) => return Ok(Err(ChoiceRefusal::TooMany(total))),
         },
+    };
+    // Koha: the job that changes the category reads no age of the new one.
+    let ages = match change {
+        PatronChange::Category(new) => crate::category_ages::range_of(connection, new.category)?,
+        _ => AgeRange::default(),
     };
     let mut shown = Preview {
         not_found,
@@ -709,6 +737,7 @@ fn preview(
             Decision::LeftOut(obstacle) => *shown.left_out.entry(obstacle).or_default() += 1,
             Decision::Changes(before, after) => {
                 shown.changing.push(patron.patron);
+                shown.outside_ages += usize::from(ages.outside(patron.born, day).is_some());
                 if shown.sample.len() < SAMPLE {
                     shown.sample.push(ChangedPatron {
                         patron: patron.patron,
@@ -844,9 +873,10 @@ impl PatronBatches for ElzevirStore {
         &self,
         choice: &Choice,
         change: &PatronChange,
+        day: Date,
     ) -> Result<Result<Preview, ChoiceRefusal>, PatronDeskError> {
         self.readers()
-            .read(|c| preview(c, choice, change))
+            .read(|c| preview(c, choice, change, day))
             .map_err(unavailable)
     }
 

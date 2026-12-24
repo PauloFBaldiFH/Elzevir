@@ -151,7 +151,7 @@ fn the_configured_servers_answer_from_the_command_line() {
          Contos do interior \"reunidos\"\n  \
          not readable: 1\n  \
          not sent by the server: 17\n\
-         Fechada: no response\n"
+         Fechada: no response: nothing answers on the port\n"
     );
     assert_eq!(
         seen.lock().unwrap().as_slice(),
