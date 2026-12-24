@@ -173,6 +173,17 @@ pub struct StaffGiftEntry<'a> {
     pub unsaved: bool,
     /// Its titles; none for a new entry.
     pub titles: Option<GiftTitles>,
+    /// Its agreement and letter of thanks; none for a new entry.
+    pub papers: Option<GiftPapers>,
+}
+
+/// The papers of an entry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GiftPapers {
+    /// Below this address.
+    At(String),
+    /// None, and why.
+    None(String),
 }
 
 /// What can be done with a title.

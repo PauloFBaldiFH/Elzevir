@@ -6952,6 +6952,9 @@ reports-entries = Entries
 reports-received = Received
 reports-handed-back = Handed back
 reports-no-branch = No branch
+reports-gifts = What came without a purchase
+reports-gifts-hint = Gifts and exchanges received between two days, both included, one to a line, with how many copies came and what became of them.
+reports-gift-copies = Copies that came
 reports-from = From
 reports-to = To
 reports-since = Borrowed since
@@ -12501,6 +12504,35 @@ gift-decision-items = { $count ->
    *[other] { $count } Items
 }
 gift-decision-refused = Refused on { $day }: { $destination }
+gift-papers = Papers for the donor
+gift-papers-hint = Each opens in a new tab, ready to print. They say what became of the titles until now, so print them again after deciding the others.
+gift-papers-agreement = Agreement
+gift-papers-thanks = Letter of thanks
+gift-papers-anonymous = There is no agreement and no letter of thanks, since nobody was named. To print them, fill in the donor below.
+gift-papers-erased = There is no agreement and no letter of thanks, since the donor's data was erased.
+gift-papers-nothing = There will be an agreement and a letter of thanks once a title is written down that does not go back to who brought it.
+gift-papers-withheld = The donor is a patron of the library, and your account may not see patrons. Someone who works at the circulation desk can print the agreement and the letter of thanks.
+gift-agreement-title = Gift agreement { $number }
+gift-agreement-title-exchange = Exchange agreement { $number }
+gift-agreement-received = Received on { $day }
+gift-agreement-opening = { $donor } gives the material listed below, freely and without payment, and declares that it is theirs to give. Received by: { $branch }.
+gift-agreement-opening-exchange = { $donor } hands over the material listed below in exchange, and declares that it is theirs to give. Received by: { $branch }.
+gift-agreement-rows = Material received
+gift-agreement-terms = The material that stays belongs to the library, which decides what joins its collection. What does not join it may be returned, passed on to another library, school or person, or discarded.
+gift-paper-refused = Material the library did not keep
+gift-paper-document = Identity document:
+gift-paper-signed-on = Place and date:
+gift-thanks-title = Thank you
+gift-thanks-opening = { $copies ->
+    [one] On { $day } we received your gift of one book or other material. Thank you for thinking of the library and of everyone who uses it.
+   *[other] On { $day } we received your gift of { $copies } books and other materials. Thank you for thinking of the library and of everyone who uses it.
+}
+gift-thanks-opening-exchange = { $copies ->
+    [one] On { $day } we received the book or other material that you sent in exchange. Thank you for sharing your collection with our library.
+   *[other] On { $day } we received the { $copies } books and other materials that you sent in exchange. Thank you for sharing your collection with our library.
+}
+gift-thanks-rows = Now in our collection
+gift-thanks-closing = You are always welcome here.
 gift-accept = Accept this title
 gift-accept-search-hint = The books that stay need a record in the catalog. Choose one the library has, bring one from a source, or type a new one.
 gift-accept-record = Record in the catalog
