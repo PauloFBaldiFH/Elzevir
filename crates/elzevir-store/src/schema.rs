@@ -1331,7 +1331,12 @@ const MIGRATIONS: &[&str] = &[
     // `circulation_settings::add_renew_with_copies_columns`,
     // `circulation_settings::add_block_withdrawing_columns`.
     "",
-    // 318: the lost status of an Item whose loss is paid or written off (lost-items.md),
+    // 318: how the servers records are copied from have been answering (copy-cataloging.md,
+    // items 17 to 21).
+    include_str!("source_server_health.sql"),
+    // 319: what the contents say in other languages (language.md, item 16).
+    include_str!("content_translations.sql"),
+    // 320: the lost status of an Item whose loss is paid or written off (lost-items.md),
     // columns added by `circulation_settings::add_settled_loss_columns` when missing.
     "SELECT 1;",
 ];
@@ -1534,7 +1539,7 @@ const RETURN_CLAIM_DAYS_VERSION: i64 = 315;
 /// The migration that adds the choices about closed days, overdue restrictions, renewals and withdrawing.
 const LOAN_ENDS_VERSION: i64 = 317;
 /// The migration of the lost status of a loss paid or written off (W3-19).
-const SETTLED_LOSS_VERSION: i64 = 318;
+const SETTLED_LOSS_VERSION: i64 = 320;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1787,8 +1792,14 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         EVENT_NOTICES_VERSION => {
             crate::circulation_settings::add_event_notice_columns(connection)?;
         }
-        RETURN_CLAIMS_VERSION | RETURN_CLAIM_DAYS_VERSION | SETTLED_LOSS_VERSION => {
-            add_claim_columns(connection, version)?;
+        RETURN_CLAIMS_VERSION => {
+            crate::circulation_settings::add_return_claim_columns(connection)?;
+        }
+        RETURN_CLAIM_DAYS_VERSION => {
+            crate::circulation_settings::add_return_claim_days_columns(connection)?;
+        }
+        SETTLED_LOSS_VERSION => {
+            crate::circulation_settings::add_settled_loss_columns(connection)?;
         }
         DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
         DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,
@@ -1818,6 +1829,15 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         RESTRICTION_ORIGIN_VERSION => crate::restrictions::add_origin(connection)?,
         LOAN_COUNTS_VERSION => crate::circulation_settings::add_loan_counts_column(connection)?,
+        _ => add_choice_columns(connection, version)?,
+    }
+    Ok(())
+}
+
+/// The columns of the library's choices of circulation (policy-choices.md), one arm for each
+/// migration, in order.
+fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
+    match version {
         LIBRARY_CHOICES_VERSION => {
             crate::circulation_settings::add_loan_columns(connection)?;
             crate::circulation_settings::add_hold_columns(connection)?;
@@ -1851,23 +1871,6 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_overdue_ends_columns(connection)?;
             crate::circulation_settings::add_renew_with_copies_columns(connection)?;
             crate::circulation_settings::add_block_withdrawing_columns(connection)?;
-        }
-        _ => {}
-    }
-    Ok(())
-}
-
-/// The part of [`add_columns`] about what patrons say they returned (return-claims.md).
-fn add_claim_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
-    match version {
-        RETURN_CLAIMS_VERSION => {
-            crate::circulation_settings::add_return_claim_columns(connection)?;
-        }
-        RETURN_CLAIM_DAYS_VERSION => {
-            crate::circulation_settings::add_return_claim_days_columns(connection)?;
-        }
-        SETTLED_LOSS_VERSION => {
-            crate::circulation_settings::add_settled_loss_columns(connection)?;
         }
         _ => {}
     }

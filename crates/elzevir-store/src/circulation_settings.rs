@@ -214,7 +214,7 @@ const RETURN_CLAIM_DAYS_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
-/// The lost status an Item gets when its loss is settled (migration 318; lost-items.md, item
+/// The lost status an Item gets when its loss is settled (migration 320; lost-items.md, item
 /// 21).
 const SETTLED_LOSS_COLUMNS: [(&str, &str); 2] = [
     (
@@ -229,7 +229,7 @@ const SETTLED_LOSS_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 318: adds the columns of the status of a settled loss that the row lacks.
+/// Migration 320: adds the columns of the status of a settled loss that the row lacks.
 pub(crate) fn add_settled_loss_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &SETTLED_LOSS_COLUMNS)
 }

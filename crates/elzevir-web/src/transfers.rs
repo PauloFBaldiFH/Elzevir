@@ -11,7 +11,8 @@ use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, C
 use elzevir_app::holds::CheckinHold;
 use elzevir_app::staff::Permission;
 use elzevir_app::transfers::{
-    IncomingTransfer, TransferId, TransferOutcome, TransferRequest, Transferred, is_late,
+    IncomingTransfer, TransferId, TransferOutcome, TransferRequest, TransferWhy, Transferred,
+    is_late,
 };
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::hold::HoldMatch;
@@ -60,13 +61,17 @@ fn branch_name(branches: &[DeskOption], id: BranchId) -> String {
 
 /// The reason as shown; one the interface does not know shows as stored.
 fn reason_text(t: &I18n, reason: &str) -> String {
-    match reason {
-        "Manual" => t.get("transfer-reason-manual"),
-        "ReturnToHome" => t.get("transfer-reason-return-to-home"),
-        "ReturnToHolding" => t.get("transfer-reason-return-to-holding"),
-        "Reserve" => t.get("transfer-reason-reserve"),
-        "CancelReserve" => t.get("transfer-reason-cancel-reserve"),
-        other => other.to_owned(),
+    TransferWhy::from_stored(reason).map_or_else(|| reason.to_owned(), |why| t.get(why_key(why)))
+}
+
+/// The message that names why an Item travels.
+pub(crate) const fn why_key(why: TransferWhy) -> &'static str {
+    match why {
+        TransferWhy::Manual => "transfer-reason-manual",
+        TransferWhy::ToHome => "transfer-reason-return-to-home",
+        TransferWhy::ToHolding => "transfer-reason-return-to-holding",
+        TransferWhy::ForHold => "transfer-reason-reserve",
+        TransferWhy::HoldCancelled => "transfer-reason-cancel-reserve",
     }
 }
 

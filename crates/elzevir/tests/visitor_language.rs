@@ -20,9 +20,10 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput, CatalogReader, WorkChange, WorkUpdate};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::content_translations::ContentTranslation;
 use elzevir_app::contents::{
     BlockPlace, ContentAudience, ContentBody, ContentCommand, ContentDates, ContentDraft,
-    ContentLibrary, ContentText, ContentTitle,
+    ContentLibrary, ContentOutput, ContentText, ContentTitle,
 };
 use elzevir_app::memory::{MemoryProbe, MemoryReport};
 use elzevir_app::parallelism::Parallelism;
@@ -93,7 +94,8 @@ fn library() -> (tempfile::TempDir, Arc<ElzevirStore>, Arc<TantivyIndex>) {
     (dir, store, Arc::new(index))
 }
 
-/// Every text has a notice, whose label is the interface's.
+/// Every text has a notice, whose label is the interface's. The first ones say something
+/// else in English, and the others are read in the library's words by everyone.
 fn contents(store: &ElzevirStore, editor: StaffId) {
     for (title, dates) in [
         (
@@ -106,7 +108,7 @@ fn contents(store: &ElzevirStore, editor: StaffId) {
         ("Home", ContentDates::Block(BlockPlace::OpacHome)),
     ] {
         let text = format!("> [!TIP]\n> {title}: fictional text.");
-        store
+        let created = store
             .change(
                 editor,
                 ContentCommand::Create {
@@ -124,6 +126,23 @@ fn contents(store: &ElzevirStore, editor: StaffId) {
                 },
             )
             .unwrap();
+        let ContentOutput::Created(id) = created else {
+            panic!("{created:?}");
+        };
+        if matches!(title, "Holiday hours" | "About the library" | "Foot") {
+            let command = ContentCommand::Translate {
+                id,
+                language: Language::English,
+                row_version: 0,
+                said: ContentTranslation {
+                    title: ContentTitle::new(&format!("{title} (English)")).unwrap(),
+                    body: ContentBody::Markdown(ContentText::new("In English.").unwrap()),
+                },
+                author: editor,
+                at: Timestamp::from_second(1_796_000_000).unwrap(),
+            };
+            store.change(editor, command).unwrap();
+        }
     }
 }
 
@@ -411,8 +430,12 @@ fn public_addresses() -> Vec<String> {
 #[test]
 fn every_public_page_comes_in_each_visitor_s_language_also_from_memory() {
     let (_dir, store, index) = library();
-    // The controls have one language each; the visitor's site offers both.
-    let english = Site::new(state(&store, &index, Language::English));
+    // The controls offer one language each, in the same library; the visitor's site offers
+    // both.
+    let only_english = state(&store, &index, Language::Portuguese);
+    let english = Some(OpacLanguages::only(Language::English));
+    only_english.offer_languages(english, LanguageSelector::Hidden);
+    let english = Site::new(only_english);
     let portuguese = Site::new(state(&store, &index, Language::Portuguese));
     let offering = state(&store, &index, Language::Portuguese);
     // The choice on the page is the one thing a site with one language does not have.
