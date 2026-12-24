@@ -25,7 +25,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::koha_migration::{Keyed, key};
 use crate::places::{Coded, by_code};
-use crate::{CommandFailed, StoreError};
+use crate::{CommandFailed, StoreError, WriteTx};
 
 type Failed = CommandFailed<WriteRefusal>;
 
@@ -61,7 +61,8 @@ fn line_refusal(failed: Failed) -> Result<LineRefusal, Failed> {
 }
 
 /// Applies the import; without `confirm` it writes nothing (item 13).
-pub(crate) fn apply(connection: &Connection, import: &SheetImport) -> Result<PatronOutput, Failed> {
+pub(crate) fn apply(tx: &WriteTx<'_>, import: &SheetImport) -> Result<PatronOutput, Failed> {
+    let connection = tx.connection();
     let mut report = SheetReport {
         lines: import
             .refused
@@ -76,7 +77,7 @@ pub(crate) fn apply(connection: &Connection, import: &SheetImport) -> Result<Pat
     for line in &import.lines {
         let line = &with_external_id(line, external_id.as_deref());
         savepoint(connection, "SAVEPOINT sheet_line")?;
-        match one(connection, import, line, &mut report) {
+        match one(tx, import, line, &mut report) {
             Ok(Ended::Done(outcome)) => {
                 savepoint(connection, "RELEASE sheet_line")?;
                 report.lines.push((line.number, outcome));
@@ -304,11 +305,12 @@ fn matched(
 
 /// One line (items 5 to 11).
 fn one(
-    connection: &Connection,
+    tx: &WriteTx<'_>,
     import: &SheetImport,
     line: &SheetLine,
     report: &mut SheetReport,
 ) -> Result<Ended, Failed> {
+    let connection = tx.connection();
     let refused = |why| Ok(Ended::Refused(why));
     let Some(branch) = branch(connection, line.get("branchcode").unwrap_or_default())? else {
         return refused(LineRefusal::Branch);
@@ -342,21 +344,8 @@ fn one(
     };
     let today = import.at.date();
     let written = match patron {
-        None => add(
-            connection,
-            line,
-            (branch, category, enrolment),
-            extras,
-            today,
-        )?,
-        Some(id) => overwrite(
-            connection,
-            import,
-            line,
-            id,
-            (branch, category, enrolment),
-            extras,
-        )?,
+        None => add(tx, line, (branch, category, enrolment), extras, today)?,
+        Some(id) => overwrite(tx, import, line, id, (branch, category, enrolment), extras)?,
     };
     let (id, outcome) = match written {
         Ok(done) => done,
@@ -370,12 +359,13 @@ type Written = Result<(i64, LineOutcome), LineRefusal>;
 
 /// A new patron (item 8).
 fn add(
-    connection: &Connection,
+    tx: &WriteTx<'_>,
     line: &SheetLine,
     (branch, category, enrolment): (i64, i64, Enrolment),
     extra: Vec<PatronExtra>,
     today: Date,
 ) -> Result<Written, Failed> {
+    let connection = tx.connection();
     if line.get("cardnumber").is_none() {
         return Ok(Err(LineRefusal::Cardnumber));
     }
@@ -408,27 +398,26 @@ fn add(
     );
     match crate::patrons::check_form(connection, &fields, &FormField::ALL)
         .and_then(|()| crate::patrons::check_card(connection, &fields.cardnumber, None))
-        .and_then(|()| crate::patrons::add(connection, &fields))
+        .and_then(|()| crate::patrons::enrolled(tx, &fields))
     {
-        Ok(PatronOutput::Added(id)) => {
+        Ok(id) => {
             set_password(connection, id.0, line)?;
             Ok(Ok((id.0, LineOutcome::Imported)))
         }
-        Ok(_) => Err(StoreError::Sqlite("adding a patron answered otherwise".to_owned()).into()),
         Err(failed) => Ok(Err(line_refusal(failed)?)),
     }
 }
 
 /// A matched patron, with `--overwrite` (items 7 and 9).
 fn overwrite(
-    connection: &Connection,
+    tx: &WriteTx<'_>,
     import: &SheetImport,
     line: &SheetLine,
     id: i64,
     (branch, category, enrolment): (i64, i64, Enrolment),
     extra: Vec<PatronExtra>,
 ) -> Result<Written, Failed> {
-    let options = &import.options;
+    let (connection, options) = (tx.connection(), &import.options);
     let mut patron = connection
         .query_row(
             crate::patron_desk::PATRON,
@@ -478,7 +467,7 @@ fn overwrite(
     let card = &update.fields.cardnumber;
     match crate::patrons::check_form(connection, &update.fields, &FormField::ALL)
         .and_then(|()| crate::patrons::check_card(connection, card, Some(update.patron)))
-        .and_then(|()| crate::patrons::update_patron(connection, &update))
+        .and_then(|()| crate::patrons::update_patron(tx, &update))
     {
         Ok(_) => {
             if options.overwrite_passwords {

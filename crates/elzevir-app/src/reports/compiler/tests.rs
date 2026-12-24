@@ -23,6 +23,7 @@ fn everything() -> BTreeSet<Permission> {
         Permission::SeePatrons,
         Permission::Holds,
         Permission::CirculationBackOffice,
+        Permission::ReceiveIssues,
     ])
 }
 

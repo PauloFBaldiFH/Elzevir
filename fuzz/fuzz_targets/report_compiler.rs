@@ -44,6 +44,7 @@ fn compiled(text: &str, other: bool) -> Option<Query> {
         Permission::SeePatrons,
         Permission::Holds,
         Permission::CirculationBackOffice,
+        Permission::ReceiveIssues,
     ]);
     let access = Access {
         branches: &[],

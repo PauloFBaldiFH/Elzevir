@@ -1,0 +1,12 @@
+{
+  "about": "Circulation rule kinds of Elzevir's own, beside Koha's in data/koha-<series>/circulation_rule_kinds.json. `koha` says where Koha keeps the value (ADR 0023).",
+  "rule_kinds": [
+    {
+      "name": "enrolment_fee",
+      "koha": "categories.enrolmentfee",
+      "scope": ["categorycode"],
+      "can_be_blank": false,
+      "is_monetary": true
+    }
+  ]
+}

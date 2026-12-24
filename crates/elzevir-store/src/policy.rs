@@ -191,7 +191,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     clean_up_return_claims_days, pickup_skips_closed_days,
                     expire_holds_on_closed_days, overdue_restriction_end,
                     debt_blocks_automatic_renewal, renew_when_copies_fill_holds,
-                    block_withdrawing_when
+                    block_withdrawing_when, fee_on_category_change
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -300,6 +300,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .get::<_, Option<String>>(92)?
                         .as_deref()
                         .map(WithdrawalBlocks::from_koha),
+                    fee_on_category_change: flag(row, 93)?,
                 })
             },
         )

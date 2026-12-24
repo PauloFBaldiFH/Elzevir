@@ -25,6 +25,7 @@ use elzevir_app::patron_enrolment::EnrolmentCommand;
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory, Retention,
 };
+use elzevir_app::reports::{Period, ReportReader as _};
 use elzevir_app::search::document_of;
 use elzevir_app::staff::StaffId;
 use elzevir_domain::acquisitions::donor::{Donor, DonorForm, DonorKind};
@@ -316,6 +317,14 @@ fn of_twenty_books_given_fifteen_stay_and_five_go_on() {
     );
     let named = DonorName::Known("Ana Fictícia".to_owned());
     assert_eq!(line.donor, Some((donor, named)));
+    // One line in the report of entries, on the day it came and not on another.
+    let report = |from, to| library.store.gifts(Period { from, to }).unwrap();
+    let lines = report(TODAY, TODAY);
+    assert_eq!(lines.len(), 1);
+    let reported = lines.first().unwrap();
+    assert_eq!((reported.entry, reported.copies), (entry, line.copies));
+    assert_eq!(reported.branch, "Central");
+    assert!(report(date(2027, 1, 1), date(2027, 3, 9)).is_empty());
     // Nothing waits any more, and another donor gave nothing.
     let waiting = EntryQuery {
         waiting: true,
