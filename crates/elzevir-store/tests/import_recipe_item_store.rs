@@ -107,6 +107,7 @@ fn recipe() -> Recipe {
                         null: Vec::new(),
                         separator: None,
                         trim: false,
+                        clean: None,
                     })
                     .collect(),
                 primary_key: Some(vec![1]),
