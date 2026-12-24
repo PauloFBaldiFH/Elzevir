@@ -207,6 +207,8 @@ fn what(t: &I18n, sections: &[FormSection], change: &Change) -> String {
         Change::BatchUndone(batch) => {
             t.get_with("history-batch-undone", "batch", &batch.0.to_string())
         }
+        Change::NumberKept(true) => t.get("history-number-kept"),
+        Change::NumberKept(false) => t.get("history-number-not-kept"),
         Change::ToldApart => t.get("history-told-apart"),
         Change::ListedAgain => t.get("history-listed-again"),
         Change::ItemMoved => t.get("history-item-moved"),

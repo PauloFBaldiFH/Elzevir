@@ -44,6 +44,7 @@ mod catalog_settings;
 mod circulation_settings;
 mod desk_exceptions;
 mod joint_catalog;
+mod kept_numbers;
 mod koha_authorities;
 pub use joint_catalog::{
     catalog_cursor, review_catalog_page, review_joint_catalog, review_joint_catalog_member,

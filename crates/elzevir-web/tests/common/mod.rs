@@ -661,6 +661,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             | Edit::MergeHubs(_)
             | Edit::Batch(_)
             | Edit::CallNumbers(_)
+            | Edit::KeepNumbers(_)
             | Edit::DeleteItems(_) => 1,
         };
         check_revision(read)?;
@@ -1469,6 +1470,13 @@ impl elzevir_app::items::ItemGridSource for ItemGrid {
         Ok(Vec::new())
     }
 
+    fn kept_numbers(
+        &self,
+        _: InstanceId,
+    ) -> Result<std::collections::HashSet<elzevir_domain::catalog::ItemId>, CatalogReadError> {
+        Ok(std::collections::HashSet::new())
+    }
+
     fn hub_title(
         &self,
         _: elzevir_domain::catalog::HubId,
@@ -1875,6 +1883,7 @@ fn unmerged(batch: elzevir_domain::catalog::BatchId) -> elzevir_app::record_merg
 fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::CatalogOutput {
     use elzevir_app::catalog::CatalogOutput;
     use elzevir_app::editing::Edit;
+    use elzevir_app::kept_numbers::NumbersKept;
     match edit {
         Edit::SavedList(change) => saved_list_output(change),
         Edit::SavedSearch(change) => saved_search_output(change),
@@ -1941,6 +1950,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
         Edit::MergeInstances(_) | Edit::MergeWorks(_) | Edit::MergeHubs(_) => blocks_merged(edit),
         Edit::Batch(command) => batch_output(command),
         Edit::CallNumbers(_) => call_batch_output(),
+        Edit::KeepNumbers(_) => CatalogOutput::NumbersKept(NumbersKept::default()),
         Edit::UndoMerge(undo) => CatalogOutput::Unmerged(unmerged(undo.batch)),
         Edit::Registry(_) => CatalogOutput::RegistryChanged(None),
         Edit::Statements(edit) => CatalogOutput::StatementsSet {

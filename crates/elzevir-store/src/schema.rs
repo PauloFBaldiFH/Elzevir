@@ -1272,6 +1272,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("record_batches.sql"),
     // 298: the batches that apply call numbers to many Items (call-number.md, section 43).
     include_str!("call_batches.sql"),
+    // 299: the call numbers the library keeps as they are (call-number.md, section 44).
+    include_str!("kept_numbers.sql"),
 ];
 
 /// The migration that creates `match_keys`.

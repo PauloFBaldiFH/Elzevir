@@ -1,3 +1,5 @@
+-- Undo migration 299 (the call numbers the library keeps).
+DROP TABLE kept_call_numbers;
 -- Undo migration 298 (the batches of call numbers).
 DROP TABLE call_batch_rows;
 DROP TABLE call_batches;

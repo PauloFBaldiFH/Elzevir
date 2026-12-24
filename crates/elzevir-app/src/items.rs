@@ -3,7 +3,7 @@
 //! (docs/specs/catalog/items.md): the batch, its refusals by cell, and the
 //! validation that runs before the command.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::catalog::{
@@ -402,6 +402,14 @@ pub trait ItemGridSource: Send + Sync {
         &self,
         instance: InstanceId,
     ) -> Result<HashMap<ItemId, crate::call_number::SavedVolume>, CatalogReadError>;
+
+    /// The Items of `instance` whose call number the library keeps as it is
+    /// (call-number.md, section 44).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn kept_numbers(&self, instance: InstanceId) -> Result<HashSet<ItemId>, CatalogReadError>;
 
     /// Each line of `list` with the Item it names, in the list's order
     /// (docs/specs/catalog/item-batches.md, items 5 and 6). A barcode is matched as typed,

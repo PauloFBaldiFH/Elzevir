@@ -1294,7 +1294,8 @@ come in the next parts. Until then nothing in the interface runs it.
    1. it was deleted (*gone*);
    2. the Item or its record is at another version (*changed meanwhile*): somebody edited one of
       them, and the number reviewed may no longer be right;
-   3. another book has the number, in the area its profile compares (*taken*, section 7). The
+   3. the library keeps the number it has (*kept*, section 44);
+   4. another book has the number, in the area its profile compares (*taken*, section 7). The
       Items the batch already wrote count, so two books of one batch do not get one number.
 5. An Item that already has the number is counted as already right, and nothing is written.
 6. **The rules.** A slice whose mark is not the one of the batch is refused: a profile or an
@@ -1320,3 +1321,31 @@ Parity: `livre`; Koha has no such batch. Evidence (N2): `crates/elzevir-store/te
 the versions, the audit and the register; what changed after the review, was deleted or is taken;
 a restart between two slices and a slice sent twice; undoing after a manual edit, a deletion and
 a restart; the refusals; the History.
+
+## 44. Numbers the library keeps (CN-17 part 2)
+
+A library has numbers that no profile gives and that are right all the same: a local tradition, a
+gift kept apart, a set numbered before the profiles. A person says so, and what changes many
+Items leaves them alone.
+
+1. **Where.** On the check of a list (section 41), each Item has a box. "Keep these numbers"
+   marks the ones picked, and "Stop keeping them" takes the marks away. The reading of a whole
+   collection (section 42) opens the Items picked as such a list, at most 1,000.
+2. **The mark is of the number**, not of the Item: it holds while the Item has that very number.
+   Whoever gives the Item another number does not have to know about it, and the old number
+   written again, or an Item back from the bin, still has its mark.
+3. The number kept is the one the person saw. An Item whose number changed since the page was
+   opened, or that was deleted, is left alone and counted, as is one without a number.
+4. A kept number has the result "Kept by the library" in the check, whatever the profile gives.
+   The number of the profile is still beside it.
+5. **What it stops:** a batch leaves the Item (section 43, item 4), also when the mark came after
+   the review, and undoing a batch does not take away a number kept since. **What it does not
+   stop:** a person who edits the Item, the change of a list of Items, or an import.
+6. Nothing is marked by itself. A number typed by hand is not a choice to keep: before the
+   profiles, every number of a library was typed by hand.
+7. The mark changes neither the Item nor its record, so their versions stay. The History of both
+   says who marked and who took the mark away.
+8. It goes when the Item leaves the bin for good. It needs the cataloging permission.
+
+Parity: `livre`; Koha has no such mark. Evidence (N2): `crates/elzevir-store/tests/call_batches.rs`,
+`crates/elzevir/tests/catalog_settings_page/audit.rs`, `e2e/items-as-a-list.mjs`.

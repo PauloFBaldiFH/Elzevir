@@ -129,14 +129,16 @@ struct Current {
     collection: Option<i64>,
     item_version: i64,
     record_version: i64,
+    kept: bool,
 }
 
 fn current(connection: &Connection, item: ItemId) -> Result<Option<Current>, StoreError> {
     Ok(connection
         .query_row_cached(
             "SELECT i.instance_id, i.call_number, i.home_branch, i.collection_id,
-                    i.row_version, n.row_version
-             FROM items i JOIN instances n ON n.id = i.instance_id WHERE i.id = ?1",
+                    i.row_version, n.row_version, coalesce(k.number = i.call_number, 0)
+             FROM items i JOIN instances n ON n.id = i.instance_id
+             LEFT JOIN kept_call_numbers k ON k.item_id = i.id WHERE i.id = ?1",
             params![item.0],
             |row| {
                 Ok(Current {
@@ -146,6 +148,7 @@ fn current(connection: &Connection, item: ItemId) -> Result<Option<Current>, Sto
                     collection: row.get(3)?,
                     item_version: row.get(4)?,
                     record_version: row.get(5)?,
+                    kept: row.get(6)?,
                 })
             },
         )
@@ -218,6 +221,9 @@ fn obstacle(
     let Some(found) = found else {
         return Ok(Some(CallObstacle::Gone));
     };
+    if found.kept {
+        return Ok(Some(CallObstacle::Kept));
+    }
     if (found.item_version, found.record_version) != (new.item_version, new.record_version) {
         return Ok(Some(CallObstacle::ChangedMeanwhile));
     }
@@ -277,7 +283,7 @@ fn undoable(connection: &Connection, batch: BatchId) -> Result<(), Failed> {
 }
 
 /// Gives the next Items the number they had. One whose number is no longer the batch's was
-/// changed by somebody since, and keeps it.
+/// changed by somebody since, and keeps it, as does one the library chose to keep.
 fn undo_slice(tx: &WriteTx<'_>, batch: BatchId, at: Timestamp) -> Result<CallSlice, StoreError> {
     let connection = tx.connection();
     let mut slice = empty(batch);
@@ -329,8 +335,10 @@ struct ToUndo {
 fn next_to_undo(connection: &Connection, batch: BatchId) -> Result<Vec<ToUndo>, StoreError> {
     let limit = i64::try_from(SLICE).unwrap_or(i64::MAX);
     let mut rows = connection.prepare_cached(
-        "SELECT r.item_id, r.before, CASE WHEN i.call_number = r.after THEN i.instance_id END
+        "SELECT r.item_id, r.before, CASE WHEN i.call_number = r.after
+                    AND k.number IS NOT i.call_number THEN i.instance_id END
          FROM call_batch_rows r LEFT JOIN items i ON i.id = r.item_id
+         LEFT JOIN kept_call_numbers k ON k.item_id = r.item_id
          WHERE r.batch_id = ?1 AND r.state = ?2 ORDER BY r.item_id LIMIT ?3",
     )?;
     let rows = rows.query_map(params![batch.0, CHANGED, limit], |row| {
