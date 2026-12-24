@@ -417,11 +417,12 @@ async function withNewReport(page, name, base, dir) {
   await page.locator("#report-editor [data-does=undo]:enabled").waitFor();
   assert.equal(await page.inputValue("#report-name"), "Dear <items>");
   assert.equal(await page.locator("#report-editor").getAttribute("data-unsaved"), "true", `${name}: leaving asks first`);
-  const board = await page.locator("#report-board").innerText();
+  // The blocks are drawn with no-break spaces.
+  const board = (await page.locator("#report-board").innerText()).replaceAll("\u00a0", " ");
   for (const word of ["Dearer <than>", "Made up"]) assert.ok(board.includes(word), `${name}: ${word} is not in the blocks: ${board}`);
   const reports = () => {
     const db = new DatabaseSync(join(dir, "elzevir.db"));
-    const { count } = db.prepare("SELECT count(*) AS count FROM report_drafts WHERE name = 'Dear <items>'").get();
+    const { count } = db.prepare("SELECT count(*) AS count FROM report_definitions WHERE name = 'Dear <items>'").get();
     db.close();
     return count;
   };
