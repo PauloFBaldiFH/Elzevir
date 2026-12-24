@@ -2641,8 +2641,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 101] = [
-    pub const ALL: [Self; 104] = [
+    pub const ALL: [Self; 105] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,

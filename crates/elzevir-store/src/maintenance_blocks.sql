@@ -2,11 +2,14 @@
 -- 329: a new place for blocks, the page the OPAC answers with while the library keeps it
 -- closed (docs/specs/opac/maintenance.md, item 3; Koha's `OpacMaintenanceNotice`). SQLite
 -- cannot change a CHECK, so `contents` is rebuilt as in migration 194, keeping its ids and
--- rows; the former names of pages and the history of pages, which dropping `contents`
--- would delete, are kept aside and put back.
+-- rows; the former names of pages, the history of pages and the texts in other languages,
+-- which dropping `contents` would delete, are kept aside and put back.
 CREATE TEMP TABLE kept_former_slugs AS SELECT slug, page_id FROM page_former_slugs;
 CREATE TEMP TABLE kept_content_versions AS
     SELECT id, page_id, title, format, body, author_id, saved_at FROM content_versions;
+CREATE TEMP TABLE kept_content_translations AS
+    SELECT content_id, language, title, format, body, author_id, updated_at, row_version
+    FROM content_translations;
 CREATE TABLE contents_new (
     id           INTEGER PRIMARY KEY,
     kind         TEXT NOT NULL CHECK (kind IN ('news', 'page', 'block')),
@@ -62,3 +65,8 @@ DROP TABLE kept_former_slugs;
 INSERT OR IGNORE INTO content_versions (id, page_id, title, format, body, author_id, saved_at)
     SELECT id, page_id, title, format, body, author_id, saved_at FROM kept_content_versions;
 DROP TABLE kept_content_versions;
+INSERT OR IGNORE INTO content_translations (content_id, language, title, format, body,
+                                            author_id, updated_at, row_version)
+    SELECT content_id, language, title, format, body, author_id, updated_at, row_version
+    FROM kept_content_translations;
+DROP TABLE kept_content_translations;

@@ -1729,6 +1729,61 @@ fn migration_249_gives_the_privacy_policy_to_system_holders_and_runs_again() {
     assert_eq!(save("minutes_60").unwrap(), 1);
 }
 
+/// The place of the closed OPAC (maintenance.md, item 3) rebuilds `contents`, and what hangs
+/// from it has to come through: the former addresses, the earlier versions and the texts in
+/// other languages.
+#[test]
+fn the_place_of_the_closed_opac_keeps_what_hangs_from_the_contents() {
+    let before = OPAC_MAINTENANCE_VERSION - 1;
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, before, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO contents (id, kind, title, body, audience, updated_at, slug, state,
+                                   on_home, in_footer)
+                 VALUES (7, 'page', 'Horário', 'Aberta', 'opac', 0, 'horario', 'published', 0, 0);
+             INSERT INTO page_former_slugs (slug, page_id) VALUES ('horas', 7);
+             INSERT INTO content_versions (id, page_id, title, format, body, saved_at)
+                 VALUES (3, 7, 'Horas', 'markdown', 'Fechada', 0);
+             INSERT INTO content_translations (content_id, language, title, format, body,
+                                               updated_at, row_version)
+                 VALUES (7, 'en', 'Hours', 'markdown', 'Open', 0, 4);",
+        )
+        .unwrap();
+    for _ in 0..2 {
+        migrate_range(&mut connection, before, OPAC_MAINTENANCE_VERSION, false).unwrap();
+        for (sql, kept) in [
+            (
+                "SELECT title || slug FROM contents WHERE id = 7",
+                "Horáriohorario",
+            ),
+            (
+                "SELECT slug FROM page_former_slugs WHERE page_id = 7",
+                "horas",
+            ),
+            (
+                "SELECT title || id FROM content_versions WHERE page_id = 7",
+                "Horas3",
+            ),
+            (
+                "SELECT language || title || body || row_version FROM content_translations
+                  WHERE content_id = 7",
+                "enHoursOpen4",
+            ),
+        ] {
+            let found: String = connection.query_row(sql, [], |row| row.get(0)).unwrap();
+            assert_eq!(found, kept, "{sql}");
+        }
+    }
+    connection
+        .execute_batch(
+            "INSERT INTO contents (kind, title, body, audience, place, updated_at)
+                 VALUES ('block', 'Voltamos', 'Segunda', 'opac', 'opac_maintenance', 0);",
+        )
+        .unwrap();
+}
+
 /// A merge can put a new migration in the middle of the list without a conflict, which would
 /// give a number that libraries already ran to other SQL. Every entry from 229 on says its
 /// number, so the numbers written must follow one another up to the last entry.
