@@ -27,7 +27,7 @@ use elzevir_app::drafts::{DraftQuery, DraftSource, SourceOutcome, TypedQuery};
 use elzevir_app::opac_rules::{ItemRule, OpacRulesCommand};
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::search::{IndexOptions, SearchIndex, SearchQuery, SearchScope, index_pending};
-use elzevir_app::source_servers::QuerySettings;
+use elzevir_app::source_servers::{QuerySettings, ServerId};
 use elzevir_domain::catalog::InstanceId;
 use elzevir_search::TantivyIndex;
 use elzevir_sources::ber::{self, context, context_integer, context_of, sequence};
@@ -250,7 +250,12 @@ impl Dialer for Local {
         Ok((host, port).to_socket_addrs()?.collect())
     }
 
-    fn connect(&self, addresses: &[SocketAddr], _: Instant) -> std::io::Result<TcpStream> {
+    fn connect(
+        &self,
+        addresses: &[SocketAddr],
+        _: Instant,
+        _: Instant,
+    ) -> std::io::Result<TcpStream> {
         let stream = TcpStream::connect(addresses)?;
         stream.set_read_timeout(Some(Duration::from_secs(10)))?;
         Ok(stream)
@@ -275,7 +280,10 @@ fn elzevirs_own_client_finds_the_records() {
         })
     };
     let sources = DraftSources::new(
-        vec![server("biblios"), server("authorities")],
+        vec![
+            (ServerId(1), server("biblios")),
+            (ServerId(2), server("authorities")),
+        ],
         NoTransport,
         Local,
     );

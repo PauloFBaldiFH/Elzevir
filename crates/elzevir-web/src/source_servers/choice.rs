@@ -28,7 +28,7 @@ pub(crate) fn station_sources(
     staff: StaffId,
     records: ServerRecords,
 ) -> Option<StationSources> {
-    let names = match records {
+    let servers = match records {
         ServerRecords::Bibliographic => state.drafts.as_ref()?.of(staff).sources(),
         ServerRecords::Authority => state.authority_sources.as_ref()?(staff).authority_sources(),
     };
@@ -37,7 +37,7 @@ pub(crate) fn station_sources(
         .as_deref()
         .and_then(|port| shown(&state.inner.i18n, port, staff, records).ok())
         .unwrap_or_else(|| StationSources {
-            slots: slots(names.into_iter().map(|name| (String::new(), name))),
+            slots: slots(servers.into_iter().map(|server| (server.id, server.name))),
             choice: None,
         });
     let choosable = sources.choice.as_ref();
@@ -45,12 +45,10 @@ pub(crate) fn station_sources(
         .then_some(sources)
 }
 
-fn slots(servers: impl Iterator<Item = (String, String)>) -> Vec<SourceSlot> {
+fn slots(servers: impl Iterator<Item = (ServerId, String)>) -> Vec<SourceSlot> {
     servers
-        .enumerate()
-        .map(|(place, (server, name))| SourceSlot {
-            place,
-            server,
+        .map(|(server, name)| SourceSlot {
+            server: server.0,
             name,
         })
         .collect()
@@ -98,7 +96,7 @@ fn shown(
             asked
                 .iter()
                 .take(MAX_ASKED)
-                .map(|server| (server.id.to_string(), server.entry.name.clone())),
+                .map(|server| (server.id, server.entry.name.clone())),
         ),
         choice: Some(choice),
     })

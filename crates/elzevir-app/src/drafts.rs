@@ -8,6 +8,8 @@ use elzevir_marc::{Field, Record, WriteError};
 
 use crate::catalog::{NewRecord, OriginalRecord, RecordItems};
 use crate::marc_mapping::{MappingError, marc_to_bibframe};
+use crate::source_search::{AskedServer, Listener, NoAnswer, Stop, gathered, one_by_one};
+use crate::source_servers::ServerId;
 
 pub use crate::received_record::{ReceivedRecord, is_unimarc};
 
@@ -274,7 +276,7 @@ pub enum SourceOutcome<D = Draft> {
         missing: u32,
     },
     /// No answer within the time limit, or the connection failed.
-    NoResponse,
+    NoResponse(NoAnswer),
     /// The server answered with a refusal: its diagnostic or the HTTP status.
     Refused(String),
 }
@@ -288,19 +290,29 @@ pub struct SourceResult<D = Draft> {
     pub outcome: SourceOutcome<D>,
 }
 
-/// The servers in use in the library's list, asked together.
+/// The servers a search asks, from the library's list.
 pub trait DraftSource: Send + Sync {
-    /// Asks every server in use for page `page` (from 1) of `query`, in parallel, and
-    /// answers in the order of the list once each one answered or ran out of time.
-    fn search(&self, query: &DraftQuery, page: u32) -> Vec<SourceResult>;
+    /// The servers in use, in the order of the list.
+    fn sources(&self) -> Vec<AskedServer>;
 
-    /// The names of the servers in use, in the order of the list.
-    fn sources(&self) -> Vec<String>;
+    /// Asks one server for page `page` (from 1) of `query`. `None` when it is not among
+    /// those in use.
+    fn search_one(&self, server: ServerId, query: &DraftQuery, page: u32) -> Option<SourceResult>;
 
-    /// Asks server `index` (from 0, among those in use) alone, so that a screen can
-    /// show each answer as it arrives (estacao-de-captura.md, item 4). `None` when there
-    /// is no such server.
-    fn search_one(&self, index: usize, query: &DraftQuery, page: u32) -> Option<SourceResult>;
+    /// Asks every server in use for page `page` of `query`, and tells `hear` each answer as
+    /// it comes, until the last one or `stop` (docs/specs/catalog/copy-cataloging.md, items
+    /// 13 to 15). One by one, unless the source knows better.
+    fn search_each(&self, query: &DraftQuery, page: u32, stop: &Stop, hear: &Listener<'_>) {
+        one_by_one(self.sources(), stop, hear, |server| {
+            self.search_one(server, query, page)
+        });
+    }
+
+    /// Asks every server in use, and answers in the order of the list once each one
+    /// answered or will not.
+    fn search(&self, query: &DraftQuery, page: u32) -> Vec<SourceResult> {
+        gathered(|hear| self.search_each(query, page, &Stop::default(), hear))
+    }
 }
 
 /// Why an approved draft cannot become a new record.

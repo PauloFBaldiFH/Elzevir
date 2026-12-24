@@ -1,0 +1,30 @@
+{% extends "staff_base.html" %}
+{% block scope %}leitores{% endblock %}
+{% block title %}{{ t.get("outside-ages-title") }}{% endblock %}
+{% block content %}
+<div class="registries outside-ages">
+<h1>{{ t.get("outside-ages-title") }}</h1>
+{% if rows.is_empty() %}
+<p role="status">{{ t.get("outside-ages-none") }} <a href="/equipe/leitores/categorias">{{ t.get("outside-ages-categories") }}</a></p>
+{% else %}
+<p class="form-hint">{{ intro }}</p>
+<table class="waiting-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("patron-category") }}</th>
+    <th scope="col">{{ t.get("category-ages-title") }}</th>
+    <th scope="col">{{ t.get("outside-ages-over") }}</th>
+    <th scope="col">{{ t.get("outside-ages-under") }}</th>
+    <th scope="col">{{ t.get("outside-ages-unknown") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr><th scope="row">{{ row.category }}</th><td>{{ row.ages }}</td>
+      <td>{{ row.over.count }}{% if let Some(url) = row.over.change %} · <a href="{{ url }}">{{ row.over.text }}<span class="visually-hidden">: {{ row.category }}, {{ t.get("outside-ages-over") }}</span></a>{% endif %}</td>
+      <td>{{ row.under.count }}{% if let Some(url) = row.under.change %} · <a href="{{ url }}">{{ row.under.text }}<span class="visually-hidden">: {{ row.category }}, {{ t.get("outside-ages-under") }}</span></a>{% endif %}</td>
+      <td>{{ row.unknown }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+</div>
+{% endblock %}
