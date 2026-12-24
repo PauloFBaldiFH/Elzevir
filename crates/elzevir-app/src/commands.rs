@@ -1690,6 +1690,7 @@ const fn catalog_permission(command: &CatalogCommand) -> Permission {
         CatalogCommand::PurgeDeletion(_) => Permission::PurgeBin,
         // What a batch keeps for its undoing goes as the bin does (record-batches.md, item 49).
         CatalogCommand::Batch(command) => command.permission(),
+        CatalogCommand::Import(command) => command.permission(),
         // Koha: `editcatalogue.fast_cataloging` (desk-record.md, item 11).
         CatalogCommand::AddDeskRecord(_) => Permission::FastCataloging,
         // Koha: `editcatalogue.edit_catalogue` (record-merge.md, item 18).
