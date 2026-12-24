@@ -1,4 +1,4 @@
--- Undo migration 335 (the Works with no Instance, in an index of their own).
+-- Undo migration 338 (the Works with no Instance, in an index of their own).
 DROP TRIGGER lone_work_contributor_renamed;
 DROP TRIGGER lone_work_contributor_removed;
 DROP TRIGGER lone_work_contributor_changed;
@@ -10,6 +10,13 @@ DROP TRIGGER lone_work_removed;
 DROP TRIGGER lone_work_retitled;
 DROP TRIGGER lone_work_stored;
 DROP TABLE lone_work_changes;
+-- Undo migration 337 (the statements that a patron owes nothing; the columns of their choices
+-- go with `circulation_settings` below).
+DROP TABLE patron_discharges;
+-- Undo migration 336 (the interface preferences of the staff accounts).
+DROP TABLE staff_preferences;
+-- Undo migration 335 (how dates, times and amounts are written, whose columns go with
+-- `appearance` below).
 -- Undo migration 334 (the pickup branch a hold starts with).
 ALTER TABLE circulation_settings DROP COLUMN default_pickup;
 -- Undo migration 333 (the status an Item gets at the desk).

@@ -80,6 +80,9 @@ const box = (page, n) => page.getByLabel(`Pick ${barcode(n)}`, { exact: true });
 async function profile(page, base) {
   const to = `${base}/equipe/admin/catalogo/chamada`;
   await page.goto(`${base}/equipe/admin/catalogo`);
+  await page.locator("#staff-bar").waitFor();
+  await helped(page, page.locator("#table-preview > summary"), "To install a table");
+  await helped(page, page.locator("#call-new > summary"), "how a call number is made");
   const csrf = await page.locator('input[name="csrf"]').first().getAttribute("value");
   const form = { csrf, row_version: "1", name: "Main", action: "create", scope: "*", scheme: "ddc", method: "letters", mark: "none", shelf: "library", edition: "never", copy: "never", layout: "{class};{notation}", separator: " " };
   const made = await page.request.post(to, { form, headers: { origin: base }, maxRedirects: 0 });
@@ -94,6 +97,16 @@ function grow(dir) {
     SELECT instances.id, 'D' || i, 1, 1, 1, CASE WHEN i <= 2100 THEN '869.3 A848d' END
     FROM n JOIN instances ON instances.title = 'Synthetic listed book 1' ORDER BY i`);
   db.close();
+}
+
+/** The help of the screen by keyboard: its procedure, and the focus back after it. */
+async function helped(page, from, says) {
+  await from.focus();
+  await page.keyboard.press("Alt+i");
+  await page.locator("#staff-help").getByText(says).waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator("#staff-help").waitFor({ state: "hidden" });
+  assert.ok(await from.evaluate((field) => field === document.activeElement), `${says}: the focus is back`);
 }
 
 async function checkCallNumbers(page, base, name) {
@@ -140,6 +153,7 @@ async function checkCallNumbers(page, base, name) {
   await profile(page, base);
   await page.goto(`${base}/equipe/acervo/exemplares/conferencia`);
   const every = page.locator(".call-audit-page");
+  await helped(page, every, "a different number may be right");
   await every.focus();
   await page.keyboard.press("Space");
   assert.ok(await rows.nth(999).locator("input").isChecked(), `${name}: every item shown is picked`);
@@ -150,6 +164,7 @@ async function checkCallNumbers(page, base, name) {
   await page.locator(".call-audit-counts button", { hasText: "All items: 999" }).waitFor();
   await page.getByLabel("Pick D1", { exact: true }).focus();
   await page.keyboard.press("Space");
+  await helped(page, page.getByRole("button", { name: "Keep these numbers" }), "a different number may be right");
   await page.getByRole("button", { name: "Keep these numbers" }).press("Enter");
   await page.getByRole("status").filter({ hasText: "Numbers kept from now on: 1." }).waitFor();
   assert.equal(await page.locator(".call-audit-kept").count(), 1, name);
@@ -167,6 +182,7 @@ async function checkCallNumbers(page, base, name) {
   await page.setViewportSize({ width: 390, height: 800 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: the review fits a phone`);
   await page.setViewportSize({ width: 1280, height: 800 });
+  await helped(page, page.getByRole("button", { name: "Change 1 number" }), "review each change");
   await page.getByRole("button", { name: "Change 1 number" }).press("Enter");
   await page.waitForURL(/numeros\/\d+\?feito=1/);
   await page.getByRole("status").filter({ hasText: "Done." }).waitFor();
@@ -177,6 +193,7 @@ async function checkCallNumbers(page, base, name) {
   await page.getByRole("link", { name: "1 label to replace" }).press("Enter");
   await page.waitForURL(/etiquetas\/trocar\?lote=/);
   const whole = page.getByLabel("Pick every item shown");
+  await helped(page, whole, "still has the old label");
   await whole.focus();
   await page.keyboard.press("Space");
   await page.getByRole("button", { name: "Print the labels…" }).press("Enter");

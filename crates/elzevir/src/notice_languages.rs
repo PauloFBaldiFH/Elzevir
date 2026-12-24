@@ -13,12 +13,15 @@ pub(crate) struct NoticeLanguages {
 }
 
 impl NoticeLanguages {
-    /// Every language, the library's being `own`.
+    /// Every language, the library's being `own`, all under its forms of dates and amounts.
     pub(crate) fn of(own: I18n) -> Result<Self, String> {
         let others = Language::ALL
             .into_iter()
             .filter(|language| *language != own.language())
-            .map(|language| I18n::of(language).map_err(|error| error.to_string()))
+            .map(|language| match I18n::of(language) {
+                Ok(texts) => Ok(texts.beside(&own)),
+                Err(error) => Err(error.to_string()),
+            })
             .collect::<Result<_, _>>()?;
         Ok(Self { own, others })
     }

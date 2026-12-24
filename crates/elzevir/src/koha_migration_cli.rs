@@ -43,22 +43,34 @@ pub(crate) struct MigrateKohaArgs {
     external_id_attribute: Option<String>,
 }
 
-/// Reads the dump, writes in batches and prints the report (items 1 to 18).
-pub(crate) fn run(args: &MigrateKohaArgs) -> Result<(), String> {
-    let language = crate::koha_contents_cli::language(args.lang.as_deref())?;
-    let currency_names = crate::koha_currencies_cli::names(&args.currencies)?;
-    // Locked first: with a server running on the directory, nothing is read.
-    let data = open_store(&args.data_dir)?;
-    let loaded = crate::config::load(&args.data_dir)?;
-    let zone = loaded.time_zone;
-    let today = jiff::Timestamp::now().to_zoned(zone.clone()).date();
+/// The dump as the switch writes it, and how many patrons keep a language of their own.
+fn read_plan(
+    args: &MigrateKohaArgs,
+    loaded: &crate::config::Loaded,
+    (today, library): (jiff::civil::Date, elzevir_domain::language::Language),
+) -> Result<(KohaPlan, usize), String> {
     let input = open(&args.dump)?;
-    let mut plan = plan_with(input, today, &zone, &loaded.numbers)
+    let mut plan = plan_with(input, today, &loaded.time_zone, &loaded.numbers)
         .map_err(|e| format!("{}: {e}", args.dump.display()))?;
     crate::koha_attributes_cli::choose_external_id(
         &mut plan,
         args.external_id_attribute.as_deref(),
     )?;
+    let choices = plan.follow_the_library(library);
+    Ok((plan, choices))
+}
+
+/// Reads the dump, writes in batches and prints the report (items 1 to 18).
+pub(crate) fn run(args: &MigrateKohaArgs) -> Result<(), String> {
+    let language = crate::koha_contents_cli::language(args.lang.as_deref())?;
+    let library = crate::koha_contents_cli::library(language);
+    let currency_names = crate::koha_currencies_cli::names(&args.currencies)?;
+    // Locked first: with a server running on the directory, nothing is read.
+    let data = open_store(&args.data_dir)?;
+    let loaded = crate::config::load(&args.data_dir)?;
+    let zone = loaded.time_zone.clone();
+    let today = jiff::Timestamp::now().to_zoned(zone).date();
+    let (plan, choices) = read_plan(args, &loaded, (today, library))?;
     let done = migrate_patrons(&data.store, &plan)?;
     let staff = crate::koha_staff_cli::migrate(&data.store, &plan)?;
     let attributes = crate::koha_attributes_cli::migrate(&data.store, &plan)?;
@@ -87,8 +99,11 @@ pub(crate) fn run(args: &MigrateKohaArgs) -> Result<(), String> {
     let claims = crate::koha_order_claims_cli::migrate(&data.store, &plan)?;
     // After the vendors, funds and lines the invoices name (receiving.md, item 21).
     let invoices = crate::koha_invoices_cli::run(&data.store, &plan)?;
-    let letters = crate::koha_letters_cli::migrate(&data.store, &plan)?;
-    print!("{}", report(&plan, &done));
+    let letters = crate::koha_letters_cli::migrate(&data.store, &plan, library)?;
+    print!(
+        "{}",
+        report(&plan, &done) + &notice_languages_report(&plan, choices)
+    );
     print!("{}", crate::koha_staff_cli::report(&plan, &staff));
     print!("{}", crate::koha_attributes_cli::report(&plan, &attributes));
     print!("{}", crate::koha_guarantors_cli::report(&plan, &guarantors));
@@ -148,6 +163,16 @@ pub(crate) fn run(args: &MigrateKohaArgs) -> Result<(), String> {
     print!("{invoices}");
     print!("{}", crate::koha_letters_cli::report(&letters));
     Ok(())
+}
+
+/// How many patrons keep a language of their own, when Koha translated its notices
+/// (docs/specs/opac/language.md, item 28).
+pub(crate) fn notice_languages_report(plan: &KohaPlan, choices: usize) -> String {
+    if plan.notices_by_language {
+        format!("patrons: {choices} keep their own language for the messages\n")
+    } else {
+        String::new()
+    }
 }
 
 /// The branches, patron categories, patrons and their restrictions, in batches

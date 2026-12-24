@@ -54,6 +54,8 @@ fn library(data: &Path, languages: &[Language]) -> PatronId {
                 Permission::EditPatrons,
                 Permission::OperateDesk,
                 Permission::NoticesPolicy,
+                Permission::ManualCharges,
+                Permission::OpacAppearance,
             ]
             .into(),
         }),
@@ -193,6 +195,16 @@ impl Desk {
             })
             .unwrap();
         format!("Cookie: {session}\r\n")
+    }
+
+    /// The only branch.
+    fn branch(&self) -> i64 {
+        let form = self.get(
+            &format!("/equipe/leitores/{}/conta/debito", self.patron.0),
+            &self.staff,
+        );
+        let (_, desks) = form.split_once("name=\"desk\"").unwrap();
+        between(desks, "value=\"", '"').parse().unwrap()
     }
 
     /// The printed notice waiting: its language, when marked, and its text.
@@ -360,4 +372,66 @@ fn the_library_writes_the_text_in_each_language() {
     assert!(removed.starts_with("HTTP/1.0 303 "), "{removed}");
     assert!(!own_text());
     assert!(desk.printed().1.contains("Ask at window 2"));
+}
+
+/// docs/specs/opac/written-forms.md: one choice of the library holds at the desk, in the
+/// OPAC and in the notices, in both languages, and an amount is typed as it is shown.
+#[test]
+fn the_library_writes_dates_times_and_amounts_in_its_own_form() {
+    let desk = Desk::open(&[Language::English, Language::Portuguese]);
+    let page = "/equipe/admin/aparencia";
+    let form = desk.get(page, &desk.staff);
+    assert!(form.contains("As the language of the page does: 2026-12-31"));
+    assert!(form.contains("<option value=\"24\" selected>15:05</option>"));
+    assert!(form.contains(">1.234,56</option>"));
+    let version = between(&form, "name=\"row_version\" value=\"", '"').to_owned();
+    let save = |date: &str, version: &str| {
+        desk.post(
+            &format!("{page}/formas"),
+            &format!("row_version={version}&date={date}&time=12&amount=point_comma"),
+        )
+    };
+    // A form that is none of them, then the choice, then a page left open before it.
+    let refused = save("metric", &version);
+    assert!(refused.starts_with("HTTP/1.0 422 "), "{refused}");
+    assert!(refused.contains("Choose one of the forms of the list."));
+    let saved = save("dmy_dots", &version);
+    assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
+    let stale = save("mdy", &version);
+    assert!(stale.starts_with("HTTP/1.0 422 "), "{stale}");
+    assert!(
+        stale.contains("<option value=\"mdy\" selected>"),
+        "the form keeps what was chosen"
+    );
+    let history = desk.get(&format!("{page}/historico"), &desk.staff);
+    assert!(history.contains("Form of dates, times and amounts changed"));
+    assert!(history.contains("M UTC"), "the twelve hours clock");
+
+    // The notice already waiting, the patron's account and the scripts of the staff pages.
+    let (_, notice) = desk.printed();
+    assert!(notice.contains("ends on 20.01.2099"), "{notice}");
+    let reader = desk.reader();
+    assert!(desk.get("/conta", &reader).contains("20.01.2099"));
+    let portuguese = format!("{reader}Accept-Language: pt-BR\r\n");
+    let account = desk.get("/conta", &portuguese);
+    assert!(account.contains("<html lang=\"pt-BR\""), "{account}");
+    assert!(account.contains("20.01.2099"), "{account}");
+    let home = desk.get(page, &desk.staff);
+    assert!(home.contains("data-date-form=\"dmy_dots\" data-time-form=\"12\""));
+
+    // An English page whose amounts take the comma, both shown and typed.
+    let account = format!("/equipe/leitores/{}/conta/debito", desk.patron.0);
+    let form = desk.get(&account, &desk.staff);
+    let send = between(&form, "name=\"send\" value=\"", '"');
+    let charged = desk.post(
+        &account,
+        &format!(
+            "send={send}&desk={}&amount=1.234%2C56&reason=Book",
+            desk.branch()
+        ),
+    );
+    assert!(charged.contains("Charged 1.234,56."), "{charged}");
+    let record = format!("/equipe/leitores/{}?secao=conta", desk.patron.0);
+    let shown = desk.get(&record, &desk.staff);
+    assert!(shown.contains("1.234,56"), "{shown}");
 }

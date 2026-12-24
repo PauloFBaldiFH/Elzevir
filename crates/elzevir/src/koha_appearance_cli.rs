@@ -6,14 +6,17 @@
 //! Items start (docs/specs/catalog/items.md, item 47), and the policy choices from their Koha preferences (docs/specs/operations/policy-choices.md,
 //! item 22).
 
-use elzevir_app::appearance::AppearanceCommand;
+use elzevir_app::appearance::{AppearanceCommand, AppearanceSettings as _};
 use elzevir_app::catalog::CatalogCommand;
 use elzevir_app::catalog_settings::{CatalogChoice, CatalogSettingsCommand};
 use elzevir_app::circulation_settings::{ChoiceValue, CirculationSettingsCommand, MoneyLimit};
 use elzevir_app::commands::WriteCommand;
+use elzevir_app::koha_languages::KohaLanguages;
 use elzevir_app::koha_prefs::PrefsReport;
 use elzevir_app::registries::RegistryChange;
 use elzevir_domain::catalog::Money;
+use elzevir_domain::language::{Language, LanguageSelector};
+use elzevir_domain::written_forms::WrittenForms;
 use elzevir_store::ElzevirStore;
 
 /// Sets the name Koha had, if any, the logo and accent staying as they are, and Koha's
@@ -30,6 +33,7 @@ pub(crate) fn migrate(store: &ElzevirStore, prefs: &PrefsReport) -> Result<(), S
         let choice = CatalogChoice::OpacOnOrder(on);
         WriteCommand::CatalogSettings(CatalogSettingsCommand::MigrateKohaChoice(choice))
     });
+    set_languages(store, &prefs.languages)?;
     // Whatever the row's version: the switch runs before anyone saves a choice here.
     let choices = (!prefs.policy_choices.is_empty()).then(|| {
         WriteCommand::CirculationSettings(CirculationSettingsCommand::MigrateKoha {
@@ -58,6 +62,91 @@ pub(crate) fn migrate(store: &ElzevirStore, prefs: &PrefsReport) -> Result<(), S
     Ok(())
 }
 
+/// Koha's languages of the OPAC and forms of dates, times and amounts, as the Appearance
+/// page saves them (docs/specs/opac/language.md, items 22 to 24).
+fn set_languages(store: &ElzevirStore, koha: &KohaLanguages) -> Result<(), String> {
+    let saved = |command: AppearanceCommand| {
+        store
+            .submit(WriteCommand::Appearance(command))
+            .map_err(|e| e.to_string())?
+            .wait()
+            .map_err(|e| e.to_string())
+    };
+    let row_version = || {
+        let kept = store.appearance().map_err(|e| e.to_string())?;
+        Ok::<i64, String>(kept.row_version)
+    };
+    if let Some((languages, selector)) = &koha.offered {
+        saved(AppearanceCommand::Languages {
+            languages: languages.clone(),
+            selector: *selector,
+            row_version: row_version()?,
+        })?;
+    }
+    if koha.forms != WrittenForms::default() {
+        saved(AppearanceCommand::Forms {
+            forms: koha.forms,
+            row_version: row_version()?,
+        })?;
+    }
+    Ok(())
+}
+
+/// What [`report`] says of the languages and the forms (language.md, item 28).
+fn languages_report(koha: &KohaLanguages) -> String {
+    let mut text = String::new();
+    if let Some((languages, selector)) = &koha.offered {
+        let tags: Vec<&str> = languages.iter().map(Language::tag).collect();
+        text.push_str("appearance: the OPAC offers ");
+        text.push_str(&tags.join(", "));
+        text.push_str(match selector {
+            LanguageSelector::Hidden => " from OPACLanguages, with the choice hidden as in Koha\n",
+            LanguageSelector::Top => " from OPACLanguages, with the choice at the top\n",
+            LanguageSelector::Footer => " from OPACLanguages, with the choice at the foot\n",
+            LanguageSelector::Both => {
+                " from OPACLanguages, with the choice at the top and at the foot\n"
+            }
+        });
+    }
+    if !koha.without_interface.is_empty() {
+        text.push_str("appearance: languages of OPACLanguages without an interface here: ");
+        text.push_str(&koha.without_interface.join(", "));
+        text.push('\n');
+    }
+    let start = WrittenForms::default();
+    for (set, what, form, name) in [
+        (
+            koha.forms.date != start.date,
+            "dates",
+            koha.forms.date.as_str(),
+            "dateformat",
+        ),
+        (
+            koha.forms.time != start.time,
+            "times",
+            koha.forms.time.as_str(),
+            "TimeFormat",
+        ),
+        (
+            koha.forms.amount != start.amount,
+            "amounts",
+            koha.forms.amount.as_str(),
+            "CurrencyFormat",
+        ),
+    ] {
+        if set {
+            text.push_str("appearance: ");
+            text.push_str(what);
+            text.push_str(" written as \"");
+            text.push_str(form);
+            text.push_str("\" from ");
+            text.push_str(name);
+            text.push('\n');
+        }
+    }
+    text
+}
+
 /// The report lines: whether the name came, and which preferences to review, by name
 /// only, never their values.
 pub(crate) fn report(prefs: &PrefsReport) -> String {
@@ -66,6 +155,7 @@ pub(crate) fn report(prefs: &PrefsReport) -> String {
     } else {
         "appearance: Koha had no LibraryName; the bars show Elzevir's name\n".to_owned()
     };
+    text.push_str(&languages_report(&prefs.languages));
     if let Some(format) = prefs.auto_barcode {
         text.push_str("catalog settings: automatic barcodes \"");
         text.push_str(format.as_str());
@@ -131,6 +221,13 @@ mod tests {
             auto_barcode: Some(elzevir_domain::barcode::AutoBarcode::BranchYearMonth),
             new_item_place: Some("PROC".to_owned()),
             opac_on_order: Some(true),
+            languages: KohaLanguages::read(|name| match name {
+                "OPACLanguages" => "pt-BR,en,fr-FR",
+                "opaclanguagesdisplay" => "1",
+                "dateformat" => "metric",
+                "CurrencyFormat" => "US",
+                _ => "",
+            }),
             appearance_review: vec!["OPACUserCSS", "OPACUserJS"],
             policy_choices: vec![(
                 elzevir_app::circulation_settings::Choice(
@@ -143,6 +240,9 @@ mod tests {
         assert_eq!(
             report(&prefs),
             "appearance: the library's name came from LibraryName\n\
+             appearance: the OPAC offers pt-BR, en from OPACLanguages, with the choice at the top and at the foot\n\
+             appearance: languages of OPACLanguages without an interface here: fr-FR\n\
+             appearance: dates written as \"dmy\" from dateformat\n\
              catalog settings: automatic barcodes \"branch_year_month\" from autoBarcode\n\
              branches: new items start at the shelving location of NewItemsDefaultLocation\n\
              policy choices: circulation.due_date.return_before_expiry = yes from ReturnBeforeExpiry\n\

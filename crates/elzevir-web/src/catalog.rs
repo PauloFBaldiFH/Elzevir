@@ -49,6 +49,7 @@ use crate::icons::{
     NO_CONTENT, agent_icon, content_badge, item_icon, material_badges, signal_icon, subject_icon,
 };
 use crate::incomplete::{Missing, PageMisses};
+use crate::patron_card::{ZoomScreen, zoom};
 use crate::staff::current_session;
 use crate::{AppState, render};
 use crate::{concepts, facets, saved_searches};
@@ -654,7 +655,7 @@ pub(crate) async fn catalog(
     if let Some(strip) = &mut strip {
         link_whole_listing(strip, &state, &session, &params);
     }
-    let zoom = crate::patron_card::zoom(&headers, crate::patron_card::ZoomScreen::Catalog);
+    let zoom = zoom(&headers, &session, ZoomScreen::Catalog);
     let shown = shown(&page, &params, &decor, &codes, t, can_catalogue);
     let page = StaffCatalog {
         t: &state.inner.i18n,

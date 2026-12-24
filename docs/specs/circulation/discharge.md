@@ -1,6 +1,6 @@
 # Discharge: the statement that a patron owes nothing (v0)
 
-> Status: v0, evolution roadmap item `Q-01` ([doc 03](../../architecture/03-reconstruction-strategy.md#discharge-and-evolution-wave-6-items-reopened-from-block-b)), decisions E9 and F-15 of the v7.5 audit. Based on Koha 26.05.06. Base: [patrons](patrons.md), [account](account.md), [suspension](suspension.md), [holds](holds.md), [receipts](receipts.md), [LGPD](lgpd.md). Part 1, delivered: the recording on the oracle and the conditions, in the domain (items 1 to 6). Part 2: the record of a statement, "on the date" and its paper. Part 3: "closing" and the reversal. Part 4: the request in the OPAC, the code and the public page. Part 5: a class at once, and the switch from Koha. Criterion: **a patron with a loan is refused with the title still out; after the return, "on the date" is issued and they go on borrowing; "closing" cancels two holds, restricts the record and ends the enrolment, all or nothing; the code is confirmed on the public page and an invented one is not; a class of 40 gives 37 statements and lists 3 with the reason; the History shows request, issue and reversal**.
+> Status: v0, evolution roadmap item `Q-01` ([doc 03](../../architecture/03-reconstruction-strategy.md#discharge-and-evolution-wave-6-items-reopened-from-block-b)), decisions E9 and F-15 of the v7.5 audit. Based on Koha 26.05.06. Base: [patrons](patrons.md), [account](account.md), [suspension](suspension.md), [holds](holds.md), [receipts](receipts.md), [LGPD](lgpd.md). Part 1, delivered: the recording on the oracle and the conditions, in the domain (items 1 to 6). Part 2, delivered: the record of a statement, "on the date" and its paper (items 7 to 11a, and 26 for what is issued). Part 3: "closing" and the reversal. Part 4: the request in the OPAC, the code and the public page. Part 5: a class at once, and the switch from Koha. Criterion: **a patron with a loan is refused with the title still out; after the return, "on the date" is issued and they go on borrowing; "closing" cancels two holds, restricts the record and ends the enrolment, all or nothing; the code is confirmed on the public page and an invented one is not; a class of 40 gives 37 statements and lists 3 with the reason; the History shows request, issue and reversal**.
 
 A student who enrols again, renews a grant or graduates is asked for a paper from the library saying that they owe nothing (in Brazil, the "nada consta"). Koha has one kind, which also closes the patron's record. Two different needs hide in it, so Elzevir has two kinds:
 
@@ -24,9 +24,17 @@ A student who enrols again, renews a grant or graduates is asked for a paper fro
 
 7. The statement keeps the patron, the kind, the moment it was issued, the account that issued it, the branch, and its code (item 20). It changes nothing else: the patron goes on borrowing and holding.
 8. A patron may have any number of statements "on the date", each true for its own day.
-9. **The paper** is composed by the engine of the [receipts](receipts.md), from a template the library may change, with a text of its own: the library, the patron's name, the masked ID number, the kind, the day and the code. A statement printed again says the same day. How long it is worth is for whoever receives it to say, so there is no term to set; a library that wants to print one writes it in its text.
-10. **Issuing asks for a permission of its own** (Koha: `edit_borrowers`), given at first to who may register and edit patrons. Whoever operates the desk may record a request in the patron's name.
-11. The library turns statements on (Koha: `useDischarge`, off). While off, no screen offers them, and those already issued are still confirmed and reversed.
+9. **The paper** is composed by the engine of the [receipts](receipts.md), from a template the library may change, with a text of its own: the library, the patron's name, the masked ID number, the kind, the day and the code. A statement printed again says the same day. How long it is worth is for whoever receives it to say, so there is no term to set; a library that wants to print one writes it in its text. To change the paper, the library copies `crates/elzevir-print/templates/discharges.typ` into the data directory and names the copy in `elzevir.toml`:
+
+   ```toml
+   [printing]
+   discharges = "modelos/nada-consta.typ"
+   ```
+
+   The template receives in `sys.inputs.data` the `paper`: `title`, `branch`, `lines` (the statement in the interface's language, one paragraph each), `id_number` and `code` (each with its label, or none), and, for a text of the library's own, `patron`, `day` and `kind` (`on_date` or `closing`). The rules of labels apply: no files, packages or date, and only Typst's fonts. Printing is logged as an opening of the record.
+10. **Issuing asks for a permission of its own**, `issue_discharges` (Koha: `edit_borrowers`), together with the desk, which opens the record. That work did not exist, so nobody gets it on update ([staff profiles](../operations/staff-profiles.md), item 43l). Whoever operates the desk may record a request in the patron's name.
+11. The library turns statements on with the choice `circulation.discharges.use_discharge` (Koha: `useDischarge`, off), under Administration, Policy choices, Discharge. While off, the record does not lead to the page and nothing is issued, and those already issued are still printed, confirmed and reversed; the page, opened by its address, says who turns them on.
+11a. **The page** is `/equipe/leitores/{id}/quitacao`, reached from the Registration section of the record. It shows what stops the statement, each thing with where to solve it: the titles on loan with their due dates, and the debt, with the credit that may pay it. When nothing stops it, it shows the warnings of item 5 and the button that issues. Below are the statements issued, the newest first, with the day, the branch, who issued it, the code and the link that prints it.
 
 ### "Closing" (part 3)
 
@@ -78,7 +86,7 @@ A student who enrols again, renews a grant or graduates is asked for a paper fro
 
 `tools/koha-parity/discharges.pl` runs Koha's own module, with the checks its two pages make, over 27 cases of fictional patrons, in a transaction rolled back, and prints the state after each step. The recording is `crates/elzevir-domain/tests/data/koha-discharges-oracle.tsv`. It covers loans (one, several, on site, returned), debts (a cent, several, partly and wholly paid), credits with and without a debt, dependents, holds in the three states, restrictions, ended enrolments, and the order of request, issue and lifting.
 
-Evidence so far: `crates/elzevir-domain/src/discharge_oracle.rs` compares what stops the statement in each of the 68 steps, and whether Koha accepted the request or the issue. What the closing leaves on the record is compared with part 3.
+Evidence so far: `crates/elzevir-domain/src/discharge_oracle.rs` compares what stops the statement in each of the 68 steps, and whether Koha accepted the request or the issue. What the closing leaves on the record is compared with part 3. `crates/elzevir-store/tests/discharges.rs` issues "on the date" with the conditions read inside the command, and `crates/elzevir/tests/discharges_page/` goes from the refusal to the paper in the running server.
 
 `free` for the kind "on the date", the paper, the code, the public page and the class at once.
 

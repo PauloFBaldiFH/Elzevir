@@ -6,6 +6,7 @@
 
 use std::fmt::Write as _;
 
+use elzevir_domain::catalog::InstanceId;
 use elzevir_marc::Record;
 
 use super::dublin_core::{DcElement, dublin_core};
@@ -268,8 +269,8 @@ fn record(
     if header.deleted {
         return Ok(deleted());
     }
-    let marc = match super::marc(catalog, header.instance) {
-        Ok(Some(marc)) => marc,
+    let metadata = match metadata(settings, catalog, header.instance, format) {
+        Ok(Some(metadata)) => metadata,
         Ok(None) => return Ok(deleted()),
         Err(OaiRecordError::Unavailable(error)) => return Err(error.into()),
         Err(OaiRecordError::Invalid(_)) => {
@@ -277,21 +278,32 @@ fn record(
             return Ok(deleted());
         }
     };
-    let Some(metadata) = metadata(&marc, format) else {
-        broken.push(header.instance.0);
-        return Ok(deleted());
-    };
     Ok(format!(
         "<record>{}<metadata>{metadata}</metadata></record>",
         header_xml(settings, header)
     ))
 }
 
-fn metadata(marc: &Record, format: MetadataFormat) -> Option<String> {
-    match format {
-        MetadataFormat::OaiDc => Some(dc_xml(marc)),
-        MetadataFormat::Marc21 | MetadataFormat::MarcXml => marcxml_element(marc),
+/// The record in `format`; `None` when it does not exist. BIBFRAME is written from the
+/// catalog, the others from its MARC.
+fn metadata(
+    settings: &OaiSettings,
+    catalog: &dyn OaiCatalog,
+    instance: InstanceId,
+    format: MetadataFormat,
+) -> Result<Option<String>, OaiRecordError> {
+    if format == MetadataFormat::Bibframe {
+        return Ok(super::bibframe(catalog, instance, &settings.resources)?);
     }
+    let Some(marc) = super::marc(catalog, instance)? else {
+        return Ok(None);
+    };
+    if format == MetadataFormat::OaiDc {
+        return Ok(Some(dc_xml(&marc)));
+    }
+    marcxml_element(&marc)
+        .map(Some)
+        .ok_or_else(|| OaiRecordError::Invalid("no MARCXML".to_owned()))
 }
 
 /// The MARCXML `<record>` element of `marc` alone, as Koha embeds `as_xml_record`;

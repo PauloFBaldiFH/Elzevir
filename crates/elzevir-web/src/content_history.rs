@@ -15,12 +15,12 @@ use jiff::Timestamp;
 use jiff::tz::TimeZone;
 
 use crate::AppState;
-use crate::patrons::shown;
+use crate::patrons::moment_text;
 
 /// When a version was saved, as shown: its day and time in the library's time zone.
 pub(crate) fn saved_text(t: &I18n, zone: &TimeZone, saved_at: Timestamp) -> String {
     let moment = saved_at.to_zoned(zone.clone());
-    format!("{} {}", shown(t, moment.date()), moment.strftime("%H:%M"))
+    moment_text(t, moment.datetime())
 }
 
 /// The earlier versions of `page`, newest first, as its form lists them; none when they
