@@ -16,7 +16,7 @@ use elzevir_app::{
     ai_settings::PersonUsage,
     capture_usage::Day,
 };
-use elzevir_web_templates::{AiUsageLine, StaffAiUsage};
+use elzevir_web_templates::{AiTokens, AiUsageLine, StaffAiUsage};
 use serde::Deserialize;
 
 use crate::{
@@ -132,7 +132,11 @@ async fn show(
                 function: t.get(crate::ai_center::use_label(line.function)),
                 exchanges: line.exchanges,
                 failed: line.failed,
-                tokens: (line.reported > 0).then_some((line.input_tokens, line.output_tokens)),
+                tokens: (line.reported > 0).then_some(AiTokens {
+                    input: line.input_tokens,
+                    cached: line.cached_tokens,
+                    output: line.output_tokens,
+                }),
             })
             .collect(),
     })
