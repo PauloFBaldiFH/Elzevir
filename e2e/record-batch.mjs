@@ -101,11 +101,14 @@ async function check(name, browser, base, dir) {
   await page.selectOption("#batch-what", "instance.provisionActivity.agent");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
+  // The script of the page runs once it is read, before its `load`: wait for that, and not for
+  // the first field to be on the page.
+  await page.waitForURL(/what=instance\.provisionActivity\.agent/);
   await page.locator('input[name="how"][value="replace"]').check();
   assert.ok(await page.locator(".record-batch-values").isHidden(), `${name}: the fields of another action are out of sight`);
   await page.getByRole("button", { name: "Continue" }).focus();
   await page.keyboard.press("Enter");
-  await page.locator("#batch-find").waitFor();
+  await page.waitForURL(/how=replace/);
   assert.ok(await focused("#batch-find"), `${name}: the focus is on the first field`);
   await page.keyboard.type("Ed. Azul");
   await page.keyboard.press("Tab");
@@ -143,7 +146,7 @@ async function check(name, browser, base, dir) {
   await page.locator("a.selection-record-batch").click();
   await page.selectOption("#batch-what", "work.subject");
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.locator(".record-batch-values .row-add").first().waitFor();
+  await page.waitForURL(/what=work\.subject/);
   await page.locator(".record-batch-values .row-add").first().click();
   await page.locator('.record-batch-values .form-row input[type="text"]').first().fill("Viagens");
 
