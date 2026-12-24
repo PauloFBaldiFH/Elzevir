@@ -244,6 +244,10 @@ hub-pending-unrecorded-headings = { $count ->
     [one] 1 heading without an authority record
    *[other] { $count } headings without an authority record
 }
+hub-pending-headings-to-link = { $count ->
+    [one] 1 heading to link to its authority record
+   *[other] { $count } headings to link to their authority records
+}
 hub-pending-unused-authorities = { $count ->
     [one] 1 authority no Work names
    *[other] { $count } authorities no Work names

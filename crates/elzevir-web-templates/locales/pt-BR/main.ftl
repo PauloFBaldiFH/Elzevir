@@ -237,6 +237,10 @@ hub-pending-unrecorded-headings = { $count ->
     [one] 1 cabeçalho sem registro de autoridade
    *[other] { $count } cabeçalhos sem registro de autoridade
 }
+hub-pending-headings-to-link = { $count ->
+    [one] 1 cabeçalho a ligar ao seu registro de autoridade
+   *[other] { $count } cabeçalhos a ligar aos seus registros de autoridade
+}
 hub-pending-unused-authorities = { $count ->
     [one] 1 autoridade que nenhuma obra cita
    *[other] { $count } autoridades que nenhuma obra cita
