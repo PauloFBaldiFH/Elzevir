@@ -72,7 +72,7 @@ fn every_preference_off_its_default_is_in_exactly_one_list_with_its_reason() {
         fate(lines, "finesCalendar"),
         PreferenceFate::Choice(_)
     ));
-    assert_eq!(fate(lines, "dateformat"), PreferenceFate::NoFieldYet);
+    assert_eq!(fate(lines, "dateformat"), PreferenceFate::Interface);
     // `import-koha-prefs` alone has no step that reads it.
     assert_eq!(fate(lines, "MARCOrgCode"), PreferenceFate::NoFieldYet);
     // At Koha's default: counted, in no list.
@@ -97,7 +97,30 @@ fn every_preference_off_its_default_is_in_exactly_one_list_with_its_reason() {
         fate(&switch.preferences, "useDaysMode"),
         PreferenceFate::Step(SwitchStep::GeneralRule)
     );
-    assert_eq!(switch.counts(), [4, 3, 6]);
+    assert_eq!(
+        fate(&switch.preferences, "dateformat"),
+        PreferenceFate::Step(SwitchStep::Languages)
+    );
+    assert_eq!(switch.counts(), [5, 2, 6]);
+}
+
+#[test]
+fn a_form_koha_does_not_offer_is_refused_also_by_the_switch() {
+    let report = prefs_config(&dump(&[("dateformat", "ymd"), ("OPACLanguages", "fr-FR")])).report;
+    let mut switch = SwitchReport {
+        preferences: report.lines,
+        ..SwitchReport::default()
+    };
+    switch.read_by_the_switch(&KohaHiding::default());
+    for (name, field) in [
+        ("dateformat", "date_form"),
+        ("OPACLanguages", "opac_languages"),
+    ] {
+        assert_eq!(
+            fate(&switch.preferences, name),
+            PreferenceFate::FieldRefuses(field.to_owned())
+        );
+    }
 }
 
 fn rule(id: u64, name: &str, value: &str) -> KohaRule {

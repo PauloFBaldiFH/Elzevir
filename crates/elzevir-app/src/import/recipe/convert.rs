@@ -69,6 +69,7 @@ fn columns(header: &[String]) -> Vec<Column> {
             null: Vec::new(),
             separator: None,
             trim: false,
+            clean: None,
         })
         .collect()
 }

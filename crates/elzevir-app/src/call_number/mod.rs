@@ -31,6 +31,7 @@ mod reason;
 mod scope;
 mod shelf;
 mod starters;
+mod system;
 mod tables;
 mod translation;
 mod volume;
@@ -41,6 +42,7 @@ pub use shelf::{
     Neighbors, ShelfArea, ShelfItem, ShelfKind, ShelfMatch, ShelfPlace, ShelfProbe, ShelfQuery,
 };
 pub use starters::Starter;
+pub use system::System;
 pub use tables::{Managed, Origin, Tables, Unverified};
 pub use translation::{
     LanguageChoice, LanguageMark, LanguageUsed, TranslationIssue, TranslatorMark, TranslatorUsed,

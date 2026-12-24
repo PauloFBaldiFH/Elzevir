@@ -18,18 +18,23 @@ use elzevir_web_templates::{I18n, ServerChoice, ServerForm, ServerIndex};
 use serde::Deserialize;
 
 /// The search fields a server may have an index or attributes for, in the order of the form.
-const INDEXES: [DraftField; 11] = [
+const INDEXES: [DraftField; 16] = [
     DraftField::Any,
     DraftField::Isbn,
     DraftField::Issn,
     DraftField::Title,
     DraftField::Author,
+    DraftField::Year,
+    DraftField::Subject,
+    DraftField::LcCallNumber,
+    DraftField::Dewey,
+    DraftField::ControlNumber,
+    DraftField::StandardIdentifier,
     DraftField::Name,
     DraftField::PersonalName,
     DraftField::CorporateName,
     DraftField::MeetingName,
     DraftField::UniformTitle,
-    DraftField::Subject,
 ];
 
 /// The record schema of a new SRU server.
@@ -394,10 +399,9 @@ impl Typed {
         records: ServerRecords,
         named: fn(DraftField) -> String,
     ) -> impl Iterator<Item = (DraftField, &str)> {
-        let authority = records == ServerRecords::Authority;
         INDEXES
             .into_iter()
-            .filter(move |field| *field == DraftField::Any || field.is_authority() == authority)
+            .filter(move |field| field.searches(records))
             .filter_map(move |field| Some((field, self.others.get(&named(field))?.as_str())))
     }
 
@@ -516,11 +520,7 @@ impl Typed {
                     value: self.others.get(&name).cloned().unwrap_or_default(),
                     name,
                     usual: usual(field),
-                    records: match field {
-                        DraftField::Any => "both",
-                        field if field.is_authority() => "authority",
-                        _ => "bibliographic",
-                    },
+                    records: field.records().map_or("both", ServerRecords::as_str),
                 }
             })
             .collect()
