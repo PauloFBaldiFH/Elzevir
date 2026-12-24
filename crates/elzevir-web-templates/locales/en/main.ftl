@@ -90,7 +90,7 @@ help-failed = Help is unavailable. Check that you are still signed in and have a
 help-tab = Opens in a new tab
 help-search = In the catalog, search by title, author or ISBN. To combine terms or limit the publication year, open advanced search with Alt+K.
 help-advanced = Choose a field for each row. Use AND to require both terms or OR to accept either. Each new row combines with all the rows above it. Press Enter to search.
-help-photos = Select one to three JPEG photos, up to 2 MiB each and 4 MiB in total. Exclude personal details from the image. Check the transcription and ISBN against the book before approving any fields.
+help-photos = Select one to three JPEG photos. Large ones, such as those of a phone, are made smaller in the browser before they are sent. Exclude personal details from the image. Check the transcription and ISBN against the book before approving any fields.
 help-daily = A daily limit of AI requests was reached. You can still check the catalog, review existing results or enter the record manually. New requests resume at midnight.
 help-settings = In the AI Center you choose the provider and type its key, test the models and turn each function on or off. Changes take effect at once, unless the server’s file already decided.
 guided-label = Describe a new public catalog search
@@ -1889,6 +1889,16 @@ draft-any = Any field
 draft-search = Search
 draft-back = ← Back
 draft-waiting = Searching…
+draft-queued = Waiting for its turn…
+draft-stop = Stop the search
+draft-stopped = Not answered: the search was stopped.
+draft-search-waiting = Searching the servers…
+draft-search-stopped = Search stopped. The answers that came stay below.
+draft-search-ended = Search finished: { $answered } of { $asked } { $asked ->
+    [one] server
+   *[other] servers
+} answered.
+draft-search-silent = Next step: use the answers that came, or search again later. If a server stays silent, tell whoever looks after the list of servers.
 draft-failed = The search did not reach the server.
 draft-found = { $total ->
     [one] 1 found
@@ -5317,6 +5327,9 @@ trail-part-vendor-purchasing = Address, ordering and invoicing details
 trail-donor-about = Donor { $name }
 trail-donor-gone = Donor number { $number }, deleted
 trail-donor-back = Back to the donor
+trail-gift-entry-about = Gift or exchange { $name }
+trail-gift-entry-gone = Gift or exchange number { $number }, deleted
+trail-gift-entry-back = Back to the gift or exchange
 trail-gifts-add-donor = Donor registered
 trail-gifts-edit-donor = Donor changed
 trail-gifts-erase-donor = Data of the donor erased
@@ -11943,6 +11956,8 @@ donor-called-erased = Donor { $number }, data erased
 donor-registered = Donor number { $number }, registered on { $day }.
 donor-withheld-note = This donor is a patron, and your account may not see patrons' data. You can change the library's notes about the donor.
 donor-erased-note = The name, address, contacts and notes of this donor were erased. Only the number is left.
+donor-gifts = What came from this donor
+donor-gifts-new = Register a gift from this donor
 donor-saved = The donor was saved.
 donor-erased = The donor's data was erased.
 donor-other-open = Open that donor
@@ -11970,6 +11985,117 @@ donor-error-has-entries = { $count ->
     [one] One gift or exchange names this donor
    *[other] { $count } gifts or exchanges name this donor
 }, so it stays. To remove the person's data, use "Erase the data".
+gifts-title = Gifts and exchanges
+gifts-add = New gift or exchange
+gifts-hint = What came to the library without a purchase: each gift or exchange, with its titles and what became of them. Who gives is among the
+gifts-empty = Nothing is registered yet. When someone brings books, register the gift, write its titles down, and decide each one: what stays becomes Items of the library, and what does not stay says where it went.
+gifts-of = Only what came from
+gifts-of-anyone = See everyone's
+gifts-views = Which gifts and exchanges
+gifts-waiting = With a title waiting
+gifts-all = All
+gifts-count = { $total ->
+    [0] None found.
+    [one] 1 gift or exchange.
+   *[other] { $pages ->
+        [one] { $total } gifts and exchanges.
+       *[other] { $total } gifts and exchanges. Page { $page } of { $pages }.
+    }
+}
+gifts-pages = Pages of gifts and exchanges
+gifts-back = All gifts and exchanges
+gifts-new = New gift or exchange
+gifts-deleted = Gift or exchange number { $number } was deleted.
+gift-entry = Gift or exchange
+gift-title = Title of a gift or exchange
+gift-called = Gift { $number }
+gift-called-exchange = Exchange { $number }
+gift-anonymous = Not named
+gift-entry-part = About this gift or exchange
+gift-kind = How it came
+gift-kind-gift = Gift
+gift-kind-exchange = Exchange with another library or institution
+gift-donor = Donor
+gift-donor-hint = Type the name or the number of the donor. Leave it blank when the person prefers not to be named. For someone not registered yet:
+gift-donor-which = Which donor is it?
+gift-donor-choice = { $name } ({ $kind }, number { $number })
+gift-branch = Branch that received it
+gift-received-on = Received on
+gift-note = Notes for staff
+gift-note-hint = This note is erased with the donor's data. Do not write the number of an identity document here.
+gift-saved = The gift or exchange was saved.
+gift-delete = Delete this gift or exchange
+gift-delete-warning = For one registered by mistake. It goes with its titles, and this cannot be undone. One with an accepted title is not deleted.
+gift-delete-confirm = Delete
+gift-copies-waiting = Copies waiting
+gift-copies-accepted = Accepted
+gift-copies-refused = Refused
+gift-titles = Titles
+gift-titles-none = No title written down yet.
+gift-titles-summary = Copies: { $waiting } waiting, { $accepted } accepted, { $refused } refused.
+gift-title-add = Write down a title
+gift-title-add-hint = Read the ISBN with the scanner. When the catalog already has it, the title comes from there. Otherwise, type the title.
+gift-title-add-button = Add title
+gift-title-isbn = ISBN
+gift-title-title = Title
+gift-title-author = Author
+gift-title-year = Year
+gift-title-copies = Copies
+gift-title-added = Added: { $title }
+gift-title-decided = { $title }: { $decision }
+gift-title-removed = The title was taken out.
+gift-title-edit = Correct what was written down
+gift-title-items = See the Items
+gift-title-remove = Take this title out
+gift-title-remove-warning = For a title written down by mistake. A title the library does not keep is refused, so that where it went stays on record.
+gift-title-remove-confirm = Take the title out
+gift-decision = Decision
+gift-decision-waiting = Waiting
+gift-decision-accepted = Accepted on { $day }, { $items }
+gift-decision-items = { $count ->
+    [0] with no Item left in the catalog
+    [one] 1 Item
+   *[other] { $count } Items
+}
+gift-decision-refused = Refused on { $day }: { $destination }
+gift-refuse = Refuse this title
+gift-refuse-hint = No Item is made. You can change your mind later.
+gift-refuse-confirm = Refuse the title
+gift-destination = Where it goes
+gift-destination-returned = Back to who brought it
+gift-destination-passed-on = On to another library, school or person
+gift-destination-discarded = To recycling
+gift-reopen = Put it back to wait
+gift-reopen-hint = The title waits for a decision again, and can be accepted or refused.
+gift-accepted-hint = The title is part of the collection. To decide it again, first delete the Items made from it.
+gift-error-too-long = { $field }: at most { $limit } characters. Shorten it and save again.
+gift-error-not-yet = The day it came is after today. Correct the date.
+gift-error-day = Say the day it came.
+gift-error-branch = Choose the branch that received it.
+gift-error-exchange = An exchange needs to say who it was made with. Type the donor, or choose "Gift".
+gift-error-title = Type the title of the book.
+gift-error-copies = Copies are a number from 1 to 1,000, and no more than came.
+gift-error-isbn = This is not a valid ISBN. Type the title of the book, and correct the ISBN or leave it as it is printed.
+gift-error-isbn-new = The catalog does not have this ISBN yet. Type the title of the book.
+gift-error-destination = Choose where the title goes.
+gift-error-entry-gone = This gift or exchange was deleted.
+gift-error-title-gone = This title was taken out.
+gift-error-stale = This was changed by someone else while the page was open. Open the page again and redo the change.
+gift-error-donor-unknown = No donor has this name or number. Check it, register the donor, or leave the field blank when the person prefers not to be named.
+gift-error-donor-several = More than one donor has this in the name. Choose one below.
+gift-error-donor-erased = This donor's data was erased, so it cannot be named in another gift. Leave the field blank, or register the donor again.
+gift-error-full = This gift already has 2,000 titles. Register another one for the rest.
+gift-error-accepted = This title was already accepted.
+gift-error-waiting = This title already waits for a decision.
+gift-error-has-accepted = { $count ->
+    [one] A title was accepted
+   *[other] { $count } titles were accepted
+}, so this gift or exchange is not deleted: the Items say they came in it.
+gift-error-has-items = { $count ->
+    [one] An Item made from this title is still in the catalog
+   *[other] { $count } Items made from this title are still in the catalog
+}. Delete them first.
+gift-error-record-gone = This record is no longer in the catalog. Search for another.
 
 vendors-title = Vendors
 vendors-add = New vendor
@@ -13048,6 +13174,32 @@ item-batches-error-empty = The list names no barcode or Item number.
 item-batches-error-too-many = The list has { $count } distinct entries; one list takes at most { $max }.
 item-batches-error-too-big = The list is larger than 1 MiB.
 item-batches-error-encoding = The file is not UTF-8 text.
+call-audit-title = Check call numbers
+call-audit-intro = Compares the call number each item has with the one its profile would give. Nothing changes. A different number may be a choice of the library, so check the book before you change it.
+call-audit-back = Back to item batches
+call-audit-with = Compare with
+call-audit-compare = Compare
+call-audit-results = Results
+call-audit-all = All items
+call-audit-missing = No call number
+call-audit-unreadable = No classification to read
+call-audit-other-class = Another classification
+call-audit-other-ending = Same classification, another ending
+call-audit-longer = The number of the profile with more after it
+call-audit-written = Same number, written differently
+call-audit-same = Same number
+call-audit-unchecked = Not compared
+call-audit-shared = Shared with another book
+call-audit-shared-with = Other books with this number: { $count }. For example, “{ $title }”.
+call-audit-no-profile = No profile covers this item.
+call-audit-saved = On the book
+call-audit-proposed = By the profile
+call-audit-result = Result
+call-audit-reason = Reason
+call-audit-empty = No item has this result.
+call-audit-download = Download these items (CSV)
+call-audit-file = call-numbers.csv
+call-audit-pin = Mark of the profiles and author tables used: { $mark }. It changes when one of them changes.
 item-batches-change = Change these Items
 item-batches-change-hint = Each field starts at "No change". Choose a value, or Clear to empty it. Each Item is checked on its own: one that fails is reported and the others change.
 item-batches-keep = No change
@@ -13161,7 +13313,9 @@ item-batches-keep-order = An order line that is not cancelled buys it
 
 capture-photos-open = Read photographs
 capture-photos-privacy = Choose the title page or cataloging-in-publication page of one publication. Sending shares the images with the library’s AI provider. Keep personal information out of the frame.
-capture-photos-files = Select 1–3 JPEG images, up to 2 MiB each and 4 MiB total
+capture-photos-files = Select 1–3 JPEG photographs
+capture-photos-size = Large photographs, such as those of a phone, are made smaller in this browser before they are sent.
+capture-photos-limits = This browser has scripts turned off, so choose images of up to 2 MiB each and 4 MiB in total.
 capture-photos-read = Send for transcription
 capture-photos-wait = Opening the transcription…
 capture-photos-result = Transcription from photographs

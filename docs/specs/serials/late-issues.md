@@ -23,7 +23,7 @@ An expected issue that has not come by its date, plus the subscription's grace p
    1. Koha writes "Automatically set to late" over the issue's note, and with `PreserveSerialNotes` on also copies that text into the next issue. Elzevir keeps the issue's note and writes no fixed text into the data; the log and the audit entry say that the run marked the issue (item 7).
    2. Koha's script hands `ModSerialStatus` no "published on" text, which erases the issue's text. Elzevir keeps it.
    3. Koha compares dates on the database server's clock, Elzevir in the library's time zone, as every date of its circulation.
-7. **What it leaves behind.** Each run writes one entry in the audit log with its day (`serial_issues.mark_late`), without the language packs of item 8 and without patron data; the issues it marked show their new state in the list of issues. The server log records each day how many issues were marked and which subscriptions failed, by number, and that the run failed when the writer could not run it, in which case the next hourly run tries again.
+7. **What it leaves behind.** Each run writes one line in the history of the [tasks](../operations/tasks.md) and one entry in the audit log with its day (`serial_issues.mark_late`), without the language packs of item 8 and without patron data; the issues it marked show their new state in the list of issues. The server log records each day how many issues were marked and which subscriptions failed, by number, and that the run failed when the writer could not run it, in which case the next hourly run tries again.
 
 ## 2. In the server (10.4b1) and on the oracle (10.4b2)
 

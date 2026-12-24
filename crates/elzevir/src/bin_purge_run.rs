@@ -13,11 +13,14 @@ use elzevir_app::catalog::{CatalogCommand, CatalogOutput, CatalogReader, Catalog
 use elzevir_app::catalog_settings::CatalogSettingsStore;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::record_bin::PurgeDeletion;
+use elzevir_app::tasks::{Task, TaskEnd};
 use elzevir_store::{CommandFailed, ElzevirStore};
 use jiff::Timestamp;
+use jiff::civil::Date;
 use jiff::tz::TimeZone;
 
 use crate::logging::{self, Event};
+use crate::task_runs::Tasks;
 
 /// How long after the start the first try waits.
 const FIRST: Duration = Duration::from_mins(10);
@@ -35,18 +38,32 @@ enum Tried {
     Failed,
 }
 
+/// What the library asked of the purge.
+#[derive(Debug, PartialEq, Eq)]
+enum Asked {
+    /// Not to run, or it changed the choice less than a day ago.
+    No,
+    /// To purge what went to the bin up to this day.
+    Until(Date),
+    /// The choice could not be read.
+    Unread,
+}
+
+/// What the library asks of the purge `now`.
+fn asked(store: &ElzevirStore, now: Timestamp) -> Asked {
+    let (Ok(settings), Ok(changes)) = (store.catalog_settings(), store.choice_changes()) else {
+        return Asked::Unread;
+    };
+    due(&settings, &changes, now).map_or(Asked::No, Asked::Until)
+}
+
 /// Purges what is past the period `now`, when the library asked for it, until `stop` says
 /// the server is closing.
 fn purge(store: &ElzevirStore, now: Timestamp, stop: impl Fn() -> bool) -> Tried {
-    let read = || {
-        let settings = store.catalog_settings().ok()?;
-        let changes = store.choice_changes().ok()?;
-        Some(due(&settings, &changes, now))
-    };
-    let until = match read() {
-        Some(Some(until)) => until,
-        Some(None) => return Tried::NotDue,
-        None => return Tried::Failed,
+    let until = match asked(store, now) {
+        Asked::Until(until) => until,
+        Asked::No => return Tried::NotDue,
+        Asked::Unread => return Tried::Failed,
     };
     let Ok(deletions) = store.past_deletions(until) else {
         return Tried::Failed;
@@ -73,15 +90,40 @@ fn purge(store: &ElzevirStore, now: Timestamp, stop: impl Fn() -> bool) -> Tried
     }
 }
 
+/// The day's purge, for the history of the tasks.
+async fn purge_day(
+    store: &Arc<ElzevirStore>,
+    now: Timestamp,
+    closing: tokio::sync::watch::Receiver<bool>,
+    instance: &str,
+) -> TaskEnd {
+    let store = Arc::clone(store);
+    let tried = tokio::task::spawn_blocking(move || purge(&store, now, || *closing.borrow())).await;
+    match tried {
+        // The choice changed since the server looked at it.
+        Ok(Tried::NotDue) => TaskEnd::done(0),
+        Ok(Tried::Purged(purged)) => {
+            let counts = [purged.deletions, purged.needed]
+                .map(|value| u64::try_from(value).unwrap_or(u64::MAX));
+            logging::emit(instance, Event::BinPurged(Some(counts)));
+            TaskEnd::done(counts[0]).leaving(counts[1])
+        }
+        Ok(Tried::Failed) | Err(_) => {
+            logging::emit(instance, Event::BinPurged(None));
+            TaskEnd::FAILED
+        }
+    }
+}
+
 /// Tries the purge ten minutes after the start and then every hour until `shutdown` turns
 /// true; once a day's purge ran, the day's later tries do nothing.
 pub(crate) async fn run(
-    store: Arc<ElzevirStore>,
+    (tasks, store): (Tasks, Arc<ElzevirStore>),
+    time_zone: TimeZone,
     instance: String,
     mut shutdown: tokio::sync::watch::Receiver<bool>,
 ) {
     let mut wait = FIRST;
-    let mut done = None;
     loop {
         tokio::select! {
             () = tokio::time::sleep(wait) => {}
@@ -92,25 +134,17 @@ pub(crate) async fn run(
             }
         }
         wait = EVERY;
-        let now = Timestamp::now();
-        // The day in UTC, as the bin counts its period.
-        let today = now.to_zoned(TimeZone::UTC).date();
-        if done == Some(today) {
+        let at = Timestamp::now().to_zoned(time_zone.clone());
+        let now = at.timestamp();
+        let reader = Arc::clone(&store);
+        let asks = tokio::task::spawn_blocking(move || asked(&reader, now)).await;
+        // A bin the library did not ask to purge is off, not late. A choice that could not
+        // be read goes on, so that the history has the failure.
+        if matches!(asks, Ok(Asked::No)) {
             continue;
         }
-        let (store, closing) = (Arc::clone(&store), shutdown.clone());
-        let tried =
-            tokio::task::spawn_blocking(move || purge(&store, now, || *closing.borrow())).await;
-        match tried {
-            Ok(Tried::NotDue) => {}
-            Ok(Tried::Purged(purged)) => {
-                done = Some(today);
-                let counts = [purged.deletions, purged.needed]
-                    .map(|value| u64::try_from(value).unwrap_or(u64::MAX));
-                logging::emit(&instance, Event::BinPurged(Some(counts)));
-            }
-            Ok(Tried::Failed) | Err(_) => logging::emit(&instance, Event::BinPurged(None)),
-        }
+        let purged = purge_day(&store, now, shutdown.clone(), &instance);
+        tasks.run(Task::BinPurge, &at, purged).await;
     }
 }
 
