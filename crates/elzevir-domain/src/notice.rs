@@ -2,6 +2,7 @@
 //! Overdue notices: the levels of a rule, the level a loan triggers and how the notice
 //! goes out (docs/specs/circulation/notices.md).
 
+use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
@@ -150,6 +151,95 @@ pub fn days_overdue(
         Some(days - calendar.closed_days(due, today))
     } else {
         Some(days)
+    }
+}
+
+/// When the end of a loan ends the restriction an overdue notice made
+/// (`AutoRemoveOverduesRestrictions`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OverdueRestrictionEnd {
+    /// Never: the staff lift it (Koha's default, `no`).
+    Staff,
+    /// When no other loan of the patron is overdue (`when_no_overdue`).
+    NothingOverdue,
+    /// When no other loan is late enough for a level that restricts
+    /// (`when_no_overdue_causing_debarment`).
+    NothingRestricting,
+}
+
+impl OverdueRestrictionEnd {
+    /// Every value, in the order of the registry.
+    pub const ALL: [Self; 3] = [Self::Staff, Self::NothingOverdue, Self::NothingRestricting];
+
+    /// Koha's name of the value, which the registry and the institution row use.
+    #[must_use]
+    pub const fn koha_name(self) -> &'static str {
+        match self {
+            Self::Staff => "no",
+            Self::NothingOverdue => "when_no_overdue",
+            Self::NothingRestricting => "when_no_overdue_causing_debarment",
+        }
+    }
+
+    /// The value Koha names `name`, if any; `const` so the registry's default resolves at
+    /// compile time.
+    #[must_use]
+    pub const fn from_koha(name: &str) -> Option<Self> {
+        match name.as_bytes() {
+            b"no" => Some(Self::Staff),
+            b"when_no_overdue" => Some(Self::NothingOverdue),
+            b"when_no_overdue_causing_debarment" => Some(Self::NothingRestricting),
+            _ => None,
+        }
+    }
+}
+
+/// What the end of a loan at `now` reads to decide whether the restriction an overdue
+/// notice made ends with it.
+#[derive(Debug, Clone, Copy)]
+pub struct RestrictionEndFacts<'a> {
+    /// When the patron's other loans are due.
+    pub others: &'a [Zoned],
+    /// The overdue notice rule of the patron's category at the ended loan's branch, or the
+    /// general one of the category; `None` without either.
+    pub levels: Option<&'a [OverdueLevel]>,
+    /// The calendar of the ended loan's branch.
+    pub calendar: &'a Calendar,
+    /// The moment the loan ends.
+    pub now: &'a Zoned,
+}
+
+/// Whether the end of a loan ends the restriction an overdue notice made.
+///
+/// With [`OverdueRestrictionEnd::NothingRestricting`], a rule whose levels never restrict
+/// keeps the restriction while any loan is due today or before, as in Koha, whose
+/// `_get_overdue_debarred_delay` then answers zero days.
+///
+/// Koha: `C4::Circulation::MarkIssueReturned`, `Koha::Patron::has_overdues` and
+/// `has_restricting_overdues`.
+#[must_use]
+pub fn ends_overdue_restriction(
+    end: OverdueRestrictionEnd,
+    facts: &RestrictionEndFacts<'_>,
+    settings: NoticeSettings,
+) -> bool {
+    match end {
+        OverdueRestrictionEnd::Staff => false,
+        OverdueRestrictionEnd::NothingOverdue => facts.others.iter().all(|due| due >= facts.now),
+        OverdueRestrictionEnd::NothingRestricting => {
+            let Some(levels) = facts.levels else {
+                return true;
+            };
+            let delay = levels
+                .iter()
+                .find(|level| level.restrict)
+                .map_or(0, |level| i64::from(level.delay));
+            let today = facts.now.date();
+            facts.others.iter().all(|due| {
+                days_overdue(due.date(), today, facts.calendar, settings)
+                    .is_none_or(|days| days < delay)
+            })
+        }
     }
 }
 
