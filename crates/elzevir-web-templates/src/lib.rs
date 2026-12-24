@@ -22,6 +22,9 @@ pub use staff_repository::{
     DepositCardFile, DepositCardVersion, DepositCardView, DeskFileFormat, DeskVersionRow,
     StaffDeposit, StaffDepositCard, StaffDepositFile,
 };
+pub use staff_return_claims::{
+    ClaimActions, ClaimTyped, ClaimableRow, ReturnClaimRow, StaffReturnClaims,
+};
 mod ai_settings;
 mod assistant;
 pub use assistant::{
@@ -142,6 +145,7 @@ mod staff_print_images;
 mod staff_print_settings;
 mod staff_profiles;
 mod staff_quality_rules;
+mod staff_record_batch;
 mod staff_record_defaults;
 mod staff_record_duplicates;
 mod staff_record_fields;
@@ -149,6 +153,7 @@ mod staff_record_form;
 mod staff_record_merge;
 mod staff_registries;
 mod staff_reports;
+mod staff_return_claims;
 mod staff_routing_list;
 mod staff_serials;
 mod staff_shelf_inventory;
@@ -401,13 +406,13 @@ pub use staff_patrons::{
     DuplicateRow, DuplicatesView, EnrolmentEnding, EntryTyped, ExceptionFields, ExtraInput,
     FieldRule, FirstCategoryView, GuarantorRow, HoldExceptionForm, HoldHistoryRow, HoldRow,
     HoldSuspensionAction, LentNowRow, ListedCode, LoanCountLine, LoanLine, Notice, PasswordSection,
-    PatronFieldForm, PatronFormRules, PatronFormValues, PatronHeader, PatronLine, PatronWarnings,
-    ReductionTyped, RestrictionLift, RestrictionRow, RestrictionTyped, SheetChoices, SheetLineView,
-    SheetResult, SituationAction, SituationRow, SlipLine, SlipSection, StaffChargeReduction,
-    StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffLoanCounts, StaffManualEntry,
-    StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors,
-    StaffPatronPaymentMethods, StaffPatronRestrictions, StaffPatronSheet, StaffPatrons,
-    StaffRenewal, StaffRestrictionTypes, StatusChip,
+    PatronClaims, PatronFieldForm, PatronFormRules, PatronFormValues, PatronHeader, PatronLine,
+    PatronWarnings, ReductionTyped, RestrictionLift, RestrictionRow, RestrictionTyped,
+    SheetChoices, SheetLineView, SheetResult, SituationAction, SituationRow, SlipLine, SlipSection,
+    StaffChargeReduction, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffLoanCounts,
+    StaffManualEntry, StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm,
+    StaffPatronGuarantors, StaffPatronPaymentMethods, StaffPatronRestrictions, StaffPatronSheet,
+    StaffPatrons, StaffRenewal, StaffRestrictionTypes, StatusChip,
 };
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};
 pub use staff_print_settings::{
@@ -420,6 +425,10 @@ pub use staff_profiles::{
 pub use staff_quality_rules::{
     IncompleteMenu, IncompleteOption, MissingMark, QualityEntity, QualityGroup, QualityOption,
     QualityRulesPage, QualitySuggestion,
+};
+pub use staff_record_batch::{
+    RecordBatchChoice, RecordBatchLeft, RecordBatchPage, RecordBatchPreview, RecordBatchResult,
+    RecordBatchRow, RecordBatchValues,
 };
 pub use staff_record_defaults::{DefaultsLine, DefaultsPart, DefaultsSet, RecordDefaultsPage};
 pub use staff_record_duplicates::{
