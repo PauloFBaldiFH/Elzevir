@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 318: a new place for blocks, the page the OPAC answers with while the library keeps it
+-- 319: a new place for blocks, the page the OPAC answers with while the library keeps it
 -- closed (docs/specs/opac/maintenance.md, item 3; Koha's `OpacMaintenanceNotice`). SQLite
 -- cannot change a CHECK, so `contents` is rebuilt as in migration 194, keeping its ids and
 -- rows; the former names of pages and the history of pages, which dropping `contents`

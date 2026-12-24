@@ -1319,13 +1319,16 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 314: the permission of the tasks (tasks.md, item 20), to who has the installation's.
     include_str!("task_permission.sql"),
-    // 315: the changes refused by a full write queue, by day (system-health.md, item 14).
+    // 315: the term, the warning and the keeping of claims (return-claims.md), columns added
+    // by `circulation_settings::add_return_claim_days_columns` when missing.
+    "SELECT 1;",
+    // 316: the changes refused by a full write queue, by day (system-health.md, item 14).
     include_str!("write_refusals.sql"),
-    // 316: what each version of this installation had (what-changed.md, items 1 to 5).
+    // 317: what each version of this installation had (what-changed.md, items 1 to 5).
     include_str!("what_changed.sql"),
-    // 317: what each account saw of it (what-changed.md, items 12 and 13).
+    // 318: what each account saw of it (what-changed.md, items 12 and 13).
     include_str!("changes_seen.sql"),
-    // 318: the place of the blocks of the closed OPAC, and whether it is closed
+    // 319: the place of the blocks of the closed OPAC, and whether it is closed
     // (maintenance.md, items 1 and 3), a column added by
     // `circulation_settings::add_maintenance_column`.
     include_str!("maintenance_blocks.sql"),
@@ -1526,7 +1529,9 @@ const RENEWED_NOTICE_VERSION: i64 = 312;
 const OPAC_LANGUAGES_VERSION: i64 = 313;
 
 /// The migration that adds whether the OPAC is closed for maintenance.
-const OPAC_MAINTENANCE_VERSION: i64 = 318;
+const OPAC_MAINTENANCE_VERSION: i64 = 319;
+/// The migration of the term, the warning and the keeping of those claims (W3-19).
+const RETURN_CLAIM_DAYS_VERSION: i64 = 315;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1781,6 +1786,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         RETURN_CLAIMS_VERSION => {
             crate::circulation_settings::add_return_claim_columns(connection)?;
+        }
+        RETURN_CLAIM_DAYS_VERSION => {
+            crate::circulation_settings::add_return_claim_days_columns(connection)?;
         }
         DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
         DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,

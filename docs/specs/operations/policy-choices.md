@@ -529,6 +529,16 @@
     the lost status a claimed Item gets; zero, the default, uses
     number 1, Lost. Neither has a preview: what patrons will claim is not known,
     and no open claim changes. Its migration adds the two columns.
+    Part 4 adds three: `claim_returned_term_days`, with no Koha origin, the
+    days an open claim waits before the Item is given up as lost;
+    `claim_returned_warning_threshold`, from
+    `ClaimReturnedWarningThreshold`, above which the patron record warns;
+    and `clean_up_return_claims_days`, from `CleanUpDatabaseReturnClaims`,
+    the days a settled claim is kept. Zero is the default of each: no term,
+    a warning at the first claim, and claims kept always. The first and the
+    last have a preview of the claims the next run gives up or erases.
+    Saving the term asks for a reason, because giving an Item up may charge
+    for it.
 
 28. **`require_payment_method`** (evolution roadmap item `W2-13`;
     [the patron's account](../circulation/account.md), item 54), in the group
@@ -712,7 +722,7 @@
     the staff interface alone: the OPAC, the API and SIP2 change no staff
     account and sign no staff member in by password.
 43. **The closed OPAC** (evolution roadmap item `W4-07`). The row of the domain
-    `opac` has one more column (migration 318), empty at first:
+    `opac` has one more column (migration 319), empty at first:
     `opac.portal.maintenance` (Koha: `OpacMaintenance`, no), in the group "OPAC".
     It has no key in the file, and its permission is **system**. The switch brings
     it only when it is off. Its effect is in

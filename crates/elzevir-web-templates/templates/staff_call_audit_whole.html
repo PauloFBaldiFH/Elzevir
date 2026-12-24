@@ -1,0 +1,53 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("call-audit-title") }}{% endblock %}
+{% block head %}<script type="module" src="/static/elzevir-items.js"></script>{% endblock %}
+{% block content %}
+<div class="item-batches call-audit">
+<h1>{{ t.get("call-audit-title") }}</h1>
+<p class="form-hint">{{ t.get("call-audit-intro") }}</p>
+<p><a class="currency-link" href="{{ list_url }}">{{ t.get("call-audit-back-list") }}</a></p>
+<section class="currency-form" aria-labelledby="call-audit-with">
+  <h2 id="call-audit-with">{{ t.get("call-audit-with") }}</h2>
+  <form method="get" action="/equipe/acervo/exemplares/conferencia">
+    {% for (name, value) in kept %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+    <div class="currency-fields">
+    <label class="currency-field"><span>{{ t.get("call-profile") }}</span>
+      <select name="perfil">
+        <option value="">{{ t.get("call-auto") }}</option>
+        {% for name in names %}<option value="{{ name }}"{% if name == &profile %} selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="currency-field"><span>{{ t.get("call-audit-scheme") }}</span>
+      <select name="esquema">
+        <option value="">{{ t.get("call-audit-scheme-any") }}</option>
+        {% for scheme in schemes %}<option value="{{ scheme.code }}"{% if scheme.chosen %} selected{% endif %}>{{ scheme.label }}</option>{% endfor %}
+      </select>
+    </label>
+    </div>
+    <div class="currency-buttons"><button type="submit">{{ t.get("call-audit-compare") }}</button></div>
+  </form>
+</section>
+<section class="item-batch-report call-audit-whole" aria-labelledby="call-audit-results" data-read="{{ read }}" data-left="{{ left }}" data-pin="{{ pin }}" data-status="{{ t.get("call-audit-read") }}" data-stop="{{ t.get("call-audit-stop") }}" data-go="{{ t.get("call-audit-go") }}" data-done="{{ t.get("call-audit-done") }}" data-stopped="{{ t.get("call-audit-stopped") }}" data-failed="{{ t.get("call-audit-failed") }}" data-changed="{{ t.get("call-audit-changed") }}" data-more="{{ t.get("call-audit-more") }}">
+  <h2 id="call-audit-results">{{ t.get("call-audit-results") }}</h2>
+  <div class="call-audit-progress">
+    <span class="call-audit-status">{{ self.status() }}</span>
+    <progress hidden aria-labelledby="call-audit-results"></progress>
+    <button type="button" class="call-audit-go" hidden>{{ t.get("call-audit-go") }}</button>
+    {% if let Some(next) = next.as_ref() %}<a class="call-audit-next" href="{{ next }}" rel="next" data-no-prefetch>{{ t.get("call-audit-next") }}</a>{% endif %}
+  </div>
+  <p class="call-audit-said" role="status"></p>
+  {% if later %}<p class="form-hint call-audit-part">{{ t.get("call-audit-part") }}</p>{% endif %}
+  <nav class="call-audit-counts" aria-label="{{ t.get("call-audit-results") }}">
+    {% for count in counts %}<a href="{{ show_url }}{{ count.code }}" data-code="{{ count.code }}" data-count="{{ count.count }}" data-no-prefetch{% if count.chosen %} aria-current="true"{% endif %}{% if count.count == 0 && !count.code.is_empty() && !count.chosen %} hidden{% endif %}>{{ count.label }}: <span>{{ count.count }}</span></a>
+    {% endfor %}
+  </nav>
+  <p class="form-hint call-audit-empty"{% if !rows.is_empty() %} hidden{% endif %}>{{ t.get("call-audit-empty") }}</p>
+  <div class="call-audit-table"{% if rows.is_empty() %} hidden{% endif %}>
+  {% include "call_audit_table.html" %}
+  </div>
+  <p class="form-hint call-audit-more" hidden></p>
+  <p><a class="currency-link" href="{{ file_url }}" download data-no-prefetch>{{ t.get("call-audit-download-whole") }}</a></p>
+  {% if !pin.is_empty() %}<p class="form-hint">{{ t.get_with("call-audit-pin", "mark", pin) }}</p>{% endif %}
+</section>
+</div>
+{% endblock %}

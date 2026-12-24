@@ -237,6 +237,10 @@ hub-pending-unrecorded-headings = { $count ->
     [one] 1 cabeçalho sem registro de autoridade
    *[other] { $count } cabeçalhos sem registro de autoridade
 }
+hub-pending-headings-to-link = { $count ->
+    [one] 1 cabeçalho a ligar ao seu registro de autoridade
+   *[other] { $count } cabeçalhos a ligar aos seus registros de autoridade
+}
 hub-pending-unused-authorities = { $count ->
     [one] 1 autoridade que nenhuma obra cita
    *[other] { $count } autoridades que nenhuma obra cita
@@ -1481,6 +1485,23 @@ choice-claim-returned-charge-fee-charge = Sempre
 choice-claim-returned-charge-fee-no_charge = Nunca enquanto o livro é procurado
 choice-claim-returned-lost-value = Qual número de situação de perdido o exemplar recebe quando o leitor diz que já o devolveu? Zero usa o número 1.
 choice-claim-returned-lost-value-search = alegação, devolvido, já devolvi, perdido, situação, número, ClaimReturnedLostValue
+choice-claim-returned-term-days = Quando o leitor diz que devolveu, depois de quantos dias o livro ainda procurado é dado por perdido? Zero espera pela equipe.
+choice-claim-returned-term-days-search = alegação, devolvido, já devolvi, perdido, dias, prazo, desistir
+choice-claim-returned-term-days-no-origin = O Koha não tem preferência para isto: lá a alegação fica aberta até alguém resolvê-la.
+choice-claim-returned-warning-threshold = Acima de quantas alegações de devolução a ficha do leitor avisa? Zero avisa já na primeira.
+choice-claim-returned-warning-threshold-search = alegação, devolvido, já devolvi, aviso, muitas, limite, ClaimReturnedWarningThreshold
+choice-clean-up-return-claims-days = Por quantos dias uma alegação de devolução encerrada é guardada? Zero guarda sempre.
+choice-clean-up-return-claims-days-search = alegação, devolvido, já devolvi, apagar, dias, guardar, limpeza, CleanUpDatabaseReturnClaims
+choice-preview-claims-to-give-up = { $claims ->
+        [0] Nenhuma alegação aberta será dada por perdida na próxima execução.
+        [one] 1 alegação aberta será dada por perdida na próxima execução: o empréstimo termina e a perda é cobrada do leitor.
+       *[other] { $claims } alegações abertas serão dadas por perdidas na próxima execução: os empréstimos terminam e a perda é cobrada dos leitores.
+    }
+choice-preview-claims-to-forget = { $claims ->
+        [0] Nenhuma alegação encerrada será apagada na próxima execução.
+        [one] 1 alegação encerrada será apagada na próxima execução, de vez.
+       *[other] { $claims } alegações encerradas serão apagadas na próxima execução, de vez.
+    }
 choice-preview-prints-shortened = { $waiting ->
     [0] Nenhum aviso de atraso espera impressão agora.
     [one] De { $waiting } aviso de atraso que espera impressão agora, { $shortened } listaria só parte dos exemplares.
@@ -2202,6 +2223,7 @@ task-behind-failed-restore-rehearsal = A última cópia de segurança não abriu
 task-behind-since = Não é feita desde { $date }. Próximo passo: use “Executar agora”; se não der certo, mostre isto a quem cuida do servidor.
 task-off = Desligada nesta biblioteca.
 task-off-age-moves = Desligada nesta biblioteca: quem passou da idade da categoria espera a equipe mudar. A escolha fica em Administração, Escolhas de política.
+task-off-return-claims = Desligada nesta biblioteca: a alegação de devolução espera a equipe resolver, e as encerradas ficam guardadas. As escolhas ficam em Administração, Escolhas de política.
 task-off-long-overdue = Desligada nesta biblioteca: o empréstimo muito atrasado continua aberto. Quem cuida do servidor liga com days na seção [circulation.long_overdue] do elzevir.toml.
 task-off-bin-purge = Desligada: nada da lixeira é apagado para sempre sozinho. Depois de ligada, ou de mudar o prazo, espera um dia para começar. A escolha fica em Administração, Prazo da lixeira.
 task-off-covers = Desligada nesta biblioteca: nenhuma fonte externa de capas é consultada. Quem cuida do servidor escolhe as fontes na seção [covers] do elzevir.toml.
@@ -2381,6 +2403,8 @@ task-name-hold-reminders = Lembretes de reserva que ainda espera
 task-about-hold-reminders = Lembra os leitores de uma reserva que espera a retirada.
 task-name-long-overdue = Atraso muito longo
 task-about-long-overdue = Marca como perdidos os exemplares com atraso muito longo.
+task-name-return-claims = Alegações de devolução
+task-about-return-claims = Dá por perdidos os exemplares cuja alegação de devolução passou do prazo e apaga as encerradas que passaram dos dias de guarda.
 task-name-account-closing = Contas a encerrar
 task-about-account-closing = Encerra as contas de quem recusou a política de privacidade, depois do prazo para mudar de ideia.
 task-name-age-moves = Categoria pela idade
@@ -5464,6 +5488,15 @@ return-claims-total = { $count ->
         [one] 1 alegação
        *[other] { $count } alegações
     }, { $open } em aberto
+return-claims-warning = { $count ->
+        [one] Este leitor já disse uma vez ter devolvido um livro.
+       *[other] Este leitor já disse { $count } vezes ter devolvido um livro.
+    }
+return-claims-see = Ver as alegações
+return-claims-term = { $days ->
+        [one] A alegação ainda aberta depois de 1 dia é dada por perdida sozinha.
+       *[other] A alegação ainda aberta depois de { $days } dias é dada por perdida sozinha.
+    }
 return-claims-new = O leitor diz que já devolveu um livro
 return-claims-no-loans = Nenhum empréstimo deste leitor pode receber alegação: não há nenhum, ou todos já têm a sua.
 return-claims-hint = O empréstimo continua aberto e a multa para de crescer enquanto o livro é procurado. Quando o livro aparece num balcão ou num inventário, a alegação se encerra sozinha, a favor do leitor.
@@ -6251,6 +6284,20 @@ studio-hold-by-patron = O leitor, no OPAC ou pela API
 studio-hold-by-routing-list = Lista de circulação
 studio-hold-imported = Trazida de outro sistema
 studio-hold-by-suggestion = Uma sugestão de compra
+studio-entity-account-line = Lançamento da conta
+studio-many-account-lines = Lançamentos da conta
+studio-field-line-id = Número do lançamento
+studio-field-line-debit = É um débito
+studio-field-line-kind = Tipo de lançamento
+studio-field-line-void = Anulado
+studio-field-line-amount = Valor
+studio-field-line-outstanding = Saldo
+studio-field-line-owed = Valor devido
+studio-field-line-created-on = Lançado em
+studio-field-line-created-at = Dia e hora do lançamento
+studio-field-line-changed-on = Última alteração em
+studio-field-line-payment-method = Forma de pagamento
+studio-relation-line-branch = Unidade do lançamento
 studio-export = Baixar prévia
 studio-rerun = Cada download executa novamente o rascunho atual. Inclui até 100 linhas de resultado da amostra atual.
 studio-sampled = Linhas da fonte na amostra
@@ -10158,6 +10205,7 @@ assistant-lost-patrons = Não foi possível ler os leitores. Tente de novo daqui
 assistant-patrons-off = A biblioteca não aceita perguntas sobre leitores no assistente. Quem cuida da Central de IA pode mudar isso.
 assistant-failed-patrons = O assistente só responde sobre leitores a quem pode operar o balcão de circulação. Quem cuida dos perfis da equipe pode dar essa permissão.
 assistant-failed-cataloguing = O assistente só prepara mudanças em registros para quem pode catalogar. Quem cuida dos perfis da equipe pode dar essa permissão.
+assistant-failed-reports = O assistente só procura relatórios para quem pode usar o Estúdio de relatórios. Quem cuida dos perfis da equipe pode dar essa permissão.
 assistant-patron-loans = { $loans ->
     [0] Nenhum empréstimo
     [one] 1 empréstimo
@@ -10315,6 +10363,13 @@ assistant-found = { $count ->
 }
 assistant-approximate = Só foram achadas palavras de grafia parecida.
 assistant-open-search = Abrir na pesquisa
+assistant-report = Relatório achado pelo assistente
+assistant-report-own = Dos seus relatórios
+assistant-report-received = Compartilhado com você
+assistant-report-ready = Relatório pronto: pegue a sua cópia na página que abre
+assistant-report-blank = você responde na página
+assistant-report-open = Abrir o relatório
+assistant-report-not-run = Nada foi rodado. Confira as respostas e rode na página dele.
 assistant-empty = Escreva uma pergunta.
 assistant-too-long = A pergunta está longa demais. Ela pode ter até { $limit } caracteres.
 assistant-busy = A pergunta anterior ainda está sendo respondida. Espere terminar.
@@ -10453,7 +10508,7 @@ ai-center-key-removed = A chave da biblioteca foi apagada, e a IA dela está des
 ai-use-conversation = Conversa
 ai-use-photos = Leitura de fotografias
 ai-use-suggestions = Sugestões de catalogação
-ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas, os nomes e os assuntos do acervo encontrados para a pergunta e, quando ela pergunta isso, quantos arquivos digitais uma ficha tem e quantas tarefas esperam no balcão. A pedido, prepara a mudança de um campo, mais assuntos para uma ficha, a correção de um nome ou a publicação de arquivos digitais, que só o botão de quem pode catalogar faz. A conversa não fica guardada.
+ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas, os nomes e os assuntos do acervo encontrados para a pergunta e, quando ela pergunta isso, quantos arquivos digitais uma ficha tem e quantas tarefas esperam no balcão. Quando ela pede um relatório, envia os nomes dos relatórios que ela pode abrir e do que cada um mostra e pergunta, com listas curtas de escolha, como a das unidades, e nunca uma linha de um relatório. A pedido, prepara a mudança de um campo, mais assuntos para uma ficha, a correção de um nome ou a publicação de arquivos digitais, que só o botão de quem pode catalogar faz. A conversa não fica guardada.
 ai-sends-photos = Envia as imagens do livro que o catalogador escolher, de páginas ou capas.
 ai-sends-suggestions = Envia o ISBN e os nomes dos campos que faltam, quando o catalogador pede durante a revisão de uma fotografia.
 ai-proof-no-model = Sem modelo, este uso fica desligado.
@@ -13511,6 +13566,25 @@ call-audit-empty = Nenhum exemplar tem este resultado.
 call-audit-download = Baixar estes exemplares (CSV)
 call-audit-file = numeros-de-chamada.csv
 call-audit-pin = Marca dos perfis e das tabelas de autor usados: { $mark }. Ela muda quando um deles muda.
+call-audit-back-list = Voltar à lista de exemplares
+call-audit-scheme = Classificação do registro
+call-audit-scheme-any = Qualquer uma
+call-audit-scheme-ddc = Dewey (CDD)
+call-audit-scheme-udc = Decimal Universal (CDU)
+call-audit-scheme-lcc = Library of Congress (LCC)
+call-audit-scheme-other = Outro esquema, ou sem esquema informado
+call-audit-scheme-none = Sem classificação
+call-audit-read = Exemplares lidos: {"{"}read{"}"}. Faltam: {"{"}left{"}"}.
+call-audit-next = Ler a próxima parte
+call-audit-part = Estes números são só desta parte.
+call-audit-go = Ler todo o resto
+call-audit-stop = Parar
+call-audit-done = Todos os exemplares foram lidos.
+call-audit-stopped = Leitura parada. “Ler todo o resto” continua daqui.
+call-audit-failed = A leitura não respondeu. “Ler todo o resto” continua daqui.
+call-audit-changed = Um perfil ou uma tabela de autor mudou durante a leitura, então estes números misturam duas regras. Use “Comparar” para começar de novo.
+call-audit-more = A página mostra os primeiros {"{"}max{"}"} exemplares. O arquivo tem todos.
+call-audit-download-whole = Baixar todos os exemplares com este resultado (CSV)
 item-batches-change = Alterar estes exemplares
 item-batches-change-hint = Cada campo começa em "Sem alteração". Escolha um valor, ou Limpar para esvaziá-lo. Cada exemplar é conferido sozinho: o que falhar é apontado e os outros mudam.
 item-batches-keep = Sem alteração

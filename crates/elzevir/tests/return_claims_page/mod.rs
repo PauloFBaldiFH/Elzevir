@@ -146,6 +146,8 @@ fn a_claim_is_recorded_withdrawn_and_settled_when_the_book_turns_up() {
         &[
             &format!("href=\"{page}\">Claimed returned</a>"),
             "Returns the patron claims: 1 claim, 1 open",
+            // Koha's number is empty, which warns at the first.
+            "This patron said once that a book was already returned.",
         ],
     );
 
@@ -189,6 +191,14 @@ fn a_claim_is_recorded_withdrawn_and_settled_when_the_book_turns_up() {
 fn a_book_given_up_ends_the_loan_and_charges_and_odd_requests_do_nothing() {
     let data = tempfile::tempdir().unwrap();
     let (ana, item) = lent(data.path());
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "UPDATE circulation_settings
+             SET claim_returned_term_days = 30, claim_returned_warning_threshold = 2",
+            [],
+        )
+        .unwrap();
     let (_server, address) = start(data.path());
     let page = format!("/equipe/leitores/{ana}/alegacoes");
     let desk = Desk {
@@ -198,6 +208,13 @@ fn a_book_given_up_ends_the_loan_and_charges_and_odd_requests_do_nothing() {
     };
     let made = desk.done(&page, &format!("item={item}"));
     assert!(!made.contains("40.00"), "{made}");
+    contains(
+        &made,
+        &["A claim still open after 30 days is given up as lost by itself."],
+    );
+    // The library warns above two claims, so one says nothing.
+    let record = desk.get(&format!("/equipe/leitores/{ana}"));
+    assert!(!record.contains("This patron said"), "{record}");
     let settle = format!("{page}/{}", newest(&made));
 
     // Without a way to settle it, an Item or a claim the page never showed: nothing changes.
