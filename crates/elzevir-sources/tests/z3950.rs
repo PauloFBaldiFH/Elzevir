@@ -16,7 +16,8 @@ use std::time::{Duration, Instant};
 
 use elzevir_app::authority_sources::{AuthorityQuery, AuthoritySource};
 use elzevir_app::drafts::{DraftQuery, DraftSource, SourceOutcome, TypedQuery};
-use elzevir_app::source_servers::QuerySettings;
+use elzevir_app::source_search::NoAnswer;
+use elzevir_app::source_servers::{QuerySettings, ServerId};
 use elzevir_domain::catalog::SubjectKind;
 use elzevir_marc::{Field, Record, Subfield, Tag};
 use elzevir_sources::ber;
@@ -93,7 +94,7 @@ impl Dialer for Recorded {
         Ok(vec![SocketAddr::from(([192, 0, 2, place], port))])
     }
 
-    fn connect(&self, addresses: &[SocketAddr], _: Instant) -> io::Result<Replay> {
+    fn connect(&self, addresses: &[SocketAddr], _: Instant, _: Instant) -> io::Result<Replay> {
         let IpAddr::V4(address) = addresses.first().unwrap().ip() else {
             return Err(io::ErrorKind::ConnectionRefused.into());
         };
@@ -149,7 +150,7 @@ fn sources(
     answers: Vec<(&'static str, Vec<&'static [u8]>)>,
 ) -> DraftSources<NoTransport, Recorded> {
     DraftSources::new(
-        servers,
+        (0..).map(ServerId).zip(servers).collect(),
         NoTransport,
         Recorded {
             answers: answers.into_iter().collect(),
@@ -214,7 +215,7 @@ fn a_search_brings_the_page_of_each_z3950_server() {
     assert_eq!(
         outcomes,
         [
-            SourceOutcome::NoResponse,
+            SourceOutcome::NoResponse(NoAnswer::NoAddress),
             SourceOutcome::Refused("init refused".to_owned()),
             SourceOutcome::Refused("114: 1=7".to_owned()),
             SourceOutcome::Refused("closed by the server (reason 5)".to_owned()),
@@ -233,7 +234,7 @@ fn a_page_past_the_total_asks_for_no_records() {
         vec![server("Exemplo", "z.example.org")],
         vec![("z.example.org", vec![INIT_ACCEPTED, SEARCH_FOUND])],
     );
-    let result = asked.search_one(0, &isbn(), 3).unwrap();
+    let result = asked.search_one(ServerId(0), &isbn(), 3).unwrap();
     assert_eq!(
         result.outcome,
         SourceOutcome::Found {
@@ -298,7 +299,7 @@ fn page_in_batches(batches: Vec<Vec<u8>>) -> (SourceOutcome, Vec<(i64, i64)>) {
         vec![server("Exemplo", "z.example.org")],
         vec![("z.example.org", answers)],
     );
-    let outcome = asked.search_one(0, &isbn(), 1).unwrap().outcome;
+    let outcome = asked.search_one(ServerId(0), &isbn(), 1).unwrap().outcome;
     let received = asked.dialer().received.lock().unwrap();
     let mut rest = received.get("z.example.org").unwrap().as_slice();
     let mut presents = Vec::new();
@@ -385,7 +386,7 @@ fn an_answer_with_an_indefinite_length_is_read() {
         )],
     );
     assert_eq!(
-        asked.search_one(0, &isbn(), 1).unwrap().outcome,
+        asked.search_one(ServerId(0), &isbn(), 1).unwrap().outcome,
         SourceOutcome::Refused("114: 1=7".to_owned())
     );
 }
@@ -397,8 +398,8 @@ fn a_server_that_stops_midway_gave_no_response() {
         vec![("z.example.org", vec![INIT_ACCEPTED, &SEARCH_FOUND[..5]])],
     );
     assert_eq!(
-        asked.search_one(0, &isbn(), 1).unwrap().outcome,
-        SourceOutcome::NoResponse
+        asked.search_one(ServerId(0), &isbn(), 1).unwrap().outcome,
+        SourceOutcome::NoResponse(NoAnswer::Broken)
     );
 }
 
@@ -412,7 +413,7 @@ fn an_authority_search_asks_by_the_class_and_reads_the_heading() {
         )],
     );
     let query = AuthorityQuery::new("Rio Paraná", SubjectKind::Place).unwrap();
-    let result = asked.search_one_authority(0, &query, 1).unwrap();
+    let result = asked.search_one_authority(ServerId(0), &query, 1).unwrap();
     let SourceOutcome::Found {
         total,
         drafts,
@@ -492,7 +493,7 @@ fn titles_of(
     );
     let SourceOutcome::Found {
         drafts, skipped, ..
-    } = asked.search_one(0, &isbn(), 1).unwrap().outcome
+    } = asked.search_one(ServerId(0), &isbn(), 1).unwrap().outcome
     else {
         return Default::default();
     };

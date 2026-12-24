@@ -412,8 +412,8 @@
     <p class="draft-query-error" role="alert" hidden></p>
     <ol class="draft-sources" data-endpoint="/equipe/acervo/fontes-de-autoridade" data-waiting="{{ t.get("draft-waiting") }}" data-failed="{{ t.get("draft-failed") }}">
       {% for source in authority_sources %}
-      <li class="draft-source" data-source="{{ loop.index0 }}">
-        <h4 class="draft-source-name">{{ source }}</h4>
+      <li class="draft-source" data-server="{{ source.server }}">
+        <h4 class="draft-source-name">{{ source.name }}</h4>
         <div class="draft-answer" aria-live="polite"></div>
       </li>
       {% endfor %}

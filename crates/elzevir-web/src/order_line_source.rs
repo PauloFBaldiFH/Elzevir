@@ -10,6 +10,8 @@ use elzevir_app::catalog::NewRecord;
 use elzevir_app::drafts::{DraftQuery, MAX_DRAFT_PAGE, TypedQuery, approved};
 use elzevir_app::listing::{ScanCode, scanned_isbn};
 use elzevir_app::order_lines::OrderLines;
+use elzevir_app::source_search::AskedServer;
+use elzevir_app::source_servers::ServerId;
 use elzevir_app::staff::StaffId;
 use elzevir_domain::acquisitions::order_line::LineStatus;
 use elzevir_domain::catalog::InstanceId;
@@ -20,8 +22,8 @@ use crate::AppState;
 /// What the record search was asked, besides the words.
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct Asked {
-    /// The source whose answer the page brings, from 0 in the configured order.
-    pub(crate) source: Option<usize>,
+    /// The source whose answer the page brings.
+    pub(crate) source: Option<ServerId>,
     /// Its page of results.
     pub(crate) page: Option<u32>,
     /// The accepted suggestion the line is for (item 14).
@@ -38,7 +40,7 @@ impl Asked {
     }
 
     /// The address that searches `words` again in `source`.
-    fn search(self, action: &str, words: &str, source: usize, page: u32) -> String {
+    fn search(self, action: &str, words: &str, source: ServerId, page: u32) -> String {
         let mut query = vec![("busca", words.to_owned()), ("fonte", source.to_string())];
         if page > 1 {
             query.push(("pagina", page.to_string()));
@@ -77,10 +79,10 @@ pub(crate) async fn sources(
     };
     let page = asked.page.unwrap_or(1).clamp(1, MAX_DRAFT_PAGE);
     let mut sources = Vec::new();
-    for (index, name) in drafts.of(staff).sources().into_iter().enumerate() {
-        let answer = if asked.source == Some(index) {
+    for AskedServer { id, name } in drafts.of(staff).sources() {
+        let answer = if asked.source == Some(id) {
             let t = &state.inner.i18n;
-            crate::draft_station::ask(&drafts, t, staff, index, query.clone(), page)
+            crate::draft_station::ask(&drafts, t, staff, id, query.clone(), page)
                 .await
                 .ok()
                 .flatten()
@@ -88,10 +90,10 @@ pub(crate) async fn sources(
             None
         };
         sources.push(OrderLineSource {
-            index,
+            server: id.0,
             name,
-            url: asked.search(action, words, index, 1),
-            next_url: asked.search(action, words, index, page.saturating_add(1)),
+            url: asked.search(action, words, id, 1),
+            next_url: asked.search(action, words, id, page.saturating_add(1)),
             use_url: asked.form(action, "rascunho"),
             at_once: at_once && asked.source.is_none(),
             answer,
