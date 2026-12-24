@@ -72,6 +72,37 @@ fn a_complete_reply_can_feed_the_native_validator() {
 }
 
 #[test]
+fn what_came_from_the_cache_is_counted_once_in_both_protocols() {
+    let counted = |protocol, usage: Value| {
+        let mut body = envelope(protocol, "text");
+        body["usage"] = usage;
+        let reply = protocol.text_reply(200, body.to_string().as_bytes());
+        let usage = reply.unwrap().usage.unwrap();
+        (usage.input_tokens, usage.cache_read_input_tokens)
+    };
+    let chat = |details: Value| {
+        let usage = json!({"prompt_tokens":100,"completion_tokens":7,
+            "prompt_tokens_details":details});
+        counted(Protocol::ChatCompletions, usage)
+    };
+    assert_eq!(chat(json!({"cached_tokens":64})), (36, Some(64)));
+    assert_eq!(chat(json!({"cached_tokens":100})), (0, Some(100)));
+    // What cannot be believed is left out, and the answer stays.
+    for odd in [
+        json!(null),
+        json!({}),
+        json!("many"),
+        json!({"cached_tokens":-1}),
+        json!({"cached_tokens":101}),
+    ] {
+        assert_eq!(chat(odd), (100, None));
+    }
+    let usage = json!({"input_tokens":36,"output_tokens":7,"cache_read_input_tokens":64});
+    let messages = counted(Protocol::AnthropicMessages, usage);
+    assert_eq!(messages, (36, Some(64)));
+}
+
+#[test]
 fn rejects_invalid_requests_before_encoding() {
     for p in FORMATS {
         for args in [
