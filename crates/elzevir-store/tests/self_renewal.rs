@@ -13,6 +13,7 @@ use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
 use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::koha_migration::plan;
+use elzevir_app::notices::{NoticeAbout, NoticeQueue};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronDesk, PatronFields, PatronOutput, PatronRefusal,
     ReadingHistory,
@@ -171,7 +172,9 @@ impl Library {
         let block = self.own(patron, today).block;
         if let Some(block) = block {
             assert_eq!(
-                self.store.renew_own(patron, today, NOW).unwrap(),
+                self.store
+                    .renew_own(patron, (&at(today), false), NOW)
+                    .unwrap(),
                 Err(PatronRefusal::OwnRenewal(block))
             );
         }
@@ -223,7 +226,10 @@ fn a_patron_renews_once_when_the_category_offers_it() {
         .unwrap();
     assert_eq!(later.renewed, Some(date(2028, 1, 2)));
 
-    let renewed = library.store.renew_own(patron, TODAY, NOW).unwrap();
+    let renewed = library
+        .store
+        .renew_own(patron, (&at(TODAY), false), NOW)
+        .unwrap();
     assert_eq!(renewed, Ok(date(2027, 12, 23)));
     // The button pressed twice: it is too early again.
     assert!(matches!(
@@ -405,7 +411,10 @@ fn a_renewal_gives_a_later_day_and_needs_a_patron() {
     let gone = PatronId(999);
     assert_eq!(library.store.own_renewal(gone, TODAY, NOW).unwrap(), None);
     assert_eq!(
-        library.store.renew_own(gone, TODAY, NOW).unwrap(),
+        library
+            .store
+            .renew_own(gone, (&at(TODAY), false), NOW)
+            .unwrap(),
         Err(PatronRefusal::UnknownPatron)
     );
 }
@@ -509,4 +518,69 @@ fn the_switch_brings_the_rule_with_the_category() {
     assert_eq!(rule("Estudante"), offered());
     // Koha does not offer it there.
     assert_eq!(rule("INS"), SelfRenewal::default());
+}
+
+/// Items 13 and 14: the message goes once, with the new last day, by the ways the patron
+/// chose for the end of the enrolment, else by the first that reaches them.
+#[test]
+fn who_renews_gets_the_confirmation_by_the_ways_they_chose() {
+    let library = library();
+    library.set(library.category, offered()).unwrap();
+    let sql = library.sql();
+    let told = |card: &str, change: &str, phone: bool| -> Vec<(String, Option<String>, String)> {
+        let patron = library.patron(card, library.category, TODAY + 10.days());
+        if !change.is_empty() {
+            sql.execute(change, [patron.0]).unwrap();
+        }
+        library
+            .store
+            .renew_own(patron, (&at(TODAY), phone), NOW)
+            .unwrap()
+            .unwrap();
+        // The second press is refused, and queues nothing.
+        library
+            .store
+            .renew_own(patron, (&at(TODAY), phone), NOW)
+            .unwrap()
+            .unwrap_err();
+        let mut notices = sql
+            .prepare(
+                "SELECT transport, to_address, expires FROM notices
+                 WHERE patron_id = ?1 AND kind = 'MEMBERSHIP_RENEWED' ORDER BY id",
+            )
+            .unwrap();
+        notices
+            .query_map([patron.0], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+            })
+            .unwrap()
+            .map(Result::unwrap)
+            .collect()
+    };
+    let by = |transport: &str, to: Option<&str>| {
+        (
+            transport.to_owned(),
+            to.map(str::to_owned),
+            "2027-12-23".to_owned(),
+        )
+    };
+    let email = by("email", Some("ana@example.org"));
+
+    assert_eq!(told("A1", "", false), std::slice::from_ref(&email));
+    let number = "UPDATE patrons SET email = NULL, mobile_number = '5511999990000' WHERE id = ?1";
+    assert_eq!(
+        told("A2", number, true),
+        [by("mobile", Some("5511999990000"))]
+    );
+    assert_eq!(told("A3", number, false), [by("print", None)]);
+    let both = "INSERT OR REPLACE INTO due_notice_preferences (patron_id, kind, digest, email, sms)
+                VALUES (?1, 'MEMBERSHIP_EXPIRY', 0, 1, 1)";
+    assert_eq!(told("A4", both, true), [email, by("print", None)]);
+
+    // The sender reads it with the day it had.
+    let pending = library.store.pending_emails(50).unwrap();
+    assert!(pending.iter().any(|notice| matches!(
+        notice.about,
+        NoticeAbout::EnrolmentRenewed(day) if day == date(2027, 12, 23)
+    )));
 }
