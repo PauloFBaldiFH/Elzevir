@@ -1393,23 +1393,26 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 336: how each staff account likes its interface (account-preferences.md, item 3).
     include_str!("staff_preferences.sql"),
-    // 337: each renewal of a loan (renewal.md, item 6c), filled in by `loan_renewals::migrate`.
+    // 337: the statements that a patron owes nothing (discharge.md), and the columns of
+    // their choices, added by `circulation_settings::add_discharge_columns` when missing.
+    include_str!("discharges.sql"),
+    // 338: each renewal of a loan (renewal.md, item 6c), filled in by `loan_renewals::migrate`.
     include_str!("loan_renewals.sql"),
-    // 338: the desk exceptions and the sign-ins to the OPAC as rows (reports.md, "Desk
+    // 339: the desk exceptions and the sign-ins to the OPAC as rows (reports.md, "Desk
     // exceptions and OPAC sign-ins in a report"), the first filled in by
     // `desk_exceptions::migrate`.
     include_str!("desk_counts.sql"),
-    // 339: the reports of the institution and their groups (reports.md, "Reports of the
+    // 340: the reports of the institution and their groups (reports.md, "Reports of the
     // institution"), whose definitions `reports::library::institution::migrate` rebuilds.
     include_str!("report_groups.sql"),
-    // 340: the results of reports that are kept (reports.md, "Kept results"); the choices of
+    // 341: the results of reports that are kept (reports.md, "Kept results"); the choices of
     // their validity are columns `circulation_settings::add_kept_report_columns` adds.
     include_str!("kept_reports.sql"),
-    // 341: the reports that answer by address (reports.md, "Reports by address").
+    // 342: the reports that answer by address (reports.md, "Reports by address").
     include_str!("report_addresses.sql"),
-    // 342: the reports on a schedule and their results (reports.md, "Reports on a schedule").
+    // 343: the reports on a schedule and their results (reports.md, "Reports on a schedule").
     include_str!("report_schedules.sql"),
-    // 343: who gets the results of a schedule (reports.md, "Delivery of a report").
+    // 344: who gets the results of a schedule (reports.md, "Delivery of a report").
     include_str!("report_deliveries.sql"),
 ];
 
@@ -1540,13 +1543,13 @@ const PAYMENT_SEND_VERSION: i64 = 249;
 /// The migration that keeps the channel of a hold (RS4-04).
 const HOLD_CHANNEL_VERSION: i64 = 305;
 /// The migration that keeps each renewal of a loan (RS4-06).
-const LOAN_RENEWALS_VERSION: i64 = 337;
+const LOAN_RENEWALS_VERSION: i64 = 338;
 /// The migration that keeps each desk exception (RS5-04).
-const DESK_COUNTS_VERSION: i64 = 338;
+const DESK_COUNTS_VERSION: i64 = 339;
 /// The migration that gives the institution its reports (RS6-01).
-const INSTITUTION_REPORTS_VERSION: i64 = 339;
+const INSTITUTION_REPORTS_VERSION: i64 = 340;
 /// The migration of the results of reports that are kept (RS6-03).
-const KEPT_REPORTS_VERSION: i64 = 340;
+const KEPT_REPORTS_VERSION: i64 = 341;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1637,6 +1640,8 @@ const PULL_LOSS_VERSION: i64 = 329;
 const DEFAULT_PICKUP_VERSION: i64 = 334;
 /// The migration of how dates, times and amounts are written (W4-10).
 const WRITTEN_FORMS_VERSION: i64 = 335;
+/// The migration of the statements that a patron owes nothing (Q-01).
+const DISCHARGE_VERSION: i64 = 337;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1908,6 +1913,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         PULL_LOSS_VERSION => {
             crate::circulation_settings::add_pull_loss_columns(connection)?;
         }
+        DISCHARGE_VERSION => crate::circulation_settings::add_discharge_columns(connection)?,
         DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
         DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,
         DEPENDENT_VERSION => crate::circulation_settings::add_dependent_column(connection)?,

@@ -17,6 +17,7 @@ mod report_statement;
 mod self_renewal;
 mod staff_invoices;
 mod staff_repository;
+pub use staff_discharges::{DischargeRow, StaffDischarges, StoppedBy};
 pub use staff_invoices::{
     AdjustmentView, AdjustmentsView, AwaitingRow, FundReceivedRow, InvoiceButton, InvoiceDuplicate,
     InvoiceFilterView, InvoiceForm, InvoiceLineRow, InvoiceLinesView, InvoiceRow, MergeRow,
@@ -121,6 +122,7 @@ mod staff_card_batches;
 mod staff_card_designs;
 mod staff_card_print;
 mod staff_claims_to_look_for;
+mod staff_discharges;
 mod staff_enrolments_ending;
 mod staff_expiry_worklist;
 mod staff_health;
@@ -170,6 +172,7 @@ mod staff_routing_list;
 mod staff_serials;
 mod staff_shelf_inventory;
 mod staff_source_servers;
+mod staff_spine_labels;
 mod staff_subscription_form;
 mod staff_subscription_history;
 mod staff_subscription_renew;
@@ -515,6 +518,7 @@ pub use staff_source_servers::{
     ServerPreview, ServerRow, ServerTab, ServerTestResult, ServerTestStep, SourceChoice,
     SourceChoiceAnswer, SourceServerPage, SourceServersPage, SourceSlot, StationSources,
 };
+pub use staff_spine_labels::{SpineLabelRow, SpineLabelView, StaffSpineLabels};
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
     SubscriptionCounter, SubscriptionInstance, SubscriptionPreview, WeekdayBox,

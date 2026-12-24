@@ -97,6 +97,16 @@
       "why": "The claim stays on the anonymized record, which names no one; what the staff wrote goes, here and in the audit log (return-claims.md, item 1)."
     },
     {
+      "table": "patron_discharges",
+      "links": ["patron_id"],
+      "personal": ["closed_reason", "reversal_reason"],
+      "other": ["id", "kind", "requested_at", "requested_by", "closed_as", "closed_at", "closed_by", "issued_at", "issued_by", "branch_id", "code", "batch_id", "restriction_id", "enrolment_ended", "former_expires", "reversed_at", "reversed_by"],
+      "export": ["discharges"],
+      "movement": {},
+      "anonymize": "delete",
+      "why": "A statement says that a person owed nothing: with no person it says nothing, and its code is no longer confirmed (discharge.md, items 23 and 26)."
+    },
+    {
       "table": "patron_restrictions",
       "links": ["patron_id"],
       "personal": ["reason", "patron_text", "origin"],
