@@ -117,6 +117,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'holds', 'ended_holds', 'overdue_notice_rules',
                             'notices', 'notice_items', 'notice_suggestions', 'notice_serial_issues', 'notice_cancelled_holds', 'notice_payments', 'notice_payment_lines', 'notice_placed_holds', 'notice_loan_notes', 'loan_notes', 'daily_runs', 'task_runs', 'write_refusals',
                             'hold_notice_preferences', 'due_notice_preferences', 'notice_texts', 'notice_short_texts',
+                            'notice_text_translations', 'notice_short_text_translations',
                             'telegram_links', 'telegram_offset', 'patron_relationships', 'patron_guarantors',
                             'patron_password_recovery', 'patron_registration_requests', 'patron_former_cards', 'patron_detail_requests', 'patron_erasure_requests', 'patron_policy_answers',
                             'board_notes', 'contents', 'content_images', 'content_versions', 'content_translations', 'appearance', 'page_former_slugs',

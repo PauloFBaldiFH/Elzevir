@@ -202,7 +202,7 @@ pub use contents::{
     OpacContentPage, OpacNewsList, PageBlocks, PageLink, PageStateForm, ReadContent, ShowcaseTexts,
     StaffContentForm, StaffContentPage, StaffContents, VersionLine,
 };
-pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
+pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection, NoticeLanguageChoice};
 pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
 pub use markdown::{markdown_excerpt, markdown_html};
 pub use opac_account::{
@@ -401,7 +401,8 @@ pub use staff_navigation::{HubPlace, PinGroup, PinRow, StaffNavigation};
 pub use staff_notice_center::{NoticeRow, NoticeTab, RunRow, StaffNoticeCenter};
 pub use staff_notice_rules::{
     NoticeLevelRow, NoticePreview, NoticePreviewCase, NoticePreviewMessage, NoticeRuleLine,
-    NoticeTextForm, NoticeTextState, PrintedNotice, StaffNoticeRules, StaffPrintNotices,
+    NoticeTextForm, NoticeTextLanguage, NoticeTextState, PrintedNotice, StaffNoticeRules,
+    StaffPrintNotices,
 };
 pub use staff_opac_rules::{
     OnOrderView, OpacExemptCategory, OpacRuleGroup, OpacRuleOption, OpacRulesPage,
