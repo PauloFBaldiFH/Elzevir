@@ -4016,6 +4016,16 @@ health-notices-off = this library did not set it up. Waiting now: { $waiting }.
 health-notices-stuck = { $channel }: a notice has been waiting for more than two hours. Ask whoever looks after the server to check this channel.
 health-notices-failing = { $channel }: the last notices failed, and not because of the patrons' addresses. Ask whoever looks after the server to check this channel.
 health-notices-see = See the notices
+health-writes = Recording what is done
+health-writes-about = Every loan, return and edit waits its turn to be recorded. With too many at once, the system refuses the next ones instead of losing them in silence.
+health-writes-refused = { $count ->
+    [0] Nothing was refused in the last { $days } days.
+    [one] One change refused in the last { $days } days.
+   *[other] { $count } changes refused in the last { $days } days.
+}
+health-writes-last = The last time was on { $last }.
+health-writes-peak = The most that waited at once since the server was started: { $peak }, of { $capacity } places.
+health-writes-trouble = What was refused was not recorded, and the screen told whoever did it to try again. If it repeats, ask whoever looks after the server to see what keeps it busy.
 health-disk = Disk
 health-disk-about = The space where the data is.
 health-disk-free = Free: { $size }.
@@ -9088,6 +9098,11 @@ staff-refusal-next-review = Ask whoever manages staff accounts at your library t
 staff-not-found-title = Nothing at this address
 staff-not-found-text = Nothing answers at { $address }. The address may be mistyped, or what it showed no longer exists.
 staff-not-found-search = Type in the search field above to look for what you wanted.
+staff-busy-title = The system did not finish
+staff-busy-fact = The system is busy at this moment and did not finish what was asked.
+staff-busy-check = Go back, see whether it was recorded, and if it was not, try again. What was already recorded before is safe.
+staff-busy-next = If this repeats, tell whoever looks after the server.
+opac-busy-next = If this repeats, tell the library.
 staff-page-home = Back to the home
 staff-account-password = Password
 staff-account-set-password = Set password
