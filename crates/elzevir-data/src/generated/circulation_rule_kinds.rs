@@ -30,6 +30,8 @@ pub enum RuleKind {
     Daysmode,
     /// Koha rule `decreaseloanholds`.
     Decreaseloanholds,
+    /// Rule `enrolment_fee`; Koha: `categories.enrolmentfee`.
+    EnrolmentFee,
     /// Koha rule `expire_reserves_charge`.
     ExpireReservesCharge,
     /// Koha rule `fill_other_biblio_holds_policy`.
@@ -134,7 +136,7 @@ pub enum RuleKind {
 
 impl RuleKind {
     /// Every rule kind, sorted by name.
-    pub const ALL: [Self; 60] = [
+    pub const ALL: [Self; 61] = [
         Self::ArticleRequestFee,
         Self::ArticleRequests,
         Self::AutoRenew,
@@ -145,6 +147,7 @@ impl RuleKind {
         Self::ChargeperiodChargeAt,
         Self::Daysmode,
         Self::Decreaseloanholds,
+        Self::EnrolmentFee,
         Self::ExpireReservesCharge,
         Self::FillOtherBiblioHoldsPolicy,
         Self::Fine,
@@ -288,6 +291,12 @@ impl RuleKind {
                 ],
                 can_be_blank: true,
                 is_monetary: false,
+            },
+            Self::EnrolmentFee => &RuleKindInfo {
+                koha_name: "enrolment_fee",
+                scope: &[RuleScope::PatronCategory],
+                can_be_blank: false,
+                is_monetary: true,
             },
             Self::ExpireReservesCharge => &RuleKindInfo {
                 koha_name: "expire_reserves_charge",
@@ -762,6 +771,7 @@ impl RuleKind {
             "chargeperiod_charge_at" => Some(Self::ChargeperiodChargeAt),
             "daysmode" => Some(Self::Daysmode),
             "decreaseloanholds" => Some(Self::Decreaseloanholds),
+            "enrolment_fee" => Some(Self::EnrolmentFee),
             "expire_reserves_charge" => Some(Self::ExpireReservesCharge),
             "fill_other_biblio_holds_policy" => Some(Self::FillOtherBiblioHoldsPolicy),
             "fine" => Some(Self::Fine),

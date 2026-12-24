@@ -836,8 +836,8 @@ fn the_screen_shows_the_rules_that_decide_and_hides_those_of_absent_modules() {
     let page = request(address, "GET", scope, &adm, "");
     assert_status(&page, 200);
 
-    // 48 kinds decide or annotate, and none is only stored; the 12 hidden are not there.
-    assert_eq!(page.matches("class=\"rule-row\"").count(), 48, "{page}");
+    // 49 kinds decide or annotate, and none is only stored; the 12 hidden are not there.
+    assert_eq!(page.matches("class=\"rule-row\"").count(), 49, "{page}");
     assert_eq!(page.matches("data-effect=\"stored\"").count(), 0);
     assert_eq!(page.matches(">Stored, no effect yet<").count(), 0);
     // Without a rule the screen says which value decides (holds.md, items 4.8 and 4.9).

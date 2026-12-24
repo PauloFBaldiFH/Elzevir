@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::drafts::DraftField;
+use elzevir_app::source_health::{Health, Heard, Misconfigured, PauseReason, Standing};
 use elzevir_app::source_servers::{
     Brought, PasswordState, QuerySettings, RecordCharset, RecordSyntax, ServerAccess,
     ServerCommand, ServerEntry, ServerError, ServerId, ServerLogin, ServerOutput, ServerRecords,
@@ -13,6 +14,7 @@ use elzevir_app::source_servers::{
     Z3950Access,
 };
 use elzevir_app::staff::{Permission, StaffId};
+use jiff::Timestamp;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Row, named_params, params, types::Type};
 
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
@@ -39,12 +41,18 @@ fn refused(refusal: ServerRefusal) -> Failed {
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &ServerCommand) -> Result<WriteOutput, Failed> {
     let db = tx.connection();
     match command {
-        ServerCommand::EnterFromFile(_) | ServerCommand::MigrateKoha(_) if tx.actor().is_some() => {
+        ServerCommand::EnterFromFile(_)
+        | ServerCommand::MigrateKoha(_)
+        | ServerCommand::Heard(_)
+            if tx.actor().is_some() =>
+        {
             return Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(
                 Permission::CatalogServers,
             )));
         }
-        ServerCommand::EnterFromFile(_) | ServerCommand::MigrateKoha(_) => {}
+        ServerCommand::EnterFromFile(_)
+        | ServerCommand::MigrateKoha(_)
+        | ServerCommand::Heard(_) => {}
         ServerCommand::Mark { .. } => {
             crate::ai_settings::staff_account(tx, Permission::Cataloguing)?;
         }
@@ -93,6 +101,12 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ServerCommand) -> Result<WriteOu
                 })
                 .collect();
             ServerOutput::Brought(bring(db, &listed)?)
+        }
+        ServerCommand::Heard(servers) => {
+            for heard in servers {
+                hear(db, heard).map_err(storage)?;
+            }
+            ServerOutput::Heard
         }
     };
     Ok(WriteOutput::SourceServers(output))
@@ -167,6 +181,12 @@ fn edit(db: &Connection, id: ServerId, entry: &ServerEntry) -> Result<ServerOutp
     free(db, entry, Some(id))?;
     db.execute(
         "DELETE FROM source_server_fields WHERE server_id = ?1",
+        [id.0],
+    )
+    .map_err(storage)?;
+    // Changed, it is asked again (item 17b).
+    db.execute(
+        "DELETE FROM source_server_health WHERE server_id = ?1",
         [id.0],
     )
     .map_err(storage)?;
@@ -309,6 +329,129 @@ fn step_over(db: &Connection, id: ServerId, step: Step) -> Result<ServerOutput, 
         .map_err(storage)?;
     }
     Ok(ServerOutput::Moved)
+}
+
+/// Days the sums are kept (item 21).
+const KEPT_DAYS: i64 = 90;
+
+/// Keeps how one server is after a search, unless the list lost it meanwhile.
+fn hear(db: &Connection, heard: &Heard) -> rusqlite::Result<()> {
+    let Heard {
+        server,
+        health,
+        day,
+        sums,
+    } = heard;
+    let listed: bool = db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM source_servers WHERE id = ?1)",
+        [server.0],
+        |row| row.get(0),
+    )?;
+    if !listed {
+        return Ok(());
+    }
+    if *health == Health::default() {
+        db.execute(
+            "DELETE FROM source_server_health WHERE server_id = ?1",
+            [server.0],
+        )?;
+    } else {
+        let (standing, until) = stored_standing(health.standing);
+        db.execute(
+            "INSERT OR REPLACE INTO source_server_health
+                 (server_id, standing, until, failures, pauses, slower_until)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                server.0,
+                standing,
+                until.map(|at| at.to_string()),
+                health.failures,
+                health.pauses,
+                health.slower_until.map(|at| at.to_string()),
+            ],
+        )?;
+    }
+    db.execute(
+        "INSERT INTO source_server_days (server_id, day, answered, no_name, no_connection,
+             no_answer, blocked, asked_for_less, answered_in)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+         ON CONFLICT (server_id, day) DO UPDATE SET
+             answered = answered + excluded.answered,
+             no_name = no_name + excluded.no_name,
+             no_connection = no_connection + excluded.no_connection,
+             no_answer = no_answer + excluded.no_answer,
+             blocked = blocked + excluded.blocked,
+             asked_for_less = asked_for_less + excluded.asked_for_less,
+             answered_in = answered_in + excluded.answered_in",
+        params![
+            server.0,
+            day.to_string(),
+            sums.answered,
+            sums.no_name,
+            sums.no_connection,
+            sums.no_answer,
+            sums.blocked,
+            sums.asked_for_less,
+            i64::try_from(sums.answered_in).unwrap_or(i64::MAX),
+        ],
+    )?;
+    db.execute(
+        "DELETE FROM source_server_days WHERE server_id = ?1 AND day <= date(?2, ?3)",
+        params![server.0, day.to_string(), format!("-{KEPT_DAYS} days")],
+    )?;
+    Ok(())
+}
+
+/// The stored name of `standing`, with the end of a pause.
+const fn stored_standing(standing: Standing) -> (&'static str, Option<Timestamp>) {
+    match standing {
+        Standing::Asked => ("asked", None),
+        Standing::Paused { why, until } => (
+            match why {
+                PauseReason::Failures => "failures",
+                PauseReason::Blocked => "blocked",
+                PauseReason::AskedForLess => "asked_for_less",
+            },
+            Some(until),
+        ),
+        Standing::Misconfigured(what) => (
+            match what {
+                Misconfigured::NoAddress => "no_address",
+                Misconfigured::NotListening => "not_listening",
+                Misconfigured::Insecure => "insecure",
+            },
+            None,
+        ),
+    }
+}
+
+fn read_health(row: &Row<'_>) -> rusqlite::Result<(ServerId, Health)> {
+    let at = |column| -> rusqlite::Result<Option<Timestamp>> {
+        row.get::<_, Option<String>>(column)?
+            .map(|text| text.parse().map_err(|_| unknown(column)))
+            .transpose()
+    };
+    let paused = |why| -> rusqlite::Result<Standing> {
+        let until = at("until")?.ok_or_else(|| unknown("until"))?;
+        Ok(Standing::Paused { why, until })
+    };
+    let standing = match row.get::<_, String>("standing")?.as_str() {
+        "asked" => Standing::Asked,
+        "failures" => paused(PauseReason::Failures)?,
+        "blocked" => paused(PauseReason::Blocked)?,
+        "asked_for_less" => paused(PauseReason::AskedForLess)?,
+        "no_address" => Standing::Misconfigured(Misconfigured::NoAddress),
+        "not_listening" => Standing::Misconfigured(Misconfigured::NotListening),
+        "insecure" => Standing::Misconfigured(Misconfigured::Insecure),
+        _ => return Err(unknown("standing")),
+    };
+    let health = Health::kept(
+        standing,
+        row.get("failures")?,
+        row.get("pauses")?,
+        at("slower_until")?,
+    );
+    Ok((ServerId(row.get("server_id")?), health))
 }
 
 fn mark(
@@ -541,6 +684,16 @@ pub fn source_servers_at(path: &std::path::Path) -> Result<Option<Vec<SourceServ
 }
 
 impl SourceServers for ElzevirStore {
+    fn health(&self) -> Result<BTreeMap<ServerId, Health>, ServerError> {
+        self.readers()
+            .read(|db| {
+                db.prepare_cached("SELECT * FROM source_server_health")?
+                    .query_map([], read_health)?
+                    .collect()
+            })
+            .map_err(|_: rusqlite::Error| ServerError::Unavailable)
+    }
+
     fn servers(&self) -> Result<Vec<SourceServer>, ServerError> {
         self.readers()
             .read(read)
