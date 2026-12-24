@@ -238,6 +238,8 @@ pub enum MatrixSituation {
     OverdueAtRenewal,
     /// The Item is on loan to another patron (Koha: `AutoReturnCheckedOutItems`).
     OnLoanToAnother,
+    /// The patron has another copy of the title (Koha: `AllowMultipleIssuesOnABiblio`).
+    TitleOnLoan,
     /// A patron with overdue loans at checkout (Koha: `OverduesBlockCirc`).
     OverdueAtCheckout,
     /// A suspended or restricted patron at renewal (Koha: `RestrictionBlockRenewing`).
@@ -345,6 +347,23 @@ const fn overdue_renewal_row(policy: &elzevir_domain::policy::CirculationPolicy)
     }
 }
 
+/// The row of a patron who already has another copy of the title.
+const fn several_copies_row(policy: &elzevir_domain::policy::CirculationPolicy) -> MatrixRow {
+    use crate::circulation_settings::ChoiceKey;
+    let several = policy.allow_several_copies();
+    row(
+        MatrixSituation::TitleOnLoan,
+        if several.value {
+            MatrixAnswer::Allows
+        } else {
+            MatrixAnswer::AsksToConfirm
+        },
+        &[MatrixAnswer::Allows, MatrixAnswer::AsksToConfirm],
+        ChoiceKey::AllowSeveralCopies,
+        several.source,
+    )
+}
+
 /// The row of a patron with overdue loans at checkout.
 const fn overdue_checkout_row(policy: &elzevir_domain::policy::CirculationPolicy) -> MatrixRow {
     use crate::circulation_settings::ChoiceKey;
@@ -371,7 +390,7 @@ const fn overdue_checkout_row(policy: &elzevir_domain::policy::CirculationPolicy
 /// those the desk gives: the server applies the same choices at the desk, and the OPAC and
 /// SIP2 never open an exception (item 3).
 #[must_use]
-pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) -> [MatrixRow; 11] {
+pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) -> [MatrixRow; 12] {
     use crate::circulation_settings::ChoiceKey;
     let over = policy.allow_fine_override();
     let under = policy.all_fines_need_override();
@@ -427,6 +446,7 @@ pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) ->
             ChoiceKey::AutoReturnCheckedOut,
             auto_return.source,
         ),
+        several_copies_row(policy),
         overdue_checkout_row(policy),
         row(
             MatrixSituation::RestrictedAtRenewal,
@@ -481,6 +501,7 @@ mod tests {
                 MatrixAnswer::AsksToConfirm,
                 MatrixAnswer::Allows,
                 MatrixAnswer::Allows,
+                MatrixAnswer::Allows,
                 MatrixAnswer::Blocks,
                 MatrixAnswer::OnlyWarns
             ]
@@ -494,6 +515,7 @@ mod tests {
             overdues_block_checkout: Some(elzevir_domain::checkout::OverduesBlockCheckout::Block),
             restriction_blocks_renewing: Some(true),
             auto_return_checked_out: Some(true),
+            allow_several_copies: Some(false),
             block_withdrawn_returns: Some(false),
             block_lost_returns: Some(true),
             overdues_block_renewing: Some(OverduesBlockRenewing::BlockItem),
@@ -511,6 +533,7 @@ mod tests {
                 MatrixAnswer::AsksToConfirm,
                 MatrixAnswer::NeedsException,
                 MatrixAnswer::OnlyWarns,
+                MatrixAnswer::AsksToConfirm,
                 MatrixAnswer::Blocks,
                 MatrixAnswer::Blocks,
                 MatrixAnswer::OnlyWarns,

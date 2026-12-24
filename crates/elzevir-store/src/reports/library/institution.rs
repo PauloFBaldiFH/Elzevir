@@ -2,6 +2,7 @@
 //! The reports of the institution and their groups (docs/specs/operations/reports.md, "Reports
 //! of the institution").
 
+use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::reports::institution::{
     Group, GroupChange, GroupId, InstitutionReport, MOST_REPORTS, ReportRefusal, Shelf, group_name,
@@ -29,9 +30,9 @@ pub(crate) fn migrate(connection: &Connection) -> rusqlite::Result<()> {
     // of a first revision does not say which report it made.
     connection.execute(
         "INSERT OR IGNORE INTO audit_entities (entity_kind, entity_id, audit_seq)
-         SELECT 25, json_extract(command, '$.report_id'), seq FROM audit_log
+         SELECT ?1, json_extract(command, '$.report_id'), seq FROM audit_log
           WHERE kind = 'reports.save' AND json_extract(command, '$.report_id') > 0",
-        [],
+        [AuditEntity::Report.number()],
     )?;
     Ok(())
 }

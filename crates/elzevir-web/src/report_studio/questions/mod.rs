@@ -7,7 +7,7 @@ pub(super) mod deliver;
 pub(super) mod files;
 pub(super) mod kept;
 pub(crate) mod scheduled;
-pub(super) mod schedules;
+pub(crate) mod schedules;
 
 use std::sync::Arc;
 

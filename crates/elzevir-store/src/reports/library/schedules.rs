@@ -8,9 +8,9 @@ use elzevir_app::reports::delivery::{DestinationId, Recipients};
 use elzevir_app::reports::institution::ReportRefusal;
 use elzevir_app::reports::kept::ResultId;
 use elzevir_app::reports::schedule::{
-    ChangeSchedule, Days, Ended, LastRun, MOST_RESULTS, MOST_SCHEDULES, MOST_STOPPED, MonthDay,
-    NoteSchedule, Plan, ReportSchedules, Schedule, ScheduleChange, ScheduleId, ScheduleRun,
-    Stopped, Weekdays, When,
+    ChangeSchedule, Days, Ended, LastRun, ListedSchedule, MOST_RESULTS, MOST_SCHEDULES,
+    MOST_STOPPED, MonthDay, NoteSchedule, Plan, ReportSchedules, Schedule, ScheduleChange,
+    ScheduleId, ScheduleRun, Stopped, Weekdays, When,
 };
 use elzevir_app::reports::studio::PreviewError;
 use elzevir_app::staff::StaffId;
@@ -336,6 +336,31 @@ impl ReportSchedules for ElzevirStore {
         };
         let command = WriteCommand::ChangeReportSchedule(by, changed);
         self.change_reports(by, command).map(|_| ())
+    }
+
+    fn every_schedule(&self, operator: StaffId) -> Result<Vec<ListedSchedule>, ReportError> {
+        self.readers()
+            .read(|db| {
+                let mut listed = db.prepare_cached(&format!(
+                    "{LISTED} ORDER BY a.login COLLATE NOCASE, s.name COLLATE NOCASE, s.id"
+                ))?;
+                let every = listed
+                    .query_map([], schedule)?
+                    .collect::<rusqlite::Result<Vec<_>>>()?;
+                let mut named =
+                    db.prepare_cached("SELECT name FROM report_definitions WHERE id = ?1")?;
+                (every.into_iter())
+                    .map(|schedule| -> rusqlite::Result<_> {
+                        let report = if kept::runs(db, operator, schedule.report_id)? {
+                            Some(named.query_row([schedule.report_id], |row| row.get(0))?)
+                        } else {
+                            None
+                        };
+                        Ok(ListedSchedule { schedule, report })
+                    })
+                    .collect()
+            })
+            .map_err(failed)
     }
 
     fn running_schedules(&self) -> Result<Vec<Schedule>, ReportError> {

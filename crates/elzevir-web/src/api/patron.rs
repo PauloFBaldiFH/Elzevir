@@ -555,6 +555,7 @@ const fn hold_reason(refusal: &HoldRefused) -> &'static str {
             HoldRefusal::OnShelf | HoldRefusal::OtherOnShelf => "on_shelf",
             HoldRefusal::ItemChoiceNotAllowed => "item_not_allowed",
             HoldRefusal::ItemChoiceRequired => "item_required",
+            HoldRefusal::AlreadyLent => "already_on_loan",
             _ => "not_allowed",
         },
     }

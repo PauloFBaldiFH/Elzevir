@@ -111,6 +111,52 @@ pub(crate) fn outcome(t: &I18n, outcome: Outcome) -> String {
     ))
 }
 
+/// One schedule in words, for the account that looks.
+fn row(t: &I18n, now: &Zoned, operator: StaffId, schedule: &Schedule) -> ScheduleRow {
+    let report = schedule.report_id;
+    let ended = |last: &LastRun| match &last.ended {
+        Ended::Kept { result, lines } => (
+            t.get_numbers("report-schedule-lines", &[("lines", *lines)]),
+            result.map(|result| format!("{}/{}", kept::list_of(report), result.0)),
+        ),
+        Ended::Stopped(stopped) => (why(t, stopped), None),
+        Ended::Unfinished => (t.get("report-schedule-unfinished"), None),
+    };
+    let zone = now.time_zone();
+    ScheduleRow {
+        address: format!("{}/{}", list_of(report), schedule.id.0),
+        name: schedule.plan.name.clone(),
+        when: when(t, schedule.plan.when),
+        login: schedule.login.clone(),
+        last: schedule.last.as_ref().map(|last| {
+            let (ended, address) = ended(last);
+            (moment(t, &last.at.to_zoned(zone.clone())), ended, address)
+        }),
+        deliveries: Vec::new(),
+        next: schedule.next(now).map(|next| moment(t, &next)),
+        paused: schedule.paused,
+        mine: schedule.account == operator,
+    }
+}
+
+/// The schedules of every report, for the page of what the server does by itself
+/// (docs/specs/operations/tasks.md, item 24), each with the name of a report the account
+/// opens. It blocks.
+pub(crate) fn every(
+    state: &AppState,
+    operator: StaffId,
+    now: &Zoned,
+) -> Result<Vec<(Option<String>, ScheduleRow)>, ReportError> {
+    let Some(reader) = &state.reports else {
+        return Ok(Vec::new());
+    };
+    let t = &state.inner.i18n;
+    let every = reader.every_schedule(operator)?.into_iter();
+    Ok(every
+        .map(|listed| (listed.report, row(t, now, operator, &listed.schedule)))
+        .collect())
+}
+
 /// The fields of the form as they were typed.
 #[derive(Default)]
 struct Sent {
@@ -303,39 +349,17 @@ impl Page {
         schedule.account == self.opened.running.operator
     }
 
-    fn row(&self, state: &AppState, now: &Zoned, schedule: &Schedule) -> ScheduleRow {
-        let t = &state.inner.i18n;
-        let ended = |last: &LastRun| match &last.ended {
-            Ended::Kept { result, lines } => (
-                t.get_numbers("report-schedule-lines", &[("lines", *lines)]),
-                result.map(|result| format!("{}/{}", kept::list_of(self.report), result.0)),
-            ),
-            Ended::Stopped(stopped) => (why(t, stopped), None),
-            Ended::Unfinished => (t.get("report-schedule-unfinished"), None),
-        };
-        let zone = now.time_zone();
-        ScheduleRow {
-            address: format!("{}/{}", list_of(self.report), schedule.id.0),
-            name: schedule.plan.name.clone(),
-            when: when(t, schedule.plan.when),
-            login: schedule.login.clone(),
-            last: schedule.last.as_ref().map(|last| {
-                let (ended, address) = ended(last);
-                (moment(t, &last.at.to_zoned(zone.clone())), ended, address)
-            }),
-            deliveries: (self.deliveries.iter())
-                .filter(|delivery| delivery.schedule == schedule.id)
-                .map(|delivery| {
-                    let how = outcome(t, delivery.outcome);
-                    let at = moment(t, &delivery.at.to_zoned(zone.clone()));
-                    let texts = [("to", &*delivery.to), ("how", &how), ("when", &at)];
-                    t.get_texts("report-delivery-became", &texts)
-                })
-                .collect(),
-            next: schedule.next(now).map(|next| moment(t, &next)),
-            paused: schedule.paused,
-            mine: self.mine(schedule),
-        }
+    /// To whom the last result of a schedule went, and what became of it.
+    fn became(&self, t: &I18n, now: &Zoned, schedule: ScheduleId) -> Vec<String> {
+        (self.deliveries.iter())
+            .filter(|delivery| delivery.schedule == schedule)
+            .map(|delivery| {
+                let how = outcome(t, delivery.outcome);
+                let at = moment(t, &delivery.at.to_zoned(now.time_zone().clone()));
+                let texts = [("to", &*delivery.to), ("how", &how), ("when", &at)];
+                t.get_texts("report-delivery-became", &texts)
+            })
+            .collect()
     }
 
     /// Who the results of a schedule can go to: whoever runs the report, and the destinations
@@ -460,8 +484,14 @@ impl Page {
                 Vec::new()
             } else {
                 let rows = self.schedules.iter();
-                rows.map(|schedule| self.row(state, &now, schedule))
-                    .collect()
+                rows.map(|schedule| {
+                    let operator = self.opened.running.operator;
+                    ScheduleRow {
+                        deliveries: self.became(t, &now, schedule.id),
+                        ..row(t, &now, operator, schedule)
+                    }
+                })
+                .collect()
             },
             limits: t.get_numbers(
                 "report-schedule-about",

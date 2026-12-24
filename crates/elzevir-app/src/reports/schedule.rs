@@ -485,6 +485,15 @@ pub enum ScheduleRun {
     Stopped(Stopped),
 }
 
+/// A schedule among those of every report.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ListedSchedule {
+    /// The schedule.
+    pub schedule: Schedule,
+    /// The name of its report, when the account that asks may open it.
+    pub report: Option<String>,
+}
+
 /// The schedules of the reports.
 pub trait ReportSchedules: Send + Sync {
     /// The schedules of a report that this account sees, by name: its own, and for whoever
@@ -506,6 +515,13 @@ pub trait ReportSchedules: Send + Sync {
         change: ScheduleChange,
         at: Timestamp,
     ) -> Result<(), PreviewError>;
+
+    /// The schedules of every report, by account and name, for who sees what the server does by
+    /// itself. The name of a report goes only to an account that may open it.
+    ///
+    /// # Errors
+    /// On a storage failure.
+    fn every_schedule(&self, operator: StaffId) -> Result<Vec<ListedSchedule>, ReportError>;
 
     /// Every schedule that is not paused.
     ///
