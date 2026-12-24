@@ -3,6 +3,7 @@
 //! questions", item 9). The query already names the coded values of the library; what is left
 //! is the names of the product, amounts, and days.
 
+use elzevir_app::accounts::LineKind;
 use elzevir_app::holds::{HoldChannel, HoldStanding};
 use elzevir_app::material::{CarrierKind, ContentKind};
 use elzevir_app::reports::definition::{
@@ -70,6 +71,12 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
                 HoldStanding::Cancelled => "hold-history-cancelled",
             })
         }),
+        FixedList::AccountLineKind => (LineKind::all())
+            .map(|kind| {
+                let name = t.get(&crate::patron_account::label_key(kind));
+                (kind.number().into(), name)
+            })
+            .collect(),
         FixedList::HoldChannel => all(HoldChannel::ALL, HoldChannel::code, |channel| {
             t.get(match channel {
                 HoldChannel::Staff => "studio-hold-by-staff",
@@ -236,7 +243,35 @@ impl View {
 
 /// Every column of a report, in order, with these values across.
 pub(super) fn headings(t: &I18n, report: &Checked, heads: Heads) -> Vec<Heading> {
-    match &report.definition().show {
+    headings_of(t, &report.definition().show, heads)
+}
+
+/// What a report shows, by the names of the model only: a heading its author worded may say
+/// anything.
+pub(super) fn fields(t: &I18n, report: &Checked) -> Vec<String> {
+    let mut show = report.definition().show.clone();
+    let mut across = None;
+    match &mut show {
+        Show::Rows(rows) => {
+            for column in &mut rows.columns {
+                match column {
+                    Shown::Field(column) => column.title = None,
+                    Shown::List(column) => column.title = None,
+                }
+            }
+        }
+        Show::Summary(summary) => {
+            summary.groups.iter_mut().for_each(|one| one.title = None);
+            summary.measures.iter_mut().for_each(|one| one.title = None);
+            across = summary.across.take().map(|field| named(t, &field));
+        }
+    }
+    let headings = headings_of(t, &show, Heads::default()).into_iter();
+    headings.map(|one| one.text).chain(across).collect()
+}
+
+fn headings_of(t: &I18n, show: &Show<Reach, ReachMany>, heads: Heads) -> Vec<Heading> {
+    match show {
         Show::Rows(rows) => (rows.columns.iter())
             .map(|column| match column {
                 Shown::Field(column) => field(t, column),
