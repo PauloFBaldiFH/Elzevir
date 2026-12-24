@@ -858,6 +858,13 @@ pub(crate) async fn answer(
     Box::pin(page(state, session, headers, ports, id, outcome)).await
 }
 
+/// What the hold form of the record starts with (holds.md, items 3b and 9).
+struct HoldForm {
+    pickup: HoldPickup,
+    /// Whether it asks for the first day of the hold.
+    later: bool,
+}
+
 /// What the record shows beside the operations: whether an Item may be used in the library
 /// without leaving it, the pickup branch a hold starts with, the branches the desk may stand
 /// at, the messages of the patron, the loans as lines, what the patron says they already
@@ -867,8 +874,7 @@ struct Beside {
     send: String,
     on_site: bool,
     may_discharge: bool,
-    default_pickup: HoldPickup,
-    hold_later: bool,
+    hold_form: HoldForm,
     set_renewal: bool,
     desks: Vec<DeskOption>,
     messages: Option<MessagesPanel>,
@@ -897,19 +903,20 @@ async fn beside(
 ) -> Result<Beside, Response> {
     let id = patron.id;
     // Only the choices asked for are kept: the whole policy would live through every wait below.
-    let (on_site, discharges, default_pickup, hold_later, set_renewal) =
-        crate::policy_in_force::read(state)
-            .await
-            .map(|policy| {
-                (
-                    policy.on_site_checkouts().value,
-                    policy.use_discharge().value,
-                    policy.default_pickup().value,
-                    policy.holds_for_later_day().value,
-                    policy.staff_set_automatic_renewal().value,
-                )
-            })
-            .map_err(IntoResponse::into_response)?;
+    let (on_site, discharges, hold_form, set_renewal) = crate::policy_in_force::read(state)
+        .await
+        .map(|policy| {
+            (
+                policy.on_site_checkouts().value,
+                policy.use_discharge().value,
+                HoldForm {
+                    pickup: policy.default_pickup().value,
+                    later: policy.holds_for_later_day().value,
+                },
+                policy.staff_set_automatic_renewal().value,
+            )
+        })
+        .map_err(IntoResponse::into_response)?;
     // The patron's own branch stands in only without branches to read.
     let desks = desks(state, at.or(Some(patron.fields.branch))).await?;
     let messages = crate::patron_messages::panel(state, patron, messages).await?;
@@ -921,8 +928,7 @@ async fn beside(
         send,
         on_site,
         may_discharge: crate::discharges::offered(state, session, discharges),
-        default_pickup,
-        hold_later,
+        hold_form,
         set_renewal,
         desks,
         messages,
@@ -1051,8 +1057,8 @@ pub(crate) async fn page(
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
         may_hold,
         hold_note: outcome.hold_note,
-        hold_later: beside.hold_later,
-        pickup_of_item: crate::patron_holds::pickup_of_item(beside.default_pickup)
+        hold_later: beside.hold_form.later,
+        pickup_of_item: crate::patron_holds::pickup_of_item(beside.hold_form.pickup)
             .map(|(value, name)| (value, t.get(name))),
         sent_notices: beside.sent_notices,
         may_pay: session.identity.can(Permission::ReceivePayments),
