@@ -1061,68 +1061,8 @@ impl WriteCommand {
     fn report_audit(&self) -> Option<AuditPayload<'_>> {
         Some(match self {
             Self::ChangeReportLibrary {
-                report_id,
-                change:
-                    LibraryChange::Share {
-                        revision,
-                        recipient,
-                        grant,
-                    },
-                ..
-            } => AuditPayload::ReportShare {
-                report_id: *report_id,
-                revision: *revision,
-                recipient: recipient.0,
-                grant: *grant,
-            },
-            Self::ChangeReportLibrary {
-                report_id,
-                change: LibraryChange::Category(name),
-                ..
-            } => AuditPayload::ReportCategory {
-                report_id: *report_id,
-                assigned: !name.is_empty(),
-            },
-            Self::ChangeReportLibrary {
-                report_id,
-                change: LibraryChange::Favorite(favorite),
-                ..
-            } => AuditPayload::ReportFavorite {
-                report_id: *report_id,
-                favorite: *favorite,
-            },
-            Self::ChangeReportLibrary {
-                report_id,
-                change:
-                    LibraryChange::Give {
-                        revision,
-                        name,
-                        shelf,
-                    },
-                ..
-            } => AuditPayload::ReportGiven {
-                report_id: *report_id,
-                revision: *revision,
-                name,
-                shelved: shelf.is_some(),
-            },
-            Self::ChangeReportLibrary {
-                report_id,
-                change: LibraryChange::Shelve(place),
-                ..
-            } => AuditPayload::ReportShelved {
-                report_id: *report_id,
-                shelved: place.is_some(),
-            },
-            Self::ChangeReportLibrary {
-                report_id,
-                change: LibraryChange::Remove { revision, name },
-                ..
-            } => AuditPayload::ReportRemoved {
-                report_id: *report_id,
-                revision: *revision,
-                name,
-            },
+                report_id, change, ..
+            } => library_audit(*report_id, change),
             Self::ChangeReportGroup { group, change, .. } => AuditPayload::ReportGroup {
                 report_group: group.0,
                 removed: matches!(change, crate::reports::institution::GroupChange::Remove),
@@ -1397,8 +1337,9 @@ impl WriteCommand {
                 _,
                 AddressChange::NewKey(_) | AddressChange::DeleteKey { .. },
             ) => Permission::RunReports,
-            Self::ChangeReportAddress(_, AddressChange::Publish { public: true, .. })
-            | Self::ChangeReportDestination(..) => Permission::System,
+            Self::ChangeReportAddress(_, AddressChange::Publish { public: true, .. }) => {
+                Permission::System
+            }
             Self::SaveReport(_, _)
             | Self::ChangeReportLibrary { .. }
             | Self::ChangeReportAddress(_, _)
@@ -1487,6 +1428,7 @@ impl WriteCommand {
             | Self::PreviousCopyPutBack(_)
             | Self::RestoreLeftoversRemoved(_)
             | Self::SelectCapture(_)
+            | Self::ChangeReportDestination(..)
             | Self::AiCenter(_) => Permission::System,
             // Koha: `tools.upload_local_cover_images`; here editing the record is enough
             // (covers.md, section 5). Koha: `catalogue` to build a label batch and
@@ -1741,6 +1683,49 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
         },
         _ => return None,
     })
+}
+
+/// Payload of a change to where a report is or whose it is.
+fn library_audit(report_id: i64, change: &LibraryChange) -> AuditPayload<'_> {
+    match change {
+        LibraryChange::Share {
+            revision,
+            recipient,
+            grant,
+        } => AuditPayload::ReportShare {
+            report_id,
+            revision: *revision,
+            recipient: recipient.0,
+            grant: *grant,
+        },
+        LibraryChange::Category(name) => AuditPayload::ReportCategory {
+            report_id,
+            assigned: !name.is_empty(),
+        },
+        LibraryChange::Favorite(favorite) => AuditPayload::ReportFavorite {
+            report_id,
+            favorite: *favorite,
+        },
+        LibraryChange::Give {
+            revision,
+            name,
+            shelf,
+        } => AuditPayload::ReportGiven {
+            report_id,
+            revision: *revision,
+            name,
+            shelved: shelf.is_some(),
+        },
+        LibraryChange::Shelve(place) => AuditPayload::ReportShelved {
+            report_id,
+            shelved: place.is_some(),
+        },
+        LibraryChange::Remove { revision, name } => AuditPayload::ReportRemoved {
+            report_id,
+            revision: *revision,
+            name,
+        },
+    }
 }
 
 /// Payload of what the server did of the run of a schedule on a day.
