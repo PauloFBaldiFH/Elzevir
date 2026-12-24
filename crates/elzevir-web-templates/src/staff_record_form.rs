@@ -360,11 +360,16 @@ pub enum DraftOutcome {
         skipped: u32,
         /// Records of the page the server announced and did not send.
         missing: u32,
+        /// When it came, for an answer kept from an earlier search.
+        kept: Option<String>,
         /// The next page, when there is one.
         next_page: Option<u32>,
     },
     /// The source has nothing for the query.
-    Nothing,
+    Nothing {
+        /// When it said so, for an answer kept from an earlier search.
+        kept: Option<String>,
+    },
     /// No answer in time.
     NoResponse(String),
     /// The source refused, with its message.

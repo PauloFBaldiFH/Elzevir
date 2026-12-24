@@ -11,7 +11,7 @@ use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
 
 use super::dump::{Row, Table};
-use super::{KohaPlan, KohaTransfer, TransferLeftover, date, number, text};
+use super::{KohaClaim, KohaPlan, KohaTransfer, TransferLeftover, date, number, text};
 use crate::holds::Suspension;
 
 /// Most loans or holds in one write command.
@@ -123,6 +123,9 @@ pub struct KohaCirculationBatch {
     /// Open transfers to add, after the holds (transfers.md, item 17).
     #[serde(default)]
     pub transfers: Vec<KohaTransfer>,
+    /// Open return claims to add, after the loans (return-claims.md, item 30).
+    #[serde(default)]
+    pub claims: Vec<KohaClaim>,
 }
 
 /// Why a loan or a hold does not come.
@@ -140,6 +143,8 @@ pub enum CirculationLeftover {
     Branch,
     /// The Item is already lent to another patron.
     ItemOnLoan,
+    /// The loan a return claim is about ended, or did not come.
+    LoanEnded,
 }
 
 /// What a write of loans and holds did.
@@ -161,6 +166,12 @@ pub struct KohaCirculationMigrated {
     pub transfers_existing: usize,
     /// Open transfers left out, by `branchtransfer_id`.
     pub transfers_left: Vec<(u64, TransferLeftover)>,
+    /// Open return claims added (return-claims.md, item 30).
+    pub claims: usize,
+    /// Open return claims a former run already added.
+    pub claims_existing: usize,
+    /// Open return claims left out, by `return_claims.id`.
+    pub claims_left: Vec<(u64, CirculationLeftover)>,
 }
 
 impl KohaCirculationMigrated {
@@ -174,6 +185,9 @@ impl KohaCirculationMigrated {
         self.transfers += other.transfers;
         self.transfers_existing += other.transfers_existing;
         self.transfers_left.extend(other.transfers_left);
+        self.claims += other.claims;
+        self.claims_existing += other.claims_existing;
+        self.claims_left.extend(other.claims_left);
     }
 }
 
@@ -393,11 +407,20 @@ impl KohaPlan {
                 loans: loans.next().map(<[_]>::to_vec).unwrap_or_default(),
                 holds: holds.next().map(<[_]>::to_vec).unwrap_or_default(),
                 transfers: transfers.next().map(<[_]>::to_vec).unwrap_or_default(),
+                claims: Vec::new(),
             };
             if batch.loans.is_empty() && batch.holds.is_empty() && batch.transfers.is_empty() {
-                return batches;
+                break;
             }
             batches.push(batch);
         }
+        // A claim needs its loan, so the claims go after every loan.
+        batches.extend(self.claims.chunks(CIRCULATION_PER_COMMAND).map(|claims| {
+            KohaCirculationBatch {
+                claims: claims.to_vec(),
+                ..KohaCirculationBatch::default()
+            }
+        }));
+        batches
     }
 }
