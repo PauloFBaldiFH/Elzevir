@@ -101,6 +101,10 @@ pub(crate) enum Event {
     /// and that stayed because another needs them, or `None` when it failed
     /// (docs/specs/catalog/record-bin.md, item 56).
     BinPurged(Option<[u64; 2]>),
+    /// The claims of returned Items the run gave up at their term and the settled ones it
+    /// erased, or `None` when it failed (docs/specs/circulation/return-claims.md, items 12
+    /// and 16).
+    ReturnClaims(Option<(u64, u64)>),
     /// The accounts the daily run closed after a refusal of the privacy policy or a request to
     /// erase, or `None` when it failed (docs/specs/opac/privacy-policy-consent.md, item 15).
     AccountsClosed(Option<u64>),
@@ -400,6 +404,24 @@ fn hold_reminders(instance: &str, done: Option<(u64, u64)>) {
     }
 }
 
+/// What the run of the claims of returned Items did; `None` when it failed.
+fn return_claims(instance: &str, done: Option<(u64, u64)>) {
+    if let Some((lost, erased)) = done {
+        tracing::info!(target: TARGET, institution = "local", instance, event = "return_claims.settled", lost, erased, "claims past their term given up and old ones erased");
+    } else {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "return_claims.failed", "return claims run failed; retried next hour");
+    }
+}
+
+/// What the run of the long overdue loans did; `None` when it failed.
+fn long_overdue(instance: &str, done: Option<(u64, u64)>) {
+    if let Some((lost, charged)) = done {
+        tracing::info!(target: TARGET, institution = "local", instance, event = "long_overdue.marked", lost, charged, "long overdue items declared lost");
+    } else {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "long_overdue.failed", "long overdue run failed; retried next hour");
+    }
+}
+
 /// The suspended holds whose day came and were resumed; `None` when the run failed.
 fn suspended_holds(instance: &str, resumed: Option<u64>) {
     if let Some(resumed) = resumed {
@@ -415,6 +437,7 @@ fn retention_failed(instance: &str) {
 
 pub(crate) fn emit(instance: &str, event: Event) {
     match event {
+        Event::ReturnClaims(done) => return_claims(instance, done),
         Event::ServerStarted | Event::ServerStopped | Event::ServerFailed => {
             server(instance, event);
         }
@@ -438,11 +461,9 @@ pub(crate) fn emit(instance: &str, event: Event) {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "fines.failed", "overdue fines run failed; retried next hour");
         }
         Event::LongOverdueMarked { lost, charged } => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "long_overdue.marked", lost, charged, "long overdue items declared lost");
+            long_overdue(instance, Some((lost, charged)));
         }
-        Event::LongOverdueFailed => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "long_overdue.failed", "long overdue run failed; retried next hour");
-        }
+        Event::LongOverdueFailed => long_overdue(instance, None),
         Event::HoldsExpired { cancelled } => {
             tracing::info!(target: TARGET, institution = "local", instance, event = "holds.expired", cancelled, "waiting holds past their pickup day cancelled");
         }
