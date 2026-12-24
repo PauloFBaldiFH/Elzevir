@@ -1,21 +1,34 @@
--- Undo migration 320 (the reports that answer by address).
+-- Undo migration 323 (the reports that answer by address).
 DROP TABLE report_answers;
 DROP TABLE report_keys;
 DROP TABLE report_addresses;
--- Undo migration 319 (the results of reports that are kept).
+-- Undo migration 322 (the results of reports that are kept).
 DROP TABLE report_result_patrons;
 DROP TABLE report_result_lines;
 DROP TABLE report_results;
 ALTER TABLE circulation_settings DROP COLUMN kept_patron_reports;
 ALTER TABLE circulation_settings DROP COLUMN kept_reports;
--- Undo migration 318 (the groups of the reports of the institution; its columns go with
+-- Undo migration 321 (the groups of the reports of the institution; its columns go with
 -- the reports below).
 DROP TABLE report_groups;
--- Undo migration 317 (the desk exceptions and the sign-ins to the OPAC).
+-- Undo migration 320 (the desk exceptions and the sign-ins to the OPAC).
 DROP TABLE opac_sign_ins;
 DROP TABLE desk_exceptions;
--- Undo migration 316 (each renewal of a loan).
+-- Undo migration 319 (each renewal of a loan).
 DROP TABLE loan_renewals;
+-- Undo migration 318 (how the servers records are copied from have been answering).
+DROP TABLE source_server_days;
+DROP TABLE source_server_health;
+-- Undo migration 317 (the choices about closed days, overdue restrictions, renewals and withdrawing).
+ALTER TABLE circulation_settings DROP COLUMN block_withdrawing_when;
+ALTER TABLE circulation_settings DROP COLUMN renew_when_copies_fill_holds;
+ALTER TABLE circulation_settings DROP COLUMN overdue_restriction_end;
+ALTER TABLE circulation_settings DROP COLUMN debt_blocks_automatic_renewal;
+ALTER TABLE circulation_settings DROP COLUMN expire_holds_on_closed_days;
+ALTER TABLE circulation_settings DROP COLUMN pickup_skips_closed_days;
+-- Undo migration 316 (the batches of call numbers).
+DROP TABLE call_batch_rows;
+DROP TABLE call_batches;
 -- Undo migration 315 (its columns go with `circulation_settings` below).
 -- Undo migration 314 (the permission of the tasks).
 DELETE FROM staff_permissions WHERE permission = 'tasks';
@@ -360,7 +373,6 @@ DELETE FROM staff_permissions WHERE permission IN
 DELETE FROM staff_profile_permissions WHERE permission IN
     ('operate_desk', 'manage_restrictions', 'circulation_back_office', 'receive_payments', 'write_off');
 -- Undo migration 231 (its columns go with `circulation_settings` below).
--- Undo migration 230 (its columns go with `circulation_settings` below).
 -- Undo migration 229 (its column goes with `circulation_settings` below).
 -- Undo migration 228 (Studio runs index).
 DROP INDEX audit_report_runs;
