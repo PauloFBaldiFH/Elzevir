@@ -1346,7 +1346,7 @@ const MIGRATIONS: &[&str] = &[
     // `circulation_settings::add_enrolment_fee_column` and `patron_batches::add_fee_column`
     // when missing.
     "SELECT 1;",
-    // 319: which of them may be on the library's own network (copy-cataloging.md, item 22).
+    // 328: which of them may be on the library's own network (copy-cataloging.md, item 22).
     include_str!("source_server_own_network.sql"),
 ];
 
