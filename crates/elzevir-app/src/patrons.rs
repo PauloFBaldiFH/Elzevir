@@ -1244,6 +1244,9 @@ pub struct PatronCategory {
     pub self_renewal: SelfRenewal,
     /// Its ages, and where who grows past them goes.
     pub ages: CategoryAges,
+    /// What enrolling and renewing cost, when they do
+    /// (docs/specs/circulation/enrolment-fee.md).
+    pub fee: Option<Money>,
 }
 
 /// What a patron search looks for: a card number, a CPF or an external identifier exactly,
