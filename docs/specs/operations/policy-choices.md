@@ -676,19 +676,19 @@
     its reason, and the switch from Koha saves it. Its effect is in
     [account](../circulation/account.md), item 40.
 39. **The row of a title already on loan to the patron** (evolution roadmap
-    item `W2-28`, tenth group). Migration 308 adds one column, empty at
+    item `W2-28`, tenth group). Migration 310 adds one column, empty at
     first: `circulation.desk_blocks.allow_several_copies` (Koha:
     `AllowMultipleIssuesOnABiblio`, yes). It has no key in the file, a change
     needs its reason, and the switch from Koha saves it. Its effect and its
     proof are in [desk exceptions](../circulation/desk-exceptions.md), items
     33 and 34.
 40. **Holds filled at check-in** (evolution roadmap item `W2-28`, eleventh
-    group). Migration 308 adds one column, empty at first:
+    group). Migration 310 adds one column, empty at first:
     `circulation.holds.fill_holds_at_checkin` (Koha: `HoldsAutoFill`, no). It
     has no key in the file, and the switch from Koha saves it. Its effect is
     in [holds](../circulation/holds.md), item 14a.
 41. **What may be held** (evolution roadmap item `W2-28`, twelfth group).
-    Migration 308 adds two columns, empty at first:
+    Migration 310 adds two columns, empty at first:
     `circulation.holds.holds_on_damaged_items` (Koha:
     `AllowHoldsOnDamagedItems`, yes) and
     `circulation.holds.holds_on_own_loans` (Koha:
@@ -699,7 +699,7 @@
     2026-12-22, and `crates/elzevir-domain/src/policy_hold_subjects_oracle.rs`.
 42. **Staff and access, a third row** (evolution roadmap item `W2-28`,
     thirteenth group). The domain `staff` has its own row, `staff_settings`
-    (migration 309), as item 36 gave the domain `opac` one, with two columns,
+    (migration 311), as item 36 gave the domain `opac` one, with two columns,
     empty at first:
     - `staff.accounts.protect_system_accounts` (Koha:
       `ProtectSuperlibrarianPrivileges`, yes);
@@ -712,7 +712,7 @@
     the staff interface alone: the OPAC, the API and SIP2 change no staff
     account and sign no staff member in by password.
 43. **Closed days in the pickup of a hold, in the group "Closed days"**
-    (evolution roadmap item `W2-28`, fourteenth group). Migration 310 adds two
+    (evolution roadmap item `W2-28`, fourteenth group). Migration 312 adds two
     columns, empty at first:
     `circulation.closed_days.pickup_skips_closed_days` (Koha:
     `ExcludeHolidaysFromMaxPickUpDelay`, no) and
@@ -723,7 +723,7 @@
     `tools/koha-parity/hold_closed_days.pl` and
     `crates/elzevir-domain/src/policy_hold_closed_days_oracle.rs`.
 44. **The end of an overdue suspension and the automatic renewal of who owes**
-    (evolution roadmap item `W2-28`, fifteenth group). Migration 310 adds two
+    (evolution roadmap item `W2-28`, fifteenth group). Migration 312 adds two
     columns, empty at first:
     `circulation.desk_blocks.overdue_restriction_end` (Koha:
     `AutoRemoveOverduesRestrictions`, `no`), in the group "Desk blocks and
@@ -736,7 +736,7 @@
     by `tools/koha-parity/overdue_restrictions.pl` and
     `crates/elzevir-domain/src/policy_overdue_ends_oracle.rs`.
 45. **Renewal when other copies fill the holds, in the group "Holds"**
-    (evolution roadmap item `W2-28`, sixteenth group). Migration 310 adds one
+    (evolution roadmap item `W2-28`, sixteenth group). Migration 312 adds one
     column, empty at first: `circulation.holds.renew_when_copies_fill_holds`
     (Koha: `AllowRenewalIfOtherItemsAvailable`, no). It has no key in the file
     and is saved by the switch from Koha. Its effect is in
@@ -745,7 +745,7 @@
     `crates/elzevir-domain/src/policy_other_copies_oracle.rs`.
 46. **What keeps an Item from being withdrawn, in the group "Desk blocks and
     exceptions"** (evolution roadmap item `W2-28`, seventeenth group).
-    Migration 310 adds one column, empty at first:
+    Migration 312 adds one column, empty at first:
     `circulation.desk_blocks.block_withdrawing_when` (Koha:
     `PreventWithdrawingItemsStatus`, nothing), a set of `checkedout` and
     `intransit`. It has no key in the file and is saved by the switch from
@@ -754,14 +754,14 @@
     by `tools/koha-parity/withdrawal_blocks.pl`.
 47. **Lending an Item held for another patron, in the group "Desk blocks and
     exceptions"** (evolution roadmap item `W2-28`, eighteenth group).
-    Migration 311 adds one column, empty at first:
+    Migration 313 adds one column, empty at first:
     `circulation.desk_blocks.allow_held_item_checkout` (Koha:
     `AllowHoldCheckoutOverride`, yes). It needs the money permission and a
     reason, has no key in the file, and is saved by the switch from Koha.
     Its effect is in [desk exceptions](../circulation/desk-exceptions.md),
     item 36.
 48. **Wrong passwords and the length of a staff session, in the group "Staff and
-    access"** (evolution roadmap item `W2-28`, nineteenth group). Migration 311
+    access"** (evolution roadmap item `W2-28`, nineteenth group). Migration 313
     adds two columns to `staff_settings`:
     - `staff.accounts.wrong_passwords_before_wait` (Koha:
       `FailedLoginAttempts`, empty), empty at first. Koha counts nothing
@@ -785,7 +785,7 @@
     sign-in that works, which also brings what another process saved. Open
     sessions follow the new time at once.
 49. **What is done to a scanned barcode, in the group "Loans and due dates"**
-    (evolution roadmap item `W2-28`, twenty-first group). Migration 311 adds one
+    (evolution roadmap item `W2-28`, twenty-first group). Migration 313 adds one
     column, empty at first: `circulation.loans.barcode_filter` (Koha:
     `itemBarcodeInputFilter`, nothing). Koha leaves the preference empty until
     someone chooses, and its list calls that `OFF`, so the registry reads an
@@ -793,13 +793,13 @@
     is saved by the switch from Koha. Its effect is in
     [checkout](../circulation/checkout.md), item 12a.
 50. **The pickup branch a hold starts with, in the group "Holds"** (evolution
-    roadmap item `W2-28`, twenty-fourth group). Migration 314 adds one column,
+    roadmap item `W2-28`, twenty-fourth group). Migration 316 adds one column,
     empty at first: `circulation.holds.default_pickup` (Koha:
     `DefaultHoldPickupLocation`, the branch of the staff member). It has no key
     in the file and is saved by the switch from Koha. Its effect is in
     [holds](../circulation/holds.md), item 3a.
 51. **The day a hold ends by itself, in the group "Holds"** (evolution roadmap
-    item `W2-28`, twenty-fifth group). Migration 315 adds three columns, empty
+    item `W2-28`, twenty-fifth group). Migration 317 adds three columns, empty
     at first, and the last day asked for to each hold:
 
     1. `circulation.holds.default_end` (Koha: `DefaultHoldExpirationdate`, off):
@@ -815,7 +815,7 @@
     also brings the last day of each hold. Their effect is in
     [holds](../circulation/holds.md), item 9a.
 52. **Holds for a later day, in the group "Holds"** (evolution roadmap item
-    `W2-28`, twenty-sixth group). Migration 315 adds five columns, empty at
+    `W2-28`, twenty-sixth group). Migration 317 adds five columns, empty at
     first, and the first day asked for to each hold:
 
     1. `circulation.holds.later_day` (Koha: `AllowHoldDateInFuture`, off):
@@ -836,7 +836,7 @@
     [holds](../circulation/holds.md), item 3b, and
     [renewal](../circulation/renewal.md), item 2b.
 53. **The patron whose enrolment ended, and credits in the renewal debt**
-    (evolution roadmap item `W2-28`, twenty-seventh group). Migration 316 adds
+    (evolution roadmap item `W2-28`, twenty-seventh group). Migration 318 adds
     two columns, empty at first:
 
     1. `circulation.enrolment.expired_patron_may_not` (Koha:
@@ -855,21 +855,21 @@
     [renewal](../circulation/renewal.md), item 2, and
     [automatic renewal](../circulation/automatic-renewal.md), item 5.
 54. **Marking one loan to renew itself, in the group "Loans and due dates"**
-    (evolution roadmap item `W2-28`, twenty-eighth group). Migration 316 adds
+    (evolution roadmap item `W2-28`, twenty-eighth group). Migration 318 adds
     `circulation.loans.staff_set_automatic_renewal` (Koha:
     `AllowSetAutomaticRenewal`, on), empty at first: whether the desk may mark
     one loan for automatic renewal when the rule does not. It has no key in the
     file and is saved by the switch from Koha. Its effect is in
     [automatic renewal](../circulation/automatic-renewal.md), item 1.
 55. **Renewing a loan when its fine is paid, in the group "Loans and due
-    dates"** (evolution roadmap item `W2-28`, twenty-ninth group). Migration 316
+    dates"** (evolution roadmap item `W2-28`, twenty-ninth group). Migration 318
     adds `circulation.loans.renew_when_fine_is_paid` (Koha:
     `RenewAccruingItemWhenPaid`, off), empty at first. It has no key in the file
     and is saved by the switch from Koha. Its effect is in
     [renewal](../circulation/renewal.md), item 6c. `RenewAccruingItemInOpac`
     waits for a payment in the OPAC.
 56. **Picking a hold up where the title is on the shelf, in the group
-    "Holds"** (evolution roadmap item `W2-28`, thirtieth group). Migration 317
+    "Holds"** (evolution roadmap item `W2-28`, thirtieth group). Migration 319
     adds `circulation.holds.pickup_where_on_shelf` (Koha:
     `OPACHoldsIfAvailableAtPickup`, on), empty at first, and a mark on each
     patron category for those the rule leaves out (Koha:
@@ -877,7 +877,7 @@
     file and is saved by the switch from Koha. Its effect, in the OPAC and the
     API only, is in [holds](../circulation/holds.md), item 4.10.
 57. **The note of a hold, in the group "Holds"** (evolution roadmap item
-    `W2-28`, thirty-first group). Migration 317 adds
+    `W2-28`, thirty-first group). Migration 319 adds
     `circulation.holds.patron_notes` (Koha: `OpacHoldNotes`, off), empty at
     first, and a note to each hold. The choice has no key in the file and is
     saved by the switch from Koha, which also brings the notes the holds have.
@@ -885,25 +885,25 @@
     [holds](../circulation/holds.md), item 7a; the staff write notes whatever
     it says.
 58. **A hold filled at a terminal, in the group "Holds"** (evolution roadmap item
-    `W2-28`, thirty-fourth group). Migration 320 adds
+    `W2-28`, thirty-fourth group). Migration 322 adds
     `circulation.holds.terminal_holds_wait` (Koha: `HoldsNeedProcessingSIP`,
     off), empty at first. It has no key in the file, and the switch from Koha
     saves it. Its effect is in [holds](../circulation/holds.md), item 14b.
 59. **A hold the rules refuse, in the group "Desk blocks and exceptions"**
-    (evolution roadmap item `W2-28`, thirty-sixth group). Migration 322 adds
+    (evolution roadmap item `W2-28`, thirty-sixth group). Migration 324 adds
     `circulation.desk_blocks.allow_hold_policy_override` (Koha:
     `AllowHoldPolicyOverride`, off), empty at first. It has no key in the
     file, a change needs its reason, and the switch from Koha saves it. Its
     effect and its proof are in
     [desk exceptions](../circulation/desk-exceptions.md), items 37 and 38.
 60. **The Item of an expired hold, in the group "Holds"** (evolution roadmap item
-    `W2-28`, thirty-seventh group). Migration 322 adds
+    `W2-28`, thirty-seventh group). Migration 324 adds
     `circulation.holds.pass_expired_hold_on` (Koha: `ExpireReservesAutoFill`,
     off), empty at first, and to each hold the day it was passed on. It has no
     key in the file, and the switch from Koha saves it. Its effect is in
     [holds](../circulation/holds.md), item 18b.
 61. **The slip of a hold printed at once, in the group "Holds"** (evolution roadmap item
-    `W2-28`, thirty-eighth group). Migration 322 adds
+    `W2-28`, thirty-eighth group). Migration 324 adds
     `circulation.holds.print_slip_when_set_aside` (Koha:
     `HoldsAutoFillPrintSlip`, off), empty at first. It has no key in the file,
     and the switch from Koha saves it. It acts only where the check-in sets
