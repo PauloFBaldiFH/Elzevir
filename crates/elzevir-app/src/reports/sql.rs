@@ -8,6 +8,7 @@
 
 use std::time::Duration;
 
+use elzevir_domain::acquisitions::totals::FundValues;
 use jiff::civil::Date;
 
 use super::catalog::{INTEGER_AGGREGATES, InventorySource};
@@ -76,6 +77,8 @@ pub struct Asked<'a> {
     pub statement: &'a str,
     /// The day of the library.
     pub today: Date,
+    /// How the library sums its funds.
+    pub funds: FundValues,
     /// Lines before the page.
     pub skip: u64,
     /// Lines of the page, up to [`super::run::MAX_PAGE`].
