@@ -110,7 +110,7 @@ pub struct LostFound {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub credits_used: Option<Money>,
     /// How many late loans were renewed because the refunds paid their fine
-    /// (docs/specs/circulation/renewal.md, item 6c).
+    /// (docs/specs/circulation/renewal.md, item 6d).
     #[serde(default, skip_serializing_if = "none_renewed")]
     pub renewed: u32,
 }

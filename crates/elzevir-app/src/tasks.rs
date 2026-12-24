@@ -3,13 +3,19 @@
 //! (docs/specs/operations/tasks.md).
 
 use jiff::civil::Date;
-use jiff::{SignedDuration, Timestamp, Zoned};
+use jiff::{SignedDuration, Timestamp, ToSpan as _, Zoned};
 use serde::{Deserialize, Serialize};
 
 use crate::staff::StaffId;
 
 /// How many days the history of a task goes back (item 12).
 pub const KEPT_DAYS: i32 = 90;
+
+/// The days between two runs of a monthly task (item 24).
+pub const MONTH: i32 = 30;
+
+/// How long after its day a monthly task that was not done is late: it is tried every day.
+const MONTHLY_SLACK: i32 = 2;
 
 /// How often a task runs while the server is on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,6 +26,8 @@ pub enum Cadence {
     Daily,
     /// On the days and at the time the library chose (item 21).
     Scheduled,
+    /// Once in [`MONTH`] days, and whenever somebody asks (item 24).
+    Monthly,
 }
 
 /// A task the server runs by itself on the library's data (item 2).
@@ -65,6 +73,8 @@ pub enum Task {
     Backup,
     /// The copy of the backup that leaves the computer (item 21).
     RemoteCopy,
+    /// The last backup opened aside, to prove that it can be restored (item 24).
+    RestoreRehearsal,
 }
 
 impl Task {
@@ -90,6 +100,7 @@ impl Task {
         Self::Covers,
         Self::Backup,
         Self::RemoteCopy,
+        Self::RestoreRehearsal,
     ];
 
     /// The stable name, stored in `task_runs` and, by the tasks that claim their day in the
@@ -117,6 +128,7 @@ impl Task {
             Self::Covers => "covers",
             Self::Backup => "backup",
             Self::RemoteCopy => "remote_copy",
+            Self::RestoreRehearsal => "restore_rehearsal",
         }
     }
 
@@ -150,6 +162,7 @@ impl Task {
             Self::RemoteCopy => 18,
             Self::AgeMoves => 19,
             Self::ReturnClaims => 20,
+            Self::RestoreRehearsal => 21,
         }
     }
 
@@ -185,6 +198,7 @@ impl Task {
             | Self::BinPurge
             | Self::ImportBatches => Cadence::Daily,
             Self::Backup | Self::RemoteCopy => Cadence::Scheduled,
+            Self::RestoreRehearsal => Cadence::Monthly,
         }
     }
 
@@ -505,6 +519,21 @@ pub trait TaskRunner: Send + Sync {
     fn run_now(&self, task: Task, staff: StaffId) -> AskedRun;
 }
 
+/// Whether the server should run `task` by itself on `today`. A monthly task waits for its
+/// day, and one that failed today waits for tomorrow, since its work is long (item 24). Any
+/// other task answers for itself when it begins.
+#[must_use]
+pub fn due(task: Task, past: &TaskPast, today: Date) -> bool {
+    if task.cadence() != Cadence::Monthly {
+        return true;
+    }
+    let tried_today = past.last.as_ref().is_some_and(|run| run.day == today);
+    !tried_today
+        && past
+            .last_done
+            .is_none_or(|day| day.saturating_add(MONTH.days()) <= today)
+}
+
 /// How long after the server starts a task that was not done yesterday is still not late:
 /// every loop has tried by then (item 19).
 const GRACE: SignedDuration = SignedDuration::from_hours(1);
@@ -542,6 +571,10 @@ pub fn behind(
             return None;
         }
         schedule.expected?
+    } else if task.cadence() == Cadence::Monthly {
+        now.date()
+            .checked_sub((MONTH + MONTHLY_SLACK).days())
+            .ok()?
     } else {
         now.date().yesterday().ok()?
     };
@@ -555,6 +588,22 @@ pub fn behind(
 #[must_use]
 pub fn next_run(task: Task, schedule: TaskSchedule, past: &TaskPast, now: &Zoned) -> Option<Zoned> {
     let mut next = schedule.next?.to_zoned(now.time_zone().clone());
+    if task.cadence() == Cadence::Monthly {
+        let tomorrow = now.date().tomorrow().ok()?;
+        let day = match past.last_done {
+            Some(day) => day.checked_add(MONTH.days()).ok()?,
+            None => next.date(),
+        };
+        let day = if due(task, past, now.date()) {
+            day
+        } else {
+            day.max(tomorrow)
+        };
+        if day > next.date() {
+            next = day.to_zoned(now.time_zone().clone()).ok()?;
+        }
+        return Some(next);
+    }
     if task.cadence() == Cadence::Daily && past.last_done == Some(now.date()) {
         let hour = SignedDuration::from_hours(1);
         // At most a day of hourly tries, and one more for the day a clock goes back.
@@ -578,8 +627,8 @@ mod tests {
     fn every_task_is_listed_once_with_a_name_of_its_own() {
         let names: BTreeSet<&str> = Task::ALL.iter().map(|task| task.as_str()).collect();
         assert_eq!(names.len(), Task::ALL.len());
-        // `RemoteCopy` is the last variant: a task added after it has to be listed.
-        assert_eq!(Task::ALL.len(), Task::RemoteCopy as usize + 1);
+        // The last variant: a task added after it has to be listed.
+        assert_eq!(Task::ALL.len(), Task::RestoreRehearsal as usize + 1);
     }
 
     #[test]
@@ -687,6 +736,52 @@ mod tests {
             ..done("2026-12-14")
         };
         assert_eq!(late(monday, &running), None);
+    }
+
+    /// Item 24: once in thirty days, tried once a day while it fails.
+    #[test]
+    fn a_monthly_task_waits_for_its_day_and_is_late_two_days_after_it() {
+        let task = Task::RestoreRehearsal;
+        let now = at("2026-12-31T08:10:00[America/Sao_Paulo]");
+        let today = now.date();
+        assert!(due(task, &TaskPast::default(), today));
+        assert!(due(task, &done("2026-12-01"), today));
+        assert!(!due(task, &done("2026-12-02"), today));
+        assert!(due(Task::Fines, &done("2026-12-31"), today));
+        let failed = TaskPast {
+            last: Some(TaskRun {
+                day: today,
+                started: now.timestamp(),
+                ended: Some(now.timestamp()),
+                outcome: Some(TaskOutcome::Failed),
+                handled: 0,
+                left_out: 0,
+                asked_by: None,
+            }),
+            ..done("2026-11-01")
+        };
+        assert!(!due(task, &failed, today));
+        assert!(due(task, &failed, today.tomorrow().unwrap()));
+
+        let up = TaskSchedule {
+            next: Some(at("2026-12-31T09:00:00[America/Sao_Paulo]").timestamp()),
+            ..up_since("2026-12-20T08:00:00[America/Sao_Paulo]")
+        };
+        let late = |past: &TaskPast| behind(task, TaskSwitch::On, up, past, &now);
+        assert_eq!(late(&done("2026-11-29")), None);
+        let since = Some(Behind::Since(jiff::civil::date(2026, 11, 28)));
+        assert_eq!(late(&done("2026-11-28")), since);
+        assert_eq!(late(&failed), Some(Behind::Failed));
+
+        let next = |past: &TaskPast| {
+            next_run(task, up, past, &now).map(|next| next.datetime().to_string())
+        };
+        let hour = Some("2026-12-31T09:00:00".to_owned());
+        assert_eq!(next(&TaskPast::default()), hour);
+        assert_eq!(next(&done("2026-12-01")), hour);
+        let day = Some("2027-01-09T00:00:00".to_owned());
+        assert_eq!(next(&done("2026-12-10")), day);
+        assert_eq!(next(&failed), Some("2027-01-01T00:00:00".to_owned()));
     }
 
     #[test]
