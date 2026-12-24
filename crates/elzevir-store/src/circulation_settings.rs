@@ -214,6 +214,47 @@ const RETURN_CLAIM_DAYS_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
+/// What the list of holds to pull does with an Item not found (migration 329;
+/// holds-to-pull.md, item 10).
+const PULL_LOSS_COLUMNS: [(&str, &str); 2] = [
+    (
+        "can_mark_holds_to_pull_as_lost",
+        "ALTER TABLE circulation_settings ADD COLUMN can_mark_holds_to_pull_as_lost TEXT
+             CHECK (can_mark_holds_to_pull_as_lost
+                    IN ('do_not_allow', 'allow', 'allow_and_notify'))",
+    ),
+    (
+        "update_item_when_lost_from_hold_list",
+        "ALTER TABLE circulation_settings ADD COLUMN update_item_when_lost_from_hold_list INTEGER
+             CHECK (update_item_when_lost_from_hold_list BETWEEN 0 AND 4294967295)",
+    ),
+];
+
+/// Migration 329: adds the columns of an Item not found that the row lacks.
+pub(crate) fn add_pull_loss_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &PULL_LOSS_COLUMNS)
+}
+
+/// The lost status an Item gets when its loss is settled (migration 323; lost-items.md, item
+/// 21).
+const SETTLED_LOSS_COLUMNS: [(&str, &str); 2] = [
+    (
+        "update_item_lost_status_when_paid",
+        "ALTER TABLE circulation_settings ADD COLUMN update_item_lost_status_when_paid INTEGER
+             CHECK (update_item_lost_status_when_paid BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "update_item_lost_status_when_writeoff",
+        "ALTER TABLE circulation_settings ADD COLUMN update_item_lost_status_when_writeoff INTEGER
+             CHECK (update_item_lost_status_when_writeoff BETWEEN 0 AND 4294967295)",
+    ),
+];
+
+/// Migration 323: adds the columns of the status of a settled loss that the row lacks.
+pub(crate) fn add_settled_loss_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &SETTLED_LOSS_COLUMNS)
+}
+
 /// Migration 315: adds the columns of the term, the warning and the keeping of claims that
 /// the row lacks.
 pub(crate) fn add_return_claim_days_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -923,6 +964,71 @@ pub(crate) fn add_block_withdrawing_columns(connection: &Connection) -> rusqlite
     add_missing(connection, &BLOCK_WITHDRAWING_COLUMNS)
 }
 
+/// Lending an Item held for another patron (migration 325; policy-choices.md, item 47), empty at first.
+const HELD_ITEMS_COLUMNS: [(&str, &str); 1] = [(
+    "allow_held_item_checkout",
+    "ALTER TABLE circulation_settings ADD COLUMN allow_held_item_checkout INTEGER
+             CHECK (allow_held_item_checkout IN (0, 1))",
+)];
+
+/// Migration 325: adds the columns of the choices above.
+pub(crate) fn add_held_items_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &HELD_ITEMS_COLUMNS)
+}
+
+/// Migration 325: the wrong passwords before a wait and the length of a staff session
+/// (policy-choices.md, item 48). The session starts at the eight hours it always had, saved
+/// as the library's own value: Koha's one day would leave a shared desk open overnight.
+pub(crate) fn add_sign_in_columns(connection: &Connection) -> rusqlite::Result<()> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('staff_settings')
+                         WHERE name = 'session_minutes')",
+        [],
+        |row| row.get(0),
+    )?;
+    if present {
+        return Ok(());
+    }
+    connection.execute_batch(
+        "ALTER TABLE staff_settings ADD COLUMN wrong_passwords_before_wait INTEGER
+             CHECK (wrong_passwords_before_wait >= 0);
+         ALTER TABLE staff_settings ADD COLUMN session_minutes INTEGER
+             CHECK (session_minutes >= 0);
+         UPDATE staff_settings SET session_minutes = 480 WHERE id = 1;",
+    )
+}
+
+/// What is done to a scanned barcode (migration 325; policy-choices.md, item 49), empty at
+/// first.
+const BARCODE_FILTER_COLUMNS: [(&str, &str); 1] = [(
+    "barcode_filter",
+    "ALTER TABLE circulation_settings ADD COLUMN barcode_filter TEXT
+         CHECK (barcode_filter IN ('OFF', 'whitespace', 'cuecat', 'T-prefix', 'EAN13'))",
+)];
+
+/// Migration 325: adds the column of the choice above.
+pub(crate) fn add_barcode_filter_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &BARCODE_FILTER_COLUMNS)
+}
+
+/// Migration 325: whether the periodic run leaves the overdue Items of a patron category
+/// alone (account.md, item 25a). No category starts so, as in Koha.
+pub(crate) fn add_long_overdue_column(connection: &Connection) -> rusqlite::Result<()> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('patron_categories')
+                         WHERE name = 'long_overdue_spared')",
+        [],
+        |row| row.get(0),
+    )?;
+    if present {
+        return Ok(());
+    }
+    connection.execute_batch(
+        "ALTER TABLE patron_categories ADD COLUMN long_overdue_spared INTEGER NOT NULL
+             DEFAULT 0 CHECK (long_overdue_spared IN (0, 1));",
+    )
+}
+
 /// Adds each of `columns` that `circulation_settings` lacks.
 fn add_missing(connection: &Connection, columns: &[(&str, &str)]) -> rusqlite::Result<()> {
     for (column, sql) in columns.iter().copied() {
@@ -996,6 +1102,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::ExpireHoldsOnClosedDays => "expire_holds_on_closed_days",
         ChoiceKey::DebtBlocksAutomaticRenewal => "debt_blocks_automatic_renewal",
         ChoiceKey::RenewWhenCopiesFillHolds => "renew_when_copies_fill_holds",
+        ChoiceKey::AllowHeldItemCheckout => "allow_held_item_checkout",
+        ChoiceKey::BarcodeFilter => "barcode_filter",
         ChoiceKey::BlockWithdrawingWhen => "block_withdrawing_when",
         ChoiceKey::OverdueRestrictionEnd => "overdue_restriction_end",
         ChoiceKey::PatronDetails => "patron_details",
@@ -1003,6 +1111,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PasswordChange => "password_change",
         ChoiceKey::ProtectSystemAccounts => "protect_system_accounts",
         ChoiceKey::RecordSignIns => "record_sign_ins",
+        ChoiceKey::WrongPasswordsBeforeWait => "wrong_passwords_before_wait",
+        ChoiceKey::SessionMinutes => "session_minutes",
         ChoiceKey::OverduesBlockCheckout => "overdues_block_checkout",
         ChoiceKey::RestrictionBlocksRenewing => "restriction_blocks_renewing",
         ChoiceKey::BlockWithdrawnReturns => "block_withdrawn_returns",
@@ -1058,6 +1168,10 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::ClaimReturnedTermDays => "claim_returned_term_days",
         ChoiceKey::ClaimReturnedWarningThreshold => "claim_returned_warning_threshold",
         ChoiceKey::CleanUpReturnClaimsDays => "clean_up_return_claims_days",
+        ChoiceKey::CanMarkHoldsToPullAsLost => "can_mark_holds_to_pull_as_lost",
+        ChoiceKey::UpdateItemWhenLostFromHoldList => "update_item_when_lost_from_hold_list",
+        ChoiceKey::UpdateItemLostStatusWhenPaid => "update_item_lost_status_when_paid",
+        ChoiceKey::UpdateItemLostStatusWhenWriteoff => "update_item_lost_status_when_writeoff",
         ChoiceKey::PolicyConsent => "policy_consent",
         ChoiceKey::UnsubscribeReflectionDays => "unsubscribe_reflection_days",
         ChoiceKey::ChangeStaffPassword => "change_staff_password",

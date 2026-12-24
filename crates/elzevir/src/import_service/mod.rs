@@ -30,6 +30,7 @@ use elzevir_app::import::edits::{Recipe, RenderReport};
 use elzevir_app::import::independent::Class;
 use elzevir_app::import::preview::PreviewError;
 use elzevir_app::import::recipe::Document;
+use elzevir_app::import::register::{ImportSource, ImportWay};
 use elzevir_app::import::sheet::{self, PreparedTable, SheetError, TableSettings};
 use elzevir_app::import::table::{Delimiter, TableReader};
 use elzevir_app::import::{
@@ -213,6 +214,10 @@ fn execute_batch(
             let batch = load_revision(&id, revision)?;
             rehearse_recipe(batches, batch, *recipe)
         }
+        BatchCommand::Propose(id, revision, request) => {
+            let batch = load_revision(&id, revision)?;
+            propose_recipe(batches, batch, &request)
+        }
         BatchCommand::RecipeWrite(id, revision, request) => {
             let batch = load_revision(&id, revision)?;
             recipe_write::run(data_dir, operator, live, batches, batch, &request)
@@ -305,6 +310,22 @@ fn rehearse_recipe(
     batches
         .rehearse_recipe(batch, recipe)
         .map(BatchReply::Recipe)
+        .map_err(BatchError::Invalid)
+}
+
+/// Proposes a catalog draft for a source set that is not captured for one
+/// class (spec `import-recipe.md`, "Choosing among alternatives").
+fn propose_recipe(
+    batches: Batches,
+    batch: Batch,
+    request: &elzevir_app::import::batches::ProposeRequest,
+) -> Result<BatchReply, BatchError> {
+    if batch.class.is_some() {
+        return Err(BatchError::Missing("inaccessible batch".into()));
+    }
+    batches
+        .propose_recipe(batch, request)
+        .map(BatchReply::Proposal)
         .map_err(BatchError::Invalid)
 }
 
@@ -958,13 +979,8 @@ fn require_catalog_writer(data_dir: &Path, operator: u64) -> Result<(), BatchErr
     Err(BatchRefusal::OperatorNotPermitted { operator, cause }.into())
 }
 
-fn confirm(
-    data_dir: &Path,
-    operator: u64,
-    live: LiveStore<'_>,
-    batches: &Batches,
-    mut batch: Batch,
-) -> Result<Completion, BatchError> {
+/// Refuses a batch that is not in a state to enter the catalog.
+fn require_confirmable(batch: &Batch) -> Result<(), BatchError> {
     if batch.is_source_set() {
         return Err(BatchError::Conflict(
             "source sets are inventory only".into(),
@@ -983,6 +999,17 @@ fn confirm(
             batch.state
         )));
     }
+    Ok(())
+}
+
+fn confirm(
+    data_dir: &Path,
+    operator: u64,
+    live: LiveStore<'_>,
+    batches: &Batches,
+    mut batch: Batch,
+) -> Result<Completion, BatchError> {
+    require_confirmable(&batch)?;
     if live.is_none() {
         require_catalog_writer(data_dir, operator)?;
     }
@@ -1001,8 +1028,8 @@ fn confirm(
             "catalog validation changed; review the batch again".into(),
         ));
     }
-    let report = if preview.report.read == 0 {
-        Ok(ImportReport::default())
+    let (report, import) = if preview.report.read == 0 {
+        (Ok(ImportReport::default()), Ok(None))
     } else {
         let local;
         // The CLI writes as its `--operator`, like CLI registrations, so the
@@ -1035,7 +1062,22 @@ fn confirm(
         batches
             .save_reserved(&batch, reserved)
             .map_err(BatchError::Unavailable)?;
-        input.submit(&store.import_as(actor), &options)
+        let source = ImportSource::new(ImportWay::Prepared, None, options.origin.as_deref());
+        let numbered = store
+            .open_import(Some(actor), source, jiff::Timestamp::now())
+            .map_err(BatchError::Unavailable)?;
+        let number = numbered.batch();
+        let report = input.submit(&numbered, &options);
+        // Ended also when it stopped midway: what entered is undone by the same number.
+        let import = numbered
+            .close(preview.report.read, jiff::Timestamp::now())
+            .map_err(|error| (number, error));
+        (report, import)
+    };
+    // The records are in even when their import could not be ended: the number still finds them.
+    let (import, unended) = match import {
+        Ok(import) => (import, None),
+        Err((number, error)) => (Some(number), Some(error)),
     };
     let report = match report {
         Ok(report) => report,
@@ -1046,10 +1088,13 @@ fn confirm(
                 error: Some(format!(
                     "confirmation interrupted: {error}. Check the catalog before cancelling the batch"
                 )),
+                import,
             });
         }
     };
     let mut completion = outcome(&preview, &report);
+    completion.import = import;
+    completion.error = unended;
     if report.failures.iter().any(|failure| {
         matches!(
             failure.failure,
@@ -1148,6 +1193,7 @@ fn outcome(preview: &BatchPreview, report: &ImportReport) -> Completion {
         receipt: Some(receipt),
         refusals,
         error: None,
+        import: None,
     }
 }
 

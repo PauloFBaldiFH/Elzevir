@@ -210,6 +210,7 @@ mod loan_notes;
 mod loans;
 mod local_subjects;
 mod long_overdue;
+mod loss_settled;
 mod lost_credits;
 mod lost_found;
 mod manual_restrictions;
@@ -218,6 +219,7 @@ mod movement_import;
 mod native_items;
 mod notice_center;
 mod notice_destinations;
+mod notice_languages;
 mod notices;
 mod oai;
 mod on_the_way;
@@ -265,6 +267,8 @@ mod patron_privacy;
 mod patron_reading_history;
 pub use patron_import::review_patrons;
 mod call_batches;
+mod call_batches_read;
+mod import_register;
 mod patron_list_privacy;
 mod patron_lists;
 mod patron_loan_log;
@@ -305,12 +309,14 @@ mod serial_alert_queue;
 mod serial_alerts;
 mod shelf;
 mod situation;
+mod spine_labels;
 mod staff_accounts;
 mod staff_navigation;
 mod staff_profiles;
 mod staff_set_passwords;
 mod starting_rules;
 mod statements;
+mod subscription_batches;
 mod subscription_history;
 mod subscription_reads;
 mod subscription_renewal;
@@ -330,6 +336,7 @@ mod vendors;
 mod versioned;
 mod waiting_holds;
 mod worklist;
+mod write_refusals;
 mod writer;
 
 pub use backup::{
@@ -339,7 +346,7 @@ pub use backup::{
 pub use config::StoreConfig;
 pub use elzevir::{ElzevirHandler, ElzevirStore, inspect_offline_administrator};
 pub use error::{CommandFailed, StoreError, SubmitError};
-pub use import::PendingAdd;
+pub use import::{NumberedImport, PendingAdd};
 pub use preview::{preview_import, preview_sheet, preview_table_source};
 pub use readers::ReadPool;
 pub use writer::{CommandHandler, Pending, WriteTx};
@@ -463,6 +470,11 @@ impl<H: CommandHandler> Store<H> {
     /// Fails if a read fails.
     pub fn digest(&self) -> Result<String, StoreError> {
         self.readers.read(digest::database)
+    }
+
+    /// How the write queue has been since the store opened.
+    pub(crate) fn queue(&self) -> &writer::QueueWatch {
+        self.writer.watch()
     }
 
     /// The read-only connection pool.

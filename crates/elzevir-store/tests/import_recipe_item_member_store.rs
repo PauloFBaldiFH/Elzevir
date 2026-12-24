@@ -123,6 +123,7 @@ fn recipe() -> Recipe {
         member: 1,
         key: vec![1],
         orphans: None,
+        chosen: None,
     }]);
     Recipe {
         recipe: Format::ElzevirImport,

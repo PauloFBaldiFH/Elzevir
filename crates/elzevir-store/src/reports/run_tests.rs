@@ -66,15 +66,16 @@ fn hubs() -> Checked {
     open(&body.to_string()).unwrap()
 }
 
-const fn filled(report: &Checked) -> Filled<'_> {
+fn filled(report: &Checked) -> Filled<'_> {
     Filled {
         report,
         answers: &[],
         today: jiff::civil::date(2026, 3, 15),
+        funds: elzevir_domain::acquisitions::totals::FundValues::default(),
     }
 }
 
-const fn asked(report: &Checked, skip: u64, most: u64) -> Asked<'_> {
+fn asked(report: &Checked, skip: u64, most: u64) -> Asked<'_> {
     Asked {
         filled: filled(report),
         skip,

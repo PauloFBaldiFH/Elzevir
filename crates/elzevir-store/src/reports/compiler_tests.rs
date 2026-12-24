@@ -81,19 +81,14 @@ fn catalog() -> (tempfile::TempDir, Connection) {
 fn compile(report: &Checked, answers: &[Vec<Given>]) -> Result<Query, CompileError> {
     let access = Access {
         branches: &[BranchId(1)],
-        permissions: &BTreeSet::from([
-            Permission::Cataloguing,
-            Permission::OperateDesk,
-            Permission::SeePatrons,
-            Permission::Holds,
-            Permission::CirculationBackOffice,
-            Permission::ReceiveIssues,
-        ]),
+        permissions: &BTreeSet::from(Permission::ALL),
+        funds: &[],
     };
     let filled = Filled {
         report,
         answers,
         today: jiff::civil::date(2026, 3, 15),
+        funds: elzevir_domain::acquisitions::totals::FundValues::default(),
     };
     reports::compiler::compile(filled, access)
 }
@@ -1184,11 +1179,13 @@ fn wide_with(report: &Checked, answers: &[Vec<Given>], heads: &[Option<Bound>]) 
     let access = Access {
         branches: &[BranchId(1)],
         permissions: &BTreeSet::from(Permission::ALL),
+        funds: &[],
     };
     let filled = Filled {
         report,
         answers,
         today: jiff::civil::date(2026, 3, 15),
+        funds: elzevir_domain::acquisitions::totals::FundValues::default(),
     };
     reports::compiler::compile_across(filled, access, heads).unwrap()
 }
@@ -1369,10 +1366,12 @@ fn a_day_is_counted_from_the_day_of_the_run() {
             report: &report,
             answers: &[],
             today: jiff::civil::date(2024, 2, 29),
+            funds: elzevir_domain::acquisitions::totals::FundValues::default(),
         };
         let access = Access {
             branches: &[],
             permissions: &BTreeSet::new(),
+            funds: &[],
         };
         let lines = reports::compiler::compile(filled, access)
             .unwrap()
