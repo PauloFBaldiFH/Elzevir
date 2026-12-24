@@ -1,24 +1,46 @@
--- Undo migration 333 (the reports on a schedule).
+-- Undo migration 342 (the reports on a schedule).
 DROP TABLE report_scheduled_results;
 DROP TABLE report_schedules;
--- Undo migration 332 (the reports that answer by address).
+-- Undo migration 341 (the reports that answer by address).
 DROP TABLE report_answers;
 DROP TABLE report_keys;
 DROP TABLE report_addresses;
--- Undo migration 331 (the results of reports that are kept).
+-- Undo migration 340 (the results of reports that are kept).
 DROP TABLE report_result_patrons;
 DROP TABLE report_result_lines;
 DROP TABLE report_results;
 ALTER TABLE circulation_settings DROP COLUMN kept_patron_reports;
 ALTER TABLE circulation_settings DROP COLUMN kept_reports;
--- Undo migration 330 (the groups of the reports of the institution; its columns go with
+-- Undo migration 339 (the groups of the reports of the institution; its columns go with
 -- the reports below).
 DROP TABLE report_groups;
--- Undo migration 329 (the desk exceptions and the sign-ins to the OPAC).
+-- Undo migration 338 (the desk exceptions and the sign-ins to the OPAC).
 DROP TABLE opac_sign_ins;
 DROP TABLE desk_exceptions;
--- Undo migration 328 (each renewal of a loan).
+-- Undo migration 337 (each renewal of a loan).
 DROP TABLE loan_renewals;
+-- Undo migration 336 (the interface preferences of the staff accounts).
+DROP TABLE staff_preferences;
+-- Undo migration 335 (how dates, times and amounts are written, whose columns go with
+-- `appearance` below).
+-- Undo migration 334 (the pickup branch a hold starts with).
+ALTER TABLE circulation_settings DROP COLUMN default_pickup;
+-- Undo migration 333 (the status an Item gets at the desk).
+DROP TABLE desk_status_rules;
+-- Undo migration 332 (what a circulation policy says of its lost Items).
+DROP TABLE policy_loss_charges;
+-- Undo migration 331 (the spine labels to replace).
+DROP TABLE spine_labels;
+-- Undo migration 330 (which servers records are copied from may be on the library's own network).
+DROP TABLE source_server_own_network;
+-- Undo migration 329 (its columns go with `circulation_settings` below).
+-- Undo migration 328 (the numbers of the imports).
+DROP TABLE import_batch_made;
+DROP TABLE import_batch_rows;
+DROP TABLE import_batches;
+DROP INDEX statements_of_named;
+DROP INDEX import_identities_by_instance;
+DROP INDEX item_origins_by_item;
 -- Undo migration 327 (the language of the notices).
 DROP TABLE notice_short_text_translations;
 DROP TABLE notice_text_translations;

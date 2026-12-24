@@ -231,6 +231,9 @@ pub struct CheckedIn {
     pub note: Option<crate::loan_notes::LoanNote>,
     /// When the Item had come back, when this reading only repeats that check-in.
     pub repeats: Option<DateTime>,
+    /// What the check-in did to the "not for loan" status
+    /// (docs/specs/circulation/lost-items.md, item 2a).
+    pub status: Option<crate::desk_statuses::StatusMove>,
 }
 
 /// Why a checkin did not happen.
@@ -806,6 +809,13 @@ pub trait LoanDesk: Send + Sync {
         order: crate::holds_to_pull::PullOrder,
         part: crate::holds_to_pull::PullPart,
     ) -> Result<crate::holds_to_pull::PullPage, CirculationDeskError>;
+
+    /// Whether that list marks an Item as lost, by the library's choice (item 10).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn pull_loss(&self) -> Result<crate::holds_to_pull::PullLoss, CirculationDeskError>;
 
     /// The holds set aside and waiting for pickup, at `branch` or at every branch
     /// (docs/specs/circulation/holds.md, items 26 to 30), in no particular order.

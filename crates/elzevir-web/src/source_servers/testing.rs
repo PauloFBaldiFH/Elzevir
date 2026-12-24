@@ -165,6 +165,7 @@ fn reason(t: &I18n, entry: &ServerEntry, step: TestStep, why: &TestFailure) -> S
             "address",
             &list::address(&entry.access),
         ),
+        TestFailure::NotPublic => t.get_with("sources-test-not-public", "address", &address),
         TestFailure::Broken => t.get("sources-test-broken"),
         TestFailure::Insecure => t.get_with("sources-test-insecure", "address", &address),
         TestFailure::Refused(said) => t.get_with("sources-test-refused", "said", said),

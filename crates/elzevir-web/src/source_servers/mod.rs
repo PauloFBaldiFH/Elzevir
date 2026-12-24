@@ -154,11 +154,7 @@ async fn last_change(state: &AppState, id: ServerId) -> String {
     };
     let who = entry.actor.unwrap_or_else(|| t.get("trail-no-account"));
     let at = entry.at.unwrap_or_default();
-    let when = format!(
-        "{} {} UTC",
-        at.get(..10).unwrap_or_default(),
-        at.get(11..16).unwrap_or_default()
-    );
+    let when = crate::patrons::logged_text(t, &at);
     t.get_texts("sources-changed-by", &[("who", &who), ("when", &when)])
 }
 
@@ -582,6 +578,10 @@ pub(crate) fn part_value(
         ServerPart::Format if matches!(value, "usmarc" | "unimarc") => {
             Some(form::syntax_label(value).to_owned())
         }
+        ServerPart::OwnNetwork => Some(t.get(match value {
+            "true" => "trail-yes",
+            _ => "trail-no",
+        })),
         ServerPart::TimeLimit => {
             let seconds = value.parse().unwrap_or_default();
             Some(t.get_numbers("sources-seconds", &[("count", seconds)]))

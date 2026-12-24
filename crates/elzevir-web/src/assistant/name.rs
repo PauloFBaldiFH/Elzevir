@@ -48,7 +48,7 @@ pub(super) fn draw(t: &I18n, shown: &NameShown, made: &Zoned) -> AssistantNameCa
         works: shown.impact.works,
         instances: shown.impact.instances,
         impact: note(t, shown.authority, &shown.before, &shown.impact),
-        until: until(made),
+        until: until(t, made),
     }
 }
 

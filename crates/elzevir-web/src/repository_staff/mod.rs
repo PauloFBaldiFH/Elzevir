@@ -334,11 +334,7 @@ fn uploaded(t: &elzevir_web_templates::I18n, zone: &jiff::tz::TimeZone, at: i64)
         |_| String::new(),
         |moment| {
             let moment = moment.to_zoned(zone.clone());
-            format!(
-                "{} {}",
-                crate::patrons::shown(t, moment.date()),
-                moment.strftime("%H:%M")
-            )
+            crate::patrons::moment_text(t, moment.datetime())
         },
     )
 }

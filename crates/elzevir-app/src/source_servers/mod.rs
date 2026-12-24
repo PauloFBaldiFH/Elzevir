@@ -16,6 +16,7 @@ use crate::staff::StaffId;
 mod list_file;
 mod login;
 mod query;
+mod reach;
 
 pub use list_file::{
     Cells, LineProblem, ListFormat, ListLine, ListRead, ListUnreadable, MAX_LIST_BYTES,
@@ -23,6 +24,7 @@ pub use list_file::{
 };
 pub use login::{MAX_LOGIN_CHARS, PasswordState, ServerLogin, ServerPassword};
 pub use query::{MAX_ATTRIBUTES, QueryAttributes, QuerySettings, usual_attributes};
+pub use reach::is_public;
 
 /// Most characters of a server's name.
 pub const MAX_NAME_CHARS: usize = 80;
@@ -216,6 +218,10 @@ pub struct ServerEntry {
     /// How it knows who asks. Absent in a History written before it existed.
     #[serde(default)]
     pub login: ServerLogin,
+    /// Whether it may be on the library's own network (item 22). Without this exception it
+    /// is asked only at public addresses. Absent in a History written before it existed.
+    #[serde(default)]
+    pub own_network: bool,
 }
 
 /// Why a server cannot be written as it is.
@@ -776,6 +782,7 @@ mod tests {
             country: Some("br".to_owned()),
             state: ServerState::InUse,
             login: ServerLogin::default(),
+            own_network: false,
         }
     }
 

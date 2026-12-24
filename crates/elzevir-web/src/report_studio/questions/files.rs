@@ -45,7 +45,7 @@ pub(in crate::report_studio) fn csv_options(t: &I18n, typed: &Typed) -> CsvOptio
 pub(in crate::report_studio) fn first_csv(t: &I18n) -> CsvOptions {
     CsvOptions {
         // Where the comma is the decimal mark, Excel takes the semicolon between cells.
-        semicolon: t.get("money-decimal-separator") == ",",
+        semicolon: t.decimal_separator() == ',',
         bom: true,
     }
 }

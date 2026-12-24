@@ -307,6 +307,9 @@ pub enum StaffCommand {
     ActiveBranch(crate::staff::ActiveBranchChanged),
     /// An account saved its own navigation (docs/specs/interface/personal-navigation.md).
     Navigation(crate::staff_navigation::NavigationSaved),
+    /// An account saved its interface preferences
+    /// (docs/specs/interface/account-preferences.md).
+    Preferences(crate::staff_preferences::PreferencesSaved),
 }
 
 #[derive(Serialize)]
@@ -548,6 +551,8 @@ pub enum WriteOutput {
     ActiveBranchRecorded,
     /// An account's own navigation was stored.
     NavigationSaved,
+    /// An account's interface preferences were stored.
+    PreferencesSaved,
     /// The switch report is in the audit log.
     KohaSwitchReportRecorded,
     /// The report before the switch is in the audit log.
@@ -691,6 +696,9 @@ pub enum WriteRefusal {
     /// The account saved its navigation elsewhere after this form was drawn.
     #[error("the navigation was saved elsewhere meanwhile")]
     NavigationChanged,
+    /// The account saved its preferences elsewhere after this form was drawn.
+    #[error("the preferences were saved elsewhere meanwhile")]
+    PreferencesChanged,
     /// The staff account that sent the command lacks the permission it needs
     /// (docs/specs/operations/staff-profiles.md, item 11).
     #[error("this staff account lacks the `{}` permission", .0.as_str())]
@@ -938,6 +946,8 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::Batch(command) => command.kind(),
         CatalogCommand::CallNumbers(command) => command.kind(),
         CatalogCommand::KeepNumbers(_) => "catalog.keep_call_numbers",
+        CatalogCommand::TellLabels(command) => command.news.kind(),
+        CatalogCommand::Import(command) => command.kind(),
         CatalogCommand::TellApart(_) => "catalog.tell_records_apart",
         CatalogCommand::ChangeSavedList(_) => "catalog.change_saved_list",
         CatalogCommand::ChangeTemplate(_) => "catalog.change_template",
@@ -973,6 +983,7 @@ const fn staff_kind(command: &StaffCommand) -> &'static str {
         StaffCommand::SignedIn(_) => "staff.signed_in",
         StaffCommand::ActiveBranch(_) => "staff.active_branch",
         StaffCommand::Navigation(_) => "staff.navigation",
+        StaffCommand::Preferences(_) => "staff.preferences",
         StaffCommand::Profile(command) => command.kind(),
     }
 }
@@ -1414,11 +1425,13 @@ impl WriteCommand {
             Self::PurchaseSuggestions(_) => Permission::PurchaseSuggestions,
             // Koha: any staff member changes the library of their own session
             // (`changelibrary`); the account sends it for itself.
-            // An account's own navigation is its own too (personal-navigation.md, item 1).
+            // An account's own navigation is its own too (personal-navigation.md, item 1),
+            // and so are its preferences (account-preferences.md, item 1).
             Self::Staff(
                 StaffCommand::ActiveBranch(_)
                 | StaffCommand::SignedIn(_)
-                | StaffCommand::Navigation(_),
+                | StaffCommand::Navigation(_)
+                | StaffCommand::Preferences(_),
             ) => Permission::StaffInterface,
             // Koha: `permissions` and `staffaccess`.
             Self::Staff(_) => Permission::StaffAccounts,
@@ -1775,6 +1788,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         CirculationCommand::SetHoldAside(_)
         | CirculationCommand::LoanNote(_)
         | CirculationCommand::SetItemStatus(_)
+        | CirculationCommand::NotOnShelf(_)
         | CirculationCommand::ChangeStatusName(_)
         | CirculationCommand::Transfer(_)
         | CirculationCommand::CancelTransfer(_)
@@ -1825,14 +1839,18 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         CirculationCommand::ChangeCalendar(_)
         | CirculationCommand::SetStartingRules { .. }
         | CirculationCommand::SetTransferLimits(_)
+        | CirculationCommand::ChangeDeskStatus(_)
         | CirculationCommand::ResumeSuspendedHolds { .. }
         | CirculationCommand::ChargeOverdues { .. }
         | CirculationCommand::MarkLongOverdue { .. }
         | CirculationCommand::ExpireHolds { .. }
         | CirculationCommand::ForgetReturnClaims { .. }
         | CirculationCommand::AutoRenew { .. } => Permission::CirculationPolicy,
-        // Koha: `parameters.manage_auth_values`, where `PAYMENT_TYPE` is.
-        CirculationCommand::ChangePaymentMethod(_) => Permission::MoneyPolicy,
+        // Koha: `parameters.manage_auth_values`, where `PAYMENT_TYPE` is, and
+        // `parameters.manage_itemtypes`, where the default replacement cost is.
+        CirculationCommand::ChangePaymentMethod(_) | CirculationCommand::SetLossCharge(_) => {
+            Permission::MoneyPolicy
+        }
         // Koha: `tools.edit_notices` and `edit_notice_status_triggers`.
         CirculationCommand::SetOverdueNoticeRule(_)
         | CirculationCommand::SetNoticeText { .. }
