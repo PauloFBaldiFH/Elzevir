@@ -381,6 +381,9 @@ impl TantivyIndex {
         for status in &source.item_statuses {
             document.add_text(f.item_status, status);
         }
+        for source in &source.item_sources {
+            document.add_text(f.item_source, source);
+        }
         for day in &source.acquired {
             document.add_u64(f.acquired, u64::from(*day));
         }
@@ -597,6 +600,7 @@ impl TantivyIndex {
             Facet::DigitalCollection => f.digital_collection_id,
             Facet::FileFormat => f.file_format,
             Facet::ItemStatus => f.item_status,
+            Facet::ItemSource => f.item_source,
         }
     }
 
@@ -1030,6 +1034,8 @@ mod tests {
 
     use super::*;
 
+    mod staff_fields;
+
     #[test]
     fn classification_prefixes_are_digits_and_dots() {
         assert_eq!(classification_prefix("82*").as_deref(), Some("82"));
@@ -1093,6 +1099,7 @@ mod tests {
             year: Some("1998".to_owned()),
             finders: Finders::Everyone,
             item_statuses: Vec::new(),
+            item_sources: Vec::new(),
             acquired: Vec::new(),
             shelf_key: None,
             cover: None,
@@ -2164,74 +2171,6 @@ mod tests {
                 .map(|hit| hit.instance.0)
                 .collect::<Vec<_>>(),
             [1]
-        );
-    }
-
-    #[test]
-    fn item_statuses_and_acquisition_days_are_the_staffs_alone() {
-        // docs/specs/catalog/advanced-search.md, items 45 to 48.
-        let index = indexed(vec![
-            SearchDocument {
-                item_statuses: vec!["on_loan", "damaged"],
-                acquired: vec![20_250_324],
-                ..document(1, 1, None, &["por"], &["1"])
-            },
-            SearchDocument {
-                item_statuses: vec!["damaged"],
-                acquired: vec![20_190_101, 20_260_115],
-                ..document(2, 2, None, &["por"], &["1"])
-            },
-            document(3, 3, None, &["por"], &["1"]),
-        ]);
-        let all = SearchQuery::words("");
-        let counts = index.facets(&all, SearchScope::Staff).unwrap();
-        assert_eq!(
-            values(&counts, Facet::ItemStatus),
-            [("damaged".to_owned(), 2), ("on_loan".to_owned(), 1)]
-        );
-        let public = index.facets(&all, SearchScope::Public).unwrap();
-        assert!(
-            public
-                .facets
-                .iter()
-                .all(|(facet, _)| *facet != Facet::ItemStatus)
-        );
-        let found = |asked: &SearchQuery<'_>, scope| -> Vec<i64> {
-            let mut found: Vec<i64> = index
-                .search(asked, scope, 0, 10)
-                .unwrap()
-                .hits
-                .iter()
-                .map(|hit| hit.instance.0)
-                .collect();
-            found.sort_unstable();
-            found
-        };
-        let damaged = Filter::parse([("item_status", "damaged"), ("item_status", "lost")]);
-        let filtered = SearchQuery {
-            filters: &damaged,
-            ..all
-        };
-        assert_eq!(found(&filtered, SearchScope::Staff), [1, 2]);
-        // The OPAC ignores the filter: every Instance.
-        assert_eq!(found(&filtered, SearchScope::Public), [1, 2, 3]);
-        let range = |from: Option<&str>, to: Option<&str>| SearchQuery {
-            acquired: DayRange::parse(from, to),
-            ..all
-        };
-        let staff = |asked: &SearchQuery<'_>| found(asked, SearchScope::Staff);
-        assert_eq!(staff(&range(Some("2025-03-24"), Some("2025-03-24"))), [1]);
-        // Ends swapped, either end alone, and a day between two of one Instance's Items.
-        assert_eq!(
-            staff(&range(Some("2026-12-31"), Some("2025-01-01"))),
-            [1, 2]
-        );
-        assert_eq!(staff(&range(Some("2025-04-01"), None)), [2]);
-        assert_eq!(staff(&range(None, Some("2019-01-01"))), [2]);
-        assert!(staff(&range(Some("2020-01-01"), Some("2025-01-01"))).is_empty());
-        assert_eq!(
-            found(&range(Some("2025-03-24"), None), SearchScope::Public),
-            [1, 2, 3]
         );
     }
 
