@@ -44,6 +44,18 @@ impl LineStatus {
         Self::Cancelled,
     ];
 
+    /// The number that stands for it in a report. It never changes.
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::New => 1,
+            Self::Ordered => 2,
+            Self::PartlyReceived => 3,
+            Self::Complete => 4,
+            Self::Cancelled => 5,
+        }
+    }
+
     /// The name stored in the database, which is also Koha's.
     #[must_use]
     pub const fn as_str(self) -> &'static str {

@@ -35,6 +35,19 @@ impl SuggestionStatus {
         Self::Available,
     ];
 
+    /// The number that stands for it in a report. It never changes.
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::Pending => 1,
+            Self::Checked => 2,
+            Self::Accepted => 3,
+            Self::Rejected => 4,
+            Self::Ordered => 5,
+            Self::Available => 6,
+        }
+    }
+
     /// The name stored in the database and used in forms.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
