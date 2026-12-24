@@ -1,11 +1,36 @@
--- Undo migration 318 (what each account saw of what changed).
+-- Undo migration 327 (what each account saw of what changed).
 DROP TRIGGER staff_account_starts_at_version;
 DROP TABLE staff_changes_seen;
--- Undo migration 317 (what each version of the installation had).
+-- Undo migration 326 (what each version of the installation had).
 DROP TABLE release_entries;
 DROP TABLE release_photographs;
--- Undo migration 316 (the changes refused by a full write queue).
+-- Undo migration 325 (the changes refused by a full write queue).
 DROP TABLE write_refusals;
+-- Undo migration 324 (`subscription_batch_rows`; the domain goes with `operation_batches`).
+DROP TABLE subscription_batch_rows;
+-- Undo migration 323 (its columns go with `circulation_settings` below).
+-- Undo migration 322 (the enrolment fee; its choice goes with `circulation_settings` below).
+ALTER TABLE patron_batch_rows DROP COLUMN fee_id;
+-- Undo migration 321 (the call numbers the library keeps).
+DROP TABLE kept_call_numbers;
+-- Undo migration 320 (the templates of changes). The rows of the batches stay as they are:
+-- the next statements drop them.
+DROP TABLE change_templates;
+-- Undo migration 319 (the texts of the contents in other languages).
+DROP TABLE content_translations;
+-- Undo migration 318 (how the servers records are copied from have been answering).
+DROP TABLE source_server_days;
+DROP TABLE source_server_health;
+-- Undo migration 317 (the choices about closed days, overdue restrictions, renewals and withdrawing).
+ALTER TABLE circulation_settings DROP COLUMN block_withdrawing_when;
+ALTER TABLE circulation_settings DROP COLUMN renew_when_copies_fill_holds;
+ALTER TABLE circulation_settings DROP COLUMN overdue_restriction_end;
+ALTER TABLE circulation_settings DROP COLUMN debt_blocks_automatic_renewal;
+ALTER TABLE circulation_settings DROP COLUMN expire_holds_on_closed_days;
+ALTER TABLE circulation_settings DROP COLUMN pickup_skips_closed_days;
+-- Undo migration 316 (the batches of call numbers).
+DROP TABLE call_batch_rows;
+DROP TABLE call_batches;
 -- Undo migration 315 (its columns go with `circulation_settings` below).
 -- Undo migration 314 (the permission of the tasks).
 DELETE FROM staff_permissions WHERE permission = 'tasks';
@@ -350,7 +375,6 @@ DELETE FROM staff_permissions WHERE permission IN
 DELETE FROM staff_profile_permissions WHERE permission IN
     ('operate_desk', 'manage_restrictions', 'circulation_back_office', 'receive_payments', 'write_off');
 -- Undo migration 231 (its columns go with `circulation_settings` below).
--- Undo migration 230 (its columns go with `circulation_settings` below).
 -- Undo migration 229 (its column goes with `circulation_settings` below).
 -- Undo migration 228 (Studio runs index).
 DROP INDEX audit_report_runs;

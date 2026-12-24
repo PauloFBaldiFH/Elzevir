@@ -13,9 +13,9 @@ use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::item_status::{ItemStatusRefusal, LostFound, MAX_STATUS_NUMBER};
 use elzevir_app::loans::LoanId;
 use elzevir_app::return_claims::{
-    ClaimChoices, ClaimDone, ClaimSettlement, ClaimableLoan, ClaimedBook, ClaimsDue, MakeClaim,
-    ReturnClaim, ReturnClaimCommand, ReturnClaimId, ReturnClaimReader, ReturnClaimRefusal,
-    SettleClaim, TERM_LOST_STATUS,
+    ClaimChoices, ClaimDone, ClaimSettlement, ClaimableLoan, ClaimedBook, ClaimsDue,
+    LOOKED_FOR_PER_PAGE, LookedFor, LookedForPage, MakeClaim, ReturnClaim, ReturnClaimCommand,
+    ReturnClaimId, ReturnClaimReader, ReturnClaimRefusal, SettleClaim, TERM_LOST_STATUS,
 };
 use elzevir_domain::account::OverdueStatus;
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
@@ -24,6 +24,7 @@ use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::return_claim::{
     ClaimOutcome, ClaimRefusal, ClaimedLoan, claim, past_keeping, term_over,
 };
+use elzevir_domain::shelf_order::{ShelfMark, ShelfScheme};
 use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::types::Type;
@@ -34,7 +35,7 @@ use crate::circulation_rules::read_rules;
 use crate::long_overdue::{charged_for_loss, post_charges, processing_fee};
 use crate::lost_credits::{forgive_growing_fine, take_back_forgiven};
 use crate::lost_found::{FoundAt, give_back, lost_on, undo_charges};
-use crate::returns::close_loan;
+use crate::returns::{LoanEnd, close_loan};
 use crate::writer::WriteTx;
 use crate::{CommandFailed, ElzevirStore, StoreError};
 
@@ -232,7 +233,12 @@ pub(crate) fn claim_of_loan(
 }
 
 /// Gives the Item the lost status `to`, keeping the moment it was first lost.
-fn set_lost(connection: &Connection, item: ItemId, to: i64, at: &str) -> rusqlite::Result<()> {
+pub(crate) fn set_lost(
+    connection: &Connection,
+    item: ItemId,
+    to: i64,
+    at: &str,
+) -> rusqlite::Result<()> {
     connection.execute(
         "UPDATE items SET lost = ?2,
                 lost_on = CASE WHEN ?2 = 0 THEN NULL ELSE coalesce(lost_on, ?3) END,
@@ -289,7 +295,7 @@ fn open_claim(connection: &Connection, item: i64) -> rusqlite::Result<Option<Cla
 }
 
 /// Where the Item is, while the loan is open.
-fn still_out(connection: &Connection, loan: i64) -> rusqlite::Result<Option<BranchId>> {
+pub(crate) fn still_out(connection: &Connection, loan: i64) -> rusqlite::Result<Option<BranchId>> {
     connection
         .query_row(
             "SELECT i.holding_branch FROM loans l JOIN items i ON i.id = l.item_id
@@ -449,8 +455,9 @@ pub(crate) fn item_found(
     connection: &Connection,
     item: i64,
     place: FoundAt,
-    at: &str,
+    (now, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<Option<ReturnClaimId>> {
+    let at = now.to_string();
     let Some(claim) = open_claim(connection, item)? else {
         connection.execute(
             "UPDATE return_claims SET found_at = ?2
@@ -461,10 +468,16 @@ pub(crate) fn item_found(
         )?;
         return Ok(None);
     };
-    close(connection, claim.id, ClaimOutcome::FoundHere, at)?;
+    close(connection, claim.id, ClaimOutcome::FoundHere, &at)?;
     if let Some(holding) = still_out(connection, claim.loan)? {
-        close_overdue(connection, claim.patron, item, OverdueStatus::Returned, at)?;
-        close_loan(connection, claim.loan, at, place.desk.unwrap_or(holding))?;
+        close_overdue(connection, claim.patron, item, OverdueStatus::Returned, &at)?;
+        let end = LoanEnd {
+            returned: now,
+            now,
+            branch: place.desk.unwrap_or(holding),
+            policy,
+        };
+        close_loan(connection, claim.loan, &end)?;
     }
     Ok(Some(claim.id))
 }
@@ -477,28 +490,6 @@ pub(crate) fn item_given_up(
 ) -> rusqlite::Result<()> {
     if let Some(claim) = open_claim(connection, item.0)? {
         close(connection, claim.id, ClaimOutcome::Lost, at)?;
-    }
-    Ok(())
-}
-
-/// Ends the loan whose charge for the loss was paid or written off to the last cent (item 6).
-/// Only a claim, or Koha before the switch, leaves such a loan open.
-///
-/// Koha: `Koha::Account::Line::apply`, with `onpayment` in `MarkLostItemsAsReturned`.
-pub(crate) fn loss_settled(connection: &Connection, debit: i64, at: &str) -> rusqlite::Result<()> {
-    let loan: Option<i64> = connection
-        .query_row(
-            "SELECT l.id FROM account_lines a
-             JOIN loans l ON l.id = a.loan_id AND l.item_id = a.item_id
-             WHERE a.id = ?1 AND a.debit_type = 'LOST' AND a.outstanding = 0",
-            [debit],
-            |row| row.get(0),
-        )
-        .optional()?;
-    if let Some(loan) = loan
-        && let Some(holding) = still_out(connection, loan)?
-    {
-        close_loan(connection, loan, at, holding)?;
     }
     Ok(())
 }
@@ -653,6 +644,71 @@ fn book(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<ClaimedBook>
     })
 }
 
+/// The open claims whose Item should be at branch `?1`, or at any.
+const LOOKED_FOR: &str = "FROM return_claims r JOIN items i ON i.id = r.item_id
+     WHERE r.outcome IS NULL AND (?1 IS NULL OR i.holding_branch = ?1)";
+
+/// How many Items are looked for at `branch` or anywhere (item 27).
+pub(crate) fn looked_for_count(
+    connection: &Connection,
+    branch: Option<BranchId>,
+) -> rusqlite::Result<u64> {
+    let found: i64 = connection
+        .prepare_cached(&format!("SELECT count(*) {LOOKED_FOR}"))?
+        .query_row([branch.map(|branch| branch.0)], |row| row.get(0))?;
+    Ok(u64::try_from(found).unwrap_or(0))
+}
+
+/// A page of the Items looked for. The order is of call numbers, which only the domain
+/// knows, so every open claim is read, and each has few fields; they are as many as the
+/// books being looked for by hand.
+fn looked_for_page(
+    connection: &Connection,
+    branch: Option<BranchId>,
+    page: usize,
+) -> rusqlite::Result<LookedForPage> {
+    let mut rows = connection
+        .prepare_cached(&format!(
+            "SELECT r.id, r.made_at, n.title, i.barcode, i.call_number, s.name
+             FROM (SELECT r.id, r.made_at, r.item_id {LOOKED_FOR}) r
+             JOIN items i ON i.id = r.item_id
+             JOIN instances n ON n.id = i.instance_id
+             LEFT JOIN sublocations s ON s.id = i.sublocation_id"
+        ))?
+        .query_map([branch.map(|branch| branch.0)], |row| {
+            let looked = LookedFor {
+                claim: ReturnClaimId(row.get(0)?),
+                made: crate::returns::moment(row, 1)?,
+                book: book(row, 2)?,
+                location: row.get(5)?,
+            };
+            let mark = looked
+                .book
+                .call_number
+                .as_deref()
+                .and_then(|text| ShelfMark::read(text, ShelfScheme::Dewey));
+            Ok((mark, looked))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    // An Item with no location goes last, as one with no call number does.
+    rows.sort_by(|(a, first), (b, second)| {
+        let place = |looked: &LookedFor| (looked.location.is_none(), looked.location.clone());
+        place(first)
+            .cmp(&place(second))
+            .then_with(|| ShelfMark::walk(a.as_ref(), b.as_ref()))
+            .then_with(|| first.claim.cmp(&second.claim))
+    });
+    Ok(LookedForPage {
+        total: number(rows.len()),
+        rows: rows
+            .into_iter()
+            .skip(page.saturating_sub(1).saturating_mul(LOOKED_FOR_PER_PAGE))
+            .take(LOOKED_FOR_PER_PAGE)
+            .map(|(_, looked)| looked)
+            .collect(),
+    })
+}
+
 impl ReturnClaimReader for ElzevirStore {
     fn return_claims(&self, patron: PatronId) -> Result<Vec<ReturnClaim>, CirculationDeskError> {
         self.readers()
@@ -724,6 +780,16 @@ impl ReturnClaimReader for ElzevirStore {
                     })?
                     .collect::<rusqlite::Result<Vec<_>>>()
             })
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn looked_for(
+        &self,
+        branch: Option<BranchId>,
+        page: usize,
+    ) -> Result<LookedForPage, CirculationDeskError> {
+        self.readers()
+            .read(|c| looked_for_page(c, branch, page))
             .map_err(|error| unavailable(&error))
     }
 

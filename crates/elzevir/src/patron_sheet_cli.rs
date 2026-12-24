@@ -16,7 +16,7 @@ use elzevir_app::patron_sheet::{
 use elzevir_app::patrons::{PatronCommand, PatronOutput};
 use elzevir_app::staff::hash_password;
 
-use crate::open_store;
+use crate::open_store_with;
 
 /// `elzevir import-patron-sheet`.
 #[derive(Args)]
@@ -72,8 +72,8 @@ fn column_value(text: &str) -> Result<(String, String), String> {
 
 /// Reads, checks, writes (or previews) and prints the report.
 pub(crate) fn run(args: &PatronSheetArgs) -> Result<(), String> {
-    let data = open_store(&args.data_dir)?;
     let loaded = crate::config::load(&args.data_dir)?;
+    let data = open_store_with(&args.data_dir, loaded.choices())?;
     let at = jiff::Timestamp::now().to_zoned(loaded.time_zone.clone());
     let defaults: BTreeMap<String, String> = args.defaults.iter().cloned().collect();
     let file = File::open(&args.file).map_err(|e| format!("{}: {e}", args.file.display()))?;

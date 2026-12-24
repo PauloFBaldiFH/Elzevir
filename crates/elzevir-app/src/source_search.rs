@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use crate::drafts::{Draft, SourceOutcome, SourceResult};
 use crate::server_test::TestStep;
+use crate::source_health::{Misconfigured, PauseReason};
 use crate::source_servers::ServerId;
 
 /// Most servers a search asks at the same time (item 13).
@@ -65,9 +66,44 @@ pub enum NoAnswer {
         /// The time it had.
         limit: Duration,
     },
+    /// It was not asked: it is paused (item 17).
+    Paused {
+        /// Why.
+        why: PauseReason,
+        /// Until a search asks it again.
+        left: Duration,
+    },
+    /// It was not asked: its settings are wrong (item 19).
+    Misconfigured(Misconfigured),
 }
 
 impl NoAnswer {
+    /// Whether the server was left alone, so it could not have answered.
+    #[must_use]
+    pub const fn is_not_asked(self) -> bool {
+        matches!(self, Self::Paused { .. } | Self::Misconfigured(_))
+    }
+
+    /// Whether the server could not even be reached (item 20).
+    #[must_use]
+    pub const fn is_unreached(self) -> bool {
+        matches!(
+            self,
+            Self::NoAddress
+                | Self::NotListening
+                | Self::TimedOut {
+                    step: TestStep::Name | TestStep::Connection,
+                    ..
+                }
+        )
+    }
+
+    /// Whole minutes a pause of `left` is told as, at least one.
+    #[must_use]
+    pub const fn minutes(left: Duration) -> u64 {
+        left.as_secs().div_ceil(60)
+    }
+
     /// Whole seconds a wait of `limit` is told as, at least one.
     #[must_use]
     pub fn seconds(limit: Duration) -> u64 {
@@ -94,6 +130,25 @@ impl fmt::Display for NoAnswer {
                     Self::seconds(*limit)
                 )
             }
+            Self::Paused { why, left } => write!(
+                f,
+                "not asked for {} more minutes, because it {}",
+                Self::minutes(*left),
+                match why {
+                    PauseReason::Failures => "did not answer several times",
+                    PauseReason::Blocked => "blocks this program",
+                    PauseReason::AskedForLess => "asked for fewer requests",
+                }
+            ),
+            Self::Misconfigured(what) => write!(
+                f,
+                "not asked until its settings change: {}",
+                match what {
+                    Misconfigured::NoAddress => "no address has its name",
+                    Misconfigured::NotListening => "nothing answers on its port",
+                    Misconfigured::Insecure => "its certificate is not valid",
+                }
+            ),
         }
     }
 }

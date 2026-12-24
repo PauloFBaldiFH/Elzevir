@@ -40,7 +40,16 @@ pub(crate) fn matches(
     probes: &[ShelfProbe],
 ) -> rusqlite::Result<Vec<Vec<ShelfMatch>>> {
     let snapshot = c.unchecked_transaction()?;
-    let mut query = snapshot.prepare_cached(CHECK)?;
+    matches_in(&snapshot, instance, probes)
+}
+
+/// [`matches`] on a connection that is already in a transaction, as the writer's is.
+pub(crate) fn matches_in(
+    c: &Connection,
+    instance: InstanceId,
+    probes: &[ShelfProbe],
+) -> rusqlite::Result<Vec<Vec<ShelfMatch>>> {
+    let mut query = c.prepare_cached(CHECK)?;
     probes
         .iter()
         .map(|probe| {

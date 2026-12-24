@@ -198,6 +198,7 @@ impl Counts {
         let circulation = wants(&[
             Count::HoldsToPull,
             Count::OverdueLoans,
+            Count::ClaimedItems,
             Count::WaitingHolds,
             Count::NoticesToPrint,
         ]);
@@ -259,8 +260,9 @@ async fn count(
     }
     match line.count {
         Count::HoldsToPull => at_branch(counts.circulation.map(|work| work.holds_to_pull)),
-        // The list is always the active branch's, so its address names none.
+        // These lists are always the active branch's, so their addresses name none.
         Count::OverdueLoans => own(counts.circulation.map(|work| work.overdue)),
+        Count::ClaimedItems => own(counts.circulation.map(|work| work.claimed_items)),
         Count::WaitingHolds => at_branch(counts.circulation.map(|work| work.waiting_holds)),
         Count::LoanNotes => at_branch(counts.circulation.map(|work| work.loan_notes)),
         Count::NoticesToPrint => own(counts.circulation.map(|work| work.notices_to_print)),
