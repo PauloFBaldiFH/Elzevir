@@ -104,7 +104,7 @@ Sources: `Koha/ILL/Request.pm`, `Koha/ILL/Request/Config.pm`, `Koha/ILL/Request/
 
 ### What Elzevir already has
 
-Accounts and the `ILL` kind of charge ([account](../specs/circulation/account.md)); the minimal record for a book not yet catalogued ([desk record](../specs/circulation/desk-record.md)); the rule that hides an Item or a view from the public ([OPAC visibility](../specs/catalog/opac-visibility.md)); loans, due dates, and check-in; the notice engine; the vendor registry, whose shape a partner resembles; search in outside catalogs, to find who has the book; the audit trail; and `effect_outbox`.
+Manual charges of kinds the library creates ([account](../specs/circulation/account.md), item 38); the minimal record for a book not yet catalogued ([desk record](../specs/circulation/desk-record.md)); the rule that hides an Item or a view from the public ([OPAC visibility](../specs/catalog/opac-visibility.md)); loans, due dates, and check-in; the notice engine; the vendor registry, whose shape a partner resembles; search in outside catalogs, to find who has the book; the audit trail; and `effect_outbox`.
 
 ### Where it fits
 
@@ -129,7 +129,7 @@ An interlibrary loan is a **transaction with an outside library**, so it is a se
 
 **States**, the same for both directions, with the real end that Koha lacks:
 
-`asked` → `approved` → `sent to partner` → `answered` → `received` → `lent` → `returned by the patron` → **`sent back`** → `closed`, plus `refused`, `cancelled`, and `overdue at the partner`. For a copy: `asked` → `approved` → `sent to partner` → `delivered`. The due date of the partner **caps** the loan and every renewal; Koha sets it once and lets a renewal pass it.
+`asked` → `approved` → `sent to partner` → `answered` → `received` → `lent` → `returned by the patron` → **`sent back`** → `closed`, plus `refused`, `cancelled`, and `overdue at the partner`. For a copy: `asked` → `approved` → `sent to partner` → `delivered`. The due date of the partner **caps** the loan and every renewal; Koha sets it at the checkout, and nothing in `AddRenewal` looks at the request again.
 
 ### Same, better, and left out
 
@@ -216,7 +216,7 @@ The single resolution of circulation rules (ADR 0021); lists; batches of Items b
 
 ### What Koha does
 
-Sources: `offline_circ/{service,process,process_koc,enqueue_koc,list}.pl`, `C4/Circulation.pm` (`AddOfflineOperation` to `ProcessOfflinePayment`), `misc/cronjobs/create_koc_db.pl`; tests `t/db_dependent/Circulation/OfflineCirculation.t`, `t/db_dependent/Koha/OfflineOperation.t`.
+Sources: `offline_circ/{service,process,process_koc,enqueue_koc,list}.pl`, `C4/Circulation.pm` (`AddOfflineOperation` to `ProcessOfflinePayment`), `misc/cronjobs/create_koc_db.pl`; tests `t/db_dependent/Circulation/OfflineCirculation.t`, `t/db_dependent/Circulation/OfflineOperation.t`.
 
 - **The file.** `.koc`, version 1.0: a header line, then one operation a line, with time, command (`issue`, `return`, `payment`), and card, barcode, or amount. A file of another version gives a warning and is processed all the same.
 - **Two ways in.** Straight away, or to a queue (`pending_offline_operations`) that somebody processes or deletes.
@@ -355,3 +355,127 @@ The hold queue, set aside, transit, pickup period, notices, and limits ([holds](
 - **Risks:** the highest of the seven for `H-01b`, because it touches the test "does this Item serve this hold", a hot and recorded path. Every scenario of holds must pass unchanged with the module off **and** with it on and empty.
 - **Depends on:** `W7-01`; `W2-28` (rule kinds and choices). `H-01a` does **not** need `U-03`, and `H-01b` needs it only for hours. This changes the card, which today waits for `U-03`. ADR [0042](../adr/0042-recall-and-booking-beside-the-hold-queue.md).
 - **Size: `H-01a` medium, 4 pull requests:** scenarios and rules; the act and the due date; fine, notices, and OPAC; the switch. **`H-01b` large, 5:** scenarios and the overlap function; the entity and its test in loans and holds; staff calendar; OPAC and notices; the switch and the report.
+
+## 7. Cash register and point of sale (`W7-02` and `W7-03`)
+
+This reverses decision F-12 of the v7.5 audit ("no cash register, only the payment type"), by Paulo's request of 2026-12-24. Item 53 of [account](../specs/circulation/account.md) changes with `W7-02`.
+
+### What Koha does
+
+Sources: `Koha/Cash/Register.pm`, `Koha/Cash/Register/{Action,Cashup}.pm`, `Koha/Charges/Sales.pm`, `Koha/Account.pm`, `Koha/Account/Line.pm`, `pos/*.pl`, `admin/cash_registers.pl`, `admin/debit_types.pl`; tests `t/db_dependent/Koha/Cash/Register.t`, `t/db_dependent/Koha/Cash/Register/{Action,Cashup,Cashups}.t`, `t/db_dependent/Koha/Charges/Sales.t`.
+
+- **Registers** belong to a branch, one of them its default, with a starting float, and are archived, not deleted. Staff choose theirs at sign-in.
+- **Every account line of money** says which register took it. With `UseCashRegisters`, a payment in cash without one is refused.
+- **Cashing up** writes one action with a total: what was taken since the previous one, by the clock. **It does not ask how much is in the drawer**, so there is no difference to explain. There is no opening, no taking money out to the bank, no putting change in.
+- **Point of sale.** Kinds of charge marked as sellable, with a default price. A sale to nobody in particular makes account lines **with no patron**. The quantity of each goes into the line's *note*, and price times quantity is computed in floating point.
+- **Refunds** to a patron or, with a permission of its own, of an anonymous sale. Receipts print from notice texts.
+- **Permissions:** take payment, cash up, anonymous refund, manage registers. **Preferences:** `UseCashRegisters`, `RequireCashRegister`, `EnablePointOfSale`. The last one is asked by the menu, not by the page.
+
+### What Elzevir already has
+
+Account lines in whole cents, kinds of charge and of credit, payment methods as a register, "require the method", manual charge, discount, refund and payout, voiding, the form name that makes one payment of two clicks, receipts, the active branch of the session, and the report of what was received by method.
+
+### Where it fits
+
+No BIBFRAME: money never enters the description.
+
+**`W7-02`, the cash register.** Three entities: the **register** (branch, name, float, active), the **session** (who opened it, when, with how much; who closed it, when, what was counted, the difference and its reason), and the **movement** (money put in or taken out, with its reason). An account line that receives or gives back money gains the number of the session, and that is the only change to it.
+
+- **What is expected** in the drawer is a sum of whole cents: float, plus what came in by methods **marked as cash**, minus refunds and payouts in cash, plus and minus movements. Card and PIX are shown by method and are not counted in the drawer.
+- **Closing** asks for what was counted and shows the difference only **after** the number is given, so it is a count and not a copy.
+- **A closed session does not change.** Voiding a payment from yesterday writes in today's session.
+- **A line belongs to a session by its number, not by its time**, so a payment made in the second of the closing falls on one side only.
+
+**`W7-03`, the point of sale.** An **article** is a kind of charge marked as sellable, with its price in cents and the branches that sell it, as in Koha. A sale to a known patron is an ordinary charge and payment. A sale to nobody writes account lines with no patron, tied to a **sale** that holds the number, the session, and the list of articles, quantities, and prices. For that, `account_lines.patron_id`, required today, becomes optional, with a check that a line without a patron has a sale. ADR 0043 compares this with a table apart; the shared lines win because the takings, the refund, and the payment method then have one source.
+
+| Surface | What it gains |
+|---|---|
+| Hub | A hub of its own, "Cash", with today's session: open, sell, take out, count |
+| Patron record | Nothing new to see. A payment says which register took it, in its details |
+| Top bar | The register in use beside the branch, only for whoever takes payments |
+| OPAC | Nothing |
+| API | Staff side only, with `U-04` |
+| SIP2 | A terminal that receives payments (message `37`) is a register of its own, with sessions that open and close by day |
+| Reports | Takings by session, method, kind, and branch, in the accounts domain |
+| History | Of the register, the session, and the sale. The line stays in the History of the patron |
+
+### Same, better, and left out
+
+- **Same:** registers by branch, float, default, archiving, choosing at sign-in, requiring one, anonymous sales and refunds, receipts, the four permissions.
+- **Better:** a session with a beginning and an end, a count, a difference with its reason, money in and out, integer arithmetic, a quantity that is a number, and access decided at the server.
+- **Left out:** fiscal documents (NFC-e and its like), which need the certificate and the accreditation of each state, so the receipt says it is not a fiscal document; card machines and payment by the internet, which depend on a provider's contract; stock of articles, which Koha does not have either.
+
+### Options, permissions, and personal data
+
+- **Options:** whether a payment needs an open session, which methods are cash, the largest difference that closes without a second person.
+- **Permissions:** operate a register, close somebody else's, manage registers and articles, refund an anonymous sale.
+- **LGPD.** The takings show amounts and kinds, never the names of patrons. An anonymous sale asks for nothing about the buyer.
+
+### Migration, proof, and risk
+
+- **Comes:** registers, the link of each line with its register, sellable kinds, past cash-ups as closed sessions marked "not counted" (Koha never counted), and anonymous lines, each group as one sale. The quantity comes from the note when it is a number.
+- **Oracle:** what a cash-up adds up, how a refund and a payout enter it, and the numbers of the anonymous sale. The parity is of the *sum*; the session is ours. Class N3 for the sum, N2 for the rest.
+- **Risks:** making `patron_id` optional rebuilds the account table, in a single migration, and every reading that joins patrons has to be looked at once: a query that took "every line has a patron" for granted would lose or show anonymous lines. That is why the point of sale is a card apart from the register, which needs no such change.
+- **Depends on:** `W7-01`; `W2-13`, on `main`; `W7-03` on `W7-02`. ADR [0043](../adr/0043-cash-sessions-and-anonymous-sales.md).
+- **Size: `W7-02` medium, 4 pull requests:** registers and sessions; the line's session and what is expected; closing, movements, and the printed summary; report, scenarios, and the switch. **`W7-03` small to medium, 3:** articles and the optional patron; the sale and its refund; the switch.
+
+## 8. EDIFACT with vendors (`W7-07` and `W7-08`)
+
+### What Koha does
+
+Sources: `Koha/EDI.pm`, `Koha/Edifact.pm`, `Koha/Edifact/*`, `misc/cronjobs/edi_cron.pl`, `admin/edi_accounts.pl`, `admin/edi_ean_accounts.pl`, `acqui/edifactmsgs.pl`, `misc/cronjobs/marc_ordering_process.pl`; tests `t/Edifact.t`, `t/Ediorder.t`, `t/Ediordrsp.t`, `t/EdiInvoice.t`, `t/db_dependent/Koha/EDI.t`, `t/db_dependent/Koha/Edifact/*.t`; sample files in `t/edi_testfiles/`.
+
+- **Accounts** by vendor: the code of each side, the standard, which messages are exchanged, whether an order goes out by itself, the fund of shipping, and the transport (SFTP, FTP, or a folder). A code for each branch.
+- **Four messages.** A **quote** comes in and makes a basket, records, Items, and lines. An **order** goes out. An **order response** comes in and cancels lines or leaves a note. An **invoice** comes in, makes the invoice, and **receives the lines without anybody looking**.
+- **Transport:** files are fetched by their extension, renamed on the vendor's server, stored in `edifact_messages`, and read.
+- **What breaks:** an invoice is not one transaction, so a failure midway leaves half received; the only guard against a repeated message is the *name of the file*; prices are divided in floating point; the record of a quoted title is found by a loose match of its ISBN; an operation that changes data answers to a plain link; with `auto_orders`, a quote becomes an order with no person in between.
+- **Permission:** `edi_manage`. **Preferences:** `EDIFACT`, `EdifactInvoiceImport`, `EdifactLSQ`, `EdifactLSL`. `MarcOrderingAutomation` is a neighbour: a MARC file of orders fetched from the same transports.
+
+### What Elzevir already has
+
+Vendors with contacts and contracts, funds and budgets, baskets, order lines with their price in millionths, the order sent by e-mail, receiving in whole or in part, invoices with a warning for a repeated number, late orders, undoing a receipt, matching by standard number, import recipes with a review, and purchase suggestions. **Nothing of it is repeated.** EDIFACT is another way in and out of the same commands.
+
+### Where it fits
+
+- **At the boundary, like MARC.** One module reads and writes the text of EDIFACT and knows nothing of baskets; another turns a message into Acquisitions' commands. No segment or qualifier reaches a table of orders. A quoted title enters the catalog by the same matching and the same minimal record as an order made from a file.
+- **Entities:** the vendor's **connection** (codes, standard, messages exchanged, transport, folder), the **code of each branch**, and the **message** (direction, kind, the numbers inside it, state, text, and what it made).
+
+**The journey of a message in:** received → read → **ready for review** → applied, or refused with its reasons. Applying is **one transaction** for the message: all or nothing. A person confirms, until the library chooses, vendor by vendor and kind by kind, that a message with no warning applies by itself. Koha has that choice for invoices only.
+
+**A repeated message** is known by what is inside it (sender, interchange number, message number, and kind), kept under a unique key, and by the hash of its text. The name of the file is only a name. The same invoice number from the same vendor under another message meets the warning that already exists.
+
+**The journey of a message out:** closing the basket prepares the order; somebody with the permission sends it, by the outgoing queue, so a server that does not answer is tried again and the *same* message goes, never a second one. An order sent by EDIFACT cannot also be sent by e-mail without saying so.
+
+| Surface | What it gains |
+|---|---|
+| Hub | Acquisitions: "Messages with vendors", with what waits first |
+| Vendor | The connection, with a test that lists the folder and sends nothing |
+| Basket and invoice | "Sent on… , answered on…", with the message one step away |
+| Patron record, top bar, OPAC, SIP2 | Nothing |
+| API | Nothing at first |
+| Reports | Columns of message and answer in the acquisitions domain |
+| History | Of the vendor, the basket, the line, and the invoice |
+
+### Same, better, and left out
+
+- **Same:** the four messages, codes by branch, the fund, the location and collection of each copy, the transports, and shipping to its fund.
+- **Better:** review, one transaction, no duplicate by content, whole numbers for prices, accents kept when the vendor's character set takes them, passwords never in the database or on the screen again after typing.
+- **Left out:** Perl plugins for each vendor. A vendor's variation is data of the connection (which field carries the fund, which the call number), as `EdifactLSQ` and `EdifactLSL` already are. FTP without encryption stays available with a warning, since some vendors offer nothing else.
+- **`MarcOrderingAutomation`** enters in `W7-08` as one more kind of file from the same folder, handled by the order file import that exists.
+
+**A question of use.** EDIFACT serves libraries that buy from vendors with library services, mostly outside Brazil. The study found no evidence of a Brazilian vendor that receives EDIFACT orders from libraries; it found national hubs for the book trade between shops and publishers ([Metabooks announcing Pubnet](https://publishingperspectives.com/2019/09/metabooks-brasil-reaches-100000-active-titles-in-its-database-announces-pubnet/), [BookInfo's order hub](https://www.publishnews.com.br/materias/2025/07/30/bookinfo-lanca-hub-de-pedidos-de-integracao-automatica/)). For who does not have such a vendor, the spreadsheet out and back of `W4-14` gives most of the benefit. So this module enters, as Paulo decided, and it goes last of the seven.
+
+### Options, permissions, and personal data
+
+- **Options:** by vendor, as above; how long the text of a message is kept.
+- **Permissions:** see and apply messages; manage connections. Sending is the permission that already sends an order.
+- **LGPD.** No patron. A quote ordered from a suggestion does not carry who suggested.
+- **Secrets** of the transport go in the secret file of the server, as the assistant's key does.
+
+### Migration, proof, and risk
+
+- **Comes:** connections without their passwords, codes of branches, and the messages with their text, as history. A message waiting in Koha is listed, not applied.
+- **Oracle:** the sample files of Koha's own tests go through both and give the same lines, prices, funds, and quantities: N3 for the reading. **No message is sent out**: the order is written and compared as text.
+- **Risks:** vendors depart from the guides, and the only sure proof is a real vendor in its test mode; the SFTP client is a new dependency, to be chosen for its license and its lack of `unsafe`, so the first slices use a folder; a hostile file, against which the reader has limits of size and segments and a fuzzing target.
+- **Depends on:** `W7-01`; `W4-14`, so that two lanes do not change baskets at once. ADR [0045](../adr/0045-edifact-at-the-boundary.md).
+- **Size: large. `W7-07` orders, 4 pull requests:** the reader and writer with fuzzing; connections and messages; the order out; the response in. **`W7-08` quotes and invoices, 4:** the quote; the invoice; transports and automatic application; the switch and MARC files.
