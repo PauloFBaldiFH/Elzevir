@@ -17,6 +17,7 @@ use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::authority_unmerge::{KeptAuthorityMerge, UndoAuthorityMerge};
 use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::donors::DonorId;
+use elzevir_app::gifts::GiftEntryId;
 use elzevir_app::source_servers::ServerId;
 use elzevir_app::trail::{
     TRAIL_PAGE_SIZE, TrailEntry, TrailPage, TrailReader, What, describe, record_kinds,
@@ -104,6 +105,19 @@ const DONOR: Kept = Kept {
     gone: "trail-donor-gone",
     list: crate::donors::LIST,
     back: "trail-donor-back",
+};
+
+/// An entry without a purchase is called by its number (gifts.md, item 26).
+const GIFT_ENTRY: Kept = Kept {
+    entity: AuditEntity::GiftEntry,
+    access: crate::gifts::keeps_gifts,
+    scope: "",
+    page: |id| crate::gifts::page_of(GiftEntryId(id)),
+    address: |id| format!("{}/historico", crate::gifts::page_of(GiftEntryId(id))),
+    about: "trail-gift-entry-about",
+    gone: "trail-gift-entry-gone",
+    list: crate::gifts::LIST,
+    back: "trail-gift-entry-back",
 };
 
 const SUBSCRIPTION: Kept = Kept {
@@ -392,6 +406,7 @@ const RECENT: &[(&str, &Kept, Option<i64>)] = &[
     ("serials", &SUBSCRIPTION, None),
     ("acquisitions", &VENDOR, None),
     ("acquisitions", &DONOR, None),
+    ("acquisitions", &GIFT_ENTRY, None),
     ("acquisitions", &BASKET, None),
     ("acquisitions", &ORDER_LINE, None),
     ("acquisitions", &INVOICE, None),
@@ -483,6 +498,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/acervo/assunto/{id}/historico", get(subject))
         .route("/equipe/aquisicao/fornecedores/{id}/historico", get(vendor))
         .route("/equipe/aquisicao/doadores/{id}/historico", get(donor))
+        .route("/equipe/aquisicao/doacoes/{id}/historico", get(gift_entry))
         .route(
             "/equipe/admin/servidores/{id}/historico",
             get(source_server),
@@ -571,6 +587,12 @@ page!(
     /// `GET /equipe/aquisicao/doadores/{id}/historico`: a donor's History.
     donor,
     DONOR
+);
+page!(
+    /// `GET /equipe/aquisicao/doacoes/{id}/historico`: the History of an entry without a
+    /// purchase.
+    gift_entry,
+    GIFT_ENTRY
 );
 page!(
     /// `GET /equipe/periodicos/assinaturas/{id}/alteracoes`: a subscription's History. Its
