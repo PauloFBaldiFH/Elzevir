@@ -618,6 +618,8 @@ pub struct KohaPlan {
     pub fines_off: Vec<KohaRule>,
     /// The rules that take the place of a preference, for any scope and without an `id`.
     pub rules_of_preferences: Vec<KohaRule>,
+    /// The rules made of the enrolment fees of the categories, without an `id` (item 7f).
+    pub rules_of_categories: Vec<KohaRule>,
     /// The rules made of the fees of the item types, without an `id` (item 7e).
     pub rules_of_item_types: Vec<KohaRule>,
     /// Whether the fees by day or by hour of the item types count the closed days.

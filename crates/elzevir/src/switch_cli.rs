@@ -562,8 +562,11 @@ fn rules_report(plan: &KohaPlan, done: &KohaRulesMigrated, lists: &SwitchReport)
     let left = plan.rules_left.len() + plan.fines_off.len() + done.left.len();
     let mut lines = vec![format!(
         "circulation rules: {} set, {left} left out",
-        done.rules
-            .saturating_sub(plan.rules_of_preferences.len() + plan.rules_of_item_types.len())
+        done.rules.saturating_sub(
+            plan.rules_of_preferences.len()
+                + plan.rules_of_categories.len()
+                + plan.rules_of_item_types.len()
+        )
     )];
     if done.starting_rules_removed > 0 {
         lines.push(format!(
@@ -575,6 +578,14 @@ fn rules_report(plan: &KohaPlan, done: &KohaRulesMigrated, lists: &SwitchReport)
         format!(
             "circulation rule made of a preference: {} = {:?} for any branch, category and item type",
             rule.name, rule.value
+        )
+    }));
+    lines.extend(plan.rules_of_categories.iter().map(|rule| {
+        format!(
+            "circulation rule made of a patron category: {} = {:?} for categorycode {}, any branch",
+            rule.name,
+            rule.value,
+            rule.category.as_deref().unwrap_or_default()
         )
     }));
     lines.extend(rental_fee_lines(plan));

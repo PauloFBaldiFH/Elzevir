@@ -257,6 +257,7 @@ pub const fn rule_effect(kind: RuleKind) -> RuleEffect {
         | K::ChargeperiodChargeAt
         | K::Daysmode
         | K::Decreaseloanholds
+        | K::EnrolmentFee
         | K::FillOtherBiblioHoldsPolicy
         | K::ExpireReservesCharge
         | K::Fine
@@ -330,6 +331,7 @@ pub const fn charges_or_blocks(kind: RuleKind) -> bool {
             | K::CapFineToReplacementPrice
             | K::Chargeperiod
             | K::ChargeperiodChargeAt
+            | K::EnrolmentFee
             | K::ExpireReservesCharge
             | K::Fine
             | K::Finedays
@@ -484,8 +486,8 @@ mod tests {
             .map(|kind| rule_effect(*kind))
             .collect();
         let count = |wanted: fn(&RuleEffect) -> bool| effects.iter().filter(|e| wanted(e)).count();
-        assert_eq!(effects.len(), 60);
-        assert_eq!(count(|e| matches!(e, RuleEffect::Decides)), 47);
+        assert_eq!(effects.len(), 61);
+        assert_eq!(count(|e| matches!(e, RuleEffect::Decides)), 48);
         assert_eq!(count(|e| matches!(e, RuleEffect::Note)), 1);
         assert_eq!(
             count(|e| matches!(e, RuleEffect::StoredWithoutEffect(_))),

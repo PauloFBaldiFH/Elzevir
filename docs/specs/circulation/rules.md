@@ -4,7 +4,7 @@
 
 ## 1. Behavior
 
-1. A rule is a value of one **kind** (60: Koha's 57 in `$RULE_KINDS` and three of Elzevir's own, for the [fees of loans](rental-fees.md), all generated in `elzevir-data`) in a **scope** with three dimensions: branch, patron category, and circulation policy. Each dimension is a registry entry or "any." The policy takes the place of Koha's item type, which Elzevir does not have.
+1. A rule is a value of one **kind** (61: Koha's 57 in `$RULE_KINDS` and four of Elzevir's own, `enrolment_fee` and those of the [fees of loans](rental-fees.md), all generated in `elzevir-data`) in a **scope** with three dimensions: branch, patron category, and circulation policy. Each dimension is a registry entry or "any." The policy takes the place of Koha's item type, which Elzevir does not have.
 2. There is at most one rule per kind and scope. The value is text up to 32 characters, and **empty text is a value**. A more specific empty rule hides a number from a less specific rule.
 3. **Resolution.** The effective rule for a branch, category, and policy is selected from rules with a scope that covers the request. A rule dimension covers the request when it is "any" or equals the requested value. If the request says "any," only rules with "any" in that dimension qualify. Among covering rules, a specific branch takes precedence, then a specific category, then a specific policy. Thus a branch rule for any patron and any policy takes precedence over an all-branches rule for the exact category and policy.
 4. Resolution returns the rule itself with its scope, indicating where the value came from. It is a pure domain function (`effective_rule`) and the only one that resolves rules.
@@ -23,7 +23,7 @@
 
 8. The screen opens with either permission of item 5, and each rule has its field only for the account that may change it; for another account it shows the value that applies and the name of the permission. With neither permission, or for a form that sends a rule the account may not change, return 403.
 9. **Overview.** One row per scope with rules, ordered by branch, category, and policy ("any" first), with registry names, five main kinds (loan period, simultaneous checkouts, renewals, fines, holds), and the number of rules in the scope. Each row opens its scope.
-10. **Scope.** Three lists select branch, patron category, and policy, each with "any." For the selected scope, each kind appears in a row in the groups checkout, renewal, fines and suspension, holds, check-in, recalls, bookings, and article requests, with:
+10. **Scope.** Three lists select branch, patron category, and policy, each with "any." For the selected scope, each kind appears in a row in the groups checkout, renewal, fines and suspension, holds, check-in, fees, recalls, bookings, and article requests, with:
     - the stored value for this scope, which can be edited;
     - the effective value, resolved by `effective_rule`, and its origin: "this scope," the scope of another rule with registry names, or "no rule."
 11. A kind the scope does not permit (for example, `max_holds` with a policy selected) has no input. It shows only the effective value and the dimension the kind does not use.
@@ -33,11 +33,11 @@
 ### Declared effect of each kind (W1-4)
 
 16. Every kind has a **declared effect**, a pure domain function with an exhaustive `match` (`rule_effect`), so a kind added to `$RULE_KINDS` without one does not compile. The effect is not "some code reads it": it is whether a stored value changes a result (Pass 3, document 10, section 3, and decision D3 of the v7.5 audit).
-    - **Decides** (47 kinds): a value changes a checkout, renewal, fine, suspension, hold or check-in.
+    - **Decides** (48 kinds): a value changes a checkout, renewal, fine, suspension, hold, check-in or enrolment.
     - **Note** (1, `note`): the text that goes with a rule line; it decides nothing and promises nothing.
     - **Stored, no effect yet** (none since W2-33): legitimate Koha rules a version keeps but does not apply. Each names the roadmap item that gives it effect.
     - **Hidden** (12): rules of modules this version does not have. Each names the module.
-17. The screen shows the 48 kinds that decide or annotate and does not show the 12 hidden kinds. A stored kind would be shown with an editable value and the mark "Stored, no effect yet", with a line saying that Elzevir keeps the value and does not apply it in this version. A group left with no kind (recalls, bookings, article requests) is not shown. The three fees of loans and their discount are the group "Fees". 48 + 12 = 60.
+17. The screen shows the 49 kinds that decide or annotate and does not show the 12 hidden kinds. A stored kind would be shown with an editable value and the mark "Stored, no effect yet", with a line saying that Elzevir keeps the value and does not apply it in this version. A group left with no kind (recalls, bookings, article requests) is not shown. The three fees of loans and their discount are in the group "Fees", with the enrolment fee. 49 + 12 = 61.
 18. **No value is lost.** Hidden kinds keep their stored values: the Koha migration still writes them (`patrons.migrate_koha_rules`, decision D3), the overview still counts them, and the cutover report lists them (W1-3). They come back on the screen when their module arrives.
 19. `circ.set_rules` refuses a hidden kind (`HiddenRule`), so a form posted by hand to `/equipe/admin/regras` cannot change one. The refusal says which rule, that its module does not exist in this version, and that its value is kept. The Koha migration does not go through the command's check, so migrated values are still written.
 
@@ -47,6 +47,7 @@
 | `opacitemholds` | Decides | Whether the patron may (Y, and no rule) or must (F) choose the Item, or may not (N), on the OPAC and the API; the desk is not held to it ([holds](holds.md), item 4.9; W2-20, PR 2). Without a rule its effective cell says that the patron may choose |
 | `decreaseloanholds` | Decides | The shorter loan, in days, when more patrons wait than the library allows; a value, even 0, wins over `decreaseLoanHighHoldsDuration`, an empty one does not ([high holds](high-holds.md); W2-20, PR 3) |
 | `waiting_hold_cancellation` | Decides | Whether the patron may ask, on the OPAC and the API, to cancel a hold waiting for pickup: any value but 0 and empty; without a rule, no ([holds](holds.md), items 41 and 42; W2-22, PR 3) |
+| `enrolment_fee` | Decides | The fee of an enrolment and of its renewal, by patron category; no rule, blank or zero is no fee. Koha keeps it in the category ([the enrolment fee](enrolment-fee.md); W2-24) |
 | `hold_fee`, `expire_reserves_charge` | Decides | The fee of a hold, when the library charges it, and of a hold not picked up in time; no rule, blank or zero is no fee ([hold fees](hold-fees.md); W2-33, PR 1) |
 | `rental_fee`, `rental_fee_daily`, `rental_fee_hourly` | Decides | The fee of a loan: for the loan, for each day and for each hour; no rule or zero is no fee. Koha keeps them on the item type ([fees of loans](rental-fees.md); W2-33, PR 2) |
 | `rentaldiscount` | Decides | The percentage taken off `rental_fee`, read at the branch of the desk ([fees of loans](rental-fees.md), item 3; W2-33, PR 2) |
@@ -94,7 +95,7 @@ The proof that the stored kinds decided nothing is the Pass 2 probe `p2_rule_kin
 
 `exigida` for resolution. Evidence:
 
-- `scenarios/circulacao/regras-efetivas.koha.json`: oracle rules and the effective rules returned by Koha (`GET /api/v1/circulation_rules?effective=true`) for 24 combinations (branch or any, two categories or any, three item types or any). `crates/elzevir-scenarios/tests/rules.rs` resolves the same rules in Elzevir. All 24 × 57 = 1,368 responses match. Koha codes become generic IDs inside the test and do not reach the domain.
+- `scenarios/circulacao/regras-efetivas.koha.json`: oracle rules and the effective rules returned by Koha (`GET /api/v1/circulation_rules?effective=true`) for 24 combinations (branch or any, two categories or any, three item types or any). `crates/elzevir-scenarios/tests/rules.rs` resolves the same rules in Elzevir. All 24 × 57 = 1,368 responses match. The kinds of Elzevir's own are not in the recording, and none of its rules sets one. Koha codes become generic IDs inside the test and do not reach the domain.
 - The recorder is `tools/circ-rules-recorder/record.py`. The oracle has few actual rules, so it adds six temporary sets (branch versus category, category versus type, empty value hiding a number, general rule), records, removes them, and checks that the original rules were restored.
 - Resolution and value unit tests. `crates/elzevir-store/tests/circulation_rules.rs`: save, replace, delete, preserve empty values, empty values that delete, rejections without writes, and policy in use.
 - `crates/elzevir/tests/circulation_rules.rs` against the actual server: permissions, save only changes through the screen, checked blank, value origin, and rejection that preserves entered values.

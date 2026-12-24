@@ -165,7 +165,7 @@ pub(crate) fn of_expired(
         branch: Some(branch),
         note: None,
     };
-    add_fee(connection, &fee, at)
+    add_fee(connection, &fee, at).map(drop)
 }
 
 /// The title of the Instance, to say what a fee with no Item is for.

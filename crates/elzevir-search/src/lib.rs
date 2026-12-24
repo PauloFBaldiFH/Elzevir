@@ -15,6 +15,7 @@ mod carousel;
 mod facet_cache;
 mod facets;
 mod fields;
+mod held;
 mod merge;
 mod pages;
 mod schema;
