@@ -1299,29 +1299,34 @@ const MIGRATIONS: &[&str] = &[
     // 307: what enters without a purchase, and how the library came to have an Item
     // (gifts.md, items 17 to 26).
     include_str!("gifts.sql"),
-    // 308: the second copy of a title, holds filled at check-in and what may be held
+    // 308: the history of the tasks the server runs by itself (tasks.md, items 5 to 12).
+    include_str!("task_runs.sql"),
+    // 309: the lost Items, few among many, so the count of overdue loans takes theirs off
+    // without looking up the Item of each loan (docs/performance/t-med-05-volume.md).
+    "CREATE INDEX IF NOT EXISTS items_lost ON items (id) WHERE lost <> 0;",
+    // 310: the second copy of a title, holds filled at check-in and what may be held
     // (desk-exceptions.md, item 33; holds.md, items 6a and 14a), columns added by
     // `circulation_settings::add_several_copies_column`,
     // `circulation_settings::add_fill_holds_column`,
     // `circulation_settings::add_hold_subject_columns`.
     "",
-    // 309: the choices about staff accounts (policy-choices.md, item 42).
+    // 311: the choices about staff accounts (policy-choices.md, item 42).
     include_str!("staff_settings.sql"),
-    // 310: the choices about closed days, overdue restrictions, renewals and withdrawing
+    // 312: the choices about closed days, overdue restrictions, renewals and withdrawing
     // (policy-choices.md, items 43 to 46), columns added by
     // `circulation_settings::add_hold_closed_days_columns`,
     // `circulation_settings::add_overdue_ends_columns`,
     // `circulation_settings::add_renew_with_copies_columns`,
     // `circulation_settings::add_block_withdrawing_columns`.
     "",
-    // 311: the choices about held Items, sign-ins, long overdues and scanned barcodes
+    // 313: the choices about held Items, sign-ins, long overdues and scanned barcodes
     // (policy-choices.md, items 47 to 49; account.md, item 25a), columns added by
     // `circulation_settings::add_held_items_columns`,
     // `circulation_settings::add_sign_in_columns`,
     // `circulation_settings::add_long_overdue_column`,
     // `circulation_settings::add_barcode_filter_column`.
     "",
-    // 312: what a circulation policy says of its lost Items (lost-items.md, item 4a).
+    // 314: what a circulation policy says of its lost Items (lost-items.md, item 4a).
     "CREATE TABLE IF NOT EXISTS policy_loss_charges (
          policy_id           INTEGER PRIMARY KEY
              REFERENCES circulation_policies (id) ON DELETE CASCADE,
@@ -1329,41 +1334,41 @@ const MIGRATIONS: &[&str] = &[
          fee_note            TEXT CHECK (length(fee_note) BETWEEN 1 AND 255),
          CHECK (default_price_cents IS NOT NULL OR fee_note IS NOT NULL)
      ) STRICT;",
-    // 313: the "not for loan" status an Item gets at the desk (lost-items.md, item 2a).
+    // 315: the "not for loan" status an Item gets at the desk (lost-items.md, item 2a).
     include_str!("desk_status_rules.sql"),
-    // 314: the pickup branch a hold starts with (policy-choices.md, item 50), added by
+    // 316: the pickup branch a hold starts with (policy-choices.md, item 50), added by
     // `circulation_settings::add_default_pickup_column`.
     "",
-    // 315: the days of a hold (holds.md, items 3b and 9a), columns added by
+    // 317: the days of a hold (holds.md, items 3b and 9a), columns added by
     // `circulation_settings::add_hold_end_columns`,
     // `circulation_settings::add_later_hold_columns`.
     "",
-    // 316: the choices about an ended enrolment and about renewals (policy-choices.md, items 53
+    // 318: the choices about an ended enrolment and about renewals (policy-choices.md, items 53
     // to 55), columns added by `circulation_settings::add_expired_patron_columns`,
     // `circulation_settings::add_staff_set_automatic_column`,
     // `circulation_settings::add_renew_when_paid_column`.
     "",
-    // 317: where a hold is picked up and its note (policy-choices.md, items 56 and 57), columns
+    // 319: where a hold is picked up and its note (policy-choices.md, items 56 and 57), columns
     // added by `shelf_pickup::add_columns`, `circulation_settings::add_hold_note_columns`.
     "",
-    // 318: the statuses whose Items fill no hold (holds.md, item 13).
+    // 320: the statuses whose Items fill no hold (holds.md, item 13).
     include_str!("statuses_without_holds.sql"),
-    // 319: where an Item is kept once it passes the desk (lost-items.md, item 2b).
+    // 321: where an Item is kept once it passes the desk (lost-items.md, item 2b).
     include_str!("shelf_rules.sql"),
-    // 320: whether a hold filled at a terminal waits for the staff (policy-choices.md, item 58),
+    // 322: whether a hold filled at a terminal waits for the staff (policy-choices.md, item 58),
     // added by `circulation_settings::add_terminal_holds_column`.
     "",
-    // 321: what an Item has when its loan is not renewed (renewal.md, item 9b).
+    // 323: what an Item has when its loan is not renewed (renewal.md, item 9b).
     include_str!("items_without_renewal.sql"),
-    // 322: the choices about holds at the desk (policy-choices.md, items 59 to 61), columns added
+    // 324: the choices about holds at the desk (policy-choices.md, items 59 to 61), columns added
     // by `circulation_settings::add_hold_override_column`,
     // `circulation_settings::add_pass_on_columns`, `circulation_settings::add_print_slip_column`.
     "",
-    // 323: holds on several titles or Items in one step (policy-choices.md, items 62 and 63),
+    // 325: holds on several titles or Items in one step (policy-choices.md, items 62 and 63),
     // columns added by `circulation_settings::add_several_titles_column`,
     // `circulation_settings::add_several_items_column`.
     "",
-    // 324: the fields of an Item a limited account changes (policy-choices.md, item 64), a
+    // 326: the fields of an Item a limited account changes (policy-choices.md, item 64), a
     // column added by `circulation_settings::add_limited_item_fields_column`.
     "",
 ];
@@ -1556,28 +1561,28 @@ const MONEY_CHOICES_VERSION: i64 = 304;
 /// The version that adds the choice of changing the category by age.
 const AGE_MOVE_VERSION: i64 = 306;
 /// The migration that adds the second copy of a title, holds filled at check-in and what may be held.
-const HOLD_SUBJECTS_VERSION: i64 = 308;
+const HOLD_SUBJECTS_VERSION: i64 = 310;
 /// The migration that adds the choices about closed days, overdue restrictions, renewals and withdrawing.
-const LOAN_ENDS_VERSION: i64 = 310;
+const LOAN_ENDS_VERSION: i64 = 312;
 /// The migration that adds the choices about held Items, sign-ins, long overdues and scanned barcodes.
-const DESK_CHOICES_VERSION: i64 = 311;
+const DESK_CHOICES_VERSION: i64 = 313;
 /// The migration that adds the pickup branch a hold starts with.
-const DEFAULT_PICKUP_VERSION: i64 = 314;
+const DEFAULT_PICKUP_VERSION: i64 = 316;
 /// The migration that adds the days of a hold.
-const HOLD_DAYS_VERSION: i64 = 315;
+const HOLD_DAYS_VERSION: i64 = 317;
 
 /// The migration that adds the choices about an ended enrolment and about renewals.
-const RENEWAL_CHOICES_VERSION: i64 = 316;
+const RENEWAL_CHOICES_VERSION: i64 = 318;
 /// The migration that adds where a hold is picked up and its note.
-const HOLD_PLACES_VERSION: i64 = 317;
+const HOLD_PLACES_VERSION: i64 = 319;
 /// The migration that adds whether a hold filled at a terminal waits for the staff.
-const TERMINAL_HOLDS_VERSION: i64 = 320;
+const TERMINAL_HOLDS_VERSION: i64 = 322;
 /// The migration that adds the choices about holds at the desk.
-const HOLD_DESK_CHOICES_VERSION: i64 = 322;
+const HOLD_DESK_CHOICES_VERSION: i64 = 324;
 /// The migration that adds holds on several titles or Items in one step.
-const SEVERAL_HOLDS_VERSION: i64 = 323;
+const SEVERAL_HOLDS_VERSION: i64 = 325;
 /// The migration that adds the fields of an Item a limited account changes.
-const LIMITED_ITEM_FIELDS_VERSION: i64 = 324;
+const LIMITED_ITEM_FIELDS_VERSION: i64 = 326;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
