@@ -426,7 +426,9 @@ fn a_cleaning_step_is_declared_diagnosed_and_written() {
     success(&write(&data, "7", &batch, &edited, &["--approve", stamp]));
     let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
     let stored: String = db
-        .query_row("SELECT value FROM instance_identifiers", [], |row| row.get(0))
+        .query_row("SELECT value FROM instance_identifiers", [], |row| {
+            row.get(0)
+        })
         .unwrap();
     assert_eq!(stored, "9780306406157");
 }
