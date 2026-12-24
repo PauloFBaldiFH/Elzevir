@@ -2,7 +2,7 @@
 //! RDF/XML (W3C RDF 1.1 XML Syntax) of a graph (bibframe-completo.md, item 28b): a typed
 //! node element per named resource, its blank nodes nested inside their property.
 
-use super::{Node, Object, PREFIXES, blocks};
+use super::{Node, Object, PREFIXES, RDF, blocks};
 
 const INDENT: &str = "  ";
 
@@ -20,7 +20,28 @@ pub(super) const RDF_XML_FOOTER: &str = "</rdf:RDF>\n";
 
 /// The XML declaration and the opening `rdf:RDF` element with the namespaces.
 pub(super) fn rdf_xml_header() -> String {
-    let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rdf:RDF");
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n{}>\n",
+        rdf_root()
+    )
+}
+
+/// The `rdf:RDF` element of `nodes` alone, to go inside another XML document, naming the
+/// schema an OAI-PMH response validates it by (docs/specs/opac/oai-pmh.md, item 16a).
+#[must_use]
+pub fn rdf_xml_element(nodes: &[Node], schema: &str) -> String {
+    format!(
+        "{}\n{INDENT}{INDENT}xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n\
+         {INDENT}{INDENT}xsi:schemaLocation=\"{RDF} {}\">\n{}</rdf:RDF>",
+        rdf_root(),
+        escaped(schema),
+        rdf_xml_blocks(nodes)
+    )
+}
+
+/// The opening of `rdf:RDF` with the namespaces, before its `>`.
+fn rdf_root() -> String {
+    let mut out = String::from("<rdf:RDF");
     for (prefix, namespace) in PREFIXES {
         for part in [
             "\n", INDENT, INDENT, "xmlns:", prefix, "=\"", namespace, "\"",
@@ -28,7 +49,6 @@ pub(super) fn rdf_xml_header() -> String {
             out.push_str(part);
         }
     }
-    out.push_str(">\n");
     out
 }
 
