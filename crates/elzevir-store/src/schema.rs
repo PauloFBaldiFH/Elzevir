@@ -1314,16 +1314,19 @@ const MIGRATIONS: &[&str] = &[
     include_str!("staff_settings.sql"),
     // 312: the message to who renewed their own enrolment (self-renewal.md, item 13).
     include_str!("enrolment_renewed_notice.sql"),
-    // 313: each renewal of a loan (renewal.md, item 6c), filled in by `loan_renewals::migrate`.
+    // 313: the languages of the OPAC and where it shows the choice (language.md, item 15),
+    // columns added by `appearance::add_language_columns` when missing.
+    "SELECT 1;",
+    // 314: each renewal of a loan (renewal.md, item 6c), filled in by `loan_renewals::migrate`.
     include_str!("loan_renewals.sql"),
-    // 314: the desk exceptions and the sign-ins to the OPAC as rows (reports.md, "Desk
+    // 315: the desk exceptions and the sign-ins to the OPAC as rows (reports.md, "Desk
     // exceptions and OPAC sign-ins in a report"), the first filled in by
     // `desk_exceptions::migrate`.
     include_str!("desk_counts.sql"),
-    // 315: the reports of the institution and their groups (reports.md, "Reports of the
+    // 316: the reports of the institution and their groups (reports.md, "Reports of the
     // institution"), whose definitions `reports::library::institution::migrate` rebuilds.
     include_str!("report_groups.sql"),
-    // 316: the results of reports that are kept (reports.md, "Kept results"); the choices of
+    // 317: the results of reports that are kept (reports.md, "Kept results"); the choices of
     // their validity are columns `circulation_settings::add_kept_report_columns` adds.
     include_str!("kept_reports.sql"),
 ];
@@ -1452,13 +1455,13 @@ const PAYMENT_SEND_VERSION: i64 = 249;
 /// The migration that keeps the channel of a hold (RS4-04).
 const HOLD_CHANNEL_VERSION: i64 = 305;
 /// The migration that keeps each renewal of a loan (RS4-06).
-const LOAN_RENEWALS_VERSION: i64 = 313;
+const LOAN_RENEWALS_VERSION: i64 = 314;
 /// The migration that keeps each desk exception (RS5-04).
-const DESK_COUNTS_VERSION: i64 = 314;
+const DESK_COUNTS_VERSION: i64 = 315;
 /// The migration that gives the institution its reports (RS6-01).
-const INSTITUTION_REPORTS_VERSION: i64 = 315;
+const INSTITUTION_REPORTS_VERSION: i64 = 316;
 /// The migration of the results of reports that are kept (RS6-03).
-const KEPT_REPORTS_VERSION: i64 = 316;
+const KEPT_REPORTS_VERSION: i64 = 317;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1527,6 +1530,8 @@ const AGE_MOVE_VERSION: i64 = 306;
 const HOLD_SUBJECTS_VERSION: i64 = 310;
 /// The version that lets notices tell of an enrolment the patron renewed.
 const RENEWED_NOTICE_VERSION: i64 = 312;
+/// The migration of the languages of the OPAC (W4-10).
+const OPAC_LANGUAGES_VERSION: i64 = 313;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1842,6 +1847,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_fill_holds_column(connection)?;
             crate::circulation_settings::add_hold_subject_columns(connection)?;
         }
+        OPAC_LANGUAGES_VERSION => crate::appearance::add_language_columns(connection)?,
         _ => {}
     }
     Ok(())

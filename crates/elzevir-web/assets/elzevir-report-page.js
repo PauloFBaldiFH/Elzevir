@@ -166,7 +166,13 @@
 
     new ResizeObserver(() => window.Blockly.svgResize(workspace)).observe(board);
     // Not when the page starts elsewhere (a name to give, a refusal) or the person went there.
-    if (document.activeElement === document.body) focus(workspace.getTopBlocks(true)[0] ?? workspace);
+    // The browser gives the focus to what asks for it only when it first draws the page, which may
+    // be after this: the blocks would take the focus from a refusal, for good.
+    if (document.activeElement === document.body) {
+      const asks = document.querySelector(".report-studio [autofocus]");
+      if (asks) asks.focus();
+      else focus(workspace.getTopBlocks(true)[0] ?? workspace);
+    }
   }
 
   start().then(work).catch((error) => {

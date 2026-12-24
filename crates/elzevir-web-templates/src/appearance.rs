@@ -30,6 +30,8 @@ pub struct StaffAppearance<'a> {
     pub background_image: Option<String>,
     /// The browser icon's address, if set.
     pub icon: Option<String>,
+    /// The languages of the OPAC (docs/specs/opac/language.md, item 15).
+    pub languages: LanguagesGroup,
     /// The version the form edits.
     pub row_version: i64,
     /// What the last change did, as shown.
@@ -38,6 +40,18 @@ pub struct StaffAppearance<'a> {
     pub refused: Option<String>,
     /// The home carousel's group (docs/specs/opac/cover-carousel.md, item 14).
     pub carousel: CarouselGroup,
+}
+
+/// The "Languages of the OPAC" group of the appearance page
+/// (docs/specs/opac/language.md, item 15). Each value is the tag of a language, and each
+/// label its own name.
+pub struct LanguagesGroup {
+    /// The languages of the interface, with the library's preferred selected.
+    pub first: Vec<ContentChoice>,
+    /// The languages of the interface, with the offered ones selected.
+    pub offered: Vec<ContentChoice>,
+    /// Where the pages show the choice, with the chosen place selected.
+    pub places: Vec<ContentChoice>,
 }
 
 /// The "Home carousel" group of the appearance page (docs/specs/opac/cover-carousel.md,
