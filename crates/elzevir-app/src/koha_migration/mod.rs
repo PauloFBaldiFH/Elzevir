@@ -915,11 +915,7 @@ pub fn plan_with(
     suggestions::read(&tables.rows, &mut plan);
     acquisitions(&tables.rows, &mut plan);
     lists::read(&tables.rows, zone, &mut plan);
-    print_settings::read(&tables.rows, &mut plan);
-    label_layouts::read(&tables.rows, &mut plan);
-    card_layouts::read(&tables.rows, &mut plan);
-    label_batches::read(&tables.rows, &mut plan);
-    card_batches::read(&tables.rows, &mut plan);
+    labels_and_cards(&tables.rows, &mut plan);
     search_filters::read(&tables.rows, &mut plan);
     source_servers::read(&tables.rows, &mut plan);
     letters::read(&tables.rows, &mut plan);
@@ -948,6 +944,15 @@ fn acquisitions(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     baskets::read(rows, plan);
     order_lines::read(rows, plan);
     order_claims::read(rows, plan);
+}
+
+/// The layouts and batches of the labels and the patron cards, and how they are printed.
+fn labels_and_cards(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
+    print_settings::read(rows, plan);
+    label_layouts::read(rows, plan);
+    card_layouts::read(rows, plan);
+    label_batches::read(rows, plan);
+    card_batches::read(rows, plan);
 }
 
 /// The cell `column` as trimmed text; `None` when NULL, empty or not UTF-8.
