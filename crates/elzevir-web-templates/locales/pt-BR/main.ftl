@@ -5401,6 +5401,9 @@ reports-entries = Lançamentos
 reports-received = Recebido
 reports-handed-back = Devolvido
 reports-no-branch = Sem biblioteca
+reports-gifts = O que entrou sem compra
+reports-gifts-hint = Doações e permutas recebidas entre dois dias, os dois incluídos, uma por linha, com quantos exemplares vieram e o que foi feito deles.
+reports-gift-copies = Exemplares que vieram
 reports-from = De
 reports-to = Até
 reports-since = Com empréstimo desde
@@ -12493,6 +12496,35 @@ gift-decision-items = { $count ->
    *[other] { $count } exemplares
 }
 gift-decision-refused = Recusado em { $day }: { $destination }
+gift-papers = Papéis para o doador
+gift-papers-hint = Cada um abre em outra aba, pronto para imprimir. Eles dizem o que foi feito dos títulos até agora, então imprima de novo depois de decidir os outros.
+gift-papers-agreement = Termo
+gift-papers-thanks = Carta de agradecimento
+gift-papers-anonymous = Não há termo nem carta de agradecimento, porque ninguém foi identificado. Para imprimir, preencha o doador abaixo.
+gift-papers-erased = Não há termo nem carta de agradecimento, porque os dados do doador foram apagados.
+gift-papers-nothing = O termo e a carta de agradecimento aparecem quando houver um título anotado que não volte para quem trouxe.
+gift-papers-withheld = O doador é leitor da biblioteca, e sua conta não pode ver dados de leitores. Quem atende no balcão pode imprimir o termo e a carta de agradecimento.
+gift-agreement-title = Termo de doação { $number }
+gift-agreement-title-exchange = Termo de permuta { $number }
+gift-agreement-received = Recebida em { $day }
+gift-agreement-opening = { $donor } entrega em doação, de livre vontade e sem pagamento, o material listado abaixo, e declara que pode dispor dele. Quem recebe: { $branch }.
+gift-agreement-opening-exchange = { $donor } entrega em permuta o material listado abaixo, e declara que pode dispor dele. Quem recebe: { $branch }.
+gift-agreement-rows = Material recebido
+gift-agreement-terms = O material que fica passa a ser da biblioteca, que decide o que entra no acervo. O que não entrar pode ser devolvido, repassado a outra biblioteca, escola ou pessoa, ou descartado.
+gift-paper-refused = Material com que a biblioteca não ficou
+gift-paper-document = Documento de identidade:
+gift-paper-signed-on = Local e data:
+gift-thanks-title = Agradecimento
+gift-thanks-opening = { $copies ->
+    [one] Em { $day } recebemos a sua doação de um livro ou outro material. Agradecemos por pensar na biblioteca e em todas as pessoas que a frequentam.
+   *[other] Em { $day } recebemos a sua doação de { $copies } livros e outros materiais. Agradecemos por pensar na biblioteca e em todas as pessoas que a frequentam.
+}
+gift-thanks-opening-exchange = { $copies ->
+    [one] Em { $day } recebemos o livro ou outro material enviado em permuta. Agradecemos por compartilhar o seu acervo com a nossa biblioteca.
+   *[other] Em { $day } recebemos os { $copies } livros e outros materiais enviados em permuta. Agradecemos por compartilhar o seu acervo com a nossa biblioteca.
+}
+gift-thanks-rows = Já fazem parte do nosso acervo
+gift-thanks-closing = As portas da biblioteca estão sempre abertas para você.
 gift-accept = Aceitar este título
 gift-accept-search-hint = Os livros que ficam precisam de um registro no catálogo. Escolha um que a biblioteca já tem, traga de uma fonte ou digite um novo.
 gift-accept-record = Registro no catálogo
