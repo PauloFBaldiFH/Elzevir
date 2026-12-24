@@ -2217,6 +2217,9 @@ main:has(.pull-list) { max-width: 68rem; }
 .pull-items th { padding: 4px 8px 4px 0; border-bottom: 1px solid var(--elzevir-color-border); color: var(--elzevir-color-muted); font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-align: left; text-transform: uppercase; }
 .pull-items td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--elzevir-color-border); vertical-align: top; overflow-wrap: anywhere; }
 .pull-items tr:last-child td { border-bottom: 0; }
+.pull-lost > summary { cursor: pointer; color: var(--elzevir-color-muted); font-size: 13px; }
+.pull-lost form { display: grid; gap: 6px; max-width: 22rem; padding: 6px 0; }
+.pull-lost p { margin: 0; font-size: 13px; }
 .pull-call { font-weight: 700; }
 .pull-barcode { font-family: var(--elzevir-font-mono, ui-monospace, monospace); font-size: 13px; }
 .pull-check { display: none; }
