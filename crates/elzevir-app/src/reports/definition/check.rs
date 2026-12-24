@@ -338,6 +338,25 @@ impl Checked {
         Some(report)
     }
 
+    /// The same rows in the same order, each with only the number of its record, in the last
+    /// column. The columns stay where the order counts on their places. Nothing for a summary.
+    #[must_use]
+    pub fn numbered(&self) -> Option<Self> {
+        let mut report = self.clone();
+        let Show::Rows(rows) = &mut report.definition.show else {
+            return None;
+        };
+        if !(rows.order.iter()).any(|level| matches!(level.by, By::Column { .. })) {
+            rows.columns.clear();
+        }
+        rows.totals.clear();
+        rows.columns.push(Shown::Field(Column {
+            field: reach(self.definition.entity, &Path("id".into())).ok()?,
+            title: None,
+        }));
+        Some(report)
+    }
+
     /// Each question with what it takes, in the order they are asked.
     pub fn questions(&self) -> impl Iterator<Item = (&Question, Asked)> {
         self.definition

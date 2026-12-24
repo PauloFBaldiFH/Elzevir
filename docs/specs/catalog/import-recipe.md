@@ -80,7 +80,9 @@ this order:
   each, compared after trimming. A blank or whitespace-only cell is always
   missing. `separator` is one character, other than the reader's delimiter,
   that splits a cell into a list. `trim` removes surrounding whitespace
-  before interpretation. All three are optional.
+  before interpretation. `clean` declares one cleaning step for the
+  column's values ("Column diagnosis and declared cleaning"). All four are
+  optional.
 - `primary_key` is an ordered list of 1 to 8 distinct column positions.
   `foreign_keys` is a list of 1 to 64 references
   `{"columns": [...], "member": m, "key": [...]}`, each with the same number
@@ -151,7 +153,7 @@ row changed only in an ignored column says "changed in the source".
 
 The serializer writes the field order above with two-space indentation, one
 object or array element per line, no optional field at its default (`null`
-empty, no `separator`, `trim` false, no keys), and a final line feed. The
+empty, no `separator`, `trim` false, no `clean`, no keys), and a final line feed. The
 example above is compacted for reading; it is not the canonical layout.
 Parsing a canonical recipe and writing it again gives the same bytes.
 `recipe_sha256` is the SHA-256 of the canonical bytes; reports show it so
@@ -339,6 +341,102 @@ in the evidence.
    choices or an option not offered refuses the form, and nothing is
    stored.
 7. **Scope.** Key discovery, its weights and ADR 0022's bands do not change.
+
+## Column diagnosis and declared cleaning
+
+Delivery 5b of [ADR 0036](../../adr/0036-import-step-5-review-and-binary-sources.md)
+(Paulo, 2026-12-24). The rehearsal says which rows a destination refuses
+and gives the first one, but not which column refused it or how its values
+are written. This section adds a diagnosis per column and a cleaning step
+the operator can declare, both inside the recipe executor.
+
+1. **The field.** A source column takes an optional `clean`, after `trim`,
+   with one step from a closed list:
+
+   ```json
+   {"position": 2, "header": "ISBN", "clean": "identifier"}
+   {"position": 5, "header": "Nascimento", "clean": {"date": "dmy"}}
+   ```
+
+   Left out, it is not in the canonical form, so a recipe without it keeps
+   its bytes and its `recipe_sha256`, like `orphans` and `chosen`. It needs
+   no new recipe version: an engine without this section refuses the field
+   as unknown. `trim` stays the field it was and counts as the third step.
+2. **`identifier`** removes separators: spaces (no-break included), hyphens
+   and dashes, and full stops. It applies to a value that, without them, is
+   digits with an optional final `X`, and that starts with a digit and ends
+   with a digit or `X`. Any other value stays as it was, so `10.1234/abc`,
+   `(OCoLC)12345` and `M-2306-7118-7` are never rewritten.
+3. **`date`** reads a full date in one declared order, `dmy`, `mdy` or
+   `ymd`, and writes it as `YYYY-MM-DD`. The parts are separated by the
+   same `/`, `-` or `.`; the day and the month have one or two digits and
+   the year four. `ymd` also reads eight digits, `YYYYMMDD`. A value already
+   written as `YYYY-MM-DD` reads the same under every order. A midnight time
+   without a zone after the date (`00:00`, `00:00:00`, with zeros as the
+   fraction) is dropped; another time, a two-digit year and a day that does
+   not exist leave the value as it was.
+4. **Where it applies.** The step runs on each value after the `null`
+   tokens and `separator`, wherever the executor reads the cell: a
+   destination, a primary or foreign key, an item, a link or a patron
+   field, in the rehearsal and in the write alike. A value the step cannot
+   read is not refused by the step; its destination decides. The staged
+   source does not change, `preserve` cells and the row's digest keep the
+   text as read, and the personal data rule reads that text too. A step on
+   a key column changes the row's identity (`external_id`), so a later
+   import finds the same records only with the same step.
+5. **What it fits.** On a column with a destination, `identifier` fits
+   ISBN, ISSN, ISMN, EAN, OCLC, an Item's barcode and inventory number, and
+   a patron's card number and CPF. It does not fit an LCCN, whose hyphen
+   carries zeros. `date` fits a patron's date of birth and expiry and the
+   literal properties of the Work and the Instance. Another pairing refuses
+   the recipe, naming the member and column. A column without a destination
+   takes any step, since a key can need one.
+6. **The diagnosis.** The rehearsal, of a draft too, returns `columns`: one
+   entry per column with a destination and per column of a declared key or
+   reference, in member and position order. Wholly blank rows are left out.
+   Each count comes with the first logical row, and an entry leaves out what
+   is zero:
+   - `member`, `position`, `target` (when the column has one), `clean` (when
+     declared) and `required` (a title, a patron's card number or surname, a
+     mapped branch or category, or a primary key column);
+   - `values`: nonblank values, after `separator`;
+   - `blank`: rows where the column has no value;
+   - `spaced`: values with surrounding whitespace that the recipe keeps;
+   - `refused`: values the destination cannot take, each looked at alone;
+   - `several`: cells that give more than one value to a field that takes
+     one;
+   - `forms`: how the values are written, before cleaning. For identifier
+     destinations and key columns: `plain`, `separated` (what `identifier`
+     rewrites) or `other`. For date destinations and columns with a `date`
+     step: `iso`, `day_first`, `month_first`, `day_or_month_first` (both
+     read), `year_first` or `other`;
+   - with a declared step, `cleaned` (values it rewrote), `refused_before`
+     and `forms_after`, so the counts before and after are side by side;
+   - without one, `steps`: each fitting step that would leave fewer refused
+     values, with how many it would leave. It is arithmetic, not a choice:
+     no step is preselected, and `dmy` and `mdy` can both be listed.
+
+   A date of birth and an expiry are compared with the recipe's enrolment
+   date when it has one. What only several rows or columns together refuse,
+   such as a repeated key or card number, stays in the row counts. Link
+   columns have their own counts per mapping ("Writing links", point 8) and
+   appear here only when a key uses them. An entry never holds a cell or a
+   header.
+7. **CLI.** `elzevir import recipe` takes `--clean MEMBER:COLUMN=STEP`, any
+   number of times, on a rehearsal: `STEP` is `none`, `trim`, `identifier`,
+   `date-dmy`, `date-mdy` or `date-ymd`, and `none` takes both `trim` and
+   `clean` away. The edited recipe is checked, rehearsed, stored and printed
+   with its `columns` like one edited by hand. It is refused with `--write`,
+   which takes the recipe as reviewed.
+8. **Staff.** The recipe review lists the diagnosis per column, with the
+   header for catalog columns, and a choice of step per column
+   (`clean-{member}-{position}`, the CLI's names) that is applied and
+   rehearsed again with the other decisions. The patron set page has the
+   same list without headers.
+9. **Scope.** No other step (text replacement, two-digit years, splitting a
+   name) and no step proposed by the engine. Key discovery reads the staged
+   values and does not see the step; the rehearsal checks each declared
+   reference with it.
 
 ## Earlier plans
 

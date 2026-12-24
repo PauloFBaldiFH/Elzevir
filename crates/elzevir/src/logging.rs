@@ -173,6 +173,9 @@ pub(crate) fn oai_request(instance: &str, event: &elzevir_web::OaiEvent) {
     for instance_id in &event.broken {
         tracing::warn!(target: TARGET, institution = "local", instance, event = "oai.record_unwritable", instance_id, "OAI-PMH record sent as deleted: its MARC cannot be written");
     }
+    if let Some(problem) = &event.sets_unread {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "oai.sets_unread", problem, "OAI-PMH sets could not be read again: answered with them as last read");
+    }
 }
 
 /// Records the rehearsal of a restore (docs/specs/operations/tasks.md, item 24): how many

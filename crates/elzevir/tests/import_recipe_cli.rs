@@ -356,3 +356,79 @@ fn written_as_given(rows: &str, target: &str, kind: i64, expected: &[(&str, &str
     }
     store.shutdown().unwrap();
 }
+
+/// The rehearsal of `recipe` with these `--clean` options.
+fn rehearse(data: &Path, batch: &str, recipe: &Path, clean: &[&str]) -> Output {
+    let mut run = command(data, "7", "recipe");
+    for edit in clean {
+        run.args(["--clean", edit]);
+    }
+    run.args([batch, "1"]).arg(recipe).output().unwrap()
+}
+
+#[test]
+fn a_cleaning_step_is_declared_diagnosed_and_written() {
+    let root = tempfile::tempdir().unwrap();
+    let data = root.path().join("data");
+    let sources = root.path().join("sources");
+    fs::create_dir_all(&data).unwrap();
+    fs::create_dir_all(&sources).unwrap();
+    staff_account(&data, 7, &MIXED);
+    let rows = "id,titulo,isbn\n1,Dom Casmurro,978.0.306.40615.7\n2,Iracema,\n";
+    let (batch, recipe) = staged_member(&data, &sources, rows, "Instance.catalog.isbn");
+
+    let plain = success(&rehearse(&data, &batch, &recipe, &[]));
+    let isbn = |review: &Value| {
+        review
+            .pointer("/report/rehearsal/columns")
+            .and_then(Value::as_array)
+            .unwrap()
+            .iter()
+            .find(|column| column["position"] == 3)
+            .cloned()
+            .unwrap()
+    };
+    assert_eq!(plain.pointer("/report/offerable"), Some(&json!(false)));
+    assert_eq!(isbn(&plain)["refused"], json!({"count": 1, "first": 2}));
+    assert_eq!(
+        isbn(&plain)["steps"],
+        json!([{"step": "identifier", "refused": 0}])
+    );
+
+    for (edit, message) in [
+        ("1:3=upper", "a step is one of"),
+        ("1:9=trim", "no such column"),
+        ("1:3=date-dmy", "does not fit"),
+        ("3=trim", "MEMBER:COLUMN=STEP"),
+    ] {
+        refusal(&rehearse(&data, &batch, &recipe, &[edit]), message);
+    }
+
+    let cleaned = success(&rehearse(&data, &batch, &recipe, &["1:3=identifier"]));
+    assert_eq!(cleaned.pointer("/report/offerable"), Some(&json!(true)));
+    assert_eq!(isbn(&cleaned)["cleaned"], json!({"count": 1, "first": 2}));
+    assert_eq!(
+        isbn(&cleaned)["refused_before"],
+        json!({"count": 1, "first": 2})
+    );
+
+    // The printed recipe is what the write takes; `--clean` is not.
+    let edited = sources.join("cleaned.json");
+    fs::write(
+        &edited,
+        serde_json::to_vec(cleaned.pointer("/report/recipe").unwrap()).unwrap(),
+    )
+    .unwrap();
+    let both = write(&data, "7", &batch, &edited, &["--clean", "1:3=none"]);
+    assert_eq!(both.status.code(), Some(2), "{both:?}");
+    let review = success(&write(&data, "7", &batch, &edited, &[]));
+    let stamp = review.pointer("/stamp").and_then(Value::as_str).unwrap();
+    success(&write(&data, "7", &batch, &edited, &["--approve", stamp]));
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    let stored: String = db
+        .query_row("SELECT value FROM instance_identifiers", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(stored, "9780306406157");
+}
