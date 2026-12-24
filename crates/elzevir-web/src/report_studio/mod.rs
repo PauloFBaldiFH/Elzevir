@@ -2,6 +2,7 @@
 //! Staff-only preview of bounded analytical projections.
 
 mod address;
+mod assisted;
 mod circulation;
 mod editor;
 mod fund_orders;
@@ -21,6 +22,8 @@ mod sharing;
 mod templates;
 mod transfer;
 mod vocabulary;
+
+pub(crate) use assisted::{Shelf, card as assistant_card};
 
 use std::sync::Arc;
 

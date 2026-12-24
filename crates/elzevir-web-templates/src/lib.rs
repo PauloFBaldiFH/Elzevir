@@ -36,7 +36,7 @@ pub use assistant::{
     AssistantLive, AssistantLog, AssistantName, AssistantNameCard, AssistantNoKey, AssistantPanel,
     AssistantPatronCard, AssistantPatronList, AssistantPatronRow, AssistantPiece, AssistantPlace,
     AssistantRead, AssistantRecord, AssistantRenewal, AssistantRenewalCard, AssistantRenewalRow,
-    AssistantSearch, AssistantSubject, AssistantTurn,
+    AssistantReport, AssistantSearch, AssistantSubject, AssistantTurn,
 };
 mod appearance;
 mod board;
@@ -166,6 +166,7 @@ mod staff_source_servers;
 mod staff_subscription_form;
 mod staff_subscription_history;
 mod staff_subscription_renew;
+mod staff_tasks;
 mod staff_titles_to_catalog;
 mod staff_trail;
 mod staff_transfers;
@@ -494,6 +495,7 @@ pub use staff_subscription_form::{
 };
 pub use staff_subscription_history::StaffSubscriptionHistory;
 pub use staff_subscription_renew::{RenewSuggestionFields, StaffSubscriptionRenew};
+pub use staff_tasks::{RunLine, StaffTaskRuns, StaffTasks, TaskRow};
 pub use staff_titles_to_catalog::{TitleToCatalogView, TitlesToCatalogPage};
 pub use staff_trail::{StaffEntityTrail, StaffPatronTrail, TrailChange, TrailLine};
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};

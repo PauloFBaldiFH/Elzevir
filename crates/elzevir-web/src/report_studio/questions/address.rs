@@ -12,7 +12,7 @@ use elzevir_app::password_recovery::key_hash;
 use elzevir_app::reports::ReportReader;
 use elzevir_app::reports::address::{Addressed, ByAddress, KeyId, Validity};
 use elzevir_app::reports::compiler::{CompileError, Filled, Given};
-use elzevir_app::reports::definition::{self, Asked, Checked};
+use elzevir_app::reports::definition::{self, Checked};
 use elzevir_app::reports::kept::{Keep, KeepError, KeptPage, OpenError, Origin, Whole};
 use elzevir_app::reports::run::{Heads, RunError, Totals};
 use elzevir_app::reports::studio::{Cell, Operation, PreviewError, Run, RunRevision};
@@ -20,7 +20,7 @@ use elzevir_domain::acquisitions::amount::DecimalMark;
 use jiff::Timestamp;
 use serde::Serialize;
 
-use super::{Offered, Typed, files, given, kept, lists_of, offered, values, word};
+use super::{Offer, Typed, files, given, kept, lists_of, offers, values, word};
 use crate::AppState;
 use crate::api::error;
 
@@ -353,7 +353,7 @@ impl Caller {
 /// What is asked of the report.
 struct Asking {
     report: Arc<Checked>,
-    offered: Vec<Offered>,
+    offered: Vec<Option<Offer>>,
     answers: Vec<Vec<Given>>,
     typed: Typed,
     /// The SHA-256 of the answers, by which a kept result is found.
@@ -369,17 +369,20 @@ impl Asking {
             let body = &addressed.draft.body;
             let report = definition::open_in(body, &|named| Some(t.get(word(named))))
                 .map_err(|_| Refused::NotFound)?;
-            let permissions = addressed.permissions;
-            let open_to = move |asked: &Asked| asked.field.exposure.open_to(&permissions);
+            let may = &addressed.permissions;
             let lists =
-                lists_of(reader.as_ref(), &report, &open_to).map_err(|_| Refused::Unavailable)?;
-            let offered = offered(t, &report, lists, &open_to);
+                (reader.list_choices(lists_of(&report, may))).map_err(|_| Refused::Unavailable)?;
+            let offered = offers(t, &report, lists, may);
             Self::checked(report, offered, typed)
         })
         .await
     }
 
-    fn checked(report: Checked, offered: Vec<Offered>, typed: Typed) -> Result<Self, Refused> {
+    fn checked(
+        report: Checked,
+        offered: Vec<Option<Offer>>,
+        typed: Typed,
+    ) -> Result<Self, Refused> {
         let names: Vec<_> = (report.questions())
             .map(|(question, _)| super::field_of(question))
             .collect();

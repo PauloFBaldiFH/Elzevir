@@ -24,7 +24,7 @@ use elzevir_web_templates::{I18n, KeptRow, ReportKept, ReportRunLines};
 use super::super::lines::{self, View};
 use super::super::{institution, run_access};
 use super::{
-    Offered, Opened, Outcome, Refused, Saved, Typed, field_of, files, open, refusal, values, word,
+    Offer, Opened, Outcome, Refused, Saved, Typed, field_of, files, open, refusal, values, word,
 };
 use crate::label_batches::moment;
 use crate::security::tokens_match;
@@ -179,7 +179,12 @@ impl Opened {
 }
 
 /// The questions with their answers in the words of the page, and the form as it was sent.
-pub(super) fn answered(t: &I18n, report: &Checked, offered: &[Offered], typed: &Typed) -> Answered {
+pub(super) fn answered(
+    t: &I18n,
+    report: &Checked,
+    offered: &[Option<Offer>],
+    typed: &Typed,
+) -> Answered {
     let shown = (report.questions().zip(offered))
         .map(|((question, asked), offered)| {
             let field = field_of(question);
