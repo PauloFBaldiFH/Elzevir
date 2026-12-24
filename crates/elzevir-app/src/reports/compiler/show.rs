@@ -84,7 +84,7 @@ impl Builder<'_> {
         let (of_branches, of_funds) = (self.limited(), self.limited_to_funds());
         let personal = self.personal();
         Ok(Compiled {
-            lines: self.finish(lines.sql())?,
+            lines: self.finish(&lines.sql())?,
             of_branches,
             of_funds,
             personal,
@@ -150,7 +150,7 @@ impl Builder<'_> {
         let columns: Vec<_> = (1..=lines.columns.len())
             .map(|place| format!("c{place}"))
             .collect();
-        self.finish(format!(
+        self.finish(&format!(
             "WITH line({}) AS ({}{last})\nSELECT count(*), {} FROM line",
             columns.join(", "),
             lines.sql(),
@@ -186,7 +186,7 @@ impl Builder<'_> {
                 format!("SELECT {counted} FROM ({lines})")
             }
         };
-        self.finish(sql)
+        self.finish(&sql)
     }
 
     fn of_rows(
@@ -412,7 +412,7 @@ impl Builder<'_> {
             most + 1,
             held = field.held(),
         );
-        let heads = self.finish(sql)?;
+        let heads = self.finish(&sql)?;
         Ok(Some(Across { heads, most }))
     }
 
