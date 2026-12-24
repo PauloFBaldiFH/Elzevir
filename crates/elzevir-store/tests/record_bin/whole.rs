@@ -341,6 +341,12 @@ const FATES: &[(&str, Fate)] = &[
         ),
     ),
     (
+        "spine_labels",
+        Elsewhere(
+            "the label to replace, by the Item's own number, until the Item goes for good (call-number.md, section 46)",
+        ),
+    ),
+    (
         "call_batch_rows",
         Elsewhere(
             "what a batch did to the Item's call number, by the number of the batch (call-number.md, section 43)",

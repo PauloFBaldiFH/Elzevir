@@ -309,6 +309,7 @@ mod serial_alert_queue;
 mod serial_alerts;
 mod shelf;
 mod situation;
+mod spine_labels;
 mod staff_accounts;
 mod staff_navigation;
 mod staff_profiles;
