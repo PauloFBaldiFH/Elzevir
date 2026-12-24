@@ -109,6 +109,9 @@ fn confirm_reasons() -> Vec<Confirm> {
         Confirm::Held(HeldFor::Waiting),
         Confirm::Held(HeldFor::InTransit),
         Confirm::Held(HeldFor::Reserved),
+        Confirm::TitleOnLoan {
+            origin: Source::Institution { row_version: 3 },
+        },
     ]
 }
 

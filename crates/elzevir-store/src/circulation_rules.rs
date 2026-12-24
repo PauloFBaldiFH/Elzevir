@@ -57,6 +57,7 @@ fn set_rules_by_staff(connection: &Connection, change: &RuleChange) -> Applied {
 }
 
 /// Applies one circulation command inside the writer's transaction.
+#[expect(clippy::too_many_lines, reason = "one arm for each command")]
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
     let (connection, policy) = (tx.connection(), tx.circulation_policy()?);
     match command {
@@ -95,9 +96,12 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::SetHoldAside(request) => holds::set_hold_aside(connection, request),
         CirculationCommand::ActOnWaitingHolds(change) => waiting_holds::act(connection, change),
         CirculationCommand::MoveHold(change) => crate::hold_queue::move_hold(connection, change),
-        CirculationCommand::CollectWaitingHold(read) => waiting_holds::collect(connection, read),
+        CirculationCommand::CollectWaitingHold(read) => {
+            waiting_holds::collect(connection, read, &policy)
+        }
         CirculationCommand::ChargeOverdues { at } => charge_overdues(connection, at, &policy),
         CirculationCommand::ExpireHolds { at } => holds::expire_holds(connection, at),
+        CirculationCommand::ForgetReturnClaims { at } => return_claims::forget(tx, at),
         CirculationCommand::SuspendHold(request) => suspend_hold(connection, request),
         CirculationCommand::ChangeHoldPickup(change) => {
             hold_pickup::change(connection, change, &policy)

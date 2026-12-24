@@ -4,6 +4,7 @@
 
 use elzevir_domain::patron::{EnrolmentRenewalBase, PatronId};
 use elzevir_domain::self_renewal::{SelfRenewal, SelfRenewalBlock};
+use jiff::Zoned;
 use jiff::civil::Date;
 
 use crate::patron_account::PatronAccountError;
@@ -43,8 +44,9 @@ pub trait OwnEnrolments: Send + Sync {
         base: EnrolmentRenewalBase,
     ) -> Result<Option<OwnRenewal>, PatronAccountError>;
 
-    /// Renews the enrolment through `patrons.renew_own_enrolment`, with no staff actor; the
-    /// new last day.
+    /// Renews the enrolment through `patrons.renew_own_enrolment`, with no staff actor, and
+    /// queues the message that confirms it, to the patron's phone too when the library has a
+    /// channel to it (the second of `now`); the new last day.
     ///
     /// # Errors
     /// [`PatronAccountError`] when storage fails; the inner [`PatronRefusal`] when the
@@ -52,7 +54,7 @@ pub trait OwnEnrolments: Send + Sync {
     fn renew_own(
         &self,
         patron: PatronId,
-        today: Date,
+        now: (&Zoned, bool),
         base: EnrolmentRenewalBase,
     ) -> Result<Result<Date, PatronRefusal>, PatronAccountError>;
 }

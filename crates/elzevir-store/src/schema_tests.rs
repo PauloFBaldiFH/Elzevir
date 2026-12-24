@@ -1219,6 +1219,36 @@ fn migration_226_adds_the_debt_rows_empty_and_runs_again() {
 }
 
 #[test]
+fn the_migration_of_the_opac_languages_keeps_what_was_chosen_when_it_runs_again() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    let (before, version) = (OPAC_LANGUAGES_VERSION - 1, OPAC_LANGUAGES_VERSION);
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, before, false).unwrap();
+    migrate_range(&mut connection, before, version, false).unwrap();
+    let kept = |connection: &Connection| -> (Option<String>, String) {
+        connection
+            .query_row(
+                "SELECT opac_languages, language_selector FROM appearance WHERE id = 1",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap()
+    };
+    assert_eq!(kept(&connection), (None, "both".to_owned()));
+    connection
+        .execute(
+            "UPDATE appearance SET opac_languages = 'pt-BR,en', language_selector = 'top'",
+            [],
+        )
+        .unwrap();
+    migrate_range(&mut connection, before, version, false).unwrap();
+    assert_eq!(
+        kept(&connection),
+        (Some("pt-BR,en".to_owned()), "top".to_owned())
+    );
+}
+
+#[test]
 fn migration_190_gives_the_order_permissions_to_administration_holders_and_runs_again() {
     let mut connection = Connection::open_in_memory().unwrap();
     migrate_range(&mut connection, 0, 60, true).unwrap();
@@ -1697,4 +1727,32 @@ fn migration_249_gives_the_privacy_policy_to_system_holders_and_runs_again() {
     };
     assert!(save("minutes_0").is_err());
     assert_eq!(save("minutes_60").unwrap(), 1);
+}
+
+/// A merge can put a new migration in the middle of the list without a conflict, which would
+/// give a number that libraries already ran to other SQL. Every entry from 229 on says its
+/// number, so the numbers written must follow one another up to the last entry.
+#[test]
+fn the_migrations_stand_in_the_order_of_their_numbers() {
+    const FIRST: usize = 229;
+    let (_, list) = include_str!("schema.rs")
+        .split_once("const MIGRATIONS: &[&str] = &[")
+        .unwrap();
+    let (list, _) = list.split_once("\n];").unwrap();
+    let written: Vec<usize> = list
+        .lines()
+        .filter_map(|line| {
+            line.strip_prefix("    // ")?
+                .split_once(':')?
+                .0
+                .parse()
+                .ok()
+        })
+        .skip_while(|number| *number < FIRST)
+        .collect();
+    let expected: Vec<usize> = (FIRST..=MIGRATIONS.len()).collect();
+    assert_eq!(
+        written, expected,
+        "a migration is out of its place in MIGRATIONS, or has no `// N:` comment"
+    );
 }
