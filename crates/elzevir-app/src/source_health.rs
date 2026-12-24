@@ -91,6 +91,8 @@ pub const fn is_network_suspect(asked: usize, unreached: usize) -> bool {
 /// The servers of a search whose signs count, one line each (item 20).
 #[must_use]
 pub fn counted(mut asked: Vec<Asked>) -> Vec<Asked> {
+    // One left alone, at an address it may not have, said nothing of itself (item 22).
+    asked.retain(|one| !matches!(one.sign, Sign::Silent(why) if why.is_not_asked()));
     let unreached = asked.iter().filter(|one| one.sign.is_unreached()).count();
     if is_network_suspect(asked.len(), unreached) {
         asked.retain(|one| !one.sign.is_unreached());
@@ -617,5 +619,13 @@ mod tests {
         assert_eq!(asked(&[REFUSED, REFUSED, SILENT, SILENT]), [1, 2, 3, 4]);
         assert_eq!(asked(&[REFUSED, REFUSED]), [1, 2], "too few to tell");
         assert_eq!(asked(&[SILENT, SILENT, SILENT]), [1, 2, 3], "all reached");
+        // One whose address is inside a private network was not asked (item 22b).
+        let inside = Sign::Silent(NoAnswer::NotPublic);
+        assert_eq!(asked(&[inside, SILENT]), [2]);
+        assert_eq!(
+            asked(&[inside, REFUSED, REFUSED]),
+            [2, 3],
+            "too few to tell"
+        );
     }
 }

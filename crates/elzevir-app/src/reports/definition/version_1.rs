@@ -3,17 +3,21 @@
 //! items 10 to 13). A stored revision is never rewritten: it is converted each time it opens.
 
 use super::{
-    Checked, Column, Condition, Definition, Filter, MAX_TEXT, Measure, Measurement, Operand, Path,
-    Question, ReadError, Related, Rows, Show, Shown, Summary, Test, Version2,
+    By, Checked, Column, Condition, Definition, Filter, MAX_TEXT, Measure, Measurement, Operand,
+    Order, Path, Question, ReadError, Related, Rows, Show, Shown, Summary, Test, Version2,
 };
 use crate::reports::catalog::{
-    Aggregation, ColumnAggregate, Field, InventorySource, Membership, MembershipOperand,
+    Aggregation, BlockSource, ColumnAggregate, Field, InventorySource, Membership,
+    MembershipOperand,
 };
 use crate::reports::model::EntityId;
 use crate::reports::studio::{self, Predicate};
 
 /// The one number a version 1 report asked for, as the question it becomes.
 const VALUE: &str = "value";
+
+/// The budget whose funds a version 1 report was of, as the question it becomes.
+const BUDGET: &str = "budget";
 
 /// Why a definition does not open.
 #[derive(Debug, thiserror::Error)]
@@ -32,7 +36,7 @@ pub enum Unconverted {
     /// Version 1 itself refuses it, so no report was ever run from it.
     #[error("not a valid definition of format version 1")]
     Invalid,
-    /// It adds up loans, patrons, or funds, which are not in the report model yet, and stays
+    /// It adds up loans or patrons by branch, which are not in the report model yet, and stays
     /// on its own path.
     #[error("the report model does not have the rows this definition adds up")]
     NotInTheModel,
@@ -66,16 +70,15 @@ pub fn open(text: &str) -> Result<Checked, OpenError> {
 /// # Errors
 /// Returns why it has none.
 pub fn convert(old: &studio::Definition) -> Result<Definition, Unconverted> {
-    let Some(source) = InventorySource::for_version(old.version) else {
-        return Err(if old.branch_sql().or_else(|| old.fund_sql()).is_some() {
-            Unconverted::NotInTheModel
-        } else {
-            Unconverted::Invalid
-        });
-    };
     // Whatever version 1 compiles is valid in it, and nothing else is.
-    old.sql().ok_or(Unconverted::Invalid)?;
-    let entity = entity(source);
+    let source = match InventorySource::for_version(old.version) {
+        Some(source) if old.sql().is_some() => source.into(),
+        None if old.fund_sql().is_some() => BlockSource::FundOrders,
+        None if old.branch_sql().is_some() => return Err(Unconverted::NotInTheModel),
+        _ => return Err(Unconverted::Invalid),
+    };
+    let of_a_budget = source == BlockSource::FundOrders;
+    let entity = entity(source)?;
     let column = |&field: &Field| {
         Ok(Column {
             field: path(source, field)?,
@@ -87,7 +90,13 @@ pub fn convert(old: &studio::Definition) -> Result<Definition, Unconverted> {
             columns: (old.columns.iter())
                 .map(|field| column(field).map(Shown::Field))
                 .collect::<Result<_, _>>()?,
-            order: Vec::new(),
+            // The budget page has its funds by code.
+            order: (of_a_budget.then(|| Order {
+                by: By::Field(Path("code".to_owned())),
+                descending: false,
+            }))
+            .into_iter()
+            .collect(),
             totals: Vec::new(),
         }),
         Some(aggregation) => Show::Summary(Summary {
@@ -106,15 +115,27 @@ pub fn convert(old: &studio::Definition) -> Result<Definition, Unconverted> {
         .as_ref()
         .map(|filter| part(source, filter, true, &mut asks))
         .transpose()?;
+    // The budget was asked beside the report, not in it.
+    let budget = of_a_budget.then(|| {
+        Filter::Where(Condition {
+            field: Path("budget.id".to_owned()),
+            is: Test::Equal(Operand::Question(BUDGET.to_owned())),
+        })
+    });
+    let filter = match (budget, filter) {
+        (Some(budget), Some(filter)) => Some(Filter::All(vec![budget, filter])),
+        (budget, filter) => budget.or(filter),
+    };
+    let asked = [(of_a_budget, BUDGET), (asks, VALUE)];
     Ok(Definition {
         version: Version2,
         entity,
-        questions: asks
-            .then(|| Question {
-                name: VALUE.to_owned(),
+        questions: (asked.into_iter())
+            .filter(|(asks, _)| *asks)
+            .map(|(_, name)| Question {
+                name: name.to_owned(),
                 title: None,
             })
-            .into_iter()
             .collect(),
         show,
         filter,
@@ -122,8 +143,13 @@ pub fn convert(old: &studio::Definition) -> Result<Definition, Unconverted> {
     })
 }
 
-const fn entity(source: InventorySource) -> EntityId {
-    match source {
+const fn entity(source: BlockSource) -> Result<EntityId, Unconverted> {
+    let source = match source {
+        BlockSource::Inventory(source) => source,
+        BlockSource::FundOrders => return Ok(EntityId::Fund),
+        BlockSource::Assigned(_) => return Err(Unconverted::NotInTheModel),
+    };
+    Ok(match source {
         InventorySource::Inventory | InventorySource::Bibliographic => EntityId::Item,
         InventorySource::Works | InventorySource::WorkHoldings => EntityId::Work,
         InventorySource::Instances | InventorySource::InstanceHoldings => EntityId::Instance,
@@ -135,12 +161,12 @@ const fn entity(source: InventorySource) -> EntityId {
         InventorySource::WorkLanguages => EntityId::WorkLanguage,
         InventorySource::WorkRelations => EntityId::WorkRelation,
         InventorySource::InstanceIdentifiers => EntityId::Identifier,
-    }
+    })
 }
 
 /// Where the model has a field of a version 1 source.
-fn path(source: InventorySource, field: Field) -> Result<Path, Unconverted> {
-    let entity = entity(source);
+fn path(source: BlockSource, field: Field) -> Result<Path, Unconverted> {
+    let entity = entity(source)?;
     // The record a row is, or the way to the record it belongs to.
     let to_work = match entity {
         EntityId::Work => "",
@@ -201,15 +227,15 @@ fn path(source: InventorySource, field: Field) -> Result<Path, Unconverted> {
         | Field::HasContributions
         | Field::HasAssignments
         | Field::IsPrimary
-        | Field::LanguageCode => field.name().to_owned(),
-        // Fields of the sources that are not in the model.
-        Field::FundCode
-        | Field::FundName
+        | Field::LanguageCode
         | Field::AllocatedAmount
         | Field::SpentAmount
         | Field::AvailableAmount
-        | Field::OrderedAmount
-        | Field::Registered
+        | Field::OrderedAmount => field.name().to_owned(),
+        Field::FundCode => "code".to_owned(),
+        Field::FundName => "name".to_owned(),
+        // Fields of the sources that are not in the model.
+        Field::Registered
         | Field::Active
         | Field::BranchName
         | Field::Checkouts
@@ -219,7 +245,7 @@ fn path(source: InventorySource, field: Field) -> Result<Path, Unconverted> {
 }
 
 /// What a summary groups by. Version 1 showed a branch as its number with the name beside it.
-fn groups(source: InventorySource, fields: &[Field]) -> Result<Vec<Column>, Unconverted> {
+fn groups(source: BlockSource, fields: &[Field]) -> Result<Vec<Column>, Unconverted> {
     let mut groups = Vec::new();
     for &field in fields {
         groups.push(path(source, field)?);
@@ -235,7 +261,7 @@ fn groups(source: InventorySource, fields: &[Field]) -> Result<Vec<Column>, Unco
 }
 
 fn measures(
-    source: InventorySource,
+    source: BlockSource,
     fields: &[Field],
     aggregation: &Aggregation,
 ) -> Result<Vec<Measure>, Unconverted> {
@@ -266,7 +292,7 @@ fn measures(
 /// was not true either. In version 2 it is false, so a denial would let those rows in. The
 /// denial is carried down to the comparisons instead, where its opposite leaves them out too.
 fn part(
-    source: InventorySource,
+    source: BlockSource,
     old: &Predicate,
     wanted: bool,
     asks: &mut bool,
@@ -339,7 +365,7 @@ fn part(
     }
 }
 
-fn condition(source: InventorySource, field: Field, is: Test) -> Result<Filter, Unconverted> {
+fn condition(source: BlockSource, field: Field, is: Test) -> Result<Filter, Unconverted> {
     Ok(Filter::Where(Condition {
         field: path(source, field)?,
         is,
@@ -348,7 +374,7 @@ fn condition(source: InventorySource, field: Field, is: Test) -> Result<Filter, 
 
 /// A list of the Work or of the Instance with some entry like the ones asked for.
 fn member(
-    source: InventorySource,
+    source: BlockSource,
     relation: Membership,
     list: &str,
     wanted: bool,
@@ -401,7 +427,7 @@ fn member(
             filter: Some(Box::new(entry)),
         })
     };
-    let filter = match (relation, entity(source)) {
+    let filter = match (relation, entity(source)?) {
         (Membership::InstanceWithIdentifierKind, _) => {
             some("instances".to_owned(), some(list.to_owned(), entry))
         }
@@ -425,9 +451,9 @@ mod tests {
     use proptest::prelude::*;
     use serde_json::json;
 
-    use super::super::Reach;
+    use super::super::{Answer, Choice, Reach};
     use super::*;
-    use crate::reports::catalog::BlockSource;
+    use crate::reports::model::BUDGETS;
 
     fn converted(text: &str) -> Definition {
         convert(&serde_json::from_str(text).unwrap()).unwrap()
@@ -599,14 +625,51 @@ mod tests {
     }
 
     #[test]
+    fn the_funds_of_a_budget_ask_which_budget() {
+        let old = json!({
+            "version": BlockSource::FUND_VERSION,
+            "columns": BlockSource::FundOrders.fields(),
+            "filter": {"greater": "spent_amount"}
+        });
+        let checked = open(&old.to_string()).unwrap();
+        assert_eq!(
+            serde_json::to_value(converted(&old.to_string())).unwrap(),
+            json!({
+                "version": 2, "entity": "fund",
+                "questions": [{"name": "budget"}, {"name": "value"}],
+                "show": {"rows": {
+                    "columns": [
+                        {"field": "code"}, {"field": "name"}, {"field": "allocated_amount"},
+                        {"field": "ordered_amount"}, {"field": "spent_amount"},
+                        {"field": "available_amount"}
+                    ],
+                    "order": [{"by": "code"}]
+                }},
+                "filter": {"all": [
+                    {"where": {"field": "budget.id", "is": {"equal": {"question": "budget"}}}},
+                    {"where": {"field": "spent_amount", "is": {"more": {"question": "value"}}}}
+                ]}
+            })
+        );
+        // Picked by its description, and an amount of money.
+        let asked: Vec<_> = (checked.questions())
+            .map(|(_, asked)| (asked.answer, asked.choice))
+            .collect();
+        assert_eq!(
+            asked,
+            [
+                (Answer::Number, Some(Choice::Named(BUDGETS))),
+                (Answer::Amount, None)
+            ]
+        );
+        let whole = open(r#"{"version":103,"columns":["fund_code"],"filter":null}"#).unwrap();
+        assert_eq!(whole.definition().questions.len(), 1);
+    }
+
+    #[test]
     fn what_the_model_does_not_have_stays_where_it_is() {
-        for version in [101, 102, BlockSource::FUND_VERSION] {
-            let column = if version == BlockSource::FUND_VERSION {
-                "fund_code"
-            } else {
-                "branch_name"
-            };
-            let old = json!({"version": version, "columns": [column], "filter": null});
+        for version in [101, 102] {
+            let old = json!({"version": version, "columns": ["branch_name"], "filter": null});
             assert!(matches!(
                 open(&old.to_string()),
                 Err(OpenError::Unconverted(Unconverted::NotInTheModel))
@@ -702,7 +765,7 @@ mod tests {
                 let mut name: Vec<_> = field.steps.iter().map(|step| step.name).collect();
                 name.push(field.field.name);
                 let place = |f: &Field| {
-                    let Path(path) = path(InventorySource::Bibliographic, *f).unwrap();
+                    let Path(path) = path(InventorySource::Bibliographic.into(), *f).unwrap();
                     path == name.join(".")
                 };
                 let at = row[FIELDS.iter().position(place).unwrap()];

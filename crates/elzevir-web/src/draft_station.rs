@@ -217,6 +217,7 @@ pub(crate) fn silence(t: &I18n, why: NoAnswer) -> String {
         NoAnswer::NoAddress => t.get("draft-no-address"),
         NoAnswer::NotListening => t.get("draft-not-listening"),
         NoAnswer::Insecure => t.get("draft-insecure"),
+        NoAnswer::NotPublic => t.get("draft-not-public"),
         NoAnswer::Broken => t.get("draft-broken"),
         NoAnswer::TimedOut { step, limit } => {
             let key = match step {

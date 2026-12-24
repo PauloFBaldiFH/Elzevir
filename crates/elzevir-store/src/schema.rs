@@ -1371,6 +1371,10 @@ const MIGRATIONS: &[&str] = &[
     // 329: an Item not found when its hold is pulled (holds-to-pull.md), columns added by
     // `circulation_settings::add_pull_loss_columns` when missing.
     "SELECT 1;",
+    // 330: which of them may be on the library's own network (copy-cataloging.md, item 22).
+    include_str!("source_server_own_network.sql"),
+    // 331: the spine labels to replace after a batch (call-number.md, section 46).
+    include_str!("spine_labels.sql"),
 ];
 
 /// The migration that creates `match_keys`.

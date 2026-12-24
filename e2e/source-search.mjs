@@ -150,6 +150,7 @@ export async function searchServers(binary, browser, serve, password) {
 name = "Silent"
 kind = "sru"
 url = "http://127.0.0.1:${silent.port}/sru"
+own_network = true
 timeout_seconds = 60
 [draft_sources.fields]
 isbn = "bath.isbn"
@@ -157,6 +158,7 @@ isbn = "bath.isbn"
 name = "Quick"
 kind = "sru"
 url = "http://localhost:${quick.port}/sru"
+own_network = true
 [draft_sources.fields]
 isbn = "bath.isbn"
 `);

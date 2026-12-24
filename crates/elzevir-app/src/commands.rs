@@ -843,6 +843,7 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::Batch(command) => command.kind(),
         CatalogCommand::CallNumbers(command) => command.kind(),
         CatalogCommand::KeepNumbers(_) => "catalog.keep_call_numbers",
+        CatalogCommand::TellLabels(command) => command.news.kind(),
         CatalogCommand::Import(command) => command.kind(),
         CatalogCommand::TellApart(_) => "catalog.tell_records_apart",
         CatalogCommand::ChangeSavedList(_) => "catalog.change_saved_list",

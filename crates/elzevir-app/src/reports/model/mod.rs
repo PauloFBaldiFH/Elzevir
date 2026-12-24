@@ -6,12 +6,15 @@
 //! wrote the report. The declarations are in [`entities`]; adding a field is adding one line
 //! there.
 
+mod acquisitions;
 mod entities;
 
+use elzevir_domain::acquisitions::order_line::LineStatus;
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, SubjectKind, WorkRelationKind};
 use elzevir_domain::notice::Transport;
 use elzevir_domain::notice_text::NoticeTextKind;
 use elzevir_domain::serial::receiving::IssueState;
+use elzevir_domain::suggestion::SuggestionStatus;
 use jiff::ToSpan;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -68,11 +71,25 @@ pub enum EntityId {
     Subscription,
     /// One issue of a subscription, arrived or not.
     SerialIssue,
+    /// Who the library buys from.
+    Vendor,
+    /// A period with money to spend on acquisitions.
+    Budget,
+    /// A part of the money of a budget.
+    Fund,
+    /// One basket of orders to a vendor.
+    Basket,
+    /// One title of a basket, in some number of copies.
+    OrderLine,
+    /// One invoice of a vendor.
+    Invoice,
+    /// A title someone asked the library to buy.
+    Suggestion,
 }
 
 impl EntityId {
     /// Every entity, in the order they are offered.
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 27] = [
         Self::Item,
         Self::Instance,
         Self::Work,
@@ -93,6 +110,13 @@ impl EntityId {
         Self::Notice,
         Self::Subscription,
         Self::SerialIssue,
+        Self::Vendor,
+        Self::Budget,
+        Self::Fund,
+        Self::Basket,
+        Self::OrderLine,
+        Self::Invoice,
+        Self::Suggestion,
     ];
 
     /// The declaration of this entity.
@@ -119,6 +143,13 @@ impl EntityId {
             Self::Notice => &entities::NOTICE,
             Self::Subscription => &entities::SUBSCRIPTION,
             Self::SerialIssue => &entities::SERIAL_ISSUE,
+            Self::Vendor => &acquisitions::VENDOR,
+            Self::Budget => &acquisitions::BUDGET,
+            Self::Fund => &acquisitions::FUND,
+            Self::Basket => &acquisitions::BASKET,
+            Self::OrderLine => &acquisitions::ORDER_LINE,
+            Self::Invoice => &acquisitions::INVOICE,
+            Self::Suggestion => &acquisitions::SUGGESTION,
         }
     }
 }
@@ -131,6 +162,9 @@ pub enum Scope {
     /// Only the rows of the branches granted to the operator for reports. A row is of each
     /// branch these columns name.
     GrantedBranch(&'static [&'static str]),
+    /// Only the funds the operator may use (docs/specs/acquisitions/budgets.md, item 12). This
+    /// column names the fund.
+    NamedFund(&'static str),
 }
 
 /// Where the rows of an entity are.
@@ -140,6 +174,18 @@ pub enum Stored {
     Table(&'static str),
     /// In several tables, each with some of the rows, read one after the other.
     Arms(&'static [Arm]),
+}
+
+impl Stored {
+    /// The one table with every row, read as it is or through expressions.
+    #[must_use]
+    pub const fn table(self) -> Option<&'static str> {
+        match self {
+            Self::Table(table) => Some(table),
+            Self::Arms([arm]) => Some(arm.table),
+            Self::Arms(_) => None,
+        }
+    }
 }
 
 /// A table with some of the rows of an entity.
@@ -171,8 +217,9 @@ pub struct Entity {
     pub owner: Owner,
     /// Which rows an operator may read.
     pub scope: Scope,
-    /// What an account needs, beyond the Report Studio, to read any row.
-    pub needs: Option<Permission>,
+    /// What an account needs, beyond the Report Studio, to read any row: one of these, the
+    /// first being the one a refusal names. Empty when it needs nothing else.
+    pub needs: &'static [Permission],
     /// Where it is stored, one row per entity.
     pub stored: Stored,
     /// The integer columns that identify a row, in the order rows follow when nothing else
@@ -234,6 +281,9 @@ pub enum Kind {
     Moment,
     /// An amount in cents of the library's currency.
     Money,
+    /// An amount in millionths of the library's currency, as Acquisitions keeps them. It is
+    /// added up as it is, and shown and compared to the cent.
+    Price,
     /// Zero is no; any other number is yes.
     YesNo,
     /// A number the library names in a list of its own.
@@ -279,6 +329,10 @@ pub enum FixedList {
     NoticeState,
     /// `elzevir_domain::serial::receiving::IssueState`.
     IssueState,
+    /// `elzevir_domain::acquisitions::order_line::LineStatus`.
+    LineStatus,
+    /// `elzevir_domain::suggestion::SuggestionStatus`.
+    SuggestionStatus,
     /// The days of the week, from 0 for Sunday, as the calendar of the library numbers them.
     Weekday,
     /// The months of a year, from 1.
@@ -333,6 +387,12 @@ impl FixedList {
             Self::IssueState => (IssueState::ALL.iter())
                 .find(|state| state.code() == code)
                 .map(|state| state.term()),
+            Self::LineStatus => (LineStatus::ALL.iter())
+                .find(|status| status.code() == code)
+                .map(|status| status.as_str()),
+            Self::SuggestionStatus => (SuggestionStatus::ALL.iter())
+                .find(|status| status.code() == code)
+                .map(|status| status.as_str()),
             Self::Weekday | Self::MonthOfYear | Self::MainClass => None,
         }
     }
@@ -433,6 +493,13 @@ pub const BRANCHES: CodeList = CodeList {
     like: None,
 };
 
+/// The budgets, for an answer picked by the description of the budget.
+pub const BUDGETS: CodeList = CodeList {
+    table: "budgets",
+    label: "description",
+    ..BRANCHES
+};
+
 /// The value that picks one list out of a table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pick {
@@ -506,6 +573,20 @@ pub enum Source {
     /// Whether a loan still out was due before the day of the run, for a yes or no; or how many
     /// days after its due day it came back, or is today, for a number. Zero is on time.
     Overdue,
+    /// What an order line charges its fund, or a fund was charged, as the library sums funds
+    /// (docs/specs/acquisitions/budgets.md, items 17 to 19).
+    Charged(Charge),
+}
+
+/// Which part of a fund's money.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Charge {
+    /// Waiting on what was not received yet.
+    Ordered,
+    /// Received or invoiced.
+    Spent,
+    /// Given to the fund, and neither ordered nor spent.
+    Available,
 }
 
 /// The first entry of a list, in its order, with a number the product fixes.
@@ -672,6 +753,24 @@ pub struct Many {
     pub column: &'static str,
 }
 
+/// Whether a list of an entity has what an entry of it reads, kept as a field of this kind.
+#[cfg(test)]
+fn listed(entity: &Entity, entry: EntryOf, kind: Kind) -> bool {
+    let list = (entity.many(entry.list)).map(|many| many.target.entity());
+    list.is_some_and(|list| {
+        let kept_as = (list.field(entry.value)).map(|field| field.kind);
+        list.field(entry.kind).is_some() && kept_as == Some(kind)
+    })
+}
+
+/// Whether what an entity is charged is asked of a fund, or of a line that is charged to one.
+#[cfg(test)]
+fn charged_to_a_fund(entity: &Entity, charge: Charge) -> bool {
+    let of_a_line = matches!(charge, Charge::Ordered | Charge::Spent)
+        && entity.stored.table() == Some("order_lines");
+    of_a_line || entity.stored.table() == Some("funds")
+}
+
 /// What is wrong with a declaration, for the tests that hold the model together.
 #[cfg(test)]
 fn flaws(entity: &Entity) -> Vec<String> {
@@ -733,12 +832,7 @@ fn flaws(entity: &Entity) -> Vec<String> {
                 false
             }
             Source::Entry(entry) => {
-                let list = (entity.many(entry.list)).map(|many| many.target.entity());
-                let found = list.is_some_and(|list| {
-                    let kept_as = (list.field(entry.value)).map(|field| field.kind);
-                    list.field(entry.kind).is_some() && kept_as == Some(field.kind)
-                });
-                if !found {
+                if !listed(entity, entry, field.kind) {
                     flaws.push(format!("{} is in no list", field.name));
                 }
                 false
@@ -756,6 +850,12 @@ fn flaws(entity: &Entity) -> Vec<String> {
             Source::Overdue => {
                 if !of_a_loan(entity) || !matches!(field.kind, Kind::Number | Kind::YesNo) {
                     flaws.push(format!("{} is not of a loan", field.name));
+                }
+                false
+            }
+            Source::Charged(charge) => {
+                if !charged_to_a_fund(entity, charge) || field.kind != Kind::Price {
+                    flaws.push(format!("{} is charged to no fund", field.name));
                 }
                 false
             }
@@ -838,7 +938,7 @@ fn names_flaws(entity: &Entity) -> Vec<String> {
     if entity.erased.is_none() && entity.fields.iter().any(personal) {
         flaws.push(format!("{} never loses its personal data", entity.name));
     }
-    if let (Scope::GrantedBranch(_), None) = (entity.scope, entity.needs) {
+    if entity.scope != Scope::Institution && entity.needs.is_empty() {
         flaws.push(format!("{} asks for no permission", entity.name));
     }
     flaws
@@ -909,7 +1009,7 @@ mod tests {
             label: "",
             owner: Owner::Patrons,
             scope: Scope::GrantedBranch(&["branch_id"]),
-            needs: None,
+            needs: &[],
             stored: Stored::Table("patrons"),
             key: &["id"],
             erased: None,
@@ -949,6 +1049,7 @@ mod tests {
                 Field::new("content", "", Kind::Text).from(Source::Content),
                 Field::new("note", "", Kind::Number).from(Source::Note(NoteOf::Staff)),
                 Field::new("late", "", Kind::Number).from(Source::Overdue),
+                Field::new("spent", "", Kind::Price).from(Source::Charged(Charge::Spent)),
                 Field::new("hour", "", Kind::Text).clock("enrolled"),
             ],
             relations: &[],
@@ -973,6 +1074,7 @@ mod tests {
                 "content is not of an Instance",
                 "note is not a note of an Item",
                 "late is not of a loan",
+                "spent is charged to no fund",
                 "hour is nothing of a moment",
             ]
         );
@@ -1011,9 +1113,11 @@ mod tests {
 
         for id in EntityId::ALL {
             let entity = id.entity();
-            let open = entity.scope == Scope::Institution && entity.needs.is_none();
+            let open = entity.scope == Scope::Institution && entity.needs.is_empty();
             let of_catalog = matches!(entity.owner, Owner::Catalog | Owner::Institution);
-            assert_eq!(open, of_catalog, "{}", entity.name);
+            // Its name is on every order, invoice, and subscription.
+            let vendor = entity.name == "vendor";
+            assert_eq!(open, of_catalog || vendor, "{}", entity.name);
             // The rows of a Work's lists say whose list it is.
             let term = entity.name.trim_start_matches("work_");
             let class = |name: &str| name.to_lowercase() == term;
