@@ -6,7 +6,8 @@
 // nothing and takes the focus; what is typed after it takes it away; a record changed
 // meanwhile writes nothing and brings the new count; the result is a page of its own;
 // leaving with something typed asks first; and a batch found in the list is undone by its
-// number, but for the record corrected by hand since.
+// number, but for the record corrected by hand since. A change is kept as a template and used again
+// (items 42 to 44).
 //
 // Usage: node record-batch.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -167,11 +168,34 @@ async function check(name, browser, base, dir) {
   await page.getByRole("button", { name: "See what changes" }).click();
   await seen(answer, "3 records will change", "the subject");
   await seen(answer, "Viagens", "what the subject becomes");
+
+  // The change is kept as a template, by keyboard; a name in use offers to replace the other.
+  const keep = answer.locator("details.record-template");
+  await keep.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  await keep.locator("#template-name").fill("Viagens");
+  await page.keyboard.press("Enter");
+  await seen(keep, "Template saved.", "the template");
+  await keep.locator("#template-name").press("Enter");
+  await seen(keep, "There is a template “Viagens” already.", "the name in use");
+  assert.ok(await focused(".record-template-replace"), `${name}: the focus is on the button that replaces`);
+  await page.keyboard.press("Enter");
+  await seen(keep, "Template saved.", "the template replaced");
   await answer.getByRole("button", { name: "Change 3 records" }).click();
   await page.waitForURL(/\/registros\/lote\/\d+$/);
   await seen(page.locator("main"), "3 records changed", "the subject added");
   const subjects = db.prepare("SELECT count(*) AS total FROM work_subjects").get().total;
   assert.equal(subjects, 3, `${name}: each Work has the subject`);
+
+  // The template does the same to records chosen anew: here, all are right already.
+  await page.goto(`${base}/equipe/acervo`);
+  await page.locator("a.selection-record-batch").click();
+  await page.selectOption("#batch-template", { label: "Viagens" });
+  await page.locator(".record-batch-template button").click();
+  await page.getByRole("button", { name: "See what changes" }).focus();
+  await page.keyboard.press("Enter");
+  await seen(answer, "No record will change", "the template used");
+  assert.equal(await answer.locator("details.record-template").count(), 0, `${name}: a template is not saved again`);
 
   // The first batch is found in the list by its number and undone by keyboard; a record
   // corrected by hand since stays, and is named.

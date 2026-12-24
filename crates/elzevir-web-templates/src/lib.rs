@@ -30,10 +30,11 @@ mod assistant;
 pub use assistant::{
     AssistantDeposit, AssistantDepositCard, AssistantDepositFile, AssistantDepositStep,
     AssistantEdit, AssistantEditCard, AssistantEditRow, AssistantEdits, AssistantHolding,
-    AssistantLive, AssistantLog, AssistantName, AssistantNameCard, AssistantNoKey, AssistantPanel,
-    AssistantPatronCard, AssistantPatronList, AssistantPatronRow, AssistantPiece, AssistantPlace,
-    AssistantRead, AssistantRecord, AssistantRenewal, AssistantRenewalCard, AssistantRenewalRow,
-    AssistantReport, AssistantSearch, AssistantSubject, AssistantTurn,
+    AssistantLive, AssistantLog, AssistantName, AssistantNameCard, AssistantNewReport,
+    AssistantNoKey, AssistantPanel, AssistantPatronCard, AssistantPatronList, AssistantPatronRow,
+    AssistantPiece, AssistantPlace, AssistantRead, AssistantRecord, AssistantRenewal,
+    AssistantRenewalCard, AssistantRenewalRow, AssistantReport, AssistantSearch, AssistantSubject,
+    AssistantTurn,
 };
 mod appearance;
 mod board;
@@ -114,6 +115,7 @@ mod staff_call_batches;
 mod staff_card_batches;
 mod staff_card_designs;
 mod staff_card_print;
+mod staff_claims_to_look_for;
 mod staff_enrolments_ending;
 mod staff_expiry_worklist;
 mod staff_hold_queue;
@@ -192,11 +194,11 @@ pub use circulation_choices::{
     StaffCirculationChoices, StaffExceptionReasons,
 };
 pub use contents::{
-    BlockForm, BlockKind, ButtonForm, CellForm, ContentChoice, ContentPreview, ContentPreviewFrame,
-    ContentRow, ContentTab, DrawnBlock, DrawnButton, DrawnCard, DrawnCell, DrawnContact, DrawnLink,
-    EditorTexts, FoundPage, NewsCard, OpacContentPage, OpacNewsList, PageBlocks, PageLink,
-    PageStateForm, ReadContent, ShowcaseTexts, StaffContentForm, StaffContentPage, StaffContents,
-    VersionLine,
+    BlockForm, BlockKind, ButtonForm, CellForm, ContentChoice, ContentLanguage, ContentLanguages,
+    ContentPreview, ContentPreviewFrame, ContentRow, ContentTab, DrawnBlock, DrawnButton,
+    DrawnCard, DrawnCell, DrawnContact, DrawnLink, EditorTexts, FoundPage, LanguageState, NewsCard,
+    OpacContentPage, OpacNewsList, PageBlocks, PageLink, PageStateForm, ReadContent, ShowcaseTexts,
+    StaffContentForm, StaffContentPage, StaffContents, VersionLine,
 };
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
 pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
@@ -317,6 +319,7 @@ pub use staff_catalog::{
 pub use staff_circulation_rules::{
     Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
 };
+pub use staff_claims_to_look_for::{ClaimLookedFor, StaffClaimsToLookFor};
 pub use staff_cords::{
     CordLineView, CordListView, CordNotice, CordRoleForm, CordTarget, StaffCords, StaffCordsDialog,
 };
@@ -444,6 +447,7 @@ pub use staff_quality_rules::{
 pub use staff_record_batch::{
     RecordBatchChoice, RecordBatchLeft, RecordBatchListed, RecordBatchPage, RecordBatchPreview,
     RecordBatchResult, RecordBatchRow, RecordBatchUndo, RecordBatchValues, RecordBatches,
+    RecordTemplateRow, RecordTemplateSaved, RecordTemplates,
 };
 pub use staff_record_defaults::{DefaultsLine, DefaultsPart, DefaultsSet, RecordDefaultsPage};
 pub use staff_record_duplicates::{
@@ -492,7 +496,7 @@ pub use staff_subscription_form::{
 };
 pub use staff_subscription_history::StaffSubscriptionHistory;
 pub use staff_subscription_renew::{RenewSuggestionFields, StaffSubscriptionRenew};
-pub use staff_tasks::{RunLine, StaffTaskRuns, StaffTasks, TaskRow};
+pub use staff_tasks::{RunLine, StaffTaskRuns, StaffTasks, TaskIndex, TaskRow};
 pub use staff_titles_to_catalog::{TitleToCatalogView, TitlesToCatalogPage};
 pub use staff_trail::{StaffEntityTrail, StaffPatronTrail, TrailChange, TrailLine};
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
@@ -548,6 +552,8 @@ pub struct LanguagesOffered {
 
 /// What the pages of every language show of the library.
 struct Site {
+    // The language the library writes in, which its staff interface is in.
+    library: Language,
     languages: RwLock<LanguagesOffered>,
     brand: RwLock<Brand>,
     // Whether the institution has the repository, which adds the Repository scope to the
@@ -562,6 +568,7 @@ impl Site {
     /// Nothing of the library yet, in `language` alone.
     fn of(language: Language) -> Self {
         Self {
+            library: language,
             languages: RwLock::new(LanguagesOffered {
                 languages: OpacLanguages::only(language),
                 selector: LanguageSelector::default(),
@@ -881,6 +888,13 @@ impl I18n {
     #[must_use]
     pub fn lang(&self) -> String {
         self.language.tag().to_owned()
+    }
+
+    /// The language the library writes in, whatever the one of these texts
+    /// (docs/specs/opac/language.md, item 18).
+    #[must_use]
+    pub fn library_language(&self) -> Language {
+        self.site.library
     }
 
     /// The language of these texts.

@@ -1,0 +1,32 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("claims-list-title") }}{% endblock %}
+{% block content %}
+<div class="registries claims-to-look-for">
+<h1>{{ t.get("claims-list-title") }}</h1>
+<p class="form-hint">{% if let Some(branch) = branch %}{{ t.get_with("claims-list-intro-branch", "branch", branch) }}{% else %}{{ t.get("claims-list-intro") }}{% endif %}</p>
+<p class="muted" role="status">{{ status }}</p>
+{% if !rows.is_empty() %}
+<p class="form-hint">{{ t.get("claims-list-next") }}</p>
+<table class="waiting-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("claims-list-location") }}</th>
+    <th scope="col">{{ t.get("claims-list-call-number") }}</th>
+    <th scope="col">{{ t.get("waiting-hold-title") }}</th>
+    <th scope="col">{{ t.get("waiting-barcode") }}</th>
+    <th scope="col">{{ t.get("claims-list-made") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr><td>{{ row.location }}</td><td>{{ row.call_number }}</td><td>{{ row.title }}</td><td>{% if let Some(url) = row.item_url %}<a href="{{ url }}">{{ row.barcode }}</a>{% else %}{{ row.barcode }}{% endif %}</td><td>{{ row.made }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% if previous_url.is_some() || next_url.is_some() %}
+<nav class="patron-pages" aria-label="{{ t.get("waiting-pages") }}">
+  {% if let Some(url) = previous_url %}<a href="{{ url }}" rel="prev">{{ t.get("waiting-previous") }}</a>{% endif %}
+  {% if let Some(url) = next_url %}<a href="{{ url }}" rel="next">{{ t.get("waiting-next") }}</a>{% endif %}
+</nav>
+{% endif %}
+</div>
+{% endblock %}

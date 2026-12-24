@@ -509,7 +509,7 @@ fn change_of(command: &WriteCommand) -> Change {
 /// What a command of a batch of records did.
 const fn batched(command: &RecordBatchCommand) -> Change {
     match command {
-        RecordBatchCommand::Open { .. } => Change::Other,
+        RecordBatchCommand::Open { .. } | RecordBatchCommand::Empty { .. } => Change::Other,
         RecordBatchCommand::Change { batch, .. } => Change::InBatch(*batch),
         RecordBatchCommand::Undo { batch, .. } => Change::BatchUndone(*batch),
     }
