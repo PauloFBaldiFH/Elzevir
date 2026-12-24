@@ -774,6 +774,7 @@
     </details>
   {% when ImportView::Result with (receipt) %}
     <h2>{{ t.get("import-result") }}</h2>
+    {% if let Some(import) = receipt.import %}<p>{{ import }}</p>{% endif %}
     {% if receipt.removed %}<p>{{ t.get("import-removed") }}</p>{% endif %}
     <dl>{% for count in receipt.counts %}<dt>{{ t.get(count.0) }}</dt><dd>{{ count.1 }}</dd>{% endfor %}</dl>
     {% if !receipt.refusals.is_empty() %}
