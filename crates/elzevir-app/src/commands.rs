@@ -1138,15 +1138,6 @@ impl WriteCommand {
             Self::ImportPatrons(cmd) => AuditPayload::Registration {
                 rows: cmd.rows.len(),
             },
-            // The patrons and their password hashes stay out of the audit log: only how many
-            // lines (patron-sheet.md, item 14).
-            Self::Patrons(PatronCommand::ImportSheet(import)) => AuditPayload::Registration {
-                rows: import.lines.len() + import.refused.len(),
-            },
-            // Whoever signed in stays out of the audit log (lgpd.md, item 33b).
-            Self::Patrons(PatronCommand::CountSignIn { .. }) => {
-                AuditPayload::Registration { rows: 1 }
-            }
             Self::CaptureUsage(_, event) => AuditPayload::CaptureUsage(event),
             Self::AssistantTurn(_, event) => AuditPayload::AssistantTurn(event),
             // How many records, never the whole list of a large set.
@@ -1625,10 +1616,16 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
                 _ => None,
             },
         },
-        // Neither the person's data nor the password hash (patron-account.md, item 38).
-        PatronCommand::SelfRegister(_) | PatronCommand::RegistrationRequest(_) => {
-            AuditPayload::Registration { rows: 1 }
-        }
+        // Neither the person's data nor the password hash (patron-account.md, item 38), nor
+        // whoever signed in (lgpd.md, item 33b).
+        PatronCommand::SelfRegister(_)
+        | PatronCommand::RegistrationRequest(_)
+        | PatronCommand::CountSignIn { .. } => AuditPayload::Registration { rows: 1 },
+        // The patrons and their password hashes stay out of the audit log: only how many
+        // lines (patron-sheet.md, item 14).
+        PatronCommand::ImportSheet(import) => AuditPayload::Registration {
+            rows: import.lines.len() + import.refused.len(),
+        },
         // The fields, never their values (patron-account.md, item 52).
         PatronCommand::Details(command) => {
             let (patron, fields) = command.audited();
