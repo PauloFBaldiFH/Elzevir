@@ -40,8 +40,8 @@ use elzevir_domain::catalog::{AgentKind, InstanceId};
 use elzevir_domain::serial::cover_code::{CoverCode, Issn};
 use elzevir_web_templates::{
     AuthorityLine, BatchChoices, BlockOffer, CompactMeta, Cord, FacetStrip, FamilyLine,
-    HeadingsView, HubLine, I18n, InstanceLine, ListAdding, PillLine, ScanLine, SignalCountLine,
-    SourceSlot, StaffCatalog, WorkLine, url_encode,
+    HeadingsView, HubLine, I18n, InstanceLine, ListAdding, PhotoSubjects, PillLine, ScanLine,
+    SignalCountLine, SourceSlot, StaffCatalog, WorkLine, url_encode,
 };
 use serde::Deserialize;
 
@@ -178,6 +178,29 @@ impl CatalogParams {
             acquired: self.acquired,
             within: self.within.as_deref(),
         }
+    }
+
+    /// Whether only the records that miss a property are kept.
+    pub(crate) const fn misses(&self) -> bool {
+        self.incomplete.is_some()
+    }
+
+    /// The name of the saved list asked for, when it is one.
+    pub(crate) fn saved_list(&self) -> Option<String> {
+        self.list
+            .filter(|list| matches!(list, WorkList::Saved(_)))
+            .map(WorkList::name)
+    }
+
+    /// What the store reads for the work list asked for, when there is one.
+    pub(crate) fn work_list(
+        &self,
+        state: &AppState,
+        session: &crate::session::ActiveSession,
+    ) -> Option<WorkListQuery> {
+        let zone = &state.inner.config.time_zone;
+        let (_, query) = list_query(self.list?, session.identity.id, zone)?;
+        Some(query)
     }
 
     /// What the strip and the next page's link carry.
@@ -624,6 +647,11 @@ pub(crate) async fn catalog(
         };
         strip.items_url = Some(items.url());
     }
+    if let Some(strip) = &mut strip
+        && can_catalogue
+    {
+        strip.batch_url = crate::record_batches::whole(&state, &session, &params);
+    }
     let zoom = crate::patron_card::zoom(&headers, crate::patron_card::ZoomScreen::Catalog);
     let shown = shown(&page, &params, &decor, &codes, t, can_catalogue);
     let page = StaffCatalog {
@@ -640,6 +668,11 @@ pub(crate) async fn catalog(
             ListAdding::Offered
         } else {
             ListAdding::Hidden
+        },
+        photo_subjects: if crate::capture_station::suggests_subjects(&state, &session) {
+            PhotoSubjects::Offered
+        } else {
+            PhotoSubjects::Hidden
         },
         query: shown.query,
         total: shown.total,

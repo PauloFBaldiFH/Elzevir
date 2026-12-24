@@ -44,7 +44,12 @@ const OFFER: HeaderName = HeaderName::from_static("x-elzevir-undo");
 const NAMED: usize = 20;
 
 pub(crate) fn routes() -> Router<AppState> {
-    Router::new().route("/equipe/acervo/desfazer/{save}", get(confirm).post(undo))
+    Router::new()
+        .route("/equipe/acervo/desfazer/{save}", get(confirm).post(undo))
+        .route(
+            "/equipe/acervo/desfazer/{save}/{removed}",
+            get(crate::authority_unmerging::confirm).post(crate::authority_unmerging::undo),
+        )
 }
 
 /// The page that undoes `save`.
@@ -73,9 +78,14 @@ pub(crate) fn applied(
 }
 
 /// The answer to a save, with the offer to undo it.
-pub(crate) fn offering(mut answer: Response, save: Option<i64>) -> Response {
-    if let Some(save) = save
-        && let Ok(value) = HeaderValue::from_str(&address(save))
+pub(crate) fn offering(answer: Response, save: Option<i64>) -> Response {
+    offering_at(answer, save.map(address))
+}
+
+/// The answer to a change, with where to undo it.
+pub(crate) fn offering_at(mut answer: Response, address: Option<String>) -> Response {
+    if let Some(address) = address
+        && let Ok(value) = HeaderValue::from_str(&address)
     {
         answer.headers_mut().insert(OFFER, value);
     }
@@ -88,7 +98,10 @@ pub(crate) fn last_of(history: &dyn HistoryReader, saved: Saved) -> Option<i64> 
     history.last_save(&[saved]).ok().flatten()
 }
 
-fn admitted(state: &AppState, headers: &HeaderMap) -> Result<ActiveSession, Box<Response>> {
+pub(crate) fn admitted(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<ActiveSession, Box<Response>> {
     let Some(session) = current_session(state, headers) else {
         return Err(Box::new(Redirect::to("/equipe/login").into_response()));
     };
@@ -146,16 +159,21 @@ fn page<'a>(t: &'a I18n, session: &'a ActiveSession, found: &KeptSave) -> UndoPa
         }),
         csrf: &session.csrf,
         endpoint: address(found.save),
-        about: t.get_texts(
-            "undo-about",
-            &[
-                ("who", &who(t, found.by.as_deref())),
-                ("when", &when(t, found)),
-            ],
-        ),
+        about: about(t, found),
         more: more(t, found.kept.len()),
         kept,
     }
+}
+
+/// Who made the change, and when.
+pub(crate) fn about(t: &I18n, entry: &KeptSave) -> String {
+    t.get_texts(
+        "undo-about",
+        &[
+            ("who", &who(t, entry.by.as_deref())),
+            ("when", &when(t, entry)),
+        ],
+    )
 }
 
 fn when(t: &I18n, entry: &KeptSave) -> String {
@@ -235,20 +253,42 @@ fn canvas(saved: Saved) -> Block {
     }
 }
 
-/// `POST /equipe/acervo/desfazer/{save}`: `catalog.undo_save`. The notice of the catalog
-/// asks for JSON and sends the token in its header; the page sends a form.
+/// `POST /equipe/acervo/desfazer/{save}`: `catalog.undo_save`.
 async fn undo(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(save): Path<i64>,
     body: Bytes,
 ) -> Response {
+    undoing(&state, &headers, &body, move |t, ports, session| {
+        run(t, ports.editor, ports.history, session, save)
+    })
+    .await
+}
+
+/// What an undoing reads and writes with.
+pub(crate) struct Ports<'a> {
+    pub(crate) editor: &'a dyn CatalogEditor,
+    pub(crate) history: &'a dyn HistoryReader,
+}
+
+/// Runs an undoing and answers it. The notice of the catalog asks for JSON and sends the
+/// token in its header; the page sends a form.
+pub(crate) async fn undoing<Run>(
+    state: &AppState,
+    headers: &HeaderMap,
+    body: &Bytes,
+    run: Run,
+) -> Response
+where
+    Run: FnOnce(&I18n, Ports<'_>, &ActiveSession) -> Result<Outcome, StatusCode> + Send + 'static,
+{
     let scripted = headers
         .get(ACCEPT)
         .and_then(|value| value.to_str().ok())
         .is_some_and(|value| value.contains("application/json"));
     let session = if scripted {
-        let Some(session) = current_session(&state, &headers) else {
+        let Some(session) = current_session(state, headers) else {
             return StatusCode::UNAUTHORIZED.into_response();
         };
         let token = headers
@@ -260,11 +300,11 @@ async fn undo(
         }
         session
     } else {
-        let session = match admitted(&state, &headers) {
+        let session = match admitted(state, headers) {
             Ok(session) => session,
             Err(answer) => return *answer,
         };
-        let sent = serde_urlencoded::from_bytes::<UndoForm>(&body);
+        let sent = serde_urlencoded::from_bytes::<UndoForm>(body);
         if !sent.is_ok_and(|form| tokens_match(&session.csrf, &form.csrf)) {
             return StatusCode::FORBIDDEN.into_response();
         }
@@ -274,8 +314,11 @@ async fn undo(
     let history = Arc::clone(&state.inner.staff_ports.history);
     let words = state.clone();
     let ran = tokio::task::spawn_blocking(move || {
-        let t = &words.inner.i18n;
-        run(t, editor.as_ref(), history.as_ref(), &session, save)
+        let ports = Ports {
+            editor: editor.as_ref(),
+            history: history.as_ref(),
+        };
+        run(&words.inner.i18n, ports, &session)
     })
     .await;
     let outcome = match ran {
@@ -444,14 +487,19 @@ impl Words<'_> {
                 };
                 t.get_texts(key, &[("block", block), ("name", name)])
             }
-            LeftWhy::HeadingTaken { heading, other } => t.get_with(
-                match other {
-                    LinkedAuthority::Agent(_) => "undo-left-heading-agent",
-                    LinkedAuthority::Subject(_) => "undo-left-heading-subject",
-                },
-                "heading",
-                heading,
-            ),
+            LeftWhy::HeadingTaken { heading, other } => heading_taken(t, heading, *other),
         }
     }
+}
+
+/// Another authority has the heading that would go back.
+pub(crate) fn heading_taken(t: &I18n, heading: &str, other: LinkedAuthority) -> String {
+    t.get_with(
+        match other {
+            LinkedAuthority::Agent(_) => "undo-left-heading-agent",
+            LinkedAuthority::Subject(_) => "undo-left-heading-subject",
+        },
+        "heading",
+        heading,
+    )
 }

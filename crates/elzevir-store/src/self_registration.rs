@@ -78,7 +78,12 @@ pub(crate) fn check_form(
     if registration.date_of_birth.is_some_and(past) {
         return Err(refused(PatronRefusal::AbovePortalAgeLimit));
     }
-    Ok(())
+    crate::category_ages::check(
+        connection,
+        &registration.fields(String::new()),
+        registration.enrolled,
+    )
+    .map_err(crate::category_ages::on_portal)
 }
 
 /// Keeps, confirms or takes back a registration that waits for its e-mail (items 42

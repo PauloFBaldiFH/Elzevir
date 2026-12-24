@@ -17,3 +17,6 @@
 # lists in desktop/tauri.conf.json.
 *.png
 !/desktop/icons/*.png
+
+# What Python compiles when a tool or its tests run.
+__pycache__/

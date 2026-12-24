@@ -1,0 +1,79 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="currencies vendors donors">
+<p class="vendors-back"><a class="currency-link" href="/equipe/aquisicao/doadores">{{ t.get("donors-back") }}</a></p>
+<h1>{{ heading }}</h1>
+{% if let Some(patron) = patron %}<p class="donor-patron">{{ t.get("donor-is-patron") }} <a class="currency-link" href="{{ patron.url }}">{{ patron.name }}</a></p>{% endif %}
+{% if let Some(registered) = registered %}<p class="form-hint">{{ registered }}</p>{% endif %}
+{% if row_version.is_some() %}<p class="vendor-history"><a href="{{ action }}/historico">{{ t.get("trail-item-link") }}</a></p>{% endif %}
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}{% if notice.refused %}{% if let Some(url) = other %} <a href="{{ url }}">{{ t.get("donor-other-open") }}</a>{% endif %}{% endif %}</p>{% endfor %}
+{% if state == DonorState::Erased %}
+<p>{{ t.get("donor-erased-note") }}</p>
+{% else %}
+<form class="vendor-form donor-form" method="post" action="{{ action }}" data-unsaved{% if unsaved %}="true"{% endif %}>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if let Some(row_version) = row_version %}<input type="hidden" name="row_version" value="{{ row_version }}">{% endif %}
+  {% if state == DonorState::Withheld %}
+  <p>{{ t.get("donor-withheld-note") }}</p>
+  {% else %}
+  <section class="currency-form" aria-labelledby="donor-who-title">
+    <h2 id="donor-who-title">{{ t.get("donor-who") }}</h2>
+    <fieldset class="vendor-methods"{% if refused == "kind" %} aria-invalid="true"{% endif %}>
+      <legend>{{ t.get("donor-kind") }}</legend>
+      <div class="vendor-contact-flags">
+        <label class="currency-check"><input type="radio" name="kind" value="person"{% if !fields.institution %} checked{% endif %}><span>{{ t.get("donor-kind-person") }}</span></label>
+        <label class="currency-check"><input type="radio" name="kind" value="institution"{% if fields.institution %} checked{% endif %}><span>{{ t.get("donor-kind-institution") }}</span></label>
+      </div>
+    </fieldset>
+    <div class="currency-fields vendor-fields">
+      <label class="currency-field vendor-name-field"><span>{{ t.get("donor-name") }}</span><input type="text" name="name" value="{{ fields.name }}" maxlength="200" autocomplete="off"{% if refused == "name" %} aria-invalid="true"{% endif %}{% if self.focused("name") %} autofocus{% endif %}></label>
+      <label class="currency-field"><span>{{ t.get("donor-email") }}</span><input type="text" name="email" value="{{ fields.email }}" maxlength="254" inputmode="email" autocomplete="off"{% if refused == "email" %} aria-invalid="true"{% endif %}{% if self.focused("email") %} autofocus{% endif %}></label>
+      <label class="currency-field"><span>{{ t.get("donor-phone") }}</span><input type="tel" name="phone" value="{{ fields.phone }}" maxlength="100" autocomplete="off"{% if refused == "phone" %} aria-invalid="true"{% endif %}{% if self.focused("phone") %} autofocus{% endif %}></label>
+      <label class="currency-field vendor-address-field"><span>{{ t.get("donor-address") }}</span><textarea name="address" rows="4" maxlength="1000"{% if refused == "address" %} aria-invalid="true"{% endif %}{% if self.focused("address") %} autofocus{% endif %}>{{ fields.address }}</textarea></label>
+    </div>
+  </section>
+  <section class="currency-form" aria-labelledby="donor-patron-title">
+    <h2 id="donor-patron-title">{{ t.get("donor-patron-part") }}</h2>
+    <p class="form-hint" id="donor-card-hint">{{ t.get("donor-card-hint") }}</p>
+    <label class="currency-field"><span>{{ t.get("donor-card") }}</span><input type="text" name="cardnumber" value="{{ fields.cardnumber }}" maxlength="100" autocomplete="off" aria-describedby="donor-card-hint"{% if refused == "cardnumber" %} aria-invalid="true"{% endif %}{% if self.focused("cardnumber") %} autofocus{% endif %}></label>
+  </section>
+  {% endif %}
+  <section class="currency-form" aria-labelledby="donor-notes-title">
+    <h2 id="donor-notes-title">{{ t.get("donor-notes") }}</h2>
+    <p class="form-hint" id="donor-notes-hint">{{ t.get("donor-notes-hint") }}</p>
+    <div class="currency-field"><textarea name="notes" rows="3" maxlength="2000" aria-labelledby="donor-notes-title" aria-describedby="donor-notes-hint"{% if refused == "notes" %} aria-invalid="true"{% endif %}{% if self.focused("notes") %} autofocus{% endif %}>{{ fields.notes }}</textarea></div>
+  </section>
+  <div class="currency-buttons">
+    <button type="submit">{{ t.get("registries-save") }}</button>
+    {% if same_name %}<button type="submit" class="tool-btn" name="same_name" value="1">{{ t.get("donor-same-name-anyway") }}</button>{% endif %}
+    <a class="currency-link" href="/equipe/aquisicao/doadores">{{ t.get("vendor-cancel") }}</a>
+  </div>
+</form>
+{% endif %}
+{% if let Some(row_version) = row_version %}
+{% if state != DonorState::Erased %}
+<details class="content-remove vendor-remove"{% if refused == "confirmed" %} open{% endif %}>
+  <summary>{{ t.get("donor-erase") }}</summary>
+  <form method="post" action="{{ action }}/apagar-dados">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="row_version" value="{{ row_version }}">
+    <p>{{ t.get("donor-erase-warning") }}</p>
+    <label class="currency-check"><input type="checkbox" name="confirmed" value="1" required{% if self.focused("confirmed") %} autofocus{% endif %}><span>{{ t.get("donor-erase-understood") }}</span></label>
+    <button type="submit" class="danger">{{ t.get("donor-erase-confirm") }}</button>
+  </form>
+</details>
+{% endif %}
+<details class="content-remove vendor-remove">
+  <summary>{{ t.get("donor-delete") }}</summary>
+  <form method="post" action="{{ action }}/apagar">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="row_version" value="{{ row_version }}">
+    <p>{{ t.get("donor-delete-warning") }}</p>
+    <button type="submit" class="danger">{{ t.get("donor-delete-confirm") }}</button>
+  </form>
+</details>
+{% endif %}
+</div>
+{% endblock %}
