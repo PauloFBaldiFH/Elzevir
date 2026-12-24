@@ -9,6 +9,7 @@ use elzevir_app::koha_migration::{
     CirculationLeftover, KohaCirculationBatch, KohaCirculationMigrated, KohaHold, KohaHoldState,
     KohaItem, KohaLoan,
 };
+use elzevir_app::loans::RenewalChannel;
 use elzevir_app::patrons::PatronOutput;
 use elzevir_domain::catalog::MatchRule;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -163,6 +164,10 @@ fn add_loan(connection: &Connection, loan: &KohaLoan) -> Result<Found<bool>, Sto
             loan.auto_renew_result
         ],
     )?;
+    if let Some(renewed_at) = &loan.renewed_at {
+        let made = (connection.last_insert_rowid(), item, branch);
+        crate::loan_renewals::note(connection, made, renewed_at, RenewalChannel::Imported)?;
+    }
     crate::returns::note_checkout(connection, patron, &loan.issued_at)?;
     // The OPAC keeps pages by version: the Item now shows as lent.
     connection.execute(

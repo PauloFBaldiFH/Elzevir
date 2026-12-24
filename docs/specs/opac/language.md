@@ -88,5 +88,5 @@ This is not a parity area ([doc 04](../../architecture/04-decisions.md), §2).
 1. The language of the request, and the memory by language (items 1 to 11).
 2. The languages offered, on the screen, with the selector and its memory (Koha: `OPACLanguages`, `opaclanguagesdisplay`, `OpacLangSelectorMode`).
 3. News, pages and blocks with a text for each language.
-4. Notices in the patron's language, and the way dates, times and amounts are written (Koha: `TranslateNotices`, `dateformat`, `TimeFormat`, `CurrencyFormat`).
+4. [Notices in the patron's language](../circulation/notice-language.md), and [the form of dates, times and amounts](written-forms.md) (Koha: `TranslateNotices`, `dateformat`, `TimeFormat`, `CurrencyFormat`).
 5. The switch from Koha.

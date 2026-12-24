@@ -28,6 +28,11 @@ impl Builder<'_> {
                 let field = self.field(from, field);
                 self.test(&field, is)
             }
+            Filter::Measured(measured) => {
+                let value = self.of_list(from, &measured.list, &measured.measure);
+                let measure = measure(&measured.measure, value);
+                self.test(&measure, &measured.is)
+            }
             Filter::Some(list) => {
                 let row = self.follow(from, &list.of.steps);
                 let mut rows = self.list(list.of.many, &row);
@@ -48,15 +53,10 @@ impl Builder<'_> {
             Filter::Not(part) => format!("({} IS NOT TRUE)", self.kept(from, part)),
             Filter::Where(Condition { field, is }) => {
                 let value = self.measured(from, field);
-                let counts = matches!(field, Measurement::Count(_) | Measurement::Distinct(_));
-                let measure = if field.field().field.kind == Kind::Price && !counts {
-                    FieldSql::price(value)
-                } else {
-                    FieldSql::plain(value)
-                };
-                self.test(&measure, is)
+                self.test(&measure(field, value), is)
             }
             Filter::Some(list) => match list.of {},
+            Filter::Measured(measured) => match measured.list.of {},
         }
     }
 
@@ -182,6 +182,16 @@ impl Builder<'_> {
             .collect();
         let list = self.bind(Bound::Text(list.to_string()));
         format!("{value} IN (SELECT value FROM json_each({list}))")
+    }
+}
+
+/// What a measure comes to, as it is compared.
+fn measure(of: &Measurement<Reach>, value: String) -> FieldSql {
+    let counts = matches!(of, Measurement::Count(_) | Measurement::Distinct(_));
+    if of.field().field.kind == Kind::Price && !counts {
+        FieldSql::price(value)
+    } else {
+        FieldSql::plain(value)
     }
 }
 

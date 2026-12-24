@@ -209,7 +209,7 @@ fn row(t: &I18n, row: &BinRow) -> BinRowView {
         title: row.title.clone(),
         others: (others > 0).then(|| t.get_numbers("bin-others", &[("count", count(others))])),
         counts: what_is_left(t, &row.counts),
-        when: shown(&row.at),
+        when: crate::patrons::logged_text(t, &row.at),
         who: who(t, row.by.as_deref()),
     }
 }
@@ -220,15 +220,6 @@ pub(crate) fn what_is_left(t: &I18n, left: &BinCounts) -> String {
 
 pub(crate) fn who(t: &I18n, by: Option<&str>) -> String {
     by.map_or_else(|| t.get("bin-unknown-who"), str::to_owned)
-}
-
-/// `2026-12-21T15:32:22Z` reads `2026-12-21 15:32 UTC`.
-pub(crate) fn shown(at: &str) -> String {
-    format!(
-        "{} {} UTC",
-        at.get(..10).unwrap_or(at),
-        at.get(11..16).unwrap_or("")
-    )
 }
 
 async fn read(state: &AppState, deletion: i64) -> Result<Option<BinDeletion>, Response> {
@@ -286,7 +277,7 @@ fn deletion_page<'a>(
         about: t.get_texts(
             "bin-deletion-about",
             &[
-                ("when", &shown(&found.at)),
+                ("when", &crate::patrons::logged_text(t, &found.at)),
                 ("who", &who(t, found.by.as_deref())),
             ],
         ),

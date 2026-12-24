@@ -3,8 +3,8 @@
 
 use super::{
     By, Chart, Column, Condition, Definition, Drawing, Filter, Keep, ListColumn, MAX_TEXT, Measure,
-    Measurement, Operand, Order, Path, Question, Rank, Ranked, Reach, ReachMany, Read, Related,
-    Rows, Show, Shown, Summary, Test,
+    Measured, Measurement, Operand, Order, Path, Question, Rank, Ranked, Reach, ReachMany, Read,
+    Related, Rows, Show, Shown, Summary, Test,
 };
 use crate::reports::model::{
     BRANCHES, BUDGETS, CodeList, DayPart, EntityId, Field, FixedList, Kind, Relation,
@@ -12,7 +12,8 @@ use crate::reports::model::{
 use crate::reports::search_text;
 
 const MAX_COLUMNS: usize = 64;
-const MAX_QUESTIONS: usize = 16;
+/// Questions one report asks at most.
+pub const MAX_QUESTIONS: usize = 16;
 const MAX_ORDER: usize = 8;
 /// Enough for the largest version 1 filter once converted: 16 tests of a list, denied, become
 /// five parts each, and join in 15 groups.
@@ -578,7 +579,28 @@ impl Check {
                 Filter::Where(Condition { field, is })
             }
             Filter::Some(list) => Filter::Some(self.related(entity, list, depth)?),
+            Filter::Measured(measured) => {
+                let Measured { list, measure, is } = *measured;
+                let list = self.related(entity, list, depth)?;
+                let measure = self.measure_test(list.of.many.target, measure, &is)?;
+                Filter::Measured(Box::new(Measured { list, measure, is }))
+            }
         })
+    }
+
+    /// A test of what some rows of an entity come to.
+    fn measure_test(
+        &mut self,
+        entity: EntityId,
+        of: Measurement,
+        is: &Test,
+    ) -> Result<Measurement<Reach>, Flaw> {
+        let path = of.field().clone();
+        let measure = measurement(entity, of)?;
+        // How many there are is always a number; the others can have nothing to measure.
+        let counts = matches!(measure, Measurement::Count(_) | Measurement::Distinct(_));
+        self.test(path, measure.asked(), !counts, is)?;
+        Ok(measure)
     }
 
     fn related(
@@ -705,14 +727,11 @@ impl Check {
             Filter::Any(parts) => Filter::Any(group(self, parts)?),
             Filter::Not(part) => Filter::Not(Box::new(self.keep(entity, *part, depth + 1)?)),
             Filter::Where(Condition { field: of, is }) => {
-                let path = of.field().clone();
-                let field = measurement(entity, of)?;
-                // How many there are is always a number; the others can have nothing to measure.
-                let counts = matches!(field, Measurement::Count(_) | Measurement::Distinct(_));
-                self.test(path, field.asked(), !counts, &is)?;
+                let field = self.measure_test(entity, of, &is)?;
                 Filter::Where(Condition { field, is })
             }
             Filter::Some(list) => match list.of {},
+            Filter::Measured(measured) => match measured.list.of {},
         })
     }
 
@@ -941,22 +960,28 @@ fn distinct<'a>(paths: impl Iterator<Item = &'a Path>) -> Result<(), Flaw> {
 
 fn titled(title: Option<&str>) -> Result<(), Flaw> {
     match title {
-        Some(title)
-            if title.trim().is_empty()
-                || title.chars().count() > MAX_TITLE
-                || title.chars().any(char::is_control) =>
-        {
-            Err(Flaw::BadTitle(title.to_owned()))
-        }
+        Some(title) if !is_title(title) => Err(Flaw::BadTitle(title.to_owned())),
         _ => Ok(()),
     }
+}
+
+/// Whether a heading or a question can have these words.
+pub(in crate::reports) fn is_title(title: &str) -> bool {
+    !title.trim().is_empty()
+        && title.chars().count() <= MAX_TITLE
+        && !title.chars().any(char::is_control)
+}
+
+/// Whether a question can have this name: lower-case letters, digits, and `_`.
+pub(in crate::reports) fn is_question_name(name: &str) -> bool {
+    let plain = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_';
+    !name.is_empty() && name.len() <= MAX_QUESTION_NAME && name.bytes().all(plain)
 }
 
 fn named(questions: &[Question]) -> Result<Vec<(String, Option<Asked>)>, Flaw> {
     let mut names: Vec<(String, Option<Asked>)> = Vec::new();
     for Question { name, title } in questions {
-        let plain = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_';
-        if name.is_empty() || name.len() > MAX_QUESTION_NAME || !name.bytes().all(plain) {
+        if !is_question_name(name) {
             return Err(Flaw::BadQuestionName(name.clone()));
         }
         if names.iter().any(|(earlier, _)| earlier == name) {

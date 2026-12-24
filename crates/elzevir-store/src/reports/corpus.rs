@@ -40,6 +40,7 @@ pub(super) fn c_01() -> Value {
         "barcode",
         "home_branch.name",
         "acquired_on",
+        "on_loan",
     ];
     json!({
         "version": 2, "entity": "item",
@@ -66,6 +67,7 @@ pub(super) fn c_07() -> Value {
         "home_branch.name",
         "holding_branch.name",
         "location",
+        "on_loan",
         "public_note",
         "staff_note",
         "acquired_on",
@@ -105,7 +107,8 @@ pub(super) fn c_14() -> Value {
     })
 }
 
-/// Every Item in full: what the Item, its Instance, and its Work say.
+/// Every Item in full: what the Item, its Instance, and its Work say, whether it is on loan,
+/// and how many times it was lent and renewed.
 pub(super) fn c_17() -> Value {
     let item = [
         "id",
@@ -132,6 +135,8 @@ pub(super) fn c_17() -> Value {
         "restricted",
         "public_note",
         "staff_note",
+        "on_loan",
+        "loan_count",
     ];
     let record = [
         "instance.id",
@@ -154,9 +159,13 @@ pub(super) fn c_17() -> Value {
         "instance.work.classification_scheme",
         "instance.work.summary",
     ];
+    let mut shown = columns(&[&item[..], &record].concat());
+    shown.push(json!({
+        "list": {"of": "loans"}, "read": {"measure": {"sum": "renewals"}}
+    }));
     json!({
         "version": 2, "entity": "item",
-        "show": {"rows": {"columns": columns(&[&item[..], &record].concat())}}
+        "show": {"rows": {"columns": shown}}
     })
 }
 

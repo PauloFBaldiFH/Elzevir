@@ -75,6 +75,13 @@ async fn stored(state: &AppState, session: &ActiveSession) -> Option<StoredNavig
         .ok()
 }
 
+/// The screen at `route`, when it is one an account may put first and `allowed` lets it.
+pub(crate) fn pinnable(route: &str, allowed: impl Fn(&Screen) -> bool) -> Option<&'static Screen> {
+    SCREENS
+        .iter()
+        .find(|screen| screen.route == route && crate::system_map::shown(screen) && allowed(screen))
+}
+
 /// The pinned screens that lead somewhere: a screen that left the registry or that the
 /// account may not open is left out, and so is a letter that is no longer free (item 6).
 fn pins_shown(navigation: &Navigation, allowed: impl Fn(&Screen) -> bool) -> Vec<BarPin> {
@@ -82,9 +89,7 @@ fn pins_shown(navigation: &Navigation, allowed: impl Fn(&Screen) -> bool) -> Vec
         .pins()
         .iter()
         .filter_map(|pin| {
-            let screen = SCREENS.iter().find(|screen| screen.route == pin.screen)?;
-            let shown = crate::system_map::shown(screen) && allowed(screen);
-            shown.then(|| {
+            pinnable(&pin.screen, &allowed).map(|screen| {
                 let hub = MODULES.iter().find(|module| module.hub == screen.hub);
                 BarPin {
                     link: BarLink {
@@ -266,10 +271,7 @@ impl Typed {
             if route.is_empty() {
                 continue;
             }
-            let pinnable = SCREENS.iter().any(|screen| {
-                screen.route == route && crate::system_map::shown(screen) && allowed(screen)
-            });
-            if !pinnable {
+            if pinnable(route, &allowed).is_none() {
                 return Err(Refused::Screen(route.clone()));
             }
             pins.push(Pin {
@@ -322,7 +324,7 @@ impl Refused {
 }
 
 /// A screen's name, or its address when no screen has it.
-fn name_of(t: &I18n, route: &str) -> String {
+pub(crate) fn name_of(t: &I18n, route: &str) -> String {
     SCREENS
         .iter()
         .find(|screen| screen.route == route)
@@ -386,14 +388,10 @@ fn drawn<'a>(
     form
 }
 
-/// The page with its lists and no choices.
-fn blank<'a>(
-    state: &'a AppState,
-    session: &'a ActiveSession,
-    revision: i64,
-) -> StaffNavigation<'a> {
+/// The screens the account may pin, by hub, in the registry's order.
+pub(crate) fn screens_by_hub(state: &AppState, session: &ActiveSession) -> Vec<PinGroup> {
     let t = &state.inner.i18n;
-    let groups = std::iter::once(("home", "staff-home-title"))
+    std::iter::once(("home", "staff-home-title"))
         .chain(HUBS.iter().map(|hub| (hub.key, hub.name_key)))
         .map(|(key, name_key)| PinGroup {
             name: t.get(name_key),
@@ -408,7 +406,16 @@ fn blank<'a>(
                 .collect(),
         })
         .filter(|group| !group.screens.is_empty())
-        .collect();
+        .collect()
+}
+
+/// The page with its lists and no choices.
+fn blank<'a>(
+    state: &'a AppState,
+    session: &'a ActiveSession,
+    revision: i64,
+) -> StaffNavigation<'a> {
+    let t = &state.inner.i18n;
     StaffNavigation {
         t,
         csrf: &session.csrf,
@@ -417,7 +424,7 @@ fn blank<'a>(
         refused: None,
         left_out: None,
         rows: Vec::new(),
-        groups,
+        groups: screens_by_hub(state, session),
         letters: PERSONAL_SHORTCUTS.to_vec(),
         hubs: Vec::new(),
     }

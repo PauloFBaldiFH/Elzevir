@@ -39,8 +39,9 @@ pub struct StaffBar<'a> {
     /// The screens the account pinned, for the menu, above the hubs
     /// (docs/specs/interface/personal-navigation.md, item 5).
     pub pins: Vec<BarPin>,
-    /// The page where the account changes its navigation, where accounts keep one.
-    pub customize: Option<&'static str>,
+    /// The pages where the account changes its navigation and its preferences, each with
+    /// the key of its name, where accounts keep them.
+    pub customize: Option<[(&'static str, &'static str); 2]>,
     /// The search the bar holds on the catalog; empty elsewhere.
     pub search: BarSearch,
     /// Whether the page's initial focus is the bar's field, because the page has no field

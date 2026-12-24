@@ -3959,9 +3959,8 @@
       "nota": "Each circulation policy has a default replacement price, and one without it charges nothing, which is what the preference turned off means (docs/specs/circulation/lost-items.md, item 4a); the switch brings the prices of the item types when Koha uses them."
     },
     "useDischarge": {
-      "destino": "planejada",
-      "item": "Q-01",
-      "nota": "The card brings the statement that the patron owes nothing, in two kinds, with a code anyone can check."
+      "destino": "escolha",
+      "nota": "`circulation.discharges.use_discharge` of data/elzevir/policy-choices.json, in the group \"Discharge\" (docs/specs/circulation/discharge.md, item 11), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "UseHoldsQueueFilterOptions": {
       "destino": "interface",
