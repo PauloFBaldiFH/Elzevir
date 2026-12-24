@@ -1498,6 +1498,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::staff_bar::writes_contents,
     },
     Screen {
+        route: "/equipe/conteudo/{id}/idioma/{tag}",
+        name_key: "contents-title",
+        hub: "portal",
+        kind: "operation",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::writes_contents,
+    },
+    Screen {
         route: "/equipe/mural/nova",
         name_key: "board-new-title",
         hub: "home",

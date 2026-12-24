@@ -79,6 +79,7 @@ mod circulation_rules;
 mod codes;
 mod config;
 mod content_images;
+mod content_translations;
 mod content_versions;
 mod contents;
 mod cords;

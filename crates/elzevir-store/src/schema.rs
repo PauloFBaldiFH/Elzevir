@@ -1331,6 +1331,8 @@ const MIGRATIONS: &[&str] = &[
     // `circulation_settings::add_renew_with_copies_columns`,
     // `circulation_settings::add_block_withdrawing_columns`.
     "",
+    // 318: what the contents say in other languages (language.md, item 16).
+    include_str!("content_translations.sql"),
 ];
 
 /// The migration that creates `match_keys`.

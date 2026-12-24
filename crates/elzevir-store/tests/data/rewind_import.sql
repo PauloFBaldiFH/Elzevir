@@ -1,3 +1,5 @@
+-- Undo migration 318 (the texts of the contents in other languages).
+DROP TABLE content_translations;
 -- Undo migration 317 (the choices about closed days, overdue restrictions, renewals and withdrawing).
 ALTER TABLE circulation_settings DROP COLUMN block_withdrawing_when;
 ALTER TABLE circulation_settings DROP COLUMN renew_when_copies_fill_holds;
