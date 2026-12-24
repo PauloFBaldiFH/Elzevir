@@ -310,7 +310,7 @@ async fn open(
             can_export: account.permissions.contains(&Permission::ReportExport),
             reader,
             report,
-            blocks: super::editor::in_blocks(&draft.mode, &draft.body),
+            blocks: super::editor::in_blocks(&state.inner.i18n, &draft.mode, &draft.body),
             name: draft.name,
         },
         saved,
