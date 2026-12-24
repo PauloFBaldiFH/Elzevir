@@ -1,6 +1,6 @@
 # The language of each OPAC visitor (v0)
 
-> Status: v0, item `W4-10` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-wave-4-reports-opac-and-visible-operations), being delivered in five parts (§6). Parts 1 and 2 are this version. Based on [search and record](search-and-record.md) and [appearance](../interface/appearance.md). Based on Koha 26.05.06.
+> Status: v0, item `W4-10` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-wave-4-reports-opac-and-visible-operations), being delivered in five parts (§6). Parts 1 to 3 are this version. Based on [search and record](search-and-record.md) and [appearance](../interface/appearance.md). Based on Koha 26.05.06.
 
 A library has one language, and its public has several. Until this item the server had a single one, so a visitor who reads English met a Portuguese page. Now each visitor of the OPAC reads it in their own language, among those the library offers, and the staff interface stays in the library's.
 
@@ -10,7 +10,7 @@ A library has one language, and its public has several. Until this item the serv
 2. **The browser says which.** With several languages offered, a visitor reads the one their browser prefers, from the `Accept-Language` header: the highest quality wins, and on a tie the one named first. `*` stands for every language not named, and the library's first wins there. Quality zero refuses a language.
 3. **A region does not take a language away.** `pt-PT` and `pt` read Brazilian Portuguese, and `en-GB` reads English, in their place in the visitor's order.
 4. **No header, or one that cannot be read,** gives the library's first language: that is what a search robot gets. What is not a language range is skipped, and only the first 32 are read.
-5. **Every public page**, and every part of one that a script asks for: the home, the search and its counts, the record, lists, news, pages, the repository, and the patron's account with its sign-in, registration and password pages. The facets, the kinds of material and the values of the vocabularies come in the same language. What the library typed (the names of branches and collections, a news item) is shown as it is.
+5. **Every public page**, and every part of one that a script asks for: the home, the search and its counts, the record, lists, news, pages, the repository, and the patron's account with its sign-in, registration and password pages. The facets, the kinds of material and the values of the vocabularies come in the same language. The names the library gave to branches and collections are shown as they are; its news, pages and site areas follow items 16 to 21.
 6. **The staff interface** (`/equipe` and everything under it) is in the library's language, the one of `elzevir.toml`, whoever asks. The protocols, the REST API and the files have no interface text and answer the same to everyone.
 7. **A kept page is kept for its language.** The record's fields are kept in memory by version **and language** ([search and record](search-and-record.md), items 9 and 11), and so are the blocks drawn the same for every reader (the footer and the two sign-in places). With several languages offered, every page says `Vary: Accept-Language, Cookie` and `Content-Language`, so a cache between the server and the visitor keeps one copy for each language, and `<html lang>` always names the language of the page.
 8. **One session, whatever the language.** The language changes only the texts. A patron who changes it stays signed in, and the limits on searches and on refused sign-ins count the same visitor once.
@@ -25,7 +25,20 @@ A library has one language, and its public has several. Until this item the serv
 14. **Remembered in the browser.** The choice, and the language of an address with `idioma`, are kept in the cookie `elzevir_language` for a year. It holds the tag of the language and nothing else; the server keeps nothing. Signing out does not forget it. An address opened by somebody else never carries it.
 15. **On the screen.** The page Appearance ([appearance](../interface/appearance.md), item 6) has the group "OPAC languages": the **main language**, the **languages offered** (the main one always is, marked or not) and **where visitors change it**: in the bar and at the foot (the start), only in the bar, only at the foot, or nowhere, which leaves it to the browser and the address. `POST /equipe/admin/aparencia/idiomas` runs `appearance.languages`, with the permission **portal and appearance**, the version it read (a version that changed meanwhile is refused and the form keeps what was chosen) and an entry in the History of the appearance. It takes effect at the next request. Two columns of the `appearance` row keep it: `opac_languages`, the tags in order, empty while the library has not chosen, and `language_selector`.
 
+### What the library writes (part 3)
+
+16. **A text for each language.** A news item, a page or an entry of a site area keeps its own text, the **main text**, which the library writes in its own language, and may have one more for each other language. Only the title and the text change with the language. The days, the state, the branch, the audience, the position, the place and the address are the content's, one for all. Its form leads to each language the OPAC offers (`/equipe/conteudo/{id}/idioma/{tag}`), says how it stands there (not written, written, to review) and shows the main text beside the fields. A text not written yet starts from a copy of the main one, so a page in blocks keeps its shape. The rules of a title and of a text are the same in every language ([news and pages](../interface/news-and-pages.md), items 2 and 9), blocks included, where the content takes them.
+17. **Who reads what.** A visitor sees the text of their language when there is one, and else the main text, in every place the content shows: the home and its board, `/news`, the page, the site areas, the foot, the sign-in, and the pages found by a search. A list ordered by title follows the titles the visitor sees. The staff interface shows them in the library's language.
+18. **Marked for what it is.** A main text shown on a page of another language carries its own `lang`, so a screen reader says it in the right voice.
+19. **To review.** When the main text is saved after the text of another language, the form and the staff list mark that one "to review", until it is saved again. It goes on being shown.
+20. **Found in any language.** A search in the OPAC finds a page by the words of any of its texts ([page builder](../interface/page-builder.md), item 34), and shows it in the visitor's.
+21. **Kept and taken away.** `content.translate` writes a text over the version it read, and `content.remove_translation` takes one away, both with the permission **news and pages** and in the audit. Whoever reads that language sees the main text again. Removing the content removes its texts; "Duplicate" copies them. An image that only one of them shows is kept. A language that stops being offered keeps its texts, still reachable from the form, and they show again when it comes back. A content for the staff alone has only its main text. Table `content_translations`, one row for each content and language.
+
 ## 2. Edge cases
+
+- Two people write the English text of the same page: the second is refused and keeps what they typed.
+- A Markdown entry with an English text in blocks moves to a place that takes only Markdown: its main text shows there until the English one is written again.
+- A language that is not offered and has no text, the library's own, and a content that does not exist: 404.
 
 - A library takes a language away while a visitor remembers it: they read the main one, and theirs again if it comes back.
 - `idioma=xx`, `idioma=` and `idioma` twice: the first is read, and one that is not offered is ignored.
@@ -42,6 +55,7 @@ A library has one language, and its public has several. Until this item the serv
 - `C4::Languages::getlanguage`: the address (`language=`), then the cookie `KohaOpacLanguage`, then the browser (`accept_language`), then the first of `OPACLanguages`, then English.
 - `opac/opac-changelanguage.pl` and `C4::Templates::setlanguagecookie`: the choice kept in the cookie and the page shown again, without `language` in its address (`Koha::Util::Navigation::local_referer`).
 - `opaclanguagesdisplay` (starts off) and `OpacLangSelectorMode` (`top`, `footer`, `both`; starts as `both`) in `masthead.inc` and `opac-bottom.inc`: whether and where the choice shows. Here they are one choice, whose fourth value is "nowhere".
+- `Koha::AdditionalContent::translated_content` and `additional_contents_localizations`: the text of the visitor's language, or `default`.
 - `C4::Languages::accept_language`: the browser's ranges by quality against the languages installed.
 
 ## 4. Deviations and choices
@@ -54,6 +68,10 @@ This is not a parity area ([doc 04](../../architecture/04-decisions.md), §2).
 - Koha's `language=` holds for that page alone, and the parts its scripts ask for next follow the cookie. Here `idioma=` is remembered, so the links and the parts of the page stay in the language the visitor came for.
 - Koha's cookie ends when the browser closes. Here the choice lasts a year.
 - Koha shows the choice only when `opaclanguagesdisplay` is on, which it is not at the start, so a library that offers two languages may not notice that nobody can change them. Here offering two shows the choice, unless the library says "nowhere".
+- Koha keeps the main text as the language `default`, beside the others, and lets only the others be missing. The rule is the same here.
+- In Koha each text in another language is a tab of one form, saved together. Here each language has its own form and version, so whoever translates does not hold up whoever changes the days.
+- Koha does not say that a text was left behind by the main one, nor marks the language of a text shown in the place of another. Here it does (items 18 and 19).
+- Earlier versions are kept of a page's main text only; those of the other languages are in the audit.
 - The parameter is `idioma`, as the other addresses of Elzevir, and not Koha's `language`.
 
 ## 5. Tests
@@ -62,6 +80,7 @@ This is not a parity area ([doc 04](../../architecture/04-decisions.md), §2).
 - `crates/elzevir/tests/visitor_language.rs`: the acceptance proof. A bilingual server answers every public address in both languages, in alternating order, twice, and each answer is the same as the one of a server that has only that language.
 - The same file: the order of item 12, the choice remembered, the page shown again, the choice on the screen with its refusals and History.
 - `crates/elzevir-store/tests/appearance.rs`: the languages kept, with a stale version refused, and the migration run twice.
+- `crates/elzevir-store/tests/content_translations.rs` and `crates/elzevir/tests/content_languages.rs`: the texts of the contents by language, with the refusals.
 - `e2e/visitor-language.mjs`: two browsers with different languages read the same record at the same time, one of them changes language by keyboard, and the library offers the languages on the screen.
 
 ## 6. Parts

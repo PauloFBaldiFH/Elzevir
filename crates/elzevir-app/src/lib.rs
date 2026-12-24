@@ -62,6 +62,7 @@ pub mod code_list;
 pub mod codes;
 pub mod commands;
 pub mod content_images;
+pub mod content_translations;
 pub mod contents;
 pub mod contextual_help;
 pub mod cords;
