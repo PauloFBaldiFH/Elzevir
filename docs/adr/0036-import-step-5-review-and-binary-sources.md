@@ -1,7 +1,7 @@
 # ADR 0036: Import step 5, one delivery per review tool and per binary source
 
-- **Status:** proposed (2026-12-24), for Paulo's approval. Nothing in it is
-  built before that approval.
+- **Status:** accepted (Paulo, 2026-12-24), with the order 5a, 5b, 5c and
+  5d and 5e blocked until their samples exist.
 - **Track:** step 5 of the
   [universal import v4 track](../architecture/03-reconstruction-strategy.md#universal-import-v4-track):
   "Advanced review and binaries in separate deliveries. Require a layout
