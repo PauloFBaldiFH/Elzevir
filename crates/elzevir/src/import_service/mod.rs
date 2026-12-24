@@ -214,6 +214,10 @@ fn execute_batch(
             let batch = load_revision(&id, revision)?;
             rehearse_recipe(batches, batch, *recipe)
         }
+        BatchCommand::Propose(id, revision, request) => {
+            let batch = load_revision(&id, revision)?;
+            propose_recipe(batches, batch, &request)
+        }
         BatchCommand::RecipeWrite(id, revision, request) => {
             let batch = load_revision(&id, revision)?;
             recipe_write::run(data_dir, operator, live, batches, batch, &request)
@@ -306,6 +310,22 @@ fn rehearse_recipe(
     batches
         .rehearse_recipe(batch, recipe)
         .map(BatchReply::Recipe)
+        .map_err(BatchError::Invalid)
+}
+
+/// Proposes a catalog draft for a source set that is not captured for one
+/// class (spec `import-recipe.md`, "Choosing among alternatives").
+fn propose_recipe(
+    batches: Batches,
+    batch: Batch,
+    request: &elzevir_app::import::batches::ProposeRequest,
+) -> Result<BatchReply, BatchError> {
+    if batch.class.is_some() {
+        return Err(BatchError::Missing("inaccessible batch".into()));
+    }
+    batches
+        .propose_recipe(batch, request)
+        .map(BatchReply::Proposal)
         .map_err(BatchError::Invalid)
 }
 
