@@ -1385,28 +1385,16 @@ fn serve_controlled(
         let runtime = server_runtime(settings.blocking_threads)?;
         let ran_by = (instance.as_str(), control);
         let works = background.works((data_dir, &store), &settings.lang, ran_by)?;
-        let copies = task_copies::Copies {
-            directory: data_dir.to_owned(),
-            worker: operations.client(),
-            time_zone: loaded.time_zone.clone(),
-        };
-        let followed = (Arc::clone(&index) as _, Arc::clone(&probe));
-        let tasks = task_works::Runner::new(&works, &runtime, copies.clone(), followed);
-        let history = task_copies::History {
-            store: Arc::clone(&store),
-            copies,
-        };
+        let worker = operations.client();
+        let copies = task_copies::Copies::of(data_dir, worker, &loaded.time_zone);
+        let tasks = task_ports((&works, &store), &runtime, copies, (&index, &probe));
         let app = web_app(
             Arc::clone(&lock),
             &store,
             all_indexes,
             data_dir,
             (web_config(settings, &loaded), kept, &loaded.ai, &instance),
-            (
-                &settings.lang,
-                OpacExtras::of(&loaded, &instance),
-                (history, tasks),
-            ),
+            (&settings.lang, OpacExtras::of(&loaded, &instance), tasks),
             (
                 &sources,
                 oai,
@@ -1443,13 +1431,24 @@ fn serve_controlled(
     })();
     logging::emit(
         &instance,
-        if result.is_ok() {
+        result.as_ref().map_or(logging::Event::ServerFailed, |()| {
             logging::Event::ServerStopped
-        } else {
-            logging::Event::ServerFailed
-        },
+        }),
     );
     result
+}
+
+/// The history of the tasks and who runs them, for the page of the tasks.
+fn task_ports(
+    (works, store): (&Arc<task_works::Works>, &Arc<ElzevirStore>),
+    runtime: &tokio::runtime::Runtime,
+    copies: task_copies::Copies,
+    (index, probe): (&Arc<TantivyIndex>, &Arc<health::Probe>),
+) -> (task_copies::History, task_works::Runner) {
+    let followed = (Arc::clone(index) as _, Arc::clone(probe));
+    let runner = task_works::Runner::new(works, runtime, copies.clone(), followed);
+    let store = Arc::clone(store);
+    (task_copies::History { store, copies }, runner)
 }
 
 /// Serves the staff area on its own address, when it has one.

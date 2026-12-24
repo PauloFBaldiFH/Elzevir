@@ -145,7 +145,7 @@ where
     /// # Errors
     ///
     /// Fails when the outbox cannot be read.
-    pub fn effects_after(&self, cursor: i64) -> Result<u64, EffectLogError> {
+    pub fn effects_after(&self, cursor: i64) -> Result<u32, EffectLogError> {
         self.readers()
             .read(|c| {
                 c.query_row(

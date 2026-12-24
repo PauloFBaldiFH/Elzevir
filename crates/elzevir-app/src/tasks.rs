@@ -612,9 +612,8 @@ mod tests {
         let up = up_since("2026-12-20T08:00:00[America/Sao_Paulo]");
         let now = at("2026-12-23T00:10:00[America/Sao_Paulo]");
         let on = TaskSwitch::On;
-        let behind = |switch, up, past: &TaskPast, now: &Zoned| {
-            super::behind(Task::Fines, switch, up, past, now)
-        };
+        let behind =
+            |switch, up, past: &TaskPast, now: &Zoned| behind(Task::Fines, switch, up, past, now);
         // Yesterday's is done; today's has the whole day.
         assert_eq!(behind(on, up, &done("2026-12-22"), &now), None);
         let late = Some(Behind::Since(jiff::civil::date(2026, 12, 21)));

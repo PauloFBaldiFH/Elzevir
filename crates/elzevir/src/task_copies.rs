@@ -4,7 +4,7 @@
 //! their history (docs/specs/operations/scheduler.md); this reads it, so that the staff's
 //! page and the server's panel say the same.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -40,6 +40,15 @@ pub(crate) struct Copies {
 }
 
 impl Copies {
+    /// The copies of the installation in `directory`, made by `worker`.
+    pub(crate) fn of(directory: &Path, worker: Client, time_zone: &TimeZone) -> Self {
+        Self {
+            directory: directory.to_owned(),
+            worker,
+            time_zone: time_zone.clone(),
+        }
+    }
+
     /// The jobs of `task`, the oldest first. The worker's messages may name a folder, so an
     /// error here has none of them.
     fn jobs(&self, task: Task) -> Result<Vec<Job>, TaskReadError> {

@@ -405,7 +405,7 @@ impl TaskRunner for Runner {
     fn index(&self) -> Option<IndexState> {
         let cursor = self.index.cursor().ok()?;
         Some(IndexState {
-            waiting: self.works.store.effects_after(cursor).ok()?,
+            waiting: self.works.store.effects_after(cursor).ok()?.into(),
             failed: self.probe.index_failed(),
         })
     }
