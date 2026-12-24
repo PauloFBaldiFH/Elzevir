@@ -285,11 +285,10 @@ fn topic_of(table: Table, cells: &Cells) -> Option<Topic> {
         } else {
             Topic::SentNotices
         }),
-        Table::ReturnClaims => Some(if cells.text("resolution").is_empty() {
-            Topic::OpenReturnClaims
-        } else {
-            Topic::ResolvedReturnClaims
-        }),
+        // The open claims come (return-claims.md, item 30).
+        Table::ReturnClaims => {
+            (!cells.text("resolution").is_empty()).then_some(Topic::ResolvedReturnClaims)
+        }
         // The answers to the privacy policy come (privacy-policy-consent.md, item 13).
         Table::Consents => (cells.text("type") != PRIVACY_POLICY).then_some(Topic::PatronConsents),
         // The local uses come (koha-circulation.md, item 22).
