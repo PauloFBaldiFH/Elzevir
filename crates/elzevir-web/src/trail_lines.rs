@@ -153,6 +153,7 @@ impl<'a> Words<'a> {
             what,
             changes,
             undo: None,
+            unmerge: Vec::new(),
         }
     }
 

@@ -25,8 +25,8 @@
 {% if let Some(page) = next_page %}<button type="button" data-action="draft-more" data-page="{{ page }}">{{ t.get("draft-next") }}</button>{% endif %}
 {% when DraftOutcome::Nothing %}
 <p class="draft-status">{{ t.get("draft-nothing") }}</p>
-{% when DraftOutcome::NoResponse %}
-<p class="draft-status draft-silent">{{ t.get("draft-no-response") }}</p>
+{% when DraftOutcome::NoResponse with (why) %}
+<p class="draft-status draft-silent">{{ why }}</p>
 {% when DraftOutcome::Refused with (message) %}
 <p class="draft-status draft-refused">{{ t.get("draft-refused") }} {{ message }}</p>
 {% endmatch %}

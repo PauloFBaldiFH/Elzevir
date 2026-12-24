@@ -347,6 +347,57 @@ fn vendors_are_added_listed_filtered_changed_and_deleted() {
     assert_status(&request(address, "GET", &page, &session, ""), 404);
 }
 
+/// The names of the vendors on a page of the list, in its order.
+fn names(page: &str) -> Vec<&str> {
+    page.split("vendor-name\" href=\"")
+        .skip(1)
+        .filter_map(|rest| rest.split_once('>')?.1.split_once("</a>"))
+        .map(|(name, _)| name)
+        .collect()
+}
+
+#[test]
+fn a_long_list_comes_in_pages_and_the_box_searches_all_of_them() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 120)
+             INSERT INTO vendors (name, active, notes)
+             SELECT printf('Livraria %03d', i), i <= 110, '' FROM n;",
+        )
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "serials");
+    let list = |query: &str| {
+        let path = format!("/equipe/aquisicao/fornecedores{query}");
+        let page = request(address, "GET", &path, &session, "");
+        assert_status(&page, 200);
+        page
+    };
+    let first = list("");
+    assert!(first.contains("110 of 110 vendors · Vendors 1 to 50 of 110, by name"));
+    assert_eq!(names(&first).len(), 50);
+    assert_eq!(names(&first)[0], "Livraria 001");
+    assert!(first.contains("href=\"/equipe/aquisicao/fornecedores?pagina=2\" rel=\"next\""));
+    assert!(!first.contains("rel=\"prev\""));
+    let ending = list("?pagina=3");
+    assert_eq!(names(&ending).len(), 10);
+    assert!(ending.contains("Vendors 101 to 110 of 110, by name"));
+    assert!(!ending.contains("rel=\"next\""));
+    // Past the end is the last page.
+    assert_eq!(names(&list("?pagina=99")), names(&ending));
+    // The tick stays from one page to the next.
+    let inactive = list("?inativos=1&pagina=2");
+    assert!(inactive.contains("Vendors 51 to 100 of 120, by name"));
+    assert!(inactive.contains("?inativos=1&#38;pagina=3\" rel=\"next\""));
+    // The box finds a vendor of the last page, and what fits has no pages.
+    let found = indexed(address, &session, "nome=109", "1 of 110 vendors");
+    assert_eq!(names(&found), ["Livraria 109"]);
+    assert!(!found.contains("pagina="));
+}
+
 #[test]
 fn a_refused_contact_keeps_what_was_typed_and_is_named() {
     let data = tempfile::tempdir().unwrap();

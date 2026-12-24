@@ -30,6 +30,8 @@ use elzevir_app::marc_mapping::{AuthorityHeading, bibframe_to_marc};
 use elzevir_app::material::{ContentKind, Material};
 use elzevir_app::memory::{MemoryProbe, MemoryReport};
 use elzevir_app::search::SearchHit;
+use elzevir_app::source_search::{AskedServer, NoAnswer};
+use elzevir_app::source_servers::ServerId;
 use elzevir_app::staff::{
     Permission, StaffAccount, StaffDirectory, StaffDirectoryError, StaffId, hash_password,
 };
@@ -2390,40 +2392,48 @@ fn unimarc_original() -> OriginalRecord {
     }
 }
 
+/// Servers with these names, numbered from 0.
+fn asked(names: &[&str]) -> Vec<AskedServer> {
+    let numbered = names.iter().zip(0..);
+    numbered
+        .map(|(name, id)| AskedServer {
+            id: ServerId(id),
+            name: (*name).to_owned(),
+        })
+        .collect()
+}
+
 /// Two made-up sources: `Exemplo` finds one draft of Instance 10's record (25 in all), and
 /// `Fora` never answers.
 struct Sources;
 
 impl DraftSource for Sources {
-    fn search(&self, query: &DraftQuery, page: u32) -> Vec<SourceResult> {
-        (0..2)
-            .filter_map(|index| self.search_one(index, query, page))
-            .collect()
+    fn sources(&self) -> Vec<AskedServer> {
+        asked(&["Exemplo", "Fora"])
     }
 
-    fn sources(&self) -> Vec<String> {
-        vec!["Exemplo".to_owned(), "Fora".to_owned()]
-    }
-
-    fn search_one(&self, index: usize, _: &DraftQuery, _: u32) -> Option<SourceResult> {
+    fn search_one(&self, server: ServerId, _: &DraftQuery, _: u32) -> Option<SourceResult> {
         let record = bibframe_to_marc(&stored(10).record, None);
-        let outcome = match index {
-            0 => SourceOutcome::Found {
-                total: 25,
-                drafts: vec![Draft {
-                    origin: "sru:Exemplo".to_owned(),
-                    summary: DraftSummary::of(&record).unwrap(),
-                    record,
-                    original: Some(unimarc_original()),
-                }],
-                skipped: 0,
-                missing: 19,
-            },
-            1 => SourceOutcome::NoResponse,
+        let (source, outcome) = match server {
+            ServerId(0) => (
+                "Exemplo",
+                SourceOutcome::Found {
+                    total: 25,
+                    drafts: vec![Draft {
+                        origin: "sru:Exemplo".to_owned(),
+                        summary: DraftSummary::of(&record).unwrap(),
+                        record,
+                        original: Some(unimarc_original()),
+                    }],
+                    skipped: 0,
+                    missing: 19,
+                },
+            ),
+            ServerId(1) => ("Fora", SourceOutcome::NoResponse(NoAnswer::NotListening)),
             _ => return None,
         };
         Some(SourceResult {
-            source: self.sources().get(index)?.clone(),
+            source: source.to_owned(),
             outcome,
         })
     }
@@ -2536,7 +2546,7 @@ async fn the_capture_station_asks_each_source_on_its_own() {
         .await,
     )
     .await;
-    assert!(silent.contains("No response."));
+    assert!(silent.contains("No response: nothing answers on the server’s port."));
     let missing = send(
         &app,
         get("/equipe/acervo/fontes/2?isbn=1", Some(&ana), None),
@@ -2625,27 +2635,17 @@ async fn an_approved_draft_fills_the_new_family_and_is_stored_only_on_create() {
 struct Authorities;
 
 impl AuthoritySource for Authorities {
-    fn search_authorities(
-        &self,
-        query: &AuthorityQuery,
-        page: u32,
-    ) -> Vec<SourceResult<AuthorityDraft>> {
-        self.search_one_authority(0, query, page)
-            .into_iter()
-            .collect()
-    }
-
-    fn authority_sources(&self) -> Vec<String> {
-        vec!["Nomes".to_owned()]
+    fn authority_sources(&self) -> Vec<AskedServer> {
+        asked(&["Nomes"])
     }
 
     fn search_one_authority(
         &self,
-        index: usize,
+        server: ServerId,
         query: &AuthorityQuery,
         _: u32,
     ) -> Option<SourceResult<AuthorityDraft>> {
-        (index == 0).then(|| SourceResult {
+        (server == ServerId(0)).then(|| SourceResult {
             source: "Nomes".to_owned(),
             outcome: SourceOutcome::Found {
                 total: 1,
