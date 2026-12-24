@@ -11,7 +11,7 @@
 #[cfg(test)]
 mod tests;
 
-use elzevir_domain::catalog::{ItemId, NamePartKind};
+use elzevir_domain::catalog::{InstanceId, ItemId, NamePartKind};
 use elzevir_domain::label_design::{LabelValues, Part};
 use elzevir_domain::statement::{Description, Value};
 
@@ -189,4 +189,12 @@ pub trait LabelReader: Send + Sync {
     ///
     /// [`LabelReadError`] when storage fails.
     fn label_sources(&self, items: &[ItemId]) -> Result<Vec<LabelSource>, LabelReadError>;
+
+    /// What a label of an Item of `instance` that is not saved yet can print: the parts of
+    /// the Instance and of its Work. `None` when the Instance does not exist.
+    ///
+    /// # Errors
+    ///
+    /// [`LabelReadError`] when storage fails.
+    fn instance_label(&self, instance: InstanceId) -> Result<Option<LabelValues>, LabelReadError>;
 }

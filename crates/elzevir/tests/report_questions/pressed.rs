@@ -9,7 +9,7 @@ use serde_json::json;
 use super::super::report_favorites::sharing_accounts;
 use super::super::{assert_status, sign_in, start};
 use super::blocks::{blocks, items};
-use super::{STUDIO, import, run, stacks};
+use super::{STUDIO, keep, run, stacks};
 
 /// The value of an attribute of a tag, as text.
 fn attribute(tag: &str, name: &str) -> Option<String> {
@@ -123,7 +123,7 @@ fn a_heading_sorts_when_it_is_pressed_and_the_order_stays() {
         }},
         "filter": {"where": {"field": "home_branch.id", "is": {"equal": {"question": "branch"}}}}
     });
-    assert_status(&import(addr, &sender, "West", &west), 303);
+    assert_status(&keep(addr, &sender, "West", &west), 303);
     let path = format!("{STUDIO}/1/rodar");
     let saved = |form: &str| run(addr, &sender, &path, form);
     let lines = ["C0004", "C1200", "C1000", "Lost"];

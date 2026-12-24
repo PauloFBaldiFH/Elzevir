@@ -6,6 +6,7 @@
 use std::collections::BTreeMap;
 
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::category_ages::AgeSide;
 use elzevir_domain::patron::{PatronCategoryId, PatronFieldId, PatronFieldOptionId, PatronId};
 use jiff::Timestamp;
 use jiff::civil::Date;
@@ -289,6 +290,9 @@ pub struct PatronFilter {
     pub expires_from: Option<Date>,
     /// The enrolment ends on this day or earlier.
     pub expires_to: Option<Date>,
+    /// Outside the ages of their category, on this side, on the day of the preview
+    /// (category-ages.md, item 12).
+    pub ages: Option<AgeSide>,
     /// The category new registrations wait in, left out unless `category` names it
     /// (item 6). It is the library's, not the form's, so alone it chooses nobody.
     pub waiting: Option<PatronCategoryId>,
@@ -302,6 +306,7 @@ impl PatronFilter {
             && self.branch.is_none()
             && self.expires_from.is_none()
             && self.expires_to.is_none()
+            && self.ages.is_none()
     }
 }
 
@@ -375,6 +380,9 @@ pub struct Preview {
     pub left_out: BTreeMap<Obstacle, usize>,
     /// The card numbers of the list that are nobody's.
     pub not_found: Vec<String>,
+    /// How many of the patrons that would change are outside the ages of the new category
+    /// (category-ages.md, item 6).
+    pub outside_ages: usize,
     /// The first [`SAMPLE`] patrons that would change.
     pub sample: Vec<ChangedPatron>,
 }
@@ -417,7 +425,8 @@ pub struct BatchPage {
 
 /// The batches of patrons, as the screens read them.
 pub trait PatronBatches: Send + Sync {
-    /// What `change` would do with the patrons of `choice` (items 5 to 9).
+    /// What `change` would do with the patrons of `choice` on `day`, which the ages are of
+    /// (items 5 to 9).
     ///
     /// # Errors
     /// [`PatronDeskError`] when storage fails; the inner refusal for a choice with more
@@ -426,6 +435,7 @@ pub trait PatronBatches: Send + Sync {
         &self,
         choice: &Choice,
         change: &PatronChange,
+        day: Date,
     ) -> Result<Result<Preview, ChoiceRefusal>, PatronDeskError>;
 
     /// Page `page` (from 1) of the batches, the latest first, and how many there are.
@@ -463,11 +473,27 @@ pub fn change_all(
     change: PatronChange,
     at: Timestamp,
 ) -> Result<Option<BatchId>, PatronDeskError> {
+    let mut send = |command| one_slice(desk, actor, command);
+    Ok(send_all(patrons, change, at, &mut send)?.map(|(batch, _)| batch))
+}
+
+/// The slices of [`change_all`], each given to `send`; the batch and how many patrons it
+/// changed.
+///
+/// # Errors
+/// The one `send` gives; the slices before it stay.
+pub fn send_all(
+    patrons: &[PatronId],
+    change: PatronChange,
+    at: Timestamp,
+    send: &mut dyn FnMut(PatronBatchCommand) -> Result<BatchSlice, PatronDeskError>,
+) -> Result<Option<(BatchId, usize)>, PatronDeskError> {
     let asked = u32::try_from(patrons.len()).unwrap_or(u32::MAX);
     if patrons.is_empty() {
         return Ok(None);
     }
-    let batch = one_slice(desk, actor, PatronBatchCommand::Open { asked, change, at })?.batch;
+    let batch = send(PatronBatchCommand::Open { asked, change, at })?.batch;
+    let mut changed = 0;
     let slices = patrons.len().div_ceil(SLICE);
     for (slice, number) in patrons.chunks(SLICE).zip(1..) {
         let command = PatronBatchCommand::Change {
@@ -476,9 +502,9 @@ pub fn change_all(
             last: number == slices,
             at,
         };
-        one_slice(desk, actor, command)?;
+        changed += send(command)?.changed.len();
     }
-    Ok(Some(batch))
+    Ok(Some((batch, changed)))
 }
 
 /// Undoes a batch, slice by slice; how many patrons got their value back (items 18 to 20).

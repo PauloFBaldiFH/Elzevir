@@ -614,7 +614,7 @@ fn accepted(output: CatalogOutput, new_family: bool) -> Response {
         CatalogOutput::AuthorityUnlinked { works } => {
             Json(UnlinkedAuthority { works: works.len() }).into_response()
         }
-        CatalogOutput::AuthoritiesMerged { kept, works } => Json(MergedAuthorities {
+        CatalogOutput::AuthoritiesMerged { kept, works, .. } => Json(MergedAuthorities {
             works: works.len(),
             kept: match kept {
                 LinkedAuthority::Agent(id) => format!("/equipe/acervo/autoridade/{}/campos", id.0),
@@ -655,7 +655,12 @@ pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit)
     })
     .await;
     match outcome {
-        Ok(Ok((output, save))) => crate::undoing::offering(accepted(output, new_family), save),
+        Ok(Ok((output, save))) => {
+            let undo = crate::authority_unmerging::made(&output)
+                .map(crate::authority_unmerging::address)
+                .or_else(|| save.map(crate::undoing::address));
+            crate::undoing::offering_at(accepted(output, new_family), undo)
+        }
         Ok(Err(EditFailed::Refused(CatalogRefusal::Stale { current, .. }))) => {
             (StatusCode::CONFLICT, Json(Conflict { current })).into_response()
         }

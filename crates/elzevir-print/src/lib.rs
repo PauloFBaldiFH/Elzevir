@@ -23,7 +23,7 @@ use elzevir_app::printing::{
     PatronCard, PrintError, Printer, Receipt, SpineLabel,
 };
 use elzevir_domain::card_design::CardPlan;
-use elzevir_domain::label_design::{Measure, Plan};
+use elzevir_domain::label_design::{Measure, Plan, PlannedLabel};
 use serde_json::json;
 use typst::diag::{FileError, FileResult};
 use typst::foundations::{Bytes, Datetime, Dict, Duration, IntoValue};
@@ -197,8 +197,12 @@ impl LabelPrinter for TypstPrinter {
     }
 
     fn label_svg(&self, plan: &Plan) -> Result<String, PrintError> {
-        // The preview always shows each label's edge (labels.md, item 32.7).
-        let document = self.compile(LABEL_PLAN, &label_plan::data(plan, true))?;
+        // The preview always shows each label's edge (labels.md, item 32.7). The edge of a
+        // label that takes its whole page is the edge of the drawing.
+        let page = (plan.page_width, plan.page_height);
+        let whole = |label: &PlannedLabel| (label.frame.width, label.frame.height) == page;
+        let outlines = !plan.labels.iter().all(whole);
+        let document = self.compile(LABEL_PLAN, &label_plan::data(plan, outlines))?;
         Self::first_svg(&document)
     }
 
