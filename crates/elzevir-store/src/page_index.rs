@@ -31,6 +31,7 @@ where
     fn page_search_documents(&self) -> Result<Vec<PageSearchDocument>, SearchError> {
         self.readers()
             .read(|c| {
+                let mut elsewhere = crate::content_translations::page_words(c)?;
                 let mut statement = c.prepare(
                     "SELECT id, title, body, format FROM contents
                      WHERE kind = 'page' AND state = 'published' AND audience IN ('opac', 'both')
@@ -46,10 +47,13 @@ where
                         let body = ContentBody::read(format, &stored).map_err(|error| {
                             rusqlite::Error::FromSqlConversionFailure(2, Type::Text, error.into())
                         })?;
+                        let id = ContentId(row.get(0)?);
+                        let mut text = body.search_text();
+                        text.push_str(&elsewhere.remove(&id).unwrap_or_default());
                         Ok(PageSearchDocument {
-                            id: ContentId(row.get(0)?),
+                            id,
                             title: row.get(1)?,
-                            text: body.search_text(),
+                            text,
                         })
                     })?
                     .collect::<Result<Vec<_>, _>>()

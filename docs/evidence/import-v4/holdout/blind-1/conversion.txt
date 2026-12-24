@@ -1,0 +1,15 @@
+cat_usr 6
+cpy_fis 1240
+edt_hse 60
+fil_unid 4
+fin_mlt 260
+kw_tema 90
+lnk_obr_aut 941
+lnk_obr_tema 1327
+mov_emp 1550
+obr_reg 720
+pes_aut 360
+rsv_fila 190
+stf_op 8
+usr_ldr 430
+expressions blanked 0

@@ -7,11 +7,14 @@ use std::net::SocketAddr;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use elzevir_app::commands::{StaffCommand, WriteCommand};
+use elzevir_app::staff::{Permission, hash_password, with_split_out};
 use elzevir_domain::catalog::InstanceId;
 
 use super::bin_pages::number;
+use super::bin_period::choose;
 use super::merge_pages::numbered;
-use crate::{assert_status, library, open, request, sign_in, start, stock};
+use crate::{assert_status, library, open, request, sign_in, start, stock, submit};
 
 const PAGE: &str = "/equipe/acervo/registros/lote";
 const LIST: &str = "/equipe/acervo/registros/lotes";
@@ -339,6 +342,157 @@ fn a_batch_is_found_in_the_list_and_undone_by_its_number() {
         assert_status(&request(address, "GET", path, &desk, ""), 403);
     }
     assert_status(&cat.get(&format!("{PAGE}/999/desfazer")), 404);
+    drop(server);
+    open(data.path()).shutdown().unwrap();
+}
+
+#[test]
+fn a_change_is_kept_as_a_template_and_used_with_other_records() {
+    const TEMPLATES: &str = "/equipe/acervo/registros/modelos";
+    let data = tempfile::tempdir().unwrap();
+    let (_, which) = two(data.path());
+    let (server, address) = start(data.path());
+    let cat = Cataloguer::at(address, &which);
+    let (first, second) = which.split_once('&').unwrap();
+    says(&cat.get(TEMPLATES), &["No template yet"]);
+    says(&cat.preview(first, PUBLISHER), &["Save as a template…"]);
+
+    let save = |asked: &str, name: &str| {
+        let body = format!("{{\"which\":\"{first}\",{asked},\"name\":\"{name}\"}}");
+        cat.post(TEMPLATES, &body)
+    };
+    let saved = save(PUBLISHER, "Garnier");
+    assert_status(&saved, 200);
+    says(&saved, &["Template saved."]);
+    // The name is of one: the refusal says what the other does, and offers to replace it.
+    let other = PUBLISHER.replace("Livraria Garnier", "B. L. Garnier");
+    let taken = save(&other, "GARNIER");
+    assert_status(&taken, 409);
+    says(
+        &taken,
+        &[
+            "There is a template “Garnier” already.",
+            "Livraria Garnier",
+            "By cat, on",
+            "data-template=\"1\" data-version=\"1\"",
+        ],
+    );
+    assert_status(&save(PUBLISHER, " "), 422);
+
+    // Used with the other record: the same preview, and nothing written before the button.
+    let page = cat.get(&format!("{PAGE}?{second}"));
+    says(
+        &page,
+        &["Use a template", "<option value=\"1\">Garnier</option>"],
+    );
+    let page = cat.get(&format!("{PAGE}?{second}&modelo=1"));
+    says(&page, &["data-template=\"1\"", "Livraria Garnier"]);
+    let using = "\"template\":1";
+    let preview = cat.preview(second, using);
+    says(&preview, &["1 record will change", "Livraria Garnier"]);
+    assert!(!preview.contains("Save as a template"), "{preview}");
+    let page = cat.result(&cat.confirm(second, using, &preview));
+    says(&page, &["1 record changed"]);
+
+    // Renamed and deleted from the list, never over what someone wrote since.
+    let manage = |version: i64, action: &str| {
+        let headers = format!(
+            "{}Content-Type: application/x-www-form-urlencoded\r\n",
+            cat.session
+        );
+        let body = format!("csrf={}&versao={version}&{action}", cat.token);
+        let path = format!("{TEMPLATES}/1");
+        request(address, "POST", &path, &headers, &body)
+    };
+    assert_status(&manage(1, "acao=renomear&nome=Livraria"), 303);
+    says(&cat.get(TEMPLATES), &["Livraria</th>", "1 template"]);
+    let stale = manage(1, "acao=apagar");
+    assert_status(&stale, 409);
+    says(&stale, &["Someone changed this template", "Livraria</th>"]);
+    assert_status(&manage(2, "acao=apagar"), 303);
+    says(&cat.get(TEMPLATES), &["No template yet"]);
+    let gone = cat.preview(second, using);
+    assert_status(&gone, 422);
+    says(&gone, &["This template is no longer there"]);
+
+    let desk = sign_in(address, "cir");
+    let html = format!("{desk}Accept: text/html\r\n");
+    assert_status(&request(address, "GET", TEMPLATES, &html, ""), 403);
+    drop(server);
+    open(data.path()).shutdown().unwrap();
+}
+
+#[test]
+fn what_a_batch_keeps_goes_with_what_is_past_the_period_of_the_bin() {
+    const PAST: &str = "/equipe/acervo/lixeira/fora-do-prazo";
+    let data = tempfile::tempdir().unwrap();
+    let (_, which) = two(data.path());
+    let store = open(data.path());
+    let permissions = [
+        Permission::StaffInterface,
+        Permission::CatalogPolicy,
+        Permission::PurgeBin,
+    ];
+    submit(
+        &store,
+        WriteCommand::Staff(StaffCommand::Create {
+            login: "fim".to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: with_split_out(permissions.into()),
+        }),
+    );
+    store.shutdown().unwrap();
+    let (server, address) = start(data.path());
+    let cat = Cataloguer::at(address, &which);
+    cat.confirm(&which, PUBLISHER, &cat.preview(&which, PUBLISHER));
+    let batch = format!("{PAGE}/1");
+    assert!(!cat.get(&batch).contains("lasts as long as the bin"));
+    let fim = sign_in(address, "fim");
+    choose(address, &fim, "guarda=dias&dias=30&acao=salvar");
+    says(
+        &cat.get(&batch),
+        &["What is kept to undo it lasts as long as the bin: 30 days."],
+    );
+    // Within the period there is nothing to empty.
+    let past = |session: &str| request(address, "GET", PAST, session, "");
+    assert!(!past(&fim).contains("name=\"ate\""));
+
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch("UPDATE operation_batches SET started_at = started_at - 40 * 86400;")
+        .unwrap();
+    let bin = request(address, "GET", "/equipe/acervo/lixeira", &fim, "");
+    says(&bin, &["1 change in many records is past it too.", PAST]);
+    let shown = past(&fim);
+    says(
+        &shown,
+        &["1 change in many records is past the period too. Afterwards it can no longer be undone"],
+    );
+    // Who may not open the list of batches gets no link to it.
+    assert!(!shown.contains(LIST), "{shown}");
+    let form = "Content-Type: application/x-www-form-urlencoded\r\n";
+    let until = between(&shown, "name=\"ate\" value=\"", "\"");
+    let body = format!("csrf={}&ate={until}", crate::csrf(&shown));
+    let done = request(address, "POST", PAST, &format!("{fim}{form}"), &body);
+    says(
+        &done,
+        &["1 change in many records can no longer be undone."],
+    );
+    assert!(!done.contains("name=\"ate\""), "{done}");
+
+    let page = cat.get(&batch);
+    says(
+        &page,
+        &[
+            "2 records changed",
+            "What was kept to undo it was deleted for good on",
+        ],
+    );
+    assert!(!page.contains("Undo this batch"), "{page}");
+    says(
+        &cat.get(&format!("{batch}/desfazer")),
+        &["No record of this batch can go back."],
+    );
     drop(server);
     open(data.path()).shutdown().unwrap();
 }
