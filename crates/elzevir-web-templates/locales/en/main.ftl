@@ -1421,6 +1421,7 @@ history-undone = Undid a change
 history-merged = Merged: { $absorbed } into { $kept }
 history-merge-undone = Undid a merge of records
 history-in-batch = Changed in batch { $batch }
+history-batch-undone = Undid batch { $batch }
 history-told-apart = Marked as not the same record
 history-listed-again = Listed again as a possible duplicate
 history-items-purged = Items deleted for good from the bin: { $items }
@@ -2920,6 +2921,8 @@ choice-checkout-debt-limit = Above what debt can a patron not borrow?
 choice-checkout-debt-limit-search = debt, checkout, borrow, limit, ceiling, owes, charges, desk, self-check, noissuescharge
 choice-renewal-debt-limit = Above what balance can a patron not renew?
 choice-renewal-debt-limit-search = debt, renewal, renew, limit, ceiling, owes, balance, fines, FineNoRenewals
+choice-debt-blocks-automatic-renewal = Does the automatic renewal refuse, before anything else, the loans of whoever owes more than the renewal limit? With "Yes" and no renewal limit, any debt refuses them. With "No", the limit still applies, after the date and the number of renewals.
+choice-debt-blocks-automatic-renewal-search = debt, fine, owes, limit, automatic, renewal, renew, block, FineNoRenewalsBlockAutoRenew
 choice-hold-debt-limit = Above what debt can a patron not place holds in the OPAC and the API?
 choice-hold-debt-limit-search = debt, hold, limit, ceiling, owes, balance, OPAC, maxoutstanding
 choice-overdue-fine-cap = What is the most a patron may owe in overdue fines at one time?
@@ -2979,6 +2982,10 @@ choice-block-withdrawn-returns = Does the desk refuse the return of an item with
 choice-block-withdrawn-returns-search = withdrawn, return, item, block, desk, matrix, BlockReturnOfWithdrawnItems
 choice-block-lost-returns = Does the desk refuse the return of an item marked as lost, leaving it lost and on loan? With "No", it is returned and found, and the refund rule applies.
 choice-block-lost-returns-search = lost, found, return, refund, item, block, desk, matrix, BlockReturnOfLostItems
+choice-block-withdrawing-when = When may an item not be withdrawn from the collection? With nothing marked, an item is withdrawn even on loan or on its way to another branch.
+choice-block-withdrawing-when-search = withdraw, withdrawn, item, loan, transit, transfer, block, status, matrix, PreventWithdrawingItemsStatus
+choice-block-withdrawing-when-checkedout = While it is on loan
+choice-block-withdrawing-when-intransit = While it is in transit to another branch
 choice-overdues-block-renewing = When a patron has overdue loans, which renewals are refused? An account with the Desk exceptions permission can still renew, giving a reason.
 choice-overdues-block-renewing-search = overdue, late, renewal, renew, block, matrix, OverduesBlockRenewing
 choice-overdues-block-renewing-allow = None: overdue loans do not stop a renewal
@@ -2991,6 +2998,11 @@ choice-preview-patrons-without-address = { $patrons ->
     [one] 1 patron asked for notices and has no address for one of them: their next notice blocks them. Nobody is blocked for notices that failed before.
    *[other] { $patrons } patrons asked for notices and have no address for one of them: their next notice blocks them. Nobody is blocked for notices that failed before.
 }
+choice-overdue-restriction-end = When does the suspension an overdue notice made end by itself?
+choice-overdue-restriction-end-search = suspended, suspension, overdue, late, notice, restriction, return, lift, end, AutoRemoveOverduesRestrictions
+choice-overdue-restriction-end-no = It does not: the staff end it
+choice-overdue-restriction-end-when_no_overdue = When an item comes back and the patron has nothing else overdue
+choice-overdue-restriction-end-when_no_overdue_causing_debarment = When an item comes back and nothing left is late enough for a notice that suspends
 choice-group-closed-days = Closed days
 choice-fines-calendar = Do the days the library is closed count toward an overdue fine?
 choice-fines-calendar-search = closed, holiday, calendar, fine, overdue, days, finesCalendar
@@ -3000,6 +3012,10 @@ choice-fines-include-grace-period = Once a loan is past the grace period, does t
 choice-fines-include-grace-period-search = grace, fine, overdue, days, FinesIncludeGracePeriod
 choice-charge-fines-on-closed-days = Does the daily fines run charge on the days the library is closed? A late return always charges its fine.
 choice-charge-fines-on-closed-days-search = closed, holiday, fine, daily, run, charge, ChargeFinesOnClosedDays
+choice-pickup-skips-closed-days = Do the days the branch is closed stay out of the days a hold waits to be picked up?
+choice-pickup-skips-closed-days-search = closed, holiday, hold, pickup, waiting, shelf, days, period, ExcludeHolidaysFromMaxPickUpDelay
+choice-expire-holds-on-closed-days = Is a hold past its last day cancelled on a day its branch is closed? With "No", it waits for the next open day.
+choice-expire-holds-on-closed-days-search = closed, holiday, hold, expire, cancel, pickup, waiting, last day, ExpireReservesOnHolidays
 choice-suspensions-calendar = Do the days the library is closed count toward the days of a suspension for lateness?
 choice-suspensions-calendar-search = closed, holiday, calendar, suspension, late, days, SuspensionsCalendar
 choice-suspensions-calendar-noSuspensionsWhenClosed = No: a suspension ends after its number of open days
@@ -3065,6 +3081,23 @@ choice-claim-returned-charge-fee-charge = Always
 choice-claim-returned-charge-fee-no_charge = Never while the book is looked for
 choice-claim-returned-lost-value = Which lost status number does an item get when a patron says it was already returned? Zero uses number 1.
 choice-claim-returned-lost-value-search = claim, returned, already returned, lost, status, number, ClaimReturnedLostValue
+choice-claim-returned-term-days = After how many days is a book still being looked for given up as lost, when a patron says it was returned? Zero waits for the staff.
+choice-claim-returned-term-days-search = claim, returned, already returned, lost, days, term, deadline, give up
+choice-claim-returned-term-days-no-origin = Koha has no preference for this: a claim stays open there until somebody resolves it.
+choice-claim-returned-warning-threshold = Above how many claims of returned books does the patron record warn? Zero warns at the first.
+choice-claim-returned-warning-threshold-search = claim, returned, already returned, warning, many, threshold, ClaimReturnedWarningThreshold
+choice-clean-up-return-claims-days = For how many days is a settled claim of a returned book kept? Zero keeps it always.
+choice-clean-up-return-claims-days-search = claim, returned, already returned, erase, days, keep, cleanup, CleanUpDatabaseReturnClaims
+choice-preview-claims-to-give-up = { $claims ->
+        [0] No open claim is given up at the next run.
+        [one] 1 open claim is given up at the next run: its loan ends and the patron is charged for the loss.
+       *[other] { $claims } open claims are given up at the next run: their loans end and the patrons are charged for the loss.
+    }
+choice-preview-claims-to-forget = { $claims ->
+        [0] No settled claim is erased at the next run.
+        [one] 1 settled claim is erased at the next run, for good.
+       *[other] { $claims } settled claims are erased at the next run, for good.
+    }
 choice-preview-prints-shortened = { $waiting ->
     [0] No overdue notice waits to be printed now.
    *[other] Of { $waiting } overdue notices waiting to be printed now, { $shortened } would list part of their items.
@@ -3089,6 +3122,8 @@ choice-holds-on-damaged-items = May a damaged item be held and fill a hold? With
 choice-holds-on-damaged-items-search = hold, damaged, broken, repair, status, item, AllowHoldsOnDamagedItems
 choice-holds-on-own-loans = May a patron hold a title they already have on loan? With "No", they return it first.
 choice-holds-on-own-loans-search = hold, loan, same, title, again, queue, AllowHoldsOnPatronsPossessions
+choice-renew-when-copies-fill-holds = Can a loan be renewed when other copies on the shelf are enough for everyone waiting for the title? With "No", any hold the item could fill stops the renewal.
+choice-renew-when-copies-fill-holds-search = hold, renewal, renew, copies, copy, shelf, queue, waiting, automatic, AllowRenewalIfOtherItemsAvailable
 choice-group-enrolment = Enrolment
 choice-membership-expiry-days-notice = How many days before an enrolment ends does its notice go to the patron? Zero sends no notice.
 choice-membership-expiry-days-notice-search = enrolment, membership, expiry, end, notice, days, renew, MembershipExpiryDaysNotice
@@ -3332,6 +3367,8 @@ block-matrix-overdue-checkout = Lending to a patron with overdue loans
 block-matrix-restricted-renewal = Renewing for a suspended patron
 block-matrix-withdrawn-return = Returning an item withdrawn from the collection
 block-matrix-lost-return = Returning an item marked as lost
+block-matrix-withdraw-on-loan = Withdrawing an item that is on loan
+block-matrix-withdraw-in-transit = Withdrawing an item in transit to another branch
 block-matrix-answer-blocks = Blocks
 block-matrix-answer-needs-exception = Needs an exception
 block-matrix-answer-asks-to-confirm = Asks to confirm
@@ -3778,6 +3815,7 @@ task-behind-failed = The last try failed. The server tries again every hour. Nex
 task-behind-since = Not done since { $date }. Next step: use “Run now”; if it does not work, show this to whoever looks after the server.
 task-off = Off in this library.
 task-off-age-moves = Off in this library: who grew past the ages of their category waits for the staff to change it. The choice is in Administration, Policy choices.
+task-off-return-claims = Off in this library: an open claim waits until the staff settles it, and settled claims are kept. The choices are in Administration, Policy choices.
 task-off-long-overdue = Off in this library: a very late loan stays open. Whoever looks after the server turns it on with days in the section [circulation.long_overdue] of elzevir.toml.
 task-off-bin-purge = Off: nothing in the bin is deleted for good by itself. Turned on, or with the period changed, it waits a day before it starts. The choice is in Administration, Bin period.
 task-ran = { $task }: done now. { $did }
@@ -3824,6 +3862,8 @@ task-name-hold-reminders = Reminders of holds still waiting
 task-about-hold-reminders = Reminds patrons of a hold that waits to be picked up.
 task-name-long-overdue = Long overdue loans
 task-about-long-overdue = Marks as lost the items that are very late.
+task-name-return-claims = Claims of returned items
+task-about-return-claims = Gives up as lost the items whose return claim passed the term, and erases the settled claims past the days they are kept.
 task-name-account-closing = Accounts to close
 task-about-account-closing = Closes the accounts of patrons who refused the privacy policy, once their days to change their mind are over.
 task-name-age-moves = Category by age
@@ -5411,6 +5451,8 @@ trail-catalog-merge-instances = Merged with another record
 trail-catalog-undo-merge = Undid a merge of records
 trail-catalog-open-batch = Opened a batch of records
 trail-catalog-change-batch = Changed in a batch
+trail-catalog-apply-call-batch = Call number changed in batch { $batch }
+trail-catalog-undo-call-batch = Batch { $batch } undone: the call number it had before is back
 trail-catalog-tell-records-apart = Marked as not the same record, or listed again
 trail-acquisitions-receive-order-line = Received from an order
 trail-hold-about = Hold number { $number } of { $patron }
@@ -6825,6 +6867,15 @@ return-claims-total = { $count ->
         [one] 1 claim
        *[other] { $count } claims
     }, { $open } open
+return-claims-warning = { $count ->
+        [one] This patron said once that a book was already returned.
+       *[other] This patron said { $count } times that a book was already returned.
+    }
+return-claims-see = See the claims
+return-claims-term = { $days ->
+        [one] A claim still open after 1 day is given up as lost by itself.
+       *[other] A claim still open after { $days } days is given up as lost by itself.
+    }
 return-claims-new = The patron says they already returned a book
 return-claims-no-loans = No loan of this patron can be claimed: there is none, or each one already has its claim.
 return-claims-hint = The loan stays open and its fine stops growing while the book is looked for. When the book turns up at a desk or in an inventory, the claim settles by itself in the patron's favor.
@@ -6868,6 +6919,8 @@ item-status-error-stale = Someone changed this status meanwhile; check it and tr
 item-status-error-number = Choose a status from the list.
 item-status-error-label = A name has 1 to 80 characters.
 item-status-error-taken = Another number of this status has this name.
+item-status-error-withdraw-on-loan = This item is on loan, and the library chose not to withdraw items on loan. Next: take the item back, then withdraw it, or change the choice under Administration.
+item-status-error-withdraw-in-transit = This item is on its way to another branch, and the library chose not to withdraw items in transit. Next: check the item in where it arrives, then withdraw it, or change the choice under Administration.
 status-names-title = Status names
 status-names-hint = Name the numbers your library uses for each status. A number without a name shows the generic name.
 status-names-number = Number
