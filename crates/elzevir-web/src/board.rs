@@ -15,7 +15,7 @@ use elzevir_app::board::{
 use elzevir_app::order_lines::LineId;
 use elzevir_app::staff::Permission;
 use elzevir_web_templates::{
-    ArrivalRow, ArrivalsCard, BoardCard, KindChoice, StaffBoardNote, note_color,
+    ArrivalRow, ArrivalsCard, BoardCard, I18n, KindChoice, StaffBoardNote, note_color,
 };
 use serde::Deserialize;
 
@@ -48,7 +48,12 @@ fn may_change(session: &ActiveSession, audience: Audience) -> bool {
 /// The cards of `notes` in board order; `session` is the staff member looking, `None`
 /// on the OPAC, which never names who wrote a note (spec, item 6). `before` cards come
 /// first on the board, so the colours carry on from them.
-fn cards(notes: Vec<BoardNote>, session: Option<&ActiveSession>, before: usize) -> Vec<BoardCard> {
+fn cards(
+    t: &I18n,
+    notes: Vec<BoardNote>,
+    session: Option<&ActiveSession>,
+    before: usize,
+) -> Vec<BoardCard> {
     notes
         .into_iter()
         .enumerate()
@@ -59,7 +64,7 @@ fn cards(notes: Vec<BoardNote>, session: Option<&ActiveSession>, before: usize) 
             kind_key: kind_key(note.kind),
             text: note.text,
             author: session.map(|_| note.author),
-            day: note.on.strftime("%d/%m/%Y").to_string(),
+            day: crate::patrons::shown(t, note.on),
             color: note_color(before + index),
             public: note.audience == Audience::Public,
         })
@@ -94,6 +99,7 @@ pub(crate) async fn staff_cards(
     before: usize,
 ) -> Vec<BoardCard> {
     cards(
+        &state.inner.i18n,
         read_notes(state.board.clone(), None).await,
         Some(session),
         before,
@@ -103,6 +109,7 @@ pub(crate) async fn staff_cards(
 /// The public notes of the OPAC home, after `before` news.
 pub(crate) async fn opac_cards(state: &AppState, before: usize) -> Vec<BoardCard> {
     cards(
+        &state.inner.i18n,
         read_notes(state.board.clone(), Some(Audience::Public)).await,
         None,
         before,
@@ -144,7 +151,7 @@ pub(crate) async fn arrivals_card(
                 told: t.get_count_and_texts(
                     "board-arrival",
                     ("count", u64::from(arrival.copies)),
-                    &[("day", &arrival.on.strftime("%d/%m/%Y").to_string())],
+                    &[("day", &crate::patrons::shown(t, arrival.on))],
                 ),
             })
             .collect(),
@@ -485,6 +492,7 @@ const fn refusal_key(refusal: &BoardRefusal) -> &'static str {
 mod tests {
     use super::*;
     use elzevir_app::staff::{StaffId, StaffIdentity};
+    use elzevir_app::staff_preferences::Preferences;
     use elzevir_web_templates::I18n;
     use std::collections::BTreeSet;
 
@@ -497,6 +505,7 @@ mod tests {
             },
             csrf: String::new(),
             branch: None,
+            preferences: Preferences::default(),
             serving: None,
             kept_due: None,
         }
@@ -516,21 +525,36 @@ mod tests {
 
     #[test]
     fn the_opac_never_names_the_author_nor_links_to_the_form() {
-        let shown = cards(vec![note(1, Audience::Public)], None, 0);
+        let shown = cards(
+            &I18n::english().unwrap(),
+            vec![note(1, Audience::Public)],
+            None,
+            0,
+        );
         assert_eq!(shown[0].author, None);
         assert_eq!(shown[0].edit, None);
-        assert_eq!(shown[0].day, "20/11/2026");
+        assert_eq!(shown[0].day, "2026-11-20", "the form of the language");
         assert!(I18n::english().unwrap().has(shown[0].kind_key));
     }
 
     #[test]
     fn only_administrators_get_to_edit_public_notes() {
         let notes = || vec![note(1, Audience::Public), note(2, Audience::Staff)];
-        let desk = cards(notes(), Some(&session(&[Permission::StaffInterface])), 0);
+        let desk = cards(
+            &I18n::english().unwrap(),
+            notes(),
+            Some(&session(&[Permission::StaffInterface])),
+            0,
+        );
         assert_eq!(desk[0].edit, None);
         assert_eq!(desk[1].edit.as_deref(), Some("/equipe/mural/2"));
         assert_eq!(desk[1].color, "note-blue");
-        let admin = cards(notes(), Some(&session(&[Permission::OpacAppearance])), 0);
+        let admin = cards(
+            &I18n::english().unwrap(),
+            notes(),
+            Some(&session(&[Permission::OpacAppearance])),
+            0,
+        );
         assert_eq!(admin[0].edit.as_deref(), Some("/equipe/mural/1"));
         assert_eq!(admin[0].author.as_deref(), Some("ana"));
     }

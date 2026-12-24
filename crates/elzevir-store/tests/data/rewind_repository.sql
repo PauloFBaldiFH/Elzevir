@@ -1,5 +1,9 @@
--- Undo migration 335 (each renewal of a loan).
+-- Undo migration 337 (each renewal of a loan).
 DROP TABLE loan_renewals;
+-- Undo migration 336 (the interface preferences of the staff accounts).
+DROP TABLE staff_preferences;
+-- Undo migration 335 (how dates, times and amounts are written, whose columns go with
+-- `appearance` below).
 -- Undo migration 334 (the pickup branch a hold starts with).
 ALTER TABLE circulation_settings DROP COLUMN default_pickup;
 -- Undo migration 333 (the status an Item gets at the desk).

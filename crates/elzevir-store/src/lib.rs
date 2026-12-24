@@ -315,6 +315,7 @@ mod situation;
 mod spine_labels;
 mod staff_accounts;
 mod staff_navigation;
+mod staff_preferences;
 mod staff_profiles;
 mod staff_set_passwords;
 mod starting_rules;

@@ -46,11 +46,7 @@ impl Shown {
 /// `at` as shown: the day and the time, in the library's time zone.
 fn moment(state: &AppState, at: Timestamp) -> String {
     let at = at.to_zoned(state.inner.config.time_zone.clone());
-    format!(
-        "{} {}",
-        shown(&state.inner.i18n, at.date()),
-        at.strftime("%H:%M")
-    )
+    crate::patrons::moment_text(&state.inner.i18n, at.datetime())
 }
 
 /// The day, the author and the branch, those that are known.
