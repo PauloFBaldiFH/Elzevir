@@ -2271,6 +2271,78 @@ hub-pending-late-tasks = { $count ->
     [one] 1 tarefa automática precisa de atenção
    *[other] { $count } tarefas automáticas precisam de atenção
 }
+
+## A saúde do sistema (docs/specs/operations/system-health.md)
+
+health-title = Saúde do sistema
+health-intro = Cada parte do sistema, como ela está neste momento e o que fazer quando algo não vai bem.
+health-troubled = { $count ->
+    [one] 1 parte precisa de atenção.
+   *[other] { $count } partes precisam de atenção.
+}
+health-all-well = Nada precisa de atenção.
+health-part = Parte
+health-now = Agora
+health-unread = Não foi possível ler. Peça a quem cuida do servidor para ver o registro do servidor.
+health-tasks = Tarefas automáticas
+health-tasks-about = Multas, avisos, renovações e o resto do trabalho que o servidor faz sozinho.
+health-tasks-now = { $count } tarefas.
+health-tasks-behind = { $count ->
+    [one] 1 precisa de atenção.
+   *[other] { $count } precisam de atenção.
+}
+health-tasks-see = Ver as tarefas automáticas
+health-backup = Cópia de segurança
+health-backup-about = A cópia de todos os dados, e a que sai deste computador.
+health-backup-now = No servidor: { $last }
+health-backup-remote = Fora do computador: { $last }
+health-backup-never = Nenhuma cópia de segurança foi feita até hoje. Quem cuida do servidor escolhe os dias no painel; dá para fazer uma agora em Tarefas automáticas.
+health-backup-stays = Nenhuma cópia sai deste computador: se ele quebrar, a cópia de segurança se perde junto. Quem cuida do servidor escolhe um lugar no painel, em Nuvem.
+health-search = Mudanças a caminho da busca
+health-search-about = O que foi mudado e a busca ainda não tem. O balcão continua trabalhando pelo código de barras.
+health-search-now = { $count ->
+    [0] Nenhuma: a busca tem todas as mudanças.
+    [one] 1 mudança a caminho.
+   *[other] { $count } mudanças a caminho.
+}
+health-search-oldest = A mais antiga foi feita em { $since }.
+health-search-failed = A última tentativa de atualizar a busca falhou. Ela tenta de novo sozinha; se isto não sumir, peça a quem cuida do servidor para ver o registro do servidor.
+health-search-late = A busca está atrasada e pode não achar o que foi mudado há pouco. Se isto não sumir, peça a quem cuida do servidor para reiniciá-lo.
+health-index = O que a busca tem
+health-index-about = O que cada busca tem, em comparação com o banco de dados.
+health-index-records = Registros
+health-index-authorities = Autoridades
+health-index-subscriptions = Assinaturas
+health-index-acquisitions = Aquisições
+health-index-pages = Páginas do portal
+health-index-complete = { $documents }, todos.
+health-index-updating = { $documents } de { $rows }, em atualização.
+health-index-differs = { $documents } na busca e { $rows } no banco de dados.
+health-index-unread = não foi possível ler.
+health-index-trouble = Uma busca não confere com o banco de dados, e não há nada a caminho. Quem cuida do servidor refaz o índice da busca.
+health-notices = Avisos aos leitores
+health-notices-about = O que saiu, o que falhou e o que espera, por canal.
+health-notices-email = E-mail
+health-notices-mobile = Telefone
+health-notices-print = Papel
+health-notices-now = nos últimos { $days } dias, { $sent } enviados e { $failed } com falha. Esperando agora: { $waiting }.
+health-notices-off = esta biblioteca não configurou. Esperando agora: { $waiting }.
+health-notices-stuck = { $channel }: há aviso esperando há mais de duas horas. Peça a quem cuida do servidor para conferir este canal.
+health-notices-failing = { $channel }: os últimos avisos falharam, e não por causa do endereço dos leitores. Peça a quem cuida do servidor para conferir este canal.
+health-notices-see = Ver os avisos
+health-disk = Disco
+health-disk-about = O espaço onde ficam os dados.
+health-disk-free = Livre: { $size }.
+health-disk-database = Tamanho do banco de dados: { $size }.
+health-disk-low = Resta pouco espaço: uma cópia de segurança pode precisar de { $least }. Sem espaço, nada pode ser gravado. Peça a quem cuida do servidor para liberar espaço.
+health-clock = O relógio do computador
+health-clock-about = Prazos, multas e avisos seguem este relógio.
+health-clock-now = Ele marca { $now }, e a última mudança foi gravada em { $last }.
+health-clock-behind = O relógio voltou, ou estava adiantado antes. Peça a quem cuida do servidor para acertar a data e a hora.
+health-version = Versão
+health-version-about = O Elzevir que roda neste servidor. O painel do servidor diz se há uma mais nova.
+health-version-now = Elzevir { $version }.
+health-version-since = Ligado desde { $since }.
 task-name-fines = Multas
 task-about-fines = Calcula as multas dos empréstimos atrasados, no valor de hoje.
 task-name-expired-holds = Reservas vencidas
@@ -5329,6 +5401,9 @@ reports-entries = Lançamentos
 reports-received = Recebido
 reports-handed-back = Devolvido
 reports-no-branch = Sem biblioteca
+reports-gifts = O que entrou sem compra
+reports-gifts-hint = Doações e permutas recebidas entre dois dias, os dois incluídos, uma por linha, com quantos exemplares vieram e o que foi feito deles.
+reports-gift-copies = Exemplares que vieram
 reports-from = De
 reports-to = Até
 reports-since = Com empréstimo desde
@@ -12492,6 +12567,35 @@ gift-decision-items = { $count ->
    *[other] { $count } exemplares
 }
 gift-decision-refused = Recusado em { $day }: { $destination }
+gift-papers = Papéis para o doador
+gift-papers-hint = Cada um abre em outra aba, pronto para imprimir. Eles dizem o que foi feito dos títulos até agora, então imprima de novo depois de decidir os outros.
+gift-papers-agreement = Termo
+gift-papers-thanks = Carta de agradecimento
+gift-papers-anonymous = Não há termo nem carta de agradecimento, porque ninguém foi identificado. Para imprimir, preencha o doador abaixo.
+gift-papers-erased = Não há termo nem carta de agradecimento, porque os dados do doador foram apagados.
+gift-papers-nothing = O termo e a carta de agradecimento aparecem quando houver um título anotado que não volte para quem trouxe.
+gift-papers-withheld = O doador é leitor da biblioteca, e sua conta não pode ver dados de leitores. Quem atende no balcão pode imprimir o termo e a carta de agradecimento.
+gift-agreement-title = Termo de doação { $number }
+gift-agreement-title-exchange = Termo de permuta { $number }
+gift-agreement-received = Recebida em { $day }
+gift-agreement-opening = { $donor } entrega em doação, de livre vontade e sem pagamento, o material listado abaixo, e declara que pode dispor dele. Quem recebe: { $branch }.
+gift-agreement-opening-exchange = { $donor } entrega em permuta o material listado abaixo, e declara que pode dispor dele. Quem recebe: { $branch }.
+gift-agreement-rows = Material recebido
+gift-agreement-terms = O material que fica passa a ser da biblioteca, que decide o que entra no acervo. O que não entrar pode ser devolvido, repassado a outra biblioteca, escola ou pessoa, ou descartado.
+gift-paper-refused = Material com que a biblioteca não ficou
+gift-paper-document = Documento de identidade:
+gift-paper-signed-on = Local e data:
+gift-thanks-title = Agradecimento
+gift-thanks-opening = { $copies ->
+    [one] Em { $day } recebemos a sua doação de um livro ou outro material. Agradecemos por pensar na biblioteca e em todas as pessoas que a frequentam.
+   *[other] Em { $day } recebemos a sua doação de { $copies } livros e outros materiais. Agradecemos por pensar na biblioteca e em todas as pessoas que a frequentam.
+}
+gift-thanks-opening-exchange = { $copies ->
+    [one] Em { $day } recebemos o livro ou outro material enviado em permuta. Agradecemos por compartilhar o seu acervo com a nossa biblioteca.
+   *[other] Em { $day } recebemos os { $copies } livros e outros materiais enviados em permuta. Agradecemos por compartilhar o seu acervo com a nossa biblioteca.
+}
+gift-thanks-rows = Já fazem parte do nosso acervo
+gift-thanks-closing = As portas da biblioteca estão sempre abertas para você.
 gift-accept = Aceitar este título
 gift-accept-search-hint = Os livros que ficam precisam de um registro no catálogo. Escolha um que a biblioteca já tem, traga de uma fonte ou digite um novo.
 gift-accept-record = Registro no catálogo
