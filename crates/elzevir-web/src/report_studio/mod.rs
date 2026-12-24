@@ -431,7 +431,7 @@ async fn start(
     input: &Input,
     copied: Option<(String, i64)>,
 ) -> Response {
-    if let Some(shown) = editor::Shown::unsaved(input, copied.clone()) {
+    if let Some(shown) = editor::Shown::unsaved(&state.inner.i18n, input, copied.clone()) {
         return shown.answer(StatusCode::OK, &state.inner.i18n, &session.csrf);
     }
     match editor(state, session, account, input).await {
@@ -733,7 +733,7 @@ fn convert(
                 };
                 input.definition = json;
                 input.mode = "blocks".into();
-                if let Some(shown) = editor::Shown::unsaved(input, None) {
+                if let Some(shown) = editor::Shown::unsaved(&state.inner.i18n, input, None) {
                     return shown.answer(StatusCode::OK, &state.inner.i18n, &session.csrf);
                 }
                 None
