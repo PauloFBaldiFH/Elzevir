@@ -143,8 +143,10 @@
 /equipe/periodicos/reclamacoes: claim_issues
 /equipe/periodicos/vencimentos: check_expiry
 /equipe/relatorios: everyone
+/equipe/relatorios/destinos: system
 /equipe/relatorios/devolucoes: operate_desk
 /equipe/relatorios/emprestimos: operate_desk
+/equipe/relatorios/entregas: run_reports report_studio
 /equipe/relatorios/estudio: report_studio
 /equipe/relatorios/estudio/assistente: none
 /equipe/relatorios/estudio/modelos: report_studio
