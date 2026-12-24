@@ -8,6 +8,7 @@ use elzevir_domain::statement::{EntityKind, EntityRef};
 use serde_json::Value as Json;
 
 use crate::authority_unlink::LinkedAuthority;
+use crate::authority_unmerge::{KeptAuthorityMerge, UndoAuthorityMerge};
 use crate::catalog::{
     AuthorityRole, CatalogCommand, CatalogOutput, CatalogReadError, ImportOutcome,
 };
@@ -130,6 +131,7 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         CatalogOutput::AuthorityUnlinked { works }
         | CatalogOutput::AuthoritiesMerged { works, .. }
         | CatalogOutput::HeadingsLinked { works, .. } => works.iter().map(|w| work(w.0)).collect(),
+        CatalogOutput::AuthoritiesApart(apart) => apart.works.iter().map(|w| work(w.0)).collect(),
         CatalogOutput::HubTurnedSeries { hub, works } => {
             let mut entities = vec![one(EntityKind::Hub, hub.0)];
             entities.extend(works.iter().map(|w| work(w.0)));
@@ -233,6 +235,27 @@ pub trait HistoryReader: Send + Sync {
     ///
     /// When storage fails.
     fn merges_of(&self, block: EntityRef) -> Result<Vec<i64>, CatalogReadError>;
+
+    /// The merge of two authorities `undo` names, when it stands and kept what undoes it
+    /// (docs/specs/catalog/authority-merge.md, item 61).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn authority_merge(
+        &self,
+        undo: UndoAuthorityMerge,
+    ) -> Result<Option<KeptAuthorityMerge>, CatalogReadError>;
+
+    /// The merges into `kept` that can still be undone, newest first.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn authority_merges(
+        &self,
+        kept: LinkedAuthority,
+    ) -> Result<Vec<KeptAuthorityMerge>, CatalogReadError>;
 }
 
 /// Most source rows the "Import origin" panel shows for one Instance.
@@ -326,6 +349,8 @@ pub enum Change {
     /// It marked the call number of an Item as chosen by the library, or took the mark away
     /// (docs/specs/catalog/call-number.md, section 44).
     NumberKept(bool),
+    /// It undid a merge of authorities (docs/specs/catalog/authority-merge.md, item 62).
+    AuthorityMergeUndone,
     /// It said that records with a number in common are not one
     /// (docs/specs/catalog/record-merge.md, item 46).
     ToldApart,
@@ -474,6 +499,7 @@ fn change_of(command: &WriteCommand) -> Change {
             Some((batch, true)) => Change::BatchUndone(batch),
         },
         CatalogCommand::KeepNumbers(command) => Change::NumberKept(command.keep),
+        CatalogCommand::UndoAuthorityMerge(_) => Change::AuthorityMergeUndone,
         CatalogCommand::TellApart(told) => match told {
             TellApart::From { .. } => Change::ToldApart,
             TellApart::Join(_) => Change::ListedAgain,

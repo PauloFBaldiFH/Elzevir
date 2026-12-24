@@ -209,6 +209,7 @@ fn what(t: &I18n, sections: &[FormSection], change: &Change) -> String {
         }
         Change::NumberKept(true) => t.get("history-number-kept"),
         Change::NumberKept(false) => t.get("history-number-not-kept"),
+        Change::AuthorityMergeUndone => t.get("trail-catalog-undo-authority-merge"),
         Change::ToldApart => t.get("history-told-apart"),
         Change::ListedAgain => t.get("history-listed-again"),
         Change::ItemMoved => t.get("history-item-moved"),

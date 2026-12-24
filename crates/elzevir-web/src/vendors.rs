@@ -23,7 +23,7 @@ use elzevir_domain::acquisitions::purchasing::{Purchasing, PurchasingRefusal};
 use elzevir_domain::acquisitions::vendor::{Contact, Vendor, VendorRefusal};
 use elzevir_web_templates::{
     ContactCard, I18n, Notice, OtherNameRow, StaffVendor, StaffVendors, VendorContracts,
-    VendorForm, VendorRow, VendorSubscriptions,
+    VendorForm, VendorRow, VendorSubscriptions, url_encode,
 };
 use serde::Deserialize;
 
@@ -39,6 +39,9 @@ use crate::{AppState, render};
 
 /// Where the list is.
 const LIST: &str = "/equipe/aquisicao/fornecedores";
+
+/// Vendors a page of the list shows (item 9).
+const ROWS_PER_PAGE: usize = 50;
 
 /// The highest contact number a form may post: twice the most contacts a vendor keeps, so
 /// that cards added and removed on the page still fit (item 2).
@@ -81,6 +84,43 @@ pub(crate) struct ListParams {
     inativos: Option<String>,
     #[serde(default)]
     apagado: Option<String>,
+    #[serde(default)]
+    pagina: String,
+}
+
+/// The address of `page` of the list the box and the tick ask for.
+fn address(filter: &str, inactive: bool, page: usize) -> String {
+    let mut asked = Vec::new();
+    if !filter.trim().is_empty() {
+        asked.push(format!("nome={}", url_encode(filter)));
+    }
+    if inactive {
+        asked.push("inativos=1".to_owned());
+    }
+    if page > 1 {
+        asked.push(format!("pagina={page}"));
+    }
+    if asked.is_empty() {
+        LIST.to_owned()
+    } else {
+        format!("{LIST}?{}", asked.join("&"))
+    }
+}
+
+/// "Vendors 51 to 100 of 120, by name"; `None` when one page has them all.
+fn range(t: &I18n, page: usize, listed: usize, found: usize) -> Option<String> {
+    let number = |count: usize| u64::try_from(count).unwrap_or(u64::MAX);
+    let before = (page - 1).saturating_mul(ROWS_PER_PAGE);
+    (listed < found).then(|| {
+        t.get_numbers(
+            "vendors-range",
+            &[
+                ("first", number(before + 1)),
+                ("last", number(before + listed)),
+                ("total", number(found)),
+            ],
+        )
+    })
 }
 
 /// Which vendors the box asks for: every one, the ones the acquisitions index found by
@@ -152,8 +192,14 @@ pub(crate) async fn list(
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
-    let rows: Vec<VendorRow> = shown(&lines, &wanted, inactive)
-        .into_iter()
+    let found = shown(&lines, &wanted, inactive);
+    let last = found.len().div_ceil(ROWS_PER_PAGE).max(1);
+    // A page past the end shows the last one.
+    let page = params.pagina.trim().parse().unwrap_or(1).clamp(1, last);
+    let rows: Vec<VendorRow> = found
+        .iter()
+        .skip((page - 1) * ROWS_PER_PAGE)
+        .take(ROWS_PER_PAGE)
         .map(|line| VendorRow {
             href: page_of(line.id),
             name: line.name.clone(),
@@ -176,7 +222,7 @@ pub(crate) async fn list(
     let count = t.get_numbers(
         "vendors-count",
         &[
-            ("shown", u64::try_from(rows.len()).unwrap_or(u64::MAX)),
+            ("shown", u64::try_from(found.len()).unwrap_or(u64::MAX)),
             ("total", u64::try_from(total).unwrap_or(u64::MAX)),
         ],
     );
@@ -187,6 +233,9 @@ pub(crate) async fn list(
     render(&StaffVendors {
         t,
         notices,
+        range: range(t, page, rows.len(), found.len()),
+        previous_url: (page > 1).then(|| address(&filter, inactive, page - 1)),
+        next_url: (page < last).then(|| address(&filter, inactive, page + 1)),
         rows,
         filter,
         inactive,

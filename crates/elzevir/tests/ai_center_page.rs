@@ -550,3 +550,46 @@ async fn the_daily_limits_are_set_by_the_screen_and_the_file_has_precedence() {
     });
     assert_eq!((limits.institution, limits.operator), (Some(50), Some(3)));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_use_says_how_much_of_the_input_came_from_the_cache() {
+    use elzevir_app::ai_center::AiLimits;
+    use elzevir_app::assistant::audit::{TurnEvent, TurnOutcome};
+    use elzevir_app::capture_usage::{Allowance, Day, Profile, ReportedUsage};
+    use elzevir_app::staff::StaffDirectory as _;
+    let dir = tokio::task::block_in_place(institution);
+    tokio::task::block_in_place(|| {
+        let store = open(dir.path());
+        let scope = store.capture_institution().unwrap();
+        let who = store.by_login("system").unwrap().unwrap().id;
+        let db = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+        let grant = "INSERT INTO staff_permissions VALUES (?1, 'assistant')";
+        db.execute(grant, [who.0]).unwrap();
+        let now = jiff::Timestamp::now();
+        let asked = TurnEvent::Authorized {
+            profile: Profile::new("provider.test", "model"),
+            own_key: false,
+            allowance: Allowance {
+                limits: AiLimits::default(),
+                day: Day::of(now, &jiff::tz::TimeZone::UTC).unwrap(),
+            },
+        };
+        let ended = TurnEvent::Finished {
+            authorization: store.audit_turn(who, scope, asked).unwrap(),
+            outcome: TurnOutcome::Answered,
+            tools: Vec::new(),
+            usage: Some(ReportedUsage {
+                input_tokens: 30,
+                output_tokens: 9,
+                cache_creation_input_tokens: Some(6),
+                cache_read_input_tokens: Some(64),
+            }),
+        };
+        store.audit_turn(who, scope, ended).unwrap();
+    });
+    let site = site(dir.path(), &Simulated::default(), true);
+    let system = site.sign_in("system").await;
+    let page = site.send(USE, &system.cookie, None).await.body;
+    let input = "100 <small>(64 from the provider’s cache)</small>";
+    assert_eq!(page.matches(input).count(), 2, "{page}");
+}

@@ -10,6 +10,7 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::server_test::{
     MAX_WORD_CHARS, ServerTest, ServerTester, TestEnd, TestFailure, TestStep,
 };
+use elzevir_app::source_search::{NoAnswer, limit_of};
 use elzevir_app::source_servers::{ServerAccess, ServerEntry, ServerRecords, SourceServer};
 use elzevir_web_templates::{I18n, ServerTestResult, ServerTestStep};
 
@@ -50,7 +51,7 @@ pub(super) async fn run(
         };
         page(state, session, stored, typed, said)
     };
-    let entry = match typed.entry(typed.state(stored)) {
+    let entry = match typed.entry(stored) {
         Ok(entry) => entry,
         Err(problem) => return refused(&mut typed, &problem),
     };
@@ -61,12 +62,14 @@ pub(super) async fn run(
         }
         word => word.to_owned(),
     };
-    let (server, looked_for) = (entry.clone(), word.clone());
-    let found = tokio::task::spawn_blocking(move || tester.test(&server, &looked_for)).await;
+    let (server, looked_for, password) = (entry.clone(), word.clone(), typed.password());
+    let found =
+        tokio::task::spawn_blocking(move || tester.test(&server, &looked_for, password.as_ref()))
+            .await;
     let Ok(found) = found else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    let unsaved = stored.is_none_or(|server| server.entry != entry);
+    let unsaved = typed.password().is_some() || stored.is_none_or(|server| server.entry != entry);
     let said = Said {
         tested: Some(result(t, &entry, &word, &found, unsaved)),
         ..Said::default()
@@ -129,14 +132,15 @@ fn reason(t: &I18n, entry: &ServerEntry, step: TestStep, why: &TestFailure) -> S
     match why {
         TestFailure::NoAddress => t.get_with("sources-test-no-address", "address", &address),
         TestFailure::TimedOut => {
-            let limit = [("limit", u64::from(entry.timeout_seconds))];
-            // A silent connection is what a blocked port looks like.
-            let key = if step == TestStep::Connection {
-                "sources-test-timed-out-connection"
-            } else {
-                "sources-test-timed-out"
+            let key = match step {
+                TestStep::Name => "sources-test-timed-out-name",
+                // A silent connection is what a blocked port looks like.
+                TestStep::Connection => "sources-test-timed-out-connection",
+                _ => "sources-test-timed-out",
             };
-            t.get_numbers(key, &limit)
+            let own = Duration::from_secs(entry.timeout_seconds.into());
+            let limit = NoAnswer::seconds(limit_of(step, address.starts_with("https://"), own));
+            t.get_numbers(key, &[("limit", limit)])
         }
         TestFailure::NotListening => t.get_with(
             "sources-test-not-listening",

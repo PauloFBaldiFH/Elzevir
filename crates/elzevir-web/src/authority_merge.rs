@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::{Path, Query, State};
+use axum::http::header::{CACHE_CONTROL, LOCATION};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::authorities::{AgentView, AuthorityReader, SubjectView};
@@ -440,11 +441,15 @@ pub(crate) async fn redirect(state: &AppState, removed: LinkedAuthority) -> Opti
         LinkedAuthority::Agent(id) => format!("/equipe/acervo/autoridade/{}/campos", id.0),
         LinkedAuthority::Subject(id) => format!("/equipe/acervo/assunto/{}/campos", id.0),
     };
-    // A permanent redirect: the removed authority never comes back (item 7).
+    // Undoing the merge brings the removed one back, and browsers keep a 301 for good unless
+    // told to ask again (item 7).
     Some(
         (
             StatusCode::MOVED_PERMANENTLY,
-            [(axum::http::header::LOCATION, path)],
+            [
+                (LOCATION, path),
+                (CACHE_CONTROL, "private, no-cache".to_owned()),
+            ],
         )
             .into_response(),
     )

@@ -47,11 +47,13 @@ pub enum EntityId {
     Loan,
     /// A person registered at the library, anonymized or not.
     Patron,
+    /// One hold, active or ended.
+    Hold,
 }
 
 impl EntityId {
     /// Every entity, in the order they are offered.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::Item,
         Self::Instance,
         Self::Work,
@@ -66,6 +68,7 @@ impl EntityId {
         Self::Branch,
         Self::Loan,
         Self::Patron,
+        Self::Hold,
     ];
 
     /// The declaration of this entity.
@@ -86,6 +89,7 @@ impl EntityId {
             Self::Branch => &entities::BRANCH,
             Self::Loan => &entities::LOAN,
             Self::Patron => &entities::PATRON,
+            Self::Hold => &entities::HOLD,
         }
     }
 }
@@ -230,6 +234,10 @@ pub enum FixedList {
     ContentKind,
     /// `crate::material::CarrierKind`.
     CarrierKind,
+    /// `crate::holds::HoldStanding`.
+    HoldStanding,
+    /// `crate::holds::HoldChannel`.
+    HoldChannel,
     /// The days of the week, from 0 for Sunday, as the calendar of the library numbers them.
     Weekday,
     /// The months of a year, from 1.
@@ -403,6 +411,9 @@ pub enum Source {
     Carrier,
     /// A note of an Item.
     Note(NoteOf),
+    /// Whether a loan still out was due before the day of the run, for a yes or no; or how many
+    /// days after its due day it came back, or is today, for a number. Zero is on time.
+    Overdue,
 }
 
 /// The first entry of a list, in its order, with a number the product fixes.
@@ -650,6 +661,14 @@ fn flaws(entity: &Entity) -> Vec<String> {
                 }
                 false
             }
+            Source::Overdue => {
+                let loan = (["open", "due", "returned_at"].iter())
+                    .all(|column| matches!(entity.stored, Stored::Arms(arms) if arms.iter().all(|arm| arm.column(column).is_some())));
+                if !loan || !matches!(field.kind, Kind::Number | Kind::YesNo) {
+                    flaws.push(format!("{} is not of a loan", field.name));
+                }
+                false
+            }
             Source::Note(_) => {
                 if !stored_in("items") || field.kind != Kind::Text {
                     flaws.push(format!("{} is not a note of an Item", field.name));
@@ -809,6 +828,7 @@ mod tests {
                 })),
                 Field::new("content", "", Kind::Text).from(Source::Content),
                 Field::new("note", "", Kind::Number).from(Source::Note(NoteOf::Staff)),
+                Field::new("late", "", Kind::Number).from(Source::Overdue),
                 Field::new("hour", "", Kind::Text).clock("enrolled"),
             ],
             relations: &[],
@@ -832,6 +852,7 @@ mod tests {
                 "isbn is in no list",
                 "content is not of an Instance",
                 "note is not a note of an Item",
+                "late is not of a loan",
                 "hour is nothing of a moment",
             ]
         );

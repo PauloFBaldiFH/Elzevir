@@ -60,7 +60,7 @@ pub const MAX_QUESTION: usize = 2_000;
 /// Output limit of each step, which also counts the reasoning of the model.
 pub const STEP_TOKENS: u32 = 4_096;
 /// Tokens after which a turn makes no further step.
-const TURN_TOKENS: u64 = 100_000;
+const TURN_TOKENS: u128 = 100_000;
 
 /// The trusted instructions of a conversation, which say of patrons only what the library
 /// accepts (item 2.12).
@@ -370,10 +370,9 @@ impl Turn {
             more(total.cache_read_input_tokens, one.cache_read_input_tokens);
     }
 
-    fn spent(&self) -> u64 {
-        self.usage.map_or(0, |usage| {
-            usage.input_tokens.saturating_add(usage.output_tokens)
-        })
+    fn spent(&self) -> u128 {
+        self.usage
+            .map_or(0, |usage| usage.input() + u128::from(usage.output_tokens))
     }
 }
 

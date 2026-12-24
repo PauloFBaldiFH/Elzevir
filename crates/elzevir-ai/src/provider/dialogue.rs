@@ -123,8 +123,11 @@ impl Dialogue {
             return Err(ProviderError::InvalidRequest);
         }
         self.turns.push(self.messages.len());
-        self.messages
-            .push(json!({"role":"user","content":question}));
+        let content = match self.protocol {
+            Protocol::ChatCompletions => json!(question),
+            Protocol::AnthropicMessages => json!([{"type":"text","text":question}]),
+        };
+        self.messages.push(json!({"role":"user","content":content}));
         self.waiting = Waiting::Reply;
         Ok(())
     }
@@ -141,7 +144,7 @@ impl Dialogue {
             model: &'a str,
             stream: bool,
             #[serde(skip_serializing_if = "Option::is_none")]
-            system: Option<&'a str>,
+            system: Option<Value>,
             messages: Vec<&'a Value>,
             #[serde(skip_serializing_if = "Vec::is_empty")]
             tools: Vec<Value>,
@@ -156,16 +159,25 @@ impl Dialogue {
         }
         let instructions = self.setup.instructions.as_str();
         let as_message = json!({"role":"system","content":instructions});
-        let (system, first) = match self.protocol {
-            Protocol::ChatCompletions => (None, Some(&as_message)),
-            Protocol::AnthropicMessages => (Some(instructions), None),
+        let marked = self.messages.last().map(marked);
+        let (system, first, last) = match self.protocol {
+            Protocol::ChatCompletions => (None, Some(&as_message), self.messages.last()),
+            Protocol::AnthropicMessages => {
+                let end = json!([{"type":"text","text":instructions,"cache_control":cached()}]);
+                (Some(end), None, marked.as_ref())
+            }
         };
+        let earlier = self.messages.len().saturating_sub(1);
         let counts = self.protocol == Protocol::ChatCompletions && dialect == ChatDialect::OpenAi;
         let body = serde_json::to_vec(&Body {
             model: &self.setup.model,
             stream: true,
             system,
-            messages: first.into_iter().chain(&self.messages).collect(),
+            messages: first
+                .into_iter()
+                .chain(self.messages.iter().take(earlier))
+                .chain(last)
+                .collect(),
             tools: self
                 .setup
                 .tools
@@ -313,6 +325,22 @@ impl Dialogue {
         }
         Ok(())
     }
+}
+
+/// The mark of a point up to which the provider may keep what it read, for some minutes.
+fn cached() -> Value {
+    json!({"type":"ephemeral"})
+}
+
+/// A message of Messages with that mark on its last block. The one in the history stays
+/// without it, since the point moves with each request.
+fn marked(message: &Value) -> Value {
+    let mut message = message.clone();
+    let blocks = message.get_mut("content").and_then(Value::as_array_mut);
+    if let Some(Value::Object(last)) = blocks.and_then(|blocks| blocks.last_mut()) {
+        last.insert("cache_control".to_owned(), cached());
+    }
+    message
 }
 
 fn within(text: &str, limit: usize) -> bool {

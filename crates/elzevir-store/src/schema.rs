@@ -1270,9 +1270,31 @@ const MIGRATIONS: &[&str] = &[
     include_str!("records_apart.sql"),
     // 297: the batches that change one property in many records (record-batches.md).
     include_str!("record_batches.sql"),
-    // 298: the batches that apply call numbers to many Items (call-number.md, section 43).
+    // 298: what patrons say they already returned (return-claims.md), and its two choices,
+    // columns added by `circulation_settings::add_return_claim_columns` when missing.
+    include_str!("return_claims.sql"),
+    // 299: the login of the servers records are copied from (copy-cataloging.md, item 10).
+    include_str!("source_server_logins.sql"),
+    // 300: what undoes a merge of authorities (authority-merge.md, item 56).
+    include_str!("authority_merge_undo.sql"),
+    // 301: the donors (gifts.md, items 1 to 14).
+    include_str!("donors.sql"),
+    // 302: the ages of the patron categories (category-ages.md, item 1), columns and index
+    // added by `category_ages::add_columns` when missing.
+    "SELECT 1;",
+    // 303: the choices about the patron's account in the OPAC (policy-choices.md, item 36).
+    include_str!("opac_account_settings.sql"),
+    // 304: the choices about the money of a lost Item and about credits (lost-items.md, items 4
+    // and 16; account.md, item 40), columns added by
+    // `circulation_settings::add_lost_item_columns`,
+    // `circulation_settings::add_auto_credits_column`.
+    "",
+    // 305: the channel each hold was placed through (holds.md, item 7), two columns and an
+    // index that `hold_channel::migrate` adds when missing.
+    "SELECT 1;",
+    // 306: the batches that apply call numbers to many Items (call-number.md, section 43).
     include_str!("call_batches.sql"),
-    // 299: the call numbers the library keeps as they are (call-number.md, section 44).
+    // 307: the call numbers the library keeps as they are (call-number.md, section 44).
     include_str!("kept_numbers.sql"),
 ];
 
@@ -1397,6 +1419,8 @@ const HOLD_REMINDER_VERSION: i64 = 247;
 const ACCOUNT_MESSAGES_VERSION: i64 = 248;
 /// The migration that adds the name of the form a payment came from (W2-07).
 const PAYMENT_SEND_VERSION: i64 = 249;
+/// The migration that keeps the channel of a hold (RS4-04).
+const HOLD_CHANNEL_VERSION: i64 = 305;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1453,6 +1477,12 @@ const BLOCK_ROWS_VERSION: i64 = 292;
 const SUGGESTER_HOLD_VERSION: i64 = 293;
 /// The version that adds how a category's patrons renew their own enrolment.
 const SELF_RENEWAL_VERSION: i64 = 295;
+/// The migration of the claims of returned Items and of their choices (W3-19).
+const RETURN_CLAIMS_VERSION: i64 = 298;
+/// The version that adds the ages of the patron categories.
+const CATEGORY_AGES_VERSION: i64 = 302;
+/// The migration that adds the choices about the money of a lost Item and about credits.
+const MONEY_CHOICES_VERSION: i64 = 304;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1695,12 +1725,16 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_account_message_columns(connection)?;
         }
         PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
+        HOLD_CHANNEL_VERSION => crate::hold_channel::migrate(connection)?,
         PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
         PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
         OWN_KEYS_VERSION => crate::ai_center::add_choice(connection, "own_keys")?,
         EXTERNAL_ID_VERSION => crate::patrons::add_external_id(connection)?,
         EVENT_NOTICES_VERSION => {
             crate::circulation_settings::add_event_notice_columns(connection)?;
+        }
+        RETURN_CLAIMS_VERSION => {
+            crate::circulation_settings::add_return_claim_columns(connection)?;
         }
         DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
         DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,
@@ -1746,6 +1780,11 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::suggestion_decisions::add_hold_column(connection)?;
         }
         SELF_RENEWAL_VERSION => crate::self_renewal::add_columns(connection)?,
+        CATEGORY_AGES_VERSION => crate::category_ages::add_columns(connection)?,
+        MONEY_CHOICES_VERSION => {
+            crate::circulation_settings::add_lost_item_columns(connection)?;
+            crate::circulation_settings::add_auto_credits_column(connection)?;
+        }
         _ => {}
     }
     Ok(())

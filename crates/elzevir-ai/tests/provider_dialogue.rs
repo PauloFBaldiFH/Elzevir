@@ -84,6 +84,23 @@ fn sent(dialogue: &Dialogue) -> Value {
     serde_json::from_slice(&dialogue.request(ChatDialect::OpenAi).unwrap()).unwrap()
 }
 
+/// What was sent, without the marks of the provider's cache, which move.
+fn unmarked(dialogue: &Dialogue) -> Value {
+    fn clear(value: &mut Value) {
+        match value {
+            Value::Array(all) => all.iter_mut().for_each(clear),
+            Value::Object(fields) => {
+                fields.remove("cache_control");
+                fields.values_mut().for_each(clear);
+            }
+            _ => {}
+        }
+    }
+    let mut body = sent(dialogue);
+    clear(&mut body);
+    body
+}
+
 fn output(call: &str, content: &str) -> ToolOutput {
     ToolOutput {
         call: call.into(),
@@ -115,13 +132,45 @@ fn encodes_the_closed_list_of_tools_by_protocol() {
                     "function":{"name":name,"description":description,"parameters":schema()}})))
             }),
             Protocol::AnthropicMessages => json!({
-                "model":"pilot","stream":true,"max_tokens":900,"system":"trusted",
-                "messages":[{"role":"user","content":"Where is the atlas?"}],
+                "model":"pilot","stream":true,"max_tokens":900,
+                "system":[{"type":"text","text":"trusted","cache_control":{"type":"ephemeral"}}],
+                "messages":[{"role":"user","content":[{"type":"text",
+                    "text":"Where is the atlas?","cache_control":{"type":"ephemeral"}}]}],
                 "tools":(NAMES.map(|name| json!({
                     "name":name,"description":description,"input_schema":schema()})))
             }),
         };
         assert_eq!(sent(&dialogue), expected);
+    }
+}
+
+#[test]
+fn the_marks_of_the_cache_stay_at_the_two_ends_and_out_of_the_history() {
+    let marks = |body: &Value| body.to_string().matches("cache_control").count();
+    let mut dialogue = dialogue(Protocol::AnthropicMessages);
+    for turn in 0..3 {
+        dialogue.ask("q").unwrap();
+        let called = calls(
+            Protocol::AnthropicMessages,
+            &[
+                ("c1", "search_catalog", json!({"text":"a"})),
+                ("c2", "open_help", json!({"text":"b"})),
+            ],
+        );
+        for step in 0..2 {
+            let body = sent(&dialogue);
+            assert_eq!(marks(&body), 2, "turn {turn}, step {step}: {body}");
+            let last = |list: &Value| list.as_array().unwrap().last().unwrap().clone();
+            let end = last(&last(&body["messages"])["content"]);
+            assert_eq!(end["cache_control"], json!({"type":"ephemeral"}));
+            assert_eq!(last(&body["system"])["cache_control"], end["cache_control"]);
+            if step == 0 {
+                receive(&mut dialogue, &called).unwrap();
+                let results = vec![output("c1", "one"), output("c2", "two")];
+                dialogue.answer_calls(results).unwrap();
+            }
+        }
+        receive(&mut dialogue, &answer(Protocol::AnthropicMessages, "Done.")).unwrap();
     }
 }
 
@@ -145,7 +194,7 @@ fn three_turns_with_two_tool_calls_keep_the_history_append_only() {
         let mut dialogue = dialogue(protocol);
         let mut earlier: Vec<Value> = Vec::new();
         let mut only_grows = |dialogue: &Dialogue| {
-            let messages = sent(dialogue)["messages"].as_array().unwrap().clone();
+            let messages = unmarked(dialogue)["messages"].as_array().unwrap().clone();
             assert!(messages.len() > earlier.len());
             assert_eq!(messages[..earlier.len()], earlier[..]);
             earlier = messages;
@@ -230,7 +279,7 @@ fn the_assistant_message_goes_back_as_it_came() {
                 output("c1", "one"),
             ])
             .unwrap();
-        let messages = sent(&dialogue)["messages"].clone();
+        let messages = unmarked(&dialogue)["messages"].clone();
         match protocol {
             Protocol::ChatCompletions => {
                 let source = &body["choices"][0]["message"];
@@ -321,7 +370,15 @@ fn forgetting_old_turns_removes_whole_turns_and_bound_reasoning() {
         let body = sent(&dialogue);
         let messages = body["messages"].as_array().unwrap();
         let first = usize::from(protocol == Protocol::ChatCompletions);
-        assert_eq!(messages[first], json!({"role":"user","content":"two"}));
+        assert_eq!(
+            messages[first],
+            match protocol {
+                Protocol::ChatCompletions => json!({"role":"user","content":"two"}),
+                Protocol::AnthropicMessages => {
+                    json!({"role":"user","content":[{"type":"text","text":"two"}]})
+                }
+            }
+        );
         let text = body.to_string();
         assert!(!text.contains("\"four\"") && !text.contains("c1"));
         match protocol {

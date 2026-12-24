@@ -176,6 +176,18 @@ tools that Elzevir runs. Its contracts are in the
   system, and the adjustments it asks for.
 - **Accepted when** the cost of a turn falls against what E4 measured,
   with the number before and after, and the session has its record.
+- **Cost, measured without a provider** by
+  `crates/elzevir/tests/assistant_cost.rs`, with the real instructions and
+  tools, two rounds of tools in each question, bytes in place of tokens
+  and the dearest reading of a cache (a tenth of the price). Against
+  sending everything at the full price, what the model reads costs 51% in
+  the first question, 13 to 15% in the next ones, and 33% once the oldest
+  turn leaves the conversation. A question answered with no tool, or
+  asked more than a few minutes after the last one, gains less, or pays
+  up to a quarter more for what it writes to the cache. A real provider
+  was not measured.
+- **The budget per person** is the daily limit per operator that E3
+  delivered. A limit in tokens waits for a library that needs it.
 
 ### Rules of every stage
 

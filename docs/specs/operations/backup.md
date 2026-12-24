@@ -53,7 +53,10 @@ The key of the AI provider (`ai-key.json`) and the keys of each person
 (`ai-keys/`) never enter a package, not even one with secrets or one whose
 configuration calls one of them the author table. After a restore an
 administrator, and each person who had one, types it again
-([assistant.md](../interface/assistant.md), items 2.3 and 2.11).
+([assistant.md](../interface/assistant.md), items 2.3 and 2.11). The same holds
+for the passwords of the servers records are copied from (`server-passwords/`):
+after a restore the list says which servers need theirs
+([copy cataloging](../catalog/copy-cataloging.md), item 10c).
 
 File staging uses a private process temporary directory outside the
 service-writable directory. Auxiliary files are opened using capabilities
