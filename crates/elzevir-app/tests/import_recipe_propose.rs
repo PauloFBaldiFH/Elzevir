@@ -75,6 +75,7 @@ fn candidate(child: Column, parent: Column) -> Pair {
         cardinality: None,
         weight: Some(1_000),
         competing: false,
+        share: None,
         assessment: Assessment::Candidate,
         shorter_outside_review: false,
     }
@@ -383,4 +384,33 @@ fn options_come_by_weight_and_a_choice_past_the_limit_is_refused() {
         }
     );
     assert_eq!(proposal.recipe, before);
+}
+
+/// ADR 0037, rule 2: a key with one option and no competing parent, such as
+/// a one-to-one reference, is marked `sole` and listed first.
+#[test]
+fn a_sole_option_is_marked_and_listed_first() {
+    let header = table("a,b,c\nx,y,z");
+    let members = [staged(A, &header), staged(B, &header), staged(C, &header)];
+    let one_to_one = Pair {
+        competing: false,
+        ..ambiguous(column(3, 3), column(2, 1), 400)
+    };
+    let pairs = vec![
+        ambiguous(column(3, 1), column(1, 1), 900),
+        ambiguous(column(3, 1), column(2, 1), 800),
+        // Alone, but competing with a parent outside the comparison.
+        ambiguous(column(3, 2), column(1, 2), 700),
+        one_to_one,
+    ];
+    let proposal = propose(&members, &[synthetic(pairs)], 1).unwrap();
+    let keys: Vec<_> = proposal
+        .alternatives
+        .iter()
+        .map(|key| (key.columns.clone(), key.sole, key.options.len()))
+        .collect();
+    assert_eq!(
+        keys,
+        vec![(vec![3], true, 1), (vec![1], false, 2), (vec![2], false, 1)]
+    );
 }

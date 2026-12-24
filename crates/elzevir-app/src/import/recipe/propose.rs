@@ -96,7 +96,8 @@ pub struct Alternative {
 }
 
 /// A child key that key discovery left ambiguous, with every parent it may
-/// refer to, heaviest first. Nothing of it is written until chosen.
+/// refer to, heaviest first. Nothing of it is written until chosen. Keys
+/// marked `sole` come first (ADR 0037, rule 2).
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
 pub struct Alternatives {
     /// One-based child member.
@@ -107,6 +108,10 @@ pub struct Alternatives {
     pub nonblank: u64,
     /// Distinct nonblank child values.
     pub distinct: u64,
+    /// One option and no competing parent: a single yes or no for the
+    /// operator, such as a one-to-one reference. It does not say the
+    /// option is right.
+    pub sole: bool,
     /// The parents on offer.
     pub options: Vec<Alternative>,
 }
@@ -392,6 +397,7 @@ fn alternatives(inventories: &[Inventory]) -> Vec<Alternatives> {
                 columns,
                 nonblank: pair.child.rows.saturating_sub(pair.child.blank),
                 distinct: pair.child.distinct,
+                sole: false,
                 options: Vec::new(),
             });
         if !entry
@@ -402,14 +408,20 @@ fn alternatives(inventories: &[Inventory]) -> Vec<Alternatives> {
             entry.options.push(option);
         }
     }
-    keys.into_values()
+    let mut keys: Vec<_> = keys
+        .into_values()
         .map(|mut alternatives| {
             alternatives.options.sort_by(|a, b| {
                 b.weight
                     .cmp(&a.weight)
                     .then_with(|| (a.parent, &a.key).cmp(&(b.parent, &b.key)))
             });
+            alternatives.sole =
+                matches!(alternatives.options.as_slice(), [only] if !only.competing);
             alternatives
         })
-        .collect()
+        .collect();
+    // Stable: member and column order within each group.
+    keys.sort_by_key(|alternatives| !alternatives.sole);
+    keys
 }
