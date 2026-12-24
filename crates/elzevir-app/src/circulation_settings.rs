@@ -812,6 +812,12 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
             whole(policy.claim_returned_warning_threshold())
         }
         ChoiceKey::CleanUpReturnClaimsDays => whole(policy.clean_up_return_claims_days()),
+        ChoiceKey::UpdateItemLostStatusWhenPaid => {
+            whole(policy.update_item_lost_status_when_paid())
+        }
+        ChoiceKey::UpdateItemLostStatusWhenWriteoff => {
+            whole(policy.update_item_lost_status_when_writeoff())
+        }
         ChoiceKey::PrintNoticesMaxLines => whole(policy.print_notices_max_lines()),
         ChoiceKey::EmailOverduesNoEmail => boolean(policy.email_overdues_no_email()),
         ChoiceKey::UpdateExpiryDateOnCategoryChange => named_by(
