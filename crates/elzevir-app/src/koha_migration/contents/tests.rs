@@ -132,7 +132,47 @@ fn html_customizations_with_a_place_come_as_blocks_when_koha_shows_them() {
 fn the_text_in_the_server_language_comes_and_the_others_are_counted() {
     let (batch, read) = read().contents_batch("en", SWITCH_DAY);
     assert_eq!(batch.contents[0].title.as_str(), "Vacation");
+    assert_eq!(batch.contents[0].translations, []);
     assert_eq!(read.other_languages, 1);
+}
+
+#[test]
+fn the_texts_of_the_other_languages_come_beside_the_main_one() {
+    // docs/specs/opac/language.md, item 25.
+    let mut plan = read();
+    let said = |lang: &str, title: &str, html: &str| KohaContentText {
+        lang: lang.to_owned(),
+        title: title.to_owned(),
+        html: html.to_owned(),
+    };
+    plan.contents[0].texts.extend([
+        said("en-GB", "Holidays", "<p>Closed too.</p>"),
+        said("fr-FR", "Vacances", "<p>Fermé.</p>"),
+    ]);
+    // For the staff alone: only its main text.
+    plan.contents[2]
+        .texts
+        .push(said("en", "Handbook", "<p>Steps</p>"));
+    // An empty one says nothing.
+    plan.contents[9].texts.push(said("en", "", "<p> </p>"));
+    let (batch, read) = plan.contents_batch("pt-BR", SWITCH_DAY);
+    let first = &batch.contents[0];
+    assert_eq!(first.title.as_str(), "Férias");
+    let kept: Vec<_> = first
+        .translations
+        .iter()
+        .map(|text| (text.language, text.title.as_str(), text.text.markdown(&[])))
+        .collect();
+    assert_eq!(
+        kept,
+        [(Language::English, "Vacation", "Closed.".to_owned())]
+    );
+    assert!(
+        batch.contents[1..]
+            .iter()
+            .all(|c| c.translations.is_empty())
+    );
+    assert_eq!(read.other_languages, 4);
 }
 
 #[test]

@@ -263,7 +263,16 @@ fn a_damaged_selection_must_be_rolled_back_before_publishing_over_it() {
     let admin = Admin::sign_in(address, "admin");
     let (token, impact) = admin.reviewed("junior", &rows(400));
     assert_status(&admin.publish(&token, &rows(400)), 200);
-    let (token, _) = admin.reviewed("junior", &rows(500));
+    // The declared system is recorded with the version; an unknown one is refused.
+    let declared = |system: &str| {
+        let path =
+            format!("{REVIEW}?encoding=utf8&section=junior&source=S&edition=1&system={system}");
+        admin.send(&path, &admin.token, &rows(500))
+    };
+    assert_eq!(refusal(&declared("sanborn"), 422), "invalid");
+    let reviewed = declared("pha");
+    assert_status(&reviewed, 200);
+    let token = parsed(&reviewed)["token"].as_str().unwrap().to_owned();
     assert_status(&admin.publish(&token, &rows(500)), 200);
     assert_eq!(selected(data.path(), "junior"), Some((2, 2)));
     drop(server);
@@ -297,6 +306,8 @@ fn a_damaged_selection_must_be_rolled_back_before_publishing_over_it() {
         &format!(r#"data-impact="{impact}""#),
         r#"data-rollback="1""#,
         "Generation reads this version",
+        "Notation system: PHA (Heloísa de Almeida Prado), declared by the library.",
+        "<td>Not declared</td>",
     ] {
         assert!(page.contains(text), "{text}");
     }

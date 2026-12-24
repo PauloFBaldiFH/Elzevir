@@ -376,7 +376,7 @@ fn koha_news_come_once_and_the_report_has_no_text() {
         "news and pages: 11 news, 0 pages and 0 home page blocks migrated, 0 from an \
          earlier switch replaced; 1 images kept, 0 already kept; 0 titled from their text; \
          5 positions moved to keep Koha's order; 0 blocks given a position to keep Koha's \
-         order; 0 texts in other languages not kept; 0 without their author's staff \
+         order; 0 texts in other languages brought, 0 left out; 0 without their author's staff \
          account",
         "news and pages HTML dropped: 1 scripts",
     ] {

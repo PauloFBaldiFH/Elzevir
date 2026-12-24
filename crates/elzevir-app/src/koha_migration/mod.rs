@@ -10,6 +10,7 @@ use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::category_ages::{AgeRange, MAX_AGE};
 use elzevir_domain::due_notice::DueNotices;
 use elzevir_domain::guarantor::GuarantorView;
+use elzevir_domain::language::Language;
 use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults, NumberKind};
 use elzevir_domain::patron::{Enrolment, MAX_ENROLMENT_MONTHS, PatronCategoryId};
 use elzevir_domain::self_renewal::{MAX_DAYS, MAX_QUESTIONS, MAX_TEXT, SelfRenewal};
@@ -52,6 +53,7 @@ mod long_overdue;
 mod loss_charges;
 mod messages;
 mod no_renewal;
+mod notice_languages;
 mod opening_hours;
 mod order_claims;
 mod order_lines;
@@ -118,7 +120,7 @@ pub use card_layouts::{
 };
 pub use contents::{
     ContentLeftover, ContentsRead, KohaContent, KohaContentRow, KohaContentText, KohaContentsBatch,
-    KohaContentsMigrated, UNTITLED_CHARS,
+    KohaContentsMigrated, KohaTranslation, UNTITLED_CHARS,
 };
 pub use contents_html::{HtmlDropped, KohaHtml, MAX_HTML_DEPTH, html_to_markdown};
 pub use covers::{
@@ -359,6 +361,10 @@ pub struct KohaPatron {
     /// `autorenew_checkouts`: whether the loans are renewed automatically
     /// (automatic-renewal.md, item 18).
     pub auto_renew: bool,
+    /// `lang`, while `TranslateNotices` was on: the language of the messages the patron
+    /// chose (docs/specs/opac/language.md, item 26).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notice_language: Option<Language>,
     /// What the patron lets their guarantors see (guarantors.md, item 15).
     #[serde(default, skip_serializing_if = "is_default_view")]
     pub guarantor_view: GuarantorView,
@@ -793,6 +799,9 @@ pub struct KohaPlan {
     pub source_servers: SourceServersRead,
     /// The acquisitions modules' letters (koha-cutover.md, item 9d).
     pub letters: Vec<KohaLetter>,
+    /// `TranslateNotices` was on: the letters of a language and the patrons' choices had
+    /// effect (docs/specs/opac/language.md, items 26 and 27).
+    pub notices_by_language: bool,
 }
 
 /// A patron field, ordered for the report.
@@ -930,6 +939,7 @@ pub fn plan_with(
     search_filters::read(&tables.rows, &mut plan);
     source_servers::read(&tables.rows, &mut plan);
     letters::read(&tables.rows, &mut plan);
+    notice_languages::read(&tables.rows, &mut plan);
     transfers::read(&tables.rows, zone, &mut plan);
     return_claims::read(&tables.rows, zone, &mut plan);
     calendar::read(&tables.rows, &mut plan);
@@ -1195,6 +1205,7 @@ fn patron(row: &Row, today: Date, plan: &KohaPlan) -> Result<KohaPatron, (u64, L
         password_set_by_staff: false,
         // Koha's column is on by default.
         auto_renew: text(row, "autorenew_checkouts").as_deref() != Some("0"),
+        notice_language: None,
         guarantor_view: GuarantorView::default(),
         outside_guarantor: None,
     })
