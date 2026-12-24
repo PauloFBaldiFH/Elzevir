@@ -40,6 +40,8 @@ fn waiting(data: &Path, value: Option<&str>) -> (Server, SocketAddr, i64) {
             barcode: "0001".to_owned(),
             level: HoldLevel::Record,
             pickup: central,
+            from: None,
+            until: None,
             at: jiff::Zoned::now(),
             by_patron: false,
         })),
