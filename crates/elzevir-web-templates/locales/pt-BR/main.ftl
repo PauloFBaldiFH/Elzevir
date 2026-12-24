@@ -7189,6 +7189,10 @@ facet-item-status-withdrawn = Retirado
 facet-item-status-damaged = Danificado
 facet-item-status-restricted = Restrito
 facet-item-status-not-for-loan = Não circula
+facet-item-source = Origem do exemplar
+facet-item-source-purchase = Compra
+facet-item-source-gift = Doação
+facet-item-source-exchange = Permuta
 facet-acquired = Aquisição
 advanced-acquired-from = Adquirido a partir de
 advanced-acquired-to = Adquirido até
@@ -12251,6 +12255,16 @@ gift-decision-items = { $count ->
    *[other] { $count } exemplares
 }
 gift-decision-refused = Recusado em { $day }: { $destination }
+gift-accept = Aceitar este título
+gift-accept-search-hint = Os livros que ficam precisam de um registro no catálogo. Escolha um que a biblioteca já tem, traga de uma fonte ou digite um novo.
+gift-accept-record = Registro no catálogo
+gift-accept-other = Usar outro registro
+gift-accept-new-hint = O registro é criado quando o título é aceito. O catalogador o revisa depois.
+gift-accept-copies = Exemplares que ficam
+gift-accept-copies-hint = Se ficam menos do que vieram, os outros continuam esperando uma decisão.
+gift-accept-items = Exemplares
+gift-accept-items-hint = Um exemplar para cada cópia que fica, já disponível, com estes campos. O lugar do último título aceito vem preenchido.
+gift-accept-confirm = Aceitar o título
 gift-refuse = Recusar este título
 gift-refuse-hint = Nenhum exemplar é criado. Dá para mudar de ideia depois.
 gift-refuse-confirm = Recusar o título

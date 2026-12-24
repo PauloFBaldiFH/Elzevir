@@ -945,6 +945,10 @@ facet-item-status-withdrawn = Withdrawn
 facet-item-status-damaged = Damaged
 facet-item-status-restricted = Restricted
 facet-item-status-not-for-loan = Not for loan
+facet-item-source = How the Item came
+facet-item-source-purchase = Purchase
+facet-item-source-gift = Gift
+facet-item-source-exchange = Exchange
 facet-acquired = Acquired
 advanced-acquired-from = Acquired from
 advanced-acquired-to = Acquired until
@@ -12247,6 +12251,16 @@ gift-decision-items = { $count ->
    *[other] { $count } Items
 }
 gift-decision-refused = Refused on { $day }: { $destination }
+gift-accept = Accept this title
+gift-accept-search-hint = The books that stay need a record in the catalog. Choose one the library has, bring one from a source, or type a new one.
+gift-accept-record = Record in the catalog
+gift-accept-other = Use another record
+gift-accept-new-hint = The record is created when the title is accepted. The cataloger reviews it later.
+gift-accept-copies = Copies that stay
+gift-accept-copies-hint = When fewer stay than came, the others keep waiting for a decision.
+gift-accept-items = Items
+gift-accept-items-hint = One Item for each copy that stays, available at once, with these fields. The place of the last title accepted comes filled in.
+gift-accept-confirm = Accept the title
 gift-refuse = Refuse this title
 gift-refuse-hint = No Item is made. You can change your mind later.
 gift-refuse-confirm = Refuse the title

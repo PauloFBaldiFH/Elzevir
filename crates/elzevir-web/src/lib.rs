@@ -117,6 +117,7 @@ mod fund_form;
 mod fund_uses;
 mod funds;
 mod generated;
+mod gift_accept;
 mod gift_titles;
 mod gifts;
 mod history;

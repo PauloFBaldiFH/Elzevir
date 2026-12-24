@@ -332,8 +332,9 @@ pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
 pub use staff_enrolments_ending::{EndingRow, StaffEnrolmentsEnding};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
 pub use staff_gifts::{
-    GiftDonorChoice, GiftEntryFields, GiftEntryRow, GiftTitleFields, GiftTitleRow, GiftTitleState,
-    GiftTitles, GiftView, StaffGiftEntries, StaffGiftEntry, StaffGiftTitle,
+    GiftAccept, GiftAcceptForm, GiftDonorChoice, GiftEntryFields, GiftEntryRow, GiftRecord,
+    GiftSearch, GiftTitleFields, GiftTitleRow, GiftTitleState, GiftTitles, GiftView,
+    StaffGiftEntries, StaffGiftEntry, StaffGiftTitle,
 };
 pub use staff_hold_queue::{
     MoveForm, QueuePurchase, QueueRowView, QueueSuggestion, QueuedTitleView, StaffHoldQueue,
