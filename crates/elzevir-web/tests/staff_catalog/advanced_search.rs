@@ -373,6 +373,11 @@ async fn item_status_and_acquisition_range_are_staff_filters_with_chips() {
     assert!(page.contains(r#"<input type="date" name="acquired_to" value="2025-12-31""#));
     // The search form keeps the range for the next search.
     assert!(page.contains(r#"<input type="hidden" name="acquired_from" value="2025-01-01">"#));
+    // How the Items came is a group of its own, beside the statuses (item 45a).
+    let given = "/equipe/acervo?advanced=1&q=&f=item_source%3Agift";
+    let given = body(send(&app, get(given, Some(&session), None)).await).await;
+    assert!(given.contains(r#"data-facet="item_source""#));
+    assert!(given.contains(r#"title="Remove this filter">How the Item came: Gift"#));
     // A date that does not read is left out.
     let open = body(
         send(

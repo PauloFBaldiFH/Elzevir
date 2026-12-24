@@ -4,6 +4,7 @@
 //!
 //! Koha: `acqui/z3950_search.pl`
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use elzevir_app::catalog::NewRecord;
@@ -15,9 +16,12 @@ use elzevir_app::source_servers::ServerId;
 use elzevir_app::staff::StaffId;
 use elzevir_domain::acquisitions::order_line::LineStatus;
 use elzevir_domain::catalog::InstanceId;
-use elzevir_web_templates::{BasketFact, I18n, OrderLineDraft, OrderLineSource};
+use elzevir_web_templates::{BasketFact, I18n, OrderLineChoice, OrderLineDraft, OrderLineSource};
 
-use crate::AppState;
+use crate::{AppState, move_search};
+
+/// How many records the search offers.
+const CHOICES: usize = 10;
 
 /// What the record search was asked, besides the words.
 #[derive(Debug, Clone, Copy, Default)]
@@ -54,10 +58,77 @@ impl Asked {
     }
 }
 
+/// What a record search found.
+pub(crate) struct RecordSearch {
+    /// The records of the catalog, each with the address of its form.
+    pub(crate) choices: Vec<OrderLineChoice>,
+    /// The library's sources, as [`sources`] gives them.
+    pub(crate) sources: Vec<OrderLineSource>,
+    /// The one record an ISBN names (item 13a).
+    pub(crate) only: Option<InstanceId>,
+}
+
+/// Searches `words` in the catalog and offers the sources `staff` may ask (items 12a and 13); `action` is
+/// the page the record is for. With `at_once`, an ISBN the catalog does not have is asked
+/// to every source by the page itself.
+pub(crate) async fn look(
+    state: &AppState,
+    staff: StaffId,
+    action: &str,
+    words: &str,
+    asked: Asked,
+    at_once: bool,
+) -> Result<RecordSearch, ()> {
+    let index = Arc::clone(&state.inner.opac.index);
+    let text = words.to_owned();
+    let hits = tokio::task::spawn_blocking(move || {
+        if text.is_empty() {
+            Ok(Vec::new())
+        } else {
+            move_search::hits(&*index, &text)
+        }
+    })
+    .await
+    .map_err(drop)?
+    .map_err(drop)?;
+    let known = known_isbn(state, words).await?;
+    let form = asked.form(action, "registro");
+    let mut seen = BTreeSet::new();
+    let choices: Vec<OrderLineChoice> = hits
+        .into_iter()
+        .filter(|hit| seen.insert(hit.instance))
+        .take(CHOICES)
+        .map(|hit| OrderLineChoice {
+            url: format!("{form}{}", hit.instance.0),
+            detail: [hit.main_contributor, hit.date]
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join(" · "),
+            title: hit.title,
+        })
+        .collect();
+    let only = known.filter(|_| choices.len() < 2);
+    if only.is_some() {
+        return Ok(RecordSearch {
+            choices,
+            sources: Vec::new(),
+            only,
+        });
+    }
+    let at_once = at_once && choices.is_empty() && scanned_isbn(words).is_some();
+    let sources = sources(state, staff, action, words, asked, at_once).await;
+    Ok(RecordSearch {
+        choices,
+        sources,
+        only,
+    })
+}
+
 /// The sources `staff` asks for `words`: the one asked with its answer, and the others as
 /// links. With `at_once`, an ISBN the catalog does not have, the page asks each of them
 /// by itself.
-pub(crate) async fn sources(
+async fn sources(
     state: &AppState,
     staff: StaffId,
     action: &str,
@@ -123,7 +194,7 @@ pub(crate) fn suggestion_search(
 
 /// The oldest record with the ISBN in `words`, when that is all they are, read from the
 /// catalog itself: a record ordered a moment ago may not be in the index yet.
-pub(crate) async fn known_isbn(state: &AppState, words: &str) -> Result<Option<InstanceId>, ()> {
+async fn known_isbn(state: &AppState, words: &str) -> Result<Option<InstanceId>, ()> {
     let Some(isbn) = scanned_isbn(words) else {
         return Ok(None);
     };
