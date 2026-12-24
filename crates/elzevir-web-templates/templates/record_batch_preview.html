@@ -5,6 +5,10 @@
   <p>{{ said }}</p>
   <ul>{% if let Some(count) = changing %}<li><strong>{{ count }}</strong></li>{% else %}<li><strong>{{ t.get("record-batch-no-change") }}</strong></li>{% endif %}{% if let Some(count) = right %}<li>{{ count }}</li>{% endif %}{% for count in left %}<li>{{ count }}</li>{% endfor %}</ul>
   {% if let Some(button) = button %}<p><button type="button" class="record-batch-do" data-seen="{{ seen }}">{{ button }}</button></p>{% endif %}
+  {% if keeps %}<details class="record-template"><summary>{{ t.get("record-template-save") }}</summary>
+    <form><label for="template-name">{{ t.get("record-templates-name") }}</label> <input type="text" id="template-name" name="name" maxlength="100" required autocomplete="off">
+    <button type="submit">{{ t.get("record-template-save-do") }}</button></form>
+    <div class="record-template-answer"></div></details>{% endif %}
   {% if !rows.is_empty() %}
   {% if let Some(shown) = shown %}<p class="muted">{{ shown }}</p>{% endif %}
   <table>
