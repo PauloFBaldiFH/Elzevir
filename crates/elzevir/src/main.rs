@@ -1246,7 +1246,7 @@ impl From<&config::Loaded> for Background {
     fn from(loaded: &config::Loaded) -> Self {
         Self {
             time_zone: loaded.time_zone.clone(),
-            long_overdue: loaded.long_overdue,
+            long_overdue: loaded.long_overdue.clone(),
             policy_published: loaded.policy_url.is_some(),
             retention: elzevir_app::patrons::Retention {
                 registration_requests: loaded
@@ -1292,7 +1292,7 @@ impl Background {
         let settings = task_works::WorkSettings {
             time_zone: self.time_zone.clone(),
             phone: !self.phone.is_empty(),
-            long_overdue: self.long_overdue,
+            long_overdue: self.long_overdue.clone(),
             retention,
             policy_published: self.policy_published,
             numbering: elzevir_web::late_numbering(&language_bundle(language)?),
