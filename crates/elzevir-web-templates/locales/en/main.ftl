@@ -5387,6 +5387,15 @@ trail-gifts-add-donor = Donor registered
 trail-gifts-edit-donor = Donor changed
 trail-gifts-erase-donor = Data of the donor erased
 trail-gifts-delete-donor = Donor deleted
+trail-gifts-create = Gift or exchange registered
+trail-gifts-edit = Gift or exchange changed
+trail-gifts-delete = Gift or exchange deleted
+trail-gifts-add-title = Title added
+trail-gifts-edit-title = Title changed
+trail-gifts-remove-title = Title taken out
+trail-gifts-refuse = Title refused
+trail-gifts-accept = Title accepted
+trail-gifts-reopen = Title put back to wait
 trail-acquisitions-add-vendor = Vendor added
 trail-acquisitions-edit-vendor = Vendor changed:
 trail-acquisitions-edit-vendor-whole = Vendor changed (no earlier record in the History to compare with)
@@ -9236,6 +9245,7 @@ undo-merge-named = { $block } points to the block that stayed and changed since.
 undo-merge-subscription = Subscription { $id } is with another record now.
 undo-merge-order-line = Order line { $id } is with another record now.
 undo-merge-suggestion = Purchase suggestion { $id } is with another record now.
+undo-merge-gift-title = Title { $id } of a gift or exchange is with another record now.
 undo-merge-deposit = The deposit in the digital repository is with another record now.
 undo-merge-hold = Hold { $id } waits for pickup, or is in transit, with an Item of the other record. Wait for the pickup or cancel the hold.
 undo-authority-link = Undo the merge of “{ $heading }”…
@@ -9340,6 +9350,7 @@ bin-unfit-label-batch = It did not return to a batch of labels that no longer ex
 bin-unfit-suggestion = It no longer answers a purchase suggestion that changed.
 bin-unfit-issue = An Item no longer belongs to a serial issue that changed.
 bin-unfit-order-line = An Item did not return to its order line, which changed or already has all its Items.
+bin-unfit-gift-title = An Item did not return to the gift or exchange it came in, which changed since. It keeps its source.
 bin-unfit-external-number = Its number in the system it came from belongs to another record now.
 bin-purge-link = Delete for good…
 bin-purge-title = Delete for good
@@ -12254,6 +12265,10 @@ donor-error-same-name = Donor number { $number } already has this name. If this 
 donor-error-stale = The donor was changed by someone else while this page was open. Open the donor again and redo the change.
 donor-error-erased = This donor's data was erased, so it cannot be changed.
 donor-error-unknown = This donor was deleted.
+donor-error-has-entries = { $count ->
+    [one] One gift or exchange names this donor
+   *[other] { $count } gifts or exchanges name this donor
+}, so it stays. To remove the person's data, use "Erase the data".
 
 vendors-title = Vendors
 vendors-add = New vendor
