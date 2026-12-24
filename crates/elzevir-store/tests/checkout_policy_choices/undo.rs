@@ -164,6 +164,19 @@ fn wants_notices(library: &Library, patron: PatronId) {
         .unwrap();
 }
 
+/// What a hold may have besides its place, by column.
+const HOLD_DATA: [(&str, &str); 2] = [("starts_on", "2026-11-19"), ("wanted_until", "2026-12-30")];
+
+fn hold_data(library: &Library, hold: HoldId) {
+    let file = library.read::<String>("SELECT file FROM pragma_database_list");
+    let connection = rusqlite::Connection::open(file).unwrap();
+    for (column, value) in HOLD_DATA {
+        let sql = format!("UPDATE holds SET {column} = ?2 WHERE id = ?1");
+        let changed = connection.execute(&sql, (hold.0, value)).unwrap();
+        assert_eq!(changed, 1, "{column}");
+    }
+}
+
 /// A hold in the middle of the queue and suspended until a day goes back to its place, one
 /// set aside waits again, and a lost Item is lost again: nothing else differs in any table.
 #[test]
@@ -191,6 +204,8 @@ fn undoing_leaves_everything_as_before_the_checkout() {
     )
     .unwrap();
     wants_notices(&library, caio);
+    hold_data(&library, second.hold);
+    hold_data(&library, first.hold);
 
     // From the middle of the queue, a lost Item, and a notice that has not gone out.
     let before = everything(&dir);
@@ -495,7 +510,8 @@ fn the_snapshot_of_a_hold_knows_every_column() {
             "SELECT group_concat(name, ' ') FROM (
                  SELECT name FROM pragma_table_info('holds') ORDER BY name)"
         ),
-        "channel created_at expires_on found id instance_id item_id item_level patron_id pickup_id \
-         placed_on priority suspended suspended_until waiting_since"
+        "channel created_at expires_on found id instance_id item_id item_level patron_id \
+         pickup_id placed_on priority starts_on suspended suspended_until \
+         waiting_since wanted_until"
     );
 }

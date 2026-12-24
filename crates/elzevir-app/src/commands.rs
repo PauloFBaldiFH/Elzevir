@@ -278,6 +278,8 @@ pub enum WriteCommand {
     Budgets(crate::budgets::BudgetCommand),
     /// Records a run of a task of the server (docs/specs/operations/tasks.md, item 7).
     Tasks(TaskCommand),
+    /// What the version that started has, for the comparison after an update.
+    Photograph(Box<crate::what_changed::RecordPhotograph>),
 }
 
 /// Staff account commands.
@@ -659,6 +661,8 @@ pub enum WriteOutput {
     Budgets(crate::budgets::BudgetOutput),
     /// What was recorded of a run of a task of the server.
     Tasks(crate::tasks::TaskOutput),
+    /// What the version that started has was recorded.
+    Photographed,
     /// A subscription command succeeded.
     Subscriptions(SubscriptionOutput),
     /// An issue command succeeded.
@@ -1310,6 +1314,7 @@ impl WriteCommand {
             Self::CardBatches(command) => command.kind(),
             Self::Budgets(command) => command.kind(),
             Self::Tasks(command) => command.kind(),
+            Self::Photograph(_) => "operations.version_started",
             Self::Subscriptions(command) => command.kind(),
             Self::Issues(command) => command.kind(),
             Self::PurchaseSuggestions(command) => command.kind(),
@@ -1445,6 +1450,7 @@ impl WriteCommand {
             | Self::PreviousCopyRemoved(_)
             | Self::PreviousCopyPutBack(_)
             | Self::RestoreLeftoversRemoved(_)
+            | Self::Photograph(_)
             | Self::SelectCapture(_)
             | Self::ChangeReportDestination(..)
             | Self::AiCenter(_) => Permission::System,
@@ -1510,6 +1516,8 @@ impl WriteCommand {
             Self::PatronLists(_)
             | Self::MigrateKohaList(_)
             // Only the server records its own runs (tasks.md, items 7 and 17).
+            // and what each version had (what-changed.md, item 3).
+            | Self::Photograph(_)
             | Self::Tasks(
                 TaskCommand::Begin { .. }
                 | TaskCommand::Finish { .. }

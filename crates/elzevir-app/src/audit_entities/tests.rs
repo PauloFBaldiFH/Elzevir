@@ -144,6 +144,8 @@ fn before(hold: Option<i64>) -> BeforeCheckout {
                 suspended: false,
                 suspended_until: None,
                 channel: Some(1),
+                starts_on: None,
+                wanted_until: None,
             })
         }),
     }
