@@ -9,6 +9,7 @@
 mod access_config;
 mod addresses;
 mod admin;
+mod age_run;
 mod authority_export_cli;
 mod auto_renew_koha_cli;
 mod background;
@@ -989,6 +990,7 @@ fn with_acquisitions(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_currencies(Arc::clone(store) as _)
         .with_budgets(Arc::clone(store) as _)
         .with_vendors(Arc::clone(store) as _)
+        .with_donors(Arc::clone(store) as _)
         .with_baskets(Arc::clone(store) as _)
         .with_basket_groups(Arc::clone(store) as _)
         .with_order_lines(Arc::clone(store) as _)
