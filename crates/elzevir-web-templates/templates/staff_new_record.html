@@ -45,6 +45,7 @@
     </div>
     <p class="draft-query-error" role="alert" hidden></p>
     {% if let Some(choice) = sources.choice %}<div class="draft-choice-box">{% include "staff_source_choice.html" %}</div>{% endif %}
+    {% include "staff_search_state.html" %}
     <ol class="draft-sources" data-waiting="{{ t.get("draft-waiting") }}" data-failed="{{ t.get("draft-failed") }}">
       {% let slots = &sources.slots %}{% include "staff_source_slots.html" %}
     </ol>
@@ -91,6 +92,7 @@
     </div>
     <p class="draft-query-error" role="alert" hidden></p>
     {% if let Some(choice) = sources.choice %}<div class="draft-choice-box">{% include "staff_source_choice.html" %}</div>{% endif %}
+    {% include "staff_search_state.html" %}
     <ol class="draft-sources" data-endpoint="/equipe/acervo/fontes-de-autoridade" data-waiting="{{ t.get("draft-waiting") }}" data-failed="{{ t.get("draft-failed") }}" hidden>
       {% let slots = &sources.slots %}{% include "staff_source_slots.html" %}
     </ol>
