@@ -7,6 +7,7 @@ use elzevir_domain::catalog::{BatchId, InstanceId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use serde_json::Value as Json;
 
+use crate::authority_linking::RecordLinking;
 use crate::authority_unlink::LinkedAuthority;
 use crate::authority_unmerge::{KeptAuthorityMerge, UndoAuthorityMerge};
 use crate::call_batches::CallBatchCommand;
@@ -464,18 +465,7 @@ fn change_of(command: &WriteCommand) -> Change {
         CatalogCommand::UnlinkAuthority(unlink) => authority_edited(unlink.authority),
         CatalogCommand::NameInWork(change) => authority_edited(change.authority),
         CatalogCommand::MergeAuthorities(merge) => authority_edited(merge.pair.from()),
-        CatalogCommand::LinkToRecords(linking) => Change::Edited(
-            ["Contributions", "Subjects"]
-                .into_iter()
-                .filter(|field| {
-                    linking.links.iter().any(|link| match link.from {
-                        LinkedAuthority::Agent(_) => *field == "Contributions",
-                        LinkedAuthority::Subject(_) => *field == "Subjects",
-                    })
-                })
-                .map(|field| Part::Field(field.to_owned()))
-                .collect(),
-        ),
+        CatalogCommand::LinkToRecords(linking) => Change::Edited(linked_fields(linking)),
         CatalogCommand::HubToSeries(_) => Change::Edited(vec![Part::Field("Series".to_owned())]),
         CatalogCommand::SaveItems(update) => Change::Items(update.rows.len()),
         CatalogCommand::AddItem(_) => Change::Items(1),
@@ -522,6 +512,20 @@ fn change_of(command: &WriteCommand) -> Change {
         CatalogCommand::MoveInstance(_) => Change::InstanceMoved,
         _ => Change::Other,
     }
+}
+
+/// The fields of a Work where a bulk linking put authorities.
+fn linked_fields(linking: &RecordLinking) -> Vec<Part> {
+    ["Contributions", "Subjects"]
+        .into_iter()
+        .filter(|field| {
+            linking.links.iter().any(|link| match link.from {
+                LinkedAuthority::Agent(_) => *field == "Contributions",
+                LinkedAuthority::Subject(_) => *field == "Subjects",
+            })
+        })
+        .map(|field| Part::Field(field.to_owned()))
+        .collect()
 }
 
 /// What a command of a batch of call numbers did.
