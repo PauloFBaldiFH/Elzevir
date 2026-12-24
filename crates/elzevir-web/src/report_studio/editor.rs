@@ -2,6 +2,8 @@
 //! The page of the block editor: opens a saved report as blocks and saves the blocks as its
 //! next revision (docs/specs/operations/reports.md, "Page of the block editor").
 
+use std::sync::Arc;
+
 use axum::Router;
 use axum::extract::{DefaultBodyLimit, Form, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
@@ -10,7 +12,7 @@ use axum::routing::get;
 use elzevir_app::reports::definition::{self, Definition, MAX_TEXT};
 use elzevir_app::reports::studio::{self, Draft, PreviewError};
 use elzevir_app::reports::{ReportError, ReportReader};
-use elzevir_app::staff::{Permission, StaffId};
+use elzevir_app::staff::{Permission, StaffAccount, StaffId};
 use elzevir_web_templates::{I18n, ReportEditor};
 use serde::Deserialize;
 
@@ -250,28 +252,13 @@ async fn save(
         body: blocks.definition,
     };
     let sent = draft.clone();
-    let sql = account.permissions.contains(&Permission::ReportSql);
-    let owner = account.id;
-    let saved = tokio::task::spawn_blocking(move || {
-        if let Some(refusal) = mistake(&draft) {
-            return Err(refusal);
-        }
-        (reader.save_draft(owner, draft.clone())).map_err(|error| match error {
-            PreviewError::Refused => {
-                why(reader.as_ref(), owner, sql, &draft).unwrap_or(Refusal::Unavailable)
-            }
-            PreviewError::Unavailable => Refusal::Unavailable,
-        })
-    });
-    let refusal = match saved.await {
-        Ok(Ok(id)) => {
+    let refusal = match keep(reader, &account, draft).await {
+        Ok(id) => {
             return Redirect::to(&format!("{}?saved=true", address(id))).into_response();
         }
-        Ok(Err(Refusal::Gone)) => return StatusCode::NOT_FOUND.into_response(),
-        Ok(Err(Refusal::Unavailable)) | Err(_) => {
-            return StatusCode::SERVICE_UNAVAILABLE.into_response();
-        }
-        Ok(Err(refusal)) => refusal,
+        Err(Refusal::Gone) => return StatusCode::NOT_FOUND.into_response(),
+        Err(Refusal::Unavailable) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        Err(refusal) => refusal,
     };
     let t = &state.inner.i18n;
     let shown = Shown {
@@ -289,8 +276,30 @@ async fn save(
     shown.answer(refusal.status(), t, &session.csrf)
 }
 
-/// Why the blocks were not saved.
-enum Refusal {
+/// Saves a new report, or the next revision of one, and gives its number or says why not.
+pub(super) async fn keep(
+    reader: Arc<dyn ReportReader>,
+    account: &StaffAccount,
+    draft: Draft,
+) -> Result<i64, Refusal> {
+    let sql = account.permissions.contains(&Permission::ReportSql);
+    let owner = account.id;
+    let saved = tokio::task::spawn_blocking(move || {
+        if let Some(refusal) = mistake(&draft) {
+            return Err(refusal);
+        }
+        (reader.save_draft(owner, draft.clone())).map_err(|error| match error {
+            PreviewError::Refused => {
+                why(reader.as_ref(), owner, sql, &draft).unwrap_or(Refusal::Unavailable)
+            }
+            PreviewError::Unavailable => Refusal::Unavailable,
+        })
+    });
+    saved.await.unwrap_or(Err(Refusal::Unavailable))
+}
+
+/// Why a report was not saved.
+pub(super) enum Refusal {
     Name,
     TooLong(usize),
     NotAReport,
@@ -307,6 +316,9 @@ enum Refusal {
 fn mistake(draft: &Draft) -> Option<Refusal> {
     if draft.name.is_empty() || draft.name.chars().count() > MAX_NAME {
         Some(Refusal::Name)
+    } else if draft.mode == "sql" {
+        // Whether a statement can run is for the library to say, which prepares it.
+        None
     } else if draft.body.len() > MAX_TEXT {
         Some(Refusal::TooLong(draft.body.len()))
     } else if Definition::read(&draft.body).is_err() {
@@ -348,7 +360,7 @@ fn why(
 }
 
 impl Refusal {
-    fn status(&self) -> StatusCode {
+    pub(super) fn status(&self) -> StatusCode {
         match self {
             Self::Name | Self::TooLong(_) | Self::NotAReport => StatusCode::UNPROCESSABLE_ENTITY,
             Self::Gone => StatusCode::NOT_FOUND,
@@ -357,7 +369,7 @@ impl Refusal {
         }
     }
 
-    fn text(&self, t: &I18n) -> String {
+    pub(super) fn text(&self, t: &I18n) -> String {
         let with = |key, places: &[(&str, usize)]| {
             let written: Vec<_> = (places.iter())
                 .map(|(place, n)| (*place, n.to_string()))
