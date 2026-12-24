@@ -3,6 +3,7 @@
 
 use elzevir_domain::catalog::{IdentifierKind, WorkRelationKind};
 
+use super::charges::CENT;
 use super::joins::{Builder, From, Reached, rows};
 use super::text::{MAIN_CLASS, TextOrder, YEAR};
 use super::{Statement, described};
@@ -21,8 +22,9 @@ pub(super) struct FieldSql {
     pub(super) guard: Option<String>,
     /// How its values are ordered, when they are texts.
     pub(super) text: Option<TextOrder>,
-    /// The day of a moment, which is what it is compared by.
-    pub(super) day: Option<String>,
+    /// What it is compared by, when that is not its value: the day of a moment, the cents of a
+    /// price.
+    pub(super) beside: Option<String>,
     /// The name shown for a coded value.
     name: Option<String>,
     /// What is read of a day.
@@ -37,8 +39,16 @@ impl FieldSql {
             guard: None,
             text: None,
             name: None,
-            day: None,
+            beside: None,
             part: None,
+        }
+    }
+
+    /// An amount in millionths, compared to the cent, as it is shown.
+    pub(super) fn price(value: String) -> Self {
+        Self {
+            beside: Some(format!("CAST(round({value} / {CENT}.0) AS INTEGER)")),
+            ..Self::plain(value)
         }
     }
 
@@ -58,7 +68,7 @@ impl FieldSql {
             guard: Some(guard),
             text: None,
             name: None,
-            day: None,
+            beside: None,
             part: None,
         }
     }
@@ -132,8 +142,8 @@ impl FieldSql {
             present: format!("({present} OR {})", next.present),
             guard,
             text: self.text,
-            day: (self.day.as_ref())
-                .zip(next.day.as_ref())
+            beside: (self.beside.as_ref())
+                .zip(next.beside.as_ref())
                 .map(|(this, next)| either(this, next)),
             name: self
                 .name
@@ -193,21 +203,12 @@ impl Builder<'_> {
                 )
             }
             Source::Set(column) => {
-                let value = format!("({} IS NOT NULL)", of(column));
-                return if row.optional {
-                    FieldSql::guarded(value, format!("{} IS NOT NULL", row.key()))
-                } else {
-                    FieldSql::plain(value)
-                };
+                return where_there(row, format!("({} IS NOT NULL)", of(column)));
             }
             Source::Rows(rows) => {
                 let value = self.rows(row, rows, kind);
                 // Counting for a row that is not there would answer zero.
-                return if row.optional {
-                    FieldSql::guarded(value, format!("{} IS NOT NULL", row.key()))
-                } else {
-                    FieldSql::plain(value)
-                };
+                return where_there(row, value);
             }
             Source::First => return FieldSql::plain(self.first(row)),
             Source::Year(column) => {
@@ -223,13 +224,21 @@ impl Builder<'_> {
             Source::Content => return FieldSql::plain(described::content(row)),
             Source::Carrier => return FieldSql::plain(described::carrier(row)),
             Source::Note(of) => return FieldSql::text(described::note(row, of)),
+            Source::Charged(charge) => {
+                let value = self.charged(row, charge);
+                return if row.optional {
+                    let known = format!("{} IS NOT NULL", row.key());
+                    FieldSql {
+                        beside: FieldSql::price(value.clone()).beside,
+                        ..FieldSql::guarded(value, known)
+                    }
+                } else {
+                    FieldSql::price(value)
+                };
+            }
             Source::Overdue => {
                 let value = self.overdue(row, kind);
-                return if row.optional {
-                    FieldSql::guarded(value, format!("{} IS NOT NULL", row.key()))
-                } else {
-                    FieldSql::plain(value)
-                };
+                return where_there(row, value);
             }
         };
         // Whatever the anonymization left in the column, such as the number that took the place
@@ -242,6 +251,7 @@ impl Builder<'_> {
         };
         match kind {
             Kind::Identifier | Kind::Number | Kind::Money | Kind::Moment => FieldSql::plain(column),
+            Kind::Price => FieldSql::price(column),
             Kind::YesNo => FieldSql::plain(format!("({column} <> 0)")),
             Kind::Text | Kind::CallNumber => {
                 let filled = format!("{column} <> ''");
@@ -261,7 +271,7 @@ impl Builder<'_> {
                 value: column,
                 text: None,
                 name: None,
-                day: None,
+                beside: None,
                 part: None,
             },
             Kind::Coded(list) => self.coded(column, list),
@@ -329,7 +339,7 @@ impl Builder<'_> {
                 value: column,
                 text: None,
                 name: Some(name),
-                day: None,
+                beside: None,
                 part: None,
             };
         }
@@ -441,7 +451,7 @@ fn clock(column: &str, kind: Kind) -> FieldSql {
     let day = format!("substr({column}, 1, 10)");
     match kind {
         Kind::Moment => FieldSql {
-            day: Some(day),
+            beside: Some(day),
             ..FieldSql::plain(format!("substr({column}, 1, 19)"))
         },
         Kind::Number => FieldSql::plain(format!("CAST(substr({column}, 12, 2) AS INTEGER)")),
@@ -496,6 +506,8 @@ fn terms(list: FixedList) -> Option<String> {
         | FixedList::NoticeChannel
         | FixedList::NoticeState
         | FixedList::IssueState
+        | FixedList::LineStatus
+        | FixedList::SuggestionStatus
         | FixedList::Weekday
         | FixedList::MonthOfYear
         | FixedList::MainClass => return None,
@@ -507,4 +519,13 @@ fn terms(list: FixedList) -> Option<String> {
             .collect::<Vec<_>>()
             .join(", "),
     )
+}
+
+/// A value worked out for a row, which has none when the row is not there.
+fn where_there(row: &Reached, value: String) -> FieldSql {
+    if row.optional {
+        FieldSql::guarded(value, format!("{} IS NOT NULL", row.key()))
+    } else {
+        FieldSql::plain(value)
+    }
 }

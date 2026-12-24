@@ -544,7 +544,10 @@ impl ProposeArgs {
         let choices = self
             .choose
             .iter()
-            .map(|text| parse_choice(text))
+            .map(|text| {
+                text.parse::<Choice>()
+                    .map_err(|error| format!("--choose {text:?}: {error}"))
+            })
             .collect::<Result<_, _>>()?;
         let request = ProposeRequest {
             subject: self.subject,
@@ -555,32 +558,6 @@ impl ProposeArgs {
             BatchCommand::Propose(self.id, self.revision, Box::new(request)),
         ))
     }
-}
-
-/// Reads `member:column[+column...]=member:column[+column...]`.
-fn parse_choice(text: &str) -> Result<Choice, String> {
-    let side = |side: &str| -> Option<(usize, Vec<usize>)> {
-        let (member, columns) = side.split_once(':')?;
-        let columns = columns
-            .split('+')
-            .map(|column| column.parse().ok())
-            .collect::<Option<Vec<usize>>>()?;
-        Some((member.parse().ok()?, columns))
-    };
-    let parsed = text
-        .split_once('=')
-        .and_then(|(child, parent)| Some((side(child)?, side(parent)?)));
-    let Some(((member, columns), (parent, key))) = parsed else {
-        return Err(format!(
-            "--choose takes CHILD=PARENT, each member:column[+column], not {text:?}"
-        ));
-    };
-    Ok(Choice {
-        member,
-        columns,
-        parent,
-        key,
-    })
 }
 
 fn print_reply(reply: BatchReply) -> Result<(), String> {
@@ -783,24 +760,5 @@ impl CombinedRegistration {
             self.owner,
             BatchCommand::RegisterBoth(self.id, self.revision, Box::new(plans), self.confirm),
         ))
-    }
-}
-
-#[cfg(test)]
-mod propose_tests {
-    use super::parse_choice;
-
-    #[test]
-    fn a_choice_names_child_and_parent_columns() {
-        let single = parse_choice("3:2=1:1").unwrap();
-        assert_eq!(
-            (single.member, single.columns, single.parent, single.key),
-            (3, vec![2], 1, vec![1])
-        );
-        let composite = parse_choice("9:3+4=2:1+2").unwrap();
-        assert_eq!((composite.columns, composite.key), (vec![3, 4], vec![1, 2]));
-        for bad in ["", "3:2", "3=1:1", "3:x=1:1", "3:2=1:", "a:1=1:1"] {
-            assert!(parse_choice(bad).is_err(), "{bad}");
-        }
     }
 }
