@@ -36,6 +36,8 @@ const AUTHORITIES: &[u8] = include_bytes!("data/sru-1.2-authorities.xml");
 /// One server and how it behaves.
 struct Simulated {
     resolves: Result<(), io::ErrorKind>,
+    /// The address of its name.
+    at: [u8; 4],
     connects: Result<(), io::ErrorKind>,
     /// The messages of a Z39.50 server; what comes after them is `then`.
     messages: Vec<&'static [u8]>,
@@ -50,6 +52,7 @@ impl Default for Simulated {
     fn default() -> Self {
         Self {
             resolves: Ok(()),
+            at: [192, 0, 2, 1],
             connects: Ok(()),
             messages: Vec::new(),
             then: None,
@@ -89,7 +92,7 @@ impl Dialer for Simulated {
 
     fn resolve(&self, _: &str, port: u16, _: Instant) -> io::Result<Vec<SocketAddr>> {
         self.resolves?;
-        Ok(vec![SocketAddr::from(([192, 0, 2, 1], port))])
+        Ok(vec![SocketAddr::from((self.at, port))])
     }
 
     fn connect(&self, _: &[SocketAddr], _: Instant, _: Instant) -> io::Result<Conversation> {
@@ -102,7 +105,13 @@ impl Dialer for Simulated {
 }
 
 impl Transport for Simulated {
-    fn get(&self, url: &str, _: Option<&str>, _: Duration) -> Result<HttpAnswer, TransportError> {
+    fn get(
+        &self,
+        url: &str,
+        _: Option<&str>,
+        _: bool,
+        _: Duration,
+    ) -> Result<HttpAnswer, TransportError> {
         self.asked.lock().unwrap().push(url.to_owned());
         self.answer.clone()
     }
@@ -121,6 +130,7 @@ fn entry(records: ServerRecords, access: ServerAccess) -> ServerEntry {
         country: None,
         state: ServerState::Listed,
         login: ServerLogin::default(),
+        own_network: false,
     }
 }
 
@@ -362,6 +372,27 @@ fn an_sru_test_names_the_step_that_failed() {
         (TestStep::Name, TestFailure::NoAddress)
     );
     assert!(unknown.asked.into_inner().unwrap().is_empty());
+}
+
+/// docs/specs/catalog/copy-cataloging.md, item 22b.
+#[test]
+fn a_test_says_that_the_address_is_inside_and_asks_nothing() {
+    for mut server in [
+        z3950(ServerRecords::Bibliographic),
+        sru(ServerRecords::Bibliographic),
+    ] {
+        let inside = Simulated {
+            at: [10, 0, 0, 7],
+            connects: Err(io::ErrorKind::ConnectionRefused),
+            ..Simulated::default()
+        };
+        let expected = (TestStep::Name, TestFailure::NotPublic);
+        assert_eq!(failed(&inside, &server), expected);
+        server.own_network = true;
+        let expected = (TestStep::Connection, TestFailure::NotListening);
+        assert_eq!(failed(&inside, &server), expected);
+        assert!(inside.asked.into_inner().unwrap().is_empty());
+    }
 }
 
 #[test]

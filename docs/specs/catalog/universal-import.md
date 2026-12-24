@@ -414,6 +414,10 @@ On Windows, the data directory needs the installation's private ACL.
 The CLI confirms under the same writer lock as `elzevir import`, with
 `elzevir serve` stopped.
 
+Each confirmed batch, recipe file and mixed selection gets an import number, shown
+with its result, and what it did to the catalog is kept so that it can be undone
+([undoing an import](undoing-an-import.md)).
+
 In I7, `/equipe/acervo/importar` opens the cataloger's batch list and
 offers streaming multipart upload. The session supplies the operator and
 the server supplies the institution. The CSRF token precedes the file in

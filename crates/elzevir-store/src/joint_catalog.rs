@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Review scoped bibliographic identities and apply native units in the joint savepoint.
-use crate::{CommandFailed, ReadPool, WriteTx, authority_matching::Usage, catalog};
+use crate::{
+    CommandFailed, ReadPool, WriteTx, authority_matching::Usage, catalog, import_register,
+};
 use elzevir_app::{
     catalog::{CatalogCommand, NewRecord, RecordItems},
     commands::{WriteOutput, WriteRefusal},
@@ -9,6 +11,7 @@ use elzevir_app::{
         joint_catalog::{
             Binding, Checkpoint, Command, PageRows, Review, Unit, project_page, project_units,
         },
+        register::{ImportSource, ImportWay},
     },
     matching::source_control_number,
 };
@@ -519,17 +522,20 @@ pub(crate) fn revalidate(
 }
 pub(crate) fn apply(
     tx: &WriteTx<'_>,
+    origin: &str,
     command: &Command,
     create: Vec<bool>,
 ) -> Result<(), CommandFailed<WriteRefusal>> {
+    let source = ImportSource::new(ImportWay::Mixed, None, Some(origin));
+    let pages = command.checkpoint.as_ref();
+    let batch = import_register::open_pages(tx, &source, pages, command.records.len())?;
     for (unit, new) in command.records.iter().zip(create) {
         if !new {
             continue;
         }
-        let output = catalog::apply(
-            tx,
-            &CatalogCommand::AddRecord(Box::new(unit.record.clone())),
-        )?;
+        let mut record = unit.record.clone();
+        record.instance.import = Some(batch);
+        let output = catalog::apply(tx, &CatalogCommand::AddRecord(Box::new(record)))?;
         if let Some(keys) = &unit.keys {
             let WriteOutput::Catalog(elzevir_app::catalog::CatalogOutput::Record {
                 instance,
@@ -569,5 +575,6 @@ pub(crate) fn apply(
             )
             .map_err(crate::StoreError::from)?;
     }
+    import_register::close_pages(tx, batch, pages, command.records.len())?;
     Ok(())
 }

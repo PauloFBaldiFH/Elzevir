@@ -3,6 +3,7 @@
 
 use elzevir_domain::catalog::{BranchId, InstanceId, Money};
 use elzevir_domain::category_ages::{BadCategoryAges, CategoryAges, OutsideAges};
+use elzevir_domain::language::Language;
 use elzevir_domain::patron::{Cpf, Enrolment, MAX_ENROLMENT_MONTHS, PatronCategoryId, PatronId};
 use elzevir_domain::patron_form::{FormField, PatronForm};
 use elzevir_domain::self_renewal::{BadSelfRenewal, SelfRenewal, SelfRenewalBlock};
@@ -132,6 +133,14 @@ pub enum PatronCommand {
         patron: PatronId,
         /// Whether the loans are renewed automatically.
         on: bool,
+    },
+    /// Sets the language the patron reads the library's messages in
+    /// (docs/specs/circulation/notice-language.md, item 1; Koha: `borrowers.lang`).
+    SetNoticeLanguage {
+        /// The patron.
+        patron: PatronId,
+        /// The language; `None` is the library's.
+        language: Option<Language>,
     },
     /// Replaces the patron's guarantors (docs/specs/circulation/guarantors.md, items 3
     /// and 4).
@@ -515,6 +524,8 @@ pub enum PatronOutput {
     DueNoticesSet(PatronId),
     /// The patron's automatic renewal was turned on or off.
     AutoRenewSet(PatronId),
+    /// The language of the patron's messages was set.
+    NoticeLanguageSet(PatronId),
     /// The patron was anonymized.
     Anonymized(PatronId),
     /// The record made by mistake was deleted; the number is not used again.
@@ -1134,6 +1145,9 @@ pub struct Patron {
     /// Whether the patron's loans are renewed automatically
     /// (docs/specs/circulation/automatic-renewal.md, item 2).
     pub auto_renew: bool,
+    /// The language the patron asked the library's messages in; `None` is the library's
+    /// (docs/specs/circulation/notice-language.md, item 1).
+    pub notice_language: Option<Language>,
 }
 
 /// Shortest OPAC password (docs/specs/opac/patron-account.md, item 3).
