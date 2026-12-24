@@ -3,7 +3,7 @@
 
 use askama::Template;
 
-use crate::{I18n, ReportRunLines};
+use crate::I18n;
 
 /// The reports page.
 #[derive(Template)]
@@ -175,16 +175,6 @@ pub struct FundParameters<'a> {
     pub amount: &'a str,
 }
 
-/// Named alternatives for a coded operand in the block editor.
-pub struct StudioCodeList {
-    /// Catalog operand field.
-    pub field: &'static str,
-    /// Fluent key for the checkbox group.
-    pub legend: &'static str,
-    /// Stored codes and catalog label keys.
-    pub choices: Vec<(u8, &'static str)>,
-}
-
 /// A prepared response from the operator's own audit history.
 pub struct StudioRun {
     /// Database time in UTC.
@@ -205,36 +195,18 @@ pub struct StudioRun {
 #[derive(Template)]
 #[template(path = "report_studio.html")]
 pub struct ReportStudio<'a> {
-    /// Public analytical source and its dictionary in presentation order.
-    pub source: &'static str,
+    /// What the page edits, or nothing on the page of the Studio itself.
+    pub form: Option<StudioForm>,
     /// Published analytical sources for the SQL editor hint.
     pub sql_sources: String,
     /// Activity threshold, with an end date only for circulation events.
     pub period: Option<(String, Option<String>)>,
     /// Inputs for fund totals only.
     pub funds: Option<FundParameters<'a>>,
-    /// Block version used by this source dictionary.
-    pub source_version: u8,
-    /// Ordered dictionary labels of the grouping fields for a saved summary.
-    pub group_labels: Vec<&'static str>,
-    /// Label of the selected sample count for the editor without JavaScript.
-    pub count_label: Option<&'static str>,
-    /// Combined limit on grouping keys and measures.
-    pub max_projection: u8,
-    /// Field used to initialize comparisons and group the full count.
-    pub default_field: &'static str,
-    /// Description of the source population.
-    pub grain_label: &'static str,
-    /// Field identifiers, Fluent keys, nullability and comparison type.
-    pub fields: Vec<(&'static str, &'static str, bool, &'static str)>,
-    /// Relationship operators, target identifiers and Fluent labels for the button and ID input.
-    pub membership_filters: Vec<(&'static str, String, &'static str, &'static str)>,
-    /// Named choices offered by the active source.
-    pub code_lists: Vec<StudioCodeList>,
-    /// Maximum number of operands in a membership list.
-    pub operand_limit: usize,
-    /// Block identifiers, Fluent labels, SQL symbols and input kinds for comparisons.
-    pub comparisons: Vec<(&'static str, &'static str, &'static str, &'static str)>,
+    /// What the query or the blocks can read.
+    pub dictionaries: Vec<StudioDictionary>,
+    /// Block identifiers, Fluent labels, and SQL symbols for comparisons.
+    pub comparisons: Vec<(&'static str, &'static str, &'static str)>,
     /// Open definition or zero for a new draft.
     pub id: i64,
     /// Revision against which the next save compares.
@@ -297,12 +269,6 @@ pub struct ReportStudio<'a> {
     pub told: Option<String>,
     /// Line, column, and textarea caret offset of an unsupported SQL construct.
     pub sql_position: Option<(usize, usize, usize)>,
-    /// Why the blocks did not run, in words.
-    pub refusal: Option<String>,
-    /// A page of the blocks over the catalog, once they ran.
-    pub lines: Option<ReportRunLines>,
-    /// Matching entities by binary dimension from one full inventory snapshot.
-    pub matching_items: Option<SourceCounts>,
     /// Localized notes for the last authorized circulation preview only.
     pub circulation_notes: Vec<String>,
     /// Rendered preview, preserving SQL NULL as a separate value.
@@ -343,88 +309,35 @@ pub struct ReportHistory<'a> {
     pub of_institution: bool,
 }
 
+/// What the page of the Studio edits besides the reports in blocks of the catalog.
+pub enum StudioForm {
+    /// A query in SQL.
+    Sql,
+    /// The blocks of rows that are not in the report model yet.
+    Blocks {
+        /// Version of the definition, which names its rows.
+        version: u8,
+        /// The field a comparison starts with.
+        default_field: &'static str,
+    },
+}
+
+/// The fields a query or a form can read from one source.
+pub struct StudioDictionary {
+    /// Name of the source in SQL.
+    pub source: &'static str,
+    /// What one row of it is.
+    pub grain: &'static str,
+    /// Field identifiers, Fluent keys, and whether a value compares with a number.
+    pub fields: Vec<(&'static str, &'static str, bool)>,
+}
+
 /// Encoding choices shared by the preview and full CSV downloads.
 pub struct CsvOptions {
     /// Use semicolon field separators for CSV downloads.
     pub semicolon: bool,
     /// Include the UTF-8 byte order mark in CSV downloads.
     pub bom: bool,
-}
-
-/// Counts by the two values of the source dimension for a complete inventory block report.
-#[derive(Default)]
-pub struct SourceCounts {
-    /// Matching rows with dimension value zero.
-    pub zero: u64,
-    /// Matching rows with dimension value one.
-    pub one: u64,
-}
-
-impl SourceCounts {
-    fn total(&self) -> u64 {
-        self.zero + self.one
-    }
-
-    fn meter_maximum(&self) -> u64 {
-        self.total().max(1)
-    }
-
-    fn chart(&self, dimension: &str) -> (&'static str, [(&'static str, u64); 2]) {
-        let (caption, zero, one) = Self::dimension_labels(dimension);
-        (caption, [(zero, self.zero), (one, self.one)])
-    }
-
-    /// Fluent keys for the caption and both categories of an inventory count dimension.
-    #[must_use]
-    pub fn dimension_labels(dimension: &str) -> (&'static str, &'static str, &'static str) {
-        match dimension {
-            "related_has_items" => (
-                "studio-relation-chart",
-                "studio-related-no-items",
-                "studio-related-with-items",
-            ),
-            "is_first" => (
-                "studio-position-chart",
-                "studio-position-subsequent",
-                "studio-position-first",
-            ),
-            "has_assignments" => (
-                "studio-subject-chart",
-                "studio-subjects-unassigned",
-                "studio-subjects-assigned",
-            ),
-            "is_uncontrolled" => (
-                "studio-assignment-chart",
-                "studio-subject-headings",
-                "studio-uncontrolled-terms",
-            ),
-            "is_primary" => (
-                "studio-primary-chart",
-                "studio-other-contributions",
-                "studio-primary-contributions",
-            ),
-            "has_works" => (
-                "studio-hub-chart",
-                "studio-without-works",
-                "studio-with-works",
-            ),
-            "has_items" => (
-                "studio-holdings-chart",
-                "studio-without-items",
-                "studio-with-items",
-            ),
-            "has_contributions" => (
-                "studio-agent-chart",
-                "studio-agents-without",
-                "studio-agents-with",
-            ),
-            _ => (
-                "studio-withdrawal-chart",
-                "studio-retained-items",
-                "studio-withdrawn-items",
-            ),
-        }
-    }
 }
 
 /// Bounded preview and its source coverage.
