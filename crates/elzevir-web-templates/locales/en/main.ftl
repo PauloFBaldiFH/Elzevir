@@ -883,6 +883,43 @@ record-batch-why-has-another = It already had another value, and this property t
 record-batch-why-no-title = It would have no title
 record-batch-why-does-not-fit = The value did not fit the rest of its description
 record-batch-why-itself = The Work would be related to itself
+record-batch-why-partly = Something it named was merged or is no longer in the catalog
+record-batch-undo = Undo this batch…
+record-batch-undo-title = Undo batch { $number }
+record-batch-goes-back = { $count ->
+    [one] { $count } record goes back to what it was
+   *[other] { $count } records go back to what they were
+}
+record-batch-goes-back-none = No record of this batch can go back.
+record-batch-undo-do = { $count ->
+    [one] Undo in { $count } record
+   *[other] Undo in { $count } records
+}
+record-batch-undo-cancel = Back to the batch
+record-batch-undo-stopped = The undoing stopped midway. The records that went back stay so. The button goes on with the ones that are missing.
+record-batch-undone-who = Undone by { $who }, on { $when }
+record-batch-back = { $count ->
+    [0] No record went back
+    [one] { $count } record went back to what it was
+   *[other] { $count } records went back to what they were
+}
+record-batch-stay-title = Records that stay as they are
+record-batch-stayed-title = Records that stayed as they were
+record-batch-partly-title = Records that went back, but are worth a look
+record-batches-title = Changes in many records
+record-batches-hint = Each batch has a number, which also shows in the History of the records. Open one to see what it did, or to undo it.
+record-batches-found = { $count ->
+    [0] No batch yet
+    [one] { $count } batch
+   *[other] { $count } batches
+}
+record-batches-number = Batch
+record-batches-change = Change
+record-batches-made = Made
+record-batches-state = Result
+record-batch-state-done = { $changed } of { $asked } records changed
+record-batch-state-stopped = Stopped midway: { $changed } of { $asked } records changed
+record-batch-state-undone = Undone; { $changed } of { $asked } records had changed
 batch-items-title = Change the items of the selected families
 batch-items-hint = Every item of every record of the selected families changes at once, or none does.
 batch-items-keep = Do not change
@@ -945,6 +982,10 @@ facet-item-status-withdrawn = Withdrawn
 facet-item-status-damaged = Damaged
 facet-item-status-restricted = Restricted
 facet-item-status-not-for-loan = Not for loan
+facet-item-source = How the Item came
+facet-item-source-purchase = Purchase
+facet-item-source-gift = Gift
+facet-item-source-exchange = Exchange
 facet-acquired = Acquired
 advanced-acquired-from = Acquired from
 advanced-acquired-to = Acquired until
@@ -1425,6 +1466,7 @@ history-undone = Undid a change
 history-merged = Merged: { $absorbed } into { $kept }
 history-merge-undone = Undid a merge of records
 history-in-batch = Changed in batch { $batch }
+history-batch-undone = Undid batch { $batch }
 history-told-apart = Marked as not the same record
 history-listed-again = Listed again as a possible duplicate
 history-items-purged = Items deleted for good from the bin: { $items }
@@ -3790,8 +3832,10 @@ tasks-report = Report
 tasks-report-closed = A report your account does not open
 task-hourly = Every hour
 task-daily = Once a day
+task-scheduled = On the days the library chose
 task-each-minute = Looked at every minute; only the rounds that ran a report are in the history
 task-next-soon = In a few minutes
+task-next-remote-copy = After the next backup, or at the time chosen for it
 task-never = Has not run yet since the history began.
 task-last-day = Done on { $date }.
 task-last = { $when }: { $outcome }.
@@ -3810,15 +3854,22 @@ task-left-out = { $count ->
 }
 task-asked-by = Asked by { $login }.
 task-by-server = The server
+task-by-unsaid = Not kept here
 task-done-today = Done today
 task-behind-failed = The last try failed. The server tries again every hour. Next step: use “Run now”; if it fails again, show this to whoever looks after the server.
+task-behind-failed-backup = The last backup failed. The server tries again by itself up to three times in the day. Next step: use “Run now”; if it fails again, show this to whoever looks after the server.
+task-behind-failed-remote-copy = The last copy did not leave this computer. The server tries again by itself when it can. Next step: if this is still here tomorrow, show it to whoever looks after the server.
 task-behind-since = Not done since { $date }. Next step: use “Run now”; if it does not work, show this to whoever looks after the server.
 task-off = Off in this library.
 task-off-age-moves = Off in this library: who grew past the ages of their category waits for the staff to change it. The choice is in Administration, Policy choices.
 task-off-return-claims = Off in this library: an open claim waits until the staff settles it, and settled claims are kept. The choices are in Administration, Policy choices.
 task-off-long-overdue = Off in this library: a very late loan stays open. Whoever looks after the server turns it on with days in the section [circulation.long_overdue] of elzevir.toml.
 task-off-bin-purge = Off: nothing in the bin is deleted for good by itself. Turned on, or with the period changed, it waits a day before it starts. The choice is in Administration, Bin period.
+task-off-covers = Off in this library: no outside source of covers is asked. Whoever looks after the server chooses the sources in the section [covers] of elzevir.toml.
+task-off-backup = No days chosen: a backup is made only when somebody asks. Whoever looks after the server chooses the days in the server’s panel, Backup.
+task-off-remote-copy = Off: no copy leaves this computer by itself. If the computer breaks, the backups on it are lost too. Whoever looks after the server chooses the place in the server’s panel, Backup.
 task-ran = { $task }: done now. { $did }
+task-ran-copy = { $task }: done now.
 task-goes-on = { $task }: it started and is still running. Open this page again in a few minutes to see how it ended.
 task-ran-and-failed = { $task }: it started and failed. The reason is in the server log. Next step: wait a few minutes and try again; if it fails again, show this to whoever looks after the server.
 task-refused-today = { $task }: already done today, so it did not run again. This task runs once a day, and that keeps anybody from getting the same notice twice. Next time: { $next }.
@@ -3830,6 +3881,7 @@ task-runs-which = Which runs
 task-runs-every = All
 task-runs-eventful = Only those that did something or failed
 task-runs-range = Runs { $first } to { $last } of { $total }, the newest first. The history keeps 90 days.
+task-runs-range-copies = Copies { $first } to { $last } of { $total }, the newest first. The server keeps the latest ones only. Who asked for a copy on this page is in the History below.
 task-runs-empty = No runs here yet.
 task-runs-started = Started
 task-runs-ended = Ended
@@ -3878,6 +3930,22 @@ task-name-bin-purge = Bin
 task-about-bin-purge = Deletes for good what is past the period of the bin.
 task-name-import-batches = Import batches
 task-about-import-batches = Removes the import batches that nobody finished and are past their period.
+task-name-covers = Covers
+task-about-covers = Looks for the covers of titles without one, in the sources the library chose.
+task-name-backup = Backup
+task-about-backup = Saves a copy of all the library’s data on the server.
+task-name-remote-copy = Copy outside the computer
+task-about-remote-copy = Sends the backup to the place the library chose, so that it is not lost with the computer.
+task-index-name = Search index
+task-index-about = Puts in the search what was cataloged or changed.
+task-index-next = Follows each change, within seconds
+task-index-waiting = { $count ->
+    [0] Up to date: every change is in the search.
+    [one] 1 change is on its way to the search.
+   *[other] { $count } changes are on their way to the search.
+}
+task-index-unread = The state of the index could not be read.
+task-index-behind = The last try failed, so what changed lately may not be found in the search; the desk goes on working by barcode. The server tries again every second. Next step: if this is still here in a few minutes, show it to whoever looks after the server.
 task-name-scheduled-reports = Reports on a schedule
 task-about-scheduled-reports = Runs the reports whose day and time came, each with what its account may see.
 patron-notices-title = Notices sent
@@ -7842,6 +7910,34 @@ studio-revision = Revision
 studio-new = New report / My reports
 studio-new-sql = New query in SQL
 studio-sql-query = Query
+studio-sql-title = Report in SQL
+studio-sql-edit = Change the query
+studio-sql-scope = A query reads the whole collection and joins the relations below. The columns it names are copied before it runs, whatever its conditions say, so the same report built from blocks is faster. In a very large library, name only the columns you need.
+studio-sql-values = Amounts are in cents, yes is 1 and no is 0, days are written as 2026-01-31, and the names of a fixed list are the terms of BIBFRAME. The day of the run is :today.
+studio-sql-relations = What a query can read
+studio-sql-joining = Each relation has one row for each of what it names. A column that leads to another relation holds the id of its row, as in JOIN work ON work.id = instance.work.
+studio-sql-leads-to = id of a row of
+studio-sql-source = This is the query of revision { $revision }. Saving makes it the latest one.
+studio-sql-copied = This is the query of “{ $name }”, revision { $revision }. Give the copy a name of its own and save it.
+studio-sql-not-saved = Not saved: this query cannot run. Run it to see what to change.
+studio-sql-not-allowed = Your account may not run reports in SQL. Ask whoever keeps the staff accounts for the permission “{ $permission }”.
+studio-sql-long = The query has more than { $limit } characters. Shorten it.
+studio-sql-not-one-read = A report in SQL is one query that reads, starting with SELECT or WITH. Remove what comes after it, or whatever changes data.
+studio-sql-no-relation = There is nothing named “{ $name }” to read. The list of what a query can read is at the end of this page.
+studio-sql-no-column = No column is named “{ $name }”. Look for its name in the relation, at the end of this page. A text goes between single quotes.
+studio-sql-ambiguous = More than one relation has a column named “{ $name }”. Write the relation before it, as in instance.{ $name }.
+studio-sql-no-function = The function “{ $name }” cannot be used in a report, or not with what was given to it.
+studio-sql-no-parameter = The only parameter is :today, and this query has “{ $name }”. Write the value in the query.
+studio-sql-clock = Use :today for the day of the run. The clock of the computer that keeps Elzevir may be in another time zone.
+studio-sql-syntax = The query stops making sense at “{ $name }”. Look at what comes just before it.
+studio-sql-incomplete = The query ends before it is complete. Look for a parenthesis or a quote that was not closed.
+studio-sql-complex = The query is too large to run. It can show { $columns } columns at most. Name the columns you need, or split it in two reports.
+studio-sql-unshowable = One of the columns is neither a text nor a number, and cannot be shown.
+studio-sql-heavy = The texts of this answer are too long for a page. Show fewer columns or join fewer texts.
+studio-sql-other = The query cannot run. The database says: { $name }
+studio-sql-slow = The query was stopped because it took more than { $seconds } seconds. Look for a JOIN without its ON, which pairs every row with every other, or build the report from blocks.
+studio-sql-slow-copy = The report was stopped because it took more than { $seconds } seconds, still copying { $relations }. Name fewer columns, or build the report from blocks, which read only the rows they show.
+studio-sql-large = What this query reads of { $relations } does not fit in the room a report has. Name fewer columns, or build the report from blocks, which read only the rows they show.
 studio-favorites-only = Favorites only
 studio-favorite = Add to favorites
 studio-unfavorite = Remove from favorites
@@ -8014,6 +8110,7 @@ report-schedule-no-day = Pick at least one day.
 report-schedule-no-time = Write the time, as hours and minutes.
 report-schedule-many = This report has { $most } schedules already, the most it can have. Delete one of them to create another.
 report-schedule-names-somebody = This report cannot have a schedule: "{ $question }" asks for something that says who a patron is, and a schedule would keep the answer.
+report-schedule-sql = A report written in SQL has no schedule, because Elzevir does not keep its results. Its result can be taken as a file. Written in blocks, it can have one.
 report-schedule-stopped-account = No result: the account no longer enters or runs this report. Someone who runs it can create another schedule.
 report-schedule-stopped-permission = No result: the report reads something the account has no permission to see. Ask an administrator for the permission, or delete the schedule.
 report-schedule-stopped-questions = No result: the report changed and asks something else. Open the schedule and answer again.
@@ -12627,6 +12724,16 @@ gift-decision-items = { $count ->
    *[other] { $count } Items
 }
 gift-decision-refused = Refused on { $day }: { $destination }
+gift-accept = Accept this title
+gift-accept-search-hint = The books that stay need a record in the catalog. Choose one the library has, bring one from a source, or type a new one.
+gift-accept-record = Record in the catalog
+gift-accept-other = Use another record
+gift-accept-new-hint = The record is created when the title is accepted. The cataloger reviews it later.
+gift-accept-copies = Copies that stay
+gift-accept-copies-hint = When fewer stay than came, the others keep waiting for a decision.
+gift-accept-items = Items
+gift-accept-items-hint = One Item for each copy that stays, available at once, with these fields. The place of the last title accepted comes filled in.
+gift-accept-confirm = Accept the title
 gift-refuse = Refuse this title
 gift-refuse-hint = No Item is made. You can change your mind later.
 gift-refuse-confirm = Refuse the title

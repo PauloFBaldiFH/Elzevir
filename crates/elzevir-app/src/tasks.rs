@@ -20,6 +20,8 @@ pub enum Cadence {
     Hourly,
     /// Once a day in the library's time zone, tried every hour until it is done.
     Daily,
+    /// On the days and at the time the library chose (item 21).
+    Scheduled,
 }
 
 /// A task the server runs by itself on the library's data (item 2).
@@ -59,6 +61,12 @@ pub enum Task {
     BinPurge,
     /// The staged import batches past their retention.
     ImportBatches,
+    /// The covers looked up in the outside sources.
+    Covers,
+    /// The backup on the server's own disk (item 21).
+    Backup,
+    /// The copy of the backup that leaves the computer (item 21).
+    RemoteCopy,
     /// The reports on a schedule.
     ScheduledReports,
 }
@@ -83,6 +91,9 @@ impl Task {
         Self::BinPurge,
         Self::ImportBatches,
         Self::UnusedImages,
+        Self::Covers,
+        Self::Backup,
+        Self::RemoteCopy,
         Self::ScheduledReports,
     ];
 
@@ -108,6 +119,9 @@ impl Task {
             Self::UnusedImages => "unused_images",
             Self::BinPurge => "bin_purge",
             Self::ImportBatches => "import_batches",
+            Self::Covers => "covers",
+            Self::Backup => "backup",
+            Self::RemoteCopy => "remote_copy",
             Self::ScheduledReports => "scheduled_reports",
         }
     }
@@ -137,7 +151,9 @@ impl Task {
             Self::UnusedImages => 13,
             Self::BinPurge => 14,
             Self::ImportBatches => 15,
-            // 16 to 18 are the copies and the covers (tasks.md, items 21 and 23).
+            Self::Backup => 16,
+            Self::Covers => 17,
+            Self::RemoteCopy => 18,
             Self::AgeMoves => 19,
             Self::ReturnClaims => 20,
             // 21 is the rehearsal of a restore.
@@ -166,7 +182,8 @@ impl Task {
             | Self::ReturnClaims
             | Self::AccountClosing
             | Self::AgeMoves
-            | Self::UnusedImages => Cadence::Hourly,
+            | Self::UnusedImages
+            | Self::Covers => Cadence::Hourly,
             Self::AutoRenewals
             | Self::OverdueNotices
             | Self::DueNotices
@@ -176,7 +193,16 @@ impl Task {
             | Self::LateIssues
             | Self::BinPurge
             | Self::ImportBatches => Cadence::Daily,
+            Self::Backup | Self::RemoteCopy => Cadence::Scheduled,
         }
+    }
+
+    /// Whether `task_runs` tells its story. The copies have a history of their own, which the
+    /// server's panel writes and shows too, and a second record could only disagree with it
+    /// (item 21).
+    #[must_use]
+    pub const fn has_runs(self) -> bool {
+        !matches!(self, Self::Backup | Self::RemoteCopy)
     }
 }
 
@@ -242,6 +268,14 @@ pub enum TaskCommand {
         /// When it starts.
         at: Timestamp,
     },
+    /// A staff member asked for a copy, whose run another history keeps (item 21): only who
+    /// asked and when.
+    AskCopy {
+        /// Which copy.
+        task: Task,
+        /// When.
+        at: Timestamp,
+    },
     /// A run ended.
     Finish {
         /// Which run.
@@ -264,7 +298,7 @@ impl TaskCommand {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Begin { .. } => "tasks.begin",
-            Self::Ask { .. } => "tasks.run_now",
+            Self::Ask { .. } | Self::AskCopy { .. } => "tasks.run_now",
             Self::Finish { .. } => "tasks.finish",
             Self::Interrupted { .. } => "tasks.interrupted",
         }
@@ -276,6 +310,8 @@ impl TaskCommand {
 pub enum TaskOutput {
     /// The run started.
     Begun(TaskRunId),
+    /// Who asked for a copy was recorded.
+    Asked,
     /// The end was recorded.
     Finished,
     /// How many open runs were closed as interrupted.
@@ -288,6 +324,9 @@ pub enum TaskRefusal {
     /// A daily task that was already done on the day.
     #[error("the task was already done today")]
     DoneToday,
+    /// The history keeps the runs of this task, so a run is asked for with a line of its own.
+    #[error("the history keeps the runs of this task")]
+    HasRuns,
     /// The run is not open: it ended, or was taken as interrupted.
     #[error("the run is not open")]
     NotOpen,
@@ -334,22 +373,16 @@ pub struct TaskRun {
     pub day: Date,
     /// When it started.
     pub started: Timestamp,
-    /// When and how it ended; `None` while it runs.
-    pub ended: Option<(Timestamp, TaskOutcome)>,
+    /// When it ended, where that is recorded.
+    pub ended: Option<Timestamp>,
+    /// How it ended; `None` while it runs.
+    pub outcome: Option<TaskOutcome>,
     /// The records it changed or queued.
     pub handled: u64,
     /// The records it had to leave.
     pub left_out: u64,
     /// The login of who asked for it; `None` when the server ran it by itself.
     pub asked_by: Option<String>,
-}
-
-impl TaskRun {
-    /// How it ended, when it did.
-    #[must_use]
-    pub fn outcome(&self) -> Option<TaskOutcome> {
-        self.ended.map(|(_, outcome)| outcome)
-    }
 }
 
 /// What the history says of a task (item 14).
@@ -423,6 +456,8 @@ pub enum TaskSwitch {
     On,
     /// The library did not choose it, or turned it off.
     Off,
+    /// It runs only when somebody asks, because the library chose no days for it (item 21).
+    OnlyAsked,
     /// The choice could not be read, which the next run records as a failure.
     Unread,
 }
@@ -434,6 +469,17 @@ pub struct TaskSchedule {
     pub up_since: Timestamp,
     /// The next try, once its loop has said it.
     pub next: Option<Timestamp>,
+    /// For a task with days of its own, the last day it should have been done.
+    pub expected: Option<Date>,
+}
+
+/// How the search index follows the database (item 22).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IndexState {
+    /// The changes that are not in the search yet.
+    pub waiting: u64,
+    /// Whether the last try to put them there failed.
+    pub failed: bool,
 }
 
 /// What became of a run a staff member asked for (item 17).
@@ -460,6 +506,9 @@ pub trait TaskRunner: Send + Sync {
 
     /// When the server tries `task`.
     fn schedule(&self, task: Task) -> TaskSchedule;
+
+    /// How the search index follows the database; `None` when it could not be read.
+    fn index(&self) -> Option<IndexState>;
 
     /// Runs `task` for `staff`, waiting a moment for its end. It blocks.
     fn run_now(&self, task: Task, staff: StaffId) -> AskedRun;
@@ -492,13 +541,22 @@ pub fn behind(
     if switch == TaskSwitch::Off {
         return None;
     }
-    if past.last.as_ref().and_then(TaskRun::outcome) == Some(TaskOutcome::Failed) {
+    let last = past.last.as_ref();
+    if last.and_then(|run| run.outcome) == Some(TaskOutcome::Failed) {
         return Some(Behind::Failed);
     }
     let up = now.timestamp().duration_since(schedule.up_since) >= GRACE;
-    let yesterday = now.date().yesterday().ok()?;
+    let expected = if task.cadence() == Cadence::Scheduled {
+        // A long copy that is being made is not late.
+        if last.is_some_and(|run| run.outcome.is_none()) {
+            return None;
+        }
+        schedule.expected?
+    } else {
+        now.date().yesterday().ok()?
+    };
     past.last_done
-        .filter(|day| up && *day < yesterday && task.cadence() != Cadence::EachMinute)
+        .filter(|day| up && *day < expected && task.cadence() != Cadence::EachMinute)
         .map(Behind::Since)
 }
 
@@ -561,6 +619,7 @@ mod tests {
         TaskSchedule {
             up_since: at(moment).timestamp(),
             next: None,
+            expected: None,
         }
     }
 
@@ -605,7 +664,8 @@ mod tests {
             last: Some(TaskRun {
                 day: now.date(),
                 started: now.timestamp(),
-                ended: Some((now.timestamp(), outcome)),
+                ended: Some(now.timestamp()),
+                outcome: Some(outcome),
                 handled: 0,
                 left_out: 0,
                 asked_by: None,
@@ -618,12 +678,44 @@ mod tests {
         assert_eq!(of(TaskOutcome::Interrupted), None);
     }
 
+    /// Item 21: a copy follows the days the library chose, not every day.
+    #[test]
+    fn a_copy_is_late_only_after_a_day_it_was_due() {
+        let now = at("2026-12-23T08:10:00[America/Sao_Paulo]");
+        let weekly = |expected: Option<&str>| TaskSchedule {
+            expected: expected.map(|day| day.parse().unwrap()),
+            ..up_since("2026-12-01T08:00:00[America/Sao_Paulo]")
+        };
+        let late =
+            |schedule, past: &TaskPast| behind(Task::Backup, TaskSwitch::On, schedule, past, &now);
+        let monday = weekly(Some("2026-12-21"));
+        assert_eq!(late(monday, &done("2026-12-21")), None);
+        let since = Some(Behind::Since(jiff::civil::date(2026, 12, 14)));
+        assert_eq!(late(monday, &done("2026-12-14")), since);
+        assert_eq!(late(weekly(None), &done("2026-12-14")), None);
+        // It is being made at this moment.
+        let running = TaskPast {
+            last: Some(TaskRun {
+                day: now.date(),
+                started: now.timestamp(),
+                ended: None,
+                outcome: None,
+                handled: 0,
+                left_out: 0,
+                asked_by: None,
+            }),
+            ..done("2026-12-14")
+        };
+        assert_eq!(late(monday, &running), None);
+    }
+
     #[test]
     fn a_daily_task_done_today_runs_again_on_the_first_try_of_tomorrow() {
         let now = at("2026-12-23T15:05:00[America/Sao_Paulo]");
         let schedule = TaskSchedule {
             up_since: now.timestamp(),
             next: Some(at("2026-12-23T15:20:00[America/Sao_Paulo]").timestamp()),
+            expected: None,
         };
         let next = |task, past: &TaskPast| {
             next_run(task, schedule, past, &now).map(|next| next.datetime().to_string())
