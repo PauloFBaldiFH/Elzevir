@@ -34,7 +34,7 @@ use crate::security::tokens_match;
 use crate::serials::subscription_form::branches;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
-use crate::{AppState, gift_titles, render};
+use crate::{AppState, gift_papers, gift_titles, render};
 
 /// Where the list is.
 pub(crate) const LIST: &str = "/equipe/aquisicao/doacoes";
@@ -49,6 +49,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/aquisicao/doacoes/nova", get(new).post(create))
         .route("/equipe/aquisicao/doacoes/{id}", get(show).post(save))
         .route("/equipe/aquisicao/doacoes/{id}/apagar", post(delete))
+        .merge(gift_papers::routes())
         .merge(gift_titles::routes())
 }
 
@@ -66,7 +67,7 @@ pub(crate) fn page_of(id: GiftEntryId) -> String {
 pub(crate) struct Opened {
     pub(crate) session: ActiveSession,
     pub(crate) gifts: Arc<dyn Gifts>,
-    donors: Arc<dyn Donors>,
+    pub(crate) donors: Arc<dyn Donors>,
 }
 
 /// The signed-in operator with the gifts permission, or the answer that ends the request.
@@ -477,6 +478,7 @@ fn blank<'a>(
         refused: "",
         unsaved: false,
         titles: None,
+        papers: None,
     }
 }
 
@@ -534,6 +536,7 @@ fn stored_page<'a>(
                 ..GiftTitleFields::default()
             },
         }),
+        papers: Some(gift_papers::offered(t, session, stored)),
         ..blank(t, session, fields)
     }
 }

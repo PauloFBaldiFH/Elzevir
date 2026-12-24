@@ -3870,14 +3870,12 @@
       "nota": "Moving an item from \"processing\" or \"new books\" to its shelf when it passes the desk is done by hand today. The rule becomes a choice of the desk, written with the library's own locations."
     },
     "UpdateItemLostStatusWhenPaid": {
-      "destino": "planejada",
-      "item": "W3-19",
-      "nota": "Paying for a lost item leaves its status as it is. A status \"lost and paid\" of the library's comes with the full cycle of lost items."
+      "destino": "escolha",
+      "nota": "`circulation.lost_items.update_item_lost_status_when_paid` of data/elzevir/policy-choices.json, in the group \"Lost items\" (docs/specs/circulation/lost-items.md, item 21), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "UpdateItemLostStatusWhenWriteoff": {
-      "destino": "planejada",
-      "item": "W3-19",
-      "nota": "Paying for a lost item leaves its status as it is. A status \"lost and paid\" of the library's comes with the full cycle of lost items."
+      "destino": "escolha",
+      "nota": "`circulation.lost_items.update_item_lost_status_when_writeoff` of data/elzevir/policy-choices.json, in the group \"Lost items\" (docs/specs/circulation/lost-items.md, item 21), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "UpdateItemWhenLostFromHoldList": {
       "destino": "planejada",

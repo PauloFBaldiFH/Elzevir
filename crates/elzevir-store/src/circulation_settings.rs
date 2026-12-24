@@ -214,6 +214,26 @@ const RETURN_CLAIM_DAYS_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
+/// The lost status an Item gets when its loss is settled (migration 323; lost-items.md, item
+/// 21).
+const SETTLED_LOSS_COLUMNS: [(&str, &str); 2] = [
+    (
+        "update_item_lost_status_when_paid",
+        "ALTER TABLE circulation_settings ADD COLUMN update_item_lost_status_when_paid INTEGER
+             CHECK (update_item_lost_status_when_paid BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "update_item_lost_status_when_writeoff",
+        "ALTER TABLE circulation_settings ADD COLUMN update_item_lost_status_when_writeoff INTEGER
+             CHECK (update_item_lost_status_when_writeoff BETWEEN 0 AND 4294967295)",
+    ),
+];
+
+/// Migration 323: adds the columns of the status of a settled loss that the row lacks.
+pub(crate) fn add_settled_loss_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &SETTLED_LOSS_COLUMNS)
+}
+
 /// Migration 315: adds the columns of the term, the warning and the keeping of claims that
 /// the row lacks.
 pub(crate) fn add_return_claim_days_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -923,19 +943,19 @@ pub(crate) fn add_block_withdrawing_columns(connection: &Connection) -> rusqlite
     add_missing(connection, &BLOCK_WITHDRAWING_COLUMNS)
 }
 
-/// Lending an Item held for another patron (migration 323; policy-choices.md, item 47), empty at first.
+/// Lending an Item held for another patron (migration 324; policy-choices.md, item 47), empty at first.
 const HELD_ITEMS_COLUMNS: [(&str, &str); 1] = [(
     "allow_held_item_checkout",
     "ALTER TABLE circulation_settings ADD COLUMN allow_held_item_checkout INTEGER
              CHECK (allow_held_item_checkout IN (0, 1))",
 )];
 
-/// Migration 323: adds the columns of the choices above.
+/// Migration 324: adds the columns of the choices above.
 pub(crate) fn add_held_items_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &HELD_ITEMS_COLUMNS)
 }
 
-/// Migration 323: the wrong passwords before a wait and the length of a staff session
+/// Migration 324: the wrong passwords before a wait and the length of a staff session
 /// (policy-choices.md, item 48). The session starts at the eight hours it always had, saved
 /// as the library's own value: Koha's one day would leave a shared desk open overnight.
 pub(crate) fn add_sign_in_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -957,7 +977,7 @@ pub(crate) fn add_sign_in_columns(connection: &Connection) -> rusqlite::Result<(
     )
 }
 
-/// What is done to a scanned barcode (migration 323; policy-choices.md, item 49), empty at
+/// What is done to a scanned barcode (migration 324; policy-choices.md, item 49), empty at
 /// first.
 const BARCODE_FILTER_COLUMNS: [(&str, &str); 1] = [(
     "barcode_filter",
@@ -965,12 +985,12 @@ const BARCODE_FILTER_COLUMNS: [(&str, &str); 1] = [(
          CHECK (barcode_filter IN ('OFF', 'whitespace', 'cuecat', 'T-prefix', 'EAN13'))",
 )];
 
-/// Migration 323: adds the column of the choice above.
+/// Migration 324: adds the column of the choice above.
 pub(crate) fn add_barcode_filter_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &BARCODE_FILTER_COLUMNS)
 }
 
-/// Migration 323: whether the periodic run leaves the overdue Items of a patron category
+/// Migration 324: whether the periodic run leaves the overdue Items of a patron category
 /// alone (account.md, item 25a). No category starts so, as in Koha.
 pub(crate) fn add_long_overdue_column(connection: &Connection) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -1127,6 +1147,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::ClaimReturnedTermDays => "claim_returned_term_days",
         ChoiceKey::ClaimReturnedWarningThreshold => "claim_returned_warning_threshold",
         ChoiceKey::CleanUpReturnClaimsDays => "clean_up_return_claims_days",
+        ChoiceKey::UpdateItemLostStatusWhenPaid => "update_item_lost_status_when_paid",
+        ChoiceKey::UpdateItemLostStatusWhenWriteoff => "update_item_lost_status_when_writeoff",
         ChoiceKey::PolicyConsent => "policy_consent",
         ChoiceKey::UnsubscribeReflectionDays => "unsubscribe_reflection_days",
         ChoiceKey::ChangeStaffPassword => "change_staff_password",

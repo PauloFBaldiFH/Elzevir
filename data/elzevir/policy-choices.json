@@ -768,6 +768,36 @@
       "consumers": ["desk"]
     },
     {
+      "key": "circulation.lost_items.update_item_lost_status_when_paid",
+      "type": "whole_number",
+      "koha_default": "0",
+      "exceptions": [],
+      "koha_origin": ["UpdateItemLostStatusWhenPaid"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-lost-items",
+      "question": "choice-lost-status-when-paid",
+      "search_words": "choice-lost-status-when-paid-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
+      "key": "circulation.lost_items.update_item_lost_status_when_writeoff",
+      "type": "whole_number",
+      "koha_default": "0",
+      "exceptions": [],
+      "koha_origin": ["UpdateItemLostStatusWhenWriteoff"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-lost-items",
+      "question": "choice-lost-status-when-writeoff",
+      "search_words": "choice-lost-status-when-writeoff-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "circulation.hold_notices.hold_reminder_days",
       "type": "whole_number",
       "koha_default": "",

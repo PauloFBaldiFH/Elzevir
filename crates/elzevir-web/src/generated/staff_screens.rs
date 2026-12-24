@@ -3619,6 +3619,8 @@ pub(crate) const PATRON_DATA_ROUTES: &[&str] = &[
     "/equipe/aquisicao/sugestoes/{id}",
     "/equipe/periodicos/assinaturas/{id}/circulacao",
     "/equipe/importar/leitores/{id}",
+    "/equipe/aquisicao/doacoes/{id}/termo",
+    "/equipe/aquisicao/doacoes/{id}/agradecimento",
     "/equipe/periodicos/assinaturas/{id}/circulacao/guia",
     "/equipe/atendimento/emprestar",
     "/equipe/circulacao/reservas/{hold}/papeleta",

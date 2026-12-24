@@ -543,6 +543,15 @@
     last have a preview of the claims the next run gives up or erases.
     Saving the term asks for a reason, because giving an Item up may charge
     for it.
+37. **The group "Lost items"** (evolution roadmap item `W3-19`;
+    [lost items](../circulation/lost-items.md), item 21).
+    `update_item_lost_status_when_paid`, from
+    `UpdateItemLostStatusWhenPaid`, and
+    `update_item_lost_status_when_writeoff`, from
+    `UpdateItemLostStatusWhenWriteoff`, are the lost status an Item gets
+    once its loss is paid in full, or written off. Zero, the default, leaves
+    the one it has. Neither has a preview: they change nothing until a
+    payment. Their migration adds the two columns.
 
 28. **`require_payment_method`** (evolution roadmap item `W2-13`;
     [the patron's account](../circulation/account.md), item 54), in the group
@@ -768,14 +777,14 @@
     by `tools/koha-parity/withdrawal_blocks.pl`.
 47. **Lending an Item held for another patron, in the group "Desk blocks and
     exceptions"** (evolution roadmap item `W2-28`, eighteenth group).
-    Migration 323 adds one column, empty at first:
+    Migration 324 adds one column, empty at first:
     `circulation.desk_blocks.allow_held_item_checkout` (Koha:
     `AllowHoldCheckoutOverride`, yes). It needs the money permission and a
     reason, has no key in the file, and is saved by the switch from Koha.
     Its effect is in [desk exceptions](../circulation/desk-exceptions.md),
     item 36.
 48. **Wrong passwords and the length of a staff session, in the group "Staff and
-    access"** (evolution roadmap item `W2-28`, nineteenth group). Migration 323
+    access"** (evolution roadmap item `W2-28`, nineteenth group). Migration 324
     adds two columns to `staff_settings`:
     - `staff.accounts.wrong_passwords_before_wait` (Koha:
       `FailedLoginAttempts`, empty), empty at first. Koha counts nothing
@@ -799,7 +808,7 @@
     sign-in that works, which also brings what another process saved. Open
     sessions follow the new time at once.
 49. **What is done to a scanned barcode, in the group "Loans and due dates"**
-    (evolution roadmap item `W2-28`, twenty-first group). Migration 323 adds one
+    (evolution roadmap item `W2-28`, twenty-first group). Migration 324 adds one
     column, empty at first: `circulation.loans.barcode_filter` (Koha:
     `itemBarcodeInputFilter`, nothing). Koha leaves the preference empty until
     someone chooses, and its list calls that `OFF`, so the registry reads an

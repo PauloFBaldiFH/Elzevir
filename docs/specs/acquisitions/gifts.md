@@ -8,7 +8,7 @@ It is delivered in three parts:
 
 - **Part 1**: the donor, with its own data protection rules (items 1 to 14), in two pull requests: **1a** the rules, the storage, the commands, the permission and what protects the data; **1b** the pages.
 - **Part 2**: the entry, its titles, accepted or refused, and the Items made from them, in four pull requests: **2a** the rules, the storage and the commands (items 17 to 26); **2b** the pages (items 27 to 30); **2c** accepting a title on its page (item 31); **2d** how an Item came as a filter of the staff search and in the RDF export.
-- **Part 3**: the gift agreement, the letter of thanks and the report of entries.
+- **Part 3**: the papers and the report, in two pull requests: **3a** the agreement and the letter of thanks (items 32 to 35); **3b** the report of entries (item 36).
 
 ## 1. Behavior
 
@@ -64,6 +64,23 @@ It is delivered in three parts:
 
 31. **The record, then the place.** The page of a title still to decide offers to accept it. An ISBN that one record of the catalog has brings that record at once. Otherwise the page searches the catalog by the ISBN, or by the title when there is none, and offers the library's draft sources and a new record to type, as for an order line ([orders](orders.md), items 12, 12a and 13): the ISBN of a waiting title that the catalog does not have is asked of every source by the page itself. A stored record shows how many Items the library already has, the holds that wait and the copies on order, so that whoever decides knows whether another copy is needed; the page always leads to the search for another record. The form then asks how many copies stay, when more than one came, and the place of the Items: the branch starts as the one that received the entry, and once an Item was made from the entry the branch, policy, sublocation and collection start as those of the last one, with the focus in the barcode. A new record that may repeat a stored one is made only after "Create anyway" ([record creation](../catalog/record-creation.md), items 29 to 33). A refused form keeps what was typed; a draft that expired gives place to a record typed from what was written down. After it, the entry's page opens with the focus on the next title that waits.
 
+### The papers (part 3a)
+
+32. **When there are papers.** The page of an entry (item 29) offers its **agreement** and its **letter of thanks**, each a PDF that opens in a new tab. Both name the donor and what was given, so there are none, and the page says why, for an anonymous gift, for a donor whose data was erased, and while no title was given: none written down, or all of them returned to who brought them. A title that the library passed on or discarded was given. Nothing is stored: a paper is printed again from the entry, with what became of the titles until then, and the number of the agreement is the entry's.
+33. **The agreement** (`/equipe/aquisicao/doacoes/{id}/termo`) has the branch, "Gift agreement" or "Exchange agreement" with the number, the day the material came, the donor's name and address, what the donor declares, the titles that stay or still wait, each with author, ISBN and copies, those the library did not keep with where each went, what the library may do with what does not join the collection, and the lines to sign. The identity document, the place and the day of the signature are blank lines, filled in by hand (item 3).
+34. **The letter of thanks** (`…/agradecimento`) has the branch, the day it is printed, the donor's name and address, thanks for all the copies that came, and the titles that joined the collection. It does not mention what was refused; the agreement does.
+35. **What the papers never carry, and who prints them.** Neither has the donor's e-mail or phone, nor the note of the entry. They need the permission **gifts**. When the donor is a patron, they also need the permission to see patrons, as the name and the address are the patron's, and each one is logged as an opening of the record ([lgpd](../circulation/lgpd.md), item 20). The wording is a starting point and not legal advice: a library with its own rules copies the template, as for [receipts](../circulation/receipts.md), item 5, and names the copy in `elzevir.toml`:
+
+    ```toml
+    [printing]
+    gift_agreement = "modelos/termo.typ"
+    gift_thanks = "modelos/agradecimento.typ"
+    ```
+
+### The report (part 3b)
+
+36. **What came in a period.** The report of what came without a purchase ([reports](../operations/reports.md), items 9e to 9g) has one line for each entry, with how many copies came, were accepted, were refused and wait. It is the way to say in the library's annual figures how much of the collection was given.
+
 ## 2. Origin in Koha
 
 Koha 26.05.06 has no entity for a gift. `aqbasket` with a vendor named "gift" and `aqorders` at price zero is what its community does; the item's `booksellerid` (`952$e`) is free text that some libraries fill with "Doação". The switch keeps bringing baskets, vendors and that text as they are. **A gift is not deduced from any of them**: "Doação" in a free field may be the vendor, a note or a mistake, and a source written by guess would enter the library's inventory reports as a fact.
@@ -85,3 +102,4 @@ None: there is nothing in Koha to compare. Items made from an entry follow the s
 3. A patron who is a donor: exported, anonymized, merged with another who is also a donor, and refused for deletion; the store test that compares the declaration with the schema covers the table.
 4. Retention erases a person past the period, and neither an institution, nor a patron, nor a donor within it.
 5. The page names no patron to staff who may not see patrons, and refuses without the permission.
+6. The papers: what each carries and leaves out, by kind; when there are none; the templates typeset whole and with the least; the refusal and the log when the donor is a patron.

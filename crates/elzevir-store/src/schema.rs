@@ -1346,7 +1346,10 @@ const MIGRATIONS: &[&str] = &[
     // `circulation_settings::add_enrolment_fee_column` and `patron_batches::add_fee_column`
     // when missing.
     "SELECT 1;",
-    // 323: the choices about held Items, sign-ins, long overdues and scanned barcodes
+    // 323: the lost status of an Item whose loss is paid or written off (lost-items.md),
+    // columns added by `circulation_settings::add_settled_loss_columns` when missing.
+    "SELECT 1;",
+    // 324: the choices about held Items, sign-ins, long overdues and scanned barcodes
     // (policy-choices.md, items 47 to 49; account.md, item 25a), columns added by
     // `circulation_settings::add_held_items_columns`,
     // `circulation_settings::add_sign_in_columns`,
@@ -1556,8 +1559,10 @@ const LOAN_ENDS_VERSION: i64 = 317;
 const CHANGE_TEMPLATES_VERSION: i64 = 320;
 /// The migration of the enrolment fee.
 const ENROLMENT_FEE_VERSION: i64 = 322;
+/// The migration of the lost status of a loss paid or written off (W3-19).
+const SETTLED_LOSS_VERSION: i64 = 323;
 /// The migration that adds the choices about held Items, sign-ins, long overdues and scanned barcodes.
-const DESK_CHOICES_VERSION: i64 = 323;
+const DESK_CHOICES_VERSION: i64 = 324;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1815,6 +1820,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         RETURN_CLAIM_DAYS_VERSION => {
             crate::circulation_settings::add_return_claim_days_columns(connection)?;
+        }
+        SETTLED_LOSS_VERSION => {
+            crate::circulation_settings::add_settled_loss_columns(connection)?;
         }
         DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
         DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,
