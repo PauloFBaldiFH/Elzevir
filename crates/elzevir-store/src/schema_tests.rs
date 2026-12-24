@@ -1698,3 +1698,31 @@ fn migration_249_gives_the_privacy_policy_to_system_holders_and_runs_again() {
     assert!(save("minutes_0").is_err());
     assert_eq!(save("minutes_60").unwrap(), 1);
 }
+
+/// A merge can put a new migration in the middle of the list without a conflict, which would
+/// give a number that libraries already ran to other SQL. Every entry from 229 on says its
+/// number, so the numbers written must follow one another up to the last entry.
+#[test]
+fn the_migrations_stand_in_the_order_of_their_numbers() {
+    const FIRST: usize = 229;
+    let (_, list) = include_str!("schema.rs")
+        .split_once("const MIGRATIONS: &[&str] = &[")
+        .unwrap();
+    let (list, _) = list.split_once("\n];").unwrap();
+    let written: Vec<usize> = list
+        .lines()
+        .filter_map(|line| {
+            line.strip_prefix("    // ")?
+                .split_once(':')?
+                .0
+                .parse()
+                .ok()
+        })
+        .skip_while(|number| *number < FIRST)
+        .collect();
+    let expected: Vec<usize> = (FIRST..=MIGRATIONS.len()).collect();
+    assert_eq!(
+        written, expected,
+        "a migration is out of its place in MIGRATIONS, or has no `// N:` comment"
+    );
+}
