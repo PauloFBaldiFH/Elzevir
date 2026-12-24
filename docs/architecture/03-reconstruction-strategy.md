@@ -608,7 +608,7 @@ After Phase 12: AI assistant, WhatsApp and Telegram (the label designer became t
 - **"On the date"**: the patron owes nothing today. The statement changes nothing else, and the patron goes on borrowing. It serves a re-enrolment, a grant renewal, or an administrative process. Koha has no such kind.
 - **"Closing"**: the patron owes nothing and is leaving. It cancels the patron's holds and restricts the record, as Koha's discharge does (`Koha::Patron::Discharge`, `useDischarge`), and also ends the enrolment, which Koha does not. The conditions and effects the two share are proven against the oracle.
 
-Both ask for the same conditions Koha asks for, no loan in progress and no debt, and both carry a code that anyone can check on a public page that shows no patron data beyond the initials. The rest of Block B stays out of scope. The three other items the audit reopened wait for their ADRs and for `T-DOC-12`. On 2026-12-24 Paulo decided that seven modules of this list enter the roadmap; the study and the cards are proposed, awaiting his approval, in [Proposed: Koha modules brought back](#proposed-koha-modules-brought-back-2026-12-24).
+Both ask for the same conditions Koha asks for, no loan in progress and no debt, and both carry a code that anyone can check on a public page that shows no patron data beyond the initials. The rest of Block B stays out of scope. The three other items the audit reopened wait for their ADRs and for `T-DOC-12`. On 2026-12-24 Paulo brought into the roadmap interlibrary loan, course reserves, offline circulation, recalls, the cash register and point of sale, EDIFACT, and ERM, and also stock rotation, article requests, home delivery, and item groups. The cards are in [Koha modules brought back](#koha-modules-brought-back-2026-12-24). Decision F-12 is reversed by it.
 
 Phase 12 is detailed as items interleaved in the evolution waves, and the work approved after Phase 11 is ordered in the [evolution roadmap](#evolution-roadmap-v75-audit) below ([Phase 12 items](#phase-12-reports-as-interleaved-items)).
 
@@ -1227,11 +1227,11 @@ Discharge was reopened by Paulo (E9) in two kinds, "on the date" and "closing" (
 
 It may start: `W2-03`, `W2-11` and `W2-23` are on `main`.
 
-The three `W6` cards are completed, as a proposal, in [Proposed: Koha modules brought back](#proposed-koha-modules-brought-back-2026-12-24).
+The three `W6` cards are completed in [Koha modules brought back](#koha-modules-brought-back-2026-12-24).
 
 #### Conditional and horizon items
 
-Conditional items have a place and start only when an outside condition holds: the ADR Paulo may or may not want (`X-01`), a legal review about data of minors (`X-02`), low priority (`X-03`), and sample databases without personal data (`X-04`). Horizon items are kept so they are not lost; they have no date. `H-01` to `H-03` are completed, as a proposal, in the next section.
+Conditional items have a place and start only when an outside condition holds: the ADR Paulo may or may not want (`X-01`), a legal review about data of minors (`X-02`), low priority (`X-03`), and sample databases without personal data (`X-04`). Horizon items are kept so they are not lost; they have no date. `H-01` to `H-03` were completed on 2026-12-24 and are in the next section.
 
 | # | Task | Depends on | Before code | Exit class |
 |---|---|---|---|---|
@@ -1243,13 +1243,13 @@ Conditional items have a place and start only when an outside condition holds: t
 | `H-02` | Self-service in the browser | `W2-01` | — | N2 |
 | `H-03` | Offline circulation inside the desktop application | `W6-02` | — | N2 |
 
-#### Proposed: Koha modules brought back (2026-12-24)
+#### Koha modules brought back (2026-12-24)
 
-> **Proposed, awaiting Paulo's "Aprovo".** He decided on 2026-12-24 that seven modules of Koha enter the roadmap and asked for a study first. The merge of this text is not the approval, and no card below starts before it. The reasons, the reading of Koha, and the recommendations on the five other fronts are in the [study](koha-modules-study.md).
+**Paulo approved this section on 2026-12-24**, after the [study](koha-modules-study.md) he asked for: the order, with `W7-01`, `W6-02`, and `W7-02` before the stable version; a recalled book going to the first in the queue, with Koha's way as a choice; the evaluated fronts as recommended; and no plugins, with the library's own CSS and HTML entering in a safe form (`W7-18`).
 
-`W6-01`, `W6-02`, `W6-03`, `H-01`, `H-02`, and `H-03` keep their numbers and are completed here. What had no card gets one in **evolution wave 7**. On approval, the tables above, the Block B sentence of this document, and [account](../specs/circulation/account.md), item 53, change by `T-DOC-12`.
+`W6-01`, `W6-02`, `W6-03`, `H-01`, `H-02`, and `H-03` keep their numbers and are completed here. What had no card gets one in **evolution wave 7**. These cards leave Block B with this section, which does the work of `T-DOC-12`; [account](../specs/circulation/account.md), item 53, changes with `W7-02`.
 
-**The seven modules, in the recommended order.**
+**The seven modules, in order.**
 
 | # | Task | Depends on | Before code | Exit class |
 |---|---|---|---|---|
@@ -1268,7 +1268,7 @@ Conditional items have a place and start only when an outside condition holds: t
 | `W7-08` | EDIFACT: quotes, invoices, and collection of files | `W7-07` | ADR 0045 | N3 for the reading; awaiting a vendor in test mode |
 | `H-03` | Offline circulation inside the desktop application | `W6-02` | ADR 0041 | N2 |
 
-**Evaluated fronts whose recommendation is "enters".** Each still needs his yes, one by one.
+**Evaluated fronts that enter.** Each is detailed at the level of the cards above when its turn comes.
 
 | # | Task | Depends on | Before code | Exit class |
 |---|---|---|---|---|
@@ -1282,8 +1282,9 @@ Conditional items have a place and start only when an outside condition holds: t
 | `W7-15` | Harvesting records by OAI-PMH, with review | `W4-17`, `W3-06` | — | N2 |
 | `W7-16` | Audio and video of the library on the record | — | — | N2 |
 | `W7-17` | Outgoing events, the controlled extension point | `U-04` | [ADR 0046](../adr/0046-controlled-extension-points.md) (`T-ADR-18`) | N2 |
+| `W7-18` | The library's own style and HTML on the public pages, checked by the server | `W4-11` | ADR 0046, items 7 to 9 | N2, awaiting N4 |
 
-Waiting for a stated condition: transport cost, pickup at the door, reading clubs, the preservation queue, comments and ratings, musical notation, and borrowing from e-book platforms. Not entering: readers' tags, plugins, and the library's own CSS and JavaScript. The reasons are in the study, section 10.
+Waiting for a stated condition: transport cost, pickup at the door, reading clubs, the preservation queue, comments and ratings, musical notation, and borrowing from e-book platforms. Not entering: readers' tags, plugins, and the library's own JavaScript. The reasons are in the study, section 10.
 
 Done when, card by card (the acceptance proof):
 
@@ -1303,7 +1304,7 @@ Done when, card by card (the acceptance proof):
 | `W7-07` | The text of an order equals Koha's for the same basket, but for what the ADR changes. A response with a cancelled line cancels it after review. A server that does not answer receives one order, not two |
 | `W7-08` | Koha's sample files give the same lines, funds, and prices. An invoice sent twice under two names receives once. A fault in the last line leaves nothing received |
 | `H-03` | With the server stopped, ten operations are recorded; when it comes back they are sent once. The journal cannot be read outside the machine, and is gone after the confirmation |
-| `W7-09` to `W7-17`, `H-02` | Written when Paulo approves each one, from the study, section 10 |
+| `W7-09` to `W7-18`, `H-02` | Written at the opening of each one, from the study, section 10 |
 
 Koha migration, pull request slices, and lane:
 
@@ -1326,7 +1327,7 @@ Koha migration, pull request slices, and lane:
 
 **Lane M**, one card at a time and one pull request at a time, opened ready. Hot files: `schema.rs`, the `Permission` enumeration, `staff-screens.json`, `policy-choices.json`, both `main.ftl`; besides them, `holds.rs` for `H-01`, `account.rs` for `W7-02` and `W7-03`, the Acquisitions screens for `W7-07`. The turn to create a migration is asked for in the shared queue, and the approved roadmap goes first.
 
-**Milestone proposed.** `W7-01`, `W6-02`, and `W7-02` fit the stable version, and it does not wait for them. The rest is `1.x`. The conditions of the stable version do not change.
+**Milestone.** `W7-01`, `W6-02`, and `W7-02` go before the stable version, which does not wait for them if wave 4 ends first. The rest is `1.x`. The conditions of the stable version do not change.
 
 **Reversal.** Each card goes back by its pull requests and the rewind of its migration. Before that, the gentler way is to switch the module off. `W7-03` is the exception: the rewind has to refuse while there is an anonymous sale.
 
@@ -1373,7 +1374,7 @@ ADRs, each before the code of the item that waits for it. They take the next fre
 | `T-ADR-10` | Interlibrary loan | — | `W6-03`, `T-DOC-12` | After stable |
 | `T-ADR-11` | Chaining the audit trail (only if Paulo wants the feature) | `W1-15` | `X-01` | Conditional |
 | `T-ADR-12` | Offline circulation by file | — | `W6-02`, `T-DOC-12` | After stable |
-| `T-ADR-13` to `T-ADR-18`, proposed | Module switch; recall and booking; cash and sales; electronic resources; EDIFACT; extension points | — | The cards of [Proposed: Koha modules brought back](#proposed-koha-modules-brought-back-2026-12-24) | Proposed |
+| `T-ADR-13` to `T-ADR-18`, proposed | Module switch; recall and booking; cash and sales; electronic resources; EDIFACT; extension points; ADRs 0038 and 0042 to 0046, accepted on 2026-12-24 | — | The cards of [Koha modules brought back](#koha-modules-brought-back-2026-12-24) | — |
 
 Measures that work as gates. The three the audit left open (`T-MED-01` to `T-MED-03`) are the first step of the item that depends on each one, measured on the code of the day and kept as benches (G-07).
 

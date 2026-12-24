@@ -1,9 +1,7 @@
 # ADR 0042: Recall and booking beside the hold queue
 
-- **Status:** proposed (draft of 2026-12-24, stage 1 of Paulo's request to bring
-  in the Koha modules left out of the roadmap). It decides nothing until he
-  answers "Aprovo". The merge of the pull request that adds it is not the
-  approval.
+- **Status:** accepted (Paulo, 2026-12-24), with item 3 as recommended: the first of the
+  queue gets the book, and Koha's effect is a choice.
 - **Study:** [Koha modules left out of the roadmap](../architecture/koha-modules-study.md),
   section 6.
 - **Cards:** `H-01`, in two parts: `H-01a` recall and `H-01b` booking. Roadmap work `T-ADR-14`.

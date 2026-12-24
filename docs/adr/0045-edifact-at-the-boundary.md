@@ -1,9 +1,6 @@
 # ADR 0045: EDIFACT at the boundary of Acquisitions
 
-- **Status:** proposed (draft of 2026-12-24, stage 1 of Paulo's request to bring
-  in the Koha modules left out of the roadmap). It decides nothing until he
-  answers "Aprovo". The merge of the pull request that adds it is not the
-  approval.
+- **Status:** accepted (Paulo, 2026-12-24).
 - **Study:** [Koha modules left out of the roadmap](../architecture/koha-modules-study.md),
   section 8.
 - **Cards:** `W7-07`, `W7-08`. Roadmap work `T-ADR-17`.

@@ -1,6 +1,6 @@
 # Koha modules left out of the roadmap: study
 
-> **Status: proposed.** Stage 1 of the request Paulo made on 2026-12-24. Nothing here is approved, no product code goes with it, and merging this document is not the approval: stage 2 starts only when he answers "Aprovo". The cards are in [doc 03](03-reconstruction-strategy.md#proposed-koha-modules-brought-back-2026-12-24), the drafts of the decisions in ADRs [0038](../adr/0038-module-switch.md) to [0046](../adr/0046-controlled-extension-points.md).
+> **Status: approved by Paulo on 2026-12-24**, the day it was delivered: the order, with `W7-01`, `W6-02`, and `W7-02` before the stable version; the recommendation on recall; the recommendations on the evaluated fronts; and no plugins. He asked for one change: the library's own CSS and HTML may enter if done safely. Section 10, "Extensions", and ADR 0046 were rewritten for it, with card `W7-18`. The cards are in [doc 03](03-reconstruction-strategy.md#koha-modules-brought-back-2026-12-24), the decisions in ADRs [0038](../adr/0038-module-switch.md) to [0046](../adr/0046-controlled-extension-points.md).
 
 Paulo decided that seven modules of Koha enter the roadmap, including those Block B had left out: interlibrary loan, course reserves, offline circulation, recall and item booking, the cash register and point of sale, EDIFACT, and electronic resources. He asked for a recommendation on five further fronts: networks, services to patrons, collection, OPAC, and extensions. The target is any library, from one room to a large consortium.
 
@@ -624,23 +624,30 @@ Paulo's hypothesis was: the repository keeps the file the library owns or publis
 | **Musical notation on the record** | **Waits**, as today | Until a library with a music collection asks |
 | **E-book platforms** (OverDrive and similar) | **Waits**, in part served | Finding the title and going to it is served by `W7-04` and `W7-05`, with the platform as a package. Borrowing *inside* our OPAC needs the contract and the keys of each company, and none could be tested. Resumes with a library that has the contract |
 
-### Extensions: plugins, and the library's own CSS and JavaScript
+### Extensions: plugins, and the library's own CSS, HTML, and JavaScript
 
-**Koha's plugins do not enter, and neither does the library's own JavaScript.** What was read (`Koha/Plugins.pm`, `Koha/Plugins/Handler.pm`, `plugins/plugins-upload.pl`): a plugin is an archive of Perl unpacked into the server and run with **every right of the program and of the database**. No signature is checked; the restriction by repository compares a piece of the address. About forty points call it, among them the password check, the calculation of a fine, and the text of each notice. `OPACUserJS` and `IntranetUserJS` go raw into every page, so whoever may edit a preference may read what every patron types.
+**Koha's plugins do not enter, and neither does the library's own JavaScript. The library's own CSS and HTML enter, checked by the server** (Paulo, 2026-12-24). What was read (`Koha/Plugins.pm`, `Koha/Plugins/Handler.pm`, `plugins/plugins-upload.pl`): a plugin is an archive of Perl unpacked into the server and run with **every right of the program and of the database**. No signature is checked; the restriction by repository compares a piece of the address. About forty points call it, among them the password check, the calculation of a fine, and the text of each notice. `OPACUserJS` and `IntranetUserJS` go raw into every page, so whoever may edit a preference may read what every patron types.
 
 In Elzevir that would undo, in one step, the patron boundary, the audit trail, the single writer, and the page security policy of `security.rs`. It is also not necessary, because the reasons people write plugins are few:
 
 | What the plugin is for | What answers it |
 |---|---|
-| Changing how the OPAC looks | Appearance: accents, logo, background, blocks, and pages ([appearance](../specs/interface/appearance.md)) |
+| Changing how the OPAC looks | Appearance: accents, logo, background, blocks, and pages ([appearance](../specs/interface/appearance.md)), and the style and HTML of `W7-18` |
 | Reports | The Report Studio and its SQL mode |
 | A vendor's EDIFACT variation, an interlibrary service | Data of the connection (`W7-07`, `W6-03`) |
 | Taking data in and out | The API (`U-04`), spreadsheets, OAI-PMH, SRU, SIP2 |
-| Acting when something happens (a new patron, a hold ready) | **Missing.** It is the one real gap |
+| Acting when something happens (a new patron, a hold ready) | **Missing**: `W7-17` |
 
-**What is recommended: one controlled extension point**, `W7-17`. Elzevir tells an address the library registered that something happened: a signed message with the kind of event and the *identifiers*, sent from the queue of effects, tried again, and listed. The outside program asks for the details through the API, with an account whose reach the library set. Outside code never runs inside; it can be late, wrong, or offline, and the desk does not notice. A patron's data never travels in the message. An address on the internal network is refused unless the person who operates the server allows it in `elzevir.toml`. It depends on `U-04`. A sandbox for code inside the server (WebAssembly) was considered and is not recommended now: it is a large surface to keep safe forever for a need nobody has shown.
+**One controlled extension point for programs**, `W7-17`. Elzevir tells an address the library registered that something happened: a signed message with the kind of event and the *identifiers*, sent from the queue of effects, tried again, and listed. The outside program asks for the details through the API, with an account whose reach the library set. Outside code never runs inside; it can be late, wrong, or offline, and the desk does not notice. A patron's data never travels in the message. An address on the internal network is refused unless the person who operates the server allows it in `elzevir.toml`. It depends on `U-04`. A sandbox for code inside the server (WebAssembly) was considered and is not recommended now: it is a large surface to keep safe forever for a need nobody has shown.
 
-**CSS alone** was considered apart. It runs no code, but it can hide a warning, imitate a button, and send data out through an address in a style. What the library cannot do today with appearance should become an option of appearance, asked for by name. ADR [0046](../adr/0046-controlled-extension-points.md).
+**The library's own CSS and HTML**, `W7-18`. As Koha takes them, raw, a style can hide a warning, imitate a button, and send data out through an address, and a piece of HTML can bring a form that asks for a password. Neither needs to be so. What a library wants is its own look and its own content on public pages, and that can be given:
+
+- **Style:** only for the public pages of the OPAC. The server reads it, keeps the properties of a closed list, and lets it name only a **published list of parts** of the page, which stays the same between versions. In Koha a library's style breaks at an update, because it names whatever the page happens to have. No address from outside.
+- **HTML:** a block of the page builder, cleaned by the server, with no script, form, or frame.
+- **For both:** a preview, what was left out and why, a history with a way back, a warning about contrast, and an address that opens the OPAC without the library's style, so no mistake locks anyone out.
+- **Never on** the staff pages, the sign-in, or the patron's account.
+
+The details are in ADR [0046](../adr/0046-controlled-extension-points.md), items 7 to 9.
 
 ## 11. Order, size, and what fits the stable version
 
@@ -665,7 +672,7 @@ The stable version (`1.0`) closes with evolution wave 4 and its session with peo
 | 10 | `W7-07`, `W7-08` EDIFACT | 8 | L | Depends on a vendor that few libraries have |
 | 11 | `H-03` Offline in the desktop application | 3 | M | When `W6-02` shows use |
 
-**Fifty-six pull requests** for the seven modules and the switch. The ten evaluated fronts that enter are thirty more, and fit between the others as their dependencies close: `W7-09` and `W7-10` after enabler R; `W7-11` after `W6-03`; `W7-15` after `W4-17`; `H-02`, `W7-12`, `W7-13`, `W7-14`, and `W7-16` when a lane is free; `W7-17` with enabler U. These counts are an estimate from the size of cards of the same kind, not a measure.
+**Fifty-six pull requests** for the seven modules and the switch. The ten evaluated fronts that enter are thirty more, and the style and HTML of `W7-18` four, and fit between the others as their dependencies close: `W7-09` and `W7-10` after enabler R; `W7-11` after `W6-03`; `W7-15` after `W4-17`; `H-02`, `W7-12`, `W7-13`, `W7-14`, `W7-16`, and `W7-18` when a lane is free; `W7-17` with enabler U. These counts are an estimate from the size of cards of the same kind, not a measure.
 
 **One lane.** The modules go in one lane, "M", one card at a time, one pull request at a time. Its hot files are `schema.rs`, the `Permission` enumeration, `staff-screens.json`, `policy-choices.json`, and the two `main.ftl`. The turn to create a migration is asked for in the shared queue, like every lane, and work of the approved roadmap goes first when both want it.
 
@@ -685,14 +692,14 @@ The stable version (`1.0`) closes with evolution wave 4 and its session with peo
 
 ## 12. Suggested destination of each preference
 
-`tools/sysprefs-triage.json` was **not** changed. The change goes with the approval. A preference marked `planejada` becomes `escolha` in the pull request that delivers it.
+The table below was the proposal; `tools/sysprefs-triage.json` holds what is in force. It changed with the approval, on 2026-12-24. A preference marked `planejada` becomes `escolha` in the pull request that delivers it.
 
 | Koha preference | Today | Suggested | Note |
 |---|---|---|---|
 | **Interlibrary loan** | | | |
 | `ILLModule`, `CirculateILL`, `ILLCheckAvailability`, `ILLDefaultStaffEmail`, `ILLHiddenRequestStatuses`, `ILLHistoryCheck`, `ILLModuleDisclaimerByType`, `ILLModuleUnmediated`, `ILLSendStaffNotices` | `planejada`, `W6-03` | `planejada`, `W6-03` (unchanged) | Choices of the module |
 | `ILLPartnerCode` | `planejada`, `W6-03` | `regra`, `W6-03` | Partners are a registry, not a patron category |
-| `ILLRequestsTabs` | `planejada`, `W6-03` | `interface` | The queue groups by next step |
+| `ILLRequestsTabs` | `planejada`, `W6-03` | `planejada`, `W6-03` (unchanged) | The queue groups by next step |
 | `AutoILLBackendPriority`, `ILLOpacbackends` | `planejada`, `W6-03` | `plataforma` | They choose among Perl backends |
 | `ILLOpacUnauthenticatedRequest` | `planejada`, `W6-03` | `fora-v1` | Resumes when a library in use receives requests from people it has not registered |
 | **Course reserves** | | | |
@@ -719,11 +726,11 @@ The stable version (`1.0`) closes with evolution wave 4 and its session with peo
 | `UseTransportCostMatrix`, `LocalHoldsPriority`, `LocalHoldsPriorityItemControl`, `LocalHoldsPriorityPatronControl` | `fora-v1` | `fora-v1` (unchanged) | ADR 0033 |
 | **Services** | | | |
 | `ArticleRequests`, `ArticleRequestsMandatoryFields`, `ArticleRequestsMandatoryFieldsItemOnly`, `ArticleRequestsMandatoryFieldsRecordOnly`, `ArticleRequestsSupportedFormats` | `fora-v1` | `planejada`, `W7-11` |  |
-| `ArticleRequestsLinkControl`, `ArticleRequestsOpacHostRedirection` | `fora-v1` | `interface`, with `W7-11` | The link shows where a copy can be asked for, and a part leads to its host |
+| `ArticleRequestsLinkControl`, `ArticleRequestsOpacHostRedirection` | `fora-v1` | `planejada`, `W7-11` | The link shows where a copy can be asked for, and a part leads to its host |
 | `HouseboundModule` | `fora-v1` | `planejada`, `W7-12` |  |
 | `CurbsidePickup` | `fora-v1` | `fora-v1` | Resumes when a library in use works by appointment |
 | `WebBasedSelfCheck`, `SelfCheckInModule`, `SelfCheckoutByLogin`, `SelfCheckTimeout`, `SelfCheckInTimeout`, `SelfCheckReceiptPrompt`, `SelfCheckAllowByIPRanges`, `SCOAllowCheckin`, `SCOBatchCheckoutsValidCategories`, `SCOLoadCheckoutsByDefault`, `SCOLoadHoldsByDefault`, `AllowItemsOnHoldCheckoutSCO`, `FineNoRenewalsBlockSelfCheckRenew`, `OpacTrustedCheckout` | `fora-v1` | `planejada`, `H-02` | Choices of the station |
-| `AutoSelfCheckAllowed`, `AutoSelfCheckID`, `AutoSelfCheckPass` | `fora-v1` | `interface`, with `H-02` | The station is authorized as a device; no staff password stays in it |
+| `AutoSelfCheckAllowed`, `AutoSelfCheckID`, `AutoSelfCheckPass` | `fora-v1` | `planejada`, `H-02` | The station is authorized as a device; no staff password stays in it |
 | `ShowPatronImageInWebBasedSelfCheck` | `fora-v1` | `fora-v1` | Resumes with the photo of patrons (card `X-02`) |
 | `SCOUserCSS`, `SCOUserJS`, `SelfCheckInUserCSS`, `SelfCheckInUserJS` | `plataforma` | unchanged | No code of the library in a page |
 | **Collection** | | | |
@@ -739,7 +746,8 @@ The stable version (`1.0`) closes with evolution wave 4 and its session with peo
 | `OPACPlayMusicalInscripts`, `OPACShowMusicalInscripts` | `fora-v1` | `fora-v1` (unchanged) |  |
 | `OPACOverDrive`, `OverDriveAuthName`, `OverDriveCirculation`, `OverDriveClientKey`, `OverDriveClientSecret`, `OverDriveLibraryID`, `OverDrivePasswordRequired`, `OverDriveUsername`, `OverDriveWebsiteID` | `fora-v1` | `fora-v1` | The condition says what is missing: borrowing inside our OPAC. Finding the title is served by `W7-04` |
 | **Extensions** | | | |
-| `IntranetUserCSS`, `IntranetUserJS`, `OPACUserCSS`, `OPACUserJS`, `OpacAdditionalStylesheet` | `interface` | `interface` (unchanged) | Appearance. ADR 0046 |
+| `OPACUserCSS`, `OpacAdditionalStylesheet` | `interface` | `planejada`, `W7-18` | A checked style for the public pages (ADR 0046) |
+| `IntranetUserCSS`, `IntranetUserJS`, `OPACUserJS` | `interface` | `interface` (unchanged) | Appearance. ADR 0046 |
 That is 113 preferences looked at. The remaining Block B entries of the triage, those of paid services (Syndetics, NoveList, LibraryThing, Babeltheque) and of telephone notices, are not part of the request and stay as they are.
 
 ## 13. What the oracle has to prove

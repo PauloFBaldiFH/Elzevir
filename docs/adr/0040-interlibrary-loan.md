@@ -1,9 +1,6 @@
 # ADR 0040: Interlibrary loan is a transaction with a partner
 
-- **Status:** proposed (draft of 2026-12-24, stage 1 of Paulo's request to bring
-  in the Koha modules left out of the roadmap). It decides nothing until he
-  answers "Aprovo". The merge of the pull request that adds it is not the
-  approval.
+- **Status:** accepted (Paulo, 2026-12-24).
 - **Study:** [Koha modules left out of the roadmap](../architecture/koha-modules-study.md),
   section 3.
 - **Cards:** `W6-03`, and `W7-11` over it. Roadmap work `T-ADR-10`.

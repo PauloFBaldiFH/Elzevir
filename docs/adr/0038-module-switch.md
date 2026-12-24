@@ -1,9 +1,6 @@
 # ADR 0038: A module that is off is absent
 
-- **Status:** proposed (draft of 2026-12-24, stage 1 of Paulo's request to bring
-  in the Koha modules left out of the roadmap). It decides nothing until he
-  answers "Aprovo". The merge of the pull request that adds it is not the
-  approval.
+- **Status:** accepted (Paulo, 2026-12-24).
 - **Study:** [Koha modules left out of the roadmap](../architecture/koha-modules-study.md),
   section 2.
 - **Cards:** `W7-01`, and every module after it. Roadmap work `T-ADR-13`.
