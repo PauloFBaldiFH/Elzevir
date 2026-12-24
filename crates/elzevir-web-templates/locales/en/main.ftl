@@ -3939,6 +3939,78 @@ hub-pending-late-tasks = { $count ->
     [one] 1 automatic task needs attention
    *[other] { $count } automatic tasks need attention
 }
+
+## The health of the system (docs/specs/operations/system-health.md)
+
+health-title = System health
+health-intro = Each part of the system, how it is at this moment, and what to do when something is wrong.
+health-troubled = { $count ->
+    [one] 1 part needs attention.
+   *[other] { $count } parts need attention.
+}
+health-all-well = Nothing needs attention.
+health-part = Part
+health-now = Now
+health-unread = It could not be read. Ask whoever looks after the server to see the log.
+health-tasks = Automatic tasks
+health-tasks-about = Fines, notices, renewals and the other work the server does by itself.
+health-tasks-now = { $count } tasks.
+health-tasks-behind = { $count ->
+    [one] 1 needs attention.
+   *[other] { $count } need attention.
+}
+health-tasks-see = See the automatic tasks
+health-backup = Backup
+health-backup-about = The copy of all the data, and the one that leaves this computer.
+health-backup-now = On the server: { $last }
+health-backup-remote = Outside the computer: { $last }
+health-backup-never = No backup was ever made. Whoever looks after the server chooses its days in the panel; one can be made now in Automatic tasks.
+health-backup-stays = No copy leaves this computer: if it breaks, the backup is lost with it. Whoever looks after the server chooses a place in the panel, under Cloud.
+health-search = Changes on their way to the search
+health-search-about = What was changed and the search does not have yet. The desk goes on working by barcode.
+health-search-now = { $count ->
+    [0] None: the search has every change.
+    [one] 1 change on its way.
+   *[other] { $count } changes on their way.
+}
+health-search-oldest = The oldest was made on { $since }.
+health-search-failed = The last try to bring the search up to date failed. It tries again by itself; if this does not go away, ask whoever looks after the server to see the log.
+health-search-late = The search is behind, and may not find what was changed lately. If this does not go away, ask whoever looks after the server to start it again.
+health-index = What the search holds
+health-index-about = What each search has, against what the database has.
+health-index-records = Records
+health-index-authorities = Authorities
+health-index-subscriptions = Subscriptions
+health-index-acquisitions = Acquisitions
+health-index-pages = Pages of the portal
+health-index-complete = { $documents }, all of them.
+health-index-updating = { $documents } of { $rows }, being brought up to date.
+health-index-differs = { $documents } in the search and { $rows } in the database.
+health-index-unread = it could not be read.
+health-index-trouble = A search does not match the database, and nothing is on its way. Whoever looks after the server makes the search index again.
+health-notices = Notices to patrons
+health-notices-about = What went out, failed, and waits, by channel.
+health-notices-email = E-mail
+health-notices-mobile = Phone
+health-notices-print = Paper
+health-notices-now = in the last { $days } days, { $sent } sent and { $failed } failed. Waiting now: { $waiting }.
+health-notices-off = this library did not set it up. Waiting now: { $waiting }.
+health-notices-stuck = { $channel }: a notice has been waiting for more than two hours. Ask whoever looks after the server to check this channel.
+health-notices-failing = { $channel }: the last notices failed, and not because of the patrons' addresses. Ask whoever looks after the server to check this channel.
+health-notices-see = See the notices
+health-disk = Disk
+health-disk-about = The space where the data is.
+health-disk-free = Free: { $size }.
+health-disk-database = Size of the database: { $size }.
+health-disk-low = Little space left: a backup may need { $least }. With no space nothing can be recorded. Ask whoever looks after the server to free some.
+health-clock = The computer's clock
+health-clock-about = Due dates, fines and notices follow it.
+health-clock-now = It says { $now }, and the last change was recorded on { $last }.
+health-clock-behind = The clock went back, or was ahead before. Ask whoever looks after the server to set the date and the time.
+health-version = Version
+health-version-about = The Elzevir that runs on this server. The server's panel says whether there is a newer one.
+health-version-now = Elzevir { $version }.
+health-version-since = On since { $since }.
 task-name-fines = Fines
 task-about-fines = Calculates the fines of overdue loans, as they stand today.
 task-name-expired-holds = Holds not picked up
@@ -6927,6 +6999,9 @@ reports-entries = Entries
 reports-received = Received
 reports-handed-back = Handed back
 reports-no-branch = No branch
+reports-gifts = What came without a purchase
+reports-gifts-hint = Gifts and exchanges received between two days, both included, one to a line, with how many copies came and what became of them.
+reports-gift-copies = Copies that came
 reports-from = From
 reports-to = To
 reports-since = Borrowed since
@@ -7849,6 +7924,34 @@ studio-revision = Revision
 studio-new = New report / My reports
 studio-new-sql = New query in SQL
 studio-sql-query = Query
+studio-sql-title = Report in SQL
+studio-sql-edit = Change the query
+studio-sql-scope = A query reads the whole collection and joins the relations below. The columns it names are copied before it runs, whatever its conditions say, so the same report built from blocks is faster. In a very large library, name only the columns you need.
+studio-sql-values = Amounts are in cents, yes is 1 and no is 0, days are written as 2026-01-31, and the names of a fixed list are the terms of BIBFRAME. The day of the run is :today.
+studio-sql-relations = What a query can read
+studio-sql-joining = Each relation has one row for each of what it names. A column that leads to another relation holds the id of its row, as in JOIN work ON work.id = instance.work.
+studio-sql-leads-to = id of a row of
+studio-sql-source = This is the query of revision { $revision }. Saving makes it the latest one.
+studio-sql-copied = This is the query of “{ $name }”, revision { $revision }. Give the copy a name of its own and save it.
+studio-sql-not-saved = Not saved: this query cannot run. Run it to see what to change.
+studio-sql-not-allowed = Your account may not run reports in SQL. Ask whoever keeps the staff accounts for the permission “{ $permission }”.
+studio-sql-long = The query has more than { $limit } characters. Shorten it.
+studio-sql-not-one-read = A report in SQL is one query that reads, starting with SELECT or WITH. Remove what comes after it, or whatever changes data.
+studio-sql-no-relation = There is nothing named “{ $name }” to read. The list of what a query can read is at the end of this page.
+studio-sql-no-column = No column is named “{ $name }”. Look for its name in the relation, at the end of this page. A text goes between single quotes.
+studio-sql-ambiguous = More than one relation has a column named “{ $name }”. Write the relation before it, as in instance.{ $name }.
+studio-sql-no-function = The function “{ $name }” cannot be used in a report, or not with what was given to it.
+studio-sql-no-parameter = The only parameter is :today, and this query has “{ $name }”. Write the value in the query.
+studio-sql-clock = Use :today for the day of the run. The clock of the computer that keeps Elzevir may be in another time zone.
+studio-sql-syntax = The query stops making sense at “{ $name }”. Look at what comes just before it.
+studio-sql-incomplete = The query ends before it is complete. Look for a parenthesis or a quote that was not closed.
+studio-sql-complex = The query is too large to run. It can show { $columns } columns at most. Name the columns you need, or split it in two reports.
+studio-sql-unshowable = One of the columns is neither a text nor a number, and cannot be shown.
+studio-sql-heavy = The texts of this answer are too long for a page. Show fewer columns or join fewer texts.
+studio-sql-other = The query cannot run. The database says: { $name }
+studio-sql-slow = The query was stopped because it took more than { $seconds } seconds. Look for a JOIN without its ON, which pairs every row with every other, or build the report from blocks.
+studio-sql-slow-copy = The report was stopped because it took more than { $seconds } seconds, still copying { $relations }. Name fewer columns, or build the report from blocks, which read only the rows they show.
+studio-sql-large = What this query reads of { $relations } does not fit in the room a report has. Name fewer columns, or build the report from blocks, which read only the rows they show.
 studio-favorites-only = Favorites only
 studio-favorite = Add to favorites
 studio-unfavorite = Remove from favorites
@@ -12460,6 +12563,35 @@ gift-decision-items = { $count ->
    *[other] { $count } Items
 }
 gift-decision-refused = Refused on { $day }: { $destination }
+gift-papers = Papers for the donor
+gift-papers-hint = Each opens in a new tab, ready to print. They say what became of the titles until now, so print them again after deciding the others.
+gift-papers-agreement = Agreement
+gift-papers-thanks = Letter of thanks
+gift-papers-anonymous = There is no agreement and no letter of thanks, since nobody was named. To print them, fill in the donor below.
+gift-papers-erased = There is no agreement and no letter of thanks, since the donor's data was erased.
+gift-papers-nothing = There will be an agreement and a letter of thanks once a title is written down that does not go back to who brought it.
+gift-papers-withheld = The donor is a patron of the library, and your account may not see patrons. Someone who works at the circulation desk can print the agreement and the letter of thanks.
+gift-agreement-title = Gift agreement { $number }
+gift-agreement-title-exchange = Exchange agreement { $number }
+gift-agreement-received = Received on { $day }
+gift-agreement-opening = { $donor } gives the material listed below, freely and without payment, and declares that it is theirs to give. Received by: { $branch }.
+gift-agreement-opening-exchange = { $donor } hands over the material listed below in exchange, and declares that it is theirs to give. Received by: { $branch }.
+gift-agreement-rows = Material received
+gift-agreement-terms = The material that stays belongs to the library, which decides what joins its collection. What does not join it may be returned, passed on to another library, school or person, or discarded.
+gift-paper-refused = Material the library did not keep
+gift-paper-document = Identity document:
+gift-paper-signed-on = Place and date:
+gift-thanks-title = Thank you
+gift-thanks-opening = { $copies ->
+    [one] On { $day } we received your gift of one book or other material. Thank you for thinking of the library and of everyone who uses it.
+   *[other] On { $day } we received your gift of { $copies } books and other materials. Thank you for thinking of the library and of everyone who uses it.
+}
+gift-thanks-opening-exchange = { $copies ->
+    [one] On { $day } we received the book or other material that you sent in exchange. Thank you for sharing your collection with our library.
+   *[other] On { $day } we received the { $copies } books and other materials that you sent in exchange. Thank you for sharing your collection with our library.
+}
+gift-thanks-rows = Now in our collection
+gift-thanks-closing = You are always welcome here.
 gift-accept = Accept this title
 gift-accept-search-hint = The books that stay need a record in the catalog. Choose one the library has, bring one from a source, or type a new one.
 gift-accept-record = Record in the catalog

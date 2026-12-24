@@ -318,6 +318,7 @@ mod subscription_renewal;
 mod subscriptions;
 mod suggestions;
 mod summary_holdings_import;
+mod system_health;
 mod task_runs;
 mod title_order;
 mod titles_to_catalog;

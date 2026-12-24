@@ -19,7 +19,7 @@ use elzevir_app::reports::projections::STUDIO;
 use elzevir_app::reports::run::{MAX_PAGE, Piece, Visited};
 use elzevir_app::reports::sql::{
     Asked, Flaw, MAX_COLUMNS, MAX_COPY, MAX_PAGE_BYTES, MAX_STATEMENT, MAX_VALUE, SqlError,
-    SqlPage, TODAY, Wrong, is_function, place_of, reads_clock,
+    SqlPage, TODAY, Wrong, is_function, place_of, reads_clock, reads_sample,
 };
 use elzevir_app::reports::studio::Cell;
 use elzevir_app::staff::{Permission, StaffId};
@@ -113,6 +113,21 @@ pub(super) fn visit(
         totals: None,
         personal: copy.personal,
     })
+}
+
+/// Whether a statement can run, whoever runs it.
+pub(super) fn accepts(statement: &str) -> bool {
+    if reads_sample(statement) {
+        return super::studio::accepts_sql(statement);
+    }
+    let every: Vec<_> = (EntityId::ALL.into_iter())
+        .map(|entity| Published {
+            entity,
+            columns: columns(entity).collect(),
+        })
+        .collect();
+    let deadline = Instant::now() + Duration::from_millis(250);
+    learn(statement, &every, deadline).is_ok()
 }
 
 /// The relations a statement reads, apart from the library.
