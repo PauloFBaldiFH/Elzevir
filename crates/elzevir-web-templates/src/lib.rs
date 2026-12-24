@@ -257,7 +257,7 @@ pub use report_run::{
     ChartJoint, ChartName, ChartPoint, ChartShape, ChartStrip, ReportAnswer, ReportHeading,
     ReportQuestion, ReportRun, ReportRunChart, ReportRunLines,
 };
-pub use report_statement::{ReportStatement, SqlColumn, SqlRelation};
+pub use report_statement::{ReportStatement, SqlAsk, SqlColumn, SqlRelation};
 pub use self_renewal::{
     OpacSelfRenewal, OwnRenewalOffer, OwnRenewalStep, SelfRenewalForm, StaffSelfRenewal,
 };

@@ -9,6 +9,7 @@ mod institution;
 mod loans;
 mod patrons;
 mod pressed;
+mod statement_questions;
 mod statements;
 mod summaries;
 
