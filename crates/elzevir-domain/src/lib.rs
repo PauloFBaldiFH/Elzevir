@@ -64,6 +64,7 @@ pub mod service_idle;
 pub mod shelf_order;
 pub mod shelf_reading;
 pub mod situation;
+pub mod staff_policy;
 pub mod starting_rules;
 pub mod statement;
 pub mod suggestion;

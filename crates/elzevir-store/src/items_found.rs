@@ -4,7 +4,7 @@
 
 use elzevir_app::catalog::{CatalogReadError, ItemView};
 use elzevir_app::items_found::{
-    FoundItem, ItemOrder, ItemsAsked, ItemsFound, ItemsFoundReader, SHELF_ORDER_LIMIT,
+    FoundItem, ItemOrder, ItemsAsked, ItemsFound, ItemsFoundReader, ItemsPart, SHELF_ORDER_LIMIT,
 };
 use elzevir_app::listing::FamilyHead;
 use elzevir_app::search::DayRange;
@@ -258,10 +258,7 @@ fn found(
     // One snapshot: the count and the page are of the same Items.
     let c = c.unchecked_transaction()?;
     let conditions = Conditions::of(asked);
-    let total: i64 = c
-        .prepare(&format!("SELECT count(*) {FROM} {}", conditions.sql()))?
-        .query_row(params_from_iter(&conditions.values), |row| row.get(0))?;
-    let total = usize::try_from(total).unwrap_or(0);
+    let total = count(&c, &conditions)?;
     let order = if asked.order == ItemOrder::Shelf && total > SHELF_ORDER_LIMIT {
         ItemOrder::Barcode
     } else {
@@ -275,6 +272,37 @@ fn found(
     })
 }
 
+fn count(c: &Connection, conditions: &Conditions) -> rusqlite::Result<usize> {
+    let total: i64 = c
+        .prepare(&format!("SELECT count(*) {FROM} {}", conditions.sql()))?
+        .query_row(params_from_iter(&conditions.values), |row| row.get(0))?;
+    Ok(usize::try_from(total).unwrap_or(0))
+}
+
+fn part(
+    c: &Connection,
+    asked: &ItemsAsked,
+    after: ItemId,
+    limit: usize,
+) -> rusqlite::Result<ItemsPart> {
+    let c = c.unchecked_transaction()?;
+    let mut conditions = Conditions::of(asked);
+    conditions.texts.push("items.id > ?".to_owned());
+    conditions.values.push(Value::Integer(after.0));
+    let left = count(&c, &conditions)?;
+    let condition = conditions.sql();
+    conditions.values.push(Value::Integer(whole(limit)));
+    let items = c
+        .prepare(&format!(
+            "SELECT items.id {FROM} {condition} ORDER BY items.id LIMIT ?"
+        ))?
+        .query_map(params_from_iter(&conditions.values), |row| {
+            row.get(0).map(ItemId)
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(ItemsPart { left, items })
+}
+
 impl ItemsFoundReader for ElzevirStore {
     fn items_found(
         &self,
@@ -284,6 +312,17 @@ impl ItemsFoundReader for ElzevirStore {
     ) -> Result<ItemsFound, CatalogReadError> {
         self.readers()
             .read(|c| found(c, asked, (offset, limit)))
+            .map_err(|e: rusqlite::Error| CatalogReadError(e.to_string()))
+    }
+
+    fn items_after(
+        &self,
+        asked: &ItemsAsked,
+        after: ItemId,
+        limit: usize,
+    ) -> Result<ItemsPart, CatalogReadError> {
+        self.readers()
+            .read(|c| part(c, asked, after, limit))
             .map_err(|e: rusqlite::Error| CatalogReadError(e.to_string()))
     }
 }
