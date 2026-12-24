@@ -31,17 +31,18 @@ mod projection_tests;
 mod run;
 #[cfg(test)]
 mod run_tests;
+mod sql;
+#[cfg(test)]
+mod sql_tests;
 mod studio;
 #[cfg(test)]
 mod subject_tests;
-use elzevir_app::authority_search::AuthorityClass;
 #[cfg(test)]
 use elzevir_app::reports::catalog::InventorySource;
-use elzevir_app::reports::catalog::{
-    CirculationGrouping, CirculationRow, HeadingLookup, HeadingPage,
-};
+use elzevir_app::reports::catalog::{CirculationGrouping, CirculationRow};
 use elzevir_app::reports::projections::Projection;
 use elzevir_app::reports::run::{Asked, DEADLINE, EXPORT_DEADLINE, ReportPage, RunError};
+use elzevir_app::reports::sql::SqlError;
 use elzevir_app::reports::studio::{
     Definition, Draft, History, Library, Preview, PreviewError, RecentRun, Run,
 };
@@ -498,25 +499,6 @@ impl ReportReader for ElzevirStore {
             .map_err(failed)
     }
 
-    fn heading_choices(
-        &self,
-        class: AuthorityClass,
-        lookup: HeadingLookup,
-    ) -> Result<HeadingPage, ReportError> {
-        self.readers()
-            .read(|db| studio::heading_choices(db, class, lookup))
-            .map_err(failed)
-    }
-
-    fn term_choices(
-        &self,
-        vocabulary: elzevir_domain::catalog::Vocabulary,
-    ) -> Result<Vec<elzevir_app::reports::catalog::TermChoice>, ReportError> {
-        self.readers()
-            .read(|db| studio::term_choices(db, vocabulary))
-            .map_err(failed)
-    }
-
     fn accepts_inventory_sql(&self, sql: &str) -> bool {
         studio::accepts_sql(sql)
     }
@@ -564,6 +546,38 @@ impl ReportReader for ElzevirStore {
             .read(|db| plan.sample(db, value))
             .map_err(|_| PreviewError::Unavailable)?;
         studio::run_sample(sample, sql, value, &plan).map_err(|_| PreviewError::Refused)
+    }
+
+    fn run_sql(
+        &self,
+        operator: StaffId,
+        asked: elzevir_app::reports::sql::Asked<'_>,
+    ) -> Result<elzevir_app::reports::sql::SqlPage, SqlError> {
+        let library = self
+            .readers()
+            .export_reader()
+            .map_err(|error| SqlError::Unavailable(error.to_string()))?;
+        sql::page(library, operator, asked, DEADLINE)
+    }
+
+    fn visit_sql(
+        &self,
+        operator: StaffId,
+        statement: &str,
+        today: Date,
+        visit: &mut dyn FnMut(elzevir_app::reports::run::Piece) -> std::ops::ControlFlow<()>,
+    ) -> Result<elzevir_app::reports::run::Visited, SqlError> {
+        let library = self
+            .readers()
+            .export_reader()
+            .map_err(|error| SqlError::Unavailable(error.to_string()))?;
+        sql::visit(
+            library,
+            operator,
+            (statement, today),
+            EXPORT_DEADLINE,
+            visit,
+        )
     }
 
     fn circulation(&self, period: Period) -> Result<Vec<CirculationLine>, ReportError> {

@@ -54,6 +54,9 @@ pub enum NoticeTextKind {
     /// The patron's enrolment is about to end (Koha: `MEMBERSHIP_EXPIRY` of the `members`
     /// module; docs/specs/circulation/expiry-notices.md, item 7).
     EnrolmentEnding,
+    /// The patron renewed their own enrolment (Koha: `MEMBERSHIP_RENEWED` of the `members`
+    /// module; docs/specs/circulation/self-renewal.md, item 13).
+    EnrolmentRenewed,
     /// The library cancelled the patron's hold and gave a reason (Koha: `HOLD_CANCELLATION`
     /// of the `reserves` module; docs/specs/circulation/holds.md, item 24).
     HoldCancelled,
@@ -90,7 +93,7 @@ pub enum NoticeTextKind {
 
 impl NoticeTextKind {
     /// Every kind, in the order the screen shows them.
-    pub const ALL: [Self; 28] = [
+    pub const ALL: [Self; 29] = [
         Self::Checkout,
         Self::Renewed,
         Self::LoanNote,
@@ -107,6 +110,7 @@ impl NoticeTextKind {
         Self::HoldCancelled,
         Self::HoldReminder,
         Self::EnrolmentEnding,
+        Self::EnrolmentRenewed,
         Self::Welcome,
         Self::PasswordChange,
         Self::Payment,
@@ -143,6 +147,7 @@ impl NoticeTextKind {
             Self::Order => "ORDER",
             Self::OrderClaim => "ORDER_CLAIM",
             Self::EnrolmentEnding => "MEMBERSHIP_EXPIRY",
+            Self::EnrolmentRenewed => "MEMBERSHIP_RENEWED",
             Self::HoldCancelled => "HOLD_CANCELLATION",
             Self::HoldReminder => "HOLD_REMINDER",
             Self::Welcome => "WELCOME",
@@ -182,7 +187,7 @@ impl NoticeTextKind {
             Self::SerialAlert => &["name", "library", "title", "issue", "published", "branch"],
             Self::Order => &["vendor", "contact", "basket", "lines"],
             Self::OrderClaim => &["vendor", "contact", "lines"],
-            Self::EnrolmentEnding => &["name", "library", "date"],
+            Self::EnrolmentEnding | Self::EnrolmentRenewed => &["name", "library", "date"],
             Self::HoldCancelled => &["name", "library", "title", "reason"],
             Self::Welcome => &["name", "library", "card"],
             Self::PasswordChange => &["name", "library"],
@@ -216,6 +221,7 @@ impl NoticeTextKind {
             | Self::Hold
             | Self::HoldReminder
             | Self::EnrolmentEnding
+            | Self::EnrolmentRenewed
             | Self::Welcome
             | Self::PasswordChange
             | Self::Payment
@@ -235,12 +241,16 @@ impl NoticeTextKind {
 
     /// Whether the notice may also be printed, for a patron without an e-mail address or a
     /// level that asks for paper (docs/specs/circulation/notices.md, items 18 and 24;
-    /// hold-reminder.md, item 6; expiry-notices.md, item 6).
+    /// hold-reminder.md, item 6; expiry-notices.md, item 6; self-renewal.md, item 14).
     #[must_use]
     pub const fn may_be_printed(self) -> bool {
         matches!(
             self,
-            Self::Overdue(_) | Self::Hold | Self::HoldReminder | Self::EnrolmentEnding
+            Self::Overdue(_)
+                | Self::Hold
+                | Self::HoldReminder
+                | Self::EnrolmentEnding
+                | Self::EnrolmentRenewed
         )
     }
 
