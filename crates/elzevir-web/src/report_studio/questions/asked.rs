@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 
 use elzevir_app::reports::compiler::Given;
-use elzevir_app::reports::definition::{self, Answer, Asked, Checked, Choice, Question};
+use elzevir_app::reports::definition::{Answer, Asked, Checked, Choice, Question};
 use elzevir_app::reports::model::CodeList;
 use elzevir_app::reports::questions::{MAX_VALUES, Mistake, read};
 use elzevir_app::reports::{ReportError, ReportReader, sql};
@@ -256,7 +256,7 @@ fn field(name: &str) -> String {
 }
 
 /// The words of a question whose author gave none.
-pub(in super::super) fn label(t: &I18n, asked: definition::Asked) -> String {
+pub(in super::super) fn label(t: &I18n, asked: Asked) -> String {
     match (asked.choice, asked.through) {
         // A branch is asked for by what it is to the Item, not by its number.
         (Some(Choice::Named(_)), Some(relation)) if asked.field.name == "id" => {
