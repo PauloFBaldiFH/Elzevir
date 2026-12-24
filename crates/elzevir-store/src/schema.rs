@@ -1346,7 +1346,29 @@ const MIGRATIONS: &[&str] = &[
     // `circulation_settings::add_enrolment_fee_column` and `patron_batches::add_fee_column`
     // when missing.
     "SELECT 1;",
-    // 323: the spine labels to replace after a batch (call-number.md, section 46).
+    // 323: the lost status of an Item whose loss is paid or written off (lost-items.md),
+    // columns added by `circulation_settings::add_settled_loss_columns` when missing.
+    "SELECT 1;",
+    // 324: the subscriptions changed at once, and their domain in the register of batches
+    // (subscription-batches.md, item 11).
+    include_str!("subscription_batches.sql"),
+    // 325: the choices about held Items, sign-ins, long overdues and scanned barcodes
+    // (policy-choices.md, items 47 to 49; account.md, item 25a), columns added by
+    // `circulation_settings::add_held_items_columns`,
+    // `circulation_settings::add_sign_in_columns`,
+    // `circulation_settings::add_long_overdue_column`,
+    // `circulation_settings::add_barcode_filter_column`.
+    "",
+    // 326: the changes refused by a full write queue, by day (system-health.md, item 14).
+    include_str!("write_refusals.sql"),
+    // 327: the language of each patron's notices, a column that
+    // `notice_languages::add_patron_column` adds when missing, and the library's texts of the
+    // notices in other languages (notice-language.md, item 6).
+    include_str!("notice_languages.sql"),
+    // 328: the number of each import of records, and what it did to the catalog
+    // (undoing-an-import.md, items 1 to 13).
+    include_str!("import_register.sql"),
+    // 329: the spine labels to replace after a batch (call-number.md, section 46).
     include_str!("spine_labels.sql"),
 ];
 
@@ -1448,6 +1470,9 @@ const DEBT_CHOICES_VERSION: i64 = 224;
 const BLOCK_CHOICES_VERSION: i64 = 226;
 /// The overdue-renewal row of the block matrix of the circulation choices (W1-8c).
 const OVERDUE_CHOICE_VERSION: i64 = 229;
+
+/// The migration that gives the register of batches the domain of the subscriptions.
+const SUBSCRIPTION_BATCHES_VERSION: i64 = 324;
 
 /// The migration that adds the columns of the group "Closed days" to `circulation_settings`.
 const CLOSED_DAYS_VERSION: i64 = 230;
@@ -1551,6 +1576,12 @@ const LOAN_ENDS_VERSION: i64 = 317;
 const CHANGE_TEMPLATES_VERSION: i64 = 320;
 /// The migration of the enrolment fee.
 const ENROLMENT_FEE_VERSION: i64 = 322;
+/// The migration of the lost status of a loss paid or written off (W3-19).
+const SETTLED_LOSS_VERSION: i64 = 323;
+/// The migration that adds the choices about held Items, sign-ins, long overdues and scanned barcodes.
+const DESK_CHOICES_VERSION: i64 = 325;
+/// The migration of the language of the notices (W4-10).
+const NOTICE_LANGUAGES_VERSION: i64 = 327;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1641,14 +1672,16 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
 
 /// The migrations that rebuild `notices`: for the decisions on purchase suggestions, for
 /// the alerts of new serial issues, for the end of an enrolment and for its renewal by the
-/// patron.
-const NOTICE_REBUILDS: [i64; 6] = [
+/// patron. The last rebuilds the register of batches, which the merges of records and the
+/// batches of patrons and of records point at.
+const NOTICE_REBUILDS: [i64; 7] = [
     132,
     177,
     ENROLMENT_NOTICE_VERSION,
     EVENT_NOTICES_VERSION,
     PATRON_CHOICES_VERSION,
     RENEWED_NOTICE_VERSION,
+    SUBSCRIPTION_BATCHES_VERSION,
 ];
 
 fn migrate_range(
@@ -1809,6 +1842,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         RETURN_CLAIM_DAYS_VERSION => {
             crate::circulation_settings::add_return_claim_days_columns(connection)?;
         }
+        SETTLED_LOSS_VERSION => {
+            crate::circulation_settings::add_settled_loss_columns(connection)?;
+        }
         DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
         DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,
         DEPENDENT_VERSION => crate::circulation_settings::add_dependent_column(connection)?,
@@ -1885,6 +1921,13 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
             crate::circulation_settings::add_block_withdrawing_columns(connection)?;
         }
         CHANGE_TEMPLATES_VERSION => crate::change_templates::add_column(connection)?,
+        DESK_CHOICES_VERSION => {
+            crate::circulation_settings::add_held_items_columns(connection)?;
+            crate::circulation_settings::add_sign_in_columns(connection)?;
+            crate::circulation_settings::add_long_overdue_column(connection)?;
+            crate::circulation_settings::add_barcode_filter_column(connection)?;
+        }
+        NOTICE_LANGUAGES_VERSION => crate::notice_languages::add_patron_column(connection)?,
         _ => {}
     }
     Ok(())

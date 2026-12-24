@@ -17,10 +17,10 @@ use elzevir_app::notices::{
 use elzevir_domain::mobile_number::MobileNumber;
 use elzevir_store::ElzevirStore;
 use elzevir_web::{cut_to, short_notice_text};
-use elzevir_web_templates::I18n;
 use jiff::tz::TimeZone;
 
 use crate::logging::{self, Event};
+use crate::notice_languages::NoticeLanguages;
 
 /// How long between runs, as for e-mail.
 const EVERY: Duration = Duration::from_mins(15);
@@ -262,10 +262,10 @@ impl PhoneTest for Phone {
 fn send_pending(
     store: &ElzevirStore,
     channels: &[Channel],
-    t: &I18n,
+    languages: &NoticeLanguages,
     time_zone: &TimeZone,
 ) -> Option<(u64, u64)> {
-    let pending = store.pending_mobiles(BATCH).ok()?;
+    let mut pending = store.pending_mobiles(BATCH).ok()?;
     if pending.is_empty() {
         return Some((0, 0));
     }
@@ -276,8 +276,9 @@ fn send_pending(
         Some(crate::http_client::agent(0, TIMEOUT, false).ok()?)
     };
     let (mut sent, mut failed) = (0, 0);
-    for notice in &pending {
-        let text = short_notice_text(t, notice, time_zone);
+    for notice in &mut pending {
+        let texts = languages.choose(notice);
+        let text = short_notice_text(texts, notice, time_zone);
         let to = (notice.to.as_deref(), notice.chat);
         let outcome = match deliver(agent.as_ref(), channels, to, &text) {
             Delivery::Done(outcome) => outcome,
@@ -311,7 +312,7 @@ fn send_pending(
 /// turns true.
 pub(crate) async fn run(
     store: Arc<ElzevirStore>,
-    (channels, t, time_zone): (Vec<Channel>, Arc<I18n>, TimeZone),
+    (channels, t, time_zone): (Vec<Channel>, Arc<NoticeLanguages>, TimeZone),
     instance: String,
     mut shutdown: tokio::sync::watch::Receiver<bool>,
 ) {
