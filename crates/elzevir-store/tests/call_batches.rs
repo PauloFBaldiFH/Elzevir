@@ -27,6 +27,9 @@ use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::Timestamp;
 use rusqlite::Connection;
 
+#[path = "call_batches/labels.rs"]
+mod labels;
+
 const CLERK: StaffId = StaffId(1);
 const RULES: &str = "4f53cda18c2b";
 

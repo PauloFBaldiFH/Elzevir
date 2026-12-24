@@ -30,17 +30,7 @@ impl KeepNumbers {
     /// [`CallBatchRefusal::Size`] for no Item or more than [`MAX_LIST`], and
     /// [`CallBatchRefusal::Repeated`] for one that comes twice.
     pub fn check(&self) -> Result<(), CallBatchRefusal> {
-        if self.items.is_empty() || self.items.len() > MAX_LIST {
-            return Err(CallBatchRefusal::Size {
-                asked: self.items.len(),
-                max: MAX_LIST,
-            });
-        }
-        let mut seen = std::collections::BTreeSet::new();
-        match self.items.iter().find(|(item, _)| !seen.insert(*item)) {
-            Some((item, _)) => Err(CallBatchRefusal::Repeated(*item)),
-            None => Ok(()),
-        }
+        crate::call_batches::check_list(self.items.iter().map(|(item, _)| *item), MAX_LIST)
     }
 }
 

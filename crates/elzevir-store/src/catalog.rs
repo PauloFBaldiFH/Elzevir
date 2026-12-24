@@ -127,6 +127,7 @@ fn written(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::Batch(command) => crate::record_batches::apply(tx, command)?,
         CatalogCommand::CallNumbers(command) => crate::call_batches::apply(tx, command)?,
         CatalogCommand::KeepNumbers(command) => crate::kept_numbers::apply(tx, command)?,
+        CatalogCommand::TellLabels(command) => crate::spine_labels::apply(tx, command)?,
         CatalogCommand::Import(command) => crate::import_register::apply(tx, command)?,
         CatalogCommand::TellApart(told) => crate::record_duplicates::tell_apart(tx, told)?,
         CatalogCommand::ChangeSavedList(change) => {
