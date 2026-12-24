@@ -13,6 +13,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as playwright from "playwright";
 
+import { searchServers } from "./source-search.mjs";
+
 const [binary, ...names] = process.argv.slice(2);
 assert.ok(binary, "usage: node source-servers.mjs <elzevir binary> [browser ...]");
 const browsers = names.length > 0 ? names : ["chromium", "firefox"];
@@ -20,7 +22,10 @@ const password = "synthetic-servers-password";
 const PAGE = "/equipe/admin/servidores";
 
 async function serve(dir) {
-  const server = spawn(binary, ["serve", "--data-dir", dir, "--listen", "127.0.0.1:0", "--insecure-cookies"]);
+  const server = spawn(binary, ["serve", "--data-dir", dir, "--listen", "127.0.0.1:0", "--insecure-cookies"], {
+    // The servers of these checks are on this computer.
+    env: { ...process.env, NO_PROXY: "127.0.0.1,localhost", no_proxy: "127.0.0.1,localhost" },
+  });
   const base = await new Promise((resolve, reject) => {
     let output = "";
     const read = (chunk) => {
@@ -277,6 +282,8 @@ for (const name of browsers) {
   try {
     await walk(browser, base);
     console.log(`${name}: the screen of servers of other catalogs passed`);
+    await searchServers(binary, browser, serve, password);
+    console.log(`${name}: one search of the servers and its stop passed`);
   } finally {
     await browser.close();
     server.removeAllListeners("exit");

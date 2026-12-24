@@ -279,6 +279,12 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
         Impact::AccountsToClose { accounts: n } => {
             return t.get_numbers("choice-preview-accounts-to-close", &[("accounts", n)]);
         }
+        Impact::ClaimsToGiveUp { claims: n } => {
+            return t.get_numbers("choice-preview-claims-to-give-up", &[("claims", n)]);
+        }
+        Impact::ClaimsToForget { claims: n } => {
+            return t.get_numbers("choice-preview-claims-to-forget", &[("claims", n)]);
+        }
         Impact::PatronsOverLimit { now, after } => {
             return counts(t, "choice-preview-debt-limit", now, after, &shown_value);
         }
@@ -524,6 +530,9 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::HoldPlacedLibraryEmail => row.hold_placed_library_email.is_some(),
         ChoiceKey::ClaimReturnedChargeFee => row.claim_returned_charge_fee.is_some(),
         ChoiceKey::ClaimReturnedLostValue => row.claim_returned_lost_value.is_some(),
+        ChoiceKey::ClaimReturnedTermDays => row.claim_returned_term_days.is_some(),
+        ChoiceKey::ClaimReturnedWarningThreshold => row.claim_returned_warning_threshold.is_some(),
+        ChoiceKey::CleanUpReturnClaimsDays => row.clean_up_return_claims_days.is_some(),
         ChoiceKey::PrintNoticesMaxLines => row.print_notices_max_lines.is_some(),
         ChoiceKey::EmailOverduesNoEmail => row.email_overdues_no_email.is_some(),
         ChoiceKey::PatronFoldedFields => row.patron_folded_fields.is_some(),

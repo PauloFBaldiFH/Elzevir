@@ -26,12 +26,16 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &EnrolmentCommand) -> Result<Patr
         } => renew(connection, *patron, *today, *base)?,
         EnrolmentCommand::RenewOwn {
             patron,
-            today,
+            at,
             base,
+            phone,
         } => {
-            let policy = tx.circulation_policy()?;
-            crate::self_renewal::check(connection, *patron, (*today, *base, &policy))?;
-            renew(connection, *patron, *today, *base)?
+            let (today, policy) = (at.date(), tx.circulation_policy()?);
+            crate::self_renewal::check(connection, *patron, (today, *base, &policy))?;
+            let renewed = renew(connection, *patron, today, *base)?;
+            crate::expiry_notices::queue_renewed(connection, *patron, (*phone, at))
+                .map_err(StoreError::from)?;
+            renewed
         }
         EnrolmentCommand::ReplaceCard {
             patron,
