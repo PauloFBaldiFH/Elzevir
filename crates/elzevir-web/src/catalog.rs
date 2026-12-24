@@ -651,20 +651,8 @@ pub(crate) async fn catalog(
         with_saved(strip, &page, &saved.lists, &codes, can_catalogue, rows_only);
     let csrf = (can_catalogue && !rows_only).then_some(session.csrf.as_str());
     saved_searches::with_searches(&mut strip, &saved.searches, &pairs, &params.listing(), csrf);
-    if let Some(strip) = &mut strip
-        && strip.families.is_some()
-        && crate::items_found::lists_items(&state, &session)
-    {
-        let items = facets::Asked {
-            path: facets::STAFF_ITEMS,
-            ..params.listing()
-        };
-        strip.items_url = Some(items.url());
-    }
-    if let Some(strip) = &mut strip
-        && can_catalogue
-    {
-        strip.batch_url = crate::record_batches::whole(&state, &session, &params);
+    if let Some(strip) = &mut strip {
+        link_whole_listing(strip, &state, &session, &params);
     }
     let zoom = crate::patron_card::zoom(&headers, crate::patron_card::ZoomScreen::Catalog);
     let shown = shown(&page, &params, &decor, &codes, t, can_catalogue);
@@ -777,6 +765,26 @@ struct Shown<'a> {
     rows: Vec<FamilyLine>,
     next_url: Option<String>,
     headings: Option<HeadingsView>,
+}
+
+/// The addresses that take the whole listing elsewhere: to its Items, and to a batch of
+/// changes for whoever catalogs.
+fn link_whole_listing(
+    strip: &mut FacetStrip,
+    state: &AppState,
+    session: &crate::session::ActiveSession,
+    params: &CatalogParams,
+) {
+    if strip.families.is_some() && crate::items_found::lists_items(state, session) {
+        let items = facets::Asked {
+            path: facets::STAFF_ITEMS,
+            ..params.listing()
+        };
+        strip.items_url = Some(items.url());
+    }
+    if session.identity.can(Permission::Cataloguing) {
+        strip.batch_url = crate::record_batches::whole(state, session, params);
+    }
 }
 
 /// The page, and the main cover of each of its Instances, read off the async runtime.
