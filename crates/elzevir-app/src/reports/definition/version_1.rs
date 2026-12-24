@@ -135,6 +135,7 @@ pub fn convert(old: &studio::Definition, words: Words) -> Result<Definition, Unc
             order: Vec::new(),
             keep: None,
             totals: false,
+            chart: None,
         }),
     };
     let mut asks = Asks::default();
