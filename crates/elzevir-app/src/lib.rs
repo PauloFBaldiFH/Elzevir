@@ -78,6 +78,7 @@ pub mod desk_exceptions;
 pub mod desk_record;
 pub mod desk_search;
 pub mod desk_statuses;
+pub mod discharges;
 pub mod discovery;
 pub mod donors;
 pub mod drafts;

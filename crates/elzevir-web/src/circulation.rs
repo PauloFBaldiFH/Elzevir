@@ -847,6 +847,7 @@ pub(crate) async fn answer(
 struct Beside {
     send: String,
     on_site: bool,
+    may_discharge: bool,
     default_pickup: HoldPickup,
     desks: Vec<DeskOption>,
     messages: Option<MessagesPanel>,
@@ -875,11 +876,12 @@ async fn beside(
 ) -> Result<Beside, Response> {
     let id = patron.id;
     // Only the choices asked for are kept: the whole policy would live through every wait below.
-    let (on_site, default_pickup) = crate::policy_in_force::read(state)
+    let (on_site, discharges, default_pickup) = crate::policy_in_force::read(state)
         .await
         .map(|policy| {
             (
                 policy.on_site_checkouts().value,
+                policy.use_discharge().value,
                 policy.default_pickup().value,
             )
         })
@@ -894,6 +896,7 @@ async fn beside(
     Ok(Beside {
         send,
         on_site,
+        may_discharge: crate::discharges::offered(state, session, discharges),
         default_pickup,
         desks,
         messages,
@@ -1007,6 +1010,7 @@ pub(crate) async fn page(
         may_write_off: session.identity.can(Permission::WriteOff),
         may_merge: session.identity.can(Permission::MergePatrons),
         may_restrict: session.identity.can(Permission::ManageRestrictions),
+        may_discharge: beside.may_discharge,
         serial_alerts: beside.serial_alerts,
         routing_lists: beside.routing_lists,
     });

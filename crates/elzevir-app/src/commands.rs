@@ -1577,6 +1577,8 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::StaffRestriction(
             StaffRestrictionCommand::Place(_) | StaffRestrictionCommand::Lift(_),
         ) => Permission::ManageRestrictions,
+        // Koha: `borrowers.edit_borrowers`, which here is a permission of its own.
+        CirculationCommand::Discharge(_) => Permission::IssueDischarges,
         // Koha: `reserveforothers`.
         CirculationCommand::PlaceHold(_)
         | CirculationCommand::CancelHold(_)
