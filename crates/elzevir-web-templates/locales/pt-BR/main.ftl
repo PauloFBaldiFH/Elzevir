@@ -6150,6 +6150,7 @@ studio-try-answer = Este relatório pergunta algo. Responda e rode.
 studio-try-refused = O servidor não aceitou este relatório, e ele não rodou. Procure um bloco que diz algo que outro não permite.
 studio-try-failed = O relatório não rodou. Confira a conexão e se você ainda está na sua conta, e tente de novo. Seus blocos não mudaram.
 studio-editor-source = Estes são os blocos da revisão { $revision }. Salvar faz deles a revisão mais recente.
+studio-editor-copied = Estes são os blocos de “{ $name }”, revisão { $revision }. Dê à cópia um nome próprio e salve.
 studio-editor-refused-name = Não foi salvo: o relatório precisa de um nome de até { $limit } caracteres.
 studio-editor-refused-long = Não foi salvo: o relatório é longo demais. Por extenso ele ocupa { $size } caracteres, e o limite é { $limit }. Tire colunas, condições ou valores.
 studio-editor-refused-invalid = Não foi salvo: o servidor não aceitou este relatório. Procure um bloco que diz algo que outro não permite.
@@ -6165,6 +6166,8 @@ studio-block-columns = mostrando
 studio-block-order = em ordem de
 studio-block-where = somente onde
 studio-block-groups = uma linha para cada
+studio-block-across = e uma coluna para cada
+studio-block-value = valor de { $field }
 studio-block-measures = medindo
 studio-block-totals = somando
 studio-block-total = a coluna { $column }
@@ -6535,7 +6538,6 @@ studio-template-owning = Exemplares por unidade de origem
 studio-template-withdrawn = Exemplares baixados
 studio-open-draft = Abrir como rascunho
 studio-import-invalid = Escolha uma definição de relatório válida, de até 32 KiB.
-studio-import-not-saved = Esta definição não foi salva. Talvez já exista um relatório com o mesmo título em Meus relatórios, ou já haja 100 relatórios ali. Mude o título no arquivo e importe de novo.
 
 opac-results-count = { $count ->
     [one] 1 resultado
