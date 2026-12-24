@@ -161,6 +161,8 @@ pub struct StaffPatron<'a> {
     pub cancel_reasons: Vec<(i64, String)>,
     /// Whether the staff member may place and cancel holds (the holds permission).
     pub may_hold: bool,
+    /// Whether a hold may enter the queue on a later day (holds.md, item 3b).
+    pub hold_later: bool,
     /// The entry of the pickup list the library's choice starts with, by value and name,
     /// when the branch comes from the Item (holds.md, item 3a).
     pub pickup_of_item: Option<(&'static str, String)>,
@@ -771,6 +773,8 @@ pub struct HoldRow {
     pub slip: Option<String>,
     /// The queue of the title, for a hold in it (docs/specs/circulation/holds.md, item 60).
     pub queue: Option<String>,
+    /// From when it counts and until when it stays in the queue, when it has such days.
+    pub days: Option<String>,
     /// What the desk may do with its suspension.
     pub suspension: HoldSuspensionAction,
 }

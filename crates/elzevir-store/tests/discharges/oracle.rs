@@ -190,7 +190,7 @@ fn a_closing_and_its_reversal_leave_what_koha_leaves() {
             ended,
             "{line}"
         );
-        // DEV-0028: Koha leaves the end of the enrolment, and here a closing brings it to its
+        // DEV-0030: Koha leaves the end of the enrolment, and here a closing brings it to its
         // day.
         let koha: i64 = ends.parse().unwrap();
         let here = if closing.is_some() { koha.min(0) } else { koha };

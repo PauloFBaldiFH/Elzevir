@@ -290,6 +290,20 @@ fn a_loan_is_of_the_granted_branches() {
     }
 }
 
+/// A movement has no key of its own, so no line is lost for being equal to another.
+#[test]
+fn every_movement_is_counted() {
+    let dir = library();
+    let checkouts = "SELECT count(*) FROM movement WHERE kind = 'checkout'";
+    assert_eq!(
+        lines(&dir, EAST, checkouts),
+        lines(&dir, EAST, "SELECT count(*) FROM loan")
+    );
+    let listed = lines(&dir, EAST, "SELECT kind FROM movement");
+    let counted = lines(&dir, EAST, "SELECT count(*) FROM movement");
+    assert_eq!(counted, [listed.len().to_string()]);
+}
+
 #[test]
 fn a_patron_comes_with_the_loan_only_when_it_is_asked_for() {
     let dir = library();

@@ -86,13 +86,13 @@ A student who enrols again, renews a grant or graduates is asked for a paper fro
 
 `tools/koha-parity/discharges.pl` runs Koha's own module, with the checks its two pages make, over 27 cases of fictional patrons, in a transaction rolled back, and prints the state after each step. The recording is `crates/elzevir-domain/tests/data/koha-discharges-oracle.tsv`. It covers loans (one, several, on site, returned), debts (a cent, several, partly and wholly paid), credits with and without a debt, dependents, holds in the three states, restrictions, ended enrolments, and the order of request, issue and lifting.
 
-Evidence so far: `crates/elzevir-domain/src/discharge_oracle.rs` compares what stops the statement in each of the 68 steps, and whether Koha accepted the request or the issue. `crates/elzevir-store/tests/discharges/oracle.rs` replays the 27 cases on the store and compares, after each step, the holds, the ended holds, the restrictions and the end of the enrolment, which differs as DEV-0028 says. `main.rs` and `closing.rs` beside it cover "on the date", the closing refused or failed halfway, and the reversal, and `crates/elzevir/tests/discharges_page/` goes from the refusal to the paper, and from the closing to its reversal, in the running server.
+Evidence so far: `crates/elzevir-domain/src/discharge_oracle.rs` compares what stops the statement in each of the 68 steps, and whether Koha accepted the request or the issue. `crates/elzevir-store/tests/discharges/oracle.rs` replays the 27 cases on the store and compares, after each step, the holds, the ended holds, the restrictions and the end of the enrolment, which differs as DEV-0030 says. `main.rs` and `closing.rs` beside it cover "on the date", the closing refused or failed halfway, and the reversal, and `crates/elzevir/tests/discharges_page/` goes from the refusal to the paper, and from the closing to its reversal, in the running server.
 
 `free` for the kind "on the date", the paper, the code, the public page and the class at once.
 
 ## 5. Deviations
 
-- **DEV-0028**: the closing ends the enrolment (item 15), approved with decision F-15.
+- **DEV-0030**: the closing ends the enrolment (item 15), approved with decision F-15.
 - Koha calls a patron discharged while they have an issued statement and **any** restriction: with the discharge lifted and another restriction in force, it still says discharged (recorded case `restricted 10`). Here a closing is in force until it is reversed (items 14 and 17), whatever the other restrictions.
 
 ## 6. Out of this version

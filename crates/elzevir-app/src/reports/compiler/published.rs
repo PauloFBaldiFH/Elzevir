@@ -55,17 +55,20 @@ pub fn columns(entity: EntityId) -> impl Iterator<Item = &'static str> {
 }
 
 /// The columns that identify a row of the relation. An entry of a list has the row it belongs
-/// to, under the name of the relation that leads there, and its position.
+/// to, under the name of the relation that leads there, and its position. A movement has none:
+/// what tells it apart is the number of a row of the library, which says nothing to a reader.
 #[must_use]
 pub fn key(entity: EntityId) -> Vec<&'static str> {
     let entity = entity.entity();
-    (entity.key.iter())
+    let columns: Option<_> = (entity.key.iter())
         .map(|column| {
             (entity.relations.iter())
                 .find(|relation| relation.link == Link::Column(column))
-                .map_or(*column, |relation| relation.name)
+                .map(|relation| relation.name)
+                .or_else(|| entity.field(column).map(|field| field.name))
         })
-        .collect()
+        .collect();
+    columns.unwrap_or_default()
 }
 
 /// How this column of the relation keeps its values.
@@ -147,7 +150,7 @@ pub fn rows(
         from.sql(),
         within.unwrap_or_default()
     );
-    builder.finish(sql)
+    builder.finish(&sql)
 }
 
 /// The keys of the rows of this entity that are part of rows of another the statement reads.
