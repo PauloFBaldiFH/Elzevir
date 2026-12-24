@@ -22,6 +22,7 @@ use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::order_line_items::make_copies;
+use crate::titles_to_catalog::{Arrival, announce_first_copy, announce_no_copy};
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
 type Failed = CommandFailed<WriteRefusal>;
@@ -110,7 +111,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &GiftCommand) -> Result<WriteOutp
             entry,
             id,
             row_version,
-        } => reopen(connection, *entry, *id, *row_version)?,
+        } => reopen(tx, *entry, *id, *row_version)?,
     };
     Ok(WriteOutput::Gifts(output))
 }
@@ -433,6 +434,7 @@ fn accept(
         insert_title(connection, entry, &rest)?;
     }
     crate::catalog::record_changed(tx, instance)?;
+    announce_first_copy(tx, instance, Arrival::GiftTitle(id.0), acceptance.today)?;
     Ok(Accepted {
         entry,
         title: id,
@@ -482,18 +484,20 @@ pub(crate) fn restore_source(
 }
 
 fn reopen(
-    connection: &Connection,
+    tx: &WriteTx<'_>,
     entry: GiftEntryId,
     id: GiftTitleId,
     row_version: i64,
 ) -> Result<GiftOutput, Failed> {
-    match title_of(connection, entry, id, row_version)?.decision {
+    let connection = tx.connection();
+    let given = match title_of(connection, entry, id, row_version)?.decision {
         Decision::Waiting => return Err(refused(GiftChangeRefusal::AlreadyWaiting)),
         Decision::Accepted { items, .. } if items > 0 => {
             return Err(refused(GiftChangeRefusal::HasItems { items }));
         }
-        Decision::Accepted { .. } | Decision::Refused { .. } => {}
-    }
+        Decision::Accepted { instance, .. } => instance,
+        Decision::Refused { .. } => None,
+    };
     connection
         .execute(
             "UPDATE gift_titles SET decision = 'waiting', decided_on = NULL, destination = NULL,
@@ -502,6 +506,9 @@ fn reopen(
             [id.0],
         )
         .map_err(storage)?;
+    if let Some(instance) = given {
+        announce_no_copy(tx, instance)?;
+    }
     Ok(GiftOutput::TitleSaved(entry, id))
 }
 
