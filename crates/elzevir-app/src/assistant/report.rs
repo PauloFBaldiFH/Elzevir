@@ -3,27 +3,32 @@
 //! what they ask (docs/specs/interface/assistant.md, sections 5.16 and 5.17). Neither runs
 //! a report or reads a line of one.
 
+use std::collections::BTreeSet;
+
 use elzevir_domain::acquisitions::amount::DecimalMark;
 use jiff::civil::Date;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use super::guide::{MAX_TEXT, Place, Wanted, best, checked};
+use super::new_report::ReportRows;
 use super::tools::{Outcome, Refused, Stopped, Toolbox};
 use super::{References, Shown};
 use crate::authority_duplicates::folded;
 use crate::reports::ReportError;
 use crate::reports::compiler::Given;
-use crate::reports::definition::{Answer, Asked};
+use crate::reports::definition::{Answer, Asked, Checked};
+use crate::reports::model::EntityId;
 use crate::reports::questions::{Mistake, read};
 use crate::reports::ready::Ready;
+use crate::staff::Permission;
 
 /// Reports a call returns.
 const REPORTS: usize = 6;
 /// Values of a list the model reads beside its question.
-const CHOICES: usize = 20;
+pub(super) const CHOICES: usize = 20;
 /// Values of a list the model reads when a name is not in it.
-const CHOICES_REFUSED: usize = 40;
+pub(super) const CHOICES_REFUSED: usize = 40;
 /// Values of one answer.
 const MAX_ANSWERS: usize = 50;
 
@@ -38,6 +43,8 @@ pub struct ReportSide<'a> {
     pub shelf: &'a dyn ReportShelf,
     /// The day in the library.
     pub today: Date,
+    /// What the operator is permitted.
+    pub permissions: &'a BTreeSet<Permission>,
 }
 
 /// Port: the reports the operator may open. Whoever has the Studio's words implements it.
@@ -53,6 +60,18 @@ pub trait ReportShelf {
     /// # Errors
     /// On a storage failure.
     fn look(&self, report: ReportId) -> Result<Option<ReportLook>, ReportError>;
+
+    /// What a kind of row is made of, as far as the operator may read it.
+    ///
+    /// # Errors
+    /// On a storage failure.
+    fn rows(&self, entity: EntityId) -> Result<ReportRows, ReportError>;
+
+    /// What a report that is not saved shows and asks.
+    ///
+    /// # Errors
+    /// On a storage failure.
+    fn shape(&self, report: &Checked) -> Result<ReportShape, ReportError>;
 }
 
 /// Which report.
@@ -203,14 +222,14 @@ struct Answered {
     values: Vec<String>,
 }
 
-fn side<'a>(tools: &Toolbox<'a>) -> Result<ReportSide<'a>, Stopped> {
+pub(super) fn side<'a>(tools: &Toolbox<'a>) -> Result<ReportSide<'a>, Stopped> {
     (tools.reports)
         .ok_or_else(|| Refused::because("this library does not use the Report Studio").into())
 }
 
 pub(super) fn find(tools: &Toolbox<'_>, references: &mut References, asked: &Wanted) -> Outcome {
     let text = checked(&asked.text)?;
-    let ReportSide { shelf, today } = side(tools)?;
+    let ReportSide { shelf, today, .. } = side(tools)?;
     let entries = shelf.reports().map_err(|_| Stopped::Unavailable)?;
     let every: Vec<_> = entries.iter().map(|one| one.place.name.clone()).collect();
     let found = best(text, entries, REPORTS, |one| &one.place.name, |_| &[]);
@@ -309,7 +328,7 @@ impl ReportAsk {
     }
 }
 
-fn names(offered: &[(i64, String)], most: usize) -> Vec<&str> {
+pub(super) fn names(offered: &[(i64, String)], most: usize) -> Vec<&str> {
     let names = offered.iter().take(most);
     names.map(|(_, name)| name.as_str()).collect()
 }
@@ -331,7 +350,7 @@ fn explain(mistake: Mistake) -> Value {
 }
 
 pub(super) fn open(tools: &Toolbox<'_>, references: &mut References, asked: &Opening) -> Outcome {
-    let ReportSide { shelf, today } = side(tools)?;
+    let ReportSide { shelf, today, .. } = side(tools)?;
     let reference = asked.report.trim();
     let entry = references
         .report(reference)

@@ -100,7 +100,7 @@ pub(crate) async fn list(
 }
 
 /// How many pages a list of `total` rows has: at least one.
-fn pages(total: u64) -> usize {
+pub(crate) fn pages(total: u64) -> usize {
     usize::try_from(total)
         .unwrap_or(usize::MAX)
         .div_ceil(ROWS_PER_PAGE)
