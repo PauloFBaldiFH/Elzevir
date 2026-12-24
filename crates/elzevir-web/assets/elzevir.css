@@ -2511,7 +2511,7 @@ button.quiet { border: 1px solid var(--elzevir-color-border-strong); background:
 .studio-condition {padding:.6rem; margin:.5rem 0; background:var(--elzevir-color-canvas)}
 .studio-condition .studio-condition {margin-inline-start:min(2vw,1rem)}
 .studio-condition select {border-radius:1rem; padding:.25rem .65rem}
-.studio-table {overflow-x:auto}
+.studio-table {position:relative; overflow-x:auto}
 .studio-table th {position:sticky; top:0; background:var(--elzevir-color-bg)}
 .report-studio button:focus-visible, .report-studio select:focus-visible {outline:2px solid var(--elzevir-color-primary); outline-offset:2px}
 main:has(.report-studio), main:has(.ready-reports) {max-width:80rem}
