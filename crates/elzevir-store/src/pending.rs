@@ -241,6 +241,7 @@ impl CirculationPending for ElzevirStore {
     ) -> Result<CirculationWork, PendingError> {
         self.readers()
             .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
                 Ok(CirculationWork {
                     holds_to_pull: u64::try_from(crate::holds_to_pull::pull_count(
                         c,
@@ -248,6 +249,7 @@ impl CirculationPending for ElzevirStore {
                             branch,
                             ..PullFilter::opening(now.date())
                         },
+                        &policy,
                     )?)
                     .unwrap_or(u64::MAX),
                     overdue: overdue(c, now.timestamp(), branch)?,
