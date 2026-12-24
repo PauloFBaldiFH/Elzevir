@@ -23,9 +23,6 @@ use super::kept::{list_of, report_of};
 use super::scheduled::{ScheduledRound, away};
 use crate::AppState;
 
-/// Where an account finds what is sent to it.
-pub(in crate::report_studio) const SENT: &str = "/equipe/relatorios/entregas";
-
 /// Delivers every result whose turn came, one after the other.
 pub(super) async fn deliver(
     state: &AppState,

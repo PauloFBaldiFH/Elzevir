@@ -544,7 +544,8 @@ mod tests {
         ] {
             assert_eq!(typed(name, email), None, "{name} {email}");
         }
-        assert_eq!(typed(&"n".repeat(81), "office@example.org"), None);
+        let wide = "n".repeat(81);
+        assert_eq!(typed(&wide, "office@example.org"), None);
         let long = format!("{}@example.org", "a".repeat(250));
         assert_eq!(typed("School", &long), None);
     }

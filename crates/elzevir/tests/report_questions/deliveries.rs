@@ -8,10 +8,12 @@ use std::path::Path;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use serde_json::json;
 
 use super::super::report_favorites::sharing_accounts;
-use super::super::{assert_status, start};
+use super::super::{assert_status, start, start_with};
 use super::institution::{Who, only_runs, refuses};
 use super::kept::led_to;
 use super::{STUDIO, import, stacks};
@@ -28,6 +30,23 @@ fn also(db: &rusqlite::Connection, login: &str, permission: &str) {
         [login, permission],
     )
     .unwrap();
+}
+
+/// The message with its parts as they were before they were encoded to travel.
+fn readable(message: &str) -> String {
+    let mut text = message.replace("=\r\n", "").replace("=3D", "=");
+    for part in message.split("\r\n\r\n") {
+        let code: String = part
+            .split("\r\n--")
+            .next()
+            .unwrap()
+            .split_whitespace()
+            .collect();
+        if let Ok(bytes) = STANDARD.decode(code) {
+            text += &String::from_utf8_lossy(&bytes);
+        }
+    }
+    text
 }
 
 /// Answers one SMTP conversation; each message it takes goes to `messages`.
@@ -48,9 +67,7 @@ fn converse(stream: TcpStream, messages: &Sender<String>) {
                 }
                 message.push_str(&data);
             }
-            // Whatever its encoding of plain text.
-            let message = message.replace("=\r\n", "").replace("=3D", "=");
-            drop(messages.send(message));
+            drop(messages.send(readable(&message)));
             b"250 queued\r\n"
         } else if command.starts_with("QUIT") {
             drop(writer.write_all(b"221 bye\r\n"));
@@ -65,7 +82,7 @@ fn converse(stream: TcpStream, messages: &Sender<String>) {
     }
 }
 
-/// Gives the library a mail server on this machine and a public address.
+/// Gives the library a mail server on this machine.
 fn mail_server(data: &Path) -> Receiver<String> {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
@@ -78,8 +95,7 @@ fn mail_server(data: &Path) -> Receiver<String> {
     std::fs::write(
         data.join("elzevir.toml"),
         format!(
-            "[server]\npublic_address = \"https://acervo.example.org\"\n\
-             [notices.email]\nfrom = \"biblioteca@example.org\"\nhost = \"127.0.0.1\"\n\
+            "[notices.email]\nfrom = \"biblioteca@example.org\"\nhost = \"127.0.0.1\"\n\
              port = {port}\nsecurity = \"none\"\n"
         ),
     )
@@ -202,10 +218,12 @@ fn a_result_reaches_each_as_it_may() {
     let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
     stacks(&db);
     db.execute_batch(
-        "INSERT OR IGNORE INTO patron_categories (id, name) VALUES (7, 'Fictional');
+        "INSERT INTO patron_categories (id, name, enrolment_months) VALUES (71, 'Fictional', 12);
          INSERT INTO patrons (id, cardnumber, surname, first_name, branch_id, category_id,
                               enrolled, expires)
-         VALUES (1, 'P1', 'Lispector', 'Ada', 71, 7, '2020-01-01', '2099-01-01');",
+         VALUES (71, 'P71', 'Lispector', 'Ada', 71, 71, '2020-01-01', '2099-01-01');
+         INSERT INTO report_branch_grants (staff_id, branch_id)
+            SELECT id, 71 FROM staff_accounts WHERE login IN ('sender', 'recipient');",
     )
     .unwrap();
     for (login, permission) in [
@@ -217,7 +235,11 @@ fn a_result_reaches_each_as_it_may() {
     }
     only_runs(&db, "other", &["report_export"]);
     let messages = mail_server(data.path());
-    let (server, addr) = start(data.path());
+    let settings = data.path().join("server.toml");
+    let public = "[server]\npublic_address = \"https://acervo.example.org\"\n";
+    std::fs::write(&settings, public).unwrap();
+    let more = ["--config", settings.to_str().unwrap()];
+    let (server, addr) = start_with(data.path(), &more);
     let sender = Who::new(addr, "sender");
     for (name, personal) in [("School", ""), ("Council", "&pessoal=sim")] {
         let fields = format!("acao=criar&nome={name}&email={name}@example.org{personal}");
@@ -226,7 +248,7 @@ fn a_result_reaches_each_as_it_may() {
     let mut ids = String::new();
     for login in ["recipient", "other"] {
         let account = Who::new(addr, login);
-        let set = account.post(SENT, &format!("email={login}@example.org"));
+        let set = account.post_from(SENT, SENT, &format!("email={login}@example.org"));
         assert_status(&set, 200);
         let id: i64 = db
             .query_row(
@@ -250,7 +272,7 @@ fn a_result_reaches_each_as_it_may() {
     drop(server);
     db.execute_batch("UPDATE report_schedules SET since = '2020-01-01T00:00:00Z'")
         .unwrap();
-    let (_server, addr) = start(data.path());
+    let (_server, addr) = start_with(data.path(), &more);
 
     let next = || messages.recv_timeout(Duration::from_mins(1)).unwrap();
     // The shelf is of no patron: a file goes to whoever may take one.

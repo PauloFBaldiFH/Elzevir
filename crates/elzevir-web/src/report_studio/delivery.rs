@@ -20,12 +20,14 @@ use elzevir_web_templates::{
 use serde::Deserialize;
 
 use super::institution::{Opened, shown, status_of, told};
-use super::questions::deliver::SENT;
 use super::questions::kept;
 use crate::circulation::refused;
 use crate::label_batches::moment;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
+
+/// Where an account finds what is sent to it.
+pub(super) const SENT: &str = "/equipe/relatorios/entregas";
 
 /// Where the destinations are.
 pub(crate) const DESTINATIONS: &str = "/equipe/relatorios/destinos";
