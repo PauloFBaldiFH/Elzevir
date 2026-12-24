@@ -272,7 +272,35 @@ impl View {
 
 /// Every column of a report, in order, with these values across.
 pub(super) fn headings(t: &I18n, report: &Checked, heads: Heads) -> Vec<Heading> {
-    match &report.definition().show {
+    headings_of(t, &report.definition().show, heads)
+}
+
+/// What a report shows, by the names of the model only: a heading its author worded may say
+/// anything.
+pub(super) fn fields(t: &I18n, report: &Checked) -> Vec<String> {
+    let mut show = report.definition().show.clone();
+    let mut across = None;
+    match &mut show {
+        Show::Rows(rows) => {
+            for column in &mut rows.columns {
+                match column {
+                    Shown::Field(column) => column.title = None,
+                    Shown::List(column) => column.title = None,
+                }
+            }
+        }
+        Show::Summary(summary) => {
+            summary.groups.iter_mut().for_each(|one| one.title = None);
+            summary.measures.iter_mut().for_each(|one| one.title = None);
+            across = summary.across.take().map(|field| named(t, &field));
+        }
+    }
+    let headings = headings_of(t, &show, Heads::default()).into_iter();
+    headings.map(|one| one.text).chain(across).collect()
+}
+
+fn headings_of(t: &I18n, show: &Show<Reach, ReachMany>, heads: Heads) -> Vec<Heading> {
+    match show {
         Show::Rows(rows) => (rows.columns.iter())
             .map(|column| match column {
                 Shown::Field(column) => field(t, column),
