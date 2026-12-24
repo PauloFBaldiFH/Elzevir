@@ -74,6 +74,7 @@
       <output aria-live="polite"></output>
       <fieldset class="call-alternatives" hidden><legend></legend></fieldset>
       <div class="call-place" aria-live="polite" hidden><p></p><ol></ol><p class="call-place-note"></p></div>
+      {% include "number_label.html" %}
       <button type="button" data-grid="apply-number">{{ t.get("call-apply") }}</button>
       <button type="button" data-grid="cancel-number">{{ t.get("call-cancel") }}</button>
     </div>
