@@ -10,6 +10,13 @@ use elzevir_app::reports::model::{
 };
 use rusqlite::Connection;
 
+/// The number of an issue is written from these in the language of the screen.
+const COUNTER: &str = "where the numbering of the issues stands";
+/// A choice of how its pages work.
+const SCREEN: &str = "how its pages show it, and nothing of the subscription";
+/// What the last day of a subscription is worked out from.
+const LENGTH: &str = "how the last day was given, which the report has";
+
 /// Columns no report field offers, each with why.
 const LEFT_OUT: &[(&str, &str, &str)] = &[
     ("items", "row_version", "edit control"),
@@ -58,6 +65,43 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
         "expires",
         "part of the text of an enrolment notice; the patron has the day",
     ),
+    (
+        "subscriptions",
+        "frequency_id",
+        "a frequency of the product has its name in the language of the screen",
+    ),
+    (
+        "subscriptions",
+        "pattern_id",
+        "a pattern of the product has its name in the language of the screen",
+    ),
+    (
+        "subscriptions",
+        "language",
+        "the language its issues are numbered in",
+    ),
+    ("subscriptions", "value_x", COUNTER),
+    ("subscriptions", "value_y", COUNTER),
+    ("subscriptions", "value_z", COUNTER),
+    ("subscriptions", "inner_x", COUNTER),
+    ("subscriptions", "inner_y", COUNTER),
+    ("subscriptions", "inner_z", COUNTER),
+    ("subscriptions", "in_unit", COUNTER),
+    ("subscriptions", "first_issue", COUNTER),
+    ("subscriptions", "skip_numbers", COUNTER),
+    ("subscriptions", "length_unit", LENGTH),
+    ("subscriptions", "length", LENGTH),
+    ("subscriptions", "typed_end", LENGTH),
+    ("subscriptions", "row_version", "edit control"),
+    ("subscriptions", "opac_issue_count", SCREEN),
+    ("subscriptions", "staff_issue_count", SCREEN),
+    ("subscriptions", "manual_history", SCREEN),
+    ("subscriptions", "offers_alerts", SCREEN),
+    ("serial_issues", "in_unit", COUNTER),
+    ("serial_issues", "value_x", COUNTER),
+    ("serial_issues", "value_y", COUNTER),
+    ("serial_issues", "value_z", COUNTER),
+    ("serial_issues", "row_version", "edit control"),
     (
         "account_lines",
         "loan_id",
@@ -395,15 +439,22 @@ fn references(db: &Connection, entity: &Entity, column: &str, target: &Entity) -
         // The home branch of the patron the row is about.
         let of_patron =
             format!("(SELECT p.branch_id FROM patrons p WHERE p.id = {table}.patron_id)");
+        // The branch of the subscription an issue is of.
+        let of_subscription = format!(
+            "(SELECT s.branch_id FROM subscriptions s WHERE s.id = {table}.subscription_id)"
+        );
         is == Some("NULL")
             || is == Some(&of_patron) && refers(db, "patrons", "branch_id", target)
+            || is == Some(&of_subscription) && refers(db, "subscriptions", "branch_id", target)
             || is.is_some_and(|is| refers(db, table, is, target))
     })
 }
 
 fn refers(db: &Connection, table: &str, column: &str, target: &Entity) -> bool {
-    let Stored::Table(of) = target.stored else {
-        return false;
+    let of = match target.stored {
+        Stored::Table(table) => table,
+        Stored::Arms([arm]) => arm.table,
+        Stored::Arms(_) => return false,
     };
     db.query_row(
         "SELECT EXISTS (SELECT 1 FROM pragma_foreign_key_list(?1)

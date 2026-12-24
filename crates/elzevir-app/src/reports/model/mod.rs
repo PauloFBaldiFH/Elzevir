@@ -11,6 +11,7 @@ mod entities;
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, SubjectKind, WorkRelationKind};
 use elzevir_domain::notice::Transport;
 use elzevir_domain::notice_text::NoticeTextKind;
+use elzevir_domain::serial::receiving::IssueState;
 use jiff::ToSpan;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -63,11 +64,15 @@ pub enum EntityId {
     Transfer,
     /// One notice to a patron, whatever became of it.
     Notice,
+    /// One subscription of a serial.
+    Subscription,
+    /// One issue of a subscription, arrived or not.
+    SerialIssue,
 }
 
 impl EntityId {
     /// Every entity, in the order they are offered.
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 20] = [
         Self::Item,
         Self::Instance,
         Self::Work,
@@ -86,6 +91,8 @@ impl EntityId {
         Self::AccountLine,
         Self::Transfer,
         Self::Notice,
+        Self::Subscription,
+        Self::SerialIssue,
     ];
 
     /// The declaration of this entity.
@@ -110,6 +117,8 @@ impl EntityId {
             Self::AccountLine => &entities::ACCOUNT_LINE,
             Self::Transfer => &entities::TRANSFER,
             Self::Notice => &entities::NOTICE,
+            Self::Subscription => &entities::SUBSCRIPTION,
+            Self::SerialIssue => &entities::SERIAL_ISSUE,
         }
     }
 }
@@ -268,6 +277,8 @@ pub enum FixedList {
     NoticeChannel,
     /// `crate::notice_center::NoticeState`.
     NoticeState,
+    /// `elzevir_domain::serial::receiving::IssueState`.
+    IssueState,
     /// The days of the week, from 0 for Sunday, as the calendar of the library numbers them.
     Weekday,
     /// The months of a year, from 1.
@@ -317,6 +328,9 @@ impl FixedList {
                 .find(|channel| channel.code() == code)
                 .map(|channel| channel.as_str()),
             Self::NoticeState => (NoticeState::ALL.iter())
+                .find(|state| state.code() == code)
+                .map(|state| state.term()),
+            Self::IssueState => (IssueState::ALL.iter())
                 .find(|state| state.code() == code)
                 .map(|state| state.term()),
             Self::Weekday | Self::MonthOfYear | Self::MainClass => None,
@@ -998,8 +1012,8 @@ mod tests {
         for id in EntityId::ALL {
             let entity = id.entity();
             let open = entity.scope == Scope::Institution && entity.needs.is_none();
-            let of_people = matches!(entity.owner, Owner::Circulation | Owner::Patrons);
-            assert_eq!(open, !of_people, "{}", entity.name);
+            let of_catalog = matches!(entity.owner, Owner::Catalog | Owner::Institution);
+            assert_eq!(open, of_catalog, "{}", entity.name);
             // The rows of a Work's lists say whose list it is.
             let term = entity.name.trim_start_matches("work_");
             let class = |name: &str| name.to_lowercase() == term;

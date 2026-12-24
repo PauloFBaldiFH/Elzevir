@@ -420,6 +420,18 @@ fn how_a_server_answers_is_kept_by_the_installation_alone_until_the_server_chang
     let days: Vec<_> = sums().into_iter().map(|(day, ..)| day).collect();
     assert_eq!(days, ["2027-03-22", "2027-03-23"]);
 
+    // Read back, the latest day comes first; a test that passed adds no search to it.
+    let answered = DaySums::of(Sign::Answered, Duration::from_millis(1_500));
+    let expected = [day("2027-03-23"), day("2027-03-22")].map(|day| (day, answered));
+    kept(ServerCommand::Heard(vec![Heard {
+        server,
+        health: Health::default(),
+        day: day("2027-03-24"),
+        sums: DaySums::default(),
+    }]));
+    assert_eq!(store.days(server).unwrap(), expected);
+    assert!(store.days(ServerId(99)).unwrap().is_empty());
+
     // Changed, the server is asked again; removed, nothing of it stays, and what a search
     // that was under way says of it is lost.
     let edit = ServerCommand::Edit {
