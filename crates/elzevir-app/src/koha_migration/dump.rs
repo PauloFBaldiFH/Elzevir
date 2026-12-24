@@ -333,6 +333,8 @@ pub(super) enum Table {
     ClassSplitRules,
     /// `branchtransfers`, only the open ones (transfers.md, item 17).
     Transfers,
+    /// `return_claims`, only the open ones (return-claims.md, item 30).
+    ReturnClaims,
     /// `user_permissions`, the staff's sub-permissions (staff-profiles.md, item 16).
     UserPermissions,
     /// `borrower_relationships`, the links of guarantees to guarantors (guarantors.md,
@@ -928,6 +930,15 @@ impl Table {
             }
             Self::Preferences => &["variable", "value"],
             Self::Transfers => TRANSFERS,
+            Self::ReturnClaims => &[
+                "id",
+                "itemnumber",
+                "issue_id",
+                "borrowernumber",
+                "notes",
+                "created_on",
+                "resolution",
+            ],
             Self::UserPermissions => &["borrowernumber", "module_bit", "code"],
             Self::Relationships => &["id", "guarantor_id", "guarantee_id", "relationship"],
             Self::Contents => &[
@@ -1150,6 +1161,7 @@ impl Table {
             | Self::VendorContacts
             | Self::BasketGroups
             | Self::ListShares
+            | Self::ReturnClaims
             | Self::Letters => "id",
         }
     }
@@ -1281,6 +1293,7 @@ impl Target for KohaTables {
             "overduerules_transport_types" => Some(Table::OverdueTransports),
             "systempreferences" => Some(Table::Preferences),
             "branchtransfers" => Some(Table::Transfers),
+            "return_claims" => Some(Table::ReturnClaims),
             "user_permissions" => Some(Table::UserPermissions),
             "borrower_relationships" => Some(Table::Relationships),
             "additional_contents" => Some(Table::Contents),
@@ -1410,6 +1423,14 @@ impl Target for KohaTables {
         if table == Table::Transfers
             && cells.iter().any(|(column, value)| {
                 matches!(*column, "datearrived" | "datecancelled") && value.is_some()
+            })
+        {
+            return Ok(());
+        }
+        // A settled return claim stays in Koha.
+        if table == Table::ReturnClaims
+            && cells.iter().any(|(column, value)| {
+                *column == "resolution" && value.as_ref().is_some_and(|code| !code.is_empty())
             })
         {
             return Ok(());
