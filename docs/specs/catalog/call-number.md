@@ -1394,3 +1394,37 @@ each would get, and confirms. Nothing is renumbered in any other way.
 Parity: `livre`; Koha has no such screen. Evidence (N2, awaiting N4):
 `crates/elzevir/tests/catalog_settings_page/review.rs`, `crates/elzevir-store/tests/call_batches.rs`,
 `e2e/items-as-a-list.mjs`.
+
+## 46. The labels to replace (CN-18 part 1)
+
+A batch changes the number of the record, and the label stays on the book until somebody goes to
+the shelf. Elzevir keeps which labels those are.
+
+1. **What enters.** Each Item whose number a batch wrote (section 43), or gave back when it was
+   undone, with the number on the label the book has. Nothing else enters: an Item the batch left
+   alone has the right label, and whoever changes one Item by hand has the book at hand. The Items
+   of the batches applied before the queue existed enter when the library is updated.
+2. **The label the book has** is what the queue remembers. Changes made before the label is
+   replaced do not alter it, so two batches in a row need one new label. The number to print is
+   always the one the Item has now, whoever wrote it.
+3. **Where a label stands:**
+   1. it waits;
+   2. a person left it for later;
+   3. it was replaced: a person said that the new one is on the book;
+   4. the number came back before that, so the label on the book is right and none is printed.
+4. **Printing proves nothing.** A sheet may jam, or come out crooked. Only a person who says that
+   the label is on the book takes it from the queue, so a print that failed is asked again, and
+   the number of the Item is not written a second time.
+5. What a person says is of the number they saw. An Item with another number by then, deleted, or
+   that no batch changed, is left as it was and counted.
+6. A label said to be replaced goes back to the queue when a person says that it was not, or when
+   another batch, or the undoing of one, changes the number again. One left for later also waits
+   again when its number changes.
+7. An Item that was left without a number has a label to take off, and is told the same way.
+8. Neither the Item nor its record changes, so their versions stay. The History of both says what
+   was told of the label and by whom. A list has at most 1,000 Items, each once.
+9. The queue is by the Item's own number: an Item in the bin is not in it, comes back with its
+   label, and leaves for good with it. It needs the cataloging permission.
+
+Parity: `livre`; Koha keeps no such list. Evidence (N2):
+`crates/elzevir-store/tests/call_batches/labels.rs`.

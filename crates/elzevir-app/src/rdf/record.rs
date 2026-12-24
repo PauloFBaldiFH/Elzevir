@@ -583,6 +583,7 @@ pub(super) mod tests {
                 instance: NewInstance {
                     origin: None,
                     reviewed: None,
+                    import: None,
                     original: None,
                     title: "Dom Casmurro".to_owned(),
                     nonsort: crate::catalog::TitleCounts::default(),

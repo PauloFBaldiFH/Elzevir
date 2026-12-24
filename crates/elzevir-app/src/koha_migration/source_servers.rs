@@ -277,6 +277,7 @@ fn server(row: &Row, name: String) -> Result<(ServerEntry, BTreeSet<ServerNote>)
             ServerState::Listed
         },
         login,
+        own_network: false,
     };
     let entry = entry.checked().map_err(|problem| match problem {
         ServerProblem::Database => ServerLeftOut::Database,

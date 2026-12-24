@@ -192,6 +192,8 @@ pub(crate) async fn log_in(
     let refusal = match checked {
         Ok((Ok(identity), _)) => {
             guard.signed_in(&form.login, origin, Instant::now());
+            // Brings what another process saved, such as the switch from Koha.
+            crate::access_limits::refresh(&state).await;
             record_accepted(
                 &state,
                 SignedIn {

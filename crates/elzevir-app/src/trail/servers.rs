@@ -41,11 +41,13 @@ pub enum ServerPart {
     Login,
     /// The password, never with a value.
     Password,
+    /// Whether it may be on the library's own network, `true` or `false`.
+    OwnNetwork,
 }
 
 /// The parts of `entry` in the order of the form, each with its text.
 #[must_use]
-pub fn server_parts(entry: &ServerEntry) -> [(ServerPart, String); 10] {
+pub fn server_parts(entry: &ServerEntry) -> [(ServerPart, String); 11] {
     let (protocol, address, databases, format, charset) = match &entry.access {
         ServerAccess::Sru(sru) => (
             "SRU",
@@ -82,6 +84,7 @@ pub fn server_parts(entry: &ServerEntry) -> [(ServerPart, String); 10] {
             entry.country.clone().unwrap_or_default(),
         ),
         (ServerPart::Login, login),
+        (ServerPart::OwnNetwork, entry.own_network.to_string()),
     ]
 }
 

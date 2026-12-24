@@ -112,7 +112,7 @@ async fn claims(
     };
     let patron = PatronId(id);
     let notices = match after_post::take(&state, &headers, &desk.session, &address(patron)) {
-        Some(Kept::Claims(notices)) => notices,
+        Some(Kept::Notices(notices)) => notices,
         _ => Vec::new(),
     };
     let said = Said {
@@ -353,10 +353,10 @@ async fn answer(
         Ok(notices) => {
             let page = address(patron);
             let to = (page.as_str(), page.as_str());
-            match after_post::see_other(state, (headers, &desk.session), to, Kept::Claims(notices))
+            match after_post::see_other(state, (headers, &desk.session), to, Kept::Notices(notices))
             {
                 Ok(response) => return response,
-                Err(Kept::Claims(notices)) => Said {
+                Err(Kept::Notices(notices)) => Said {
                     notices,
                     ..Said::default()
                 },
