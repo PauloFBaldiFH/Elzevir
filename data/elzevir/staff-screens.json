@@ -159,6 +159,7 @@
     { "route": "/equipe/periodicos/assinaturas/{id}", "hub": "serials", "kind": "record", "access": "serials::subscriptions::sees_subscriptions", "name": "record-new-subscription" },
     { "route": "/equipe/conteudo/nova", "hub": "portal", "kind": "operation", "access": "staff_bar::writes_contents", "name": "contents-title", "from": "/equipe/conteudo" },
     { "route": "/equipe/conteudo/{id}", "hub": "portal", "kind": "operation", "access": "staff_bar::writes_contents", "name": "contents-title" },
+    { "route": "/equipe/conteudo/{id}/idioma/{tag}", "hub": "portal", "kind": "operation", "access": "staff_bar::writes_contents", "name": "contents-title" },
     { "route": "/equipe/mural/nova", "hub": "home", "kind": "operation", "access": "board::keeps_notes", "name": "board-new-title", "words": ["note", "board", "recado", "mural"] },
     { "route": "/equipe/navegacao", "hub": "home", "kind": "operation", "access": "personal_nav::offered", "name": "nav-title", "words": ["customize", "pin", "shortcut", "personalizar", "fixar", "atalho", "favoritos"] },
     { "route": "/equipe/ia/minha-chave", "hub": "home", "kind": "operation", "access": "own_key::offered", "name": "own-key-title", "words": ["intelligence", "provider", "personal", "inteligência", "provedor", "pessoal"] },
