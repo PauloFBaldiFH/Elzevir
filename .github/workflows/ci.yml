@@ -186,6 +186,9 @@ jobs:
       - name: Change a property in many records, only as the preview said
         working-directory: e2e
         run: npm run record-batch -- ../target/debug/elzevir chromium firefox
+      - name: Undo an import from its page, but for the record changed since, in Chromium and Firefox
+        working-directory: e2e
+        run: npm run past-imports -- ../target/debug/elzevir chromium firefox
       - name: Check that a call number preview applies only while its table and profile are current in Chromium and Firefox
         working-directory: e2e
         run: npm run call-number-apply -- ../target/debug/elzevir chromium firefox

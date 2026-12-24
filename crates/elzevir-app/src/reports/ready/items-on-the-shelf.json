@@ -1,0 +1,25 @@
+{
+  "version": 2,
+  "entity": "item",
+  "questions": [
+    {"name": "from", "title": "studio-ready-from"},
+    {"name": "to", "title": "studio-ready-to"}
+  ],
+  "show": {
+    "rows": {
+      "columns": [
+        {"field": "call_number"},
+        {"field": "instance.title"},
+        {"field": "instance.work.primary_agent.heading"},
+        {"field": "barcode"}
+      ],
+      "order": [{"by": "call_number"}]
+    }
+  },
+  "filter": {
+    "all": [
+      {"where": {"field": "call_number", "is": {"at_least": {"question": "from"}}}},
+      {"where": {"field": "call_number", "is": {"at_most": {"question": "to"}}}}
+    ]
+  }
+}

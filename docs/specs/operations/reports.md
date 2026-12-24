@@ -724,19 +724,30 @@ The whole report as a file, from its result page, for an account that may export
 
 ## Ready reports
 
-> Status: `RS2-06`, `RS4-06`, and `RS5-04`.
+> Status: `RS2-06`, `RS4-06`, `RS7-04`, and `RS5-04`.
 
-Reports the product brings written, on the page of templates (`/equipe/relatorios/estudio/modelos`). They are definitions of version 2, like one an operator writes.
+Reports the product brings written, on the page of templates (`/equipe/relatorios/estudio/modelos`), by what they are about. They are definitions of version 2, like one an operator writes, with no code of any library: what a library names is asked when the report runs. Each is offered to the accounts that may see what it shows.
 
 1. **Collection by class and content.** The fixed report of items 5 to 7, rebuilt: the Items not withdrawn, main classes down the side and kinds of content along the top, with totals. It has the same counts. What differs is the shape: a cell with no Item is 0, where the fixed report has no line, and what has no class or no content comes first, as in every report of the Studio. The fixed report stays on its page, because an account without the Studio opens it there.
 2. **Titles by author.** Each heading of an Agent with how many Works name it in any role, in the order of the headings. A Work that names it twice counts once (corpus `C-16`).
 3. **Publishers with the most titles.** The 50 publishers with the most Instances, the largest count first. An Instance with no publisher does not count (corpus `C-24`).
 4. **Checkouts, returns, renewals, and in-house uses by branch.** The fixed report of [circulation](#circulation), rebuilt: branches and patron categories down the side and each kind of movement along the top, for the days asked, with totals. It has the same counts for the account's report branches, and the renewals besides. A movement of nobody's category, as every in-house use, is in the line with no category. It is offered to whoever operates the desk.
 5. **Registered and active patrons by category.** The fixed report of patrons, rebuilt: each category with its patrons in the branches picked, and how many of them borrowed since the day asked, with totals. It has the same counts for the account's report branches, and a category without patrons shows zero. It is offered to whoever sees patrons. Both fixed reports stay on their page, for accounts without the Studio.
-6. **Lost Items and what replacing them costs.** Each lost Item by owning branch, with when it was lost, the status the library names, its barcode, title, and replacement cost, the latest first, and the total of the costs. It is of the whole collection, as every report of the catalog.
-7. **Desk exceptions by reason.** Branches and reasons down the side, checkouts and renewals along the top, for the days asked, with totals ([below](#desk-exceptions-and-opac-sign-ins-in-a-report)). It is offered to whoever operates the desk.
-8. **Sign-ins to the OPAC by category.** How many times patrons signed in, by home branch and patron category, for the days asked, with the total. It is offered to whoever operates the desk.
-9. **Opening one** saves a copy under its title in the operator's library and opens it where it runs. The copy is the operator's: it can be shared and downloaded, and a later version of the product does not change it. When the library already has a report with that title, or is full, nothing is saved and the page says so.
+6. **Every accepted entry of the [acceptance corpus](report-acceptance-corpus.md).** Besides `C-16` and `C-24` above:
+
+   | About | Ready reports, with their entry |
+   |---|---|
+   | Catalog | Works in a range of numbers (`C-02`), publications between two years (`C-23`) |
+   | Items | every Item, newest first (`C-01`), and in full (`C-17`), between two call numbers (`C-21`), with no barcode (`C-13`), not seen since a day (`C-14`), withdrawn (`C-07`) |
+   | Loans | checkouts of each day from Monday to Friday (`C-19`), titles by returned loans (`C-08`), the 20 and the 50 titles most on loan (`C-20`, `C-26`) |
+   | Loans, with the patron | open loans, with and without an additional field of the patron picked when it runs (`C-03`), overdue (`C-05`), due today (`C-25`), made today, all or of one material (`C-27`, `C-28`), returned (`C-09`), open and returned (`C-11`), the 200 latest renewals (`C-10`) |
+   | Patrons | by day of enrolment (`C-04`), the 10 with the most returned loans (`C-12`), the 50 who owe the most (`C-22`), the holds they placed themselves (`C-06`) |
+
+   `C-18` has no counterpart, because the core keeps no MARC record. `C-15` is the count of item 9.
+7. **Lost Items and what replacing them costs.** Each lost Item by owning branch, with when it was lost, the status the library names, its barcode, title, and replacement cost, the latest first, and the total of the costs. It is of the whole collection, as every report of the catalog.
+8. **Desk exceptions by reason.** Branches and reasons down the side, checkouts and renewals along the top, for the days asked, with totals ([below](#desk-exceptions-and-opac-sign-ins-in-a-report)). It is offered to whoever operates the desk.
+9. **Sign-ins to the OPAC by category.** How many times patrons signed in, by home branch and patron category, for the days asked, with the total. It is offered to whoever operates the desk.
+10. **Opening one** saves a copy under its title in the operator's library and opens it where it runs. The copy is the operator's: it can be shared and downloaded, and a later version of the product does not change it. When the library already has a report with that title, or is full, nothing is saved and the page says so.
 
 ## Report in the editor
 

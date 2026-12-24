@@ -1,7 +1,7 @@
 {
-    "version": 2, "entity": "contribution",
-    "show": {"summary": {
-        "groups": [{"field": "agent.heading"}],
-        "measures": [{"of": {"distinct": "work.id"}}]
-    }}
+  "version": 2,
+  "entity": "contribution",
+  "show": {
+    "summary": {"groups": [{"field": "agent.heading"}], "measures": [{"of": {"distinct": "work.id"}}]}
+  }
 }
