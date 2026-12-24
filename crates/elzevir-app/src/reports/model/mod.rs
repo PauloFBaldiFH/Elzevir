@@ -753,6 +753,24 @@ pub struct Many {
     pub column: &'static str,
 }
 
+/// Whether a list of an entity has what an entry of it reads, kept as a field of this kind.
+#[cfg(test)]
+fn listed(entity: &Entity, entry: EntryOf, kind: Kind) -> bool {
+    let list = (entity.many(entry.list)).map(|many| many.target.entity());
+    list.is_some_and(|list| {
+        let kept_as = (list.field(entry.value)).map(|field| field.kind);
+        list.field(entry.kind).is_some() && kept_as == Some(kind)
+    })
+}
+
+/// Whether what an entity is charged is asked of a fund, or of a line that is charged to one.
+#[cfg(test)]
+fn charged_to_a_fund(entity: &Entity, charge: Charge) -> bool {
+    let of_a_line = matches!(charge, Charge::Ordered | Charge::Spent)
+        && entity.stored.table() == Some("order_lines");
+    of_a_line || entity.stored.table() == Some("funds")
+}
+
 /// What is wrong with a declaration, for the tests that hold the model together.
 #[cfg(test)]
 fn flaws(entity: &Entity) -> Vec<String> {
@@ -814,12 +832,7 @@ fn flaws(entity: &Entity) -> Vec<String> {
                 false
             }
             Source::Entry(entry) => {
-                let list = (entity.many(entry.list)).map(|many| many.target.entity());
-                let found = list.is_some_and(|list| {
-                    let kept_as = (list.field(entry.value)).map(|field| field.kind);
-                    list.field(entry.kind).is_some() && kept_as == Some(field.kind)
-                });
-                if !found {
+                if !listed(entity, entry, field.kind) {
                     flaws.push(format!("{} is in no list", field.name));
                 }
                 false
@@ -841,11 +854,7 @@ fn flaws(entity: &Entity) -> Vec<String> {
                 false
             }
             Source::Charged(charge) => {
-                let of_a_line = matches!(charge, Charge::Ordered | Charge::Spent)
-                    && entity.stored.table() == Some("order_lines");
-                if !(of_a_line || entity.stored.table() == Some("funds"))
-                    || field.kind != Kind::Price
-                {
+                if !charged_to_a_fund(entity, charge) || field.kind != Kind::Price {
                     flaws.push(format!("{} is charged to no fund", field.name));
                 }
                 false

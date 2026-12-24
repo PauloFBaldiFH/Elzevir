@@ -203,21 +203,12 @@ impl Builder<'_> {
                 )
             }
             Source::Set(column) => {
-                let value = format!("({} IS NOT NULL)", of(column));
-                return if row.optional {
-                    FieldSql::guarded(value, format!("{} IS NOT NULL", row.key()))
-                } else {
-                    FieldSql::plain(value)
-                };
+                return where_there(row, format!("({} IS NOT NULL)", of(column)));
             }
             Source::Rows(rows) => {
                 let value = self.rows(row, rows, kind);
                 // Counting for a row that is not there would answer zero.
-                return if row.optional {
-                    FieldSql::guarded(value, format!("{} IS NOT NULL", row.key()))
-                } else {
-                    FieldSql::plain(value)
-                };
+                return where_there(row, value);
             }
             Source::First => return FieldSql::plain(self.first(row)),
             Source::Year(column) => {
@@ -247,11 +238,7 @@ impl Builder<'_> {
             }
             Source::Overdue => {
                 let value = self.overdue(row, kind);
-                return if row.optional {
-                    FieldSql::guarded(value, format!("{} IS NOT NULL", row.key()))
-                } else {
-                    FieldSql::plain(value)
-                };
+                return where_there(row, value);
             }
         };
         // Whatever the anonymization left in the column, such as the number that took the place
@@ -532,4 +519,13 @@ fn terms(list: FixedList) -> Option<String> {
             .collect::<Vec<_>>()
             .join(", "),
     )
+}
+
+/// A value worked out for a row, which has none when the row is not there.
+fn where_there(row: &Reached, value: String) -> FieldSql {
+    if row.optional {
+        FieldSql::guarded(value, format!("{} IS NOT NULL", row.key()))
+    } else {
+        FieldSql::plain(value)
+    }
 }
