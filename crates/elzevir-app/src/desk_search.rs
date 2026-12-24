@@ -129,6 +129,7 @@ mod tests {
             due: None,
             movement: Movement::Shelved,
             acquired_on: None,
+            source: None,
             opac_hidden: false,
         }
     }
