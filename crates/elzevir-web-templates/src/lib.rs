@@ -437,8 +437,8 @@ pub use staff_quality_rules::{
     QualityRulesPage, QualitySuggestion,
 };
 pub use staff_record_batch::{
-    RecordBatchChoice, RecordBatchLeft, RecordBatchPage, RecordBatchPreview, RecordBatchResult,
-    RecordBatchRow, RecordBatchValues,
+    RecordBatchChoice, RecordBatchLeft, RecordBatchListed, RecordBatchPage, RecordBatchPreview,
+    RecordBatchResult, RecordBatchRow, RecordBatchUndo, RecordBatchValues, RecordBatches,
 };
 pub use staff_record_defaults::{DefaultsLine, DefaultsPart, DefaultsSet, RecordDefaultsPage};
 pub use staff_record_duplicates::{
