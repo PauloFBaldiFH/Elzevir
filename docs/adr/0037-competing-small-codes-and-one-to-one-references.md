@@ -1,7 +1,6 @@
 # ADR 0037: Competing small codes by coverage, one-to-one references for review
 
-- **Status:** proposed (2026-12-24), for Paulo's approval. Nothing in it is
-  built before that approval.
+- **Status:** accepted (Paulo, 2026-12-24), both rules.
 - **Origin:** items 2 and 4 of the step 4p proposals, which Paulo chose on
   2026-12-24 ([holdout.md](../evidence/import-v4/holdout.md), "Proposals and
   Paulo's decisions"). Item 3 (keep ADR 0022's 5% distinct share) needs no
