@@ -108,7 +108,7 @@ struct Opened {
 
 fn opened(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> {
     let (session, desk) = open(state, headers, manages)?;
-    let Some(batches) = state.patron_batches.clone() else {
+    let Some(batches) = state.batches.patrons.clone() else {
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
     };
     Ok(Opened {
@@ -149,19 +149,19 @@ async fn with_names<T: Send + 'static>(
 #[derive(Default, Deserialize)]
 pub(crate) struct PageQuery {
     /// The page, from 1.
-    pagina: Option<usize>,
+    pub(crate) pagina: Option<usize>,
     /// `1` after the change, `2` after the undoing.
-    feito: Option<u8>,
+    pub(crate) feito: Option<u8>,
 }
 
 impl PageQuery {
-    fn page(&self) -> usize {
+    pub(crate) fn page(&self) -> usize {
         self.pagina.unwrap_or(1).max(1)
     }
 }
 
 /// The addresses of the pages around `page`.
-fn around(base: &str, page: usize, total: usize) -> (Option<String>, Option<String>) {
+pub(crate) fn around(base: &str, page: usize, total: usize) -> (Option<String>, Option<String>) {
     let to = |page: usize| format!("{base}?pagina={page}");
     (
         (page > 1).then(|| to(page - 1)),
@@ -201,7 +201,7 @@ async fn list(
 }
 
 /// The moment and the account, when it still exists.
-fn about(state: &AppState, at: Timestamp, who: Option<&String>) -> String {
+pub(crate) fn about(state: &AppState, at: Timestamp, who: Option<&String>) -> String {
     let at = at.to_zoned(state.inner.config.time_zone.clone());
     let moment = format!(
         "{} {}",
@@ -584,7 +584,7 @@ async fn batch_page(
 /// The form of the undoing.
 #[derive(Deserialize)]
 pub(crate) struct UndoForm {
-    csrf: String,
+    pub(crate) csrf: String,
 }
 
 /// `POST /equipe/leitores/lotes/{id}/desfazer` (items 18 to 20).
