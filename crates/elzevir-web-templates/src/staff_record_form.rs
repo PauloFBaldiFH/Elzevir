@@ -366,7 +366,7 @@ pub enum DraftOutcome {
     /// The source has nothing for the query.
     Nothing,
     /// No answer in time.
-    NoResponse,
+    NoResponse(String),
     /// The source refused, with its message.
     Refused(String),
 }

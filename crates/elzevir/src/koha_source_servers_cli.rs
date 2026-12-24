@@ -32,7 +32,7 @@ const fn left_out(why: ServerLeftOut) -> &'static str {
 const fn note(note: ServerNote) -> &'static str {
     match note {
         ServerNote::Password => {
-            "need a user or a password, which does not come: type it again, then ask the server"
+            "need a password, which does not come: type it on the page of each, then ask it"
         }
         ServerNote::Transformation => {
             "had an XSLT over their records, which has no equivalent: check a record of each"
@@ -54,7 +54,7 @@ const fn note(note: ServerNote) -> &'static str {
 }
 
 /// The report: counts, and the names of the servers that need attention, which are the
-/// library's settings. A user, a password or the value of an option is never in it.
+/// library's settings. A login, a password or the value of an option is never in it.
 pub(crate) fn report(read: &SourceServersRead, done: &Brought) -> String {
     let mut text = format!(
         "servers to copy records from: {} brought, {} of them in use\n",

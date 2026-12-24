@@ -8,9 +8,12 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+mod authority_unmerge;
+mod batches;
 mod block;
 mod deletion;
 mod described;
+mod duplicates;
 mod fits;
 mod library;
 mod linking;

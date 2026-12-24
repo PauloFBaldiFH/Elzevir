@@ -123,7 +123,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         PatronCommand::RegistrationRequest(request) => {
             crate::self_registration::apply_request(connection, request)?
         }
-        PatronCommand::Enrolment(command) => crate::patron_enrolment::apply(connection, command)?,
+        PatronCommand::Enrolment(command) => crate::patron_enrolment::apply(tx, command)?,
         PatronCommand::Details(command) => crate::patron_details::apply(connection, command)?,
         PatronCommand::Message(command) => {
             crate::patron_messages::apply(connection, tx.actor(), command)?
@@ -147,6 +147,9 @@ fn edit(
     check_form(connection, &update.fields, &FormField::ALL)?;
     check_card(connection, &update.fields.cardnumber, Some(update.patron))?;
     check_age(connection, &update.fields, Some(update.patron))?;
+    if let Some(day) = update.checked_on {
+        crate::category_ages::check_change(connection, update.patron, &update.fields, day)?;
+    }
     crate::patron_fields::check_required(connection, &update.fields)?;
     let output = update_patron(connection, update)?;
     if update.category_notices {
@@ -395,47 +398,61 @@ fn change_category(
         CategoryChange::SetExpiryNotice { category, always } => {
             crate::expiry_notices::set_category(connection, category, always)
         }
-        CategoryChange::Delete(category) => {
-            let users: i64 = connection
-                .query_row(
-                    "SELECT (SELECT count(*) FROM patrons WHERE category_id = ?1)
-                          + (SELECT count(*) FROM circulation_rules WHERE category_id = ?1)
-                          + (SELECT count(*) FROM overdue_notice_rules WHERE category_id = ?1)
-                          + (SELECT count(*) FROM due_notice_preferences
-                             WHERE category_id = ?1 AND kind NOT IN ('SUGGESTION', 'SERIAL'))
-                          + (SELECT count(*) FROM patron_fields WHERE category_id = ?1)",
-                    [category.0],
-                    |row| row.get(0),
-                )
-                .map_err(StoreError::from)?;
-            if users > 0 {
-                return Err(refused(PatronRefusal::CategoryInUse));
-            }
-            // Ended loans count under no category from now on (relatorios.md, item 2).
-            connection
-                .execute(
-                    "UPDATE returned_loans SET category_id = NULL WHERE category_id = ?1",
-                    [category.0],
-                )
-                .map_err(StoreError::from)?;
-            // Every category starts with the suggestion and serial messages (suggestions.md,
-            // item 24, and history-and-alerts.md, item 28), so those alone do not keep it;
-            // they go with the category.
-            connection
-                .execute(
-                    "DELETE FROM due_notice_preferences WHERE category_id = ?1",
-                    [category.0],
-                )
-                .map_err(StoreError::from)?;
-            let deleted = connection
-                .execute("DELETE FROM patron_categories WHERE id = ?1", [category.0])
-                .map_err(StoreError::from)?;
-            if deleted == 0 {
-                return Err(refused(PatronRefusal::UnknownCategory));
-            }
-            Ok(PatronOutput::CategoryChanged(None))
+        CategoryChange::SetAges { category, ages } => {
+            crate::category_ages::set_category(connection, category, ages)
         }
+        CategoryChange::SetSelfRenewal { category, rule } => {
+            crate::self_renewal::set_category(connection, category, &rule)
+        }
+        CategoryChange::Delete(category) => delete_category(connection, category),
     }
+}
+
+/// Deletes a category nothing uses.
+fn delete_category(
+    connection: &Connection,
+    category: PatronCategoryId,
+) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
+    let users: i64 = connection
+        .query_row(
+            "SELECT (SELECT count(*) FROM patrons WHERE category_id = ?1)
+                  + (SELECT count(*) FROM circulation_rules WHERE category_id = ?1)
+                  + (SELECT count(*) FROM overdue_notice_rules WHERE category_id = ?1)
+                  + (SELECT count(*) FROM due_notice_preferences
+                     WHERE category_id = ?1 AND kind NOT IN ('SUGGESTION', 'SERIAL'))
+                  + (SELECT count(*) FROM patron_fields WHERE category_id = ?1)
+                  + (SELECT count(*) FROM patron_categories
+                     WHERE next_category_id = ?1)",
+            [category.0],
+            |row| row.get(0),
+        )
+        .map_err(StoreError::from)?;
+    if users > 0 {
+        return Err(refused(PatronRefusal::CategoryInUse));
+    }
+    // Ended loans count under no category from now on (relatorios.md, item 2).
+    connection
+        .execute(
+            "UPDATE returned_loans SET category_id = NULL WHERE category_id = ?1",
+            [category.0],
+        )
+        .map_err(StoreError::from)?;
+    // Every category starts with the suggestion and serial messages (suggestions.md,
+    // item 24, and history-and-alerts.md, item 28), so those alone do not keep it;
+    // they go with the category.
+    connection
+        .execute(
+            "DELETE FROM due_notice_preferences WHERE category_id = ?1",
+            [category.0],
+        )
+        .map_err(StoreError::from)?;
+    let deleted = connection
+        .execute("DELETE FROM patron_categories WHERE id = ?1", [category.0])
+        .map_err(StoreError::from)?;
+    if deleted == 0 {
+        return Err(refused(PatronRefusal::UnknownCategory));
+    }
+    Ok(PatronOutput::CategoryChanged(None))
 }
 
 pub(crate) fn enrolment_columns(enrolment: Enrolment) -> (Option<u16>, Option<String>) {
@@ -643,6 +660,7 @@ fn enrol(
     check_form(connection, fields, &FormField::ALL)?;
     check_card(connection, &fields.cardnumber, None)?;
     check_age(connection, fields, None)?;
+    crate::category_ages::check(connection, fields, fields.enrolled)?;
     crate::patron_fields::check_required(connection, fields)?;
     add(connection, fields)
 }

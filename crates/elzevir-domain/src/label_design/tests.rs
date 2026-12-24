@@ -262,10 +262,9 @@ fn the_split_method_is_kept_so_older_designs_read_unchanged() {
     };
     assert_eq!(kept(None), serde_json::json!(false));
     assert_eq!(kept(Some(CallNumberSplit::Dewey)), serde_json::json!(true));
-    assert_eq!(
-        kept(Some(CallNumberSplit::LibraryOfCongress)),
-        serde_json::json!("lc")
-    );
+    for method in CallNumberSplit::ALL.into_iter().skip(1) {
+        assert_eq!(kept(Some(method)), serde_json::json!(method.code()));
+    }
     let mut unknown = serde_json::to_value(Element::of(Part::CallNumber)).unwrap();
     unknown["split"] = serde_json::json!("udc");
     assert!(serde_json::from_value::<Element>(unknown.clone()).is_err());
@@ -540,6 +539,76 @@ mod plans {
                 PlanWarning::Cut { label: 1 },
             ]
         );
+    }
+
+    #[test]
+    fn a_line_longer_than_the_label_is_warned() {
+        let mut number = Element::of(Part::CallNumber);
+        number.split = Some(CallNumberSplit::Dewey);
+        let design = Design {
+            arrangement: Arrangement::TextOnly,
+            elements: vec![number],
+            size: 10,
+            ..Design::new_default()
+        };
+        // At 10 points a character is 1 mm wide, and the label 40 mm.
+        for (across, longest) in [(Across::Centre, 40), (Across::Left, 37)] {
+            let design = Design {
+                across,
+                ..design.clone()
+            };
+            let of = |length: usize| {
+                let values = LabelValues(vec![(Part::CallNumber, "9".repeat(length))]);
+                plan_of(&design, 1, &[book("1"), values]).warnings
+            };
+            assert_eq!(of(longest), [], "{across:?}");
+            assert_eq!(of(longest + 1), [PlanWarning::Cut { label: 1 }]);
+        }
+    }
+
+    #[test]
+    fn the_first_label_alone_keeps_its_drawing_on_a_page_of_its_size() {
+        let design = Design {
+            arrangement: Arrangement::TextThenBarcode,
+            ..text_design()
+        };
+        let from = |plan: &Plan| {
+            let label = &plan.labels[0];
+            let (x, y) = (label.frame.x.micrometres(), label.frame.y.micrometres());
+            let barcode = label.barcode.clone().unwrap();
+            let lines: Vec<_> = label
+                .lines
+                .iter()
+                .map(|line| {
+                    (
+                        line.text.clone(),
+                        line.x.micrometres() - x,
+                        line.baseline.micrometres() - y,
+                    )
+                })
+                .collect();
+            let bars: Vec<_> = barcode
+                .bars
+                .iter()
+                .map(|(at, w)| (at.micrometres() - x, *w))
+                .collect();
+            let block = (
+                barcode.x.micrometres() - x,
+                barcode.top.micrometres() - y,
+                barcode.text_baseline.micrometres() - y,
+                barcode.height,
+            );
+            (lines, bars, block)
+        };
+        let sheet = plan_of(&design, 4, &[book("0001"), book("0002")]);
+        assert_ne!(sheet.labels[0].frame.x, Length::ZERO);
+        let alone = sheet.clone().first_alone().unwrap();
+        assert_eq!(from(&alone), from(&sheet));
+        assert_eq!((alone.page_width, alone.page_height), (mm(40), mm(20)));
+        assert_eq!((alone.labels.len(), alone.pages), (1, 1));
+        let frame = &alone.labels[0].frame;
+        assert_eq!((frame.x, frame.y), (Length::ZERO, Length::ZERO));
+        assert_eq!(plan_of(&design, 1, &[]).first_alone(), None);
     }
 
     #[test]

@@ -3,15 +3,17 @@
 //! read from the `audit_log`: each command names the entities it touched, and its JSON
 //! says which parts it changed.
 
-use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::catalog::{BatchId, InstanceId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use serde_json::Value as Json;
 
 use crate::authority_unlink::LinkedAuthority;
+use crate::authority_unmerge::{KeptAuthorityMerge, UndoAuthorityMerge};
 use crate::catalog::{
     AuthorityRole, CatalogCommand, CatalogOutput, CatalogReadError, ImportOutcome,
 };
 use crate::commands::WriteCommand;
+use crate::record_duplicates::TellApart;
 
 /// Most entries a history shows; older ones are left out.
 pub const HISTORY_LIMIT: usize = 100;
@@ -104,6 +106,7 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         // other of the two now (record-merge.md, item 19).
         CatalogOutput::Merged(merged) => merged.entities(),
         CatalogOutput::Unmerged(unmerged) => unmerged.entities(),
+        CatalogOutput::Batch(slice) => slice.changed.clone(),
         // Everything that went, and the block above that stayed (record-bin.md, item 31).
         CatalogOutput::BlockDeleted(deleted) => deleted
             .entities()
@@ -127,6 +130,7 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         CatalogOutput::AuthorityUnlinked { works }
         | CatalogOutput::AuthoritiesMerged { works, .. }
         | CatalogOutput::HeadingsLinked { works, .. } => works.iter().map(|w| work(w.0)).collect(),
+        CatalogOutput::AuthoritiesApart(apart) => apart.works.iter().map(|w| work(w.0)).collect(),
         CatalogOutput::HubTurnedSeries { hub, works } => {
             let mut entities = vec![one(EntityKind::Hub, hub.0)];
             entities.extend(works.iter().map(|w| work(w.0)));
@@ -224,6 +228,27 @@ pub trait HistoryReader: Send + Sync {
     ///
     /// When storage fails.
     fn merges_of(&self, block: EntityRef) -> Result<Vec<i64>, CatalogReadError>;
+
+    /// The merge of two authorities `undo` names, when it stands and kept what undoes it
+    /// (docs/specs/catalog/authority-merge.md, item 61).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn authority_merge(
+        &self,
+        undo: UndoAuthorityMerge,
+    ) -> Result<Option<KeptAuthorityMerge>, CatalogReadError>;
+
+    /// The merges into `kept` that can still be undone, newest first.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn authority_merges(
+        &self,
+        kept: LinkedAuthority,
+    ) -> Result<Vec<KeptAuthorityMerge>, CatalogReadError>;
 }
 
 /// Most source rows the "Import origin" panel shows for one Instance.
@@ -308,6 +333,16 @@ pub enum Change {
     },
     /// It undid a merge (docs/specs/catalog/record-merge.md, item 19).
     MergeUndone,
+    /// It changed one property of it, in this batch of many records
+    /// (docs/specs/catalog/record-batches.md, item 23).
+    InBatch(BatchId),
+    /// It undid a merge of authorities (docs/specs/catalog/authority-merge.md, item 62).
+    AuthorityMergeUndone,
+    /// It said that records with a number in common are not one
+    /// (docs/specs/catalog/record-merge.md, item 46).
+    ToldApart,
+    /// It took that back (docs/specs/catalog/record-merge.md, item 47).
+    ListedAgain,
     /// It moved an Item from one Instance to another (docs/specs/catalog/moving.md).
     ItemMoved,
     /// It moved an Instance from one Work to another (docs/specs/catalog/moving.md, §4).
@@ -444,6 +479,12 @@ fn change_of(command: &WriteCommand) -> Change {
             kept: merge.kept.entity(),
         },
         CatalogCommand::UndoMerge(_) => Change::MergeUndone,
+        CatalogCommand::Batch(command) => command.batch().map_or(Change::Other, Change::InBatch),
+        CatalogCommand::UndoAuthorityMerge(_) => Change::AuthorityMergeUndone,
+        CatalogCommand::TellApart(told) => match told {
+            TellApart::From { .. } => Change::ToldApart,
+            TellApart::Join(_) => Change::ListedAgain,
+        },
         CatalogCommand::MoveItem(_) => Change::ItemMoved,
         CatalogCommand::FinishCataloging(_) => Change::CatalogingFinished,
         CatalogCommand::AddDeskRecord(_) => Change::CreatedAtDesk,
