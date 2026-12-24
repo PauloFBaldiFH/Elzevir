@@ -19,8 +19,11 @@ use elzevir_app::source_search::NoAnswer;
 use elzevir_app::source_servers::ServerId;
 use elzevir_app::staff::{Permission, StaffId, StaffIdentity};
 use elzevir_web_templates::{DraftAnswer, DraftLine, DraftOutcome, I18n};
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
 use serde::Deserialize;
 
+use crate::content_history::saved_text;
 use crate::security::random_token;
 use crate::source_stream::{Asker, told};
 use crate::staff::current_session;
@@ -101,6 +104,8 @@ pub(crate) struct StationParams {
     #[serde(default)]
     any: String,
     page: Option<u32>,
+    /// Asks the server itself, even when its answer is kept (copy-cataloging.md, item 16).
+    again: Option<String>,
 }
 
 impl StationParams {
@@ -156,7 +161,8 @@ pub(crate) async fn answer(
         Err(why) => return (StatusCode::UNPROCESSABLE_ENTITY, why).into_response(),
     };
     let page = params.page.unwrap_or(1).clamp(1, MAX_DRAFT_PAGE);
-    match ask(&drafts, t, staff, ServerId(server), query, page).await {
+    let asked = (ServerId(server), params.again.is_some());
+    match ask(&state, &drafts, staff, asked, query, page).await {
         Ok(Some(outcome)) => render(&DraftAnswer { t, outcome }),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(()) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
@@ -182,6 +188,7 @@ pub(crate) async fn search(
         Err(why) => return (StatusCode::UNPROCESSABLE_ENTITY, why).into_response(),
     };
     let source = drafts.of(operator.id);
+    let zone = state.inner.config.time_zone.clone();
     told(
         Asker {
             state,
@@ -189,25 +196,33 @@ pub(crate) async fn search(
             operator,
         },
         move |stop, hear| source.search_each(&query, 1, stop, hear),
-        move |t, outcome| shown(&drafts, t, outcome, 1),
+        move |t, outcome| shown(&drafts, (t, &zone), outcome, 1),
     )
 }
 
 /// What `server`, one of those `staff` asks, answers to `query`, its drafts kept for
-/// approval; `None` when it is not one of them.
+/// approval; `None` when it is not one of them. With `again` it is asked even when its
+/// answer is kept.
 pub(crate) async fn ask(
+    state: &AppState,
     drafts: &Drafts,
-    t: &I18n,
     staff: StaffId,
-    server: ServerId,
+    (server, again): (ServerId, bool),
     query: DraftQuery,
     page: u32,
 ) -> Result<Option<DraftOutcome>, ()> {
     let source = drafts.of(staff);
-    let result = tokio::task::spawn_blocking(move || source.search_one(server, &query, page))
-        .await
-        .map_err(drop)?;
-    Ok(result.map(|result| shown(drafts, t, result.outcome, page)))
+    let result = tokio::task::spawn_blocking(move || {
+        if again {
+            source.search_again(server, &query, page)
+        } else {
+            source.search_one(server, &query, page)
+        }
+    })
+    .await
+    .map_err(drop)?;
+    let words = (&state.inner.i18n, &state.inner.config.time_zone);
+    Ok(result.map(|result| shown(drafts, words, result.outcome, page)))
 }
 
 /// Why a server did not answer, in the operator's words (docs/specs/catalog/
@@ -249,17 +264,29 @@ pub(crate) fn silence(t: &I18n, why: NoAnswer) -> String {
     }
 }
 
+/// The words that say when a kept answer came.
+pub(crate) fn kept_since(t: &I18n, zone: &TimeZone, kept: Option<Timestamp>) -> Option<String> {
+    kept.map(|at| t.get_with("draft-kept", "when", &saved_text(t, zone, at)))
+}
+
 /// The station's view of an answer, keeping each draft for "Approve".
-fn shown(drafts: &Drafts, t: &I18n, outcome: SourceOutcome, page: u32) -> DraftOutcome {
+fn shown(
+    drafts: &Drafts,
+    (t, zone): (&I18n, &TimeZone),
+    outcome: SourceOutcome,
+    page: u32,
+) -> DraftOutcome {
     match outcome {
         SourceOutcome::Found {
             total,
             drafts: found,
             skipped,
             missing,
+            kept,
         } => {
+            let kept = kept_since(t, zone, kept);
             if total == 0 && found.is_empty() && skipped == 0 {
-                return DraftOutcome::Nothing;
+                return DraftOutcome::Nothing { kept };
             }
             let lines = found
                 .into_iter()
@@ -286,6 +313,7 @@ fn shown(drafts: &Drafts, t: &I18n, outcome: SourceOutcome, page: u32) -> DraftO
                 drafts: lines,
                 skipped,
                 missing,
+                kept,
                 next_page: (shown_so_far < total && page < MAX_DRAFT_PAGE).then_some(page + 1),
             }
         }
