@@ -37,6 +37,7 @@
     "report-blocks": "node report-blocks.mjs",
     "report-editor": "node report-editor.mjs",
     "report-page": "node report-page.mjs",
+    "report-keys": "node report-keys.mjs",
     "report-studio": "node report-studio.mjs",
     "staff-entries": "node staff-entries.mjs",
     "patron-search-keys": "node patron-search-keys.mjs",
