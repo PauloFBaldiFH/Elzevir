@@ -14402,6 +14402,55 @@ call-fate-gone = Left: it was deleted
 call-fate-kept = Left: the library keeps its number
 call-fate-changed-meanwhile = Left: the item or its record was edited after the review
 call-fate-taken = Left: another book has this number
+call-batch-labels = { $count ->
+    [one] { $count } label to replace
+   *[other] { $count } labels to replace
+}
+spine-labels-title = Labels to replace
+spine-labels-hint = The call number of these items changed, and the book still has the old label. They are in the order of the old number, which is where the books are on the shelf. Print the new labels, put them on the books and then say so here.
+spine-labels-of-batch = Only the labels of batch { $batch } of call numbers.
+spine-labels-open-batch = Open the batch
+spine-labels-every-batch = See all the labels
+spine-labels-every-branch = All branches
+spine-labels-views = How the labels stand
+spine-labels-waiting = To replace
+spine-labels-set-aside = Left for later
+spine-labels-replaced = Replaced
+spine-labels-came-back = No need to replace
+spine-labels-came-back-hint = The number changed and came back before the label was replaced. The label on the book is right.
+spine-labels-empty = No label here.
+spine-labels-on-book = On the book
+spine-labels-number = New label
+spine-labels-batch = Batch
+spine-labels-told = Said on
+spine-labels-no-label = No label
+spine-labels-take-off = Take the label off: the item has no number now
+spine-labels-do-print = Print the labels…
+spine-labels-do-replaced = The new label is on the book
+spine-labels-do-set-aside = Leave for later
+spine-labels-do-again = Put back among the ones to replace
+spine-labels-done-hint = Say it only with the label already on the book. If the print failed, just print again: nothing changes here.
+spine-labels-again-hint = For a label that was not on the book after all, or has to be printed once more.
+spine-labels-none-to-print = Pick at least one item that has a call number.
+spine-labels-none-picked = Pick at least one item.
+spine-labels-failed = It was not possible to record it now. Try again.
+spine-labels-back = Back to the labels to replace
+spine-labels-done-replaced = { $count ->
+    [one] { $count } label replaced.
+   *[other] { $count } labels replaced.
+}
+spine-labels-done-set-aside = { $count ->
+    [one] { $count } label left for later.
+   *[other] { $count } labels left for later.
+}
+spine-labels-done-waits = { $count ->
+    [one] { $count } label is among the ones to replace.
+   *[other] { $count } labels are among the ones to replace.
+}
+spine-labels-done-other = { $count ->
+    [one] { $count } item was left as it was: its number changed since this page was opened, or it was deleted. Look at the label before you put it on the book.
+   *[other] { $count } items were left as they were: their numbers changed since this page was opened, or they were deleted. Look at the labels before you put them on the books.
+}
 item-batches-change = Change these Items
 item-batches-change-hint = Each field starts at "No change". Choose a value, or Clear to empty it. Each Item is checked on its own: one that fails is reported and the others change.
 item-batches-keep = No change
