@@ -6,7 +6,7 @@ use std::io::{self, Read, Write};
 use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 
-use elzevir_app::drafts::{DraftField, ReceivedRecord, SourceOutcome, is_unimarc};
+use elzevir_app::drafts::{DraftField, ReceivedRecord, is_unimarc};
 use elzevir_app::server_test::TestStep;
 use elzevir_app::source_health::Sign;
 use elzevir_app::source_search::{NoAnswer, limit_of};
@@ -16,7 +16,7 @@ use elzevir_marc::{Field, Limits, Record, RecordRef, marc8_to_utf8};
 
 use crate::ber::{BerError, Frame, Progress};
 use crate::z3950::{self, Diagnostic, Pdu, PresentRecord};
-use crate::{Credentials, Page};
+use crate::{Answer, Credentials, Page};
 
 /// The Bib-1 diagnostic "temporary system error".
 const TEMPORARY_ERROR: i64 = 2;
@@ -97,33 +97,32 @@ impl From<BerError> for Stop {
     }
 }
 
-/// What `server` answers for page `page` of the filled `fields`, each record read by
-/// `read` (items 18 to 22).
-pub(crate) fn ask<R>(
+/// What `server` answers for page `page` of the filled `fields`, its records as they came
+/// (items 18 to 22).
+pub(crate) fn ask(
     dialer: &impl Dialer,
     server: &Z3950Server,
     fields: &[(DraftField, &str)],
     page: u32,
-    read: &dyn Fn(ReceivedRecord, &str) -> Option<R>,
-) -> (SourceOutcome<R>, Sign) {
+) -> (Answer, Sign) {
     let started = Instant::now();
     let deadline = started.checked_add(server.timeout).unwrap_or(started);
     let mut stream = match dial(dialer, server, deadline) {
         Ok(stream) => stream,
-        Err(why) => return (SourceOutcome::NoResponse(why), Sign::Silent(why)),
+        Err(why) => return (Answer::NoResponse(why), Sign::Silent(why)),
     };
-    let answer = converse(&mut stream, server, fields, page, read);
+    let answer = converse(&mut stream, server, fields, page);
     if !matches!(answer, Err(Stop::Silent(_))) {
         close(&mut stream);
     }
     match answer {
-        Ok(outcome) => (outcome, Sign::Answered),
+        Ok(found) => (Answer::Found(found), Sign::Answered),
         Err(Stop::Silent(kind)) => {
             let why = silent(TestStep::Search, kind, server.timeout);
-            (SourceOutcome::NoResponse(why), Sign::Silent(why))
+            (Answer::NoResponse(why), Sign::Silent(why))
         }
-        Err(Stop::Refused(message)) => (SourceOutcome::Refused(message), Sign::Answered),
-        Err(Stop::Busy(message)) => (SourceOutcome::Refused(message), Sign::AskedForLess(None)),
+        Err(Stop::Refused(message)) => (Answer::Refused(message), Sign::Answered),
+        Err(Stop::Busy(message)) => (Answer::Refused(message), Sign::AskedForLess(None)),
     }
 }
 
@@ -240,13 +239,12 @@ fn said(server: &Z3950Server, diagnostic: Diagnostic) -> Stop {
 }
 
 /// Init, Search and, while the page lacks records, Present.
-fn converse<R>(
+fn converse(
     stream: &mut (impl Read + Write),
     server: &Z3950Server,
     fields: &[(DraftField, &str)],
     page: u32,
-    read: &dyn Fn(ReceivedRecord, &str) -> Option<R>,
-) -> Result<SourceOutcome<R>, Stop> {
+) -> Result<Page, Stop> {
     init(stream, server)?;
     let total = search(stream, server, fields)?;
     let mut found = Page::new(page, total);
@@ -265,7 +263,7 @@ fn converse<R>(
             Err(stop) => return Err(stop),
         }
     }
-    Ok(found.outcome(&origin(server), read))
+    Ok(found)
 }
 
 /// One Present of `count` records from position `start`: the readable ones and how many
@@ -301,10 +299,6 @@ pub(crate) fn present(
         })
         .collect();
     Ok((readable, skipped))
-}
-
-fn origin(server: &Z3950Server) -> String {
-    format!("z3950:{}", server.name)
 }
 
 /// The refusal for a message that does not answer the step (item 12).
