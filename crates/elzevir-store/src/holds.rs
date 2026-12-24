@@ -285,10 +285,11 @@ pub(crate) fn place_hold(
 ) -> Applied {
     let barcode =
         checked_barcode(&request.barcode).ok_or_else(|| refused(HoldRefused::UnknownBarcode))?;
+    let barcode = crate::policy::scanned_barcode(connection, barcode).map_err(storage)?;
     let (item, instance): (i64, i64) = connection
         .query_row(
             "SELECT id, instance_id FROM items WHERE barcode = ?1",
-            [barcode],
+            [&barcode],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()
@@ -668,10 +669,11 @@ pub(crate) fn set_aside(
 ) -> Result<SetAside, CommandFailed<WriteRefusal>> {
     let barcode =
         checked_barcode(&request.barcode).ok_or_else(|| refused(HoldRefused::UnknownBarcode))?;
+    let barcode = crate::policy::scanned_barcode(connection, barcode).map_err(storage)?;
     let (item, instance, policy): (i64, i64, i64) = connection
         .query_row(
             "SELECT id, instance_id, policy_id FROM items WHERE barcode = ?1",
-            [barcode],
+            [&barcode],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )
         .optional()
