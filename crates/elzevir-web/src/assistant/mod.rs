@@ -88,6 +88,8 @@ pub(crate) fn offered(state: &AppState, session: &ActiveSession) -> bool {
 struct Opened {
     asker: Asker,
     host: Arc<dyn AssistantHost>,
+    /// The token of the session's forms.
+    csrf: String,
 }
 
 impl Opened {
@@ -141,12 +143,14 @@ fn open(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> 
             identity: session.identity,
         },
         host,
+        csrf: session.csrf,
     })
 }
 
-fn log<'a>(t: &'a I18n, talk: Option<&Talk>, ended: bool) -> AssistantLog<'a> {
+fn log<'a>(t: &'a I18n, talk: Option<&Talk>, ended: bool, csrf: &'a str) -> AssistantLog<'a> {
     AssistantLog {
         t,
+        csrf,
         ended,
         turns: talk.map(|talk| talk.turns(t)).unwrap_or_default(),
     }
@@ -182,7 +186,7 @@ fn shown(state: &AppState, opened: &Opened) -> Result<Box<Response>, Box<Respons
         own_offered: state.assistant.offers_own_keys(),
         patrons: patron::accepted(state, opened),
         destination: shown_as(&destination),
-        log: log(t, talk.as_deref(), ended),
+        log: log(t, talk.as_deref(), ended, &opened.csrf),
     })))
 }
 
@@ -282,7 +286,7 @@ async fn start(
         Ok(Err(NotStarted::Refused(refusal))) => return Err(refused(t, refusal).into()),
         Err(_) => return Err(refused(t, TurnRefusal::Unavailable).into()),
     }
-    let page = render(&log(t, Some(&talk), ended));
+    let page = render(&log(t, Some(&talk), ended, &opened.csrf));
     Ok(Box::new((StatusCode::ACCEPTED, page).into_response()))
 }
 
@@ -370,9 +374,9 @@ async fn answered(
 ) -> Response {
     let begin = || {
         let opened = open(&state, &headers)?;
-        opened.talk(&state)
+        opened.talk(&state).map(|held| (held, opened.csrf))
     };
-    let (talk, ended) = match begin() {
+    let ((talk, ended), csrf) = match begin() {
         Ok(held) => held,
         Err(response) => return *response,
     };
@@ -383,7 +387,7 @@ async fn answered(
         let piece = live.map(|live| render(&AssistantPiece { live }));
         return (StatusCode::ACCEPTED, piece.unwrap_or_default()).into_response();
     }
-    render(&log(t, talk.as_deref(), ended))
+    render(&log(t, talk.as_deref(), ended, &csrf))
 }
 
 fn refused(t: &I18n, refusal: TurnRefusal) -> Response {

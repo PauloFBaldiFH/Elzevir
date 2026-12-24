@@ -258,6 +258,7 @@ mod print_images;
 mod print_notices;
 mod print_preview;
 mod print_sheets;
+mod protocol_ports;
 mod purchase_suggestions;
 mod quality_rules;
 mod quick_labels;
@@ -637,8 +638,7 @@ pub struct AppState {
     authority_lookup: Option<Arc<dyn elzevir_app::authority_search::AuthorityLookup>>,
     /// The authority file as a download (authority-export.md, item 25).
     authority_export: Option<Arc<authority_exporting::Exporter>>,
-    oai: Option<OaiRepository>,
-    sru: Option<SruServer>,
+    protocols: protocol_ports::ProtocolPorts,
     printer: Option<Arc<dyn elzevir_app::printing::Printer>>,
     label_printer: Option<Arc<dyn elzevir_app::printing::LabelPrinter>>,
     reports: Option<Arc<dyn elzevir_app::reports::ReportReader>>,
@@ -864,8 +864,7 @@ impl AppState {
             authority_sources: None,
             authority_lookup: None,
             authority_export: None,
-            oai: None,
-            sru: None,
+            protocols: protocol_ports::ProtocolPorts::default(),
             printer: None,
             label_printer: None,
             reports: None,
@@ -1734,13 +1733,6 @@ impl AppState {
         self
     }
 
-    /// Opens the OAI-PMH repository at `/oai` (docs/specs/opac/oai-pmh.md).
-    #[must_use]
-    pub fn with_oai(mut self, repository: OaiRepository) -> Self {
-        self.oai = Some(repository);
-        self
-    }
-
     /// Connects the printer of spine labels and patron cards (docs/specs/catalog/labels.md,
     /// docs/specs/circulation/patron-cards.md). Without it both answer 404.
     #[must_use]
@@ -1766,13 +1758,6 @@ impl AppState {
     #[must_use]
     pub fn with_reports(mut self, reader: Arc<dyn elzevir_app::reports::ReportReader>) -> Self {
         self.reports = Some(reader);
-        self
-    }
-
-    /// Opens the SRU server at `/sru` (docs/specs/opac/sru.md).
-    #[must_use]
-    pub fn with_sru(mut self, server: SruServer) -> Self {
-        self.sru = Some(server);
         self
     }
 }

@@ -237,6 +237,10 @@ hub-pending-unrecorded-headings = { $count ->
     [one] 1 cabeçalho sem registro de autoridade
    *[other] { $count } cabeçalhos sem registro de autoridade
 }
+hub-pending-headings-to-link = { $count ->
+    [one] 1 cabeçalho a ligar ao seu registro de autoridade
+   *[other] { $count } cabeçalhos a ligar aos seus registros de autoridade
+}
 hub-pending-unused-authorities = { $count ->
     [one] 1 autoridade que nenhuma obra cita
    *[other] { $count } autoridades que nenhuma obra cita
@@ -5105,6 +5109,11 @@ draft-search-ended = Busca encerrada: { $answered } de { $asked } { $asked ->
     [one] servidor respondeu
    *[other] servidores responderam
 }.
+draft-search-left = { $servers ->
+    [one] 1 servidor ficou de fora: a linha dele diz por quê.
+   *[other] { $servers } servidores ficaram de fora: cada linha diz por quê.
+}
+draft-search-network = O motivo pode ser a rede da biblioteca, porque a maioria dos servidores nem foi alcançada. Próximo passo: confira a conexão com a internet e busque de novo.
 draft-search-silent = Próximo passo: use as respostas que chegaram ou busque de novo mais tarde. Se um servidor continuar sem resposta, avise quem cuida da lista de servidores.
 draft-failed = A busca não chegou ao servidor.
 draft-found = { $total ->
@@ -5119,6 +5128,14 @@ draft-broken = Sem resposta: o servidor fechou a conexão.
 draft-slow-name = Sem resposta: o nome do servidor não foi encontrado em { $limit } s.
 draft-slow-connection = Sem resposta: a conexão não abriu em { $limit } s.
 draft-slow-answer = Sem resposta: a resposta não chegou em { $limit } s.
+draft-paused-failures = Não consultado: ficou várias vezes sem responder.
+draft-paused-blocked = Não consultado: o servidor bloqueia este programa.
+draft-paused-less = Não consultado: o servidor pediu menos consultas.
+draft-again-minutes = Uma busca volta a consultá-lo em { $minutes } min.
+draft-again-hours = Uma busca volta a consultá-lo em { $hours } h.
+draft-wrong-address = Não consultado: nenhum computador da rede tem o nome do servidor. Quem cuida da lista de servidores precisa corrigir o endereço.
+draft-wrong-port = Não consultado: nada responde na porta do servidor. Quem cuida da lista de servidores precisa corrigi-la.
+draft-wrong-certificate = Não consultado: o certificado do servidor não é válido. Quem cuida da lista de servidores precisa conferir o endereço.
 draft-refused = Recusa:
 draft-unreadable = Registros ilegíveis:
 draft-missing = Registros que o servidor não enviou:
@@ -10070,6 +10087,7 @@ assistant-lost-patrons = Não foi possível ler os leitores. Tente de novo daqui
 assistant-patrons-off = A biblioteca não aceita perguntas sobre leitores no assistente. Quem cuida da Central de IA pode mudar isso.
 assistant-failed-patrons = O assistente só responde sobre leitores a quem pode operar o balcão de circulação. Quem cuida dos perfis da equipe pode dar essa permissão.
 assistant-failed-cataloguing = O assistente só prepara mudanças em registros para quem pode catalogar. Quem cuida dos perfis da equipe pode dar essa permissão.
+assistant-failed-reports = O assistente só procura relatórios para quem pode usar o Estúdio de relatórios. Quem cuida dos perfis da equipe pode dar essa permissão.
 assistant-patron-loans = { $loans ->
     [0] Nenhum empréstimo
     [one] 1 empréstimo
@@ -10227,6 +10245,13 @@ assistant-found = { $count ->
 }
 assistant-approximate = Só foram achadas palavras de grafia parecida.
 assistant-open-search = Abrir na pesquisa
+assistant-report = Relatório achado pelo assistente
+assistant-report-own = Dos seus relatórios
+assistant-report-received = Compartilhado com você
+assistant-report-ready = Relatório pronto: pegue a sua cópia na página que abre
+assistant-report-blank = você responde na página
+assistant-report-open = Abrir o relatório
+assistant-report-not-run = Nada foi rodado. Confira as respostas e rode na página dele.
 assistant-empty = Escreva uma pergunta.
 assistant-too-long = A pergunta está longa demais. Ela pode ter até { $limit } caracteres.
 assistant-busy = A pergunta anterior ainda está sendo respondida. Espere terminar.
@@ -10365,7 +10390,7 @@ ai-center-key-removed = A chave da biblioteca foi apagada, e a IA dela está des
 ai-use-conversation = Conversa
 ai-use-photos = Leitura de fotografias
 ai-use-suggestions = Sugestões de catalogação
-ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas, os nomes e os assuntos do acervo encontrados para a pergunta e, quando ela pergunta isso, quantos arquivos digitais uma ficha tem e quantas tarefas esperam no balcão. A pedido, prepara a mudança de um campo, mais assuntos para uma ficha, a correção de um nome ou a publicação de arquivos digitais, que só o botão de quem pode catalogar faz. A conversa não fica guardada.
+ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas, os nomes e os assuntos do acervo encontrados para a pergunta e, quando ela pergunta isso, quantos arquivos digitais uma ficha tem e quantas tarefas esperam no balcão. Quando ela pede um relatório, envia os nomes dos relatórios que ela pode abrir e do que cada um mostra e pergunta, com listas curtas de escolha, como a das unidades, e nunca uma linha de um relatório. A pedido, prepara a mudança de um campo, mais assuntos para uma ficha, a correção de um nome ou a publicação de arquivos digitais, que só o botão de quem pode catalogar faz. A conversa não fica guardada.
 ai-sends-photos = Envia as imagens do livro que o catalogador escolher, de páginas ou capas.
 ai-sends-suggestions = Envia o ISBN e os nomes dos campos que faltam, quando o catalogador pede durante a revisão de uma fotografia.
 ai-proof-no-model = Sem modelo, este uso fica desligado.
