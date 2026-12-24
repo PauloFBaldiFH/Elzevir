@@ -10,6 +10,7 @@ use elzevir_app::contents::{ContentCommand, ContentOutput};
 use elzevir_app::koha_migration::{
     ContentLeftover, ContentsRead, HtmlDropped, KohaContentsMigrated, KohaPlan,
 };
+use elzevir_domain::language::Language;
 use elzevir_store::ElzevirStore;
 
 /// The language of the texts kept: `--lang`, or the system's as for `elzevir init`
@@ -19,6 +20,12 @@ pub(crate) fn language(lang: Option<&str>) -> Result<&str, String> {
         language @ ("en" | "pt-BR") => Ok(language),
         _ => Err("--lang must be en or pt-BR".to_owned()),
     }
+}
+
+/// The library's language, whose texts and patrons follow it (docs/specs/opac/language.md,
+/// items 25 to 27); `lang` is one [`language`] accepts.
+pub(crate) fn library(lang: &str) -> Language {
+    Language::from_tag(lang).unwrap_or(Language::English)
 }
 
 /// The news, pages and blocks, in one command, with their texts in `language`; `today`
@@ -83,7 +90,7 @@ pub(crate) fn report(done: &KohaContentsMigrated, read: &ContentsRead) -> String
         "news and pages: {} news, {} pages and {} home page blocks migrated, {} from an \
          earlier switch replaced; {} images kept, {} already kept; {} titled from their \
          text; {} positions moved to keep Koha's order; {} blocks given a position to keep \
-         Koha's order; {} texts in other languages not kept; {} without their author's \
+         Koha's order; {} texts in other languages brought, {} left out; {} without their author's \
          staff account\n",
         done.news,
         done.pages,
@@ -94,6 +101,7 @@ pub(crate) fn report(done: &KohaContentsMigrated, read: &ContentsRead) -> String
         read.untitled,
         read.positions_moved,
         read.blocks_placed,
+        done.translations,
         read.other_languages,
         done.without_author,
     );

@@ -1404,24 +1404,29 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 340: what each version of this installation had (what-changed.md, items 1 to 5).
     include_str!("what_changed.sql"),
-    // 341: the choices about an ended enrolment and about renewals (policy-choices.md, items 53
+    // 341: the declared notation system of an author table version (call-number.md,
+    // section 20), a column added by `author_tables::add_system_column` when missing.
+    "SELECT 1;",
+    // 342: the sets offered for harvest and what is in each (oai-pmh.md, items 11 to 11h).
+    include_str!("oai_sets.sql"),
+    // 343: the choices about an ended enrolment and about renewals (policy-choices.md, items 53
     // to 55), columns added by `circulation_settings::add_expired_patron_columns`,
     // `circulation_settings::add_staff_set_automatic_column`,
     // `circulation_settings::add_renew_when_paid_column`.
     "",
-    // 342: where a hold is picked up and its note (policy-choices.md, items 56 and 57), columns
+    // 344: where a hold is picked up and its note (policy-choices.md, items 56 and 57), columns
     // added by `shelf_pickup::add_columns`, `circulation_settings::add_hold_note_columns`.
     "",
-    // 343: the statuses whose Items fill no hold (holds.md, item 13).
+    // 345: the statuses whose Items fill no hold (holds.md, item 13).
     include_str!("statuses_without_holds.sql"),
-    // 344: where an Item is kept once it passes the desk (lost-items.md, item 2b).
+    // 346: where an Item is kept once it passes the desk (lost-items.md, item 2b).
     include_str!("shelf_rules.sql"),
-    // 345: whether a hold filled at a terminal waits for the staff (policy-choices.md, item 58),
+    // 347: whether a hold filled at a terminal waits for the staff (policy-choices.md, item 58),
     // added by `circulation_settings::add_terminal_holds_column`.
     "",
-    // 346: what an Item has when its loan is not renewed (renewal.md, item 9b).
+    // 348: what an Item has when its loan is not renewed (renewal.md, item 9b).
     include_str!("items_without_renewal.sql"),
-    // 347: the choices about holds at the desk (policy-choices.md, items 59 to 61), columns added
+    // 349: the choices about holds at the desk (policy-choices.md, items 59 to 61), columns added
     // by `circulation_settings::add_hold_override_column`,
     // `circulation_settings::add_pass_on_columns`, `circulation_settings::add_print_slip_column`.
     "",
@@ -1649,15 +1654,17 @@ const WRITTEN_FORMS_VERSION: i64 = 335;
 const DISCHARGE_VERSION: i64 = 337;
 /// The migration that adds the days of a hold.
 const HOLD_DAYS_VERSION: i64 = 339;
+/// The migration that adds the declared system of author table versions (CN-05).
+pub(crate) const TABLE_SYSTEM_VERSION: i64 = 341;
 
 /// The migration that adds the choices about an ended enrolment and about renewals.
-const RENEWAL_CHOICES_VERSION: i64 = 341;
+const RENEWAL_CHOICES_VERSION: i64 = 343;
 /// The migration that adds where a hold is picked up and its note.
-const HOLD_PLACES_VERSION: i64 = 342;
+const HOLD_PLACES_VERSION: i64 = 344;
 /// The migration that adds whether a hold filled at a terminal waits for the staff.
-const TERMINAL_HOLDS_VERSION: i64 = 345;
+const TERMINAL_HOLDS_VERSION: i64 = 347;
 /// The migration that adds the choices about holds at the desk.
-const HOLD_DESK_CHOICES_VERSION: i64 = 347;
+const HOLD_DESK_CHOICES_VERSION: i64 = 349;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2017,6 +2024,7 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
             crate::circulation_settings::add_hold_end_columns(connection)?;
             crate::circulation_settings::add_later_hold_columns(connection)?;
         }
+        TABLE_SYSTEM_VERSION => crate::author_tables::add_system_column(connection)?,
         RENEWAL_CHOICES_VERSION => {
             crate::circulation_settings::add_expired_patron_columns(connection)?;
             crate::circulation_settings::add_staff_set_automatic_column(connection)?;

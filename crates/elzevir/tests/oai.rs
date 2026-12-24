@@ -11,135 +11,21 @@
 #[path = "common/bin.rs"]
 mod bin;
 mod common;
+mod oai_client;
 
 use std::collections::BTreeSet;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
-use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use elzevir_app::catalog::{CatalogCommand, CatalogReader, InstanceChange, InstanceUpdate};
 use elzevir_app::commands::WriteCommand;
-use elzevir_app::memory::{MemoryProbe, MemoryReport};
-use elzevir_app::oai::OaiSettings;
-use elzevir_app::parallelism::Parallelism;
 use elzevir_domain::catalog::InstanceId;
-use elzevir_search::TantivyIndex;
 use elzevir_store::ElzevirStore;
-use elzevir_web::{AppState, OaiEvent, OaiRepository, OpacPorts, StaffPorts, WebConfig, router};
-use elzevir_web_templates::I18n;
-use http_body_util::BodyExt;
-use tower::ServiceExt;
+use elzevir_web::router;
 
 use common::imported;
-
-struct NoCounters;
-
-impl MemoryProbe for NoCounters {
-    fn report(&self) -> MemoryReport {
-        MemoryReport {
-            allocator: "system",
-            counters: None,
-        }
-    }
-}
-
-fn state(store: &Arc<ElzevirStore>) -> AppState {
-    let index = Arc::new(TantivyIndex::in_memory(Parallelism::Serial).unwrap());
-    AppState::new(
-        Arc::clone(store) as _,
-        Arc::new(NoCounters),
-        OpacPorts {
-            catalog: Arc::clone(store) as _,
-            index: index as _,
-        },
-        StaffPorts {
-            listing: Arc::clone(store) as _,
-            records: Arc::clone(store) as _,
-            editor: Arc::clone(store) as _,
-            suggestions: Arc::clone(store) as _,
-            items: Arc::clone(store) as _,
-            statements: Arc::clone(store) as _,
-            history: Arc::clone(store) as _,
-            authorities: Arc::clone(store) as _,
-            work_lists: Arc::clone(store) as _,
-        },
-        I18n::english().unwrap(),
-        WebConfig::default(),
-    )
-}
-
-fn settings(max_count: usize) -> OaiSettings {
-    OaiSettings {
-        repository_identifier: "biblioteca.example".to_owned(),
-        base_url: "https://biblioteca.example/oai".to_owned(),
-        repository_name: "Biblioteca de exemplo".to_owned(),
-        admin_emails: vec!["admin@biblioteca.example".to_owned()],
-        max_count,
-    }
-}
-
-type Events = Arc<Mutex<Vec<OaiEvent>>>;
-
-fn app(store: &Arc<ElzevirStore>, max_count: usize) -> (Router, Events) {
-    let events: Events = Arc::default();
-    let sink = Arc::clone(&events);
-    let repository = OaiRepository {
-        catalog: Arc::clone(store) as _,
-        settings: Arc::new(settings(max_count)),
-        log: Arc::new(move |event| sink.lock().unwrap().push(event)),
-    };
-    (router(state(store).with_oai(repository)), events)
-}
-
-/// One request, on a runtime of its own: the store's writer is waited for synchronously,
-/// which cannot happen inside a runtime, so the tests stay synchronous.
-fn send(app: &Router, request: Request<Body>) -> (StatusCode, String, String) {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .build()
-        .unwrap();
-    runtime.block_on(async {
-        let response = app.clone().oneshot(request).await.unwrap();
-        let status = response.status();
-        let kind = response
-            .headers()
-            .get(header::CONTENT_TYPE)
-            .map(|value| value.to_str().unwrap().to_owned())
-            .unwrap_or_default();
-        let bytes = response.into_body().collect().await.unwrap().to_bytes();
-        (status, kind, String::from_utf8(bytes.to_vec()).unwrap())
-    })
-}
-
-fn encode(value: &str) -> String {
-    value
-        .bytes()
-        .map(|byte| {
-            if byte.is_ascii_alphanumeric() || b"-_.~".contains(&byte) {
-                char::from(byte).to_string()
-            } else {
-                format!("%{byte:02X}")
-            }
-        })
-        .collect::<Vec<_>>()
-        .concat()
-}
-
-fn query(arguments: &[(&str, &str)]) -> String {
-    arguments
-        .iter()
-        .map(|(name, value)| format!("{name}={}", encode(value)))
-        .collect::<Vec<_>>()
-        .join("&")
-}
-
-fn get(app: &Router, arguments: &[(&str, &str)]) -> String {
-    let uri = format!("/oai?{}", query(arguments));
-    let (status, kind, body) = send(app, Request::get(uri).body(Body::empty()).unwrap());
-    assert_eq!(status, StatusCode::OK, "{body}");
-    assert_eq!(kind, "text/xml; charset=utf-8");
-    body
-}
+use oai_client::{app, empty_index, get, send, settings, state, token};
 
 /// The text between `open` and the next `close`, for every occurrence.
 fn between<'a>(xml: &'a str, open: &str, close: &str) -> Vec<&'a str> {
@@ -149,17 +35,9 @@ fn between<'a>(xml: &'a str, open: &str, close: &str) -> Vec<&'a str> {
         .collect()
 }
 
-fn token(xml: &str) -> Option<String> {
-    let rest = xml.split("<resumptionToken").nth(1)?;
-    let (_, after) = rest.split_once('>')?;
-    after
-        .split_once("</resumptionToken>")
-        .map(|(token, _)| token.to_owned())
-}
-
 fn first_instance(store: &ElzevirStore) -> InstanceId {
     use elzevir_app::oai::OaiCatalog;
-    store.headers(0, None, None, 1).unwrap()[0].instance
+    store.headers(0, None, None, None, 1).unwrap()[0].instance
 }
 
 fn hide(store: &ElzevirStore, instance: InstanceId) {
@@ -181,7 +59,7 @@ fn hide(store: &ElzevirStore, instance: InstanceId) {
 fn identify_and_the_formats_describe_the_repository() {
     let (_dir, store) = imported();
     let store = Arc::new(store);
-    let (app, events) = app(&store, 50);
+    let (app, events) = app(&store, empty_index(), 50);
 
     let identify = get(&app, &[("verb", "Identify")]);
     assert!(identify.contains("<repositoryName>Biblioteca de exemplo</repositoryName>"));
@@ -193,7 +71,7 @@ fn identify_and_the_formats_describe_the_repository() {
     assert!(!identify.contains("0001-01-01"));
 
     let formats = get(&app, &[("verb", "ListMetadataFormats")]);
-    for prefix in ["oai_dc", "marc21", "marcxml"] {
+    for prefix in ["oai_dc", "marc21", "marcxml", "bibframe"] {
         assert!(formats.contains(&format!("<metadataPrefix>{prefix}</metadataPrefix>")));
     }
     let events = events.lock().unwrap();
@@ -205,7 +83,7 @@ fn identify_and_the_formats_describe_the_repository() {
 fn get_record_writes_dublin_core_and_marcxml_without_the_items() {
     let (_dir, store) = imported();
     let store = Arc::new(store);
-    let (app, _) = app(&store, 50);
+    let (app, _) = app(&store, empty_index(), 50);
     let instance = first_instance(&store);
     let identifier = format!("biblioteca.example:{}", instance.0);
 
@@ -262,7 +140,7 @@ fn a_harvest_in_pages_gets_every_record_and_a_hidden_one_as_deleted() {
     let store = Arc::new(store);
     let hidden = first_instance(&store);
     hide(&store, hidden);
-    let (app, events) = app(&store, 60);
+    let (app, events) = app(&store, empty_index(), 60);
 
     let mut identifiers = BTreeSet::new();
     let mut deleted = Vec::new();
@@ -325,7 +203,7 @@ fn a_harvest_in_pages_gets_every_record_and_a_hidden_one_as_deleted() {
 fn a_deleted_record_stays_in_the_harvest_as_deleted_until_it_is_restored() {
     let (dir, store) = imported();
     let store = Arc::new(store);
-    let (app, _) = app(&store, 1000);
+    let (app, _) = app(&store, empty_index(), 1000);
     let instance = bin::delete_one(&store);
     let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
     connection
@@ -397,7 +275,7 @@ fn a_deleted_record_stays_in_the_harvest_as_deleted_until_it_is_restored() {
 fn a_merged_record_is_told_as_deleted_until_the_merge_is_undone() {
     let (dir, store) = imported();
     let store = Arc::new(store);
-    let (app, _) = app(&store, 1000);
+    let (app, _) = app(&store, empty_index(), 1000);
     let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
     let mut two = connection
         .prepare("SELECT id FROM instances ORDER BY id LIMIT 2")
@@ -435,11 +313,94 @@ fn a_merged_record_is_told_as_deleted_until_the_merge_is_undone() {
     }
 }
 
+/// BIBFRAME goes out as the catalog holds it, without the Items and without a link to a
+/// record the public does not see (oai-pmh.md, item 16a).
+#[test]
+fn bibframe_goes_out_without_what_the_public_does_not_see() {
+    let (dir, store) = imported();
+    let store = Arc::new(store);
+    let (app, _) = app(&store, empty_index(), 1000);
+    let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let four: Vec<i64> = connection
+        .prepare(
+            "SELECT id FROM instances WHERE id IN (SELECT instance_id FROM items)
+             ORDER BY id LIMIT 4",
+        )
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let [host, shown, hidden, lonely] = [four[0], four[1], four[2], four[3]];
+    for part in [shown, hidden] {
+        connection
+            .execute(
+                "INSERT INTO instance_hosts (part_id, entry, host_id) VALUES (?1, 90, ?2)",
+                [part, host],
+            )
+            .unwrap();
+    }
+    hide(&store, InstanceId(hidden));
+    let iri = |id: i64| format!("\"https://biblioteca.example/bibframe/instances/{id}\"");
+    let get_one = |id: i64| {
+        let identifier = format!("biblioteca.example:{id}");
+        let asked = [
+            ("verb", "GetRecord"),
+            ("identifier", identifier.as_str()),
+            ("metadataPrefix", "bibframe"),
+        ];
+        get(&app, &asked)
+    };
+
+    let record = get_one(host);
+    assert!(record.contains("<metadata><rdf:RDF"), "{record}");
+    assert!(record.contains("</rdf:RDF></metadata>"));
+    assert_eq!(record.matches("<?xml").count(), 1);
+    assert!(record.contains(
+        "xsi:schemaLocation=\"http://www.w3.org/1999/02/22-rdf-syntax-ns# \
+         http://www.openarchives.org/OAI/2.0/rdf.xsd\""
+    ));
+    assert!(record.contains(&format!("rdf:about={}", iri(host))));
+    assert!(record.contains("<bf:mainTitle>"));
+    assert!(record.contains(&format!("<bf:hasPart rdf:resource={}", iri(shown))));
+    assert!(!record.contains(&iri(hidden)), "{record}");
+
+    // No Item, though the staff's export of the same record has them.
+    let staff = elzevir_app::rdf::export_rdf(
+        &*store,
+        InstanceId(host),
+        elzevir_app::rdf::RdfFormat::RdfXml,
+        &settings(1).resources,
+    )
+    .unwrap()
+    .unwrap();
+    assert!(staff.contains("<bf:Item ") && staff.contains(&iri(hidden)));
+    assert!(!record.contains("bf:Item") && !record.contains("bf:hasItem"));
+
+    let gone = get_one(hidden);
+    assert!(gone.contains("<header status=\"deleted\">"), "{gone}");
+    assert!(!gone.contains("rdf:RDF"));
+
+    // A record with no Item at all is a record like the others.
+    connection
+        .execute("DELETE FROM items WHERE instance_id = ?1", [lonely])
+        .unwrap();
+    assert!(get_one(lonely).contains(&format!("rdf:about={}", iri(lonely))));
+
+    // The whole harvest: everything visible, in one document per record.
+    let all = get(
+        &app,
+        &[("verb", "ListRecords"), ("metadataPrefix", "bibframe")],
+    );
+    assert_eq!(all.matches("<rdf:RDF").count(), 199);
+    assert_eq!(all.matches("status=\"deleted\"").count(), 1);
+}
+
 #[test]
 fn identifiers_follow_the_dates_asked_for() {
     let (_dir, store) = imported();
     let store = Arc::new(store);
-    let (app, _) = app(&store, 1000);
+    let (app, _) = app(&store, empty_index(), 1000);
 
     let all = get(
         &app,
@@ -471,7 +432,7 @@ fn identifiers_follow_the_dates_asked_for() {
 fn bad_requests_get_the_protocol_errors() {
     let (_dir, store) = imported();
     let store = Arc::new(store);
-    let (app, events) = app(&store, 50);
+    let (app, events) = app(&store, empty_index(), 50);
 
     let cases: &[(&[(&str, &str)], &str)] = &[
         (&[("verb", "Harvest")], "badVerb"),
@@ -534,7 +495,7 @@ fn bad_requests_get_the_protocol_errors() {
 fn without_the_oai_section_there_is_no_repository() {
     let (_dir, store) = imported();
     let store = Arc::new(store);
-    let app = router(state(&store));
+    let app = router(state(&store, empty_index()));
     let (status, _, _) = send(
         &app,
         Request::get("/oai?verb=Identify")

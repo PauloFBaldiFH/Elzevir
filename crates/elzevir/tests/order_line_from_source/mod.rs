@@ -2,8 +2,6 @@
 //! A new line whose record comes from a draft source, against a local stand-in SRU server
 //! (docs/specs/acquisitions/orders.md, items 12a and 13a; evolution roadmap item W3-22).
 
-use std::net::TcpListener;
-
 use super::*;
 use crate::sru_stand_in::{ANSWER, ISBN, draft_key, sru};
 
@@ -16,9 +14,9 @@ fn with_sources(data: &Path) -> BasketId {
 /// The same, with the address of the source that answers.
 fn with_answers_of(data: &Path, url: &str) -> BasketId {
     let (basket, _) = library(data);
-    let closed = TcpListener::bind("127.0.0.1:0").unwrap();
-    let closed_url = format!("http://{}/sru", closed.local_addr().unwrap());
-    drop(closed);
+    // Port 1 is never given out: a port taken and let go could be the next server's, whose 404
+    // is an answer.
+    let closed_url = "http://127.0.0.1:1/sru";
     std::fs::write(
         data.join("elzevir.toml"),
         format!(
