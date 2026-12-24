@@ -219,6 +219,9 @@ pub enum NoticeAbout {
     /// The patron's enrolment ends on this day
     /// (docs/specs/circulation/expiry-notices.md).
     EnrolmentEnding(Date),
+    /// The patron renewed their own enrolment, which now ends on this day
+    /// (docs/specs/circulation/self-renewal.md, item 13).
+    EnrolmentRenewed(Date),
     /// The library cancelled the patron's hold (docs/specs/circulation/holds.md, item 24).
     HoldCancelled(CancelledHoldAbout),
     /// The patron has a new account, with this card number
