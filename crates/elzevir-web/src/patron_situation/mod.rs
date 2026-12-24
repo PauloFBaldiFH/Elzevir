@@ -8,7 +8,8 @@ use elzevir_domain::hold::HoldRefusal;
 use elzevir_domain::situation::{CheckoutLine, SituationLine};
 use elzevir_domain::suspension::RestrictionKind;
 use elzevir_web_templates::{
-    EnrolmentEnding, I18n, RestrictionLift, RestrictionRow, SituationAction, SituationRow,
+    EnrolmentEnding, I18n, PatronWarnings, RestrictionLift, RestrictionRow, SituationAction,
+    SituationRow,
 };
 
 use elzevir_app::restrictions::{HeldRestriction, RestrictionCause, StaffRestriction};
@@ -295,10 +296,23 @@ pub(crate) async fn shown(
     )
 }
 
+/// What the record warns of without stopping anything.
+pub(crate) async fn warnings(
+    state: &AppState,
+    session: &ActiveSession,
+    patron: &elzevir_app::patrons::Patron,
+    today: jiff::civil::Date,
+) -> PatronWarnings {
+    PatronWarnings {
+        ending: enrolment_ending(state, session, patron, today).await,
+        ages: crate::category_ages::warning(state, session, patron, today).await,
+    }
+}
+
 /// The warning that the enrolment is about to end, with whether this operator renews it.
 /// It stops nothing, so it is no line of the situation (docs/specs/circulation/patrons.md,
 /// item 37).
-pub(crate) async fn enrolment_ending(
+async fn enrolment_ending(
     state: &AppState,
     session: &ActiveSession,
     patron: &elzevir_app::patrons::Patron,

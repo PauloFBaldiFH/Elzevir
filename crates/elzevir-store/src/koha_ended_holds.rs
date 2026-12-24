@@ -2,6 +2,7 @@
 //! Koha's ended holds and cancellation reasons, in the write of the history
 //! (docs/specs/migration/koha-circulation.md, items 18 to 21).
 
+use elzevir_app::holds::HoldChannel;
 use elzevir_app::koha_migration::{KohaEndedHold, KohaHistoryMigrated, KohaHoldEnd};
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -94,8 +95,8 @@ fn add_ended(
     };
     connection.execute(
         "INSERT INTO ended_holds (patron_id, instance_id, item_id, pickup_id, placed_on,
-                                  ended_at, outcome, cancellation_reason)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                                  ended_at, outcome, cancellation_reason, channel)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
         params![
             reader,
             instance,
@@ -104,7 +105,8 @@ fn add_ended(
             hold.placed_on.to_string(),
             hold.ended_at,
             outcome,
-            reason
+            reason,
+            HoldChannel::Imported.code()
         ],
     )?;
     Ok(Ok((connection.last_insert_rowid(), reader.is_some())))

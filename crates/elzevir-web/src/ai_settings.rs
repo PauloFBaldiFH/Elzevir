@@ -17,7 +17,7 @@ use elzevir_app::{
     capture_usage::Day,
     staff::Permission,
 };
-use elzevir_web_templates::{CaptureOption, CaptureTotals, StaffCaptureSettings};
+use elzevir_web_templates::{AiTokens, CaptureOption, CaptureTotals, StaffCaptureSettings};
 use serde::Deserialize;
 use std::sync::Arc;
 
@@ -131,7 +131,11 @@ pub(crate) async fn usage(state: &AppState, limit: Option<u32>) -> (bool, Option
             failed: u.failed,
             unfinished: asked.saturating_sub(u.finished),
             reported: u.reported,
-            tokens: (u.reported > 0).then_some((u.input_tokens, u.output_tokens)),
+            tokens: (u.reported > 0).then_some(AiTokens {
+                input: u.input_tokens,
+                cached: u.cached_tokens,
+                output: u.output_tokens,
+            }),
         }
     });
     (false, totals)

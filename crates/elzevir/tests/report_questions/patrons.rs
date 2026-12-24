@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use super::super::report_favorites::sharing_accounts;
 use super::super::{assert_status, csrf, request, sign_in, start};
 use super::editor::form;
-use super::{STUDIO, import, run, shelve};
+use super::{STUDIO, keep, run, shelve};
 
 /// The runs in the audit, in their order.
 fn logged(db: &rusqlite::Connection) -> Vec<String> {
@@ -64,7 +64,7 @@ fn a_report_with_patrons_needs_the_permission_and_is_kept_in_the_history() {
             {"field": "patron.card_number"}
         ]}}
     });
-    assert_status(&import(addr, &sender, "On loan", &with), 303);
+    assert_status(&keep(addr, &sender, "On loan", &with), 303);
     let own = format!("{STUDIO}/1/rodar");
     let history = request(addr, "GET", &format!("{STUDIO}/1/historico"), &sender, "");
     let headers = format!("{sender}Content-Type: application/x-www-form-urlencoded\r\n");

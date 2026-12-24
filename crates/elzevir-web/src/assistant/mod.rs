@@ -36,6 +36,7 @@ mod renewal;
 mod station;
 mod talk;
 
+pub(crate) use edit::{failed_edit, subject_detail};
 pub use station::AssistantStation;
 pub(crate) use talk::Talk;
 

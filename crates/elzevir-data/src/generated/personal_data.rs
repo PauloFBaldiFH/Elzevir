@@ -105,6 +105,7 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
             "expires_on",
             "suspended",
             "suspended_until",
+            "channel",
         ],
         export: &["holds"],
         anonymized: Anonymized::Refused,
@@ -165,6 +166,7 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
             "ended_at",
             "outcome",
             "cancellation_reason",
+            "channel",
         ],
         export: &["ended_holds"],
         anonymized: Anonymized::Unlinked,
@@ -598,6 +600,20 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
         why: None,
         statement: Some(
             "UPDATE suggestions SET patron_id = NULL, note = NULL WHERE patron_id = ?1",
+        ),
+    },
+    PersonalTable {
+        table: "donors",
+        links: &["patron_id"],
+        through: None,
+        personal: &["name", "address", "email", "phone", "notes"],
+        other: &["id", "row_version", "kind", "created_on"],
+        export: &["donor"],
+        anonymized: Anonymized::Unlinked,
+        movement: &[("patron_id", Movement::Donor)],
+        why: None,
+        statement: Some(
+            "UPDATE donors SET patron_id = NULL, name = NULL, address = NULL, email = NULL, phone = NULL, notes = NULL WHERE patron_id = ?1",
         ),
     },
     PersonalTable {

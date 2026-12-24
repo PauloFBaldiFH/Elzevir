@@ -12,9 +12,10 @@ use elzevir_app::authority_merge::{AuthorityMerge, MergedPair};
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
 use elzevir_app::commands::WriteRefusal;
-use elzevir_domain::catalog::{AgentId, InstanceId, SubjectId, WorkId};
+use elzevir_domain::catalog::{AgentId, BatchId, InstanceId, SubjectId, WorkId};
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::authority_unmerge::{Keeping, open_batch};
 use crate::catalog::{record_changed, refused};
 use crate::{CommandFailed, StoreError, WriteTx};
 
@@ -79,6 +80,17 @@ pub(crate) fn merge_authorities(
     tx: &WriteTx<'_>,
     merge: &AuthorityMerge,
 ) -> Result<CatalogOutput, CommandFailed<WriteRefusal>> {
+    let change = serde_json::json!({ "merge_authorities": merge.pair });
+    let batch = open_batch(tx, &change, 1)?;
+    merge_in_batch(tx, merge, batch)
+}
+
+/// [`merge_authorities`] as part of `batch`.
+pub(crate) fn merge_in_batch(
+    tx: &WriteTx<'_>,
+    merge: &AuthorityMerge,
+    batch: BatchId,
+) -> Result<CatalogOutput, CommandFailed<WriteRefusal>> {
     let connection = tx.connection();
     let (class, from, into) = match merge.pair {
         MergedPair::Agents { from, into } => (&AGENT, from.0, into.0),
@@ -115,11 +127,14 @@ pub(crate) fn merge_authorities(
     }
     let changed = works(connection, class, from)?;
     let touched = works(connection, class, into)?;
+    let keeping = Keeping::start(tx, merge.pair, batch)?;
     for work in &changed {
+        let before = keeping.links(connection, *work)?;
         match merge.pair {
             MergedPair::Agents { .. } => merge_contributions(connection, *work, from, into)?,
             MergedPair::Subjects { .. } => merge_subjects(connection, *work, from, into)?,
         }
+        keeping.work(connection, *work, &before)?;
     }
     add_variants(connection, class, from, into, &removed, &kept)?;
     crate::authority_search_terms::merge(connection, merge.pair.from(), merge.pair.into())?;
@@ -137,6 +152,7 @@ pub(crate) fn merge_authorities(
     // After the record moved, which is where the identifiers of an authority with one are.
     crate::authority_own_identifiers::write(connection, merge.pair.into(), &identifiers)
         .map_err(StoreError::from)?;
+    keeping.finish(connection)?;
     // Earlier merges into the removed authority now lead to the one kept (edge case 4).
     connection
         .execute(
@@ -163,21 +179,28 @@ pub(crate) fn merge_authorities(
         .map_err(StoreError::from)?;
     let mut all = changed.clone();
     all.extend(touched.into_iter().filter(|work| !changed.contains(work)));
-    for work in all {
-        connection
-            .execute(
-                "UPDATE works SET row_version = row_version + 1 WHERE id = ?1",
-                params![work.0],
-            )
-            .map_err(StoreError::from)?;
-        for instance in instances(connection, work)? {
+    works_changed(tx, &all)?;
+    Ok(CatalogOutput::AuthoritiesMerged {
+        kept: merge.pair.into(),
+        entry: tx.audit_seq(),
+        removed: merge.pair.from(),
+        works: changed,
+    })
+}
+
+/// Gives `works` and their Instances new versions, and tells the index (item 8).
+pub(crate) fn works_changed(tx: &WriteTx<'_>, works: &[WorkId]) -> Result<(), StoreError> {
+    let connection = tx.connection();
+    for work in works {
+        connection.execute(
+            "UPDATE works SET row_version = row_version + 1 WHERE id = ?1",
+            params![work.0],
+        )?;
+        for instance in instances(connection, *work)? {
             record_changed(tx, instance)?;
         }
     }
-    Ok(CatalogOutput::AuthoritiesMerged {
-        kept: merge.pair.into(),
-        works: changed,
-    })
+    Ok(())
 }
 
 fn row(connection: &Connection, class: &Class, id: i64) -> Result<Option<Row>, StoreError> {

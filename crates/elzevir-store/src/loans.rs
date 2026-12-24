@@ -255,6 +255,7 @@ fn record_loan(
         &request.at,
     )?;
     crate::returns::note_checkout(connection, request.patron.0, &request.at.to_string())?;
+    let lost_on = crate::lost_found::lost_on(connection, item, &request.at)?;
     connection.execute(
         "UPDATE items SET holding_branch = ?2, lost = 0, lost_on = NULL,
                           row_version = row_version + 1
@@ -263,7 +264,7 @@ fn record_loan(
     )?;
     if before.lost != 0 {
         // Koha: `AddIssue` sets `itemlost` to 0, and `Koha::Item::store` runs the finding.
-        let place = crate::lost_found::FoundAt::desk(request.desk);
+        let place = crate::lost_found::FoundAt::desk(request.desk, lost_on);
         let rules = read_rules(connection)?;
         let found =
             crate::lost_found::found(connection, &rules, item, place, (&request.at, policy))?;

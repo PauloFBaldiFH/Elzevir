@@ -232,7 +232,8 @@ fn return_policy(rules: &[CirculationRule], item: &Item) -> ReturnPolicy {
 
 /// Suspends the patron of a late return, and returns when their suspension ends.
 ///
-/// The control branch is the desk's: the Item is already there when Koha suspends.
+/// The control branch is the desk's: the Item is already there when Koha suspends. The days
+/// after a claim that the Item was already returned do not count (DEV-0025).
 ///
 /// Koha: `C4::Circulation::_debar_user_on_return`.
 fn suspend_late(
@@ -251,6 +252,8 @@ fn suspend_late(
     let current = suspension(connection, loan.patron)?
         .filter(|current| current.holds_on(today))
         .and_then(|current| current.expires);
+    let claimed =
+        crate::return_claims::claim_of_loan(connection, elzevir_app::loans::LoanId(loan.id))?;
     let late = LateReturn {
         rules,
         at: RuleScopeKey {
@@ -260,6 +263,10 @@ fn suspend_late(
         },
         due: &loan.due,
         returned,
+        late_until: claimed
+            .as_ref()
+            .filter(|made| *made < returned)
+            .unwrap_or(returned),
         calendar: &calendar,
         suspended_until: current,
     };
@@ -373,6 +380,34 @@ fn domain_refused(refusal: DomainRefusal) -> CommandFailed<WriteRefusal> {
     })
 }
 
+/// The Item is at the desk's branch and, when it was lost, `found` there, with what finding
+/// it does to the account.
+fn received(
+    connection: &Connection,
+    rules: &[CirculationRule],
+    (item, found): (i64, bool),
+    request: &CheckinRequest,
+    circulation: &CirculationPolicy,
+) -> rusqlite::Result<LostFound> {
+    let lost_on = crate::lost_found::lost_on(connection, item, &request.at)?;
+    connection.execute(
+        "UPDATE items SET holding_branch = ?2, lost = CASE WHEN ?3 THEN 0 ELSE lost END,
+                          lost_on = CASE WHEN ?3 THEN NULL ELSE lost_on END,
+                          row_version = row_version + 1
+         WHERE id = ?1",
+        params![item, request.desk.0, found],
+    )?;
+    if !found {
+        return Ok(LostFound::default());
+    }
+    let place = FoundAt {
+        desk: Some(request.desk),
+        checkin: true,
+        lost_on,
+    };
+    crate::lost_found::found(connection, rules, item, place, (&request.at, circulation))
+}
+
 /// Applies `circ.checkin` inside the writer's transaction.
 ///
 /// Koha: `C4::Circulation::AddReturn`.
@@ -439,22 +474,8 @@ pub(crate) fn checkin_with(
         }
     }
     let found = done.lost == LostOutcome::Found;
-    connection
-        .execute(
-            "UPDATE items SET holding_branch = ?2, lost = CASE WHEN ?3 THEN 0 ELSE lost END,
-                              lost_on = CASE WHEN ?3 THEN NULL ELSE lost_on END,
-                              row_version = row_version + 1
-             WHERE id = ?1",
-            params![item.id, request.desk.0, found],
-        )
-        .map_err(storage)?;
-    let lost_found = if found {
-        let place = FoundAt::checkin(request.desk);
-        let moment = (&request.at, circulation);
-        crate::lost_found::found(connection, &rules, item.id, place, moment).map_err(storage)?
-    } else {
-        LostFound::default()
-    };
+    let lost_found =
+        received(connection, &rules, (item.id, found), request, circulation).map_err(storage)?;
     record_transfer(connection, done.destination, transfer, item.id, request).map_err(storage)?;
     let not_on_loan = done.loan == LoanOutcome::NotOnLoan;
     let repeats = if not_on_loan {
