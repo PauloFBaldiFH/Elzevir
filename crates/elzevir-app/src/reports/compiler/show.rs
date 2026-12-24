@@ -79,8 +79,17 @@ impl Builder<'_> {
         limit: Option<u32>,
         heads: &[Option<Bound>],
     ) -> Result<Statement, CompileError> {
+        // Only the first lines need an order. Any other is left out before it is compiled, so
+        // that no value is bound for it.
+        let mut show = report.show.clone();
+        if limit.is_none() {
+            match &mut show {
+                Show::Rows(rows) => rows.order.clear(),
+                Show::Summary(summary) => summary.order.clear(),
+            }
+        }
         let mut from = self.from(report.entity);
-        let (mut lines, totals) = match &report.show {
+        let (mut lines, totals) = match &show {
             Show::Rows(rows) => {
                 let lines = self.of_rows(&mut from, rows, report);
                 let totals = (1..=lines.columns.len())
