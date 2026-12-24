@@ -1,17 +1,22 @@
+{# The mark of a series: a shape of its own, so that no color is needed to know it. #}
+{% macro mark(number) %}{% match number %}{% when 2 %}<path d="M-5-5h10v10h-10z"/>{% when 3 %}<path d="M0-6 6 5H-6z"/>{% when 4 %}<path d="M0-7 7 0 0 7-7 0z"/>{% when 5 %}<path d="M0 6-6-5H6z"/>{% when 6 %}<path d="M-2-6h4v4h4v4h-4v4h-4v-4h-4v-4h4z"/>{% when _ %}<circle r="4"/>{% endmatch %}{% endmacro %}
 {# The chart of a report. To a screen reader it is one image: the table has its numbers. #}
-{% macro strips(all, whole) %}<div class="chart-strips" role="img" aria-labelledby="report-chart report-chart-table">{% for one in all %}
-<div><span>{{ one.name }}</span><svg{% if whole %} class="chart-whole"{% endif %} width="100%" height="16"><rect x="{{ one.start }}" width="{{ one.length }}" height="16"/></svg><span>{{ one.value }}</span></div>{% endfor %}</div>{% endmacro %}
+{% macro strips(all, whole) %}<div class="chart-strips" role="img" aria-labelledby="report-chart report-chart-table">{% for one in all %}{% if let Some(heading) = one.heading %}
+<p>{{ heading }}</p>{% endif %}
+<div{% if one.mark > 0 %} class="series-{{ one.mark }}"{% endif %}><span>{{ one.name }}</span><svg{% if whole %} class="chart-whole"{% endif %} width="100%" height="16"><rect x="{{ one.start }}" width="{{ one.length }}" height="16"/></svg><span>{{ one.value }}</span></div>{% endfor %}</div>{% endmacro %}
 {% macro drawn(chart, t) %}<figure class="report-chart"><figcaption><strong id="report-chart">{{ chart.name }}</strong>
 <span id="report-chart-table">{{ t.get("studio-chart-table") }}</span></figcaption>
 {% match chart.shape %}{% when ChartShape::Bars(all) %}{% call strips(all, false) %}{% endcall %}
 {%- when ChartShape::Shares(all) %}{% call strips(all, true) %}{% endcall %}
-{%- when ChartShape::Lines { points, joints, names, scale } %}<div class="chart-lines" role="img" aria-labelledby="report-chart report-chart-table"><svg width="96" height="216">{% for (y, text) in scale %}<text x="100%" y="{{ y }}" text-anchor="end" dominant-baseline="middle">{{ text }}</text>{% endfor %}</svg>
+{%- when ChartShape::Lines { series, names, scale } %}{% if series.len() > 1 %}<ul class="chart-key" aria-hidden="true">{% for one in series %}
+<li class="series-{{ one.mark }}"><svg width="28" height="14"><line x1="0" x2="28" y1="7" y2="7"/><svg x="14" y="7">{% call mark(one.mark) %}{% endcall %}</svg></svg> {{ one.name }}</li>{% endfor %}</ul>
+{% endif %}<div class="chart-lines" role="img" aria-labelledby="report-chart report-chart-table"><svg width="96" height="216">{% for (y, text) in scale %}<text x="100%" y="{{ y }}" text-anchor="end" dominant-baseline="middle">{{ text }}</text>{% endfor %}</svg>
 <svg width="100%" height="216">{% if let Some((y, _)) = scale.first() %}<line class="chart-zero" x1="0" x2="100%" y1="{{ y }}" y2="{{ y }}"/>{% endif %}
-{% for one in joints %}<line x1="{{ one.from.0 }}" y1="{{ one.from.1 }}" x2="{{ one.to.0 }}" y2="{{ one.to.1 }}"/>
-{% endfor %}{% for one in points %}<circle cx="{{ one.x }}" cy="{{ one.y }}" r="4"><title>{{ one.name }}: {{ one.value }}</title></circle>
-{% endfor %}{% for one in names %}<text x="{{ one.x }}" y="240" text-anchor="{{ one.anchor }}">{{ one.text }}</text>{% endfor %}</svg></div>
+{% for line in series %}<g{% if line.mark > 0 %} class="series-{{ line.mark }}"{% endif %}>{% for one in line.joints %}<line x1="{{ one.from.0 }}" y1="{{ one.from.1 }}" x2="{{ one.to.0 }}" y2="{{ one.to.1 }}"/>
+{% endfor %}{% for one in line.points %}<svg x="{{ one.x }}" y="{{ one.y }}"><title>{{ one.name }}: {{ one.value }}</title>{% call mark(line.mark) %}{% endcall %}</svg>
+{% endfor %}</g>{% endfor %}{% for one in names %}<text x="{{ one.x }}" y="240" text-anchor="{{ one.anchor }}">{{ one.text }}</text>{% endfor %}</svg></div>
 {%- when ChartShape::Nothing(why) %}<p>{{ why }}</p>{% endmatch %}
-{% if let Some(note) = chart.note %}<p>{{ note }}</p>{% endif %}</figure>{% endmacro %}
+{% for note in chart.notes %}<p>{{ note }}</p>{% endfor %}</figure>{% endmacro %}
 {# A page of a report that ran, with its sizes, its order, and its files. #}
 {% macro lines(result, csrf, action, t) %}<section id="report-lines"><h2>{{ t.get("studio-run-result") }}</h2>
 <p role="status" tabindex="-1" autofocus>{{ result.count }}</p>

@@ -63,6 +63,24 @@ async fn page(State(state): State<AppState>, headers: HeaderMap) -> Response {
     })
 }
 
+/// How many parts need attention, for the hub's "Pending" section (item 18), without the
+/// tasks, which have a line of their own; `None` when the server could not be read.
+pub(crate) async fn troubled_count(state: &AppState) -> Option<u64> {
+    let reader = state.server.health.clone()?;
+    let now = now(state);
+    let tasks = tasks::health(state, &now).await;
+    let server = tokio::task::spawn_blocking(move || reader.read())
+        .await
+        .ok()?;
+    let parts = parts(&state.inner.i18n, tasks.as_ref(), &server, false, &now);
+    // The first part is of the tasks.
+    let troubled = parts
+        .iter()
+        .skip(1)
+        .filter(|part| !part.troubles.is_empty());
+    u64::try_from(troubled.count()).ok()
+}
+
 /// A part, by the name its texts begin with.
 fn part(t: &I18n, name: &str, now: Vec<String>, troubles: Vec<String>) -> HealthPart {
     HealthPart {
@@ -167,9 +185,17 @@ fn copies(t: &I18n, tasks: Option<&TasksHealth>) -> HealthPart {
     } else if let Some(why) = &remote.behind {
         troubles.push(why.clone());
     }
+    if let Some(why) = &tasks.rehearsal.behind {
+        troubles.push(why.clone());
+    } else if !tasks.rehearsal.off && !tasks.rehearsal.ever {
+        troubles.push(t.get("health-backup-unrehearsed"));
+    }
     let mut now = vec![t.get_with("health-backup-now", "last", &backup.last)];
     if !remote.off {
         now.push(t.get_with("health-backup-remote", "last", &remote.last));
+    }
+    if !tasks.rehearsal.off {
+        now.push(t.get_with("health-backup-rehearsal", "last", &tasks.rehearsal.last));
     }
     part(t, "backup", now, troubles)
 }

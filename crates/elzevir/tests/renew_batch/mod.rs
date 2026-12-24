@@ -340,7 +340,7 @@ fn renewing_late_loans_says_the_fine_charged() {
 }
 
 /// With the library's choice, paying the fines at the desk renews the loans, and the record
-/// says until when, or why one was not (renewal.md, item 6c).
+/// says until when, or why one was not (renewal.md, item 6d).
 #[test]
 fn paying_the_fines_says_which_loans_it_renewed() {
     use elzevir_app::circulation_settings::{

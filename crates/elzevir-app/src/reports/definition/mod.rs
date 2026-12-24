@@ -186,6 +186,19 @@ pub struct Chart {
     pub draw: Drawing,
     /// The place of the measure drawn among those of the summary, from 1.
     pub measure: usize,
+    /// What tells one series from another. Absent for a single one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub series: Option<Series>,
+}
+
+/// Where the series of a chart come from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Series {
+    /// The last group of the summary: one for each of its values.
+    Group,
+    /// The field across: one for each of its columns.
+    Across,
 }
 
 /// How a chart draws the lines of a summary.
