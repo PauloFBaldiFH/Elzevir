@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use elzevir_app::reports;
+use elzevir_app::reports::behind;
 use elzevir_app::reports::catalog::{Field, FieldComparison, InventorySource};
 use elzevir_app::reports::compiler::{
     Access, Bound, CompileError, Filled, Given, Query, Statement,
@@ -128,7 +129,10 @@ fn compile(report: &Checked, answers: &[Vec<Given>]) -> Result<Query, CompileErr
 
 /// Every line of the report, after checking that the total counts them.
 fn run(db: &Connection, query: &Query) -> Vec<Vec<Value>> {
-    let lines = read(db, &query.lines(0, u64::MAX));
+    let mut lines = read(db, &query.lines(0, u64::MAX));
+    for line in &mut lines {
+        line.truncate(query.width());
+    }
     let count = i64::try_from(lines.len()).unwrap();
     let total = read(db, query.total());
     assert_eq!(total.len(), 1);
@@ -975,12 +979,237 @@ fn whatever_the_model_allows_runs() {
     assert!(crossed > 50, "{crossed}");
 }
 
+#[test]
+fn a_count_opens_as_many_rows_as_it_says() {
+    let (_dir, db) = catalog();
+    let mut state = 7_u64;
+    let mut choice = move || {
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        u16::try_from(state >> 48).unwrap()
+    };
+    let mut found = Opened::default();
+    for _ in 0..6000 {
+        let choices: Vec<_> = (0..80).map(|_| choice()).collect();
+        let drawn = any_report::draw(&choices, false);
+        found.every_number(&db, &drawn.body.to_string(), &drawn.answers);
+    }
+    assert!(found.numbers > 1000, "{}", found.numbers);
+    assert!(found.totals > 50, "{}", found.totals);
+    assert!(found.asked > 10, "{}", found.asked);
+}
+
+/// The reports of the acceptance corpus, the odd ones, and those of every template, which the
+/// block editor opens too.
+#[test]
+fn a_count_of_a_grouped_report_of_the_corpus_opens_its_rows() {
+    let (_dir, db) = catalog();
+    let samples = include_str!("../../../../e2e/report-definitions.json");
+    let samples: Vec<serde_json::Value> = serde_json::from_str(samples).unwrap();
+    // Those of phase R4, over loans and accounts.
+    let loans = |name: &str, open: &str, groups: &[&str], limit: Option<u32>| {
+        let groups: Vec<_> = (groups.iter())
+            .map(|field| serde_json::json!({ "field": field }))
+            .collect();
+        let mut definition = serde_json::json!({
+            "version": 2, "entity": "loan",
+            "filter": {"where": {"field": "open", "is": open}},
+            "show": {"summary": {
+                "groups": groups, "measures": [{"of": {"count": "id"}}],
+                "order": [{"by": {"measure": {"count": "id"}}, "descending": true}]
+            }}
+        });
+        if let Some(limit) = limit {
+            definition["limit"] = limit.into();
+        }
+        serde_json::json!({"name": name, "definition": definition})
+    };
+    let work = ["item.instance.work.id", "item.instance.work.title"];
+    let author = [&work[..], &["item.instance.work.primary_agent.heading"]].concat();
+    let desk = [
+        loans("C-08", "no", &work, None),
+        loans("C-12", "no", &["patron.id", "patron.name"], Some(10)),
+        loans("C-19", "no", &["issued_on", "issued_on.weekday"], None),
+        loans("C-20", "yes", &work, Some(20)),
+        loans("C-26", "yes", &author, Some(50)),
+        serde_json::json!({"name": "C-22", "definition": {
+            "version": 2, "entity": "account_line", "limit": 50,
+            "show": {"summary": {
+                "groups": [{"field": "patron.name"}],
+                "measures": [{"of": {"sum": "owed"}}, {"of": {"count": "id"}}],
+                "keep": {"where": {"field": {"sum": "owed"}, "is": {"more": {"amount": 0}}}}
+            }}
+        }}),
+    ];
+    let mut corpus = Opened::default();
+    let mut reports = 0;
+    for sample in samples.into_iter().chain(desk) {
+        let of_corpus = sample["name"].as_str().unwrap().starts_with("C-");
+        let text = sample["definition"].to_string();
+        let report = definition::open(&text).unwrap();
+        let answers: Vec<_> = (report.questions())
+            .map(|(_, asked)| {
+                vec![match asked.answer {
+                    definition::Answer::Text => Given::Text("1".into()),
+                    definition::Answer::Number => Given::Number(1),
+                    definition::Answer::Day => Given::Day(jiff::civil::date(2026, 3, 1)),
+                    definition::Answer::Amount => Given::Amount(elzevir_domain::catalog::Money(1)),
+                }]
+            })
+            .collect();
+        // The other samples are drawn, so how many numbers they have changes with the model.
+        let mut others = Opened::default();
+        let found = if of_corpus { &mut corpus } else { &mut others };
+        reports += usize::from(found.every_number(&db, &text, &answers) && of_corpus);
+    }
+    assert_eq!(reports, 8);
+    assert!(corpus.numbers > 10, "{}", corpus.numbers);
+}
+
+/// How many numbers opened their rows, all as many as each said.
+#[derive(Default)]
+struct Opened {
+    numbers: usize,
+    totals: usize,
+    /// Those whose rows ask for what tells a patron.
+    asked: usize,
+}
+
+impl Opened {
+    /// Opens every count of a summary, and says whether the report is one.
+    fn every_number(&mut self, db: &Connection, text: &str, answers: &[Vec<Given>]) -> bool {
+        let report = definition::open(text).unwrap();
+        let definition::Show::Summary(summary) = &report.definition().show else {
+            return false;
+        };
+        if !behind::opens(&report) {
+            return false;
+        }
+        let (query, heads) = match heads_of(db, &report, answers) {
+            Some(heads) => (wide_with(&report, answers, &heads), heads),
+            None => (compile(&report, answers).unwrap(), Vec::new()),
+        };
+        let asked = Ran {
+            text,
+            report: &report,
+            answers,
+            heads: &heads,
+        };
+        let lines = read(db, &query.lines(0, u64::MAX));
+        let keys: Vec<Vec<_>> = (lines.iter())
+            .map(|line| query.keys().iter().map(|&at| bound(&line[at])).collect())
+            .collect();
+        for (line, key) in lines.iter().zip(&keys) {
+            self.line(db, &asked, std::slice::from_ref(key), line);
+        }
+        if query.totals() {
+            let says = read(db, query.total()).remove(0);
+            self.totals += 1;
+            self.line(db, &asked, &keys, &says[1..]);
+            if report.definition().limit.is_none() && summary.keep.is_none() {
+                self.line(db, &asked, &[], &says[1..]);
+            }
+        }
+        true
+    }
+
+    fn line(&mut self, db: &Connection, ran: &Ran<'_>, key: &[behind::Key], says: &[Value]) {
+        let definition::Show::Summary(summary) = &ran.report.definition().show else {
+            panic!("only a summary has numbers");
+        };
+        let unders = std::iter::once(None).chain(ran.heads.iter().map(Some));
+        for (under, across) in unders.enumerate() {
+            for (measure, of) in summary.measures.iter().enumerate() {
+                let counts = matches!(
+                    of.of,
+                    definition::Measurement::Count(_) | definition::Measurement::Distinct(_)
+                );
+                let sum = matches!(of.of, definition::Measurement::Sum(_));
+                let at = summary.groups.len() + under * summary.measures.len() + measure;
+                let (true, Value::Integer(says)) = ((counts || sum) && !of.share, &says[at]) else {
+                    continue;
+                };
+                let number = behind::Number {
+                    lines: key,
+                    across,
+                    measure,
+                };
+                let every = BTreeSet::from(Permission::ALL);
+                let rows = behind::behind(ran.text, number, &every).unwrap().unwrap();
+                let written = serde_json::to_string(&rows.definition).unwrap();
+                let list = definition::Definition::read(&written).unwrap();
+                let answers = ran.answers(&list, &rows);
+                let query = compile(&list, &answers).unwrap();
+                let rows_found = i64::try_from(run(db, &query).len()).unwrap();
+                let found = if sum {
+                    let totals = read(db, query.total()).remove(0);
+                    let total = totals.into_iter().skip(1).find_map(|total| match total {
+                        Value::Integer(total) => Some(total),
+                        _ => None,
+                    });
+                    total.unwrap()
+                } else {
+                    rows_found
+                };
+                assert_eq!(found, *says, "{}\n{written}", ran.text);
+                self.asked += usize::from(!rows.answers.is_empty());
+                self.numbers += usize::from(*says > 0);
+            }
+        }
+    }
+}
+
+/// A summary that ran.
+struct Ran<'a> {
+    text: &'a str,
+    report: &'a Checked,
+    answers: &'a [Vec<Given>],
+    heads: &'a [Option<Bound>],
+}
+
+impl Ran<'_> {
+    /// The answers to what the rows of a number ask: those of the summary, and their own.
+    fn answers(&self, list: &Checked, rows: &behind::Behind) -> Vec<Vec<Given>> {
+        let given = |name: &str| {
+            if let Some((_, own)) = rows.answers.iter().find(|(own, _)| own == name) {
+                return own.clone();
+            }
+            let at = self
+                .report
+                .questions()
+                .position(|(one, _)| one.name == name);
+            self.answers[at.unwrap()].clone()
+        };
+        (list.questions())
+            .map(|(question, _)| given(&question.name))
+            .collect()
+    }
+}
+
+fn bound(value: &Value) -> Option<Bound> {
+    match value {
+        Value::Null => None,
+        Value::Integer(number) => Some(Bound::Integer(*number)),
+        Value::Text(text) => Some(Bound::Text(text.clone())),
+        other => panic!("{other:?} is no value of a group"),
+    }
+}
+
 /// The report with its values across, when it has a field there.
 fn wide(db: &Connection, report: &Checked, answers: &[Vec<Given>]) -> Option<Query> {
+    let heads = heads_of(db, report, answers)?;
+    Some(wide_with(report, answers, &heads))
+}
+
+fn heads_of(
+    db: &Connection,
+    report: &Checked,
+    answers: &[Vec<Given>],
+) -> Option<Vec<Option<Bound>>> {
     let query = compile(report, answers).unwrap();
     let heads = super::run::heads(db, &query.across()?.heads).unwrap();
-    let heads: Vec<_> = heads.into_iter().map(|(value, _)| value).collect();
-    Some(wide_with(report, answers, &heads))
+    Some(heads.into_iter().map(|(value, _)| value).collect())
 }
 
 fn wide_with(report: &Checked, answers: &[Vec<Given>], heads: &[Option<Bound>]) -> Query {
