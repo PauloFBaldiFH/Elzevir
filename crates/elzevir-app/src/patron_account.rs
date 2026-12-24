@@ -2,6 +2,7 @@
 //! A patron signing in to the OPAC and reading their own account
 //! (docs/specs/opac/patron-account.md).
 
+use elzevir_domain::language::Language;
 use elzevir_domain::patron::PatronId;
 use jiff::civil::Date;
 
@@ -83,6 +84,9 @@ pub struct PatronAccount {
     /// Whether the patron's loans are renewed automatically
     /// (docs/specs/circulation/automatic-renewal.md, item 16).
     pub auto_renew: bool,
+    /// The language the patron asked the library's messages in; `None` is the library's
+    /// (docs/specs/circulation/notice-language.md, item 1).
+    pub notice_language: Option<Language>,
     /// What the patron lets their guarantors see; `None` without a guarantor who is a
     /// patron (docs/specs/circulation/guarantors.md, item 13).
     pub guarantor_view: Option<elzevir_domain::guarantor::GuarantorView>,
@@ -382,6 +386,17 @@ pub trait PatronAccounts: Send + Sync {
     /// [`PatronAccountError`] when storage fails or the patron is gone.
     fn set_auto_renew(&self, id: PatronId, on: bool) -> Result<(), PatronAccountError>;
 
+    /// Records the language the patron reads the library's messages in, `None` for the
+    /// library's; no staff member acts.
+    ///
+    /// # Errors
+    /// [`PatronAccountError`] when storage fails or the patron is gone.
+    fn set_notice_language(
+        &self,
+        id: PatronId,
+        language: Option<Language>,
+    ) -> Result<(), PatronAccountError>;
+
     /// Records what the patron lets their guarantors see; no staff member acts.
     ///
     /// # Errors
@@ -529,6 +544,14 @@ mod tests {
         }
 
         fn set_auto_renew(&self, _: PatronId, _: bool) -> Result<(), PatronAccountError> {
+            Ok(())
+        }
+
+        fn set_notice_language(
+            &self,
+            _: PatronId,
+            _: Option<Language>,
+        ) -> Result<(), PatronAccountError> {
             Ok(())
         }
 

@@ -22,6 +22,7 @@ pub mod checkout;
 pub mod circulation;
 pub mod circulation_rules;
 pub mod desk_status;
+pub mod discharge;
 pub mod due_date;
 pub mod due_notice;
 pub mod enrolment_fee;
