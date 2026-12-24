@@ -2,14 +2,42 @@
 //! The lines of a History in the words of the screen (docs/specs/catalog/history.md,
 //! sections 5 and 6), shared by the History pages of each entity.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
+use elzevir_app::audit_entities::AuditEntity;
+use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::desk_exceptions::DeskException;
-use elzevir_app::item_status::StatusName;
+use elzevir_app::item_status::{StatusKind, StatusName};
 use elzevir_app::loans::ReturnDate;
-use elzevir_app::trail::{Part, PartChange, PatronPart, TrailEntry, VendorPart, What};
+use elzevir_app::trail::{
+    AuthorityEdited, OpenedReport, Part, PartChange, PatronPart, ServerPart, TrailEntry,
+    TrailReader, VendorPart, What, describe,
+};
 use elzevir_domain::account::PaymentKind;
+use elzevir_domain::catalog::Money;
 use elzevir_web_templates::{I18n, TrailChange, TrailLine};
+
+/// The names of the branches where the page's operations were made, and of those its holds
+/// were moved to, by id. A branch that is gone has none, and its line gives its number.
+pub(crate) fn desks(
+    trail: &dyn TrailReader,
+    entries: &[TrailEntry],
+) -> Result<BTreeMap<i64, String>, CatalogReadError> {
+    let desks: BTreeSet<i64> = entries
+        .iter()
+        .filter_map(|entry| match describe(entry, None) {
+            What::HoldPickup { branch } => Some(branch),
+            _ => entry.desk().map(|desk| desk.0),
+        })
+        .collect();
+    let mut names = BTreeMap::new();
+    for desk in desks {
+        if let Some(name) = trail.name(AuditEntity::Branch, desk)? {
+            names.insert(desk, name);
+        }
+    }
+    Ok(names)
+}
 
 /// What a History page needs to put its lines in words.
 pub(crate) struct Words<'a> {
@@ -23,6 +51,26 @@ pub(crate) struct Words<'a> {
     statuses: Vec<StatusName>,
     /// The branches a line may name, by id; any other is named by its number.
     branches: BTreeMap<i64, String>,
+    /// The hold whose History this is, if it is one's.
+    hold: Option<i64>,
+    /// What each batch changed in the patron of the page, by its number.
+    batches: BTreeMap<i64, Vec<PartChange>>,
+}
+
+/// A line about what the library chose for its catalog; empty for any other line.
+fn catalog_choice(t: &I18n, what: &What) -> String {
+    match what {
+        What::HidFromPublic {
+            rules,
+            hides_emptied_records,
+            exempt_categories,
+        } => crate::opac_rules::said(t, *rules, *hides_emptied_records, *exempt_categories),
+        What::Expects { properties } => crate::quality_rules::said(t, *properties),
+        What::RecordDefaults { content, removed } => {
+            crate::record_defaults::said(t, content, *removed)
+        }
+        _ => String::new(),
+    }
 }
 
 impl<'a> Words<'a> {
@@ -34,7 +82,19 @@ impl<'a> Words<'a> {
             patrons: BTreeMap::new(),
             statuses: Vec::new(),
             branches: BTreeMap::new(),
+            hold: None,
+            batches: BTreeMap::new(),
         }
+    }
+
+    /// The same words, in the History of `hold`, when the entity is one.
+    pub(crate) fn about_hold(self, hold: Option<i64>) -> Self {
+        Self { hold, ..self }
+    }
+
+    /// The same words, with what each batch changed in the patron.
+    pub(crate) fn with_batches(self, batches: BTreeMap<i64, Vec<PartChange>>) -> Self {
+        Self { batches, ..self }
     }
 
     /// The same words, naming these branches.
@@ -55,6 +115,8 @@ impl<'a> Words<'a> {
             patrons,
             statuses,
             branches: BTreeMap::new(),
+            hold: None,
+            batches: BTreeMap::new(),
         }
     }
 
@@ -63,13 +125,7 @@ impl<'a> Words<'a> {
         let t = self.t;
         let when = entry.at.as_deref().map_or_else(
             || t.get("history-unknown-time"),
-            |at| {
-                format!(
-                    "{} {} UTC",
-                    at.get(..10).unwrap_or(at),
-                    at.get(11..16).unwrap_or("")
-                )
-            },
+            |at| crate::patrons::logged_text(t, at),
         );
         // A registry change names what it did after its kind (history.md, section 10).
         let kind = match &what {
@@ -87,8 +143,11 @@ impl<'a> Words<'a> {
                 .actor
                 .clone()
                 .unwrap_or_else(|| t.get("trail-no-account")),
+            desk: entry.desk().map(|desk| self.branch(desk.0)),
             what,
             changes,
+            undo: None,
+            unmerge: Vec::new(),
         }
     }
 
@@ -116,7 +175,8 @@ impl<'a> Words<'a> {
                 barcode,
                 patron,
                 exception,
-                ..
+                chosen_due,
+                kind,
             } => {
                 let named = patron
                     .and_then(|patron| self.patrons.get(&patron).cloned())
@@ -125,11 +185,13 @@ impl<'a> Words<'a> {
                     ("barcode", barcode.as_deref().unwrap_or("")),
                     ("patron", &named),
                 ]);
-                let line = match exception {
-                    Some(exception) => format!("{sentence} {}", exception_text(t, exception)),
-                    None => sentence,
+                let reason = if kind == "circ.undo_checkout" {
+                    "trail-undo-reason"
+                } else {
+                    "trail-desk-exception"
                 };
-                (line, Vec::new())
+                let exception = exception.map(|given| exception_text(t, reason, given));
+                (done_text(t, sentence, chosen_due, exception), Vec::new())
             }
             What::Returned { barcode, date } => {
                 let line = said(&[("barcode", &barcode)]);
@@ -139,32 +201,11 @@ impl<'a> Words<'a> {
                 said(&[("state", if on { "on" } else { "off" })]),
                 Vec::new(),
             ),
-            What::Paid { kind, amount } => {
-                let kind = match kind {
-                    PaymentKind::Payment => "trail-paid-payment",
-                    PaymentKind::Writeoff => "trail-paid-writeoff",
-                    PaymentKind::Replacement => "trail-paid-replacement",
-                    PaymentKind::Compensation => "trail-paid-compensation",
-                };
-                (
-                    t.get_with(kind, "amount", &crate::circulation::money(t, amount)),
-                    Vec::new(),
-                )
+            What::Paid { kind, amount } => (paid_text(t, kind, amount), Vec::new()),
+            What::Restricted { until, reason } => {
+                (restricted_text(t, said(&[]), until, &reason), Vec::new())
             }
-            What::Status { status, from, to } => {
-                let label = |number| crate::item_status::label(t, &self.statuses, status, number);
-                (
-                    t.get_texts(
-                        "trail-item-status",
-                        &[
-                            ("status", &t.get(crate::item_status::generic_key(status))),
-                            ("was", &label(from)),
-                            ("became", &label(to)),
-                        ],
-                    ),
-                    Vec::new(),
-                )
-            }
+            What::Status { status, from, to } => (self.of_status(status, from, to), Vec::new()),
             What::Changed(parts) => (
                 said(&[]),
                 parts.iter().map(|part| change(t, part)).collect(),
@@ -176,37 +217,72 @@ impl<'a> Words<'a> {
                     None => (said(&[]), Vec::new()),
                 }
             }
+            what @ (What::HidFromPublic { .. }
+            | What::Expects { .. }
+            | What::RecordDefaults { .. }) => (catalog_choice(t, &what), Vec::new()),
+            What::Batch { number, undone, .. } => (
+                said(&[("batch", &number.to_string())]),
+                self.of_batch(number, undone),
+            ),
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
-            what @ (What::Reports { .. } | What::ActiveBranch { .. }) => {
-                (self.of_branch(&what), Vec::new())
-            }
+            what @ (What::Reports { .. }
+            | What::ActiveBranch { .. }
+            | What::HoldPickup { .. }
+            | What::Reach { .. }
+            | What::MovedInQueue { .. }) => (self.of_place(&what), Vec::new()),
             What::Chose {
                 choices, reason, ..
             } => {
-                let mut line = said(&[(
-                    "choices",
-                    &crate::circulation_choices::said_all(t, &choices),
-                )]);
-                if let Some(reason) = reason {
-                    line.push(' ');
-                    line.push_str(&t.get_with("choice-reason-said", "reason", &reason));
-                }
-                (line, Vec::new())
+                let choices = crate::circulation_choices::said_all(t, &choices);
+                let line = said(&[("choices", &choices)]);
+                (with_reason(t, line, reason.as_deref()), Vec::new())
             }
-            What::Renamed { was, became } => (
-                match was {
-                    Some(was) => t.get_texts(
-                        "trail-heading-changed",
-                        &[("was", &was), ("became", &became)],
-                    ),
-                    None => t.get_with("trail-heading-set", "became", &became),
-                },
+            What::ChoseForCatalog(choice) => (
+                said(&[("choices", &crate::bin_period::said(t, choice))]),
                 Vec::new(),
             ),
+            What::OpenedPatrons {
+                report,
+                fields,
+                file,
+            } => (opened_patrons(t, report, &fields, file), Vec::new()),
+            What::Authority(edited) => (authority_edited(t, &edited), Vec::new()),
         }
     }
 
-    /// An account given or denied a branch's circulation reports.
+    /// A status of an Item, before and after, by the names the library gives them.
+    fn of_status(&self, status: StatusKind, from: i64, to: i64) -> String {
+        let label = |number| crate::item_status::label(self.t, &self.statuses, status, number);
+        self.t.get_texts(
+            "trail-item-status",
+            &[
+                (
+                    "status",
+                    &self.t.get(crate::item_status::generic_key(status)),
+                ),
+                ("was", &label(from)),
+                ("became", &label(to)),
+            ],
+        )
+    }
+
+    /// What a batch changed in the patron; its undoing goes the other way.
+    fn of_batch(&self, number: i64, undone: bool) -> Vec<TrailChange> {
+        let said = |done: &PartChange| {
+            let mut done = done.clone();
+            if undone {
+                done.values = done.values.map(|(before, after)| (after, before));
+            }
+            change(self.t, &done)
+        };
+        let parts = self.batches.get(&number).into_iter().flatten();
+        // The notices a batch copied from the category: undoing gives back the patron's own.
+        parts
+            .filter(|done| !undone || done.part != Part::Patron(PatronPart::CategoryNotices))
+            .map(said)
+            .collect()
+    }
+
     /// A branch by its name, or by its number once it is gone.
     fn branch(&self, branch: i64) -> String {
         self.branches.get(&branch).cloned().unwrap_or_else(|| {
@@ -215,9 +291,10 @@ impl<'a> Words<'a> {
         })
     }
 
-    /// A line about a staff account and a branch: a report branch given or taken back,
-    /// or the session's active branch changed; empty for any other line.
-    fn of_branch(&self, what: &What) -> String {
+    /// A line about a place: a report branch given to an account or taken back, the session's
+    /// active branch changed, the reach set, a hold moved in its queue or picked up
+    /// elsewhere; empty for any other line.
+    fn of_place(&self, what: &What) -> String {
         let t = self.t;
         match what {
             What::Reports {
@@ -235,12 +312,68 @@ impl<'a> Words<'a> {
             What::ActiveBranch { branch } => {
                 t.get_with("trail-staff-active-branch", "branch", &self.branch(*branch))
             }
+            What::HoldPickup { branch } => t.get_with(
+                "trail-circ-change-hold-pickup",
+                "branch",
+                &self.branch(*branch),
+            ),
+            What::MovedInQueue {
+                hold,
+                from,
+                to,
+                reason,
+            } => t.get_texts(
+                if self.hold.is_some_and(|shown| shown != *hold) {
+                    "trail-circ-move-hold-other"
+                } else {
+                    "trail-circ-move-hold"
+                },
+                &[
+                    ("from", &from.to_string()),
+                    ("to", &to.to_string()),
+                    ("reason", reason),
+                ],
+            ),
+            What::Reach { branches: None } => t.get("trail-staff-set-reach-everywhere"),
+            What::Reach {
+                branches: Some(branches),
+            } => {
+                let names: Vec<String> = branches.iter().map(|id| self.branch(*id)).collect();
+                t.get_with("trail-staff-set-reach", "branches", &names.join(", "))
+            }
             _ => String::new(),
         }
     }
 }
 
-fn change(t: &I18n, change: &PartChange) -> TrailChange {
+/// A report opened with personal data of patrons, by the labels of the fields.
+fn opened_patrons(t: &I18n, report: OpenedReport, fields: &[String], file: bool) -> String {
+    let patron = elzevir_app::reports::model::EntityId::Patron.entity();
+    let fields: Vec<_> = (fields.iter())
+        .map(|name| match patron.field(name) {
+            Some(field) => t.get(field.label),
+            // A field of an older version.
+            None => name.clone(),
+        })
+        .collect();
+    let report = match report {
+        OpenedReport::Own(number) => {
+            t.get_with("trail-reports-run-own", "number", &number.to_string())
+        }
+        OpenedReport::Received => t.get("trail-reports-run-received"),
+        OpenedReport::Unsaved => t.get("trail-reports-run-unsaved"),
+    };
+    t.get_texts(
+        if file {
+            "trail-reports-run-patrons-file"
+        } else {
+            "trail-reports-run-patrons"
+        },
+        &[("report", &report), ("fields", &fields.join(", "))],
+    )
+}
+
+pub(crate) fn change(t: &I18n, change: &PartChange) -> TrailChange {
     let blank = |text: &str| {
         if text.is_empty() {
             t.get("trail-blank")
@@ -252,6 +385,9 @@ fn change(t: &I18n, change: &PartChange) -> TrailChange {
     let said = |text: &str| match (change.part, text) {
         (Part::Vendor(VendorPart::Active), "on") => t.get("trail-yes"),
         (Part::Vendor(VendorPart::Active), "off") => t.get("trail-no"),
+        (Part::Server(part), text) => {
+            crate::source_servers::part_value(t, part, text).unwrap_or_else(|| blank(text))
+        }
         _ => blank(text),
     };
     TrailChange {
@@ -274,6 +410,22 @@ fn part_label(part: Part) -> &'static str {
             VendorPart::Contacts => "trail-part-vendor-contacts",
             VendorPart::Purchasing => "trail-part-vendor-purchasing",
         },
+        Part::Server(part) => match part {
+            ServerPart::Name => "sources-name",
+            ServerPart::Protocol => "sources-protocol",
+            ServerPart::Records => "sources-records",
+            ServerPart::Address => "sources-address",
+            ServerPart::Databases => "sources-databases",
+            ServerPart::Format => "sources-format",
+            ServerPart::Charset => "sources-charset",
+            ServerPart::Indexes => "sources-indexes",
+            ServerPart::Attributes => "sources-attributes",
+            ServerPart::TimeLimit => "sources-timeout-short",
+            ServerPart::Country => "sources-country",
+            ServerPart::Login => "sources-login",
+            ServerPart::Password => "sources-password",
+            ServerPart::OwnNetwork => "sources-own-network-short",
+        },
     }
 }
 
@@ -283,9 +435,12 @@ fn patron_part_label(part: PatronPart) -> &'static str {
         PatronPart::CardNumber => "patron-cardnumber",
         PatronPart::Surname => "patron-surname",
         PatronPart::FirstName => "patron-first-name",
+        PatronPart::PreferredName => "patron-preferred-name",
         PatronPart::IdNumber => "patron-cpf",
+        PatronPart::ExternalId => "patron-external-id",
         PatronPart::DateOfBirth => "patron-date-of-birth",
         PatronPart::Email => "patron-email",
+        PatronPart::SecondEmail => "patron-second-email",
         PatronPart::Phone => "patron-phone",
         PatronPart::MobileNumber => "patron-mobile-number",
         PatronPart::Address => "patron-address",
@@ -296,20 +451,82 @@ fn patron_part_label(part: PatronPart) -> &'static str {
         PatronPart::StaffNote => "patron-staff-note",
         PatronPart::ReadingHistory => "patron-reading-history",
         PatronPart::AdditionalFields => "trail-additional-fields",
+        PatronPart::CategoryNotices => "trail-category-notices",
     }
 }
 
+/// What was received, forgiven or charged back, and how much.
+fn paid_text(t: &I18n, kind: PaymentKind, amount: Money) -> String {
+    let kind = match kind {
+        PaymentKind::Payment => "trail-paid-payment",
+        PaymentKind::Writeoff => "trail-paid-writeoff",
+        PaymentKind::Replacement => "trail-paid-replacement",
+        PaymentKind::Compensation => "trail-paid-compensation",
+    };
+    t.get_with(kind, "amount", &crate::circulation::money(t, amount))
+}
+
+/// The line of a restriction the staff placed or lifted, `said`: until when it holds, and why
+/// (suspension.md, item 20).
+fn restricted_text(
+    t: &I18n,
+    mut said: String,
+    until: Option<jiff::civil::Date>,
+    reason: &str,
+) -> String {
+    if let Some(until) = until {
+        let day = crate::patrons::shown(t, until);
+        said.push(' ');
+        said.push_str(&t.get_with("trail-restricted-until", "date", &day));
+    }
+    if !reason.is_empty() {
+        said.push(' ');
+        said.push_str(&t.get_with("choice-reason-said", "reason", reason));
+    }
+    said
+}
+
+/// The line of a policy choice, with why when a reason was given.
+fn with_reason(t: &I18n, line: String, reason: Option<&str>) -> String {
+    match reason {
+        Some(reason) => format!(
+            "{line} {}",
+            t.get_with("choice-reason-said", "reason", reason)
+        ),
+        None => line,
+    }
+}
+
+/// A checkout's or a renewal's line, with the due date the desk asked for (checkout.md,
+/// item 37) and the exception it went through.
+fn done_text(
+    t: &I18n,
+    sentence: String,
+    chosen_due: Option<jiff::civil::Date>,
+    exception: Option<String>,
+) -> String {
+    let due = chosen_due
+        .map(|due| t.get_with("trail-chosen-due", "date", &crate::patrons::shown(t, due)));
+    [Some(sentence), due, exception]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// The words a line that went through a desk exception ends with (desk-exceptions.md,
-/// item 14): the reason as it was named then, and what the desk wrote.
-fn exception_text(t: &I18n, exception: DeskException) -> String {
+/// item 14), or an undone checkout with why (checkout.md, item 42): the reason as it was
+/// named then, and what the desk wrote. `key` is the sentence, and with `-note` the one
+/// that has both.
+fn exception_text(t: &I18n, key: &str, exception: DeskException) -> String {
     let reason = exception
         .reason
         .map_or_else(|| exception.note.clone(), |reason| reason.name);
     if exception.note.is_empty() || reason == exception.note {
-        t.get_with("trail-desk-exception", "reason", &reason)
+        t.get_with(key, "reason", &reason)
     } else {
         t.get_texts(
-            "trail-desk-exception-note",
+            &format!("{key}-note"),
             &[("reason", &reason), ("note", &exception.note)],
         )
     }
@@ -325,4 +542,37 @@ fn return_date_text(t: &I18n, date: &ReturnDate) -> String {
     };
     let at = date.moment().datetime();
     t.get_with(key, "date", &crate::return_when::moment(t, at))
+}
+
+/// What an edit of an authority left: its heading, search-only terms and own identifiers
+/// (authorities.md, items 62 and 72).
+fn authority_edited(t: &I18n, edited: &AuthorityEdited) -> String {
+    let mut said = Vec::new();
+    if let Some(became) = &edited.became {
+        said.push(match &edited.was {
+            Some(was) => t.get_texts("trail-heading-changed", &[("was", was), ("became", became)]),
+            None => t.get_with("trail-heading-set", "became", became),
+        });
+    }
+    for (values, key, none) in [
+        (
+            &edited.terms,
+            "trail-search-terms",
+            "trail-search-terms-none",
+        ),
+        (
+            &edited.identifiers,
+            "trail-identifiers",
+            "trail-identifiers-none",
+        ),
+    ] {
+        if let Some(values) = values {
+            said.push(if values.is_empty() {
+                t.get(none)
+            } else {
+                t.get_with(key, "values", &values.join("; "))
+            });
+        }
+    }
+    said.join(". ")
 }

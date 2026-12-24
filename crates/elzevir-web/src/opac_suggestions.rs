@@ -9,25 +9,28 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::material::ContentKind;
+use elzevir_app::opac_rules::OpacSight;
 use elzevir_app::patron_account::PatronIdentity;
 use elzevir_app::purchase_suggestions::{
     MAX_ISBN_CHARS, MAX_NOTE_CHARS, MAX_QUANTITY, MAX_TEXT_CHARS, MAX_YEAR, NewSuggestion,
-    PurchaseSuggestions, ReaderStanding, ReasonList, SuggestionField, SuggestionFields,
+    PurchaseSuggestions, ReaderStanding, ReasonList, Suggestion, SuggestionField, SuggestionFields,
     SuggestionForm as ShownFields, SuggestionId, SuggestionRefusal, SuggestionSettings,
     checked_fields, identical,
 };
 use elzevir_app::suggestion_catalog::{find_duplicate, prefill};
 use elzevir_app::suggestion_cost::SuggestionCost;
 use elzevir_domain::catalog::{BranchId, InstanceId};
+use elzevir_domain::patron::PatronId;
 use elzevir_domain::suggestion::{LimitRefusal, OwnSuggestion, SuggestionStatus, check_limits};
 use elzevir_web_templates::{
     I18n, Notice, OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, SuggestionChoice,
-    SuggestionDuplicate, SuggestionInput, SuggestionInputKind,
+    SuggestionDuplicate, SuggestionHoldRow, SuggestionInput, SuggestionInputKind,
 };
 use serde::Deserialize;
 
 use crate::circulation::{ok, refused};
 use crate::icons::content_badge;
+use crate::opac_holds::{SuggestedRecord, suggested_record};
 use crate::patron_login::{current_patron, no_store};
 use crate::patrons::{shown, today};
 use crate::security::tokens_match;
@@ -95,6 +98,11 @@ const fn status_of(status: SuggestionStatus) -> (&'static str, &'static str) {
 }
 
 /// The CSS class of a status's chip.
+/// The name of a suggestion's status.
+pub(crate) const fn status_key(status: SuggestionStatus) -> &'static str {
+    status_of(status).0
+}
+
 pub(crate) const fn status_class(status: SuggestionStatus) -> &'static str {
     status_of(status).1
 }
@@ -147,16 +155,46 @@ pub(crate) async fn list(
     list_page(&state, &reader, notice).await
 }
 
+/// The reader's suggestions, each available one with where the reader stands with the
+/// record that arrived (item 6).
+fn arrived(
+    state: &AppState,
+    patron: &PatronIdentity,
+    own: Vec<Suggestion>,
+) -> Result<Vec<(Suggestion, Option<SuggestedRecord>)>, ()> {
+    let holds = match &state.loans {
+        Some(desk) => desk.holds(patron.id).map_err(drop)?,
+        None => Vec::new(),
+    };
+    own.into_iter()
+        .map(|suggestion| {
+            let record = match suggestion.instance {
+                Some(instance) if suggestion.status == SuggestionStatus::Available => {
+                    suggested_record(state, patron, &holds, instance)?
+                }
+                _ => None,
+            };
+            Ok((suggestion, record))
+        })
+        .collect()
+}
+
 async fn list_page(state: &AppState, reader: &Reader, notice: Option<Notice>) -> Response {
     let port = Arc::clone(&reader.port);
     let patron = reader.session.identity.id;
-    let Ok(Ok(own)) = tokio::task::spawn_blocking(move || port.own(patron)).await else {
+    let worker = state.clone();
+    let identity = reader.session.identity.clone();
+    let read = tokio::task::spawn_blocking(move || {
+        let own = port.own(patron).map_err(drop)?;
+        arrived(&worker, &identity, own)
+    });
+    let Ok(Ok(own)) = read.await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
     let rows = own
         .into_iter()
-        .map(|suggestion| {
+        .map(|(suggestion, record)| {
             let (status, status_class) = status_of(suggestion.status);
             OwnSuggestionRow {
                 id: suggestion.id.0,
@@ -167,6 +205,18 @@ async fn list_page(state: &AppState, reader: &Reader, notice: Option<Notice>) ->
                 status_class,
                 reason: suggestion.staff_reason,
                 deletable: suggestion.status.deletable_by_reader(),
+                record: record
+                    .as_ref()
+                    .and(suggestion.instance)
+                    .map(|instance| instance.0),
+                hold: match record {
+                    Some(SuggestedRecord::Waiting) => SuggestionHoldRow::Waiting,
+                    Some(SuggestedRecord::MayHold(pickup)) => SuggestionHoldRow::Offered {
+                        pickup: pickup.id,
+                        branch: pickup.name,
+                    },
+                    Some(SuggestedRecord::InCatalog) | None => SuggestionHoldRow::None,
+                },
             }
         })
         .collect();
@@ -380,10 +430,19 @@ async fn form_page(state: &AppState, reader: &Reader, page: FormPage) -> Respons
     response
 }
 
-/// The Instance's fields when it is on the OPAC (item 8); `Err` with the answer otherwise.
-async fn from_record(state: &AppState, id: InstanceId) -> Result<SuggestionFields, Response> {
-    let catalog = Arc::clone(&state.inner.opac.catalog);
-    match tokio::task::spawn_blocking(move || elzevir_app::opac::record(&*catalog, id)).await {
+/// The Instance's fields when the OPAC shows it to `patron` (item 8); `Err` with the
+/// answer otherwise.
+async fn from_record(
+    state: &AppState,
+    patron: PatronId,
+    id: InstanceId,
+) -> Result<SuggestionFields, Response> {
+    let worker_state = state.clone();
+    let read = tokio::task::spawn_blocking(move || {
+        let sight = crate::opac_rules::sight_of(&worker_state, Some(patron));
+        elzevir_app::opac::standing_record(&*worker_state.inner.opac.catalog, id, sight)
+    });
+    match read.await {
         Ok(Ok(Some(page))) => Ok(prefill(&page.instance)),
         Ok(Ok(None)) => Err(StatusCode::NOT_FOUND.into_response()),
         Ok(Err(_)) | Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
@@ -412,7 +471,7 @@ pub(crate) async fn new_form(
         return StatusCode::NOT_FOUND.into_response();
     };
     let mut fields = match record {
-        Some(id) => match from_record(&state, id).await {
+        Some(id) => match from_record(&state, reader.session.identity.id, id).await {
             Ok(fields) => fields,
             Err(response) => return response,
         },
@@ -446,7 +505,7 @@ pub(crate) struct TypedSuggestion {
     reason: Option<String>,
     note: Option<String>,
     branch: Option<String>,
-    registro: Option<String>,
+    pub(crate) registro: Option<String>,
     pub(crate) confirmar: Option<String>,
     /// The patron's card number on the staff form; the reader's form has none.
     pub(crate) cartao: Option<String>,
@@ -515,7 +574,7 @@ impl TypedSuggestion {
 fn pre_checked(
     reader: &Reader,
     typed: SuggestionFields,
-    own: &[elzevir_app::purchase_suggestions::Suggestion],
+    own: &[Suggestion],
     today: jiff::civil::Date,
 ) -> Result<SuggestionFields, SuggestionRefusal> {
     let fields = reader.settings.form.reader_fields(checked_fields(typed)?)?;
@@ -616,7 +675,7 @@ pub(crate) async fn duplicate(
         let Some(id) = find_duplicate(&*ports.index, &*ports.catalog, &asked)? else {
             return Ok(None);
         };
-        let page = elzevir_app::opac::record(&*ports.catalog, id)?;
+        let page = elzevir_app::opac::record(&*ports.catalog, id, OpacSight::Public)?;
         Ok::<_, elzevir_app::opac::OpacError>(page.map(|page| SuggestionDuplicate {
             title: page.instance.title,
             url: format!("/record/{}", id.0),

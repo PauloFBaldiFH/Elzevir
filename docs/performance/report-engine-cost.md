@@ -39,14 +39,92 @@ Median and 95th percentile, in milliseconds.
 
 An export of every Item with title, first author, and branch, streamed row by row as delimited text: 39 ms for 30,000 rows, 450 ms for 300,000, and 3.2 s for 2,000,000 rows (154 MB of text).
 
-## Results: today's Studio on the same database
+## Results: the Studio before `RS1-08`, on the same database
 
 | Path | 30,000 | 300,000 | 2,000,000 |
 |---|---|---|---|
 | Sampled preview (`inventory_preview`, Items by branch) | 1.2 / 1.4 | 1.0 / 2.9 | 1.2 / 1.3 |
 | Whole-collection scan of three integer columns (`visit_inventory_snapshot`) | 280 / 292 | 2,204 / 2,210 | 16,958 / 19,826 |
 
-The sampled preview is fast because it reads 1,000 rows whatever the size, which is also why its numbers do not describe the collection. The whole-collection path takes 17 s at 2 million Items for three integers per Item; the compiled export above reads the same Items with a title, an author, and a branch name in 3.2 s.
+The whole-collection scan left the product, and this test, with `RS1-08`.
+
+The sampled preview is fast because it reads 1,000 rows whatever the size, which is also why its numbers do not describe the collection. The whole-collection path took 17 s at 2 million Items for three integers per Item; the compiled export above reads the same Items with a title, an author, and a branch name in 3.2 s.
+
+## Results: what the compiler emits (`RS1-08`)
+
+The queries above were written by hand before a compiler existed. The ignored test `emitted_report_cost`, in the same file, runs the catalog reports of the acceptance corpus as definitions, through `ReportReader::run_report`, on the same library. A time is that of a whole run as the Studio makes it: the check of the account, a page of 50, and the exact total. Median and 95th percentile, in milliseconds.
+
+| Report | 30,000 | 300,000 | 2,000,000 |
+|---|---|---|---|
+| C-01, every Item | 15.6 / 19.1 | 116 / 149 | 1,030 / 1,173 |
+| C-02, a range of record numbers | 5.6 / 5.8 | 3.7 / 4.3 | 4.2 / 4.5 |
+| C-07, withdrawn Items | 10.6 / 11.3 | 24 / 26 | 132 / 142 |
+| C-13, Items with no barcode | 14.2 / 14.7 | 56 / 64 | 390 / 402 |
+| C-14, Items not seen since a day | 22 / 22 | 81 / 114 | 802 / 821 |
+| C-17, every Item in full | 7.0 / 7.3 | 5.6 / 5.9 | 15.8 / 16.2 |
+| C-21, a range of call numbers | 81 / 115 | 527 / 621 | refused at 5 s |
+| C-23, between two years | 5.4 / 6.1 | 10.7 / 11.3 | 72 / 75 |
+| Instances whose title contains a text | 9.0 / 9.4 | 55 / 70 | 289 / 339 |
+| Items by branch | 35 / 37 | 449 / 484 | 2,423 / 2,820 |
+| Items of Works, by whether the Work has any | 11.5 / 12.0 | 133 / 144 | 628 / 641 |
+| Instances by publisher | 6.2 / 6.4 | 34 / 42 | 208 / 236 |
+
+All the lines of `C-01`, read for a file, took 0.14 s, 1.9 s, and 7.4 s.
+
+```sh
+cargo test --release -p elzevir-store --test report_engine_cost emitted -- --ignored --nocapture
+```
+
+One run on 2026-12-22 on the same kind of container. It was compiling other work during part of the run, so these are upper marks more than typical times.
+
+1. **Up to 300,000 Items every report answers in about half a second or less**, and most in under a tenth.
+2. **At 2,000,000 one is refused on the screen: a range of call numbers.** The table of phase R0 has it under a millisecond because that query compared `upper(trim(call_number))`, which has an index. A report compares call numbers as the shelf orders them, by the rule of the inventory, which no index holds, so it works out the key of every Item, for the page and again for the total. The refusal says to narrow the filter, and the file has 60 seconds instead of 5 (that one was not measured). A stored key with its index would bring it back to the first table; it needs a migration, and no library of that size asks for it yet.
+3. **A summary by branch takes 2.4 s at 2,000,000 Items**, the slowest that answers. It reads every Item twice, once for the page and once for the number of groups.
+
+### Loans, and the index by day of issue (`RS4-01`)
+
+The same test runs four reports of loans, then drops the two indexes by day of issue and runs them again. A report of loans reads the open and the closed ones together, and its month has 177,000 loans at the largest size. Median and 95th percentile, in milliseconds.
+
+| Report | 30,000 | 300,000 | 2,000,000 |
+|---|---|---|---|
+| Loans of one month, with title and branch | 10.2 / 10.6 | 150 / 172 | 1,343 / 1,369 |
+| The same, with no index | 26 / 29 | 262 / 298 | 1,797 / 1,851 |
+| Loans of one month, by day | 8.2 / 8.6 | 87 / 88 | 720 / 750 |
+| The same, with no index | 24 / 25 | 194 / 219 | 1,273 / 1,286 |
+| Every loan, by branch | 70 / 80 | 663 / 802 | refused at 5 s |
+| The same, with no index | 68 / 73 | 658 / 666 | 4,759 / 4,834 |
+| Items by times lent | 36 / 41 | 374 / 387 | 2,781 / 2,896 |
+| The same, with no index | 35 / 36 | 416 / 637 | 2,766 / 2,812 |
+
+One run on 2026-12-23 on the same kind of container, from the branch of `RS4-01`.
+
+1. **A month of loans is three times faster in a single library and about twice as fast in a large one.** Both indexes are used, by the same expression of the day, whatever the branches ("Why it is not 47 ms", below).
+2. **The two reports with no period do not use the index**, as expected: their times with and without it are the same, within the noise of one run.
+3. **Every loan ever made, by branch, stands at the limit at 2,000,000 Items** (4,000,000 loans): it answered in 4.8 s in one half of the run and was refused at 5 s in the other. The refusal says to add a filter, and a period is the natural one.
+
+**Why it is not 47 ms.** In phase R0 the count of a month by weekday fell from 666 ms to 47 ms with the same two indexes. Here it falls from 1,273 ms to 720 ms. The plan of what the compiler emits for "Loans of one month, by day" is right:
+
+```text
+CO-ROUTINE t1
+  COMPOUND QUERY
+    SEARCH loans USING INDEX loans_by_issue_day (<expr>>? AND <expr><?)
+    UNION ALL
+    SEARCH returned_loans USING INDEX returned_loans_by_issue_day (<expr>>? AND <expr><?)
+SCAN t1
+USE TEMP B-TREE FOR GROUP BY
+```
+
+The difference is what happens to each loan found. The query of phase R0 read only the day, which the index holds, and never opened the table. A report also asks which branch lent and which received, to show only what the account may see, so it opens the row of each loan of the month in the table, copies it out of the union, and works out its day again. A run does all of it twice, once for the page and once for the total. Taken apart by hand on 300,000 Items, median of nine runs:
+
+| Lines of the month by day, page only | Time |
+|---|---|
+| The query of phase R0, over the returned loans | 1.7 ms |
+| The compiled query | 43 ms |
+| The same, without the test of the branches | 38 ms |
+| The same, with the branches and the loan number also in the indexes | 42 to 46 ms |
+| With those indexes, and the union giving only the day and the columns the report uses | 10 ms |
+
+So the test of the branches costs little by itself, and a wider index alone changes nothing: the gain needs the wider index and a compiler that asks the union for less. It is not done here, because a month answers in 8 ms in a single library and in less than a second at 2,000,000 Items. It is the first thing to do if a library finds these reports slow, and it needs a migration.
 
 ## Results: a deadline, and the writer beside a report
 
@@ -81,7 +159,7 @@ A reader does not block the writer. Each write slows by some tens of microsecond
 
 - **R1** sets the deadline and the page ceiling from these numbers. A first proposal, to be fixed in its specification: an interactive run is interrupted at 5 s with a refusal that says what to narrow; an export gets a longer deadline of its own.
 - **R1 and R2** give each query shape the compiler emits a test that reads the query plan on a seeded database, so a change that turns an index search into a scan fails a test. This measurement stays as the wider check.
-- **R4** asks for an index by day of issue on open and closed loans, as a migration through whoever holds the migration queue. The index by day of return already exists.
+- **R4** asked for an index by day of issue on open and closed loans. `RS4-01` brought it, and the table of loans above has what it changed. The index by day of return already existed.
 - **R8** repeats the writer measurement through the real store, with desks lending while reports run, as [T-MED-05](t-med-05-volume.md) did for the desk alone.
 
 ## What this record does not show
@@ -90,4 +168,4 @@ A reader does not block the writer. Each write slows by some tens of microsecond
 - **Not a real collection.** The data is regular: titles of equal length, 500 publishers, loans spread evenly. Real text is longer and real loans are seasonal. Orders of magnitude should hold; the constant factors will not.
 - **Memory** of the streamed export and of the sorts was not measured.
 - **One machine, one run of each size**, with a virtual disk and the whole database in the system's file cache. A spinning disk and a cold cache are slower, as T-MED-05 notes for the desk.
-- **No compiler exists yet.** The fourteen queries were written by hand as the compiler is meant to write them. R1's own tests measure what it really emits.
+- **The fourteen queries of the first table are not the compiler's.** They were written by hand as it was meant to write them. What it really emits is in its own table.

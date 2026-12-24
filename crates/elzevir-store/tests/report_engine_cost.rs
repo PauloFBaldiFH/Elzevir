@@ -8,6 +8,7 @@
 //! interrupts a read, what a long read costs a concurrent writer, and what an index by
 //! the day of issue changes. Run it with
 //! `cargo test --release -p elzevir-store --test report_engine_cost -- --ignored --nocapture`.
+//! What SQL mode would pay to read whole relations is in [`publish`].
 //! `ELZEVIR_MEASURE_ITEMS` takes a comma-separated list of collection sizes.
 #![expect(
     clippy::unwrap_used,
@@ -15,15 +16,24 @@
 )]
 
 use std::io::Write;
+use std::ops::ControlFlow;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use elzevir_app::reports::ReportReader;
-use elzevir_app::reports::studio::Definition;
+use elzevir_app::reports::compiler::{Filled, Given};
+use elzevir_app::reports::definition::open;
+use elzevir_app::reports::run::{Asked, Piece};
+use elzevir_app::staff::StaffId;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use rusqlite::types::Value;
 use rusqlite::{Connection, OpenFlags};
+
+#[path = "../src/reports/corpus.rs"]
+mod corpus;
+#[path = "report_engine_cost/publish.rs"]
+mod publish;
 
 /// Branches of the fictional network.
 const BRANCHES: i64 = 20;
@@ -241,6 +251,11 @@ fn report_engine_cost() {
             .unwrap();
         let seeding = Instant::now();
         seed(&path, items);
+        // The reads are timed first without the index `RS4-01` brought.
+        Connection::open(&path)
+            .unwrap()
+            .execute_batch("DROP INDEX returned_loans_by_issue_day; DROP INDEX loans_by_issue_day;")
+            .unwrap();
         // Opening refreshes the planner's statistics, as after a bulk import (T-MED-03).
         let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
         println!(
@@ -260,6 +275,242 @@ fn report_engine_cost() {
         writer_beside_reads(&path, items);
         with_issue_day_index(&path, items);
     }
+}
+
+/// What the compiler emits, through the store: a page of 50 with its total, in one snapshot,
+/// with the account checked, as the page of a report asks for it. Then a whole report as a
+/// file reads it.
+#[test]
+#[ignore = "measurement: run with --release -- --ignored --nocapture"]
+fn emitted_report_cost() {
+    for items in sizes() {
+        let data = tempfile::tempdir().unwrap();
+        let path = data.path().join("elzevir.db");
+        ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler)
+            .unwrap()
+            .shutdown()
+            .unwrap();
+        seed(&path, items);
+        Connection::open(&path)
+            .unwrap()
+            .execute_batch(
+                "INSERT INTO staff_accounts (id, login, password_hash) VALUES (7, 'author', 'x');
+                 INSERT INTO staff_permissions (staff_id, permission) VALUES
+                    (7, 'staff_interface'), (7, 'report_studio'), (7, 'report_export'),
+                    (7, 'cataloguing'), (7, 'operate_desk'),
+                    (7, 'see_patrons');
+                 INSERT INTO report_branch_grants (staff_id, branch_id) SELECT 7, id FROM branches;",
+            )
+            .unwrap();
+        let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+        for (name, body, answers) in emitted().into_iter().chain(emitted_loans()) {
+            emitted_page(&store, items, name, &body, &answers);
+        }
+        emitted_file(&store, items);
+        store.shutdown().unwrap();
+        // The reports of loans again, without the index by day of issue, which `RS4-01` brought.
+        Connection::open(&path)
+            .unwrap()
+            .execute_batch("DROP INDEX returned_loans_by_issue_day; DROP INDEX loans_by_issue_day;")
+            .unwrap();
+        let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+        for (name, body, answers) in emitted_loans() {
+            let name = format!("{name}, with no index by day of issue");
+            emitted_page(&store, items, &name, &body, &answers);
+        }
+        store.shutdown().unwrap();
+    }
+}
+
+type Emitted = (&'static str, serde_json::Value, Vec<Given>);
+
+fn summary(entity: &str, group: &str, measure: &serde_json::Value) -> serde_json::Value {
+    serde_json::json!({
+        "version": 2, "entity": entity,
+        "show": {"summary": {"groups": [{"field": group}], "measures": [{"of": measure}]}}
+    })
+}
+
+fn emitted() -> Vec<Emitted> {
+    let text = |text: &str| Given::Text(text.to_owned());
+    let list = |entity: &str, filter: serde_json::Value| {
+        serde_json::json!({
+            "version": 2, "entity": entity, "filter": filter,
+            "show": {"rows": {"columns": [{"field": "id"}, {"field": "title"}],
+                              "order": [{"by": "title"}]}}
+        })
+    };
+    vec![
+        ("C-01, every Item", corpus::c_01(), vec![]),
+        (
+            "C-02, a range of record numbers",
+            corpus::c_02(),
+            vec![Given::Number(1_000), Given::Number(1_999)],
+        ),
+        ("C-07, withdrawn Items", corpus::c_07(), vec![]),
+        ("C-13, Items with no barcode", corpus::c_13(), vec![]),
+        (
+            "C-14, Items not seen since a day",
+            corpus::c_14(),
+            vec![Given::Day(jiff::civil::date(2026, 6, 1))],
+        ),
+        ("C-17, every Item in full", corpus::c_17(), vec![]),
+        (
+            "C-21, a range of call numbers",
+            corpus::c_21(),
+            vec![text("869.3 M10000"), text("869.3 M10999")],
+        ),
+        (
+            "C-23, between two years",
+            corpus::c_23(),
+            vec![Given::Number(1990), Given::Number(1994)],
+        ),
+        (
+            "Instances whose title contains a text",
+            list(
+                "instance",
+                serde_json::json!({"where": {"field": "title", "is": {"contains": {"text": "medída 00001"}}}}),
+            ),
+            vec![],
+        ),
+        (
+            "Items by branch",
+            summary(
+                "item",
+                "home_branch.name",
+                &serde_json::json!({"count": "id"}),
+            ),
+            vec![],
+        ),
+        (
+            "Items of Works, by whether the Work has any",
+            summary(
+                "work",
+                "has_items",
+                &serde_json::json!({"sum": "item_count"}),
+            ),
+            vec![],
+        ),
+        (
+            "Instances by publisher",
+            summary("instance", "publisher", &serde_json::json!({"count": "id"})),
+            vec![],
+        ),
+    ]
+}
+
+/// The reports of loans among those measured.
+fn emitted_loans() -> Vec<Emitted> {
+    vec![
+        (
+            "C-05, overdue loans with the patron",
+            corpus::c_05(),
+            vec![],
+        ),
+        (
+            "Loans of one month, with title and branch",
+            month_of_loans(&serde_json::json!({
+                "rows": {
+                    "columns": [{"field": "issued_at"}, {"field": "item.instance.work.title"},
+                                {"field": "branch.name"}],
+                    "order": [{"by": "issued_at"}]
+                }
+            })),
+            vec![],
+        ),
+        (
+            "Loans of one month, by day",
+            month_of_loans(&serde_json::json!({
+                "summary": {"groups": [{"field": "issued_on"}],
+                            "measures": [{"of": {"count": "id"}}]}
+            })),
+            vec![],
+        ),
+        (
+            "Every loan, by branch",
+            summary("loan", "branch.name", &serde_json::json!({"count": "id"})),
+            vec![],
+        ),
+        (
+            "Items by times lent",
+            summary("item", "loan_count", &serde_json::json!({"count": "id"})),
+            vec![],
+        ),
+    ]
+}
+
+fn month_of_loans(show: &serde_json::Value) -> serde_json::Value {
+    serde_json::json!({
+        "version": 2, "entity": "loan", "show": show,
+        "filter": {"all": [
+            {"where": {"field": "issued_on", "is": {"at_least": {"day": "2026-03-01"}}}},
+            {"where": {"field": "issued_on", "is": {"at_most": {"day": "2026-03-31"}}}}
+        ]}
+    })
+}
+
+fn emitted_page(
+    store: &ElzevirStore,
+    items: i64,
+    name: &str,
+    body: &serde_json::Value,
+    answers: &[Given],
+) {
+    let report_of = open(&body.to_string()).unwrap();
+    let answers: Vec<_> = answers.iter().map(|given| vec![given.clone()]).collect();
+    let mut times = Vec::new();
+    let mut total = 0;
+    let mut runs = 21;
+    while times.len() < runs {
+        let asked = Asked {
+            filled: Filled {
+                report: &report_of,
+                answers: &answers,
+                today: jiff::civil::date(2026, 12, 21),
+                funds: elzevir_domain::acquisitions::totals::FundValues::default(),
+            },
+            skip: 0,
+            most: 50,
+        };
+        let start = Instant::now();
+        match store.run_report(StaffId(7), asked) {
+            Ok(page) => total = page.total,
+            Err(refused) => {
+                println!("R1\tpage\titems={items}\t{name}\trefused: {refused:?}");
+                return;
+            }
+        }
+        let elapsed = start.elapsed();
+        if elapsed > Duration::from_millis(500) {
+            runs = 5;
+        }
+        times.push(elapsed);
+    }
+    let total = usize::try_from(total).unwrap();
+    report("emitted", items, name, total, times);
+}
+
+fn emitted_file(store: &ElzevirStore, items: i64) {
+    let whole = open(&corpus::c_01().to_string()).unwrap();
+    let filled = Filled {
+        report: &whole,
+        answers: &[],
+        today: jiff::civil::date(2026, 12, 21),
+        funds: elzevir_domain::acquisitions::totals::FundValues::default(),
+    };
+    let mut lines = 0;
+    let start = Instant::now();
+    let read = store.visit_report(StaffId(7), filled, &mut |piece| {
+        lines += i64::from(matches!(piece, Piece::Line(_)));
+        ControlFlow::Continue(())
+    });
+    let elapsed = start.elapsed();
+    match read {
+        Ok(_) => assert_eq!(lines, items),
+        Err(refused) => println!("R1\tfile\titems={items}\trefused: {refused:?}"),
+    }
+    let lines = usize::try_from(lines).unwrap();
+    report("emitted", items, "C-01, every line", lines, vec![elapsed]);
 }
 
 fn read_only(path: &Path) -> Connection {
@@ -387,7 +638,7 @@ fn report(kind: &str, items: i64, name: &str, rows: usize, mut times: Vec<Durati
     );
 }
 
-/// Today's Studio: the sampled preview, and the full scan in pages of 1,000 source rows.
+/// The preview of a query written in SQL, which reads a sample.
 fn current_engine(store: &ElzevirStore, items: i64) {
     let preview = "SELECT home_branch_id, count(*) FROM inventory_v1 WHERE withdrawn = :value \
                    GROUP BY home_branch_id ORDER BY home_branch_id";
@@ -403,31 +654,6 @@ fn current_engine(store: &ElzevirStore, items: i64) {
         items,
         "sampled preview, Items by branch",
         sampled,
-        times,
-    );
-    let definition = Definition::try_from_sql(
-        "SELECT item_id, instance_id, home_branch_id FROM inventory_v1 ORDER BY item_id",
-    )
-    .unwrap();
-    let mut times = Vec::new();
-    let mut rows = 0;
-    for _ in 0..3 {
-        rows = 0;
-        let start = Instant::now();
-        store
-            .visit_inventory_snapshot(&definition, 0, &mut |page, _| {
-                rows += page.rows.len();
-                Ok(())
-            })
-            .unwrap();
-        times.push(start.elapsed());
-    }
-    assert_eq!(i64::try_from(rows).unwrap(), items);
-    report(
-        "current",
-        items,
-        "full scan of three integer columns",
-        rows,
         times,
     );
 }
@@ -468,15 +694,15 @@ fn compiled(reader: &Connection, kind: &str, items: i64, read: &Read) {
     report(kind, items, read.name, rows, times);
 }
 
-/// The two reads of one month again, after an index by the local day of issue exists.
+/// The two reads of one month again, with the index by the local day of issue.
 fn with_issue_day_index(path: &Path, items: i64) {
     let building = Instant::now();
     Connection::open(path)
         .unwrap()
         .execute_batch(
-            "CREATE INDEX measure_returned_by_issue_day
+            "CREATE INDEX returned_loans_by_issue_day
                  ON returned_loans (substr(issued_at, 1, 10));
-             CREATE INDEX measure_loans_by_issue_day ON loans (substr(issued_at, 1, 10));
+             CREATE INDEX loans_by_issue_day ON loans (substr(issued_at, 1, 10));
              ANALYZE returned_loans;
              ANALYZE loans;",
         )

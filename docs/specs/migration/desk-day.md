@@ -18,7 +18,7 @@ Task 6.3 asked both systems questions about the loans of a copy, without changin
    - `void`: `borrowernumber`: the patron's newest credit that is not void yet is voided ([account](../circulation/account.md), item 28).
    - `transfer`: `itemnumber`, `to` (a `branchcode`), `from` (the desk's `branchcode`; by default where the Item is) and `ignore_hold` (default `false`): the Item is sent by hand ([transfers](../circulation/transfers.md)).
    - `where`: `itemnumber`: where the Item is and where it travels, changing nothing ([transfers](../circulation/transfers.md), item 17).
-   - `may`: `login` and `permission` (an Elzevir permission name, such as `fines`): whether that staff account may do that work at the staff interface, changing nothing ([staff profiles](../operations/staff-profiles.md), item 17). The logins are those of fictional staff the setup creates.
+   - `may`: `login` and `permission` (an Elzevir permission name, such as `receive_payments`): whether that staff account may do that work at the staff interface, changing nothing ([staff profiles](../operations/staff-profiles.md), item 17). The logins are those of fictional staff the setup creates.
 
    At most 10,000 steps.
 
@@ -46,7 +46,7 @@ Task 6.3 asked both systems questions about the loans of a copy, without changin
 8. The numbers are found through what the switch kept: the Item by `item_origins` (`koha.itemnumber`), the patron by `koha_keys`. The desk is the branch where the Item is, or the patron's branch, as in item 3. The patron of a checkin is the loan's patron before the checkin.
 9. The answers are written with Koha's words:
    - checkout: the reasons a checkout is impossible and the confirmations, with the keys Koha gives them (the same keys the SIP2 server answers with); a checkout confirmed through goes through with `confirmed`; `ok` with the due date.
-   - checkin: `ok`, `local_use` (when `[circulation] record_local_use` of the folder is on) or `not_on_loan`, with the hold the Item answers named as in [koha-parity.md](koha-parity.md), item 7 (`Waiting`, `Transferred`, `Reserved`, with the `borrowernumber` the switch kept).
+   - checkin: `ok`, `local_use` (when the folder records the in-house use, [policy choices](../operations/policy-choices.md), item 29) or `not_on_loan`, with the hold the Item answers named as in [koha-parity.md](koha-parity.md), item 7 (`Waiting`, `Transferred`, `Reserved`, with the `borrowernumber` the switch kept).
    - renew: the reasons of [koha-parity.md](koha-parity.md), item 7, or `ok` with the new due date.
    - hold: `ok` with the priority, or the status Koha gives the refusal (`tooManyReserves`, `tooManyHoldsForThisRecord`, `itemAlreadyOnHold`, `notReservable`, `debarred`, …).
    - pay: `ok`.
@@ -119,7 +119,7 @@ The same day was run again on the oracle after that change, with the same setup,
 The database was backed up. A fictitious patron (category B, branch MAIN) was created with a random password, and so was the SIP account of `SIPconfig.xml`, as a staff patron. Item 1 was picked as a free Item. Then the dump was taken. Koha's conversation was recorded, the dump was switched, and the Elzevir's conversation was recorded with a staff account of the same login. The Elzevir's `[sip2]` was set by hand with the currency of Koha's `BH` (`REA`, cut from `REAL`), because the switch does not bring the active currency.
 
 `compare.py`: 18 of the 26 exchanges were the same at first. The 8 differences had two causes:
-- The copy has `ManualRenewalPeriodBase` = `now`, and the Elzevir only knew how to count from the due date. The renewal answered 2026-12-28 instead of 2026-12-11, and that changed every later due date. Since then, `[circulation] renewal_base` follows the preference, and the switch brings it ([renewal](../circulation/renewal.md), item 5).
+- The copy has `ManualRenewalPeriodBase` = `now`, and the Elzevir only knew how to count from the due date. The renewal answered 2026-12-28 instead of 2026-12-11, and that changed every later due date. Since then, the renewal follows the preference, which the switch brings ([renewal](../circulation/renewal.md), item 5).
 - The title has accents. Koha, with no `encoding` on the login, writes Latin-1, while the Elzevir wrote UTF-8. Paulo decided on 2026-11-27 that the default follows Koha ([sip2](../circulation/sip2.md), item 16a).
 
 The run also showed that the SIP2 server refused a patron password still in Koha's hash (item 12). That was fixed before the comparison.

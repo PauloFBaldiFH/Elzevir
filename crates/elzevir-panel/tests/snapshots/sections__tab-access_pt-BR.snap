@@ -1,6 +1,6 @@
 ---
 source: crates/elzevir-panel/tests/sections.rs
-expression: "screen(&panel, lang, (120, 34)).join(\"\\n\")"
+expression: "still(&panel, lang)"
 ---
   ▣ ELZEVIR  Biblioteca Horizonte                                                                              ● No ar
     1 Início          2 Saúde          3 Acesso         4 Backup         5 Versões        6 Serviço         7 Ajustes
@@ -18,8 +18,12 @@ expression: "screen(&panel, lang, (120, 34)).join(\"\\n\")"
    ● Equipe local            Ainda não verificado            Endereço configurado    127.0.0.1:7390
 
    Última verificação      21/12/2026 22:15                  Outros computadores e celulares não conseguem abrir a
-   O teste abre o catálogo e a página de entrada da equipe   biblioteca com este endereço. Para atender a rede local,
-   a partir deste computador.                                troque o endereço em Ajustes.
+   O teste abre o catálogo e a página de entrada da equipe   biblioteca com este endereço. Para atender a rede da
+   a partir deste computador.                                biblioteca, use Rede local.
+
+
+   Internet
+   Inicie o servidor em Serviço para publicar a biblioteca ou ver como ela está.
 
 
 
@@ -28,11 +32,7 @@ expression: "screen(&panel, lang, (120, 34)).join(\"\\n\")"
 
 
 
-
-
-
-
-                                                Testar acessos locais [v]
+         Testar acessos locais [v]                    - Rede local                            - Publicar
 
 
   Tab, Enter · Esc volta · Ctrl+P seções · Q sai

@@ -13,17 +13,26 @@
 //! - **Effects** that must happen after a commit (reindexing, notices) are written to
 //!   `effect_outbox` inside the same transaction as the change that causes them.
 
+mod account_closing;
+mod account_messages;
+mod account_reductions;
 mod accounts;
 mod appearance;
 mod audit_entities;
 pub mod author_tables;
 mod authorities;
 mod authority_export;
+mod authority_impact;
 mod authority_import;
+mod authority_in_work;
 mod authority_index;
 mod authority_linking;
 mod authority_merge;
+mod authority_own_identifiers;
+mod authority_search_terms;
 mod authority_unlink;
+mod authority_unmerge;
+mod authority_unrecorded;
 mod authority_unused;
 mod authority_works;
 mod automatic_barcodes;
@@ -33,9 +42,12 @@ mod card_batches;
 mod card_designs;
 mod card_print_reads;
 mod catalog_settings;
+mod change_templates;
 mod circulation_settings;
 mod desk_exceptions;
+mod desk_statuses;
 mod joint_catalog;
+mod kept_numbers;
 mod koha_authorities;
 pub use joint_catalog::{
     catalog_cursor, review_catalog_page, review_joint_catalog, review_joint_catalog_member,
@@ -45,6 +57,8 @@ mod recipe_catalog;
 pub use recipe_catalog::review_recipe_page;
 mod recipe_patrons;
 pub use recipe_patrons::{recipe_patron_access, recipe_patron_cursor, review_recipe_patron_page};
+mod age_moves;
+mod ai_center;
 mod ai_settings;
 mod authority_matching;
 mod authority_occurrences;
@@ -63,10 +77,12 @@ mod capture_confirmation;
 mod capture_lookup;
 mod capture_usage;
 mod catalog;
+mod category_ages;
 mod circulation_rules;
 mod codes;
 mod config;
 mod content_images;
+mod content_translations;
 mod content_versions;
 mod contents;
 mod cords;
@@ -76,14 +92,20 @@ mod covers;
 mod currencies;
 mod desk_day;
 mod desk_notices;
+mod desk_records;
 mod digest;
+mod donors;
 mod due_notices;
+mod due_preview;
 mod editing;
 mod editor;
 mod effects;
 mod elzevir;
+mod enrolment_fees;
+mod enrolments_ending;
 mod expiry_notices;
 mod funds;
+mod gifts;
 mod guarantors;
 mod koha_contents;
 mod koha_covers;
@@ -91,6 +113,7 @@ mod koha_serials;
 mod koha_serials_verify;
 mod koha_subscriptions;
 mod koha_suggestions;
+mod order_arrivals;
 mod order_cancellations;
 mod order_duplicates;
 mod order_line_funds;
@@ -101,16 +124,26 @@ mod order_line_suggestions;
 mod order_lines;
 mod order_receipt_undo;
 mod order_receipts;
+mod order_relations;
 mod order_transfers;
+mod outside_ages;
+mod own_ai_key;
 pub use elzevir::{can_review_mixed_import, cli_mixed_import_access, cli_operator_standing};
+pub use source_servers::source_servers_at;
 pub use staff_profiles::Standing;
 mod error;
 mod export;
 mod expression;
 mod history;
+mod hold_cancellation_notice;
 mod hold_cancellation_requests;
+mod hold_channel;
 mod hold_history;
+mod hold_pickup;
+mod hold_placed_notices;
+mod hold_queue;
 mod hold_reasons;
+mod hold_reminders;
 mod hold_slip;
 mod hold_suspension;
 mod holds;
@@ -133,6 +166,7 @@ mod item_list;
 mod item_move;
 mod item_status;
 mod items;
+mod items_found;
 mod koha_accounts;
 mod koha_addresses;
 mod koha_attributes;
@@ -155,6 +189,7 @@ mod koha_order_lines;
 mod koha_parity;
 mod koha_print_settings;
 mod koha_receipts;
+mod koha_return_claims;
 mod koha_rules;
 mod koha_staff;
 mod koha_statuses;
@@ -169,41 +204,62 @@ mod label_designs;
 mod label_reading;
 mod late_orders;
 mod linking_entries;
+mod links;
 mod listing;
+mod loan_counts;
 mod loan_desk;
+mod loan_notes;
 mod loans;
 mod local_subjects;
 mod long_overdue;
+mod loss_charges;
+mod loss_settled;
+mod lost_credits;
 mod lost_found;
+mod manual_restrictions;
 mod matching;
 mod movement_import;
 mod native_items;
 mod notice_center;
 mod notice_destinations;
+mod notice_languages;
 mod notices;
 mod oai;
+mod on_the_way;
+mod opac_rules;
 mod overdue_fines;
+mod overdue_reports;
 mod page_index;
 mod password_recovery;
+mod patron_batches;
+mod patron_deletion;
 mod patron_desk;
 mod patron_details;
 mod patron_ended_holds;
 mod patron_enrolment;
+mod patron_erasure;
 mod patron_export;
 mod patron_fields;
 mod patron_import;
 mod patron_merge;
+mod patron_messages;
+mod patron_payment_methods;
 mod patron_sheet;
 mod print_defaults;
 mod print_images;
 mod print_settings;
 mod purchase_suggestions;
+mod quality_rules;
 mod self_registration;
+mod self_renewal;
 mod serial_issues;
 mod serial_item_making;
 mod serial_settings;
+mod shelf_inventory;
+mod source_servers;
 mod suggestion_costs;
 mod suggestion_decisions;
+mod suggestion_holds;
 mod suggestion_index;
 mod suggestion_record;
 mod suggestion_worklist;
@@ -213,6 +269,9 @@ pub use movement_import::review_movements;
 mod patron_privacy;
 mod patron_reading_history;
 pub use patron_import::review_patrons;
+mod call_batches;
+mod call_batches_read;
+mod import_register;
 mod patron_list_privacy;
 mod patron_lists;
 mod patron_loan_log;
@@ -221,16 +280,26 @@ mod patrons;
 mod pending;
 mod places;
 mod policy;
+mod policy_answers;
 mod preview;
 mod readers;
 mod receipts;
+mod record_batches;
+mod record_batches_read;
+mod record_batches_undo;
 mod record_bin;
+mod record_defaults;
+mod record_duplicates;
 mod record_lists;
+mod record_merge;
+mod record_use;
 mod registries;
+mod renewal_rehearsal;
 mod renewals;
 mod reports;
 pub mod repository;
 mod restrictions;
+mod return_claims;
 mod returns;
 mod routing_holds;
 mod routing_list_privacy;
@@ -243,24 +312,35 @@ mod serial_alert_queue;
 mod serial_alerts;
 mod shelf;
 mod situation;
+mod spine_labels;
 mod staff_accounts;
+mod staff_navigation;
+mod staff_preferences;
 mod staff_profiles;
+mod staff_set_passwords;
 mod starting_rules;
 mod statements;
+mod subscription_batches;
 mod subscription_history;
 mod subscription_reads;
 mod subscription_renewal;
 mod subscriptions;
 mod suggestions;
 mod summary_holdings_import;
+mod system_health;
+mod task_runs;
+mod title_order;
+mod titles_to_catalog;
 mod trail;
 mod transfers;
+mod undo_checkout;
 mod vendor_contracts;
 mod vendor_index;
 mod vendors;
 mod versioned;
 mod waiting_holds;
 mod worklist;
+mod write_refusals;
 mod writer;
 
 pub use backup::{
@@ -270,7 +350,7 @@ pub use backup::{
 pub use config::StoreConfig;
 pub use elzevir::{ElzevirHandler, ElzevirStore, inspect_offline_administrator};
 pub use error::{CommandFailed, StoreError, SubmitError};
-pub use import::PendingAdd;
+pub use import::{NumberedImport, PendingAdd};
 pub use preview::{preview_import, preview_sheet, preview_table_source};
 pub use readers::ReadPool;
 pub use writer::{CommandHandler, Pending, WriteTx};
@@ -286,8 +366,25 @@ pub struct Store<H: CommandHandler> {
     readers: ReadPool,
     /// The registries an Item refers to, kept until the database changes.
     code_lists: versioned::Versioned<elzevir_app::catalog::CodeLists>,
+    /// The authorities that carry one identifier, read once for each change outside the
+    /// circulation desk.
+    shared_identifiers: versioned::Versioned<elzevir_app::authority_duplicates::DuplicateInput>,
+    /// The groups of likely duplicates, computed once for each change outside the
+    /// circulation desk.
+    duplicate_groups: versioned::Versioned<Vec<elzevir_app::authority_duplicates::DuplicateGroup>>,
+    /// The authorities no Work names, read once for each such change.
+    unused_authorities: versioned::Versioned<elzevir_app::authority_unused::UnusedAuthorities>,
+    /// How many headings no record names, counted once for each such change.
+    unrecorded_count: versioned::Versioned<elzevir_app::authority_unrecorded::UnrecordedCount>,
+    /// The headings to link to records, computed once for each such change.
+    link_plan: versioned::Versioned<elzevir_app::authority_linking::LinkPlan>,
+    /// The groups of Instances that are possibly one, computed once for each change outside
+    /// the circulation desk.
+    duplicate_records: versioned::Versioned<Vec<elzevir_app::record_duplicates::RecordGroup>>,
     /// The file's circulation values, which every read of the policy resolves with.
     circulation: elzevir_domain::policy::CirculationFile,
+    /// The file's values about the patron's account in the OPAC.
+    opac: elzevir_domain::opac_policy::OpacFile,
 }
 
 impl<H: CommandHandler> Store<H> {
@@ -300,7 +397,14 @@ impl<H: CommandHandler> Store<H> {
             mut writer,
             readers,
             code_lists: _,
+            shared_identifiers: _,
+            duplicate_groups: _,
+            unused_authorities: _,
+            unrecorded_count: _,
+            link_plan: _,
+            duplicate_records: _,
             circulation: _,
+            opac: _,
         } = self;
         drop(readers);
         writer.shutdown()
@@ -320,7 +424,14 @@ impl<H: CommandHandler> Store<H> {
             writer,
             readers,
             code_lists: versioned::Versioned::default(),
+            shared_identifiers: versioned::Versioned::default(),
+            duplicate_groups: versioned::Versioned::default(),
+            unused_authorities: versioned::Versioned::default(),
+            unrecorded_count: versioned::Versioned::default(),
+            link_plan: versioned::Versioned::default(),
+            duplicate_records: versioned::Versioned::default(),
             circulation: config.circulation,
+            opac: config.opac,
         })
     }
 
@@ -363,6 +474,11 @@ impl<H: CommandHandler> Store<H> {
     /// Fails if a read fails.
     pub fn digest(&self) -> Result<String, StoreError> {
         self.readers.read(digest::database)
+    }
+
+    /// How the write queue has been since the store opened.
+    pub(crate) fn queue(&self) -> &writer::QueueWatch {
+        self.writer.watch()
     }
 
     /// The read-only connection pool.

@@ -382,6 +382,34 @@ pub(crate) fn relocate(source: &str, directory: &Path) -> Result<String, String>
     toml::to_string_pretty(&config).map_err(|_| "cannot relocate server configuration".to_owned())
 }
 
+/// Gives a restored configuration its folder and an address this computer has.
+/// Returns the text and the library's name.
+pub(crate) fn adopt(
+    source: &str,
+    directory: &Path,
+    listen: impl FnOnce(SocketAddr) -> SocketAddr,
+) -> Result<(String, Option<String>), String> {
+    let mut config: FileConfig =
+        toml::from_str(source).map_err(|_| "invalid restored server configuration")?;
+    config.server.data_dir = Some(directory.to_owned());
+    let saved = config.server.listen;
+    config.server.listen = listen(saved);
+    if config.staff.validate(Some(config.server.listen)).is_err() {
+        // The access policy was written for the address it came with.
+        config.server.listen = saved;
+    }
+    let name = config.institution.as_ref().map(|i| i.name.clone());
+    let text = toml::to_string_pretty(&config)
+        .map_err(|_| "cannot adopt the restored server configuration")?;
+    Ok((text, name))
+}
+
+/// The name of the library in a server configuration, when it has one.
+pub(crate) fn library_name(source: &str) -> Option<String> {
+    let config: FileConfig = toml::from_str(source).ok()?;
+    config.institution.map(|institution| institution.name)
+}
+
 /// Changes only the listen port, as chosen in the port-conflict dialog.
 pub(crate) fn with_port(source: &str, port: u16) -> Result<String, String> {
     let mut config: FileConfig =
@@ -420,6 +448,80 @@ pub(crate) fn with_settings(source: &str, edit: Edit) -> Result<String, String> 
         .validate(Some(config.server.listen))
         .map_err(|_| "invalid access policy for the new address")?;
     toml::to_string_pretty(&config).map_err(|_| "cannot encode server configuration".to_owned())
+}
+
+/// How a configuration serves the staff area.
+pub(crate) fn staff(source: &str) -> Result<crate::access_config::StaffMode, String> {
+    toml::from_str::<FileConfig>(source)
+        .map(|config| config.staff)
+        .map_err(|_| "invalid server configuration".to_owned())
+}
+
+/// Why who opens the library on its network cannot change as asked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub(crate) enum NetworkRefusal {
+    #[error("the staff address was set by hand and is changed in the configuration")]
+    Custom,
+    #[error("this installation only accepts staff over a protected connection")]
+    Protected,
+    #[error("no free port for the staff area")]
+    Port,
+    #[error("invalid server configuration")]
+    Invalid,
+}
+
+/// Changes who opens the library from other computers of the network and nothing else:
+/// `here` is this computer alone, `catalog` leaves the staff area on it, `all` opens both.
+/// `staff_port` finds a free port of this computer for a staff area of its own.
+pub(crate) fn with_reach(
+    source: &str,
+    reach: &str,
+    staff_port: impl FnOnce(SocketAddr) -> Option<u16>,
+) -> Result<String, NetworkRefusal> {
+    use crate::access_config::StaffMode;
+    use std::net::Ipv4Addr;
+    let mut config: FileConfig = toml::from_str(source).map_err(|_| NetworkRefusal::Invalid)?;
+    let now = elzevir_panel::network_reach(
+        config.server.listen,
+        &crate::addresses::presentation(&config.staff),
+    )
+    .ok_or(NetworkRefusal::Custom)?;
+    if now == reach {
+        return Ok(source.to_owned());
+    }
+    let port = config.server.listen.port();
+    match reach {
+        "here" => {
+            config.server.listen = (Ipv4Addr::LOCALHOST, port).into();
+            config.staff = StaffMode::SameAddress {};
+        }
+        "catalog" | "all" => {
+            // An address chosen for one network interface stays.
+            if config.server.listen.ip().is_loopback() {
+                config.server.listen = (Ipv4Addr::UNSPECIFIED, port).into();
+            }
+            if reach == "all" {
+                if !config.server.insecure_cookies {
+                    return Err(NetworkRefusal::Protected);
+                }
+                config.staff = StaffMode::SameAddress {};
+            } else if matches!(config.staff, StaffMode::SameAddress {}) {
+                let here = (Ipv4Addr::LOCALHOST, port).into();
+                let port = staff_port(here).ok_or(NetworkRefusal::Port)?;
+                config.staff = StaffMode::SeparateListener {
+                    listen: (Ipv4Addr::LOCALHOST, port).into(),
+                    allow_ips: Vec::new(),
+                };
+            }
+        }
+        _ => return Err(NetworkRefusal::Invalid),
+    }
+    config.validate().map_err(|_| NetworkRefusal::Invalid)?;
+    config
+        .staff
+        .validate(Some(config.server.listen))
+        .map_err(|_| NetworkRefusal::Invalid)?;
+    toml::to_string_pretty(&config).map_err(|_| NetworkRefusal::Invalid)
 }
 
 #[cfg(test)]

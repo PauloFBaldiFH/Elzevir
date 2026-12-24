@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 
 use elzevir_data::vocabulary;
+use elzevir_domain::acquisitions::gift::ItemSource;
 use elzevir_domain::catalog::{
     AgentKind, AuthorityLinkKind, IdentifierKind, InstanceId, ItemId, NamePartKind, NoteKind,
     SubjectKind, WorkId, WorkRelationKind,
@@ -61,7 +62,9 @@ impl Reader<'_> {
         let work_id = self.id_of(work_iri, EntityKind::Work)?;
         let work = self.named.get(work_iri)?;
         let mut record = self.work(work);
+        let of_work = record.instance.nonsort.work;
         record.instance = self.instance(instance);
+        record.instance.nonsort.work = of_work;
         let items = nodes
             .iter()
             .filter(|node| {
@@ -120,9 +123,10 @@ impl Reader<'_> {
                 "hasInstance" => {}
                 "title" if !titled && main_title(object).is_some() => {
                     titled = true;
-                    main_title(object)
-                        .unwrap_or_default()
-                        .clone_into(&mut record.work_title);
+                    if let Some((title, count)) = main_title(object) {
+                        title.clone_into(&mut record.work_title);
+                        record.instance.nonsort.work = count;
+                    }
                 }
                 "expressionOf" if record.hub.is_none() => {
                     record.hub = iri_of(object)
@@ -205,9 +209,10 @@ impl Reader<'_> {
                     if iri_of(object).is_some_and(|iri| self.base.is_deposit_part(iri)) => {}
                 "title" if !titled && main_title(object).is_some() => {
                     titled = true;
-                    main_title(object)
-                        .unwrap_or_default()
-                        .clone_into(&mut instance.title);
+                    if let Some((title, count)) = main_title(object) {
+                        title.clone_into(&mut instance.title);
+                        instance.nonsort.instance = count;
+                    }
                 }
                 "editionStatement" if instance.edition.is_none() && plain(object).is_some() => {
                     instance.edition = plain(object).map(str::to_owned);
@@ -383,6 +388,7 @@ impl Reader<'_> {
             enumeration: None,
             chronology: None,
             acquired_on: None,
+            source: None,
             status: ItemStatus::default(),
             description: Description {
                 classes: classes(node, "Item"),
@@ -428,12 +434,14 @@ impl Reader<'_> {
                     item.chronology = labelled(object, "Chronology");
                 }
                 "immediateAcquisition" => {
-                    item.acquired_on = match object {
-                        Object::Node(acquisition) => bf_values(acquisition, "date")
+                    if let Object::Node(acquisition) = object {
+                        item.acquired_on = bf_values(acquisition, "date")
                             .find_map(plain)
-                            .map(str::to_owned),
-                        _ => None,
-                    };
+                            .map(str::to_owned);
+                        // Another system's words for it are not guessed from.
+                        item.source =
+                            label(acquisition).and_then(|label| ItemSource::from_name(&label));
+                    }
                 }
                 "usageAndAccessPolicy"
                     if item.policy.is_empty() && labelled(object, "UsePolicy").is_some() =>
@@ -580,16 +588,23 @@ fn is_only(node: &Node, class: &str) -> bool {
     matches!(node.types.as_slice(), [only] if only.strip_prefix(BF) == Some(class))
 }
 
-/// The main title of a `bf:Title` that holds only it.
-fn main_title(object: &Object) -> Option<&str> {
+/// The main title of a `bf:Title` that holds only it, and how many of its characters do not
+/// count in its order.
+fn main_title(object: &Object) -> Option<(&str, Option<u8>)> {
     let Object::Node(node) = object else {
         return None;
     };
+    if !is_only(node, "Title") {
+        return None;
+    }
+    let main = format!("{BF}mainTitle");
+    let count = format!("{BFLC}nonSortNum");
     match node.properties.as_slice() {
-        [(predicate, title)]
-            if is_only(node, "Title") && *predicate == format!("{BF}mainTitle") =>
+        [(only, title)] if *only == main => Some((plain(title)?, None)),
+        [(first, title), (second, number)] | [(second, number), (first, title)]
+            if *first == main && *second == count =>
         {
-            plain(title)
+            Some((plain(title)?, Some(plain(number)?.parse().ok()?)))
         }
         _ => None,
     }

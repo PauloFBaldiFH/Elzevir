@@ -118,6 +118,9 @@ fn catalog() -> (tempfile::TempDir, ElzevirStore) {
             cardnumber: "FIC0001".to_owned(),
             surname: "Leitora".to_owned(),
             first_name: Some("Ana".to_owned()),
+            preferred_name: None,
+            second_email: None,
+            external_id: None,
             cpf: None,
             date_of_birth: None,
             email: None,
@@ -157,6 +160,7 @@ fn catalog() -> (tempfile::TempDir, ElzevirStore) {
                 confirmed: true,
                 exception: None,
                 keep_loan_period: false,
+                chosen_due: None,
                 at: "2026-11-30T10:00:00-03:00[America/Sao_Paulo]"
                     .parse()
                     .unwrap(),
@@ -272,6 +276,7 @@ fn found(index: &TantivyIndex, parameters: &str) -> BTreeSet<i64> {
         years: YearRange::parse(last(&pairs, "year_from"), last(&pairs, "year_to")),
         sort: None,
         acquired: None,
+        within: None,
     };
     index
         .search(&query, SearchScope::Staff, 0, 200)
@@ -371,6 +376,8 @@ fn the_item_status_filter_follows_circulation() {
                 .parse()
                 .unwrap(),
             returned: None,
+            at_desk: false,
+            fill_hold: false,
         })),
     );
     index_pending(&store, &store, &index, &options).unwrap();

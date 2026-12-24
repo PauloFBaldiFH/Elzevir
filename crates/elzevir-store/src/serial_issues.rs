@@ -5,6 +5,7 @@
 use std::collections::BTreeSet;
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::cords::ItemName;
 use elzevir_app::serial_issues::{
     Issue, IssueAction, IssueChange, IssueCommand, IssueId, IssueOutput, IssueRead, IssueReasons,
     IssueRefusal, IssuesError, SerialIssues,
@@ -692,7 +693,7 @@ fn issue(row: &Row<'_>) -> rusqlite::Result<Issue> {
 }
 
 /// The issues of `subscription`, newest first.
-fn read_issues(
+pub(crate) fn read_issues(
     connection: &Connection,
     subscription: SubscriptionId,
 ) -> rusqlite::Result<Vec<Issue>> {
@@ -704,6 +705,36 @@ fn read_issues(
     statement.query_map([subscription.0], issue)?.collect()
 }
 
+/// The Item of a row of its number, barcode, inventory number and call number.
+pub(crate) fn item_name(row: &Row<'_>) -> rusqlite::Result<ItemName> {
+    Ok(ItemName {
+        id: ItemId(row.get(0)?),
+        barcode: row.get(1)?,
+        inventory_number: row.get(2)?,
+        call_number: row.get(3)?,
+    })
+}
+
+fn read_items(
+    connection: &Connection,
+    issues: &[IssueId],
+    each: u32,
+) -> rusqlite::Result<Vec<(IssueId, ItemName)>> {
+    let mut statement = connection.prepare_cached(
+        "SELECT items.id, items.barcode, items.inventory_number, items.call_number
+         FROM serial_items JOIN items ON items.id = serial_items.item_id
+         WHERE serial_items.issue_id = ?1
+         ORDER BY items.id LIMIT ?2",
+    )?;
+    let mut made = Vec::new();
+    for issue in issues {
+        for item in statement.query_map((issue.0, each), item_name)? {
+            made.push((*issue, item?));
+        }
+    }
+    Ok(made)
+}
+
 fn unavailable(error: &impl std::fmt::Display) -> IssuesError {
     IssuesError::Unavailable(error.to_string())
 }
@@ -712,6 +743,16 @@ impl SerialIssues for ElzevirStore {
     fn issues(&self, subscription: SubscriptionId) -> Result<Vec<Issue>, IssuesError> {
         self.readers()
             .read(|connection| read_issues(connection, subscription))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn items_made(
+        &self,
+        issues: &[IssueId],
+        each: u32,
+    ) -> Result<Vec<(IssueId, ItemName)>, IssuesError> {
+        self.readers()
+            .read(|connection| read_items(connection, issues, each))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

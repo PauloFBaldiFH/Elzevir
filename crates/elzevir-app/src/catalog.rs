@@ -6,6 +6,7 @@
 //! other vocabulary codes (languages, relators, locations, collections, schemes,
 //! thesauri) are created on first use with the code as their label.
 
+use elzevir_domain::acquisitions::gift::ItemSource;
 use elzevir_domain::barcode_format::BarcodePrefix;
 use elzevir_domain::catalog::{
     AgentId, AgentKind, AuthorityLinkKind, BranchId, CollectionId, HubId, IdentifierKind,
@@ -22,6 +23,7 @@ use crate::items::{ItemColumn, ItemFields, ItemsUpdate, RowProblem, RowRefusal};
 use crate::koha_types::TypeTranslations;
 use crate::matching::Matching;
 use crate::material::Material;
+use crate::opac_rules::{Hiding, OpacSight};
 use crate::registries::{BranchContact, RegistryChange, RegistryEntry, RegistryRefusal};
 use crate::repository::DigitalCollectionId;
 pub use elzevir_domain::item_note::ItemNotes;
@@ -108,12 +110,58 @@ pub enum CatalogCommand {
     /// Brings a deleted Hub, Work, Instance or Item back from the bin, under the same
     /// number (docs/specs/catalog/record-bin.md, item 11).
     Restore(crate::record_bin::Restore),
+    /// Brings back everything one command deleted (docs/specs/catalog/record-bin.md,
+    /// item 36).
+    RestoreDeletion(crate::record_bin::RestoreDeletion),
+    /// Takes a title off the list of the ones that wait for cataloging
+    /// (docs/specs/catalog/quality-rules.md, item 26).
+    FinishCataloging(InstanceId),
+    /// Creates a minimal record at the desk, hidden from the public
+    /// (docs/specs/circulation/desk-record.md, item 2).
+    AddDeskRecord(Box<crate::desk_record::DeskRecord>),
+    /// Takes a minimal record off the cataloger's list (item 15 of the same).
+    ReviewDeskRecord(crate::desk_record::DeskRecordReview),
+    /// Deletes for good what one deletion still has in the bin
+    /// (docs/specs/catalog/record-bin.md, item 42).
+    PurgeDeletion(crate::record_bin::PurgeDeletion),
+    /// Writes back what a save of blocks changed (docs/specs/catalog/undo.md, item 7).
+    UndoSave(crate::undo::UndoSave),
+    /// Merges two Instances of the same resource (docs/specs/catalog/record-merge.md, item
+    /// 1).
+    MergeInstances(crate::record_merge::InstanceMerge),
+    /// One Work goes into another (docs/specs/catalog/record-merge.md, section 7).
+    MergeWorks(crate::record_merge::WorkMerge),
+    /// One Hub goes into another (docs/specs/catalog/record-merge.md, item 23).
+    MergeHubs(crate::record_merge::HubMerge),
+    /// Undoes a merge, whole (docs/specs/catalog/record-merge.md, item 15).
+    UndoMerge(crate::record_merge::UndoMerge),
+    /// Opens a batch that changes one property in many records, or runs a slice of it
+    /// (docs/specs/catalog/record-batches.md, item 3).
+    Batch(Box<crate::record_batches::RecordBatchCommand>),
+    /// Applies reviewed call numbers to many Items, by slices of a batch, or undoes the batch
+    /// (docs/specs/catalog/call-number.md, section 43).
+    CallNumbers(Box<crate::call_batches::CallBatchCommand>),
+    /// Marks call numbers as chosen by the library, or takes the marks away
+    /// (docs/specs/catalog/call-number.md, section 44).
+    KeepNumbers(crate::kept_numbers::KeepNumbers),
+    /// Records what a person says of the spine labels to replace
+    /// (docs/specs/catalog/call-number.md, section 46).
+    TellLabels(crate::spine_labels::TellLabels),
+    /// Gives an import of records its number, or ends it
+    /// (docs/specs/catalog/undoing-an-import.md, items 1 to 5).
+    Import(crate::import::register::ImportCommand),
+    /// Says that Instances with a number in common are not one, or takes that back
+    /// (docs/specs/catalog/record-merge.md, items 46 and 47).
+    TellApart(crate::record_duplicates::TellApart),
     /// Creates, fills, empties or deletes a saved list of families
     /// (docs/specs/catalog/batch.md, part c).
     ChangeSavedList(crate::worklist::SavedListChange),
     /// Creates, renames, replaces or deletes a saved search
     /// (docs/specs/catalog/advanced-search.md, item 56).
     ChangeSavedSearch(crate::saved_searches::SavedSearchChange),
+    /// Creates, replaces, renames or deletes a template of a change of many records
+    /// (docs/specs/catalog/record-batches.md, items 42 to 46).
+    ChangeTemplate(Box<crate::record_batches::TemplateEdit>),
     /// Gives codes of the code tables their names, creating the missing ones
     /// (docs/specs/catalog/code-tables.md).
     NameCodes(Vec<NamedCode>),
@@ -141,6 +189,9 @@ pub enum CatalogCommand {
     /// Unlinks an agent or a subject from Works still at their `row_version`; the
     /// authority stays (docs/specs/catalog/authorities.md, items 17 to 27).
     UnlinkAuthority(Box<crate::authority_unlink::AuthorityUnlink>),
+    /// Corrects a name in one Work only, which names another authority from then on
+    /// (docs/specs/catalog/authorities.md, items 49 to 54).
+    NameInWork(Box<crate::authority_in_work::NameInWork>),
     /// Merges two agents or two subjects of the same class, both still at their
     /// `row_version`: the links of one move to the other, which keeps its heading as a
     /// variant (docs/specs/catalog/authority-merge.md, items 1 to 12).
@@ -154,6 +205,8 @@ pub enum CatalogCommand {
     /// Merges catalog headings into the authorities that independent authority records
     /// name, all or nothing (docs/specs/catalog/authority-merge.md, items 31 and 32).
     LinkToRecords(Box<crate::authority_linking::RecordLinking>),
+    /// Undoes the merge of two authorities (docs/specs/catalog/authority-merge.md, item 57).
+    UndoAuthorityMerge(crate::authority_unmerge::UndoAuthorityMerge),
     /// Turns a Hub whose Works are volumes of a series into a `bf:Series` they relate
     /// to, deleting the Hub (docs/specs/catalog/series.md).
     HubToSeries(Box<crate::hub_series::HubToSeries>),
@@ -175,6 +228,10 @@ pub struct SubjectUpdate {
     /// What changes, in order; a later change of the same part wins. A subject's parts
     /// are an agent's, so [`AgentChange`] names them.
     pub changes: Vec<AgentChange>,
+    /// How many Works the editor was told the edit changes; a save that would change
+    /// another number is refused (authorities.md, item 47). `None` does not ask.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub works: Option<usize>,
 }
 
 /// An authority linked to a Work in one role.
@@ -235,6 +292,10 @@ pub struct AgentUpdate {
     pub row_version: i64,
     /// What changes, in order; a later change of the same part wins.
     pub changes: Vec<AgentChange>,
+    /// How many Works the editor was told the edit changes; a save that would change
+    /// another number is refused (authorities.md, item 47). `None` does not ask.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub works: Option<usize>,
 }
 
 /// One part of an agent that an edit replaces.
@@ -242,6 +303,16 @@ pub struct AgentUpdate {
 pub enum AgentChange {
     /// The authorized heading, such as `Assis, Machado de, 1839-1908`.
     Heading(String),
+    /// Whether the heading replaced is forgotten. It becomes a variant form otherwise, so
+    /// a search for it still finds the records (authorities.md, item 46).
+    DropOldForm(bool),
+    /// Every search-only term, in order: words that find the records of the authority and
+    /// are shown nowhere as its name (docs/specs/catalog/authorities.md, items 56 to 64).
+    SearchTerms(Vec<String>),
+    /// Every identifier of the authority's own in other datasets, in order, as typed: a web
+    /// address, a number whose dataset is plain, or a control number with its agency. Those
+    /// the Works carry are not here (docs/specs/catalog/authorities.md, items 65 to 73).
+    Identifiers(Vec<String>),
 }
 
 /// The statements of some properties of one entity, each property replaced whole.
@@ -325,6 +396,8 @@ pub struct WorkUpdate {
 pub enum WorkChange {
     /// Preferred title.
     Title(String),
+    /// The word its title is put in order by (title-order.md, items 17 to 20).
+    TitleOrder(TitleStart),
     /// The Work's subclasses, replaced whole, in order (bibframe-completo.md, item 14).
     Classes(Vec<ClassChoice>),
     /// Classification number and its scheme code.
@@ -354,6 +427,38 @@ pub enum WorkChange {
         /// Its statements, in order.
         statements: Vec<Statement>,
     },
+}
+
+/// Where a cataloguer says the order of a title starts. A form sends it as `auto` or as the
+/// number of characters before the word.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub enum TitleStart {
+    /// Nobody says: after the initial article of the language.
+    Automatic,
+    /// After this many characters, `0` for the first letter.
+    After(u8),
+}
+
+impl TryFrom<String> for TitleStart {
+    type Error = std::num::ParseIntError;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        if text == "auto" {
+            Ok(Self::Automatic)
+        } else {
+            text.parse().map(Self::After)
+        }
+    }
+}
+
+impl From<TitleStart> for String {
+    fn from(start: TitleStart) -> Self {
+        match start {
+            TitleStart::Automatic => "auto".to_owned(),
+            TitleStart::After(count) => count.to_string(),
+        }
+    }
 }
 
 /// One class chosen in a form: a row of its classes field.
@@ -492,6 +597,30 @@ impl HubLink {
             Self::Stored(hub) => Some(*hub),
             Self::Titled(_) => None,
         }
+    }
+}
+
+/// How many characters of each title of a record do not count when titles are put in order,
+/// as somebody
+/// said: `0` for none, `None` when nobody did
+/// ([title order](../../../docs/specs/catalog/title-order.md), item 2).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TitleCounts {
+    /// Of the Work's preferred title.
+    pub work: Option<u8>,
+    /// Of the title of the Hub the record names (`HubLink::Titled`).
+    pub hub: Option<u8>,
+    /// Of the Instance's title.
+    pub instance: Option<u8>,
+}
+
+impl TitleCounts {
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "serde gives the field by reference"
+    )]
+    fn is_silent(&self) -> bool {
+        *self == Self::default()
     }
 }
 
@@ -762,8 +891,15 @@ pub struct NewInstance {
     /// Catalog state approved during staged review, checked inside the writer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reviewed: Option<Box<crate::matching::MatchScope>>,
+    /// The number of the import that brings the record, which keeps what it does to the
+    /// catalog (docs/specs/catalog/undoing-an-import.md, item 6).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub import: Option<elzevir_domain::catalog::BatchId>,
     /// Title as on the publication.
     pub title: String,
+    /// The characters of the record's titles that do not count in their order.
+    #[serde(default, skip_serializing_if = "TitleCounts::is_silent")]
+    pub nonsort: TitleCounts,
     /// The Instance's classes and statements (bibframe-completo.md, item 10h).
     #[serde(default)]
     pub description: Description,
@@ -1092,11 +1228,20 @@ pub enum CatalogOutput {
     AuthoritiesMerged {
         /// The authority kept.
         kept: crate::authority_unlink::LinkedAuthority,
+        /// The audit entry, which with the one removed says what to undo
+        /// (docs/specs/catalog/authority-merge.md, item 61).
+        entry: i64,
+        /// The authority removed.
+        removed: crate::authority_unlink::LinkedAuthority,
         /// The Works that named the one removed, by id: their links changed.
         works: Vec<WorkId>,
     },
+    /// A merged authority is two again.
+    AuthoritiesApart(crate::authority_unmerge::AuthoritiesApart),
     /// Authorities were marked as not the same; nothing else changed.
     MarkedDistinct,
+    /// The records were told apart, or the pair may be one again.
+    ToldApart,
     /// Unused authorities were deleted; no Work changed.
     AuthoritiesDeleted {
         /// How many.
@@ -1174,12 +1319,41 @@ pub enum CatalogOutput {
     /// An entity came back from the bin, with what came along and what no longer fits
     /// (docs/specs/catalog/record-bin.md, item 13).
     Restored(crate::record_bin::Restored),
+    /// The title is off the list of the ones that wait for cataloging.
+    CatalogingFinished(InstanceId),
+    /// The minimal record of the desk is off the cataloger's list.
+    DeskRecordReviewed(InstanceId),
+    /// What a deletion had in the bin went for good (docs/specs/catalog/record-bin.md, item
+    /// 42).
+    Purged(crate::record_bin::Purged),
+    /// What a save changed went back (docs/specs/catalog/undo.md).
+    Undone(crate::undo::Undone),
+    /// Two records are one (docs/specs/catalog/record-merge.md).
+    Merged(crate::record_merge::Merged),
+    /// A merged record is two again (docs/specs/catalog/record-merge.md, item 15).
+    Unmerged(crate::record_merge::Unmerged),
+    /// A batch of records was opened, or a slice of it ran
+    /// (docs/specs/catalog/record-batches.md).
+    Batch(crate::record_batches::RecordSlice),
+    /// A batch of call numbers was opened, or a slice of it or of its undoing ran
+    /// (docs/specs/catalog/call-number.md, section 43).
+    CallNumbers(crate::call_batches::CallSlice),
+    /// Marks of kept call numbers were made or taken away
+    /// (docs/specs/catalog/call-number.md, section 44).
+    NumbersKept(crate::kept_numbers::NumbersKept),
+    /// What a person said of the spine labels to replace was recorded
+    /// (docs/specs/catalog/call-number.md, section 46).
+    LabelsTold(crate::spine_labels::LabelsTold),
+    /// An import of records has its number, or ended.
+    Import(crate::import::register::ImportStep),
     /// A block went to the bin with everything under it.
     BlockDeleted(crate::block_deletion::DeletedBlock),
     /// A saved list changed (docs/specs/catalog/batch.md, item 21).
     SavedListChanged(crate::worklist::SavedListId),
     /// A saved search changed (docs/specs/catalog/advanced-search.md, item 56).
     SavedSearchChanged(crate::saved_searches::SavedSearchId),
+    /// A template of a change changed (docs/specs/catalog/record-batches.md, item 43).
+    TemplateChanged(crate::record_batches::TemplateId),
     /// Codes were named, counted per table in [`crate::codes::CodeTable::ALL`] order.
     CodesNamed([NamingCount; 4]),
     /// A registry changed; the row, when it was created, renamed or given contact data.
@@ -1288,6 +1462,40 @@ pub enum CatalogRefusal {
     /// Nothing came back from the bin (docs/specs/catalog/record-bin.md, item 16).
     #[error("restore refused: {0}")]
     Restore(crate::record_bin::RestoreRefusal),
+    /// The title does not wait for cataloging (docs/specs/catalog/quality-rules.md,
+    /// item 28).
+    #[error("Instance {} does not wait for cataloging", .0.0)]
+    NotWaitingForCataloging(InstanceId),
+    /// No minimal record was created or reviewed (docs/specs/circulation/desk-record.md,
+    /// items 5 to 8 and 16).
+    #[error("minimal record refused: {0}")]
+    DeskRecord(crate::desk_record::DeskRecordRefusal),
+    /// Nothing of the bin was deleted for good (docs/specs/catalog/record-bin.md, item 43).
+    #[error("purge refused: {0}")]
+    Purge(crate::record_bin::PurgeRefusal),
+    /// Nothing of a save can go back (docs/specs/catalog/undo.md, item 15).
+    #[error(transparent)]
+    Undo(crate::undo::UndoRefusal),
+    /// The records were not merged (docs/specs/catalog/record-merge.md, items 8 to 11).
+    #[error("merge refused: {0}")]
+    Merge(crate::record_merge::MergeRefusal),
+    /// The merge was not undone (docs/specs/catalog/record-merge.md, item 17).
+    #[error("undoing the merge refused: {0}")]
+    Unmerge(crate::record_merge::UnmergeRefusal),
+    /// The batch of records was not opened, or a slice of it did not run
+    /// (docs/specs/catalog/record-batches.md, items 4 and 17).
+    #[error("batch refused: {0}")]
+    Batch(crate::record_batches::RecordBatchRefusal),
+    /// A batch of call numbers was refused (docs/specs/catalog/call-number.md, section 43).
+    #[error("call numbers refused: {0}")]
+    CallNumbers(crate::call_batches::CallBatchRefusal),
+    /// No import going on has this number (docs/specs/catalog/undoing-an-import.md, item 5).
+    #[error("no import going on has the number {}", .0.0)]
+    NotImporting(elzevir_domain::catalog::BatchId),
+    /// The merge of two authorities was not undone (docs/specs/catalog/authority-merge.md,
+    /// item 60).
+    #[error("undoing the merge refused: {0}")]
+    AuthorityUnmerge(crate::authority_unmerge::AuthorityUnmergeRefusal),
     /// The block was not deleted (docs/specs/catalog/record-bin.md, items 24 to 28).
     #[error("deletion refused: {0}")]
     Deletion(crate::block_deletion::DeletionRefusal),
@@ -1311,6 +1519,9 @@ pub enum CatalogRefusal {
     /// A change of the saved searches was refused.
     #[error("saved search change refused: {0:?}")]
     SavedSearch(crate::saved_searches::SavedSearchRefusal),
+    /// A write of a template of a change was refused.
+    #[error("template refused: {0}")]
+    Template(crate::record_batches::TemplateRefusal),
     /// A native Item failed revalidation in the writer.
     #[error("item {position}{barcode}: {problem}", barcode = barcode_label(.barcode.as_deref()))]
     NativeItem {
@@ -1360,16 +1571,45 @@ pub enum CatalogRefusal {
         /// The subject that has it.
         other: SubjectId,
     },
+    /// The order of a title was asked to start where none of its words does.
+    #[error("no word of the title starts after {0} characters")]
+    NotAWordOfTheTitle(u8),
+    /// A search-only term is already a name of the authority, which the search finds.
+    #[error("the search-only term `{term}` is already the name `{name}` of the authority")]
+    SearchTermIsAName {
+        /// The term asked for.
+        term: String,
+        /// The heading or variant form it repeats.
+        name: String,
+    },
+    /// What was typed is no identifier of a dataset, or its number is misspelt.
+    #[error("`{0}` is not an identifier")]
+    NotAnIdentifier(String),
     /// The new heading has a different number of subdivisions than the typed ones the
     /// subject keeps; they are changed in the Work's form.
     #[error("the heading `{0}` does not keep the subject's subdivisions")]
     SubdivisionsChanged(String),
+    /// The edit of an authority would change another number of Works than the editor was
+    /// told.
+    #[error("the edit was to change {read} Works and would change {current}")]
+    ReachChanged {
+        /// The Works the editor was told.
+        read: usize,
+        /// The Works the edit would change now.
+        current: usize,
+    },
     /// The Work does not name the authority being unlinked.
     #[error("work {} does not name this authority", .0.0)]
     NotLinked(WorkId),
     /// An unlink named no Work.
     #[error("no work to unlink the authority from")]
     NothingToUnlink,
+    /// The name typed for one Work is the authority's own.
+    #[error("the authority is already named `{0}`")]
+    SameName(String),
+    /// More than one other authority has the name typed for one Work.
+    #[error("more than one authority is named `{0}`")]
+    SeveralNamed(String),
     /// A merge named the same authority twice.
     #[error("an authority cannot be merged into itself")]
     MergeIntoItself,
@@ -1423,6 +1663,9 @@ pub struct InstanceView {
     pub work_version: i64,
     /// The Work's preferred title.
     pub work_title: String,
+    /// Where the Work's title stands in a list, without its initial article
+    /// ([title order](../../../docs/specs/catalog/title-order.md)).
+    pub title_key: String,
     /// The Work's Hub, if any.
     pub hub: Option<HubId>,
     /// The content and carrier its description gives.
@@ -1441,6 +1684,10 @@ pub struct InstanceView {
     /// The titles of the series the Work belongs to (`bf:relation` of relationship
     /// `series`), in order.
     pub series_titles: Vec<String>,
+    /// The edition statement, as written.
+    pub edition: Option<String>,
+    /// The extent, as written.
+    pub extent: Option<String>,
     /// Place of publication, as written.
     pub place: Option<String>,
     /// Publisher.
@@ -1484,11 +1731,31 @@ pub struct InstanceView {
     /// The Instance's electronic locations, in order (docs/specs/opac/search-and-record.md,
     /// item 22).
     pub electronic_locations: Vec<crate::description::ElectronicLocation>,
-    /// Hidden from the public catalogue.
+    /// Hidden from the public catalogue by its own flag, which the staff edits and MARC
+    /// carries. The public asks [`InstanceView::is_public`].
     pub opac_hidden: bool,
+    /// Hidden from the public catalogue because the rules hide every Item it has
+    /// (docs/specs/catalog/opac-visibility.md, item 10).
+    pub hidden_by_rule: bool,
     /// Where the cover it shows comes from, if it has one from a source: a kept main
     /// cover, or else an outside address (docs/specs/opac/cover-carousel.md, item 1).
     pub cover: Option<crate::carousel::CoverOrigin>,
+}
+
+impl InstanceView {
+    /// Whether the public sees this Instance: neither its flag nor a rule hides it
+    /// (docs/specs/catalog/opac-visibility.md, item 9).
+    #[must_use]
+    pub const fn is_public(&self) -> bool {
+        self.is_seen(OpacSight::Public)
+    }
+
+    /// Whether `sight` sees this Instance in the OPAC (docs/specs/catalog/
+    /// opac-visibility.md, item 26).
+    #[must_use]
+    pub const fn is_seen(&self, sight: OpacSight) -> bool {
+        sight.sees_instance(Hiding::of(self.opac_hidden, self.hidden_by_rule))
+    }
 }
 
 /// An Item as the catalog shows it.
@@ -1519,6 +1786,11 @@ pub struct ItemView {
     /// The acquisition date as recorded (`952 $d`), read by
     /// [`acquisition_day`](crate::search::acquisition_day).
     pub acquired_on: Option<String>,
+    /// How the library came to have it, when that is known
+    /// (docs/specs/acquisitions/gifts.md, item 24).
+    pub source: Option<ItemSource>,
+    /// Hidden from the public by a rule (docs/specs/catalog/opac-visibility.md, item 8).
+    pub opac_hidden: bool,
 }
 
 impl ItemView {
@@ -1610,6 +1882,9 @@ pub struct CodeLists {
     /// The barcode prefix of each branch that has one, in branch name order
     /// (docs/specs/catalog/automatic-barcodes.md, item 6).
     pub barcode_prefixes: Vec<(BranchId, BarcodePrefix)>,
+    /// Where the new Items of each branch that chose a shelving place start
+    /// (docs/specs/catalog/items.md, item 44).
+    pub new_item_places: BTreeMap<BranchId, SublocationId>,
     /// Circulation policies.
     pub policies: Vec<Named<PolicyId>>,
     /// Shelving places of every branch.
@@ -1683,6 +1958,24 @@ pub trait CatalogReader: Send + Sync {
     /// When storage fails or holds a value this build does not understand.
     fn instance(&self, id: InstanceId) -> Result<Option<InstanceView>, CatalogReadError>;
 
+    /// Whether `id` left the catalog while the OPAC showed it, so that its address says it
+    /// was withdrawn (docs/specs/catalog/record-bin.md, item 57). One hidden from the OPAC
+    /// when it was deleted, one that came back and one that never was are not.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn withdrawn(&self, id: InstanceId) -> Result<bool, CatalogReadError>;
+
+    /// The Instance that stands for the number `id`: the one it was merged into, through as
+    /// many merges as there were, or itself (docs/specs/catalog/record-merge.md, item 39).
+    /// It may be gone from the catalog, or never have been there.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn standing(&self, id: InstanceId) -> Result<InstanceId, CatalogReadError>;
+
     /// The Items of an Instance, in creation order.
     ///
     /// # Errors
@@ -1707,12 +2000,13 @@ pub trait CatalogReader: Send + Sync {
 
     /// The version of an Instance's record: it grows whenever the Instance, its Work or its
     /// Items change, so a page rendered for one version is valid until the next. `None` if
-    /// the Instance does not exist.
+    /// the Instance does not exist or the public does not see it: a rule hides a record
+    /// without moving its version (docs/specs/catalog/opac-visibility.md, item 9).
     ///
     /// # Errors
     ///
     /// When storage fails.
-    fn record_version(&self, id: InstanceId) -> Result<Option<i64>, CatalogReadError>;
+    fn public_version(&self, id: InstanceId) -> Result<Option<i64>, CatalogReadError>;
 
     /// A Work's preferred title, or `None` when no Work has this id.
     ///
@@ -1721,7 +2015,8 @@ pub trait CatalogReader: Send + Sync {
     /// When storage fails.
     fn work_title(&self, id: WorkId) -> Result<Option<String>, CatalogReadError>;
 
-    /// The status of every Item of these Instances, in one read, for a page of results.
+    /// The status of every Item of these Instances that `sight` sees, in one read, for a
+    /// page of the OPAC's results.
     ///
     /// # Errors
     ///
@@ -1729,6 +2024,7 @@ pub trait CatalogReader: Send + Sync {
     fn item_statuses(
         &self,
         instances: &[InstanceId],
+        sight: OpacSight,
     ) -> Result<Vec<(InstanceId, ItemState)>, CatalogReadError>;
 
     /// The address that opens each of `instances` online: its first electronic location
@@ -1806,6 +2102,61 @@ pub trait CatalogReader: Send + Sync {
         &self,
         block: EntityRef,
     ) -> Result<Option<crate::block_deletion::DeletionPreview>, CatalogReadError>;
+
+    /// The two blocks side by side, and what merging `absorbed` into `kept` would move
+    /// (docs/specs/catalog/record-merge.md, section 8). `None` when one of them is not in
+    /// the catalog, when they are not of one level, or when they are Items.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn merge_preview(
+        &self,
+        kept: EntityRef,
+        absorbed: EntityRef,
+    ) -> Result<Option<crate::record_merge::MergePreview>, CatalogReadError>;
+
+    /// A page of the deletions that still have something in the bin
+    /// (docs/specs/catalog/record-bin.md, item 35).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn deletions(
+        &self,
+        query: &crate::bin_listing::BinQuery,
+    ) -> Result<crate::bin_listing::BinPage, CatalogReadError>;
+
+    /// The deletions with something in the bin that can be purged, deleted on `until` or
+    /// before, the oldest first, by their entries in the audit log
+    /// (docs/specs/catalog/record-bin.md, item 52).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn past_deletions(&self, until: Date) -> Result<Vec<i64>, CatalogReadError>;
+
+    /// What is left in the bin of one deletion, by its entry in the audit log
+    /// (docs/specs/catalog/record-bin.md, item 38). `None` when nothing is.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn deletion(
+        &self,
+        deletion: i64,
+    ) -> Result<Option<crate::bin_listing::BinDeletion>, CatalogReadError>;
+
+    /// What was kept of a block deleted before the bin kept images
+    /// (docs/specs/catalog/record-bin.md, item 65). `None` when it is not one in the bin.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn described(
+        &self,
+        block: EntityRef,
+    ) -> Result<Option<crate::bin_listing::DescribedBlock>, CatalogReadError>;
 
     /// A Hub as the series dialog shows it (docs/specs/catalog/series.md, item 5). `None`
     /// when there is no such Hub.

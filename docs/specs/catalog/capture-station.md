@@ -8,19 +8,19 @@ A cataloger working on a book the library does not have opens "+ New family," se
 
 ### Station
 
-1. With at least one draft source enabled ([draft sources](draft-sources.md), item 18), the new-family form has a **"Search sources"** button. With no source, the button is hidden and the routes in this spec respond with 404.
+1. With at least one server of bibliographic records in the library's list, in use or listed ([copy cataloging](copy-cataloging.md), items 4a to 4f), the new-family form has a **"Search sources"** button. With none, the button is hidden and the routes in this spec respond with 404.
 2. The button replaces the body of the form with the **capture station**. The Work and Instance blocks disappear and return when the station is closed ("← Back" or `Esc`). Everything entered in the form is preserved.
 3. The station has ISBN, title, author, and "any field" fields, prefilled with the ISBN and title already entered in the form. `Enter` in a field or the **"Search"** button runs the query.
-4. The station lists sources in configuration order. Each source is requested from the server **in its own request**, all at the same time, and each response appears when it arrives. A slow source does not hold up the others (§17.1). While waiting, the source displays "searching."
+4. The station lists the servers the operator asks, in the order of the library's list. One search asks them all ([copy cataloging](copy-cataloging.md), items 13 to 15b), and each response appears when it arrives. A slow source does not hold up the others (§17.1). While waiting, the source displays "searching."
 5. The response for a source shows:
-   - **matches**: the total, one row per draft (title; author, edition, and publication; ISBNs) with a **"✓ Approve"** button, the number of unreadable records, and **"Next page"** if more pages are available (up to page 50);
+   - **matches**: the total, one row per draft (title; author, edition, and publication; ISBNs) with a **"✓ Approve"** button, the number of unreadable records, the number of records the server did not send, and **"Next page"** if more pages are available (up to page 50);
    - **no matches** when the total is zero;
-   - **no response** or **refused**, with the server message.
-6. A new family opened by scanning an ISBN missing from the database ([barcode scanning](barcode-scan.md), item 4.3) opens with the station already visible and the ISBN search already performed (§6.3, item 2).
+   - **no response**, with the step that failed and the time it had ([copy cataloging](copy-cataloging.md), item 14), or **refused**, with the server message.
+6. A new family opened by scanning an ISBN missing from the database ([barcode scanning](barcode-scan.md), item 4.3) opens with the station already visible and the ISBN search already performed (§6.3, item 2). The query field that takes the focus has its text selected, so another reading replaces it; `↓` goes to the first draft and, with `↑`, walks the drafts of every source in the order shown.
 
 ### Routes
 
-7. `GET /equipe/acervo/fontes/{n}?isbn=&title=&author=&any=&page=` queries only source `n` (starting at 0, in configuration order) and returns the HTML fragment for the response. An empty or overly long query returns 422 with the message ([draft sources](draft-sources.md), item 6). An unknown source returns 404.
+7. `GET /equipe/acervo/fontes/{id}?isbn=&title=&author=&any=&page=` queries only the server with that number in the list, among the ones the operator asks, and returns the HTML fragment for the response. An empty or overly long query returns 422 with the message ([draft sources](draft-sources.md), item 6). An unknown source returns 404.
 8. `GET /equipe/acervo/nova?rascunho={chave}` returns the new-family form prefilled from the draft (item 11).
 9. `POST /equipe/acervo/nova` accepts `"draft": "{chave}"` in the body, linking the new family to the draft (item 13).
 10. All three routes require a session and the `cataloguing` permission, as with record creation ([creation](record-creation.md), item 7).
@@ -36,7 +36,7 @@ A cataloger working on a book the library does not have opens "+ New family," se
 
 ### Logging
 
-15. Each query to a source records the source's **position** in the configuration, the result (`found`, `no_response`, `refused`), and elapsed time in milliseconds in the operational log. The query terms and the server name are omitted from the log, which accepts only numbers (draft sources, item 22).
+15. Each query to a source records the source's **position** among the servers the operator asks, the result (`found`, `no_response`, `refused`), and elapsed time in milliseconds in the operational log. The query terms and the server name are omitted from the log, which accepts only numbers (draft sources, item 22).
 
 ## 2. Origin in Koha
 

@@ -21,6 +21,8 @@ pub enum Owner {
     Circulation,
     /// Patron registrations.
     Patrons,
+    /// Subscriptions and their issues.
+    Serials,
     /// Budgets, funds and order lines.
     Acquisitions,
     /// The library's own registries, such as its branches.
@@ -76,7 +78,8 @@ pub struct Projection {
     pub personal: &'static [PersonalField],
 }
 
-const STUDIO: &[Permission] = &[Permission::StaffInterface, Permission::ReportStudio];
+/// What every account needs to run a report in the Studio.
+pub const STUDIO: &[Permission] = &[Permission::StaffInterface, Permission::ReportStudio];
 
 const BRANCH_TOTALS: &[Permission] = &[
     Permission::StaffInterface,

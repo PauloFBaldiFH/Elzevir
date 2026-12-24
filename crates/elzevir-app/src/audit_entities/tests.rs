@@ -2,13 +2,16 @@
 
 use elzevir_domain::catalog::{BranchId, PolicyId};
 use elzevir_domain::circulation_rules::RuleScopeKey;
+use elzevir_domain::hold::HoldId;
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use jiff::Zoned;
 
 use super::*;
 use crate::circulation_rules::RuleChange;
+use crate::desk_exceptions::DeskException;
 use crate::loans::{CheckedOut, CheckoutRequest, LoanId};
 use crate::patron_lists::{PatronListChange, PatronListCommand};
+use crate::undo_checkout::{BeforeCheckout, CheckoutUndone, FilledHold, UndoCheckout};
 
 fn now() -> Zoned {
     "2026-12-20T10:00:00[UTC]".parse().unwrap()
@@ -47,7 +50,7 @@ fn entity_numbers_are_distinct_and_keep_the_catalog_ones() {
     numbers.sort_unstable();
     numbers.dedup();
     assert_eq!(numbers.len(), count);
-    assert_eq!(numbers, (1..=23).collect::<Vec<_>>());
+    assert_eq!(numbers, (1..=27).collect::<Vec<_>>());
     assert_eq!(AuditEntity::of_catalog(EntityKind::Hub).number(), 1);
     assert_eq!(AuditEntity::of_catalog(EntityKind::Work).number(), 2);
     assert_eq!(AuditEntity::of_catalog(EntityKind::Instance).number(), 3);
@@ -64,12 +67,15 @@ fn a_checkout_is_in_the_patron_and_the_item_history() {
         confirmed: false,
         exception: None,
         keep_loan_period: false,
+        chosen_due: None,
         at: now(),
     }));
     let output = WriteOutput::Circulation(CirculationOutput::CheckedOut(CheckedOut {
         loan: LoanId(9),
         due: now(),
         alerts: Vec::new(),
+        before: before(Some(7)),
+        returned_from: None,
     }));
     assert_eq!(
         touched(&command, &output),
@@ -79,6 +85,98 @@ fn a_checkout_is_in_the_patron_and_the_item_history() {
                 key: EntityKey::Barcode("0042".to_owned()),
             },
             id(AuditEntity::Patron, 5),
+            id(AuditEntity::Hold, 7),
+        ])
+    );
+}
+
+/// Whoever had the Item, when the checkout returned it first, has it in their History too.
+#[test]
+fn a_checkout_that_returns_the_item_first_is_in_the_history_of_who_had_it() {
+    let command = WriteCommand::Circulation(CirculationCommand::Checkout(CheckoutRequest {
+        patron: PatronId(5),
+        barcode: "0042".to_owned(),
+        desk: BranchId(1),
+        on_site: false,
+        confirmed: true,
+        exception: None,
+        keep_loan_period: false,
+        chosen_due: None,
+        at: now(),
+    }));
+    let output = WriteOutput::Circulation(CirculationOutput::CheckedOut(CheckedOut {
+        loan: LoanId(9),
+        due: now(),
+        alerts: Vec::new(),
+        before: before(None),
+        returned_from: Some(PatronId(7)),
+    }));
+    let Touched::Entities(touched) = touched(&command, &output) else {
+        panic!("a checkout touches entities");
+    };
+    for patron in [5, 7] {
+        assert!(touched.contains(&id(AuditEntity::Patron, patron)));
+    }
+}
+
+/// A checkout that found the Item at home and filled the patron's hold `hold`.
+fn before(hold: Option<i64>) -> BeforeCheckout {
+    BeforeCheckout {
+        holding_branch: BranchId(1),
+        lost: 0,
+        lost_on: None,
+        settled: false,
+        last_issued_on: None,
+        hold: hold.map(|id| {
+            Box::new(FilledHold {
+                id: HoldId(id),
+                ended: 1,
+                instance: 2,
+                item: None,
+                pickup: BranchId(1),
+                priority: 1,
+                placed_on: "2026-12-19".to_owned(),
+                created_at: now().to_string(),
+                item_level: false,
+                found: None,
+                waiting_since: None,
+                expires_on: None,
+                suspended: false,
+                suspended_until: None,
+                channel: Some(1),
+            })
+        }),
+    }
+}
+
+/// The undone checkout is in the same three histories, by the hold that is back.
+#[test]
+fn undoing_a_checkout_is_in_the_patron_the_item_and_the_hold_history() {
+    let command =
+        WriteCommand::Circulation(CirculationCommand::UndoCheckout(Box::new(UndoCheckout {
+            patron: PatronId(5),
+            desk: BranchId(1),
+            barcode: "0042".to_owned(),
+            loan: LoanId(9),
+            before: before(Some(7)),
+            reason: DeskException {
+                reason: None,
+                note: "Livro errado".to_owned(),
+            },
+            at: now(),
+        })));
+    let output = WriteOutput::Circulation(CirculationOutput::CheckoutUndone(CheckoutUndone {
+        hold: Some(HoldId(8)),
+    }));
+    assert_eq!(
+        touched(&command, &output),
+        Touched::Entities(vec![
+            Touch {
+                entity: AuditEntity::Item,
+                key: EntityKey::Barcode("0042".to_owned()),
+            },
+            id(AuditEntity::Patron, 5),
+            id(AuditEntity::Hold, 8),
         ])
     );
 }

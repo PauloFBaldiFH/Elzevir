@@ -1,0 +1,74 @@
+{% extends "staff_base.html" %}
+{% block scope %}leitores{% endblock %}
+{% block title %}{{ t.get("patron-batch-new-title") }}{% endblock %}
+{% block content %}
+<div class="registries">
+<p><a href="/equipe/leitores/lotes">{{ t.get("patron-batches-title") }}</a></p>
+<h1>{{ t.get("patron-batch-new-title") }}</h1>
+<p class="form-hint">{{ t.get("patron-batch-new-hint") }}</p>
+{% if !refused.is_empty() %}<div class="codes-alert codes-refused" role="alert">{% for line in refused %}<p>{{ line }}</p>{% endfor %}</div>{% endif %}
+{% if let Some(preview) = preview %}
+<section aria-labelledby="batch-preview" class="patron-batch-preview">
+  <h2 id="batch-preview" tabindex="-1" autofocus>{{ t.get("patron-batch-preview") }}</h2>
+  <ul>{% for count in preview.counts %}<li>{{ count }}</li>{% endfor %}</ul>
+  {% if !preview.not_found.is_empty() %}<p>{{ t.get("patron-batch-not-found") }} {% for card in preview.not_found %}<code>{{ card }}</code>{% if !loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+  {% if preview.changing > 0 %}
+  <form method="post" action="/equipe/leitores/lotes/novo">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% for (name, value) in form.again %}<input type="hidden" name="{{ name }}" value="{{ value }}">
+    {% endfor %}<input type="hidden" name="seen" value="{{ preview.changing }}">
+    <button type="submit">{{ t.get_numbers("patron-batch-do", [("count", preview.changing as u64)]) }}</button>
+  </form>
+  {% if let Some(shown) = preview.shown %}<p class="muted">{{ shown }}</p>{% endif %}
+  {% let rows = preview.rows.as_slice() %}{% include "patron_batch_rows.html" %}
+  {% endif %}
+</section>
+{% endif %}
+<form method="post" action="/equipe/leitores/lotes/novo" class="patron-batch-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <fieldset>
+    <legend>{{ t.get("patron-batch-who") }}</legend>
+    <p><label><input type="radio" name="way" value="cards"{% if !form.by_filter %} checked{% endif %}> {{ t.get("patron-batch-by-cards") }}</label></p>
+    <p><label for="batch-cards">{{ t.get("patron-batch-cards") }}</label><br>
+    <textarea id="batch-cards" name="cards" rows="6" cols="24" autocomplete="off" spellcheck="false" aria-describedby="batch-cards-hint"{% if preview.is_none() && form.questions.is_none() %} autofocus{% endif %}>{{ form.cards }}</textarea><br>
+    <span id="batch-cards-hint" class="form-hint">{{ t.get("patron-batch-cards-hint") }}</span></p>
+    <p><label><input type="radio" name="way" value="filter"{% if form.by_filter %} checked{% endif %}> {{ t.get("patron-batch-by-filter") }}</label></p>
+    <p><label>{{ t.get("patron-category") }}
+      <select name="category"><option value="">{{ t.get("patron-batch-any") }}</option>{% for (id, name) in categories %}<option value="{{ id }}"{% if form.category.as_ref() == Some(id) %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <label>{{ t.get("patron-branch") }}
+      <select name="branch"><option value="">{{ t.get("patron-batch-any") }}</option>{% for (id, name) in branches %}<option value="{{ id }}"{% if form.branch.as_ref() == Some(id) %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label></p>
+    <p><label>{{ t.get("patron-batch-from") }} <input type="date" name="from" value="{{ form.from }}"></label>
+    <label>{{ t.get("patron-batch-to") }} <input type="date" name="to" value="{{ form.to }}"></label></p>
+    <p><label>{{ t.get("patron-batch-ages") }}
+      <select name="ages"><option value="">{{ t.get("patron-batch-any") }}</option>{% for (side, key, chosen) in form.ages %}<option value="{{ side }}"{% if *chosen %} selected{% endif %}>{{ t.get(key) }}</option>{% endfor %}</select></label></p>
+  </fieldset>
+  <fieldset>
+    <legend>{{ t.get("patron-batch-what") }}</legend>
+    <p class="form-hint">{{ t.get("patron-batch-what-hint") }}</p>
+    <p><label><input type="radio" name="what" value="expires"{% if form.marks("expires") %} checked{% endif %}> {{ t.get("patron-expires") }}</label>
+    <label>{{ t.get("patron-batch-expires") }} <input type="date" name="expires" value="{{ form.expires }}" aria-describedby="batch-expires-hint"></label>
+    <span id="batch-expires-hint" class="form-hint">{{ t.get_with("patron-batch-year", "day", year_from_now) }}</span></p>
+    <p><label><input type="radio" name="what" value="category"{% if form.marks("category") %} checked{% endif %}> {{ t.get("patron-category") }}</label>
+    <label>{{ t.get("patron-batch-new-category") }}
+      <select name="new_category"><option value="">{{ t.get("patron-batch-choose") }}</option>{% for (id, name) in offered %}<option value="{{ id }}"{% if form.new_category.as_ref() == Some(id) %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label></p>
+    {% if let Some(asked) = form.questions %}<fieldset class="codes-alert" aria-describedby="batch-move-hint">
+      <legend>{{ t.get("patron-move-title") }} {{ asked.name }}</legend>
+      <p id="batch-move-hint"{% if preview.is_none() && refused.is_empty() %} role="alert"{% endif %}>{{ t.get("patron-batch-move-hint") }}</p>
+      <input type="hidden" name="moved_to" value="{{ asked.category }}">
+      {% if let Some((ticked, text)) = asked.expiry %}<p><label><input type="checkbox" name="take_expiry" value="1"{% if *ticked %} checked{% endif %}{% if preview.is_none() %} autofocus{% endif %}> {{ text }}</label></p>{% endif %}
+      {% if let Some(ticked) = asked.notices %}<p><label><input type="checkbox" name="take_notices" value="1"{% if *ticked %} checked{% endif %}{% if preview.is_none() && asked.expiry.is_none() %} autofocus{% endif %}> {{ t.get("patron-batch-move-notices") }}</label></p>{% endif %}
+    </fieldset>{% endif %}
+    <p><label><input type="radio" name="what" value="branch"{% if form.marks("branch") %} checked{% endif %}> {{ t.get("patron-branch") }}</label>
+    <label>{{ t.get("patron-batch-new-branch") }}
+      <select name="new_branch"><option value="">{{ t.get("patron-batch-choose") }}</option>{% for (id, name) in branches %}<option value="{{ id }}"{% if form.new_branch.as_ref() == Some(id) %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label></p>
+    {% for field in form.fields %}<p><label><input type="radio" name="what" value="field-{{ field.id }}"{% if form.marks_field(field) %} checked{% endif %}> {{ field.name }}</label>
+    <label>{{ t.get_with("patron-batch-new-value", "field", field.name) }}
+      {% if let Some(options) = field.options %}<select name="value-{{ field.id }}"><option value="">{{ t.get("patron-batch-choose") }}</option>{% for (id, label) in options %}<option value="{{ id }}"{% if field.chose(id) %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% else if field.date %}<input type="date" name="value-{{ field.id }}" value="{{ field.value }}">{% else %}<input type="text" name="value-{{ field.id }}" value="{{ field.value }}" autocomplete="off">{% endif %}</label>
+    {% if field.may_clear %}<label><input type="checkbox" name="clear-{{ field.id }}" value="1"{% if field.cleared %} checked{% endif %}> {{ t.get("patron-batch-clear") }}</label>{% endif %}
+    {% if let Some(only) = field.only %}<span class="form-hint">{{ only }}</span>{% endif %}</p>
+    {% endfor %}
+  </fieldset>
+  <button type="submit">{{ t.get("patron-batch-see") }}</button>
+</form>
+</div>
+{% endblock %}

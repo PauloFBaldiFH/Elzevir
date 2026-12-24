@@ -19,6 +19,18 @@ use elzevir_domain::statement::{EntityKind, EntityRef};
 
 use super::{assert_status, library, open, request, sign_in, start, stock, submit};
 
+mod authority_unmerge_pages;
+mod bin_described;
+mod bin_pages;
+mod bin_past;
+mod bin_period;
+mod duplicate_pages;
+mod merge_pages;
+mod merged_addresses;
+mod record_batch_pages;
+mod undo_pages;
+mod withdrawn;
+
 fn at(time: &str) -> jiff::Zoned {
     format!("{time}[America/Sao_Paulo]").parse().unwrap()
 }
@@ -47,6 +59,7 @@ fn lent_and_damaged(data: &Path, ana: i64) -> i64 {
             confirmed: false,
             exception: None,
             keep_loan_period: false,
+            chosen_due: None,
             at: at("2026-03-02T10:00:00"),
         })),
     );
@@ -57,6 +70,8 @@ fn lent_and_damaged(data: &Path, ana: i64) -> i64 {
             desk: BranchId(1),
             at: at("2026-03-05T10:00:00"),
             returned: None,
+            at_desk: false,
+            fill_hold: false,
         })),
     );
     submit(
@@ -123,6 +138,61 @@ fn the_item_history_names_a_patron_only_where_the_screen_may() {
     assert!(!unnamed.contains("Silva, Ana"), "{unnamed}");
     // The patrons-only account may not see the Item.
     assert_status(&read(data.path(), "lei"), 403);
+}
+
+/// The branch each line of a History names, newest first; empty for a line without one.
+fn desks(page: &str) -> Vec<&str> {
+    page.split(r#"<span class="history-who">"#)
+        .skip(1)
+        .map(|line| {
+            line.split_once(r#"<span class="history-what">"#)
+                .and_then(|(who, _)| who.split_once(r#"<span class="history-desk">· "#))
+                .and_then(|(_, desk)| desk.split_once("</span>"))
+                .map_or("", |(desk, _)| desk)
+        })
+        .collect()
+}
+
+/// A line names the branch its command was given at, and only when the log says it: not the
+/// Item's branch nor the patron's (history.md, section 5, item 8).
+#[test]
+fn a_line_names_the_branch_only_when_the_log_says_it() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    stock(data.path());
+    let item = lent_and_damaged(data.path(), ana);
+    {
+        // The Item came back at the second branch, and Ana keeps her reading history.
+        let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+        db.execute_batch(
+            "UPDATE patrons SET reading_history = 1;
+             UPDATE audit_log SET command = replace(command, '\"desk\":1', '\"desk\":2')
+             WHERE kind = 'circ.checkin';",
+        )
+        .unwrap();
+    }
+    let (server, address) = start(data.path());
+    let cir = sign_in(address, "cir");
+    let of = |path: String| {
+        let page = request(address, "GET", &path, &cir, "");
+        assert_status(&page, 200);
+        page
+    };
+    // Marked damaged, returned, lent, added.
+    let page = of(format!("/equipe/circulacao/exemplar/{item}/historico"));
+    assert_eq!(
+        desks(&page),
+        ["", "Anexo", "Biblioteca Central", ""],
+        "{page}"
+    );
+    // The patron's own: opened just now, returned, lent, enrolled.
+    let page = of(format!("/equipe/leitores/{ana}/historico"));
+    assert_eq!(
+        desks(&page),
+        ["", "Anexo", "Biblioteca Central", ""],
+        "{page}"
+    );
+    drop(server);
 }
 
 #[test]

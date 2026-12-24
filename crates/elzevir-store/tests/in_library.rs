@@ -18,8 +18,8 @@ use elzevir_app::circulation_rules::{
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::loans::{
-    CheckedIn, CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, RenewRefusal,
-    RenewRequest,
+    CheckedIn, CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanDesk as _,
+    RenewRefusal, RenewRequest, ReturnDate,
 };
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
@@ -168,6 +168,9 @@ impl Library {
                 cardnumber: cardnumber.to_owned(),
                 surname: surname.to_owned(),
                 first_name: Some("Ana".to_owned()),
+                preferred_name: None,
+                second_email: None,
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: None,
@@ -204,6 +207,7 @@ impl Library {
                 confirmed: false,
                 exception: None,
                 keep_loan_period: false,
+                chosen_due: None,
                 at: AT.parse().unwrap(),
             })),
         ) {
@@ -240,6 +244,8 @@ impl Library {
                     .parse()
                     .unwrap(),
                 returned: None,
+                at_desk: false,
+                fill_hold: false,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => done,
@@ -259,6 +265,7 @@ impl Library {
                     .parse()
                     .unwrap(),
                 by_patron: None,
+                as_shown: None,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::Renewed(_))) => Ok(()),
@@ -360,4 +367,99 @@ fn a_checkin_of_an_item_not_on_loan_records_an_in_house_use() {
     );
     let next = Period::new(date(2026, 11, 21), date(2026, 11, 30)).unwrap();
     assert_eq!(library.store.circulation(next).unwrap(), []);
+}
+
+/// Reading the same Item again at the desk moments after its return says so and counts no
+/// use in the library (docs/specs/catalog/barcode-scan.md, item 30; roadmap item W2-07).
+#[test]
+fn a_reading_that_repeats_a_return_at_the_desk_counts_no_use() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    library.item("0001", "B1", "869.3 A474d", ItemStatus::default());
+    let patron = library.patron("000123", "Silva");
+    library.lend(patron, "0001", false).unwrap();
+    let library = library.with_file(
+        &dir,
+        CirculationFile {
+            record_local_use: Some(true),
+            ..CirculationFile::default()
+        },
+    );
+    let read = |time: &str, at_desk: bool, returned: Option<ReturnDate>| {
+        let at = format!("2026-11-20T{time}-03:00[America/Sao_Paulo]");
+        match submit(
+            &library.store,
+            WriteCommand::Circulation(CirculationCommand::Checkin(CheckinRequest {
+                barcode: "0001".to_owned(),
+                desk: library.central,
+                at: at.parse().unwrap(),
+                returned,
+                at_desk,
+                fill_hold: false,
+            })),
+        ) {
+            Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => done,
+            other => panic!("{other:?}"),
+        }
+    };
+    let first = read("16:00:00", true, None);
+    assert_eq!((first.patron, first.repeats), (Some(patron), None));
+
+    let done = Some(date(2026, 11, 20).at(16, 0, 0, 0));
+    for time in ["16:00:02", "16:05:00"] {
+        let again = read(time, true, None);
+        assert_eq!((again.repeats, again.local_use), (done, false), "{time}");
+    }
+    // A terminal and the runs keep Koha's answer, and so does a later reading.
+    let terminal = read("16:03:00", false, None);
+    assert_eq!((terminal.repeats, terminal.local_use), (None, true));
+    let later = read("16:05:01", true, None);
+    assert_eq!((later.repeats, later.local_use), (None, true));
+
+    // With a date given, a second reading gives the moment of the first.
+    library.lend(patron, "0001", false).unwrap();
+    let given = || {
+        Some(ReturnDate::Given(
+            "2026-11-20T18:00:00-03:00[America/Sao_Paulo]"
+                .parse()
+                .unwrap(),
+        ))
+    };
+    assert_eq!(read("20:00:00", true, given()).patron, Some(patron));
+    let again = read("20:30:00", true, given());
+    assert_eq!(
+        (again.repeats, again.local_use),
+        (Some(date(2026, 11, 20).at(18, 0, 0, 0)), false)
+    );
+}
+
+/// A checkout repeats one made moments ago to the same patron only
+/// (docs/specs/catalog/barcode-scan.md, item 30).
+#[test]
+fn a_loan_made_moments_ago_is_told_from_an_older_one_and_from_someone_elses() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    for barcode in ["0001", "0002"] {
+        library.item(barcode, "B1", "869.3 A474d", ItemStatus::default());
+    }
+    let ana = library.patron("000123", "Silva");
+    let bia = library.patron("000456", "Souza");
+    let lent = library.lend(ana, "0001", false).unwrap();
+    let made: jiff::Zoned = AT.parse().unwrap();
+    let recent = |patron, barcode: &str, minutes: i64| {
+        let now = made
+            .checked_add(jiff::SignedDuration::from_mins(minutes))
+            .unwrap();
+        library
+            .store
+            .lent_moments_ago(patron, barcode, &now)
+            .unwrap()
+    };
+    let loan = recent(ana, " 0001 ", 5).unwrap();
+    assert_eq!((&loan.issued, &loan.due), (&made, &lent.due));
+    assert_eq!(recent(ana, "0001", 6), None);
+    assert_eq!(recent(bia, "0001", 1), None);
+    assert_eq!(recent(ana, "0002", 1), None);
+    assert_eq!(recent(ana, "9999", 1), None);
+    assert_eq!(recent(ana, "", 1), None);
 }

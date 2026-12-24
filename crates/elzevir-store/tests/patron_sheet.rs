@@ -50,6 +50,75 @@ fn run(store: &ElzevirStore, command: PatronCommand) -> PatronOutput {
 
 /// A store with Koha's branches, categories, patrons and attribute types migrated.
 fn migrated() -> (tempfile::TempDir, ElzevirStore) {
+    migrated_with(None)
+}
+
+/// The card numbers whose password the staff set (patron-account.md, item 84).
+fn staff_set(dir: &tempfile::TempDir) -> Option<String> {
+    Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .query_row(
+            "SELECT group_concat(cardnumber) FROM patrons WHERE password_set_by_staff = 1",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap()
+}
+
+/// A password of the spreadsheet is the staff's, for a new patron and for one overwritten.
+#[test]
+fn a_password_of_the_spreadsheet_is_one_the_staff_set() {
+    let (dir, store) = migrated();
+    let sheet = "cardnumber,surname,branchcode,categorycode,password\n\
+                 A0001,Silva,NRT,ADU,segredo-novo\n\
+                 A0002,Escola,CTR,ADU,\n\
+                 N0009,Nova,CTR,ADU,segredo-novo\n";
+    let mut kept = options();
+    kept.overwrite = true;
+    import(&store, sheet, kept.clone(), true);
+    assert_eq!(staff_set(&dir).as_deref(), Some("N0009"));
+    kept.overwrite_passwords = true;
+    import(&store, sheet, kept, true);
+    assert_eq!(staff_set(&dir).as_deref(), Some("A0001,N0009"));
+}
+
+/// A new patron of the spreadsheet pays the enrolment fee, and one it moves to another
+/// category the fee of the change (docs/specs/circulation/enrolment-fee.md, items 4 and 6).
+#[test]
+fn the_spreadsheet_charges_the_enrolment_fees() {
+    let (dir, store) = migrated();
+    let database = Connection::open(dir.path().join("elzevir.db")).unwrap();
+    database
+        .execute_batch(
+            "INSERT INTO circulation_rules (category_id, kind, value)
+             SELECT id, 'enrolment_fee', '5' FROM patron_categories WHERE name = 'Estudante'",
+        )
+        .unwrap();
+    let sheet = "cardnumber,surname,branchcode,categorycode\n\
+                 A0001,Silva,NRT,EST\n\
+                 N0009,Nova,CTR,EST\n\
+                 N0010,Outra,CTR,ADU\n";
+    let mut asked = options();
+    asked.overwrite = true;
+    import(&store, sheet, asked.clone(), false);
+    let lines = || -> String {
+        database
+            .query_row(
+                "SELECT coalesce(group_concat(p.cardnumber || ' ' || l.debit_type || ' '
+                                              || l.amount, ', ' ORDER BY l.id), '')
+                 FROM account_lines l JOIN patrons p ON p.id = l.patron_id",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap()
+    };
+    assert_eq!(lines(), "", "the check of a spreadsheet writes nothing");
+    import(&store, sheet, asked, true);
+    assert_eq!(lines(), "A0001 ACCOUNT_RENEW 500, N0009 ACCOUNT 500");
+}
+
+/// The same, with the external identifiers from the attribute type `external_id`.
+fn migrated_with(external_id: Option<&str>) -> (tempfile::TempDir, ElzevirStore) {
     let dir = tempfile::tempdir().unwrap();
     let store = ElzevirStore::open(
         &dir.path().join("elzevir.db"),
@@ -59,7 +128,10 @@ fn migrated() -> (tempfile::TempDir, ElzevirStore) {
     .unwrap();
     let dump = format!("{PATRONS}\n{ATTRIBUTES}");
     let zone = TimeZone::get("America/Sao_Paulo").unwrap();
-    let plan = plan(dump.as_bytes(), date(2026, 11, 27), &zone).unwrap();
+    let mut plan = plan(dump.as_bytes(), date(2026, 11, 27), &zone).unwrap();
+    if let Some(code) = external_id {
+        plan.choose_external_id(code).unwrap();
+    }
     for batch in plan.batches() {
         run(&store, PatronCommand::MigrateKoha(Box::new(batch)));
     }
@@ -84,12 +156,17 @@ fn options() -> SheetOptions {
 }
 
 fn import(store: &ElzevirStore, sheet: &str, options: SheetOptions, confirm: bool) -> SheetReport {
-    let read = read(
+    let mut read = read(
         sheet.as_bytes(),
         &BTreeMap::new(),
         &NumberDefaults::default(),
     )
     .unwrap();
+    for line in &mut read.lines {
+        // A stand-in for Argon2id, as the importer hashes each password before the write.
+        line.hash_password(|typed| Ok::<_, ()>(format!("$hash${}", typed.len())))
+            .unwrap();
+    }
     let at = date(2026, 12, 5)
         .at(10, 0, 0, 0)
         .to_zoned(TimeZone::get("America/Sao_Paulo").unwrap())
@@ -152,7 +229,7 @@ fn a_preview_writes_nothing_and_a_confirm_writes_the_same() {
     let connection = Connection::open(dir.path().join("elzevir.db")).unwrap();
     let (birth, expires, restriction): (String, String, String) = connection
         .query_row(
-            "SELECT p.date_of_birth, p.expires, r.expires FROM patrons p
+            "SELECT p.date_of_birth, p.expires, r.expires || ' ' || r.origin FROM patrons p
              JOIN patron_restrictions r ON r.patron_id = p.id WHERE p.cardnumber = 'N0001'",
             [],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
@@ -160,7 +237,7 @@ fn a_preview_writes_nothing_and_a_confirm_writes_the_same() {
         .unwrap();
     assert_eq!(
         (birth.as_str(), expires.as_str(), restriction.as_str()),
-        ("2010-03-02", "2027-12-05", "2099-01-01")
+        ("2010-03-02", "2027-12-05", "2099-01-01 \"spreadsheet\"")
     );
     let turno: String = connection
         .query_row(
@@ -242,4 +319,119 @@ fn a_unique_field_matches_and_a_card_held_by_another_is_refused() {
             (3, LineOutcome::Imported)
         ]
     );
+}
+
+/// Items 2 and 6: the Elzevir's own columns, and the external identifier as match point, by
+/// its column or by the Koha type it came from.
+#[test]
+fn the_external_identifier_comes_from_the_file_and_matches() {
+    let (dir, store) = migrated_with(Some("ESCOLA"));
+    let sheet = "cardnumber,surname,branchcode,categorycode,external_id,cpf,patron_attributes\n\
+                 N1,Souza,CTR,ADU,MAT-1,529.982.247-25,\n\
+                 N2,Prado,CTR,ADU,,,ESCOLA:MAT-2\n\
+                 N3,Matos,CTR,ADU,MAT-1,,\n\
+                 N4,Teles,CTR,ADU,,111.111.111-11,\n";
+    let report = import(&store, sheet, options(), true);
+    let refused = |field| LineOutcome::Refused(LineRefusal::Field(field));
+    assert_eq!(
+        report.lines,
+        [
+            (2, LineOutcome::Imported),
+            (3, LineOutcome::Imported),
+            (4, refused(PatronField::ExternalId)),
+            (5, refused(PatronField::Cpf)),
+        ]
+    );
+    let kept = |card: &str| -> (Option<String>, Option<String>) {
+        Connection::open(dir.path().join("elzevir.db"))
+            .unwrap()
+            .query_row(
+                "SELECT external_id, cpf FROM patrons WHERE cardnumber = ?1",
+                [card],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap()
+    };
+    let text = |text: &str| Some(text.to_owned());
+    assert_eq!(kept("N1"), (text("MAT-1"), text("52998224725")));
+    assert_eq!(kept("N2"), (text("MAT-2"), None));
+
+    // The next year's roll: new cards for the same numbers.
+    for (point, card, number) in [("external_id", "M1", "MAT-1"), ("ESCOLA", "M2", "MAT-2")] {
+        let mut by_number = options();
+        by_number.matchpoint = Matchpoint::Field(point.to_owned());
+        by_number.overwrite = true;
+        let sheet = format!(
+            "cardnumber,surname,branchcode,categorycode,external_id\n{card},Novo,CTR,ADU,{number}\n"
+        );
+        let report = import(&store, &sheet, by_number, true);
+        assert_eq!(report.lines, [(2, LineOutcome::Overwritten)]);
+        assert_eq!(kept(card).0, text(number));
+    }
+}
+
+/// docs/specs/circulation/patrons.md, item 75: `emailpro` is the second address, and does not
+/// stand in for the first.
+#[test]
+fn the_second_address_comes_from_the_file() {
+    let (dir, store) = migrated();
+    let sheet = "cardnumber,surname,email,emailpro,branchcode,categorycode\n\
+                 N1,Souza,a@home.example,a@work.example,CTR,ADU\n\
+                 N2,Prado,,b@work.example,CTR,ADU\n\
+                 N3,Matos,c@home.example,work,CTR,ADU\n";
+    let report = import(&store, sheet, options(), true);
+    let refused = report
+        .lines
+        .iter()
+        .filter(|(_, line)| *line != LineOutcome::Imported)
+        .count();
+    assert_eq!(refused, 1, "the second address of the third is no address");
+    let kept: Vec<(Option<String>, Option<String>)> =
+        Connection::open(dir.path().join("elzevir.db"))
+            .unwrap()
+            .prepare(
+                "SELECT email, second_email FROM patrons WHERE cardnumber LIKE 'N_'
+                 ORDER BY cardnumber",
+            )
+            .unwrap()
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+    let text = |text: &str| Some(text.to_owned());
+    assert_eq!(
+        kept,
+        [
+            (text("a@home.example"), text("a@work.example")),
+            (None, text("b@work.example")),
+        ]
+    );
+}
+
+/// docs/specs/circulation/patrons.md, item 73: Koha's column, blank for none.
+#[test]
+fn the_preferred_name_comes_from_the_file() {
+    let (dir, store) = migrated();
+    let sheet = "cardnumber,surname,firstname,preferred_name,branchcode,categorycode\n\
+                 N1,Souza,José,Bia,CTR,ADU\n\
+                 N2,Prado,Ana,Ana,CTR,ADU\n\
+                 N3,Matos,Rui,,CTR,ADU\n";
+    let report = import(&store, sheet, options(), true);
+    assert!(
+        report
+            .lines
+            .iter()
+            .all(|(_, line)| *line == LineOutcome::Imported)
+    );
+    let names: Vec<Option<String>> = Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .prepare(
+            "SELECT preferred_name FROM patrons WHERE cardnumber LIKE 'N_' ORDER BY cardnumber",
+        )
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(names, [Some("Bia".to_owned()), None, None]);
 }

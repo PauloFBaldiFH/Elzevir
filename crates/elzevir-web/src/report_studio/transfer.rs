@@ -9,6 +9,7 @@ use axum::extract::{Multipart, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::reports::studio::Definition;
+use elzevir_app::reports::{definition, sql};
 use elzevir_app::staff::Permission;
 use serde::{Deserialize, Serialize};
 
@@ -25,8 +26,24 @@ struct ReportFile {
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 enum Body {
-    Blocks(Definition),
-    Sql(String),
+    Blocks(Blocks),
+    Sql(Statement),
+}
+
+/// A statement that asks nothing is its text.
+#[derive(Deserialize, Serialize)]
+#[serde(untagged)]
+enum Statement {
+    Plain(String),
+    Asking(sql::Query),
+}
+
+/// Neither format accepts the text of the other.
+#[derive(Deserialize, Serialize)]
+#[serde(untagged)]
+enum Blocks {
+    Version2(Box<definition::Definition>),
+    Version1(Definition),
 }
 
 pub(super) async fn download(
@@ -55,7 +72,11 @@ pub(super) async fn download(
         _ => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
     let definition = match draft.mode.as_str() {
-        "sql" => Body::Sql(draft.body),
+        "sql" => match sql::Query::read(&draft.body) {
+            Ok(query) if query.questions.is_empty() => Body::Sql(Statement::Plain(query.statement)),
+            Ok(query) => Body::Sql(Statement::Asking(query)),
+            Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+        },
         "blocks" => match serde_json::from_str(&draft.body) {
             Ok(blocks) => Body::Blocks(blocks),
             Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
@@ -119,12 +140,13 @@ pub(super) async fn import(
     let Some(reader) = state.reports.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let invalid = |status: StatusCode| {
+    let refused = |status: StatusCode, why: &'static str| {
         let blank = Input::default();
         let mut page = screen(&state, &session, &account, &blank);
-        page.message = Some("studio-import-invalid");
+        page.message = Some(why);
         (status, [(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
     };
+    let invalid = |status| refused(status, "studio-import-invalid");
     let file = match read_file(&mut form).await {
         Ok(file) => file,
         Err(status) => return invalid(status),
@@ -134,7 +156,16 @@ pub(super) async fn import(
         ..Input::default()
     };
     match file.definition {
-        Body::Blocks(blocks) => {
+        Body::Blocks(Blocks::Version2(report)) => {
+            let Ok(body) = serde_json::to_string(&report) else {
+                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            };
+            if definition::Definition::read(&body).is_err() {
+                return invalid(StatusCode::UNPROCESSABLE_ENTITY);
+            }
+            input.definition = body;
+        }
+        Body::Blocks(Blocks::Version1(blocks)) => {
             if blocks.branch_sql().is_some() {
                 if let Err(status) = super::circulation_access(&state, &account).await {
                     return status.into_response();
@@ -147,10 +178,17 @@ pub(super) async fn import(
             };
             input.definition = body;
         }
-        Body::Sql(sql) => {
+        Body::Sql(statement) => {
             if !account.permissions.contains(&Permission::ReportSql) {
                 return StatusCode::FORBIDDEN.into_response();
             }
+            let sql = match statement {
+                Statement::Plain(sql) => sql,
+                Statement::Asking(query) => match query.write() {
+                    Ok(sql) => sql,
+                    Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+                },
+            };
             let Ok(slot) = Arc::clone(&state.inner.report_slots).try_acquire_owned() else {
                 return StatusCode::TOO_MANY_REQUESTS.into_response();
             };
@@ -167,9 +205,5 @@ pub(super) async fn import(
             input.mode = "sql".into();
         }
     }
-    let page = match super::editor(&state, &session, &account, &input).await {
-        Ok(page) => page,
-        Err(status) => return status.into_response(),
-    };
-    ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+    super::start(&state, &session, &account, &input, None).await
 }

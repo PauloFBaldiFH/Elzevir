@@ -4,18 +4,21 @@
 
 use elzevir_app::circulation_rules::{CirculationOutput, LongOverdueMarked, RuleKind};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_app::patrons::{PatronOutput, PatronRefusal};
 use elzevir_domain::account::{DebitType, OverdueStatus, rule_money};
 use elzevir_domain::catalog::{BranchId, Money, PolicyId};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
 use elzevir_domain::long_overdue::{LongOverdueSettings, is_long_overdue, lost_charges};
-use elzevir_domain::patron::PatronId;
+use elzevir_domain::patron::{PatronCategoryId, PatronId};
+use elzevir_domain::policy::CirculationPolicy;
 use jiff::Zoned;
 use rusqlite::types::Type;
 use rusqlite::{Connection, params};
 
 use crate::accounts::{OverdueLoan, add_debit, close_overdue};
 use crate::circulation_rules::read_rules;
-use crate::returns::close_loan;
+use crate::lost_credits::forgive_growing_fine;
+use crate::returns::{LoanEnd, close_loan};
 use crate::{CommandFailed, StoreError};
 
 /// A loan whose Item may be declared lost.
@@ -31,17 +34,29 @@ struct LoanOut {
     due: Zoned,
 }
 
-/// The loans whose Item does not have the lost status yet, oldest due date first.
-fn loans_out(connection: &Connection, lost_status: i64) -> rusqlite::Result<Vec<LoanOut>> {
+/// The loans whose Item does not have the lost status yet, nor one the library keeps out
+/// of the run, and whose patron's category is not spared; oldest due date first. An open
+/// claim that the Item was returned has a term of its own
+/// (docs/specs/circulation/return-claims.md, item 12).
+fn loans_out(
+    connection: &Connection,
+    settings: &LongOverdueSettings,
+) -> rusqlite::Result<Vec<LoanOut>> {
     let mut statement = connection.prepare(
         "SELECT l.id, l.patron_id, l.item_id, i.holding_branch, i.policy_id,
                 i.replacement_price_cents, l.due
          FROM loans l JOIN items i ON i.id = l.item_id
-         WHERE i.lost <> ?1
+              JOIN patrons p ON p.id = l.patron_id
+              JOIN patron_categories c ON c.id = p.category_id
+         WHERE i.lost <> ?1 AND i.lost NOT IN (SELECT value FROM json_each(?2))
+           AND NOT c.long_overdue_spared
+           AND NOT EXISTS (SELECT 1 FROM return_claims r
+                           WHERE r.item_id = i.id AND r.outcome IS NULL)
          ORDER BY l.due, l.id",
     )?;
+    let skipped = serde_json::json!(settings.skip_lost_statuses).to_string();
     statement
-        .query_map([lost_status], |row| {
+        .query_map(params![settings.lost_status, skipped], |row| {
             let due: String = row.get(6)?;
             let due = due.parse().map_err(|error: jiff::Error| {
                 rusqlite::Error::FromSqlConversionFailure(6, Type::Text, error.into())
@@ -73,43 +88,79 @@ pub(crate) fn charge_lost(
     replacement_price: Option<Money>,
     at: &str,
 ) -> rusqlite::Result<Vec<(DebitType, Money)>> {
-    let charged_before: bool = connection.query_row(
-        "SELECT EXISTS (SELECT 1 FROM account_lines WHERE loan_id = ?1 AND debit_type = ?2)",
-        params![about.loan, DebitType::Lost.code()],
-        |row| row.get(0),
-    )?;
-    if charged_before {
+    if charged_for_loss(connection, about.loan)? {
         return Ok(Vec::new());
     }
+    let fee = processing_fee(rules, about.branch, policy);
+    let price = crate::loss_charges::price(connection, policy, replacement_price)?;
+    let charges = lost_charges(fee, price);
+    post_charges(connection, about, policy, &charges, at)?;
+    Ok(charges)
+}
+
+/// Whether the loan was already charged for the loss of its Item.
+pub(crate) fn charged_for_loss(connection: &Connection, loan: i64) -> rusqlite::Result<bool> {
+    connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM account_lines WHERE loan_id = ?1 AND debit_type = ?2)",
+        params![loan, DebitType::Lost.code()],
+        |row| row.get(0),
+    )
+}
+
+/// The lost item processing fee of the branch and policy.
+pub(crate) fn processing_fee(
+    rules: &[CirculationRule],
+    branch: BranchId,
+    policy: PolicyId,
+) -> Option<Money> {
     let scope = RuleScopeKey {
-        branch: Some(about.branch),
+        branch: Some(branch),
         category: None,
         policy: Some(policy),
     };
-    let fee = effective_rule(rules, RuleKind::LostItemProcessingFee, &scope)
-        .and_then(|rule| rule_money(&rule.value));
-    let charges = lost_charges(fee, replacement_price);
-    for (kind, amount) in &charges {
+    effective_rule(rules, RuleKind::LostItemProcessingFee, &scope)
+        .and_then(|rule| rule_money(&rule.value))
+}
+
+/// Posts the charges of a loss, the processing fee with the note its policy gives.
+pub(crate) fn post_charges(
+    connection: &Connection,
+    about: &OverdueLoan,
+    policy: PolicyId,
+    charges: &[(DebitType, Money)],
+    at: &str,
+) -> rusqlite::Result<()> {
+    let of_policy = crate::loss_charges::read(connection, policy)?;
+    for (kind, amount) in charges {
         add_debit(connection, about, *kind, None, *amount, at)?;
+        if *kind == DebitType::Processing
+            && let Some(note) = &of_policy.fee_note
+        {
+            connection.execute(
+                "UPDATE account_lines SET note = ?2 WHERE loan_id = ?1 AND debit_type = ?3",
+                params![about.loan, note, kind.code()],
+            )?;
+        }
     }
-    Ok(charges)
+    Ok(())
 }
 
 /// Applies `circ.mark_long_overdue`: every Item on loan long past its due date at `at`
 /// gets the lost status; with `charge`, its fine stops as `LOST`, the patron is charged
-/// for it and the loan ends.
+/// for it and the loan ends, as the library's choices about lost Items say.
 ///
 /// Koha: `misc/cronjobs/longoverdue.pl`, `C4::Circulation::LostItem`.
 pub(crate) fn mark_long_overdue(
     connection: &Connection,
     at: &Zoned,
     settings: &LongOverdueSettings,
+    policy: &CirculationPolicy,
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
     let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
     let rules = read_rules(connection).map_err(storage)?;
     let when = at.to_string();
     let mut marked = LongOverdueMarked::default();
-    for loan in loans_out(connection, settings.lost_status).map_err(storage)? {
+    for loan in loans_out(connection, settings).map_err(storage)? {
         if !is_long_overdue(&loan.due, at, settings) {
             continue;
         }
@@ -123,6 +174,9 @@ pub(crate) fn mark_long_overdue(
             .map_err(storage)?;
         marked.lost += 1;
         if settings.charge {
+            if policy.lost_items().forgives_fine {
+                forgive_growing_fine(connection, &loan.about, &when).map_err(storage)?;
+            }
             close_overdue(
                 connection,
                 loan.about.patron,
@@ -131,24 +185,54 @@ pub(crate) fn mark_long_overdue(
                 &when,
             )
             .map_err(storage)?;
-            let charged = charge_lost(
-                connection,
-                &rules,
-                &loan.about,
-                loan.policy,
-                loan.replacement_price,
-                &when,
-            )
-            .map_err(storage)?;
+            let charged = if policy.lost_items().charges {
+                charge_lost(
+                    connection,
+                    &rules,
+                    &loan.about,
+                    loan.policy,
+                    loan.replacement_price,
+                    &when,
+                )
+                .map_err(storage)?
+            } else {
+                Vec::new()
+            };
             if !charged.is_empty() {
                 marked.charged += 1;
             }
         }
         if settings.ends_loan() {
-            close_loan(connection, loan.about.loan, &when, loan.about.branch).map_err(storage)?;
+            let end = LoanEnd {
+                returned: at,
+                now: at,
+                branch: loan.about.branch,
+                policy,
+            };
+            close_loan(connection, loan.about.loan, &end).map_err(storage)?;
         }
     }
     Ok(WriteOutput::Circulation(
         CirculationOutput::LongOverdueMarked(marked),
     ))
+}
+
+/// Applies [`elzevir_app::patrons::CategoryChange::SetLongOverdue`]: whether the run leaves
+/// the category's patrons alone.
+pub(crate) fn spare(
+    connection: &Connection,
+    category: PatronCategoryId,
+    spared: bool,
+) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
+    let changed = connection
+        .execute(
+            "UPDATE patron_categories SET long_overdue_spared = ?2, row_version = row_version + 1
+             WHERE id = ?1",
+            params![category.0, spared],
+        )
+        .map_err(StoreError::from)?;
+    if changed == 0 {
+        return Err(crate::patrons::refused(PatronRefusal::UnknownCategory));
+    }
+    Ok(PatronOutput::CategoryChanged(Some(category)))
 }

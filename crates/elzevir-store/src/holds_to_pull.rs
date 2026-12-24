@@ -1,16 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The list of holds to pull read from SQLite (docs/specs/circulation/holds-to-pull.md).
-//! It reads the holds and the Items and writes nothing.
+//! It reads the holds and the Items; only an Item said not to be on the shelf writes.
 
-use elzevir_app::holds_to_pull::{PullFilter, PullListHold, PullListItem, PullListRow};
+use std::collections::HashMap;
+
+use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
+use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_app::holds_to_pull::{
+    NotOnShelf, NotOnShelfDone, NotOnShelfRefusal, PullFilter, PullListHold, PullListItem,
+    PullListRow, PullLoss, PullOrder, PullPage, PullPart, ROWS_PER_PAGE,
+};
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, PolicyId};
 use elzevir_domain::hold::{HoldId, QueueState};
 use elzevir_domain::holds_to_pull::{PullEntry, PullHold, PullItem, Shelf, holds_to_pull};
 use elzevir_domain::patron::PatronId;
-use rusqlite::Connection;
+use elzevir_domain::policy::CirculationPolicy;
+use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::circulation_rules::read_rules;
 use crate::holds::date;
+use crate::{CommandFailed, StoreError};
 
 /// The holds not yet set aside; the set-aside ones neither count nor add patrons.
 fn queued_holds(connection: &Connection) -> rusqlite::Result<Vec<PullHold>> {
@@ -41,13 +50,18 @@ fn queued_holds(connection: &Connection) -> rusqlite::Result<Vec<PullHold>> {
 /// The Items of the Instances with holds in the queue, with where each stands.
 ///
 /// Koha: `get_items_that_can_fill` (`onloan`, `itemlost`, `withdrawn`, `notforloan`,
+/// `damaged` with `AllowHoldsOnDamagedItems` off,
 /// current transfers, waiting holds).
-fn items_of_held_instances(connection: &Connection) -> rusqlite::Result<Vec<PullItem>> {
+fn items_of_held_instances(
+    connection: &Connection,
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<Vec<PullItem>> {
     let mut statement = connection.prepare_cached(
         "SELECT i.id, i.instance_id, i.holding_branch, i.policy_id,
                 CASE
                     WHEN EXISTS (SELECT 1 FROM loans l WHERE l.item_id = i.id) THEN 1
-                    WHEN i.lost <> 0 OR i.withdrawn <> 0 OR i.not_for_loan <> 0 THEN 2
+                    WHEN i.lost <> 0 OR i.withdrawn <> 0 OR i.not_for_loan <> 0
+                         OR (i.damaged <> 0 AND NOT ?1) THEN 2
                     WHEN EXISTS (SELECT 1 FROM transfers t
                                  WHERE t.item_id = i.id AND t.arrived_at IS NULL) THEN 3
                     WHEN EXISTS (SELECT 1 FROM holds w
@@ -58,7 +72,7 @@ fn items_of_held_instances(connection: &Connection) -> rusqlite::Result<Vec<Pull
          WHERE i.instance_id IN (SELECT instance_id FROM holds WHERE found IS NULL)",
     )?;
     statement
-        .query_map([], |row| {
+        .query_map([policy.holds_on_damaged_items().value], |row| {
             let shelf = match row.get::<_, i64>(4)? {
                 0 => Shelf::OnShelf,
                 1 => Shelf::OnLoan,
@@ -77,51 +91,73 @@ fn items_of_held_instances(connection: &Connection) -> rusqlite::Result<Vec<Pull
         .collect()
 }
 
-/// What the person at the shelf reads of an Item.
-fn shelf_item(connection: &Connection, item: ItemId) -> rusqlite::Result<PullListItem> {
-    connection.query_row(
-        "SELECT coalesce(i.barcode, ''), b.name, l.name, c.name, i.call_number, i.copy_number
+/// What the person at the shelf reads of each Item of the Instances with holds in the queue,
+/// read at once: the order of the list needs the Items of every row.
+fn shelf_items(connection: &Connection) -> rusqlite::Result<HashMap<ItemId, PullListItem>> {
+    let mut statement = connection.prepare_cached(
+        "SELECT i.id, coalesce(i.barcode, ''), b.name, l.name, c.name, i.call_number,
+                i.copy_number
          FROM items i
          JOIN branches b ON b.id = i.holding_branch
          LEFT JOIN sublocations l ON l.id = i.sublocation_id
          LEFT JOIN collections c ON c.id = i.collection_id
-         WHERE i.id = ?1",
-        [item.0],
-        |row| {
-            Ok(PullListItem {
-                barcode: row.get(0)?,
-                branch: row.get(1)?,
-                location: row.get(2)?,
-                collection: row.get(3)?,
-                call_number: row.get(4)?,
-                copy_number: row.get(5)?,
-            })
-        },
-    )
+         WHERE i.instance_id IN (SELECT instance_id FROM holds WHERE found IS NULL)",
+    )?;
+    statement
+        .query_map([], |row| {
+            let item = ItemId(row.get(0)?);
+            Ok((
+                item,
+                PullListItem {
+                    item,
+                    barcode: row.get(1)?,
+                    branch: row.get(2)?,
+                    location: row.get(3)?,
+                    collection: row.get(4)?,
+                    call_number: row.get(5)?,
+                    copy_number: row.get(6)?,
+                },
+            ))
+        })?
+        .collect()
+}
+
+/// The titles of the Instances with holds in the queue, in lower case, for the order.
+fn sorting_titles(connection: &Connection) -> rusqlite::Result<HashMap<InstanceId, String>> {
+    let mut statement = connection.prepare_cached(
+        "SELECT id, title FROM instances
+         WHERE id IN (SELECT instance_id FROM holds WHERE found IS NULL)",
+    )?;
+    statement
+        .query_map([], |row| {
+            let title: String = row.get(1)?;
+            Ok((InstanceId(row.get(0)?), title.to_lowercase()))
+        })?
+        .collect()
 }
 
 /// The first hold of a row, with its patron.
 fn first_hold(connection: &Connection, hold: HoldId) -> rusqlite::Result<PullListHold> {
-    connection.query_row(
-        "SELECT h.patron_id, p.surname, p.first_name, h.placed_on, b.name, i.barcode
+    let mut statement = connection.prepare_cached(
+        "SELECT h.patron_id, p.surname, coalesce(p.preferred_name, p.first_name), h.placed_on, b.name, i.barcode
          FROM holds h
          JOIN patrons p ON p.id = h.patron_id
          JOIN branches b ON b.id = h.pickup_id
          LEFT JOIN items i ON i.id = h.item_id
          WHERE h.id = ?1",
-        [hold.0],
-        |row| {
-            let placed_on: String = row.get(3)?;
-            Ok(PullListHold {
-                patron: PatronId(row.get(0)?),
-                surname: row.get(1)?,
-                first_name: row.get(2)?,
-                placed_on: date(&placed_on, 3)?,
-                pickup: row.get(4)?,
-                only_item: row.get(5)?,
-            })
-        },
-    )
+    )?;
+    statement.query_row([hold.0], |row| {
+        let placed_on: String = row.get(3)?;
+        Ok(PullListHold {
+            hold,
+            patron: PatronId(row.get(0)?),
+            surname: row.get(1)?,
+            first_name: row.get(2)?,
+            placed_on: date(&placed_on, 3)?,
+            pickup: row.get(4)?,
+            only_item: row.get(5)?,
+        })
+    })
 }
 
 /// The order of the shelves: branch, location, call number, then barcode.
@@ -136,22 +172,20 @@ fn shelf_key(item: &PullListItem) -> (String, String, String, String) {
 }
 
 /// A row of the list with what the page shows.
-fn row(connection: &Connection, entry: &PullEntry) -> rusqlite::Result<PullListRow> {
-    let (title, author, edition, date) = connection.query_row(
+fn row(
+    connection: &Connection,
+    (entry, items): (PullEntry, Vec<PullListItem>),
+) -> rusqlite::Result<PullListRow> {
+    let mut statement = connection.prepare_cached(
         "SELECT n.title,
                 (SELECT a.heading FROM contributions c JOIN agents a ON a.id = c.agent_id
                  WHERE c.work_id = n.work_id ORDER BY c.is_primary DESC, c.position LIMIT 1),
                 n.edition, n.date
          FROM instances n WHERE n.id = ?1",
-        [entry.instance.0],
-        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
     )?;
-    let mut items = entry
-        .items
-        .iter()
-        .map(|item| shelf_item(connection, *item))
-        .collect::<rusqlite::Result<Vec<_>>>()?;
-    items.sort_by_key(shelf_key);
+    let (title, author, edition, date) = statement.query_row([entry.instance.0], |row| {
+        Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+    })?;
     Ok(PullListRow {
         instance: entry.instance,
         title,
@@ -167,33 +201,139 @@ fn row(connection: &Connection, entry: &PullEntry) -> rusqlite::Result<PullListR
 
 /// How many rows [`pull_list`] has for `filter`: the same entries, without reading what
 /// each row shows.
-pub(crate) fn pull_count(connection: &Connection, filter: PullFilter) -> rusqlite::Result<usize> {
+pub(crate) fn pull_count(
+    connection: &Connection,
+    filter: PullFilter,
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<usize> {
     let rules = read_rules(connection)?;
     let holds = queued_holds(connection)?;
-    let items = items_of_held_instances(connection)?;
+    let items = items_of_held_instances(connection, policy)?;
     Ok(holds_to_pull(&holds, &items, &rules, filter).len())
 }
 
-/// The list of holds to pull, in shelf order of each row's first Item, then by title.
+/// `part` of the list of holds to pull, in `order`. Every row is ordered, and only those of
+/// `part` are read in full.
 pub(crate) fn pull_list(
     connection: &Connection,
     filter: PullFilter,
-) -> rusqlite::Result<Vec<PullListRow>> {
+    policy: &CirculationPolicy,
+    order: PullOrder,
+    part: PullPart,
+) -> rusqlite::Result<PullPage> {
     let rules = read_rules(connection)?;
     let holds = queued_holds(connection)?;
-    let items = items_of_held_instances(connection)?;
-    let mut rows = holds_to_pull(&holds, &items, &rules, filter)
+    let items = items_of_held_instances(connection, policy)?;
+    let entries = holds_to_pull(&holds, &items, &rules, filter);
+    let mut on_shelf = shelf_items(connection)?;
+    let titles = sorting_titles(connection)?;
+    let mut rows: Vec<(PullEntry, Vec<PullListItem>)> = entries
         .into_iter()
-        .map(|entry| row(connection, &entry))
-        .collect::<rusqlite::Result<Vec<_>>>()?;
-    rows.sort_by_cached_key(|row| {
-        (
-            row.items.first().map(shelf_key),
-            row.title.to_lowercase(),
-            row.instance,
-        )
+        .map(|entry| {
+            let mut items: Vec<PullListItem> = entry
+                .items
+                .iter()
+                .filter_map(|item| on_shelf.remove(item))
+                .collect();
+            items.sort_by_cached_key(shelf_key);
+            (entry, items)
+        })
+        .collect();
+    rows.sort_by_cached_key(|(entry, items)| {
+        let title = titles.get(&entry.instance).cloned().unwrap_or_default();
+        let (before, after) = match order {
+            PullOrder::Shelf => (None, title),
+            PullOrder::Title => (Some(title), String::new()),
+        };
+        (before, items.first().map(shelf_key), after, entry.instance)
     });
-    Ok(rows)
+    let to_pull = rows.iter().map(|(entry, _)| u64::from(entry.to_pull)).sum();
+    let titles = rows.len();
+    let (page, skipped, taken) = match part {
+        PullPart::Whole => (1, 0, titles),
+        PullPart::Page(asked) => {
+            let page = asked.clamp(1, titles.div_ceil(ROWS_PER_PAGE).max(1));
+            (page, (page - 1) * ROWS_PER_PAGE, ROWS_PER_PAGE)
+        }
+    };
+    let rows = rows
+        .into_iter()
+        .skip(skipped)
+        .take(taken)
+        .map(|listed| row(connection, listed))
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(PullPage {
+        titles,
+        to_pull,
+        page,
+        rows,
+    })
+}
+
+/// Applies `circ.not_on_shelf`: the Item gets the lost status of the library's choice, and the
+/// hold, when it asked for this Item alone, ends (item 10). One that takes any Item goes on
+/// in the queue, for another.
+///
+/// Koha: `circ/pendingreserves.pl`, `cud-mark_as_lost` and `cud-mark_as_lost_and_notify`.
+pub(crate) fn not_on_shelf(
+    connection: &Connection,
+    asked: &NotOnShelf,
+    policy: &CirculationPolicy,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    let refused = |refusal: NotOnShelfRefusal| {
+        CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::NotOnShelf(
+            refusal,
+        )))
+    };
+    let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
+    let notifies = match policy.can_mark_holds_to_pull_as_lost().value {
+        PullLoss::DoNotAllow => return Err(refused(NotOnShelfRefusal::NotAllowed)),
+        PullLoss::Allow => false,
+        PullLoss::AllowAndNotify => true,
+    };
+    // Still as the page showed it: the Item free, and the hold in the queue for it.
+    let (patron, only) = connection
+        .query_row(
+            "SELECT h.patron_id, h.item_id IS NOT NULL
+             FROM holds h JOIN items i ON i.instance_id = h.instance_id
+             WHERE h.id = ?1 AND i.id = ?2 AND h.found IS NULL
+               AND (h.item_id IS NULL OR h.item_id = i.id)
+               AND i.lost = 0 AND i.withdrawn = 0
+               AND NOT EXISTS (SELECT 1 FROM loans l WHERE l.item_id = i.id)",
+            params![asked.hold.0, asked.item.0],
+            |row| Ok((PatronId(row.get(0)?), row.get::<_, bool>(1)?)),
+        )
+        .optional()
+        .map_err(storage)?
+        .ok_or_else(|| refused(NotOnShelfRefusal::Stale))?;
+    let status = i64::from(policy.update_item_when_lost_from_hold_list().value).max(1);
+    let at = asked.at.to_string();
+    let done = (|| {
+        crate::return_claims::set_lost(connection, asked.item, status, &at)?;
+        crate::item_status::declare_lost(connection, asked.item, (&asked.at, policy))?;
+        let mut done = NotOnShelfDone::default();
+        if only {
+            let reason = notifies.then_some(asked.reason.as_str());
+            done.told = crate::hold_cancellation_notice::cancel(
+                connection,
+                asked.hold.0,
+                reason,
+                &asked.at,
+            )?;
+            done.ended = Some((asked.hold, patron));
+            let instance = connection.query_row(
+                "SELECT instance_id FROM items WHERE id = ?1",
+                [asked.item.0],
+                |row| row.get(0),
+            )?;
+            crate::holds::fix_priority(connection, instance)?;
+        }
+        Ok(done)
+    })()
+    .map_err(storage)?;
+    Ok(WriteOutput::Circulation(CirculationOutput::NotOnShelf(
+        done,
+    )))
 }
 
 impl crate::ElzevirStore {
@@ -207,8 +347,7 @@ impl crate::ElzevirStore {
         &self,
         instance: InstanceId,
         patron: PatronId,
-    ) -> Result<(Option<String>, Option<String>), crate::StoreError> {
-        use rusqlite::OptionalExtension;
+    ) -> Result<(Option<String>, Option<String>), StoreError> {
         self.readers().read(|connection| {
             let biblionumber = connection
                 .query_row(

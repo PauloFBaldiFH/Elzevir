@@ -192,7 +192,7 @@ fn a_hub_that_became_a_series_does_not_come_back() {
         RestoreRefusal::NotInBin(at(EntityKind::Hub, full.hub))
     );
     let restored = library.restore(at(EntityKind::Instance, full.instance));
-    assert_eq!(restored.hub, None);
+    assert_eq!(restored.hubs, []);
     // The Work also had a statement naming the Hub.
     assert_eq!(
         restored.unfit,
@@ -218,9 +218,9 @@ fn a_related_work_gone_since_is_left_out() {
     assert_eq!(
         restored.unfit,
         [
+            Unfit::LinkMissing(MissingLink::Issue),
             Unfit::RelatedWorkMissing(WorkId(full.other_work)),
             Unfit::StatementDropped("relatedTo".to_owned()),
-            Unfit::LinkMissing(MissingLink::Issue),
         ]
     );
 }
@@ -329,7 +329,8 @@ fn a_link_that_is_gone_or_taken_is_left_out() {
          INSERT INTO item_origins (origin, system, external_id, item_id)
              SELECT 'biblioteca-ficticia', 'koha.itemnumber', '411', id
              FROM items WHERE barcode = 'FICT-V1';
-         UPDATE order_lines SET quantity = 1;",
+         UPDATE order_lines SET quantity = 1;
+         UPDATE gift_titles SET decision = 'waiting', decided_on = NULL;",
     );
     let restored = library.restore(at(EntityKind::Instance, full.instance));
     let missing = [
@@ -339,6 +340,7 @@ fn a_link_that_is_gone_or_taken_is_left_out() {
         MissingLink::Issue,
         MissingLink::LabelBatch,
         MissingLink::OrderLine,
+        MissingLink::GiftTitle,
     ];
     assert_eq!(restored.unfit.len(), missing.len(), "{restored:?}");
     for link in missing {

@@ -1,0 +1,52 @@
+{# The mark of a series: a shape of its own, so that no color is needed to know it. #}
+{% macro mark(number) %}{% match number %}{% when 2 %}<path d="M-5-5h10v10h-10z"/>{% when 3 %}<path d="M0-6 6 5H-6z"/>{% when 4 %}<path d="M0-7 7 0 0 7-7 0z"/>{% when 5 %}<path d="M0 6-6-5H6z"/>{% when 6 %}<path d="M-2-6h4v4h4v4h-4v4h-4v-4h-4v-4h4z"/>{% when _ %}<circle r="4"/>{% endmatch %}{% endmacro %}
+{# The chart of a report. To a screen reader it is one image: the table has its numbers. #}
+{% macro strips(all, whole) %}<div class="chart-strips" role="img" aria-labelledby="report-chart report-chart-table">{% for one in all %}{% if let Some(heading) = one.heading %}
+<p>{{ heading }}</p>{% endif %}
+<div{% if one.mark > 0 %} class="series-{{ one.mark }}"{% endif %}><span>{{ one.name }}</span><svg{% if whole %} class="chart-whole"{% endif %} width="100%" height="16"><rect x="{{ one.start }}" width="{{ one.length }}" height="16"/></svg><span>{{ one.value }}</span></div>{% endfor %}</div>{% endmacro %}
+{% macro drawn(chart, t) %}<figure class="report-chart"><figcaption><strong id="report-chart">{{ chart.name }}</strong>
+<span id="report-chart-table">{{ t.get("studio-chart-table") }}</span></figcaption>
+{% match chart.shape %}{% when ChartShape::Bars(all) %}{% call strips(all, false) %}{% endcall %}
+{%- when ChartShape::Shares(all) %}{% call strips(all, true) %}{% endcall %}
+{%- when ChartShape::Lines { series, names, scale } %}{% if series.len() > 1 %}<ul class="chart-key" aria-hidden="true">{% for one in series %}
+<li class="series-{{ one.mark }}"><svg width="28" height="14"><line x1="0" x2="28" y1="7" y2="7"/><svg x="14" y="7">{% call mark(one.mark) %}{% endcall %}</svg></svg> {{ one.name }}</li>{% endfor %}</ul>
+{% endif %}<div class="chart-lines" role="img" aria-labelledby="report-chart report-chart-table"><svg width="96" height="216">{% for (y, text) in scale %}<text x="100%" y="{{ y }}" text-anchor="end" dominant-baseline="middle">{{ text }}</text>{% endfor %}</svg>
+<svg width="100%" height="216">{% if let Some((y, _)) = scale.first() %}<line class="chart-zero" x1="0" x2="100%" y1="{{ y }}" y2="{{ y }}"/>{% endif %}
+{% for line in series %}<g{% if line.mark > 0 %} class="series-{{ line.mark }}"{% endif %}>{% for one in line.joints %}<line x1="{{ one.from.0 }}" y1="{{ one.from.1 }}" x2="{{ one.to.0 }}" y2="{{ one.to.1 }}"/>
+{% endfor %}{% for one in line.points %}<svg x="{{ one.x }}" y="{{ one.y }}"><title>{{ one.name }}: {{ one.value }}</title>{% call mark(line.mark) %}{% endcall %}</svg>
+{% endfor %}</g>{% endfor %}{% for one in names %}<text x="{{ one.x }}" y="240" text-anchor="{{ one.anchor }}">{{ one.text }}</text>{% endfor %}</svg></div>
+{%- when ChartShape::Nothing(why) %}<p>{{ why }}</p>{% endmatch %}
+{% for note in chart.notes %}<p>{{ note }}</p>{% endfor %}</figure>{% endmacro %}
+{# A cell, which opens the rows it is made of in another tab when it has some. #}
+{% macro number(cell) %}{% if let Some(opens) = cell.opens %}<button name="cell" value="{{ opens }}" formaction="/equipe/relatorios/estudio/lista" formtarget="_blank">{{ cell.text }}</button>{% else %}{{ cell.text }}{% endif %}{% endmacro %}
+{# A page of a report that ran, with its sizes, its order, and its files. #}
+{% macro lines(result, csrf, action, t) %}<section id="report-lines"><h2>{{ t.get("studio-run-result") }}</h2>
+<p role="status" tabindex="-1" autofocus>{{ result.count }}</p>
+{% if let Some(branches) = result.branches %}<p>{{ branches }}</p>{% endif %}
+{% if !result.lines.is_empty() %}<form method="post" id="report-lines-form" action="{{ action }}">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="sorted" value="{{ result.sort }}">
+{% for (name, value) in result.answers %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+{% for (name, value) in result.carried %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+<div class="studio-bar">
+<label>{{ t.get("studio-lines-per-page") }} <select name="size">{% for (size, chosen) in result.sizes %}<option{% if *chosen %} selected{% endif %}>{{ size }}</option>{% endfor %}</select></label>
+<button>{{ t.get("studio-lines-show") }}</button>
+{% if result.page > 1 %}<button name="page" value="{{ result.page - 1 }}">{{ t.get("studio-prev") }}</button>{% endif %}
+{% if result.page < result.pages %}<button name="page" value="{{ result.page + 1 }}">{{ t.get("studio-next") }}</button>{% endif %}
+</div>
+{% if let Some(csv) = result.file %}<details><summary>{{ t.get("studio-file-title") }}</summary>
+<p id="report-file">{{ t.get("studio-file-note") }}</p>
+<div class="studio-bar" role="group" aria-labelledby="report-file">{% for (format, name) in [("csv", "CSV"), ("ods", "ODS"), ("xlsx", "XLSX"), ("tsv", "TSV"), ("json", "JSON")] %}<button name="format" value="{{ format }}">{{ name }}</button>
+{% endfor %}</div>
+<fieldset><legend>{{ t.get("studio-csv-options") }}</legend>
+<label><input type="checkbox" name="csv_semicolon" value="true"{% if csv.semicolon %} checked{% endif %}> {{ t.get("studio-csv-semicolon") }}</label>
+<label><input type="checkbox" name="csv_bom" value="true"{% if csv.bom %} checked{% endif %}> {{ t.get("studio-csv-bom") }}</label></fieldset>
+</details>{% endif %}
+{% if let Some(chart) = result.chart %}{% call drawn(chart, t) %}{% endcall %}{% endif %}
+{% if let Some(opens) = result.opens %}<p>{{ opens }}</p>{% endif %}{% if let Some(apart) = result.apart %}<p>{{ apart }}</p>{% endif %}
+<div class="report-table"><table class="report-lines">
+<thead><tr>{% for heading in result.headings %}<th scope="col"{% if let Some(sorted) = heading.sorted %} aria-sort="{{ sorted }}"{% endif %}>
+{%- if let Some(sorts) = heading.sorts %}<button name="sort" value="{{ sorts }}">{{ heading.text }}{% if let Some(sorted) = heading.sorted %} <span aria-hidden="true">{% if *sorted == "ascending" %}▲{% else %}▼{% endif %}</span>{% endif %}</button>{% else %}{{ heading.text }}{% endif -%}
+</th>{% endfor %}</tr></thead>
+<tbody>{% for line in result.lines %}<tr>{% for cell in line %}<td>{% call number(cell) %}{% endcall %}</td>{% endfor %}</tr>
+{% endfor %}</tbody>{% if !result.totals.is_empty() %}
+<tfoot><tr>{% for cell in result.totals %}{% if loop.first %}<th scope="row">{% call number(cell) %}{% endcall %}</th>{% else %}<td>{% call number(cell) %}{% endcall %}</td>{% endif %}{% endfor %}</tr></tfoot>{% endif %}</table></div></form>{% endif %}</section>{% endmacro %}

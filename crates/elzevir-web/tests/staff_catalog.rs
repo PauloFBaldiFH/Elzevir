@@ -18,7 +18,7 @@ use elzevir_app::authority_sources::{AuthorityDraft, AuthorityQuery, AuthoritySo
 use elzevir_app::catalog::AuthorityRole;
 use elzevir_app::catalog::{
     InstanceView, ItemData, ItemNotes, ItemStatus, ItemView, NewContribution, NewIdentifier,
-    NewInstance, NewNote, NewRecord,
+    NewInstance, NewNote, NewRecord, OriginalRecord,
 };
 use elzevir_app::drafts::{
     Draft, DraftQuery, DraftSource, DraftSummary, SourceOutcome, SourceResult,
@@ -30,6 +30,8 @@ use elzevir_app::marc_mapping::{AuthorityHeading, bibframe_to_marc};
 use elzevir_app::material::{ContentKind, Material};
 use elzevir_app::memory::{MemoryProbe, MemoryReport};
 use elzevir_app::search::SearchHit;
+use elzevir_app::source_search::{AskedServer, NoAnswer};
+use elzevir_app::source_servers::ServerId;
 use elzevir_app::staff::{
     Permission, StaffAccount, StaffDirectory, StaffDirectoryError, StaffId, hash_password,
 };
@@ -101,6 +103,7 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
             }],
             instances: vec![FamilyInstance {
                 opac_hidden: false,
+                hidden_by_rule: false,
                 id: InstanceId(n * 10),
                 version: 1,
                 title: title.to_owned(),
@@ -129,6 +132,8 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
                     due: None,
                     movement: elzevir_app::catalog::Movement::Shelved,
                     acquired_on: None,
+                    source: None,
+                    opac_hidden: false,
                 }],
             }],
         }],
@@ -246,6 +251,7 @@ fn catalog_with_record() -> common::Catalog {
         work: WorkId(1),
         work_version: 1,
         work_title: "Dom Casmurro".to_owned(),
+        title_key: "dom casmurro".to_owned(),
         hub: None,
         material: Material::default(),
         relations: Vec::new(),
@@ -254,6 +260,8 @@ fn catalog_with_record() -> common::Catalog {
         chain_titles: Vec::new(),
         series: None,
         series_titles: Vec::new(),
+        edition: None,
+        extent: None,
         place: None,
         typed_notes: Vec::new(),
         publisher: None,
@@ -275,6 +283,7 @@ fn catalog_with_record() -> common::Catalog {
         hosts: elzevir_app::host_view::IndexedHosts::default(),
         electronic_locations: Vec::new(),
         opac_hidden: false,
+        hidden_by_rule: false,
         cover: None,
     };
     // Another edition, where an Item of Instance 10 can move (moving.md).
@@ -366,6 +375,7 @@ fn state_with_catalog(
                 Permission::CirculationBackOffice,
                 Permission::DeleteItems,
                 Permission::DeleteRecords,
+                Permission::MergeRecords,
             ]
             .into(),
             active: true,
@@ -814,6 +824,20 @@ impl elzevir_app::printing::Printer for Labels {
     fn basket_group_order(
         &self,
         _: &elzevir_app::printing::GroupOrder,
+    ) -> Result<Vec<u8>, elzevir_app::printing::PrintError> {
+        Ok(b"%PDF-".to_vec())
+    }
+
+    fn gift_agreement(
+        &self,
+        _: &elzevir_app::printing::GiftPaper,
+    ) -> Result<Vec<u8>, elzevir_app::printing::PrintError> {
+        Ok(b"%PDF-".to_vec())
+    }
+
+    fn gift_thanks(
+        &self,
+        _: &elzevir_app::printing::GiftPaper,
     ) -> Result<Vec<u8>, elzevir_app::printing::PrintError> {
         Ok(b"%PDF-".to_vec())
     }
@@ -1463,7 +1487,7 @@ async fn plus_work_offers_the_relations_and_puts_an_expression_in_a_hub() {
     // The page that starts at the Hub's family.
     assert_eq!(
         body(created).await,
-        r#"{"instance":904,"family":"/equipe/acervo?after=h6.dom%20casmurro#f-h7"}"#
+        r#"{"instance":904,"family":"/equipe/acervo?at=h7#f-h7"}"#
     );
     {
         let edits = editor.0.lock().unwrap();
@@ -1914,6 +1938,30 @@ async fn the_history_of_a_block_is_shown_to_cataloguers_only() {
     assert!(form.contains(r#"data-history="/equipe/acervo/instancia/10/historico""#));
 }
 
+/// A pile of books is processed by who catalogs (docs/specs/catalog/pile-cataloging.md,
+/// items 1 and 2).
+#[tokio::test]
+async fn only_a_cataloguer_is_offered_the_pile_of_books() {
+    let app = app();
+    let ana = signed_in(&app).await;
+    let html = body(send(&app, get("/equipe/acervo", Some(&ana), None)).await).await;
+    assert!(html.contains(r#"data-action="pile" aria-pressed="false" aria-keyshortcuts="P""#));
+    assert!(html.contains(r#"<section class="pile-strip""#));
+    assert!(html.contains(r#"<p class="pile-step" role="status"></p>"#));
+    // What the script fills in is left as named placeholders.
+    assert!(html.contains(r#"data-count="Books: {books} · Items: {items}""#));
+
+    let bia = signed_in_as(&app, "bia").await;
+    let html = body(send(&app, get("/equipe/acervo", Some(&bia), None)).await).await;
+    assert!(html.contains("card-instance"));
+    assert!(!html.contains(r#"data-action="pile""#));
+    assert!(!html.contains("pile-strip"));
+
+    let script = send(&app, get("/static/elzevir-pile.js", None, None)).await;
+    assert_eq!(script.status(), StatusCode::OK);
+    assert!(body(script).await.contains("sessionStorage"));
+}
+
 #[tokio::test]
 async fn a_cataloguer_creates_a_family_or_an_instance_from_the_screen() {
     let app = app();
@@ -1937,10 +1985,10 @@ async fn a_cataloguer_creates_a_family_or_an_instance_from_the_screen() {
     )
     .await;
     assert_eq!(created.status(), StatusCode::CREATED);
-    // The page that starts at the new family: same sort key, the Work id before.
+    // The page that starts at the new family.
     assert_eq!(
         body(created).await,
-        r#"{"instance":901,"family":"/equipe/acervo?after=w899.quincas%20borba#f-w900"}"#
+        r#"{"instance":901,"family":"/equipe/acervo?at=w900#f-w900"}"#
     );
 
     // The rows of the properties go into the new record, or are refused at their field.
@@ -2003,80 +2051,6 @@ async fn a_cataloguer_creates_a_family_or_an_instance_from_the_screen() {
     )
     .await;
     assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
-}
-
-#[tokio::test]
-async fn the_new_record_forms_start_blank_or_carry_over_the_previous_record() {
-    let app = app();
-    let bia = signed_in_as(&app, "bia").await;
-    let listing = body(send(&app, get("/equipe/acervo", Some(&bia), None)).await).await;
-    assert!(!listing.contains(r#"data-action="new-family""#));
-    let refused = send(&app, get("/equipe/acervo/nova", Some(&bia), None)).await;
-    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
-
-    let ana = signed_in(&app).await;
-    let listing = body(send(&app, get("/equipe/acervo", Some(&ana), None)).await).await;
-    assert!(listing.contains(r#"data-action="new-family""#));
-    assert!(listing.contains(r#"data-action="new-instance" data-from="10""#));
-
-    let blank = body(send(&app, get("/equipe/acervo/nova", Some(&ana), None)).await).await;
-    assert!(blank.contains(r#"data-endpoint="/equipe/acervo/nova" data-create="family""#));
-    assert!(blank.contains(r#"data-part="work""#) && blank.contains(r#"data-part="instance""#));
-    // A blank family starts as a printed book, each class with its icon.
-    assert!(
-        blank.contains(r#"<option value="Text" data-icon="content-text" selected>Text</option>"#)
-    );
-    assert!(
-        blank.contains(
-            r#"<option value="Print" data-icon="carrier-print" selected>Printed</option>"#
-        )
-    );
-    assert!(blank.contains(r#"<svg class="select-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#content-text"></use></svg>"#));
-    assert!(!blank.contains("data-inherited"));
-
-    let next = body(send(&app, get("/equipe/acervo/nova?from=10", Some(&ana), None)).await).await;
-    // Language and classes carry over, marked; title and contributors do not.
-    assert!(next.contains(r#"data-change="Languages" data-error="languages" data-inherited"#));
-    assert!(next.contains(r#"data-change="Classes" data-error="classes" data-inherited"#));
-    assert!(next.contains("from the previous record"));
-    assert!(!next.contains("Dom Casmurro") && !next.contains("Assis, Machado de"));
-
-    let instance = body(
-        send(
-            &app,
-            get("/equipe/acervo/instancia/10/nova", Some(&ana), None),
-        )
-        .await,
-    )
-    .await;
-    assert!(
-        instance
-            .contains(r#"data-endpoint="/equipe/acervo/obra/1/instancias" data-create="instance""#)
-    );
-    assert!(instance.contains(r#"value="Dom Casmurro""#));
-    assert!(!instance.contains("9788535910667"));
-    assert!(!instance.contains("256 p."));
-
-    // "Like this" copies the Instance but its identifiers (item 22).
-    assert!(listing.contains(r#"data-action="copy-instance" data-from="10""#));
-    let copy = body(
-        send(
-            &app,
-            get(
-                "/equipe/acervo/instancia/10/nova?copiar=1",
-                Some(&ana),
-                None,
-            ),
-        )
-        .await,
-    )
-    .await;
-    assert!(
-        copy.contains(r#"data-endpoint="/equipe/acervo/obra/1/instancias" data-create="instance""#)
-    );
-    assert!(copy.contains("New Instance like this one"));
-    assert!(copy.contains(r#"value="Dom Casmurro""#) && copy.contains("256 p."));
-    assert!(!copy.contains("9788535910667"));
 }
 
 #[tokio::test]
@@ -2199,6 +2173,10 @@ async fn a_cataloguer_lists_and_changes_the_registries() {
     assert!(page.contains(r#"name="name" value="Normal loan""#));
     // No Koha code on the page: the core does not know them.
     assert!(!page.contains("STACKS"));
+    // Where the branch's new Items start (items.md, item 44); a branch with no shelving
+    // place has nothing to choose.
+    assert_eq!(page.matches(r#"name="new_item_place""#).count(), 1);
+    assert!(page.contains(r#"<option value="1" selected>General stacks</option>"#));
     assert!(!page.contains("Saved."));
 
     let rename = |csrf: &str, name: &str| {
@@ -2258,6 +2236,16 @@ async fn a_cataloguer_lists_and_changes_the_registries() {
         place.headers().get(header::LOCATION).unwrap(),
         "/equipe/admin/cadastros?saved=1#branch-1"
     );
+    for (place, status) in [
+        ("1", StatusCode::SEE_OTHER),
+        ("", StatusCode::SEE_OTHER),
+        ("PROC", StatusCode::BAD_REQUEST),
+    ] {
+        let form =
+            format!("csrf={token}&action=new-item-place&list=branches&id=1&new_item_place={place}");
+        let answer = send(&app, post_form(uri, Some(&ana), &form)).await;
+        assert_eq!(answer.status(), status, "{place:?}");
+    }
     let after = body(
         send(
             &app,
@@ -2309,95 +2297,6 @@ async fn a_scanned_code_opens_its_family_and_tells_the_page_what_to_open() {
     assert!(form.contains("9788535902778"));
     let invalid = page("/equipe/acervo/nova?isbn=9788535902779", ana).await;
     assert!(!invalid.contains("978853590277"));
-}
-
-/// docs/specs/catalog/authorities.md.
-#[tokio::test]
-async fn a_cataloguer_renames_an_agent_knowing_how_many_records_change() {
-    let app = app();
-    let ana = signed_in(&app).await;
-    let listing = body(send(&app, get("/equipe/acervo", Some(&ana), None)).await).await;
-    assert!(listing.contains(r#"data-fields="/equipe/acervo/autoridade/1/campos""#));
-    let bia = signed_in_as(&app, "bia").await;
-    let listing = body(send(&app, get("/equipe/acervo", Some(&bia), None)).await).await;
-    // A reader opens no block: only the read-only Works dialog (authorities.md, item 28).
-    assert!(!listing.contains("/equipe/acervo/autoridade/1/campos"));
-    assert!(listing.contains(r#"data-works="/equipe/acervo/autoridade/1/obras""#));
-    let refused = send(
-        &app,
-        get("/equipe/acervo/autoridade/1/campos", Some(&bia), None),
-    )
-    .await;
-    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
-
-    let form = body(
-        send(
-            &app,
-            get("/equipe/acervo/autoridade/1/campos", Some(&ana), None),
-        )
-        .await,
-    )
-    .await;
-    assert!(form.contains(r#"data-endpoint="/equipe/acervo/autoridade/1" data-version="1""#));
-    assert!(form.contains(r#"data-change="Heading""#));
-    assert!(form.contains(r#"value="Assis, Machado de, 1839-1908""#));
-    assert!(form.contains("Saving changes 3 Works and 4 records."));
-    // Its identifiers elsewhere are chips: a web address opens under its dataset's name.
-    assert!(form.contains(r#"<a class="chip chip-identifier" href="http://viaf.org/viaf/27068555" target="_blank" rel="noopener noreferrer" title="http://viaf.org/viaf/27068555">VIAF</a>"#));
-    assert!(form.contains(
-        r#"<span class="chip chip-identifier" title="(DLC)n  79021164">(DLC)n  79021164</span>"#
-    ));
-    let missing = send(
-        &app,
-        get("/equipe/acervo/autoridade/7/campos", Some(&ana), None),
-    )
-    .await;
-    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
-
-    let token = page_token(&app, &ana).await;
-    let post = |json: &'static str| {
-        post_json(
-            "/equipe/acervo/autoridade/1",
-            Some(&ana),
-            Some(&token),
-            json,
-        )
-    };
-    let empty = body(
-        send(
-            &app,
-            post(r#"{"version": 1, "changes": [{"Heading": " "}]}"#),
-        )
-        .await,
-    )
-    .await;
-    assert!(empty.contains(r#""field":"heading","key":"edit-error-heading-empty""#));
-    let duplicate = body(
-        send(
-            &app,
-            post(r#"{"version": 1, "changes": [{"Heading": "Taken"}]}"#),
-        )
-        .await,
-    )
-    .await;
-    assert!(duplicate.contains(r#""key":"edit-error-heading-taken""#));
-    // Merge with it… opens this agent's merge dialog with the one that has the heading
-    // chosen (authority-merge.md, item 15).
-    assert!(duplicate.contains(
-        r#""merge":{"endpoint":"/equipe/acervo/autoridade/1/fundir","choose":"bf:Agent/2","label":"Merge with it…"}"#
-    ));
-    let stale = send(
-        &app,
-        post(r#"{"version": 7, "changes": [{"Heading": "Assis, M."}]}"#),
-    )
-    .await;
-    assert_eq!(stale.status(), StatusCode::CONFLICT);
-    let saved = send(
-        &app,
-        post(r#"{"version": 1, "changes": [{"Heading": " Assis, M. "}]}"#),
-    )
-    .await;
-    assert_eq!(body(saved).await, r#"{"version":2}"#);
 }
 
 #[tokio::test]
@@ -2497,62 +2396,26 @@ async fn a_cataloguer_links_an_authority_by_its_role() {
     assert_eq!(body(placed).await, r#"{"version":2}"#);
 }
 
-#[tokio::test]
-async fn a_cataloguer_renames_a_subject_from_the_authorities_column() {
-    let app = app();
-    let ana = signed_in(&app).await;
-    let listing = body(send(&app, get("/equipe/acervo", Some(&ana), None)).await).await;
-    assert!(listing.contains(r#"data-fields="/equipe/acervo/assunto/1/campos""#));
-    assert!(listing.contains("elzevir-icons.svg#subject-topic"));
-    let bia = signed_in_as(&app, "bia").await;
-    let refused = send(
-        &app,
-        get("/equipe/acervo/assunto/1/campos", Some(&bia), None),
-    )
-    .await;
-    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+/// The UNIMARC record a source sent, as the draft keeps it.
+fn unimarc_original() -> OriginalRecord {
+    OriginalRecord {
+        serialization: "ISO 2709".to_owned(),
+        bytes: b"synthetic".to_vec(),
+        declared: "50  ".to_owned(),
+        decoded: "UTF-8".to_owned(),
+        family: "UNIMARC".to_owned(),
+    }
+}
 
-    let form = body(
-        send(
-            &app,
-            get("/equipe/acervo/assunto/1/campos", Some(&ana), None),
-        )
-        .await,
-    )
-    .await;
-    assert!(form.contains(r#"data-endpoint="/equipe/acervo/assunto/1" data-version="1""#));
-    assert!(form.contains(r#"value="Romance brasileiro""#));
-    assert!(form.contains("Saving changes 2 Works and 2 records."));
-    assert!(!form.contains("form-identifiers"));
-    let missing = send(
-        &app,
-        get("/equipe/acervo/assunto/2/campos", Some(&ana), None),
-    )
-    .await;
-    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
-
-    let token = page_token(&app, &ana).await;
-    let post =
-        |json: &'static str| post_json("/equipe/acervo/assunto/1", Some(&ana), Some(&token), json);
-    let duplicate = body(
-        send(
-            &app,
-            post(r#"{"version": 1, "changes": [{"Heading": "Taken"}]}"#),
-        )
-        .await,
-    )
-    .await;
-    assert!(duplicate.contains(r#""key":"edit-error-subject-taken""#));
-    assert!(
-        duplicate
-            .contains(r#""endpoint":"/equipe/acervo/assunto/1/fundir","choose":"bf:Subject/2""#)
-    );
-    let saved = send(
-        &app,
-        post(r#"{"version": 1, "changes": [{"Heading": "Ficcao brasileira"}]}"#),
-    )
-    .await;
-    assert_eq!(body(saved).await, r#"{"version":2}"#);
+/// Servers with these names, numbered from 0.
+fn asked(names: &[&str]) -> Vec<AskedServer> {
+    let numbered = names.iter().zip(0..);
+    numbered
+        .map(|(name, id)| AskedServer {
+            id: ServerId(id),
+            name: (*name).to_owned(),
+        })
+        .collect()
 }
 
 /// Two made-up sources: `Exemplo` finds one draft of Instance 10's record (25 in all), and
@@ -2560,33 +2423,33 @@ async fn a_cataloguer_renames_a_subject_from_the_authorities_column() {
 struct Sources;
 
 impl DraftSource for Sources {
-    fn search(&self, query: &DraftQuery, page: u32) -> Vec<SourceResult> {
-        (0..2)
-            .filter_map(|index| self.search_one(index, query, page))
-            .collect()
+    fn sources(&self) -> Vec<AskedServer> {
+        asked(&["Exemplo", "Fora"])
     }
 
-    fn sources(&self) -> Vec<String> {
-        vec!["Exemplo".to_owned(), "Fora".to_owned()]
-    }
-
-    fn search_one(&self, index: usize, _: &DraftQuery, _: u32) -> Option<SourceResult> {
+    fn search_one(&self, server: ServerId, _: &DraftQuery, _: u32) -> Option<SourceResult> {
         let record = bibframe_to_marc(&stored(10).record, None);
-        let outcome = match index {
-            0 => SourceOutcome::Found {
-                total: 25,
-                drafts: vec![Draft {
-                    origin: "sru:Exemplo".to_owned(),
-                    summary: DraftSummary::of(&record).unwrap(),
-                    record,
-                }],
-                skipped: 0,
-            },
-            1 => SourceOutcome::NoResponse,
+        let (source, outcome) = match server {
+            ServerId(0) => (
+                "Exemplo",
+                SourceOutcome::Found {
+                    kept: None,
+                    total: 25,
+                    drafts: vec![Draft {
+                        origin: "sru:Exemplo".to_owned(),
+                        summary: DraftSummary::of(&record).unwrap(),
+                        record,
+                        original: Some(unimarc_original()),
+                    }],
+                    skipped: 0,
+                    missing: 19,
+                },
+            ),
+            ServerId(1) => ("Fora", SourceOutcome::NoResponse(NoAnswer::NotListening)),
             _ => return None,
         };
         Some(SourceResult {
-            source: self.sources().get(index)?.clone(),
+            source: source.to_owned(),
             outcome,
         })
     }
@@ -2682,6 +2545,11 @@ async fn the_capture_station_asks_each_source_on_its_own() {
     )
     .await;
     assert!(found.contains("25 found"), "{found}");
+    // The page has twenty records and one came (z3950-client.md, item 18a).
+    assert!(
+        found.contains("Records the server did not send: 19"),
+        "{found}"
+    );
     assert!(found.contains(r#"<span class="draft-title">Dom Casmurro</span>"#));
     assert!(found.contains("ISBN 9788535910667"));
     assert!(found.contains(r#"data-action="draft-approve" data-draft=""#));
@@ -2694,7 +2562,7 @@ async fn the_capture_station_asks_each_source_on_its_own() {
         .await,
     )
     .await;
-    assert!(silent.contains("No response."));
+    assert!(silent.contains("No response: nothing answers on the server’s port."));
     let missing = send(
         &app,
         get("/equipe/acervo/fontes/2?isbn=1", Some(&ana), None),
@@ -2755,6 +2623,8 @@ async fn an_approved_draft_fills_the_new_family_and_is_stored_only_on_create() {
             panic!("no new record");
         };
         assert_eq!(record.instance.origin.as_deref(), Some("sru:Exemplo"));
+        // The UNIMARC record behind the draft is kept too (draft sources, item 14b).
+        assert_eq!(record.instance.original, Some(unimarc_original()));
         assert!(
             record
                 .source
@@ -2777,33 +2647,137 @@ async fn an_approved_draft_fills_the_new_family_and_is_stored_only_on_create() {
     );
 }
 
+/// The events of a stream that ended: the name, the server and the text of each.
+fn events(stream: &str) -> Vec<(String, Option<i64>, String)> {
+    let event = |lines: &str| {
+        let part = |name: &str| {
+            let mut lines = lines.lines();
+            lines.find_map(|line| line.strip_prefix(name)).unwrap()
+        };
+        let data: serde_json::Value = serde_json::from_str(part("data: ")).unwrap();
+        (
+            part("event: ").to_owned(),
+            data.get("server").and_then(serde_json::Value::as_i64),
+            data.get("body").unwrap().as_str().unwrap().to_owned(),
+        )
+    };
+    let sent = stream.split("\n\n");
+    sent.filter(|lines| lines.contains("event: "))
+        .map(event)
+        .collect()
+}
+
+/// docs/specs/catalog/copy-cataloging.md, item 15.
+#[tokio::test]
+async fn one_search_tells_each_answer_as_it_comes_and_then_ends() {
+    let (app, _) = station_app();
+    let ana = signed_in(&app).await;
+    let bia = signed_in_as(&app, "bia").await;
+    let ask = |session: Option<&str>, query: &str| {
+        get(&format!("/equipe/acervo/fontes?{query}"), session, None)
+    };
+    for (session, query, status) in [
+        (None, "isbn=1", StatusCode::UNAUTHORIZED),
+        (Some(&bia), "isbn=1", StatusCode::FORBIDDEN),
+        (Some(&ana), "title=+", StatusCode::UNPROCESSABLE_ENTITY),
+    ] {
+        let refused = send(&app, ask(session.map(String::as_str), query)).await;
+        assert_eq!(refused.status(), status);
+    }
+    let answer = send(&app, ask(Some(&ana), "isbn=9788535910667")).await;
+    assert_eq!(answer.status(), StatusCode::OK);
+    assert_eq!(answer.headers()[header::CONTENT_TYPE], "text/event-stream");
+    assert_eq!(answer.headers()[header::CACHE_CONTROL], "no-store");
+    let told = events(&body(answer).await);
+    let names: Vec<_> = told
+        .iter()
+        .map(|(name, server, _)| (name.as_str(), *server))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("servers", None),
+            ("started", Some(0)),
+            ("answer", Some(0)),
+            ("started", Some(1)),
+            ("answer", Some(1)),
+            ("ended", None),
+        ]
+    );
+    assert!(told[0].2.contains(r#"data-server="1""#), "{}", told[0].2);
+    assert!(told[2].2.contains(r#"data-action="draft-approve""#));
+    assert!(told[4].2.contains("nothing answers on the server’s port"));
+    assert!(
+        told[5]
+            .2
+            .starts_with("Search finished: 1 of 2 servers answered. Next step:"),
+        "{}",
+        told[5].2
+    );
+    // A library without servers has no search.
+    let plain = self::app();
+    let ana = signed_in(&plain).await;
+    let none = send(&plain, ask(Some(&ana), "isbn=1")).await;
+    assert_eq!(none.status(), StatusCode::NOT_FOUND);
+}
+
+/// Item 15a: the page that goes away stops the search.
+#[tokio::test]
+async fn a_closed_stream_stops_the_search() {
+    use elzevir_app::source_search::{Listener, SearchEvent, Stop};
+
+    /// Asks until the search stops, and says that it did.
+    struct Endless(std::sync::mpsc::Sender<()>);
+    impl DraftSource for Endless {
+        fn sources(&self) -> Vec<AskedServer> {
+            asked(&["Exemplo"])
+        }
+        fn search_one(&self, _: ServerId, _: &DraftQuery, _: u32) -> Option<SourceResult> {
+            None
+        }
+        fn search_each(&self, _: &DraftQuery, _: u32, stop: &Stop, hear: &Listener<'_>) {
+            hear(SearchEvent::Asking(self.sources()));
+            let (closed, wait) = std::sync::mpsc::channel();
+            let open = stop.on_stop(move || closed.send(()).unwrap());
+            wait.recv_timeout(std::time::Duration::from_secs(30))
+                .unwrap();
+            drop(open);
+            self.0.send(()).unwrap();
+        }
+    }
+    let (stopped, wait) = std::sync::mpsc::channel();
+    let editor = Arc::new(common::Editor::default());
+    let app = router(state(editor).with_draft_sources(Arc::new(Endless(stopped))));
+    let ana = signed_in(&app).await;
+    let search = get("/equipe/acervo/fontes?isbn=1", Some(&ana), None);
+    let mut stream = send(&app, search).await.into_body();
+    let first = stream.frame().await.unwrap().unwrap().into_data().unwrap();
+    assert!(first.starts_with(b"event: servers"), "{first:?}");
+    drop(stream);
+    tokio::task::spawn_blocking(move || wait.recv_timeout(std::time::Duration::from_secs(30)))
+        .await
+        .unwrap()
+        .unwrap();
+}
+
 /// One made-up authority source, `Nomes`, that finds one person.
 struct Authorities;
 
 impl AuthoritySource for Authorities {
-    fn search_authorities(
-        &self,
-        query: &AuthorityQuery,
-        page: u32,
-    ) -> Vec<SourceResult<AuthorityDraft>> {
-        self.search_one_authority(0, query, page)
-            .into_iter()
-            .collect()
-    }
-
-    fn authority_sources(&self) -> Vec<String> {
-        vec!["Nomes".to_owned()]
+    fn authority_sources(&self) -> Vec<AskedServer> {
+        asked(&["Nomes"])
     }
 
     fn search_one_authority(
         &self,
-        index: usize,
+        server: ServerId,
         query: &AuthorityQuery,
         _: u32,
     ) -> Option<SourceResult<AuthorityDraft>> {
-        (index == 0).then(|| SourceResult {
+        (server == ServerId(0)).then(|| SourceResult {
             source: "Nomes".to_owned(),
             outcome: SourceOutcome::Found {
+                kept: None,
                 total: 1,
                 drafts: vec![AuthorityDraft {
                     origin: "sru:Nomes".to_owned(),
@@ -2817,6 +2791,7 @@ impl AuthoritySource for Authorities {
                     },
                 }],
                 skipped: 0,
+                missing: 0,
             },
         })
     }
@@ -2974,6 +2949,8 @@ mod duplicates;
 mod edition;
 #[path = "staff_catalog/item_batches.rs"]
 mod item_batches;
+#[path = "staff_catalog/kept.rs"]
+mod kept;
 #[path = "staff_catalog/looking_for_covers.rs"]
 mod looking_for_covers;
 #[path = "staff_catalog/moving.rs"]
@@ -2981,10 +2958,18 @@ mod moving;
 
 #[path = "staff_catalog/authority_linking.rs"]
 mod authority_linking;
+#[path = "staff_catalog/correcting.rs"]
+mod correcting;
 #[path = "staff_catalog/duplicate_authorities.rs"]
 mod duplicate_authorities;
+#[path = "staff_catalog/in_work.rs"]
+mod in_work;
 #[path = "staff_catalog/merging.rs"]
 mod merging;
+#[path = "staff_catalog/merging_blocks.rs"]
+mod merging_blocks;
+#[path = "staff_catalog/new_record.rs"]
+mod new_record;
 #[path = "staff_catalog/parts_and_host.rs"]
 mod parts_and_host;
 #[path = "staff_catalog/saved_searches.rs"]

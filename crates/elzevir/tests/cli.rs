@@ -303,7 +303,9 @@ fn a_koha_dump_brings_its_patrons_once() {
          the profile limit), 0 left out for a login in use, 0 without Koha's staff interface, \
          0 without a login, 0 with a login the Elzevir does not accept",
         "staff profiles: 1 created, 0 existing used",
-        "restrictions: 2 migrated, 1 already ended",
+        "restrictions: 6 migrated, 1 already ended",
+        "restriction types: 1 added to the register; 0 comments cut to 500 characters",
+        "payment methods: 0 added to the register",
         "OPAC passwords: 1 migrated, 1 in a format older than bcrypt left out",
         "  email: 1",
         "  userid: 2",
@@ -397,6 +399,55 @@ fn koha_news_come_once_and_the_report_has_no_text() {
 }
 
 #[test]
+fn a_koha_attribute_type_gives_the_external_identifiers() {
+    // docs/specs/circulation/patron-attributes.md, item 17a.
+    let dir = tempfile::tempdir().unwrap();
+    let data = path(dir.path(), "data");
+    let sql = path(dir.path(), "koha.sql");
+    let dump = [
+        include_str!("../../elzevir-app/tests/data/koha-patrons.sql"),
+        include_str!("../../elzevir-app/tests/data/koha-attributes.sql"),
+    ];
+    std::fs::write(&sql, dump.join("\n")).unwrap();
+    let migrate = |code: &str| {
+        let option = ["--external-id-attribute", code];
+        elzevir(&[
+            "migrate-koha",
+            "--data-dir",
+            &data,
+            option[0],
+            option[1],
+            &sql,
+        ])
+    };
+    let refused = migrate("MATRICULA");
+    assert!(!refused.status.success());
+    let said = text(&refused.stderr);
+    assert!(
+        said.contains(
+            "no patron attribute type with this code (it has: TURNO, ESCOLA, FORM, VAZIO)"
+        ),
+        "{said}"
+    );
+    let done = migrate("ESCOLA");
+    assert!(done.status.success(), "{}", text(&done.stderr));
+    let report = text(&done.stdout);
+    for line in [
+        // The refused run wrote nothing: every field is new here.
+        "patron attributes: 3 fields created (2 options), 0 already migrated, 0 types left out \
+         for a taken name",
+        "external identifiers: 1 given from attribute type ESCOLA",
+        "  ESCOLA: 1 unique value another patron holds",
+    ] {
+        assert!(
+            report.lines().any(|found| found == line),
+            "{line} not in\n{report}"
+        );
+    }
+    assert!(!report.contains("Escola A"), "a value in the report");
+}
+
+#[test]
 fn koha_preferences_become_an_elzevir_toml() {
     // docs/specs/migration/koha-preferences.md: a whole-database dump, with a table the
     // importer skips.
@@ -408,7 +459,7 @@ fn koha_preferences_become_an_elzevir_toml() {
         `explanation` mediumtext DEFAULT NULL, `type` varchar(20) DEFAULT NULL, \
         PRIMARY KEY (`variable`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;\n\
         INSERT INTO `systempreferences` VALUES \
-        ('ExpireReservesMaxPickUpDelay','1',NULL,NULL,'YesNo'),\
+        ('QueryAutoTruncate','0',NULL,NULL,'YesNo'),\
         ('PatronAnonymizeDelay','1095','','','Integer'),\
         ('OAI-PMH','1',NULL,NULL,'YesNo'),\
         ('OAI-PMH:archiveID','biblioteca',NULL,NULL,'Free'),\
@@ -429,8 +480,8 @@ fn koha_preferences_become_an_elzevir_toml() {
     assert!(output.status.success(), "{}", text(&output.stderr));
     let toml = text(&output.stdout);
     for line in [
-        "[circulation.holds]",
-        "expire_waiting = true",
+        "[search]",
+        "complete_words = false",
         "[privacy]",
         "anonymize_expired_days = 1095",
         "[oai]",
@@ -459,7 +510,7 @@ fn koha_preferences_become_an_elzevir_toml() {
         "system preferences: 14 read, 3 at Koha's default left out, 8 in fields, 2 in [koha_legacy] (1 not from Koha 26.05), 1 passwords or keys not copied",
         "  OpacAllowSharingPrivateLists -> [opac] list_sharing",
         "OpacAllowPublicListCreation was on: patron lists are private in Elzevir; patrons' public lists come as library lists",
-        "  ExpireReservesMaxPickUpDelay -> [circulation.holds] expire_waiting",
+        "  QueryAutoTruncate -> [search] complete_words",
         // The three lists (koha-preferences.md, items 10 to 12).
         "applied (8):",
         "stored without effect, in [koha_legacy] (0):",
@@ -538,6 +589,13 @@ const AUTHORITY_THREE: &str = "<record xmlns=\"http://www.loc.gov/MARC21/slim\">
     <controlfield tag=\"001\">3</controlfield><datafield tag=\"100\" ind1=\"1\" ind2=\" \">\
     <subfield code=\"a\">Ferraz, C.</subfield></datafield><datafield tag=\"500\" ind1=\"1\" ind2=\" \">\
     <subfield code=\"a\">Ferraz, Clara</subfield><subfield code=\"9\">1</subfield></datafield></record>";
+
+/// Koha's opening hours: a closed weekday, one that comes, one that closes before it opens and
+/// one of a branch the Elzevir does not have (koha-cutover.md, item 7b.1).
+const LIBRARY_HOURS: &str = "CREATE TABLE `library_hours` (`library_id` varchar(10) NOT NULL, `day` enum('0','1','2','3','4','5','6') NOT NULL, \
+    `open_time` time DEFAULT NULL, `close_time` time DEFAULT NULL);\n\
+    INSERT INTO `library_hours` VALUES ('CTR','0',NULL,NULL),('CTR','1','08:00:00','18:00:00'),\
+    ('CTR','2','18:00:00','08:00:00'),('LUA','1','08:00:00','18:00:00');\n";
 
 /// The single days of the calendar (koha-cutover.md, item 7b).
 const SPECIAL_HOLIDAYS: &str = "\
@@ -630,6 +688,7 @@ fn switch_dump() -> (String, String) {
                  INSERT INTO `repeatable_holidays` VALUES (1,'CTR',0,NULL,NULL,'Domingo',''),\
                  (2,'CTR',NULL,25,12,'','Fechado o dia todo'),(3,'LUA',6,NULL,NULL,'Sábado','');\n\
                  {SPECIAL_HOLIDAYS}\
+                 {LIBRARY_HOURS}\
                  {PLACE_VALUES}\
                  {SEARCH_FILTERS}\
                  -- Dump completed",
@@ -671,7 +730,7 @@ const LIMITS_LINE: &str = "branch transfer limits: 1 set, 0 left out because \
 /// The limits, calendar, open transfers, appearance and search filters of `switch_dump`: transfer 4
 /// arrived, so it is not read (transfers.md, item 17), and the style script is named, not
 /// copied (appearance.md, item 9).
-const SWITCH_LINES: [&str; 19] = [
+const SWITCH_LINES: [&str; 22] = [
     LIMITS_LINE,
     // The names of Koha's lists, for the places the Items use (koha-cutover.md, item 8a).
     "locations: 1 named as in Koha, 0 already named, 1 in Koha's list that nothing uses, which do not come",
@@ -681,6 +740,9 @@ const SWITCH_LINES: [&str; 19] = [
     "  repeatable_holidays id 3: branchcode not in the Elzevir",
     "  special_holidays id 1: an earlier row of the branch names the same day",
     "  special_holidays id 4: a day that does not exist",
+    "opening hours: 1 set, 2 left out",
+    "  library_hours CTR weekday 2: it does not close after it opens",
+    "  library_hours LUA weekday 1: library_id not in the Elzevir",
     "open transfers: 1 migrated, 0 already migrated, 4 left out",
     "  branchtransfer_id 1: another open transfer of the Item comes",
     "  branchtransfer_id 3: asked for but never sent",
@@ -847,7 +909,7 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
     let sql = path(dir.path(), "library-2026-11-27.sql");
     std::fs::write(&sql, &dump).unwrap();
     let data = path(dir.path(), "data");
-    let switch = elzevir(&["switch-from-koha", "--data-dir", &data, &sql]);
+    let switch = elzevir(&["switch-from-koha", "--rehearsal", "--data-dir", &data, &sql]);
     assert!(switch.status.success(), "{}", text(&switch.stderr));
     let report = text(&switch.stdout);
     for line in [
@@ -905,7 +967,7 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
     desk_day_after_the_switch(dir.path(), &data);
 
     // A second run finds a catalog and writes nothing.
-    let again = elzevir(&["switch-from-koha", "--data-dir", &data, &sql]);
+    let again = elzevir(&["switch-from-koha", "--rehearsal", "--data-dir", &data, &sql]);
     assert!(!again.status.success());
     assert!(text(&again.stderr).contains("starts from a new data directory"));
     assert!(!dir.path().join("data/elzevir.koha.toml").exists());
@@ -916,6 +978,7 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
     std::fs::write(configured.join("elzevir.toml"), "# the library's own\n").unwrap();
     let beside = elzevir(&[
         "switch-from-koha",
+        "--rehearsal",
         "--data-dir",
         configured.to_str().unwrap(),
         &sql,
@@ -936,7 +999,13 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
     let fresh = path(dir.path(), "fresh");
     let without = path(dir.path(), "without.sql");
     std::fs::write(&without, patrons).unwrap();
-    let refused = elzevir(&["switch-from-koha", "--data-dir", &fresh, &without]);
+    let refused = elzevir(&[
+        "switch-from-koha",
+        "--rehearsal",
+        "--data-dir",
+        &fresh,
+        &without,
+    ]);
     assert!(!refused.status.success());
     assert!(!dir.path().join("fresh/elzevir.toml").exists());
 }
@@ -969,7 +1038,7 @@ fn an_unreadable_record_is_set_aside_and_the_switch_goes_on() {
     let sql = path(dir.path(), "library.sql");
     std::fs::write(&sql, &dump).unwrap();
     let data = path(dir.path(), "data");
-    let switch = elzevir(&["switch-from-koha", "--data-dir", &data, &sql]);
+    let switch = elzevir(&["switch-from-koha", "--rehearsal", "--data-dir", &data, &sql]);
     assert!(switch.status.success(), "{}", text(&switch.stderr));
     let report = text(&switch.stdout);
     for line in [
@@ -1185,6 +1254,7 @@ fn verify_after_the_switch(dir: &Path, data: &str, sql: &str) {
         "weekly and annual closings: 3 in the dump, 2 in the Elzevir, 1 left out with a cause, 0 differences without a cause",
         "  a branch the Elzevir lacks (LUA): 1 (repeatable_holidays id 3)",
         "dated closings and exceptions: 4 in the dump, 2 in the Elzevir, 2 left out with a cause, 0 differences without a cause",
+        "opening hours: 3 in the dump, 1 in the Elzevir, 2 left out with a cause, 0 differences without a cause",
     ] {
         assert!(
             report.lines().any(|found| found == line),
@@ -1713,6 +1783,7 @@ fn the_switch_brings_the_public_files_that_records_link_to() {
     let data = path(dir.path(), "data");
     let switch = elzevir(&[
         "switch-from-koha",
+        "--rehearsal",
         "--data-dir",
         &data,
         "--koha-uploads",
@@ -1831,4 +1902,95 @@ fn uploads_dump() -> String {
                  -- Dump completed"
         ),
     )
+}
+
+/// `switch_dump` with these rows more in `systempreferences`, switched; the report and the
+/// barcodes the public does not see, then the records.
+fn switched_with(preferences: &str) -> (String, Vec<String>, Vec<String>) {
+    let (dump, _) = switch_dump();
+    let first = "('PatronAnonymizeDelay','1095')";
+    assert!(dump.contains(first));
+    let dump = dump.replace(first, &format!("{first},{preferences}"));
+    let dir = tempfile::tempdir().unwrap();
+    let sql = path(dir.path(), "library.sql");
+    std::fs::write(&sql, dump).unwrap();
+    let data = path(dir.path(), "data");
+    let switch = elzevir(&["switch-from-koha", "--rehearsal", "--data-dir", &data, &sql]);
+    assert!(switch.status.success(), "{}", text(&switch.stderr));
+    let database = rusqlite::Connection::open(Path::new(&data).join("elzevir.db")).unwrap();
+    let column = |sql: &str| -> Vec<String> {
+        let mut statement = database.prepare(sql).unwrap();
+        let rows = statement.query_map([], |row| row.get(0)).unwrap();
+        rows.collect::<Result<_, _>>().unwrap()
+    };
+    // The index, written after the rules, has the public's document of what is left.
+    let index = elzevir_search::TantivyIndex::open(
+        &dir.path().join("data/index"),
+        elzevir_app::parallelism::Parallelism::Serial,
+    )
+    .unwrap();
+    let mut titles: Vec<String> = ["cortiço", "sargento"]
+        .into_iter()
+        .filter(|word| {
+            elzevir_app::search::SearchIndex::search(
+                &index,
+                &elzevir_app::search::SearchQuery::words(word),
+                elzevir_app::search::SearchScope::Public,
+                0,
+                10,
+            )
+            .unwrap()
+            .hits
+            .is_empty()
+        })
+        .map(str::to_owned)
+        .collect();
+    titles.sort();
+    (
+        text(&switch.stdout),
+        column("SELECT barcode FROM items JOIN opac_hidden_items h ON h.id = items.id ORDER BY 1"),
+        titles,
+    )
+}
+
+#[test]
+fn the_switch_hides_from_the_public_what_koha_hid() {
+    // docs/specs/catalog/opac-visibility.md, items 22 to 25.
+    let (report, hidden, gone) = switched_with(
+        "('OpacHiddenItems','itype: [DVD, ZZZ]\\nccode:\\n  - LIT # reserve\\n\
+         homebranch: [\"NRT\"]\\nbarcode: [B101]'),('hidelostitems','1'),\
+         ('OpacHiddenItemsExceptions','ADU,ZZZ')",
+    );
+    for line in [
+        "  OpacHiddenItems: no rule of Elzevir hides by barcode; the rest came",
+        "  hidelostitems: read by the switch: what the public does not see",
+        "what the public does not see: 4 rules from Koha, hiding 3 items and 1 records left \
+         without a visible one",
+        "  itype: 1 of its values name nothing the switch brought",
+        "  OpacHiddenItemsExceptions: read by the switch: what the public does not see",
+        "  1 patron categories see them all the same in the OPAC, signed in, as in Koha",
+        "  OpacHiddenItemsExceptions: 1 of its codes name no patron category the switch brought",
+    ] {
+        assert!(
+            report.lines().any(|found| found == line),
+            "{line} not in\n{report}"
+        );
+    }
+    assert!(!report.contains("ZZZ"), "a value in the report");
+    assert_eq!(hidden, ["B100", "B110", "B120"]);
+    assert_eq!(gone, ["cortiço"]);
+
+    // Koha kept the records in the OPAC; a text its reader refuses hid nothing.
+    let (report, hidden, gone) = switched_with(
+        "('OpacHiddenItems','homebranch: [NRT, CTR]'),('OpacHiddenItemsHidesRecord','0')",
+    );
+    assert!(report.contains("  records whose items are all hidden stay in the OPAC, as in Koha\n"));
+    assert_eq!(hidden.len(), 4);
+    assert!(gone.is_empty());
+    let (report, hidden, _) = switched_with("('OpacHiddenItems','withdrawn: 1')");
+    assert!(report.contains("what the public does not see: Koha hid no item by rule\n"));
+    assert!(report.contains(
+        "  OpacHiddenItems: not columns with lists of values, which is all that Koha can use\n"
+    ));
+    assert!(hidden.is_empty());
 }

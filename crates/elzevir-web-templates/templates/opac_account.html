@@ -16,6 +16,7 @@
   {% if let Some(href) = password %}<p><a href="{{ href }}">{{ t.get("opac-password-change") }}</a></p>{% endif %}
   {# The Privacy page is offered on every account (docs/specs/opac/patron-account.md, item 64). #}
   <p><a href="/conta/privacidade">{{ t.get("opac-privacy") }}</a></p>
+  {% if let Some(href) = policy %}<p><a href="{{ href }}">{{ t.get("opac-policy") }}</a></p>{% endif %}
   {% if let Some(href) = suggestions %}<p><a href="{{ href }}">{{ t.get("opac-account-suggestions") }}</a></p>{% endif %}
   {% if let Some(href) = lists %}<p><a href="{{ href }}">{{ t.get("opac-account-lists") }}</a></p>{% endif %}
   {% if let Some(href) = serial_alerts %}<p><a href="{{ href }}">{{ t.get("opac-account-serial-alerts") }}</a></p>{% endif %}
@@ -24,6 +25,21 @@
 </section>
 <div class="account-main">
 {% if let Some(notice) = notice %}<p class="codes-alert {% if notice.refused %}codes-refused{% else %}codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if let Some(text) = enrolment %}<p class="codes-alert codes-refused" role="status">{{ text }}</p>{% endif %}
+{% if let Some(offer) = own_renewal %}{% match offer %}{% when OwnRenewalOffer::Open with (href) %}<p><a class="button-link" href="{{ href }}">{{ t.get("opac-self-renewal-title") }}</a></p>{% when OwnRenewalOffer::Stopped with (text) %}<p class="codes-alert">{{ text }}</p>{% endmatch %}{% endif %}
+{% if let Some(answer) = policy_reminder %}<p class="codes-alert">{{ t.get("opac-policy-reminder") }} <a href="{{ answer }}">{{ t.get("opac-policy-answer") }}</a></p>{% endif %}
+{% if !messages.is_empty() %}<section class="panel" aria-labelledby="messages-title">
+  <h2 id="messages-title">{{ t.get_numbers("opac-messages-title", [("count", messages.len() as u64)]) }}</h2>
+  <ul class="message-list">
+  {% for message in messages %}
+    <li class="message">
+      <p class="message-text" id="message-{{ message.id }}">{{ message.text }}</p>
+      <p class="message-about">{{ message.about }}</p>
+      <form method="post" action="/conta/mensagens"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" name="message" value="{{ message.id }}" class="quiet" aria-describedby="message-{{ message.id }}">{{ t.get("opac-message-read") }}</button></form>
+    </li>
+  {% endfor %}
+  </ul>
+</section>{% endif %}
 {% for restriction in restrictions %}<p class="codes-alert codes-refused" role="alert">{{ restriction }}</p>{% endfor %}
 <section class="panel" aria-labelledby="loans-title">
   <h2 id="loans-title">{{ t.get_numbers("loans-title", [("count", loans.len() as u64)]) }}</h2>
@@ -35,6 +51,7 @@
       <span class="loan-meta"><code>{{ loan.barcode }}</code> · {{ t.get_with("loans-due", "date", loan.due) }}{% if loan.overdue %} <strong>{{ t.get("loans-overdue") }}</strong>{% endif %} · {{ loan.renewals_left }}</span>
       {% if let Some(auto) = loan.auto_renewal %}<span class="loan-meta loan-auto-renew">{{ auto }}</span>{% endif %}
       {% if can_renew && loan.renewable %}<form method="post" action="/conta/renovar" class="loan-renew"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="barcode" value="{{ loan.barcode }}"><button type="submit" class="quiet">{{ t.get("loans-renew") }}</button></form>{% endif %}
+      {% if let Some(note) = loan.note %}{% if let Some(text) = note.text %}<span class="loan-meta loan-note">{{ t.get("opac-loan-note") }}: <span class="loan-note-text">{{ text }}</span></span>{% endif %}<span class="loan-meta"><a href="{{ note.url }}">{% if note.text.is_some() %}{{ t.get("opac-loan-note-change") }}{% else %}{{ t.get("opac-loan-note-write") }}{% endif %}</a></span>{% endif %}
     </li>
   {% endfor %}
   </ul>
@@ -50,7 +67,7 @@
     <thead><tr><th scope="col">{{ t.get("account-day") }}</th><th scope="col">{{ t.get("account-description") }}</th><th scope="col">{{ t.get("account-amount") }}</th><th scope="col">{{ t.get("account-outstanding") }}</th></tr></thead>
     <tbody>
     {% for line in account %}
-      <tr><td>{{ line.day }}</td><td>{{ line.description }}</td><td class="account-money">{{ line.amount }}</td><td class="account-money">{{ line.outstanding }}</td></tr>
+      <tr><td>{{ line.day }}</td><td>{{ line.description }}{% if let Some(reason) = line.reason %} <span class="account-reason">{{ reason }}</span>{% endif %}</td><td class="account-money">{{ line.amount }}</td><td class="account-money">{{ line.outstanding }}</td></tr>
     {% endfor %}
     </tbody>
   </table>
@@ -82,6 +99,7 @@
       <form method="post" action="/conta/reservas/{{ hold.id }}/retomar" class="loan-renew"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="quiet">{{ t.get("holds-resume") }}</button></form>
       {% when HoldSuspensionAction::None %}
       {% endmatch %}
+      {% if hold.pickup_may_change %}<span class="loan-meta"><a href="/conta/reservas/{{ hold.id }}/retirada">{{ t.get("opac-hold-pickup-change") }}</a></span>{% endif %}
     </li>
   {% endfor %}
   </ul>
@@ -131,7 +149,7 @@
     <thead><tr><th scope="col">{{ t.get("account-day") }}</th><th scope="col">{{ t.get("account-description") }}</th><th scope="col">{{ t.get("account-amount") }}</th><th scope="col">{{ t.get("account-outstanding") }}</th></tr></thead>
     <tbody>
     {% for line in relative.account %}
-      <tr><td>{{ line.day }}</td><td>{{ line.description }}</td><td class="account-money">{{ line.amount }}</td><td class="account-money">{{ line.outstanding }}</td></tr>
+      <tr><td>{{ line.day }}</td><td>{{ line.description }}{% if let Some(reason) = line.reason %} <span class="account-reason">{{ reason }}</span>{% endif %}</td><td class="account-money">{{ line.amount }}</td><td class="account-money">{{ line.outstanding }}</td></tr>
     {% endfor %}
     </tbody>
   </table>

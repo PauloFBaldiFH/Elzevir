@@ -5,7 +5,7 @@
 use askama::Template;
 
 use crate::purchase_suggestions::SuggestionInputKind;
-use crate::{BasketFact, FundGroup, I18n, Notice, SuggestionChoice, SuggestionInput};
+use crate::{BasketFact, DraftOutcome, FundGroup, I18n, Notice, SuggestionChoice, SuggestionInput};
 use crate::{ChoiceGroup, ContentChoice};
 
 /// A line of a basket as its page lists it.
@@ -94,10 +94,50 @@ pub struct StaffOrderLinePick<'a> {
     pub search: String,
     /// What the search found.
     pub choices: Vec<OrderLineChoice>,
+    /// The library's draft sources for the words searched (item 12a).
+    pub sources: Vec<OrderLineSource>,
+    /// The accepted suggestion whose record is being looked for.
+    pub for_suggestion: Option<i64>,
     /// The accepted suggestions, each leading to its line's form (item 14).
     pub suggestions: Vec<OrderLineChoice>,
     /// The serial subscriptions the search found (item 25).
     pub subscriptions: Vec<OrderLineSubscriptionChoice>,
+}
+
+/// One draft source on the record search (item 12a).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrderLineSource {
+    /// Its place in the configured order, from 0.
+    pub server: i64,
+    /// Its name.
+    pub name: String,
+    /// The search with its answer.
+    pub url: String,
+    /// The search with its answer from the server itself, not the one kept.
+    pub again_url: String,
+    /// The search with the next page of its answer.
+    pub next_url: String,
+    /// Where a draft becomes a line's form, before the draft's key.
+    pub use_url: String,
+    /// Whether the page asks it by itself, once drawn.
+    pub at_once: bool,
+    /// What it answered, when it was asked.
+    pub answer: Option<DraftOutcome>,
+}
+
+/// The description of a new record, as a source sent it (item 12a).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrderLineDraft {
+    /// The draft's key.
+    pub key: String,
+    /// The source's name.
+    pub source: String,
+    /// The title.
+    pub title: String,
+    /// Author, edition and publication, joined.
+    pub details: String,
+    /// ISBNs, joined.
+    pub isbns: String,
 }
 
 /// A line's form.
@@ -142,6 +182,10 @@ pub struct OrderLineForm {
     /// The fields of the record typed for the line, for a line with a new record
     /// (item 12).
     pub record_inputs: Option<Vec<SuggestionInput>>,
+    /// The description a source sent, for a line whose new record comes from it (item 12a).
+    pub record_draft: Option<OrderLineDraft>,
+    /// Where a suggestion's record is looked for in the sources (item 12a).
+    pub source_search: Option<String>,
     /// The stored records the typed one may repeat, with "Create anyway" (item 12).
     pub duplicates: Vec<OrderLineDuplicate>,
     /// Whether "Create anyway" was chosen, kept when the form comes back.
@@ -155,6 +199,12 @@ pub struct OrderLineForm {
 /// The fields every copy a line makes takes (item 18), and the Items it already made.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OrderLineItems {
+    /// The group's name.
+    pub title: String,
+    /// When the Items are made.
+    pub hint: String,
+    /// The field that takes the focus, empty for none.
+    pub lead: &'static str,
     /// The branches, home and holding branch of each copy.
     pub branches: Vec<ContentChoice>,
     /// The shelving places, under their branches.
@@ -218,6 +268,9 @@ pub struct StaffOrderLine<'a> {
     pub notices: Vec<Notice>,
     /// The line's facts and prices, for a stored line.
     pub facts: Vec<BasketFact>,
+    /// A stored line's relation map, already drawn
+    /// (docs/specs/interface/relation-map.md, item 15).
+    pub relations: String,
     /// The form, for staff who may change the line.
     pub form: Option<OrderLineForm>,
     /// The button that removes a stored line that may be.

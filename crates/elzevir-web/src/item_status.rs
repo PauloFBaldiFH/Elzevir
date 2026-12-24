@@ -31,10 +31,10 @@ pub(crate) fn marks_items(state: &AppState, session: &ActiveSession) -> bool {
     crate::staff_bar::backs_circulation(state, session) && state.item_statuses.is_some()
 }
 
-type Opened = (ActiveSession, Arc<dyn LoanDesk>, Arc<dyn ItemStatusDesk>);
+pub(crate) type Opened = (ActiveSession, Arc<dyn LoanDesk>, Arc<dyn ItemStatusDesk>);
 
 /// The back office of circulation, the desk and the status reads, or the answer to give.
-fn open(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> {
+pub(crate) fn open(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> {
     let (session, _, loans) =
         crate::circulation::open_for(state, headers, Permission::CirculationBackOffice)?;
     let Some(statuses) = state.item_statuses.clone() else {
@@ -219,6 +219,13 @@ pub(crate) fn rule_notices(t: &I18n, done: &ItemStatusChanged) -> Vec<Notice> {
             &money(t, *amount),
         )));
     }
+    if let Some(amount) = done.forgiven {
+        notices.push(ok(t.get_with(
+            "item-status-forgiven",
+            "amount",
+            &money(t, amount),
+        )));
+    }
     if done.loan_ended {
         notices.push(ok(t.get("item-status-loan-ended")));
     }
@@ -277,16 +284,23 @@ pub(crate) async fn change_status(
 }
 
 /// The names page, with the notices of the last change.
-async fn names_page(
+pub(crate) async fn names_page(
     state: &AppState,
     session: &ActiveSession,
     statuses: Arc<dyn ItemStatusDesk>,
-    notices: Vec<Notice>,
+    (notices, typed): (Vec<Notice>, Option<crate::desk_statuses::RuleForm>),
 ) -> Response {
-    let Ok(Ok(names)) = tokio::task::spawn_blocking(move || statuses.status_names()).await else {
+    let read = move || {
+        Ok::<_, CirculationDeskError>((statuses.status_names()?, statuses.desk_statuses()?))
+    };
+    let Ok(Ok((names, rules))) = tokio::task::spawn_blocking(read).await else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let Some(scopes) = crate::circulation_rules::names(state).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
+    let desk = crate::desk_statuses::part(t, session, (&names, &scopes), &rules, typed.as_ref());
     let refusal = notices.iter().any(|notice| notice.refused);
     let kinds = StatusKind::ALL
         .into_iter()
@@ -305,6 +319,7 @@ async fn names_page(
         csrf: &session.csrf,
         notices,
         kinds,
+        desk,
     });
     if refusal && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
@@ -315,7 +330,9 @@ async fn names_page(
 /// `GET /equipe/circulacao/situacoes`.
 pub(crate) async fn status_names(State(state): State<AppState>, headers: HeaderMap) -> Response {
     match open(&state, &headers) {
-        Ok((session, _, statuses)) => names_page(&state, &session, statuses, Vec::new()).await,
+        Ok((session, _, statuses)) => {
+            names_page(&state, &session, statuses, (Vec::new(), None)).await
+        }
         Err(response) => *response,
     }
 }
@@ -374,5 +391,5 @@ pub(crate) async fn change_name(
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
     };
-    names_page(&state, &session, statuses, notices).await
+    names_page(&state, &session, statuses, (notices, None)).await
 }

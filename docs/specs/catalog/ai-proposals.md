@@ -11,6 +11,11 @@ in place of objects, trailing data and fields at the wrong entity level.
 | `Work.title` | One nonblank title string | Preferred Work title, corresponding to the main title of a BIBFRAME Title |
 | `Work.contribution` | Ordered array of single-key objects, each mapping Person or Organization to a nonblank heading | Work contributions with the corresponding native agent kind and heading. Position preserves evidence order and implies no role, authority ID or primary entry. |
 | `Instance.identifiedBy` | Ordered array of single-key Isbn objects | Instance ISBN identifiers, normalized with the domain ISBN check and deduplicated by refusing repeated canonical values |
+| `Work.language` | Ordered array of three lower-case letters, such as `por` | Work languages, by their MARC code list value. See [the wider reading](#the-wider-reading-e7) |
+| `Instance.editionStatement` | One string | Edition statement |
+| `Instance.provisionActivity` | One object with `place`, `agent` and `date`, each optional | Place, publisher and date of publication |
+| `Instance.extent` | One string | Extent |
+| `Instance.seriesStatement` | One string | Series statement |
 
 A fictional example is in the [contract test fixture](../../../crates/elzevir-ai/tests/title-page.json).
 The byte limit is 16 KiB inclusive before JSON decoding. The schema has at most
@@ -26,6 +31,119 @@ to individual values from a known capture or lookup. The input cannot assign its
 own provenance, create an authority, supply Item operational data or execute a catalog
 command. This parser requires no institution configuration or external provider.
 See the [integration plan](../../architecture/ai-assistant-roadmap.md).
+
+## The wider reading (E7)
+
+The first reading had the title, the contributors and the ISBNs. It now has every
+property that a title page or a cataloging-in-publication page states about the
+edition, so that the cataloger types less.
+
+1. **What is read.** The edition statement, the place, publisher and date of
+   publication, the extent and the series statement are transcribed as printed, each
+   as one text of up to 512 bytes, under the same text checks as a title. A text
+   that is not printed is left out. A blank one refuses the whole proposal.
+2. **What is judged.** The language is the only value that the page does not state:
+   the model judges it by the text it reads. The screen says "suggested" beside it,
+   and not "photograph", in the transcription, the comparison and the preview. A code
+   that is not three lower-case letters, or that repeats, refuses the whole proposal.
+   The staff see the language by its name.
+3. **Comparison.** Each new property is compared like the title, trimmed and with its
+   spelling, and the languages as an ordered list. The edition supplies its own
+   values: of the local Instance and its Work, or of the source's record by the
+   ordinary mapping.
+4. **Choice.** Every property still has one decision, and the request that leaves one
+   out is refused. A new property that neither side has starts as "leave out", for
+   there is nothing to decide. The others start open.
+5. **The values that agree.** One button takes, in the choices still open, what does
+   not diverge: the value of the photograph, or of the edition where only the edition
+   has one. A property whose two sides differ stays open, and so does a language that
+   only the model gives, for no edition confirms it. The focus goes to the first
+   property still open, or to "Prepare preview" when none is left. It writes nothing:
+   the preview still shows every value with its origin, and only its approval creates
+   the record.
+6. **Preview and approval.** The preview lists the new properties that have a value.
+   Their origins go to the audit beside the first three, and their values enter the
+   identity of a retry. A confirmation with none of them keeps the identity it had.
+7. **Suggestions for gaps stay as they were:** only the title and the contributors,
+   asked by the ISBN after the comparison with the library's sources. A suggestion
+   with any other property is refused as a whole, because a model that has only an
+   ISBN guesses a publisher or a date.
+8. **At the boundary.** The new properties are those of the record form, and their
+   MARC21 mapping is the existing one: edition `250`, publication `264`, extent `300`,
+   series `490`, language `008` and `041`.
+
+Out: approval without review, classification, dimensions and illustrations, and a
+reading that creates a record with no edition to compare with.
+
+## Subjects from a photograph (E7)
+
+A table of contents or a back cover says what a book is about. A screen of the record
+reads their photographs and offers the subjects that the library already has. It serves
+a record of any age, so it stays apart from the station, which only creates records.
+
+1. **Screen.** `GET /equipe/acervo/instancia/{id}/assuntos-por-foto`, reached from the
+   card of the edition in the catalog. It takes the **cataloging** permission and exists
+   only while the photograph function is on. It shows the title, the subjects that the
+   Work has, and a form for one to three JPEG photographs, within the limits of the
+   station (2 MiB each, 4 MiB in all), to which the browser brings larger ones
+   ("Photographs from a phone"). It works without JavaScript.
+2. **What is asked of the model.** Up to eight headings, the most important first, in the
+   interface language, as a list of subjects writes them, judged only by what the
+   photographs show. The reply is `{"Work": {"subject": ["…"]}}`. Any other property, a
+   ninth heading, a blank text or a text outside the checks of a title refuses the whole
+   reply. Repeats are read once, case and accents ignored. The request has the page
+   images and nothing else: no title, no record number, no list of subjects.
+3. **Matching.** Elzevir, and not the model, looks each heading up among the library's
+   subjects, by the start of each word, case and accents ignored, with variant forms.
+   When nothing is found, a heading with a subdivision ("Brazil -- History") is looked up
+   again by what comes before it. Up to five subjects of each heading are shown, the one
+   with the same name first. A subject shown once is not repeated.
+4. **What the person sees.** Under each heading suggested by the model, the library's
+   subjects with what they name, their thesaurus and how many works have them, each with
+   its own box. No box comes marked: the model never chooses. One that the Work already
+   has is said so, with no box.
+5. **A heading with no match is text to check, never a link.** It is listed apart, with
+   the search of the authorities by its words. Nothing on this screen creates a subject.
+6. **Adding.** One button adds the subjects marked, as linked headings at the end of the
+   Work's list, by the ordinary command of cataloging, with the version read at that
+   moment. The answer says how many went in, that every edition of the Work shows them,
+   and offers the undo of any other edit. A subject that the Work got meanwhile is not
+   repeated, and one that left the library refuses the whole request.
+7. **Limits and audit.** A reading counts in the daily limits of the institution and of
+   the operator, and leaves the same two lines in the audit, with the operation
+   `subjects` and the number and size of the photographs. The headings are never stored
+   or logged. The completion of such a reading cannot confirm a capture.
+8. **Refusals.** No photograph, a file that is not JPEG, too many or too large ones, a
+   reading in progress, the daily limit, a provider that does not answer and a reading
+   with no subject are each said on the same screen, with what to do next. The server
+   reads the rest of a refused form, up to 64 MiB and for 30 seconds, and throws it away:
+   a browser that is still sending when the connection closes shows an error of its own
+   in the place of the refusal.
+
+Out: creating subjects, choosing by the model, classification numbers, and names of
+persons as contributors.
+
+## Photographs from a phone (E9)
+
+A phone takes photographs of twelve million pixels or more, and the reader refuses an
+image above four million. Without help, the most ordinary photograph would be refused,
+and the person would have to know how to make an image smaller.
+
+1. The station and the screen of subjects make a photograph smaller in the browser,
+   after the person presses the button that sends it, when it has more than 3,072 pixels
+   on a side, more than four million in all, or more bytes than its share of the request:
+   2 MiB, or less when three go together (4 MiB divided by them).
+2. The smaller image keeps the proportions, is drawn the way up that the camera recorded,
+   and is a new JPEG, at the quality 85, 70 or 50, the first that fits. It has none of
+   the original's metadata, so the place where it was taken does not even reach the
+   library's server.
+3. A photograph already within the limits goes as it is.
+4. What the browser cannot open goes as it is too, and the server refuses it as before.
+   More than three photographs are refused without opening any. The limits of the server
+   do not change, and it trusts nothing that the browser did.
+5. Leaving the station while the photographs are prepared sends nothing.
+6. Both screens say that large photographs are made smaller. With scripts turned off, the
+   screen of subjects states the limits instead.
 
 ## Safe review text and diagnostics (IA13c)
 

@@ -167,6 +167,9 @@ fn library(data: &Path) {
         // One part of the administration permission each (staff-profiles.md, item 43d).
         ("policy", &[Permission::CirculationPolicy]),
         ("money", &[Permission::MoneyPolicy]),
+        ("privacy", &[Permission::PrivacyPolicy]),
+        // The choices about staff accounts belong to who has the installation's permission.
+        ("system", &[Permission::System]),
     ] {
         let created = store
             .submit(WriteCommand::Staff(StaffCommand::Create {
@@ -385,6 +388,8 @@ fn each_choice_is_changed_with_its_own_permission() {
     for (login, own, other, holder, reasons) in [
         ("policy", KEY, HOLD_LIMIT, "“Money and patron blocks: ", 403),
         ("money", HOLD_LIMIT, KEY, "“Circulation policy: ", 200),
+        ("privacy", SERVICE_IDLE, KEY, "“Circulation policy: ", 403),
+        ("policy", KEY, SERVICE_IDLE, "“Privacy policy: ", 403),
     ] {
         let cookie = sign_in(address, login);
         let page = request(address, "GET", PAGE, &cookie, "");
@@ -772,6 +777,78 @@ fn a_choice_from_a_list_offers_its_words_and_refuses_any_other() {
     drop(server);
 }
 
+const SERVICE_IDLE: &str = "circulation.service.service_idle";
+
+/// A choice Koha does not have: the screen calls its default Elzevir's own and says why
+/// there is no Koha preference, the preview tells which services it reaches, saving asks for
+/// no reason, and the undo takes it back (policy-choices.md, item 32).
+#[test]
+fn the_service_time_is_elzevirs_own_choice() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let cookie = sign_in(address, "privacy");
+    let get = |path: &str| request(address, "GET", path, &cookie, "");
+    let page = get(PAGE);
+    let own = |page: &str| {
+        page.split_once(&format!("name=\"choice\" value=\"{SERVICE_IDLE}\""))
+            .unwrap()
+            .1
+            .split_once("</form>")
+            .unwrap()
+            .0
+            .to_owned()
+    };
+    assert_says(
+        &own(&page),
+        &[
+            "value=\"minutes_15\" checked",
+            "value=\"minutes_60\"",
+            "In force: 15 minutes, Elzevir",
+            "Koha has no preference for this",
+        ],
+    );
+    assert!(!own(&page).contains("Koha&#39;s default"), "{}", own(&page));
+    let send = |version: &str, fields: &[(&str, &str)]| {
+        let token = csrf(&page);
+        let mut all = vec![
+            ("csrf", token.as_str()),
+            ("row_version", version),
+            ("choice", SERVICE_IDLE),
+        ];
+        all.extend_from_slice(fields);
+        post(address, &cookie, PAGE, &all)
+    };
+    let previewed = send("1", &[("action", "preview"), ("value", "minutes_5")]);
+    assert_status(&previewed, 200);
+    assert_says(
+        &own(&previewed),
+        &[
+            "With 5 minutes: applies from the next record opened",
+            "In force: 15 minutes",
+        ],
+    );
+    // No time outside the list: a service that never ends is not offered.
+    for value in ["minutes_0", "minutes_600", ""] {
+        assert_status(&send("1", &[("action", "save"), ("value", value)]), 400);
+    }
+    assert_status(
+        &send("1", &[("action", "save"), ("value", "minutes_5")]),
+        303,
+    );
+    assert_says(
+        &own(&get(PAGE)),
+        &[
+            "In force: 5 minutes, saved by the library",
+            "value=\"reset:\"",
+        ],
+    );
+    assert_says(&get("/equipe/admin/escolhas/historico"), &["5 minutes"]);
+    assert_status(&send("2", &[("undo", "reset:")]), 303);
+    assert_says(&own(&get(PAGE)), &["In force: 15 minutes, Elzevir"]);
+    drop(server);
+}
+
 const FINES_CALENDAR: &str = "circulation.closed_days.fines_calendar";
 
 /// The group "Closed days": its fine choices show Koha's words in force, the list choice
@@ -900,9 +977,12 @@ fn the_block_matrix_shows_each_situation_with_its_answer_and_source() {
         &matrix,
         &[
             "<h1>Block matrix of the desk</h1>",
-            "3 situations in this matrix",
+            "15 situations in this matrix",
             "<th scope=\"row\">A patron owes more than the checkout debt limit</th>\n    <td>Blocks</td>\n    <td>Blocks · Needs an exception</td>",
             "<td>Asks to confirm</td>",
+            "<th scope=\"row\">The patron has as many loans as the rules allow</th>\n    <td>Needs an exception</td>\n    <td>Needs an exception · Blocks</td>",
+            "<th scope=\"row\">The item is not for loan</th>\n    <td>Blocks</td>",
+            "<th scope=\"row\">Lending an item marked as lost</th>\n    <td>Only warns</td>\n    <td>Only warns · Asks to confirm · Allows</td>",
             "<td>Allows</td>\n    <td>Allows · Needs an exception</td>",
             "In force: No, Koha&#39;s default.",
             "href=\"/equipe/admin/escolhas#circulation-desk_blocks-overdues_block_renewing\"",
@@ -1008,6 +1088,80 @@ fn the_high_holds_group_takes_a_number_and_a_set_of_statuses() {
     drop(server);
 }
 
+/// The number of wrong passwords holds at once for the staff and for the patrons, and the
+/// session starts at eight hours (policy-choices.md, item 48).
+#[test]
+fn the_wrong_passwords_chosen_hold_for_staff_and_patrons() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "system");
+    let page = request(address, "GET", PAGE, &admin, "");
+    assert_says(
+        &page,
+        &[
+            "After how many wrong passwords in a row must staff and patrons wait",
+            "In force: 0, Koha",
+            "Koha preference FailedLoginAttempts",
+            "After how many minutes without use does a staff session end?",
+            "In force: 480, saved by the library",
+        ],
+    );
+    let token = csrf(&page);
+    let saved = post(
+        address,
+        &admin,
+        PAGE,
+        &[
+            ("csrf", &token),
+            ("row_version", "1"),
+            ("choice", "staff.accounts.wrong_passwords_before_wait"),
+            ("action", "save"),
+            ("value", "number"),
+            ("amount", "2"),
+        ],
+    );
+    assert_status(&saved, 303);
+
+    let refused = |form: &str, target: &str, cookie_name: &str, fields: &str| {
+        let page = request(address, "GET", form, "", "");
+        let headers = format!(
+            "Cookie: {}\r\nContent-Type: application/x-www-form-urlencoded\r\n",
+            cookie(&page, cookie_name)
+        );
+        let body = format!("{fields}&csrf={}", csrf(&page));
+        request(address, "POST", target, &headers, &body)
+    };
+    let staff = || {
+        let fields = "login=nobody&password=wrong";
+        refused(
+            "/equipe/login",
+            "/equipe/login",
+            "elzevir_login_csrf",
+            fields,
+        )
+    };
+    assert_status(&staff(), 401);
+    let second = staff();
+    assert_status(&second, 401);
+    assert_says(&second, &["Wait 30 seconds before trying again."]);
+    assert_status(&staff(), 429);
+
+    let patron = || {
+        let fields = "card=0000&password=wrong";
+        refused(
+            "/conta/entrar",
+            "/conta/entrar",
+            "elzevir_patron_csrf",
+            fields,
+        )
+    };
+    assert_status(&patron(), 401);
+    assert_status(&patron(), 401);
+    assert_status(&patron(), 429);
+    drop(server);
+}
+
 /// The ignored statuses: checkboxes, none checked saving the empty set, and the undo
 /// bringing the set back (high-holds.md, part b).
 #[test]
@@ -1074,5 +1228,134 @@ fn the_ignored_statuses_are_checked_emptied_and_undone() {
         &get("/equipe/admin/escolhas/historico"),
         &["Which items stay out of the count of holdable items?"],
     );
+    drop(server);
+}
+
+/// policy-choices.md, items 29 and 30: what the server's file says is brought into the
+/// library's choices by group, a saved choice hides the file's, and the screens follow it
+/// without a restart.
+#[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one journey over one server, each step on what the one before left"
+)]
+fn the_files_values_are_brought_by_group_and_hidden_by_a_saved_choice() {
+    const ON_SITE: &str = "circulation.loans.on_site_checkouts";
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        "[circulation]\nrenewal_base = \"now\"\non_site_checkouts = true\n\
+         enrolment_renewal_base = \"expiry\"\n",
+    )
+    .unwrap();
+    let (server, address) = start(data.path());
+    let policy = sign_in(address, "policy");
+    let get = |path: &str| request(address, "GET", path, &policy, "");
+    let bring = |token: &str, version: &str, group: &str| {
+        let fields = [("csrf", token), ("row_version", version), ("group", group)];
+        post(
+            address,
+            &policy,
+            "/equipe/admin/escolhas/do-arquivo",
+            &fields,
+        )
+    };
+
+    let page = get(PAGE);
+    assert_says(
+        &page,
+        &[
+            "From when does a renewal count its new period?",
+            "In force: From the moment of the renewal, from elzevir.toml ([circulation] renewal_base)",
+            "name=\"group\" value=\"choice-group-loans-and-due-dates\"",
+            "name=\"group\" value=\"choice-group-enrolment\"",
+            "Does the desk lend items to be used inside the library, due the same day? Yes; \
+             From when does a renewal count its new period? From the moment of the renewal",
+        ],
+    );
+    let token = csrf(&page);
+
+    // Another person's forged token and an old version change nothing.
+    let group = "choice-group-loans-and-due-dates";
+    assert_status(&bring("wrong", "1", group), 403);
+    let stale = bring(&token, "9", group);
+    assert_status(&stale, 422);
+    assert_says(
+        &stale,
+        &["Someone saved the choices after you opened this page"],
+    );
+
+    let brought = bring(&token, "1", group);
+    assert_status(&brought, 303);
+    let page = get(&format!("{PAGE}?feito=arquivo"));
+    assert_says(
+        &page,
+        &[
+            "The values of the server&#39;s file were saved here.",
+            "In force: From the moment of the renewal, saved by the library",
+            "In force: From the end of the current enrolment, from elzevir.toml",
+        ],
+    );
+    assert!(!page.contains(&format!("value=\"{group}\"")), "{page}");
+    assert!(!page.contains("which is not in use"), "{page}");
+    // Nothing is left to bring, and an unknown group has nothing either.
+    let version = page
+        .split_once("name=\"row_version\" value=\"")
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .unwrap()
+        .0
+        .to_owned();
+    for group in [group, "no-such-group"] {
+        let empty = bring(&token, &version, group);
+        assert_status(&empty, 422);
+        assert_says(&empty, &["has nothing left to bring for this group"]);
+    }
+
+    // A saved choice hides the file's, and the screen says so.
+    let saved = post(
+        address,
+        &policy,
+        PAGE,
+        &[
+            ("csrf", &token),
+            ("row_version", &version),
+            ("choice", ON_SITE),
+            ("action", "save"),
+            ("value", "no"),
+        ],
+    );
+    assert_status(&saved, 303);
+    assert_says(
+        &get(PAGE),
+        &["elzevir.toml, [circulation] on_site_checkouts) says &#34;Yes&#34;, which is not in use"],
+    );
+    assert_says(
+        &get("/equipe/admin/escolhas/historico"),
+        &[
+            "Choices brought from the server&#39;s file: ",
+            "From when does a renewal count its new period? From the moment of the renewal",
+        ],
+    );
+
+    // Who may not change the group sees no button and is refused.
+    let money = sign_in(address, "money");
+    let page = request(address, "GET", PAGE, &money, "");
+    assert!(!page.contains("escolhas/do-arquivo"), "{page}");
+    let fields = [
+        ("csrf", csrf(&page)),
+        ("row_version", "1".to_owned()),
+        ("group", "choice-group-enrolment".to_owned()),
+    ];
+    let fields = fields
+        .each_ref()
+        .map(|(name, value)| (*name, value.as_str()));
+    let refused = post(
+        address,
+        &money,
+        "/equipe/admin/escolhas/do-arquivo",
+        &fields,
+    );
+    assert_status(&refused, 422);
     drop(server);
 }

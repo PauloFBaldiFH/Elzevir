@@ -12,7 +12,8 @@ use elzevir_app::circulation_rules::{
 };
 use elzevir_app::holds::{
     GivingUp, HoldCancellation, HoldCancellationRequest, HoldId, HoldLevel, HoldRefused,
-    HoldRequest, HoldSuspensionRequest, PatronHold, Suspension, SuspensionChange,
+    HoldRequest, HoldSuspensionRequest, PatronHold, PickupChangeRefusal, Suspension,
+    SuspensionChange,
 };
 use elzevir_app::opac;
 use elzevir_app::patron_account::PatronIdentity;
@@ -68,6 +69,7 @@ pub(crate) fn hold_rows(t: &I18n, holds: &[PatronHold], suspend: bool) -> Vec<Op
                 (true, None, Some(_)) => HoldSuspensionAction::Resume,
                 (true, None, None) => HoldSuspensionAction::Suspend,
             },
+            pickup_may_change: hold.pickup_may_change,
         })
         .collect()
 }
@@ -99,7 +101,9 @@ const fn refusal_key(refusal: &HoldRefused) -> &'static str {
         | HoldRefused::UnknownBarcode
         | HoldRefused::WrongItem
         | HoldRefused::ItemOnLoan
-        // The list of waiting holds is the desk's too.
+        // The list of waiting holds and the order of a queue are the desk's too.
+        | HoldRefused::Move(_)
+        | HoldRefused::MoveReason(_)
         | HoldRefused::TooManyAtOnce { .. }
         | HoldRefused::NoWaitingHold
         | HoldRefused::NotPastLastDay(_) => "opac-hold-unavailable",
@@ -111,6 +115,10 @@ const fn refusal_key(refusal: &HoldRefused) -> &'static str {
         // A patron gives no reason; a reason that is gone reads as the hold being gone.
         HoldRefused::UnknownHold | HoldRefused::UnknownReason => "opac-hold-unknown",
         HoldRefused::NotSetAside => "opac-hold-back-in-queue",
+        HoldRefused::PickupChange(refusal) => match refusal {
+            PickupChangeRefusal::Waiting => "opac-hold-pickup-waiting",
+            PickupChangeRefusal::NotAllowed => "opac-hold-pickup-off",
+        },
         HoldRefused::SetAside | HoldRefused::SuspendSetAside => "opac-hold-set-aside",
         HoldRefused::Rules(refusal) => match refusal {
             HoldRefusal::Restricted => "opac-hold-restricted",
@@ -124,6 +132,7 @@ const fn refusal_key(refusal: &HoldRefused) -> &'static str {
             HoldRefusal::OnShelf | HoldRefusal::OtherOnShelf => "opac-hold-on-shelf",
             HoldRefusal::ItemChoiceNotAllowed => "opac-hold-item-not-allowed",
             HoldRefusal::ItemChoiceRequired => "opac-hold-item-required",
+            HoldRefusal::AlreadyLent => "opac-hold-already-lent",
             _ => "opac-hold-not-allowed",
         },
     }
@@ -148,7 +157,9 @@ fn read_record(
     id: InstanceId,
 ) -> Result<Option<Record>, ()> {
     let catalog = &*state.inner.opac.catalog;
-    let Some(page) = opac::record(catalog, id).map_err(drop)? else {
+    let sight = crate::opac_rules::sight_of(state, Some(patron.id));
+    // A form open since before a merge holds the record that stayed.
+    let Some(page) = opac::standing_record(catalog, id, sight).map_err(drop)? else {
         return Ok(None);
     };
     let codes = catalog.codes().map_err(drop)?;
@@ -196,6 +207,39 @@ fn read_record(
                 name: branch.name,
             })
             .collect(),
+    }))
+}
+
+/// Where the patron stands with a record they suggested, once it arrives
+/// (docs/specs/acquisitions/suggestions.md, item 6).
+pub(crate) enum SuggestedRecord {
+    /// The patron already waits for it.
+    Waiting,
+    /// One press holds the next Item available, for pickup at the patron's own branch.
+    MayHold(PickupChoice),
+    /// It is in the catalog, and the form would offer no hold of the next Item available.
+    InCatalog,
+}
+
+/// Where `patron`, with `holds`, stands with the record `id`; `None` when the OPAC does not
+/// show it. What may be held is what the hold form offers, so the two never disagree.
+pub(crate) fn suggested_record(
+    state: &AppState,
+    patron: &PatronIdentity,
+    holds: &[PatronHold],
+    id: InstanceId,
+) -> Result<Option<SuggestedRecord>, ()> {
+    let Some(record) = read_record(state, patron, id)? else {
+        return Ok(None);
+    };
+    if holds.iter().any(|hold| hold.instance == id) {
+        return Ok(Some(SuggestedRecord::Waiting));
+    }
+    let open = state.loans.is_some() && record.any_item && record.barcode.is_some();
+    let own = record.pickups.into_iter().find(|pickup| pickup.selected);
+    Ok(Some(match own.filter(|_| open) {
+        Some(pickup) => SuggestedRecord::MayHold(pickup),
+        None => SuggestedRecord::InCatalog,
     }))
 }
 
@@ -494,7 +538,11 @@ async fn change_suspension(
     let Some(desk) = state.loans.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    if !state.inner.config.patrons_suspend_holds {
+    let policy = match crate::policy_in_force::read(state).await {
+        Ok(policy) => policy,
+        Err(status) => return status.into_response(),
+    };
+    if !policy.patrons_suspend_holds().value {
         return StatusCode::NOT_FOUND.into_response();
     }
     let Some(session) = current_patron(state, headers) else {

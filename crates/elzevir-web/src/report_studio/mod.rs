@@ -1,42 +1,53 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Staff-only preview of bounded analytical projections.
 
+mod asks;
+mod assisted;
+#[expect(
+    clippy::float_arithmetic,
+    reason = "a chart is lengths on the screen, and means and percentages are real numbers already; \
+              every amount is written from its cents by the table's own code"
+)]
+mod chart;
 mod circulation;
+mod editor;
 mod fund_orders;
 mod guided;
+mod library_words;
+mod lines;
 #[cfg(test)]
 mod model_tests;
+mod questions;
 mod runs;
+#[cfg(test)]
+mod samples;
 mod sharing;
+mod statement;
 mod templates;
 mod transfer;
+mod vocabulary;
+
+pub(crate) use assisted::{Shelf, card as assistant_card, new_card as assistant_new_card};
 
 use std::sync::Arc;
 
 use axum::extract::{Form, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::authority_search::AuthorityClass;
 use elzevir_app::reports::catalog::{
-    Aggregation, BlockSource, BranchSource, ColumnAggregate, ComparisonInput, Field,
-    FieldComparison, FundOrders, HeadingLookup, InventorySource, MAX_OPERANDS, MAX_PROJECTION,
-    Membership, MembershipOperand,
+    BlockSource, BranchSource, Field, FieldComparison, FundOrders, InventorySource,
 };
 use elzevir_app::reports::studio::{
-    Definition, Draft, Library, LibraryChange, PageCursor, PreviewError, valid_category,
+    Definition, Draft, Library, LibraryChange, PreviewError, valid_category,
 };
 use elzevir_app::reports::{BranchQuery, ConversionError, ReportError, ReportReader, search_text};
 use elzevir_app::staff::{Permission, StaffAccount};
 use elzevir_domain::acquisitions::{amount::Amount, budget::BudgetId};
-use elzevir_domain::catalog::{
-    AgentKind, IdentifierKind, SubjectKind, Vocabulary, WorkRelationKind,
-};
 use elzevir_web_templates::{
-    CsvOptions, ReportHistory, ReportStudio, StudioCodeList, StudioResult, StudioScope,
+    CsvOptions, ReportHistory, ReportStudio, StudioDictionary, StudioForm, StudioResult,
 };
 use serde::Deserialize;
 
-use crate::inventory_snapshot::{self, Action, Prepared};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
@@ -59,14 +70,9 @@ enum Format {
     Csv,
 }
 
-const DEFAULT_SQL: &str = "SELECT home_branch_id, count(*) FROM inventory_v1 WHERE withdrawn = :value GROUP BY home_branch_id ORDER BY home_branch_id";
-const DEFAULT_BLOCKS: &str = r#"{"version":1,"columns":["item_id","instance_id","home_branch_id"],"filter":{"equal":"withdrawn"}}"#;
-
 #[derive(Deserialize)]
 #[serde(default)]
 pub(crate) struct Input {
-    after: Option<i64>,
-    after_position: Option<i64>,
     source_revision: Option<i64>,
     id: i64,
     revision: i64,
@@ -89,16 +95,14 @@ pub(crate) struct Input {
 impl Default for Input {
     fn default() -> Self {
         Self {
-            after: None,
-            after_position: None,
             source_revision: None,
             id: 0,
             revision: 0,
             name: String::new(),
             csrf: String::new(),
             mode: "blocks".into(),
-            definition: DEFAULT_BLOCKS.into(),
-            sql: DEFAULT_SQL.into(),
+            definition: String::new(),
+            sql: String::new(),
             from: String::new(),
             to: None,
             budget: None,
@@ -177,97 +181,51 @@ pub(super) async fn require_assigned_branch(
     }
 }
 
-fn kind_choices(field: Field) -> Option<Vec<(u8, &'static str)>> {
-    use crate::record_fields::{agent_key, identifier_key, relation_key, subject_key};
-
-    fn choices<T: Copy>(
-        kinds: &[T],
-        code: fn(T) -> u8,
-        label: fn(T) -> &'static str,
-    ) -> Vec<(u8, &'static str)> {
-        kinds
-            .iter()
-            .map(|&kind| (code(kind), label(kind)))
-            .collect()
-    }
-
-    Some(match field {
-        Field::AgentKind => choices(AgentKind::ALL, AgentKind::code, agent_key),
-        Field::SubjectKind => choices(SubjectKind::ALL, SubjectKind::code, subject_key),
-        Field::RelationKind => choices(WorkRelationKind::ALL, WorkRelationKind::code, relation_key),
-        Field::IdentifierKind => choices(IdentifierKind::ALL, IdentifierKind::code, identifier_key),
-        _ => return None,
-    })
-}
-
-fn code_lists(source: BlockSource) -> Vec<StudioCodeList> {
-    [
-        (Field::RelationKind, "studio-relation-kinds"),
-        (Field::IdentifierKind, "studio-identifier-types"),
-    ]
-    .into_iter()
-    .filter(|(field, _)| {
-        source
-            .memberships()
-            .any(|relation| relation.targets().contains(field))
-    })
-    .filter_map(|(field, legend)| {
-        Some(StudioCodeList {
-            field: field.name(),
-            legend,
-            choices: kind_choices(field)?,
-        })
-    })
-    .collect()
-}
-
-fn membership_labels(relation: Membership) -> (&'static str, &'static str) {
-    match relation {
-        Membership::Subject => ("studio-has-any-subject", "studio-subject-ids"),
-        Membership::Agent => ("studio-has-any-agent", "studio-agent-ids"),
-        Membership::Contribution => ("studio-has-contribution", "studio-credit-hint"),
-        Membership::Role => ("studio-has-any-role", "studio-role-ids"),
-        Membership::WorkLink => ("studio-has-work-relation", "studio-link-hint"),
-        Membership::InstanceWithIdentifierKind => {
-            ("studio-work-identifier", "studio-identifier-codes")
-        }
-        Membership::IdentifierKind => ("studio-any-identifier", "studio-identifier-codes"),
-        Membership::RelationKind => ("studio-any-kind", "studio-link-kinds"),
-        Membership::RelatedWork => ("studio-has-any-related-work", "studio-related-work-ids"),
-        Membership::Language => ("studio-has-any-language", "studio-language-ids"),
-        Membership::PrimaryAgent => ("studio-has-any-primary-agent", "studio-agent-ids"),
+/// What the form or a query in SQL can read: the rows of a scoped source, or each source of
+/// the catalog.
+fn dictionaries(source: BlockSource) -> Vec<StudioDictionary> {
+    let described = |source: BlockSource| StudioDictionary {
+        source: source.name(),
+        grain: grain(source),
+        fields: (source.fields().iter())
+            .map(|&field| {
+                let (name, label) = source.dictionary_entry(field);
+                (name, label, FieldComparison::EQ.accepts(source, field))
+            })
+            .collect(),
+    };
+    match source {
+        BlockSource::Inventory(_) => (InventorySource::ALL.into_iter())
+            .map(|source| described(source.into()))
+            .collect(),
+        scoped => vec![described(scoped)],
     }
 }
 
-fn aggregation_label(aggregation: &Aggregation) -> &'static str {
-    match aggregation {
-        Aggregation::ByColumn(_) => "studio-output-by-column",
-        Aggregation::Uniform(count) => match count {
-            ColumnAggregate::Present => "studio-output-present",
-            ColumnAggregate::Distinct => "studio-output-distinct",
-            ColumnAggregate::Sum => "studio-output-sum",
-            ColumnAggregate::Avg => "studio-output-avg",
-            ColumnAggregate::Min => "studio-output-min",
-            ColumnAggregate::Max => "studio-output-max",
+/// What one row of a source is.
+const fn grain(source: BlockSource) -> &'static str {
+    match source {
+        BlockSource::FundOrders => "studio-fund-grain",
+        BlockSource::Assigned(BranchSource::Circulation) => "studio-circulation-grain",
+        BlockSource::Assigned(BranchSource::Patrons) => "studio-patrons-grain",
+        BlockSource::Inventory(source) => match source {
+            InventorySource::Inventory => "studio-grain",
+            InventorySource::Bibliographic => "studio-bibliographic-grain",
+            InventorySource::Agents => "studio-agent-grain",
+            InventorySource::Hubs => "studio-hub-grain",
+            InventorySource::WorkSubjects => "studio-assignment-grain",
+            InventorySource::InstanceIdentifiers => "studio-identifier-grain",
+            InventorySource::WorkRelations => "studio-relation-grain",
+            InventorySource::WorkLanguages => "studio-language-grain",
+            InventorySource::Subjects => "studio-subject-grain",
+            InventorySource::WorkHoldings => "studio-holdings-grain",
+            InventorySource::HubHoldings => "studio-hub-holdings-grain",
+            InventorySource::InstanceHoldings => "studio-instance-holdings-grain",
+            InventorySource::Works => "studio-work-grain",
+            InventorySource::Instances => "studio-instance-grain",
+            InventorySource::Contributions => "studio-contribution-grain",
         },
     }
-}
-
-fn studio_field(
-    source: BlockSource,
-    field: Field,
-) -> (&'static str, &'static str, bool, &'static str) {
-    let (name, label) = source.dictionary_entry(field);
-    let kind = if field.is_quantity() {
-        "quantity"
-    } else if FieldComparison::IS_YES.accepts(source, field) {
-        "flag"
-    } else if FieldComparison::EQ.accepts(source, field) {
-        "number"
-    } else {
-        "text"
-    };
-    (name, label, source.nullable(field), kind)
 }
 
 fn screen<'a>(
@@ -276,9 +234,7 @@ fn screen<'a>(
     account: &StaffAccount,
     input: &'a Input,
 ) -> ReportStudio<'a> {
-    let blocks = serde_json::from_str::<Definition>(&input.definition).ok();
-    let (source, source_version, default_field, grain_label) =
-        input.dictionary(blocks.as_ref().map(|d| d.version));
+    let source = input.source();
     let period = match source {
         BlockSource::Inventory(_) | BlockSource::FundOrders => None,
         BlockSource::Assigned(branch) => Some(input.dates(branch, crate::patrons::today(state))),
@@ -290,55 +246,15 @@ fn screen<'a>(
         id: input.id,
         revision: input.revision,
         name: &input.name,
-        source: source.name(),
+        form: input.form(source),
+        dictionaries: dictionaries(source),
         sql_sources: InventorySource::ALL.map(InventorySource::name).join(", "),
         period,
         funds: None,
-        source_version,
-        group_labels: blocks
-            .as_ref()
-            .iter()
-            .flat_map(|d| &d.group_by)
-            .filter(|field| fields.contains(field))
-            .map(|&field| source.dictionary_entry(field).1)
-            .collect(),
-        max_projection: MAX_PROJECTION,
-        count_label: blocks
-            .as_ref()
-            .and_then(|d| d.count.as_ref())
-            .map(aggregation_label),
-        default_field: default_field.name(),
-        grain_label,
-        fields: fields
-            .iter()
-            .map(|&field| studio_field(source, field))
-            .collect(),
-        membership_filters: source
-            .memberships()
-            .map(|relation| {
-                let (label, ids) = membership_labels(relation);
-                let fields = relation
-                    .targets()
-                    .iter()
-                    .map(|f| f.name())
-                    .collect::<Vec<_>>()
-                    .join(",");
-                (relation.name(), fields, label, ids)
-            })
-            .collect(),
-        code_lists: code_lists(source),
-        operand_limit: MAX_OPERANDS,
         comparisons: FieldComparison::ALL
             .into_iter()
             .filter(|op| fields.iter().any(|&field| op.accepts(source, field)))
-            .map(|op| {
-                let input = match op.input {
-                    ComparisonInput::Parameter => "parameter",
-                    ComparisonInput::Presence => "presence",
-                    ComparisonInput::Flag => "flag",
-                };
-                (op.block, op.label, op.symbol, input)
-            })
+            .map(|op| (op.block, op.label, op.symbol))
             .collect(),
         library: Vec::new(),
         received: Vec::new(),
@@ -369,10 +285,7 @@ fn screen<'a>(
         value: input.value,
         message: None,
         sql_position: None,
-        generated: None,
-        scope: StudioScope::Preview,
         result: None,
-        matching_items: None,
         circulation_notes: Vec::new(),
     }
 }
@@ -384,10 +297,33 @@ async fn editor<'a>(
     input: &'a Input,
 ) -> Result<ReportStudio<'a>, StatusCode> {
     let mut page = screen(state, session, account, input);
-    if page.source_version == BlockSource::FUND_VERSION {
+    if input.source() == BlockSource::FundOrders {
         page.funds = Some(fund_orders::parameters(state, account, input).await?);
     }
     Ok(page)
+}
+
+/// Opens a report that is not saved as it is here: as blocks when it has them, or in the form.
+async fn start(
+    state: &AppState,
+    session: &ActiveSession,
+    account: &StaffAccount,
+    input: &Input,
+    copied: Option<(String, i64)>,
+) -> Response {
+    if let Some(shown) = editor::Shown::unsaved(input, copied.clone()) {
+        return shown.answer(StatusCode::OK, &state.inner.i18n, &session.csrf);
+    }
+    if let Some(shown) = statement::Shown::unsaved(input, copied.clone()) {
+        return shown.answer(StatusCode::OK, &state.inner.i18n, session, account);
+    }
+    match editor(state, session, account, input).await {
+        Ok(mut page) => {
+            page.copy_source = copied;
+            ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+        }
+        Err(status) => status.into_response(),
+    }
 }
 
 #[derive(Default, Deserialize, serde::Serialize)]
@@ -512,14 +448,18 @@ pub(crate) async fn page(
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let mut input = Input::default();
-    let mut copy_source = None;
     if let Some(d) = draft {
-        input = d.into();
         if open.copy_revision.is_some() {
-            copy_source = Some((std::mem::take(&mut input.name), input.revision));
+            let mut input = Input::from(d);
+            let copied = (std::mem::take(&mut input.name), input.revision);
             input.id = 0;
             input.revision = 0;
+            return start(&state, &session, &account, &input, Some(copied)).await;
         }
+        if questions::runs_here(&d) {
+            return Redirect::to(&questions::Saved::Own(d.id).address()).into_response();
+        }
+        input = d.into();
     } else if open.id != 0 {
         return StatusCode::NOT_FOUND.into_response();
     }
@@ -529,11 +469,15 @@ pub(crate) async fn page(
     };
     page.received = received;
     page.runs = recent.into_iter().map(runs::display).collect();
-    page.copy_source = copy_source;
     if let Err(status) = populate_library(&mut page, open, library, sql) {
         return status.into_response();
     }
     ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+}
+
+/// Whether the operator may write a report in SQL, as its page checks it.
+pub(crate) fn writes_sql(state: &AppState, session: &ActiveSession) -> bool {
+    uses_studio(state, session) && session.identity.can(Permission::ReportSql)
 }
 
 fn populate_library(
@@ -556,7 +500,7 @@ fn populate_library(
     page.categories.sort();
     page.categories.dedup();
     page.category = open.category;
-    library.retain(|(_, title, _, mode, _, favorite, category)| {
+    library.retain(|(_, title, _, mode, _, favorite, category, _)| {
         (page.category.is_empty() || *category == page.category)
             && (!open.favorites || *favorite)
             && (open.method.is_empty() || *mode == open.method)
@@ -622,7 +566,17 @@ async fn history(
                 return StatusCode::SERVICE_UNAVAILABLE.into_response();
             };
             let selected = history.selected;
+            let edited_here = !questions::runs_here(&selected);
             if query.edit {
+                if !edited_here {
+                    let blocks = if selected.mode == "sql" {
+                        statement::address(id)
+                    } else {
+                        editor::address(id)
+                    };
+                    return Redirect::to(&format!("{blocks}?revision={}", selected.revision))
+                        .into_response();
+                }
                 if selected.revision == latest_revision {
                     return Redirect::to(&format!("/equipe/relatorios/estudio?id={id}"))
                         .into_response();
@@ -631,12 +585,11 @@ async fn history(
                 input.source_revision = Some(input.revision);
                 // Save against the head observed in the same snapshot as the source.
                 input.revision = latest_revision;
-                let page = match editor(&state, &session, &account, &input).await {
-                    Ok(page) => page,
-                    Err(status) => return status.into_response(),
-                };
-                return ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response();
+                return start(&state, &session, &account, &input, None).await;
             }
+            let query = (selected.mode == "sql")
+                .then(|| elzevir_app::reports::sql::Query::read(&selected.body).ok())
+                .flatten();
             let page = ReportHistory {
                 csrf: &session.csrf,
                 recipients: &history.recipients,
@@ -645,7 +598,11 @@ async fn history(
                 name: &selected.name,
                 revision: selected.revision,
                 latest_revision,
-                body: &selected.body,
+                body: (query.as_ref()).map_or(&selected.body, |query| &query.statement),
+                asks: (query.as_ref())
+                    .map(|query| asks::described(&state.inner.i18n, query))
+                    .unwrap_or_default(),
+                edited_here,
                 revisions: &history.revisions,
                 can_export: account.permissions.contains(&Permission::ReportExport),
             };
@@ -656,58 +613,47 @@ async fn history(
     }
 }
 
+/// Opens a query in SQL as blocks, or says what in it has none.
 fn convert(
     state: &AppState,
     session: &ActiveSession,
     account: &StaffAccount,
     input: &mut Input,
 ) -> Response {
-    let mut sql_position = None;
-    let error = if input.format == "to_blocks" {
-        match Definition::diagnose_sql(&input.sql) {
-            Ok(definition) => {
-                let Ok(json) = serde_json::to_string(&definition) else {
-                    return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-                };
-                input.definition = json;
-                input.mode = "blocks".into();
-                None
+    let (error, position) = match Definition::diagnose_sql(&input.sql) {
+        Ok(definition) => {
+            let Ok(json) = serde_json::to_string(&definition) else {
+                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            };
+            input.definition = json;
+            input.mode = "blocks".into();
+            if let Some(shown) = editor::Shown::unsaved(input, None) {
+                return shown.answer(StatusCode::OK, &state.inner.i18n, &session.csrf);
             }
-            Err(diagnostic) => {
-                sql_position = diagnostic.position.map(|p| (p.line, p.column, p.offset));
-                Some(match diagnostic.reason {
-                    ConversionError::Statement => "studio-convert-statement",
-                    ConversionError::Limit => "studio-convert-limit",
-                    ConversionError::Columns => "studio-convert-columns",
-                    ConversionError::Aggregation => "studio-convert-aggregation",
-                    ConversionError::Grouping => "studio-convert-grouping",
-                    ConversionError::Source => "studio-convert-source",
-                    ConversionError::Filter => "studio-convert-filter",
-                    ConversionError::Parameter => "studio-convert-parameter",
-                    ConversionError::Order => "studio-convert-order",
-                    ConversionError::ExtraClause => "studio-convert-extra",
-                })
-            }
+            input.mode = "sql".into();
+            ("studio-convert-limit", None)
         }
-    } else if let Some(sql) = serde_json::from_str::<Definition>(&input.definition)
-        .ok()
-        .and_then(|d| d.sql())
-    {
-        input.sql = sql;
-        input.mode = "sql".into();
-        None
-    } else {
-        Some("studio-invalid-blocks")
+        Err(diagnostic) => {
+            let error = match diagnostic.reason {
+                ConversionError::Statement => "studio-convert-statement",
+                ConversionError::Limit => "studio-convert-limit",
+                ConversionError::Columns => "studio-convert-columns",
+                ConversionError::Aggregation => "studio-convert-aggregation",
+                ConversionError::Grouping => "studio-convert-grouping",
+                ConversionError::Source => "studio-convert-source",
+                ConversionError::Filter => "studio-convert-filter",
+                ConversionError::Parameter => "studio-convert-parameter",
+                ConversionError::Order => "studio-convert-order",
+                ConversionError::ExtraClause => "studio-convert-extra",
+            };
+            let position = diagnostic.position.map(|p| (p.line, p.column, p.offset));
+            (error, position)
+        }
     };
     let mut page = screen(state, session, account, input);
-    page.message = error;
-    page.sql_position = sql_position;
-    let status = if error.is_some() {
-        StatusCode::UNPROCESSABLE_ENTITY
-    } else {
-        StatusCode::OK
-    };
-    (status, render(&page)).into_response()
+    page.message = Some(error);
+    page.sql_position = position;
+    (StatusCode::UNPROCESSABLE_ENTITY, render(&page)).into_response()
 }
 
 enum PreviewQuery {
@@ -747,50 +693,39 @@ impl Input {
         }
     }
 
-    fn dictionary(&self, version: Option<u8>) -> (BlockSource, u8, Field, &'static str) {
-        if self.mode == "blocks" && version == Some(BlockSource::FUND_VERSION) {
-            return (
-                BlockSource::FundOrders,
-                BlockSource::FUND_VERSION,
-                Field::OrderedAmount,
-                "studio-fund-grain",
-            );
+    /// The source the form is over. A query in SQL names its own, among those of the catalog.
+    fn source(&self) -> BlockSource {
+        let version = (self.mode == "blocks")
+            .then(|| serde_json::from_str::<Definition>(&self.definition).ok())
+            .flatten()
+            .map(|blocks| blocks.version);
+        match version {
+            Some(BlockSource::FUND_VERSION) => BlockSource::FundOrders,
+            version => version.and_then(BranchSource::for_version).map_or(
+                BlockSource::Inventory(InventorySource::Inventory),
+                BlockSource::Assigned,
+            ),
         }
-        if self.mode == "blocks"
-            && let Some(branch) = version.and_then(BranchSource::for_version)
-        {
-            let (field, grain) = match branch {
-                BranchSource::Circulation => (Field::Checkouts, "studio-circulation-grain"),
-                BranchSource::Patrons => (Field::Active, "studio-patrons-grain"),
-            };
-            return (BlockSource::Assigned(branch), branch as u8, field, grain);
-        }
-        let inventory = version
-            .and_then(InventorySource::for_version)
-            .unwrap_or(InventorySource::Inventory);
-        let grain = match inventory {
-            InventorySource::Inventory => "studio-grain",
-            InventorySource::Bibliographic => "studio-bibliographic-grain",
-            InventorySource::Agents => "studio-agent-grain",
-            InventorySource::Hubs => "studio-hub-grain",
-            InventorySource::WorkSubjects => "studio-assignment-grain",
-            InventorySource::InstanceIdentifiers => "studio-identifier-grain",
-            InventorySource::WorkRelations => "studio-relation-grain",
-            InventorySource::WorkLanguages => "studio-language-grain",
-            InventorySource::Subjects => "studio-subject-grain",
-            InventorySource::WorkHoldings => "studio-holdings-grain",
-            InventorySource::HubHoldings => "studio-hub-holdings-grain",
-            InventorySource::InstanceHoldings => "studio-instance-holdings-grain",
-            InventorySource::Works => "studio-work-grain",
-            InventorySource::Instances => "studio-instance-grain",
-            InventorySource::Contributions => "studio-contribution-grain",
+    }
+
+    /// What the page edits: a query in SQL, or the blocks of a source that is not in the report
+    /// model. Nothing on the page of the Studio itself.
+    fn form(&self, source: BlockSource) -> Option<StudioForm> {
+        let (version, default_field) = match source {
+            BlockSource::Inventory(_) if self.mode == "sql" => return Some(StudioForm::Sql),
+            BlockSource::Inventory(_) => return None,
+            BlockSource::FundOrders => (BlockSource::FUND_VERSION, Field::OrderedAmount),
+            BlockSource::Assigned(BranchSource::Circulation) => {
+                (BranchSource::Circulation as u8, Field::Checkouts)
+            }
+            BlockSource::Assigned(BranchSource::Patrons) => {
+                (BranchSource::Patrons as u8, Field::Active)
+            }
         };
-        (
-            inventory.into(),
-            inventory as u8,
-            inventory.count_dimension(),
-            grain,
-        )
+        Some(StudioForm::Blocks {
+            version,
+            default_field: default_field.name(),
+        })
     }
 
     fn preview_query(&self, page: &ReportStudio<'_>) -> Result<PreviewQuery, &'static str> {
@@ -835,7 +770,7 @@ impl Input {
             };
             return Ok(PreviewQuery::Assigned(dates, blocks));
         }
-        blocks.sql().map(PreviewQuery::Inventory).ok_or(invalid)
+        Err(invalid)
     }
 }
 
@@ -855,53 +790,34 @@ pub(crate) async fn run(
         Ok(page) => page,
         Err(status) => return status.into_response(),
     };
-    let needs_sql = input.mode == "sql" || matches!(input.format.as_str(), "to_sql" | "to_blocks");
+    // The reports of the catalog are built, saved, and run on their own pages.
+    if page.form.is_none() {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let needs_sql = input.mode == "sql" || input.format == "to_blocks";
     if (needs_sql && !page.can_sql)
-        || (!matches!(
-            input.format.as_str(),
-            "html" | "browse" | "summary" | "count" | "save" | "to_sql" | "to_blocks"
-        ) && !page.can_export)
+        || (!matches!(input.format.as_str(), "html" | "save" | "to_blocks") && !page.can_export)
     {
         return StatusCode::FORBIDDEN.into_response();
-    }
-    if !matches!(input.mode.as_str(), "sql" | "blocks") {
-        return StatusCode::BAD_REQUEST.into_response();
     }
     if page.period.is_some()
         && let Err(status) = circulation_access(&state, &account).await
     {
         return status.into_response();
     }
-    if (page.period.is_some() || page.funds.is_some())
-        && !matches!(
-            input.format.as_str(),
-            "html" | "save" | "csv" | "tsv" | "json" | "ods" | "xlsx"
-        )
-    {
-        return StatusCode::UNPROCESSABLE_ENTITY.into_response();
-    }
-    if matches!(input.format.as_str(), "to_blocks" | "to_sql") {
+    if input.format == "to_blocks" {
         return convert(&state, &session, &account, &mut input);
     }
-    let csv = super::report_download::Delimited::csv(input.csv_semicolon, input.csv_bom);
-    let full = Action::from_action(&input.format, csv);
-    if input.mode == "blocks"
-        && page.count_label.is_some()
-        && !matches!(full, Some(Action::Summary(_)))
-        && (full.is_some() || input.format == "browse")
-    {
-        let mut page = page;
-        page.message = Some("studio-count-scope");
-        return (StatusCode::UNPROCESSABLE_ENTITY, render(&page)).into_response();
+    let ran = runs::sample(&input.format);
+    if ran.is_none() && input.format != "save" {
+        return StatusCode::BAD_REQUEST.into_response();
     }
-    let response = if let Some(action) = full {
-        full_inventory(&state, &headers, &account, &input, page, action).await
-    } else if input.format == "browse" {
-        browse(&state, &input, page).await
-    } else {
-        preview(&state, &headers, &account, &input, page, csv).await
+    let csv = super::report_download::Delimited::csv(input.csv_semicolon, input.csv_bom);
+    let response = preview(&state, &headers, &account, &input, page, csv).await;
+    let Some(ran) = ran else {
+        return response;
     };
-    runs::release(&state, account.id, &input, full, response).await
+    runs::release(&state, account.id, &input, ran, response).await
 }
 
 async fn preview(
@@ -927,11 +843,6 @@ async fn preview(
             return invalid(page, message);
         }
     };
-    if let PreviewQuery::Inventory(sql) = &query
-        && input.mode == "blocks"
-    {
-        page.generated = Some(sql.clone());
-    }
     let Some(reader) = state.reports.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
@@ -995,7 +906,7 @@ async fn preview(
     if let Some(comparison) = comparison {
         page.circulation_notes = guided::explain(page.t, &comparison, &result);
     }
-    page.result = Some(display_groups(state, &page, result).await);
+    page.result = Some(display(result));
     ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
 }
 
@@ -1036,245 +947,6 @@ fn display(result: elzevir_app::reports::studio::Preview) -> StudioResult {
     }
 }
 
-// Only the block compiler guarantees that the leading columns are group keys.
-// A SQL draft may use the same column names while retaining inactive blocks.
-async fn display_groups(
-    state: &AppState,
-    page: &ReportStudio<'_>,
-    result: elzevir_app::reports::studio::Preview,
-) -> StudioResult {
-    let mut table = display(result);
-    if page.mode != "blocks" || table.rows.is_empty() || page.group_labels.is_empty() {
-        return table;
-    }
-    let Some(source) = InventorySource::for_version(page.source_version) else {
-        return table;
-    };
-    let dimension = source.count_dimension().name();
-    let keys = table
-        .columns
-        .iter()
-        .take(page.group_labels.len())
-        .map(String::as_str);
-    let is_branch =
-        |key: &str| key == Field::HomeBranchId.name() || key == Field::HoldingBranchId.name();
-    // Directory names are optional. A missing directory must not hide chart categories.
-    let mut branches = std::collections::HashMap::new();
-    if keys.clone().any(is_branch)
-        && let Ok(names) = templates::branches(state).await
-    {
-        branches.extend(names.into_iter().map(|(id, name)| (id.to_string(), name)));
-    }
-    for (index, key) in keys.enumerate() {
-        let categories;
-        let labels = if key == dimension {
-            let (_, zero, one) = elzevir_web_templates::SourceCounts::dimension_labels(dimension);
-            categories = std::collections::HashMap::from([
-                ("0".to_owned(), page.t.get(zero)),
-                ("1".to_owned(), page.t.get(one)),
-            ]);
-            &categories
-        } else if is_branch(key) {
-            &branches
-        } else if let Some(choices) = source.field(key).and_then(kind_choices) {
-            categories = choices
-                .into_iter()
-                .map(|(code, label)| (code.to_string(), page.t.get(label)))
-                .collect();
-            &categories
-        } else {
-            continue;
-        };
-        for row in &mut table.rows {
-            if let Some(Some(value)) = row.get_mut(index)
-                && let Some(label) = labels.get(value)
-            {
-                value.push_str(" · ");
-                value.push_str(label);
-            }
-        }
-    }
-    table
-}
-
-async fn full_inventory(
-    state: &AppState,
-    headers: &HeaderMap,
-    account: &StaffAccount,
-    input: &Input,
-    mut page: ReportStudio<'_>,
-    action: Action,
-) -> Response {
-    if input.mode != "blocks" {
-        return StatusCode::BAD_REQUEST.into_response();
-    }
-    let Ok(definition) = serde_json::from_str::<Definition>(&input.definition) else {
-        page.message = Some("studio-invalid-blocks");
-        return (StatusCode::UNPROCESSABLE_ENTITY, render(&page)).into_response();
-    };
-    let prepared = match inventory_snapshot::prepare(state, definition, input.value, action).await {
-        Ok(export) => export,
-        Err(StatusCode::UNPROCESSABLE_ENTITY) => {
-            page.message = Some(match action {
-                Action::Summary(_) => "studio-summary-refused",
-                Action::Count => "studio-count-refused",
-                Action::Download(_) => "studio-full-export-refused",
-            });
-            return (StatusCode::UNPROCESSABLE_ENTITY, render(&page)).into_response();
-        }
-        Err(status) => return status.into_response(),
-    };
-    match access(state, headers).await {
-        Ok((_, current)) if current.id == account.id => match prepared {
-            Prepared::Summary(result, None, _) => {
-                page.scope = StudioScope::Summary;
-                page.result = Some(display_groups(state, &page, result).await);
-                ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
-            }
-            Prepared::Count(count) => {
-                page.matching_items = Some(count);
-                ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
-            }
-            Prepared::Summary(result, Some(format), source)
-                if current.permissions.contains(&Permission::ReportExport) =>
-            {
-                format.summary(source, &result)
-            }
-            Prepared::Download(export)
-                if current.permissions.contains(&Permission::ReportExport) =>
-            {
-                export.response()
-            }
-            Prepared::Summary(_, Some(_), _) | Prepared::Download(_) => {
-                StatusCode::FORBIDDEN.into_response()
-            }
-        },
-        Ok(_) => StatusCode::FORBIDDEN.into_response(),
-        Err(response) => *response,
-    }
-}
-
-async fn browse(state: &AppState, input: &Input, mut page: ReportStudio<'_>) -> Response {
-    if input.mode != "blocks" {
-        return StatusCode::BAD_REQUEST.into_response();
-    }
-    let Ok(definition) = serde_json::from_str::<Definition>(&input.definition) else {
-        page.message = Some("studio-invalid-blocks");
-        return (StatusCode::UNPROCESSABLE_ENTITY, render(&page)).into_response();
-    };
-    let Some(reader) = state.reports.clone() else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    let Ok(slot) = Arc::clone(&state.inner.report_slots).try_acquire_owned() else {
-        return StatusCode::TOO_MANY_REQUESTS.into_response();
-    };
-    if input.after.is_none() && input.after_position.is_some() {
-        return StatusCode::BAD_REQUEST.into_response();
-    }
-    let value = input.value;
-    let after = input.after.map(|id| PageCursor {
-        id,
-        position: input.after_position,
-    });
-    match tokio::task::spawn_blocking(move || {
-        let _slot = slot;
-        reader.inventory_page(definition, value, after)
-    })
-    .await
-    {
-        Ok(Ok((result, next))) => {
-            page.scope = StudioScope::Live(next.map(|c| (c.id, c.position)));
-            page.result = Some(display(result));
-            ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
-        }
-        Ok(Err(PreviewError::Refused)) => {
-            page.message = Some("studio-invalid-blocks");
-            (StatusCode::UNPROCESSABLE_ENTITY, render(&page)).into_response()
-        }
-        _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
-    }
-}
-
-#[derive(Deserialize)]
-struct HeadingInput {
-    csrf: String,
-    prefix: Option<String>,
-    after: Option<i64>,
-    ids: Option<String>,
-}
-
-async fn heading_choices(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    class: AuthorityClass,
-    Form(input): Form<HeadingInput>,
-) -> Response {
-    let lookup = match (input.prefix, input.after, input.ids) {
-        (Some(text), after, None) if after.is_none_or(|id| id > 0) => {
-            let Some(prefix) = elzevir_app::suggestions::lookup_prefix(&text)
-                .filter(|s| s.chars().count() <= 128 && !s.contains('\0'))
-            else {
-                return StatusCode::BAD_REQUEST.into_response();
-            };
-            HeadingLookup::Prefix {
-                prefix: prefix.to_owned(),
-                after,
-            }
-        }
-        (None, None, Some(ids)) => {
-            let Some(operands) = MembershipOperand::parse(&ids) else {
-                return StatusCode::BAD_REQUEST.into_response();
-            };
-            HeadingLookup::Selected(operands)
-        }
-        _ => return StatusCode::BAD_REQUEST.into_response(),
-    };
-    choices(state, headers, Some(&input.csrf), move |reader| {
-        let page = reader.heading_choices(class, lookup)?;
-        let key = match class {
-            AuthorityClass::Agent => "agents",
-            AuthorityClass::Subject => "subjects",
-        };
-        Ok(serde_json::json!({(key): page.choices, "more": page.more, "limit": MAX_OPERANDS}))
-    })
-    .await
-}
-
-async fn choices(
-    state: AppState,
-    headers: HeaderMap,
-    csrf: Option<&str>,
-    load: impl FnOnce(&dyn ReportReader) -> Result<serde_json::Value, ReportError> + Send + 'static,
-) -> Response {
-    let (session, account) = match access(&state, &headers).await {
-        Ok(pair) => pair,
-        Err(response) => return *response,
-    };
-    if csrf.is_some_and(|token| !tokens_match(&session.csrf, token)) {
-        return StatusCode::FORBIDDEN.into_response();
-    }
-    let Some(reader) = state.reports.clone() else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    let Ok(slot) = Arc::clone(&state.inner.report_slots).try_acquire_owned() else {
-        return StatusCode::TOO_MANY_REQUESTS.into_response();
-    };
-    let Ok(Ok(data)) = tokio::task::spawn_blocking(move || {
-        let _slot = slot;
-        load(reader.as_ref())
-    })
-    .await
-    else {
-        return StatusCode::SERVICE_UNAVAILABLE.into_response();
-    };
-    match access(&state, &headers).await {
-        Ok((_, current)) if current.id == account.id => {
-            ([(header::CACHE_CONTROL, "no-store")], axum::Json(data)).into_response()
-        }
-        _ => StatusCode::FORBIDDEN.into_response(),
-    }
-}
-
 fn library_routes() -> axum::Router<AppState> {
     axum::Router::new()
         .route(
@@ -1283,7 +955,9 @@ fn library_routes() -> axum::Router<AppState> {
         )
         .route(
             "/equipe/relatorios/estudio/recebido/{id}/{revision}",
-            axum::routing::get(sharing::open),
+            axum::routing::get(sharing::open)
+                .post(questions::run_received)
+                .layer(axum::extract::DefaultBodyLimit::max(questions::MAX_FORM)),
         )
         .route(
             "/equipe/relatorios/estudio/favorito",
@@ -1323,20 +997,6 @@ fn library_routes() -> axum::Router<AppState> {
 
 pub(crate) fn routes() -> axum::Router<AppState> {
     use axum::routing::get;
-    let terms = |vocabulary: Vocabulary, key: &'static str| {
-        get(move |State(state), headers| {
-            choices(state, headers, None, move |reader| {
-                let terms = reader.term_choices(vocabulary)?;
-                Ok(serde_json::json!({(key): terms, "limit": MAX_OPERANDS}))
-            })
-        })
-    };
-    let headings = |class: AuthorityClass| {
-        axum::routing::post(move |state, headers, form| {
-            heading_choices(state, headers, class, form)
-        })
-        .layer(axum::extract::DefaultBodyLimit::max(2048))
-    };
     axum::Router::new()
         .route(
             "/equipe/relatorios/estudio/{id}/definicao",
@@ -1348,7 +1008,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
                 .layer(axum::extract::DefaultBodyLimit::max(40 * 1024)),
         )
         .merge(library_routes())
-        .route("/equipe/relatorios/estudio/modelos", get(templates::list))
+        .route(
+            "/equipe/relatorios/estudio/modelos",
+            get(templates::list).post(templates::take),
+        )
         .route(
             "/equipe/relatorios/estudio/assistente",
             get(guided::page)
@@ -1372,23 +1035,19 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             circulation::route(circulation::Template::Patrons),
         )
         .route(
-            "/equipe/relatorios/estudio/idiomas",
-            terms(Vocabulary::Language, "languages"),
+            "/equipe/relatorios/estudio/blocos",
+            get(vocabulary::vocabulary),
         )
-        .route(
-            "/equipe/relatorios/estudio/funcoes",
-            terms(Vocabulary::Relator, "roles"),
-        )
-        .route(
-            "/equipe/relatorios/estudio/assuntos",
-            headings(AuthorityClass::Subject),
-        )
-        .route(
-            "/equipe/relatorios/estudio/agentes",
-            headings(AuthorityClass::Agent),
-        )
+        .merge(editor::routes())
+        .merge(statement::routes())
         .route("/equipe/relatorios/estudio/modelo", get(templates::open))
         .route("/equipe/relatorios/estudio/{id}/historico", get(history))
+        .route(
+            "/equipe/relatorios/estudio/{id}/rodar",
+            get(questions::own)
+                .post(questions::run_own)
+                .layer(axum::extract::DefaultBodyLimit::max(questions::MAX_FORM)),
+        )
         .route(
             "/equipe/relatorios/emprestimos",
             get(super::reports::open_loans),

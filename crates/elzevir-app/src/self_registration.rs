@@ -20,6 +20,9 @@ pub struct SelfRegistration {
     pub surname: String,
     /// Given name.
     pub first_name: String,
+    /// The name the person uses in place of the given name (patrons.md, item 68).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preferred_name: Option<String>,
     /// Date of birth.
     pub date_of_birth: Option<Date>,
     /// E-mail address.
@@ -36,6 +39,10 @@ pub struct SelfRegistration {
     pub enrolled: Date,
     /// The Argon2id hash of the password.
     pub password_hash: String,
+    /// The privacy policy the person accepted: when, and its address then; `None` when the
+    /// library did not ask (privacy-policy-consent.md, item 8).
+    #[serde(default)]
+    pub accepted_policy: Option<(Timestamp, String)>,
 }
 
 impl SelfRegistration {
@@ -46,9 +53,13 @@ impl SelfRegistration {
             cardnumber,
             surname: self.surname.clone(),
             first_name: Some(self.first_name.clone()),
+            preferred_name: self.preferred_name.clone(),
+            external_id: None,
             cpf: None,
             date_of_birth: self.date_of_birth,
             email: self.email.clone(),
+            // Asked in the patron's details, not here (patrons.md, item 75).
+            second_email: None,
             phone: self.phone.clone(),
             mobile_number: None,
             address: self.address.clone(),
@@ -289,6 +300,7 @@ mod tests {
         SelfRegistration {
             surname: surname.to_owned(),
             first_name: first_name.to_owned(),
+            preferred_name: None,
             date_of_birth: born,
             email: None,
             phone: None,
@@ -297,6 +309,7 @@ mod tests {
             category: PatronCategoryId(1),
             enrolled: date(2026, 12, 5),
             password_hash: String::new(),
+            accepted_policy: None,
         }
     }
 

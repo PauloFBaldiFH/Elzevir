@@ -23,13 +23,12 @@ use elzevir_app::editing::{
 use elzevir_app::host_editing::{HostRefusal, HostRow};
 use elzevir_app::instance_move::Removed;
 use elzevir_app::items::RowRefusal;
-use elzevir_app::listing::{FamilyCursor, FamilyHead, sort_key};
+use elzevir_app::listing::FamilyHead;
 use elzevir_app::staff::Permission;
 use elzevir_app::statement_rows::{StatementRows, statements_of};
 use elzevir_app::worklist::SavedListRefusal;
-use elzevir_domain::catalog::{HubId, InstanceId, WorkId};
+use elzevir_domain::catalog::{InstanceId, WorkId};
 use elzevir_domain::statement::{EntityKind, EntityRef, Statement};
-use elzevir_web_templates::url_encode;
 use serde::{Deserialize, Serialize};
 
 use crate::AppState;
@@ -190,34 +189,11 @@ struct Created {
     family: Option<String>,
 }
 
-/// The listing page that starts at the family of a new Work outside any Hub. Families
-/// are ordered by sort key and then by head, Works by id, so the page after the same key
-/// with the id before starts at this Work.
-pub(crate) fn family_page(title: &str, work: WorkId) -> String {
-    let before = FamilyCursor {
-        sort_key: sort_key(title),
-        head: FamilyHead::Work(WorkId(work.0 - 1)),
-    };
-    format!(
-        "/equipe/acervo?after={}#f-w{}",
-        url_encode(&before.token()),
-        work.0
-    )
-}
-
-/// The listing page that starts with the Hub's family, which sorts by the Hub's title
-/// and comes before any Work of that title (docs/specs/catalog/record-creation.md,
-/// item 27).
-pub(crate) fn hub_page(title: &str, hub: HubId) -> String {
-    let before = FamilyCursor {
-        sort_key: sort_key(title),
-        head: FamilyHead::Hub(HubId(hub.0 - 1)),
-    };
-    format!(
-        "/equipe/acervo?after={}#f-h{}",
-        url_encode(&before.token()),
-        hub.0
-    )
+/// The listing page that starts at a family, with the family named in the fragment: the
+/// store knows where its title puts it (docs/specs/catalog/title-order.md, item 11).
+pub(crate) fn family_page(family: FamilyHead) -> String {
+    let name = family.name();
+    format!("/equipe/acervo?at={name}#f-{name}")
 }
 
 /// The answer to a saved batch of Items (docs/specs/catalog/items.md, item 14).
@@ -570,8 +546,8 @@ fn invalid_hosts(state: &AppState, refusals: &[HostRefusal]) -> Response {
     (StatusCode::UNPROCESSABLE_ENTITY, Json(invalid)).into_response()
 }
 
-/// The answer to a stored edit; `new_title` is the title of a new family, if any.
-fn accepted(output: CatalogOutput, new_title: Option<String>) -> Response {
+/// The answer to a stored edit; `new_family` when a new record starts a family to show.
+fn accepted(output: CatalogOutput, new_family: bool) -> Response {
     match output {
         CatalogOutput::WorkUpdated { row_version, .. }
         | CatalogOutput::InstanceUpdated { row_version, .. }
@@ -585,7 +561,7 @@ fn accepted(output: CatalogOutput, new_title: Option<String>) -> Response {
             StatusCode::CREATED,
             Json(Created {
                 instance: instance.0,
-                family: new_title.map(|title| family_page(&title, work)),
+                family: new_family.then(|| family_page(FamilyHead::Work(work))),
             }),
         )
             .into_response(),
@@ -611,16 +587,11 @@ fn accepted(output: CatalogOutput, new_title: Option<String>) -> Response {
             items,
         })
         .into_response(),
-        CatalogOutput::ExpressionAdded {
-            hub,
-            hub_title,
-            instance,
-            ..
-        } => (
+        CatalogOutput::ExpressionAdded { hub, instance, .. } => (
             StatusCode::CREATED,
             Json(Created {
                 instance: instance.0,
-                family: Some(hub_page(&hub_title, hub)),
+                family: Some(family_page(FamilyHead::Hub(hub))),
             }),
         )
             .into_response(),
@@ -643,7 +614,7 @@ fn accepted(output: CatalogOutput, new_title: Option<String>) -> Response {
         CatalogOutput::AuthorityUnlinked { works } => {
             Json(UnlinkedAuthority { works: works.len() }).into_response()
         }
-        CatalogOutput::AuthoritiesMerged { kept, works } => Json(MergedAuthorities {
+        CatalogOutput::AuthoritiesMerged { kept, works, .. } => Json(MergedAuthorities {
             works: works.len(),
             kept: match kept {
                 LinkedAuthority::Agent(id) => format!("/equipe/acervo/autoridade/{}/campos", id.0),
@@ -675,14 +646,21 @@ pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit)
         Edit::Subject(update) => Some(LinkedAuthority::Subject(update.subject)),
         _ => None,
     };
-    let new_title = match &edit {
-        Edit::NewRecord(record) => Some(record.work_title.clone()),
-        Edit::NewRelatedWork(new) => Some(new.record.work_title.clone()),
-        _ => None,
-    };
-    let outcome = tokio::task::spawn_blocking(move || editor.apply(actor, edit)).await;
+    let new_family = matches!(&edit, Edit::NewRecord(_) | Edit::NewRelatedWork(_));
+    let history = Arc::clone(&state.inner.staff_ports.history);
+    let outcome = tokio::task::spawn_blocking(move || {
+        let (outcome, save) =
+            crate::undoing::applied(editor.as_ref(), history.as_ref(), actor, edit);
+        outcome.map(|output| (output, save))
+    })
+    .await;
     match outcome {
-        Ok(Ok(output)) => accepted(output, new_title),
+        Ok(Ok((output, save))) => {
+            let undo = crate::authority_unmerging::made(&output)
+                .map(crate::authority_unmerging::address)
+                .or_else(|| save.map(crate::undoing::address));
+            crate::undoing::offering_at(accepted(output, new_family), undo)
+        }
         Ok(Err(EditFailed::Refused(CatalogRefusal::Stale { current, .. }))) => {
             (StatusCode::CONFLICT, Json(Conflict { current })).into_response()
         }
@@ -721,6 +699,23 @@ pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit)
             refusal @ (CatalogRefusal::AgentHeadingTaken { .. }
             | CatalogRefusal::SubjectHeadingTaken { .. }),
         ))) => heading_taken(state, &refusal, renamed),
+        Ok(Err(EditFailed::Refused(CatalogRefusal::ReachChanged { read, current }))) => {
+            reach_changed(state, read, current)
+        }
+        Ok(Err(EditFailed::Refused(CatalogRefusal::SearchTermIsAName { term, name }))) => {
+            field_message(
+                state,
+                "search-terms",
+                "edit-error-search-term-name",
+                &[("term", &term), ("name", &name)],
+            )
+        }
+        Ok(Err(EditFailed::Refused(CatalogRefusal::NotAnIdentifier(value)))) => field_message(
+            state,
+            "identifiers",
+            "edit-error-identifier",
+            &[("value", &value)],
+        ),
         Ok(Err(EditFailed::Refused(refusal))) => match field_refusal(&refusal) {
             Some((field, message_key)) => invalid(state, &[FieldError { field, message_key }]),
             None => (StatusCode::UNPROCESSABLE_ENTITY, refusal.to_string()).into_response(),
@@ -770,16 +765,61 @@ fn heading_taken(
     (StatusCode::UNPROCESSABLE_ENTITY, Json(invalid)).into_response()
 }
 
+/// The authority names another number of Works than the form said: both numbers go beside
+/// the heading (docs/specs/catalog/authorities.md, item 47).
+fn reach_changed(state: &AppState, read: usize, current: usize) -> Response {
+    let count = |n: usize| u64::try_from(n).unwrap_or(u64::MAX);
+    let key = "authority-reach-changed";
+    let invalid = Invalid {
+        errors: vec![FieldMessage {
+            field: "heading",
+            key,
+            message: state
+                .inner
+                .i18n
+                .get_numbers(key, &[("read", count(read)), ("current", count(current))]),
+            row: None,
+        }],
+        merge: None,
+    };
+    (StatusCode::UNPROCESSABLE_ENTITY, Json(invalid)).into_response()
+}
+
+/// A refusal beside a field of an authority's block whose message names what was typed
+/// (docs/specs/catalog/authorities.md, items 59 and 67).
+fn field_message(
+    state: &AppState,
+    field: &'static str,
+    key: &'static str,
+    texts: &[(&str, &str)],
+) -> Response {
+    let invalid = Invalid {
+        errors: vec![FieldMessage {
+            field,
+            key,
+            message: state.inner.i18n.get_texts(key, texts),
+            row: None,
+        }],
+        merge: None,
+    };
+    (StatusCode::UNPROCESSABLE_ENTITY, Json(invalid)).into_response()
+}
+
 /// The field a refusal belongs to and its message, for the refusals shown beside a field
 /// of the form or the dialog.
-const fn field_refusal(refusal: &CatalogRefusal) -> Option<(&'static str, &'static str)> {
+pub(crate) const fn field_refusal(
+    refusal: &CatalogRefusal,
+) -> Option<(&'static str, &'static str)> {
     Some(match refusal {
         CatalogRefusal::SubdivisionsChanged(_) => ("heading", "edit-error-subdivisions"),
+        CatalogRefusal::NotAWordOfTheTitle(_) => ("title-order", "edit-error-title-order"),
         CatalogRefusal::ItemAlreadyThere(_) => ("to", "move-already-there"),
         CatalogRefusal::InstanceAlreadyThere(_) => ("to", "move-instance-already-there"),
         CatalogRefusal::WorkStillRelated(_) => ("emptied", "move-work-related"),
         CatalogRefusal::NotLinked(_) => ("works", "unlink-error-not-linked"),
         CatalogRefusal::NothingToUnlink => ("works", "unlink-error-nothing"),
+        CatalogRefusal::SameName(_) => ("heading", "in-work-error-same"),
+        CatalogRefusal::SeveralNamed(_) => ("heading", "in-work-error-several"),
         CatalogRefusal::AlreadyLinked(_) => ("link", "link-error-already-linked"),
         CatalogRefusal::MergeIntoItself => ("para", "merge-error-itself"),
         CatalogRefusal::MergeKindDiffers => ("para", "merge-error-kind"),

@@ -1,0 +1,67 @@
+{# What the public does not see by rule (docs/specs/catalog/opac-visibility.md, items 18 to 21). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("opac-rules-title") }}{% endblock %}
+{% block content %}
+<div class="content-form policy-choices opac-rules">
+<h1>{{ t.get("opac-rules-title") }}</h1>
+<p class="entity-history-link"><a href="/equipe/admin/visibilidade/historico">{{ t.get("trail-item-link") }}</a></p>
+<p class="muted">{{ t.get("opac-rules-intro") }}</p>
+{% if let Some(message) = notice %}<p class="codes-alert rules-answer" role="status" tabindex="-1" autofocus>{{ message }}</p>{% endif %}
+{% if let Some(message) = refused %}<p class="codes-alert codes-refused rules-answer" role="alert" tabindex="-1" autofocus>{{ message }}</p>{% endif %}
+<p id="opac-rules-now">{{ now }}</p>
+<form method="post" action="/equipe/admin/visibilidade" class="policy-choice" data-unsaved="{{ unsaved }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ row_version }}">
+  {% if let Some(text) = preview %}<p class="policy-choice-preview rules-answer rules-preview" role="status" id="opac-rules-preview" tabindex="-1" autofocus>{{ text }}</p>{% endif %}
+  <h2>{{ t.get("opac-rules-hide") }}</h2>
+  {% for group in groups %}
+  <details class="rule-group"{% if group.open %} open{% endif %}>
+    <summary>{{ group.name }}{% if let Some(text) = group.marked %} <span class="muted">{{ text }}</span>{% endif %}</summary>
+    <ul aria-label="{{ group.name }}">
+    {% for option in group.options %}
+      <li><label><input type="checkbox" name="regra" value="{{ option.value }}"{% if option.checked %} checked{% endif %}> {{ option.label }} <span class="muted">· {{ option.count }}</span></label></li>
+    {% endfor %}
+    </ul>
+  </details>
+  {% endfor %}
+  <fieldset aria-describedby="opac-rules-emptied-hint">
+    <legend>{{ t.get("opac-rules-emptied") }}</legend>
+    <label><input type="radio" name="vazio" value="sai"{% if hides_emptied %} checked{% endif %}> {{ t.get("opac-rules-emptied-leaves") }}</label>
+    <label><input type="radio" name="vazio" value="fica"{% if !hides_emptied %} checked{% endif %}> {{ t.get("opac-rules-emptied-stays") }}</label>
+  </fieldset>
+  <p class="form-hint" id="opac-rules-emptied-hint">{{ source }} {{ t.get("opac-rules-emptied-hint") }}</p>
+  {% if !exempt.is_empty() %}
+  <fieldset aria-describedby="opac-rules-exempt-hint">
+    <legend>{{ t.get("opac-rules-exempt") }}</legend>
+    {% for category in exempt %}
+    <label><input type="checkbox" name="categoria" value="{{ category.id }}"{% if category.checked %} checked{% endif %}> {{ category.name }}</label>
+    {% endfor %}
+  </fieldset>
+  <p class="form-hint" id="opac-rules-exempt-hint">{{ t.get("opac-rules-exempt-hint") }}</p>
+  {% endif %}
+  <div class="form-actions">
+    <button type="submit" name="acao" value="previa">{{ t.get("choices-preview") }}</button>
+    <button type="submit" name="acao" value="salvar">{{ t.get("choices-save") }}</button>
+  </div>
+</form>
+{% if let Some(on_order) = on_order %}
+<form method="post" action="/equipe/admin/visibilidade/a-caminho" class="policy-choice" id="a-caminho">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ on_order.row_version }}">
+  <h2>{{ t.get("opac-on-order-title") }}</h2>
+  <fieldset aria-describedby="opac-on-order-titles">
+    <legend>{{ t.get("choice-opac-on-order") }}</legend>
+    <label><input type="radio" name="mostra" value="nao"{% if !on_order.on %} checked{% endif %}> {{ t.get("opac-on-order-no") }}</label>
+    <label><input type="radio" name="mostra" value="sim"{% if on_order.on %} checked{% endif %}> {{ t.get("opac-on-order-yes") }}</label>
+  </fieldset>
+  <p class="form-hint" id="opac-on-order-titles">{{ on_order.titles }}</p>
+  <div class="form-actions">
+    <button type="submit" name="acao" value="salvar">{{ t.get("choices-save") }}</button>
+  </div>
+  {% if let Some(text) = &on_order.last %}<p class="policy-choice-last">{{ text }}
+  <button type="submit" name="acao" value="desfazer">{{ t.get("choices-undo") }}</button></p>{% endif %}
+</form>
+{% endif %}
+</div>
+{% endblock %}

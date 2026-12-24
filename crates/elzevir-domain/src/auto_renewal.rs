@@ -26,10 +26,15 @@ pub enum AutoRenewalRefusal {
     OnSite,
     /// Past `no_auto_renewal_after` or its hard limit (Koha: `auto_too_late`).
     TooLate,
+    /// The balance is over the renewal limit, looked at before anything else where the
+    /// library chose it (Koha: `auto_too_much_owing`).
+    DebtFirst,
     /// Before the soonest moment (Koha: `auto_too_soon`).
     TooSoon,
     /// No renewals left (Koha: `too_many`).
     TooMany,
+    /// The patron is suspended or restricted (Koha: `restriction`).
+    Restricted,
     /// An overdue loan blocks it (Koha: `overdue`).
     Overdue,
     /// The balance is over the renewal limit (Koha: `too_much_owing`).
@@ -40,11 +45,13 @@ pub enum AutoRenewalRefusal {
 
 impl AutoRenewalRefusal {
     /// Every refusal.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 9] = [
         Self::OnSite,
         Self::TooLate,
+        Self::DebtFirst,
         Self::TooSoon,
         Self::TooMany,
+        Self::Restricted,
         Self::Overdue,
         Self::TooMuchOwing,
         Self::OnHold,
@@ -58,7 +65,9 @@ impl AutoRenewalRefusal {
             Self::TooLate => "auto_too_late",
             Self::TooSoon => "auto_too_soon",
             Self::TooMany => "too_many",
+            Self::Restricted => "restriction",
             Self::Overdue => "overdue",
+            Self::DebtFirst => "auto_too_much_owing",
             Self::TooMuchOwing => "too_much_owing",
             Self::OnHold => "on_reserve",
         }
@@ -128,8 +137,10 @@ impl AutoRenewal {
                 | Self::Refused(
                     AutoRenewalRefusal::TooMany
                         | AutoRenewalRefusal::OnHold
+                        | AutoRenewalRefusal::Restricted
                         | AutoRenewalRefusal::Overdue
                         | AutoRenewalRefusal::TooLate
+                        | AutoRenewalRefusal::DebtFirst
                 )
         )
     }
@@ -207,8 +218,9 @@ fn soonest_automatic(facts: &RenewalFacts<'_>, settings: RenewalSettings) -> Opt
 /// What the run does with the loan in `facts`, made at `made`.
 ///
 /// Koha: `C4::Circulation::CanBookBeRenewed` with `$cron`, `_CanBookBeAutoRenewed` and
-/// `GetSoonestRenewDate` with `$is_auto`, with `FineNoRenewalsBlockAutoRenew` off and
-/// `BlockExpiredPatronOpacActions` empty.
+/// `GetSoonestRenewDate` with `$is_auto`, with `BlockExpiredPatronOpacActions` empty. With
+/// `FineNoRenewalsBlockAutoRenew` on and no limit, any debt refuses, as Perl compares it
+/// with an empty string.
 #[must_use]
 pub fn auto_renewal(
     facts: &RenewalFacts<'_>,
@@ -222,11 +234,16 @@ pub fn auto_renewal(
     if too_late(facts, made) {
         return AutoRenewal::Refused(Why::TooLate);
     }
+    let limit = settings.fine_limit.value.map_or(0, |limit| limit.0.max(0));
+    if settings.debt_first_when_automatic && facts.balance.0 > limit {
+        return AutoRenewal::Refused(Why::DebtFirst);
+    }
     if soonest_automatic(facts, *settings).is_some_and(|soonest| soonest > facts.now) {
         return AutoRenewal::Refused(Why::TooSoon);
     }
     if let Err(refusal) = limits(facts, settings) {
         return AutoRenewal::Refused(match refusal {
+            RenewalRefusal::Restricted { .. } => Why::Restricted,
             RenewalRefusal::Overdue { .. } => Why::Overdue,
             RenewalRefusal::TooMuchOwing { .. } => Why::TooMuchOwing,
             _ => Why::TooMany,
@@ -367,6 +384,7 @@ mod tests {
                 .unwrap(),
             renewals: 0,
             on_site: false,
+            restricted: false,
             other_overdue: false,
             balance: Money(0),
             on_hold: false,
@@ -497,7 +515,7 @@ mod tests {
         {
             assert_eq!(AutoRenewal::from_code(result.code()), Some(result));
         }
-        assert_eq!(AutoRenewal::from_code("restriction"), None);
+        assert_eq!(AutoRenewal::from_code("too_unseen"), None);
     }
 
     #[test]

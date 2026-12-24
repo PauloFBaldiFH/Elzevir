@@ -302,6 +302,8 @@ pub(crate) fn run(args: BackupArgs) -> Result<(), String> {
                 let config = crate::server_config::snapshot(&settings)
                     .map_err(|_| "cannot snapshot configuration")?;
                 let manifest = archive::create(directory, &config, &output, None)?;
+                // Listed like a backup of the running server, so the panel and the retention see it.
+                crate::local_artifacts::record(directory, &manifest.id)?;
                 println!(
                     "{}",
                     serde_json::json!({"id":manifest.id,"path":output,"state":"completed"})
@@ -674,6 +676,20 @@ fn restore_with(
     })
 }
 
+/// Fills the empty institution in `directory`, which keeps no previous copy.
+pub(crate) fn restore_into(archive: archive::Extracted, directory: &Path) -> Result<(), String> {
+    restore_inner(
+        prepare(archive, directory, true)?,
+        directory,
+        None,
+        rebuild,
+        false,
+        &mut false,
+        None,
+    )
+    .map(drop)
+}
+
 pub(crate) fn restore_rollback(
     input: &Path,
     key: &Path,
@@ -760,7 +776,8 @@ pub(crate) fn personal_signature(
     if crate::restore_journal::pending(directory) {
         return Err(crate::managed_restore::PENDING.into());
     }
-    let executable = std::env::current_exe().map_err(|_| "restore executable unavailable")?;
+    let executable =
+        crate::installation::program().map_err(|_| "restore executable unavailable")?;
     crate::personal_update::require_personal(&executable, directory, config)?;
     let directory = directory
         .canonicalize()

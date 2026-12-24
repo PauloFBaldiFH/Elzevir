@@ -1,0 +1,58 @@
+{# One title of an entry without a purchase (docs/specs/acquisitions/gifts.md, item 30). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="currencies vendors gifts gift-title">
+<p class="vendors-back"><a class="currency-link" href="{{ entry.0 }}">{{ entry.1 }}</a></p>
+<h1>{{ heading }}</h1>
+<p class="gift-decision">{{ t.get("gift-decision") }}: <strong>{{ decision }}</strong>{% if let Some(url) = record %} <a class="currency-link" href="{{ url }}">{{ t.get("gift-title-items") }}</a>{% endif %}</p>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if let Some(accept) = accept %}{% include "staff_gift_accept.html" %}{% endif %}
+{% if state == GiftTitleState::Waiting || state == GiftTitleState::Refused %}
+{% if state == GiftTitleState::Waiting %}
+<form class="currency-form gift-refuse" method="post" action="{{ action }}/recusar" aria-labelledby="gift-refuse-title">
+  <h2 id="gift-refuse-title">{{ t.get("gift-refuse") }}</h2>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ row_version }}">
+  <fieldset class="vendor-methods"{% if no_destination %} aria-invalid="true"{% endif %}>
+    <legend>{{ t.get("gift-destination") }}</legend>
+    <div class="vendor-contact-flags">
+      {% for place in destinations %}<label class="currency-check"><input type="radio" name="destination" value="{{ place.value }}" required{% if no_destination && loop.first %} autofocus{% endif %}><span>{{ place.label }}</span></label>{% endfor %}
+    </div>
+  </fieldset>
+  <p class="form-hint">{{ t.get("gift-refuse-hint") }}</p>
+  <div class="currency-buttons"><button type="submit">{{ t.get("gift-refuse-confirm") }}</button></div>
+</form>
+{% endif %}
+<form class="currency-form" method="post" action="{{ action }}" aria-labelledby="gift-title-edit" data-unsaved{% if unsaved %}="true"{% endif %}>
+  <h2 id="gift-title-edit">{{ t.get("gift-title-edit") }}</h2>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ row_version }}">
+  {% let f = fields %}
+  {% include "staff_gift_title_fields.html" %}
+  <div class="currency-buttons"><button type="submit">{{ t.get("registries-save") }}</button></div>
+</form>
+{% endif %}
+{% if state == GiftTitleState::Refused || state == GiftTitleState::Emptied %}
+<form class="currency-form" method="post" action="{{ action }}/reabrir">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ row_version }}">
+  <p class="form-hint">{{ t.get("gift-reopen-hint") }}</p>
+  <div class="currency-buttons"><button type="submit" class="tool-btn">{{ t.get("gift-reopen") }}</button></div>
+</form>
+{% endif %}
+{% if state == GiftTitleState::Accepted %}<p class="form-hint">{{ t.get("gift-accepted-hint") }}</p>{% endif %}
+{% if state == GiftTitleState::Waiting || state == GiftTitleState::Refused %}
+<details class="content-remove vendor-remove">
+  <summary>{{ t.get("gift-title-remove") }}</summary>
+  <form method="post" action="{{ action }}/retirar">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="row_version" value="{{ row_version }}">
+    <p>{{ t.get("gift-title-remove-warning") }}</p>
+    <button type="submit" class="danger">{{ t.get("gift-title-remove-confirm") }}</button>
+  </form>
+</details>
+{% endif %}
+</div>
+{% endblock %}

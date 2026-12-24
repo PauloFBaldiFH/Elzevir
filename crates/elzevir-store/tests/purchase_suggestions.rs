@@ -93,6 +93,9 @@ impl Library {
                 cardnumber: "100".to_owned(),
                 surname: "Ávila".to_owned(),
                 first_name: Some("Ana".to_owned()),
+                preferred_name: None,
+                second_email: None,
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: Some("ana@example.org".to_owned()),
@@ -935,6 +938,7 @@ fn a_decision_queues_the_readers_notice_once() {
             title: "Rios do interior".to_owned(),
             author: Some("Clara Mendes".to_owned()),
             reason: Some("Para o acervo".to_owned()),
+            hold: None,
         })
     );
     assert_eq!(pending.first().unwrap().library, "Central");

@@ -1,26 +1,57 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The fixed reports, read from the pool (docs/specs/operations/reports.md).
 
+#[cfg(test)]
+mod account_tests;
 mod circulation;
+#[cfg(test)]
+mod compiler_tests;
+#[cfg(test)]
+mod corpus;
+#[cfg(test)]
+mod corpus_tests;
+#[cfg(test)]
+mod cross_tests;
+#[cfg(test)]
+mod described_tests;
 mod fund_orders;
+mod gifts;
+#[cfg(test)]
+mod hold_tests;
 pub(crate) mod library;
 #[cfg(test)]
+mod loan_tests;
+#[cfg(test)]
 mod model_tests;
+#[cfg(test)]
+mod patron_tests;
+#[cfg(test)]
+mod population_compiled_tests;
 #[cfg(test)]
 mod population_tests;
 #[cfg(test)]
 mod projection_tests;
+#[cfg(test)]
+mod purchase_tests;
+mod run;
+#[cfg(test)]
+mod run_tests;
+#[cfg(test)]
+mod sent_tests;
+#[cfg(test)]
+mod serial_tests;
+mod sql;
+#[cfg(test)]
+mod sql_tests;
 mod studio;
 #[cfg(test)]
 mod subject_tests;
-use elzevir_app::authority_search::AuthorityClass;
 #[cfg(test)]
 use elzevir_app::reports::catalog::InventorySource;
-use elzevir_app::reports::catalog::{
-    CirculationGrouping, CirculationRow, HeadingLookup, HeadingPage,
-};
+use elzevir_app::reports::catalog::{CirculationGrouping, CirculationRow};
 use elzevir_app::reports::projections::Projection;
-use elzevir_app::reports::studio::PageCursor;
+use elzevir_app::reports::run::{Asked, DEADLINE, EXPORT_DEADLINE, ReportPage, RunError};
+use elzevir_app::reports::sql::SqlError;
 use elzevir_app::reports::studio::{
     Definition, Draft, History, Library, Preview, PreviewError, RecentRun, Run,
 };
@@ -30,15 +61,22 @@ use std::collections::{BTreeMap, HashMap};
 
 use elzevir_app::material::ContentKind;
 use elzevir_app::reports::{
-    BranchQuery, BranchScope, BranchTotal, CirculationLine, CollectionLine, OpenLoanLine,
-    PatronGroup, PatronsLine, Period, ReportError, ReportReader, ReturnLine,
+    BranchQuery, BranchScope, BranchTotal, CirculationLine, CollectionLine, GiftLine, MoneyLine,
+    OPEN_LOANS_PER_PAGE, OpenLoanLine, OpenLoansPage, PatronGroup, PatronsLine, PaymentsLine,
+    Period, ReportError, ReportReader, ReturnLine,
 };
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::labels::dewey_main_class;
 use jiff::civil::Date;
 use rusqlite::{Connection, params};
 
 use crate::{ElzevirStore, StoreError};
+
+/// The barcode in a column, `None` when the Item has none.
+fn barcode(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<Option<String>> {
+    let read: Option<String> = row.get(column)?;
+    Ok(read.filter(|barcode| !barcode.is_empty()))
+}
 
 /// Items 2 to 4: every loan issued or returned in the period, by branch and by the category
 /// held by the patron now for open loans or saved at check-in for completed loans.
@@ -95,6 +133,18 @@ const PATRONS: &str = "WITH homes AS (
      WHERE ?3 IS NOT NULL OR c.id IS NOT NULL
      ORDER BY b.name, b.id, c.name, c.id";
 
+/// Items 9a to 9c: the payments not voided and the refunds handed to the patron, by the branch
+/// of the entry and the method it kept.
+const PAYMENTS: &str = "SELECT b.name, a.debit_type IS NOT NULL AS handed,
+            CASE WHEN a.debit_type IS NULL THEN a.payment_method END AS method,
+            count(*), sum(abs(a.amount))
+     FROM account_lines a LEFT JOIN branches b ON b.id = a.branch_id
+     WHERE (a.credit_type = 'PAYMENT' OR a.debit_type = 'PAYOUT')
+       AND a.status IS NOT 'VOID' AND substr(a.created_at, 1, 10) BETWEEN ?1 AND ?2
+     GROUP BY a.branch_id, handed, method
+     ORDER BY b.name IS NULL, b.name, a.branch_id, handed, method IS NULL,
+              method COLLATE NOCASE, method";
+
 /// Items 5 to 7: every Item not withdrawn, with its Instance and Work.
 const ITEMS: &str = "SELECT i.instance_id, n.work_id, i.call_number
      FROM items i JOIN instances n ON n.id = i.instance_id
@@ -132,6 +182,41 @@ impl ElzevirStore {
 }
 
 impl ReportReader for ElzevirStore {
+    fn run_report(&self, operator: StaffId, asked: Asked<'_>) -> Result<ReportPage, RunError> {
+        let mut reader = self
+            .readers()
+            .export_reader()
+            .map_err(|error| RunError::Unavailable(error.to_string()))?;
+        run::page(&mut reader, operator, asked, DEADLINE)
+    }
+
+    fn visit_report(
+        &self,
+        operator: StaffId,
+        filled: elzevir_app::reports::compiler::Filled<'_>,
+        visit: &mut dyn FnMut(elzevir_app::reports::run::Piece) -> std::ops::ControlFlow<()>,
+    ) -> Result<elzevir_app::reports::run::Visited, RunError> {
+        let mut reader = self
+            .readers()
+            .export_reader()
+            .map_err(|error| RunError::Unavailable(error.to_string()))?;
+        run::visit(&mut reader, operator, filled, EXPORT_DEADLINE, visit)
+    }
+
+    fn list_choices(
+        &self,
+        lists: Vec<elzevir_app::reports::model::CodeList>,
+    ) -> Result<Vec<Vec<(i64, String)>>, ReportError> {
+        self.readers()
+            .read(|db| {
+                lists
+                    .into_iter()
+                    .map(|list| run::choices(db, list))
+                    .collect()
+            })
+            .map_err(failed)
+    }
+
     fn fund_orders(
         &self,
         operator: StaffId,
@@ -224,34 +309,53 @@ impl ReportReader for ElzevirStore {
     fn open_loans(
         &self,
         operator: StaffId,
-        after: i64,
+        page: usize,
         due_before: Option<Date>,
-    ) -> Result<Vec<OpenLoanLine>, ReportError> {
-        const QUERY: &str = "SELECT l.id, b.name, l.item_id, l.due,
-                CAST(julianday(?3) - julianday(substr(l.due,1,10)) AS INTEGER)
-            FROM loans l
+    ) -> Result<OpenLoansPage, ReportError> {
+        const FROM: &str = "FROM loans l
             JOIN report_branch_grants g ON g.branch_id=l.branch_id AND g.staff_id=?1
-            JOIN branches b ON b.id=l.branch_id
-            WHERE l.id>?2 AND (?3 IS NULL OR substr(l.due,1,10) < ?3)
+            WHERE (?2 IS NULL OR substr(l.due,1,10) < ?2)
               AND EXISTS (SELECT 1 FROM staff_permissions WHERE staff_id=?1 AND permission='operate_desk')
-              AND EXISTS (SELECT 1 FROM staff_permissions WHERE staff_id=?1 AND permission='staff_interface')
-            ORDER BY l.id LIMIT 51";
+              AND EXISTS (SELECT 1 FROM staff_permissions WHERE staff_id=?1 AND permission='staff_interface')";
+        let due_before = due_before.map(|day| day.to_string());
+        let whole = |number: usize| i64::try_from(number).unwrap_or(i64::MAX);
+        let skipped = page.saturating_sub(1).saturating_mul(OPEN_LOANS_PER_PAGE);
         self.readers()
             .read(|db| {
-                let mut statement = db.prepare_cached(QUERY)?;
+                let total: i64 = db
+                    .prepare_cached(&format!("SELECT count(*) {FROM}"))?
+                    .query_row(params![operator.0, due_before], |row| row.get(0))?;
+                let mut statement = db.prepare_cached(&format!(
+                    "SELECT b.name, i.barcode, n.title, p.due,
+                            CAST(julianday(?2) - julianday(substr(p.due,1,10)) AS INTEGER)
+                     FROM (SELECT l.id, l.branch_id, l.item_id, l.due {FROM}
+                           ORDER BY l.due, l.id LIMIT ?3 OFFSET ?4) p
+                     JOIN branches b ON b.id=p.branch_id
+                     JOIN items i ON i.id=p.item_id
+                     JOIN instances n ON n.id=i.instance_id
+                     ORDER BY p.due, p.id"
+                ))?;
                 let rows = statement.query_map(
-                    params![operator.0, after, due_before.map(|day| day.to_string())],
+                    params![
+                        operator.0,
+                        due_before,
+                        whole(OPEN_LOANS_PER_PAGE),
+                        whole(skipped)
+                    ],
                     |row| {
                         Ok(OpenLoanLine {
-                            id: row.get(0)?,
-                            branch: row.get(1)?,
-                            item: row.get(2)?,
-                            due: row.get(3)?,
+                            branch: row.get(0)?,
+                            barcode: barcode(row, 1)?,
+                            title: row.get(2)?,
+                            due: crate::pending::civil(&row.get::<_, String>(3)?, 3)?,
                             days_overdue: row.get(4)?,
                         })
                     },
                 )?;
-                rows.collect::<rusqlite::Result<Vec<_>>>()
+                Ok::<_, rusqlite::Error>(OpenLoansPage {
+                    total: u64::try_from(total).unwrap_or(0),
+                    rows: rows.collect::<rusqlite::Result<Vec<_>>>()?,
+                })
             })
             .map_err(failed)
     }
@@ -262,10 +366,12 @@ impl ReportReader for ElzevirStore {
         day: Date,
         after: i64,
     ) -> Result<Vec<ReturnLine>, ReportError> {
-        const QUERY: &str = "SELECT r.id, b.name, r.item_id, r.returned_at
+        const QUERY: &str = "SELECT r.id, b.name, i.barcode, n.title, r.returned_at
             FROM returned_loans r
             JOIN report_branch_grants g ON g.branch_id=r.return_branch_id AND g.staff_id=?1
             JOIN branches b ON b.id=r.return_branch_id
+            LEFT JOIN items i ON i.id=r.item_id
+            LEFT JOIN instances n ON n.id=i.instance_id
             WHERE substr(r.returned_at,1,10)=?2 AND r.id>?3
               AND EXISTS (SELECT 1 FROM staff_permissions WHERE staff_id=?1 AND permission='operate_desk')
               AND EXISTS (SELECT 1 FROM staff_permissions WHERE staff_id=?1 AND permission='staff_interface')
@@ -278,8 +384,9 @@ impl ReportReader for ElzevirStore {
                         Ok(ReturnLine {
                             id: row.get(0)?,
                             branch: row.get(1)?,
-                            item: row.get(2)?,
-                            returned_at: row.get(3)?,
+                            barcode: barcode(row, 2)?,
+                            title: row.get(3)?,
+                            returned_at: crate::pending::civil(&row.get::<_, String>(4)?, 4)?,
                         })
                     })?;
                 rows.collect::<rusqlite::Result<Vec<_>>>()
@@ -401,27 +508,8 @@ impl ReportReader for ElzevirStore {
             .map_err(failed)
     }
 
-    fn heading_choices(
-        &self,
-        class: AuthorityClass,
-        lookup: HeadingLookup,
-    ) -> Result<HeadingPage, ReportError> {
-        self.readers()
-            .read(|db| studio::heading_choices(db, class, lookup))
-            .map_err(failed)
-    }
-
-    fn term_choices(
-        &self,
-        vocabulary: elzevir_domain::catalog::Vocabulary,
-    ) -> Result<Vec<elzevir_app::reports::catalog::TermChoice>, ReportError> {
-        self.readers()
-            .read(|db| studio::term_choices(db, vocabulary))
-            .map_err(failed)
-    }
-
-    fn accepts_inventory_sql(&self, sql: &str) -> bool {
-        studio::accepts_sql(sql)
+    fn accepts_inventory_sql(&self, statement: &str) -> bool {
+        sql::accepts(statement)
     }
 
     fn change_library(
@@ -460,49 +548,49 @@ impl ReportReader for ElzevirStore {
         }
     }
 
-    fn inventory_page(
-        &self,
-        definition: Definition,
-        value: i64,
-        after: Option<PageCursor>,
-    ) -> Result<(Preview, Option<PageCursor>), PreviewError> {
-        let sql = definition.sql().ok_or(PreviewError::Refused)?;
-        let plan = studio::query_plan(&sql).ok_or(PreviewError::Refused)?;
-        if after.is_some_and(|c| c.position.is_some() != (plan.source.row_key().len() == 2)) {
-            return Err(PreviewError::Refused);
-        }
-        let items = self
-            .readers()
-            .read(|db| plan.sample(db, after, value))
-            .map_err(|_| PreviewError::Unavailable)?;
-        studio::matched_page(items, definition, value)
-    }
-
-    fn visit_inventory_snapshot(
-        &self,
-        definition: &Definition,
-        value: i64,
-        visit: &mut dyn FnMut(&Preview, bool) -> Result<(), PreviewError>,
-    ) -> Result<(), PreviewError> {
-        let mut reader = self
-            .readers()
-            .export_reader()
-            .map_err(|_| PreviewError::Unavailable)?;
-        studio::visit_snapshot(&mut reader, definition, value, visit)
-    }
-
     fn inventory_preview(&self, sql: &str, value: i64) -> Result<Preview, PreviewError> {
         let plan = studio::query_plan(sql).ok_or(PreviewError::Refused)?;
         let sample = self
             .readers()
-            .read(|db| plan.sample(db, None, value))
+            .read(|db| plan.sample(db, value))
             .map_err(|_| PreviewError::Unavailable)?;
         studio::run_sample(sample, sql, value, &plan).map_err(|_| PreviewError::Refused)
+    }
+
+    fn run_sql(
+        &self,
+        operator: StaffId,
+        asked: elzevir_app::reports::sql::Asked<'_>,
+    ) -> Result<elzevir_app::reports::sql::SqlPage, SqlError> {
+        let library = self
+            .readers()
+            .export_reader()
+            .map_err(|error| SqlError::Unavailable(error.to_string()))?;
+        sql::page(library, operator, asked, DEADLINE)
+    }
+
+    fn visit_sql(
+        &self,
+        operator: StaffId,
+        filled: elzevir_app::reports::sql::Filled<'_>,
+        visit: &mut dyn FnMut(elzevir_app::reports::run::Piece) -> std::ops::ControlFlow<()>,
+    ) -> Result<elzevir_app::reports::run::Visited, SqlError> {
+        let library = self
+            .readers()
+            .export_reader()
+            .map_err(|error| SqlError::Unavailable(error.to_string()))?;
+        sql::visit(library, operator, filled, EXPORT_DEADLINE, visit)
     }
 
     fn circulation(&self, period: Period) -> Result<Vec<CirculationLine>, ReportError> {
         self.readers()
             .read(|db| circulation_lines(db, period, None))
+            .map_err(failed)
+    }
+
+    fn payments(&self, period: Period) -> Result<Vec<PaymentsLine>, ReportError> {
+        self.readers()
+            .read(|db| payment_lines(db, period))
             .map_err(failed)
     }
 
@@ -513,6 +601,12 @@ impl ReportReader for ElzevirStore {
     fn patrons(&self, since: Date) -> Result<Vec<PatronsLine>, ReportError> {
         self.readers()
             .read(|db| patron_lines(db, since, None))
+            .map_err(failed)
+    }
+
+    fn gifts(&self, period: Period) -> Result<Vec<GiftLine>, ReportError> {
+        self.readers()
+            .read(|db| gifts::lines(db, period))
             .map_err(failed)
     }
 }
@@ -549,6 +643,25 @@ fn permitted(
         ],
         |r| r.get(0),
     )
+}
+
+fn payment_lines(db: &Connection, period: Period) -> rusqlite::Result<Vec<PaymentsLine>> {
+    let mut statement = db.prepare_cached(PAYMENTS)?;
+    let days = params![period.from.to_string(), period.to.to_string()];
+    let lines = statement.query_map(days, |row| {
+        let what = match (row.get(1)?, row.get::<_, Option<String>>(2)?) {
+            (true, _) => MoneyLine::HandedBack,
+            (false, Some(method)) => MoneyLine::Received(method),
+            (false, None) => MoneyLine::NotStated,
+        };
+        Ok(PaymentsLine {
+            branch: row.get(0)?,
+            what,
+            entries: count(row.get(3)?),
+            amount: Money(row.get(4)?),
+        })
+    })?;
+    lines.collect()
 }
 
 fn patron_lines(
@@ -662,7 +775,7 @@ mod studio_tests {
             INSERT INTO works VALUES (1,NULL),(2,0),(3,7);",
         )
         .unwrap();
-        let sample = studio::sample_after(&db, InventorySource::Works, None).unwrap();
+        let sample = studio::sample(&db, InventorySource::Works).unwrap();
         for (condition, expected) in [
             ("hub_id IS NULL", vec![1]),
             ("hub_id IS NOT NULL", vec![2, 3]),
@@ -698,10 +811,8 @@ mod studio_tests {
                 .map(|id| vec![Some(Cell::Integer(id))])
                 .collect();
             assert_eq!(studio::preview(&sample, &sql, 1).unwrap().rows, rows);
-            assert_eq!(
-                studio::block_page(&sample, restored, 1).unwrap().0.rows,
-                rows
-            );
+            let again = restored.sql().unwrap();
+            assert_eq!(studio::preview(&sample, &again, 1).unwrap().rows, rows);
         }
     }
 
@@ -755,7 +866,6 @@ mod studio_tests {
             for sql in [query, &generated] {
                 assert_eq!(studio::preview(&sample, sql, value).unwrap().rows, expected, "{sql}");
             }
-            assert!(studio::block_page(&sample, restored, value).is_err());
         }
     }
 
@@ -791,7 +901,7 @@ mod studio_tests {
             INSERT INTO instances VALUES (10,5), (20,5), (30,6);
             INSERT INTO items VALUES (1,10,1,1,0), (2,10,1,2,0), (3,20,2,2,1);").unwrap();
         let source = InventorySource::Bibliographic;
-        let rows = studio::sample_after(&db, source, None).unwrap();
+        let rows = studio::sample(&db, source).unwrap();
         let counts = "SELECT count(*), count(DISTINCT instance_id), count(DISTINCT work_id), count(hub_id) FROM inventory_v2";
         let reference = db.query_row("SELECT (SELECT count(*) FROM items),
             (SELECT count(*) FROM instances WHERE id IN (SELECT instance_id FROM items)),
@@ -827,13 +937,12 @@ mod studio_tests {
                 let result = studio::preview(&rows, &query, value).unwrap();
                 assert_eq!(result.rows, [expected.map(cell).to_vec()]);
             }
-            assert!(studio::block_page(&rows, restored, value).is_err());
         }
         let sql = "SELECT item_id,instance_id,work_id,hub_id FROM inventory_v2 WHERE work_id=:value ORDER BY item_id";
         let blocks = Definition::try_from_sql(sql).unwrap();
         assert_eq!(blocks.version, 2);
         for value in [5, 6] {
-            let page = studio::block_page(&rows, blocks.clone(), value).unwrap().0;
+            let page = studio::preview(&rows, &blocks.sql().unwrap(), value).unwrap();
             let expected = if value == 5 {
                 vec![
                     vec![cell(1), cell(10), cell(5), None],
@@ -846,28 +955,10 @@ mod studio_tests {
             assert_eq!(page.rows, expected);
             assert_eq!(studio::preview(&rows, sql, value).unwrap().rows, expected);
         }
-        db.execute("INSERT INTO items VALUES (4,30,1,1,0)", [])
-            .unwrap();
-        let later = studio::sample_after(
-            &db,
-            source,
-            Some(PageCursor {
-                id: 3,
-                position: None,
-            }),
-        )
-        .unwrap();
         let filter = Definition::try_from_sql(
             "SELECT work_id FROM inventory_v2 WHERE hub_id=:value ORDER BY item_id",
         )
         .unwrap();
-        assert_eq!(
-            studio::block_page(&later, filter.clone(), 40)
-                .unwrap()
-                .0
-                .rows,
-            [vec![cell(6)]]
-        );
         assert!(
             Definition {
                 version: 1,
@@ -897,7 +988,7 @@ mod studio_tests {
             let sql =
                 format!("SELECT {field} FROM inventory_v1 WHERE {field} = :value ORDER BY item_id");
             let definition = Definition::try_from_sql(&sql).unwrap();
-            let result = studio::block_page(&sample, definition, value).unwrap().0;
+            let result = studio::preview(&sample, &definition.sql().unwrap(), value).unwrap();
             assert_eq!(result.columns, [field]);
             assert_eq!(result.rows, [vec![Some(Cell::Integer(value))]]);
             let aggregate =
@@ -920,7 +1011,7 @@ mod studio_tests {
             CREATE TABLE private_notes(note);",
             )
             .unwrap();
-        let sample = studio::sample_after(&source, InventorySource::Inventory, None).unwrap();
+        let sample = studio::sample(&source, InventorySource::Inventory).unwrap();
         let result = studio::preview(&sample, "SELECT home_branch_id, count(*) FROM inventory_v1 WHERE withdrawn = :value GROUP BY home_branch_id ORDER BY home_branch_id", 0).unwrap();
         assert_eq!(
             result.rows,
@@ -968,7 +1059,7 @@ mod studio_tests {
             "CREATE TABLE items(id INTEGER PRIMARY KEY, instance_id, home_branch, holding_branch, withdrawn);
              INSERT INTO items VALUES (1,30,4,7,0),(2,30,4,4,1),(3,32,7,4,0),(4,33,7,7,8);"
         ).unwrap();
-        let sample = studio::sample_after(&source, InventorySource::Inventory, None).unwrap();
+        let sample = studio::sample(&source, InventorySource::Inventory).unwrap();
         for (filter, branch, expected) in [
             ("withdrawn = 0 AND home_branch_id = :value", 4, vec![1]),
             ("withdrawn = 0 AND home_branch_id = :value", 7, vec![3]),
@@ -984,19 +1075,14 @@ mod studio_tests {
             let sql = format!("SELECT item_id FROM inventory_v1 WHERE {filter} ORDER BY item_id");
             let blocks = Definition::try_from_sql(&sql).unwrap();
             let saved = serde_json::to_string(&blocks).unwrap();
-            let reopened = serde_json::from_str(&saved).unwrap();
+            let reopened: Definition = serde_json::from_str(&saved).unwrap();
             let rows: Vec<_> = expected
                 .into_iter()
                 .map(|id| vec![Some(Cell::Integer(id))])
                 .collect();
             assert_eq!(studio::preview(&sample, &sql, branch).unwrap().rows, rows);
-            assert_eq!(
-                studio::block_page(&sample, reopened, branch)
-                    .unwrap()
-                    .0
-                    .rows,
-                rows
-            );
+            let again = reopened.sql().unwrap();
+            assert_eq!(studio::preview(&sample, &again, branch).unwrap().rows, rows);
         }
         let sql = "SELECT COUNT(DISTINCT instance_id) FROM inventory_v1 WHERE withdrawn = 1 AND home_branch_id = :value";
         let compiled = Definition::try_from_sql(sql).unwrap().sql().unwrap();
@@ -1032,7 +1118,9 @@ mod studio_tests {
                 .map(|id| vec![Some(Cell::Integer(id))])
                 .collect();
             assert_eq!(
-                studio::block_page(&sample, blocks, 2).unwrap().0.rows,
+                studio::preview(&sample, &blocks.sql().unwrap(), 2)
+                    .unwrap()
+                    .rows,
                 expected,
                 "{op}"
             );

@@ -289,15 +289,6 @@ impl Definition {
     }
 }
 
-/// Exclusive key of the last visited source row.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PageCursor {
-    /// Entity ID, or the Work ID for an ordered relationship.
-    pub id: i64,
-    /// Relationship position for sources keyed within a Work.
-    pub position: Option<i64>,
-}
-
 /// Result of a bounded live preview. A missing cell denotes SQL NULL.
 #[derive(Debug)]
 pub struct Preview {
@@ -379,7 +370,7 @@ pub struct Draft {
 }
 
 /// Metadata for a prepared Studio response. No free text crosses the audit boundary.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Run {
     /// True for handwritten SQL, false for blocks.
     pub sql: bool,
@@ -389,6 +380,12 @@ pub struct Run {
     pub download: Option<Download>,
     /// Present only for a verified private definition.
     pub saved: Option<RunRevision>,
+    /// True for blocks run from their editor before they are saved.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unsaved: bool,
+    /// The personal fields of a patron it showed or used, by their names in the report model.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub patron_fields: Vec<String>,
 }
 
 /// The link is evaluated at read time and never stored in the audit.
@@ -468,11 +465,26 @@ pub enum LibraryChange {
     Category(String),
 }
 
+impl LibraryChange {
+    /// Short, stable name for the audit log.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Share { .. } => "reports.share",
+            Self::Category(_) => "reports.category",
+            Self::Favorite(_) => "reports.favorite",
+        }
+    }
+}
+
 /// Category names are single-line labels, including an empty label to clear.
 #[must_use]
 pub fn valid_category(name: &str) -> bool {
     !name.chars().any(char::is_control) && name.trim().chars().count() <= 60
 }
 
-/// A private library listing of ID, title, current revision, authoring mode, UTC save time, favorite status and category (up to 100 definitions).
-pub type Library = Vec<(i64, String, i64, String, String, bool, String)>;
+/// One saved definition of a private library: ID, title, current revision, authoring mode, UTC save time, favorite status, category and whether the form opens it, which it does for SQL and for rows the report model does not have.
+pub type SavedReport = (i64, String, i64, String, String, bool, String, bool);
+
+/// A private library, up to 100 definitions.
+pub type Library = Vec<SavedReport>;

@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Patron and patron category commands (docs/specs/circulation/patrons.md).
 
-use elzevir_domain::catalog::{BranchId, Money};
+use elzevir_domain::catalog::{BranchId, InstanceId, Money};
+use elzevir_domain::category_ages::{BadCategoryAges, CategoryAges, OutsideAges};
+use elzevir_domain::language::Language;
 use elzevir_domain::patron::{Cpf, Enrolment, MAX_ENROLMENT_MONTHS, PatronCategoryId, PatronId};
+use elzevir_domain::patron_form::{FormField, PatronForm};
+use elzevir_domain::self_renewal::{BadSelfRenewal, SelfRenewal, SelfRenewalBlock};
 use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -13,6 +17,8 @@ use crate::staff::StaffId;
 pub const MAX_NAME: usize = 256;
 /// Longest library card number (Koha: `borrowers.cardnumber`, `varchar(32)`).
 pub const MAX_CARDNUMBER: usize = 32;
+/// Longest external identifier, in characters (docs/specs/circulation/patrons.md, item 47).
+pub const MAX_EXTERNAL_ID: usize = 64;
 /// Longest e-mail address.
 pub const MAX_EMAIL: usize = 254;
 /// Longest phone number.
@@ -32,11 +38,20 @@ pub enum PatronCommand {
     ChangeField(Box<crate::patron_fields::FieldChange>),
     /// Enrols a new patron.
     Add(Box<PatronFields>),
+    /// Enrols a new patron and links the guarantor they come with, both or neither
+    /// (docs/specs/circulation/guarantors.md, item 19).
+    AddDependent(Box<NewDependent>),
     /// Replaces every field of a patron.
     Update(Box<PatronUpdate>),
     /// Records that a staff member opened the patron's record; changes nothing else
     /// (interface §18.1: who saw which patron, and when).
     View(PatronId),
+    /// Records that a staff member asked the assistant how the patron stands; changes
+    /// nothing else (docs/specs/interface/assistant.md, section 5.6).
+    Consult(PatronId),
+    /// Records that a staff member ended the service of the patron, by the button or by
+    /// reading the next card; changes nothing else (docs/specs/circulation/lgpd.md, item 38).
+    EndService(PatronId),
     /// Records that a staff member asked to see the patron's whole CPF; changes nothing
     /// else (interface §18.4: the whole CPF only by an explicit, logged action).
     RevealCpf(PatronId),
@@ -45,6 +60,14 @@ pub enum PatronCommand {
     ViewWaitingHolds {
         /// The pickup branch chosen; `None` for every branch.
         branch: Option<BranchId>,
+        /// The patrons named on the page shown.
+        patrons: Vec<PatronId>,
+    },
+    /// Records that a staff member opened the hold queue of a title; changes nothing else
+    /// (docs/specs/circulation/holds.md, item 59).
+    ViewHoldQueue {
+        /// The Instance whose queue it is.
+        instance: InstanceId,
         /// The patrons named on the page shown.
         patrons: Vec<PatronId>,
     },
@@ -111,6 +134,14 @@ pub enum PatronCommand {
         /// Whether the loans are renewed automatically.
         on: bool,
     },
+    /// Sets the language the patron reads the library's messages in
+    /// (docs/specs/circulation/notice-language.md, item 1; Koha: `borrowers.lang`).
+    SetNoticeLanguage {
+        /// The patron.
+        patron: PatronId,
+        /// The language; `None` is the library's.
+        language: Option<Language>,
+    },
     /// Replaces the patron's guarantors (docs/specs/circulation/guarantors.md, items 3
     /// and 4).
     SetGuarantors {
@@ -133,6 +164,9 @@ pub enum PatronCommand {
     /// history and the audit log; what was lent and owed stays, without a name
     /// (docs/specs/circulation/lgpd.md, items 1 to 7).
     Anonymize(PatronId),
+    /// Deletes a record made by mistake, only while nothing ever happened with it
+    /// (docs/specs/circulation/lgpd.md, items 40 to 47).
+    Delete(PatronId),
     /// Records that a staff member took a copy of everything kept about the patron; changes
     /// nothing else (docs/specs/circulation/lgpd.md, items 8 to 11).
     Export(PatronId),
@@ -187,6 +221,20 @@ pub enum PatronCommand {
     /// A patron's request to change their own details, or the staff's answer to it
     /// (docs/specs/opac/patron-account.md, items 47 to 53).
     Details(crate::patron_details::DetailsCommand),
+    /// A message about or to the patron (docs/specs/circulation/patron-messages.md).
+    Message(crate::patron_messages::MessageCommand),
+    /// A patron's request to erase their data, or the staff's answer to it
+    /// (docs/specs/opac/patron-account.md, items 79 to 83).
+    Erasure(crate::patron_erasure::ErasureCommand),
+    /// The patron answers the library's privacy policy
+    /// (docs/specs/opac/privacy-policy-consent.md, item 4).
+    AnswerPolicy(crate::policy_answers::PolicyAnswer),
+    /// The daily run closes the account of a patron who did not change their mind
+    /// (docs/specs/opac/privacy-policy-consent.md, item 15).
+    CloseAccount(crate::account_closing::CloseAccount),
+    /// One slice of a change of many patrons, or of its undoing
+    /// (docs/specs/circulation/patron-batches.md).
+    Batch(crate::patron_batches::PatronBatchCommand),
 }
 
 /// One change to the patron categories.
@@ -223,6 +271,14 @@ pub enum CategoryChange {
         #[serde(default)]
         limits: elzevir_domain::guarantor::GuaranteeLimits,
     },
+    /// Whether the overdue Items of the category's patrons are never declared lost by the
+    /// periodic run (docs/specs/circulation/account.md, item 25a).
+    SetLongOverdue {
+        /// The category.
+        category: PatronCategoryId,
+        /// Left out of the run.
+        spared: bool,
+    },
     /// Whether every patron of the category is told that the enrolment is about to end
     /// (docs/specs/circulation/expiry-notices.md, item 3).
     SetExpiryNotice {
@@ -230,6 +286,22 @@ pub enum CategoryChange {
         category: PatronCategoryId,
         /// Told whatever the patron asked for.
         always: bool,
+    },
+    /// How the patrons of the category renew their own enrolment
+    /// (docs/specs/circulation/self-renewal.md, items 1 to 3).
+    SetSelfRenewal {
+        /// The category.
+        category: PatronCategoryId,
+        /// The rule.
+        rule: SelfRenewal,
+    },
+    /// The ages of the category and where who grows past them goes
+    /// (docs/specs/circulation/category-ages.md, items 1 to 3).
+    SetAges {
+        /// The category.
+        category: PatronCategoryId,
+        /// The ages.
+        ages: CategoryAges,
     },
 }
 
@@ -278,12 +350,24 @@ pub struct PatronFields {
     pub surname: String,
     /// First name.
     pub first_name: Option<String>,
+    /// The name the person uses in place of the first name, such as the social name; none
+    /// when it is the first name (docs/specs/circulation/patrons.md, item 68).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preferred_name: Option<String>,
     /// Brazilian taxpayer number, unique.
     pub cpf: Option<Cpf>,
+    /// The number another institution gave the person, unique (docs/specs/circulation/patrons.md,
+    /// item 47).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub external_id: Option<String>,
     /// Date of birth.
     pub date_of_birth: Option<Date>,
     /// E-mail address.
     pub email: Option<String>,
+    /// Another e-mail address of the person, such as the one from work; none when it is the
+    /// first (docs/specs/circulation/patrons.md, item 75).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub second_email: Option<String>,
     /// Phone number.
     pub phone: Option<String>,
     /// The number SMS go to (docs/specs/circulation/message-preferences.md, item 13).
@@ -309,6 +393,29 @@ pub struct PatronFields {
     pub extra: Vec<crate::patron_fields::PatronExtra>,
 }
 
+impl PatronFields {
+    /// The name the library calls the person by, before the surname: the preferred name, or
+    /// the first name when there is none (docs/specs/circulation/patrons.md, item 69).
+    #[must_use]
+    pub fn called(&self) -> Option<&str> {
+        self.preferred_name
+            .as_deref()
+            .or(self.first_name.as_deref())
+    }
+}
+
+/// A new patron someone on file answers for
+/// (docs/specs/circulation/guarantors.md, item 19).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewDependent {
+    /// Every field of the new patron.
+    pub fields: PatronFields,
+    /// Who answers for them.
+    pub guarantor: PatronId,
+    /// From the library's list; empty when the list is.
+    pub relationship: String,
+}
+
 /// New fields for a patron read at `row_version`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PatronUpdate {
@@ -316,6 +423,15 @@ pub struct PatronUpdate {
     pub patron: PatronId,
     /// The version the form was read at.
     pub row_version: i64,
+    /// Whether the notices the patron wants become those of `fields.category`, when the
+    /// category changes (docs/specs/circulation/patrons.md, item 59).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub category_notices: bool,
+    /// The day of the edit, on which a changed category or date of birth is compared to the
+    /// ages of the category (docs/specs/circulation/category-ages.md, item 6); none compares
+    /// nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checked_on: Option<Date>,
     /// Every field, as it should be.
     pub fields: PatronFields,
 }
@@ -342,6 +458,10 @@ pub struct Retention {
     /// `PurgeSuggestionsOlderThan`).
     #[serde(default)]
     pub suggestions_days: Option<u32>,
+    /// Days after which a person who is a donor and not a patron loses their data
+    /// (docs/specs/acquisitions/gifts.md, item 11).
+    #[serde(default)]
+    pub donor_days: Option<u32>,
 }
 
 /// How long a self-registered patron may wait in the waiting category
@@ -373,6 +493,8 @@ pub struct RetentionApplied {
     pub waiting: usize,
     /// Purchase suggestions deleted (docs/specs/acquisitions/suggestions.md, item 28).
     pub suggestions: usize,
+    /// Donors whose data was erased (docs/specs/acquisitions/gifts.md, item 11).
+    pub donors: usize,
 }
 
 /// What a patron command returns.
@@ -390,6 +512,8 @@ pub enum PatronOutput {
     Viewed(PatronId),
     /// The opening of the list of holds waiting for pickup was logged.
     WaitingHoldsViewed,
+    /// The opening of a title's hold queue was recorded.
+    HoldQueueViewed,
     /// The opening of the notice center was logged.
     NoticesViewed,
     /// The patron's OPAC password was set or taken away.
@@ -400,8 +524,12 @@ pub enum PatronOutput {
     DueNoticesSet(PatronId),
     /// The patron's automatic renewal was turned on or off.
     AutoRenewSet(PatronId),
+    /// The language of the patron's messages was set.
+    NoticeLanguageSet(PatronId),
     /// The patron was anonymized.
     Anonymized(PatronId),
+    /// The record made by mistake was deleted; the number is not used again.
+    Deleted(PatronId),
     /// The export of the patron's data was logged.
     Exported(PatronId),
     /// The patron's guarantors were replaced.
@@ -450,6 +578,17 @@ pub enum PatronOutput {
     Enrolment(crate::patron_enrolment::EnrolmentOutput),
     /// What a request to change details, or the answer to it, did.
     Details(crate::patron_details::DetailsOutput),
+    /// A message was written or ended, for this patron.
+    Message(PatronId),
+    /// What a request to erase data did, or declining it; carrying one out answers as
+    /// [`Self::Anonymized`].
+    Erasure(crate::patron_erasure::ErasureOutput),
+    /// The answer to the privacy policy is kept; `false` when it was the same as before.
+    PolicyAnswered(bool),
+    /// The account was closed.
+    AccountClosed(crate::account_closing::AccountClosed),
+    /// What one slice of a batch did.
+    Batch(crate::patron_batches::BatchSlice),
 }
 
 /// A field of the patron form, to name the one refused.
@@ -461,12 +600,18 @@ pub enum PatronField {
     Surname,
     /// First name.
     FirstName,
+    /// The name the person uses in place of the first name.
+    PreferredName,
     /// CPF, when the typed text is not one.
     Cpf,
+    /// The number another institution gave the person, when too long or not plain text.
+    ExternalId,
     /// Date of birth.
     DateOfBirth,
     /// E-mail address.
     Email,
+    /// The second e-mail address.
+    SecondEmail,
     /// Phone number.
     Phone,
     /// Mobile number, when the typed text makes none
@@ -480,12 +625,80 @@ pub enum PatronField {
     StaffNote,
 }
 
+impl PatronField {
+    /// The field of the record that `field` of the library's form is.
+    #[must_use]
+    pub const fn of_form(field: FormField) -> Self {
+        match field {
+            FormField::FirstName => Self::FirstName,
+            FormField::PreferredName => Self::PreferredName,
+            FormField::Cpf => Self::Cpf,
+            FormField::ExternalId => Self::ExternalId,
+            FormField::DateOfBirth => Self::DateOfBirth,
+            FormField::Email => Self::Email,
+            FormField::SecondEmail => Self::SecondEmail,
+            FormField::Phone => Self::Phone,
+            FormField::Address => Self::Address,
+            FormField::StaffNote => Self::StaffNote,
+        }
+    }
+}
+
+/// The fields the portal asks a person who registers (docs/specs/opac/patron-account.md,
+/// item 36): a required field that is not one of them waits for the desk.
+pub const PORTAL_FIELDS: [FormField; 6] = [
+    FormField::FirstName,
+    FormField::PreferredName,
+    FormField::DateOfBirth,
+    FormField::Email,
+    FormField::Phone,
+    FormField::Address,
+];
+
+/// Refuses a record without a field the library requires, among those `asked`
+/// (docs/specs/circulation/patron-form.md, items 3 to 7).
+///
+/// Koha: `BorrowerMandatoryField` in `members/memberentry.pl`, which only the browser checks.
+///
+/// # Errors
+///
+/// [`PatronRefusal::RequiredField`] naming the first one, in the order of the form.
+pub fn check_form(
+    fields: &PatronFields,
+    form: PatronForm,
+    asked: &[FormField],
+) -> Result<(), PatronRefusal> {
+    let text = |value: Option<&str>| value.is_some_and(|value| !value.trim().is_empty());
+    let filled = |field| {
+        !asked.contains(&field)
+            || match field {
+                FormField::FirstName => text(fields.first_name.as_deref()),
+                FormField::PreferredName => text(fields.preferred_name.as_deref()),
+                FormField::Cpf => fields.cpf.is_some(),
+                FormField::ExternalId => text(fields.external_id.as_deref()),
+                FormField::DateOfBirth => fields.date_of_birth.is_some(),
+                FormField::Email => text(fields.email.as_deref()),
+                FormField::SecondEmail => text(fields.second_email.as_deref()),
+                FormField::Phone => text(fields.phone.as_deref()),
+                FormField::Address => text(fields.address.as_deref()),
+                FormField::StaffNote => text(fields.staff_note.as_deref()),
+            }
+    };
+    match form.missing(filled) {
+        Some(field) => Err(PatronRefusal::RequiredField(PatronField::of_form(field))),
+        None => Ok(()),
+    }
+}
+
 /// Why a patron command was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
 pub enum PatronRefusal {
     /// A field is empty when required, too long or malformed.
     #[error("the field {0:?} is not valid")]
     BadField(PatronField),
+    /// A field the library requires is empty (docs/specs/circulation/patron-form.md).
+    #[error("the library requires the field {0:?}")]
+    RequiredField(PatronField),
     /// The category name is empty or too long, or its period out of range.
     #[error("the category is not valid")]
     BadCategory,
@@ -498,9 +711,33 @@ pub enum PatronRefusal {
     /// Another patron has this card number.
     #[error("another patron has this card number")]
     CardnumberTaken,
+    /// The card number has not the length the library chose
+    /// (docs/specs/circulation/patrons.md, item 54).
+    #[error("the card number has not the length of the library's")]
+    CardnumberLength,
+    /// The person is older than the library registers
+    /// (docs/specs/circulation/patrons.md, item 64).
+    #[error("the person is older than the library registers")]
+    AboveAgeLimit,
+    /// The person is older than the library registers on the portal (item 65).
+    #[error("the person is older than the library registers on the portal")]
+    AbovePortalAgeLimit,
+    /// The person's age is not one of the category's
+    /// (docs/specs/circulation/category-ages.md, items 5, 6 and 8).
+    #[error("the age is not one of the category's")]
+    OutsideCategoryAges(OutsideAges),
+    /// The same on the portal, where the person chooses no category (item 8).
+    #[error("the age is not one the portal takes")]
+    OutsidePortalAges(OutsideAges),
+    /// The ages of a category cannot be kept (item 2).
+    #[error("the ages of the category are not valid: {0}")]
+    BadCategoryAges(BadCategoryAges),
     /// Another patron has this CPF.
     #[error("another patron has this CPF")]
     CpfTaken,
+    /// Another patron has this external identifier (docs/specs/circulation/patrons.md, item 47).
+    #[error("another patron has this external identifier")]
+    ExternalIdTaken,
     /// No such category.
     #[error("no such patron category")]
     UnknownCategory,
@@ -519,6 +756,10 @@ pub enum PatronRefusal {
     /// The patron still has holds.
     #[error("the patron still has holds")]
     HasHolds,
+    /// Something happened with the record, so it is not deleted; the first kind found
+    /// (docs/specs/circulation/lgpd.md, item 41).
+    #[error("the record has movement: {0:?}")]
+    HasMovement(elzevir_data::personal_data::Movement),
     /// The field's name is empty or too long.
     #[error("the field name is not valid")]
     BadFieldName,
@@ -587,14 +828,46 @@ pub enum PatronRefusal {
     /// The card number typed to merge is the record's own (item 35).
     #[error("the record cannot merge with itself")]
     MergeWithItself,
-    /// The patron has no request to change their details that waits
-    /// (docs/specs/opac/patron-account.md, item 51).
-    #[error("no request to change details waits")]
+    /// The patron has no request to change their details, or to erase their data, that
+    /// waits (docs/specs/opac/patron-account.md, items 51, 81 and 82).
+    #[error("no request of the patron waits")]
     NoDetailRequest,
+    /// A message without text, or over [`crate::patron_messages::MAX_TEXT`].
+    #[error("a message has from 1 to 2000 characters")]
+    MessageText,
+    /// No such message of this patron.
+    #[error("no such message")]
+    UnknownMessage,
+    /// Someone ended the message before.
+    #[error("the message already ended")]
+    MessageEnded,
     /// The patron is no longer in the category new patrons wait in
     /// (docs/specs/opac/patron-account.md, item 40c).
     #[error("the registration no longer waits")]
     RegistrationNotWaiting,
+    /// The patron cannot renew their own enrolment now
+    /// (docs/specs/circulation/self-renewal.md, item 4).
+    #[error("the patron cannot renew their own enrolment: {0:?}")]
+    OwnRenewal(SelfRenewalBlock),
+    /// The rule of the renewal by the patron has a value over its limit (item 2 there).
+    #[error("the renewal by the patron is not valid: {0}")]
+    BadSelfRenewal(BadSelfRenewal),
+    /// The reason for declining to erase a patron's data is empty or too long (item 82).
+    #[error("declining needs a reason that fits")]
+    BadErasureAnswer,
+    /// A slice of a batch without patrons, or with more than
+    /// [`crate::patron_batches::SLICE`].
+    #[error("a slice of a batch has from 1 to 500 patrons")]
+    BatchSize,
+    /// No such batch of patrons.
+    #[error("no such batch")]
+    UnknownBatch,
+    /// The batch ended, or began to be undone, so it takes no more patrons.
+    #[error("the batch takes no more patrons")]
+    BatchEnded,
+    /// The batch was undone before (docs/specs/circulation/patron-batches.md, item 18).
+    #[error("the batch was already undone")]
+    BatchUndone,
 }
 
 impl PatronRefusal {
@@ -605,25 +878,52 @@ impl PatronRefusal {
             Self::BadField(PatronField::Cardnumber) => "patron-error-cardnumber",
             Self::BadField(PatronField::Surname) => "patron-error-surname",
             Self::BadField(PatronField::FirstName) => "patron-error-first-name",
+            Self::BadField(PatronField::PreferredName) => "patron-error-preferred-name",
             Self::BadField(PatronField::Cpf) => "patron-error-cpf",
+            Self::BadField(PatronField::ExternalId) => "patron-error-external-id",
             Self::BadField(PatronField::DateOfBirth) => "patron-error-date-of-birth",
             Self::BadField(PatronField::Email) => "patron-error-email",
+            Self::BadField(PatronField::SecondEmail) => "patron-error-second-email",
             Self::BadField(PatronField::Phone) => "patron-error-phone",
             Self::BadField(PatronField::MobileNumber) => "patron-error-mobile-number",
             Self::BadField(PatronField::Address) => "patron-error-address",
             Self::BadField(PatronField::Expires) => "patron-error-expires",
             Self::BadField(PatronField::StaffNote) => "patron-error-staff-note",
+            Self::RequiredField(PatronField::FirstName) => "patron-required-first-name",
+            Self::RequiredField(PatronField::Cpf) => "patron-required-cpf",
+            Self::RequiredField(PatronField::ExternalId) => "patron-required-external-id",
+            Self::RequiredField(PatronField::DateOfBirth) => "patron-required-date-of-birth",
+            Self::RequiredField(PatronField::Email) => "patron-required-email",
+            Self::RequiredField(PatronField::SecondEmail) => "patron-required-second-email",
+            Self::RequiredField(PatronField::Phone) => "patron-required-phone",
+            Self::RequiredField(PatronField::Address) => "patron-required-address",
+            Self::RequiredField(PatronField::StaffNote) => "patron-required-staff-note",
+            // The rest is not for the library to require, so no check names it.
+            Self::RequiredField(_) => "patron-required-other",
             Self::BadCategory => "patron-error-category",
             Self::CategoryNameTaken => "patron-error-category-taken",
             Self::CategoryInUse => "patron-error-category-in-use",
             Self::CardnumberTaken => "patron-error-cardnumber-taken",
+            Self::CardnumberLength => "patron-error-cardnumber-length",
+            Self::AboveAgeLimit => "patron-error-age-limit",
+            Self::AbovePortalAgeLimit => "opac-registration-age-limit",
+            Self::OutsideCategoryAges(_) => "category-ages-error-outside",
+            Self::OutsidePortalAges(_) => "opac-category-ages-error-outside",
+            Self::BadCategoryAges(BadCategoryAges::Age) => "category-ages-error-age",
+            Self::BadCategoryAges(BadCategoryAges::Order) => "category-ages-error-order",
+            Self::BadCategoryAges(BadCategoryAges::NextWithoutLimit) => {
+                "category-ages-error-no-limit"
+            }
+            Self::BadCategoryAges(BadCategoryAges::Next) => "category-ages-error-next",
             Self::CpfTaken => "patron-error-cpf-taken",
+            Self::ExternalIdTaken => "patron-error-external-id-taken",
             Self::UnknownCategory => "patron-error-unknown-category",
             Self::UnknownBranch => "patron-error-unknown-branch",
             Self::UnknownPatron => "patron-error-unknown",
             Self::Stale => "patron-error-stale",
             Self::HasLoans => "patron-error-has-loans",
             Self::HasHolds => "patron-error-has-holds",
+            Self::HasMovement(_) => "patron-error-has-movement",
             Self::BadFieldName => "patron-field-error-name",
             Self::FieldNameTaken => "patron-field-error-name-taken",
             Self::BadFieldOptions => "patron-field-error-options",
@@ -645,7 +945,19 @@ impl PatronRefusal {
             Self::NoCardholder => "patron-error-no-cardholder",
             Self::MergeWithItself => "patron-error-merge-itself",
             Self::NoDetailRequest => "patron-error-no-detail-request",
+            Self::MessageText => "patron-error-message-text",
+            Self::UnknownMessage => "patron-error-unknown-message",
+            Self::MessageEnded => "patron-error-message-ended",
             Self::RegistrationNotWaiting => "patron-error-registration-not-waiting",
+            Self::OwnRenewal(block) => crate::self_renewal::message_key(block),
+            Self::BadSelfRenewal(BadSelfRenewal::Days) => "self-renewal-error-days",
+            Self::BadSelfRenewal(BadSelfRenewal::Debt) => "self-renewal-error-debt",
+            Self::BadSelfRenewal(BadSelfRenewal::Text) => "self-renewal-error-text",
+            Self::BadErasureAnswer => "patron-error-erasure-answer",
+            Self::BatchSize => "patron-error-batch-size",
+            Self::UnknownBatch => "patron-error-unknown-batch",
+            Self::BatchEnded => "patron-error-batch-ended",
+            Self::BatchUndone => "patron-error-batch-undone",
         }
     }
 }
@@ -684,7 +996,18 @@ pub fn checked_category(change: CategoryChange) -> Result<CategoryChange, Patron
             }
         }
         CategoryChange::Delete(category) => CategoryChange::Delete(category),
-        change @ CategoryChange::SetExpiryNotice { .. } => change,
+        change @ (CategoryChange::SetExpiryNotice { .. }
+        | CategoryChange::SetLongOverdue { .. }) => change,
+        CategoryChange::SetSelfRenewal { category, rule } => CategoryChange::SetSelfRenewal {
+            category,
+            rule: rule.checked().map_err(PatronRefusal::BadSelfRenewal)?,
+        },
+        CategoryChange::SetAges { category, ages } => CategoryChange::SetAges {
+            category,
+            ages: ages
+                .checked(category)
+                .map_err(PatronRefusal::BadCategoryAges)?,
+        },
         CategoryChange::SetGuarantee {
             category,
             rule,
@@ -722,15 +1045,21 @@ pub fn checked_patron(fields: PatronFields) -> Result<PatronFields, PatronRefusa
     let surname = required(&fields.surname, MAX_NAME).ok_or(bad(PatronField::Surname))?;
     let first_name = optional(fields.first_name.as_deref(), MAX_NAME)
         .map_err(|()| bad(PatronField::FirstName))?;
-    let email =
-        optional(fields.email.as_deref(), MAX_EMAIL).map_err(|()| bad(PatronField::Email))?;
-    if let Some(email) = &email
-        && !email
-            .split_once('@')
-            .is_some_and(|(user, host)| !user.is_empty() && !host.is_empty())
-    {
-        return Err(bad(PatronField::Email));
-    }
+    // Koha: `Koha::Patron::store` copies the first name when there is no other; here there
+    // is none, so correcting the first name never leaves an old copy in use.
+    let preferred_name = optional(fields.preferred_name.as_deref(), MAX_NAME)
+        .map_err(|()| bad(PatronField::PreferredName))?
+        .filter(|name| Some(name) != first_name.as_ref());
+    let external_id = checked_external_id(fields.external_id.as_deref())?;
+    let email = checked_email(fields.email.as_deref()).map_err(|()| bad(PatronField::Email))?;
+    // One address typed twice is one address (patrons.md, item 75).
+    let second_email = checked_email(fields.second_email.as_deref())
+        .map_err(|()| bad(PatronField::SecondEmail))?
+        .filter(|second| {
+            email
+                .as_ref()
+                .is_none_or(|first| first.to_lowercase() != second.to_lowercase())
+        });
     if fields
         .date_of_birth
         .is_some_and(|born| born > fields.enrolled)
@@ -744,7 +1073,10 @@ pub fn checked_patron(fields: PatronFields) -> Result<PatronFields, PatronRefusa
         cardnumber,
         surname,
         first_name,
+        preferred_name,
+        external_id,
         email,
+        second_email,
         phone: optional(fields.phone.as_deref(), MAX_PHONE)
             .map_err(|()| bad(PatronField::Phone))?,
         address: optional(fields.address.as_deref(), MAX_ADDRESS)
@@ -753,6 +1085,31 @@ pub fn checked_patron(fields: PatronFields) -> Result<PatronFields, PatronRefusa
             .map_err(|()| bad(PatronField::StaffNote))?,
         ..fields
     })
+}
+
+/// An e-mail address as stored, trimmed, and none when empty; an error when it is too
+/// long or has no `@` between two texts.
+fn checked_email(email: Option<&str>) -> Result<Option<String>, ()> {
+    let email = optional(email, MAX_EMAIL)?;
+    let whole = email.as_deref().is_none_or(|email| {
+        email
+            .split_once('@')
+            .is_some_and(|(user, host)| !user.is_empty() && !host.is_empty())
+    });
+    whole.then_some(email).ok_or(())
+}
+
+/// The external identifier as stored: trimmed, and none when empty.
+///
+/// # Errors
+///
+/// [`PatronRefusal::BadField`] when it is longer than [`MAX_EXTERNAL_ID`] or has a control character.
+pub fn checked_external_id(text: Option<&str>) -> Result<Option<String>, PatronRefusal> {
+    let bad = PatronRefusal::BadField(PatronField::ExternalId);
+    match optional(text, MAX_EXTERNAL_ID) {
+        Ok(Some(id)) if id.chars().any(char::is_control) => Err(bad),
+        kept => kept.map_err(|()| bad),
+    }
 }
 
 /// Most patrons a search returns.
@@ -777,6 +1134,9 @@ pub struct Patron {
     pub has_password: bool,
     /// The values of the additional fields, by field name, as the record shows them.
     pub extra_lines: Vec<crate::patron_fields::ExtraLine>,
+    /// Where the notices go, by the library's choice between the two e-mail addresses
+    /// (docs/specs/circulation/patrons.md, item 76).
+    pub notice_email: Option<String>,
     /// The patron's guarantors and guarantees (docs/specs/circulation/guarantors.md).
     pub guarantors: crate::guarantors::Guarantors,
     /// The notices before and on the due date the patron wants
@@ -785,6 +1145,9 @@ pub struct Patron {
     /// Whether the patron's loans are renewed automatically
     /// (docs/specs/circulation/automatic-renewal.md, item 2).
     pub auto_renew: bool,
+    /// The language the patron asked the library's messages in; `None` is the library's
+    /// (docs/specs/circulation/notice-language.md, item 1).
+    pub notice_language: Option<Language>,
 }
 
 /// Shortest OPAC password (docs/specs/opac/patron-account.md, item 3).
@@ -857,8 +1220,10 @@ pub struct PatronRow {
     pub cardnumber: String,
     /// Surname.
     pub surname: String,
-    /// First name.
+    /// The name the library calls the person by: the preferred name, or the first name.
     pub first_name: Option<String>,
+    /// The first name of who has a preferred name.
+    pub other_first_name: Option<String>,
     /// Name of the category.
     pub category_name: String,
     /// Last day of the enrolment.
@@ -898,12 +1263,22 @@ pub struct PatronCategory {
     pub limits: elzevir_domain::guarantor::GuaranteeLimits,
     /// Whether every patron is told that the enrolment is about to end.
     pub expiry_notice: bool,
+    /// How its patrons renew their own enrolment.
+    pub self_renewal: SelfRenewal,
+    /// Its ages, and where who grows past them goes.
+    pub ages: CategoryAges,
+    /// What enrolling and renewing cost, when they do
+    /// (docs/specs/circulation/enrolment-fee.md).
+    pub fee: Option<Money>,
+    /// Whether the periodic run never declares its patrons' overdue Items lost.
+    pub long_overdue_spared: bool,
 }
 
-/// What a patron search looks for: a card number or a CPF exactly, and a name in part.
+/// What a patron search looks for: a card number, a CPF or an external identifier exactly,
+/// and the words of a name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PatronQuery {
-    /// The text trimmed, compared whole to the card number.
+    /// The text trimmed, compared whole to the card number and to the external identifier.
     pub cardnumber: String,
     /// The CPF, when the text is one.
     pub cpf: Option<Cpf>,
@@ -972,9 +1347,10 @@ pub trait PatronDesk: Send + Sync {
     }
 
     /// The patrons whose card number, former card number or CPF is the query; only when
-    /// none is, those whose name or searchable additional field holds it. By surname, at
-    /// most [`MAX_SEARCH_ROWS`] after skipping `offset`, with the total found
-    /// (docs/specs/circulation/patrons.md, item 10).
+    /// none is, those with every typed word at the beginning of a word of their name or
+    /// searchable additional fields; only when none is, those who have the text inside one
+    /// of these. By surname, at most [`MAX_SEARCH_ROWS`] after skipping `offset`, with the
+    /// total found (docs/specs/circulation/patrons.md, items 10 and 52).
     ///
     /// # Errors
     ///
@@ -992,6 +1368,17 @@ pub trait PatronDesk: Send + Sync {
     ///
     /// When storage fails.
     fn export(&self, id: PatronId) -> Result<Option<serde_json::Value>, PatronDeskError>;
+
+    /// What the library or the person did with the record, each kind once; none means it
+    /// may be deleted as made by mistake (docs/specs/circulation/lgpd.md, item 41).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn movement(
+        &self,
+        id: PatronId,
+    ) -> Result<Vec<elzevir_data::personal_data::Movement>, PatronDeskError>;
 
     /// Every category, by name.
     ///
@@ -1098,6 +1485,9 @@ mod tests {
             cardnumber: " 000123 ".to_owned(),
             surname: "Silva".to_owned(),
             first_name: Some("  ".to_owned()),
+            preferred_name: None,
+            second_email: None,
+            external_id: None,
             cpf: None,
             date_of_birth: Some(date(2010, 5, 1)),
             email: Some(" ana@example.org ".to_owned()),

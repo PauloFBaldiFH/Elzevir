@@ -75,7 +75,7 @@ impl TantivyIndex {
 mod tests {
     use elzevir_app::carousel::CoverOrigin;
     use elzevir_app::cover_lookup::LinkSource;
-    use elzevir_app::search::{SearchDocument, SearchIndex};
+    use elzevir_app::search::{IndexBatch, SearchDocument, SearchIndex};
     use elzevir_domain::catalog::InstanceId;
 
     use super::*;
@@ -112,7 +112,7 @@ mod tests {
 
     fn catalog_documents() -> Vec<SearchDocument> {
         let mut hidden = book(4, Some(CoverOrigin::Kept));
-        hidden.opac_hidden = true;
+        hidden.finders = elzevir_app::search::Finders::Staff;
         let mut lost = book(5, Some(CoverOrigin::Kept));
         lost.usable = false;
         vec![
@@ -234,5 +234,32 @@ mod tests {
         };
         let hits = index.carousel(&pick).unwrap();
         assert_eq!(hits[0].title, "Título 8");
+    }
+
+    /// Between a commit and the reload after it, a search still answers from before. What
+    /// a page keeps by the cursor would else be the old titles under the new cursor, until
+    /// some other change (docs/specs/opac/cover-carousel.md, item 4).
+    #[test]
+    fn the_cursor_moves_only_when_a_search_sees_the_change() {
+        let index = indexed(vec![document(1, 1, None, &[], &[])]);
+        {
+            let mut writer = index.writer.lock().unwrap();
+            let added = index.document(&document(2, 2, None, &[], &[]));
+            writer.add_document(added).unwrap();
+            let mut commit = writer.prepare_commit().unwrap();
+            commit.set_payload("2");
+            commit.commit().unwrap();
+        }
+        let shown = || index.reader.searcher().num_docs();
+        assert_eq!((shown(), index.cursor().unwrap()), (1, 1));
+
+        index
+            .apply(IndexBatch {
+                upserts: Vec::new(),
+                removals: Vec::new(),
+                cursor: 3,
+            })
+            .unwrap();
+        assert_eq!((shown(), index.cursor().unwrap()), (2, 3));
     }
 }

@@ -1,0 +1,37 @@
+{% extends "staff_base.html" %}
+{% block head %}<link rel="stylesheet" href="/static/blockly/blockly.css"><link rel="stylesheet" href="/static/elzevir-report-editor.css">
+<script src="/static/blockly/blockly-13.5.1.min.js" defer></script>
+<script src="/static/elzevir-report-blocks.js" defer></script>
+<script src="/static/elzevir-report-editor.js" defer></script>
+<script src="/static/elzevir-report-page.js" defer></script>{% endblock %}
+{% block title %}{% if id.is_some() %}{{ name }} · {% endif %}{{ t.get("studio-editor-title") }}{% endblock %}
+{% block content %}
+<div class="report-studio">
+<nav><a href="/equipe/relatorios/estudio">{{ t.get("studio-title") }}</a>
+{% if let Some(id) = id %}<a href="/equipe/relatorios/estudio/{{ id }}/rodar">{{ t.get("studio-run-report") }}</a>
+<a href="/equipe/relatorios/estudio/{{ id }}/historico">{{ t.get("studio-history") }} · {{ t.get("studio-revision") }} {{ revision }}</a>{% endif %}</nav>
+<h1>{{ t.get("studio-editor-title") }}</h1>
+{% if let Some(refusal) = refusal %}<p class="codes-alert codes-refused" role="alert" tabindex="-1" autofocus>{{ refusal }}</p>{% endif %}
+{% if let Some(source) = source %}<p>{{ source }}</p>{% endif %}
+{% if let Some(copied) = copied %}<p>{{ copied }}</p>{% endif %}
+<noscript><p class="codes-alert">{{ t.get("studio-editor-noscript") }}</p></noscript>
+<div class="report-editor-sides"><form method="post" action="{{ action }}" class="report-editor" id="report-editor" data-unsaved="{{ unsaved }}" data-failed="{{ t.get("studio-editor-failed") }}" data-sound="{{ t.get("studio-editor-sound") }}" data-not-accepted="{{ t.get("studio-try-refused") }}" data-no-answer="{{ t.get("studio-try-failed") }}">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
+<textarea name="definition" hidden>
+{{ definition }}</textarea>
+<div class="report-editor-head"><label for="report-name">{{ t.get("studio-name") }}</label>
+<input id="report-name" name="name" value="{{ name }}" maxlength="100" required autocomplete="off"{% if id.is_none() && refusal.is_none() %} autofocus{% endif %}>
+<button disabled>{{ t.get("studio-save") }}</button>
+<button type="button" data-does="run" disabled>{{ t.get("studio-run-report") }}</button>
+<button type="button" class="quiet" data-does="undo" disabled>{{ t.get("studio-editor-undo") }}</button>
+<button type="button" class="quiet" data-does="redo" disabled>{{ t.get("studio-editor-redo") }}</button></div>
+{% if let (Some(id), Some(newer)) = (id, newer) %}<p class="report-editor-newer"><a href="/equipe/relatorios/estudio/{{ id }}/montar" target="_blank" rel="noopener">{{ t.get_numbers("studio-editor-newer-open", [("revision", *newer as u64)]) }}</a>
+<button name="over" value="{{ newer }}" disabled>{{ t.get("studio-editor-newer-over") }}</button></p>{% endif %}
+<p role="status" id="report-said">{% if let Some(saved) = saved %}{{ saved }}{% endif %}</p>
+{% if definition.is_empty() %}<p>{{ t.get("studio-editor-start") }}</p>{% endif %}
+<div id="report-gaps" hidden><p id="report-gaps-title">{{ t.get("studio-editor-gaps") }}</p><ul aria-labelledby="report-gaps-title"></ul></div>
+<div id="report-board" class="report-board" data-vocabulary="/equipe/relatorios/estudio/blocos"></div>
+</form>
+<section id="report-try" class="report-try" aria-label="{{ t.get("studio-try-title") }}" data-address="/equipe/relatorios/estudio/montar/rodar"><p>{{ t.get("studio-try-none") }}</p></section></div>
+</div>
+{% endblock %}

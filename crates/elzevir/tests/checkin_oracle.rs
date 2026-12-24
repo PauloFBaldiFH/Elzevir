@@ -207,6 +207,7 @@ fn checkout(
             confirmed: false,
             exception: None,
             keep_loan_period: false,
+            chosen_due: None,
             at: zoned(at),
         }),
     )
@@ -222,6 +223,7 @@ fn renew(library: &Library, barcode: &str, at: &str) -> Result<(Zoned, u32), Ren
             desk: None,
             at: zoned(at),
             by_patron: None,
+            as_shown: None,
         }),
     ) {
         Ok(WriteOutput::Circulation(CirculationOutput::Renewed(done))) => {
@@ -241,10 +243,14 @@ fn renewal_error(refusal: &RenewRefusal) -> &'static str {
         RenewRefusal::Refused(RenewalRefusal::OnSite) => "onsite_checkout",
         RenewRefusal::Refused(RenewalRefusal::TooMuchOwing { .. }) => "too_much_owing",
         RenewRefusal::Refused(RenewalRefusal::OnHold) => "on_reserve",
-        RenewRefusal::Restricted => "restriction",
+        RenewRefusal::Refused(RenewalRefusal::Restricted { .. }) | RenewRefusal::Restricted => {
+            "restriction"
+        }
         RenewRefusal::UnknownBarcode | RenewRefusal::NotOnLoan => "no_checkout",
         RenewRefusal::NoDueDate => "no_due_date",
         RenewRefusal::ExceptionNotPermitted | RenewRefusal::ExceptionReason(_) => "exception",
+        // Koha has no renewal bound to what was shown, and no recorded case sends one.
+        RenewRefusal::Changed => "changed",
     }
 }
 
@@ -322,6 +328,8 @@ fn a_renewed_late_loan_is_answered_as_the_oracle_answered() {
             desk: library.branches[desk],
             at: zoned(&recording.checkin.at),
             returned: None,
+            at_desk: false,
+            fill_hold: false,
         }),
     ) else {
         panic!("the checkin failed");
@@ -448,6 +456,8 @@ fn credit(
             lines,
             desk: library.branches["MAIN"],
             at: zoned(at),
+            method: None,
+            send: None,
         }),
     ) else {
         panic!("the {kind:?} failed");
@@ -511,6 +521,8 @@ fn late_returns_are_fined_and_settled_as_the_oracle_did() {
                 desk: library.branches[desk],
                 at: zoned(&loan.returned),
                 returned: None,
+                at_desk: false,
+                fill_hold: false,
             }),
         ) else {
             panic!("the checkin failed");

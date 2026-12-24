@@ -4,13 +4,11 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::time::{Duration, Instant};
 
-use elzevir_app::authority_search::AuthorityClass;
 use elzevir_app::reports::catalog::{
-    BlockSource, FieldType, FundOrder, HeadingChoice, HeadingLookup, HeadingPage,
-    INTEGER_AGGREGATES, InventorySource, MAX_OPERANDS, Membership, MembershipKey,
-    MembershipOperand, TermChoice,
+    BlockSource, FieldType, FundOrder, INTEGER_AGGREGATES, InventorySource, Membership,
+    MembershipKey, MembershipOperand,
 };
-use elzevir_app::reports::studio::{Cell, Definition, Field, PageCursor, Preview, PreviewError};
+use elzevir_app::reports::studio::{Cell, Definition, Field, Preview};
 use elzevir_domain::acquisitions::{amount::Amount, totals::Balance};
 use elzevir_domain::catalog::{IdentifierKind, Vocabulary, WorkRelationKind};
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
@@ -19,99 +17,6 @@ use rusqlite::types::{Value, ValueRef};
 use rusqlite::{Connection, Error, PrepFlags, Result};
 
 type SourceRow = Vec<Value>;
-
-pub(super) fn heading_choices(
-    db: &Connection,
-    class: AuthorityClass,
-    lookup: HeadingLookup,
-) -> Result<HeadingPage> {
-    const PAGE: u16 = 8;
-    fn choice(row: &rusqlite::Row<'_>) -> Result<HeadingChoice> {
-        Ok(HeadingChoice {
-            id: row.get::<_, i64>(0)?.to_string(),
-            heading: row.get(1)?,
-        })
-    }
-    // Only the authority class selects a table. All search values stay bound.
-    let table = match class {
-        AuthorityClass::Subject => "subjects",
-        AuthorityClass::Agent => "agents",
-    };
-    let (prefix, after) = match lookup {
-        HeadingLookup::Prefix { prefix, after } => (prefix, after),
-        HeadingLookup::Selected(operands) => {
-            let ids: Vec<_> = operands
-                .into_iter()
-                .take(MAX_OPERANDS)
-                .filter_map(|op| match op {
-                    MembershipOperand::Id(id) => Some(id),
-                    MembershipOperand::Parameter => None,
-                })
-                .collect();
-            let mut stmt = db.prepare_cached(&format!(
-                "SELECT id,substr(heading,1,256) FROM {table}
-                 WHERE id IN (SELECT value FROM json_each(?1))",
-            ))?;
-            let choices = stmt
-                .query_map([serde_json::json!(ids).to_string()], choice)?
-                .collect::<Result<_>>()?;
-            return Ok(HeadingPage {
-                choices,
-                more: false,
-            });
-        }
-    };
-
-    // Seek into the class-specific heading index. Test the prefix in the projection so that
-    // SQLite cannot restart a LIKE range scan at the first page on every request.
-    // Under NOCASE the first nonmatching heading ends the contiguous range.
-    let mut stmt = db.prepare_cached(&format!(
-        "WITH cursor(first) AS (SELECT CASE WHEN ?2 IS NULL THEN ?1
-             ELSE (SELECT heading FROM {table} WHERE id=?2) END)
-         SELECT id,substr(heading,1,256),heading LIKE ?3 ESCAPE '\\'
-         FROM {table}
-         WHERE heading COLLATE NOCASE >= (SELECT first FROM cursor)
-           AND (id>coalesce(?2,0) OR heading COLLATE NOCASE > (SELECT first FROM cursor))
-         ORDER BY heading COLLATE NOCASE,id LIMIT ?4",
-    ))?;
-    let pattern = crate::suggestions::starts_with(&prefix);
-    let mut rows = stmt.query(rusqlite::params![prefix, after, pattern, PAGE + 1])?;
-    let mut choices = Vec::new();
-    while let Some(row) = rows.next()? {
-        if !row.get::<_, bool>(2)? {
-            break;
-        }
-        if choices.len() == usize::from(PAGE) {
-            return Ok(HeadingPage {
-                choices,
-                more: true,
-            });
-        }
-        choices.push(choice(row)?);
-    }
-    Ok(HeadingPage {
-        choices,
-        more: false,
-    })
-}
-
-/// The unique vocabulary/code index bounds the result to one ID per public code.
-/// This fixed read never copies local labels or runs a staff query.
-pub(super) fn term_choices(db: &Connection, vocabulary: Vocabulary) -> Result<Vec<TermChoice>> {
-    let mut stmt = db.prepare_cached(
-        "SELECT id, code FROM terms WHERE vocabulary=?1 AND id>0 AND octet_length(code)=3 ORDER BY code",
-    )?;
-    let mut rows = stmt.query([vocabulary.code()])?;
-    let mut choices = Vec::new();
-    while let Some(row) = rows.next()? {
-        if let Ok(code) = row.get_ref(1)?.as_str()
-            && let Some(choice) = TermChoice::from_term(vocabulary, row.get(0)?, code)
-        {
-            choices.push(choice);
-        }
-    }
-    Ok(choices)
-}
 
 fn integer_at(row: &SourceRow, index: usize) -> Option<i64> {
     match row.get(index) {
@@ -132,7 +37,7 @@ fn allowed_function(name: &str) -> bool {
         .any(|allowed| name.eq_ignore_ascii_case(allowed))
 }
 
-fn sample_sql(source: InventorySource, has_cursor: bool) -> Result<String> {
+fn sample_sql(source: InventorySource) -> Result<String> {
     let mut group = "";
     let holdings;
     let projection = match source {
@@ -187,39 +92,21 @@ fn sample_sql(source: InventorySource, has_cursor: bool) -> Result<String> {
             FROM work_languages e LEFT JOIN terms t ON t.id=e.language AND t.vocabulary=?",
         InventorySource::Contributions => "SELECT e.work_id, e.position, e.agent_id, e.role, e.is_primary FROM contributions e",
     };
-    let (order, seek) = match source.row_key() {
-        [Field::InstanceId, _] => (
-            "e.instance_id, e.position",
-            " WHERE (e.instance_id, e.position) > (?, ?)",
-        ),
-        [Field::WorkId, _] => (
-            "e.work_id, e.position",
-            " WHERE (e.work_id, e.position) > (?, ?)",
-        ),
-        [_] => ("e.id", " WHERE e.id > ?"),
+    let order = match source.row_key() {
+        [Field::InstanceId, _] => "e.instance_id, e.position",
+        [Field::WorkId, _] => "e.work_id, e.position",
+        [_] => "e.id",
         _ => return Err(Error::InvalidQuery),
     };
-    let range = if has_cursor { seek } else { "" };
-    Ok(format!(
-        "{projection}{range}{group} ORDER BY {order} LIMIT 1001"
-    ))
+    Ok(format!("{projection}{group} ORDER BY {order} LIMIT 1001"))
 }
 
 /// One fixed read, complete before creating the isolated connection. The sentinel
 /// distinguishes an exact 1,000-row population from a sample.
-pub(super) fn sample_after(
-    db: &Connection,
-    source: InventorySource,
-    after: Option<PageCursor>,
-) -> Result<Vec<SourceRow>> {
-    let mut stmt = db.prepare(&sample_sql(source, after.is_some())?)?;
-    let cursor = after
-        .into_iter()
-        .flat_map(|cursor| std::iter::once(cursor.id).chain(cursor.position));
+pub(super) fn sample(db: &Connection, source: InventorySource) -> Result<Vec<SourceRow>> {
+    let mut stmt = db.prepare(&sample_sql(source)?)?;
     let params = (source == InventorySource::WorkLanguages)
-        .then_some(i64::from(Vocabulary::Language.code()))
-        .into_iter()
-        .chain(cursor);
+        .then_some(i64::from(Vocabulary::Language.code()));
     let fields = source.fields();
     stmt.query_map(rusqlite::params_from_iter(params), |row| {
         let mut values = Vec::with_capacity(fields.len());
@@ -276,20 +163,14 @@ pub(super) struct Sample {
 }
 
 impl QueryPlan {
-    pub(super) fn sample(
-        &self,
-        db: &Connection,
-        after: Option<PageCursor>,
-        value: i64,
-    ) -> Result<Sample> {
-        // Parent IDs and membership must describe the same instant. Full exports
-        // already hold a read transaction across every page.
+    pub(super) fn sample(&self, db: &Connection, value: i64) -> Result<Sample> {
+        // Parent IDs and membership must describe the same instant.
         let tx = if !self.operands.is_empty() && db.is_autocommit() {
             Some(db.unchecked_transaction()?)
         } else {
             None
         };
-        let rows = sample_after(db, self.source, after)?;
+        let rows = sample(db, self.source)?;
         let mut matches = MembershipMatches::new();
         if !self.operands.is_empty() && !rows.is_empty() {
             let mut parents = HashMap::new();
@@ -389,97 +270,6 @@ impl QueryPlan {
         }
         Ok(Sample { rows, matches })
     }
-}
-
-/// Keep the WAL read transaction only while preparing the file. Dropping it on
-/// any exit releases the snapshot, including when the visitor cancels the export.
-pub(super) fn visit_snapshot(
-    source: &mut Connection,
-    definition: &Definition,
-    value: i64,
-    visit: &mut dyn FnMut(&Preview, bool) -> Result<(), PreviewError>,
-) -> Result<(), PreviewError> {
-    let sql = definition.sql().ok_or(PreviewError::Refused)?;
-    let plan = query_plan(&sql).ok_or(PreviewError::Refused)?;
-    let snapshot = source
-        .transaction()
-        .map_err(|_| PreviewError::Unavailable)?;
-    let mut after = None;
-    loop {
-        let items = plan
-            .sample(&snapshot, after, value)
-            .map_err(|_| PreviewError::Unavailable)?;
-        let (page, next) = matched_page(items, definition.clone(), value)?;
-        visit(&page, next.is_none())?;
-        if next.is_none() {
-            return Ok(());
-        }
-        after = next;
-    }
-}
-
-/// Carry the source row key even when the librarian projects only nonunique fields.
-pub(super) fn matched_page(
-    sample: Sample,
-    mut definition: Definition,
-    value: i64,
-) -> Result<(Preview, Option<PageCursor>), PreviewError> {
-    // A summary has no row cursor. Never sum independent page counts.
-    if definition.count.is_some() || definition.columns.is_empty() {
-        return Err(PreviewError::Refused);
-    }
-    let source = InventorySource::for_version(definition.version).ok_or(PreviewError::Refused)?;
-    let visible = definition.columns.len();
-    let mut key_indices = Vec::new();
-    for field in source.row_key() {
-        let index = definition
-            .columns
-            .iter()
-            .position(|column| column == field)
-            .unwrap_or_else(|| {
-                definition.columns.push(*field);
-                definition.columns.len() - 1
-            });
-        key_indices.push(index);
-    }
-    let query = definition.sql().ok_or(PreviewError::Refused)?;
-    let items = &sample.rows;
-    let mut result =
-        execute(items, &query, value, source, sample.matches).map_err(|_| PreviewError::Refused)?;
-    let next = if result.partial_result {
-        let last = result.rows.last().ok_or(PreviewError::Unavailable)?;
-        Some(page_cursor(source, |i| {
-            match last.get(*key_indices.get(i)?)? {
-                Some(Cell::Integer(value)) => Some(*value),
-                _ => None,
-            }
-        })?)
-    } else if result.partial_source {
-        let last = items
-            .get(SOURCE_LIMIT - 1)
-            .ok_or(PreviewError::Unavailable)?;
-        Some(page_cursor(source, |i| integer_at(last, i))?)
-    } else {
-        None
-    };
-    result.columns.truncate(visible);
-    for row in &mut result.rows {
-        row.truncate(visible);
-    }
-    Ok((result, next))
-}
-
-fn page_cursor(
-    source: InventorySource,
-    key: impl Fn(usize) -> Option<i64>,
-) -> Result<PageCursor, PreviewError> {
-    let id = key(0).ok_or(PreviewError::Unavailable)?;
-    let position = if source.row_key().len() == 2 {
-        Some(key(1).ok_or(PreviewError::Unavailable)?)
-    } else {
-        None
-    };
-    Ok(PageCursor { id, position })
 }
 
 fn authorize(source: BlockSource, ctx: AuthContext<'_>) -> Authorization {
@@ -756,22 +546,6 @@ pub(super) fn run_sample(
 pub(super) fn preview(items: &[SourceRow], sql: &str, value: i64) -> Result<Preview> {
     let plan = query_plan(sql).ok_or(Error::InvalidQuery)?;
     execute(items, sql, value, plan.source, MembershipMatches::new())
-}
-
-#[cfg(test)]
-pub(super) fn block_page(
-    items: &[SourceRow],
-    definition: Definition,
-    value: i64,
-) -> Result<(Preview, Option<PageCursor>), PreviewError> {
-    matched_page(
-        Sample {
-            rows: items.to_vec(),
-            matches: MembershipMatches::new(),
-        },
-        definition,
-        value,
-    )
 }
 
 pub(super) fn branch_preview<Row: elzevir_app::reports::BranchTotal>(
@@ -1122,114 +896,5 @@ mod tests {
                 .len(),
             1
         );
-    }
-}
-
-#[cfg(test)]
-mod paging_tests {
-    use super::*;
-    use elzevir_app::reports::studio::Predicate;
-
-    #[test]
-    fn full_export_keeps_one_snapshot_across_writes_and_releases_it_on_exit() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("inventory.db");
-        let writer = Connection::open(&path).unwrap();
-        writer.execute_batch(
-            "PRAGMA journal_mode=WAL;
-             CREATE TABLE items(id INTEGER PRIMARY KEY, instance_id, home_branch, holding_branch, withdrawn);
-             WITH RECURSIVE ids(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM ids WHERE n<202)
-             INSERT INTO items SELECT n,17,2,2,0 FROM ids",
-        ).unwrap();
-        let pool = crate::ReadPool::open(&path, std::num::NonZeroUsize::MIN).unwrap();
-        let mut reader = pool.export_reader().unwrap();
-        let definition = Definition {
-            count: None,
-            group_by: Vec::new(),
-            version: 1,
-            columns: vec![Field::ItemId],
-            filter: Some(Predicate::Equal(Field::Withdrawn)),
-        };
-        let mut ids = Vec::new();
-        visit_snapshot(&mut reader, &definition, 0, &mut |page, last| {
-            if ids.is_empty() {
-                assert!(!last);
-                writer
-                    .execute_batch(
-                        "BEGIN;
-                     UPDATE items SET withdrawn=1 WHERE id=150;
-                     DELETE FROM items WHERE id=201;
-                     INSERT INTO items VALUES(203,17,2,2,0);
-                     COMMIT;",
-                    )
-                    .unwrap();
-                let flag: i64 = pool
-                    .read(|db| {
-                        db.query_row("SELECT withdrawn FROM items WHERE id=150", [], |r| r.get(0))
-                    })
-                    .unwrap();
-                assert_eq!(flag, 1);
-            }
-            ids.extend(page.rows.iter().map(|row| row[0].clone()));
-            Ok(())
-        })
-        .unwrap();
-        let expected = |id| Some(Cell::Integer(id));
-        assert_eq!(ids, (1..=202).map(expected).collect::<Vec<_>>());
-        ids.clear();
-        visit_snapshot(&mut reader, &definition, 0, &mut |page, _| {
-            ids.extend(page.rows.iter().map(|row| row[0].clone()));
-            Ok(())
-        })
-        .unwrap();
-        assert_eq!(
-            ids,
-            (1..=203)
-                .filter(|id| ![150, 201].contains(id))
-                .map(expected)
-                .collect::<Vec<_>>()
-        );
-        let stopped = visit_snapshot(&mut reader, &definition, 0, &mut |_, last| {
-            assert!(!last);
-            Err(PreviewError::Refused)
-        });
-        assert!(matches!(stopped, Err(PreviewError::Refused)));
-        assert!(reader.is_autocommit());
-        let busy: i64 = writer
-            .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| r.get(0))
-            .unwrap();
-        assert_eq!(busy, 0);
-    }
-
-    #[test]
-    fn live_pages_cross_empty_chunks_and_keep_repeated_projection_values() {
-        let db = Connection::open_in_memory().unwrap();
-        db.execute_batch("CREATE TABLE items(id INTEGER PRIMARY KEY, instance_id, home_branch, holding_branch, withdrawn);
-            WITH RECURSIVE ids(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM ids WHERE n<1230)
-            INSERT INTO items SELECT n*2,17,2,2,n>1000 FROM ids").unwrap();
-        let definition = Definition {
-            count: None,
-            group_by: Vec::new(),
-            version: 1,
-            columns: vec![Field::InstanceId],
-            filter: Some(Predicate::Equal(Field::Withdrawn)),
-        };
-        let mut after = None;
-        for (size, expected_cursor) in [
-            (0, Some(2000)),
-            (100, Some(2200)),
-            (100, Some(2400)),
-            (30, None),
-        ] {
-            let items = sample_after(&db, InventorySource::Inventory, after).unwrap();
-            let (page, next) = block_page(&items, definition.clone(), 1).unwrap();
-            assert_eq!(page.columns, ["instance_id"]);
-            assert_eq!(page.rows, vec![vec![Some(Cell::Integer(17))]; size]);
-            assert_eq!(
-                next,
-                expected_cursor.map(|id| PageCursor { id, position: None })
-            );
-            after = next;
-        }
     }
 }

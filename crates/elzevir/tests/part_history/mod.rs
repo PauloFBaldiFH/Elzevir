@@ -70,6 +70,8 @@ fn held_and_paid(data: &Path, ana: i64) -> (i64, i64, i64) {
             lines: vec![AccountLineId(line)],
             desk: BranchId(1),
             at: at("2026-11-21T10:00:00"),
+            method: None,
+            send: None,
         })),
     );
     let patron = elzevir_app::patrons::PatronDesk::patron(&store, PatronId(ana))

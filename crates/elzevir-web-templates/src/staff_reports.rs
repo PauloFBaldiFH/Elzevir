@@ -13,9 +13,12 @@ pub struct StaffReports<'a> {
     pub studio: bool,
     /// Show the branch-scoped circulation report link.
     pub circulation: bool,
+    /// Show the report of the payments received.
+    pub payments: bool,
     /// Interface texts.
     pub t: &'a I18n,
-    /// The report asked for: `circulacao`, `acervo` or `leitores`; empty for none.
+    /// The report asked for: `circulacao`, `acervo`, `leitores`,
+    /// `recebido` or `entradas`; empty for none.
     pub report: &'a str,
     /// The first day of the period, as typed.
     pub from: &'a str,
@@ -39,15 +42,15 @@ pub struct DailyReturns<'a> {
     pub t: &'a I18n,
     /// Requested day in ISO format.
     pub day: String,
-    /// Receiving branch name, item ID and recorded return timestamp.
-    pub rows: Vec<(String, i64, String)>,
+    /// Receiving branch name, barcode, title and return time.
+    pub rows: Vec<[String; 4]>,
     /// Exclusive cursor for the next page.
     pub next: Option<i64>,
     /// Which branches the account reads, and why (reports.md, "Report branches").
     pub scope: String,
 }
 
-/// Open loans at assigned desks, in loan ID order.
+/// Open loans at assigned desks, the first due first.
 #[derive(Template)]
 #[template(path = "open_loans.html")]
 pub struct OpenLoans<'a> {
@@ -57,10 +60,14 @@ pub struct OpenLoans<'a> {
     pub due_before: String,
     /// Whether the cutoff applies to the displayed rows.
     pub filtered: bool,
-    /// Branch, item ID, due date and optional calendar days overdue.
-    pub rows: Vec<(String, i64, String, Option<i64>)>,
-    /// Last displayed loan ID if more rows are available.
-    pub next: Option<i64>,
+    /// Branch, barcode, title and due time, and the calendar days overdue when filtered.
+    pub rows: Vec<([String; 4], Option<i64>)>,
+    /// "Loans 1 to 50 of 120", when there is any.
+    pub range: Option<String>,
+    /// The previous page, when there is one.
+    pub previous_url: Option<String>,
+    /// The next page, when there is one.
+    pub next_url: Option<String>,
     /// Which branches the account reads, and why (reports.md, "Report branches").
     pub scope: String,
 }
@@ -120,6 +127,12 @@ pub struct GuidedReport<'a> {
 pub struct ReportTemplates<'a> {
     /// Operator interface language.
     pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// Why a ready report was not saved.
+    pub refused: Option<&'static str>,
+    /// Ready reports: the name and the key of the title of each.
+    pub ready: Vec<(&'static str, &'static str)>,
     /// Institution branches in name order.
     pub branches: Vec<(i64, String)>,
     /// Available operational reports, with Studio paths and translation keys.
@@ -162,16 +175,6 @@ pub struct FundParameters<'a> {
     pub amount: &'a str,
 }
 
-/// Named alternatives for a coded operand in the block editor.
-pub struct StudioCodeList {
-    /// Catalog operand field.
-    pub field: &'static str,
-    /// Fluent key for the checkbox group.
-    pub legend: &'static str,
-    /// Stored codes and catalog label keys.
-    pub choices: Vec<(u8, &'static str)>,
-}
-
 /// A prepared response from the operator's own audit history.
 pub struct StudioRun {
     /// Database time in UTC.
@@ -192,36 +195,18 @@ pub struct StudioRun {
 #[derive(Template)]
 #[template(path = "report_studio.html")]
 pub struct ReportStudio<'a> {
-    /// Public analytical source and its dictionary in presentation order.
-    pub source: &'static str,
+    /// What the page edits, or nothing on the page of the Studio itself.
+    pub form: Option<StudioForm>,
     /// Published analytical sources for the SQL editor hint.
     pub sql_sources: String,
     /// Activity threshold, with an end date only for circulation events.
     pub period: Option<(String, Option<String>)>,
     /// Inputs for fund totals only.
     pub funds: Option<FundParameters<'a>>,
-    /// Block version used by this source dictionary.
-    pub source_version: u8,
-    /// Ordered dictionary labels of the grouping fields for a saved summary.
-    pub group_labels: Vec<&'static str>,
-    /// Label of the selected sample count for the editor without JavaScript.
-    pub count_label: Option<&'static str>,
-    /// Combined limit on grouping keys and measures.
-    pub max_projection: u8,
-    /// Field used to initialize comparisons and group the full count.
-    pub default_field: &'static str,
-    /// Description of the source population.
-    pub grain_label: &'static str,
-    /// Field identifiers, Fluent keys, nullability and comparison type.
-    pub fields: Vec<(&'static str, &'static str, bool, &'static str)>,
-    /// Relationship operators, target identifiers and Fluent labels for the button and ID input.
-    pub membership_filters: Vec<(&'static str, String, &'static str, &'static str)>,
-    /// Named choices offered by the active source.
-    pub code_lists: Vec<StudioCodeList>,
-    /// Maximum number of operands in a membership list.
-    pub operand_limit: usize,
-    /// Block identifiers, Fluent labels, SQL symbols and input kinds for comparisons.
-    pub comparisons: Vec<(&'static str, &'static str, &'static str, &'static str)>,
+    /// What the query or the blocks can read.
+    pub dictionaries: Vec<StudioDictionary>,
+    /// Block identifiers, Fluent labels, and SQL symbols for comparisons.
+    pub comparisons: Vec<(&'static str, &'static str, &'static str)>,
     /// Open definition or zero for a new draft.
     pub id: i64,
     /// Revision against which the next save compares.
@@ -259,7 +244,7 @@ pub struct ReportStudio<'a> {
     /// Most recent Studio responses, newest first.
     pub runs: Vec<StudioRun>,
     /// Owner's saved definitions.
-    pub library: Vec<(i64, String, i64, String, String, bool, String)>,
+    pub library: Vec<StudioSaved>,
     /// Interface language.
     pub t: &'a I18n,
     /// Session token.
@@ -282,17 +267,15 @@ pub struct ReportStudio<'a> {
     pub message: Option<&'static str>,
     /// Line, column, and textarea caret offset of an unsupported SQL construct.
     pub sql_position: Option<(usize, usize, usize)>,
-    /// Generated query of the successful block run.
-    pub generated: Option<String>,
-    /// Navigation for the displayed inventory result.
-    pub scope: StudioScope,
-    /// Matching entities by binary dimension from one full inventory snapshot.
-    pub matching_items: Option<SourceCounts>,
     /// Localized notes for the last authorized circulation preview only.
     pub circulation_notes: Vec<String>,
     /// Rendered preview, preserving SQL NULL as a separate value.
     pub result: Option<StudioResult>,
 }
+
+/// A saved definition: ID, title, current revision, authoring mode, UTC save time, whether it
+/// is a favorite, category, and whether the form of this page opens it, not the block editor.
+pub type StudioSaved = (i64, String, i64, String, String, bool, String, bool);
 
 /// Read-only revision history of a saved report.
 #[derive(Template)]
@@ -316,8 +299,35 @@ pub struct ReportHistory<'a> {
     pub latest_revision: i64,
     /// Saved definition at this revision.
     pub body: &'a str,
+    /// What a query asks when it runs: how it writes each question, its words, and its answer.
+    pub asks: Vec<(String, Option<String>, String)>,
+    /// Whether the block editor opens this revision, to change or copy it.
+    pub edited_here: bool,
     /// Revision number, mode and UTC save time.
     pub revisions: &'a [(i64, String, String)],
+}
+
+/// What the page of the Studio edits besides the reports in blocks of the catalog.
+pub enum StudioForm {
+    /// A query in SQL.
+    Sql,
+    /// The blocks of rows that are not in the report model yet.
+    Blocks {
+        /// Version of the definition, which names its rows.
+        version: u8,
+        /// The field a comparison starts with.
+        default_field: &'static str,
+    },
+}
+
+/// The fields a query or a form can read from one source.
+pub struct StudioDictionary {
+    /// Name of the source in SQL.
+    pub source: &'static str,
+    /// What one row of it is.
+    pub grain: &'static str,
+    /// Field identifiers, Fluent keys, and whether a value compares with a number.
+    pub fields: Vec<(&'static str, &'static str, bool)>,
 }
 
 /// Encoding choices shared by the preview and full CSV downloads.
@@ -326,82 +336,6 @@ pub struct CsvOptions {
     pub semicolon: bool,
     /// Include the UTF-8 byte order mark in CSV downloads.
     pub bom: bool,
-}
-
-/// Counts by the two values of the source dimension for a complete inventory block report.
-#[derive(Default)]
-pub struct SourceCounts {
-    /// Matching rows with dimension value zero.
-    pub zero: u64,
-    /// Matching rows with dimension value one.
-    pub one: u64,
-}
-
-impl SourceCounts {
-    fn total(&self) -> u64 {
-        self.zero + self.one
-    }
-
-    fn meter_maximum(&self) -> u64 {
-        self.total().max(1)
-    }
-
-    fn chart(&self, dimension: &str) -> (&'static str, [(&'static str, u64); 2]) {
-        let (caption, zero, one) = Self::dimension_labels(dimension);
-        (caption, [(zero, self.zero), (one, self.one)])
-    }
-
-    /// Fluent keys for the caption and both categories of an inventory count dimension.
-    #[must_use]
-    pub fn dimension_labels(dimension: &str) -> (&'static str, &'static str, &'static str) {
-        match dimension {
-            "related_has_items" => (
-                "studio-relation-chart",
-                "studio-related-no-items",
-                "studio-related-with-items",
-            ),
-            "is_first" => (
-                "studio-position-chart",
-                "studio-position-subsequent",
-                "studio-position-first",
-            ),
-            "has_assignments" => (
-                "studio-subject-chart",
-                "studio-subjects-unassigned",
-                "studio-subjects-assigned",
-            ),
-            "is_uncontrolled" => (
-                "studio-assignment-chart",
-                "studio-subject-headings",
-                "studio-uncontrolled-terms",
-            ),
-            "is_primary" => (
-                "studio-primary-chart",
-                "studio-other-contributions",
-                "studio-primary-contributions",
-            ),
-            "has_works" => (
-                "studio-hub-chart",
-                "studio-without-works",
-                "studio-with-works",
-            ),
-            "has_items" => (
-                "studio-holdings-chart",
-                "studio-without-items",
-                "studio-with-items",
-            ),
-            "has_contributions" => (
-                "studio-agent-chart",
-                "studio-agents-without",
-                "studio-agents-with",
-            ),
-            _ => (
-                "studio-withdrawal-chart",
-                "studio-retained-items",
-                "studio-withdrawn-items",
-            ),
-        }
-    }
 }
 
 /// Bounded preview and its source coverage.
@@ -429,29 +363,4 @@ pub struct ReportChart {
     pub maximum: u64,
     /// Number of additional groups outside the chart.
     pub omitted: usize,
-}
-
-/// A sampled preview or a page of the full live collection.
-pub enum StudioScope {
-    /// Exact counts over all matching rows in one snapshot.
-    Summary,
-    /// Run against the first sample.
-    Preview,
-    /// Exclusive continuation ID, or the end of the inventory.
-    Live(Option<(i64, Option<i64>)>),
-}
-
-impl StudioScope {
-    fn summary(&self) -> bool {
-        matches!(self, Self::Summary)
-    }
-    fn live(&self) -> bool {
-        matches!(self, Self::Live(_))
-    }
-    fn next_key(&self) -> Option<(i64, Option<i64>)> {
-        match self {
-            Self::Live(next) => *next,
-            Self::Preview | Self::Summary => None,
-        }
-    }
 }

@@ -18,7 +18,7 @@ use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::Notice;
 
 use crate::AppState;
-use crate::circulation::{Outcome, ok, open, page, refused};
+use crate::circulation::{Outcome, answer, money, ok, open, refused};
 use crate::patrons::{shown, today};
 use crate::security::tokens_match;
 
@@ -62,7 +62,11 @@ pub(crate) async fn renew(
     Path(id): Path<i64>,
     Form(fields): Form<Vec<(String, String)>>,
 ) -> Response {
-    let base = state.inner.config.enrolment_renewal_base;
+    let policy = match crate::policy_in_force::read(&state).await {
+        Ok(policy) => policy,
+        Err(status) => return status.into_response(),
+    };
+    let base = policy.enrolment_renewal_base().value;
     let today = today(&state);
     run(
         state,
@@ -184,7 +188,7 @@ async fn run(
         desk: form.desk.map(BranchId),
         ..Outcome::default()
     };
-    page(
+    answer(
         &state,
         &session,
         &headers,
@@ -199,6 +203,14 @@ async fn run(
 fn done_notice(state: &AppState, output: &EnrolmentOutput) -> Notice {
     let t = &state.inner.i18n;
     match output {
+        EnrolmentOutput::Renewed {
+            expires,
+            fee: Some(fee),
+            ..
+        } => ok(t.get_texts(
+            "patron-enrolment-renewed-fee",
+            &[("date", &shown(t, *expires)), ("amount", &money(t, *fee))],
+        )),
         // Accepting a registration answers from its own list (waiting_registrations.rs).
         EnrolmentOutput::Renewed { expires, .. }
         | EnrolmentOutput::RegistrationAccepted { expires, .. } => {

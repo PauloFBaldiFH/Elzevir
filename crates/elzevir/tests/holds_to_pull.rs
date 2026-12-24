@@ -11,6 +11,8 @@
     reason = "integration helpers fail the test on error"
 )]
 
+mod after_post;
+
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
@@ -71,7 +73,19 @@ fn start(data: &Path) -> (Server, SocketAddr) {
     }
 }
 
+/// Sends the request and reads the answer, going on to the page of an operation done.
 fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
+    let response = send(address, method, path, headers, body);
+    if method != "POST" {
+        return response;
+    }
+    after_post::shown(path, response, |page| {
+        send(address, "GET", page, headers, "")
+    })
+}
+
+/// Sends one request and reads its answer.
+fn send(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
     let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap();
     stream
         .set_read_timeout(Some(Duration::from_secs(10)))
@@ -254,6 +268,9 @@ fn library(data: &Path) -> i64 {
             cardnumber: "000123".to_owned(),
             surname: "Silva".to_owned(),
             first_name: Some("Ana".to_owned()),
+            preferred_name: None,
+            second_email: None,
+            external_id: None,
             cpf: None,
             date_of_birth: None,
             email: None,
@@ -263,7 +280,8 @@ fn library(data: &Path) -> i64 {
             branch: central,
             category,
             enrolled: date(2026, 1, 31),
-            expires: None,
+            // Never past, whatever the day the test runs on.
+            expires: Some(date(2099, 12, 31)),
             staff_note: None,
             reading_history: ReadingHistory::NotKept,
             extra: Vec::new(),
@@ -334,6 +352,11 @@ fn the_list_shows_the_items_to_pull_to_the_circulation_staff() {
     let first = page.find("869.3 A474d</td>").unwrap();
     let second = page.find("869.3 A474d ex.2</td>").unwrap();
     assert!(first < second);
+    // A list that fits has no pages and no range.
+    assert!(
+        !page.contains("pagina=") && !page.contains("Titles 1 to"),
+        "{page}"
+    );
     assert!(page.contains("<option value=\"\">Every branch</option>"));
 
     // The default days end today, long after the hold was placed.
@@ -374,6 +397,187 @@ fn the_list_shows_the_items_to_pull_to_the_circulation_staff() {
         ),
         404,
     );
+    drop(server);
+}
+
+#[test]
+fn an_item_not_on_the_shelf_is_lost_and_ends_only_the_hold_that_asked_for_it_alone() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    let database = data.path().join("elzevir.db");
+    let sql = |text: &str| {
+        let db = rusqlite::Connection::open(&database).unwrap();
+        db.busy_timeout(Duration::from_secs(10)).unwrap();
+        db.execute_batch(text).unwrap();
+    };
+    let list = "/equipe/circulacao/separar?de=2026-11-18&ate=2026-11-20";
+    {
+        // The library did not choose it: the list offers nothing.
+        let (_server, address) = start(data.path());
+        let cir = sign_in(address, "cir");
+        let page = request(address, "GET", list, &cir, "");
+        assert!(!page.contains("Not on the shelf"), "{page}");
+    }
+    sql(
+        "UPDATE circulation_settings SET can_mark_holds_to_pull_as_lost = 'allow_and_notify',
+                                         update_item_when_lost_from_hold_list = 4;
+         UPDATE patrons SET email = 'ana@example.org';
+         INSERT INTO notice_texts (kind, subject, body)
+         VALUES ('HOLD_CANCELLATION', 'Hold', '{title}: {reason}');",
+    );
+    let (server, address) = start(data.path());
+    let cir = sign_in(address, "cir");
+    let form = format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n");
+    let page = request(address, "GET", list, &cir, "");
+    let post = |page: &str, action: &str| {
+        let hold = after(page, "name=\"hold\" value=\"");
+        let body = format!(
+            "csrf={}&hold={hold}&de=2026-11-18&ate=2026-11-20&biblioteca=",
+            csrf(page)
+        );
+        send(address, "POST", action, &form, &body)
+    };
+    let action = |page: &str| {
+        after(page, "class=\"pull-lost\"><summary>Not on the shelf</summary>\n<form method=\"post\" action=\"")
+            .to_owned()
+    };
+
+    // The hold takes any Item: it goes on, for the other one.
+    assert!(page.contains("The hold stays in the queue, for another item of the title."));
+    let first = action(&page);
+    let done = post(&page, &first);
+    assert_status(&done, 303);
+    assert!(done.contains(&format!("location: {list}")), "{done}");
+    let page = request(address, "GET", list, &cir, "");
+    assert!(
+        page.contains("Item marked as lost. The hold stays in the queue"),
+        "{page}"
+    );
+    assert!(page.contains("1 patron waiting, 1 on the shelf"), "{page}");
+    // Sent again from a page read before: the Item is lost already.
+    let again = post(&page, &first);
+    assert_status(&again, 422);
+    assert!(
+        again.contains("is no longer as the list showed it"),
+        "{again}"
+    );
+
+    // The hold asks for the other Item alone: it ends, and Ana is told.
+    sql("UPDATE holds SET item_id = (SELECT id FROM items WHERE lost = 0)");
+    let page = request(address, "GET", list, &cir, "");
+    assert!(
+        page.contains("because it asks for this item only"),
+        "{page}"
+    );
+    let done = post(&page, &action(&page));
+    assert_status(&done, 303);
+    let page = request(address, "GET", list, &cir, "");
+    assert!(
+        page.contains("was cancelled. The patron is told by e-mail."),
+        "{page}"
+    );
+    assert!(
+        page.contains("No Item on the shelves fills a hold"),
+        "{page}"
+    );
+    let db = rusqlite::Connection::open(&database).unwrap();
+    let left: (i64, i64, i64, String) = db
+        .query_row(
+            "SELECT (SELECT count(*) FROM holds), (SELECT count(*) FROM items WHERE lost = 4),
+                    (SELECT count(*) FROM notices WHERE patron_id = ?1 AND kind = 'HOLD_CANCELLATION'),
+                    (SELECT reason FROM notice_cancelled_holds)",
+            [ana],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+        )
+        .unwrap();
+    assert_eq!(
+        left,
+        (0, 2, 1, "The item was not found on the shelf.".to_owned())
+    );
+    drop(server);
+}
+
+/// 119 more titles with a hold of `patron` each, beside "Dom Casmurro": the call numbers run
+/// against the titles, so the two orders differ.
+fn shelve_many(data: &Path, patron: i64) {
+    let connection = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    connection
+        .execute_batch(&format!(
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 119)
+             INSERT INTO instances (id, work_id, title)
+             SELECT 1000 + i, (SELECT min(id) FROM works), printf('Volume %03d', i) FROM n;
+             INSERT INTO items (instance_id, barcode, home_branch, holding_branch, policy_id,
+                                call_number)
+             SELECT id, printf('V%d', id), b.branch, b.branch, b.policy,
+                    printf('900 %04d', 2000 - id)
+             FROM instances,
+                  (SELECT home_branch AS branch, policy_id AS policy FROM items LIMIT 1) b
+             WHERE id > 1000;
+             INSERT INTO holds (patron_id, instance_id, pickup_id, priority, placed_on,
+                                created_at)
+             SELECT {patron}, id, (SELECT home_branch FROM items LIMIT 1), 1, '2026-11-20',
+                    '2026-11-20T10:00:00-03:00[America/Sao_Paulo]'
+             FROM instances WHERE id > 1000;"
+        ))
+        .unwrap();
+}
+
+/// The titles of a page of the list, in its order.
+fn titles(page: &str) -> Vec<&str> {
+    page.split("<h2 class=\"pull-title\">")
+        .skip(1)
+        .map(|rest| rest.split_once("</h2>").unwrap().0)
+        .collect()
+}
+
+#[test]
+fn a_long_list_comes_in_pages_with_its_total_and_whole_for_the_paper() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    shelve_many(data.path(), ana);
+    let (server, address) = start(data.path());
+    let cir = sign_in(address, "cir");
+    let get = |more: &str| {
+        let path = format!("/equipe/circulacao/separar?de=2026-11-18&ate=2026-11-20{more}");
+        let page = request(address, "GET", &path, &cir, "");
+        assert_status(&page, 200);
+        page
+    };
+
+    // The total is of the whole list, and each page follows the shelves.
+    let first = get("");
+    assert!(first.contains("120 titles, 120 Items to pull"), "{first}");
+    assert!(first.contains("Titles 1 to 50 of 120."), "{first}");
+    assert_eq!(titles(&first).len(), 50);
+    assert_eq!(titles(&first)[..2], ["Dom Casmurro", "Volume 119"]);
+    assert!(!first.contains("rel=\"prev\""));
+    let next = "/equipe/circulacao/separar?de=2026-11-18&#38;ate=2026-11-20&#38;pagina=2";
+    assert!(
+        first.contains(&format!("<a href=\"{next}\" rel=\"next\">")),
+        "{first}"
+    );
+    let second = get("&pagina=2");
+    assert!(second.contains("Titles 51 to 100 of 120."));
+    assert_eq!(titles(&second)[0], "Volume 070");
+    let last = get("&pagina=3");
+    assert!(last.contains("Titles 101 to 120 of 120."));
+    assert_eq!(titles(&last).last(), Some(&"Volume 001"));
+    assert!(!last.contains("rel=\"next\""));
+    // Past the end is the last page: titles pulled meanwhile shorten the list.
+    assert_eq!(titles(&get("&pagina=9")), titles(&last));
+
+    // By title, the order stays in the filter form and in the pages.
+    let by_title = get("&ordem=titulo&pagina=3");
+    assert_eq!(titles(&by_title).last(), Some(&"Volume 119"));
+    assert!(by_title.contains("<input type=\"hidden\" name=\"ordem\" value=\"titulo\">"));
+    assert!(by_title.contains("ordem=titulo&#38;pagina=2\" rel=\"prev\""));
+
+    // The whole list, for the paper, has every title once, in the same order.
+    let whole = get("&pagina=todas");
+    let pages = [titles(&first), titles(&second), titles(&last)].concat();
+    assert_eq!(titles(&whole), pages);
+    assert!(!whole.contains("rel=\"next\"") && !whole.contains(" of 120."));
+    assert!(whole.contains("Show it in pages"));
     drop(server);
 }
 

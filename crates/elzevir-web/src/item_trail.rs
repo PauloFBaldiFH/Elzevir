@@ -4,6 +4,7 @@
 //! for staff who may see patrons, and only a patron who keeps a reading history.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -13,13 +14,15 @@ use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::patrons::{PatronDesk, ReadingHistory};
 use elzevir_app::staff::Permission;
 use elzevir_app::trail::{TRAIL_PAGE_SIZE, TrailItem, TrailPage, What, describe};
+use elzevir_app::undo::Saved;
 use elzevir_domain::patron::PatronId;
-use elzevir_web_templates::StaffEntityTrail;
+use elzevir_domain::statement::{EntityKind, EntityRef};
+use elzevir_web_templates::{StaffEntityTrail, TrailLine};
 
 use crate::patron_trail::TrailQuery;
 use crate::patrons::{full_name, sees_patrons};
 use crate::staff::current_session;
-use crate::trail_lines::Words;
+use crate::trail_lines::{Words, desks};
 use crate::{AppState, render};
 
 /// Whether the operator may read an Item's History, as `history` checks it: the audit
@@ -33,7 +36,11 @@ pub(crate) fn sees_item_history(state: &AppState, session: &crate::session::Acti
 /// What the page read.
 struct Read {
     item: Option<TrailItem>,
+    /// The last save of the Item, which can be undone.
+    undo: Option<i64>,
     page: TrailPage,
+    /// The branches where the operations were made.
+    desks: BTreeMap<i64, String>,
     patrons: BTreeMap<i64, String>,
     statuses: Vec<elzevir_app::item_status::StatusName>,
 }
@@ -65,12 +72,20 @@ pub(crate) async fn history(
         .flatten();
     let statuses = state.item_statuses.clone();
     let page = query.page();
+    let catalogues = session.identity.can(Permission::Cataloguing);
+    let history = Arc::clone(&state.inner.staff_ports.history);
+    let block = EntityRef {
+        entity: EntityKind::Item,
+        id,
+    };
     let read = tokio::task::spawn_blocking(move || {
         let offset = (page - 1).saturating_mul(TRAIL_PAGE_SIZE);
         let read = trail.trail(AuditEntity::Item, id, offset, TRAIL_PAGE_SIZE)?;
         let named = patrons.map_or_else(BTreeMap::new, |desk| named(desk.as_ref(), &read));
         Ok::<_, CatalogReadError>(Read {
             item: trail.item(id)?,
+            desks: desks(trail.as_ref(), &read.entries)?,
+            undo: crate::undoing::last_of(&*history, Saved::Block(block)),
             page: read,
             patrons: named,
             // Without the names, a status shows its generic name and number.
@@ -85,12 +100,17 @@ pub(crate) async fn history(
     };
     let t = &state.inner.i18n;
     let pages = read.page.total.div_ceil(TRAIL_PAGE_SIZE).max(1);
-    let words = Words::of(t, "trail-item-", read.patrons, read.statuses);
+    let words =
+        Words::of(t, "trail-item-", read.patrons, read.statuses).naming_branches(read.desks);
     let lines = read
         .page
         .entries
         .iter()
-        .map(|entry| words.line(entry, describe(entry, None)))
+        .map(|entry| TrailLine {
+            undo: (catalogues && Some(entry.seq) == read.undo)
+                .then(|| crate::undoing::address(entry.seq)),
+            ..words.line(entry, describe(entry, None))
+        })
         .collect();
     let (about, back) = match read.item {
         Some(item) => {
@@ -140,7 +160,7 @@ fn named(desk: &dyn PatronDesk, page: &TrailPage) -> BTreeMap<i64, String> {
         {
             names.insert(
                 patron,
-                full_name(&found.fields.surname, found.fields.first_name.as_deref()),
+                full_name(&found.fields.surname, found.fields.called()),
             );
         }
     }

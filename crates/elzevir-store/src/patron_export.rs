@@ -30,6 +30,14 @@ const LISTS: &[(&str, &str)] = &[
          LEFT JOIN items i ON i.id = t.item_id LEFT JOIN instances n ON n.id = i.instance_id
          WHERE t.patron_id = ?1 ORDER BY t.id",
     ),
+    // What the patron wrote about the loans they have (loan-notes.md, item 14).
+    (
+        "loan_notes",
+        "SELECT o.loan_id, o.note, o.noted_at, o.seen, i.barcode AS item_barcode
+         FROM loan_notes o JOIN loans l ON l.id = o.loan_id
+         LEFT JOIN items i ON i.id = o.item_id
+         WHERE l.patron_id = ?1 ORDER BY o.loan_id",
+    ),
     (
         "returned_loans",
         // A deleted Item is read from `deleted_items` (item-batches.md, item 27).
@@ -80,6 +88,14 @@ const LISTS: &[(&str, &str)] = &[
          LEFT JOIN patron_field_options o ON o.id = v.option_id
          WHERE v.patron_id = ?1 ORDER BY f.name, v.id",
     ),
+    // What the patron said they had already returned (return-claims.md, item 1).
+    (
+        "return_claims",
+        "SELECT c.loan_id, i.barcode AS item_barcode, c.made_at, c.note, c.outcome, c.settled_at,
+                c.found_at
+         FROM return_claims c LEFT JOIN items i ON i.id = c.item_id
+         WHERE c.patron_id = ?1 ORDER BY c.id",
+    ),
     (
         "restrictions",
         "SELECT * FROM patron_restrictions WHERE patron_id = ?1 ORDER BY id",
@@ -100,6 +116,30 @@ const LISTS: &[(&str, &str)] = &[
         "suggestions",
         "SELECT * FROM suggestions WHERE patron_id = ?1 ORDER BY id",
     ),
+    // Whether the person is a donor of the library (docs/specs/acquisitions/gifts.md,
+    // item 12).
+    (
+        "donor",
+        "SELECT id, notes, created_on,
+                (SELECT group_concat(received_on, ', ') FROM gift_entries
+                 WHERE donor_id = donors.id) AS gifts_received_on
+         FROM donors WHERE patron_id = ?1",
+    ),
+    // Messages about and to the patron, by the name of the branch
+    // (docs/specs/circulation/patron-messages.md, item 7).
+    (
+        "messages",
+        "SELECT m.audience, m.text, m.written_at, m.ended_at, m.read, b.name AS branch
+         FROM patron_messages m LEFT JOIN branches b ON b.id = m.branch_id
+         WHERE m.patron_id = ?1 ORDER BY m.id",
+    ),
+    // The batches that changed the patron (docs/specs/circulation/patron-batches.md, item 2).
+    (
+        "batches",
+        "SELECT r.batch_id, b.change, b.started_at, r.before, r.after, r.state
+         FROM patron_batch_rows r JOIN operation_batches b ON b.id = r.batch_id
+         WHERE r.patron_id = ?1 ORDER BY r.batch_id",
+    ),
     // What a decision notice says of the reader's purchase suggestion (suggestions.md,
     // item 24).
     (
@@ -113,6 +153,41 @@ const LISTS: &[(&str, &str)] = &[
     (
         "notice_serial_issues",
         "SELECT * FROM notice_serial_issues
+         WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)
+         ORDER BY notice_id",
+    ),
+    // What the notice of a cancelled hold says while it waits to go (docs/specs/circulation/
+    // holds.md, item 24).
+    (
+        "notice_cancelled_holds",
+        "SELECT * FROM notice_cancelled_holds
+         WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)
+         ORDER BY notice_id",
+    ),
+    // What a receipt by e-mail says of the payment (account-messages.md, item 5).
+    (
+        "notice_payments",
+        "SELECT * FROM notice_payments
+         WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)
+         ORDER BY notice_id",
+    ),
+    (
+        "notice_payment_lines",
+        "SELECT * FROM notice_payment_lines
+         WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)
+         ORDER BY notice_id, position",
+    ),
+    // What a message that a hold was placed says until it goes
+    // (renewal-and-hold-placed-notices.md, item 6).
+    (
+        "notice_placed_holds",
+        "SELECT * FROM notice_placed_holds
+         WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)
+         ORDER BY notice_id",
+    ),
+    (
+        "notice_loan_notes",
+        "SELECT * FROM notice_loan_notes
          WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)
          ORDER BY notice_id",
     ),
@@ -152,6 +227,18 @@ const LISTS: &[(&str, &str)] = &[
         "detail_request",
         "SELECT changes, asked_at FROM patron_detail_requests WHERE patron_id = ?1",
     ),
+    // A request to erase their data, with the library's answer (patron-account.md, item 83).
+    (
+        "erasure_request",
+        "SELECT asked_at, answered_at, answer, closed_at FROM patron_erasure_requests
+         WHERE patron_id = ?1",
+    ),
+    // Their answer to the library's privacy policy (privacy-policy-consent.md, item 10).
+    (
+        "policy_consent",
+        "SELECT accepted, answered_at, policy_url, closed_at FROM patron_policy_answers
+         WHERE patron_id = ?1",
+    ),
     // A pending link to choose a password, without the key's hash (patron-account.md,
     // item 34).
     (
@@ -176,8 +263,9 @@ const LISTS: &[(&str, &str)] = &[
     (
         "record_access",
         "SELECT at, kind FROM audit_log
-         WHERE kind IN ('patrons.view', 'patrons.reveal_cpf', 'patrons.export')
+         WHERE kind IN ('patrons.view', 'patrons.consult', 'patrons.reveal_cpf', 'patrons.export')
            AND coalesce(json_extract(command, '$.Patrons.View'),
+                        json_extract(command, '$.Patrons.Consult'),
                         json_extract(command, '$.Patrons.RevealCpf'),
                         json_extract(command, '$.Patrons.Export')) = ?1
          ORDER BY seq",

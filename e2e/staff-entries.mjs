@@ -4,7 +4,9 @@
 // home opens its page, the Circulation module its hub page and that page its screens and the
 // other hubs (item 19, W1-5b), Alt+L opens the library's lists, "Show all" and the "Go to" scope
 // find a screen by a word (item 18, W1-5c), and an address nothing answers shows the not-found
-// page with the focus in the header's field. The header fits every width from a phone's up,
+// page with the focus in the header's field. In each hub the bar starts in that hub's search
+// and "New" with what is created there (items 4 and 7, W2-10), and a screen the account pins
+// opens with the letter it chose (personal-navigation.md). The header fits every width from a phone's up,
 // with the active branch in sight and its menus on the screen (item 2).
 //
 // Usage: node staff-entries.mjs <elzevir binary> [browser ...]
@@ -55,14 +57,18 @@ async function serve(dir) {
 
 const focused = (page) => page.evaluate(() => document.activeElement?.id ?? "");
 
-async function check(name, browser, base) {
-  const context = await browser.newContext({ locale: "en-US" });
-  const page = await context.newPage();
+async function signIn(page, base, opens) {
   await page.goto(`${base}/equipe/login`);
   await page.fill("#login", "admin");
   await page.fill("#password", password);
   await page.click("form.login button[type=submit]");
-  await page.waitForURL(`${base}/equipe`);
+  await page.waitForURL(`${base}${opens}`);
+}
+
+async function check(name, browser, base) {
+  const context = await browser.newContext({ locale: "en-US" });
+  const page = await context.newPage();
+  await signIn(page, base, "/equipe");
 
   // The Administration module, reached and opened by keyboard.
   const module = page.locator('a.module-card[href="/equipe/admin"]');
@@ -122,10 +128,115 @@ async function check(name, browser, base) {
   await page.keyboard.press("Enter");
   await page.waitForURL(`${base}/equipe/admin/calendario**`);
 
+  // What the account puts first (personal-navigation.md, W2-10), by keyboard: "Customize"
+  // opens its page, a screen pinned with a letter opens with Alt and that letter from any
+  // field, and leaving the page with changes not saved asks first.
+  await page.goto(`${base}/equipe`);
+  await page.locator('main a.sub-action[href="/equipe/navegacao"]').focus();
+  await page.keyboard.press("Enter");
+  await page.waitForURL(`${base}/equipe/navegacao`);
+  await page.getByLabel("Pinned screen 1", { exact: true }).selectOption("/equipe/admin/calendario");
+  await page.getByLabel("Letter of pinned screen 1").selectOption("g");
+  await page.locator("select[name=ordem-administration]").selectOption("1");
+  // By a link or by the address: neither leaves without asking.
+  for (const leave of [() => page.locator('header a[href="/equipe"]').first().click(), () => page.goto(`${base}/equipe`)]) {
+    const asked = page.waitForEvent("dialog");
+    const leaving = leave().catch(() => {});
+    const dialog = await asked;
+    assert.equal(dialog.type(), "beforeunload", `${name}: leaving with changes not saved`);
+    await dialog.dismiss();
+    await leaving;
+  }
+  await page.getByRole("button", { name: "Save my navigation" }).focus();
+  await page.keyboard.press("Enter");
+  await page.waitForURL(`${base}/equipe/navegacao?salvo=1`);
+  await page.goto(`${base}/equipe/acervo`);
+  await page.locator("#bar-query").focus();
+  await page.keyboard.press("Alt+KeyG");
+  await page.waitForURL(`${base}/equipe/admin/calendario**`);
+  await page.goto(`${base}/equipe`);
+  assert.equal(await page.locator("main .home-pins a").getAttribute("href"), "/equipe/admin/calendario", name);
+  await page.goto(`${base}/equipe/navegacao`);
+  await page.getByRole("button", { name: "Back to the standard" }).click();
+  await page.waitForURL(`${base}/equipe/navegacao?salvo=1`);
+
+  // How the account likes its interface (account-preferences.md, W4-08), by keyboard: the
+  // lines of the tables take the space chosen, the catalog opens in the view chosen, and
+  // both and the first screen are there in another browser, after its sign-in.
+  await page.goto(`${base}/equipe/acervo`);
+  assert.equal(await page.locator("[data-zoom-screen=catalog]").getAttribute("data-zoom"), "compact", name);
+  await page.keyboard.press("Alt+KeyZ");
+  await page.keyboard.press("Alt+KeyZ");
+  const lines = async (on) => {
+    await on.goto(`${base}/equipe/preferencias`);
+    return on.evaluate(() => {
+      const main = document.querySelector("main");
+      main.insertAdjacentHTML("beforeend", '<table class="notice-table" id="probe"><tbody><tr><td>1</td></tr></tbody></table>');
+      return getComputedStyle(document.querySelector("#probe td")).paddingTop;
+    });
+  };
+  assert.equal(await lines(page), "8px", `${name}: the standard lines`);
+  await page.goto(`${base}/equipe`);
+  await page.locator("summary.user-chip").focus();
+  await page.keyboard.press("Enter");
+  await page.locator('.staff-bar .menu a[href="/equipe/preferencias"]').focus();
+  await page.keyboard.press("Enter");
+  await page.waitForURL(`${base}/equipe/preferencias`);
+  await page.getByLabel("First screen").selectOption("/equipe/admin/calendario");
+  await page.getByLabel("Lines of the tables").selectOption("compact");
+  await page.getByLabel("Screens with a compact and a full view").selectOption("full");
+  await page.getByRole("button", { name: "Save my preferences" }).focus();
+  await page.keyboard.press("Enter");
+  await page.waitForURL(`${base}/equipe/preferencias?salvo=1`);
+  assert.equal(await lines(page), "2px", `${name}: compact lines`);
+  await page.goto(`${base}/equipe/acervo`);
+  assert.equal(await page.locator("[data-zoom-screen=catalog]").getAttribute("data-zoom"), "full", name);
+  const elsewhere = await browser.newContext({ locale: "en-US" });
+  const second = await elsewhere.newPage();
+  // The first screen opens after the sign-in.
+  await signIn(second, base, "/equipe/admin/calendario**");
+  assert.equal(await lines(second), "2px", `${name}: the lines on another computer`);
+  await second.getByRole("button", { name: "Back to the standard" }).click();
+  await second.waitForURL(`${base}/equipe/preferencias?salvo=1`);
+  await elsewhere.close();
+  assert.equal(await lines(page), "8px", `${name}: back to the standard in the first browser`);
+
+  // The bar and "New" follow the hub (§22 items 4 and 7, W2-10): each hub page takes a
+  // search typed at once to its own list, and Alt+N starts with what the hub creates.
+  const hubs = [
+    ["circulacao", "Patrons", null, "/equipe/leitores?q=arado"],
+    ["leitores", "Patrons", "New patron", "/equipe/leitores?q=arado"],
+    ["catalogo", "Catalog", "New record", "/equipe/acervo?q=arado"],
+    ["autoridades", "Authorities", null, "/equipe/acervo/autoridades?q=arado"],
+    ["periodicos", "Subscriptions", "New subscription", "/equipe/periodicos/assinaturas?busca=arado"],
+    ["aquisicoes", "Orders", "New basket", "/equipe/aquisicao/linhas?titulo=arado"],
+    ["portal", "News and pages", "New news item", "/equipe/conteudo?q=arado"],
+  ];
+  for (const [hub, scope, creates, list] of hubs) {
+    const at = `${name}: the ${hub} hub`;
+    await page.goto(`${base}/equipe/modulo/${hub}`);
+    assert.equal((await page.locator("#bar-scope-label").textContent()).trim(), scope, at);
+    if (creates) {
+      await page.keyboard.press("Alt+KeyN");
+      const first = page.locator("#staff-bar .bar-new .dropdown li").first();
+      assert.equal((await first.textContent()).trim(), creates, `${at}: "New" starts with it`);
+      assert.equal(await page.locator("#staff-bar .bar-new .dropdown-divider").count(), 1, `${at}: the line after its own`);
+      await page.keyboard.press("Escape");
+    }
+    await page.locator("#bar-query").fill("arado");
+    await page.locator("#bar-query").press("Enter");
+    await page.waitForURL(`${base}${list}`);
+    assert.equal((await page.locator("#bar-scope-label").textContent()).trim(), scope, `${at}: its list keeps the scope`);
+  }
+
   // An address nothing answers: the page in the frame, ready for a search.
   const missing = await page.goto(`${base}/equipe/nao-existe`);
   assert.equal(missing.status(), 404, name);
   assert.equal(await page.locator("main h1").textContent(), "Nothing at this address", name);
+  // The browser moves an `autofocus` after the load event, so the script waits for it.
+  await page
+    .waitForFunction(() => document.activeElement?.id === "bar-query", null, { timeout: 5000 })
+    .catch(() => {});
   assert.equal(await focused(page), "bar-query", `${name}: the focus on the not-found page`);
   assert.ok(await page.locator("#staff-bar details.menu").first().isVisible(), `${name}: the full header`);
 
@@ -134,7 +245,7 @@ async function check(name, browser, base) {
   const tools = "#staff-bar .top-row :is(.icon-btn, .staff-brand, .new-btn, .tool-btn, .branch-chip, .user-chip)";
   for (const width of [320, 360, 390, 430, 600, 736, 760, 960, 1024, 1152, 1280]) {
     await page.setViewportSize({ width, height: 840 });
-    for (const path of ["/equipe", "/equipe/circulacao/devolucao"]) {
+    for (const path of ["/equipe", "/equipe/circulacao/devolucao", "/equipe/modulo/aquisicoes"]) {
       await page.goto(`${base}${path}`);
       const at = `${name}: ${path} at ${width} px`;
       const wide = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

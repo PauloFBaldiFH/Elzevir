@@ -37,7 +37,7 @@ The repository fixes the Koha 26.05.05, commit `4f25ee4`. The submodule was not 
 - `cargo test --locked -p elzevir --test patrons inventory_studio` covers login, CSRF, authorship, concurrent review, formats and revocation in active session.
 - `cargo test --locked -p elzevir-store --test backup inventory_report_migration` reopens a synthetic database of version 76, records two revisions and checks the restored copy.
 - `cargo test --locked -p elzevir-app --lib reports` opens the two spreadsheet formats with independent reader. `cargo test --locked -p elzevir-web --lib` covers text cells and the ranking of graphics.
-- In a test account with the three permissions and English interface, run `node e2e/report-studio.mjs` with `ELZEVIR_URL`, `ELZEVIR_LOGIN` and `ELZEVIR_PASSWORD`. The script uses a new account or a unique report title in `ELZEVIR_REPORT_NAME`. Chromium 156 and Playwright 1.63 run the route with mouse and keyboard. PNG files come from the compiled application.
+- The records below of the form over the catalog come from the script `e2e/report-studio.mjs` as it was until `RS3-05`, when that form gave way to the blocks. Today `npm run report-studio` in `e2e/` starts its own library and checks what is left of the first Studio: the list of reports, the query in SQL, and the form of circulation. `npm run report-page` checks the blocks. CI runs both in Chromium and Firefox.
 
 Blocks · Library · Previa · SQL · Acquis chart
 

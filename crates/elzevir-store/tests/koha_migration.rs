@@ -45,6 +45,23 @@ const ENDED_HOLDS: &[u8] = include_bytes!("../../elzevir-app/tests/data/koha-end
 const LOCAL_USES: &[u8] = include_bytes!("../../elzevir-app/tests/data/koha-local-uses.sql");
 /// The open transfers, read after [`DUMP`].
 const TRANSFERS: &[u8] = include_bytes!("../../elzevir-app/tests/data/koha-transfers.sql");
+/// The return claims, read after [`DUMP`]: two on loans that come, one on a loan whose patron
+/// does not, one whose loan ended and one settled (return-claims.md, items 30 to 32).
+const CLAIMS: &[u8] = b"CREATE TABLE `return_claims` (`id` int, `itemnumber` int, \
+`issue_id` int, `borrowernumber` int, `notes` mediumtext, `created_on` timestamp, \
+`resolution` varchar(80));
+INSERT INTO `return_claims` VALUES (1,100,1,1,'In the book drop','2026-11-26 13:00:00',NULL),\
+(2,120,2,6,NULL,'2026-11-26 14:00:00',NULL),(3,101,3,3,NULL,'2026-11-26 13:00:00',NULL),\
+(4,110,90,2,NULL,'2026-10-01 13:00:00',NULL),(5,110,91,2,NULL,'2026-10-01 13:00:00','FOUND');
+";
+/// What patrons answered to the privacy policy, read after [`DUMP`]; the third row is of a
+/// plugin, and the fourth of a patron who does not come (privacy-policy-consent.md, item 13).
+const POLICY_ANSWERS: &[u8] = b"CREATE TABLE `patron_consent` (`id` int, `borrowernumber` int, \
+`type` tinytext, `given_on` datetime, `refused_on` datetime);
+INSERT INTO `patron_consent` VALUES (1,1,'GDPR_PROCESSING','2026-05-04 14:00:00',NULL),\
+(2,2,'GDPR_PROCESSING',NULL,'2026-05-05 09:00:00'),(3,2,'NEWSLETTER','2026-05-05 09:00:00',NULL),\
+(4,999,'GDPR_PROCESSING','2026-05-04 14:00:00',NULL);
+";
 
 fn open(dir: &tempfile::TempDir) -> ElzevirStore {
     open_with(dir, CirculationFile::default())
@@ -90,7 +107,15 @@ fn run(store: &ElzevirStore, command: PatronCommand) -> PatronOutput {
 
 fn the_plan() -> KohaPlan {
     plan(
-        &[DUMP, ENDED_HOLDS, LOCAL_USES, TRANSFERS].concat()[..],
+        &[
+            DUMP,
+            ENDED_HOLDS,
+            LOCAL_USES,
+            TRANSFERS,
+            CLAIMS,
+            POLICY_ANSWERS,
+        ]
+        .concat()[..],
         date(2026, 11, 26),
         &TimeZone::get("America/Sao_Paulo").unwrap(),
     )
@@ -121,6 +146,59 @@ fn rows(store: &ElzevirStore, sql: &str) -> Vec<String> {
         .unwrap()
 }
 
+/// The answers to the privacy policy come with their days and without an address, and once
+/// (privacy-policy-consent.md, item 13).
+#[test]
+fn what_patrons_answered_to_the_privacy_policy_comes_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let plan = the_plan();
+    assert_eq!(migrate(&store, &plan).policy_answers, 2);
+    assert_eq!(migrate(&store, &plan).policy_answers, 0);
+    // The library's time is three hours behind.
+    assert_eq!(
+        rows(
+            &store,
+            "SELECT p.cardnumber || '|' || a.accepted || '|' ||
+                    strftime('%Y-%m-%dT%H:%M', a.answered_at, 'unixepoch') || '|' ||
+                    coalesce(a.policy_url, 'no address')
+             FROM patron_policy_answers a JOIN patrons p ON p.id = a.patron_id
+             ORDER BY p.cardnumber"
+        ),
+        [
+            "A0001|1|2026-05-04T17:00|no address",
+            "A0002|0|2026-05-05T12:00|no address"
+        ]
+    );
+}
+
+/// Every restriction with its type, reason and origin, and the types the library made.
+fn restrictions_come_with_their_types(store: &ElzevirStore) {
+    assert_eq!(
+        rows(
+            store,
+            "SELECT kind || '|' || coalesce(expires, '-') || '|' || substr(created_at, 1, 16)
+                 || '|' || coalesce(type_name, '-') || '|' || coalesce(reason, '-')
+                 || '|' || coalesce(patron_text, '-') || '|' || coalesce(staff_id, '-')
+                 || '|' || coalesce(origin, '-')
+             FROM patron_restrictions ORDER BY kind, id"
+        ),
+        [
+            "MANUAL|-|2024-02-01T06:30|-|Bloqueio|Bloqueio|-|-",
+            "MANUAL|2099-06-30|2024-05-01T12:00|Discharge|-|-|-|-",
+            "MANUAL|2099-06-30|2024-05-02T12:00|Dano ao acervo|Livro devolvido molhado\
+             |Livro devolvido molhado|-|-",
+            "NOTICE_FAILURE_SUSPENSION|-|2024-05-01T05:00|-|-|-|-|\"koha\"",
+            "OVERDUES|-|2024-04-01T05:00|-|-|-|-|\"koha\"",
+            "SUSPENSION|2099-01-01|2024-03-01T07:00|-|-|-|-|\"koha\"",
+        ]
+    );
+    assert_eq!(
+        rows(store, "SELECT name FROM restriction_types"),
+        ["Dano ao acervo"]
+    );
+}
+
 #[test]
 fn migrates_and_runs_again_without_doubling() {
     let dir = tempfile::tempdir().unwrap();
@@ -138,13 +216,17 @@ fn migrates_and_runs_again_without_doubling() {
     assert_eq!(
         done,
         KohaMigrated {
+            messages: 0,
+            policy_answers: 2,
             branches_created: 2,
             branches_updated: 0,
             categories_created: 2,
             categories_linked: 1,
             patrons_added: 3,
             already_migrated: 0,
-            restrictions: 2,
+            restrictions: 6,
+            restriction_types: 1,
+            payment_methods: 2,
             passwords: 1,
             cardnumber_taken: Vec::new(),
         }
@@ -175,16 +257,13 @@ fn migrates_and_runs_again_without_doubling() {
             "A0006|Estudante|2025-01-10|2027-12-31|0",
         ]
     );
+    restrictions_come_with_their_types(&store);
     assert_eq!(
         rows(
             &store,
-            "SELECT kind || '|' || coalesce(expires, '-') || '|' || created_at
-             FROM patron_restrictions ORDER BY kind"
+            "SELECT name FROM patron_payment_methods ORDER BY id"
         ),
-        [
-            "OVERDUES|-|2024-04-01T05:00:00-03:00[America/Sao_Paulo]",
-            "SUSPENSION|-|2024-02-01T06:30:00-03:00[America/Sao_Paulo]",
-        ]
+        ["Pix", "Dinheiro"]
     );
     assert_eq!(
         rows(
@@ -227,6 +306,34 @@ fn migrates_and_runs_again_without_doubling() {
     assert_eq!(rows(&store, "SELECT count(*) || '' FROM patrons"), ["3"]);
 }
 
+/// What the staff wrote about the patron in Koha leaves the restriction and the log with them
+/// (docs/specs/circulation/suspension.md, item 21).
+#[test]
+fn anonymizing_a_migrated_patron_takes_the_comments_of_their_restrictions() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    migrate(&store, &the_plan());
+    let left = |store: &ElzevirStore| {
+        rows(
+            store,
+            "SELECT count(*) || '' FROM audit_log WHERE command LIKE '%molhado%'
+             UNION ALL
+             SELECT count(*) || '' FROM patron_restrictions
+             WHERE reason LIKE '%molhado%' OR patron_text LIKE '%molhado%'",
+        )
+    };
+    assert_eq!(left(&store), ["1", "1"]);
+    let id = rows(
+        &store,
+        "SELECT id || '' FROM patrons WHERE cardnumber = 'A0001'",
+    );
+    run(
+        &store,
+        PatronCommand::Anonymize(PatronId(id[0].parse().unwrap())),
+    );
+    assert_eq!(left(&store), ["0", "0"]);
+}
+
 #[test]
 fn a_taken_card_leaves_the_patron_out() {
     let dir = tempfile::tempdir().unwrap();
@@ -254,7 +361,7 @@ const CATALOG: &str = "=LDR  00000nam a2200000 a 4500
 =LDR  00000nam a2200000 a 4500
 =245  10$aSegundo livro fictício
 =952  \\\\$9110$aCTR$bCTR$pB110
-=952  \\\\$aNRT$bNRT$pB120
+=952  \\\\$12$aNRT$bNRT$pB120
 =942  \\\\$cLIVRO
 =999  \\\\$c11$d11
 ";
@@ -453,6 +560,9 @@ fn loans_holds_and_accounts_follow_the_patrons_and_the_catalog() {
             transfers: 1,
             transfers_existing: 0,
             transfers_left: Vec::new(),
+            claims: 2,
+            claims_existing: 0,
+            claims_left: vec![(3, CirculationLeftover::Patron)],
         }
     );
     assert_eq!(
@@ -481,24 +591,10 @@ fn loans_holds_and_accounts_follow_the_patrons_and_the_catalog() {
         ["A0001|1", "A0002|1", "A0006|0"]
     );
     due_notices_by_koha_numbers(&store);
-    assert_eq!(
-        rows(
-            &store,
-            "SELECT p.cardnumber || '|' || h.priority || '|' || coalesce(h.found, '-') || '|'
-                 || coalesce(i.barcode, '-') || '|' || coalesce(h.expires_on, '-')
-             FROM holds h JOIN patrons p ON p.id = h.patron_id
-             LEFT JOIN items i ON i.id = h.item_id
-             ORDER BY h.instance_id, h.priority"
-        ),
-        [
-            "A0001|0|T|B101|-",
-            "A0002|1|-|-|-",
-            "A0006|2|-|-|-",
-            "A0001|0|W|B110|2026-12-01",
-        ]
-    );
+    holds_come(&store);
     requests_to_cancel_come(&store);
     transfers_come(&store, &plan);
+    claims_come(&store, &plan);
 
     accounts_come_whole(&store, &plan);
     history_keeps_only_consenting_patrons(&store, &plan);
@@ -513,8 +609,34 @@ fn loans_holds_and_accounts_follow_the_patrons_and_the_catalog() {
     );
     assert_eq!((again.transfers, again.transfers_existing), (0, 1));
     assert_eq!(rows(&store, "SELECT count(*) || '' FROM transfers"), ["1"]);
+    assert_eq!((again.claims, again.claims_existing), (0, 2));
+    assert_eq!(
+        rows(&store, "SELECT count(*) || '' FROM return_claims"),
+        ["2"]
+    );
     assert_eq!(rows(&store, "SELECT count(*) || '' FROM holds"), ["4"]);
     anonymizing_keeps_the_history_without_the_patron(&store, &dir);
+}
+
+/// The holds in Koha's order, each with its Item and pickup day (koha-circulation.md, items
+/// 4 and 5).
+fn holds_come(store: &ElzevirStore) {
+    assert_eq!(
+        rows(
+            store,
+            "SELECT p.cardnumber || '|' || h.priority || '|' || coalesce(h.found, '-') || '|'
+                 || coalesce(i.barcode, '-') || '|' || coalesce(h.expires_on, '-')
+             FROM holds h JOIN patrons p ON p.id = h.patron_id
+             LEFT JOIN items i ON i.id = h.item_id
+             ORDER BY h.instance_id, h.priority"
+        ),
+        [
+            "A0001|0|T|B101|-",
+            "A0002|1|-|-|-",
+            "A0006|2|-|-|-",
+            "A0001|0|W|B110|2026-12-01",
+        ]
+    );
 }
 
 /// Koha's open transfer replaces the one the hold in transit opened, sent when Koha sent
@@ -529,6 +651,28 @@ fn transfers_come(store: &ElzevirStore, plan: &KohaPlan) {
              WHERE t.arrived_at IS NULL"
         ),
         ["Reserve|NRT|2026-11-25T10:00:00-03:00[America/Sao_Paulo]"]
+    );
+}
+
+/// Each open claim comes on its loan, still open, with its day and note; the Item lost in
+/// Koha got that status from the claim, and one not lost got none (return-claims.md, items
+/// 30 to 32).
+fn claims_come(store: &ElzevirStore, plan: &KohaPlan) {
+    assert_eq!(plan.claims_left, [(4, CirculationLeftover::LoanEnded)]);
+    assert_eq!(
+        rows(
+            store,
+            "SELECT i.barcode || '|' || p.cardnumber || '|' || r.made_at || '|'
+                 || coalesce(r.note, '-') || '|' || coalesce(r.status_given, '-') || '|'
+                 || r.charged || '|' || coalesce(r.outcome, 'open')
+             FROM return_claims r JOIN loans l ON l.id = r.loan_id AND l.patron_id = r.patron_id
+             JOIN items i ON i.id = r.item_id JOIN patrons p ON p.id = r.patron_id
+             ORDER BY i.barcode"
+        ),
+        [
+            "B100|A0001|2026-11-26T10:00:00-03:00[America/Sao_Paulo]|In the book drop|-|0|open",
+            "B120|A0006|2026-11-26T11:00:00-03:00[America/Sao_Paulo]|-|2|0|open",
+        ]
     );
 }
 

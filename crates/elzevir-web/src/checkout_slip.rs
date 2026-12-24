@@ -13,7 +13,7 @@ use jiff::Zoned;
 use serde::Deserialize;
 
 use crate::circulation::{due_text, now, open, unavailable};
-use crate::patrons::{failed, full_name, shown};
+use crate::patrons::{failed, full_name, moment_text};
 use crate::{AppState, render};
 
 /// Query string of the slip.
@@ -87,9 +87,9 @@ pub(crate) async fn slip(
         } else {
             "slip-title"
         },
-        name: full_name(&patron.fields.surname, patron.fields.first_name.as_deref()),
+        name: full_name(&patron.fields.surname, patron.fields.called()),
         cardnumber: patron.fields.cardnumber.clone(),
-        printed: format!("{} {}", shown(t, moment.date()), moment.strftime("%H:%M")),
+        printed: moment_text(t, moment.datetime()),
         record: format!("/equipe/leitores/{}", id.0),
         sections: parts(&current, &moment, quick)
             .into_iter()
@@ -130,6 +130,7 @@ mod tests {
             renewed: renewed.map(at),
             renewals: u32::from(renewed.is_some()),
             renewals_left: 0,
+            renewable_from: None,
             on_site: false,
             auto_renewal: None,
         }

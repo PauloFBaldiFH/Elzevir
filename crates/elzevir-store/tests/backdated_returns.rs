@@ -181,6 +181,9 @@ impl Library {
                 cardnumber: format!("FICT{number:04}"),
                 surname: "Ficticio".to_owned(),
                 first_name: None,
+                preferred_name: None,
+                second_email: None,
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: None,
@@ -221,6 +224,7 @@ impl Library {
                 confirmed: true,
                 exception: None,
                 keep_loan_period: false,
+                chosen_due: None,
                 at: zoned("2026-12-01T10:00:00"),
             })),
         ) else {
@@ -250,6 +254,8 @@ impl Library {
                 desk: self.branch,
                 at: zoned(NOW),
                 returned,
+                at_desk: false,
+                fill_hold: false,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => Ok(done),

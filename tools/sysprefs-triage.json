@@ -7,13 +7,13 @@
       "nota": "The PDF of a basket group prints the comment of the group and has no text of the library's (orders.md, item 9). An order carries the legal wording of each institution, so the text becomes a choice of the group \"Printing and identification\"."
     },
     "AccessControlAllowOrigin": {
-      "destino": "plataforma",
-      "nota": "Hidden preference in Koha (internal state, OAI-PMH, usage statistics)."
+      "destino": "planejada",
+      "item": "U-04",
+      "nota": "A page of another site cannot read the API in the browser (api.md, item 5), while a program can. Which sites may comes with the accounts for other systems."
     },
     "AccountAutoReconcile": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Today a credit waits until staff use it to pay a charge (account.md). Using it by itself changes what the patron owes, so each institution chooses, among the choices about money."
+      "destino": "escolha",
+      "nota": "`circulation.debt.auto_use_credits` of data/elzevir/policy-choices.json, in the group \"Debt and fines\" (docs/specs/circulation/account.md, item 40), set under Administration."
     },
     "AcqCreateItem": {
       "destino": "config",
@@ -63,15 +63,15 @@
     },
     "ActionLogsTraceDepth": {
       "destino": "plataforma",
-      "nota": "Hidden preference in Koha (internal state, OAI-PMH, usage statistics)."
+      "nota": "It adds the path of the Perl code to each line of the log. The History keeps the command, the person and the change (history.md)."
     },
     "AdditionalContentLog": {
       "destino": "fixo",
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "AdditionalContentsEditor": {
-      "destino": "revisar",
-      "nota": "Decide for each tool when it is specified."
+      "destino": "interface",
+      "nota": "Pages are made of blocks, with a preview, or of Markdown (page-builder.md). There is no HTML to edit."
     },
     "AdditionalFieldsInZ3950ResultAuthSearch": {
       "destino": "fora-v1",
@@ -83,12 +83,14 @@
       "nota": "Each record found outside opens as a whole draft before it is accepted, so no column is needed to recognize it (draft-sources.md)."
     },
     "AddressForFailedOverdueNotices": {
-      "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "destino": "config",
+      "campo": "[notices] overdue_report_to",
+      "nota": "See docs/specs/circulation/notices.md, item 33e."
     },
     "AddressFormat": {
-      "destino": "config",
-      "nota": "Planned for elzevir.toml ([interface], with languages and date formats), with no field yet. Non-default values go to [koha_legacy]."
+      "destino": "planejada",
+      "item": "R-05",
+      "nota": "The address of a patron is one text (patrons.md), printed as it was typed. The address of each branch, with its parts in the order of the country, comes with the voice of each branch."
     },
     "advancedMARCeditor": {
       "destino": "plataforma",
@@ -124,22 +126,20 @@
       "nota": "`circulation.desk_blocks.all_fines_need_override` of data/elzevir/policy-choices.json, a debt row of the block matrix (docs/specs/circulation/desk-exceptions.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "AllNoticeCSS": {
-      "destino": "revisar",
-      "nota": "Decide for each tool when it is specified."
+      "destino": "plataforma",
+      "nota": "They are styles for notices written in HTML. A notice is plain text that the library edits (notices.md, item 35), which every mail program and telephone shows, and no message loads a file from outside."
     },
     "AllNoticeStylesheet": {
-      "destino": "revisar",
-      "nota": "Decide for each tool when it is specified."
+      "destino": "plataforma",
+      "nota": "They are styles for notices written in HTML. A notice is plain text that the library edits (notices.md, item 35), which every mail program and telephone shows, and no message loads a file from outside."
     },
     "AllowAllMessageDeletion": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "Messages about a patron for the desk come with this card, with who may delete them."
+      "destino": "fixo",
+      "nota": "The desk of any branch ends a message, which stays in the record: ending erases nothing, so Koha's reason for the limit does not apply. See docs/specs/circulation/patron-messages.md."
     },
     "AllowCheckoutNotes": {
-      "destino": "planejada",
-      "item": "W2-26",
-      "nota": "A patron cannot write a note about a loan, such as a torn page. It comes with the complete account in the OPAC."
+      "destino": "escolha",
+      "nota": "`circulation.loans.patron_loan_notes` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/circulation/loan-notes.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "AllowFineOverride": {
       "destino": "escolha",
@@ -151,9 +151,8 @@
       "nota": "The card brings the renewal by exception, with its reason, for the patron over the debt limit too."
     },
     "AllowHoldCheckoutOverride": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Lending an item held for another patron asks to confirm (holds.md, item 16), as in Koha by default. Blocking it becomes a row of the block matrix."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.allow_held_item_checkout` of data/elzevir/policy-choices.json (docs/specs/circulation/desk-exceptions.md, item 36), set under Administration."
     },
     "AllowHoldDateInFuture": {
       "destino": "planejada",
@@ -171,14 +170,12 @@
       "nota": "Staff follow the hold rules like everyone (holds.md, section 6). Going past them becomes a row of the block matrix, with the reason kept."
     },
     "AllowHoldsOnDamagedItems": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A damaged item takes and fills holds, as in Koha by default (lost-items.md, item 7). A library that keeps damaged items for repair needs the opposite, so it becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.holds_on_damaged_items` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 6a), set under Administration."
     },
     "AllowHoldsOnPatronsPossessions": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A patron may hold a title already on loan to them, as in Koha by default (holds.md, item 6). Refusing it, to keep one patron from holding a title in a chain, becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.holds_on_own_loans` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 6a), set under Administration."
     },
     "AllowItemsOnHoldCheckoutSCO": {
       "destino": "fora-v1",
@@ -196,23 +193,20 @@
       "nota": "A terminal refuses an item still on loan to someone else, Koha's default. Ending the other loan by itself becomes a choice of the terminal."
     },
     "AllowMultipleCovers": {
-      "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "destino": "interface",
+      "nota": "An edition has up to 10 covers, and the first is the main one (covers.md, item 1)."
     },
     "AllowMultipleIssuesOnABiblio": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A patron may take two copies of the same title today, as in Koha by default. Limiting it to one, common where textbooks are few, becomes a choice of the group \"Loan and due date\"."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.allow_several_copies` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 33), set under Administration."
     },
     "AllowNotForLoanOverride": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Blocked today, as in Koha by default (checkout.md, item 8). It becomes a row of the block matrix."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.allow_not_for_loan_override` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 22), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "AllowPatronToControlAutorenewal": {
-      "destino": "config",
-      "campo": "[circulation] patrons_control_automatic_renewal",
-      "nota": "See docs/specs/circulation/automatic-renewal.md, item 16."
+      "destino": "escolha",
+      "nota": "`circulation.loans.patrons_control_automatic_renewal` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/automatic-renewal.md, item 16), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "AllowPatronToSetCheckoutsVisibilityForGuarantor": {
       "destino": "fixo",
@@ -223,13 +217,13 @@
       "nota": "The patron can always choose, and nothing is shown until they do (guarantors.md). Koha's switch takes away from the person a decision about their own data."
     },
     "AllowPKIAuth": {
-      "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "destino": "fora-v1",
+      "retomada": "an institution in use signs in with certificates and has no OpenID Connect server (card `U-01`)",
+      "nota": "A certificate in the browser asks each person to install a file, and an identity provider already accepts certificates for the institutions that issue them."
     },
     "AllowRenewalIfOtherItemsAvailable": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A hold that the item could fill stops the renewal, even with another copy on the shelf, as in Koha by default (renewal.md). Letting it be renewed when copies are enough becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.renew_when_copies_fill_holds` of data/elzevir/policy-choices.json (docs/specs/circulation/renewal.md, item 2a), set under Administration."
     },
     "AllowRenewalLimitOverride": {
       "destino": "planejada",
@@ -260,13 +254,12 @@
       "nota": "Staff with the patrons permission may always set it, at the request of the patron or the family (guarantors.md, item 13). Nothing shows to the guarantor until someone turns it on, and each change is logged."
     },
     "AllowTooManyOverride": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Going over the loan limit asks to confirm, as in Koha by default (checkout.md, item 8). The hard limit that schools ask for becomes a row of the block matrix."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.allow_too_many_override` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 21), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "alphabet": {
-      "destino": "config",
-      "nota": "Planned for elzevir.toml ([interface], with languages and date formats), with no field yet. Non-default values go to [koha_legacy]."
+      "destino": "interface",
+      "nota": "The mode \"browse\" starts at any text typed (advanced-search.md, item 58), so there is no row of letters to define."
     },
     "AlternateHoldingsField": {
       "destino": "plataforma",
@@ -281,21 +274,20 @@
       "nota": "The loans come with the page of the patron, drawn by the server, so there is no table to load later and nothing to delay (patrons.md, item 19)."
     },
     "AlwaysShowHoldingsTableFilters": {
-      "destino": "planejada",
-      "item": "W3-17",
-      "nota": "The grid of items has no filter or sorting of its own yet (items.md). It comes with the items as a list."
+      "destino": "interface",
+      "nota": "The list of items always shows its filters and orders by its headings, so there is nothing to turn on (items-as-a-list.md, items 5 and 7)."
     },
     "AmazonAssocTag": {
-      "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "destino": "fixo",
+      "nota": "No link goes to a store, so there is no referral code. The page of a public library does not earn by what a reader buys."
     },
     "AmazonCoverImages": {
       "destino": "fixo",
       "nota": "Elzevir shows the same covers to staff and readers, so OPACAmazonCoverImages decides. See docs/specs/catalog/covers.md, item 28."
     },
     "AmazonLocaleTld": {
-      "destino": "fora-v1",
-      "nota": "Koha 26.05.06 renamed AmazonLocale to AmazonLocaleTld. External enrichment services (covers, reviews) are deferred until after v1."
+      "destino": "plataforma",
+      "nota": "The cover is found by the ISBN at one address, the same for every country (covers.md, item 26), and no other data of the store is used."
     },
     "AnonSuggestions": {
       "destino": "planejada",
@@ -322,7 +314,7 @@
     },
     "ApplyFrameworkDefaults": {
       "destino": "plataforma",
-      "nota": "It is about default values of MARC frameworks. The form takes the values of the previous record, marked as inherited (record-creation.md, item 17)."
+      "nota": "It says when the default values of a MARC framework apply. The library keeps its own default values, one set for each content type, and they fill new records only, marked until confirmed (record-creation.md, items 37 to 46)."
     },
     "ArticleRequests": {
       "destino": "fora-v1",
@@ -360,8 +352,9 @@
       "nota": "It only lists the formats of the copy (photocopy, scan)."
     },
     "AudioAlerts": {
-      "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "destino": "planejada",
+      "item": "W4-08",
+      "nota": "The desk answers with text and color in the result strip, and with no sound. A sound for what needs attention helps who reads barcodes without looking at the screen, and is a preference of each person."
     },
     "AuthDisplayHierarchy": {
       "destino": "planejada",
@@ -393,8 +386,8 @@
       "nota": "Subdivisions of a subject are written with \"--\", the form of the Library of Congress lists, on the screens and in the search. The catalog card alone uses the dash of the Brazilian practice (catalog-card.md, item 15)."
     },
     "AuthorityXSLTDetailsDisplay": {
-      "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "destino": "plataforma",
+      "nota": "It points at files that turn MARC into a page of Koha. The staff pages are drawn from the model and belong to the program."
     },
     "AuthorityXSLTOpacDetailsDisplay": {
       "destino": "plataforma",
@@ -405,8 +398,8 @@
       "nota": "They point at stylesheets that turn MARC into a page. The OPAC is drawn from the model, with no MARC in between (search-and-record.md)."
     },
     "AuthorityXSLTResultsDisplay": {
-      "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "destino": "plataforma",
+      "nota": "It points at files that turn MARC into a page of Koha. The staff pages are drawn from the model and belong to the program."
     },
     "AuthorLinkSortBy": {
       "destino": "interface",
@@ -417,14 +410,12 @@
       "nota": "The link of an author opens the search with its order at hand, and the title is the order when no words are typed (advanced-search.md, item 10)."
     },
     "AuthSuccessLog": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A sign-in that works is not recorded today; a refused one is (staff-profiles.md, item 25). Who entered and when is personal data of staff, so keeping it is a choice of the group \"Staff and access\"."
+      "destino": "escolha",
+      "nota": "`staff.accounts.record_sign_ins` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 25a), set under Administration > Policy choices; the switch saves the value Koha had. It covers staff sign-ins; a patron's sign-in in the OPAC is not recorded."
     },
     "AutoApprovePatronProfileSettings": {
-      "destino": "config",
-      "campo": "[opac] approve_details",
-      "nota": "1 becomes true. See docs/specs/opac/patron-account.md, item 50."
+      "destino": "escolha",
+      "nota": "`opac.account.approve_details` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 50), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "autoBarcode": {
       "destino": "config",
@@ -432,14 +423,12 @@
       "nota": "incremental, annual, hbyymmincr (branch_year_month) and EAN13 (ean13); an unknown format stays in [koha_legacy]. See docs/specs/catalog/automatic-barcodes.md, item 19."
     },
     "AutoClaimReturnStatusOnCheckin": {
-      "destino": "planejada",
-      "item": "W3-19",
-      "nota": "The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices."
+      "destino": "fixo",
+      "nota": "Always on: a check-in of the item settles its claim as found, in the patron's favor, and the staff may then say on the claim that the patron brought it (docs/specs/circulation/return-claims.md, items 8 and 10). Koha asks the staff when the preference is empty, with the book in hand."
     },
     "AutoClaimReturnStatusOnCheckout": {
-      "destino": "planejada",
-      "item": "W3-19",
-      "nota": "The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices."
+      "destino": "fixo",
+      "nota": "Always on: a checkout of the item settles its claim as found, in the patron's favor, and the staff may then say on the claim that the patron brought it (docs/specs/circulation/return-claims.md, items 8 and 10). Koha asks the staff when the preference is empty, with the book in hand."
     },
     "autoControlNumber": {
       "destino": "interface",
@@ -455,13 +444,13 @@
       "nota": "A receipt shows the number of the payment line, one sequence for the whole library. The numbering by year or by branch that public accounting asks for comes with receiving payment."
     },
     "AutoEmailNewUser": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "A new patron gets no welcome message. It comes with the missing notices."
+      "destino": "escolha",
+      "nota": "`circulation.account_messages.welcome_email` of data/elzevir/policy-choices.json, in the group \"Messages about the account\" (docs/specs/circulation/account-messages.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "AutoILLBackendPriority": {
-      "destino": "fora-v1",
-      "nota": "Interlibrary loan is outside v1."
+      "destino": "planejada",
+      "item": "W6-03",
+      "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
     },
     "AutoLinkBiblios": {
       "destino": "interface",
@@ -477,9 +466,8 @@
       "nota": "There is no dialog to dismiss: the check-in itself sends the item to its branch and says so (check-in.md, item 8)."
     },
     "AutomaticEmailReceipts": {
-      "destino": "planejada",
-      "item": "W2-13",
-      "nota": "The receipt of a payment is printed (receipts.md). Sending it by e-mail comes with receiving payment."
+      "destino": "escolha",
+      "nota": "`circulation.account_messages.payment_receipt_email` of data/elzevir/policy-choices.json, in the group \"Messages about the account\" (docs/specs/circulation/account-messages.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "AutomaticItemReturn": {
       "destino": "planejada",
@@ -487,9 +475,8 @@
       "nota": "On today, as in Koha by default: the check-in opens the transfer to the item's branch (check-in.md, item 8). Asking staff first matters only between branches."
     },
     "AutomaticRenewalPeriodBase": {
-      "destino": "config",
-      "campo": "[circulation] automatic_renewal_base",
-      "nota": "See docs/specs/circulation/automatic-renewal.md, item 6."
+      "destino": "escolha",
+      "nota": "`circulation.loans.automatic_renewal_base` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/automatic-renewal.md, item 6), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "autoMemberNum": {
       "destino": "interface",
@@ -500,23 +487,20 @@
       "nota": "The next number is read from the numbers in use, former cards included, so there is no counter to keep right (patrons.md, item 30)."
     },
     "AutoRemoveOverduesRestrictions": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A suspension made by an overdue notice ends only when staff lift it, as in Koha by default (notices.md, item 17). Ending it when the last overdue item comes back becomes a choice of the group \"Patron blocks\"."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.overdue_restriction_end` of data/elzevir/policy-choices.json (docs/specs/circulation/notices.md, item 17a), set under Administration."
     },
     "AutoRenewalNotices": {
-      "destino": "config",
-      "campo": "[circulation] automatic_renewal_notices",
-      "nota": "See docs/specs/circulation/automatic-renewal.md, item 13."
+      "destino": "escolha",
+      "nota": "`circulation.loans.automatic_renewal_notices` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/automatic-renewal.md, item 13), set under Administration > Policy choices; the switch saves the value Koha had. `cron` becomes `never`, since Koha's daily run is not given `--send-notices`."
     },
     "AutoResumeSuspendedHolds": {
       "destino": "fixo",
       "nota": "A hold suspended until a day returns to the queue on that day (holds.md, item 19). Off, in Koha, it would stay suspended after the day the patron chose, with nobody told."
     },
     "AutoReturnCheckedOutItems": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Today an item on loan to someone else is refused until it is checked in (checkout.md, item 15). Ending the other loan in the same step becomes a row of the block matrix."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.auto_return_checked_out` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 31), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "AutoSelfCheckAllowed": {
       "destino": "fora-v1",
@@ -535,8 +519,8 @@
       "segredo": true
     },
     "AutoShareWithMana": {
-      "destino": "revisar",
-      "nota": "Decide in each service's spec (OAI-PMH, SRU, REST)."
+      "destino": "plataforma",
+      "nota": "Mana is a server where Koha libraries share subscriptions and reports. No information of the library goes to an outside server."
     },
     "AutoSwitchPatron": {
       "destino": "planejada",
@@ -545,15 +529,18 @@
     },
     "Babeltheque": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with the service",
+      "nota": "It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy."
     },
     "Babeltheque_url_js": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with the service",
+      "nota": "It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy."
     },
     "Babeltheque_url_update": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with the service",
+      "nota": "It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy."
     },
     "BarcodeSeparators": {
       "destino": "fixo",
@@ -564,14 +551,12 @@
       "nota": "No second question: closing a basket has its own button with its effect written beside it, and reopening undoes it."
     },
     "BatchCheckouts": {
-      "destino": "planejada",
-      "item": "W2-18",
-      "nota": "One barcode at a time today. The card lets the same field take a list of barcodes, for a class or a box of books."
+      "destino": "interface",
+      "nota": "The patron record takes a list of up to 100 barcodes, one per line, at any time: each code goes through the same checks as one read alone, so there is nothing to turn on (barcode-scan.md, items 21 to 26)."
     },
     "BatchCheckoutsValidCategories": {
-      "destino": "planejada",
-      "item": "W2-18",
-      "nota": "It limits lists of barcodes to some patron categories. Whether a library needs that limit is decided with the list itself; the loan limits of each category apply to every item either way."
+      "destino": "interface",
+      "nota": "Koha hides the batch tab from the other categories, whose Items can still be lent one by one, so the preference protects no rule. The loan rules of the patron's category apply to every code of the list (barcode-scan.md, item 24)."
     },
     "BiblioDefaultView": {
       "destino": "interface",
@@ -591,28 +576,24 @@
       "nota": "An expired enrollment does not stop a renewal or a hold in the OPAC, as in Koha by default (patron-account.md). It becomes a choice of the group \"Patron blocks\"."
     },
     "BlockReturnOfLostItems": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Accepted today, as in Koha by default (lost-items.md, item 9). It decides whether the desk or someone else handles the refund, so it becomes a row of the block matrix (decision F-01)."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.block_lost_returns` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 26), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "BlockReturnOfWithdrawnItems": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Refused today, as in Koha by default. Refusing leaves the loan open on the patron, with the fine running, for something the library did to the item, so it becomes a row of the block matrix (decision F-01)."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.block_withdrawn_returns` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 25), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "BorrowerMandatoryField": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "The card lets the library choose what its patron form asks for and what it requires."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.patron_required_fields` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patron-form.md), set under Administration > Policy choices; the switch turns the columns Koha had into fields."
     },
     "borrowerRelationship": {
       "destino": "regra",
       "nota": "The library keeps its own list of relationships (guarantors.md, item 1), and the switch brings Koha's."
     },
     "BorrowerRenewalPeriodBase": {
-      "destino": "config",
-      "campo": "[circulation] enrolment_renewal_base",
-      "nota": "now, dateexpiry and combination become now, expiry and combination. See docs/specs/circulation/patrons.md, item 27."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.enrolment_renewal_base` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 27), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "BorrowersLog": {
       "destino": "fixo",
@@ -623,9 +604,8 @@
       "nota": "A library that uses titles such as \"Dr.\" registers an additional field with its list of values (patron-attributes.md)."
     },
     "BorrowerUnwantedField": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "The card lets the library choose what its patron form asks for and what it requires."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.patron_hidden_fields` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patron-form.md), set under Administration > Policy choices; the switch turns the columns Koha had into fields."
     },
     "BranchTransferLimitsType": {
       "destino": "regra",
@@ -660,17 +640,17 @@
       "nota": "See docs/specs/acquisitions/budgets.md, item 19."
     },
     "CalendarFirstDayOfWeek": {
-      "destino": "config",
-      "nota": "Planned for elzevir.toml ([interface] primeiro_dia_semana), with no field yet. Non-default values go to [koha_legacy]."
+      "destino": "planejada",
+      "item": "W4-08",
+      "nota": "The calendar starts on Sunday (calendar.md, item 11), the use in Brazil. Starting on Monday is a preference of each person."
     },
     "CancelOrdersInClosedBaskets": {
       "destino": "fixo",
       "nota": "Always allowed: a line is cancelled with a reason and the day, in an open or a closed basket (orders.md, item 19), and the audit log names who did it. Refusing it would force the library to reopen an order it already sent."
     },
     "CanMarkHoldsToPullAsLost": {
-      "destino": "planejada",
-      "item": "W3-19",
-      "nota": "The list of holds to pull does not mark an item not found on the shelf (holds-to-pull.md). The card brings the search on the shelf and its two outcomes."
+      "destino": "escolha",
+      "nota": "`circulation.holds.can_mark_holds_to_pull_as_lost` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/circulation/holds-to-pull.md, item 10), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "canreservefromotherbranches": {
       "destino": "planejada",
@@ -678,29 +658,32 @@
       "nota": "Koha reads it only with separate branches. The rule \"holds allowed from\" already limits holds by branch and policy (holds.md, item 4.6)."
     },
     "CardnumberLength": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "A card number has up to 32 characters (patrons.md, item 4). A fixed length, which catches a scan cut short, comes with the library's own form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.cardnumber_shortest` and `circulation.enrolment.cardnumber_longest` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 53), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "CardnumberLog": {
       "destino": "fixo",
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "casAuthentication": {
-      "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "destino": "planejada",
+      "item": "U-01",
+      "nota": "Staff and patrons sign in with a local password. The card brings the identity provider of the institution, OpenID Connect first, and most CAS servers in use speak it too."
     },
     "casLogout": {
-      "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "destino": "planejada",
+      "item": "U-01",
+      "nota": "Staff and patrons sign in with a local password. The card brings the identity provider of the institution, OpenID Connect first, and most CAS servers in use speak it too."
     },
     "casServerUrl": {
-      "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "destino": "planejada",
+      "item": "U-01",
+      "nota": "Staff and patrons sign in with a local password. The card brings the identity provider of the institution, OpenID Connect first, and most CAS servers in use speak it too."
     },
     "casServerVersion": {
-      "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "destino": "planejada",
+      "item": "U-01",
+      "nota": "Staff and patrons sign in with a local password. The card brings the identity provider of the institution, OpenID Connect first, and most CAS servers in use speak it too."
     },
     "CatalogConcerns": {
       "destino": "planejada",
@@ -763,23 +746,21 @@
       "nota": "The staff header has the circulation actions on every page, with the same keys, so there is no side menu to turn on or off."
     },
     "CirculateILL": {
-      "destino": "fora-v1",
-      "nota": "Interlibrary loan is outside v1."
+      "destino": "planejada",
+      "item": "W6-03",
+      "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
     },
     "ClaimReturnedChargeFee": {
-      "destino": "planejada",
-      "item": "W3-19",
-      "nota": "The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices."
+      "destino": "escolha",
+      "nota": "`circulation.return_claims.claim_returned_charge_fee` of data/elzevir/policy-choices.json, in the group \"Returns the patron claims\" (docs/specs/circulation/return-claims.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "ClaimReturnedLostValue": {
-      "destino": "planejada",
-      "item": "W3-19",
-      "nota": "The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices."
+      "destino": "escolha",
+      "nota": "`circulation.return_claims.claim_returned_lost_value` of data/elzevir/policy-choices.json, in the group \"Returns the patron claims\" (docs/specs/circulation/return-claims.md), set under Administration > Policy choices; the switch saves the value Koha had; with none, a claimed Item gets the lost status 1, where Koha offers no claims."
     },
     "ClaimReturnedWarningThreshold": {
-      "destino": "planejada",
-      "item": "W3-19",
-      "nota": "The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices."
+      "destino": "escolha",
+      "nota": "`circulation.return_claims.claim_returned_warning_threshold` of data/elzevir/policy-choices.json, in the group \"Returns the patron claims\" (docs/specs/circulation/return-claims.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "ClaimsBccCopy": {
       "destino": "fora-v1",
@@ -791,17 +772,16 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "CleanUpDatabaseReturnClaims": {
-      "destino": "planejada",
-      "item": "W3-19",
-      "nota": "The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices."
+      "destino": "escolha",
+      "nota": "`circulation.return_claims.clean_up_return_claims_days` of data/elzevir/policy-choices.json, in the group \"Returns the patron claims\" (docs/specs/circulation/return-claims.md), set under Administration > Policy choices; the switch saves the value Koha had; the hourly run erases, with no job to schedule."
     },
     "CoceHost": {
-      "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "destino": "plataforma",
+      "nota": "Coce is a separate server that remembers the addresses of covers. The server looks for each cover once and keeps the address or the image (covers.md)."
     },
     "CoceProviders": {
-      "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "destino": "plataforma",
+      "nota": "Coce is a separate server that remembers the addresses of covers. The server looks for each cover once and keeps the address or the image (covers.md)."
     },
     "COinSinOPACResults": {
       "destino": "planejada",
@@ -809,9 +789,8 @@
       "nota": "The card makes the public pages carry the data that search engines and reference managers read."
     },
     "CollapseFieldsPatronAddForm": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "There is one short form (patrons.md, item 4). Which fields come first and which stay folded comes with the library's own form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.patron_folded_fields` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patron-form.md), set under Administration > Policy choices; the switch turns the sections Koha collapsed and the columns its quick form left out into fields."
     },
     "ComponentSortField": {
       "destino": "planejada",
@@ -836,7 +815,7 @@
     "ConsiderLibraryHoursInCirculation": {
       "destino": "planejada",
       "item": "U-03",
-      "nota": "The calculation exists (due-date.md), and it waits for the opening hours of the library and for hourly loans."
+      "nota": "The calculation exists (due-date.md) and the calendar keeps the opening hours (docs/specs/circulation/calendar.md, item 15); the choice comes with hourly loans."
     },
     "ConsiderOnSiteCheckoutsAsNormalCheckouts": {
       "destino": "planejada",
@@ -865,8 +844,8 @@
       "nota": "Always on: the scheduler keeps the last results of each task, with failures and interruptions (scheduler.md)."
     },
     "CSVDelimiter": {
-      "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "destino": "interface",
+      "nota": "Staff choose the separator when they download, comma or semicolon (reports.md, \"CSV options\"), since it depends on the program that opens the file."
     },
     "CumulativeRestrictionPeriods": {
       "destino": "escolha",
@@ -878,24 +857,28 @@
       "nota": "Scheduled pickup at the door is a service of its own. The hold waiting for pickup, with its notice and its last day, exists (holds.md)."
     },
     "CurrencyFormat": {
-      "destino": "config",
-      "nota": "Planned for elzevir.toml ([instituicao] formato_moeda), with no field yet. Non-default values go to [koha_legacy]."
+      "destino": "planejada",
+      "item": "W4-10",
+      "nota": "Amounts are written in the way of the interface's language, and stored in cents. When the language is of each visitor, so is the form of the amount."
     },
     "CustomCoverImages": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has its covers on a server of its own",
+      "nota": "Covers come from a file or from the outside sources that the library turns on (covers.md). An address template for any server needs its own rules of privacy and of what the page may load."
     },
     "CustomCoverImagesURL": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has its covers on a server of its own",
+      "nota": "Covers come from a file or from the outside sources that the library turns on (covers.md). An address template for any server needs its own rules of privacy and of what the page may load."
     },
     "dateformat": {
-      "destino": "config",
-      "nota": "Planned for elzevir.toml ([interface] formato_data), with no field yet. Non-default values go to [koha_legacy]."
+      "destino": "planejada",
+      "item": "W4-10",
+      "nota": "Dates and times are written in the way of the interface's language. When the language is of each visitor, so is the form of the date."
     },
     "DebugLevel": {
       "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "nota": "A page never shows internal data of an error. The details go to the log, for who runs the server (operational-logs.md)."
     },
     "decreaseLoanHighHolds": {
       "destino": "escolha",
@@ -945,9 +928,8 @@
       "nota": "A hold in the queue has no end date (holds.md, section 6). The default end date becomes a choice of the group \"Holds\"."
     },
     "DefaultHoldPickupLocation": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "The hold form at the desk starts with the branch the staff member works at. Starting with the item's branch instead becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.default_pickup` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 3a), set under Administration."
     },
     "DefaultLanguageField008": {
       "destino": "interface",
@@ -969,19 +951,17 @@
       "nota": "See docs/specs/circulation/account.md, item 20."
     },
     "DefaultLongOverduePatronCategories": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Long overdue items of every category are marked lost (account.md, section 5). Sparing some categories, such as teachers, becomes a choice beside the other long overdue ones."
+      "destino": "regra",
+      "nota": "Each patron category says whether the long overdue run leaves its patrons alone (account.md, item 25a). The switch reads the two lists to mark the categories."
     },
     "DefaultLongOverdueSkipLostStatuses": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Long overdue items of every category are marked lost (account.md, section 5). Sparing some categories, such as teachers, becomes a choice beside the other long overdue ones."
+      "destino": "config",
+      "campo": "[circulation.long_overdue] skip_lost_statuses",
+      "nota": "See docs/specs/circulation/account.md, item 20."
     },
     "DefaultLongOverdueSkipPatronCategories": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Long overdue items of every category are marked lost (account.md, section 5). Sparing some categories, such as teachers, becomes a choice beside the other long overdue ones."
+      "destino": "regra",
+      "nota": "Each patron category says whether the long overdue run leaves its patrons alone (account.md, item 25a). The switch reads the two lists to mark the categories."
     },
     "DefaultPatronSearchFields": {
       "destino": "regra",
@@ -1006,20 +986,23 @@
       "nota": "With words, by relevance; without words, by title (advanced-search.md, item 10). Showing the newest first, common in public libraries, becomes a choice of the group \"Catalog and search\"."
     },
     "DefaultToLoggedInLibraryCircRules": {
-      "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "destino": "planejada",
+      "item": "R-02",
+      "nota": "The screens of rules open with every branch. Opening at the branch where the account works comes with the reach of staff by branch."
     },
     "DefaultToLoggedInLibraryNoticesSlips": {
-      "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "destino": "planejada",
+      "item": "R-02",
+      "nota": "The screens of rules open with every branch. Opening at the branch where the account works comes with the reach of staff by branch."
     },
     "DefaultToLoggedInLibraryOverdueTriggers": {
-      "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "destino": "planejada",
+      "item": "R-02",
+      "nota": "The screens of rules open with every branch. Opening at the branch where the account works comes with the reach of staff by branch."
     },
     "Display856uAsImage": {
       "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "nota": "An image of the edition is one of its covers (covers.md). The other links of the record are shown as addresses."
     },
     "DisplayAddHoldGroups": {
       "destino": "fora-v1",
@@ -1037,7 +1020,7 @@
     },
     "DisplayIconsXSLT": {
       "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "nota": "Content and carrier are shown with an icon and its name together (listing.md), so there is no icon alone to hide."
     },
     "DisplayLibraryFacets": {
       "destino": "planejada",
@@ -1119,16 +1102,16 @@
       "nota": "It tunes Zebra, Elasticsearch or Koha's page templates. Elzevir has its own search engine inside the program (search.md), where words, codes and quoted text are told apart without settings."
     },
     "ElasticsearchIndexStatus_authorities": {
-      "destino": "fixo",
-      "nota": "Search always uses Tantivy."
+      "destino": "plataforma",
+      "nota": "It is about the servers Zebra and Elasticsearch. Elzevir has its own search engine inside the program (search.md)."
     },
     "ElasticsearchIndexStatus_biblios": {
-      "destino": "fixo",
-      "nota": "Search always uses Tantivy."
+      "destino": "plataforma",
+      "nota": "It is about the servers Zebra and Elasticsearch. Elzevir has its own search engine inside the program (search.md)."
     },
     "ElasticsearchMARCFormat": {
       "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "nota": "It is about the servers Zebra and Elasticsearch. Elzevir has its own search engine inside the program (search.md)."
     },
     "ElasticsearchPreventAutoTruncate": {
       "destino": "plataforma",
@@ -1145,36 +1128,32 @@
       "nota": "A new suggestion shows in the staff worklist and sends no e-mail to the library (suggestions.md). Whether to send one, and to which address, becomes a choice of the group \"Acquisitions and suggestions\"."
     },
     "EmailFieldPrecedence": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "A patron has one e-mail address (patrons.md, item 4), so there is nothing to choose between. A second address, such as the one from work or of the family, comes with the fields of the library's form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.notice_email` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 76): one choice in place of Koha's three preferences on the address of the notices. The switch reads the three together and saves the answer, less the alternate contact's address and the card number."
     },
     "EmailFieldPrimary": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "A patron has one e-mail address (patrons.md, item 4), so there is nothing to choose between. A second address, such as the one from work or of the family, comes with the fields of the library's form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.notice_email` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 76): one choice in place of Koha's three preferences on the address of the notices. The switch reads the three together and saves the answer, less the alternate contact's address and the card number."
     },
     "EmailFieldSelection": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "A patron has one e-mail address (patrons.md, item 4), so there is nothing to choose between. A second address, such as the one from work or of the family, comes with the fields of the library's form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.notice_email` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 76): one choice in place of Koha's three preferences on the address of the notices. The switch reads the three together and saves the answer, less the alternate contact's address and the card number."
     },
     "emailLibrarianWhenHoldIsPlaced": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "The work list of holds to pull tells staff (holds-to-pull.md), and no message goes to them. An e-mail to the branch comes with the missing notices."
+      "destino": "escolha",
+      "nota": "`circulation.hold_notices.hold_placed_library_email` of data/elzevir/policy-choices.json, in the group \"Notices of renewals and new holds\" (docs/specs/circulation/renewal-and-hold-placed-notices.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "EmailNoticeCSS": {
-      "destino": "revisar",
-      "nota": "Decide for each tool when it is specified."
+      "destino": "plataforma",
+      "nota": "They are styles for notices written in HTML. A notice is plain text that the library edits (notices.md, item 35), which every mail program and telephone shows, and no message loads a file from outside."
     },
     "EmailNoticeStylesheet": {
-      "destino": "revisar",
-      "nota": "Decide for each tool when it is specified."
+      "destino": "plataforma",
+      "nota": "They are styles for notices written in HTML. A notice is plain text that the library edits (notices.md, item 35), which every mail program and telephone shows, and no message loads a file from outside."
     },
     "EmailOverduesNoEmail": {
-      "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "destino": "escolha",
+      "nota": "`circulation.printed_notices.email_overdues_no_email` of data/elzevir/policy-choices.json, in the group \"Printed notices\" (docs/specs/circulation/notices.md, item 33d), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "EmailPatronRegistrations": {
       "destino": "planejada",
@@ -1182,9 +1161,8 @@
       "nota": "The registrations that wait are in one list for the staff, counted on the pages where they look (patron-account.md, items 40a and 40b). A message to an address when one arrives comes with the rest of the card."
     },
     "EmailPatronWhenHoldIsPlaced": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "The OPAC confirms on the screen, and a notice goes when the item is ready. The confirmation by e-mail comes with the missing notices."
+      "destino": "escolha",
+      "nota": "`circulation.hold_notices.hold_placed_patron_email` of data/elzevir/policy-choices.json, in the group \"Notices of renewals and new holds\" (docs/specs/circulation/renewal-and-hold-placed-notices.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "EmailPurchaseSuggestions": {
       "destino": "planejada",
@@ -1253,25 +1231,28 @@
     },
     "ERMModule": {
       "destino": "fora-v1",
-      "nota": "ERM is outside v1."
+      "retomada": "the access to online resources is in use and a university library asks to manage licenses",
+      "nota": "It manages licenses, packages and usage numbers of online resources. The reader already reaches them by the record (search-and-record.md, item 22), and few libraries hold enough contracts to need the rest."
     },
     "ERMProviderEbscoApiKey": {
       "destino": "fora-v1",
-      "segredo": true,
-      "nota": "ERM is outside v1."
+      "retomada": "the access to online resources is in use and a university library asks to manage licenses",
+      "nota": "It manages licenses, packages and usage numbers of online resources. The reader already reaches them by the record (search-and-record.md, item 22), and few libraries hold enough contracts to need the rest.",
+      "segredo": true
     },
     "ERMProviderEbscoCustomerID": {
       "destino": "fora-v1",
-      "nota": "ERM is outside v1."
+      "retomada": "the access to online resources is in use and a university library asks to manage licenses",
+      "nota": "It manages licenses, packages and usage numbers of online resources. The reader already reaches them by the record (search-and-record.md, item 22), and few libraries hold enough contracts to need the rest."
     },
     "ERMProviders": {
       "destino": "fora-v1",
-      "nota": "ERM is outside v1."
+      "retomada": "the access to online resources is in use and a university library asks to manage licenses",
+      "nota": "It manages licenses, packages and usage numbers of online resources. The reader already reaches them by the record (search-and-record.md, item 22), and few libraries hold enough contracts to need the rest."
     },
     "ExcludeHolidaysFromMaxPickUpDelay": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Closed days count for the pickup period, as in Koha by default (holds.md, item 26). A library that closes for a week loses the patron's hold, so it joins the question about which closed days count."
+      "destino": "escolha",
+      "nota": "`circulation.closed_days.pickup_skips_closed_days` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 12a), set under Administration."
     },
     "expandedSearchOption": {
       "destino": "interface",
@@ -1288,9 +1269,8 @@
       "nota": "It is the address told when an expired hold passes to the next patron by itself, so it comes with that choice."
     },
     "ExpireReservesMaxPickUpDelay": {
-      "destino": "config",
-      "campo": "[circulation.holds] expire_waiting",
-      "nota": "See docs/specs/circulation/holds.md, item 18."
+      "destino": "escolha",
+      "nota": "`circulation.holds.expire_waiting_holds` of data/elzevir/policy-choices.json, in the group \"Holds\" (docs/specs/circulation/holds.md, item 18), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "ExpireReservesMaxPickUpDelayCharge": {
       "destino": "planejada",
@@ -1298,9 +1278,8 @@
       "nota": "No charge for a hold not picked up today (holds.md, section 6). The card brings the fee, and with it how much."
     },
     "ExpireReservesOnHolidays": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A hold past its last day is cancelled even on a closed day, as in Koha by default (holds.md, item 18). It joins the question about which closed days count."
+      "destino": "escolha",
+      "nota": "`circulation.closed_days.expire_holds_on_closed_days` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 18a), set under Administration."
     },
     "ExportCircHistory": {
       "destino": "fora-v1",
@@ -1329,38 +1308,37 @@
       "nota": "By how many families each value has (facets.md, item 3). In alphabetical order the 20 values shown would be the first letters, and not the ones that narrow the search."
     },
     "FacetSortingLocale": {
-      "destino": "config",
-      "nota": "Planned for elzevir.toml ([interface], with languages and date formats), with no field yet. Non-default values go to [koha_legacy]."
+      "destino": "interface",
+      "nota": "The values of a facet are in the order of how many families each one has (facets.md, item 3), and the mode \"browse\" ignores accents and capitals (advanced-search.md, item 58)."
     },
     "FailedLoginAttempts": {
-      "destino": "fixo",
-      "nota": "After 5 wrong passwords in 15 minutes the card number waits 15 minutes (patron-account.md, item 7). A lock that lasts until staff act, as Koha's, would let anyone lock another person out. The attempts and the wait of staff accounts become a choice with `W2-28`."
+      "destino": "escolha",
+      "nota": "`staff.accounts.wrong_passwords_before_wait` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 22; docs/specs/opac/patron-account.md, item 7), set under Administration > Policy choices; the switch saves the number Koha had. The number starts a wait that ends by itself, for staff and patrons; a lock that lasts until staff act, as in Koha, would let anyone lock another person out."
     },
     "FallbackToSMSIfNoEmail": {
       "destino": "interface",
       "nota": "The patron chooses e-mail, mobile or both for each notice, the answer to a suggestion included, so nothing falls back by itself to a number they did not choose (message-preferences.md, items 2 and 21)."
     },
     "FeeOnChangePatronCategory": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "Categories charge no enrolment fee (patrons.md, section 5). The enrolment cycle decides the fee, and charging it on a change of category goes with it."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.fee_on_category_change` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/enrolment-fee.md, item 6), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "FilterBeforeOverdueReport": {
       "destino": "interface",
       "nota": "The page of open loans opens with its filters and reads one page at a time, so a long list never holds the server (reports.md)."
     },
     "FilterSearchResultsByLoggedInBranch": {
-      "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "destino": "planejada",
+      "item": "W4-08",
+      "nota": "The filter by branch is one click away and starts empty. Starting at the branch of the session is a preference of each person."
     },
     "FineNoRenewals": {
       "destino": "escolha",
       "nota": "`circulation.debt.renewal_debt_limit` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "FineNoRenewalsBlockAutoRenew": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Debt does not stop an automatic renewal, as in Koha by default (automatic-renewal.md). It is a block by debt, so the institution chooses."
+      "destino": "escolha",
+      "nota": "`circulation.debt.debt_blocks_automatic_renewal` of data/elzevir/policy-choices.json (docs/specs/circulation/automatic-renewal.md, item 5a), set under Administration."
     },
     "FineNoRenewalsBlockSelfCheckRenew": {
       "destino": "fora-v1",
@@ -1399,17 +1377,17 @@
       "nota": "The fine value of the circulation rule decides: a rule with a value charges, and one without does not. The switch reads the preference with the rules: outside `production` the fine values stay in Koha and the report lists each one (koha-cutover.md, item 7c)."
     },
     "ForceLibrarySelection": {
-      "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "destino": "planejada",
+      "item": "R-02",
+      "nota": "The session starts at the branch of the account, and staff change it in the header (staff-profiles.md, items 50 to 55). Asking for it, or deciding by the address of the computer, comes with the reach of staff by branch."
     },
     "ForcePasswordResetWhenSetByStaff": {
-      "destino": "planejada",
-      "item": "W2-26",
-      "nota": "A password that staff set works until the patron changes it. Asking for a new one at the first sign-in comes with the complete account."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.change_staff_password` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/opac/patron-account.md, items 84 to 90), set under Administration > Policy choices; the switch saves the value Koha had. One choice serves the library: `categories.force_password_reset_when_set_by_staff` is not carried."
     },
     "FRBRizeEditions": {
-      "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "destino": "interface",
+      "nota": "The other editions are the other Instances of the same Work, from the collection itself, on every page of a record (search-and-record.md, item 21). No outside service has to be asked."
     },
     "FutureHoldsBlockRenewals": {
       "destino": "planejada",
@@ -1430,46 +1408,52 @@
       "nota": "Kept in sources when on, in Elzevir's order. See docs/specs/catalog/covers.md, item 28."
     },
     "GoogleOAuth2ClientID": {
-      "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "destino": "planejada",
+      "item": "U-01",
+      "nota": "Google signs in by OpenID Connect, which is the first protocol of the card, limited to the domain of the institution."
     },
     "GoogleOAuth2ClientSecret": {
-      "destino": "plataforma",
-      "segredo": true,
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "destino": "planejada",
+      "item": "U-01",
+      "nota": "Google signs in by OpenID Connect, which is the first protocol of the card, limited to the domain of the institution.",
+      "segredo": true
     },
     "GoogleOpenIDConnect": {
-      "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "destino": "planejada",
+      "item": "U-01",
+      "nota": "Google signs in by OpenID Connect, which is the first protocol of the card, limited to the domain of the institution."
     },
     "GoogleOpenIDConnectAutoRegister": {
-      "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "destino": "planejada",
+      "item": "U-01",
+      "nota": "Creating the patron at the first sign-in, in a branch and a category, is decided with the card."
     },
     "GoogleOpenIDConnectDefaultBranch": {
-      "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "destino": "planejada",
+      "item": "U-01",
+      "nota": "Creating the patron at the first sign-in, in a branch and a category, is decided with the card."
     },
     "GoogleOpenIDConnectDefaultCategory": {
-      "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "destino": "planejada",
+      "item": "U-01",
+      "nota": "Creating the patron at the first sign-in, in a branch and a category, is decided with the card."
     },
     "GoogleOpenIDConnectDomain": {
-      "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "destino": "planejada",
+      "item": "U-01",
+      "nota": "Google signs in by OpenID Connect, which is the first protocol of the card, limited to the domain of the institution."
     },
     "hide_marc": {
       "destino": "interface",
       "nota": "The screens show the description by its names, never by MARC tags. The MARC record is one of the read-only views and exports of the record (citation-and-interchange.md)."
     },
     "hidelostitems": {
-      "destino": "planejada",
-      "item": "W3-16",
-      "nota": "A lost copy shows as lost (search-and-record.md, item 7). Leaving out items by their status is one of the rules of what the public sees."
+      "destino": "regra",
+      "nota": "Koha hides every lost item with one switch. In Elzevir it is one of the rules of what the public does not see (opac-visibility.md, item 8), and the switch brings it when it was on."
     },
     "HidePatronName": {
       "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "nota": "The catalog never has patron data: an item says it is on loan and until when, and not to whom (interaction specification). The name appears only on the pages that need the circulation permission, with the opening recorded."
     },
     "HidePersonalPatronDetailOnCirculation": {
       "destino": "planejada",
@@ -1492,14 +1476,13 @@
       "nota": "There is no report of holds per copy yet. The card builds the reports from the shared readings, and this is its starting number."
     },
     "HoldsAutoFill": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Staff confirm at check-in that the item is set aside for the hold (holds.md, item 14). A desk that always confirms loses a step for each item, so the group \"Holds\" lets the library set it aside at once."
+      "destino": "escolha",
+      "nota": "`circulation.holds.fill_holds_at_checkin` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 14a), set under Administration."
     },
     "HoldsAutoFillPrintSlip": {
       "destino": "planejada",
-      "item": "W2-22",
-      "nota": "Hold slips come with this card, and with them whether the slip opens by itself."
+      "item": "W2-28",
+      "nota": "In Koha it opens the slip only of a hold that HoldsAutoFill set aside, so it comes with that choice. The slip itself is on the list of holds waiting for pickup (holds.md, item 47)."
     },
     "HoldsLog": {
       "destino": "fixo",
@@ -1525,14 +1508,12 @@
       "nota": "It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers."
     },
     "HoldsSplitQueue": {
-      "destino": "planejada",
-      "item": "W2-21",
-      "nota": "The card shows the queue of a title to staff. Whether it is split by pickup branch or material is decided with that screen."
+      "destino": "interface",
+      "nota": "The queue of a title is one, as the check-in reads it, and the page narrows it to one pickup branch (holds.md, item 54)."
     },
     "HoldsSplitQueueNumbering": {
-      "destino": "planejada",
-      "item": "W2-21",
-      "nota": "The card shows the queue of a title to staff. Whether it is split by pickup branch or material is decided with that screen."
+      "destino": "fixo",
+      "nota": "The positions shown are always those of the whole queue, Koha's actual numbering: one that starts again in each group shows a position the hold does not have (holds.md, item 54)."
     },
     "HoldsToPullStartDate": {
       "destino": "interface",
@@ -1550,79 +1531,94 @@
     },
     "HTML5MediaEnabled": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use asks for audio and video on the page of the record",
+      "nota": "A sound or a film is a link that opens in the browser, or a deposited file (deposit.md). Playing videos of other sites inside the page would tell them who is watching."
     },
     "HTML5MediaExtensions": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use asks for audio and video on the page of the record",
+      "nota": "A sound or a film is a link that opens in the browser, or a deposited file (deposit.md). Playing videos of other sites inside the page would tell them who is watching."
     },
     "HTML5MediaYouTube": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use asks for audio and video on the page of the record",
+      "nota": "A sound or a film is a link that opens in the browser, or a deposited file (deposit.md). Playing videos of other sites inside the page would tell them who is watching."
     },
     "IdRef": {
-      "destino": "revisar",
-      "nota": "Decide in each service's spec (OAI-PMH, SRU, REST)."
+      "destino": "plataforma",
+      "nota": "It asks a French service about authors, and only from UNIMARC records. Outside authorities are searched by staff, by SRU and Z39.50 (authority-sources.md)."
     },
     "ILLCheckAvailability": {
-      "destino": "fora-v1",
-      "nota": "Interlibrary loan is outside v1."
+      "destino": "planejada",
+      "item": "W6-03",
+      "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
     },
     "ILLDefaultStaffEmail": {
-      "destino": "fora-v1",
-      "nota": "Interlibrary loan is outside v1."
+      "destino": "planejada",
+      "item": "W6-03",
+      "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
     },
     "ILLHiddenRequestStatuses": {
-      "destino": "fora-v1",
-      "nota": "Interlibrary loan is outside v1."
+      "destino": "planejada",
+      "item": "W6-03",
+      "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
     },
     "ILLHistoryCheck": {
-      "destino": "fora-v1",
-      "nota": "Interlibrary loan is outside v1."
+      "destino": "planejada",
+      "item": "W6-03",
+      "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
     },
     "IllLog": {
       "destino": "fixo",
       "nota": "Interlibrary loan comes with `W6-03`. Its requests will change through commands, and every command goes to the audit log, with no way to turn it off."
     },
     "ILLModule": {
-      "destino": "fora-v1",
-      "nota": "Interlibrary loan is outside v1."
+      "destino": "planejada",
+      "item": "W6-03",
+      "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
     },
     "ILLModuleDisclaimerByType": {
-      "destino": "fora-v1",
-      "nota": "Interlibrary loan is outside v1."
+      "destino": "planejada",
+      "item": "W6-03",
+      "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
     },
     "ILLModuleUnmediated": {
-      "destino": "fora-v1",
-      "nota": "Interlibrary loan is outside v1."
+      "destino": "planejada",
+      "item": "W6-03",
+      "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
     },
     "ILLOpacbackends": {
-      "destino": "fora-v1",
-      "nota": "Interlibrary loan is outside v1."
+      "destino": "planejada",
+      "item": "W6-03",
+      "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
     },
     "ILLOpacUnauthenticatedRequest": {
-      "destino": "fora-v1",
-      "nota": "Interlibrary loan is outside v1."
+      "destino": "planejada",
+      "item": "W6-03",
+      "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
     },
     "ILLPartnerCode": {
-      "destino": "fora-v1",
-      "nota": "Interlibrary loan is outside v1."
+      "destino": "planejada",
+      "item": "W6-03",
+      "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
     },
     "ILLRequestsTabs": {
-      "destino": "fora-v1",
-      "nota": "Interlibrary loan is outside v1."
+      "destino": "planejada",
+      "item": "W6-03",
+      "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
     },
     "ILLSendStaffNotices": {
-      "destino": "fora-v1",
-      "nota": "Interlibrary loan is outside v1."
+      "destino": "planejada",
+      "item": "W6-03",
+      "nota": "There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them."
     },
     "ILS-DI": {
-      "destino": "revisar",
-      "nota": "Decide in each service's spec (OAI-PMH, SRU, REST)."
+      "destino": "plataforma",
+      "nota": "It is an old protocol of discovery programs, with the password of the patron in the address. Availability, holds and renewals are in the API (api.md), with a token."
     },
     "ILS-DI:AuthorizedIPs": {
-      "destino": "revisar",
-      "nota": "Decide in each service's spec (OAI-PMH, SRU, REST)."
+      "destino": "plataforma",
+      "nota": "It is an old protocol of discovery programs, with the password of the patron in the address. Availability, holds and renewals are in the API (api.md), with a token."
     },
     "ImageLimit": {
       "destino": "fixo",
@@ -1638,24 +1634,27 @@
       "nota": "Always on: a record is found by the variant forms of its names and subjects, and the OPAC says which heading the library uses (search-and-record.md, items 26 to 30)."
     },
     "IndependentBranches": {
-      "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "destino": "planejada",
+      "item": "R-02",
+      "nota": "Permissions apply to the whole institution. The card gives each profile its reach: in which branches it works, sees pending work and reads patrons. It replaces Koha's one switch for everything."
     },
     "IndependentBranchesPatronModifications": {
-      "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "destino": "planejada",
+      "item": "R-02",
+      "nota": "Permissions apply to the whole institution. The card gives each profile its reach: in which branches it works, sees pending work and reads patrons. It replaces Koha's one switch for everything."
     },
     "IndependentBranchesTransfers": {
-      "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "destino": "planejada",
+      "item": "R-02",
+      "nota": "Permissions apply to the whole institution. The card gives each profile its reach: in which branches it works, sees pending work and reads patrons. It replaces Koha's one switch for everything."
     },
     "intranet_includes": {
-      "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "destino": "plataforma",
+      "nota": "It points at files that turn MARC into a page of Koha. The staff pages are drawn from the model and belong to the program."
     },
     "IntranetAddMastheadLibraryPulldown": {
       "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "nota": "The branch is a filter of the list and of the panel, with how many families each one has (facets.md)."
     },
     "IntranetBiblioDefaultView": {
       "destino": "interface",
@@ -1663,23 +1662,23 @@
     },
     "intranetbookbag": {
       "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "nota": "The list of the catalog has boxes to select families and act on all of them, lists for staff and library lists (batch.md and lists.md), which stay after the browser closes."
     },
     "IntranetCatalogSearchPulldown": {
       "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "nota": "One box searches every field, and the panel opened with `Alt+K` chooses the field of each row (advanced-search.md, item 14)."
     },
     "IntranetCirculationHomeHTML": {
       "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "nota": "Staff read the news and the pages written for them, and the noticeboard of the home page (news-and-pages.md and noticeboard.md), with no HTML inside the menus."
     },
     "IntranetCoce": {
-      "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "destino": "plataforma",
+      "nota": "Coce is a separate server that remembers the addresses of covers. The server looks for each cover once and keeps the address or the image (covers.md)."
     },
     "intranetcolorstylesheet": {
       "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "nota": "Elzevir loads no style that the library writes. The logo and the accent color are chosen under Administration, and the switch names it for review when set (appearance.md, item 9)."
     },
     "IntranetFavicon": {
       "destino": "interface",
@@ -1687,7 +1686,7 @@
     },
     "IntranetNav": {
       "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "nota": "Staff read the news and the pages written for them, and the noticeboard of the home page (news-and-pages.md and noticeboard.md), with no HTML inside the menus."
     },
     "IntranetNumbersPreferPhrase": {
       "destino": "plataforma",
@@ -1703,12 +1702,12 @@
       "nota": "The ended holds open with the circulation permission, and each opening is logged (holds.md, item 25). Staff answer \"what happened to my hold\" with it, and the permission already says who may."
     },
     "IntranetSlipPrinterJS": {
-      "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "destino": "plataforma",
+      "nota": "It is a script for an old extension of Firefox. Receipts and labels go out as a PDF of the exact size of the paper (receipts.md and labels.md)."
     },
     "intranetstylesheet": {
       "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "nota": "Elzevir loads no style that the library writes. The logo and the accent color are chosen under Administration, and the switch names it for review when set (appearance.md, item 9)."
     },
     "IntranetUserCSS": {
       "destino": "interface",
@@ -1727,9 +1726,8 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "IssueLostItem": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Lending a lost item warns, as in Koha by default (checkout.md, item 8). Asking to confirm, or saying nothing, becomes a row of the block matrix (decision F-01)."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.lost_item_checkout` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 23), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "IssuingInProcess": {
       "destino": "planejada",
@@ -1741,14 +1739,12 @@
       "nota": "The circulation policy belongs to each item (items.md). One policy for the whole record cannot tell the reference copy from the one that is lent."
     },
     "itemBarcodeFallbackSearch": {
-      "destino": "planejada",
-      "item": "W2-10",
-      "nota": "A barcode that is not found answers that it does not exist. Going to the catalog with the same text comes with the navigation that follows the work."
+      "destino": "escolha",
+      "nota": "`circulation.desk_search.item_barcode_fallback_search` of data/elzevir/policy-choices.json, in the group \"Search at the desk\" (docs/specs/circulation/desk-search.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "itemBarcodeInputFilter": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Spaces around the barcode are removed and nothing else (checkout.md, item 12). Older scanners and barcodes with extra digits need more, so it becomes a choice of the desk."
+      "destino": "escolha",
+      "nota": "`circulation.loans.barcode_filter` of data/elzevir/policy-choices.json (docs/specs/circulation/checkout.md, item 12a), set under Administration > Policy choices; the switch saves the value Koha had. `libsuite8`, which writes the code of the branch into the barcode, does not come: a branch has no code here."
     },
     "itemcallnumber": {
       "destino": "interface",
@@ -1761,7 +1757,7 @@
     },
     "JobsNotificationMethod": {
       "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "nota": "It chooses how Koha wakes its worker program. Long tasks run inside the server, with no message broker."
     },
     "KohaAdminEmailAddress": {
       "destino": "config",
@@ -1769,12 +1765,12 @@
       "nota": "The address reported by OAI-PMH Identify. See docs/specs/opac/oai-pmh.md, item 2."
     },
     "KohaManualBaseURL": {
-      "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "destino": "plataforma",
+      "nota": "The help is of Elzevir itself, opened beside the screen (contextual-help.md)."
     },
     "KohaManualLanguage": {
-      "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "destino": "plataforma",
+      "nota": "The help is of Elzevir itself, opened beside the screen (contextual-help.md)."
     },
     "LabelMARCView": {
       "destino": "interface",
@@ -1792,15 +1788,18 @@
     },
     "LibraryThingForLibrariesEnabled": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with the service",
+      "nota": "It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy."
     },
     "LibraryThingForLibrariesID": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with the service",
+      "nota": "It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy."
     },
     "LibraryThingForLibrariesTabbedView": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with the service",
+      "nota": "It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy."
     },
     "LinkerConsiderDiacritics": {
       "destino": "fixo",
@@ -1877,18 +1876,17 @@
       "nota": "See docs/specs/serials/receiving.md, item 23."
     },
     "Mana": {
-      "destino": "revisar",
-      "nota": "Decide in each service's spec (OAI-PMH, SRU, REST)."
+      "destino": "plataforma",
+      "nota": "Mana is a server where Koha libraries share subscriptions and reports. No information of the library goes to an outside server."
     },
     "ManaToken": {
-      "destino": "revisar",
-      "segredo": true,
-      "nota": "Decide in each service's spec (OAI-PMH, SRU, REST)."
+      "destino": "plataforma",
+      "nota": "Mana is a server where Koha libraries share subscriptions and reports. No information of the library goes to an outside server.",
+      "segredo": true
     },
     "ManualRenewalPeriodBase": {
-      "destino": "config",
-      "campo": "[circulation] renewal_base",
-      "nota": "See docs/specs/circulation/renewal.md, item 5."
+      "destino": "escolha",
+      "nota": "`circulation.loans.renewal_base` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/renewal.md, item 5), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "MARCAuthorityControlField008": {
       "destino": "plataforma",
@@ -1982,9 +1980,8 @@
       "nota": "They cut Koha's work short, at the cost of wrong counts. Facets and availability are always computed over every record and every item (facets.md and search.md)."
     },
     "maxreserves": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "At most 50 holds for each patron, Koha's default (holds.md, item 3.4). The total becomes a choice of the group \"Holds\"; the limits by category and policy are rules already."
+      "destino": "escolha",
+      "nota": "`circulation.holds.total_holds_limit` of data/elzevir/policy-choices.json, in the group \"Holds\" (docs/specs/circulation/holds.md, item 3), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "MaxSearchResultsItemsPerRecordStatusCheck": {
       "destino": "plataforma",
@@ -2008,13 +2005,12 @@
       "nota": "At least 8 characters for patrons (patron-account.md). Fewer would be unsafe, and a patron who wants a longer one types it."
     },
     "NewItemsDefaultLocation": {
-      "destino": "planejada",
-      "item": "W3-10",
-      "nota": "A new item starts in the location of the previous one (items.md, item 19). A fixed first location, such as \"processing\", comes with the grid for repetitive work."
+      "destino": "regra",
+      "nota": "Each branch chooses, under Branches and policies, the location where its new items start when they name none (items.md, items 44 to 47). Locations belong to a branch in Elzevir, so the switch gives every branch the one of Koha's code."
     },
     "NewsAuthorDisplay": {
-      "destino": "revisar",
-      "nota": "Decide for each tool when it is specified."
+      "destino": "fixo",
+      "nota": "The author's name is not shown (news-and-pages.md, section 6), Koha's default. A news item speaks for the library, and the History keeps who wrote it."
     },
     "noissuescharge": {
       "destino": "escolha",
@@ -2029,18 +2025,16 @@
       "nota": "The limit is set in each patron category (guarantors.md, item 10), where Koha only falls back to this value. The switch brings it into each category without one of its own."
     },
     "noItemTypeImages": {
-      "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "destino": "interface",
+      "nota": "Content and carrier are shown with an icon and its name together (listing.md), so there is no icon alone to hide."
     },
     "NoRefundOnLostFinesPaidAge": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A lost item that comes back is refunded however long it took, as in Koha by default (lost-items.md, item 16). A term for the refund, once the copy was already replaced, becomes a choice of the debt rules."
+      "destino": "escolha",
+      "nota": "`circulation.debt.paid_lost_refund_days` of data/elzevir/policy-choices.json, in the group \"Debt and fines\" (docs/specs/circulation/lost-items.md, item 16), set under Administration."
     },
     "NoRefundOnLostReturnedItemsAge": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A lost item that comes back is refunded however long it took, as in Koha by default (lost-items.md, item 16). A term for the refund, once the copy was already replaced, becomes a choice of the debt rules."
+      "destino": "escolha",
+      "nota": "`circulation.debt.lost_refund_days` of data/elzevir/policy-choices.json, in the group \"Debt and fines\" (docs/specs/circulation/lost-items.md, item 16), set under Administration."
     },
     "NoRenewalBeforePrecision": {
       "destino": "fixo",
@@ -2056,52 +2050,57 @@
       "nota": "The words searched are not marked. A record is also found by the stem of the word, by a variant form of a name and by a subject that shows only on its page, so marking the typed text alone would mislead about why it came."
     },
     "NoticeBcc": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "No hidden copy of the notices goes to the library: the queue keeps each one with its text and result (notices.md). An outside copy sends personal data to one more mailbox, so it is decided with the notice center."
+      "destino": "config",
+      "campo": "[notices] notice_copy_to",
+      "nota": "See docs/specs/circulation/notices.md, items 18d and 18e."
     },
     "NoticesLog": {
       "destino": "fixo",
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "NotifyBorrowerDeparture": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "The desk is told when the enrolment has expired, not before. How many days ahead comes with the enrolment cycle."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.notify_borrower_departure` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/expiry-notices.md, item 11), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "NotifyPasswordChange": {
-      "destino": "planejada",
-      "item": "W2-26",
-      "nota": "The page and the History say that the password changed (patron-account.md, item 62), and no notice goes out. The notice, which warns of a change the patron did not make, comes with the complete account."
+      "destino": "escolha",
+      "nota": "`circulation.account_messages.password_change_email` of data/elzevir/policy-choices.json, in the group \"Messages about the account\" (docs/specs/circulation/account-messages.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "NovelistSelectEnabled": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with the service",
+      "nota": "It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy."
     },
     "NovelistSelectPassword": {
       "destino": "fora-v1",
-      "segredo": true,
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with the service",
+      "nota": "It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy.",
+      "segredo": true
     },
     "NovelistSelectProfile": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with the service",
+      "nota": "It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy."
     },
     "NovelistSelectStaffEnabled": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with the service",
+      "nota": "It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy."
     },
     "NovelistSelectStaffProfile": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with the service",
+      "nota": "It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy."
     },
     "NovelistSelectStaffView": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with the service",
+      "nota": "It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy."
     },
     "NovelistSelectView": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with the service",
+      "nota": "It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy."
     },
     "NumberOfSuggestionDays": {
       "destino": "config",
@@ -2136,24 +2135,28 @@
       "nota": "See docs/specs/opac/oai-pmh.md, item 2."
     },
     "OAI-PMH:AutoUpdateSets": {
-      "destino": "plataforma",
-      "nota": "Hidden preference in Koha (internal state, OAI-PMH, usage statistics)."
+      "destino": "planejada",
+      "item": "W4-17",
+      "nota": "The OAI-PMH server has no sets yet (oai-pmh.md, item 11). They come with this card, always up to date because they are read from the database."
     },
     "OAI-PMH:AutoUpdateSetsEmbedItemData": {
-      "destino": "plataforma",
-      "nota": "Hidden preference in Koha (internal state, OAI-PMH, usage statistics)."
+      "destino": "planejada",
+      "item": "W4-17",
+      "nota": "The OAI-PMH server has no sets yet (oai-pmh.md, item 11). They come with this card, always up to date because they are read from the database."
     },
     "OAI-PMH:ConfFile": {
-      "destino": "plataforma",
-      "nota": "Hidden preference in Koha (internal state, OAI-PMH, usage statistics)."
+      "destino": "planejada",
+      "item": "W4-17",
+      "nota": "It is a file with more formats and with items in the records. The server offers `oai_dc`, `marc21` and `marcxml` (oai-pmh.md, item 10), and the card adds BIBFRAME."
     },
     "OAI-PMH:DeletedRecord": {
-      "destino": "plataforma",
-      "nota": "Hidden preference in Koha (internal state, OAI-PMH, usage statistics)."
+      "destino": "fixo",
+      "nota": "Deleted records are announced for good, `persistent`, Koha's default (oai-pmh.md, item 8). A harvester that is not told would keep showing what left the collection."
     },
     "OAI-PMH:HarvestEmailReport": {
-      "destino": "plataforma",
-      "nota": "Hidden preference in Koha (internal state, OAI-PMH, usage statistics)."
+      "destino": "fora-v1",
+      "retomada": "a library in use harvests records from others by OAI-PMH",
+      "nota": "It is the report of Koha as a harvester. Elzevir serves its records and does not collect from other repositories."
     },
     "OAI-PMH:MaxCount": {
       "destino": "config",
@@ -2166,9 +2169,8 @@
       "nota": "The desk chooses \"on site\" for each loan. Keeping it chosen for the next one suits a reading room."
     },
     "OnSiteCheckouts": {
-      "destino": "config",
-      "campo": "[circulation] on_site_checkouts",
-      "nota": "See docs/specs/circulation/checkout.md, item 19."
+      "destino": "escolha",
+      "nota": "`circulation.loans.on_site_checkouts` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/checkout.md, item 19), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "OnSiteCheckoutsForce": {
       "destino": "planejada",
@@ -2176,9 +2178,8 @@
       "nota": "A blocked patron cannot use a book on site through the desk (checkout.md, item 21). Reading in the library is often allowed to a patron who may not take books home, so it becomes a choice."
     },
     "OPACAcquisitionDetails": {
-      "destino": "planejada",
-      "item": "W3-24",
-      "nota": "The public does not see that a copy is on order. The card tells who asked for a title where its purchase is, and the same reading serves the page of the record."
+      "destino": "escolha",
+      "nota": "`catalog.portal.opac_on_order` of data/elzevir/policy-choices.json (docs/specs/acquisitions/orders.md, item 24a), set under Administration > What the public does not see; the switch saves the value Koha had."
     },
     "OpacAdditionalStylesheet": {
       "destino": "interface",
@@ -2215,9 +2216,8 @@
       "nota": "1 becomes true when OPACBaseURL is an address, which becomes address; without one the switch reports it. See docs/specs/opac/lists.md, items 21 and 37."
     },
     "OPACAllowUserToChangeBranch": {
-      "destino": "planejada",
-      "item": "W2-26",
-      "nota": "A patron chooses the pickup branch when placing the hold and cannot change it later. The change comes with the complete account in the OPAC."
+      "destino": "escolha",
+      "nota": "`circulation.holds.patron_changes_pickup` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/opac/patron-account.md, item 25b), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "OPACAllowUserToChooseBranch": {
       "destino": "planejada",
@@ -2270,8 +2270,8 @@
       "nota": "The subject filter shows the most frequent subjects of any search with their counts (facets.md, item 3), and in text, which a screen reader can follow."
     },
     "OpacCoce": {
-      "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "destino": "plataforma",
+      "nota": "Coce is a separate server that remembers the addresses of covers. The server looks for each cover once and keeps the address or the image (covers.md)."
     },
     "OPACComments": {
       "destino": "fora-v1",
@@ -2280,7 +2280,8 @@
     },
     "OPACCustomCoverImages": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has its covers on a server of its own",
+      "nota": "Covers come from a file or from the outside sources that the library turns on (covers.md). An address template for any server needs its own rules of privacy and of what the page may load."
     },
     "OPACdefaultSortField": {
       "destino": "planejada",
@@ -2298,8 +2299,8 @@
       "nota": "The page of a record has a short address of its own. The code that takes it to a telephone comes with the ready reference, among the ways to carry a record away."
     },
     "OPACdidyoumean": {
-      "destino": "plataforma",
-      "nota": "Hidden preference in Koha (internal state, OAI-PMH, usage statistics)."
+      "destino": "interface",
+      "nota": "A search with no result suggests the corrected words (advanced-search.md, item 60). There are no plugins to choose."
     },
     "OPACDisableSendList": {
       "destino": "fixo",
@@ -2330,23 +2331,20 @@
       "nota": "The patron always sees what they owe and why (patron-account.md, item 15). Hiding a debt that stops loans and renewals would only bring the question to the desk."
     },
     "OPACFRBRizeEditions": {
-      "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "destino": "interface",
+      "nota": "The other editions are the other Instances of the same Work, from the collection itself, on every page of a record (search-and-record.md, item 21). No outside service has to be asked."
     },
     "OpacHiddenItems": {
-      "destino": "planejada",
-      "item": "W3-16",
-      "nota": "A record is hidden one by one (opac-visibility.md). The card brings the rules by status, collection and type, with what happens to a record left with no visible copy."
+      "destino": "regra",
+      "nota": "The library marks what the public does not see by status, circulation policy, collection, place and branch (opac-visibility.md, items 8 to 21). The switch turns Koha's text into those rules and names the columns that no rule says."
     },
     "OpacHiddenItemsExceptions": {
-      "destino": "planejada",
-      "item": "W3-16",
-      "nota": "A record is hidden one by one (opac-visibility.md). The card brings the rules by status, collection and type, with what happens to a record left with no visible copy."
+      "destino": "regra",
+      "nota": "The same page marks the patron categories that see, signed in, what the rules hide (opac-visibility.md, items 26 to 29); the switch marks the ones Koha listed."
     },
     "OpacHiddenItemsHidesRecord": {
-      "destino": "planejada",
-      "item": "W3-16",
-      "nota": "A record is hidden one by one (opac-visibility.md). The card brings the rules by status, collection and type, with what happens to a record left with no visible copy."
+      "destino": "regra",
+      "nota": "The same page asks what happens to a record left without copies (opac-visibility.md, item 10); the switch brings the answer."
     },
     "OpacHighlightedWords": {
       "destino": "fixo",
@@ -2394,12 +2392,14 @@
       "nota": "The OPAC has one language for everyone. The selector comes with the language of each visitor."
     },
     "OPACLanguages": {
-      "destino": "config",
-      "nota": "Planned for elzevir.toml ([interface] idiomas_opac), with no field yet. Non-default values go to [koha_legacy]."
+      "destino": "planejada",
+      "item": "W4-10",
+      "nota": "The OPAC has one language for everyone. The card gives each visitor their own, with a selector."
     },
     "opaclanguagesdisplay": {
-      "destino": "config",
-      "nota": "Planned for elzevir.toml ([interface], with languages and date formats), with no field yet. Non-default values go to [koha_legacy]."
+      "destino": "planejada",
+      "item": "W4-10",
+      "nota": "The OPAC has one language for everyone. The card gives each visitor their own, with a selector."
     },
     "opaclayoutstylesheet": {
       "destino": "interface",
@@ -2486,17 +2486,16 @@
     },
     "OPACOverDrive": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with an e-book platform",
+      "nota": "Each platform has its own contract and its own way of lending. The title may be in the catalog with its link, which already counts as available (search-and-record.md, item 24)."
     },
     "OpacPasswordChange": {
-      "destino": "config",
-      "campo": "[opac] password_change",
-      "nota": "0 becomes false; on is the default. The per-category categories.change_password is not carried. See docs/specs/opac/patron-account.md, item 59."
+      "destino": "escolha",
+      "nota": "`opac.account.password_change` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 59), set under Administration > Policy choices; the switch saves the value Koha had. The per-category categories.change_password is not carried."
     },
     "OPACPatronDetails": {
-      "destino": "config",
-      "campo": "[opac] patron_details",
-      "nota": "0 becomes false; on is the default. See docs/specs/opac/patron-account.md, item 47."
+      "destino": "escolha",
+      "nota": "`opac.account.patron_details` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 47), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "OPACpatronimages": {
       "destino": "fora-v1",
@@ -2739,8 +2738,8 @@
       "nota": "Kept in sources when on, in Elzevir's order. See docs/specs/catalog/covers.md, item 28."
     },
     "OpenLibrarySearch": {
-      "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "destino": "fixo",
+      "nota": "The OPAC shows what the library has. A search that finds nothing suggests the corrected words and a purchase, and mixing in books that are not here would send the reader to the shelf for nothing."
     },
     "OpenURLImageLocation": {
       "destino": "planejada",
@@ -2769,37 +2768,45 @@
     },
     "OverDriveAuthName": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with an e-book platform",
+      "nota": "Each platform has its own contract and its own way of lending. The title may be in the catalog with its link, which already counts as available (search-and-record.md, item 24)."
     },
     "OverDriveCirculation": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with an e-book platform",
+      "nota": "Each platform has its own contract and its own way of lending. The title may be in the catalog with its link, which already counts as available (search-and-record.md, item 24)."
     },
     "OverDriveClientKey": {
       "destino": "fora-v1",
-      "segredo": true,
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with an e-book platform",
+      "nota": "Each platform has its own contract and its own way of lending. The title may be in the catalog with its link, which already counts as available (search-and-record.md, item 24).",
+      "segredo": true
     },
     "OverDriveClientSecret": {
       "destino": "fora-v1",
-      "segredo": true,
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with an e-book platform",
+      "nota": "Each platform has its own contract and its own way of lending. The title may be in the catalog with its link, which already counts as available (search-and-record.md, item 24).",
+      "segredo": true
     },
     "OverDriveLibraryID": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with an e-book platform",
+      "nota": "Each platform has its own contract and its own way of lending. The title may be in the catalog with its link, which already counts as available (search-and-record.md, item 24)."
     },
     "OverDrivePasswordRequired": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with an e-book platform",
+      "nota": "Each platform has its own contract and its own way of lending. The title may be in the catalog with its link, which already counts as available (search-and-record.md, item 24)."
     },
     "OverDriveUsername": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with an e-book platform",
+      "nota": "Each platform has its own contract and its own way of lending. The title may be in the catalog with its link, which already counts as available (search-and-record.md, item 24)."
     },
     "OverDriveWebsiteID": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with an e-book platform",
+      "nota": "Each platform has its own contract and its own way of lending. The title may be in the catalog with its link, which already counts as available (search-and-record.md, item 24)."
     },
     "OverdueNoticeCalendar": {
       "destino": "escolha",
@@ -2811,9 +2818,8 @@
       "nota": "The notice speaks for the branch of the checkout (notices.md, item 6), as in Koha by default. Speaking for the branch of the item or of the patron comes with the voice of each branch."
     },
     "OverduesBlockCirc": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "An overdue loan does not stop a checkout, as in Koha by default. The three answers (block, confirm, allow) become a choice of the group \"Patron blocks\"."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.overdues_block_checkout` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 28), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "OverduesBlockRenewing": {
       "destino": "escolha",
@@ -2824,9 +2830,8 @@
       "nota": "It tunes Zebra, Elasticsearch or Koha's page templates. Elzevir has its own search engine inside the program (search.md), where words, codes and quoted text are told apart without settings."
     },
     "PatronAgeRestriction": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "Self-registration has no age limit. It is often a rule of the institution for minors, so it comes with the library's own form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.patron_age_restriction` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 63), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "PatronAnonymizeDelay": {
       "destino": "config",
@@ -2848,9 +2853,8 @@
       "nota": "A photo is personal data with its own consent. It is decided together with the registration of minors (patron-cards.md, item 17)."
     },
     "PatronQuickAddFields": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "There is one short form (patrons.md, item 4). Which fields come first and which stay folded comes with the library's own form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.patron_folded_fields` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patron-form.md), set under Administration > Policy choices; the switch turns the sections Koha collapsed and the columns its quick form left out into fields."
     },
     "PatronRemovalDelay": {
       "destino": "fixo",
@@ -2862,14 +2866,12 @@
       "nota": "The card brings the restriction placed by staff, with its reason."
     },
     "PatronSelfModificationBorrowerUnwantedField": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "The form asks for a fixed set of fields (patron-account.md, items 36 and 48). Which ones it shows and requires comes with the registration form of the library."
+      "destino": "fixo",
+      "nota": "One patron form serves the desk and the portal: the fields BorrowerUnwantedField gives are left out here too. See docs/specs/circulation/patron-form.md, item 7."
     },
     "PatronSelfModificationMandatoryField": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "The form asks for a fixed set of fields (patron-account.md, items 36 and 48). Which ones it shows and requires comes with the registration form of the library."
+      "destino": "fixo",
+      "nota": "One patron form serves the desk and the portal: a patron may not empty a field BorrowerMandatoryField gives. See docs/specs/circulation/patron-form.md, item 7."
     },
     "PatronSelfRegistration": {
       "destino": "config",
@@ -2877,9 +2879,8 @@
       "nota": "Only with a category Koha has in PatronSelfRegistrationDefaultCategory, as in Koha. See docs/specs/opac/patron-account.md, item 35."
     },
     "PatronSelfRegistrationAgeRestriction": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "The date of birth is asked and does not limit who registers. The age accepted comes with the registration form of the library."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.patron_self_registration_age_restriction` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 63), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "PatronSelfRegistrationAlert": {
       "destino": "planejada",
@@ -2887,14 +2888,12 @@
       "nota": "The registrations that wait are in one list for the staff, counted on the pages where they look (patron-account.md, items 40a and 40b). A message to an address when one arrives comes with the rest of the card."
     },
     "PatronSelfRegistrationBorrowerMandatoryField": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "The form asks for a fixed set of fields (patron-account.md, items 36 and 48). Which ones it shows and requires comes with the registration form of the library."
+      "destino": "fixo",
+      "nota": "One patron form serves the desk and the portal: the fields BorrowerMandatoryField gives are required here too, and the first name while it shows. See docs/specs/circulation/patron-form.md, item 6."
     },
     "PatronSelfRegistrationBorrowerUnwantedField": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "The form asks for a fixed set of fields (patron-account.md, items 36 and 48). Which ones it shows and requires comes with the registration form of the library."
+      "destino": "fixo",
+      "nota": "One patron form serves the desk and the portal: the fields BorrowerUnwantedField gives are left out here too. See docs/specs/circulation/patron-form.md, item 6."
     },
     "PatronSelfRegistrationConfirmEmail": {
       "destino": "fixo",
@@ -2939,14 +2938,12 @@
       "nota": "Voice calls need a service under contract. Notices reach the phone as SMS, WhatsApp or Telegram (message-preferences.md)."
     },
     "PlaceHoldsOnOrdersFromSuggestions": {
-      "destino": "planejada",
-      "item": "W3-24",
-      "nota": "Ordering from a suggestion places no hold for the patron who suggested it (orders.md, section 5). The card closes the loop with that patron."
+      "destino": "escolha",
+      "nota": "`circulation.holds.hold_for_suggester` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/acquisitions/suggestions.md, item 24a), set under Administration > Policy choices; the switch saves the value Koha had. The hold follows the hold rules, on ordering or on the receipt."
     },
     "PrefillGuaranteeField": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "The form of a dependent starts empty. Copying the address and phone of the guarantor comes with the library's own form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.dependent_prefill_fields` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/guarantors.md, item 17), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "PrefillItem": {
       "destino": "interface",
@@ -2954,15 +2951,18 @@
     },
     "PreservationModule": {
       "destino": "fora-v1",
-      "nota": "Preservation is outside v1."
+      "retomada": "a special library or archive in use asks for the queue of conservation",
+      "nota": "It organizes groups of items sent to treatment. Until then a status of the item takes it out of circulation, with the name the library gives (items.md)."
     },
     "PreservationNotForLoanDefaultTrainIn": {
       "destino": "fora-v1",
-      "nota": "Preservation is outside v1."
+      "retomada": "a special library or archive in use asks for the queue of conservation",
+      "nota": "It organizes groups of items sent to treatment. Until then a status of the item takes it out of circulation, with the name the library gives (items.md)."
     },
     "PreservationNotForLoanWaitingListIn": {
       "destino": "fora-v1",
-      "nota": "Preservation is outside v1."
+      "retomada": "a special library or archive in use asks for the queue of conservation",
+      "nota": "It organizes groups of items sent to treatment. Until then a status of the item takes it out of circulation, with the name the library gives (items.md)."
     },
     "PreserveSerialNotes": {
       "destino": "config",
@@ -2970,54 +2970,49 @@
       "nota": "See docs/specs/serials/receiving.md, item 20."
     },
     "PreventWithdrawingItemsStatus": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "An item on loan or waiting for a patron may be withdrawn, as in Koha by default (lost-items.md, item 6). Refusing it becomes a row of the block matrix."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.block_withdrawing_when` of data/elzevir/policy-choices.json, two rows of the block matrix (docs/specs/circulation/lost-items.md, item 6), set under Administration."
     },
     "previousIssuesDefaultSortOrder": {
       "destino": "interface",
       "nota": "One list of loans, the earliest due first (patrons.md, item 19), so what is late or about to be is always on top."
     },
     "PrintNoticeCSS": {
-      "destino": "revisar",
-      "nota": "Decide for each tool when it is specified."
+      "destino": "plataforma",
+      "nota": "They are styles for notices written in HTML. A notice is plain text that the library edits (notices.md, item 35), which every mail program and telephone shows, and no message loads a file from outside."
     },
     "PrintNoticesMaxLines": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "A printed overdue notice lists every item. A limit of lines, for a preprinted form, comes with the texts of the notices."
+      "destino": "escolha",
+      "nota": "`circulation.printed_notices.print_notices_max_lines` of data/elzevir/policy-choices.json, in the group \"Printed notices\" (docs/specs/circulation/notices.md, item 33a), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "PrintNoticeStylesheet": {
-      "destino": "revisar",
-      "nota": "Decide for each tool when it is specified."
+      "destino": "plataforma",
+      "nota": "They are styles for notices written in HTML. A notice is plain text that the library edits (notices.md, item 35), which every mail program and telephone shows, and no message loads a file from outside."
     },
     "PrintSlipCSS": {
-      "destino": "revisar",
-      "nota": "Decide for each tool when it is specified."
+      "destino": "plataforma",
+      "nota": "They are styles for slips printed by the browser. A receipt is a PDF whose template the library may replace (receipts.md, item 5)."
     },
     "PrintSlipStylesheet": {
-      "destino": "revisar",
-      "nota": "Decide for each tool when it is specified."
+      "destino": "plataforma",
+      "nota": "They are styles for slips printed by the browser. A receipt is a PDF whose template the library may replace (receipts.md, item 5)."
     },
     "PrivacyPolicyConsent": {
-      "destino": "planejada",
-      "item": "W2-26",
-      "nota": "The page \"Privacy\" (patron-account.md, items 64 to 70) says what the library keeps and for how long, and asks for no consent to a policy of the library. The consent, with the address of the policy, comes with the complete account."
+      "destino": "escolha",
+      "nota": "`circulation.privacy.policy_consent` of data/elzevir/policy-choices.json, in the group \"Privacy\" (docs/specs/opac/privacy-policy-consent.md, item 2), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "PrivacyPolicyURL": {
-      "destino": "planejada",
-      "item": "W2-26",
-      "nota": "The page \"Privacy\" (patron-account.md, items 64 to 70) says what the library keeps and for how long, and asks for no consent to a policy of the library. The consent, with the address of the policy, comes with the complete account."
+      "destino": "config",
+      "campo": "[privacy] policy_url",
+      "nota": "An http or https address; any other value stays for review. See docs/specs/opac/privacy-policy-consent.md, items 1 and 12."
     },
     "ProcessingFeeNote": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "The processing fee is charged with its type and the title (lost-items.md, item 4), with no text of the library's. The text becomes a choice among those about money."
+      "destino": "regra",
+      "nota": "The note of the processing fee is set for each circulation policy, with its other rules (docs/specs/circulation/lost-items.md, item 4a); the switch gives Koha's one text to every policy."
     },
     "ProtectSuperlibrarianPrivileges": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "An account that manages staff accounts may give any permission today, administration included (staff-profiles.md). Reserving it to those who already have it becomes a choice of the group \"Staff and access\"."
+      "destino": "escolha",
+      "nota": "`staff.accounts.protect_system_accounts` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 48a), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "Pseudonymization": {
       "destino": "interface",
@@ -3084,9 +3079,8 @@
       "nota": "Asking a patron to bring a loan back early changes a due date already promised. The shorter loan for titles in demand exists (high-holds.md)."
     },
     "RecordLocalUseOnReturn": {
-      "destino": "config",
-      "campo": "[circulation] record_local_use",
-      "nota": "See docs/specs/circulation/check-in.md, item 10."
+      "destino": "escolha",
+      "nota": "`circulation.loans.record_local_use` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/check-in.md, item 10), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "RecordStaffUserOnCheckout": {
       "destino": "fixo",
@@ -3095,7 +3089,7 @@
     "RedirectGuaranteeEmail": {
       "destino": "planejada",
       "item": "W2-25",
-      "nota": "Notices go only to the patron. A copy to the guarantor comes with the missing notices, and for minors with card `X-02`."
+      "nota": "Notices go only to the patron. A copy to the guarantor waits for the legal review of card `X-02`, because it is about minors (Paulo, 2026-12-22)."
     },
     "RedirectToSoleResult": {
       "destino": "interface",
@@ -3126,9 +3120,8 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "RenewalSendNotice": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "A renewal at the desk sends no message, as in Koha by default (message-preferences.md, item 12). It is one of the missing notices of this card."
+      "destino": "escolha",
+      "nota": "`circulation.renewal_notices.renewal_notice` of data/elzevir/policy-choices.json, in the group \"Notices of renewals and new holds\" (docs/specs/circulation/renewal-and-hold-placed-notices.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "RenewSerialAddsSuggestion": {
       "destino": "config",
@@ -3141,16 +3134,17 @@
       "nota": "Rental fees come with this card, which states the fee before charging it."
     },
     "ReplytoDefault": {
-      "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "destino": "config",
+      "campo": "[notices] email_reply_to",
+      "nota": "See docs/specs/circulation/notices.md, item 18a."
     },
     "ReportsExportFormatODS": {
       "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "nota": "Reports always offer ODS beside CSV, TSV, JSON and XLSX (reports.md)."
     },
     "ReportsExportLimit": {
-      "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "destino": "fixo",
+      "nota": "A report has a limit of size for each file, and says so when it is reached (reports.md). The limit protects the server, and a report that needs fewer rows says how many."
     },
     "ReportsLog": {
       "destino": "fixo",
@@ -3167,9 +3161,8 @@
       "nota": "Any cataloger may create an authority today. Limiting it to authorities that exist, for libraries with a closed vocabulary, becomes one of the quality rules the library defines."
     },
     "RequirePaymentType": {
-      "destino": "planejada",
-      "item": "W2-13",
-      "nota": "The card creates the types of payment (cash, card, Pix and others) and the choice to require one."
+      "destino": "escolha",
+      "nota": "`circulation.debt.require_payment_method` of data/elzevir/policy-choices.json, in the group \"Debt and fines\" (docs/specs/circulation/account.md, item 54), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "RequireStrongPassword": {
       "destino": "fixo",
@@ -3189,28 +3182,32 @@
       "nota": "A hold on an item on the shelf waits until staff read the item (holds.md, item 7), Koha's default. Saying \"ready for pickup\" before anyone took the book from the shelf would send the patron a promise nobody checked."
     },
     "RESTAPIRenewalBranch": {
-      "destino": "revisar",
-      "nota": "Decide in each service's spec (OAI-PMH, SRU, REST)."
+      "destino": "planejada",
+      "item": "R-03",
+      "nota": "A renewal by the API records no branch, as one in the OPAC. Which branch counts it is one of the questions of a network."
     },
     "RESTBasicAuth": {
-      "destino": "revisar",
-      "nota": "Decide in each service's spec (OAI-PMH, SRU, REST)."
+      "destino": "fixo",
+      "nota": "Off, Koha's default: the API gives a token that ends by inactivity (api.md, items 8 and 9). Basic authentication would send the password in every request."
     },
     "RESTdefaultPageSize": {
-      "destino": "plataforma",
-      "nota": "Hidden preference in Koha (internal state, OAI-PMH, usage statistics)."
+      "destino": "fixo",
+      "nota": "20 results a page, Koha's default (api.md, item 6), and the program that reads asks for the next one."
     },
     "RESTOAuth2ClientCredentials": {
-      "destino": "revisar",
-      "nota": "Decide in each service's spec (OAI-PMH, SRU, REST)."
+      "destino": "planejada",
+      "item": "U-04",
+      "nota": "The API serves the public and the patron. An account for another system, with its own key and permissions, comes with this card."
     },
     "RESTPublicAnonymousRequests": {
-      "destino": "revisar",
-      "nota": "Decide in each service's spec (OAI-PMH, SRU, REST)."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "The search and the records are open in the API (api.md, items 6 and 7), as in the OPAC. Closing them follows the choice of a catalog that is not public, in the group of the OPAC."
     },
     "RESTPublicAPI": {
-      "destino": "revisar",
-      "nota": "Decide in each service's spec (OAI-PMH, SRU, REST)."
+      "destino": "planejada",
+      "item": "W4-18",
+      "nota": "The search and the records are open in the API (api.md, items 6 and 7), as in the OPAC. Closing them follows the choice of a catalog that is not public, in the group of the OPAC."
     },
     "RestrictedPageContent": {
       "destino": "planejada",
@@ -3228,14 +3225,12 @@
       "nota": "Every page the library writes is public or for staff (news-and-pages.md). A page only for who signed in or is in the building, such as passwords of databases, becomes a choice of the group of the OPAC."
     },
     "RestrictionBlockRenewing": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A suspended patron still renews at the desk, as in Koha by default (suspension.md, section 5). It becomes a choice of the group \"Patron blocks\"."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.restriction_blocks_renewing` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 29), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "RestrictPatronsWithFailedNotices": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "A failed notice stays in the queue as failed (notices.md, item 21). The notice center shows it to staff, and what to do with the patron is chosen there."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.restrict_failed_notices` of data/elzevir/policy-choices.json, in the group \"Desk blocks and exceptions\" (docs/specs/circulation/notices.md, items 17a to 17e), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "RetainCatalogSearchTerms": {
       "destino": "interface",
@@ -3254,8 +3249,9 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "ReturnpathDefault": {
-      "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "destino": "config",
+      "campo": "[notices] email_return_path",
+      "nota": "See docs/specs/circulation/notices.md, item 18b."
     },
     "RisExportAdditionalFields": {
       "destino": "plataforma",
@@ -3313,8 +3309,8 @@
       "nota": "A cancelled or wrong number, as printed in some books, is kept in the record and does not find it. The card makes the search box recognize ISBN and ISSN."
     },
     "SearchEngine": {
-      "destino": "fixo",
-      "nota": "Search always uses Tantivy."
+      "destino": "plataforma",
+      "nota": "It is about the servers Zebra and Elasticsearch. Elzevir has its own search engine inside the program (search.md)."
     },
     "SearchLimitLibrary": {
       "destino": "planejada",
@@ -3374,7 +3370,7 @@
     },
     "SendAllEmailsTo": {
       "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "nota": "It sends every message to one address, for tests. Without the section `[notices.email]` nothing is sent and the notices wait (notices.md, item 18), so a test copy never writes to a real patron."
     },
     "SeparateHoldings": {
       "destino": "interface",
@@ -3400,11 +3396,11 @@
     },
     "SessionRestrictionByIP": {
       "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "nota": "A session is a random key in a protected cookie, ended by inactivity (staff-profiles.md). Tying it to the address would sign people out when a notebook changes from cable to wireless."
     },
     "SessionStorage": {
-      "destino": "fixo",
-      "nota": "Elzevir uses its own sessions (doc 05)."
+      "destino": "plataforma",
+      "nota": "It chooses among storage programs for the sessions of Koha. Elzevir keeps them in the server itself."
     },
     "ShelfBrowserUsesCcode": {
       "destino": "planejada",
@@ -3435,17 +3431,18 @@
       "nota": "A subject that may be used only as subject is not marked. The card brings terms marked \"for searching only\" and the other limits of use."
     },
     "showLastPatron": {
-      "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "destino": "planejada",
+      "item": "W2-10",
+      "nota": "There is no list of the last patrons opened. Going back to where the work was comes with the navigation that follows it, and shows only what the account may read."
     },
     "showLastPatronCount": {
-      "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "destino": "planejada",
+      "item": "W2-10",
+      "nota": "There is no list of the last patrons opened. Going back to where the work was comes with the navigation that follows it, and shows only what the account may read."
     },
     "ShowPatronFirstnameIfDifferentThanPreferredname": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "There is one given name and no preferred name yet. The preferred name, which includes the social name used in Brazil, comes with the fields of the library's form, and with it which name each screen shows."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.show_patron_first_name` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 71), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "ShowPatronImageInWebBasedSelfCheck": {
       "destino": "fora-v1",
@@ -3508,45 +3505,48 @@
       "nota": "There are no buttons of social networks. They tell the network which page the person is reading, and the address of the record can be shared from any browser."
     },
     "SpecifyDueDate": {
-      "destino": "planejada",
-      "item": "W2-16",
-      "nota": "The card shows the due date before the loan and lets staff choose another."
+      "destino": "fixo",
+      "nota": "Choosing the due date is a permission of each account, not one switch for the library (staff-profiles.md, item 41; checkout.md, items 33 to 37). `switch-from-koha` gives it with the desk while Koha has the preference on."
     },
     "SpecifyReturnDate": {
       "destino": "fixo",
       "nota": "Always offered, as with Koha's default (on): the check-in desk and the header date a return now, on the return box's day or on a date given (check-in.md, items 22 to 27). Turning it off in Koha only hides the field, against a date left on by mistake; here the mode is a visible band that ends on its own, and the History keeps who gave which date."
     },
     "SpineLabelAutoPrint": {
-      "destino": "fora-v1",
-      "nota": "Printing a spine label at check-in or receipt is outside task 9.14 (labels-and-cards-study.md, section 9)."
+      "destino": "interface",
+      "nota": "After a save, the pile offers the labels of every new item at once, ready to print on one sheet or to keep in a batch (pile-cataloging.md, items 15 and 16). A print dialog for each item would spend a sheet of many labels on one."
     },
     "SpineLabelFormat": {
       "destino": "fixo",
       "nota": "Fixed: the quick spine label prints with the library's default label design, whose elements replace this format (labels.md, item 66)."
     },
     "staffClientBaseURL": {
-      "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "destino": "plataforma",
+      "nota": "The addresses of the staff interface and of the catalog are keys of `elzevir.toml`, checked when the server starts (access-addresses.md)."
     },
     "StaffHighlightedWords": {
-      "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "destino": "fixo",
+      "nota": "The words searched are not marked, and the editions that answered the search are (listing.md, item 13). A record is also found by the stem of a word or a variant form of a name, which marking the typed text would hide."
     },
     "StaffInterfaceLanguages": {
-      "destino": "config",
-      "nota": "Planned for elzevir.toml ([interface], with languages and date formats), with no field yet. Non-default values go to [koha_legacy]."
+      "destino": "planejada",
+      "item": "W4-08",
+      "nota": "The staff interface has one language for everyone. Each account keeps its own with this card."
     },
     "StaffLangSelectorMode": {
-      "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "destino": "planejada",
+      "item": "W4-08",
+      "nota": "The staff interface has one language for everyone. Each account keeps its own with this card."
     },
     "StaffLoginLibraryBasedOnIP": {
-      "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "destino": "planejada",
+      "item": "R-02",
+      "nota": "The session starts at the branch of the account, and staff change it in the header (staff-profiles.md, items 50 to 55). Asking for it, or deciding by the address of the computer, comes with the reach of staff by branch."
     },
     "StaffLoginRestrictLibraryByIP": {
-      "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "destino": "planejada",
+      "item": "R-02",
+      "nota": "The session starts at the branch of the account, and staff change it in the header (staff-profiles.md, items 50 to 55). Asking for it, or deciding by the address of the computer, comes with the reach of staff by branch."
     },
     "StaffSearchResultsDisplayBranch": {
       "destino": "interface",
@@ -3558,8 +3558,9 @@
       "nota": "Whole numbers from 1 to 100; any other value stays in [koha_legacy]. See docs/specs/serials/history-and-alerts.md, items 5 and 15."
     },
     "staffShibOnly": {
-      "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "destino": "planejada",
+      "item": "U-01",
+      "nota": "The card brings the entry through the institution. The local administration account stays for the day the provider does not answer."
     },
     "StaticHoldsQueueWeight": {
       "destino": "planejada",
@@ -3567,9 +3568,8 @@
       "nota": "It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers."
     },
     "StatisticsFields": {
-      "destino": "planejada",
-      "item": "W2-26",
-      "nota": "The patron record has no tab of counts. The card brings the full account of the patron, and the counts by policy, location and collection depend on the reading history they agreed to keep."
+      "destino": "escolha",
+      "nota": "`circulation.loans.loan_count_fields` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/loan-counts.md), set under Administration > Policy choices. The switch saves the fields Koha had when they are among the five that group Items; one that names another column of the Item stays in the report."
     },
     "StockRotation": {
       "destino": "fora-v1",
@@ -3631,17 +3631,17 @@
       "nota": "Staff can always suspend and resume a hold on the patron record (holds.md, item 19). Without it a patron who travels would lose the place in the queue, and the permission of the desk already says who may act."
     },
     "SuspendHoldsOpac": {
-      "destino": "config",
-      "campo": "[circulation.holds] patrons_suspend",
-      "nota": "See docs/specs/opac/patron-account.md, item 25a."
+      "destino": "escolha",
+      "nota": "`circulation.holds.patrons_suspend_holds` of data/elzevir/policy-choices.json, in the group \"Holds\" (docs/specs/opac/patron-account.md, item 25a), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "SuspensionsCalendar": {
       "destino": "escolha",
       "nota": "`circulation.closed_days.suspensions_calendar` of data/elzevir/policy-choices.json, in the group \"Closed days\" (docs/specs/circulation/suspension.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "SvcMaxReportRows": {
-      "destino": "revisar",
-      "nota": "Decide in each service's spec (OAI-PMH, SRU, REST)."
+      "destino": "planejada",
+      "item": "U-04",
+      "nota": "No report can be read by another system yet. It comes with the accounts for other systems, with a limit of rows."
     },
     "SwitchOnSiteCheckouts": {
       "destino": "planejada",
@@ -3650,79 +3650,97 @@
     },
     "SyndeticsAuthorNotes": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with the service",
+      "nota": "It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy."
     },
     "SyndeticsAwards": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with the service",
+      "nota": "It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy."
     },
     "SyndeticsClientCode": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with the service",
+      "nota": "It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy."
     },
     "SyndeticsCoverImages": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with the service",
+      "nota": "It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy."
     },
     "SyndeticsCoverImageSize": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with the service",
+      "nota": "It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy."
     },
     "SyndeticsEditions": {
-      "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "destino": "interface",
+      "nota": "The other editions are the other Instances of the same Work, from the collection itself, on every page of a record (search-and-record.md, item 21). No outside service has to be asked."
     },
     "SyndeticsEnabled": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with the service",
+      "nota": "It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy."
     },
     "SyndeticsExcerpt": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with the service",
+      "nota": "It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy."
     },
     "SyndeticsReviews": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with the service",
+      "nota": "It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy."
     },
     "SyndeticsSeries": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with the service",
+      "nota": "It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy."
     },
     "SyndeticsSummary": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with the service",
+      "nota": "It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy."
     },
     "SyndeticsTOC": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use has a contract with the service",
+      "nota": "It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy."
     },
     "TagsEnabled": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use asks for it and says who will moderate",
+      "nota": "Free words of readers compete with the subjects chosen by the library, and need someone to moderate them every day. A list, private or shared, already lets a reader organize what they found (lists.md)."
     },
     "TagsExternalDictionary": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use asks for it and says who will moderate",
+      "nota": "Free words of readers compete with the subjects chosen by the library, and need someone to moderate them every day. A list, private or shared, already lets a reader organize what they found (lists.md)."
     },
     "TagsInputOnDetail": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use asks for it and says who will moderate",
+      "nota": "Free words of readers compete with the subjects chosen by the library, and need someone to moderate them every day. A list, private or shared, already lets a reader organize what they found (lists.md)."
     },
     "TagsInputOnList": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use asks for it and says who will moderate",
+      "nota": "Free words of readers compete with the subjects chosen by the library, and need someone to moderate them every day. A list, private or shared, already lets a reader organize what they found (lists.md)."
     },
     "TagsModeration": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use asks for it and says who will moderate",
+      "nota": "Free words of readers compete with the subjects chosen by the library, and need someone to moderate them every day. A list, private or shared, already lets a reader organize what they found (lists.md)."
     },
     "TagsShowOnDetail": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use asks for it and says who will moderate",
+      "nota": "Free words of readers compete with the subjects chosen by the library, and need someone to moderate them every day. A list, private or shared, already lets a reader organize what they found (lists.md)."
     },
     "TagsShowOnList": {
       "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "retomada": "a library in use asks for it and says who will moderate",
+      "nota": "Free words of readers compete with the subjects chosen by the library, and need someone to moderate them every day. A list, private or shared, already lets a reader organize what they found (lists.md)."
     },
     "TalkingTechItivaPhoneNotification": {
       "destino": "fora-v1",
@@ -3734,20 +3752,21 @@
       "nota": "Any rate is typed, with up to two decimal places, in the vendor and in the order line (vendors.md). There is no closed list to maintain."
     },
     "template": {
-      "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "destino": "plataforma",
+      "nota": "It points at files that turn MARC into a page of Koha. The staff pages are drawn from the model and belong to the program."
     },
     "ThingISBN": {
-      "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "destino": "interface",
+      "nota": "The other editions are the other Instances of the same Work, from the collection itself, on every page of a record (search-and-record.md, item 21). No outside service has to be asked."
     },
     "TimeFormat": {
-      "destino": "config",
-      "nota": "Planned for elzevir.toml ([interface] formato_hora), with no field yet. Non-default values go to [koha_legacy]."
+      "destino": "planejada",
+      "item": "W4-10",
+      "nota": "Dates and times are written in the way of the interface's language. When the language is of each visitor, so is the form of the date."
     },
     "timeout": {
-      "destino": "config",
-      "nota": "Planned for elzevir.toml ([equipe] sessao_ociosa), with no field yet. Non-default values go to [koha_legacy]."
+      "destino": "escolha",
+      "nota": "`staff.accounts.session_minutes` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 26a), in minutes, set under Administration > Policy choices; the switch saves the time Koha had. It ends the staff session; a patron session keeps its 30 minutes."
     },
     "TitleHoldFeeStrategy": {
       "destino": "planejada",
@@ -3794,16 +3813,18 @@
       "nota": "After a waiting hold is cancelled, the item goes back to its branch when staff read it. Sending it in the same step matters between branches."
     },
     "TranslateNotices": {
-      "destino": "config",
-      "nota": "Planned for elzevir.toml ([interface], with languages and date formats), with no field yet. Non-default values go to [koha_legacy]."
+      "destino": "planejada",
+      "item": "W4-10",
+      "nota": "Each notice has one text (notices.md, item 35). A text for each language, sent in the one the patron chose, comes with the language of each person."
     },
     "TrapHoldsOnOrder": {
       "destino": "fixo",
       "nota": "On, as in Koha by default: an item on order (a negative \"not for loan\" status) fills a hold when it is checked in (holds.md, item 13). Otherwise the patron who waited for the purchase would be passed over when the book arrives."
     },
     "TwoFactorAuthentication": {
-      "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "destino": "planejada",
+      "item": "U-02",
+      "nota": "Staff sign in with a password only, with a growing wait after wrong ones (staff-profiles.md, item 22). The card brings the second factor, required by profile if the institution wants."
     },
     "UNIMARCAuthorityField100": {
       "destino": "plataforma",
@@ -3828,14 +3849,12 @@
       "nota": "Every renewal counts for one limit, that of the circulation rule (rules.md). A second limit, for renewals nobody saw the item for, only matters where patrons renew many times from home."
     },
     "UnsubscribeReflectionDelay": {
-      "destino": "planejada",
-      "item": "W2-26",
-      "nota": "The card brings the request of a patron to be erased, which staff answer. The days to change their mind come with it."
+      "destino": "escolha",
+      "nota": "`circulation.privacy.unsubscribe_reflection_days` of data/elzevir/policy-choices.json, in the group \"Privacy\" (docs/specs/opac/privacy-policy-consent.md, items 14 to 18), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "UpdateExpiryDateOnCategoryChange": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "Moving a patron to another category keeps the expiry date, which staff change in the same form (patrons.md, item 16). Asking, or recalculating, comes with the enrolment cycle."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.update_expiry_date_on_category_change` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 58), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "UpdateItemLocationOnCheckin": {
       "destino": "planejada",
@@ -3848,42 +3867,36 @@
       "nota": "Moving an item from \"processing\" or \"new books\" to its shelf when it passes the desk is done by hand today. The rule becomes a choice of the desk, written with the library's own locations."
     },
     "UpdateItemLostStatusWhenPaid": {
-      "destino": "planejada",
-      "item": "W3-19",
-      "nota": "Paying for a lost item leaves its status as it is. A status \"lost and paid\" of the library's comes with the full cycle of lost items."
+      "destino": "escolha",
+      "nota": "`circulation.lost_items.update_item_lost_status_when_paid` of data/elzevir/policy-choices.json, in the group \"Lost items\" (docs/specs/circulation/lost-items.md, item 21), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "UpdateItemLostStatusWhenWriteoff": {
-      "destino": "planejada",
-      "item": "W3-19",
-      "nota": "Paying for a lost item leaves its status as it is. A status \"lost and paid\" of the library's comes with the full cycle of lost items."
+      "destino": "escolha",
+      "nota": "`circulation.lost_items.update_item_lost_status_when_writeoff` of data/elzevir/policy-choices.json, in the group \"Lost items\" (docs/specs/circulation/lost-items.md, item 21), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "UpdateItemWhenLostFromHoldList": {
-      "destino": "planejada",
-      "item": "W3-19",
-      "nota": "The list of holds to pull does not mark an item not found on the shelf (holds-to-pull.md). The card brings the search on the shelf and its two outcomes."
+      "destino": "escolha",
+      "nota": "`circulation.holds.update_item_when_lost_from_hold_list` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/circulation/holds-to-pull.md, item 10), set under Administration > Policy choices; the switch saves the number of `itemlost`, and brings nothing of a list that names other fields."
     },
     "UpdateMessagingPrefsOnCategoryChange": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "Moving a patron to another category keeps their notices. Asking, or taking those of the new category, comes with the enrolment cycle."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.update_messaging_prefs_on_category_change` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 58), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "UpdateNotForLoanStatusOnCheckin": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Freeing an item that was on order or in processing when it passes the desk is done by hand today. The rule becomes a choice of the desk, by circulation policy."
+      "destino": "regra",
+      "nota": "The library writes the rules, by circulation policy or for all, on the page of the status names (lost-items.md, item 2a), and the switch brings the ones of Koha."
     },
     "UpdateNotForLoanStatusOnCheckout": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Freeing an item that was on order or in processing when it passes the desk is done by hand today. The rule becomes a choice of the desk, by circulation policy."
+      "destino": "regra",
+      "nota": "The library writes the rules on the page of the status names (lost-items.md, item 2a), and the switch brings the ones of Koha. Here they may also differ by circulation policy."
     },
     "UpdateTotalIssuesOnCirc": {
       "destino": "interface",
       "nota": "The loans of a title are always counted from the loans themselves, so there is no stored total to keep up to date."
     },
     "UploadPurgeTemporaryFilesDays": {
-      "destino": "revisar",
-      "nota": "Decide for each tool when it is specified."
+      "destino": "fixo",
+      "nota": "A file whose upload was not finished is removed by itself after seven days (deposit.md). It never belonged to a record, so there is nothing to keep."
     },
     "uppercasesurnames": {
       "destino": "fixo",
@@ -3895,43 +3908,43 @@
     },
     "UsageStats": {
       "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "nota": "It sends numbers of the library to the site of the Koha community. Elzevir sends nothing about its use to anyone."
     },
     "UsageStatsCountry": {
       "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "nota": "It sends numbers of the library to the site of the Koha community. Elzevir sends nothing about its use to anyone."
     },
     "UsageStatsGeolocation": {
       "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "nota": "It sends numbers of the library to the site of the Koha community. Elzevir sends nothing about its use to anyone."
     },
     "UsageStatsID": {
       "destino": "plataforma",
-      "nota": "Hidden preference in Koha (internal state, OAI-PMH, usage statistics)."
+      "nota": "It sends numbers of the library to the site of the Koha community. Elzevir sends nothing about its use to anyone."
     },
     "UsageStatsLastUpdateTime": {
       "destino": "plataforma",
-      "nota": "Hidden preference in Koha (internal state, OAI-PMH, usage statistics)."
+      "nota": "It sends numbers of the library to the site of the Koha community. Elzevir sends nothing about its use to anyone."
     },
     "UsageStatsLibrariesInfo": {
       "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "nota": "It sends numbers of the library to the site of the Koha community. Elzevir sends nothing about its use to anyone."
     },
     "UsageStatsLibraryName": {
       "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "nota": "It sends numbers of the library to the site of the Koha community. Elzevir sends nothing about its use to anyone."
     },
     "UsageStatsLibraryType": {
       "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "nota": "It sends numbers of the library to the site of the Koha community. Elzevir sends nothing about its use to anyone."
     },
     "UsageStatsLibraryUrl": {
       "destino": "plataforma",
-      "nota": "Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP)."
+      "nota": "It sends numbers of the library to the site of the Koha community. Elzevir sends nothing about its use to anyone."
     },
     "UsageStatsPublicID": {
       "destino": "plataforma",
-      "nota": "Hidden preference in Koha (internal state, OAI-PMH, usage statistics)."
+      "nota": "It sends numbers of the library to the site of the Koha community. Elzevir sends nothing about its use to anyone."
     },
     "UseACQFrameworkForBiblioRecords": {
       "destino": "plataforma",
@@ -3969,9 +3982,8 @@
       "nota": "It is the circulation rule `daysmode`. A value other than Koha's default becomes the general rule at the switch, where Koha has none, and fills each blank rule (koha-cutover.md, item 7c)."
     },
     "useDefaultReplacementCost": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "An item with no replacement price charges nothing when lost (lost-items.md, section 6). A default price becomes a choice of the debt rules (decision D2)."
+      "destino": "regra",
+      "nota": "Each circulation policy has a default replacement price, and one without it charges nothing, which is what the preference turned off means (docs/specs/circulation/lost-items.md, item 4a); the switch brings the prices of the item types when Koha uses them."
     },
     "useDischarge": {
       "destino": "planejada",
@@ -4011,24 +4023,24 @@
       "nota": "`R-04` chooses the branch that sends the item by an order the network registers, which covers what the cost matrix is for."
     },
     "UseWYSIWYGinSystemPreferences": {
-      "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "destino": "plataforma",
+      "nota": "It is an editor of HTML inside Koha's list of preferences. No choice here is written in HTML."
     },
     "viewISBD": {
-      "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "destino": "plataforma",
+      "nota": "It is a template of MARC fields for a text view. The catalog card shows the description in the ISBD order (catalog-card.md)."
     },
     "viewLabeledMARC": {
       "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "nota": "The MARC record is one of the read-only views and exports of the record (citation-and-interchange.md), always there for who knows it."
     },
     "viewMARC": {
       "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "nota": "The MARC record is one of the read-only views and exports of the record (citation-and-interchange.md), always there for who knows it."
     },
     "virtualshelves": {
       "destino": "fixo",
-      "nota": "Fixed on: lists are always on; the switch reports 0. See docs/specs/opac/lists.md, item 37."
+      "nota": "Lists are always on (lists.md, item 37), and the switch reports when Koha had them off. A library that does not want them publishes none, and the lists of a patron are private."
     },
     "WaitingNotifyAtCheckin": {
       "destino": "planejada",
@@ -4046,26 +4058,24 @@
       "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
     },
     "WhenLostChargeReplacementFee": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Marking an item on loan as lost charges its replacement price, as in Koha by default (lost-items.md, item 4). A school that asks for another copy instead of money needs it off, so it becomes a choice of the debt rules."
+      "destino": "escolha",
+      "nota": "`circulation.debt.charge_lost_items` of data/elzevir/policy-choices.json, in the group \"Debt and fines\" (docs/specs/circulation/lost-items.md, item 4), set under Administration."
     },
     "WhenLostForgiveFine": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "The overdue fine stays when the item is declared lost, as in Koha by default (lost-items.md, item 4). Charging only the replacement becomes a choice of the debt rules (decision D2)."
+      "destino": "escolha",
+      "nota": "`circulation.debt.forgive_lost_item_fine` of data/elzevir/policy-choices.json, in the group \"Debt and fines\" (docs/specs/circulation/lost-items.md, item 4), set under Administration."
     },
     "XSLTDetailsDisplay": {
-      "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "destino": "plataforma",
+      "nota": "It points at files that turn MARC into a page of Koha. The staff pages are drawn from the model and belong to the program."
     },
     "XSLTListsDisplay": {
-      "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "destino": "plataforma",
+      "nota": "It points at files that turn MARC into a page of Koha. The staff pages are drawn from the model and belong to the program."
     },
     "XSLTResultsDisplay": {
-      "destino": "interface",
-      "nota": "The staff interface is redesigned. Preferences become design tokens or are removed."
+      "destino": "plataforma",
+      "nota": "It points at files that turn MARC into a page of Koha. The staff pages are drawn from the model and belong to the program."
     },
     "z3950AuthorAuthFields": {
       "destino": "plataforma",

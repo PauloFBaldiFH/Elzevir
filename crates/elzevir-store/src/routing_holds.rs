@@ -5,9 +5,11 @@
 //! own decision; so does Elzevir.
 
 use elzevir_app::commands::WriteRefusal;
+use elzevir_app::holds::HoldChannel;
 use elzevir_app::routing_lists::{RoutingHoldsOutput, RoutingListRefusal};
 use elzevir_app::subscriptions::SubscriptionId;
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::serial::routing::moved;
 use jiff::Zoned;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -50,7 +52,7 @@ pub(crate) fn place(
     connection: &Connection,
     subscription: SubscriptionId,
     list: &[PatronId],
-    at: &Zoned,
+    (at, policy): (&Zoned, &CirculationPolicy),
 ) -> Result<RoutingHoldsOutput, Failed> {
     let unknown = || refused(RoutingListRefusal::UnknownSubscription(subscription));
     let instance: i64 = connection
@@ -72,19 +74,22 @@ pub(crate) fn place(
                 connection
                     .execute(
                         "INSERT INTO holds (patron_id, instance_id, item_id, pickup_id, priority,
-                                            placed_on, created_at, item_level)
-                         VALUES (?1, ?2, NULL, ?3, ?4, ?5, ?6, 0)",
+                                            placed_on, created_at, item_level, channel)
+                         VALUES (?1, ?2, NULL, ?3, ?4, ?5, ?6, 0, ?7)",
                         params![
                             patron.0,
                             instance,
                             branch.0,
                             position,
                             at.date().to_string(),
-                            at.to_string()
+                            at.to_string(),
+                            HoldChannel::RoutingList.code()
                         ],
                     )
                     .map_err(storage)?;
+                let hold = connection.last_insert_rowid();
                 fix_priority(connection, instance).map_err(storage)?;
+                crate::hold_placed_notices::queue(connection, hold, at, policy).map_err(storage)?;
                 output.placed += 1;
             }
             Held::Queued(hold) => {

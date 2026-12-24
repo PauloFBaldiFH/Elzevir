@@ -19,6 +19,8 @@ use elzevir_app::koha_switch_report::{Outcome, SwitchReportReader};
 use elzevir_app::staff::{Permission, hash_password, with_split_out};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
+mod koha_switch_acceptance;
+
 /// Unknown names, enough to fill more than one page of "not brought".
 const LOCAL_PREFERENCES: usize = 55;
 
@@ -28,8 +30,8 @@ CREATE TABLE `saved_sql` (`id` int(11) NOT NULL, `savedsql` mediumtext, `last_ru
 `report_name` varchar(255) NOT NULL);
 INSERT INTO `saved_sql` VALUES (1,'SELECT example_column FROM items',NULL,'Shelf check'),\
 (2,'SELECT example_column FROM issues','2026-11-30 08:00:00','Loans of the month');
-CREATE TABLE `z3950servers` (`id` int(11) NOT NULL, `host` varchar(255));
-INSERT INTO `z3950servers` VALUES (1,'server.example'),(2,'other.example');
+CREATE TABLE `smtp_servers` (`id` int(11) NOT NULL, `host` varchar(255));
+INSERT INTO `smtp_servers` VALUES (1,'server.example'),(2,'other.example');
 CREATE TABLE `letter` (`id` int(11) NOT NULL, `module` varchar(20) NOT NULL, `code` varchar(20) NOT NULL, \
 `branchcode` varchar(10) NOT NULL, `is_html` tinyint(1), `title` varchar(200), `content` mediumtext, \
 `message_transport_type` varchar(20) NOT NULL, `lang` varchar(25) NOT NULL);
@@ -40,6 +42,20 @@ CREATE TABLE `borrower_files` (`file_id` int(11) NOT NULL, `file_name` varchar(2
 INSERT INTO `borrower_files` VALUES (1,'example-patron.pdf');
 CREATE TABLE `koha_plugin_example_table` (`id` int(11) NOT NULL);
 INSERT INTO `koha_plugin_example_table` VALUES (1),(2),(3);";
+
+/// The servers records are copied from (docs/specs/catalog/copy-cataloging.md, item 9).
+const SERVER_TABLES: &str = "\
+CREATE TABLE `z3950servers` (`id` int(11) NOT NULL, `host` varchar(255) NOT NULL, `port` int(11), \
+`db` varchar(255), `userid` varchar(255), `password` varchar(255), `servername` longtext NOT NULL, \
+`checked` smallint(6), `rank` int(11), `syntax` varchar(80) NOT NULL, `timeout` int(11) NOT NULL, \
+`servertype` enum('zed','sru') NOT NULL, `encoding` mediumtext NOT NULL, \
+`recordtype` enum('authority','biblio') NOT NULL, `add_xslt` longtext);
+INSERT INTO `z3950servers` VALUES \
+(1,'z.example.org',210,'books','example-user','example-secret','Members only',1,2,'USMARC',0,'zed','utf8','biblio',NULL),\
+(2,'z.example.org',210,'open',NULL,NULL,'Open to all',1,1,'USMARC',0,'zed','utf8','biblio','Example.xsl'),\
+(3,'pica.example.org',210,'open',NULL,NULL,'Another format',1,3,'PICAMARC',0,'zed','utf8','biblio',NULL);
+CREATE TABLE `z3950servers_branches` (`server_id` int(11) NOT NULL, `branchcode` varchar(10) NOT NULL);
+INSERT INTO `z3950servers_branches` VALUES (2,'CTR');";
 
 /// When the overdue notices go out (docs/specs/migration/koha-cutover.md, item 7d).
 const OVERDUE_TABLES: &str = "\
@@ -92,7 +108,7 @@ fn dump() -> String {
              CREATE TABLE `systempreferences` (`variable` varchar(50) NOT NULL, `value` mediumtext);\n\
              INSERT INTO `systempreferences` VALUES ('ExpireReservesMaxPickUpDelay','1'),\
              ('PatronAnonymizeDelay','three years'),('SMSSendPassword','fictional'),\
-             ('virtualshelves','0'),('AccountAutoReconcile','1'),('MARCOrgCode','XX-Fic'),\
+             ('virtualshelves','0'),('UseCourseReserves','1'),('MARCOrgCode','XX-Fic'),\
              ('maxoutstanding','5'),('useDaysMode','Days'),('ReservesMaxPickUpDelay','3'),('ReturnBeforeExpiry','1'),{locals};\n\
              CREATE TABLE `circulation_rules` (`id` int(11) NOT NULL, `branchcode` varchar(10), \
              `categorycode` varchar(10), `itemtype` varchar(10), `rule_name` varchar(32) NOT NULL, \
@@ -102,7 +118,7 @@ fn dump() -> String {
              (4,NULL,'ADU',NULL,'recalls_allowed','2'),(5,'LUA',NULL,NULL,'issuelength','7'),\
              (6,NULL,NULL,NULL,'no_such_rule','1'),(7,NULL,NULL,NULL,'fine','0.75'),\
              (8,'CTR',NULL,NULL,'daysmode','');\n\
-             {left}\n{OVERDUE_TABLES}\n-- Dump completed",
+             {left}\n{OVERDUE_TABLES}\n{SERVER_TABLES}\n-- Dump completed",
             left = LEFT_TABLES,
             locals = locals.join(","),
             first = record(10, "O cortiço"),
@@ -211,6 +227,19 @@ fn open_store(data: &Path) -> ElzevirStore {
     .unwrap()
 }
 
+/// A staff account with one permission besides the staff interface.
+fn account(store: &ElzevirStore, login: &str, permission: Permission) {
+    store
+        .submit(WriteCommand::Staff(StaffCommand::Create {
+            login: login.to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: with_split_out([Permission::StaffInterface, permission].into()),
+        }))
+        .unwrap()
+        .wait()
+        .unwrap();
+}
+
 fn recorded_entries(data: &Path) -> i64 {
     let connection = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
     connection
@@ -231,6 +260,7 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
     let data_arg = data.to_str().unwrap();
     let switch = elzevir(&[
         "switch-from-koha",
+        "--rehearsal",
         "--data-dir",
         data_arg,
         sql.to_str().unwrap(),
@@ -241,10 +271,11 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
         "applied (5):",
         "  ReturnBeforeExpiry: policy choice circulation.due_date.return_before_expiry, saved by switch-from-koha",
         "policy choices: circulation.due_date.return_before_expiry = yes from ReturnBeforeExpiry",
-        "  ExpireReservesMaxPickUpDelay -> [circulation.holds] expire_waiting",
+        "  ExpireReservesMaxPickUpDelay: policy choice circulation.holds.expire_waiting_holds, saved by switch-from-koha",
+        "policy choices: circulation.holds.expire_waiting_holds = yes from ExpireReservesMaxPickUpDelay",
         "  MARCOrgCode: read by the switch: authority records",
         "stored without effect, in [koha_legacy] (1):",
-        "  AccountAutoReconcile: Elzevir does not have the setting for it yet",
+        "  UseCourseReserves: Elzevir does not have the setting for it yet",
         "not brought (58):",
         "  LocalPreference01: not a Koha 26.05 preference",
         "  PatronAnonymizeDelay: [privacy] anonymize_expired_days does not take this value",
@@ -277,6 +308,7 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
     assert!(!report.contains("fictional"), "{report}");
     the_report_names_the_overdue_notice_rules(&report);
     the_report_ends_with_what_stays_in_koha(&report);
+    the_servers_come_and_the_report_names_what_needs_attention(&data, &report);
 
     // The audit log keeps the same lists, rule values included.
     let store = open_store(&data);
@@ -295,31 +327,14 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
         recorded.report.lines(Outcome::StoredWithoutEffect).count(),
         3
     );
-    store
-        .submit(WriteCommand::Staff(StaffCommand::Create {
-            login: "adm".to_owned(),
-            password_hash: hash_password("synthetic-password").unwrap(),
-            permissions: with_split_out([Permission::StaffInterface, Permission::System].into()),
-        }))
-        .unwrap()
-        .wait()
-        .unwrap();
-    store
-        .submit(WriteCommand::Staff(StaffCommand::Create {
-            login: "cir".to_owned(),
-            password_hash: hash_password("synthetic-password").unwrap(),
-            permissions: with_split_out(
-                [Permission::StaffInterface, Permission::OperateDesk].into(),
-            ),
-        }))
-        .unwrap()
-        .wait()
-        .unwrap();
+    account(&store, "adm", Permission::System);
+    account(&store, "cir", Permission::OperateDesk);
     store.shutdown().unwrap();
 
     // A second switch on the same directory is refused and records nothing.
     let again = elzevir(&[
         "switch-from-koha",
+        "--rehearsal",
         "--data-dir",
         data_arg,
         sql.to_str().unwrap(),
@@ -368,6 +383,7 @@ fn the_switch_leaves_none_of_the_rules_a_new_library_starts_with() {
     assert!(made.status.success(), "{}", text(&made.stderr));
     let switch = elzevir(&[
         "switch-from-koha",
+        "--rehearsal",
         "--data-dir",
         data_arg,
         sql.to_str().unwrap(),
@@ -407,16 +423,16 @@ fn the_switch_leaves_none_of_the_rules_a_new_library_starts_with() {
 fn the_report_ends_with_what_stays_in_koha(report: &str) {
     let (_, left) = report.split_once("== what stays in Koha\n").unwrap();
     for line in [
-        "to finish in Koha before the switch: none",
-        "to set up again in Elzevir (1): Elzevir has them, the switch does not bring them",
-        "  Z39.50 and SRU servers to search records in: 2",
-        "saved SQL reports (2): none is brought; the last to run come first",
+        "To finish in Koha before the switch: none",
+        "To set up again in Elzevir (1): Elzevir has them, but the switch does not bring them: write them down and make them again.",
+        "  mail servers: 2",
+        "Saved SQL reports (2): None is brought; the last to run come first. See whether Elzevir's reports answer the ones in use, and keep the results you need.",
         "  \"Loans of the month\": last run on 2026-11-30",
         "  \"Shelf check\": never run",
         "  circulation ODUE: 2 texts; write it in Administration > Notices",
-        "  members LOCAL_CARD: 1 texts; Elzevir has no such notice",
+        "  members LOCAL_CARD: 1 text; Elzevir has no such notice",
         "  files attached to patrons: 1",
-        "plugins: none",
+        "Plugins: none",
         "  koha_plugin_example_table: 3 rows",
     ] {
         assert!(
@@ -426,6 +442,48 @@ fn the_report_ends_with_what_stays_in_koha(report: &str) {
     }
     for private in ["example_column", "An example text", "example-patron.pdf"] {
         assert!(!report.contains(private), "{private} in\n{report}");
+    }
+}
+
+/// docs/specs/catalog/copy-cataloging.md, items 9 to 9i.
+fn the_servers_come_and_the_report_names_what_needs_attention(data: &Path, report: &str) {
+    use elzevir_app::source_servers::{ServerState, SourceServers as _};
+
+    for line in [
+        "servers to copy records from: 2 brought, 1 of them in use",
+        "servers that need a password, which does not come: type it on the page of each, then ask it: Members only",
+        "servers that had an XSLT over their records, which has no equivalent: check a record of each: Open to all",
+        "servers that were limited to some libraries and come for all: each operator chooses the servers asked: Open to all",
+        "server left out because Elzevir does not read its record format: Another format",
+    ] {
+        assert!(
+            report.lines().any(|found| found == line),
+            "{line} not in\n{report}"
+        );
+    }
+    let store = open_store(data);
+    let servers: Vec<_> = store
+        .servers()
+        .unwrap()
+        .into_iter()
+        .map(|server| (server.entry.name, server.entry.state))
+        .collect();
+    assert_eq!(
+        servers,
+        [
+            ("Open to all".to_owned(), ServerState::InUse),
+            ("Members only".to_owned(), ServerState::Listed),
+        ]
+    );
+    store.shutdown().unwrap();
+    // The login is in the list alone, and the password is nowhere.
+    let database = std::fs::read(data.join("elzevir.db")).unwrap();
+    for private in ["example-user", "example-secret"] {
+        assert!(!report.contains(private), "{private} in\n{report}");
+        let kept = database
+            .windows(private.len())
+            .any(|bytes| bytes == private.as_bytes());
+        assert_eq!(kept, private == "example-user", "{private}");
     }
 }
 
@@ -476,7 +534,7 @@ fn the_page_shows_the_lists(data: &Path) {
         "Applied (8)",
         "Stored without effect (3)",
         "Not brought (61)",
-        "<td>AccountAutoReconcile</td><td></td><td>Kept in [koha_legacy]: Elzevir does not have the setting for it yet.</td>",
+        "<td>UseCourseReserves</td><td></td><td>Kept in [koha_legacy]: Elzevir does not have the setting for it yet.</td>",
         "Recalls allowed (total) (rule 4; branch any, category ADU, item type any)</td><td>2</td>",
         "Kept, no effect yet: hold and rental fees are applied in a later version.",
     ] {
@@ -508,7 +566,7 @@ fn the_page_shows_the_lists(data: &Path) {
     // The refusal page names the permission (interaction question 7).
     assert!(
         refused.contains("does not have the permission")
-            && refused.contains("“System: Koha switch report and previous copies”"),
+            && refused.contains("“System: Koha switch report, previous copies and the AI Center”"),
         "{refused}"
     );
 }
@@ -517,15 +575,7 @@ fn the_page_shows_the_lists(data: &Path) {
 fn without_a_switch_the_page_says_so() {
     let dir = tempfile::tempdir().unwrap();
     let store = open_store(dir.path());
-    store
-        .submit(WriteCommand::Staff(StaffCommand::Create {
-            login: "adm".to_owned(),
-            password_hash: hash_password("synthetic-password").unwrap(),
-            permissions: with_split_out([Permission::StaffInterface, Permission::System].into()),
-        }))
-        .unwrap()
-        .wait()
-        .unwrap();
+    account(&store, "adm", Permission::System);
     assert!(store.latest_switch_report().unwrap().is_none());
     store.shutdown().unwrap();
     let (_server, address) = start(dir.path());
@@ -533,5 +583,6 @@ fn without_a_switch_the_page_says_so() {
     let page = request(address, "GET", "/equipe/admin/troca-koha", &adm, "");
     assert!(page.starts_with("HTTP/1.0 200 "), "{page}");
     assert!(page.contains("No switch from Koha was recorded in this library."));
+    assert!(page.contains("elzevir report-koha-switch"));
     assert!(!page.contains("<table"));
 }

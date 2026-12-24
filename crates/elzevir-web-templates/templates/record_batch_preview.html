@@ -1,0 +1,21 @@
+<section class="record-batch-preview" aria-labelledby="record-batch-preview">
+  {% if let Some(problem) = problem %}<p class="form-alert" role="alert">{{ problem }}</p>{% endif %}
+  {% if let Some(said) = said %}
+  <h2 id="record-batch-preview" tabindex="-1">{{ t.get("record-batch-preview") }}</h2>
+  <p>{{ said }}</p>
+  <ul>{% if let Some(count) = changing %}<li><strong>{{ count }}</strong></li>{% else %}<li><strong>{{ t.get("record-batch-no-change") }}</strong></li>{% endif %}{% if let Some(count) = right %}<li>{{ count }}</li>{% endif %}{% for count in left %}<li>{{ count }}</li>{% endfor %}</ul>
+  {% if let Some(button) = button %}<p><button type="button" class="record-batch-do" data-seen="{{ seen }}">{{ button }}</button></p>{% endif %}
+  {% if keeps %}<details class="record-template"><summary>{{ t.get("record-template-save") }}</summary>
+    <form><label for="template-name">{{ t.get("record-templates-name") }}</label> <input type="text" id="template-name" name="name" maxlength="100" required autocomplete="off">
+    <button type="submit">{{ t.get("record-template-save-do") }}</button></form>
+    <div class="record-template-answer"></div></details>{% endif %}
+  {% if !rows.is_empty() %}
+  {% if let Some(shown) = shown %}<p class="muted">{{ shown }}</p>{% endif %}
+  <table>
+    <thead><tr><th scope="col">{{ t.get("record-batch-record") }}</th><th scope="col">{{ t.get("record-batch-before") }}</th><th scope="col">{{ t.get("record-batch-after") }}</th></tr></thead>
+    <tbody>{% for row in rows %}<tr><th scope="row"><a href="{{ row.href }}" target="_blank" rel="noopener">{{ row.title }}</a></th><td>{{ row.before }}</td><td>{{ row.after }}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+  {% endif %}
+  {% endif %}
+</section>

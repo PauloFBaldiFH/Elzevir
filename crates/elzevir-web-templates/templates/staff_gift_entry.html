@@ -1,0 +1,102 @@
+{# One entry without a purchase (docs/specs/acquisitions/gifts.md, items 28 and 29): its titles first, since they are what the page is opened for, then what the entry holds. #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<div class="currencies vendors gifts">
+<p class="vendors-back"><a class="currency-link" href="/equipe/aquisicao/doacoes">{{ t.get("gifts-back") }}</a></p>
+<h1>{{ heading }}</h1>
+{% if let Some(url) = donor_url %}<p class="donor-patron">{{ t.get("gift-donor") }}: <a class="currency-link" href="{{ url }}">{{ fields.donor }}</a></p>{% endif %}
+{% if row_version.is_some() %}<p class="vendor-history"><a href="{{ action }}/historico">{{ t.get("trail-item-link") }}</a></p>{% endif %}
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if let Some(titles) = titles %}
+<section class="currency-form gift-titles" aria-labelledby="gift-titles-title">
+  <h2 id="gift-titles-title">{{ t.get("gift-titles") }}</h2>
+  <p class="vendors-count">{{ titles.summary }}</p>
+  {% if !titles.rows.is_empty() %}
+  <div class="table-scroll" tabindex="0" role="region" aria-labelledby="gift-titles-title">
+  <table class="currency-table vendor-table">
+    <thead><tr>
+      <th scope="col">{{ t.get("gift-title-title") }}</th>
+      <th scope="col">{{ t.get("gift-title-copies") }}</th>
+      <th scope="col">{{ t.get("gift-decision") }}</th>
+    </tr></thead>
+    <tbody>
+    {% for row in titles.rows %}
+    <tr id="titulo-{{ row.id }}">
+      <th scope="row"><a class="currency-link" href="{{ row.href }}"{% if row.focused %} autofocus{% endif %}>{{ row.title }}</a>{% if !row.detail.is_empty() %}<br><span class="muted">{{ row.detail }}</span>{% endif %}</th>
+      <td>{{ row.copies }}</td>
+      <td>{% if row.waiting %}<strong>{{ row.decision }}</strong>{% else %}{{ row.decision }}{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+  <form class="gift-title-add" method="post" action="{{ action }}/titulos" aria-labelledby="gift-title-add">
+    <h3 id="gift-title-add">{{ t.get("gift-title-add") }}</h3>
+    <p class="form-hint">{{ t.get("gift-title-add-hint") }}</p>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% let f = titles.fields %}
+    {% include "staff_gift_title_fields.html" %}
+    <div class="currency-buttons"><button type="submit">{{ t.get("gift-title-add-button") }}</button></div>
+  </form>
+</section>
+{% endif %}
+{% if let Some(papers) = papers %}
+<section class="currency-form gift-papers" aria-labelledby="gift-papers-title">
+  <h2 id="gift-papers-title">{{ t.get("gift-papers") }}</h2>
+  {% match papers %}
+  {% when GiftPapers::At with (url) %}
+  <p class="form-hint">{{ t.get("gift-papers-hint") }}</p>
+  <p class="gift-papers-links"><a class="tool-btn" href="{{ url }}/termo" target="_blank" rel="noopener">{{ t.get("gift-papers-agreement") }}</a> <a class="tool-btn" href="{{ url }}/agradecimento" target="_blank" rel="noopener">{{ t.get("gift-papers-thanks") }}</a></p>
+  {% when GiftPapers::None with (why) %}
+  <p class="form-hint">{{ why }}</p>
+  {% endmatch %}
+</section>
+{% endif %}
+<form class="vendor-form gift-form" method="post" action="{{ action }}" data-unsaved{% if unsaved %}="true"{% endif %}>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if let Some(row_version) = row_version %}<input type="hidden" name="row_version" value="{{ row_version }}">{% endif %}
+  <section class="currency-form" aria-labelledby="gift-entry-title">
+    <h2 id="gift-entry-title">{{ t.get("gift-entry-part") }}</h2>
+    <fieldset class="vendor-methods">
+      <legend>{{ t.get("gift-kind") }}</legend>
+      <div class="vendor-contact-flags">
+        <label class="currency-check"><input type="radio" name="kind" value="gift"{% if !fields.exchange %} checked{% endif %}><span>{{ t.get("gift-kind-gift") }}</span></label>
+        <label class="currency-check"><input type="radio" name="kind" value="exchange"{% if fields.exchange %} checked{% endif %}><span>{{ t.get("gift-kind-exchange") }}</span></label>
+      </div>
+    </fieldset>
+    <div class="currency-fields vendor-fields">
+      <label class="currency-field vendor-name-field"><span>{{ t.get("gift-donor") }}</span><input type="text" name="donor" value="{{ fields.donor }}" maxlength="250" autocomplete="off" aria-describedby="gift-donor-hint"{% if refused == "donor" %} aria-invalid="true"{% endif %}{% if self.focused("donor") %} autofocus{% endif %}></label>
+      <label class="currency-field"><span>{{ t.get("gift-branch") }}</span><select name="branch" required{% if refused == "branch" %} aria-invalid="true"{% endif %}{% if self.focused("branch") %} autofocus{% endif %}><option value="">{{ t.get("receive-items-choose") }}</option>{% for branch in fields.branches %}<option value="{{ branch.value }}"{% if branch.selected %} selected{% endif %}>{{ branch.label }}</option>{% endfor %}</select></label>
+      <label class="currency-field"><span>{{ t.get("gift-received-on") }}</span><input type="date" name="received_on" value="{{ fields.received_on }}" required{% if refused == "received_on" %} aria-invalid="true"{% endif %}{% if self.focused("received_on") %} autofocus{% endif %}></label>
+    </div>
+    <p class="form-hint" id="gift-donor-hint">{{ t.get("gift-donor-hint") }} <a class="currency-link" href="/equipe/aquisicao/doadores/novo">{{ t.get("donors-add") }}</a></p>
+    {% if !choices.is_empty() %}
+    <div class="gift-donor-choices" role="group" aria-labelledby="gift-donor-choices-title">
+      <p id="gift-donor-choices-title">{{ t.get("gift-donor-which") }}</p>
+      <div class="currency-buttons">{% for choice in choices %}<button type="submit" class="tool-btn" name="chosen" value="{{ choice.id }}">{{ choice.label }}</button>{% endfor %}</div>
+    </div>
+    {% endif %}
+    <label class="currency-field"><span>{{ t.get("gift-note") }}</span><textarea name="note" rows="3" maxlength="2000" aria-describedby="gift-note-hint"{% if refused == "note" %} aria-invalid="true"{% endif %}{% if self.focused("note") %} autofocus{% endif %}>{{ fields.note }}</textarea></label>
+    <p class="form-hint" id="gift-note-hint">{{ t.get("gift-note-hint") }}</p>
+  </section>
+  <div class="currency-buttons">
+    <button type="submit">{{ t.get("registries-save") }}</button>
+    <a class="currency-link" href="/equipe/aquisicao/doacoes">{{ t.get("vendor-cancel") }}</a>
+  </div>
+</form>
+{% if let Some(row_version) = row_version %}
+<details class="content-remove vendor-remove">
+  <summary>{{ t.get("gift-delete") }}</summary>
+  <form method="post" action="{{ action }}/apagar">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="row_version" value="{{ row_version }}">
+    <p>{{ t.get("gift-delete-warning") }}</p>
+    <button type="submit" class="danger">{{ t.get("gift-delete-confirm") }}</button>
+  </form>
+</details>
+{% endif %}
+</div>
+{% endblock %}

@@ -6,6 +6,21 @@
 <h1>{{ t.get("staff-account-title") }} {{ login }}</h1>
 <p>{{ profile }} · {{ standing }} · <a href="/equipe/admin/perfis/contas/{{ id }}/historico">{{ t.get("staff-account-page-history") }}</a></p>
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if let Some(reach) = reach %}<h2 id="reach">{{ t.get("staff-reach") }}</h2>
+<p>{{ reach.now }}</p>
+<p class="form-hint">{{ t.get("staff-reach-hint") }}</p>
+{% if let Some(text) = reach.own %}<p class="form-hint">{{ text }}</p>{% else %}
+<form method="post" action="/equipe/admin/perfis/contas/{{ id }}/alcance" class="checkout-box profile-form" aria-labelledby="reach">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<fieldset class="permission-list"><legend>{{ t.get("staff-reach") }}</legend>
+<label><input type="radio" name="reach" value="everywhere"{% if !reach.limited %} checked{% endif %}> {{ t.get("staff-reach-everywhere") }}</label>
+<label><input type="radio" name="reach" value="only"{% if reach.limited %} checked{% endif %}> {{ t.get("staff-reach-only") }}</label>
+</fieldset>
+<fieldset class="permission-list"><legend>{{ t.get("staff-reach-branches") }}</legend>
+{% for branch in reach.branches %}<label><input type="checkbox" name="branch" value="{{ branch.id }}"{% if branch.ticked %} checked{% endif %}> {{ branch.name }}</label>
+{% endfor %}</fieldset>
+<button type="submit">{{ t.get("staff-reach-save") }}</button>
+</form>{% endif %}{% endif %}
 <h2 id="report-branches">{{ t.get("staff-report-branches") }}</h2>
 <p class="form-hint">{{ scope }}</p>
 {% if let Some(text) = without_circulation %}<p class="form-hint">{{ text }}</p>{% endif %}

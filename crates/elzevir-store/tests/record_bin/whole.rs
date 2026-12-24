@@ -190,6 +190,14 @@ const FATES: &[(&str, Fate)] = &[
         Image("SELECT * FROM order_line_items WHERE item_id IN {items} ORDER BY item_id"),
     ),
     (
+        "item_sources",
+        Image("SELECT * FROM item_sources WHERE item_id IN {items} ORDER BY item_id"),
+    ),
+    (
+        "gift_titles",
+        Link("SELECT * FROM gift_titles WHERE instance_id = {instance}"),
+    ),
+    (
         "order_lines",
         Link("SELECT * FROM order_lines WHERE instance_id = {instance}"),
     ),
@@ -208,6 +216,14 @@ const FATES: &[(&str, Fate)] = &[
     (
         "part_keys",
         Computed("SELECT * FROM part_keys WHERE host_id = {instance} ORDER BY 2, 3"),
+    ),
+    (
+        "work_link_keys",
+        Computed("SELECT * FROM work_link_keys WHERE owner_id = {work} ORDER BY 2, 3"),
+    ),
+    (
+        "instance_link_keys",
+        Computed("SELECT * FROM instance_link_keys WHERE owner_id = {instance} ORDER BY 2, 3"),
     ),
     (
         "instance_hosts",
@@ -230,13 +246,25 @@ const FATES: &[(&str, Fate)] = &[
         "holds",
         Elsewhere("an Item with holds is not deleted, and a record's are cancelled for good"),
     ),
+    (
+        "loan_notes",
+        Elsewhere("what a patron said of an ended loan, which goes with the Item"),
+    ),
     ("ended_holds", Elsewhere("history, which keeps the number")),
     (
         "returned_loans",
         Elsewhere("history, which keeps the number"),
     ),
+    (
+        "return_claims",
+        Elsewhere("history, which keeps the number"),
+    ),
     ("local_uses", Elsewhere("history, which keeps the number")),
     ("transfers", Elsewhere("history, which keeps the number")),
+    (
+        "inventory_readings",
+        Elsewhere("history, which keeps the number"),
+    ),
     (
         "account_lines",
         Elsewhere("the patron's account, which keeps the number"),
@@ -262,6 +290,22 @@ const FATES: &[(&str, Fate)] = &[
         Elsewhere("records waiting for the index, emptied by it"),
     ),
     (
+        "quality_misses",
+        Computed("SELECT * FROM quality_misses WHERE instance_id = {instance}"),
+    ),
+    (
+        "instances_to_catalog",
+        Elsewhere("the cataloger's list, which a record back from the bin does not enter"),
+    ),
+    (
+        "opac_copy_changes",
+        Elsewhere("records waiting for the index, emptied by it"),
+    ),
+    (
+        "opac_record_changes",
+        Elsewhere("records losing an Item in the command, emptied when it ends"),
+    ),
+    (
         "authority_nodes",
         Elsewhere("its subject is an authority, not an entity"),
     ),
@@ -269,9 +313,63 @@ const FATES: &[(&str, Fate)] = &[
         "subject_variants",
         Elsewhere("its subject is an authority, not an entity"),
     ),
+    (
+        "subject_search_terms",
+        Elsewhere("its subject is an authority, not an entity"),
+    ),
+    (
+        "subject_own_identifiers",
+        Elsewhere("its subject is an authority, not an entity"),
+    ),
     ("deleted_instances", Elsewhere("the bin itself")),
     ("deleted_items", Elsewhere("the bin itself")),
     ("deleted_instance_files", Elsewhere("the bin itself")),
+    (
+        "record_merges",
+        Elsewhere("which record went into which, by number (record-merge.md, item 13)"),
+    ),
+    (
+        "record_batch_rows",
+        Elsewhere(
+            "what a batch did to the record, by the number of the batch (record-batches.md, item 22)",
+        ),
+    ),
+    (
+        "kept_call_numbers",
+        Elsewhere(
+            "the number the library keeps, by the Item's own number, until the Item goes for good (call-number.md, section 44)",
+        ),
+    ),
+    (
+        "spine_labels",
+        Elsewhere(
+            "the label to replace, by the Item's own number, until the Item goes for good (call-number.md, section 46)",
+        ),
+    ),
+    (
+        "call_batch_rows",
+        Elsewhere(
+            "what a batch did to the Item's call number, by the number of the batch (call-number.md, section 43)",
+        ),
+    ),
+    (
+        "import_batch_rows",
+        Elsewhere(
+            "what an import did to it, by the number of the import (undoing-an-import.md, item 7)",
+        ),
+    ),
+    (
+        "records_apart",
+        Elsewhere("what was told of its number, which waits for it (record-merge.md, item 48)"),
+    ),
+    (
+        "authority_merge_works",
+        Elsewhere("what a merge of authorities changed in it (authority-merge.md, item 58)"),
+    ),
+    (
+        "last_saves",
+        Elsewhere("the last save, which a deleted block no longer has (undo.md, item 4)"),
+    ),
 ];
 
 /// The columns that do not come back equal, and why.
@@ -307,7 +405,7 @@ const VARIES: &[(&str, &str, &str)] = &[
     ),
 ];
 
-fn strings(connection: &Connection, sql: &str) -> Vec<String> {
+pub(crate) fn strings(connection: &Connection, sql: &str) -> Vec<String> {
     connection
         .prepare(sql)
         .unwrap()
@@ -330,7 +428,8 @@ fn referring(connection: &Connection) -> BTreeSet<String> {
              OR EXISTS (SELECT 1 FROM pragma_table_info(t.name) c
                         WHERE c.name IN ('subject_id', 'entity_id', 'head')
                            OR c.name GLOB '*hub_id' OR c.name GLOB '*work_id'
-                           OR c.name GLOB '*instance_id' OR c.name GLOB '*item_id'))",
+                           OR c.name GLOB '*instance_id' OR c.name GLOB '*item_id'
+                           OR c.name IN ('kept_id', 'absorbed_id')))",
     )
     .into_iter()
     .collect()
@@ -355,10 +454,10 @@ fn every_table_that_refers_to_an_entity_has_a_fate() {
     }
 }
 
-type Rows = Vec<BTreeMap<String, Value>>;
+pub(crate) type Rows = Vec<BTreeMap<String, Value>>;
 
 /// The rows of every table that comes back, without the columns of [`VARIES`].
-fn snapshot(library: &Library) -> BTreeMap<&'static str, Rows> {
+pub(crate) fn snapshot(library: &Library) -> BTreeMap<&'static str, Rows> {
     let connection = library.connection();
     FATES
         .iter()
@@ -470,7 +569,10 @@ fn assert_newer(
     }
 }
 
-fn assert_same(after: &BTreeMap<&'static str, Rows>, before: &BTreeMap<&'static str, Rows>) {
+pub(crate) fn assert_same(
+    after: &BTreeMap<&'static str, Rows>,
+    before: &BTreeMap<&'static str, Rows>,
+) {
     for (table, rows) in before {
         assert_eq!(&after[table], rows, "{table}");
     }
@@ -497,10 +599,10 @@ fn a_record_with_everything_filled_comes_back_row_by_row() {
     assert_eq!(
         restored,
         Restored {
-            hub: None,
-            work: Some(WorkId(full.work)),
-            instance: Some(InstanceId(full.instance)),
-            record: None,
+            hubs: Vec::new(),
+            works: vec![WorkId(full.work)],
+            instances: vec![InstanceId(full.instance)],
+            records: Vec::new(),
             items: vec![ItemId(full.item), ItemId(full.plain)],
             unfit: Vec::new(),
         }
@@ -555,7 +657,7 @@ fn a_block_deleted_with_its_family_comes_back_row_by_row() {
     assert!(snapshot(&library)["hubs"].is_empty());
 
     let restored = library.restore(instance);
-    assert_eq!(restored.hub, Some(HubId(full.hub)));
+    assert_eq!(restored.hubs, [HubId(full.hub)]);
     assert_eq!(restored.unfit, []);
     assert_same(&snapshot(&library), &before);
     assert_newer(
@@ -589,8 +691,8 @@ fn a_work_emptied_by_a_move_comes_back_with_its_hub() {
     assert_eq!(
         restored,
         Restored {
-            hub: Some(HubId(full.hub)),
-            work: Some(WorkId(full.work)),
+            hubs: vec![HubId(full.hub)],
+            works: vec![WorkId(full.work)],
             ..Restored::default()
         }
     );
@@ -633,7 +735,7 @@ fn an_item_deleted_alone_comes_back_alone() {
     assert_eq!(
         restored,
         Restored {
-            record: Some(InstanceId(full.instance)),
+            records: vec![InstanceId(full.instance)],
             items: vec![ItemId(full.item)],
             ..Restored::default()
         }
@@ -646,6 +748,7 @@ fn an_item_deleted_alone_comes_back_alone() {
         "label_batch_entries",
         "serial_items",
         "order_line_items",
+        "item_sources",
         "statements",
         "entity_classes",
     ] {

@@ -9,11 +9,14 @@
 mod access_config;
 mod addresses;
 mod admin;
+mod age_run;
 mod authority_export_cli;
 mod auto_renew_koha_cli;
 mod background;
 mod backup_archive;
 mod backup_cli;
+mod backup_retries;
+mod bin_purge_run;
 mod cancellation;
 mod catalog_cli;
 mod cloud;
@@ -32,6 +35,7 @@ mod due_notices_koha_cli;
 mod file_owner;
 mod first_use;
 mod health;
+mod health_page;
 mod host_jobs;
 mod http_client;
 mod import_batch_cli;
@@ -53,6 +57,7 @@ mod koha_codes;
 mod koha_contents_cli;
 mod koha_covers_cli;
 mod koha_currencies_cli;
+mod koha_dump_id;
 mod koha_guarantors_cli;
 mod koha_invoices_cli;
 mod koha_issues_cli;
@@ -61,6 +66,7 @@ mod koha_left_behind_cli;
 mod koha_letters_cli;
 mod koha_lists_cli;
 mod koha_migration_cli;
+mod koha_opac_rules_cli;
 mod koha_order_claims_cli;
 mod koha_order_lines_cli;
 mod koha_overdue_rules_cli;
@@ -69,13 +75,17 @@ mod koha_prefs_cli;
 mod koha_print_settings_cli;
 mod koha_search_filters_cli;
 mod koha_serials_cli;
+mod koha_source_servers_cli;
 mod koha_staff_cli;
 mod koha_statuses_cli;
 mod koha_suggestions_cli;
+mod koha_switch_preview_cli;
 mod koha_switch_report_cli;
 mod koha_uploads_cli;
 mod koha_vendors_cli;
 mod late_issues_run;
+mod library_network;
+mod library_zone;
 mod listen_port;
 mod local_artifacts;
 mod local_disk;
@@ -83,6 +93,7 @@ mod logging;
 mod managed_restore;
 mod managed_tools;
 mod memory;
+mod notice_languages;
 mod notice_mail;
 mod notice_phone;
 mod notice_telegram;
@@ -102,6 +113,8 @@ mod previous_copies;
 mod private_record;
 mod private_temp;
 mod process_runner;
+mod publish_cli;
+mod publishing;
 mod pull_koha_cli;
 mod release;
 mod repository_cli;
@@ -110,16 +123,23 @@ mod repository_public;
 mod restore_access;
 mod restore_journal;
 mod restore_leftovers;
+mod restore_new;
+mod restore_rehearsal;
 mod runtime_info;
 mod server_config;
 mod service;
 mod shutdown;
 mod sip2_server;
+mod source_directory;
 mod sru_config;
 mod status;
+mod stoppable;
 mod suggestions_config;
 mod support_archive;
 mod switch_cli;
+mod task_copies;
+mod task_runs;
+mod task_works;
 mod tools_cli;
 mod tray;
 mod update;
@@ -147,12 +167,14 @@ use elzevir_app::parallelism::Parallelism;
 use elzevir_app::search::{IndexOptions, SearchIndex, index_pending_until};
 use elzevir_app::staff::{Permission, hash_password};
 use elzevir_app::subscription_search::index_subscriptions_until;
+use elzevir_app::system_health::IndexName;
 use elzevir_search::{
     AcquisitionsIndex, PagesIndex, TantivyAuthorities, TantivyIndex, TantivySubscriptions,
 };
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use elzevir_web::{AppState, OpacPorts, StaffPorts, WebConfig};
 use elzevir_web_templates::I18n;
+use notice_languages::NoticeLanguages;
 
 /// Elzevir library system.
 #[derive(Parser)]
@@ -192,6 +214,8 @@ enum Command {
     Start(server_config::ServeArgs),
     /// Initializes a new institution and its first administrator.
     Init(init::InitArgs),
+    /// Opens a backup file in the panel, to review it before any restore.
+    Open(panel_cli::OpenArgs),
     /// Reports local server status without opening its database.
     Status(status::StatusArgs),
     /// Native administrative terminal panel.
@@ -200,6 +224,8 @@ enum Command {
     Diagnose(diagnostics::DiagnoseArgs),
     /// Configured and observed local addresses.
     Addresses(addresses::AddressArgs),
+    /// Publish the library on the internet with its own HTTPS.
+    Publish(publish_cli::Args),
     /// Manage backups. New backups use unencrypted Zstandard files.
     Backup(backup_cli::BackupArgs),
     /// Store or retrieve a file in an explicitly configured `WebDAV` folder.
@@ -228,9 +254,9 @@ enum Command {
     ExportAuthorities(authority_export_cli::ExportAuthoritiesArgs),
     /// Names branches, item types, locations and collections as a Koha names them.
     KohaCodes(koha_codes::KohaCodesArgs),
-    /// Asks the draft sources of `elzevir.toml` (SRU and Z39.50), to check them before cataloguing.
+    /// Asks the library's servers of records (SRU and Z39.50), to check them before cataloguing.
     DraftSearch(draft_search::DraftSearchArgs),
-    /// Asks the authority sources of `elzevir.toml` for a name of a class.
+    /// Asks the library's servers of authority records for a name of a class.
     AuthoritySearch(draft_search::AuthoritySearchArgs),
     /// Sets how this library's Koha item types translate into BIBFRAME on import.
     KohaTypes(catalog_cli::KohaTypesArgs),
@@ -240,6 +266,9 @@ enum Command {
     ImportPatronSheet(patron_sheet_cli::PatronSheetArgs),
     /// Writes an `elzevir.toml` from the system preferences of a Koha database dump.
     ImportKohaPrefs(koha_prefs_cli::ImportKohaPrefsArgs),
+    /// Says, before the switch, what a whole Koha database dump has that will not come and
+    /// what will come differently, for the library to read and accept.
+    ReportKohaSwitch(koha_switch_preview_cli::ReportKohaSwitchArgs),
     /// Brings preferences, patrons, catalog and circulation from a whole Koha database
     /// dump into a new data directory, and builds the search index.
     SwitchFromKoha(switch_cli::SwitchFromKohaArgs),
@@ -336,8 +365,10 @@ fn main() -> ExitCode {
         Command::Init(args) => init::run(&args),
         Command::Status(args) => status::run(args),
         Command::Panel(args) => panel_cli::run(args, no_self_update),
+        Command::Open(args) => panel_cli::open_backup(args, no_self_update),
         Command::Diagnose(args) => diagnostics::run(args),
         Command::Addresses(args) => addresses::run(args),
+        Command::Publish(args) => publish_cli::run(args),
         Command::Service(args) => service::run(args),
         Command::Storage(args) => object_storage::run(args),
         Command::Backup(args) => backup_cli::run(args),
@@ -383,6 +414,7 @@ fn main() -> ExitCode {
         Command::MigrateKoha(args) => koha_migration_cli::run(&args),
         Command::ImportPatronSheet(args) => patron_sheet_cli::run(&args),
         Command::ImportKohaPrefs(args) => koha_prefs_cli::run(&args),
+        Command::ReportKohaSwitch(args) => koha_switch_preview_cli::run(&args),
         Command::SwitchFromKoha(args) => switch_cli::run(&args),
         Command::VerifyKoha(args) => verify_cli::run(&args),
         Command::ParityKoha(args) => parity_cli::run(&args),
@@ -411,15 +443,23 @@ pub(crate) struct DataDir {
 /// Opens the store with Koha's defaults for every circulation choice: for the commands
 /// that run no circulation operation.
 pub(crate) fn open_store(data_dir: &Path) -> Result<DataDir, String> {
-    open_store_with(data_dir, elzevir_domain::policy::CirculationFile::default())
+    open_store_with(data_dir, FileChoices::default())
 }
 
-/// Opens the store with the circulation choices `elzevir.toml` sets, which the store
+/// The choices `elzevir.toml` sets that the library may save instead.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct FileChoices {
+    /// `[circulation]`.
+    pub(crate) circulation: elzevir_domain::policy::CirculationFile,
+    /// `[opac]`.
+    pub(crate) opac: elzevir_domain::opac_policy::OpacFile,
+    /// `[library] time_zone`.
+    pub(crate) time_zone: Option<jiff::tz::TimeZone>,
+}
+
+/// Opens the store with the choices `elzevir.toml` sets, which the store
 /// resolves in each operation (docs/specs/operations/policy-choices.md, item 9).
-pub(crate) fn open_store_with(
-    data_dir: &Path,
-    circulation: elzevir_domain::policy::CirculationFile,
-) -> Result<DataDir, String> {
+pub(crate) fn open_store_with(data_dir: &Path, choices: FileChoices) -> Result<DataDir, String> {
     if restore_journal::pending(data_dir) {
         return Err(
             "interrupted restore requires backup recover-restore before startup".to_owned(),
@@ -431,7 +471,9 @@ pub(crate) fn open_store_with(
     let store = ElzevirStore::open(
         &data_dir.join("elzevir.db"),
         &StoreConfig {
-            circulation,
+            circulation: choices.circulation,
+            opac: choices.opac,
+            time_zone: choices.time_zone.unwrap_or(jiff::tz::TimeZone::UTC),
             ..StoreConfig::default()
         },
         ElzevirHandler,
@@ -653,9 +695,12 @@ fn spawn_indexer<C: SearchIndex + 'static>(
                     &*authorities,
                     &*pages,
                 );
-                let result = index_once(&store, indexes, &options, || {
-                    matches!(receiver.try_recv(), Err(TryRecvError::Disconnected))
-                });
+                let stopped = || matches!(receiver.try_recv(), Err(TryRecvError::Disconnected));
+                // What the library expects of a record reads a large catalog in slices,
+                // between the commands of the desk (docs/specs/catalog/quality-rules.md,
+                // item 8). A slice that fails is read again on the next tick.
+                while !stopped() && store.measure_quality_rules() == Ok(true) {}
+                let result = index_once(&store, indexes, &options, stopped);
                 if let Ok(effects) = result {
                     probe.indexed(true);
                     if effects > 0 {
@@ -832,21 +877,21 @@ fn suggestion_settings(
 
 /// What the web screens take from the server settings and `elzevir.toml`.
 fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> WebConfig {
-    let policy = loaded.policy();
     WebConfig {
         secure_cookies: !settings.insecure_cookies,
         iri_base: settings.iri_base.clone(),
         public_address: settings.public_address.clone(),
         author_table: loaded.author_table.clone(),
         time_zone: loaded.time_zone.clone(),
-        patrons_suspend_holds: policy.patrons_suspend_holds().value,
         reading_history_days: loaded.retention.reading_history_days,
         anonymize_expired_days: loaded.retention.anonymize_expired_days,
         suggestions_days: loaded.retention.suggestions_days,
+        policy_url: loaded.policy_url.clone(),
+        notices_copied: loaded
+            .mail
+            .as_ref()
+            .is_some_and(|mail| mail.notice_copy_to.is_some()),
         notices_by_email: loaded.mail.is_some(),
-        expires_waiting_holds: policy.expire_waiting_holds().value,
-        patrons_control_auto_renewal: policy.patrons_control_automatic_renewal().value,
-        on_site_checkouts: policy.on_site_checkouts().value,
         carry_notes: loaded.carry_notes,
         previous_issue_loanable: loaded.previous_issue_loanable,
         renewal_adds_suggestion: loaded.renewal_adds_suggestion,
@@ -858,9 +903,6 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         items_made: loaded.items_made,
         receipt_item_statuses: loaded.receipt_item_statuses,
         marc_order: loaded.marc_order.clone(),
-        enrolment_renewal_base: policy.enrolment_renewal_base().value,
-        patron_details: loaded.patron_details,
-        password_change: loaded.password_change,
         list_sharing: loaded.list_sharing.clone(),
         cataloguer: loaded.cataloguer.clone(),
         numbers: loaded.numbers.clone(),
@@ -908,9 +950,16 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
     state
         .with_covers(Arc::clone(store) as _)
         .with_hosts(Arc::clone(store) as _)
+        .with_links(Arc::clone(store) as _)
+        .with_record_use(Arc::clone(store) as _)
         .with_cords(Arc::clone(store) as _)
         .with_appearance(Arc::clone(store) as _)
         .with_catalog_settings(Arc::clone(store) as _)
+        .with_opac_rules(Arc::clone(store) as _)
+        .with_quality_rules(Arc::clone(store) as _)
+        .with_record_defaults(Arc::clone(store) as _)
+        .with_record_duplicates(Arc::clone(store) as _)
+        .with_record_batches(Arc::clone(store) as _)
         .with_circulation_settings(Arc::clone(store) as _)
 }
 
@@ -933,12 +982,31 @@ fn web_imports(
     })
 }
 
+/// What a patron's account has in the OPAC and what the staff answer about it.
+fn with_patron_account(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
+    state
+        .with_patron_accounts(Arc::clone(store) as _)
+        .with_detail_requests(Arc::clone(store) as _)
+        .with_patron_messages(Arc::clone(store) as _)
+        .with_erasure_requests(Arc::clone(store) as _)
+        .with_loan_notes(Arc::clone(store) as _)
+        .with_return_claims(Arc::clone(store) as _)
+        .with_policy_answers(Arc::clone(store) as _)
+        .with_own_enrolments(Arc::clone(store) as _)
+        .with_patron_batches(Arc::clone(store) as _)
+        .with_call_batches(Arc::clone(store) as _)
+        .with_own_passwords(Arc::clone(store) as _)
+        .with_account_messages(Arc::clone(store) as _)
+}
+
 /// The acquisitions' registries and orders (docs/specs/acquisitions/).
 fn with_acquisitions(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
     state
         .with_currencies(Arc::clone(store) as _)
         .with_budgets(Arc::clone(store) as _)
         .with_vendors(Arc::clone(store) as _)
+        .with_donors(Arc::clone(store) as _)
+        .with_gifts(Arc::clone(store) as _)
         .with_baskets(Arc::clone(store) as _)
         .with_basket_groups(Arc::clone(store) as _)
         .with_order_lines(Arc::clone(store) as _)
@@ -946,15 +1014,48 @@ fn with_acquisitions(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_late_orders(Arc::clone(store) as _)
 }
 
+/// What the page of the system's health reads: the database and the indexes, the probe of a
+/// server that started at that moment, and the channels the library set up.
+fn health_reader(
+    (store, data_dir): (&Arc<ElzevirStore>, &Path),
+    indexes: &SharedIndexes<TantivyIndex>,
+    server: (jiff::Timestamp, Arc<health::Probe>),
+    config: &WebConfig,
+    phone: &[notice_phone::Channel],
+) -> health_page::Reader {
+    let (records, acquisitions, subscriptions, authorities, pages) = shared(indexes);
+    health_page::Reader {
+        store: Arc::clone(store),
+        indexes: vec![
+            (IndexName::Records, records as _),
+            (IndexName::Authorities, authorities as _),
+            (IndexName::Subscriptions, subscriptions as _),
+            (IndexName::Acquisitions, acquisitions as _),
+            (IndexName::Pages, pages as _),
+        ],
+        server,
+        directory: data_dir.to_owned(),
+        set_up: health_page::SetUp {
+            email: config.notices_by_email,
+            mobile: !phone.is_empty(),
+        },
+        time_zone: config.time_zone.clone(),
+    }
+}
+
 fn web_app(
     lock: Arc<InstitutionLock>,
     store: &Arc<ElzevirStore>,
-    (index, acquisitions, subscriptions, authorities, pages): SharedIndexes<TantivyIndex>,
+    indexes: SharedIndexes<TantivyIndex>,
     data_dir: &Path,
     (config, kept, ai, instance): (WebConfig, KeptDays, &config::ai::Section, &str),
-    (language, extras): (&str, OpacExtras),
+    (language, extras, (history, tasks)): (
+        &str,
+        OpacExtras,
+        (task_copies::History, task_works::Runner),
+    ),
     (sources, oai, sru, printer, phone): (
-        draft_search::ScreenSources,
+        &Arc<source_directory::Directory>,
         Option<elzevir_web::OaiRepository>,
         Option<elzevir_web::SruServer>,
         elzevir_print::TypstPrinter,
@@ -962,6 +1063,8 @@ fn web_app(
     ),
 ) -> Result<WebRuntime, String> {
     let i18n = language_bundle(language)?;
+    let health = health_reader((store, data_dir), &indexes, tasks.server(), &config, &phone);
+    let (index, acquisitions, subscriptions, authorities, pages) = indexes;
     let opac = OpacPorts {
         catalog: Arc::clone(store) as _,
         index,
@@ -984,6 +1087,7 @@ fn web_app(
         work_lists: Arc::clone(store) as _,
     };
     let zone = config.time_zone.clone();
+    let days = zone.clone();
     let state = AppState::new(
         Arc::clone(store) as _,
         Arc::new(memory::AllocatorProbe),
@@ -1003,9 +1107,11 @@ fn web_app(
     .with_loans(Arc::clone(store) as _)
     .with_item_statuses(Arc::clone(store) as _)
     .with_rules(Arc::clone(store) as _)
-    .with_switch_reports(Arc::clone(store) as _)
+    .with_switch_reports(Arc::clone(store) as _, Arc::clone(store) as _)
     .with_calendar(Arc::clone(store) as _)
     .with_notices(Arc::clone(store) as _)
+    .with_tasks(Arc::new(history), Arc::new(tasks))
+    .with_health(Arc::new(health))
     .with_board(Arc::clone(store) as _)
     .with_contents(Arc::clone(store) as _)
     .with_suggestions(Arc::clone(store) as _)
@@ -1013,6 +1119,8 @@ fn web_app(
     .with_patron_lists(Arc::clone(store) as _)
     .with_print_settings(Arc::clone(store) as _)
     .with_label_batches(Arc::clone(store) as _)
+    .with_shelf_inventories(Arc::clone(store) as _)
+    .with_items_found(Arc::clone(store) as _)
     .with_card_batches(Arc::clone(store) as _)
     .with_label_reader(Arc::clone(store) as _)
     .with_acquisitions_index(acquisitions)
@@ -1020,17 +1128,16 @@ fn web_app(
     .with_authority_lookup(found_authorities)
     .with_authority_export(Arc::clone(store) as _);
     let printer = Arc::new(printer);
-    let state = with_acquisitions(with_catalog_extras(state, store), store)
+    let state = with_patron_account(with_catalog_extras(state, store), store);
+    let state = with_acquisitions(state, store)
         .with_serial_settings(Arc::clone(store) as _)
         .with_subscriptions(Arc::clone(store), subscriptions)
         .with_staff_profiles(Arc::clone(store) as _)
         .with_sign_in_journal(Arc::clone(store) as _)
         .with_active_branches(Arc::clone(store) as _)
+        .with_staff_navigations(Arc::clone(store) as _)
         .with_trail(Arc::clone(store) as _)
         .with_pending(Arc::clone(store) as _)
-        .with_patron_accounts(Arc::clone(store) as _)
-        .with_detail_requests(Arc::clone(store) as _)
-        .with_own_passwords(Arc::clone(store) as _)
         .with_printer(Arc::clone(&printer) as _)
         .with_label_printer(printer)
         .with_reports(Arc::clone(store) as _);
@@ -1042,14 +1149,7 @@ fn web_app(
         state.with_phone(Arc::new(notice_phone::Phone(phone)))
     };
     let state = extras.turn_on(state, store)?;
-    let state = match sources.drafts {
-        Some(drafts) => state.with_draft_sources(Arc::new(drafts)),
-        None => state,
-    };
-    let state = match sources.authorities {
-        Some(authorities) => state.with_authority_sources(Arc::new(authorities)),
-        None => state,
-    };
+    let state = draft_search::connect(state, sources, instance)?;
     let state = match oai {
         Some(repository) => state.with_oai(repository),
         None => state,
@@ -1058,7 +1158,7 @@ fn web_app(
         Some(server) => state.with_sru(server),
         None => state,
     };
-    let state = ai.attach(state, store, instance);
+    let state = ai.attach(state, store, (data_dir, &days, instance));
     Ok(WebRuntime {
         router: elzevir_web::router(state.clone()),
         state,
@@ -1125,8 +1225,9 @@ impl Listeners {
 struct Background {
     time_zone: jiff::tz::TimeZone,
     long_overdue: Option<elzevir_domain::long_overdue::LongOverdueSettings>,
-    expire_holds: bool,
     retention: elzevir_app::patrons::Retention,
+    /// Whether the installation has the address of the library's privacy policy.
+    policy_published: bool,
     mail: Option<notice_mail::MailSettings>,
     /// The channels to the phone; with none, the pending notices to the phone fail.
     phone: Vec<notice_phone::Channel>,
@@ -1140,14 +1241,16 @@ struct Background {
     /// Whether the late run's new expected issue takes the late one's note
     /// (docs/specs/serials/receiving.md, item 20).
     carry_notes: bool,
+    /// How long a staged import batch stays.
+    import_retention: import_config::ImportRetention,
 }
 
 impl From<&config::Loaded> for Background {
     fn from(loaded: &config::Loaded) -> Self {
         Self {
             time_zone: loaded.time_zone.clone(),
-            long_overdue: loaded.long_overdue,
-            expire_holds: loaded.policy().expire_waiting_holds().value,
+            long_overdue: loaded.long_overdue.clone(),
+            policy_published: loaded.policy_url.is_some(),
             retention: elzevir_app::patrons::Retention {
                 registration_requests: loaded
                     .self_registration
@@ -1165,19 +1268,19 @@ impl From<&config::Loaded> for Background {
             }),
             covers: loaded.covers.clone(),
             carry_notes: loaded.carry_notes,
+            import_retention: loaded.import_retention,
         }
     }
 }
 
 impl Background {
-    /// Starts the runs; each ends when the server stops, or is aborted with the runtime.
-    fn spawn(
-        self,
-        runtime: &tokio::runtime::Runtime,
-        store: &Arc<ElzevirStore>,
+    /// The tasks the server runs by itself (docs/specs/operations/tasks.md).
+    fn works(
+        &self,
+        (data_dir, store): (&Path, &Arc<ElzevirStore>),
         language: &str,
         (instance, control): (&str, &shutdown::Control),
-    ) -> Result<Vec<tokio::task::JoinHandle<()>>, String> {
+    ) -> Result<Arc<task_works::Works>, String> {
         let mut retention = self.retention;
         if let Some((category, days)) = &self.waiting {
             let category = store
@@ -1189,31 +1292,41 @@ impl Background {
                 days: *days,
             });
         }
-        let t = Arc::new(language_bundle(language)?);
-        let mut runs = vec![runtime.spawn(overdue_run::run(
+        let settings = task_works::WorkSettings {
+            time_zone: self.time_zone.clone(),
+            phone: !self.phone.is_empty(),
+            long_overdue: self.long_overdue.clone(),
+            retention,
+            policy_published: self.policy_published,
+            numbering: elzevir_web::late_numbering(&language_bundle(language)?),
+            carry_notes: self.carry_notes,
+            data_dir: data_dir.to_owned(),
+            import_retention: self.import_retention,
+            covers: self.covers.clone(),
+        };
+        Ok(Arc::new(task_works::Works::open(
             Arc::clone(store),
-            (self.time_zone.clone(), !self.phone.is_empty()),
-            (self.long_overdue, self.expire_holds, retention),
+            settings,
             instance.to_owned(),
             control.receiver(),
-        ))];
-        runs.push(runtime.spawn(late_issues_run::run(
-            Arc::clone(store),
-            self.time_zone.clone(),
-            (elzevir_web::late_numbering(&t), self.carry_notes),
-            instance.to_owned(),
-            control.receiver(),
-        )));
-        runs.push(runtime.spawn(cover_run::run(
-            Arc::clone(store),
-            self.covers,
-            instance.to_owned(),
-            control.receiver(),
-        )));
+        )))
+    }
+
+    /// Starts the runs; each ends when the server stops, or is aborted with the runtime.
+    fn spawn(
+        self,
+        runtime: &tokio::runtime::Runtime,
+        (works, store): (&Arc<task_works::Works>, &Arc<ElzevirStore>),
+        texts: I18n,
+        (instance, control): (&str, &shutdown::Control),
+    ) -> Result<Vec<tokio::task::JoinHandle<()>>, String> {
+        let t = Arc::new(texts.clone());
+        let spoken = Arc::new(NoticeLanguages::of(texts)?);
+        let mut runs = works.spawn(runtime);
         if let Some(mail) = self.mail {
             runs.push(runtime.spawn(notice_mail::run(
                 Arc::clone(store),
-                (mail, Arc::clone(&t), self.time_zone.clone()),
+                (mail, Arc::clone(&spoken), self.time_zone.clone()),
                 instance.to_owned(),
                 control.receiver(),
             )));
@@ -1236,7 +1349,7 @@ impl Background {
         }
         runs.push(runtime.spawn(notice_phone::run(
             Arc::clone(store),
-            (self.phone, t, self.time_zone),
+            (self.phone, spoken, self.time_zone),
             instance.to_owned(),
             control.receiver(),
         )));
@@ -1259,6 +1372,16 @@ fn serve(settings: &server_config::Settings) -> Result<(), String> {
     serve_controlled(settings, &shutdown::Control::default(), || Ok(()))
 }
 
+/// The library's list of servers records are copied from.
+fn source_servers(
+    store: &Arc<ElzevirStore>,
+    data_dir: &Path,
+    loaded: &config::Loaded,
+) -> Result<Arc<source_directory::Directory>, String> {
+    let (zone, file) = (loaded.time_zone.clone(), loaded.draft_sources.clone());
+    source_directory::Directory::open(Arc::clone(store) as _, data_dir, zone, file).map(Arc::new)
+}
+
 fn serve_controlled(
     settings: &server_config::Settings,
     control: &shutdown::Control,
@@ -1276,7 +1399,7 @@ fn serve_controlled(
     let DataDir {
         store,
         _lock: institution_lock,
-    } = open_store_with(data_dir, loaded.circulation)?;
+    } = open_store_with(data_dir, loaded.choices())?;
     let lock = Arc::new(institution_lock);
     let store = Arc::new(store);
     let _logs = logging::start(data_dir)?;
@@ -1304,8 +1427,7 @@ fn serve_controlled(
             },
             Arc::clone(&probe),
         )?;
-        let drafts = loaded.draft_sources.clone();
-        let authorities = loaded.authority_sources.clone();
+        let sources = source_servers(&store, data_dir, &loaded)?;
         let background = Background::from(&loaded);
         let catalog = public_catalog(&store, settings);
         let (oai, sru) = public_services(&loaded, &catalog, &index, &instance);
@@ -1314,29 +1436,29 @@ fn serve_controlled(
             loaded.retention.reading_history_days,
             loaded.import_retention,
         );
+        let runtime = server_runtime(settings.blocking_threads)?;
+        let ran_by = (instance.as_str(), control);
+        let works = background.works((data_dir, &store), &settings.lang, ran_by)?;
+        let worker = operations.client();
+        let copies = task_copies::Copies::of(data_dir, worker, &loaded.time_zone);
+        let tasks = task_ports((&works, &store), &runtime, copies, (&index, &probe));
         let app = web_app(
             Arc::clone(&lock),
             &store,
             all_indexes,
             data_dir,
             (web_config(settings, &loaded), kept, &loaded.ai, &instance),
-            (&settings.lang, OpacExtras::of(&loaded, &instance)),
+            (&settings.lang, OpacExtras::of(&loaded, &instance), tasks),
             (
-                draft_search::ScreenSources::new(drafts, authorities, &instance)?,
+                &sources,
                 oai,
                 sru,
                 elzevir_print::TypstPrinter::new(loaded.templates),
                 loaded.phone.clone(),
             ),
         )?;
-        let runtime = server_runtime(settings.blocking_threads)?;
-        let mut runs = background.spawn(&runtime, &store, &settings.lang, (&instance, control))?;
-        runs.push(runtime.spawn(import_expiry_run::run(
-            data_dir.clone(),
-            (loaded.import_retention, loaded.time_zone.clone()),
-            instance.clone(),
-            control.receiver(),
-        )));
+        let runs = background.spawn(&runtime, (&works, &store), app.state.texts(), ran_by)?;
+        drop(works);
         let result = runtime.block_on(run_http(
             settings,
             control,
@@ -1346,15 +1468,12 @@ fn serve_controlled(
             operations.client(),
         ));
         // The run holds the store; it ends with the server, or is dropped with the runtime.
-        for run in runs {
-            run.abort();
-        }
+        runs.iter().for_each(tokio::task::JoinHandle::abort);
         drop(indexer);
         drop(listeners);
-        // The protocol servers' records hold the store too.
-        drop(catalog);
-        // So does the index, which asks it what the public may not see.
-        drop(index);
+        // The protocol servers' records, the list of servers and the index, which asks what the
+        // public may not see, hold the store too.
+        drop((catalog, sources, index));
         // Runtime drop waits for blocking reads; keep the institution lock until all
         // readers are gone and the existing writer has reported its final checkpoint.
         drop(runtime);
@@ -1364,13 +1483,42 @@ fn serve_controlled(
     })();
     logging::emit(
         &instance,
-        if result.is_ok() {
+        result.as_ref().map_or(logging::Event::ServerFailed, |()| {
             logging::Event::ServerStopped
-        } else {
-            logging::Event::ServerFailed
-        },
+        }),
     );
     result
+}
+
+/// The history of the tasks and who runs them, for the page of the tasks.
+fn task_ports(
+    (works, store): (&Arc<task_works::Works>, &Arc<ElzevirStore>),
+    runtime: &tokio::runtime::Runtime,
+    copies: task_copies::Copies,
+    (index, probe): (&Arc<TantivyIndex>, &Arc<health::Probe>),
+) -> (task_copies::History, task_works::Runner) {
+    let followed = (Arc::clone(index) as _, Arc::clone(probe));
+    let runner = task_works::Runner::new(works, runtime, copies.clone(), followed);
+    let store = Arc::clone(store);
+    (task_copies::History { store, copies }, runner)
+}
+
+/// Serves the staff area on its own address, when it has one.
+async fn serve_staff(
+    binding: Option<(tokio::net::TcpListener, elzevir_web::AccessPolicy)>,
+    app: axum::Router,
+    stop: tokio::sync::watch::Receiver<bool>,
+) -> std::io::Result<()> {
+    let Some((listener, policy)) = binding else {
+        return Ok(());
+    };
+    axum::serve(
+        listener,
+        elzevir_web::restrict_access(app, policy)
+            .into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(wait_shutdown(stop))
+    .await
 }
 
 async fn run_http(
@@ -1425,33 +1573,32 @@ async fn run_http(
         .route("/health", axum::routing::get(health::endpoint))
         .with_state(Arc::clone(&probe));
     let receiver = control.receiver();
+    let (publisher, publication) = publishing::prepare(
+        data_dir.clone(),
+        settings.staff.clone(),
+        app.clone(),
+        probe.instance().to_owned(),
+    );
     let admin_server = admin::serve(
         admin_listener,
         Arc::clone(&probe),
-        operations,
+        (operations, publication),
         web.state,
         control.clone(),
     );
     let health_server = axum::serve(health_listener, health_app)
         .with_graceful_shutdown(wait_shutdown(receiver.clone()))
         .into_future();
-    let staff_app = app.clone();
-    let staff_server = async move {
-        if let Some((listener, _, policy)) = staff_binding {
-            axum::serve(
+    let staff_server = serve_staff(
+        staff_binding.map(|(listener, _, policy)| {
+            (
                 listener,
-                elzevir_web::restrict_access(
-                    staff_app,
-                    policy.with_listener_addresses(address, staff_address),
-                )
-                .into_make_service_with_connect_info::<SocketAddr>(),
+                policy.with_listener_addresses(address, staff_address),
             )
-            .with_graceful_shutdown(wait_shutdown(receiver))
-            .await
-        } else {
-            Ok(())
-        }
-    };
+        }),
+        app.clone(),
+        receiver,
+    );
     logging::emit(probe.instance(), logging::Event::ServerStarted);
     println!("elzevir: listening on http://{address}");
     println!("elzevir: health on http://{health_address}/health");
@@ -1466,7 +1613,12 @@ async fn run_http(
         ready()?;
     }
     let servers = async {
-        tokio::try_join!(server, staff_server, health_server, admin_server)
+        // Publishing never fails the local server: its problems show in its own state.
+        let publisher = async {
+            publisher.run(control.receiver()).await;
+            Ok(())
+        };
+        tokio::try_join!(server, staff_server, health_server, admin_server, publisher)
             .map(drop)
             .map_err(|_| "server listener failed".to_owned())
     };

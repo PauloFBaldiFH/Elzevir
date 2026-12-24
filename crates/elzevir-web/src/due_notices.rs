@@ -14,8 +14,11 @@ use elzevir_app::patrons::{Patron, PatronCommand, PatronRefusal};
 use elzevir_domain::due_notice::{
     AdvanceNotice, DueNotice, DueNotices, MAX_DAYS_BEFORE, Transports,
 };
+use elzevir_domain::language::Language;
 use elzevir_domain::patron::PatronId;
-use elzevir_web_templates::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
+use elzevir_web_templates::{
+    DueNoticeChoice, DueNoticesForm, DueNoticesSection, NoticeLanguageChoice,
+};
 
 use crate::AppState;
 use crate::patron_form::{FormPage, form_page, manages, stored_values};
@@ -31,9 +34,9 @@ const DEFAULT_DAYS: u8 = 3;
 /// the purchase suggestion message, only while the library takes suggestions
 /// (docs/specs/acquisitions/suggestions.md, item 24), and the new serial issue message,
 /// only with serials (docs/specs/serials/history-and-alerts.md, item 28), and the message of
-/// an enrolment about to end, only while the library tells it
-/// (docs/specs/circulation/expiry-notices.md, item 2). A message whose boxes are not shown
-/// keeps what is stored.
+/// an enrolment about to end and the reminder of a hold, only while the library sends them
+/// (docs/specs/circulation/expiry-notices.md, item 2, and hold-reminder.md, item 2). A
+/// message whose boxes are not shown keeps what is stored.
 #[expect(
     clippy::struct_excessive_bools,
     reason = "each flag shows the boxes of one message, on its own"
@@ -48,30 +51,39 @@ pub(crate) struct Boxes {
     pub(crate) serial: bool,
     /// The message of an enrolment about to end.
     pub(crate) expiry: bool,
+    /// The reminder of a hold waiting for pickup.
+    pub(crate) hold_reminder: bool,
+    /// Whether the checkout message tells of renewals too.
+    pub(crate) renewal: bool,
 }
 
 impl Boxes {
     /// The boxes this library shows now.
     pub(crate) async fn of(state: &AppState) -> Self {
+        let (expiry, hold_reminder, renewal) = messages_chosen(state).await;
         Self {
             mobile: state.phone.is_some(),
             suggestion: state.suggestion_settings.is_some(),
             serial: state.serial_alerts.is_some(),
-            expiry: tells_expiry(state).await,
+            expiry,
+            hold_reminder,
+            renewal,
         }
     }
 }
 
-/// Whether the library tells patrons that their enrolment is about to end; a choice that
-/// cannot be read shows no box.
-async fn tells_expiry(state: &AppState) -> bool {
-    let Some(settings) = state.circulation_settings.clone() else {
-        return false;
-    };
-    tokio::task::spawn_blocking(move || settings.policy_in_force())
+/// Whether the library tells patrons that their enrolment is about to end, whether it
+/// reminds them of a hold waiting, and whether it tells them of a renewal; choices that
+/// cannot be read count as not chosen.
+pub(crate) async fn messages_chosen(state: &AppState) -> (bool, bool, bool) {
+    crate::policy_in_force::read(state)
         .await
-        .is_ok_and(|policy| {
-            policy.is_ok_and(|policy| policy.membership_expiry_days_notice().value > 0)
+        .map_or((false, false, false), |policy| {
+            (
+                policy.membership_expiry_days_notice().value > 0,
+                policy.hold_reminder_days().value > 0,
+                policy.renewal_notice().value,
+            )
         })
 }
 
@@ -93,6 +105,8 @@ pub(crate) fn form_of(notices: DueNotices, suffix: String, boxes: Boxes) -> DueN
         suggestions: boxes.suggestion,
         serials: boxes.serial,
         expiries: boxes.expiry,
+        hold_reminders: boxes.hold_reminder,
+        renewals: boxes.renewal,
         advance: DueNoticeChoice {
             chosen: notices.advance.is_some_and(|advance| advance.by.email),
             digest: notices.advance.is_some_and(|advance| advance.digest),
@@ -107,12 +121,15 @@ pub(crate) fn form_of(notices: DueNotices, suffix: String, boxes: Boxes) -> DueN
         suggestion: choice(notices.suggestion),
         serial: choice(notices.serial),
         expiry: choice(notices.expiry),
+        hold_reminder: choice(notices.hold_reminder),
+        languages: Vec::new(),
     }
 }
 
 /// The preferences the fields ending with `suffix` hold; what `boxes` does not show stays
 /// as in `stored`: the mobile transport without the mobile boxes (message-preferences.md,
-/// items 5 and 22) and the suggestion, serial and enrolment messages without their boxes.
+/// items 5 and 22) and the suggestion, serial, enrolment and hold reminder messages without
+/// their boxes.
 /// `None` when the days are
 /// not a number from 1 to 30 and a notice before the due date is asked for.
 pub(crate) fn read_fields(
@@ -185,7 +202,57 @@ pub(crate) fn read_fields(
         } else {
             stored.expiry
         },
+        hold_reminder: if boxes.hold_reminder {
+            message("lembrete", None, stored.hold_reminder)
+        } else {
+            stored.hold_reminder
+        },
     })
+}
+
+/// The languages a patron may read the library's messages in, the library's first and the
+/// patron's `chosen`; none while the library offers one language, when there is nothing to
+/// choose (docs/specs/circulation/notice-language.md, item 1).
+pub(crate) fn languages(state: &AppState, chosen: Option<Language>) -> Vec<NoticeLanguageChoice> {
+    let others = state.other_languages();
+    if others.is_empty() {
+        return Vec::new();
+    }
+    let own = state.library_language();
+    let chosen = chosen.filter(|language| others.contains(language));
+    std::iter::once((own, ""))
+        .chain(
+            others
+                .into_iter()
+                .map(|language| (language, language.tag())),
+        )
+        .map(|(language, value)| NoticeLanguageChoice {
+            value,
+            tag: language.tag(),
+            name: language.own_name(),
+            chosen: chosen.unwrap_or(own) == language,
+        })
+        .collect()
+}
+
+/// The language the form asks the messages in, or the `stored` one when it does not say: the
+/// library's is kept as no choice, so that it goes on being the library's if that changes.
+/// `Err` for a language the library does not offer.
+fn language_asked(
+    state: &AppState,
+    fields: &[(String, String)],
+    stored: Option<Language>,
+) -> Result<Option<Language>, StatusCode> {
+    let Some((_, tag)) = fields.iter().find(|(name, _)| name == "idioma_avisos") else {
+        return Ok(stored);
+    };
+    if tag.is_empty() {
+        return Ok(None);
+    }
+    Language::from_tag(tag)
+        .filter(|language| state.other_languages().contains(language))
+        .map(Some)
+        .ok_or(StatusCode::BAD_REQUEST)
 }
 
 /// The notice of `?avisos=1` after a change.
@@ -195,6 +262,7 @@ pub(crate) fn notice(avisos: Option<&str>) -> Option<&'static str> {
 
 /// The part of the edit form of `patron`.
 pub(crate) fn section(
+    state: &AppState,
     patron: &Patron,
     notice: Option<&'static str>,
     error: Option<&'static str>,
@@ -202,16 +270,17 @@ pub(crate) fn section(
     DueNoticesSection {
         action: format!("/equipe/leitores/{}/avisos", patron.id.0),
         // `form_page` shows the other boxes as the library has them.
-        form: form_of(patron.due_notices, String::new(), Boxes::default()),
+        form: DueNoticesForm {
+            languages: languages(state, patron.notice_language),
+            ..form_of(patron.due_notices, String::new(), Boxes::default())
+        },
         auto_renew: (
             format!("/equipe/leitores/{}/renovacao", patron.id.0),
             patron.auto_renew,
         ),
-        no_email: patron
-            .fields
-            .email
-            .as_deref()
-            .is_none_or(|email| email.trim().is_empty()),
+        no_email: patron.notice_email.is_none(),
+        other_email: patron.notice_email.is_none()
+            && (patron.fields.email.is_some() || patron.fields.second_email.is_some()),
         notice,
         error,
     }
@@ -260,13 +329,20 @@ pub(crate) async fn set_due_notices(
                 None,
             )),
             anonymize: Some(crate::patron_privacy::section(&session, id, None)),
-            due_notices: Some(section(&stored, None, Some(refusal.message_key()))),
+            due_notices: Some(section(&state, &stored, None, Some(refusal.message_key()))),
         };
         return form_page(&state, &session, desk, page).await;
+    };
+    let language = match language_asked(&state, &fields, stored.notice_language) {
+        Ok(language) => language,
+        Err(status) => return (status, "unknown language").into_response(),
     };
     let actor = session.identity.id;
     let patron = PatronId(id);
     let outcome = tokio::task::spawn_blocking(move || {
+        if language != stored.notice_language {
+            desk.apply(actor, PatronCommand::SetNoticeLanguage { patron, language })?;
+        }
         desk.apply(actor, PatronCommand::SetDueNotices { patron, notices })
     })
     .await;
@@ -303,14 +379,26 @@ pub(crate) async fn set_own_due_notices(
     let patron = session.identity.id;
     let reader = Arc::clone(&accounts);
     let stored = match tokio::task::spawn_blocking(move || reader.account(patron)).await {
-        Ok(Ok(Some(account))) => account.due_notices,
+        Ok(Ok(Some(account))) => account,
         Ok(Ok(None)) => return Redirect::to("/conta/entrar").into_response(),
         Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
-    let Some(notices) = read_fields(&fields, "", stored, Boxes::of(&state).await) else {
+    let Some(notices) = read_fields(&fields, "", stored.due_notices, Boxes::of(&state).await)
+    else {
         return Redirect::to("/conta?aviso=avisos_dias#due-notices-title").into_response();
     };
-    match tokio::task::spawn_blocking(move || accounts.set_due_notices(patron, notices)).await {
+    let language = match language_asked(&state, &fields, stored.notice_language) {
+        Ok(language) => language,
+        Err(status) => return (status, "unknown language").into_response(),
+    };
+    let saved = tokio::task::spawn_blocking(move || {
+        if language != stored.notice_language {
+            accounts.set_notice_language(patron, language)?;
+        }
+        accounts.set_due_notices(patron, notices)
+    })
+    .await;
+    match saved {
         Ok(Ok(())) => Redirect::to("/conta?aviso=avisos#due-notices-title").into_response(),
         Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
@@ -367,7 +455,11 @@ pub(crate) async fn set_own_auto_renew(
     let Some(accounts) = state.accounts.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    if !state.inner.config.patrons_control_auto_renewal {
+    let policy = match crate::policy_in_force::read(&state).await {
+        Ok(policy) => policy,
+        Err(status) => return status.into_response(),
+    };
+    if !policy.patrons_control_automatic_renewal().value {
         return StatusCode::FORBIDDEN.into_response();
     }
     let Some(session) = current_patron(&state, &headers) else {
@@ -393,6 +485,8 @@ mod tests {
         suggestion: false,
         serial: false,
         expiry: false,
+        hold_reminder: false,
+        renewal: false,
     };
 
     fn fields(pairs: &[(&str, &str)]) -> Vec<(String, String)> {

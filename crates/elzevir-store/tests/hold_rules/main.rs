@@ -3,7 +3,9 @@
 //! on the shelf may be held, at the desk and on the OPAC alike, and `opacitemholds`,
 //! whether the patron may or must choose the Item (docs/specs/circulation/holds.md, items
 //! 4.8, 4.9 and 6), and `waiting_hold_cancellation`, whether the patron may ask to cancel
-//! a waiting hold (items 41 to 46).
+//! a waiting hold (items 41 to 46); and moving a hold in the queue of its title (items 52
+//! to 58); and the patron who moves their own hold to another pickup branch
+//! (docs/specs/opac/patron-account.md, item 25b).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -31,10 +33,14 @@ use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 
+mod cancellation_notice;
 mod cancellation_requests;
 mod high_holds;
+mod move_hold;
 mod on_shelf;
 mod opac_item;
+mod pickup_change;
+mod suggester_hold;
 
 const AT: &str = "2026-11-20T10:00:00-03:00[America/Sao_Paulo]";
 
@@ -183,6 +189,9 @@ impl Library {
                 cardnumber: cardnumber.to_owned(),
                 surname: "Leitora".to_owned(),
                 first_name: Some("Ana".to_owned()),
+                preferred_name: None,
+                second_email: None,
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: None,
@@ -237,6 +246,7 @@ impl Library {
                 confirmed: true,
                 exception: None,
                 keep_loan_period: false,
+                chosen_due: None,
                 at: AT.parse().unwrap(),
             })),
         );
@@ -260,6 +270,8 @@ impl Library {
                 desk: self.central,
                 at: AT.parse().unwrap(),
                 returned: None,
+                at_desk: false,
+                fill_hold: false,
             })),
         );
         assert!(returned.is_ok(), "{returned:?}");

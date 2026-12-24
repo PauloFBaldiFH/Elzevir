@@ -1,0 +1,51 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get_numbers("call-batch-title", [("batch", batch.id as u64)]) }}{% endblock %}
+{% block content %}
+<div class="item-batches call-audit">
+<p><a class="currency-link" href="/equipe/acervo/exemplares/numeros">{{ t.get("call-batches-title") }}</a></p>
+<h1>{{ t.get_numbers("call-batch-title", [("batch", batch.id as u64)]) }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert {% if notice.refused %}codes-refused{% else %}codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<p class="muted">{{ batch.about }}</p>
+<p>{{ batch.state }}</p>
+{% if let Some(line) = undone %}<p>{{ line }}</p>{% endif %}
+{% if let Some(line) = left %}<p>{{ line }}</p>{% endif %}
+{% if let Some(line) = stay %}<p>{{ line }}</p>{% endif %}
+{% if let Some((url, line)) = labels %}<p><a class="currency-link" href="{{ url }}">{{ line }}</a></p>{% endif %}
+{% if to_undo > 0 %}
+<details class="patron-batch-undo">
+  <summary>{{ t.get("patron-batch-undo") }}</summary>
+  <p>{{ t.get_numbers("call-batch-undo-hint", [("count", to_undo)]) }}</p>
+  <form method="post" action="/equipe/acervo/exemplares/numeros/{{ batch.id }}/desfazer">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit">{{ t.get_numbers("call-batch-undo-do", [("count", to_undo)]) }}</button>
+  </form>
+</details>
+{% endif %}
+{% if rows.is_empty() %}<p class="muted">{{ t.get("call-batch-nothing") }}</p>{% else %}
+  <div class="item-batch-scroll">
+  <table class="currency-table item-batch-table">
+    <thead><tr>
+      <th scope="col">{{ t.get("item-batches-barcode") }}</th>
+      <th scope="col">{{ t.get("item-batches-item-title") }}</th>
+      <th scope="col">{{ t.get("patron-batch-before") }}</th>
+      <th scope="col">{{ t.get("patron-batch-after") }}</th>
+      <th scope="col">{{ t.get("call-audit-result") }}</th>
+    </tr></thead>
+    <tbody>
+    {% for row in rows %}
+    <tr>
+      <th scope="row"><span class="currency-code">{{ row.barcode }}</span></th>
+      <td>{{ row.title }}</td>
+      <td><span class="currency-code">{{ row.before }}</span></td>
+      <td class="call-new"><span class="currency-code">{{ row.after }}</span></td>
+      <td><span class="currency-state{% if row.left %} call-batch-left{% endif %}">{{ row.fate }}</span></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+{% include "patron_batch_pages.html" %}
+{% endif %}
+{% if !pin.is_empty() %}<p class="form-hint">{{ t.get_with("call-audit-pin", "mark", pin) }}</p>{% endif %}
+</div>
+{% endblock %}

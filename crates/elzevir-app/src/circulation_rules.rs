@@ -2,12 +2,14 @@
 //! Setting and reading circulation rules (docs/specs/circulation/rules.md).
 
 pub use elzevir_data::RuleKind;
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::account::{ManualKind, Reduction};
+use elzevir_domain::catalog::{BranchId, PolicyId};
 use elzevir_domain::circulation_rules::{
     CirculationRule, RuleEffect, RuleScopeKey, RuleValueError, charges_or_blocks, checked_value,
     rule_effect,
 };
 use elzevir_domain::due_notice::{DueNotices, DueNoticesError};
+use elzevir_domain::language::Language;
 use elzevir_domain::long_overdue::LongOverdueSettings;
 use elzevir_domain::notice::{LevelsError, OverdueLevel};
 use elzevir_domain::notice_text::{NoticeText, NoticeTextError, NoticeTextKind};
@@ -15,20 +17,28 @@ use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::starting_rules::StartingRules;
 use elzevir_domain::suspension::RestrictionKind;
 use jiff::Zoned;
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
-use crate::accounts::{Paid, PayRefusal, PaymentRequest, VoidRefusal, VoidRequest, Voided};
+use crate::account_messages::AccountMessage;
+use crate::accounts::{
+    CreditsUsed, ManualEntry, ManualEntryRefusal, ManualPosted, Paid, PayRefusal, PaymentRequest,
+    ReduceCharge, ReduceRefusal, Reduced, UseCredits, UseCreditsRefusal, VoidRefusal, VoidRequest,
+    Voided,
+};
 use crate::calendar::CalendarChange;
 use crate::holds::{
     HoldAside, HoldCancellation, HoldPlaced, HoldRefused, HoldRequest, HoldSuspensionRequest,
     SetAside,
 };
+use crate::loan_notes::LoanNoteCommand;
 use crate::loans::{
     CheckedIn, CheckedOut, CheckinRefusal, CheckinRequest, CheckoutRefusal, CheckoutRequest,
     RenewRefusal, RenewRequest, Renewed,
 };
 use crate::notices::{NoticeId, NoticeOutcome};
 use crate::staff::{Permission, StaffId};
+use crate::undo_checkout::{CheckoutUndone, UndoCheckout, UndoRefusal};
 
 /// Most rules one change may set.
 pub const MAX_RULES_PER_CHANGE: usize = RuleKind::ALL.len();
@@ -49,19 +59,41 @@ pub enum CirculationCommand {
     ChangeCalendar(CalendarChange),
     /// Lends an Item to a patron (docs/specs/circulation/checkout.md).
     Checkout(CheckoutRequest),
+    /// Undoes a checkout made by mistake (docs/specs/circulation/checkout.md, items 38 to
+    /// 43).
+    UndoCheckout(Box<UndoCheckout>),
     /// Takes an Item back (docs/specs/circulation/check-in.md).
     Checkin(CheckinRequest),
     /// Renews a loan (docs/specs/circulation/renewal.md).
     Renew(RenewRequest),
+    /// Says what the renewal of a patron's loans would give, and renews none
+    /// (docs/specs/circulation/renewal.md, item 23).
+    RehearseRenewals(crate::renewal_rehearsal::RenewalRehearsal),
     /// Pays or writes off what a patron owes (docs/specs/circulation/account.md).
     Pay(PaymentRequest),
     /// Voids a credit (docs/specs/circulation/account.md, items 28 to 33).
     VoidCredit(VoidRequest),
+    /// Posts a manual charge or credit (docs/specs/circulation/account.md, items 38 to 42).
+    PostManual(ManualEntry),
+    /// Discounts a charge or refunds what was paid of it
+    /// (docs/specs/circulation/account.md, items 45 to 49).
+    ReduceCharge(ReduceCharge),
+    /// Pays debts with the credits waiting (docs/specs/circulation/account.md, item 40).
+    UseCredits(UseCredits),
+    /// Adds, renames or removes a method the library receives payments in
+    /// (docs/specs/circulation/account.md, item 50).
+    ChangePaymentMethod(crate::patron_payment_methods::PaymentMethodChange),
     /// Changes the lost, damaged or withdrawn status of an Item
     /// (docs/specs/circulation/lost-items.md).
     SetItemStatus(crate::item_status::ItemStatusChange),
     /// Names a status number, or removes its name (docs/specs/circulation/lost-items.md).
     ChangeStatusName(crate::item_status::StatusNameChange),
+    /// Records what a patron says they already returned, or how that ended
+    /// (docs/specs/circulation/return-claims.md).
+    ReturnClaim(crate::return_claims::ReturnClaimCommand),
+    /// Says that an Item of the list of holds to pull is not on the shelf
+    /// (docs/specs/circulation/holds-to-pull.md, item 10).
+    NotOnShelf(crate::holds_to_pull::NotOnShelf),
     /// Sends an Item to another branch by hand (docs/specs/circulation/transfers.md).
     Transfer(crate::transfers::TransferRequest),
     /// Cancels an open transfer (docs/specs/circulation/transfers.md, item 7).
@@ -69,6 +101,12 @@ pub enum CirculationCommand {
     /// Replaces the branch transfer limits of a policy (docs/specs/circulation/transfers.md,
     /// item 10).
     SetTransferLimits(crate::transfers::TransferLimitsChange),
+    /// Replaces what a policy says of its lost Items (docs/specs/circulation/lost-items.md,
+    /// item 4a).
+    SetLossCharge(crate::loss_charges::LossChargeChange),
+    /// Changes a rule of the status an Item gets when it passes the desk
+    /// (docs/specs/circulation/lost-items.md, item 2a).
+    ChangeDeskStatus(crate::desk_statuses::DeskStatusChange),
     /// Places a hold (docs/specs/circulation/holds.md).
     PlaceHold(HoldRequest),
     /// Cancels a hold (docs/specs/circulation/holds.md).
@@ -87,8 +125,17 @@ pub enum CirculationCommand {
     /// Cancels the hold past its last day of the Item read and says where the Item goes
     /// (holds.md, items 37 to 40).
     CollectWaitingHold(crate::waiting_holds::CollectWaitingHold),
+    /// Moves a hold in the queue of its title, with a reason
+    /// (docs/specs/circulation/holds.md, items 55 to 58).
+    MoveHold(crate::hold_queue::HoldMove),
     /// Suspends or resumes a hold (docs/specs/circulation/holds.md, item 19).
     SuspendHold(HoldSuspensionRequest),
+    /// Moves a patron's own hold to another pickup branch
+    /// (docs/specs/opac/patron-account.md, item 25b).
+    ChangeHoldPickup(crate::holds::HoldPickupChange),
+    /// A patron's note about a loan: written, removed or marked by the staff
+    /// (docs/specs/circulation/loan-notes.md).
+    LoanNote(LoanNoteCommand),
     /// Resumes the holds suspended until a day that has come
     /// (docs/specs/circulation/holds.md, item 19).
     ResumeSuspendedHolds {
@@ -109,6 +156,12 @@ pub enum CirculationCommand {
         /// The library's settings.
         settings: LongOverdueSettings,
     },
+    /// Erases the settled claims of returned Items past the days the library keeps them
+    /// (docs/specs/circulation/return-claims.md, item 16).
+    ForgetReturnClaims {
+        /// When, in the library's time zone.
+        at: Zoned,
+    },
     /// Cancels the holds waiting past their last day to pick up
     /// (docs/specs/circulation/holds.md).
     ExpireHolds {
@@ -124,11 +177,18 @@ pub enum CirculationCommand {
         /// Which restriction.
         kind: RestrictionKind,
     },
+    /// The restrictions the staff place by their own decision, and their types
+    /// (docs/specs/circulation/suspension.md, items 14 to 21).
+    StaffRestriction(crate::restrictions::StaffRestrictionCommand),
     /// Sets the library's text of a notice, or goes back to the built-in one
     /// (docs/specs/circulation/notices.md).
     SetNoticeText {
         /// Which notice.
         kind: NoticeTextKind,
+        /// The language it is written in; `None` is the library's
+        /// (docs/specs/circulation/notice-language.md, item 5).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        language: Option<Language>,
         /// The text; `None` is the built-in one.
         text: Option<NoticeText>,
     },
@@ -140,6 +200,9 @@ pub enum CirculationCommand {
     SetShortNoticeText {
         /// Which notice.
         kind: NoticeTextKind,
+        /// The language it is written in; `None` is the library's.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        language: Option<Language>,
         /// The text; `None` is the built-in one.
         text: Option<String>,
     },
@@ -197,6 +260,31 @@ pub enum CirculationCommand {
         /// Whether the library has a channel to phones.
         phone: bool,
     },
+    /// Queues the reminders of holds still waiting for pickup: the daily run
+    /// (docs/specs/circulation/hold-reminder.md). How many days before is the policy's.
+    QueueHoldReminders {
+        /// When, in the library's time zone.
+        at: Zoned,
+    },
+    /// The branch was told today of its overdue notices that wait on paper, or its mail
+    /// server refused the message for good: not told again today
+    /// (docs/specs/circulation/notices.md, item 33e).
+    MarkOverdueReport {
+        /// The branch.
+        branch: BranchId,
+        /// The day, in the library's time zone.
+        day: Date,
+    },
+    /// Queues the welcome of a new patron or the warning of a new password
+    /// (docs/specs/circulation/account-messages.md). Whether it goes is the policy's.
+    QueueAccountMessage {
+        /// The patron.
+        patron: PatronId,
+        /// What to tell.
+        message: AccountMessage,
+        /// When, in the library's time zone.
+        at: Zoned,
+    },
     /// Renews the loans marked for automatic renewal: the daily run
     /// (docs/specs/circulation/automatic-renewal.md). Where the new period starts and
     /// whether notices go out are the policy's (`AutomaticRenewalPeriodBase`,
@@ -208,6 +296,29 @@ pub enum CirculationCommand {
 }
 
 impl CirculationCommand {
+    /// The branch of the desk that sends the command: where a loan, a return, a renewal, a
+    /// payment, a hold set aside or a transfer happens. `None` for work of no desk, and for
+    /// a renewal the patron makes.
+    #[must_use]
+    pub const fn desk(&self) -> Option<BranchId> {
+        match self {
+            Self::Checkout(request) => Some(request.desk),
+            Self::UndoCheckout(undo) => Some(undo.desk),
+            Self::Checkin(request) => Some(request.desk),
+            Self::Renew(request) => request.desk,
+            Self::RehearseRenewals(asked) => asked.desk,
+            Self::Pay(request) => Some(request.desk),
+            Self::VoidCredit(request) => Some(request.desk),
+            Self::PostManual(entry) => Some(entry.desk),
+            Self::ReduceCharge(request) => Some(request.desk),
+            Self::UseCredits(request) => Some(request.desk),
+            Self::SetHoldAside(aside) => Some(aside.desk),
+            Self::Transfer(request) => Some(request.from),
+            Self::ReturnClaim(command) => Some(command.desk()),
+            _ => None,
+        }
+    }
+
     /// The command that writes `rules` in a new library.
     #[must_use]
     pub fn starting(rules: &StartingRules) -> Self {
@@ -227,14 +338,32 @@ impl CirculationCommand {
             Self::SetStartingRules { .. } => "circ.set_starting_rules",
             Self::ChangeCalendar(_) => "circ.change_calendar",
             Self::Checkout(_) => "circ.checkout",
+            Self::UndoCheckout(_) => "circ.undo_checkout",
             Self::Checkin(_) => "circ.checkin",
             Self::Renew(_) => "circ.renew",
+            Self::RehearseRenewals(_) => "circ.rehearse_renewals",
             Self::Pay(_) => "circ.pay",
             Self::VoidCredit(_) => "circ.void",
+            Self::PostManual(ManualEntry {
+                kind: ManualKind::Charge,
+                ..
+            }) => "circ.manual_charge",
+            Self::PostManual(_) => "circ.manual_credit",
+            Self::ReduceCharge(ReduceCharge {
+                reduction: Reduction::Discount,
+                ..
+            }) => "circ.discount",
+            Self::ReduceCharge(_) => "circ.refund",
+            Self::UseCredits(_) => "circ.use_credits",
+            Self::ChangePaymentMethod(_) => "circ.change_payment_method",
             Self::SetItemStatus(_) => "circ.set_item_status",
+            Self::ReturnClaim(command) => command.kind(),
+            Self::NotOnShelf(_) => "circ.not_on_shelf",
             Self::Transfer(_) => "circ.transfer",
             Self::CancelTransfer(_) => "circ.cancel_transfer",
             Self::SetTransferLimits(_) => "circ.set_transfer_limits",
+            Self::SetLossCharge(_) => "circ.set_loss_charge",
+            Self::ChangeDeskStatus(_) => "circ.change_desk_status",
             Self::ChangeStatusName(_) => "circ.change_status_name",
             Self::PlaceHold(_) => "circ.place_hold",
             Self::CancelHold(_) => "circ.cancel_hold",
@@ -246,7 +375,11 @@ impl CirculationCommand {
             Self::ChargeOverdues { .. } => "circ.charge_overdues",
             Self::MarkLongOverdue { .. } => "circ.mark_long_overdue",
             Self::ExpireHolds { .. } => "circ.expire_holds",
+            Self::ForgetReturnClaims { .. } => "circ.forget_return_claims",
+            Self::MoveHold(_) => "circ.move_hold",
             Self::SuspendHold(_) => "circ.suspend_hold",
+            Self::ChangeHoldPickup(_) => "circ.change_hold_pickup",
+            Self::LoanNote(command) => command.kind(),
             Self::ResumeSuspendedHolds { .. } => "circ.resume_suspended_holds",
             Self::SetOverdueNoticeRule(_) => "circ.set_overdue_notice_rules",
             Self::MarkNotice { .. } => "circ.mark_notice",
@@ -256,10 +389,14 @@ impl CirculationCommand {
             Self::SetShortNoticeText { .. } => "circ.set_short_notice_text",
             Self::ReadTelegram { .. } => "circ.read_telegram",
             Self::LiftRestriction { .. } => "circ.lift_restriction",
+            Self::StaffRestriction(command) => command.kind(),
             Self::QueueOverdueNotices { .. } => "circ.queue_overdue_notices",
             Self::SetDueNotices { .. } => "circ.set_due_notices",
             Self::QueueDueNotices { .. } => "circ.queue_due_notices",
             Self::QueueExpiryNotices { .. } => "circ.queue_expiry_notices",
+            Self::QueueHoldReminders { .. } => "circ.queue_hold_reminders",
+            Self::MarkOverdueReport { .. } => "circ.mark_overdue_report",
+            Self::QueueAccountMessage { .. } => "circ.queue_account_message",
             Self::AutoRenew { .. } => "circ.auto_renew",
         }
     }
@@ -294,6 +431,11 @@ pub struct NoticeRules {
     pub texts: Vec<(NoticeTextKind, NoticeText)>,
     /// The short texts for the phone the library wrote.
     pub short_texts: Vec<(NoticeTextKind, String)>,
+    /// The texts the library wrote in other languages than its own
+    /// (docs/specs/circulation/notice-language.md, item 5).
+    pub other_texts: Vec<(Language, NoticeTextKind, NoticeText)>,
+    /// The short texts for the phone the library wrote in other languages.
+    pub other_short_texts: Vec<(Language, NoticeTextKind, String)>,
     /// The message preferences of each category with any.
     pub due: Vec<(PatronCategoryId, DueNotices)>,
 }
@@ -314,6 +456,8 @@ pub enum NoticeChange {
     Text {
         /// Which notice.
         kind: NoticeTextKind,
+        /// The language it is written in; `None` is the library's.
+        language: Option<Language>,
         /// The text; `None` is the built-in one.
         text: Option<NoticeText>,
     },
@@ -321,6 +465,8 @@ pub enum NoticeChange {
     ShortText {
         /// Which notice.
         kind: NoticeTextKind,
+        /// The language it is written in; `None` is the library's.
+        language: Option<Language>,
         /// The text; `None` is the built-in one.
         text: Option<String>,
     },
@@ -332,8 +478,24 @@ impl NoticeChange {
     pub fn command(self) -> CirculationCommand {
         match self {
             Self::Overdue(rule) => CirculationCommand::SetOverdueNoticeRule(rule),
-            Self::Text { kind, text } => CirculationCommand::SetNoticeText { kind, text },
-            Self::ShortText { kind, text } => CirculationCommand::SetShortNoticeText { kind, text },
+            Self::Text {
+                kind,
+                language,
+                text,
+            } => CirculationCommand::SetNoticeText {
+                kind,
+                language,
+                text,
+            },
+            Self::ShortText {
+                kind,
+                language,
+                text,
+            } => CirculationCommand::SetShortNoticeText {
+                kind,
+                language,
+                text,
+            },
             Self::Due { category, notices } => {
                 CirculationCommand::SetDueNotices { category, notices }
             }
@@ -388,14 +550,24 @@ pub enum CirculationOutput {
     },
     /// An Item was lent.
     CheckedOut(CheckedOut),
+    /// A checkout was undone.
+    CheckoutUndone(CheckoutUndone),
     /// An Item was checked in.
     CheckedIn(CheckedIn),
     /// A loan was renewed.
     Renewed(Renewed),
+    /// What the renewal of each loan would give; none was renewed.
+    RenewalsRehearsed(Vec<crate::renewal_rehearsal::RehearsedRenewal>),
     /// A payment or write-off was made.
     Paid(Paid),
     /// A credit was voided.
     Voided(Voided),
+    /// A manual charge or credit was posted.
+    ManualPosted(ManualPosted),
+    /// A charge was discounted or refunded.
+    Reduced(Reduced),
+    /// Credits paid debts.
+    CreditsUsed(CreditsUsed),
     /// The daily run went through the overdue loans.
     OverduesCharged(OverduesCharged),
     /// What the run of long overdue Items did.
@@ -406,6 +578,10 @@ pub enum CirculationOutput {
     TransferCancelled,
     /// A policy's branch transfer limits were replaced.
     TransferLimitsSet,
+    /// What a policy says of its lost Items was replaced.
+    LossChargeSet,
+    /// A rule of the status an Item gets at the desk was changed.
+    DeskStatusChanged,
     /// A hold was placed.
     HoldPlaced(HoldPlaced),
     /// A hold was cancelled.
@@ -416,8 +592,16 @@ pub enum CirculationOutput {
     WaitingHoldsActed(crate::waiting_holds::WaitingHoldsActed),
     /// The hold of the Item read was cancelled.
     WaitingHoldCollected(crate::waiting_holds::WaitingHoldCollected),
+    /// A hold was moved in the queue of its title.
+    HoldMoved(crate::hold_queue::HoldMoved),
     /// A cancellation reason was added, renamed or removed.
     CancellationReasonChanged,
+    /// The staff restricted a patron.
+    Restricted(crate::restrictions::RestrictionId),
+    /// A restriction type was added, renamed or removed.
+    RestrictionTypeChanged,
+    /// A payment method was added, renamed or removed.
+    PaymentMethodChanged,
     /// An Item was set aside for a hold.
     HoldSetAside(SetAside),
     /// How many waiting holds were cancelled for being past their last day.
@@ -427,10 +611,31 @@ pub enum CirculationOutput {
     },
     /// An Item's status changed.
     ItemStatusChanged(crate::item_status::ItemStatusChanged),
+    /// A claim was made or settled.
+    ReturnClaim(Box<crate::return_claims::ClaimDone>),
+    /// What saying that an Item is not on the shelf did.
+    NotOnShelf(crate::holds_to_pull::NotOnShelfDone),
+    /// Settled claims were erased.
+    ReturnClaimsForgotten {
+        /// How many.
+        removed: usize,
+    },
     /// A status name was set or removed.
     StatusNameChanged,
     /// A hold was suspended or resumed.
     HoldSuspensionChanged,
+    /// A hold is picked up at the branch its patron asked for.
+    HoldPickupChanged,
+    /// Whether the loan has a note after the patron's change.
+    LoanNoteWritten {
+        /// A note stays.
+        kept: bool,
+    },
+    /// Notes were marked as seen or not seen.
+    LoanNotesMarked {
+        /// The Item of each note marked.
+        items: Vec<elzevir_domain::catalog::ItemId>,
+    },
     /// How many suspended holds came back to the queue because their day came.
     SuspendedHoldsResumed {
         /// Holds resumed.
@@ -481,6 +686,20 @@ pub enum CirculationOutput {
     ExpiryNoticesQueued {
         /// Notices queued.
         queued: usize,
+    },
+    /// The branch is not told again today of its overdue notices that wait on paper.
+    OverdueReportMarked,
+    /// What the daily run of the hold reminders did.
+    HoldRemindersQueued {
+        /// Reminders queued.
+        queued: usize,
+        /// Reminders not yet sent that no hold waited for any more, taken away.
+        dropped: usize,
+    },
+    /// Whether the message about an account was queued.
+    AccountMessageQueued {
+        /// `false` when the library does not send it or the patron has no address.
+        queued: bool,
     },
     /// What the daily run of automatic renewals did.
     AutoRenewed {
@@ -545,24 +764,54 @@ pub enum CirculationRefusal {
     /// A weekday past Saturday.
     #[error("no such weekday")]
     BadWeekday,
+    /// The opening hours of a weekday are not times, or close before they open.
+    #[error("the hours of weekday {weekday} do not open and then close")]
+    BadHours {
+        /// The weekday, `0` for Sunday.
+        weekday: u8,
+    },
     /// A day that does not exist, or a range that runs backwards or is too long.
     #[error("these dates do not make a range")]
     BadDates,
     /// A checkout was refused.
     #[error(transparent)]
     Checkout(#[from] CheckoutRefusal),
+    /// A checkout was not undone.
+    #[error(transparent)]
+    UndoCheckout(#[from] UndoRefusal),
     /// A checkin was refused.
     #[error(transparent)]
     Checkin(#[from] CheckinRefusal),
     /// A renewal was refused.
     #[error(transparent)]
     Renew(#[from] RenewRefusal),
+    /// A rehearsal of renewals was refused.
+    #[error(transparent)]
+    Rehearsal(#[from] crate::renewal_rehearsal::RehearsalRefusal),
     /// A payment or write-off was refused.
     #[error(transparent)]
     Pay(#[from] PayRefusal),
     /// A void was refused.
     #[error(transparent)]
     Void(#[from] VoidRefusal),
+    /// A manual charge or credit was refused.
+    #[error(transparent)]
+    Manual(#[from] ManualEntryRefusal),
+    /// A discount or a refund was refused.
+    #[error(transparent)]
+    Reduce(#[from] ReduceRefusal),
+    /// The credits were not used.
+    #[error(transparent)]
+    UseCredits(#[from] UseCreditsRefusal),
+    /// What a policy says of its lost Items was refused.
+    #[error(transparent)]
+    LossCharge(#[from] crate::loss_charges::LossChargeRefusal),
+    /// A rule of the status an Item gets at the desk was refused.
+    #[error(transparent)]
+    DeskStatus(#[from] crate::desk_statuses::DeskStatusRefusal),
+    /// The register of payment methods was not changed.
+    #[error(transparent)]
+    PaymentMethod(#[from] crate::patron_payment_methods::PaymentMethodRefusal),
     /// A hold was refused, or could not be cancelled.
     #[error(transparent)]
     Hold(#[from] HoldRefused),
@@ -575,9 +824,18 @@ pub enum CirculationRefusal {
     /// The patron has no restriction of that kind.
     #[error("the patron has no such restriction")]
     NoRestriction,
+    /// A restriction by the staff, its lifting or a restriction type was refused.
+    #[error(transparent)]
+    Restriction(#[from] crate::restrictions::RestrictionRefusal),
     /// An Item's status or a status name was refused.
     #[error(transparent)]
     ItemStatus(#[from] crate::item_status::ItemStatusRefusal),
+    /// A claim was not made or not settled.
+    #[error(transparent)]
+    ReturnClaim(#[from] crate::return_claims::ReturnClaimRefusal),
+    /// Saying that an Item is not on the shelf was refused.
+    #[error(transparent)]
+    NotOnShelf(#[from] crate::holds_to_pull::NotOnShelfRefusal),
     /// The levels of an overdue notice rule do not fit together.
     #[error(transparent)]
     NoticeLevels(#[from] LevelsError),
@@ -590,6 +848,9 @@ pub enum CirculationRefusal {
     /// A notice was not put to go out again.
     #[error(transparent)]
     Resend(#[from] crate::notice_center::ResendRefusal),
+    /// A patron's note about a loan was not saved or marked.
+    #[error(transparent)]
+    LoanNote(#[from] crate::loan_notes::LoanNoteRefusal),
 }
 
 impl CirculationRefusal {
@@ -616,12 +877,21 @@ impl CirculationRefusal {
             Self::UnknownCategory => "rules-error-unknown-category",
             Self::UnknownPolicy => "rules-error-unknown-policy",
             Self::BadHolidayTitle => "calendar-error-title",
+            Self::BadHours { .. } => "calendar-error-hours",
             Self::BadWeekday | Self::BadDates => "calendar-error-dates",
             Self::Checkout(refusal) => refusal.message_key(),
+            Self::UndoCheckout(refusal) => refusal.message_key(),
             Self::Checkin(refusal) => refusal.message_key(),
             Self::Renew(refusal) => refusal.message_key(),
+            Self::Rehearsal(refusal) => refusal.message_key(),
             Self::Pay(refusal) => refusal.message_key(),
             Self::Void(refusal) => refusal.message_key(),
+            Self::Manual(refusal) => refusal.message_key(),
+            Self::Reduce(refusal) => refusal.message_key(),
+            Self::UseCredits(refusal) => refusal.message_key(),
+            Self::LossCharge(refusal) => refusal.message_key(),
+            Self::DeskStatus(refusal) => refusal.message_key(),
+            Self::PaymentMethod(refusal) => refusal.message_key(),
             Self::Hold(refusal) => refusal.message_key(),
             Self::Transfer(refusal) => refusal.message_key(),
             Self::Reason(refusal) => refusal.message_key(),
@@ -636,8 +906,12 @@ impl CirculationRefusal {
             Self::DueNotices(DueNoticesError::Days) => "due-notices-error-days",
             Self::DueNotices(DueNoticesError::Digest) => "due-notices-error-digest",
             Self::NoRestriction => "restriction-error-none",
+            Self::Restriction(refusal) => refusal.message_key(),
             Self::ItemStatus(refusal) => refusal.message_key(),
+            Self::ReturnClaim(refusal) => refusal.message_key(),
+            Self::NotOnShelf(refusal) => refusal.message_key(),
             Self::Resend(refusal) => refusal.message_key(),
+            Self::LoanNote(refusal) => refusal.message_key(),
         }
     }
 }
@@ -723,6 +997,27 @@ pub trait RuleBook: Send + Sync {
         change: RuleChange,
     ) -> Result<CirculationOutput, CirculationDeskError>;
 
+    /// What `policy` says of its lost Items (docs/specs/circulation/lost-items.md, item 4a).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn loss_charge(
+        &self,
+        policy: PolicyId,
+    ) -> Result<crate::loss_charges::LossCharge, CirculationDeskError>;
+
+    /// Runs `circ.set_loss_charge` as `actor`.
+    ///
+    /// # Errors
+    ///
+    /// [`CirculationDeskError::Refused`] with the refusal, or why storage failed.
+    fn set_loss_charge(
+        &self,
+        actor: StaffId,
+        change: crate::loss_charges::LossChargeChange,
+    ) -> Result<CirculationOutput, CirculationDeskError>;
+
     /// The overdue notice rules and the hold notice preferences.
     ///
     /// # Errors
@@ -745,7 +1040,6 @@ pub trait RuleBook: Send + Sync {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use elzevir_domain::catalog::PolicyId;
 
     fn change(values: &[(&str, Option<&str>)]) -> RuleChange {
         RuleChange {

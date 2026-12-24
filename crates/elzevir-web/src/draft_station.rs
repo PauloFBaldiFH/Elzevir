@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The capture station of a new family (docs/specs/catalog/capture-station.md): each
-//! draft source asked on its own, and the drafts it found kept in memory until approved.
+//! answer of the draft sources as it comes, and the drafts it found kept in memory until approved.
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -13,11 +13,19 @@ use elzevir_app::drafts::{
     DRAFTS_PER_PAGE, Draft, DraftQuery, DraftQueryError, DraftSource, MAX_DRAFT_PAGE,
     SourceOutcome, TypedQuery,
 };
-use elzevir_app::staff::Permission;
+use elzevir_app::server_test::TestStep;
+use elzevir_app::source_health::{Misconfigured, PauseReason};
+use elzevir_app::source_search::NoAnswer;
+use elzevir_app::source_servers::ServerId;
+use elzevir_app::staff::{Permission, StaffId, StaffIdentity};
 use elzevir_web_templates::{DraftAnswer, DraftLine, DraftOutcome, I18n};
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
 use serde::Deserialize;
 
+use crate::content_history::saved_text;
 use crate::security::random_token;
+use crate::source_stream::{Asker, told};
 use crate::staff::current_session;
 use crate::{AppState, render};
 
@@ -26,9 +34,12 @@ const KEPT_FOR: Duration = Duration::from_hours(2);
 /// Most drafts kept at once; the oldest goes first (item 14).
 const MOST_KEPT: usize = 1000;
 
+/// The servers each operator's search asks (docs/specs/catalog/copy-cataloging.md, item 4a).
+pub(crate) type DraftSourcesOf = Arc<dyn Fn(StaffId) -> Arc<dyn DraftSource> + Send + Sync>;
+
 /// The institution's draft sources and the drafts they found lately.
 pub(crate) struct Drafts {
-    source: Arc<dyn DraftSource>,
+    source: DraftSourcesOf,
     kept: Mutex<VecDeque<Kept>>,
 }
 
@@ -39,21 +50,16 @@ struct Kept {
 }
 
 impl Drafts {
-    pub(crate) fn new(source: Arc<dyn DraftSource>) -> Self {
+    pub(crate) fn new(source: DraftSourcesOf) -> Self {
         Self {
             source,
             kept: Mutex::new(VecDeque::new()),
         }
     }
 
-    /// Borrow the configured readers without adding results to the approval queue.
-    pub(crate) fn port(&self) -> &dyn DraftSource {
-        self.source.as_ref()
-    }
-
-    /// The sources' names, in the configured order.
-    pub(crate) fn sources(&self) -> Vec<String> {
-        self.source.sources()
+    /// The servers `staff` asks, without adding results to the approval queue.
+    pub(crate) fn of(&self, staff: StaffId) -> Arc<dyn DraftSource> {
+        (self.source)(staff)
     }
 
     /// Keeps `draft` under a new random key; `None` when no key can be drawn.
@@ -98,64 +104,189 @@ pub(crate) struct StationParams {
     #[serde(default)]
     any: String,
     page: Option<u32>,
+    /// Asks the server itself, even when its answer is kept (copy-cataloging.md, item 16).
+    again: Option<String>,
 }
 
-/// `GET /equipe/acervo/fontes/{n}`: what source `n` answers (items 4, 5 and 7).
+impl StationParams {
+    /// The search, or why it cannot be made.
+    fn query(&self, t: &I18n) -> Result<DraftQuery, String> {
+        DraftQuery::new(&TypedQuery {
+            isbn: &self.isbn,
+            issn: "",
+            title: &self.title,
+            author: &self.author,
+            any: &self.any,
+        })
+        .map_err(|error| {
+            t.get(match error {
+                DraftQueryError::Empty => "draft-query-empty",
+                DraftQueryError::TooLong => "draft-query-long",
+            })
+        })
+    }
+}
+
+/// Who catalogs, in the session of `headers`.
+pub(crate) fn cataloguer(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<StaffIdentity, StatusCode> {
+    match current_session(state, headers) {
+        None => Err(StatusCode::UNAUTHORIZED),
+        Some(session) if !session.identity.can(Permission::Cataloguing) => {
+            Err(StatusCode::FORBIDDEN)
+        }
+        Some(session) => Ok(session.identity),
+    }
+}
+
+/// `GET /equipe/acervo/fontes/{id}`: what one server answers (items 5 and 7).
 pub(crate) async fn answer(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path(index): Path<usize>,
+    Path(server): Path<i64>,
     Query(params): Query<StationParams>,
 ) -> Response {
     let Some(drafts) = state.drafts.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    match current_session(&state, &headers) {
-        None => return StatusCode::UNAUTHORIZED.into_response(),
-        Some(session) if !session.identity.can(Permission::Cataloguing) => {
-            return StatusCode::FORBIDDEN.into_response();
-        }
-        Some(_) => {}
-    }
+    let staff = match cataloguer(&state, &headers) {
+        Ok(operator) => operator.id,
+        Err(status) => return status.into_response(),
+    };
     let t = &state.inner.i18n;
-    let query = match DraftQuery::new(&TypedQuery {
-        isbn: &params.isbn,
-        issn: "",
-        title: &params.title,
-        author: &params.author,
-        any: &params.any,
-    }) {
+    let query = match params.query(t) {
         Ok(query) => query,
-        Err(error) => {
-            let key = match error {
-                DraftQueryError::Empty => "draft-query-empty",
-                DraftQueryError::TooLong => "draft-query-long",
-            };
-            return (StatusCode::UNPROCESSABLE_ENTITY, t.get(key)).into_response();
-        }
+        Err(why) => return (StatusCode::UNPROCESSABLE_ENTITY, why).into_response(),
     };
     let page = params.page.unwrap_or(1).clamp(1, MAX_DRAFT_PAGE);
-    let source = Arc::clone(&drafts.source);
-    match tokio::task::spawn_blocking(move || source.search_one(index, &query, page)).await {
-        Ok(Some(result)) => render(&DraftAnswer {
-            t,
-            outcome: shown(&drafts, t, result.outcome, page),
-        }),
+    let asked = (ServerId(server), params.again.is_some());
+    match ask(&state, &drafts, staff, asked, query, page).await {
+        Ok(Some(outcome)) => render(&DraftAnswer { t, outcome }),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
-        Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        Err(()) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
 }
 
+/// `GET /equipe/acervo/fontes`: the first page of every server the operator asks, each
+/// answer told as it comes (docs/specs/catalog/copy-cataloging.md, items 13 to 15b).
+pub(crate) async fn search(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(params): Query<StationParams>,
+) -> Response {
+    let Some(drafts) = state.drafts.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let operator = match cataloguer(&state, &headers) {
+        Ok(operator) => operator,
+        Err(status) => return status.into_response(),
+    };
+    let query = match params.query(&state.inner.i18n) {
+        Ok(query) => query,
+        Err(why) => return (StatusCode::UNPROCESSABLE_ENTITY, why).into_response(),
+    };
+    let source = drafts.of(operator.id);
+    let zone = state.inner.config.time_zone.clone();
+    told(
+        Asker {
+            state,
+            headers,
+            operator,
+        },
+        move |stop, hear| source.search_each(&query, 1, stop, hear),
+        move |t, outcome| shown(&drafts, (t, &zone), outcome, 1),
+    )
+}
+
+/// What `server`, one of those `staff` asks, answers to `query`, its drafts kept for
+/// approval; `None` when it is not one of them. With `again` it is asked even when its
+/// answer is kept.
+pub(crate) async fn ask(
+    state: &AppState,
+    drafts: &Drafts,
+    staff: StaffId,
+    (server, again): (ServerId, bool),
+    query: DraftQuery,
+    page: u32,
+) -> Result<Option<DraftOutcome>, ()> {
+    let source = drafts.of(staff);
+    let result = tokio::task::spawn_blocking(move || {
+        if again {
+            source.search_again(server, &query, page)
+        } else {
+            source.search_one(server, &query, page)
+        }
+    })
+    .await
+    .map_err(drop)?;
+    let words = (&state.inner.i18n, &state.inner.config.time_zone);
+    Ok(result.map(|result| shown(drafts, words, result.outcome, page)))
+}
+
+/// Why a server did not answer, in the operator's words (docs/specs/catalog/
+/// copy-cataloging.md, item 14).
+pub(crate) fn silence(t: &I18n, why: NoAnswer) -> String {
+    match why {
+        NoAnswer::NoAddress => t.get("draft-no-address"),
+        NoAnswer::NotListening => t.get("draft-not-listening"),
+        NoAnswer::Insecure => t.get("draft-insecure"),
+        NoAnswer::NotPublic => t.get("draft-not-public"),
+        NoAnswer::Broken => t.get("draft-broken"),
+        NoAnswer::TimedOut { step, limit } => {
+            let key = match step {
+                TestStep::Name => "draft-slow-name",
+                TestStep::Connection | TestStep::Security => "draft-slow-connection",
+                TestStep::Greeting | TestStep::Search | TestStep::Record => "draft-slow-answer",
+            };
+            t.get_numbers(key, &[("limit", NoAnswer::seconds(limit))])
+        }
+        NoAnswer::Paused { why, left } => {
+            let why = t.get(match why {
+                PauseReason::Failures => "draft-paused-failures",
+                PauseReason::Blocked => "draft-paused-blocked",
+                PauseReason::AskedForLess => "draft-paused-less",
+            });
+            let minutes = NoAnswer::minutes(left);
+            let again = if minutes < 120 {
+                t.get_numbers("draft-again-minutes", &[("minutes", minutes)])
+            } else {
+                t.get_numbers("draft-again-hours", &[("hours", minutes / 60)])
+            };
+            format!("{why} {again}")
+        }
+        NoAnswer::Misconfigured(what) => t.get(match what {
+            Misconfigured::NoAddress => "draft-wrong-address",
+            Misconfigured::NotListening => "draft-wrong-port",
+            Misconfigured::Insecure => "draft-wrong-certificate",
+        }),
+    }
+}
+
+/// The words that say when a kept answer came.
+pub(crate) fn kept_since(t: &I18n, zone: &TimeZone, kept: Option<Timestamp>) -> Option<String> {
+    kept.map(|at| t.get_with("draft-kept", "when", &saved_text(t, zone, at)))
+}
+
 /// The station's view of an answer, keeping each draft for "Approve".
-fn shown(drafts: &Drafts, t: &I18n, outcome: SourceOutcome, page: u32) -> DraftOutcome {
+fn shown(
+    drafts: &Drafts,
+    (t, zone): (&I18n, &TimeZone),
+    outcome: SourceOutcome,
+    page: u32,
+) -> DraftOutcome {
     match outcome {
         SourceOutcome::Found {
             total,
             drafts: found,
             skipped,
+            missing,
+            kept,
         } => {
+            let kept = kept_since(t, zone, kept);
             if total == 0 && found.is_empty() && skipped == 0 {
-                return DraftOutcome::Nothing;
+                return DraftOutcome::Nothing { kept };
             }
             let lines = found
                 .into_iter()
@@ -181,10 +312,12 @@ fn shown(drafts: &Drafts, t: &I18n, outcome: SourceOutcome, page: u32) -> DraftO
                 total: t.get_numbers("draft-found", &[("total", total)]),
                 drafts: lines,
                 skipped,
+                missing,
+                kept,
                 next_page: (shown_so_far < total && page < MAX_DRAFT_PAGE).then_some(page + 1),
             }
         }
-        SourceOutcome::NoResponse => DraftOutcome::NoResponse,
+        SourceOutcome::NoResponse(why) => DraftOutcome::NoResponse(silence(t, why)),
         SourceOutcome::Refused(message) => DraftOutcome::Refused(message),
     }
 }

@@ -7,6 +7,10 @@
 )]
 
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput, CatalogReader, CatalogRefusal};
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore,
+    OptionName,
+};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::export::{ExportOptions, export_marc21, item_codes};
@@ -372,7 +376,7 @@ fn a_scanned_barcode_or_isbn_finds_its_instance() {
     );
 
     // A new Item is found at once: the lookup does not wait for the index.
-    let version = store.record_version(InstanceId(oldest)).unwrap().unwrap();
+    let version = store.public_version(InstanceId(oldest)).unwrap().unwrap();
     let codes = store.codes().unwrap();
     run(
         &store,
@@ -402,4 +406,36 @@ fn a_scanned_barcode_or_isbn_finds_its_instance() {
         panic!("the new barcode is stored");
     };
     assert_eq!(owner.instance, InstanceId(oldest));
+}
+
+/// The barcode typed or scanned into the grid is saved as the desk will read it
+/// (docs/specs/circulation/checkout.md, item 12a).
+#[test]
+fn the_grid_saves_the_barcode_the_filter_reads() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = imported(&dir);
+    let instance = instance_with_two_items(&store);
+    store
+        .submit(WriteCommand::CirculationSettings(
+            CirculationSettingsCommand::Save {
+                choice: Choice(ChoiceKey::BarcodeFilter),
+                value: ChoiceValue::Option(OptionName("whitespace")),
+                row_version: store.circulation_row().unwrap().row_version,
+                reason: None,
+            },
+        ))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let mut rows: Vec<ItemRow> = existing(&store, instance)
+        .into_iter()
+        .map(|(id, fields)| ItemRow {
+            id: Some(id),
+            fields,
+        })
+        .collect();
+    rows[0].fields.barcode = Some("26 00 23 15".to_owned());
+    save(&store, instance, rows).unwrap();
+    let barcode = existing(&store, instance)[0].1.barcode.clone();
+    assert_eq!(barcode.as_deref(), Some("26002315"));
 }

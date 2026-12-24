@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{DetailCell, DetailValue, I18n};
+use crate::{DetailCell, DetailValue, I18n, MissingMark, StationSources};
 
 /// The form of one Work or one Instance.
 #[derive(Template)]
@@ -24,6 +24,16 @@ pub struct RecordForm<'a> {
     /// For an authority's block, what saving changes and where else it is identified
     /// (docs/specs/catalog/authorities.md).
     pub authority: Option<AuthorityNote>,
+    /// What the block misses, for the mark on its heading, read again with the form
+    /// (docs/specs/catalog/quality-rules.md, item 18).
+    pub missing: Option<MissingMark>,
+}
+
+impl RecordForm<'_> {
+    /// Whether the form is long enough to have an index of its groups.
+    fn indexed(&self) -> bool {
+        self.sections.len() > 1
+    }
 }
 
 /// What an authority's block says before its field.
@@ -35,6 +45,38 @@ pub struct AuthorityNote {
     pub identifiers: Vec<IdentifierChip>,
     /// Its History page (docs/specs/catalog/history.md, section 8).
     pub history: String,
+    /// How many Works saving changes, sent back with the edit (item 47).
+    pub works: usize,
+    /// How the Works name it and what else shows it (items 42 to 44).
+    pub impact: ImpactNote,
+    /// Where the dialog that corrects the name in one Work only is, when more than one
+    /// Work names it (docs/specs/catalog/authorities.md, item 49).
+    pub in_work: Option<String>,
+    /// What the button says, with the reach (item 45).
+    pub submit: String,
+}
+
+/// The reach of an authority in the screen's language, in its block and in the merge
+/// dialog (docs/specs/catalog/authorities.md, items 42 to 44 and 48).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ImpactNote {
+    /// How many Works have it in each role; empty when none names it.
+    pub roles: String,
+    /// The subscriptions, order lines and library lists that show the name, if any.
+    pub elsewhere: Option<String>,
+    /// Some of the Works.
+    pub sample: Vec<ImpactLine>,
+    /// Where the other Works are, with what the link says, when there are more.
+    pub more: Option<(String, String)>,
+}
+
+/// A Work of the sample.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImpactLine {
+    /// Its title.
+    pub title: String,
+    /// Its date, when catalogued, and its roles.
+    pub detail: String,
 }
 
 /// An identifier of an authority in another dataset, shown as a chip.
@@ -108,6 +150,8 @@ pub struct HistoryLine {
     pub who: String,
     /// What.
     pub what: String,
+    /// Where to undo it, for the last change of the block (undo.md, item 25).
+    pub undo: Option<String>,
 }
 
 /// One fixed section of a form.
@@ -132,11 +176,26 @@ pub struct FormField {
     pub input: FormInput,
     /// The BIBFRAME property whose statements the field holds; empty for a typed part.
     pub property: &'static str,
-    /// The property's label in the ontology, shown in place of `label_key`'s message.
+    /// The property's label in the ontology, shown in the interface's language in place of
+    /// `label_key`'s message.
     pub ontology_label: &'static str,
+    /// The ontology's term, shown beside the label; empty for what is no property.
+    pub term: &'static str,
     /// Whether the value came from the previous record and is not confirmed yet
     /// (docs/specs/catalog/record-creation.md, item 17).
     pub inherited: Option<&'static str>,
+    /// Whether the library expects a value here and there is none
+    /// (docs/specs/catalog/quality-rules.md, item 17).
+    pub expected: bool,
+}
+
+impl FormSection {
+    /// Whether one of its fields holds a value, which the form's index marks
+    /// (docs/specs/catalog/editing.md, item 65).
+    #[must_use]
+    pub fn filled(&self) -> bool {
+        self.fields.iter().any(|field| field.input.filled())
+    }
 }
 
 impl FormField {
@@ -146,7 +205,7 @@ impl FormField {
         if self.ontology_label.is_empty() {
             t.get(self.label_key)
         } else {
-            self.ontology_label.to_owned()
+            t.ontology(self.property, self.ontology_label)
         }
     }
 }
@@ -179,6 +238,33 @@ pub struct NewRecordForm<'a> {
     /// How the new Work stands to a stored one, in the "+ Work" form
     /// (docs/specs/catalog/record-creation.md, item 24).
     pub relation: Option<RelationChoice>,
+    /// The content types the form may start with, for a new family of a library that
+    /// keeps default values (docs/specs/catalog/record-creation.md, item 41).
+    pub starts: Vec<StartOption>,
+    /// Whether the operator may keep the form's values as defaults (item 38).
+    pub keeps_defaults: bool,
+}
+
+/// A content type a new family may start with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StartOption {
+    /// Its code in the official list.
+    pub content: String,
+    /// Its name.
+    pub label: String,
+    /// Whether the form shown started with it.
+    pub chosen: bool,
+}
+
+impl NewRecordForm<'_> {
+    /// Whether the form is long enough to have an index of its groups.
+    fn indexed(&self) -> bool {
+        self.parts
+            .iter()
+            .map(|part| part.sections.len())
+            .sum::<usize>()
+            > 1
+    }
 }
 
 /// The choice of how a new Work stands to the stored Work it was opened from.
@@ -204,8 +290,8 @@ pub struct RelationOption {
 /// The search of authority sources under the "+ Authority" form's row.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AuthorityStation {
-    /// The authority sources' names, in the configured order.
-    pub sources: Vec<String>,
+    /// The authority servers the operator's search asks, and their choice.
+    pub sources: StationSources,
 }
 
 /// What "Approve" puts in the "+ Authority" form's row (fontes-de-autoridade.md, item 19).
@@ -231,8 +317,9 @@ pub struct AuthorityApproval {
 pub struct DraftStation {
     /// The institution has enabled reading title and cataloging pages.
     pub photos: bool,
-    /// The sources' names, in the configured order.
-    pub sources: Vec<String>,
+    /// The servers the operator's search asks, and their choice; `None` when the library
+    /// has none.
+    pub sources: Option<StationSources>,
     /// The ISBN the search starts with.
     pub isbn: String,
     /// Whether the station opens and searches at once (a scanned ISBN, item 6).
@@ -271,13 +358,20 @@ pub enum DraftOutcome {
         drafts: Vec<DraftLine>,
         /// Records of the page that could not be read.
         skipped: u32,
+        /// Records of the page the server announced and did not send.
+        missing: u32,
+        /// When it came, for an answer kept from an earlier search.
+        kept: Option<String>,
         /// The next page, when there is one.
         next_page: Option<u32>,
     },
     /// The source has nothing for the query.
-    Nothing,
+    Nothing {
+        /// When it said so, for an answer kept from an earlier search.
+        kept: Option<String>,
+    },
     /// No answer in time.
-    NoResponse,
+    NoResponse(String),
     /// The source refused, with its message.
     Refused(String),
 }
@@ -341,6 +435,15 @@ pub enum FormInput {
     Values {
         /// The stored values.
         values: Vec<String>,
+        /// What each value can be, one of an official list (complete-bibframe.md, item 13).
+        options: Vec<FormOption>,
+    },
+    /// Zero or more values the cataloguer types, one per line.
+    Texts {
+        /// The stored values.
+        values: Vec<String>,
+        /// Most characters of one value.
+        max_length: usize,
     },
     /// A yes or no, sent as `true` or `false`.
     Check {
@@ -352,6 +455,22 @@ pub enum FormInput {
         /// Its parts, with their stored values.
         cells: Vec<FormCell>,
     },
+}
+
+impl FormInput {
+    /// Whether it holds a value.
+    #[must_use]
+    pub fn filled(&self) -> bool {
+        match self {
+            Self::Text { value, .. } | Self::LongText { value } | Self::Select { value, .. } => {
+                !value.is_empty()
+            }
+            Self::Rows { rows, .. } => !rows.is_empty(),
+            Self::Values { values, .. } | Self::Texts { values, .. } => !values.is_empty(),
+            Self::Check { checked } => *checked,
+            Self::Group { cells } => cells.iter().any(|cell| !cell.value.is_empty()),
+        }
+    }
 }
 
 /// One column of a row or part of a group.

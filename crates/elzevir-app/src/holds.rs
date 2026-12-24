@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Placing and cancelling holds at the desk (docs/specs/circulation/holds.md).
 
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::hold::{Found, HoldMatch, HoldRefusal};
+use elzevir_domain::hold_queue::QueueMoveRefusal;
 use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
+
+use crate::hold_queue::MoveReasonRefusal;
 
 pub use elzevir_domain::hold::HoldId;
 
@@ -17,6 +20,112 @@ pub enum HoldLevel {
     Item,
     /// Any Item of the barcode's Instance.
     Record,
+}
+
+/// Where a hold stands, for the lists that name it (docs/specs/operations/reports.md, "Holds
+/// in a report", item 2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HoldStanding {
+    /// In the queue of its title.
+    Queued,
+    /// In the queue and passed over until it is resumed.
+    Suspended,
+    /// Its Item is on the way to the pickup branch.
+    InTransit,
+    /// Its Item waits on the shelf of the pickup branch.
+    Waiting,
+    /// The patron took the Item.
+    Filled,
+    /// Cancelled by anyone, or by the end of the pickup days.
+    Cancelled,
+}
+
+impl HoldStanding {
+    /// Every standing, in the order a hold goes through them.
+    pub const ALL: &[Self] = &[
+        Self::Queued,
+        Self::Suspended,
+        Self::InTransit,
+        Self::Waiting,
+        Self::Filled,
+        Self::Cancelled,
+    ];
+
+    /// The number a report has for it.
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::Queued => 1,
+            Self::Suspended => 2,
+            Self::InTransit => 3,
+            Self::Waiting => 4,
+            Self::Filled => 5,
+            Self::Cancelled => 6,
+        }
+    }
+
+    /// What a report in SQL has for it, whatever the language.
+    #[must_use]
+    pub const fn term(self) -> &'static str {
+        match self {
+            Self::Queued => "queued",
+            Self::Suspended => "suspended",
+            Self::InTransit => "in-transit",
+            Self::Waiting => "waiting",
+            Self::Filled => "filled",
+            Self::Cancelled => "cancelled",
+        }
+    }
+}
+
+/// The channel a hold was placed through (holds.md, item 7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HoldChannel {
+    /// The staff, on the patron record.
+    Staff,
+    /// The patron, on the OPAC or through the API.
+    Patron,
+    /// The routing list of a subscription.
+    RoutingList,
+    /// It came from another system, which does not say.
+    Imported,
+    /// The purchase the patron suggested, when the library places the hold by itself.
+    Suggestion,
+}
+
+impl HoldChannel {
+    /// Every channel.
+    pub const ALL: &[Self] = &[
+        Self::Staff,
+        Self::Patron,
+        Self::RoutingList,
+        Self::Imported,
+        Self::Suggestion,
+    ];
+
+    /// The number stored with the hold.
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::Staff => 1,
+            Self::Patron => 2,
+            Self::RoutingList => 3,
+            Self::Imported => 4,
+            Self::Suggestion => 5,
+        }
+    }
+
+    /// What a report in SQL has for it, whatever the language.
+    #[must_use]
+    pub const fn term(self) -> &'static str {
+        match self {
+            Self::Staff => "staff",
+            Self::Patron => "patron",
+            Self::RoutingList => "routing-list",
+            Self::Imported => "imported",
+            Self::Suggestion => "suggestion",
+        }
+    }
 }
 
 /// A hold asked for at the desk.
@@ -169,6 +278,45 @@ pub struct HoldSuspensionRequest {
     pub change: SuspensionChange,
 }
 
+/// A patron moving their own hold to another pickup branch
+/// (docs/specs/opac/patron-account.md, item 25b).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HoldPickupChange {
+    /// Whose hold: a hold of another patron is refused.
+    pub patron: PatronId,
+    /// Which hold.
+    pub hold: HoldId,
+    /// The branch where the patron wants to pick it up.
+    pub pickup: BranchId,
+    /// When, in the library's time zone.
+    pub at: Zoned,
+}
+
+/// A hold its patron may move, with the branches it may be picked up at.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PickupChoices {
+    /// The Instance's title.
+    pub title: String,
+    /// Where it is picked up now.
+    pub pickup: BranchId,
+    /// That branch's name.
+    pub now: String,
+    /// The branches that serve, by name; the present one may no longer be among them.
+    pub branches: Vec<(BranchId, String)>,
+}
+
+/// Why a patron may not move a hold now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum PickupChangeRefusal {
+    /// The Item already waits for the patron on the hold shelf of the pickup branch.
+    #[error("the item already waits for the patron")]
+    Waiting,
+    /// The library does not let patrons move a hold in this state
+    /// (`circulation.holds.patron_changes_pickup`).
+    #[error("the library does not let patrons change the pickup of a hold in this state")]
+    NotAllowed,
+}
+
 /// A hold placed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HoldPlaced {
@@ -251,6 +399,9 @@ pub enum HoldRefused {
     /// (Koha: `Koha::Exceptions::Hold::CannotSuspendFound`).
     #[error("a hold already set aside cannot be suspended")]
     SuspendSetAside,
+    /// The patron may not move the hold now (patron-account.md, item 25b).
+    #[error(transparent)]
+    PickupChange(#[from] PickupChangeRefusal),
     /// The list's action names more holds than one action takes (holds.md, item 32).
     #[error("more than {most} holds at once")]
     TooManyAtOnce {
@@ -263,6 +414,12 @@ pub enum HoldRefused {
     /// The Item's hold is not past its last day, or has none recorded (holds.md, item 39).
     #[error("the hold is still within its pickup period")]
     NotPastLastDay(Option<Date>),
+    /// The hold does not move in the queue (holds.md, item 57).
+    #[error(transparent)]
+    Move(#[from] QueueMoveRefusal),
+    /// The move has no reason, or one that does not fit (holds.md, item 56).
+    #[error(transparent)]
+    MoveReason(#[from] MoveReasonRefusal),
 }
 
 impl HoldRefused {
@@ -280,10 +437,18 @@ impl HoldRefused {
             Self::SetAside => "hold-error-set-aside",
             Self::NotSetAside => "hold-error-not-set-aside",
             Self::SuspendSetAside => "hold-error-suspend-set-aside",
+            Self::PickupChange(PickupChangeRefusal::Waiting) => "opac-hold-pickup-waiting",
+            Self::PickupChange(PickupChangeRefusal::NotAllowed) => "opac-hold-pickup-off",
             Self::TooManyAtOnce { .. } => "waiting-error-too-many",
             Self::NoWaitingHold => "waiting-collect-error-not-waiting",
             Self::NotPastLastDay(Some(_)) => "waiting-collect-error-not-past",
             Self::NotPastLastDay(None) => "waiting-collect-error-no-last-day",
+            Self::Move(QueueMoveRefusal::NotInQueue) => "queue-error-not-in-queue",
+            Self::Move(QueueMoveRefusal::Elsewhere { .. }) => "queue-error-elsewhere",
+            Self::Move(QueueMoveRefusal::SamePosition { .. }) => "queue-error-same-position",
+            Self::Move(QueueMoveRefusal::NoSuchPosition { .. }) => "queue-error-no-position",
+            Self::MoveReason(MoveReasonRefusal::Missing) => "queue-error-no-reason",
+            Self::MoveReason(MoveReasonRefusal::TooLong) => "queue-error-long-reason",
             Self::Rules(refusal) => match refusal {
                 HoldRefusal::PickupNotValid => "hold-error-pickup",
                 HoldRefusal::Restricted => "hold-error-restricted",
@@ -305,6 +470,8 @@ impl HoldRefused {
                 // The desk is not held to `opacitemholds`; the API's patron is.
                 HoldRefusal::ItemChoiceNotAllowed => "hold-error-item-choice-not-allowed",
                 HoldRefusal::ItemChoiceRequired => "hold-error-item-choice-required",
+                HoldRefusal::Damaged => "hold-error-damaged",
+                HoldRefusal::AlreadyLent => "hold-error-already-lent",
             },
         }
     }
@@ -315,6 +482,8 @@ impl HoldRefused {
 pub struct PatronHold {
     /// Which hold.
     pub id: HoldId,
+    /// The Instance.
+    pub instance: InstanceId,
     /// The Instance's title.
     pub title: String,
     /// The Item's barcode, for an Item hold.
@@ -333,6 +502,8 @@ pub struct PatronHold {
     pub suspended: Option<Suspension>,
     /// What the patron may do to give it up.
     pub giving_up: GivingUp,
+    /// Whether the patron may move it to another pickup branch.
+    pub pickup_may_change: bool,
 }
 
 /// How a hold ended (holds.md, item 25).

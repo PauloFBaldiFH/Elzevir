@@ -1,0 +1,65 @@
+{% extends "staff_base.html" %}
+{% block scope %}acervo{% endblock %}
+{% block title %}{{ t.get("record-batch-title") }}{% endblock %}
+{% block head %}<script type="module" src="/static/elzevir-catalog.js"></script><script type="module" src="/static/elzevir-record-batch.js"></script>{% endblock %}
+{% block content %}
+<div class="registries record-batch">
+<h1>{{ t.get("record-batch-title") }}</h1>
+{% if empty %}
+<p>{{ t.get("record-batch-choose") }}</p>
+<p><a href="/equipe/acervo" autofocus>{{ t.get("record-batch-to-catalog") }}</a></p>
+{% else %}
+<p>{{ t.get("record-batch-records") }} <strong>{{ works }}</strong>, <strong>{{ instances }}</strong>.</p>
+{% if !templates.is_empty() %}
+<form method="get" action="/equipe/acervo/registros/lote" class="record-batch-template">
+  <input type="hidden" name="which" value="{{ which }}">
+  <p><label for="batch-template">{{ t.get("record-batch-template") }}</label>
+  <select id="batch-template" name="modelo"><option value="">{{ t.get("record-batch-template-none") }}</option>{% for choice in templates %}<option value="{{ choice.value }}"{% if choice.chosen %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select>
+  <button type="submit">{{ t.get("record-batch-continue") }}</button></p>
+</form>
+{% endif %}
+<form method="get" action="/equipe/acervo/registros/lote" class="record-batch-what">
+  <input type="hidden" name="which" value="{{ which }}">
+  <p><label for="batch-what">{{ t.get("record-batch-what") }}</label>
+  <select id="batch-what" name="what" required{% if values.is_none() && using.is_none() %} autofocus{% endif %}>
+    <option value="">{{ t.get("record-batch-pick") }}</option>
+    <optgroup label="{{ t.get("record-batch-of-instance") }}">{% for choice in of_instance %}<option value="{{ choice.value }}"{% if choice.chosen %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</optgroup>
+    <optgroup label="{{ t.get("record-batch-of-work") }}">{% for choice in of_work %}<option value="{{ choice.value }}"{% if choice.chosen %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</optgroup>
+  </select></p>
+  {% if !actions.is_empty() %}<fieldset><legend>{{ t.get("record-batch-how") }}</legend>
+    {% for action in actions %}<label><input type="radio" name="how" value="{{ action.value }}"{% if action.chosen %} checked{% endif %}> {{ action.label }}</label> {% endfor %}
+  </fieldset>{% endif %}
+  <button type="submit">{{ t.get("record-batch-continue") }}</button>
+</form>
+{% if let Some(problem) = too_many %}<p class="form-alert" role="alert">{{ problem }}</p>
+{% else if let Some((id, said)) = using %}
+<form class="record-form record-batch-values" data-create="batch" data-csrf="{{ csrf }}" data-which="{{ which }}" data-template="{{ id }}" data-failed="{{ t.get("record-batch-failed") }}" data-working="{{ t.get("record-batch-working") }}" novalidate>
+  <p><strong>{{ said }}</strong></p>
+  <button type="submit">{{ t.get("record-batch-see") }}</button>
+  <p class="record-batch-status" role="status"></p>
+</form>
+<div class="record-batch-answer"></div>
+{% else if let Some(values) = values %}
+<form class="record-form record-batch-values" data-create="batch" data-csrf="{{ csrf }}" data-which="{{ which }}" data-what="{{ what }}" data-how="{{ how }}" data-failed="{{ t.get("record-batch-failed") }}" data-working="{{ t.get("record-batch-working") }}" novalidate>
+  {% match values %}
+  {% when RecordBatchValues::None %}
+  {% when RecordBatchValues::One(fields) %}<div class="form-fields" data-side="values">{% for field in fields %}{% include "staff_form_field.html" %}{% endfor %}</div>
+  {% if how == "set" %}<p class="form-hint">{{ t.get("record-batch-set-hint") }}</p>{% endif %}
+  {% when RecordBatchValues::Two { from, to } %}
+  <fieldset data-side="from"><legend>{{ t.get("record-batch-from") }}</legend>{% for field in from %}{% include "staff_form_field.html" %}{% endfor %}</fieldset>
+  <fieldset data-side="to"><legend>{{ t.get("record-batch-to") }}</legend>{% for field in to %}{% include "staff_form_field.html" %}{% endfor %}</fieldset>
+  {% when RecordBatchValues::Text %}
+  <p><label for="batch-find">{{ t.get("record-batch-find") }}</label> <input type="text" id="batch-find" data-text="find" maxlength="1000" autocomplete="off"></p>
+  <p><label for="batch-with">{{ t.get("record-batch-with") }}</label> <input type="text" id="batch-with" data-text="with" maxlength="1000" autocomplete="off" aria-describedby="batch-with-hint">
+  <span class="form-hint" id="batch-with-hint">{{ t.get("record-batch-with-hint") }}</span></p>
+  <p><label><input type="checkbox" data-text="whole"> {{ t.get("record-batch-whole") }}</label></p>
+  {% endmatch %}
+  <button type="submit">{{ t.get("record-batch-see") }}</button>
+  <p class="record-batch-status" role="status"></p>
+</form>
+<div class="record-batch-answer"></div>
+{% endif %}
+{% endif %}
+<p><a href="/equipe/acervo/registros/lotes">{{ t.get("record-batches-title") }}</a> · <a href="/equipe/acervo/registros/modelos">{{ t.get("record-templates-title") }}</a></p>
+</div>
+{% endblock %}

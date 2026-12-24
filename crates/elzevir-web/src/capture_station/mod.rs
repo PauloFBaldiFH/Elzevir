@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Staff HTTP boundary for a server-prepared capture (catalog/ai-proposals.md).
+use crate::concepts::language_names;
 use crate::staff::{SESSION_COOKIE, cookie, current_session};
 use crate::{AppState, CaptureApprovalError, CaptureRevision, render};
 use axum::{
@@ -12,12 +13,17 @@ use axum::{
 use elzevir_app::capture_confirmation::{
     ApprovalTicket, CaptureWriter, Confirmation, DispatchError, PrepareError,
 };
+use elzevir_app::capture_usage::{DailyLimit, LimitOf};
+use elzevir_app::catalog::NewRecord;
+use elzevir_domain::capture::StatedText;
 use elzevir_web_templates::{I18n, StaffCapture};
 use serde::Deserialize;
 use std::sync::Arc;
 
 mod photos;
-pub(crate) use photos::Photos;
+pub use photos::PhotoStation;
+use photos::edition::stated_label;
+pub(crate) use photos::subjects::suggests as suggests_subjects;
 
 const ROOT: &str = "/equipe/acervo/captura";
 impl AppState {
@@ -97,10 +103,24 @@ pub(crate) fn routes() -> Router<AppState> {
             "/static/elzevir-capture.js",
             get(crate::assets::capture_script),
         )
+        .route("/equipe/acervo/fontes", get(crate::draft_station::search))
         .route(
-            "/equipe/acervo/fontes/{n}",
+            "/static/elzevir-photos.js",
+            get(crate::assets::photos_script),
+        )
+        .route(
+            "/equipe/acervo/fontes/{id}",
             get(crate::draft_station::answer),
         )
+}
+
+/// Whose daily limit was reached, its value and where it is set.
+fn daily_limit(t: &I18n, reached: DailyLimit) -> String {
+    let key = match reached.of {
+        LimitOf::Institution => "capture-limit-institution",
+        LimitOf::Operator => "capture-limit-operator",
+    };
+    t.get_with(key, "limit", &reached.limit.to_string())
 }
 
 fn failed(t: &I18n, e: &CaptureApprovalError) -> Response {
@@ -112,10 +132,10 @@ fn failed(t: &I18n, e: &CaptureApprovalError) -> Response {
         CaptureApprovalError::Invalid(_) | CaptureApprovalError::Unreadable => {
             StatusCode::UNPROCESSABLE_ENTITY.into_response()
         }
-        CaptureApprovalError::DailyLimit => (
+        CaptureApprovalError::DailyLimit(reached) => (
             StatusCode::TOO_MANY_REQUESTS,
             [("x-elzevir-limit", "daily")],
-            t.get("capture-photos-limit"),
+            daily_limit(t, *reached),
         )
             .into_response(),
         CaptureApprovalError::Unavailable => StatusCode::SERVICE_UNAVAILABLE.into_response(),
@@ -168,6 +188,41 @@ async fn page(
     review_page(&s, &session, &active.csrf, key)
 }
 
+/// The properties read after the first three, when the record has them.
+fn later_fields(
+    t: &I18n,
+    record: &NewRecord,
+    origins: &serde_json::Value,
+) -> Vec<(&'static str, Vec<String>, String)> {
+    let instance = &record.instance;
+    let mut fields: Vec<_> = [
+        (StatedText::Edition, &instance.edition),
+        (StatedText::Place, &instance.place),
+        (StatedText::Publisher, &instance.publisher),
+        (StatedText::Date, &instance.date),
+        (StatedText::Extent, &instance.extent),
+        (StatedText::Series, &instance.series),
+    ]
+    .into_iter()
+    .filter_map(|(text, value)| {
+        let origin = source(t, &origins[text.name()]);
+        Some((stated_label(text), vec![value.clone()?], origin))
+    })
+    .collect();
+    if !record.languages.is_empty() {
+        let origin = &origins["languages"];
+        // The page does not state the language: the model judged it.
+        let origin = if origin.as_str() == Some("Photograph") {
+            t.get("capture-suggestion")
+        } else {
+            source(t, origin)
+        };
+        let names = language_names(t, &record.languages);
+        fields.push(("staff-fields-languages", names, origin));
+    }
+    fields
+}
+
 fn review_page(s: &AppState, session: &str, csrf: &str, key: CaptureRevision) -> Response {
     let t = &s.inner.i18n;
     let preview = match s.inner.sessions.capture_preview(session, csrf, key) {
@@ -186,33 +241,35 @@ fn review_page(s: &AppState, session: &str, csrf: &str, key: CaptureRevision) ->
             )
         })
         .collect();
+    let mut fields = vec![
+        (
+            "draft-title",
+            vec![record.work_title.clone()],
+            source(t, &preview.origins()["title"]),
+        ),
+        (
+            "draft-author",
+            contributors,
+            source(t, &preview.origins()["contributions"]),
+        ),
+        (
+            "draft-isbn",
+            record
+                .instance
+                .identifiers
+                .iter()
+                .map(|i| i.value.clone())
+                .collect(),
+            source(t, &preview.origins()["isbns"]),
+        ),
+    ];
+    fields.extend(later_fields(t, record, preview.origins()));
     render(&StaffCapture {
         t,
         csrf,
         dispatched: preview.dispatched(),
         path: url(key),
-        fields: vec![
-            (
-                "draft-title",
-                vec![record.work_title.clone()],
-                source(t, &preview.origins()["title"]),
-            ),
-            (
-                "draft-author",
-                contributors,
-                source(t, &preview.origins()["contributions"]),
-            ),
-            (
-                "draft-isbn",
-                record
-                    .instance
-                    .identifiers
-                    .iter()
-                    .map(|i| i.value.clone())
-                    .collect(),
-                source(t, &preview.origins()["isbns"]),
-            ),
-        ],
+        fields,
         candidates: preview
             .matches()
             .candidates
@@ -286,8 +343,7 @@ async fn approve(
                 return failed(t, &e);
             }
             Redirect::to(&crate::editing::family_page(
-                &preview.record().work_title,
-                ids.work,
+                elzevir_app::listing::FamilyHead::Work(ids.work),
             ))
             .into_response()
         }

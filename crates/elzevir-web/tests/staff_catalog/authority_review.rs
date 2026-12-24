@@ -18,21 +18,17 @@ struct Namesakes {
 }
 
 impl AuthoritySource for Namesakes {
-    fn authority_sources(&self) -> Vec<String> {
-        vec!["Nomes".into()]
-    }
-
-    fn search_authorities(&self, _: &AuthorityQuery, _: u32) -> Vec<SourceResult<AuthorityDraft>> {
-        vec![namesakes()]
+    fn authority_sources(&self) -> Vec<AskedServer> {
+        asked(&["Nomes"])
     }
 
     fn search_one_authority(
         &self,
-        index: usize,
+        server: ServerId,
         _: &AuthorityQuery,
         _: u32,
     ) -> Option<SourceResult<AuthorityDraft>> {
-        assert_eq!(index, 0);
+        assert_eq!(server, ServerId(0));
         self.started.notify_one();
         if let Some(resume) = &self.resume {
             resume
@@ -60,12 +56,14 @@ fn namesakes() -> SourceResult<AuthorityDraft> {
     SourceResult {
         source: "Nomes".to_owned(),
         outcome: SourceOutcome::Found {
+            kept: None,
             total: 2,
             drafts: vec![
                 person("Vale, Lía", "1901-1980", "(XX)n  7"),
                 person("Vale, Lia", "1937-", "(XX)n 7"),
             ],
             skipped: 0,
+            missing: 0,
         },
     }
 }
@@ -124,4 +122,32 @@ async fn authority_review_discards_a_response_after_logout() {
     let response = pending.await.unwrap();
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     assert!(!body(response).await.contains("Vale"));
+}
+
+/// docs/specs/catalog/copy-cataloging.md, item 15b.
+#[tokio::test]
+async fn a_search_says_nothing_more_after_logout() {
+    let (resume, wait) = mpsc::channel();
+    let source = Arc::new(Namesakes {
+        resume: Some(Mutex::new(wait)),
+        ..Namesakes::default()
+    });
+    let app = router(
+        state(Arc::new(common::Editor::default()))
+            .with_authority_sources(Arc::<Namesakes>::clone(&source)),
+    );
+    let ana = signed_in(&app).await;
+    let csrf = page_token(&app, &ana).await;
+    let url = "/equipe/acervo/fontes-de-autoridade?name=Lia&class=person";
+    let search = send(&app, get(url, Some(&ana), None)).await;
+    assert_eq!(search.status(), StatusCode::OK);
+    tokio::time::timeout(Duration::from_secs(10), source.started.notified())
+        .await
+        .unwrap();
+    let logout = post_form("/equipe/logout", Some(&ana), &format!("csrf={csrf}"));
+    assert_eq!(send(&app, logout).await.status(), StatusCode::SEE_OTHER);
+    resume.send(()).unwrap();
+    let told = events(&body(search).await);
+    let names: Vec<_> = told.iter().map(|(name, ..)| name.as_str()).collect();
+    assert_eq!(names, ["servers", "started"], "{told:?}");
 }

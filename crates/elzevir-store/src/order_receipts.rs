@@ -9,6 +9,7 @@
 
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::commands::WriteCommand;
+use elzevir_app::holds::HoldId;
 use elzevir_app::invoices::{InvoiceChangeRefusal, InvoiceCommand, InvoiceId, InvoiceOutput};
 use elzevir_app::order_lines::LineId;
 use std::collections::BTreeSet;
@@ -20,6 +21,7 @@ use elzevir_app::order_receipts::{
     LineReceipt, MAX_RECEIPT_NOTE, ReceiptPrice, Received, SuggestionReceived, ticked_items,
 };
 use elzevir_app::purchase_suggestions::{MAX_REASON_CHARS, SuggestionId};
+use elzevir_app::quality_rules::{FIRST_COPY_RECEIVED, FirstCopy};
 use elzevir_app::staff::StaffId;
 use elzevir_app::vendors::VendorId;
 use elzevir_domain::acquisitions::amount::Amount;
@@ -34,8 +36,9 @@ use elzevir_domain::acquisitions::receiving_price::{
     Receiving, ReceivingPrices, invoice_price, ordering_tax_value, receiving_prices,
     receiving_tax_value,
 };
-use elzevir_domain::catalog::{InstanceId, ItemId};
+use elzevir_domain::catalog::{IdentifierKind, InstanceId, ItemId, isbn13};
 use elzevir_domain::suggestion::SuggestionStatus;
+use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::catalog::record_changed;
@@ -136,18 +139,58 @@ pub(crate) fn receive(tx: &WriteTx<'_>, receipt: &LineReceipt) -> Checked<Invoic
             .map_err(items_refused)?;
     }
     receive_items(tx, receipt, &priced, received, &ticked)?;
-    if let Some(received) = &receipt.suggestion {
-        make_available(connection, tx.actor(), receipt.line, received)?;
-    }
+    crate::order_arrivals::tell(connection, received, tx.actor()).map_err(storage)?;
+    let holds = match &receipt.suggestion {
+        Some(received) => make_available(tx, receipt.line, line.instance, received)?,
+        None => Vec::new(),
+    };
     if let Some(instance) = line.instance
         && (!on_order.is_empty() || made.is_some())
     {
         record_changed(tx, instance).map_err(CommandFailed::from)?;
     }
+    if let Some(instance) = line.instance.filter(|_| !line.subscription) {
+        announce_first_copy(tx, instance, received, receipt.received_on)?;
+    }
     Ok(InvoiceOutput::Received(Received {
         line: (receipt.line, line.row_version + 1),
         split,
+        holds,
     }))
+}
+
+/// Says that `received` brought the first copy the library has of `instance`: no other
+/// line of it was received, and it has no Item that came another way
+/// (docs/specs/catalog/quality-rules.md, items 24 and 27).
+fn announce_first_copy(
+    tx: &WriteTx<'_>,
+    instance: InstanceId,
+    received: LineId,
+    day: Date,
+) -> Checked<()> {
+    let first: bool = tx
+        .connection()
+        .prepare_cached(
+            "SELECT NOT EXISTS (
+                 SELECT 1 FROM order_lines l JOIN order_line_receipts r ON r.line_id = l.id
+                 WHERE l.instance_id = ?1 AND l.id <> ?2 AND r.received_on IS NOT NULL)
+             AND NOT EXISTS (
+                 SELECT 1 FROM items i WHERE i.instance_id = ?1
+                     AND i.id NOT IN (SELECT item_id FROM order_line_items))",
+        )
+        .and_then(|mut read| read.query_row(params![instance.0, received.0], |row| row.get(0)))
+        .map_err(storage)?;
+    if first {
+        tx.emit_effect(
+            FIRST_COPY_RECEIVED,
+            &FirstCopy {
+                instance,
+                received_on: Some(day),
+            },
+        )
+        .map_err(CommandFailed::from)?;
+    }
+    Ok(())
 }
 
 /// Whether the account of this command already recorded, for order line `line`, a command
@@ -501,35 +544,95 @@ pub(crate) fn linked_suggestion(
         .transpose()
 }
 
-/// Sets the suggestion line `line` was ordered for to available, with the reason given,
-/// and queues the reader's "available" notice, unless it is available already (item
-/// 18).
+/// Sets to available the suggestion line `line` was ordered for, with the reason given,
+/// and the other accepted or ordered suggestions of the same book ([`same_book`]), and
+/// settles each reader's hold and notice, whoever suggested first before the others; one
+/// already available stays as it is (items 18 and 18a). Answers the holds placed.
 ///
-/// Koha: `ModReceiveOrder` sets the suggestion of the same record available, whatever
-/// its status; the Elzevir sets the line's (deviation, item 18). `finishreceive.pl` then
-/// gives it the reason.
+/// Koha: `ModReceiveOrder` sets one suggestion of the same record available, whatever its
+/// status (deviation, item 18). `finishreceive.pl` then gives it the reason.
 fn make_available(
-    connection: &Connection,
-    actor: Option<i64>,
+    tx: &WriteTx<'_>,
     line: LineId,
+    instance: Option<InstanceId>,
     received: &SuggestionReceived,
-) -> Checked<()> {
-    let Some(found) = linked_suggestion(connection, line).map_err(storage)? else {
-        return Ok(());
+) -> Checked<Vec<HoldId>> {
+    let connection = tx.connection();
+    let linked = linked_suggestion(connection, line).map_err(storage)?;
+    let mut found = match instance {
+        Some(instance) => same_book(connection, instance).map_err(storage)?,
+        None => Vec::new(),
     };
+    if let Some((id, status)) = linked
+        && !found.iter().any(|(other, _)| *other == id)
+    {
+        found.push((id, status));
+    }
     let reason = received
         .reason
         .as_deref()
         .map(str::trim)
         .filter(|reason| !reason.is_empty());
-    set_status(
-        connection,
-        actor,
-        &[found],
-        (SuggestionStatus::Available, reason, None),
-        &received.at,
-    )
-    .map_err(storage)
+    let mut holds = Vec::new();
+    for row in found {
+        // The reason typed on the receipt answers the reader of this line alone.
+        let own = linked.is_some_and(|(id, _)| id == row.0);
+        if let Some(instance) = instance {
+            connection
+                .execute(
+                    "UPDATE suggestions SET instance_id = ?2
+                     WHERE id = ?1 AND instance_id IS NULL",
+                    params![row.0.0, instance.0],
+                )
+                .map_err(storage)?;
+        }
+        let change = (SuggestionStatus::Available, reason.filter(|_| own), None);
+        holds.extend(set_status(tx, &[row], change, &received.at)?);
+    }
+    Ok(holds)
+}
+
+/// The accepted and ordered suggestions of the book `instance` describes, the oldest
+/// first: those that name the record, and those that name none and give one of its ISBNs
+/// (item 18a). A title alone never matches: another edition may have the same one.
+fn same_book(
+    connection: &Connection,
+    instance: InstanceId,
+) -> rusqlite::Result<Vec<(SuggestionId, SuggestionStatus)>> {
+    let isbns: BTreeSet<String> = connection
+        .prepare_cached(
+            "SELECT value FROM instance_identifiers WHERE instance_id = ?1 AND kind = ?2",
+        )?
+        .query_map(
+            params![instance.0, i64::from(IdentifierKind::Isbn.code())],
+            |row| row.get::<_, String>(0),
+        )?
+        .filter_map(|value| value.map(|value| isbn13(&value)).transpose())
+        .collect::<rusqlite::Result<_>>()?;
+    let mut statement = connection.prepare_cached(
+        "SELECT id, status, isbn, instance_id FROM suggestions
+         WHERE status IN ('accepted', 'ordered')
+           AND (instance_id = ?1 OR (instance_id IS NULL AND isbn IS NOT NULL))
+         ORDER BY suggested_on, id",
+    )?;
+    let mut rows = statement.query([instance.0])?;
+    let mut found = Vec::new();
+    while let Some(row) = rows.next()? {
+        let named = row.get::<_, Option<i64>>(3)?.is_some();
+        let isbn = row.get::<_, Option<String>>(2)?;
+        if named
+            || isbn
+                .as_deref()
+                .and_then(isbn13)
+                .is_some_and(|isbn| isbns.contains(&isbn))
+        {
+            let status: String = row.get(1)?;
+            let status =
+                SuggestionStatus::from_name(&status).ok_or_else(|| conversion(1, &status))?;
+            found.push((SuggestionId(row.get(0)?), status));
+        }
+    }
+    Ok(found)
 }
 
 /// The Items of `line` still on order, by Item (item 16).

@@ -8,16 +8,37 @@
 //! catch-all arm from hiding one.
 #![deny(clippy::wildcard_enum_match_arm)]
 
+/// The payload of `$value` when it is the one-field variant `$variant`. A command's output
+/// is matched this way, not with a wildcard arm: the output is not what declares.
+macro_rules! as_variant {
+    ($value:expr, $variant:path) => {
+        if let $variant(inner) = $value {
+            Some(inner)
+        } else {
+            None
+        }
+    };
+}
+
+mod accounts;
 mod families;
 
+use elzevir_domain::catalog::PolicyId;
 use elzevir_domain::guarantor::Guarantor;
+use elzevir_domain::patron::PatronId;
 use elzevir_domain::statement::{EntityKind, EntityRef};
 
 use crate::authority_unlink::LinkedAuthority;
 use crate::catalog::{CatalogCommand, CatalogOutput};
-use crate::circulation_rules::{CirculationCommand, CirculationOutput};
+use crate::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange};
 use crate::commands::{StaffCommand, WriteCommand, WriteOutput};
+use crate::holds::HoldId;
 use crate::patrons::{PatronCommand, PatronOutput};
+use crate::quality_rules::QualityRulesCommand;
+use crate::record_merge::items;
+use crate::restrictions::StaffRestrictionCommand;
+use crate::shelf_inventory::ShelfInventoryOutput;
+use crate::tasks::TaskCommand;
 
 /// A kind of entity whose history the audit log is read for. The number is what
 /// `audit_entities.entity_kind` stores, and never changes once released.
@@ -68,8 +89,17 @@ pub enum AuditEntity {
     /// The institution's circulation rules, as one entity (id [`RULES`]).
     CirculationRules,
     /// One row of settings of the institution (ids [`CATALOG_SETTINGS`],
-    /// [`APPEARANCE`], [`CIRCULATION_SETTINGS`]).
+    /// [`APPEARANCE`], [`CIRCULATION_SETTINGS`], [`AI_CENTER`], [`OPAC_SETTINGS`]).
     Settings,
+    /// A server records are copied from.
+    SourceServer,
+    /// A donor of the library (docs/specs/acquisitions/gifts.md, item 14).
+    Donor,
+    /// An entry without a purchase (docs/specs/acquisitions/gifts.md, item 26).
+    GiftEntry,
+    /// A task the server runs by itself, by its number (docs/specs/operations/tasks.md,
+    /// item 18).
+    Task,
 }
 
 /// The id of the one [`AuditEntity::CirculationRules`] entity.
@@ -80,10 +110,18 @@ pub const CATALOG_SETTINGS: i64 = 1;
 pub const APPEARANCE: i64 = 2;
 /// The id of the circulation choices row as an [`AuditEntity::Settings`] entity.
 pub const CIRCULATION_SETTINGS: i64 = 3;
+/// The id of the AI Center's row as an [`AuditEntity::Settings`] entity.
+pub const AI_CENTER: i64 = 4;
+/// The id of the OPAC settings row as an [`AuditEntity::Settings`] entity.
+pub const OPAC_SETTINGS: i64 = 5;
+/// The id of the quality settings row as an [`AuditEntity::Settings`] entity.
+pub const QUALITY_SETTINGS: i64 = 6;
+/// The id of the default values of a new record as an [`AuditEntity::Settings`] entity.
+pub const RECORD_DEFAULTS: i64 = 7;
 
 impl AuditEntity {
     /// Every kind, in number order.
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 27] = [
         Self::Hub,
         Self::Work,
         Self::Instance,
@@ -107,6 +145,10 @@ impl AuditEntity {
         Self::CirculationPolicy,
         Self::CirculationRules,
         Self::Settings,
+        Self::SourceServer,
+        Self::Donor,
+        Self::GiftEntry,
+        Self::Task,
     ];
 
     /// The number `audit_entities.entity_kind` stores. Hub to Item keep the numbers of
@@ -137,6 +179,10 @@ impl AuditEntity {
             Self::CirculationPolicy => 21,
             Self::CirculationRules => 22,
             Self::Settings => 23,
+            Self::SourceServer => 24,
+            Self::Donor => 25,
+            Self::GiftEntry => 26,
+            Self::Task => 27,
         }
     }
 
@@ -278,19 +324,6 @@ impl Touches {
     }
 }
 
-/// The payload of `$value` when it is the one-field variant `$variant`. A command's output
-/// is matched this way, not with a wildcard arm: the output is not what declares.
-macro_rules! as_variant {
-    ($value:expr, $variant:path) => {
-        if let $variant(inner) = $value {
-            Some(inner)
-        } else {
-            None
-        }
-    };
-}
-use as_variant;
-
 fn guarantor_patron(guarantor: &Guarantor) -> Option<i64> {
     if let Guarantor::Patron { patron, .. } = guarantor {
         Some(patron.0)
@@ -308,8 +341,11 @@ fn one(entity: AuditEntity, id: i64) -> Touched {
 pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
     use AuditEntity as E;
     match command {
-        WriteCommand::SelectCapture(_)
-        | WriteCommand::CaptureUsage(..)
+        WriteCommand::SelectCapture(_) | WriteCommand::AiCenter(_) | WriteCommand::OwnAi(_) => {
+            one(E::Settings, AI_CENTER)
+        }
+        WriteCommand::CaptureUsage(..)
+        | WriteCommand::AssistantTurn(..)
         | WriteCommand::Repository(_)
         // A previous copy is a folder beside the institution, not an entity with a
         // history; the audit row names it (backup.md, "The previous copy").
@@ -334,6 +370,8 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         // The report of the switch names preferences and Koha's rules, which its own page
         // reads (koha-cutover.md, item 11a).
         | WriteCommand::KohaSwitchReported(_)
+        | WriteCommand::KohaSwitchPreviewed(_)
+        | WriteCommand::KohaSwitchAccepted(_)
         | WriteCommand::ImportMovements(_)
         | WriteCommand::ImportPatrons(_)
         | WriteCommand::ImportRegistrations(_)
@@ -363,10 +401,25 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         | WriteCommand::LibraryLists(_)
         | WriteCommand::PrintSettings(_)
         | WriteCommand::LabelBatches(_)
-        | WriteCommand::CardBatches(_) => Touched::Nothing(Untouched::NoHistory),
+        | WriteCommand::CardBatches(_)
+        // Reading the catalog for a rule is nobody's decision.
+        | WriteCommand::QualityRules(QualityRulesCommand::Measure) => Touched::Nothing(Untouched::NoHistory),
+        // The book read is in its Item's History; opening and ending a session touch none.
+        WriteCommand::ShelfInventory(_) => match as_variant!(output, WriteOutput::ShelfInventory) {
+            Some(ShelfInventoryOutput::Read(reading, _)) => reading
+                .found
+                .as_ref()
+                .map_or(Touched::Nothing(Untouched::Run), |found| one(E::Item, found.item.0)),
+            Some(ShelfInventoryOutput::Opened(_) | ShelfInventoryOutput::Closed(_)) | None => {
+                Touched::Nothing(Untouched::NoHistory)
+            }
+        },
         WriteCommand::PatronLists(_) => Touched::Nothing(Untouched::PatronPrivate),
         WriteCommand::Appearance(_) => one(E::Settings, APPEARANCE),
         WriteCommand::AuthorTable(_) | WriteCommand::CatalogSettings(_) => one(E::Settings, CATALOG_SETTINGS),
+        WriteCommand::OpacRules(_) => one(E::Settings, OPAC_SETTINGS),
+        WriteCommand::QualityRules(_) => one(E::Settings, QUALITY_SETTINGS),
+        WriteCommand::RecordDefaults(_) => one(E::Settings, RECORD_DEFAULTS),
         WriteCommand::CirculationSettings(_) => one(E::Settings, CIRCULATION_SETTINGS),
         WriteCommand::Cover(command) => families::cover(command),
         WriteCommand::Subscriptions(command) => families::subscription(command, output),
@@ -374,12 +427,19 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::SerialAlerts(command) => families::serial_alert(command),
         WriteCommand::RoutingLists(command) => one(E::Subscription, command.subscription.0),
         WriteCommand::Vendors(command) => families::vendor(command, output),
+        WriteCommand::SourceServers(command) => families::source_server(command, output),
+        WriteCommand::Donors(command) => families::donor(command, output),
+        WriteCommand::Gifts(command) => families::gift(command, output),
         WriteCommand::Baskets(command) => families::basket(command, output),
         WriteCommand::BasketGroups(command) => families::group(command),
         WriteCommand::OrderLines(command) => families::line(command, output),
         WriteCommand::Invoices(command) => families::invoice(command, output),
         WriteCommand::LateOrders(command) => families::late_order(command),
         WriteCommand::Budgets(command) => families::budget(command, output),
+        // The run is in the history of its task (tasks.md, item 5).
+        // What a person asked for, and not what the server does every hour.
+        WriteCommand::Tasks(TaskCommand::Ask { task, .. }) => one(E::Task, task.number()),
+        WriteCommand::Tasks(_) => Touched::Nothing(Untouched::Run),
     }
 }
 
@@ -401,11 +461,40 @@ fn staff(command: &StaffCommand, output: &WriteOutput) -> Touched {
         StaffCommand::SignInRefused(refused) => Touches::default()
             .maybe(E::StaffAccount, refused.staff.map(|staff| staff.0))
             .or(Untouched::Run),
+        StaffCommand::SignedIn(signed_in) => one(E::StaffAccount, signed_in.staff.0),
         // The account's own change, kept on the account and on the branch it went to.
         StaffCommand::ActiveBranch(change) => Touches::default()
             .id(E::StaffAccount, change.staff.0)
             .id(E::Branch, change.to)
             .or(Untouched::Run),
+        StaffCommand::Navigation(saved) => one(E::StaffAccount, saved.staff.0),
+        StaffCommand::Preferences(saved) => one(E::StaffAccount, saved.staff.0),
+    }
+}
+
+/// The Items a save of the grid wrote.
+fn saved_items(output: &CatalogOutput) -> Vec<i64> {
+    if let CatalogOutput::ItemsSaved { items, .. } = output {
+        items.iter().map(|item| item.0).collect()
+    } else {
+        Vec::new()
+    }
+}
+
+/// The Items that a merge, or its undoing, took to another record.
+fn items_moved(output: &CatalogOutput) -> Vec<i64> {
+    as_variant!(output, CatalogOutput::Merged)
+        .map(|merged| &merged.moved)
+        .or_else(|| as_variant!(output, CatalogOutput::Unmerged).map(|unmerged| &unmerged.moved))
+        .map(|moved| items(moved))
+        .unwrap_or_default()
+}
+
+/// An authority that has its earlier heading again (undo.md, item 22).
+fn renamed_back(records: Touches, output: &CatalogOutput) -> Touches {
+    match as_variant!(output, CatalogOutput::Undone).and_then(|undone| undone.authority) {
+        Some(authority) => records.authority(&authority),
+        None => records,
     }
 }
 
@@ -434,23 +523,31 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::ChangeItems(_)
         | CatalogCommand::DeleteBlock(_)
         | CatalogCommand::Restore(_)
+        | CatalogCommand::RestoreDeletion(_)
+        | CatalogCommand::FinishCataloging(_)
+        | CatalogCommand::AddDeskRecord(_)
+        | CatalogCommand::ReviewDeskRecord(_)
+        | CatalogCommand::PurgeDeletion(_)
         | CatalogCommand::ConfirmIdentifier(_)
         | CatalogCommand::ConfirmIdentifiers(_)
         | CatalogCommand::MoveInstance(_)
         | CatalogCommand::SetStatements(_)
         | CatalogCommand::EditStatements(_)
+        | CatalogCommand::MergeWorks(_)
+        | CatalogCommand::MergeHubs(_)
+        | CatalogCommand::Batch(_)
+        | CatalogCommand::Import(_)
         | CatalogCommand::HubToSeries(_) => records,
         // Each saved row is in its Item's History too (history.md, section 6).
-        CatalogCommand::SaveItems(_) => {
-            let saved = if let CatalogOutput::ItemsSaved { items, .. } = output {
-                items.iter().map(|item| item.0).collect()
-            } else {
-                Vec::new()
-            };
-            records.ids(E::Item, saved)
-        }
+        CatalogCommand::SaveItems(_) => records.ids(E::Item, saved_items(output)),
         CatalogCommand::DeleteItems(_) | CatalogCommand::ChangeItemList(_) => {
             records.ids(E::Item, items_changed(output))
+        }
+        CatalogCommand::CallNumbers(_)
+        | CatalogCommand::KeepNumbers(_)
+        | CatalogCommand::TellLabels(_) => {
+            let items = crate::call_batches::items_of(output);
+            records.ids(E::Item, items.iter().map(|(item, _)| item.0))
         }
         CatalogCommand::AddItem(_) => records.maybe(
             E::Item,
@@ -461,16 +558,23 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         CatalogCommand::MoveItem(moved) => records.id(E::Item, moved.item.0),
         CatalogCommand::UpdateAgent(update) => records.id(E::Agent, update.agent.0),
         CatalogCommand::UpdateSubject(update) => records.id(E::Subject, update.subject.0),
+        CatalogCommand::UndoSave(_) => renamed_back(records, output),
+        // Each Item that changed record is in its own History too (record-merge.md, item 19).
+        CatalogCommand::MergeInstances(_) | CatalogCommand::UndoMerge(_) => {
+            records.ids(E::Item, items_moved(output))
+        }
+        CatalogCommand::TellApart(told) => {
+            records.ids(E::Instance, told.named().into_iter().map(|id| id.0))
+        }
         CatalogCommand::LinkAuthority(link) => records.id(E::Work, link.work.0),
         CatalogCommand::UnlinkAuthority(unlink) => records.authority(&unlink.authority),
-        CatalogCommand::MergeAuthorities(merge) => match merge.pair {
-            crate::authority_merge::MergedPair::Agents { from, into } => {
-                records.id(E::Agent, from.0).id(E::Agent, into.0)
-            }
-            crate::authority_merge::MergedPair::Subjects { from, into } => {
-                records.id(E::Subject, from.0).id(E::Subject, into.0)
-            }
-        },
+        CatalogCommand::NameInWork(change) => records
+            .id(E::Work, change.work.work.0)
+            .authority(&change.authority),
+        CatalogCommand::MergeAuthorities(merge) => records
+            .authority(&merge.pair.from())
+            .authority(&merge.pair.into()),
+        CatalogCommand::UndoAuthorityMerge(undo) => apart(records, &undo.removed, output),
         CatalogCommand::MarkDistinct(marked) => marked
             .others
             .iter()
@@ -488,6 +592,7 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         }
         CatalogCommand::ChangeSavedList(_)
         | CatalogCommand::ChangeSavedSearch(_)
+        | CatalogCommand::ChangeTemplate(_)
         | CatalogCommand::NameCodes(_)
         | CatalogCommand::NameKohaPlaces(_)
         | CatalogCommand::SetTypeTranslations(_) => return Touched::Nothing(Untouched::NoHistory),
@@ -495,6 +600,16 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         CatalogCommand::ChangeRegistry(change) => return families::registry(change, output),
     };
     touches.or(Untouched::Run)
+}
+
+/// The two authorities of a merge that was undone: the one that came back may have another
+/// number now (authority-merge.md, item 57).
+fn apart(records: Touches, removed: &LinkedAuthority, output: &CatalogOutput) -> Touches {
+    let records = records.authority(removed);
+    match as_variant!(output, CatalogOutput::AuthoritiesApart) {
+        Some(apart) => records.authority(&apart.back).authority(&apart.kept),
+        None => records,
+    }
 }
 
 /// The Items a list of them deleted or changed; a refused or unchanged one was not. The
@@ -524,10 +639,22 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         }
         PatronCommand::Add(_) => as_variant!(output, PatronOutput::Added)
             .map_or(Touched::Nothing(Untouched::Run), |added| patron(added.0)),
+        PatronCommand::AddDependent(new) => as_variant!(output, PatronOutput::Added).map_or(
+            Touched::Nothing(Untouched::Run),
+            |added| {
+                Touches::default()
+                    .id(E::Patron, added.0)
+                    .id(E::Patron, new.guarantor.0)
+                    .or(Untouched::Run)
+            },
+        ),
         PatronCommand::Update(update) => patron(update.patron.0),
         PatronCommand::View(id)
+        | PatronCommand::Consult(id)
+        | PatronCommand::EndService(id)
         | PatronCommand::RevealCpf(id)
         | PatronCommand::Anonymize(id)
+        | PatronCommand::Delete(id)
         | PatronCommand::Export(id)
         | PatronCommand::SetPassword { patron: id, .. }
         | PatronCommand::ChangeOwnPassword { patron: id, .. }
@@ -535,8 +662,10 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         | PatronCommand::ForgetOwnHistory { patron: id, .. }
         | PatronCommand::SetDueNotices { patron: id, .. }
         | PatronCommand::SetAutoRenew { patron: id, .. }
+        | PatronCommand::SetNoticeLanguage { patron: id, .. }
         | PatronCommand::SetGuarantorView { patron: id, .. } => patron(id.0),
         PatronCommand::ViewWaitingHolds { patrons, .. }
+        | PatronCommand::ViewHoldQueue { patrons, .. }
         | PatronCommand::ViewNotices { patrons } => Touches::default()
             .ids(E::Patron, patrons.iter().map(|id| id.0))
             .or(Untouched::Run),
@@ -568,6 +697,26 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         }
         PatronCommand::Enrolment(command) => families::enrolment(command, output),
         PatronCommand::Details(command) => families::details(command),
+        PatronCommand::Message(command) => one(E::Patron, command.patron().0),
+        PatronCommand::Erasure(command) => one(E::Patron, command.patron().0),
+        PatronCommand::AnswerPolicy(answer) => one(E::Patron, answer.patron.0),
+        PatronCommand::CloseAccount(close) => Touches::default()
+            .id(E::Patron, close.patron.0)
+            .ids(
+                E::Hold,
+                as_variant!(output, PatronOutput::AccountClosed)
+                    .into_iter()
+                    .flat_map(|closed| closed.holds.iter().map(|hold| hold.0)),
+            )
+            .or(Untouched::Run),
+        PatronCommand::Batch(_) => as_variant!(output, PatronOutput::Batch).map_or(
+            Touched::Nothing(Untouched::Run),
+            |slice| {
+                Touches::default()
+                    .ids(E::Patron, slice.changed.iter().map(|id| id.0))
+                    .or(Untouched::Run)
+            },
+        ),
     }
 }
 
@@ -603,6 +752,12 @@ fn checked_in(request: &crate::loans::CheckinRequest, output: &CirculationOutput
             AuditEntity::Hold,
             cancelled.map(|cancelled| cancelled.hold.0),
         )
+        .maybe(
+            AuditEntity::Hold,
+            done.filter(|done| done.set_aside.is_some())
+                .and_then(|done| done.hold)
+                .map(|hold| hold.found.hold().0),
+        )
         .or(Untouched::Run)
 }
 
@@ -620,8 +775,57 @@ fn waiting_holds(
         .or(Untouched::Run)
 }
 
+/// A checkout or its undo: who borrowed, the Item, and the borrower's hold it filled or
+/// gave back (checkout.md, item 42); and who had the Item when the checkout returned it
+/// first.
+fn lent(patron: PatronId, barcode: &str, output: &CirculationOutput) -> Touched {
+    let filled = as_variant!(output, CirculationOutput::CheckedOut)
+        .and_then(|lent| lent.before.hold.as_ref().map(|hold| hold.id.0));
+    let returned_from = as_variant!(output, CirculationOutput::CheckedOut)
+        .and_then(|lent| lent.returned_from.map(|patron| patron.0));
+    let back = as_variant!(output, CirculationOutput::CheckoutUndone)
+        .and_then(|undone| undone.hold.map(|hold| hold.0));
+    Touches::default()
+        .id(AuditEntity::Patron, patron.0)
+        .ids(AuditEntity::Patron, returned_from)
+        .barcode(barcode)
+        .maybe(AuditEntity::Hold, filled.or(back))
+        .or(Untouched::Run)
+}
+
+/// The hold moved, with its patron, and the holds it passed, whose position changed too
+/// (holds.md, item 58).
+fn moved(change: &crate::hold_queue::HoldMove, output: &CirculationOutput) -> Touched {
+    let done = as_variant!(output, CirculationOutput::HoldMoved);
+    let passed = done
+        .into_iter()
+        .flat_map(|done| done.passed.iter().map(|hold| hold.0));
+    Touches::default()
+        .ids(AuditEntity::Patron, done.map(|done| done.patron.0))
+        .ids(
+            AuditEntity::Hold,
+            std::iter::once(change.hold.0).chain(passed),
+        )
+        .or(Untouched::Run)
+}
+
 /// The patron of a notice that failed or was put to go out again. A delivery that went well
 /// shows in the notice center, not in the History.
+/// The Items whose notes the staff marked (docs/specs/circulation/loan-notes.md, item 12).
+fn marked_notes(output: &CirculationOutput) -> Touched {
+    let items = if let CirculationOutput::LoanNotesMarked { items } = output {
+        items.as_slice()
+    } else {
+        &[]
+    };
+    items
+        .iter()
+        .fold(Touches::default(), |touches, item| {
+            touches.id(AuditEntity::Item, item.0)
+        })
+        .or(Untouched::Run)
+}
+
 fn notice(output: &CirculationOutput) -> Touched {
     let patron = if let CirculationOutput::NoticeMarked { undelivered } = output {
         *undelivered
@@ -635,21 +839,39 @@ fn notice(output: &CirculationOutput) -> Touched {
         .or(Untouched::Run)
 }
 
+/// The rules changed, and what their scope names.
+fn rules(change: &RuleChange) -> Touched {
+    Touches::default()
+        .id(AuditEntity::CirculationRules, RULES)
+        .maybe(AuditEntity::Branch, change.scope.branch.map(|b| b.0))
+        .maybe(
+            AuditEntity::PatronCategory,
+            change.scope.category.map(|c| c.0),
+        )
+        .maybe(
+            AuditEntity::CirculationPolicy,
+            change.scope.policy.map(|p| p.0),
+        )
+        .or(Untouched::Run)
+}
+
+/// A change of a patron's hold: both show it.
+fn own_hold(patron: PatronId, hold: HoldId) -> Touched {
+    Touches::default()
+        .id(AuditEntity::Patron, patron.0)
+        .id(AuditEntity::Hold, hold.0)
+        .or(Untouched::Run)
+}
+
+#[expect(clippy::too_many_lines, reason = "one arm for each command")]
 fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touched {
     use AuditEntity as E;
     match command {
-        CirculationCommand::SetRules(change) => Touches::default()
-            .id(E::CirculationRules, RULES)
-            .maybe(E::Branch, change.scope.branch.map(|b| b.0))
-            .maybe(E::PatronCategory, change.scope.category.map(|c| c.0))
-            .maybe(E::CirculationPolicy, change.scope.policy.map(|p| p.0))
-            .or(Untouched::Run),
+        CirculationCommand::SetRules(change) => rules(change),
         CirculationCommand::SetStartingRules { .. } => one(E::CirculationRules, RULES),
         CirculationCommand::ChangeCalendar(change) => one(E::Branch, change.branch.0),
-        CirculationCommand::Checkout(request) => Touches::default()
-            .id(E::Patron, request.patron.0)
-            .barcode(&request.barcode)
-            .or(Untouched::Run),
+        CirculationCommand::Checkout(request) => lent(request.patron, &request.barcode, output),
+        CirculationCommand::UndoCheckout(request) => lent(request.patron, &request.barcode, output),
         CirculationCommand::Checkin(request) => checked_in(request, output),
         CirculationCommand::Renew(request) => {
             let patron = as_variant!(output, CirculationOutput::Renewed)
@@ -660,27 +882,36 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
                 .maybe(E::Patron, patron)
                 .or(Untouched::Run)
         }
-        CirculationCommand::Pay(payment) => {
-            let credit = as_variant!(output, CirculationOutput::Paid).map(|paid| paid.credit.0);
-            Touches::default()
-                .id(E::Patron, payment.patron.0)
-                .ids(E::AccountLine, payment.lines.iter().map(|line| line.0))
-                .maybe(E::AccountLine, credit)
-                .or(Untouched::Run)
-        }
-        CirculationCommand::VoidCredit(void) => {
-            let line = as_variant!(output, CirculationOutput::Voided).map(|voided| voided.void.0);
-            Touches::default()
-                .id(E::Patron, void.patron.0)
-                .id(E::AccountLine, void.line.0)
-                .maybe(E::AccountLine, line)
-                .or(Untouched::Run)
-        }
+        // Only the patron: which loans were read is not kept (renewal.md, item 26).
+        CirculationCommand::RehearseRenewals(asked) => one(E::Patron, asked.patron.0),
+        CirculationCommand::Pay(payment) => accounts::paid(payment, output),
+        CirculationCommand::VoidCredit(void) => accounts::voided(void, output),
+        CirculationCommand::PostManual(entry) => accounts::posted(entry, output),
+        CirculationCommand::ReduceCharge(request) => accounts::reduced(request, output),
+        CirculationCommand::UseCredits(request) => accounts::credits_used(request, output),
         CirculationCommand::SetItemStatus(change) => one(E::Item, change.item.0),
+        CirculationCommand::NotOnShelf(asked) => {
+            let ended =
+                as_variant!(output, CirculationOutput::NotOnShelf).and_then(|done| done.ended);
+            Touches::default()
+                .id(E::Item, asked.item.0)
+                .maybe(E::Hold, ended.map(|(hold, _)| hold.0))
+                .maybe(E::Patron, ended.map(|(_, patron)| patron.0))
+                .or(Untouched::Run)
+        }
+        CirculationCommand::ReturnClaim(command) => {
+            let (patron, item) = command.about();
+            Touches::default()
+                .id(E::Patron, patron.0)
+                .id(E::Item, item.0)
+                .or(Untouched::Run)
+        }
         CirculationCommand::Transfer(request) => Touches::default()
             .barcode(&request.barcode)
             .or(Untouched::Run),
         CirculationCommand::SetTransferLimits(change) => one(E::CirculationPolicy, change.policy.0),
+        CirculationCommand::SetLossCharge(change) => rules_of(Some(change.policy)),
+        CirculationCommand::ChangeDeskStatus(change) => rules_of(change.policy()),
         CirculationCommand::PlaceHold(request) => {
             let hold =
                 as_variant!(output, CirculationOutput::HoldPlaced).map(|placed| placed.hold.0);
@@ -690,25 +921,28 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
                 .maybe(E::Hold, hold)
                 .or(Untouched::Run)
         }
-        CirculationCommand::CancelHold(cancel) => Touches::default()
-            .id(E::Patron, cancel.patron.0)
-            .id(E::Hold, cancel.hold.0)
-            .or(Untouched::Run),
-        CirculationCommand::RequestHoldCancellation(request) => Touches::default()
-            .id(E::Patron, request.patron.0)
-            .id(E::Hold, request.hold.0)
-            .or(Untouched::Run),
+        CirculationCommand::CancelHold(cancel) => own_hold(cancel.patron, cancel.hold),
+        CirculationCommand::RequestHoldCancellation(request) => {
+            own_hold(request.patron, request.hold)
+        }
         CirculationCommand::ActOnWaitingHolds(change) => waiting_holds(change, output),
         CirculationCommand::CollectWaitingHold(collect) => collected(collect, output),
+        CirculationCommand::MoveHold(change) => moved(change, output),
         CirculationCommand::SetHoldAside(aside) => Touches::default()
             .id(E::Hold, aside.hold.0)
             .barcode(&aside.barcode)
             .or(Untouched::Run),
-        CirculationCommand::SuspendHold(request) => Touches::default()
-            .id(E::Patron, request.patron.0)
-            .id(E::Hold, request.hold.0)
-            .or(Untouched::Run),
+        CirculationCommand::SuspendHold(request) => own_hold(request.patron, request.hold),
+        CirculationCommand::ChangeHoldPickup(change) => own_hold(change.patron, change.hold),
+        CirculationCommand::LoanNote(command) => match command.audited() {
+            Some((patron, item)) => Touches::default()
+                .id(E::Patron, patron.0)
+                .id(E::Item, item.0)
+                .or(Untouched::Run),
+            None => marked_notes(output),
+        },
         CirculationCommand::LiftRestriction { patron, .. } => one(E::Patron, patron.0),
+        CirculationCommand::StaffRestriction(command) => staff_restriction(command),
         CirculationCommand::SetOverdueNoticeRule(rule) => Touches::default()
             .id(E::PatronCategory, rule.category.0)
             .maybe(E::Branch, rule.branch.map(|b| b.0))
@@ -722,16 +956,41 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         | CirculationCommand::ChargeOverdues { .. }
         | CirculationCommand::MarkLongOverdue { .. }
         | CirculationCommand::ExpireHolds { .. }
+        | CirculationCommand::ForgetReturnClaims { .. }
         | CirculationCommand::ReadTelegram { .. }
         | CirculationCommand::QueueOverdueNotices { .. }
         | CirculationCommand::QueueDueNotices { .. }
         | CirculationCommand::QueueExpiryNotices { .. }
+        | CirculationCommand::QueueHoldReminders { .. }
+        | CirculationCommand::MarkOverdueReport { .. }
+        | CirculationCommand::QueueAccountMessage { .. }
         | CirculationCommand::AutoRenew { .. } => Touched::Nothing(Untouched::Run),
         CirculationCommand::ChangeStatusName(_)
+        | CirculationCommand::ChangePaymentMethod(_)
         | CirculationCommand::ChangeCancellationReason(_)
         | CirculationCommand::SetNoticeText { .. }
         | CirculationCommand::MigrateKohaNoticeTexts(_)
         | CirculationCommand::SetShortNoticeText { .. } => Touched::Nothing(Untouched::NoHistory),
+    }
+}
+
+/// The circulation rules, and the item policy a rule is about.
+fn rules_of(policy: Option<PolicyId>) -> Touched {
+    Touches::default()
+        .id(AuditEntity::CirculationRules, RULES)
+        .maybe(
+            AuditEntity::CirculationPolicy,
+            policy.map(|policy| policy.0),
+        )
+        .or(Untouched::Run)
+}
+
+/// A restriction placed or lifted is the patron's; the register of types has no History.
+fn staff_restriction(command: &StaffRestrictionCommand) -> Touched {
+    match command {
+        StaffRestrictionCommand::Place(asked) => one(AuditEntity::Patron, asked.patron.0),
+        StaffRestrictionCommand::Lift(lift) => one(AuditEntity::Patron, lift.patron.0),
+        StaffRestrictionCommand::ChangeType(_) => Touched::Nothing(Untouched::NoHistory),
     }
 }
 

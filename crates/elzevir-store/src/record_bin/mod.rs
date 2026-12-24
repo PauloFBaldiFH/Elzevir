@@ -3,16 +3,27 @@
 //! here first, and `catalog.restore` brings it back (docs/specs/catalog/record-bin.md;
 //! ADR 0026).
 
+mod described;
 mod fitting;
 mod image;
+mod kept_saves;
+mod listing;
+mod purge;
+mod renaming;
 mod restore;
+mod undo;
 
-use elzevir_app::entity_image::EntityImage;
+use elzevir_app::entity_image::{EntityImage, HubImage, InstanceImage, WorkImage};
 use elzevir_domain::catalog::{HubId, InstanceId, ItemId, WorkId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use rusqlite::{Connection, params};
 
-pub(crate) use restore::restore;
+pub(crate) use described::described;
+pub(crate) use kept_saves::{kept_save, last_save};
+pub(crate) use listing::{deletion, deletions, past_deletions};
+pub(crate) use purge::purge_deletion;
+pub(crate) use restore::{bring_back, restore, restore_deletion};
+pub(crate) use undo::{before, keep, undo_save, write_instance, write_work};
 
 use crate::cached::CachedStatements;
 use crate::catalog::ReadFailure;
@@ -106,6 +117,13 @@ pub(crate) fn add_columns(connection: &Connection) -> Result<(), StoreError> {
     Ok(())
 }
 
+/// Whether `instance` left the catalog while the OPAC showed it (item 57).
+pub(crate) fn withdrawn(connection: &Connection, instance: InstanceId) -> rusqlite::Result<bool> {
+    connection
+        .prepare_cached("SELECT 1 FROM deleted_instances WHERE id = ?1 AND was_hidden = 0")?
+        .exists(params![instance.0])
+}
+
 /// Which table of the bin keeps `kind`.
 const fn table(kind: EntityKind) -> &'static str {
     match kind {
@@ -124,6 +142,57 @@ fn unread(error: ReadFailure) -> StoreError {
     }
 }
 
+/// The image of `instance`, which is in the catalog.
+pub(crate) fn instance_now(
+    connection: &Connection,
+    instance: InstanceId,
+) -> Result<InstanceImage, StoreError> {
+    image::instance(connection, instance).map_err(unread)
+}
+
+/// The image of `work`, which is in the catalog.
+pub(crate) fn work_now(connection: &Connection, work: WorkId) -> Result<WorkImage, StoreError> {
+    image::work(connection, work).map_err(unread)
+}
+
+/// What `block`, a Work or an Instance in the catalog, says of itself; of an Instance,
+/// without where it came from, its covers and its places in lists. `None` for another kind.
+pub(crate) fn image_now(
+    connection: &Connection,
+    block: EntityRef,
+) -> Result<Option<EntityImage>, StoreError> {
+    Ok(match block.entity {
+        EntityKind::Work => Some(EntityImage::Work(Box::new(work_now(
+            connection,
+            WorkId(block.id),
+        )?))),
+        EntityKind::Instance => Some(EntityImage::Instance(Box::new(
+            image::described_instance(connection, InstanceId(block.id)).map_err(unread)?,
+        ))),
+        EntityKind::Hub | EntityKind::Item => None,
+    })
+}
+
+/// The whole image of `block`, which is in the catalog.
+pub(crate) fn whole_now(
+    connection: &Connection,
+    block: EntityRef,
+) -> Result<EntityImage, StoreError> {
+    Ok(match block.entity {
+        EntityKind::Hub => EntityImage::Hub(hub_now(connection, HubId(block.id))?),
+        EntityKind::Work => EntityImage::Work(Box::new(work_now(connection, WorkId(block.id))?)),
+        EntityKind::Instance => {
+            EntityImage::Instance(Box::new(instance_now(connection, InstanceId(block.id))?))
+        }
+        EntityKind::Item => EntityImage::Item(Box::new(image::item(connection, ItemId(block.id))?)),
+    })
+}
+
+/// The image of `hub`, which is in the catalog.
+pub(crate) fn hub_now(connection: &Connection, hub: HubId) -> Result<HubImage, StoreError> {
+    image::hub(connection, hub)
+}
+
 /// Puts `hub` in the bin, still in the catalog, with its image.
 pub(crate) fn keep_hub(tx: &WriteTx<'_>, hub: HubId) -> Result<(), StoreError> {
     let image = EntityImage::Hub(image::hub(tx.connection(), hub)?).encode()?;
@@ -137,7 +206,7 @@ pub(crate) fn keep_hub_number(tx: &WriteTx<'_>, hub: HubId) -> Result<(), StoreE
 
 /// Puts `work` in the bin, still in the catalog, with its image.
 pub(crate) fn keep_work(tx: &WriteTx<'_>, work: WorkId) -> Result<(), StoreError> {
-    let image = image::work(tx.connection(), work).map_err(unread)?;
+    let image = work_now(tx.connection(), work)?;
     let image = EntityImage::Work(Box::new(image)).encode()?;
     keep_titled(tx, EntityKind::Work, work.0, Some(&image))
 }
@@ -178,7 +247,9 @@ pub(crate) fn keep_instance(
         "INSERT INTO deleted_instances (id, work_id, title, marcxml, deleted_at, deleted_by,
                                         image, audit_seq, was_hidden)
          SELECT id, work_id, title, ?2, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), ?3, ?4, ?5,
-                opac_hidden
+                EXISTS (SELECT 1 FROM opac_hidden_instances WHERE id = ?1)
+                OR EXISTS (SELECT 1 FROM opac_record_changes
+                           WHERE instance_id = ?1 AND was_hidden = 1)
          FROM instances WHERE id = ?1",
         params![instance.0, marcxml, tx.actor(), image, tx.audit_seq()],
     )?;

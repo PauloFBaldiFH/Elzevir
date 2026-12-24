@@ -12,6 +12,12 @@ use rusqlite::types::ValueRef;
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
 
+/// An audited command as the digest reads it: opening and ending an import say when, which is
+/// not content (undoing-an-import.md, item 1), as the column `at` of the log is not.
+const AUDITED_COMMAND: &str = "CASE WHEN kind IN ('catalog.open_import', 'catalog.close_import')
+          THEN json_remove(command, '$.Catalog.Import.Open.at', '$.Catalog.Import.Close.at')
+          ELSE command END";
+
 struct Fnv(u64);
 
 impl Fnv {
@@ -63,7 +69,13 @@ pub(crate) fn database(connection: &Connection) -> Result<String, crate::StoreEr
             .collect();
         let list = columns
             .iter()
-            .map(|column| format!("\"{column}\""))
+            .map(|column| {
+                if table == "audit_log" && column == "command" {
+                    AUDITED_COMMAND.to_owned()
+                } else {
+                    format!("\"{column}\"")
+                }
+            })
             .collect::<Vec<_>>()
             .join(", ");
         // Table and column names come from our own schema, never from input; quoting
@@ -85,11 +97,11 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
         // The team's saved lists, notice board, news and pages, the library's appearance, the patrons, their restrictions, accounts, holds and notices, the circulation rules,
         // the calendars, the loans and the transfers are not catalog content: a new table of theirs must not move the digest of an import.
         // The OAI-PMH datestamps follow the clock, not the records; the Koha keys are patrons'.
-        // Report definitions, revisions and branch grants, and staff profiles, are staff configuration.
+        // Report definitions, revisions and branch grants, staff profiles, and each account's own navigation, are staff configuration.
         // Covers are pictures kept beside the records, which no import brings.
         // The serial frequencies and numbering patterns are the library's settings, and its
         // subscriptions and their issues are the library's own work, which no import brings.
-        // Purchase suggestions are readers' requests, and currencies and vendors are the
+        // Purchase suggestions are readers' requests, and currencies, vendors and donors are the
         // library's acquisitions settings.
         // Lists of Instances are the library's and its readers' own choices.
         // Sheets, printer adjustments, label designs and batches are the library's printing
@@ -101,39 +113,44 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
         // commits.
         // The pairs marked "Not the same" are a cataloger's decisions about the list of
         // likely duplicates, not catalog data.
-        // The control numbers, host keys and host links only index the statements, which the
+        // The search-only terms of authorities are the library's own words for its readers,
+        // and the identifiers it gave or took away are its corrections of what came.
+        // The control numbers, host keys, host links and link keys only index the statements, which the
         // digest already covers.
         // The capture confirmations record a reviewer's decisions, and the capture scope is a
         // random per-database value, so either would make two equal imports differ.
         "SELECT name FROM sqlite_master
-         WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB 'repo_*' AND name NOT GLOB 'patron_field*'
-           AND name NOT IN ('report_definitions', 'report_revisions', 'report_favorites', 'report_categories', 'report_shares', 'report_branch_grants', 'staff_profiles', 'staff_profile_permissions', 'staff_profile_members', 'disabled_staff', 'saved_lists', 'saved_list_families', 'saved_searches', 'patrons',
+         WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB 'repo_*' AND name NOT GLOB 'patron_field*' AND name NOT GLOB 'patron_names*'
+           AND name NOT IN ('report_definitions', 'report_revisions', 'report_favorites', 'report_categories', 'report_shares', 'report_branch_grants', 'staff_profiles', 'staff_profile_permissions', 'staff_profile_members', 'disabled_staff', 'staff_reach', 'staff_reach_branches', 'staff_navigation', 'staff_pins', 'staff_hub_order', 'staff_preferences', 'saved_lists', 'saved_list_families', 'saved_searches', 'change_templates', 'patrons',
                             'patron_categories', 'patron_origins', 'circulation_rules',
-                            'calendar_weekly', 'calendar_annual', 'calendar_dates',
-                            'loans', 'returned_loans', 'local_uses', 'movement_receipts', 'transfers', 'transfer_limits',
-                            'patron_restrictions', 'account_lines', 'account_offsets',
+                            'calendar_weekly', 'calendar_annual', 'calendar_dates', 'opening_hours',
+                            'loans', 'returned_loans', 'local_uses', 'movement_receipts', 'transfers', 'transfer_limits', 'policy_loss_charges', 'desk_status_rules',
+                            'patron_restrictions', 'patron_messages', 'patron_batch_rows', 'restriction_types', 'account_lines', 'account_offsets', 'patron_payment_methods',
                             'holds', 'ended_holds', 'overdue_notice_rules',
-                            'notices', 'notice_items', 'notice_suggestions', 'notice_serial_issues', 'daily_runs',
+                            'notices', 'notice_items', 'notice_suggestions', 'notice_serial_issues', 'notice_cancelled_holds', 'notice_payments', 'notice_payment_lines', 'notice_placed_holds', 'notice_loan_notes', 'loan_notes', 'daily_runs', 'task_runs', 'write_refusals',
                             'hold_notice_preferences', 'due_notice_preferences', 'notice_texts', 'notice_short_texts',
+                            'notice_text_translations', 'notice_short_text_translations',
                             'telegram_links', 'telegram_offset', 'patron_relationships', 'patron_guarantors',
-                            'patron_password_recovery', 'patron_registration_requests', 'patron_former_cards', 'patron_detail_requests',
-                            'board_notes', 'contents', 'content_images', 'content_versions', 'appearance', 'page_former_slugs',
-                            'item_status_names', 'hold_cancellation_reasons', 'hold_cancellation_requests',
-                            'instance_datestamps', 'koha_keys', 'covers', 'cover_lookups', 'cover_links', 'cover_searches',
-                            'capture_confirmations', 'capture_institution', 'capture_settings',
+                            'patron_password_recovery', 'patron_registration_requests', 'patron_former_cards', 'patron_detail_requests', 'patron_erasure_requests', 'patron_policy_answers',
+                            'board_notes', 'contents', 'content_images', 'content_versions', 'content_translations', 'appearance', 'page_former_slugs',
+                            'item_status_names', 'return_claims', 'hold_cancellation_reasons', 'hold_cancellation_requests',
+                            'instance_datestamps', 'koha_keys', 'koha_external_id_type', 'covers', 'cover_lookups', 'cover_links', 'cover_searches',
+                            'capture_confirmations', 'capture_institution', 'capture_settings', 'ai_center', 'ai_own_keys',
+                            'source_servers', 'source_server_fields', 'source_server_logins', 'source_server_own_network', 'source_server_marks', 'source_server_entry', 'source_server_health', 'source_server_days',
                             'serial_frequencies', 'serial_patterns', 'serial_pattern_counters',
-                            'subscriptions', 'subscription_renewals', 'subscription_irregular', 'serial_issues', 'subscription_history',
-                            'suggestions', 'suggestion_reasons', 'availability_changes', 'suggestion_changes',
-                            'authority_distinct', 'currencies', 'koha_currencies', 'vendors', 'vendor_contacts', 'subscription_vendors', 'vendor_purchasing', 'vendor_payment_methods', 'vendor_other_names', 'vendor_contact_acquisitions', 'payment_methods', 'vendor_contracts', 'baskets', 'basket_users', 'order_lines', 'order_line_suggestions', 'order_line_items', 'basket_order_mails', 'order_cancel_reasons', 'order_line_cancellations', 'basket_groups', 'basket_group_baskets', 'order_line_transfers', 'order_line_claims', 'invoices', 'invoice_adjustments', 'adjustment_reasons', 'order_line_receipts', 'order_line_subscriptions', 'vendor_changes', 'order_line_changes', 'invoice_changes',
+                            'subscriptions', 'subscription_renewals', 'subscription_batch_rows', 'subscription_irregular', 'serial_issues', 'subscription_history',
+                            'suggestions', 'suggestion_reasons', 'availability_changes', 'opac_item_rules', 'opac_settings', 'opac_exempt_categories', 'opac_copy_changes', 'opac_record_changes', 'suggestion_changes',
+                            'authority_distinct', 'agent_search_terms', 'subject_search_terms', 'agent_own_identifiers', 'subject_own_identifiers', 'authority_withdrawn_identifiers', 'currencies', 'koha_currencies', 'vendors', 'vendor_contacts', 'subscription_vendors', 'vendor_purchasing', 'vendor_payment_methods', 'vendor_other_names', 'vendor_contact_acquisitions', 'payment_methods', 'vendor_contracts', 'baskets', 'basket_users', 'order_lines', 'order_line_suggestions', 'order_line_items', 'basket_order_mails', 'order_cancel_reasons', 'order_line_cancellations', 'basket_groups', 'basket_group_baskets', 'order_line_transfers', 'order_line_claims', 'invoices', 'invoice_adjustments', 'adjustment_reasons', 'order_line_receipts', 'order_line_subscriptions', 'vendor_changes', 'order_line_changes', 'invoice_changes',
+                            'quality_rules', 'quality_settings', 'quality_misses', 'instances_to_catalog', 'record_defaults', 'order_arrivals', 'donors', 'gift_entries', 'gift_titles', 'item_sources',
                             'record_lists', 'record_list_entries', 'record_list_sharees',
                             'record_list_invitations',
                             'print_sheets', 'printer_adjustments', 'label_designs',
                             'author_table_versions', 'author_table_events',
-                            'label_batches', 'label_batch_entries', 'label_print_defaults', 'print_images', 'catalog_settings', 'call_number_profiles', 'circulation_settings', 'desk_exception_reasons', 'branch_barcode_prefixes', 'card_designs', 'card_printed_fields', 'card_batches', 'card_batch_entries', 'card_print_defaults',
+                            'inventory_sessions', 'inventory_readings', 'label_batches', 'label_batch_entries', 'label_print_defaults', 'print_images', 'catalog_settings', 'call_number_profiles', 'circulation_settings', 'opac_account_settings', 'staff_settings', 'desk_exception_reasons', 'branch_barcode_prefixes', 'branch_new_item_places', 'card_designs', 'card_printed_fields', 'card_batches', 'card_batch_entries', 'card_print_defaults',
                             'budgets', 'funds', 'fund_users', 'suggestion_costs',
                             'control_numbers', 'host_keys', 'instance_hosts',
-                            'part_keys', 'instance_parts', 'import_catalog_cursors', 'import_activities', 'import_source_rows', 'deleted_items',
-                            'deleted_instances', 'deleted_works', 'deleted_hubs', 'deleted_instance_files', 'serial_alerts', 'routing_lists', 'routing_list_patrons')
+                            'part_keys', 'instance_parts', 'work_link_keys', 'instance_link_keys', 'import_catalog_cursors', 'import_activities', 'import_source_rows', 'deleted_items',
+                            'deleted_instances', 'deleted_works', 'deleted_hubs', 'deleted_instance_files', 'operation_batches', 'record_batches', 'record_batch_rows', 'import_batches', 'import_batch_rows', 'import_batch_made', 'call_batches', 'call_batch_rows', 'kept_call_numbers', 'spine_labels', 'record_merges', 'records_apart', 'authority_merge_undo', 'authority_merge_works', 'last_renamings', 'last_saves', 'serial_alerts', 'routing_lists', 'routing_list_patrons')
          ORDER BY name",
     )?;
     statement

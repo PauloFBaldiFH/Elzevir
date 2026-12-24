@@ -18,6 +18,23 @@ pub struct StaffRefusal<'a> {
     pub lines: Vec<String>,
 }
 
+/// The system did not finish what a staff member asked
+/// (docs/specs/operations/system-health.md, item 16).
+#[derive(Template)]
+#[template(path = "staff_busy.html")]
+pub struct StaffBusy<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+}
+
+/// The same, to a visitor of the OPAC.
+#[derive(Template)]
+#[template(path = "opac_busy.html")]
+pub struct OpacBusy<'a> {
+    /// Interface texts, in the visitor's language.
+    pub t: &'a I18n,
+}
+
 /// Nothing answers at the address asked.
 #[derive(Template)]
 #[template(path = "staff_not_found.html")]
@@ -35,6 +52,8 @@ pub struct StaffNotFound<'a> {
 pub struct StaffBranchRefused<'a> {
     /// Interface texts.
     pub t: &'a I18n,
+    /// What was refused.
+    pub title: String,
     /// The fact: which branch was asked for.
     pub fact: String,
     /// Where the session stays, and the next step.

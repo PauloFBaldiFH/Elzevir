@@ -24,7 +24,7 @@ Task 2.17b changes the branch, policy, location and collection of every Item of 
    - not found: the barcode as typed, under "Not found";
    - repeated: the count of repeated lines, shown once.
 
-   Nothing has changed yet. The list stays in the form, so a correction re-reads it.
+   Nothing has changed yet. The list stays in the form, so a correction re-reads it. A cataloguer can compare the call numbers of the list with the library's profiles ([call-number.md](call-number.md), section 41), which changes nothing either; a longer one is checked from the [Items as a list](items-as-a-list.md).
 7. **The change form.** Under the report, each field starts at "No change":
    - home branch, current branch, circulation policy, location and collection (as in [batch](batch.md), item 9);
    - call number, copy number, accession number;
@@ -57,6 +57,7 @@ Task 2.17b changes the branch, policy, location and collection of every Item of 
     - each status keeps the moment it went from 0 to a number and loses it at 0, as at the desk; a status written with the number it had is not written at all, so the Instance's availability is not touched.
 
     The command carries the moment of the change, given by the server, as the desk's does. The result lists, per Item, what the rules did: the charges, the loan ended, the transfer cancelled, the refunds of a found Item.
+16a. An Item that the library chose not to withdraw while on loan or in transit ([lost items](../circulation/lost-items.md), item 6) is refused alone, with the reason of the desk, and none of its other fields change; the other Items of the list go on. Marking its loan as returned in the same batch does not free it, because Koha saves the Item before it ends the loan.
 17. A status change needs the circulation permission as well, as the desk does. Without it, the status fields are not offered, and a hand-made request that carries one is refused whole (403).
 18. Koha's batch form also has "Mark items returned" and "Exclude from local holds priority". Elzevir does not have Koha's local holds priority (`LocalHoldsPriority`, off by default), so that box is left out. "Mark items returned" ends the loans of the listed Items at the Item's branch without a checkin, so no fine is calculated and no hold is filled (Koha: `MarkIssueReturned`, not `AddReturn`). It needs the circulation permission and is listed in the result as "returned". In detail:
     - it may be the whole change, with no field set; an Item with no loan is then unchanged;
@@ -102,7 +103,7 @@ Task 2.17b changes the branch, policy, location and collection of every Item of 
 
     The reasons are checked in this order, and the first that applies is the one given. An Instance that kept an Item, or that lost none in this list, is not looked at. The Instances are looked at once each, in the order their first deleted Item has in the result (Koha: the record numbers of the deleted Items, each once). The result lists each Instance looked at, by its title, deleted (saying whether its Work went too) or kept with its reason, under the Items, with its own counts ("1 record deleted, 2 records kept"); without the box, none. The command carries the box as `delete_empty` (Koha: `delete_biblios`), off when absent.
 32. A deleted Instance goes with its statements, its holds (cancelled, as Koha's `DelBiblio` does, though item 23.5 leaves none; each moves to the ended holds as cancelled, at the database's time in UTC), and its list memberships ([batch](batch.md), item 19). Its Work goes too, with its statements and its places in saved lists, when no other Instance is left and no other Work refers to it, by a relation or a statement ([moving](moving.md), item 21); the result names it. A Hub is never deleted here, even one left without Works. A patron's hold history and data export read the title of a deleted Instance from `deleted_instances`, and the barcode of a deleted Item from `deleted_items`. Each deleted Instance moves to `deleted_instances` with its title, its Work's number and its MARC as exported, as MARCXML (Koha: `deletedbiblio_metadata`), so it can be read back, and with its whole image, as its Work does in `deleted_works` ([record bin](record-bin.md)). Its ended holds keep its number, as Koha's `deleted_biblionumber` does: migration 171 creates `deleted_instances` and rebuilds `ended_holds` so that its Instance number refers to an Instance that may be gone. As for Items (item 27), a number is never given again: a new Instance gets a number above every Instance's, deleted ones included, and a new Work one above every deleted Instance's Work.
-33. A deleted Instance's address answers 404 in the OPAC and the staff interface, as in Koha, and the search index drops it through the writer's effect, as for any change.
+33. A deleted Instance's address answers 410 in the OPAC when it was public, saying it was withdrawn, and 404 when it was hidden ([record bin](record-bin.md), items 57 and 58; Koha answers 404 for both); the staff interface does not find it, as in Koha. The search index drops it through the writer's effect, as for any change.
 
 ### Several copies at once (part c)
 

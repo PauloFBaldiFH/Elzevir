@@ -23,7 +23,9 @@ use elzevir_domain::statement::{EntityKind, EntityRef, Statement};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::catalog::{record_changed, refused, status_at};
+use crate::item_status::kept_from_withdrawal;
 use crate::items::check_places;
+use crate::returns::{LoanEnd, close_loan};
 use crate::statements::{read_statements, replace_property};
 use crate::{CommandFailed, StoreError, WriteTx};
 
@@ -67,7 +69,16 @@ pub(crate) fn change_item_list(
             problems.push((column, problem));
         })?;
         let columns = listed.fields.changed(&after);
-        let result = if problems.is_empty() {
+        let withdraws = after.status.withdrawn != 0 && columns.contains(&ListColumn::Withdrawn);
+        let kept = if withdraws {
+            kept_from_withdrawal(connection, item, &tx.circulation_policy()?)
+                .map_err(StoreError::from)?
+        } else {
+            None
+        };
+        let result = if let Some(because) = kept {
+            ItemResult::NotWithdrawn { because }
+        } else if problems.is_empty() {
             if listed.fields.notes != after.notes {
                 write_notes(connection, item, &after.notes)?;
             }
@@ -148,6 +159,10 @@ fn apply(
     let at = change.at.as_ref().map(ToString::to_string);
     let mut circulation = ItemStatusChanged::default();
     if !columns.is_empty() {
+        let lost_on = match &change.at {
+            Some(moment) => crate::lost_found::lost_on(connection, item.0, moment)?,
+            None => None,
+        };
         write(connection, item, before, after, at.as_deref())?;
         if let Some(moment) = &change.at
             && before.status.lost != after.status.lost
@@ -155,15 +170,21 @@ fn apply(
             circulation = crate::item_status::lost_in_batch(
                 connection,
                 item,
-                before.status.lost,
-                after.status.lost,
+                (before.status.lost, after.status.lost),
+                lost_on,
                 (moment, policy),
             )?;
         }
     }
-    let returned = match (change.loans, at) {
-        (ListLoans::MarkedReturned, Some(at)) => {
-            mark_returned(connection, item, &at, after.holding_branch)?
+    let returned = match (change.loans, &change.at) {
+        (ListLoans::MarkedReturned, Some(moment)) => {
+            let end = LoanEnd {
+                returned: moment,
+                now: moment,
+                branch: after.holding_branch,
+                policy,
+            };
+            mark_returned(connection, item, &end)?
         }
         _ => false,
     };
@@ -179,8 +200,7 @@ fn apply(
 fn mark_returned(
     connection: &Connection,
     item: ItemId,
-    at: &str,
-    branch: BranchId,
+    end: &LoanEnd<'_>,
 ) -> rusqlite::Result<bool> {
     let loan: Option<i64> = connection
         .query_row("SELECT id FROM loans WHERE item_id = ?1", [item.0], |row| {
@@ -190,7 +210,7 @@ fn mark_returned(
     let Some(loan) = loan else {
         return Ok(false);
     };
-    crate::returns::close_loan(connection, loan, at, branch)?;
+    close_loan(connection, loan, end)?;
     Ok(true)
 }
 
@@ -339,7 +359,10 @@ pub(crate) fn listed_items(
         let id = match list.kind {
             ListKind::Barcodes => connection
                 .prepare_cached("SELECT id FROM items WHERE barcode = ?1")?
-                .query_row(params![entry], |row| row.get(0))
+                .query_row(
+                    [crate::policy::scanned_barcode(connection, entry)?],
+                    |row| row.get(0),
+                )
                 .optional()?,
             ListKind::ItemNumbers => match entry.parse::<i64>() {
                 Ok(id) => connection
@@ -355,7 +378,8 @@ pub(crate) fn listed_items(
         let folded = folded_barcodes(connection)?;
         for (id, entry) in ids.iter_mut().zip(&list.entries) {
             if id.is_none() {
-                *id = folded.get(&entry.to_lowercase()).copied();
+                let read = crate::policy::scanned_barcode(connection, entry)?;
+                *id = folded.get(&read.to_lowercase()).copied();
             }
         }
     }

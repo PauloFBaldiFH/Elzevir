@@ -1,6 +1,6 @@
 # What stays in Koha (v0)
 
-> Status: v0, item `W3-01` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit), in two pull requests. The first (this version) reads the dump and prints the list at the end of [`switch-from-koha`](koha-cutover.md). The second adds the report for the library's management, read and accepted before the switch. Exit class: N2.
+> Status: v0, item `W3-01` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit), in two pull requests. This page reads the dump and prints the list at the end of [`switch-from-koha`](koha-cutover.md). [Before the switch](before-the-switch.md) is the report for the library's management made from it, read and accepted before the switch. Exit class: N2.
 
 The switch brings a library's records, patrons, circulation, serials and acquisitions, and each step reports the rows it left out. None of those reports says anything about what no step reads. A library had no way to know, before leaving Koha, that its SQL reports, its overdue notice rules or a plugin's tables would not come. This list says it.
 
@@ -28,15 +28,15 @@ The switch brings a library's records, patrons, circulation, serials and acquisi
 
    | Group | What is in it | What the library does |
    |---|---|---|
-   | To finish in Koha before the switch | offline operations not processed, patron changes waiting for approval, notices not sent, open return claims | finish them in Koha |
-   | To set up again in Elzevir | Z39.50 and SRU servers, mail servers, SIP2 accounts | make them again |
+   | To finish in Koha before the switch | offline operations not processed, patron changes waiting for approval, notices not sent | finish them in Koha |
+   | To set up again in Elzevir | mail servers, SIP2 accounts | make them again |
    | Not in this version of Elzevir | interlibrary loans, course reserves, recalls, bookings, clubs, tags, desks, OAI-PMH sets and the other subjects of modules and settings Elzevir does not have | consult them in the Koha copy kept |
    | Saved SQL reports | each report of `saved_sql`, and how many definitions the guided reports have | keep the ones in use |
    | Notice texts | the `letter` rows of modules the switch does not read (item 11) | write again the ones it changed |
    | Lists of authorized values | the categories no step reads (item 12) | keep them in Koha |
    | Additional fields | each field of `additional_fields`, none of them of patrons, with how many records fill it | keep them in Koha |
    | Files kept inside the database | files attached to patrons, to invoices and other records, patron photographs | save the ones it needs |
-   | Cataloging frameworks and rules over MARC fields | each framework with the fields it requires, modification templates, macros, matching and overlay rules, import and export profiles | nothing, or note what it wants again |
+   | Cataloging frameworks and rules over MARC fields | each framework with the fields it requires, modification templates, macros, matching and overlay rules, import and export profiles | nothing, or note what it wants again; the required fields come back as suggested rules ([quality rules](../catalog/quality-rules.md), section 6) |
    | Plugins | each plugin with data or methods | look for the same function in Elzevir |
    | Tables Koha 26.05 does not create | item 5 | ask who made them |
    | History that stays in Koha | deleted records, Items, authorities and patrons, the staff log, statistics other than local use, notices sent, each renewal, ended transfers, resolved return claims, import batches, searches made | consult it in the Koha copy kept |
@@ -45,7 +45,7 @@ The switch brings a library's records, patrons, circulation, serials and acquisi
 
 7. **Columns.** Only the columns the list needs are read, each table's in one place (`columns` in `reader.rs`). The rows of every other table are counted without keeping a value.
 8. **An older Koha.** A table or a column that the dump does not have counts as empty. The list never stops the switch because of it. Without `saved_sql.last_run`, for instance, a report shows as never run.
-9. **Rows told apart.** `message_queue` rows count as waiting only with status `pending`. `return_claims` rows without `resolution` are open. `statistics` rows of type `localuse` come with the switch ([circulation](koha-circulation.md), item 22), so they are not counted; nor are open transfers ([transfers](../circulation/transfers.md), item 17). Kinds of charge, credit, restriction and record source count only when the library made them (`is_system` off).
+9. **Rows told apart.** `message_queue` rows count as waiting only with status `pending`. `return_claims` rows without `resolution` come with the switch ([return claims](../circulation/return-claims.md), item 30), so only the resolved ones are counted. `statistics` rows of type `localuse` come with the switch ([circulation](koha-circulation.md), item 22), so they are not counted; nor are open transfers ([transfers](../circulation/transfers.md), item 17), nor the types of restriction ([patrons](koha-patrons.md), item 14a). Kinds of charge, credit and record source count only when the library made them (`is_system` off). `patron_consent` rows of the type `GDPR_PROCESSING` come with their patrons ([privacy policy](../opac/privacy-policy-consent.md), item 13), so only the kinds a plugin added count.
 10. **Reports.** The last to run come first, then those that never ran, each group by name. Koha writes `last_run` each time a saved report runs (`C4::Reports::Guided::execute_query`).
 11. **Notices.** One line per module and code, with how many texts it has (by branch, transport and language) and what Elzevir has in its place: a notice the library writes under Administration > Notices, a text Elzevir writes itself, or no such notice. The letters the switch reads (cutover, item 9d) are not here. The list cannot tell a text the library changed from the one Koha shipped, so it names them all.
 12. **Lists of values.** A category is left out of the list when a step reads it by name (`LOC`, `CCODE`, `LOST`, `DAMAGED`, `NOT_LOAN`, `WITHDRAWN`, `SUGGEST`, `OPAC_SUG`, `HOLD_CANCELLATION`, `ADJ_REASON`, `VENDOR_TYPE`, `VENDOR_PAYMENT_METHOD`) or when a patron attribute takes its values from it.
@@ -55,7 +55,7 @@ The switch brings a library's records, patrons, circulation, serials and acquisi
 ### On the terminal
 
 15. The list is the last section of the switch's report, "what stays in Koha", with one header for each group: its name, how many lines it has and what to do. All the names are printed, because the printed report is the one that keeps the detail.
-16. Its text is in English, like the rest of the command's output.
+16. Its text is in English, like the rest of the command's output. The same messages, in both languages, are in the report [before the switch](before-the-switch.md).
 
 ## 2. Koha sources
 
@@ -69,5 +69,4 @@ The switch brings a library's records, patrons, circulation, serials and acquisi
 
 ## 4. Out of this version
 
-- The report for the library's management, its page and its acceptance before the switch (the second pull request of `W3-01`).
 - Bringing any of what is listed. Each subject belongs to its own item of the roadmap, when it has one.

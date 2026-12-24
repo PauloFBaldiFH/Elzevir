@@ -16,23 +16,26 @@ use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationOutput, CirculationRefusal, OverdueNoticeRule, RuleChange,
 };
 use elzevir_app::circulation_settings::{
-    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore,
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore, Impact,
 };
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
-use elzevir_app::loans::{CheckoutRefusal, CheckoutRequest};
+use elzevir_app::loans::{CheckoutRefusal, CheckoutRequest, LoanDesk};
 use elzevir_app::notices::{NoticeAbout, NoticeOutcome, NoticeQueue};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
 use elzevir_app::pending::{CirculationPending, PendingCounts, PendingReader};
+use elzevir_app::restrictions::{HeldRestriction, RestrictionCause, RuleRestriction};
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::checkout::Impossible;
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::long_overdue::LongOverdueSettings;
 use elzevir_domain::notice::{LevelsError, NoticeLevel, OverdueLevel, Transports};
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
-use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
+use elzevir_domain::suspension::{
+    RestrictingNotice, RestrictionKind, RestrictionOrigin, SuspensionEnd,
+};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::Zoned;
 use jiff::civil::date;
@@ -177,6 +180,9 @@ impl Library {
                 cardnumber: cardnumber.to_owned(),
                 surname: "Silva".to_owned(),
                 first_name: None,
+                preferred_name: None,
+                second_email: None,
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: email.map(str::to_owned),
@@ -235,6 +241,7 @@ impl Library {
                 confirmed: false,
                 exception: None,
                 keep_loan_period: false,
+                chosen_due: None,
                 at: at(day),
             })),
         );
@@ -379,6 +386,27 @@ fn the_rules_of_the_loan_branch_win_and_any_branch_only_when_it_has_none() {
     );
 }
 
+/// docs/specs/circulation/patrons.md, item 77.
+#[test]
+fn an_overdue_notice_goes_to_the_address_of_the_choice() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let ana = library.patron("1", library.adults, Some("ana@home.example"));
+    library.lend("0001", ana, library.central, "2026-11-02");
+    let rule = vec![level(NoticeLevel::First, 3, EMAIL)];
+    library.rule(None, library.adults, rule).unwrap();
+    rusqlite::Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "UPDATE patrons SET second_email = 'ana@work.example';
+             UPDATE circulation_settings SET notice_email = 'second_then_first';",
+        )
+        .unwrap();
+    assert_eq!(library.run("2026-11-19"), 1);
+    let sent = library.notices().remove(0);
+    assert_eq!(sent.3.as_deref(), Some("ana@work.example"));
+}
+
 #[test]
 fn a_lost_item_gets_no_notice() {
     let dir = tempfile::tempdir().unwrap();
@@ -402,6 +430,7 @@ fn a_lost_item_gets_no_notice() {
                 lost_status: 2,
                 charge: false,
                 mark_returned: false,
+                skip_lost_statuses: Vec::new(),
             },
         }),
     )
@@ -488,8 +517,27 @@ fn a_restricting_level_blocks_the_patron_until_the_staff_lift_it() {
             CirculationRefusal::NoRestriction
         )))
     ));
-    // No transport: nothing queued, but the patron is restricted.
+    // No transport: nothing queued, but the patron is restricted, and the restriction keeps
+    // which notice made it and by which rule (suspension.md, item 25).
     assert_eq!(library.run("2026-11-19"), 0);
+    assert_eq!(
+        library.store.restrictions(ana, date(2026, 11, 20)).unwrap(),
+        [HeldRestriction {
+            cause: RestrictionCause::Rule(RuleRestriction {
+                kind: RestrictionKind::Overdues,
+                since: date(2026, 11, 19),
+                origin: Some(RestrictionOrigin::OverdueNotice(RestrictingNotice {
+                    level: NoticeLevel::First,
+                    rule: RuleScopeKey {
+                        branch: None,
+                        category: Some(library.adults),
+                        policy: None,
+                    },
+                })),
+            }),
+            end: SuspensionEnd::WhenLifted,
+        }]
+    );
     let checkout = || {
         submit(
             &library.store,
@@ -501,6 +549,7 @@ fn a_restricting_level_blocks_the_patron_until_the_staff_lift_it() {
                 confirmed: true,
                 exception: None,
                 keep_loan_period: false,
+                chosen_due: None,
                 at: at("2026-11-19"),
             })),
         )
@@ -590,7 +639,12 @@ fn the_sender_and_the_print_screen_read_pending_notices_with_their_items() {
     // (interface §22 item 19).
     let work = library
         .store
-        .circulation_work(date(2026, 11, 19), None)
+        .circulation_work(
+            &"2026-11-19T10:00:00-03:00[America/Sao_Paulo]"
+                .parse()
+                .unwrap(),
+            None,
+        )
         .unwrap();
     assert_eq!(
         work.notices_to_print,
@@ -686,4 +740,226 @@ fn the_notice_calendar_saved_skips_the_closed_day_and_its_count() {
     .unwrap();
     assert_eq!(library.run("2026-11-22"), 0);
     assert_eq!(library.run("2026-11-23"), 1);
+}
+
+/// The library's limit cuts the printed notice when it is printed, says how many Items it
+/// left out, and leaves the e-mail whole (notices.md, items 33a to 33c; Koha:
+/// `PrintNoticesMaxLines`).
+#[test]
+fn a_printed_overdue_notice_lists_as_many_items_as_the_library_says() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let ana = library.patron("1", library.adults, Some("ana@example.org"));
+    for barcode in ["0001", "0002", "0003"] {
+        library.lend(barcode, ana, library.central, "2026-11-02");
+    }
+    library
+        .rule(
+            None,
+            library.adults,
+            vec![level(NoticeLevel::First, 3, BOTH)],
+        )
+        .unwrap();
+    assert_eq!(library.run("2026-11-19"), 2);
+
+    let limit = |most: u32| {
+        submit(
+            &library.store,
+            WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
+                choice: Choice(ChoiceKey::PrintNoticesMaxLines),
+                value: ChoiceValue::WholeNumber(most),
+                row_version: library.store.circulation_row().unwrap().row_version,
+                reason: Some("preprinted form".to_owned()),
+            }),
+        )
+        .unwrap();
+    };
+    let printed = || {
+        let notices = library.store.pending_prints(10).unwrap();
+        assert_eq!(notices.len(), 1);
+        (notices[0].items.len(), notices[0].left_out)
+    };
+    let impact = |most: u32| {
+        library
+            .store
+            .impact(
+                ChoiceKey::PrintNoticesMaxLines,
+                ChoiceValue::WholeNumber(most),
+                &at("2026-11-19"),
+            )
+            .unwrap()
+    };
+    assert_eq!(printed(), (3, 0), "Koha's default lists them all");
+    for (most, shortened) in [(0, 0), (2, 1), (3, 0)] {
+        assert_eq!(
+            impact(most),
+            Some(Impact::PrintsShortened {
+                waiting: 1,
+                shortened
+            }),
+            "{most}"
+        );
+    }
+    limit(2);
+    assert_eq!(printed(), (2, 1));
+    let sent = library.store.pending_emails(10).unwrap();
+    assert_eq!((sent[0].items.len(), sent[0].left_out), (3, 0));
+    limit(3);
+    assert_eq!(printed(), (3, 0), "as many as the limit are all listed");
+    limit(0);
+    assert_eq!(printed(), (3, 0));
+}
+
+/// The library is told once a day, by branch, of the overdue notices that wait on paper for
+/// want of an e-mail address, and not of those a level prints by itself (notices.md, items
+/// 33d to 33f; Koha: `EmailOverduesNoEmail`).
+#[test]
+fn the_library_is_told_once_a_day_of_the_notices_that_wait_on_paper() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let without = library.patron("1", library.adults, None);
+    let blank = library.patron("2", library.adults, Some("  "));
+    let with = library.patron("3", library.adults, Some("ana@example.org"));
+    let child = library.patron("4", library.children, None);
+    library.lend("0001", without, library.central, "2026-11-02");
+    library.lend("0002", blank, library.central, "2026-11-02");
+    library.lend("0003", with, library.central, "2026-11-02");
+    library.lend("0004", child, library.central, "2026-11-02");
+    library.lend("0005", without, library.annex, "2026-11-02");
+    let print = Transports {
+        email: false,
+        print: true,
+    };
+    for (category, transports) in [(library.adults, BOTH), (library.children, print)] {
+        library
+            .rule(
+                None,
+                category,
+                vec![level(NoticeLevel::First, 3, transports)],
+            )
+            .unwrap();
+    }
+    let reports = |day: jiff::civil::Date| {
+        library
+            .store
+            .overdue_reports(day)
+            .unwrap()
+            .into_iter()
+            .map(|report| (report.library, report.notices))
+            .collect::<Vec<_>>()
+    };
+    let today = date(2026, 11, 19);
+    assert_eq!(reports(today), []);
+    library.run("2026-11-19");
+    let (annex, central) = (("Anexo".to_owned(), 1), ("Central".to_owned(), 2));
+    assert_eq!(reports(today), [annex.clone(), central.clone()]);
+    assert_eq!(
+        reports(date(2026, 11, 20)),
+        [],
+        "only the notices of the day"
+    );
+
+    let mark = |branch: BranchId, day| {
+        submit(
+            &library.store,
+            WriteCommand::Circulation(CirculationCommand::MarkOverdueReport { branch, day }),
+        )
+        .unwrap();
+    };
+    mark(library.central, today);
+    assert_eq!(reports(today), [annex], "one branch told, the other not");
+    // Printed before the message goes: nothing waits any more.
+    for notice in library.store.pending_prints(10).unwrap() {
+        submit(
+            &library.store,
+            WriteCommand::Circulation(CirculationCommand::MarkNotice {
+                notice: notice.id,
+                outcome: NoticeOutcome::Sent,
+                at: at("2026-11-19"),
+            }),
+        )
+        .unwrap();
+    }
+    assert_eq!(reports(today), []);
+}
+
+/// An overdue notice waits on paper for want of the address the library sends notices to: a
+/// patron with only the first address counts when the library sends only to the second, and
+/// not when it sends to either (patrons.md, item 76).
+#[test]
+fn the_report_follows_the_address_the_library_sends_to() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let ana = library.patron("1", library.adults, Some("ana@example.org"));
+    let bia = library.patron("2", library.adults, Some("bia@example.org"));
+    let sql = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    sql.execute(
+        "UPDATE patrons SET second_email = 'bia@example.net' WHERE id = ?1",
+        [bia.0],
+    )
+    .unwrap();
+    sql.execute(
+        "UPDATE circulation_settings SET notice_email = 'second'",
+        [],
+    )
+    .unwrap();
+    library.lend("0001", ana, library.central, "2026-11-02");
+    library.lend("0002", bia, library.central, "2026-11-02");
+    library
+        .rule(
+            None,
+            library.adults,
+            vec![level(NoticeLevel::First, 3, EMAIL)],
+        )
+        .unwrap();
+    library.run("2026-11-19");
+    let today = date(2026, 11, 19);
+    let reports = library.store.overdue_reports(today).unwrap();
+    assert_eq!(reports.len(), 1);
+    assert_eq!(reports[0].notices, 1, "only the patron without the second");
+}
+
+/// With the choice off nobody is told, and turning it on says how many branches have no
+/// e-mail address.
+#[test]
+fn a_library_that_turns_the_report_off_is_told_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let without = library.patron("1", library.adults, None);
+    library.lend("0001", without, library.central, "2026-11-02");
+    library
+        .rule(
+            None,
+            library.adults,
+            vec![level(NoticeLevel::First, 3, EMAIL)],
+        )
+        .unwrap();
+    library.run("2026-11-19");
+    let today = date(2026, 11, 19);
+    assert_eq!(library.store.overdue_reports(today).unwrap().len(), 1);
+    submit(
+        &library.store,
+        WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
+            choice: Choice(ChoiceKey::EmailOverduesNoEmail),
+            value: ChoiceValue::Boolean(false),
+            row_version: library.store.circulation_row().unwrap().row_version,
+            reason: Some("the staff open the screen every morning".to_owned()),
+        }),
+    )
+    .unwrap();
+    assert_eq!(library.store.overdue_reports(today).unwrap(), []);
+    assert_eq!(
+        library
+            .store
+            .impact(
+                ChoiceKey::EmailOverduesNoEmail,
+                ChoiceValue::Boolean(true),
+                &at("2026-11-19"),
+            )
+            .unwrap(),
+        Some(Impact::BranchesWithoutEmail {
+            branches: 2,
+            without: 2
+        })
+    );
 }

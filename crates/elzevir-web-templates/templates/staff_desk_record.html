@@ -1,0 +1,20 @@
+{% extends "staff_base.html" %}
+{% block scope %}acervo{% endblock %}
+{% block title %}{{ t.get("desk-record-heading") }}{% endblock %}
+{% block content %}
+<div class="registries desk-record">
+<h1>{{ t.get("desk-record-heading") }}</h1>
+<p class="form-hint">{{ t.get("desk-record-intro") }}</p>
+{% if let Some(notice) = notice %}<p class="codes-alert codes-saved" role="status">{{ notice }}{% if let Some(list) = list %} <a href="{{ list }}">{{ t.get("desk-record-list") }}</a>{% endif %}</p>{% endif %}
+{% if let Some(refused) = refused %}<p class="form-error" role="alert">{{ refused }}{% if let Some(href) = refused_href %} <a href="{{ href }}">{{ t.get("desk-record-open") }}</a>{% endif %}</p>{% endif %}
+{% if let Some(branch) = branch %}
+<form method="post" action="/equipe/circulacao/registro-minimo" class="registry-contact" data-unsaved="{{ !form.title.is_empty() }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% include "desk_record_fields.html" %}
+  <p class="form-hint">{{ t.get_with("desk-record-branch", "branch", branch) }}</p>
+  <button type="submit">{{ t.get("desk-record-create") }}</button>
+  {% if !form.findings.is_empty() %}<button type="submit" name="confirmado" value="{{ form.confirming }}">{{ t.get("desk-record-create-anyway") }}</button>{% endif %}
+</form>
+{% else %}<p class="codes-alert codes-refused">{{ t.get("desk-record-no-branch") }}</p>{% endif %}
+</div>
+{% endblock %}

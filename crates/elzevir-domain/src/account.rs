@@ -177,6 +177,22 @@ impl CreditType {
         Self::ALL.into_iter().find(|kind| kind.code() == code)
     }
 
+    /// Whether the credit is the library letting a charge go, with nothing given for it
+    /// (account.md, item 47).
+    #[must_use]
+    pub const fn lets_go(self) -> bool {
+        matches!(
+            self,
+            Self::Cancellation
+                | Self::Discount
+                | Self::Forgiven
+                | Self::LostFound
+                | Self::ProcessingFound
+                | Self::Refund
+                | Self::Writeoff
+        )
+    }
+
     /// Whether every Koha installs the type; a Koha line of any other credit code is a
     /// type the library made (koha-circulation.md, item 10).
     #[must_use]
@@ -209,6 +225,75 @@ impl PaymentKind {
             Self::Compensation => CreditType::Compensation,
         }
     }
+}
+
+/// What the staff do to one charge other than having it paid (account.md, items 45 and 46).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum Reduction {
+    /// Part or all of it is taken off (`DISCOUNT`).
+    Discount,
+    /// What was paid is given back (`REFUND`).
+    Refund(RefundTo),
+}
+
+/// Where a refund goes (account.md, item 46).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum RefundTo {
+    /// The patron takes it away (`PAYOUT`).
+    Patron,
+    /// It stays on the account, for a debt.
+    Credit,
+}
+
+impl Reduction {
+    /// The credit it leaves in the account.
+    #[must_use]
+    pub const fn credit(self) -> CreditType {
+        match self {
+            Self::Discount => CreditType::Discount,
+            Self::Refund(_) => CreditType::Refund,
+        }
+    }
+}
+
+/// A charge, for how much of it may be discounted or given back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Reducible {
+    /// Its amount.
+    pub amount: Money,
+    /// What it still owes.
+    pub outstanding: Money,
+    /// What was given for it: every credit that paid it but those by which the library let
+    /// it go.
+    pub given: Money,
+    /// The refunds made of it, by the staff or by finding the lost Item.
+    pub refunded: Money,
+    /// The discounts made on it.
+    pub discounted: Money,
+}
+
+impl Reducible {
+    /// The most `reduction` may be (account.md, items 45 and 47); never below zero.
+    ///
+    /// Koha: `Koha::Account::Line::reduce`
+    #[must_use]
+    pub fn most(self, reduction: Reduction) -> Money {
+        let kept = self.amount.0 - self.refunded.0 - self.discounted.0;
+        let most = match reduction {
+            Reduction::Discount => self.outstanding.0.min(kept),
+            Reduction::Refund(_) => (self.given.0 - self.refunded.0).min(kept),
+        };
+        Money(most.max(0))
+    }
+}
+
+/// An entry the staff put on an account by hand (account.md, item 38).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum ManualKind {
+    /// The patron owes (`MANUAL`).
+    Charge,
+    /// An amount in the patron's favour (`CREDIT`).
+    Credit,
 }
 
 /// How much of a credit goes to each debit, in the order given, and what is left of it.
@@ -277,6 +362,9 @@ pub enum OverdueStatus {
     /// The lost Item was found: on a fine, it counts again; on a lost charge, it was
     /// settled by the finding (`FOUND`; docs/specs/circulation/lost-items.md).
     Found,
+    /// The loan was renewed; the fine no longer changes, and the loan may grow another
+    /// (`RENEWED`).
+    Renewed,
 }
 
 impl OverdueStatus {
@@ -288,6 +376,7 @@ impl OverdueStatus {
             Self::Returned => "RETURNED",
             Self::Lost => "LOST",
             Self::Found => "FOUND",
+            Self::Renewed => "RENEWED",
         }
     }
 }

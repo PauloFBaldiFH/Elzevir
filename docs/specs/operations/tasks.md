@@ -1,0 +1,105 @@
+# The tasks the system runs by itself (v0)
+
+> Status: v0, item `W4-06` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit), in three parts: the registry and the history of the runs (items 1 to 13), the screen with "Run now" (items 14 to 20), and the operation tasks (backups, covers and index) on the same screen (items 21 to 23). Based on: [notices](../circulation/notices.md) (item 48), [scheduling and history](scheduler.md), [account](../circulation/account.md) (items 14 and 20), [LGPD](../circulation/lgpd.md) (item 15). Based on Koha 26.05.06.
+
+Fines, notices, automatic renewals, retention and other work run while nobody asks for them. The library has to be able to say what ran, when, and with what result, without opening the server.
+
+## 1. Behavior
+
+### The registry
+
+1. **One registry.** `elzevir_app::tasks::Task` names every task the server runs by itself on the library's data. The run modules, the notice center and the task screen read it. A new task is added there and nowhere else.
+2. **The tasks.** Each has a stable name, which the history stores, and a cadence.
+
+   | Name | What it does | Cadence | Off when |
+   |---|---|---|---|
+   | `fines` | Fines of overdue loans ([account](../circulation/account.md), item 14) | hourly | never |
+   | `expired_holds` | Cancels holds past their last day to pick up ([holds](../circulation/holds.md), item 18) | hourly | the library did not choose it |
+   | `suspended_holds` | Resumes suspended holds whose day came (holds) | hourly | never |
+   | `auto_renewals` | [Automatic renewals](../circulation/automatic-renewal.md) | daily | never |
+   | `overdue_notices` | Overdue notices ([notices](../circulation/notices.md), item 5) | daily | never |
+   | `due_notices` | Notices before and on the due date ([due notices](../circulation/due-notices.md), item 6) | daily | never |
+   | `expiry_notices` | [Enrolments about to end](../circulation/expiry-notices.md) | daily | its number of days is zero |
+   | `hold_reminders` | [Holds still waiting](../circulation/hold-reminder.md) | daily | its number of days is zero |
+   | `long_overdue` | Long overdue Items become lost (account, item 20) | hourly | not configured |
+   | `return_claims` | Claims past the library's term, whose Item is given up, and settled claims past the days they are kept ([return claims](../circulation/return-claims.md), items 12 and 16) | hourly | the library chose neither number |
+   | `account_closing` | Accounts closed after a refusal of the [privacy policy](../opac/privacy-policy-consent.md) | hourly | never |
+   | `age_moves` | The category of who grew past its ages ([ages of a category](../circulation/category-ages.md), item 17) | hourly, and a patron at most once a day | the library did not choose it |
+   | `patrons.retention` | Retention periods ([LGPD](../circulation/lgpd.md), item 15) | daily | never |
+   | `serials.late` | [Late serial issues](../serials/late-issues.md) | daily | never |
+   | `unused_images` | Images no text mentions ([news and pages](../interface/news-and-pages.md), item 19) | hourly | never |
+   | `bin_purge` | The bin past its period ([record bin](../catalog/record-bin.md), item 56) | daily | the library did not choose it |
+   | `import_batches` | Staged import batches past their retention ([import recipe](../catalog/import-recipe.md)) | daily | never |
+   | `covers` | Covers looked up in the outside sources ([covers](../catalog/covers.md), item 21) | hourly | the library chose no source |
+   | `backup` | The backup on the server ([scheduling and history](scheduler.md)) | on the chosen days | only when asked, if no day was chosen |
+   | `remote_copy` | The copy of the backup that leaves the computer (scheduler) | after the backup, or by its own plan | the library chose no place |
+   | `restore_rehearsal` | The last backup opened aside, to prove that it can be restored (item 24) | every 30 days | no backup was made on this server yet |
+
+3. **The rules do not change.** A task runs the same command as before, in the same order, with the same clock and time zone as parameters. This item only records it.
+4. **What is not here.** The sending of notices that already wait is continuous, and the [notice center](../circulation/notices.md) shows it. The search index follows each change (item 22).
+
+### The history
+
+5. **One line per run.** `task_runs` keeps the task, the day in the library's time zone, the start, the end, the outcome (`done`, `failed` or `interrupted`), how many records it handled, how many it left out, and which staff account asked for it (none when the server did it by itself). It names no patron and no record.
+6. **Handled and left out.** Handled counts what the task changed or queued: fines whose amount changed, loans renewed, notices queued, accounts closed. Left out counts what it looked at and had to leave: a loan it could not renew, a patron who still owes and cannot be anonymized, a subscription that could not be marked, an import batch in use. A run with nothing to do is done, with zero.
+7. **Begin and finish.** A run is written when it begins (`tasks.begin`) and again when it ends (`tasks.finish`), so a run cut in the middle leaves a trace.
+8. **Once a day.** A daily task that was already done on the day does not begin again (`TaskRefusal::DoneToday`), and the refusal writes nothing. "Done" is what the task itself recorded in `daily_runs`, in the transaction of its work, or a run of the day that ended well. `daily_runs` stays because it is what keeps a notice from going out twice even when the server stops between the work and the end of the run; the history alone could not promise it.
+9. **Failure.** A failed run of a daily task does not count as done: the server tries again the next hour, and each try is a line.
+10. **Interruption.** When the server starts, and when a task begins, a run still open is one that a stopped server left: it becomes `interrupted`, with the moment it was found as its end. If the work had been committed, item 8 still holds.
+11. **A task that is off** does not begin and leaves no line: it is not late. A choice that could not be read is not "off": the run is written, and it fails.
+12. **How long.** When a run ends, the runs of the same task more than 90 days before its day are deleted. The latest run of a task is always kept. Koha: `cleanup_database.pl --jobs-days`, one day by default and only for the index jobs; a longer period lets the library see a month back.
+13. **The notice center** ([notices](../circulation/notices.md), item 48) reads the day of the last run of the fines and of the expired holds from the history, not from the audit log.
+
+### The screen
+
+14. **Automatic tasks** (`/equipe/admin/tarefas`, in Administration, Operation). One row per task: what it does; its last run, with how it ended, what it did and who asked for it; when it runs next; and how often. A task that is off says so in place of the next time, with who turns it on and where. Before the history has a run, the row shows the day the task claimed (item 8). The page names no patron, no record, no path of the disk and no address: what went wrong in detail is in the server log.
+15. **When it runs next** is the next try of the server's own loop, which begins when the server starts and goes on every hour; a daily task already done today shows the first try of tomorrow. It is not a promise: a server that is off runs nothing, and item 19 is how the library learns it.
+16. **The runs of a task** (`/equipe/admin/tarefas/{number}`): the newest first, 50 a page, with the total, and a filter that leaves out the runs that found nothing to do. Each line says when it began and ended, the result, what it did, and who asked: the server, or a staff account.
+17. **Run now** runs the task at once, by the same door as the server's own loop, so it is the same work under the same rules. It answers on the same page. A run that takes longer than five seconds goes on by itself, and the page says so.
+18. **Running again repeats nothing.** Nobody is charged or notified twice:
+    - A daily task already done today is refused, and the page shows "Done today" in place of the button. A form sent anyway gets the refusal with the reason and the next time.
+    - An hourly task looks at what is there now: a fine is the amount owed today, not one more charge, and a hold that ended does not end again.
+    - Two people who ask at the same moment, or one who asks while the server runs the same task: the second is refused, because it is running.
+    - A task that is off does not run, and the refusal says who turns it on.
+19. **What needs attention.** A task whose last run failed, or that has not been done since before yesterday, is marked on the page and counted in Administration, Pending. A task that is off never is, nor one the history knows nothing of. In the first hour after the server starts only a failure counts, because the server is still catching up. A run that ends well clears it.
+20. **Who may.** The pages and "Run now" need the permission **automatic tasks** ([staff profiles](staff-profiles.md), item 43k). Asking for a run is a command of its own (`tasks.run_now`), so the History of the task has who asked and when, and not what the server does every hour.
+
+### The operation tasks
+
+21. **The copies.** The operations worker makes the backup and the copy that leaves the computer, and keeps their history in the file that the server's panel shows ([scheduling and history](scheduler.md)). The page reads that same history, so the two never disagree, and `task_runs` has no line of them.
+    - **Backup:** the last backup with all the data, whoever asked for it; the next one, which is the chosen time or the next try after a failure; and "Run now", which asks the same worker for the same backup. One job at a time: while the worker is busy the request is refused. Without chosen days the page says that a backup is made only when somebody asks, and the button stays.
+    - **Copy outside the computer:** the last one sent, whatever the service. It has no button, because it follows the backup or its plan. When it is off, the page says what the library risks.
+    - **What needs attention:** a last copy that failed; or a backup not done two hours after the last chosen time, which leaves room for the first retries. A copy being made is not late.
+    - The worker keeps the latest 64 jobs, with no end time and no name. Who asked for a backup on this page is in the History of the task, as in item 20.
+    - The page names no folder, address, account or file. The panel does, for whoever looks after the server.
+22. **The search index** follows each change within seconds, so it has no runs and no button. The page says how many changes are still on their way, and it needs attention when the last try failed. The desk goes on working by barcode.
+23. **Covers** is a task like the others. The covers found are what it handled, and the titles looked up without one are what it had to leave. A run fails when no source answered; one that stops at its number of requests is done, and the next goes on from there.
+24. **The restore rehearsal.** A backup nobody ever opened is a hope. Once every 30 days, and whenever somebody asks, the server takes the last backup with all the data and does what a restore does up to the point of changing the library: it checks every file against its digest, checks the database whole, opens it with the version that runs, which brings an older one to this version, and counts its records, which are what it handled. Then it deletes what it opened.
+    - It happens in a private folder beside the data, and the library's own data is never touched. The files of the repository are compared as they are read, and not written, so it takes the space of the database and not of everything.
+    - It fails when the backup is damaged, is gone, does not open, or there is no room for it. The server tries again the next day, and not every hour, because it is long work. It is late two days after its 30.
+    - It does not rebuild the search index, which a restore makes again, and it does not open the copy that left the computer.
+
+## 2. Origin in Koha
+
+- `debian/koha-common.cron.daily` and `misc/cronjobs/`: each task is a script the system runs. Koha keeps no record of whether they ran; the administrator reads the cron mail on the server.
+- `admin/background_jobs.pl` and `Koha::BackgroundJob`: the list of the jobs a screen asked for, with status, progress, who asked and when. It does not list the scripts above.
+- `misc/cronjobs/cleanup_database.pl` (`--jobs-days`, `--jobs-type`): how long finished jobs stay.
+
+Elzevir shows both kinds in one place. Nothing comes in the switch: Koha's jobs are about Koha's index and batches.
+
+## 3. Parity
+
+Not a parity area: each task keeps the rule of its own specification, and its parity is proven there. Evidence for this item: `crates/elzevir-store/tests/task_runs.rs` (begin and finish, once a day, failure and retry, interruption, the claim of the day without a line, deletion after 90 days, two runs of the same task), `crates/elzevir/src/task_runs.rs` (a task that is already done today does not run its work), and `crates/elzevir/tests/notice_center.rs` (a started server records each task, closes the run a stopped server left, and a restart repeats none of the day). For the screen: `crates/elzevir/tests/tasks_page.rs` runs the fines and the overdue notices of a late loan again, alone and from eight requests at once, and finds the same amount owed and the same notice; it also covers the refusals, the pending count, the History and the permission. The rule of what is late, and the next time, are unit tests of `elzevir_app::tasks`.
+
+## 4. Edge cases
+
+1. The server is on for three days without a stop: each daily task has one line a day, and each hourly task one line an hour.
+2. The server stops after the overdue notices were queued and before the end was recorded: the run is `interrupted`, and the day's notices are not queued again.
+3. The server stops before the work was committed: the run is `interrupted`, and the task runs again as soon as the server is back.
+4. The computer's clock was a day ahead and was corrected: a day is compared by equality, as before.
+5. The first start after the update: the history is empty. A daily task already done on that day does not run again, and the notice center still says the day.
+6. The disk is full and the end cannot be written: the log says so, and the open run becomes `interrupted` the next time the task begins.
+7. Somebody asks for a run and the server stops in the middle: the run is `interrupted`, with who asked, and the task runs again under item 8.
+8. The server was off for a week: for an hour after it starts nothing is late, and by then each task was tried.
+9. The panel starts a backup and, at the same moment, somebody uses "Run now": the second is refused, because the worker is busy.
+10. The history of the copies cannot be read: the page answers that it is not available, and the tasks go on running.

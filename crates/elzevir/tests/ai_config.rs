@@ -25,6 +25,36 @@ fn the_ai_check_is_explicit_and_never_opens_a_library() {
     assert_eq!(std::fs::read_dir(root).unwrap().count(), 0);
 }
 
+#[test]
+fn a_key_saved_on_the_screen_is_reported_by_its_state_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = elzevir::ai_key::KeyFile::of(dir.path());
+    let report = || {
+        let result = diagnose(dir.path()).arg("--check-ai").output().unwrap();
+        assert!(result.status.success() && result.stderr.is_empty());
+        let text = String::from_utf8(result.stdout).unwrap();
+        assert!(!text.contains("fictional") && !text.contains("example.org"));
+        serde_json::from_str::<serde_json::Value>(&text).unwrap()
+    };
+    file.stage(ENDPOINT, "fictional-key-000", jiff::Timestamp::UNIX_EPOCH)
+        .unwrap()
+        .publish()
+        .unwrap();
+    assert_eq!(
+        report(),
+        serde_json::json!({"ai":"set_on_screen","key":"saved"})
+    );
+    std::fs::write(dir.path().join("ai-key.json"), "fictional").unwrap();
+    assert_eq!(report()["key"], "key_file_malformed");
+    for table in [
+        "[ai]\nenabled = false\n",
+        "[[ai_profiles]]\nenabled = false\n",
+    ] {
+        std::fs::write(dir.path().join("elzevir.toml"), table).unwrap();
+        assert_eq!(report()["ai"], "disabled", "{table}");
+    }
+}
+
 const ENDPOINT: &str = "https://never-contact.example.org/v1/messages";
 const SETTINGS: &str = r#"[ai]
 enabled = true
@@ -114,7 +144,7 @@ fn diagnostics_keep_credentials_out_of_reports_exports_and_parse_errors() {
         .env_remove("ELZEVIR_AI_TEST_KEY")
         .output()
         .unwrap();
-    assert!(String::from_utf8_lossy(&draft.stderr).contains("no draft source is configured"));
+    assert!(String::from_utf8_lossy(&draft.stderr).contains("no draft source is in use"));
     let ordinary = diagnose(root)
         .env("ELZEVIR_AI_TEST_KEY", "synthetic-sentinel")
         .arg("--output")

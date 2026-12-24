@@ -15,8 +15,6 @@ pub struct StaffCirculationChoices<'a> {
     pub t: &'a I18n,
     /// Anti-forgery token of the session.
     pub csrf: &'a str,
-    /// The version of the row the forms edit.
-    pub row_version: i64,
     /// The groups, in registry order.
     pub groups: Vec<ChoiceGroupShown>,
     /// Whether the account keeps the reasons for a desk exception, which the page links.
@@ -31,14 +29,28 @@ pub struct StaffCirculationChoices<'a> {
 pub struct ChoiceGroupShown {
     /// The group's name.
     pub name: String,
+    /// What the server's file says for the group and the library has not saved.
+    pub file: Option<FileValues>,
     /// Its choices, in registry order.
     pub choices: Vec<ChoiceShown>,
+}
+
+/// The button that brings what the server's file says for a group (item 30).
+pub struct FileValues {
+    /// The group's name in the registry, which the button posts.
+    pub group: &'static str,
+    /// The version of the row that keeps the group's choices.
+    pub row_version: i64,
+    /// What the button does, with the choices and the file's values.
+    pub hint: String,
 }
 
 /// One choice on the page.
 pub struct ChoiceShown {
     /// The stable key the forms send.
     pub key: &'static str,
+    /// The version of the row that keeps the choice.
+    pub row_version: i64,
     /// An id for the page's anchors, the key with dots as dashes.
     pub anchor: String,
     /// The question the choice answers.
@@ -62,6 +74,8 @@ pub struct ChoiceShown {
     pub needs_reason: bool,
     /// The value in force and where it comes from, as read.
     pub source: String,
+    /// The file's value that the saved one hides, as read, when they differ.
+    pub hidden: Option<String>,
     /// The Koha preferences it comes from.
     pub origin: String,
     /// Where it decides and when a saved value takes effect.

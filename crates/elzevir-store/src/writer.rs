@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The single writer thread (docs/architecture/05-implementation-decisions.md, §1).
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
 use std::thread::JoinHandle;
 
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy};
+use jiff::tz::TimeZone;
+use jiff::{Timestamp, Zoned};
 use rusqlite::{Connection, Transaction, params};
 use serde::Serialize;
 use tokio::sync::oneshot;
@@ -41,11 +45,17 @@ pub trait CommandHandler: Send + 'static {
     ) -> Result<Self::Output, CommandFailed<Self::Rejection>>;
 }
 
+/// What the writer knows of the library beside the database: the values of its file.
+struct Library {
+    circulation: CirculationFile,
+    time_zone: TimeZone,
+}
+
 /// The write side of one command: its connection (inside the command's savepoint) and the
 /// `audit_log` entry it belongs to.
 pub struct WriteTx<'a> {
     connection: &'a Connection,
-    circulation: &'a CirculationFile,
+    library: &'a Library,
     audit_seq: i64,
     actor: Option<i64>,
 }
@@ -65,8 +75,24 @@ impl WriteTx<'_> {
     pub fn circulation_policy(&self) -> Result<CirculationPolicy, StoreError> {
         Ok(crate::policy::circulation_policy(
             self.connection(),
-            self.circulation,
+            &self.library.circulation,
         )?)
+    }
+
+    /// When this command ran, as its line of the audit log has it, in the library's time
+    /// zone.
+    ///
+    /// # Errors
+    /// The line could not be read.
+    pub fn at(&self) -> Result<Zoned, StoreError> {
+        let at: String = self
+            .connection
+            .prepare_cached("SELECT at FROM audit_log WHERE seq = ?1")?
+            .query_row([self.audit_seq], |row| row.get(0))?;
+        let at: Timestamp = at
+            .parse()
+            .map_err(|_| StoreError::Sqlite(format!("the audit log has the time `{at}`")))?;
+        Ok(at.to_zoned(self.library.time_zone.clone()))
     }
 
     /// The staff account the command comes from; `None` for the system (the command line,
@@ -129,6 +155,62 @@ impl<H: CommandHandler> Pending<H> {
     }
 }
 
+/// How the queue has been: written by whoever submits and by the writer thread
+/// (docs/specs/operations/system-health.md, items 14 and 15).
+#[derive(Debug)]
+pub(crate) struct QueueWatch {
+    /// How many may wait.
+    capacity: u64,
+    /// The commands in the queue.
+    waiting: AtomicU64,
+    /// The most that waited at once since the store opened.
+    peak: AtomicU64,
+    /// The commands refused because the queue was full and not yet written down.
+    refused: AtomicU64,
+}
+
+impl QueueWatch {
+    fn of(capacity: usize) -> Self {
+        Self {
+            capacity: u64::try_from(capacity).unwrap_or(u64::MAX),
+            waiting: AtomicU64::new(0),
+            peak: AtomicU64::new(0),
+            refused: AtomicU64::new(0),
+        }
+    }
+
+    /// How many may wait.
+    pub(crate) const fn capacity(&self) -> u64 {
+        self.capacity
+    }
+
+    /// One more goes to the queue; what waits with it. Counted before it is sent, because
+    /// the writer may take it at once.
+    fn entering(&self) -> u64 {
+        self.waiting.fetch_add(1, Ordering::Relaxed) + 1
+    }
+
+    /// It entered, when `waiting` were there with it.
+    fn entered(&self, waiting: u64) {
+        self.peak.fetch_max(waiting, Ordering::Relaxed);
+    }
+
+    fn left(&self) {
+        self.waiting.fetch_sub(1, Ordering::Relaxed);
+    }
+
+    /// The most that waited at once. Whoever is refused, or waits for a place, counts for a
+    /// moment without being in the queue.
+    pub(crate) fn peak(&self) -> u64 {
+        self.peak.load(Ordering::Relaxed).min(self.capacity)
+    }
+
+    /// The refusals not yet written down.
+    pub(crate) fn unwritten(&self) -> u64 {
+        self.refused.load(Ordering::Relaxed)
+    }
+}
+
 struct Request<H: CommandHandler> {
     command: H::Command,
     /// The staff account the command comes from; `None` for imports and the command line.
@@ -140,6 +222,7 @@ struct Request<H: CommandHandler> {
 pub(crate) struct WriterHandle<H: CommandHandler> {
     queue: Option<SyncSender<Request<H>>>,
     thread: Option<JoinHandle<Result<(), StoreError>>>,
+    watch: Arc<QueueWatch>,
 }
 
 impl<H: CommandHandler> WriterHandle<H> {
@@ -164,15 +247,29 @@ impl<H: CommandHandler> WriterHandle<H> {
         refresh_statistics(&connection)?;
         let (queue, requests) = mpsc::sync_channel(config.queue_capacity.get());
         let max_batch = config.max_batch.get();
-        let circulation = config.circulation;
+        let library = Library {
+            circulation: config.circulation,
+            time_zone: config.time_zone.clone(),
+        };
+        let watch = Arc::new(QueueWatch::of(config.queue_capacity.get()));
+        let watched = Arc::clone(&watch);
         let thread = std::thread::Builder::new()
             .name("elzevir-writer".to_owned())
-            .spawn(move || run(connection, handler, &requests, (max_batch, &circulation)))
+            .spawn(move || {
+                let limits = (max_batch, &library);
+                run(connection, handler, &requests, limits, &watched)
+            })
             .map_err(|e| StoreError::Thread(e.to_string()))?;
         Ok(Self {
             queue: Some(queue),
             thread: Some(thread),
+            watch,
         })
+    }
+
+    /// How the queue has been.
+    pub(crate) fn watch(&self) -> &QueueWatch {
+        &self.watch
     }
 
     pub(crate) fn submit(
@@ -182,14 +279,27 @@ impl<H: CommandHandler> WriterHandle<H> {
     ) -> Result<Pending<H>, SubmitError> {
         let queue = self.queue.as_ref().ok_or(SubmitError::Closed)?;
         let (reply, receiver) = oneshot::channel();
-        match queue.try_send(Request {
+        let waiting = self.watch.entering();
+        let sent = queue.try_send(Request {
             command,
             actor,
             reply,
-        }) {
-            Ok(()) => Ok(Pending { reply: receiver }),
-            Err(TrySendError::Full(_)) => Err(SubmitError::Busy),
-            Err(TrySendError::Disconnected(_)) => Err(SubmitError::Closed),
+        });
+        match sent {
+            Ok(()) => {
+                self.watch.entered(waiting);
+                Ok(Pending { reply: receiver })
+            }
+            Err(refused) => {
+                self.watch.left();
+                Err(match refused {
+                    TrySendError::Full(_) => {
+                        self.watch.refused.fetch_add(1, Ordering::Relaxed);
+                        SubmitError::Busy
+                    }
+                    TrySendError::Disconnected(_) => SubmitError::Closed,
+                })
+            }
         }
     }
 }
@@ -202,13 +312,17 @@ impl<H: CommandHandler> WriterHandle<H> {
     ) -> Result<Pending<H>, SubmitError> {
         let queue = self.queue.as_ref().ok_or(SubmitError::Closed)?;
         let (reply, receiver) = oneshot::channel();
-        queue
-            .send(Request {
-                command,
-                actor,
-                reply,
-            })
-            .map_err(|_| SubmitError::Closed)?;
+        let waiting = self.watch.entering();
+        let request = Request {
+            command,
+            actor,
+            reply,
+        };
+        if queue.send(request).is_err() {
+            self.watch.left();
+            return Err(SubmitError::Closed);
+        }
+        self.watch.entered(waiting);
         Ok(Pending { reply: receiver })
     }
 }
@@ -240,18 +354,24 @@ fn run<H: CommandHandler>(
     mut connection: Connection,
     mut handler: H,
     requests: &Receiver<Request<H>>,
-    (max_batch, circulation): (usize, &CirculationFile),
+    (max_batch, library): (usize, &Library),
+    watch: &QueueWatch,
 ) -> Result<(), StoreError> {
     while let Ok(first) = requests.recv() {
+        watch.left();
         let mut batch = Vec::with_capacity(max_batch);
         batch.push(first);
         while batch.len() < max_batch {
             match requests.try_recv() {
-                Ok(next) => batch.push(next),
+                Ok(next) => {
+                    watch.left();
+                    batch.push(next);
+                }
                 Err(_) => break,
             }
         }
-        commit_batch(&mut connection, &mut handler, batch, circulation);
+        commit_batch(&mut connection, &mut handler, batch, library);
+        write_refusals(&connection, watch);
     }
     connection.execute_batch("PRAGMA optimize;")?;
     let busy = connection.query_row_cached("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| {
@@ -264,11 +384,20 @@ fn run<H: CommandHandler>(
     }
 }
 
+/// Writes down the commands refused since the last time. When it cannot, they stay to be
+/// written after the next batch: the count never says less than what was refused.
+fn write_refusals(connection: &Connection, watch: &QueueWatch) {
+    let refused = watch.refused.swap(0, Ordering::Relaxed);
+    if refused > 0 && crate::write_refusals::add(connection, refused).is_err() {
+        watch.refused.fetch_add(refused, Ordering::Relaxed);
+    }
+}
+
 fn commit_batch<H: CommandHandler>(
     connection: &mut Connection,
     handler: &mut H,
     batch: Vec<Request<H>>,
-    circulation: &CirculationFile,
+    library: &Library,
 ) {
     let tx = match connection.transaction() {
         Ok(tx) => tx,
@@ -276,7 +405,7 @@ fn commit_batch<H: CommandHandler>(
     };
     let mut outcomes = Vec::with_capacity(batch.len());
     for request in batch {
-        let outcome = apply_one(&tx, handler, (request.actor, circulation), &request.command);
+        let outcome = apply_one(&tx, handler, (request.actor, library), &request.command);
         outcomes.push((request.reply, outcome));
     }
     match tx.commit() {
@@ -297,7 +426,7 @@ fn commit_batch<H: CommandHandler>(
 fn apply_one<H: CommandHandler>(
     tx: &Transaction<'_>,
     handler: &mut H,
-    (actor, circulation): (Option<i64>, &CirculationFile),
+    (actor, library): (Option<i64>, &Library),
     command: &H::Command,
 ) -> Outcome<H> {
     let savepoint = CommandSavepoint::start(tx)?;
@@ -311,7 +440,7 @@ fn apply_one<H: CommandHandler>(
     .map_err(StoreError::from)?;
     let write = WriteTx {
         connection: tx,
-        circulation,
+        library,
         audit_seq: tx.last_insert_rowid(),
         actor,
     };

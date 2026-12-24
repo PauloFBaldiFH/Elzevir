@@ -6,9 +6,31 @@
 /// The registry's key of a choice, for the stores that write a column per choice.
 pub use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_data::policy_choice::{ChoiceDomain, ChoicePermission, ChoiceType, Sensitivity};
-use elzevir_domain::high_holds::IgnoredStatus;
+use elzevir_domain::barcode_filter::BarcodeFilter;
+use elzevir_domain::category_move::OnCategoryChange;
+use elzevir_domain::checkout::LostItemCheckout;
+use elzevir_domain::checkout::OverduesBlockCheckout;
+use elzevir_domain::circulation::RenewalBase;
+use elzevir_domain::fine::FinesCalendar;
+use elzevir_domain::guarantor::{SharedField, SharedFields};
+use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatus, IgnoredStatuses};
+use elzevir_domain::hold::HoldPickup;
+use elzevir_domain::hold_pickup::MovableStatus;
+use elzevir_domain::holds_to_pull::PullLoss;
+use elzevir_domain::loan_counts::LoanCountField;
+use elzevir_domain::notice::OverdueRestrictionEnd;
+use elzevir_domain::notice_email::NoticeEmail;
+use elzevir_domain::opac_policy::{OpacPolicy, OpacRow};
+use elzevir_domain::patron::EnrolmentRenewalBase;
+use elzevir_domain::patron_form::{FormField, FormFields};
 pub use elzevir_domain::policy::MoneyLimit;
-use elzevir_domain::policy::{CirculationPolicy, Resolved, Source};
+use elzevir_domain::policy::{CirculationPolicy, CirculationRow, Resolved, Source};
+use elzevir_domain::policy_consent::PolicyConsent;
+use elzevir_domain::renewal::OverduesBlockRenewing;
+use elzevir_domain::return_claim::ClaimCharge;
+use elzevir_domain::staff_policy::{StaffPolicy, StaffRow};
+use elzevir_domain::suspension::SuspensionsCalendar;
+use elzevir_domain::withdrawal::WithdrawalBlock;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::staff::Permission;
@@ -207,6 +229,9 @@ pub const fn choice_permission(choice: ChoiceKey) -> Permission {
     match choice.info().permission {
         ChoicePermission::CirculationPolicy => Permission::CirculationPolicy,
         ChoicePermission::MoneyPolicy => Permission::MoneyPolicy,
+        ChoicePermission::PrivacyPolicy => Permission::PrivacyPolicy,
+        ChoicePermission::CatalogPolicy => Permission::CatalogPolicy,
+        ChoicePermission::System => Permission::System,
     }
 }
 
@@ -240,6 +265,14 @@ pub enum CirculationSettingsCommand {
         /// The choices and their values.
         values: Vec<(Choice, ChoiceValue)>,
     },
+    /// Saves what `elzevir.toml` sets for some choices, all changed with one permission, at
+    /// the version of the row the person read (item 30).
+    TakeFile {
+        /// The choices and the file's values.
+        values: Vec<(Choice, ChoiceValue)>,
+        /// The version of the row the person read.
+        row_version: i64,
+    },
     /// A change to the register of desk exception reasons, which the block matrix uses
     /// (docs/specs/circulation/desk-exceptions.md, item 4). It leaves the row's version.
     ExceptionReason(crate::desk_exceptions::ExceptionReasonChange),
@@ -253,6 +286,7 @@ impl CirculationSettingsCommand {
             Self::Save { .. } => "circulation_settings.save",
             Self::Reset { .. } => "circulation_settings.reset",
             Self::MigrateKoha { .. } => "circulation_settings.migrate_koha",
+            Self::TakeFile { .. } => "circulation_settings.take_file",
             Self::ExceptionReason(change) => change.kind(),
         }
     }
@@ -264,6 +298,11 @@ impl CirculationSettingsCommand {
     pub const fn permission(&self) -> Permission {
         match self {
             Self::Save { choice, .. } | Self::Reset { choice, .. } => choice_permission(choice.0),
+            // `check` keeps the values to one permission.
+            Self::TakeFile { values, .. } => match values.as_slice() {
+                [(choice, _), ..] => choice_permission(choice.0),
+                [] => Permission::CirculationPolicy,
+            },
             Self::ExceptionReason(_) => Permission::MoneyPolicy,
             // The switch sends it with no staff member.
             Self::MigrateKoha { .. } => Permission::System,
@@ -275,30 +314,24 @@ impl CirculationSettingsCommand {
     pub fn reason(&self) -> Option<&str> {
         match self {
             Self::Save { reason, .. } | Self::Reset { reason, .. } => reason.as_deref(),
-            Self::MigrateKoha { .. } | Self::ExceptionReason(_) => None,
+            Self::MigrateKoha { .. } | Self::TakeFile { .. } | Self::ExceptionReason(_) => None,
         }
     }
 
-    /// The first choice that this command cannot write: one of another domain's row, a
-    /// value of another type, a money limit below zero, or a change of a money or
+    /// The first choice that this command cannot write: a value of another type, a money limit below zero, or a change of a money or
     /// patron-block choice without a reason (items 14 and 23).
     ///
     /// # Errors
     /// [`CirculationSettingsRefusal`] naming that choice.
     pub fn check(&self) -> Result<(), CirculationSettingsRefusal> {
-        let check = |choice: Choice, value: Option<ChoiceValue>| {
-            if choice.0.info().domain != ChoiceDomain::Circulation {
-                return Err(CirculationSettingsRefusal::NotCirculation(choice));
+        let check = |choice: Choice, value: Option<ChoiceValue>| match value {
+            Some(value) if !value.fits(choice.0) => {
+                Err(CirculationSettingsRefusal::WrongType(choice))
             }
-            match value {
-                Some(value) if !value.fits(choice.0) => {
-                    Err(CirculationSettingsRefusal::WrongType(choice))
-                }
-                Some(ChoiceValue::MoneyLimit(MoneyLimit::Above(amount))) if amount.0 < 0 => {
-                    Err(CirculationSettingsRefusal::NegativeAmount(choice))
-                }
-                _ => Ok(()),
+            Some(ChoiceValue::MoneyLimit(MoneyLimit::Above(amount))) if amount.0 < 0 => {
+                Err(CirculationSettingsRefusal::NegativeAmount(choice))
             }
+            _ => Ok(()),
         };
         // The switch from Koha carries Koha's values, not a person's decision.
         let reasoned = |choice: Choice| match choice.0.info().sensitivity {
@@ -326,6 +359,16 @@ impl CirculationSettingsCommand {
             Self::MigrateKoha { values } => values
                 .iter()
                 .try_for_each(|(choice, value)| check(*choice, Some(*value))),
+            Self::TakeFile { values, .. } => values.iter().try_for_each(|(choice, value)| {
+                check(*choice, Some(*value))?;
+                if choice_permission(choice.0) != self.permission() {
+                    return Err(CirculationSettingsRefusal::OtherPermission(*choice));
+                }
+                if values.first().map(|(first, _)| domain(first.0)) != Some(domain(choice.0)) {
+                    return Err(CirculationSettingsRefusal::OtherRow(*choice));
+                }
+                reasoned(*choice)
+            }),
             Self::ExceptionReason(change) => change
                 .clone()
                 .checked()
@@ -341,9 +384,10 @@ pub enum CirculationSettingsRefusal {
     /// Someone saved the choices since they were read (item 13).
     #[error("the circulation choices changed meanwhile")]
     Stale,
-    /// The choice is kept in another domain's row.
-    #[error("{} is not a circulation choice", .0.0.key())]
-    NotCirculation(Choice),
+    /// Values taken from the file together, where this choice is kept in another row than
+    /// the first, so one version cannot answer for both.
+    #[error("{} is kept in another row", .0.0.key())]
+    OtherRow(Choice),
     /// The value is not of the choice's type.
     #[error("the value does not fit {}", .0.0.key())]
     WrongType(Choice),
@@ -354,6 +398,10 @@ pub enum CirculationSettingsRefusal {
     /// longer than [`REASON_MAX_CHARS`].
     #[error("changing {} needs a reason", .0.0.key())]
     ReasonRequired(Choice),
+    /// Values taken from the file together, where this choice is changed with another
+    /// permission than the first.
+    #[error("{} is changed with another permission", .0.0.key())]
+    OtherPermission(Choice),
     /// A change to the register of desk exception reasons was refused.
     #[error(transparent)]
     ExceptionReason(crate::desk_exceptions::ExceptionReasonRefusal),
@@ -378,6 +426,10 @@ pub enum CirculationSettingsError {
 /// counts what the next operations will meet; what was recorded does not change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Impact {
+    /// The time a service in progress lasts without activity: no service is counted, since
+    /// each lives in its own session and is written nowhere
+    /// (docs/specs/operations/policy-choices.md, item 32).
+    NextServices,
     /// `ReturnBeforeExpiry` turned on: the open loans due after their patron's enrolment
     /// ends, whose next renewal will stop at that end.
     LoansPastEnrolment {
@@ -420,6 +472,99 @@ pub enum Impact {
         ending: u64,
         /// How many of them get the notice.
         told: u64,
+    },
+    /// The reminder of a hold waiting for pickup: the holds whose last day is that many days
+    /// from today, their patrons, and how many of these the run would tell
+    /// (docs/specs/circulation/hold-reminder.md, item 10).
+    HoldsToRemind {
+        /// The last day the run would look at.
+        day: jiff::civil::Date,
+        /// How many holds have it.
+        holds: u64,
+        /// How many patrons they are of.
+        patrons: u64,
+        /// How many of them get the reminder.
+        told: u64,
+    },
+    /// The message to the library that a hold was placed: the branches, and how many of them
+    /// have no e-mail address to receive it
+    /// (docs/specs/circulation/renewal-and-hold-placed-notices.md, item 5).
+    BranchesWithoutEmail {
+        /// How many branches.
+        branches: u64,
+        /// How many of them have no address.
+        without: u64,
+    },
+    /// The limit of lines of a printed overdue notice: the ones waiting to be printed, and
+    /// how many of them list more Items than that
+    /// (docs/specs/circulation/notices.md, item 33c).
+    PrintsShortened {
+        /// How many wait to be printed.
+        waiting: u64,
+        /// How many of them would be cut.
+        shortened: u64,
+    },
+    /// The warning that an enrolment is about to end: the patrons who have it now and with
+    /// the value previewed (docs/specs/circulation/expiry-notices.md, item 15).
+    EnrolmentsEnding {
+        /// How many now.
+        now: u64,
+        /// How many with the value previewed.
+        after: u64,
+    },
+    /// Restricting a patron whose notice failed: the patrons who asked for notices by e-mail
+    /// or on the phone and whose record has no address for one of them, so that their next
+    /// notice restricts them (docs/specs/circulation/notices.md, item 17d).
+    PatronsWithoutAddress {
+        /// How many patrons.
+        patrons: u64,
+    },
+    /// Asking for the consent to the privacy policy: the patrons who can sign in and have
+    /// not accepted it (docs/specs/opac/privacy-policy-consent.md, item 3).
+    PatronsToAccept {
+        /// How many patrons.
+        patrons: u64,
+    },
+    /// The days to change one's mind: the accounts the next daily run would close with the
+    /// value previewed (docs/specs/opac/privacy-policy-consent.md, item 14).
+    AccountsToClose {
+        /// How many accounts.
+        accounts: u64,
+    },
+    /// The term of a claim of a returned Item: the open claims the next run gives up
+    /// (docs/specs/circulation/return-claims.md, item 12).
+    ClaimsToGiveUp {
+        /// How many claims.
+        claims: u64,
+    },
+    /// The days a settled claim is kept: those the next run erases (item 16).
+    ClaimsToForget {
+        /// How many claims.
+        claims: u64,
+    },
+    /// Asking for another password after one the staff set: the patrons who still use the one
+    /// the staff set, so that their next page of the account asks
+    /// (docs/specs/opac/patron-account.md, item 89).
+    StaffPasswords {
+        /// How many patrons.
+        patrons: u64,
+    },
+    /// Changing the category of who grew past its ages by itself: the patrons the first run
+    /// changes (docs/specs/circulation/category-ages.md, item 16).
+    PatronsToMove {
+        /// How many patrons.
+        patrons: u64,
+    },
+    /// A patron moving their hold to another pickup branch: how many of the holds there are
+    /// now their patrons may move, now and with the value previewed
+    /// (docs/specs/opac/patron-account.md, item 25b).
+    HoldsThatMayMove {
+        /// With the value in force.
+        now: u64,
+        /// With the value previewed.
+        after: u64,
+        /// Every hold.
+        holds: u64,
     },
     /// Overdue loans and renewals: the open loans whose renewal the overdues refuse now and
     /// with the value previewed, at the time of the preview.
@@ -478,7 +623,8 @@ pub fn last_change(logged: &[LoggedChange], choice: ChoiceKey) -> Option<LastCha
                 choice: Choice(key),
                 ..
             } if *key == choice => None,
-            CirculationSettingsCommand::MigrateKoha { values } => {
+            CirculationSettingsCommand::MigrateKoha { values }
+            | CirculationSettingsCommand::TakeFile { values, .. } => {
                 match values.iter().find(|(Choice(key), _)| *key == choice) {
                     Some((_, value)) => Some(*value),
                     None => continue,
@@ -499,55 +645,298 @@ pub fn last_change(logged: &[LoggedChange], choice: ChoiceKey) -> Option<LastCha
     last
 }
 
-/// The value of `choice` in force under `policy`, with its source (item 17). Each choice
+/// The row a choice is kept in.
+const fn domain(choice: ChoiceKey) -> ChoiceDomain {
+    choice.info().domain
+}
+
+/// The institution's rows, one for each domain of the registry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PolicyRows {
+    /// `circulation_settings`.
+    pub circulation: CirculationRow,
+    /// `opac_account_settings`.
+    pub opac: OpacRow,
+    /// `staff_settings`.
+    pub staff: StaffRow,
+}
+
+impl PolicyRows {
+    /// Rows where the library saved nothing.
+    pub const EMPTY: Self = Self {
+        circulation: CirculationRow::EMPTY,
+        opac: OpacRow::EMPTY,
+        staff: StaffRow::EMPTY,
+    };
+
+    /// The version of the row that keeps `choice`, which a change of it compares.
+    #[must_use]
+    pub const fn version(&self, choice: ChoiceKey) -> i64 {
+        match domain(choice) {
+            ChoiceDomain::Circulation => self.circulation.row_version,
+            ChoiceDomain::Opac => self.opac.row_version,
+            // The catalog's choices have an enumeration of their own, and none is here.
+            ChoiceDomain::Catalog => 0,
+            ChoiceDomain::Staff => self.staff.row_version,
+        }
+    }
+}
+
+/// The policy of every domain, each resolved from its row, the file and Koha's defaults.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Policies {
+    /// Circulation.
+    pub circulation: CirculationPolicy,
+    /// The patron's account in the OPAC.
+    pub opac: OpacPolicy,
+    /// The staff accounts.
+    pub staff: StaffPolicy,
+}
+
+impl Policies {
+    /// Koha's defaults.
+    #[must_use]
+    pub fn koha_defaults() -> Self {
+        Self {
+            circulation: CirculationPolicy::koha_defaults(),
+            opac: OpacPolicy::koha_defaults(),
+            staff: StaffPolicy::koha_defaults(),
+        }
+    }
+}
+
+/// The value of `choice` in force under `policies`, with its source (item 17). Each choice
 /// names its getter, so a new one does not compile without it.
 #[must_use]
-pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<ChoiceValue> {
+#[expect(clippy::too_many_lines, reason = "one arm for each choice")]
+pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue> {
+    let policy = &policies.circulation;
     match choice {
+        ChoiceKey::PatronDetails => boolean(policies.opac.patron_details()),
+        ChoiceKey::ApproveDetails => boolean(policies.opac.approve_details()),
+        ChoiceKey::PasswordChange => boolean(policies.opac.password_change()),
+        ChoiceKey::ProtectSystemAccounts => boolean(policies.staff.protect_system_accounts()),
+        ChoiceKey::RecordSignIns => boolean(policies.staff.record_sign_ins()),
+        ChoiceKey::WrongPasswordsBeforeWait => whole(policies.staff.wrong_passwords_before_wait()),
+        ChoiceKey::SessionMinutes => whole(policies.staff.session_minutes()),
         ChoiceKey::ReturnBeforeExpiry => boolean(policy.return_before_expiry()),
+        ChoiceKey::RequirePaymentMethod => boolean(policy.require_payment_method()),
         ChoiceKey::AllowFineOverride => boolean(policy.allow_fine_override()),
         ChoiceKey::AllFinesNeedOverride => boolean(policy.all_fines_need_override()),
         ChoiceKey::CheckoutDebtLimit => money(policy.checkout_debt_limit()),
         ChoiceKey::RenewalDebtLimit => money(policy.renewal_debt_limit()),
         ChoiceKey::HoldDebtLimit => money(policy.hold_debt_limit()),
         ChoiceKey::OverdueFineCap => money(policy.overdue_fine_cap()),
-        ChoiceKey::OverduesBlockRenewing => {
-            let resolved = policy.overdues_block_renewing();
-            named(resolved.value.koha_name(), resolved.source)
+        ChoiceKey::AllowTooManyOverride => boolean(policy.allow_too_many_override()),
+        ChoiceKey::AllowNotForLoanOverride => boolean(policy.allow_not_for_loan_override()),
+        ChoiceKey::LostItemCheckout => {
+            named_by(policy.lost_item_checkout(), LostItemCheckout::koha_name)
         }
-        ChoiceKey::FinesCalendar => {
-            let resolved = policy.fines_calendar();
-            named(resolved.value.koha_name(), resolved.source)
+        ChoiceKey::OverduesBlockCheckout => named_by(
+            policy.overdues_block_checkout(),
+            OverduesBlockCheckout::koha_name,
+        ),
+        ChoiceKey::AutoReturnCheckedOut => boolean(policy.auto_return_checked_out()),
+        ChoiceKey::ChargeLostItems => boolean(policy.charge_lost_items()),
+        ChoiceKey::ForgiveLostItemFine => boolean(policy.forgive_lost_item_fine()),
+        ChoiceKey::LostRefundDays => whole(policy.lost_refund_days()),
+        ChoiceKey::PaidLostRefundDays => whole(policy.paid_lost_refund_days()),
+        ChoiceKey::AllowSeveralCopies => boolean(policy.allow_several_copies()),
+        ChoiceKey::FillHoldsAtCheckin => boolean(policy.fill_holds_at_checkin()),
+        ChoiceKey::HoldsOnDamagedItems => boolean(policy.holds_on_damaged_items()),
+        ChoiceKey::HoldsOnOwnLoans => boolean(policy.holds_on_own_loans()),
+        ChoiceKey::PickupSkipsClosedDays => boolean(policy.pickup_skips_closed_days()),
+        ChoiceKey::ExpireHoldsOnClosedDays => boolean(policy.expire_holds_on_closed_days()),
+        ChoiceKey::DebtBlocksAutomaticRenewal => boolean(policy.debt_blocks_automatic_renewal()),
+        ChoiceKey::RenewWhenCopiesFillHolds => boolean(policy.renew_when_copies_fill_holds()),
+        ChoiceKey::AllowHeldItemCheckout => boolean(policy.allow_held_item_checkout()),
+        ChoiceKey::BarcodeFilter => named_by(policy.barcode_filter(), BarcodeFilter::koha_name),
+        ChoiceKey::DefaultPickup => named_by(policy.default_pickup(), HoldPickup::koha_name),
+        ChoiceKey::BlockWithdrawingWhen => {
+            let resolved = policy.block_withdrawing_when();
+            set_of(
+                resolved.value.iter().map(WithdrawalBlock::koha_name),
+                resolved.source,
+            )
         }
+        ChoiceKey::OverdueRestrictionEnd => named_by(
+            policy.overdue_restriction_end(),
+            OverdueRestrictionEnd::koha_name,
+        ),
+        ChoiceKey::AutoUseCredits => boolean(policy.auto_use_credits()),
+        ChoiceKey::RestrictionBlocksRenewing => boolean(policy.restriction_blocks_renewing()),
+        ChoiceKey::BlockWithdrawnReturns => boolean(policy.block_withdrawn_returns()),
+        ChoiceKey::BlockLostReturns => boolean(policy.block_lost_returns()),
+        ChoiceKey::OverduesBlockRenewing => named_by(
+            policy.overdues_block_renewing(),
+            OverduesBlockRenewing::koha_name,
+        ),
+        ChoiceKey::FinesCalendar => named_by(policy.fines_calendar(), FinesCalendar::koha_name),
         ChoiceKey::FinesIncludeGracePeriod => boolean(policy.fines_include_grace_period()),
         ChoiceKey::ChargeFinesOnClosedDays => boolean(policy.charge_fines_on_closed_days()),
-        ChoiceKey::SuspensionsCalendar => {
-            let resolved = policy.suspensions_calendar();
-            named(resolved.value.koha_name(), resolved.source)
-        }
+        ChoiceKey::SuspensionsCalendar => named_by(
+            policy.suspensions_calendar(),
+            SuspensionsCalendar::koha_name,
+        ),
         ChoiceKey::CumulativeRestrictionPeriods => boolean(policy.cumulative_restriction_periods()),
         ChoiceKey::OverdueNoticeCalendar => boolean(policy.overdue_notice_calendar()),
         ChoiceKey::DecreaseLoanHighHolds => boolean(policy.decrease_loan_high_holds()),
-        ChoiceKey::DecreaseLoanHighHoldsControl => {
-            let resolved = policy.decrease_loan_high_holds_control();
-            named(resolved.value.koha_name(), resolved.source)
-        }
+        ChoiceKey::DecreaseLoanHighHoldsControl => named_by(
+            policy.decrease_loan_high_holds_control(),
+            HighHoldsControl::koha_name,
+        ),
         ChoiceKey::DecreaseLoanHighHoldsValue => whole(policy.decrease_loan_high_holds_value()),
+        ChoiceKey::ItemBarcodeFallbackSearch => boolean(policy.item_barcode_fallback_search()),
         ChoiceKey::MembershipExpiryDaysNotice => whole(policy.membership_expiry_days_notice()),
+        ChoiceKey::HoldReminderDays => whole(policy.hold_reminder_days()),
+        ChoiceKey::HoldForSuggester => boolean(policy.hold_for_suggester()),
+        ChoiceKey::WelcomeEmail => boolean(policy.welcome_email()),
+        ChoiceKey::PasswordChangeEmail => boolean(policy.password_change_email()),
+        ChoiceKey::PaymentReceiptEmail => boolean(policy.payment_receipt_email()),
+        ChoiceKey::NotifyBorrowerDeparture => whole(policy.notify_borrower_departure()),
+        ChoiceKey::CardnumberShortest => whole(policy.cardnumber_shortest()),
+        ChoiceKey::CardnumberLongest => whole(policy.cardnumber_longest()),
+        ChoiceKey::PatronAgeRestriction => whole(policy.patron_age_restriction()),
+        ChoiceKey::PatronSelfRegistrationAgeRestriction => {
+            whole(policy.patron_self_registration_age_restriction())
+        }
+        ChoiceKey::ShowPatronFirstName => boolean(policy.show_patron_first_name()),
+        ChoiceKey::NoticeEmail => named_by(policy.notice_email(), NoticeEmail::name),
+        ChoiceKey::FeeOnCategoryChange => boolean(policy.fee_on_category_change()),
+        ChoiceKey::CategoryChangeByAge => boolean(policy.category_change_by_age()),
+        ChoiceKey::PatronRequiredFields => form_fields(policy.patron_required_fields()),
+        ChoiceKey::PatronHiddenFields => form_fields(policy.patron_hidden_fields()),
+        ChoiceKey::ServiceIdle => {
+            let resolved = policy.service_idle();
+            named(resolved.value.name(), resolved.source)
+        }
+        ChoiceKey::RenewalNotice => boolean(policy.renewal_notice()),
+        ChoiceKey::HoldPlacedPatronEmail => boolean(policy.hold_placed_patron_email()),
+        ChoiceKey::HoldPlacedLibraryEmail => boolean(policy.hold_placed_library_email()),
+        ChoiceKey::ClaimReturnedChargeFee => claim_charge(policy.return_claim_charge()),
+        ChoiceKey::ClaimReturnedLostValue => whole(policy.claim_returned_lost_value()),
+        ChoiceKey::ClaimReturnedTermDays => whole(policy.claim_returned_term_days()),
+        ChoiceKey::ClaimReturnedWarningThreshold => {
+            whole(policy.claim_returned_warning_threshold())
+        }
+        ChoiceKey::CleanUpReturnClaimsDays => whole(policy.clean_up_return_claims_days()),
+        ChoiceKey::CanMarkHoldsToPullAsLost => pull_loss(policy.can_mark_holds_to_pull_as_lost()),
+        ChoiceKey::UpdateItemWhenLostFromHoldList => {
+            whole(policy.update_item_when_lost_from_hold_list())
+        }
+        ChoiceKey::UpdateItemLostStatusWhenPaid => {
+            whole(policy.update_item_lost_status_when_paid())
+        }
+        ChoiceKey::UpdateItemLostStatusWhenWriteoff => {
+            whole(policy.update_item_lost_status_when_writeoff())
+        }
+        ChoiceKey::PrintNoticesMaxLines => whole(policy.print_notices_max_lines()),
+        ChoiceKey::EmailOverduesNoEmail => boolean(policy.email_overdues_no_email()),
+        ChoiceKey::UpdateExpiryDateOnCategoryChange => named_by(
+            policy.update_expiry_date_on_category_change(),
+            OnCategoryChange::koha_name,
+        ),
+        ChoiceKey::UpdateMessagingPrefsOnCategoryChange => named_by(
+            policy.update_messaging_prefs_on_category_change(),
+            OnCategoryChange::koha_name,
+        ),
+        ChoiceKey::PatronFoldedFields => form_fields(policy.patron_folded_fields()),
+        ChoiceKey::DependentPrefillFields => shared_fields(policy.dependent_prefill_fields()),
+        ChoiceKey::RestrictFailedNotices => boolean(policy.restrict_failed_notices()),
+        ChoiceKey::PatronLoanNotes => boolean(policy.patron_loan_notes()),
+        ChoiceKey::PolicyConsent => named_by(policy.policy_consent(), PolicyConsent::name),
+        ChoiceKey::UnsubscribeReflectionDays => whole(policy.unsubscribe_reflection_days()),
+        ChoiceKey::ChangeStaffPassword => boolean(policy.change_staff_password()),
+        ChoiceKey::LoanCountFields => {
+            let resolved = policy.loan_count_fields();
+            set_of(
+                resolved.value.iter().map(LoanCountField::koha_name),
+                resolved.source,
+            )
+        }
+        ChoiceKey::PatronChangesPickup => {
+            let resolved = policy.patron_changes_pickup();
+            set_of(
+                resolved.value.iter().map(MovableStatus::koha_name),
+                resolved.source,
+            )
+        }
+        ChoiceKey::RenewalBase => named_by(policy.renewal_base(), RenewalBase::koha_name),
+        ChoiceKey::AutomaticRenewalBase => {
+            named_by(policy.automatic_renewal_base(), RenewalBase::koha_name)
+        }
+        ChoiceKey::AutomaticRenewalNotices => {
+            let resolved = policy.automatic_renewal_notices();
+            // Koha's names: a patron's own choice of notices, or no notice.
+            let name = if resolved.value {
+                "preferences"
+            } else {
+                "never"
+            };
+            named(name, resolved.source)
+        }
+        ChoiceKey::PatronsControlAutomaticRenewal => {
+            boolean(policy.patrons_control_automatic_renewal())
+        }
+        ChoiceKey::OnSiteCheckouts => boolean(policy.on_site_checkouts()),
+        ChoiceKey::PatronsSuspendHolds => boolean(policy.patrons_suspend_holds()),
+        ChoiceKey::ExpireWaitingHolds => boolean(policy.expire_waiting_holds()),
+        ChoiceKey::TotalHoldsLimit => whole(policy.total_holds_limit()),
+        ChoiceKey::RecordLocalUse => boolean(policy.record_local_use()),
+        ChoiceKey::EnrolmentRenewalBase => named_by(
+            policy.enrolment_renewal_base(),
+            EnrolmentRenewalBase::koha_name,
+        ),
         ChoiceKey::DecreaseLoanHighHoldsDuration => {
             whole(policy.decrease_loan_high_holds_duration())
         }
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
-            let resolved = policy.decrease_loan_high_holds_ignore_statuses();
-            // The registry declares every status's name, which a test keeps true.
-            let set = OptionSet::of(resolved.value.iter().map(IgnoredStatus::koha_name))
-                .unwrap_or(OptionSet::EMPTY);
-            Resolved {
-                value: ChoiceValue::OptionSet(set),
-                source: resolved.source,
-            }
+            ignored_statuses(policy.decrease_loan_high_holds_ignore_statuses())
         }
     }
+}
+
+/// The value of a set choice, from the names of its values. The registry declares each of
+/// them, which a test keeps true.
+fn set_of(names: impl Iterator<Item = &'static str>, source: Source) -> Resolved<ChoiceValue> {
+    Resolved {
+        value: ChoiceValue::OptionSet(OptionSet::of(names).unwrap_or(OptionSet::EMPTY)),
+        source,
+    }
+}
+
+/// The Item statuses that high holds ignore as a set choice, with its source.
+fn ignored_statuses(resolved: Resolved<IgnoredStatuses>) -> Resolved<ChoiceValue> {
+    set_of(
+        resolved.value.iter().map(IgnoredStatus::koha_name),
+        resolved.source,
+    )
+}
+
+/// The fields a dependent takes from the guarantor as a set choice, with its source.
+fn shared_fields(resolved: Resolved<SharedFields>) -> Resolved<ChoiceValue> {
+    set_of(
+        resolved.value.iter().map(SharedField::name),
+        resolved.source,
+    )
+}
+
+/// What the staff may say of an Item not on the shelf, as an option, with its source.
+const fn pull_loss(resolved: Resolved<PullLoss>) -> Resolved<ChoiceValue> {
+    Resolved {
+        value: ChoiceValue::Option(OptionName(resolved.value.koha_name())),
+        source: resolved.source,
+    }
+}
+
+/// Whether a claim charges the patron as a choice, with its source.
+const fn claim_charge(resolved: Resolved<ClaimCharge>) -> Resolved<ChoiceValue> {
+    named(resolved.value.koha_name(), resolved.source)
+}
+
+/// Fields of the patron form as a set choice, with its source.
+fn form_fields(resolved: Resolved<FormFields>) -> Resolved<ChoiceValue> {
+    set_of(resolved.value.iter().map(FormField::name), resolved.source)
 }
 
 const fn whole(resolved: Resolved<u32>) -> Resolved<ChoiceValue> {
@@ -557,12 +946,29 @@ const fn whole(resolved: Resolved<u32>) -> Resolved<ChoiceValue> {
     }
 }
 
+/// What `elzevir.toml` sets for `choice`, with its key, whatever the library saved
+/// (item 30): `file` is the policies resolved with empty rows
+/// ([`CirculationSettingsStore::file_policies`]).
+#[must_use]
+pub fn in_file(file: &Policies, choice: ChoiceKey) -> Option<(ChoiceValue, &'static str)> {
+    let resolved = in_force(file, choice);
+    match resolved.source {
+        Source::File(key) => Some((resolved.value, key)),
+        Source::KohaDefault | Source::Institution { .. } => None,
+    }
+}
+
 /// A value of a list choice, by Koha's name, with its source.
 const fn named(name: &'static str, source: Source) -> Resolved<ChoiceValue> {
     Resolved {
         value: ChoiceValue::Option(OptionName(name)),
         source,
     }
+}
+
+/// A value of a list choice, by the name `name` gives it, with its source.
+fn named_by<T>(resolved: Resolved<T>, name: fn(T) -> &'static str) -> Resolved<ChoiceValue> {
+    named(name(resolved.value), resolved.source)
 }
 
 const fn boolean(resolved: Resolved<bool>) -> Resolved<ChoiceValue> {
@@ -585,9 +991,7 @@ pub trait CirculationSettingsStore: Send + Sync {
     ///
     /// # Errors
     /// [`CirculationSettingsError::Unavailable`] when storage fails.
-    fn circulation_row(
-        &self,
-    ) -> Result<elzevir_domain::policy::CirculationRow, CirculationSettingsError>;
+    fn circulation_row(&self) -> Result<CirculationRow, CirculationSettingsError>;
 
     /// The policy in force now, from the same resolution the operations use, to show each
     /// value with its source (item 17).
@@ -595,6 +999,27 @@ pub trait CirculationSettingsStore: Send + Sync {
     /// # Errors
     /// [`CirculationSettingsError::Unavailable`] when storage fails.
     fn policy_in_force(&self) -> Result<CirculationPolicy, CirculationSettingsError>;
+
+    /// The rows of every domain as saved, read together.
+    ///
+    /// # Errors
+    /// [`CirculationSettingsError::Unavailable`] when storage fails.
+    fn rows(&self) -> Result<PolicyRows, CirculationSettingsError>;
+
+    /// The policies `rows` give over the file and Koha's defaults.
+    fn resolved(&self, rows: &PolicyRows) -> Policies;
+
+    /// The policies in force now, of every domain.
+    ///
+    /// # Errors
+    /// [`CirculationSettingsError::Unavailable`] when storage fails.
+    fn policies_in_force(&self) -> Result<Policies, CirculationSettingsError> {
+        Ok(self.resolved(&self.rows()?))
+    }
+
+    /// The policies the file and Koha's defaults alone give, as if the library had saved
+    /// nothing, to show the file's values (item 30).
+    fn file_policies(&self) -> Policies;
 
     /// What saving `value` for `choice` would touch at `at`, in the library's time zone,
     /// when the choice has a preview.
@@ -736,7 +1161,7 @@ mod tests {
     /// Koha's default of every choice is what the resolution gives with nothing saved.
     #[test]
     fn every_choice_starts_at_the_registry_default() {
-        let policy = CirculationPolicy::koha_defaults();
+        let policy = Policies::koha_defaults();
         for choice in ChoiceKey::ALL {
             let expected = match choice.info().value {
                 ChoiceType::Boolean { koha_default } => ChoiceValue::Boolean(koha_default),
@@ -766,6 +1191,15 @@ mod tests {
     fn a_set_keeps_its_names_and_logs_them() {
         assert!(OptionSet::declared().len() <= 32);
         for status in IgnoredStatus::ALL {
+            assert!(OptionSet::of([status.koha_name()]).is_some(), "{status:?}");
+        }
+        for field in FormField::ALL {
+            assert!(OptionSet::of([field.name()]).is_some(), "{field:?}");
+        }
+        for field in SharedField::ALL {
+            assert!(OptionSet::of([field.name()]).is_some(), "{field:?}");
+        }
+        for status in WithdrawalBlock::ALL {
             assert!(OptionSet::of([status.koha_name()]).is_some(), "{status:?}");
         }
         let set = OptionSet::from_text("notforloan,damaged").unwrap();

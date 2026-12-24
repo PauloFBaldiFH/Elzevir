@@ -1,0 +1,5 @@
+{% for slot in slots %}<li class="draft-source" data-server="{{ slot.server }}">
+  <h4 class="draft-source-name">{{ slot.name }}</h4>
+  <div class="draft-answer" aria-live="polite"></div>
+</li>
+{% endfor %}

@@ -6,6 +6,7 @@
 use std::collections::BTreeMap;
 
 use elzevir_data::RuleKind;
+use elzevir_domain::account::rule_money;
 use elzevir_domain::catalog::{BranchId, PolicyId};
 use elzevir_domain::circulation_rules::{RuleScopeKey, RuleValueError, checked_value};
 use elzevir_domain::patron::PatronCategoryId;
@@ -14,7 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use super::dump::{Row, Table};
 use super::transfer_limits::preference as preference_value;
-use super::{KohaPlan, number};
+use super::{KohaPlan, number, text};
 
 /// A rule of `circulation_rules`, with its scope as Koha's codes (`None` is "any").
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -64,6 +65,12 @@ pub struct KohaRulesBatch {
     /// The branch transfer limits (transfers.md, item 14).
     #[serde(default)]
     pub transfer_limits: Vec<super::KohaTransferLimit>,
+    /// What the item types say of their lost items (lost-items.md, item 4a).
+    #[serde(default)]
+    pub loss_charges: Vec<super::KohaLossCharge>,
+    /// The status an item gets at the desk (lost-items.md, item 2a).
+    #[serde(default)]
+    pub desk_statuses: Vec<super::KohaDeskStatus>,
     /// The overdue notice rules (item 7d).
     #[serde(default)]
     pub overdue_rules: Vec<super::KohaOverdueRule>,
@@ -85,6 +92,13 @@ pub struct KohaRulesMigrated {
     pub transfer_limits: usize,
     /// Limits left out at the writer: a branch or item type the Elzevir does not have.
     pub transfer_limits_unknown: usize,
+    /// Policies that got what their item type says of lost items. An item type that no Item
+    /// and no rule has is no policy here, so it gets nothing.
+    pub loss_charges: usize,
+    /// Rules of the status an item gets at the desk set.
+    pub desk_statuses: usize,
+    /// Those of an item type that is no policy here.
+    pub desk_statuses_unknown: usize,
     /// Overdue notice rules set.
     pub overdue_rules: usize,
     /// Overdue notice rules left out at the writer, by `overduerules_id`.
@@ -153,6 +167,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     plan.rules.sort_by_key(|rule| rule.id);
     plan.rules_left.sort();
     leave_fines_out(tables, plan);
+    enrolment_fees(tables, plan);
     for (preference, kind) in GENERAL_RULES {
         let default = elzevir_data::koha_syspref(preference).map(|known| known.default);
         // At Koha's default the Elzevir answers the same without a rule.
@@ -191,6 +206,29 @@ fn leave_fines_out(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
         .partition(charges);
     plan.rules = rules;
     plan.fines_off = off;
+}
+
+/// Reads the enrolment fee of each patron category as a rule of any branch and item type
+/// (koha-cutover.md, item 7f). No fee and a fee of zero charge nothing, as in Koha.
+///
+/// Koha: `Koha::Patron::add_enrolment_fee_if_needed`
+fn enrolment_fees(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
+    for row in tables.get(&Table::Categories).into_iter().flatten() {
+        let fee = text(row, "enrolmentfee")
+            .and_then(|fee| rule_money(&fee))
+            .filter(|fee| fee.0 > 0);
+        let (Some(category), Some(fee)) = (code(row, "categorycode"), fee) else {
+            continue;
+        };
+        plan.rules_of_categories.push(KohaRule {
+            id: 0,
+            branch: None,
+            category: Some(category),
+            item_type: None,
+            name: RuleKind::EnrolmentFee.koha_name().to_owned(),
+            value: format!("{}.{:02}", fee.0 / 100, fee.0 % 100),
+        });
+    }
 }
 
 /// Writes the value of a preference as the rule for any branch, category and item type,
@@ -233,9 +271,12 @@ impl KohaPlan {
                 .rules
                 .iter()
                 .chain(&self.rules_of_preferences)
+                .chain(&self.rules_of_categories)
                 .cloned()
                 .collect(),
             transfer_limits: self.transfer_limits.clone(),
+            loss_charges: self.loss_charges.clone(),
+            desk_statuses: self.desk_statuses.clone(),
             overdue_rules: self.overdue_rules.clone(),
             notified_by_koha: self.read_on.filter(|_| !self.overdue_rules.is_empty()),
         }
@@ -449,5 +490,32 @@ mod tests {
             cases += 1;
         }
         assert_eq!(cases, 36);
+    }
+
+    /// The fee of a category becomes the rule of that category, to the cent; none and zero
+    /// become nothing.
+    #[test]
+    fn the_enrolment_fees_of_the_categories_become_rules() {
+        let dump = include_str!("../../tests/data/koha-patrons.sql");
+        let dump = dump
+            .replace("NULL,0.000000,'A'", "NULL,12.340000,'A'")
+            .replace("'2027-12-31',NULL,'C'", "'2027-12-31',0.000000,'C'");
+        let plan = super::super::plan(
+            dump.as_bytes(),
+            jiff::civil::date(2026, 11, 27),
+            &jiff::tz::TimeZone::UTC,
+        )
+        .unwrap();
+        let fees: Vec<_> = plan
+            .rules_of_categories
+            .iter()
+            .map(|rule| (rule.category.as_deref(), &*rule.name, &*rule.value))
+            .collect();
+        assert_eq!(fees, [(Some("ADU"), "enrolment_fee", "12.34")]);
+        assert!(
+            plan.rules_batch()
+                .rules
+                .contains(&plan.rules_of_categories[0])
+        );
     }
 }

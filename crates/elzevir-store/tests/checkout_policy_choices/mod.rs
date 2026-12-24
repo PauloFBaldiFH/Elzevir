@@ -7,7 +7,7 @@
 use elzevir_app::audit_entities::{AuditEntity, CIRCULATION_SETTINGS};
 use elzevir_app::circulation_settings::{
     Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsRefusal,
-    CirculationSettingsStore, Impact, last_change,
+    CirculationSettingsStore, Impact, OptionName, last_change,
 };
 use elzevir_app::policy::CirculationPolicies;
 use elzevir_data::policy_choice::ChoiceDomain;
@@ -15,14 +15,36 @@ use elzevir_domain::policy::Source;
 
 use super::*;
 
+mod auto_return;
+mod barcode_filter;
+mod checkin_blocks;
+mod chosen_due;
 mod closed_days;
 mod debt;
 mod debt_limits;
 mod desk_blocks;
+mod desk_statuses;
+mod due_preview;
 mod exception_reasons;
+mod file_values;
+mod held_items;
 mod high_holds;
+mod hold_closed_days;
+mod hold_subjects;
+mod holds;
+mod lost_items;
+mod opac_account;
+mod other_copies;
+mod overdue_ends;
 mod overdue_renewals;
+mod patron_blocks;
+mod renewal_fines;
+mod renewal_rehearsal;
+mod several_copies;
 mod situation;
+mod staff_access;
+mod undo;
+mod withdrawal;
 
 /// When the choices screen is opened, after every loan of these tests is due.
 fn previewed() -> Zoned {
@@ -72,25 +94,34 @@ fn lending(dir: &tempfile::TempDir) -> Library {
 }
 
 #[test]
-fn every_circulation_choice_has_a_column_that_starts_empty() {
+fn every_choice_has_a_column_in_its_row_that_starts_empty() {
     let dir = tempfile::tempdir().unwrap();
     let library = library(&dir);
-    let columns: Vec<String> = {
+    let columns = |table: &str| -> Vec<String> {
         let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
         let mut statement = connection
-            .prepare("SELECT name FROM pragma_table_info('circulation_settings')")
+            .prepare("SELECT name FROM pragma_table_info(?1)")
             .unwrap();
         statement
-            .query_map([], |row| row.get(0))
+            .query_map([table], |row| row.get(0))
             .unwrap()
             .collect::<Result<_, _>>()
             .unwrap()
     };
+    let (circulation, opac) = (
+        columns("circulation_settings"),
+        columns("opac_account_settings"),
+    );
+    let staff = columns("staff_settings");
     for choice in ChoiceKey::ALL {
         let info = choice.info();
-        if info.domain == ChoiceDomain::Circulation {
-            assert!(columns.iter().any(|c| c == info.column), "{}", info.key);
-        }
+        let kept = match info.domain {
+            ChoiceDomain::Circulation => &circulation,
+            ChoiceDomain::Opac => &opac,
+            ChoiceDomain::Catalog => panic!("the catalog has an enumeration of its own"),
+            ChoiceDomain::Staff => &staff,
+        };
+        assert!(kept.iter().any(|c| c == info.column), "{}", info.key);
     }
     let policy = library.store.circulation_policy().unwrap();
     assert_eq!(policy.return_before_expiry().source, Source::KohaDefault);

@@ -11,6 +11,9 @@ bar-scope-repositories = Repositórios
 bar-scope-checkin = Devolução
 bar-scope-renewal = Renovação
 bar-scope-go-to = Ir para
+bar-scope-subscriptions = Assinaturas
+bar-scope-orders = Pedidos
+bar-scope-contents = Notícias e páginas
 bar-hint-patrons = Nome, CPF ou número de cartão…
 bar-hint-catalog = Título, autor, ISBN ou assunto…
 bar-hint-authorities = Pessoa, entidade ou assunto controlado…
@@ -18,10 +21,14 @@ bar-hint-repositories = Título, autor ou assunto de um depósito digital…
 bar-hint-checkin = Bipe ou digite o código de barras do exemplar…
 bar-hint-renewal = Bipe ou digite o código de barras para renovar…
 bar-hint-go-to = Digite o que quer fazer, como feriado ou multa…
+bar-hint-subscriptions = Título, ISSN ou número de chamada…
+bar-hint-orders = Título da obra pedida…
+bar-hint-contents = Palavras de uma notícia ou página…
 bar-advanced = Pesquisa avançada
 bar-strip = O que as leituras fizeram
 bar-strip-count = Nesta sequência: { $done } feitas, { $refused } recusadas.
 bar-strip-failed = { $code }: o servidor não respondeu; leia de novo.
+bar-strip-over = A lista tem { $count } códigos e o limite é de { $limit } por vez, então nada foi enviado. Cole a lista em partes.
 bar-strip-clear = Esc com o campo vazio limpa estas linhas.
 keys-title = Atalhos de teclado
 keys-focus-bar = Ir para a barra de busca
@@ -33,28 +40,37 @@ keys-block-focus = Focar o bloco
 keys-block-go = Ir às Autoridades, ao Hub, à Obra, à Instância ou aos Exemplares da família
 keys-block-cords = Ver as relações do bloco e ir ao bloco da outra ponta
 keys-block-edit = Editar o bloco; num exemplar, abrir a grade de exemplares na linha dele
-keys-block-move = Fundir uma autoridade, ou mover uma Instância ou um exemplar: escolher o destino com as setas, depois Enter
+keys-block-move = Fundir uma autoridade, um Hub, uma Obra ou uma Instância, ou mover uma Instância ou um exemplar: escolher o destino com as setas, depois Enter
 keys-block-new = Nova família
 keys-block-save = Gravar o bloco, ou o lote da grade
 keys-grid-copy = Na grade de exemplares, copiar a célula de cima
 keys-block-reorder = Subir ou descer o valor escolhido ou a linha
+keys-queue-move = Subir ou descer na fila a reserva escolhida
+keys-form-groups = No formulário, ir ao grupo de campos anterior ou seguinte
+keys-form-find = No formulário, ir para um campo pelo nome
 keys-zoom = Visão compacta ou completa
 keys-block-escape = Fechar o que está aberto e voltar à lista; uma edição nunca é descartada em silêncio
 keys-record-section = Seção anterior ou seguinte do cadastro, a partir de um campo vazio
 keys-record-loan = Escolher o empréstimo seguinte ou anterior, a partir de qualquer campo
 keys-record-mark = Marcar ou desmarcar o empréstimo escolhido
 keys-record-renew = Renovar os empréstimos marcados; sem marcas, o escolhido, ou todos
+keys-record-due = Escolher a data de devolução do próximo empréstimo
 keys-record-pay = Ir ao pagamento na seção Conta
 keys-record-slip = Abrir o recibo de empréstimo
 keys-choose-merge = Fundir: escolha com as setas a autoridade que fica, depois Enter. Esc cancela.
+keys-choose-merge-record = Fundir: escolha com as setas o bloco que fica, depois Enter. Esc cancela.
 keys-choose-move = Mover: escolha o destino com as setas, depois Enter. Esc cancela.
 keys-choose-none = Nenhum bloco desta tela pode recebê-lo. Abra a família de destino e tecle M de novo.
+keys-drop-merge = Solte para fundir os dois. O próximo passo compara um com o outro.
+keys-drop-move = Solte para mover para cá. O próximo passo pede a confirmação.
 bar-field = em { $field }
 bar-new = Novo
 bar-new-record = Novo registro
 bar-new-patron = Novo leitor
 bar-new-repository = Depósito digital
 bar-new-subscription = Nova assinatura
+bar-new-suggestion = Nova sugestão de compra
+bar-new-news = Nova notícia
 bar-theme = Alternar modo claro ou escuro
 bar-product = Área da equipe
 bar-menu = Abrir menu principal
@@ -67,23 +83,9 @@ help-failed = Ajuda indisponível. Confira se a sessão continua ativa e se voc�
 help-tab = Abre em nova aba
 help-search = No catálogo, busque por título, autor ou ISBN. Para combinar termos ou limitar o ano de publicação, abra a pesquisa avançada com Alt+K.
 help-advanced = Escolha um campo por linha. Use E para exigir os dois termos ou OU para aceitar qualquer um deles. Cada nova linha se combina com todas as anteriores. Pressione Enter para pesquisar.
-help-photos = Selecione de uma a três fotos JPEG de até 2 MiB cada e 4 MiB no total. Evite incluir dados pessoais na imagem. Confira a transcrição e o ISBN no livro antes de aprovar os campos.
-help-daily = A instituição atingiu o limite diário. Você ainda pode consultar o catálogo, revisar resultados existentes ou catalogar manualmente. Novas solicitações serão liberadas às 00h UTC.
-help-settings = Compare o perfil em uso com o escolhido para a próxima inicialização. Para alterá-lo, selecione um perfil e confirme. A mudança entra em vigor quando o servidor reiniciar.
-guided-chat-open = Conversar sobre livros
-guided-chat-back = Voltar à busca guiada
-guided-chat-hint = Experimente “Tem livros sobre inverno?” ou digite algumas palavras. A conversa é local e mostra até três obras entre os primeiros 12 resultados públicos. Evite dados pessoais. Ela é apagada após cinco minutos sem atividade.
-guided-chat-send = Enviar
-guided-chat-clear = Nova conversa
-guided-chat-label = Mensagem
-guided-chat-you = Você
-guided-chat-active = Pistas atuais
-guided-chat-narrow = Acrescente uma pista como “e vento” ou comece uma nova conversa.
-guided-chat-choose = Qual deles? Responda “o segundo” ou acrescente uma pista como “e vento”.
-guided-chat-add = e
-guided-chat-invalid = Use até seis pistas no total. Comece com palavras de uma obra. Para continuar, digite “e” seguido de novas palavras ou escolha uma posição da lista.
-guided-chat-changed = Os resultados públicos mudaram. Inicie uma nova conversa para conferir a lista.
-guided-chat-expired = A conversa foi apagada após cinco minutos sem atividade.
+help-photos = Selecione de uma a três fotos JPEG. As grandes, como as de um celular, são reduzidas no navegador antes do envio. Evite incluir dados pessoais na imagem. Confira a transcrição e o ISBN no livro antes de aprovar os campos.
+help-daily = Um limite diário de pedidos à IA foi atingido. Você ainda pode consultar o catálogo, revisar resultados existentes ou catalogar manualmente. Novos pedidos voltam à meia-noite.
+help-settings = Na Central de IA você escolhe o provedor e digita a chave, testa os modelos e liga ou desliga cada função. As mudanças entram em vigor na hora, a não ser que o arquivo do servidor já tenha decidido.
 guided-label = Descreva uma nova busca no catálogo público
 guided-example = Buscar obras de “Silva” sobre “botânica” entre 1990 e 2005
 guided-title-example = Buscar obras com título exato “O jardim” da editora “Luar” desde 1998
@@ -118,6 +120,12 @@ help-deposit = Crie um rascunho para a instância selecionada. Antes de publicar
 help-deposit-file = Informe o rótulo, escolha o papel e o acesso e adicione o arquivo lógico. Envie a primeira versão no cartão do arquivo. Cada depósito pode ter um arquivo principal. Documentos administrativos exigem acesso restrito à equipe.
 help-deposit-version = Para substituir a versão vigente, envie uma nova versão neste cartão. A retirada nunca restaura uma versão anterior. Para retirar a versão vigente do arquivo principal público de um depósito publicado, é preciso retirar também o depósito.
 help-deposit-collection = Busque a coleção pelo nome ou crie uma. Selecione a coleção e escolha “Associar coleção”. A criação por si só não faz a associação. A associação facilita encontrar o depósito e mantém as permissões dos arquivos.
+help-call-profiles = Um perfil diz como o número de chamada é montado. Em “Começar de um perfil pronto”, escolha o mais parecido com a sua biblioteca, leia o código de barras de um livro em “Testar com um livro da biblioteca” e confira o número antes de salvar. Depois diga qual coleção ou unidade de origem usa o perfil, ou faça dele o padrão da biblioteca. Um perfil novo não muda nenhum exemplar salvo.
+help-call-tables = Para instalar uma tabela, abra “Conferir arquivo de tabela de autor”, faça a prévia, corrija as linhas apontadas, revise e publique. A publicação muda os próximos números e nenhum exemplar salvo, e uma versão anterior pode ser escolhida de novo. Depois abra “Consultar tabelas de autor”, que mostra a linha que um nome recebe, e compare alguns nomes com a sua tabela impressa.
+help-call-generate = Escolha o perfil e pressione Alt+G para a linha ativa. Leia por que o número saiu assim, quem são os vizinhos na estante e se outro livro já tem o número. “Ajustar entrada e marca do título” corrige só este livro. “Aplicar ao rascunho” preenche a linha, e nada é gravado até você salvar a grade.
+help-call-check = Nada muda aqui. Compare os números, abra um resultado e olhe o livro antes de decidir: um número diferente pode estar certo. Marque os exemplares que a biblioteca numerou de propósito e escolha “Manter estes números”. Para os outros, “Usar os números do perfil…” mostra cada alteração antes de você confirmar.
+help-call-batch = Para alterar muitos números, comece por “Conferir números de chamada” em uma lista de exemplares e revise cada alteração. Cada alteração de muitos exemplares recebe um número e fica nesta lista. Abra-a para ver o que houve com cada exemplar ou para desfazer tudo. O exemplar que alguém editou depois fica como está. No fim, troque as etiquetas.
+help-call-labels = O número destes exemplares mudou, e o livro ainda está com a etiqueta antiga. Marque os exemplares, imprima as etiquetas e cole cada uma no seu livro. Só então escolha “A etiqueta nova está no livro”. Se a impressão falhar, imprima de novo: nada foi marcado. A lista segue os números antigos, que é onde os livros estão.
 help-other = Ainda não há um procedimento documentado para esta tela.
 bar-lists = Listas
 bar-user-menu = Abrir menu do operador
@@ -127,9 +135,21 @@ active-branch-change = Unidade ativa: trocar onde esta sessão trabalha
 active-branch-choose = Trabalhar em:
 active-branch-refused-title = A unidade não foi trocada
 active-branch-unknown = A unidade número { $number } não existe; pode ter acabado de ser apagada.
+active-branch-beyond-reach = Esta conta não trabalha em { $branch }.
 active-branch-stays = Esta sessão continua em { $branch }.
 active-branch-choose-again = Escolha outra unidade no cabeçalho, ou volte à tela em que estava.
 active-branch-back = Voltar à tela em que estava
+service-back = Voltar ao atendimento
+service-lend = Emprestar ao leitor em atendimento
+service-lend-ask = Emprestar a { $name }, carteirinha { $card }?
+service-lend-cancel = Cancelar
+service-end = Encerrar atendimento
+service-end-again = Esc de novo encerra o atendimento.
+service-end-typed = Algo digitado aqui não foi salvo. Salve ou apague antes de encerrar o atendimento.
+service-ended = Atendimento encerrado. Leia a próxima carteirinha.
+service-same-card = Esta é a carteirinha do leitor em atendimento.
+service-changed = Atendimento anterior encerrado.
+service-none = Nenhum atendimento em curso: ele foi encerrado, ou passaram 15 minutos sem atividade. Leia a carteirinha do leitor de novo.
 opac-product = Catálogo Online · OPAC
 module-patrons = Leitores
 module-cataloguing = Catálogo
@@ -152,6 +172,57 @@ hub-print = Impressão
 hub-records-and-policy = Cadastros e política
 hub-to-administration = Mais cadastros e política na Administração
 hub-others = Outros módulos
+nav-title = Minha navegação
+nav-intro = O que a sua conta mostra primeiro, em qualquer computador. Não muda nada para as outras pessoas e não dá permissão nenhuma.
+nav-pins = Telas fixadas
+nav-pins-hint = Elas vêm primeiro na tela inicial, no menu e no mapa do sistema. Uma letra abre a tela com Alt, de qualquer tela da equipe.
+nav-pin-screen = Tela fixada { $number }
+nav-pin-letter = Letra da tela fixada { $number }
+nav-pin-none = Nenhuma tela
+nav-letter-none = Sem letra
+nav-hubs = Ordem dos módulos
+nav-hubs-hint = Os módulos seguem estes números, do menor para o maior. Dois com o mesmo número mantêm a ordem de sempre.
+nav-save = Salvar minha navegação
+nav-reset = Voltar ao padrão
+nav-back = Voltar à tela inicial
+nav-saved = Sua navegação foi salva.
+nav-changed = Sua navegação foi salva em outra janela depois que esta página abriu. O que você escolheu continua aqui: salve de novo para pôr no lugar da outra.
+nav-left-out = { $count ->
+    [one] Uma tela fixada não aparece, porque sua conta não pode abri-la agora. Salvar aqui a retira.
+   *[other] { $count } telas fixadas não aparecem, porque sua conta não pode abri-las agora. Salvar aqui as retira.
+}
+nav-too-many = Foram escolhidas { $count } telas, e uma conta fixa até { $limit }. Tire algumas e salve de novo.
+nav-screen-twice = “{ $screen }” foi escolhida duas vezes. Deixe em uma linha só e salve de novo.
+nav-screen-unknown = “{ $screen }” não pode ser fixada: não existe ou sua conta não pode abri-la. Escolha outra tela e salve de novo.
+nav-letter-twice = Alt+{ $letter } foi dado a duas telas. Dê outra letra a uma delas e salve de novo.
+nav-letter-unknown = Alt+{ $letter } não está livre para telas fixadas. Escolha uma das letras oferecidas e salve de novo.
+nav-letter-alone = Alt+{ $letter } está em uma linha sem tela. Escolha a tela que ela abre, ou tire a letra, e salve de novo.
+prefs-title = Minhas preferências
+prefs-intro = Como a interface aparece para a sua conta, em qualquer computador. Não muda nada para as outras pessoas e não dá permissão nenhuma.
+prefs-to-nav = As telas fixadas e a ordem dos módulos ficam em Minha navegação.
+prefs-from-nav = A primeira tela e o espaço entre as linhas ficam em Minhas preferências.
+prefs-first = Primeira tela
+prefs-first-hint = Ela abre depois que você entra. A tela inicial continua a um clique, na marca do alto.
+prefs-first-home = A tela inicial
+prefs-first-kept = { $screen } (sua conta não pode abrir agora)
+prefs-density = Linhas das tabelas
+prefs-density-hint = O espaço acima e abaixo de cada linha. Em tela estreita e no papel nada muda.
+prefs-density-standard = Padrão
+prefs-density-compact = Compactas: mais linhas na tela
+prefs-density-roomy = Folgadas: mais espaço entre as linhas
+prefs-view = Telas com visão compacta e completa
+prefs-view-hint = O cadastro do leitor, a lista de leitores e o catálogo. Alt+Z continua mudando a tela em que você está.
+prefs-view-standard = Cada tela como de costume
+prefs-view-compact = Abrir compactas
+prefs-view-full = Abrir completas
+prefs-save = Salvar minhas preferências
+prefs-saved = Suas preferências foram salvas.
+prefs-changed = Suas preferências foram salvas em outra janela ou em outro computador depois que esta página abriu. O que você escolheu continua aqui: salve de novo para pôr no lugar da outra.
+prefs-first-unknown = “{ $screen }” não pode ser a primeira tela: não existe ou sua conta não pode abri-la. Escolha outra tela e salve de novo.
+prefs-first-refused = Sua primeira tela é “{ $screen }”, e sua conta não tem mais a permissão que ela pede: { $permission }. A tela inicial abriu no lugar. Peça a permissão a quem cuida das contas da equipe ou escolha outra primeira tela.
+prefs-first-closed = Sua primeira tela é “{ $screen }”, que sua conta não pode abrir agora. A tela inicial abriu no lugar. Fale com quem cuida das contas da equipe ou escolha outra primeira tela.
+prefs-first-gone = A primeira tela que você tinha escolhido não existe mais nesta versão. A tela inicial abriu no lugar. Escolha outra primeira tela.
+prefs-or = ou
 map-title = Mapa do sistema
 map-filter = Ache uma tela pelo nome ou pelo que ela faz
 map-filter-button = Procurar
@@ -190,9 +261,41 @@ hub-pending-late-order-lines = { $count ->
     [one] 1 linha de pedido atrasada
    *[other] { $count } linhas de pedido atrasadas
 }
+hub-pending-shared-identifiers = { $count ->
+    [one] 1 grupo de autoridades com o mesmo identificador
+   *[other] { $count } grupos de autoridades com o mesmo identificador
+}
+hub-pending-unrecorded-headings = { $count ->
+    [one] 1 cabeçalho sem registro de autoridade
+   *[other] { $count } cabeçalhos sem registro de autoridade
+}
+hub-pending-headings-to-link = { $count ->
+    [one] 1 cabeçalho a ligar ao seu registro de autoridade
+   *[other] { $count } cabeçalhos a ligar aos seus registros de autoridade
+}
 hub-pending-unused-authorities = { $count ->
     [one] 1 autoridade que nenhuma obra cita
    *[other] { $count } autoridades que nenhuma obra cita
+}
+hub-pending-incomplete-records = { $count ->
+        [one] 1 registro incompleto
+       *[other] { $count } registros incompletos
+    }
+hub-pending-titles-to-catalog = { $count ->
+        [one] 1 título recebido a catalogar
+       *[other] { $count } títulos recebidos a catalogar
+    }
+hub-pending-desk-records = { $count ->
+        [one] 1 registro mínimo a revisar
+       *[other] { $count } registros mínimos a revisar
+    }
+hub-pending-duplicate-records = { $count ->
+    [one] 1 grupo de registros que podem ser um só
+   *[other] { $count } grupos de registros que podem ser um só
+}
+hub-pending-past-bin = { $count ->
+    [one] Lixeira: 1 linha passou do prazo
+   *[other] Lixeira: { $count } linhas passaram do prazo
 }
 hub-pending-staged-batches = { $count ->
     [one] 1 lote de importação preparado
@@ -214,9 +317,22 @@ hub-pending-detail-requests = { $count ->
     [one] 1 pedido de alteração de dados
    *[other] { $count } pedidos de alteração de dados
 }
+hub-pending-enrolments-ending = { $count ->
+    [one] 1 inscrição perto do fim
+   *[other] { $count } inscrições perto do fim
+}
+hub-pending-grown-patrons = { $count ->
+    [one] 1 leitor passou da idade da categoria
+   *[other] { $count } leitores passaram da idade da categoria
+}
+hub-pending-erasure-requests = { $count ->
+    [one] 1 pedido para apagar dados
+   *[other] { $count } pedidos para apagar dados
+}
 tool-import = Importar registros
 tool-holds-to-pull = Reservas a separar
 tool-holds-waiting = Reservas aguardando retirada
+tool-hold-queues = Filas de reservas por título
 tool-printed-notices = Avisos impressos
 tool-notice-center = Central de avisos
 tool-registries = Unidades e políticas
@@ -227,6 +343,7 @@ tool-calendar = Calendário da biblioteca
 home-mural = Mural de recados
 home-new-note = + Nova nota
 home-modules = Módulos principais
+home-customize = Personalizar
 home-show-all = Mostrar todos
 home-welcome-kind = Institucional
 home-welcome-text = Bem-vindo ao Elzevir! Use a barra superior para consultar o acervo, pesquisar leitores, realizar devoluções ou renovações. Personalize sua tela conforme a rotina da biblioteca.
@@ -276,6 +393,7 @@ import-cancel-copy = Cancelar apaga o arquivo original e as edições salvas.
 import-confirm-cancel = Apagar este lote
 import-acknowledge = Conferi o catálogo após a confirmação interrompida.
 import-result = Resultado da importação
+import-numbered = Esta é a importação { $number }. O que ela fez no acervo fica guardado com esse número.
 import-removed = O arquivo original e as edições salvas foram apagados.
 import-download = Baixar relatório (JSON)
 import-more-refusals = O relatório para baixar contém as demais posições de recusa.
@@ -546,7 +664,24 @@ patron-enrolled = Inscrito em
 patron-expired = vencido
 patron-enrolment-title = Inscrição e carteirinha
 patron-enrolment-renew = Renovar inscrição
+patron-enrolment-renew-fee = Renovar inscrição (tarifa de { $amount })
+enrolment-fee-of = Tarifa de inscrição: { $amount }
+enrolment-fee-beside = { $category }, tarifa de inscrição { $amount }
+opac-enrolment-fee = A biblioteca cobra { $amount } pela inscrição. O valor entra na sua conta, e você paga na biblioteca.
+patron-enrolment-ending = A inscrição termina em { $date }.
+enrolment-ending-loans = Nenhum empréstimo vence depois desse dia.
+ending-title = Inscrições perto do fim
+ending-intro = Leitores cuja inscrição termina de hoje até { $date }. As que já terminaram não aparecem aqui.
+ending-intro-branch = Leitores de { $branch } cuja inscrição termina de hoje até { $date }. As que já terminaram não aparecem aqui. Para ver outra unidade, troque-a no cabeçalho.
+ending-never = A biblioteca escolheu não ser avisada das inscrições perto do fim, por isso esta lista fica vazia. O número de dias fica em Administração, em Escolhas de política.
+ending-empty = Nenhuma inscrição está perto do fim.
+ending-range = Leitores { $first } a { $last } de { $total }.
+ending-by-day = As que terminam primeiro
+ending-by-name = Por nome
+ending-last-day = Termina em
+ending-change-all = Alterar o fim de todas elas
 patron-enrolment-renewed = Inscrição renovada até { $date }.
+patron-enrolment-renewed-fee = Inscrição renovada até { $date }. A tarifa de { $amount } foi lançada na conta.
 patron-card-new = Nova carteirinha
 patron-card-next = Vazio: o próximo número
 patron-card-replace = Trocar carteirinha
@@ -587,6 +722,28 @@ registrations-link = { $count ->
 }
 detail-requests-title = Pedidos de alteração de dados
 detail-requests-none = Nenhum leitor pediu para alterar seus dados.
+erasure-requests-title = Pedidos para apagar os dados
+erasure-requests-none = Nenhum leitor pediu para apagar seus dados.
+erasure-requests-obstacles = Ainda não dá para fazer: o leitor tem { $loans ->
+    [0] { $holds ->
+        [one] 1 reserva
+       *[other] { $holds } reservas
+    }
+    [one] { $holds ->
+        [0] 1 exemplar emprestado
+        [one] 1 exemplar emprestado e 1 reserva
+       *[other] 1 exemplar emprestado e { $holds } reservas
+    }
+   *[other] { $holds ->
+        [0] { $loans } exemplares emprestados
+        [one] { $loans } exemplares emprestados e 1 reserva
+       *[other] { $loans } exemplares emprestados e { $holds } reservas
+    }
+}. Resolva isso antes.
+erasure-requests-owed = O leitor deve { $amount }. O débito fica na conta, sem o leitor.
+erasure-requests-reason = Motivo da recusa (o leitor vai ler)
+erasure-requests-decline = Recusar
+erasure-requests-declined = O pedido foi recusado. O leitor lê o motivo na página de privacidade dele.
 detail-requests-field = Campo
 detail-requests-now = Atual
 detail-requests-asked = Pedido
@@ -598,10 +755,17 @@ detail-requests-link = { $count ->
     [one] Um leitor pediu para alterar seus dados.
    *[other] { $count } leitores pediram para alterar seus dados.
 }
+erasure-requests-link = { $count ->
+    [one] Um leitor pediu para apagar seus dados.
+   *[other] { $count } leitores pediram para apagar seus dados.
+}
 patron-cpf = CPF
 patron-cpf-show = Mostrar CPF
+patron-external-id = Identificador externo
+patron-external-id-hint = Número que outra instituição deu à pessoa, como o registro do aluno na escola ou o número do funcionário. A busca de leitores encontra por ele; ele não substitui a carteirinha.
 patron-date-of-birth = Nascimento
 patron-email = E-mail
+patron-second-email = Segundo e-mail
 patron-phone = Telefone
 patron-mobile-number = Celular
 patron-mobile-number-hint = Para mensagens no celular. Sem o DDD, recebe o da biblioteca.
@@ -650,8 +814,34 @@ patron-list-open = Abrir ficha
 patron-record-name = Ficha do leitor
 loan-due-late = Atrasado · { $date }
 loan-due-soon = Vence logo · { $date }
+loan-due-today = Vence hoje · { $date }
+loan-due-tomorrow = Vence amanhã · { $date }
+loan-late-days = { $count ->
+    [one] Um dia de atraso
+   *[other] { $count } dias de atraso
+}
+loan-held = Reservado por outro leitor: não renova
+loans-more = { $count ->
+    [one] Mais um empréstimo
+   *[other] Mais { $count } empréstimos
+}
 loan-due-ok = Dev. { $date }
 checkout-placeholder = Bipe ou digite o código de barras para emprestar…
+checkout-due-preview = { $policy }: vence em { $date }
+checkout-due-awaiting = Vence em { $date }
+checkout-choose-due = Devolver em outra data
+checkout-due-day = Devolver até
+checkout-keep-due = Manter neste atendimento
+checkout-due-in-force = Vale esta data, e não o prazo do empréstimo.
+checkout-placeholder-words = Bipe o código de barras para emprestar, ou digite palavras do título…
+desk-search-title = Exemplares encontrados no catálogo para “{ $text }”
+desk-search-none = O catálogo também não tem nada com “{ $text }”.
+desk-search-no-items = O catálogo tem “{ $text }”, mas os registros encontrados não têm exemplar com código de barras.
+desk-search-failed = Não foi possível procurar no catálogo agora. Tente de novo em instantes.
+desk-search-cut = Mostrando { $shown } de { $items } exemplares, de { $read } dos { $records } registros encontrados.
+desk-search-all = Ver no catálogo todos os registros encontrados
+desk-search-inventory = Tombo { $number }
+desk-search-lend = Emprestar { $barcode }, { $title }
 zoom-label = Zoom
 zoom-show-full = Mostrar completo (Alt+Z)
 zoom-show-compact = Mostrar compacto (Alt+Z)
@@ -701,29 +891,64 @@ patron-extra-error-taken = Outro leitor já tem este valor num campo único (mar
 patron-error-cardnumber = Informe uma carteirinha de até 32 caracteres.
 patron-error-surname = Informe um sobrenome de até 256 caracteres.
 patron-error-first-name = O nome aceita até 256 caracteres.
+patron-error-preferred-name = O nome social aceita até 256 caracteres.
 patron-error-date-of-birth = O nascimento não pode ser depois da inscrição.
 patron-error-email = Informe um e-mail como nome@exemplo.org, com até 254 caracteres.
+patron-error-second-email = Informe um segundo e-mail como nome@exemplo.org, com até 254 caracteres, ou deixe em branco.
 patron-error-phone = O telefone aceita até 50 caracteres.
 patron-error-mobile-number = O celular não é válido: digite com o DDD, como (44) 99876-5432.
 patron-error-address = O endereço aceita até 512 caracteres.
 patron-error-expires = A validade não pode ser antes da inscrição.
 patron-error-staff-note = A observação interna aceita até 1.000 caracteres.
+patron-required-first-name = O formulário de leitor da biblioteca exige o nome. Preencha e envie de novo.
+patron-required-cpf = O formulário de leitor da biblioteca exige o CPF. Preencha e envie de novo.
+patron-required-external-id = O formulário de leitor da biblioteca exige o identificador externo. Preencha e envie de novo.
+patron-required-date-of-birth = O formulário de leitor da biblioteca exige a data de nascimento. Preencha e envie de novo.
+patron-required-email = O formulário de leitor da biblioteca exige o e-mail. Preencha e envie de novo.
+patron-required-second-email = O formulário de leitor da biblioteca exige o segundo e-mail. Preencha e envie de novo.
+patron-required-phone = O formulário de leitor da biblioteca exige o telefone. Preencha e envie de novo.
+patron-required-address = O formulário de leitor da biblioteca exige o endereço. Preencha e envie de novo.
+patron-required-staff-note = O formulário de leitor da biblioteca exige a observação interna. Preencha e envie de novo.
+patron-required-other = O formulário de leitor da biblioteca exige este campo. Preencha e envie de novo.
 patron-error-category = Dê à categoria um nome de até 256 caracteres e de 1 a 999 meses ou uma data fixa.
 patron-error-category-taken = Outra categoria já tem esse nome.
 patron-error-category-in-use = Leitores, regras ou campos usam esta categoria, por isso ela fica. Mude-os antes.
+patron-error-cardnumber-length = Esta carteirinha não tem o tamanho das carteirinhas da biblioteca, escrito ao lado do campo. Confira se a leitura saiu inteira. O tamanho é escolhido em Administração > Escolhas de política.
+patron-error-age-limit = Esta pessoa passou da idade em que a biblioteca faz o cadastro; a idade máxima está escrita ao lado da data de nascimento. Confira a data. A idade é escolhida em Administração > Escolhas de política.
+patron-age-limit = { $years ->
+    [one] A biblioteca cadastra pessoas de até 1 ano.
+   *[other] A biblioteca cadastra pessoas de até { $years } anos.
+}
+patron-card-length-exact = { $shortest ->
+    [one] As carteirinhas da biblioteca têm 1 caractere.
+   *[other] As carteirinhas da biblioteca têm { $shortest } caracteres.
+}
+patron-card-length-range = As carteirinhas da biblioteca têm de { $shortest } a { $longest } caracteres.
+patron-card-length-least = As carteirinhas da biblioteca têm no mínimo { $shortest } caracteres.
+patron-card-length-most = As carteirinhas da biblioteca têm no máximo { $longest } caracteres.
 patron-error-cardnumber-taken = Outro leitor já tem essa carteirinha.
 patron-error-same-cardnumber = O leitor já tem essa carteirinha.
 patron-error-no-cardholder = Nenhum leitor tem ou teve essa carteirinha.
 patron-error-merge-itself = Essa é a carteirinha deste cadastro.
 patron-error-no-detail-request = Este leitor não tem pedido aguardando.
+patron-error-message-text = Escreva uma mensagem de 1 a 2.000 caracteres.
+patron-error-unknown-message = Este leitor não tem essa mensagem.
+patron-error-message-ended = Esta mensagem já foi encerrada; o cadastro mostra quando, nas mensagens anteriores.
 patron-error-registration-not-waiting = Este cadastro não aguarda mais: alguém já o confirmou.
+patron-error-erasure-answer = Escreva o motivo da recusa, em até 500 caracteres.
+patron-error-batch-size = Uma parte de um lote tem de 1 a 500 leitores.
+patron-error-unknown-batch = Não há lote com este número.
+patron-error-batch-ended = Este lote já terminou e não recebe mais leitores.
+patron-error-batch-undone = Este lote já tinha sido desfeito. Nada mudou agora.
 patron-error-cpf-taken = Outro leitor já tem esse CPF.
+patron-error-external-id-taken = Outro leitor já tem este identificador externo. Busque por ele para ver de quem é, ou corrija o número.
 patron-error-unknown-category = Essa categoria não existe mais.
 patron-error-unknown-branch = Essa unidade não existe mais.
 patron-error-unknown = Esse leitor não existe mais.
 patron-error-stale = Alguém mudou este leitor enquanto você editava. Abra de novo.
 patron-error-has-loans = O leitor ainda tem exemplares emprestados. Faça a devolução antes.
 patron-error-has-holds = O leitor ainda tem reservas. Cancele-as antes.
+patron-error-has-movement = O cadastro não foi apagado, porque tem movimento. Veja abaixo o que ele tem.
 patron-export-title = Dados do leitor
 patron-export-hint = Baixa, num arquivo JSON, tudo o que se guarda deste leitor: o cadastro, os empréstimos, as reservas, a conta, os avisos e quando a ficha foi aberta. O download fica registrado.
 patron-export = Baixar dados
@@ -733,6 +958,24 @@ patron-anonymize-confirm = Entendo que não dá para desfazer
 patron-anonymize = Anonimizar leitor
 patron-anonymize-unconfirmed = Marque a caixa para confirmar.
 patron-anonymized = O leitor foi anonimizado.
+patron-delete-title = Apagar cadastro feito por engano
+patron-delete-hint = Use só para um cadastro que nunca deveria ter existido, como uma pessoa cadastrada duas vezes ou um teste. Nada aconteceu com este cadastro, então ele pode sair por completo: os dados do leitor, os responsáveis e as escolhas de mensagens, aqui e no registro de auditoria. O número da carteirinha e o CPF ficam livres para outro cadastro. Não dá para desfazer.
+patron-delete = Apagar cadastro
+patron-delete-movement = Este cadastro não pode ser apagado. Só se apaga um cadastro feito por engano, com o qual nada aconteceu, e nenhuma configuração muda essa regra de proteção de dados. Este cadastro tem:
+patron-delete-movement-next = Para tirar os dados da pessoa do cadastro, use Anonimizar. Os empréstimos e a conta ficam, sem o nome.
+patron-deleted = O cadastro foi apagado.
+patron-movement-loans = empréstimos, abertos ou devolvidos
+patron-movement-holds = reservas, ativas ou encerradas
+patron-movement-account = lançamentos na conta
+patron-movement-restrictions = suspensões ou bloqueios
+patron-movement-notices = avisos enviados ou a enviar
+patron-movement-messages = mensagens no cadastro
+patron-movement-requests = pedidos do leitor: sugestão de compra, alteração de dados, apagar os dados ou alerta de fascículo novo
+patron-movement-cards = carteirinha substituída ou em lote de impressão
+patron-movement-lists = listas: do catálogo público ou de circulação de fascículos
+patron-movement-donor = o cadastro do leitor como doador da biblioteca
+patron-movement-guarantor = outros leitores que têm este como responsável
+patron-movement-desk = operações do balcão no registro de auditoria
 registries-saved = Alteração salva.
 registries-name = Nome
 registries-new = Nome novo
@@ -743,9 +986,18 @@ patron-new = Novo leitor
 patron-edit = Editar leitor
 patron-surname = Sobrenome
 patron-first-name = Nome
+patron-more-fields = Mais campos
+patron-more-fields-filled = { $count ->
+    [one] 1 campo preenchido
+   *[other] { $count } campos preenchidos
+ }
+patron-preferred-name = Nome social
+patron-preferred-name-hint = O nome que a pessoa usa, quando não é o do registro. É por ele que a biblioteca chama a pessoa em todo lugar.
+patron-registered-name = nome de registro: { $name }
 patron-expires-hint = Num leitor novo, deixe a validade vazia para que venha da categoria.
 patron-history-consent = O leitor concordou em guardar o histórico de leitura
 patron-error-cpf = Este CPF não é válido: são 11 dígitos, e os dois últimos conferem os outros.
+patron-error-external-id = O identificador externo tem até 64 caracteres de texto simples.
 patron-error-no-category = Um leitor precisa de uma categoria, e ainda não há nenhuma. Crie a primeira abaixo: o que foi digitado fica.
 patron-first-category = Primeira categoria de leitor
 patron-first-category-hint = Dê um nome à categoria e diga quantos meses dura a matrícula. Dá para mudar depois em Categorias de leitor.
@@ -799,9 +1051,17 @@ rules-not-scoped-policy = Não se define por política de circulação.
 rules-save = Gravar as regras
 policy-locked = Só uma conta com a permissão “{ $permission }” altera isto.
 rules-saved = Gravado.
+loss-charge-title = Exemplares perdidos de { $policy }
+loss-charge-hint = O que se cobra do leitor quando um exemplar desta política se perde e não tem preço de reposição próprio. A nota acompanha a tarifa de processamento, e a equipe a lê na conta do leitor.
+loss-charge-price = Preço de reposição padrão
+loss-charge-note = Nota da tarifa de processamento
+loss-charge-none = Nenhum
+loss-charge-error-price = O preço de reposição padrão precisa ser um valor acima de zero, como 45,00. Para não cobrar nada, deixe o campo vazio.
+loss-charge-error-note = A nota da tarifa de processamento tem mais de 255 caracteres. Encurte o texto.
 rules-group-loans = Empréstimo
 rules-group-renewals = Renovação
 rules-group-fines = Multas e suspensão
+rules-group-fees = Tarifas
 rules-group-holds = Reservas
 rules-group-returns = Devolução
 rules-group-recalls = Chamadas de volta
@@ -847,8 +1107,12 @@ koha-switch-step-covers = Lida pela troca para as capas.
 koha-switch-step-label-templates = Lida pela troca para os modelos de etiqueta.
 koha-switch-step-authority-records = Lida pela troca para os registros de autoridade.
 koha-switch-step-appearance = Lida pela troca para o nome da biblioteca.
+koha-switch-step-new-items = Lida pela troca para a localização inicial dos exemplares novos de cada unidade.
 koha-switch-step-fine-values = Lida pela troca: os valores de multa só vêm quando o Koha cobra multas (production).
 koha-switch-step-general-rule = Lida pela troca: virou a regra de circulação para qualquer unidade, categoria e política de circulação, onde nenhuma regra tinha valor.
+koha-switch-step-public-visibility = Lida pela troca: virou as regras em Administração > O que o público não vê.
+koha-switch-columns-left = Não veio inteira: nenhuma regra do Elzevir oculta exemplares por { $columns }. O resto virou regra em Administração > O que o público não vê.
+koha-switch-unreadable = Não veio: o texto não está na forma que o Koha consegue usar. Se algo deve ficar oculto, marque em Administração > O que o público não vê.
 koha-switch-no-field = Guardada em [koha_legacy]: o Elzevir ainda não tem a configuração dela.
 koha-switch-becomes-rule = Guardada em [koha_legacy]: vira o padrão de uma regra de circulação.
 koha-switch-later-module = Guardada em [koha_legacy]: pertence a um módulo que esta versão não tem.
@@ -876,6 +1140,210 @@ koha-switch-left-unknown-branch = Não trazida: o Elzevir não tem unidade com e
 koha-switch-left-unknown-category = Não trazida: o Elzevir não tem categoria de leitor com esse código.
 koha-switch-left-unknown-item-type = Não trazida: o Elzevir não tem política de circulação com esse tipo de exemplar.
 koha-switch-left-fines-off = Não trazida: o Koha não cobrava multas (finesMode diferente de production). Para cobrar, escreva o valor nas regras de circulação.
+koha-before-title = O que não vem do Koha e o que vem diferente
+koha-before-intro = Leia com quem responde pela biblioteca antes da troca. Aqui só há contagens e nomes de configurações, sem dados de leitores.
+koha-before-made = Feito em { $when }, sobre a cópia { $copy } do banco do Koha.
+koha-before-copy = Sobre a cópia { $copy } do banco do Koha.
+koha-before-group = { $group } ({ $count })
+koha-before-more = e mais { $count }
+koha-before-see-all = Ver os { $count }
+koha-before-empty = Nada em: { $groups }.
+koha-before-line = { $name }: { $reason }
+koha-before-valued = { $name } = { $value }: { $reason }
+koha-before-overdue-rule = Regra { $id }
+koha-before-annex = Todas as linhas de cada grupo
+koha-before-back = Voltar ao relatório
+koha-before-link = Relatório lido antes da troca
+koha-before-gaps = Pontos levantados pelo ensaio da troca
+koha-before-gap-point = Ponto
+koha-before-gap-state = Situação
+koha-before-gap-resolved = Resolvido
+koha-before-gap-accepted = Aceito
+koha-before-gap-pending = Pendente
+koha-before-gap-6-note = As notícias, as páginas e o nome da biblioteca vêm. O CSS, os scripts e o logotipo próprios não vêm: ajuste de novo em Administração > Aparência.
+koha-before-gap-11-note = Foi medida com volume inventado. Falta medir com os dados da própria biblioteca.
+koha-before-how = Para ver, antes da troca, o que não virá do Koha, pare o servidor e execute: elzevir report-koha-switch --data-dir DIR DUMP
+koha-before-accept-title = Aceite
+koha-before-waiting = Ainda sem aceite. A troca só começa depois do aceite deste relatório, com esta mesma cópia.
+koha-before-accept-text = Li este relatório com quem responde pela biblioteca, e a biblioteca segue com a troca sabendo o que não vem.
+koha-before-accept = Aceitar o relatório
+koha-before-accepted = Aceito em { $when } por { $who }.
+koha-before-never-accepted = Este relatório não teve aceite: a troca foi feita como ensaio.
+koha-before-after = O que a troca fez
+koha-before-recorded = Próximo passo: inicie o servidor, leia este relatório em Administração > Troca a partir do Koha e aceite ali. Depois pare o servidor e execute elzevir switch-from-koha com esta mesma cópia.
+koha-before-next = Próximo passo: pare o servidor e execute elzevir switch-from-koha com esta mesma cópia.
+koha-before-account-gone = uma conta que não existe mais
+koha-before-refused-other = O aceite não foi gravado. Ele era sobre a cópia { $read }, e nesse meio tempo foi feito um relatório mais novo, sobre a cópia { $latest }. O mais novo está abaixo: leia e então aceite.
+koha-before-refused-none = O aceite não foi gravado: nenhum relatório foi feito nesta biblioteca.
+koha-before-refused-switched = O aceite não foi gravado: a troca já foi feita nesta biblioteca.
+koha-before-busy = O aceite não foi gravado, porque o sistema está ocupado. Tente de novo.
+koha-switch-started-accepted = Começou com o relatório sobre a cópia { $copy }, aceito em { $when } por { $who }.
+koha-switch-started-rehearsal = Foi um ensaio, feito sem o aceite do relatório: não use esta biblioteca para o trabalho de verdade.
+koha-before-gap-1 = Atributos de leitor
+koha-before-gap-2 = Exemplares perdidos e danificados no balcão
+koha-before-gap-3 = Lista de reservas a separar na estante
+koha-before-gap-4 = Aviso antes do vencimento
+koha-before-gap-5 = Perfis da equipe
+koha-before-gap-6 = Notícias e aparência do portal
+koha-before-gap-7 = Capas
+koha-before-gap-8 = Assuntos locais e termos livres
+koha-before-gap-9 = Moeda nos terminais de autoatendimento
+koha-before-gap-10 = Velocidade da importação
+koha-before-gap-11 = Velocidade do balcão com o volume real da biblioteca
+koha-left-group-finish-first = A terminar no Koha antes da troca
+koha-left-group-finish-first-do = O que ainda está à espera não vem: termine no Koha e faça este relatório de novo.
+koha-left-group-set-up-again = A configurar de novo no Elzevir
+koha-left-group-set-up-again-do = O Elzevir tem, mas a troca não traz: anote e configure de novo.
+koha-left-group-not-in-version = O que esta versão do Elzevir não tem
+koha-left-group-not-in-version-do = Consulte na cópia do Koha que a biblioteca guardar.
+koha-left-group-sql-reports = Relatórios SQL guardados
+koha-left-group-sql-reports-do = Nenhum vem; os que rodaram por último aparecem primeiro. Veja se os relatórios do Elzevir respondem aos que estão em uso e guarde os resultados de que precisar.
+koha-left-group-notices = Textos de avisos do Koha
+koha-left-group-notices-do = Nenhum destes vem: escreva de novo os que a biblioteca mudou.
+koha-left-group-value-lists = Listas de valores autorizados que nenhuma etapa lê
+koha-left-group-value-lists-do = Ficam só no Koha: anote as que ainda estão em uso.
+koha-left-group-additional-fields = Campos adicionais de pedidos, assinaturas e outros registros
+koha-left-group-additional-fields-do = Nem os campos nem os valores vêm: consulte na cópia do Koha que a biblioteca guardar.
+koha-left-group-attachments = Arquivos guardados dentro do banco do Koha
+koha-left-group-attachments-do = Nenhum vem: salve os de que a biblioteca precisa.
+koha-left-group-cataloguing = Planilhas de catalogação e regras sobre campos MARC
+koha-left-group-cataloguing-do = Nada a fazer: o Elzevir tem um só formulário, com todos os campos. O que as planilhas exigiam aparece como sugestão na Administração, em “O que a biblioteca espera de um registro”.
+koha-left-group-plugins = Plugins
+koha-left-group-plugins-do = Plugins do Koha não funcionam no Elzevir: procure a mesma função antes da troca.
+koha-left-group-other-tables = Tabelas que o Koha 26.05 não cria
+koha-left-group-other-tables-do = Feitas por um plugin ou à mão: pergunte a quem as fez se algo delas ainda é necessário.
+koha-left-group-history = Histórico que fica no Koha
+koha-left-group-history-do = Consulte na cópia do Koha que a biblioteca guardar.
+koha-before-group-rules-not-brought = Regras de circulação que não vêm
+koha-before-group-rules-not-brought-do = Confira cada uma nas regras de circulação depois da troca e refaça as que ainda valem.
+koha-before-group-rules-without-effect = Regras de circulação guardadas sem efeito
+koha-before-group-rules-without-effect-do = Vêm com o valor, mas o Elzevir ainda não as segue: combine com o balcão o que fazer até lá.
+koha-before-group-overdue-rules = Regras de aviso de atraso que não vêm
+koha-before-group-overdue-rules-do = Confira quem recebe aviso de atraso em Administração > Avisos depois da troca.
+koha-before-group-preferences-unknown = Preferências que o Koha 26.05 não tem
+koha-before-group-preferences-unknown-do = O Elzevir não as conhece: vêm de um plugin, de outra versão do Koha ou foram feitas à mão. Pergunte a quem as fez para que servem.
+koha-before-group-preferences-without-effect = Preferências guardadas sem efeito
+koha-before-group-preferences-without-effect-do = Ficam escritas no arquivo de configuração, e o Elzevir ainda não as segue.
+koha-before-group-preferences-not-brought = Preferências que não vêm
+koha-before-group-preferences-not-brought-do = Nestes pontos o Elzevir funciona de outro jeito: leia os motivos e conte à equipe o que muda.
+koha-before-overdue-incomplete = Não veio: a linha não tem número.
+koha-before-overdue-no-category = Não veio: não nomeia categoria de leitor, e por isso o Koha também não envia.
+koha-before-overdue-unknown-branch = Não veio: o Koha não tem unidade com o código dela.
+koha-before-overdue-unknown-category = Não veio: o Koha não tem categoria de leitor com o código dela.
+koha-before-overdue-category-without-notices = Não veio: a categoria de leitor dela está com os avisos de atraso desligados no Koha.
+koha-before-overdue-no-first-delay = Não veio: não tem os dias do primeiro aviso, e o Koha também a ignora.
+koha-before-overdue-no-level = Não veio: nenhum aviso dela tem dias e texto, e o Koha não envia nenhum.
+koha-before-overdue-days = Não veio: os dias são zero ou não aumentam de um aviso para o outro.
+koha-before-overdue-already-there = Não veio: a unidade e a categoria dela já têm uma regra.
+koha-left-count-texts =
+    { $count ->
+        [one] { $count } texto
+       *[other] { $count } textos
+    }
+koha-left-count-values =
+    { $count ->
+        [one] { $count } valor
+       *[other] { $count } valores
+    }
+koha-left-count-records =
+    { $count ->
+        [one] { $count } registro
+       *[other] { $count } registros
+    }
+koha-left-count-rows =
+    { $count ->
+        [one] { $count } linha
+       *[other] { $count } linhas
+    }
+koha-left-counted = { $subject }: { $count }
+koha-left-report-run = "{ $name }": rodou pela última vez em { $day }
+koha-left-report-never = "{ $name }": nunca rodou
+koha-left-notice-editable = { $module } { $code }: { koha-left-count-texts }; escreva em Administração > Avisos
+koha-left-notice-written = { $module } { $code }: { koha-left-count-texts }; o Elzevir escreve este texto sozinho
+koha-left-notice-none = { $module } { $code }: { koha-left-count-texts }; o Elzevir não tem este aviso
+koha-left-value-list = { $category }: { koha-left-count-values }
+koha-left-field = { $table } "{ $name }": preenchido em { koha-left-count-records }
+koha-left-framework-default = a planilha padrão
+koha-left-framework = { $framework }: exige { $fields }
+koha-left-framework-free = { $framework }: não exige campo nenhum
+koha-left-table = { $table }: { koha-left-count-rows }
+koha-left-topic-offline-operations = operações feitas sem conexão e ainda não processadas
+koha-left-topic-patron-changes = alterações de cadastro e inscrições de leitores à espera de aprovação
+koha-left-topic-unsent-notices = avisos escritos e não enviados
+koha-left-topic-mail-servers = servidores de e-mail
+koha-left-topic-sip-accounts = contas de terminais SIP2
+koha-left-topic-interlibrary-loans = pedidos de empréstimo entre bibliotecas
+koha-left-topic-course-reserves = cursos com reserva de material
+koha-left-topic-recalls = solicitações de devolução antecipada
+koha-left-topic-bookings = agendamentos de exemplares
+koha-left-topic-article-requests = pedidos de artigos
+koha-left-topic-clubs = clubes de leitores
+koha-left-topic-curbside-pickups = retiradas na calçada
+koha-left-topic-housebound = leitores atendidos em casa
+koha-left-topic-electronic-resources = contratos, licenças, pacotes e uso de recursos eletrônicos
+koha-left-topic-preservation = remessas e tratamentos de preservação
+koha-left-topic-stock-rotation = planos de rodízio do acervo
+koha-left-topic-rotating-collections = coleções rotativas
+koha-left-topic-cash-registers = caixas
+koha-left-topic-charge-types = tipos de cobrança e de crédito criados pela biblioteca
+koha-left-topic-patron-lists = listas de leitores
+koha-left-topic-patron-messages = recados deixados em cadastros de leitores
+koha-left-topic-tags = etiquetas dadas por leitores
+koha-left-topic-comments = comentários sobre títulos
+koha-left-topic-ratings = notas em estrelas
+koha-left-topic-catalog-concerns = problemas apontados no catálogo
+koha-left-topic-problem-reports = problemas relatados no portal
+koha-left-topic-item-groups = grupos de exemplares
+koha-left-topic-item-bundles = conjuntos de exemplares
+koha-left-topic-hold-groups = grupos de reservas
+koha-left-topic-vendor-exchange = contas de EDIFACT e de troca de arquivos com fornecedores
+koha-left-topic-vendor-sites = sites e contas de fornecedores
+koha-left-topic-vendor-issues = ocorrências anotadas sobre fornecedores
+koha-left-topic-order-watchers = pessoas avisadas quando uma linha de pedido chega
+koha-left-topic-desks = balcões
+koha-left-topic-branch-groups = grupos de unidades
+koha-left-topic-branch-limits = valores, políticas de circulação e categorias restritos a unidades
+koha-left-topic-transfer-costs = limites de flutuação e custos de transferência
+koha-left-topic-silenced-messages = empréstimos e devoluções que não enviam mensagem
+koha-left-topic-cities = cidades oferecidas para endereços
+koha-left-topic-quotes = citações do dia
+koha-left-topic-translations = traduções das descrições da própria biblioteca
+koha-left-topic-table-settings = colunas e ordem definidas para as tabelas do Koha
+koha-left-topic-item-search-fields = campos acrescentados à busca de exemplares
+koha-left-topic-oai-sets = conjuntos OAI-PMH
+koha-left-topic-oai-harvest = repositórios OAI-PMH coletados
+koha-left-topic-service-accounts = chaves e contas de outros serviços
+koha-left-topic-report-definitions = definições dos relatórios guiados
+koha-left-topic-patron-files = arquivos anexados a leitores
+koha-left-topic-record-files = arquivos anexados a notas fiscais, cestas e outros registros
+koha-left-topic-patron-photos = fotografias de leitores
+koha-left-topic-marc-templates = modelos de modificação MARC
+koha-left-topic-editor-macros = macros do editor avançado
+koha-left-topic-item-templates = modelos do formulário de exemplar
+koha-left-topic-matching-rules = regras de correspondência de registros
+koha-left-topic-overlay-rules = regras de sobreposição de registros
+koha-left-topic-import-profiles = perfis de importação
+koha-left-topic-export-profiles = perfis de exportação em CSV
+koha-left-topic-record-sources = origens de registros criadas pela biblioteca
+koha-left-topic-deleted-records = registros bibliográficos apagados
+koha-left-topic-deleted-items = exemplares apagados
+koha-left-topic-deleted-authorities = autoridades apagadas
+koha-left-topic-deleted-patrons = leitores apagados
+koha-left-topic-resolved-return-claims = alegações resolvidas de que um exemplar foi devolvido
+koha-left-topic-action-log = registros do que a equipe fez
+koha-left-topic-sent-notices = avisos enviados, com falha ou apagados
+koha-left-topic-statistics = eventos de estatística além do uso local
+koha-left-topic-renewals = renovações, uma a uma
+koha-left-topic-ended-transfers = transferências recebidas ou canceladas
+koha-left-topic-import-batches = lotes de importação
+koha-left-topic-report-results = resultados guardados de relatórios
+koha-left-topic-search-history = buscas feitas
+koha-left-topic-last-borrowers = últimos leitores que levaram cada exemplar
+koha-left-topic-pseudonymized-circulation = eventos de circulação pseudonimizados
+koha-left-topic-patron-consents = consentimentos de leitores criados por um plugin
+koha-left-topic-discharges = declarações de quitação de leitores
+koha-left-topic-vendor-messages = mensagens EDIFACT
+koha-left-topic-link-clicks = cliques em links do portal
 rules-error-unknown-branch = Essa unidade não existe mais.
 rules-error-unknown-category = Essa categoria de leitor não existe mais.
 rules-error-unknown-policy = Essa política de circulação não existe mais.
@@ -883,25 +1351,136 @@ rules-error-unknown-policy = Essa política de circulação não existe mais.
 choice-group-loans-and-due-dates = Empréstimo e prazo
 choice-return-before-expiry = O vencimento deve parar no fim da validade da inscrição do leitor?
 choice-return-before-expiry-search = vencimento, prazo, validade, inscrição, fim da inscrição, matrícula, ReturnBeforeExpiry
+choice-loan-count-fields = Por que campos devem ser divididas as contagens de empréstimos do dia do leitor? Nenhum: só os totais.
+choice-loan-count-fields-search = contagens, estatísticas, empréstimos de hoje, ficha do leitor, localização, política de circulação, coleção, StatisticsFields
+choice-loan-count-fields-location = Localização
+choice-loan-count-fields-itype = Política de circulação
+choice-loan-count-fields-ccode = Coleção
+choice-loan-count-fields-homebranch = Unidade de origem
+choice-loan-count-fields-holdingbranch = Unidade atual
+choice-renewal-base = A partir de quando a renovação conta o novo prazo?
+choice-renewal-base-search = renovação, renovar, prazo, vencimento, a partir de hoje, ManualRenewalPeriodBase
+choice-renewal-base-date_due = Do vencimento que o empréstimo já tem
+choice-renewal-base-now = Do momento da renovação
+choice-automatic-renewal-base = A partir de quando a renovação automática conta o novo prazo?
+choice-automatic-renewal-base-search = renovação automática, renovar, prazo, vencimento, AutomaticRenewalPeriodBase
+choice-automatic-renewal-base-date_due = Do vencimento que o empréstimo já tem
+choice-automatic-renewal-base-now = Do momento da renovação
+choice-automatic-renewal-notices = O leitor recebe um aviso com o resultado das renovações automáticas?
+choice-automatic-renewal-notices-search = renovação automática, aviso, mensagem, resultado, AutoRenewalNotices
+choice-automatic-renewal-notices-preferences = Sim, como cada leitor escolheu
+choice-automatic-renewal-notices-never = Não, ninguém recebe
+choice-patrons-control-automatic-renewal = O leitor pode ligar e desligar a renovação automática dos próprios empréstimos na página da conta?
+choice-patrons-control-automatic-renewal-search = renovação automática, conta do leitor, desligar, AllowPatronToControlAutorenewal
+choice-on-site-checkouts = O balcão empresta exemplares para uso dentro da biblioteca, com devolução no mesmo dia?
+choice-on-site-checkouts-search = empréstimo local, sala de leitura, uso local, dentro da biblioteca, OnSiteCheckouts
+choice-record-local-use = Quando chega à devolução um exemplar que não está emprestado, conta como uso dentro da biblioteca?
+choice-record-local-use-search = uso local, consulta, devolução, estatística, RecordLocalUseOnReturn
+choice-default-pickup = Com que unidade de retirada começa uma reserva feita pela equipe?
+choice-default-pickup-loggedinlibrary = A unidade onde a pessoa da equipe trabalha
+choice-default-pickup-homebranch = A unidade de origem do exemplar
+choice-default-pickup-holdingbranch = A unidade onde o exemplar está
+choice-default-pickup-search = reserva, retirada, unidade, biblioteca, origem, padrão, DefaultHoldPickupLocation
+choice-barcode-filter = O que se faz com o código de barras lido antes de procurar o exemplar?
+choice-barcode-filter-OFF = Nada, só saem os espaços em volta
+choice-barcode-filter-whitespace = Saem todos os espaços, também os de dentro
+choice-barcode-filter-cuecat = É decodificado, para um leitor CueCat
+choice-barcode-filter-T-prefix = T e um número viram T e sete algarismos, sem o primeiro algarismo depois do T, a não ser que seja zero
+choice-barcode-filter-EAN13 = Um código válido mais curto ganha zeros até os 13 algarismos de um EAN-13
+choice-barcode-filter-search = código de barras, leitor, scanner, filtro, espaços, prefixo, ean, cuecat, itemBarcodeInputFilter
 choice-group-debt-and-fines = Dívida e multa
 choice-checkout-debt-limit = A partir de qual dívida o leitor não pode emprestar?
 choice-checkout-debt-limit-search = dívida, empréstimo, emprestar, limite, teto, deve, débitos, balcão, autoatendimento, noissuescharge
 choice-renewal-debt-limit = A partir de qual saldo devedor o leitor não pode renovar?
 choice-renewal-debt-limit-search = dívida, renovação, renovar, limite, teto, deve, saldo, multas, FineNoRenewals
+choice-debt-blocks-automatic-renewal = A renovação automática recusa, antes de qualquer outra coisa, os empréstimos de quem deve mais que o limite para renovar? Com "Sim" e sem limite para renovar, qualquer dívida recusa. Com "Não", o limite continua valendo, depois da data e do número de renovações.
+choice-debt-blocks-automatic-renewal-search = dívida, multa, deve, limite, automática, renovação, renovar, impedimento, FineNoRenewalsBlockAutoRenew
 choice-hold-debt-limit = A partir de qual dívida o leitor não pode fazer reservas no OPAC e na API?
 choice-hold-debt-limit-search = dívida, reserva, limite, teto, deve, saldo, OPAC, maxoutstanding
 choice-overdue-fine-cap = Qual é o máximo que um leitor pode dever em multas por atraso ao mesmo tempo?
 choice-overdue-fine-cap-search = multa, atraso, teto, limite, máximo, MaxFine
+choice-group-patron-account = Conta do leitor no OPAC
+choice-patron-details = O leitor pode pedir a mudança dos próprios dados no OPAC?
+choice-patron-details-search = leitor, conta, dados, endereço, telefone, e-mail, mudar, opac, OPACPatronDetails
+choice-approve-details = As mudanças que o leitor faz nos próprios dados valem na hora, sem a equipe?
+choice-approve-details-search = leitor, conta, dados, aprovar, automático, equipe, opac, AutoApprovePatronProfileSettings
+choice-password-change = O leitor conectado pode trocar a própria senha no OPAC?
+choice-password-change-search = leitor, conta, senha, trocar, opac, OpacPasswordChange
+
+choice-group-staff-access = Equipe e acesso
+choice-protect-system-accounts = Só quem tem a permissão de sistema pode mudar as contas e os perfis que têm essa permissão?
+choice-protect-system-accounts-search = equipe, conta, perfil, permissão, senha, administrador, sistema, superbibliotecário, ProtectSuperlibrarianPrivileges
+choice-record-sign-ins = Cada entrada da equipe fica registrada no histórico da conta?
+choice-record-sign-ins-search = equipe, conta, entrada, login, registrar, histórico, AuthSuccessLog
+choice-wrong-passwords-before-wait = Depois de quantas senhas erradas seguidas a equipe e o leitor precisam esperar para tentar de novo? Zero vale cinco.
+choice-wrong-passwords-before-wait-search = senha, errada, tentativas, entrada, login, espera, bloqueio, equipe, leitor, FailedLoginAttempts
+choice-session-minutes = Depois de quantos minutos sem uso a sessão da equipe termina? Zero vale dez.
+choice-session-minutes-search = sessão, minutos, tempo, parada, entrada, equipe, balcão, timeout
+
 choice-group-desk-blocks = Impedimentos e exceções no balcão
 choice-allow-fine-override = Acima do teto de dívida para empréstimo, quem tem a permissão de exceção no balcão pode emprestar mesmo assim, dando um motivo?
 choice-allow-fine-override-search = dívida, teto, exceção, passar por cima, impedimento, balcão, confirmar, matriz, AllowFineOverride
+choice-require-payment-method = O balcão precisa informar a forma ao receber um pagamento? Com "Sim" e nenhuma forma no cadastro, nenhum pagamento é recebido.
+choice-require-payment-method-search = pagamento, forma, tipo, dinheiro, cartão, Pix, receber, exigir, RequirePaymentType
+choice-charge-lost-items = O leitor é cobrado quando perde um exemplar? Com "Sim", o preço de reposição e a tarifa de processamento vão para a conta dele.
+choice-charge-lost-items-search = perdido, exemplar, cobrar, reposição, preço, processamento, tarifa, WhenLostChargeReplacementFee
+choice-forgive-lost-item-fine = Quando um exemplar é dado como perdido, a multa por atraso que ainda se deve por ele é perdoada?
+choice-forgive-lost-item-fine-search = perdido, exemplar, multa, atraso, perdoar, WhenLostForgiveFine
+choice-lost-refund-days = A partir de quantos dias depois da perda o exemplar que volta não devolve dinheiro? Zero não limita.
+choice-lost-refund-days-search = perdido, encontrado, devolvido, reembolso, dias, prazo, NoRefundOnLostReturnedItemsAge
+choice-paid-lost-refund-days = Depois de quantos dias uma reposição já paga deixa de ser devolvida quando o exemplar volta? Zero não limita.
+choice-paid-lost-refund-days-search = perdido, encontrado, devolvido, reembolso, pago, pagamento, dias, prazo, NoRefundOnLostFinesPaidAge
+choice-auto-use-credits = Quando um crédito é lançado, uma cobrança é feita ou um exemplar perdido é reembolsado, os créditos do leitor pagam sozinhos o que ele deve? Com "Não", o balcão os usa pela conta.
+choice-auto-use-credits-search = crédito, saldo, reembolso, pagar, automático, dívida, AccountAutoReconcile
 choice-all-fines-need-override = Abaixo do teto de dívida para empréstimo, o balcão precisa confirmar antes de emprestar a um leitor que deve algo? Com "Não", o balcão só é avisado.
 choice-all-fines-need-override-search = dívida, confirmar, avisar, deve, balcão, impedimento, matriz, AllFinesNeedOverride
+choice-allow-too-many-override = Quando o leitor já tem todos os empréstimos que as regras permitem, quem tem a permissão de exceção no balcão pode emprestar mesmo assim, dando um motivo?
+choice-allow-too-many-override-search = empréstimo, limite, máximo, exceção, passar por cima, impedimento, balcão, matriz, AllowTooManyOverride
+choice-allow-not-for-loan-override = Quem tem a permissão de exceção no balcão pode emprestar um exemplar não emprestável, dando um motivo?
+choice-allow-not-for-loan-override-search = não emprestável, consulta local, exemplar, exceção, passar por cima, impedimento, balcão, matriz, AllowNotForLoanOverride
+choice-lost-item-checkout = O que o balcão faz ao emprestar um exemplar marcado como perdido?
+choice-lost-item-checkout-search = perdido, exemplar, encontrado, confirmar, avisar, balcão, matriz, IssueLostItem
+choice-lost-item-checkout-confirm = Pede confirmação antes de emprestar
+choice-lost-item-checkout-alert = Empresta e avisa
+choice-lost-item-checkout-nothing = Empresta e não diz nada
+choice-auto-return-checked-out = Quando se empresta um exemplar que ainda está com outro leitor, o balcão devolve e empresta sem perguntar? Com "Não", o balcão pede confirmação antes.
+choice-auto-return-checked-out-search = emprestado, outro, devolver, devolução, emprestar, exemplar, confirmar, balcão, matriz, AutoReturnCheckedOutItems
+choice-allow-several-copies = O leitor pode levar um segundo exemplar de um título que já está com ele? Com "Não", o balcão pede confirmação. Fascículos de uma assinatura nunca contam.
+choice-allow-several-copies-search = exemplar, título, vários, dois, segundo, empréstimo, didático, confirmar, balcão, matriz, AllowMultipleIssuesOnABiblio
+choice-allow-held-item-checkout = O balcão pode emprestar, depois de confirmar, um exemplar reservado para outro leitor? Com "Não", o empréstimo é recusado enquanto a reserva espera.
+choice-allow-held-item-checkout-search = reserva, reservado, espera, outro leitor, empréstimo, confirmar, impedimento, balcão, matriz, AllowHoldCheckoutOverride
+choice-overdues-block-checkout = O que o balcão faz quando o leitor tem empréstimo atrasado e quer levar mais um? Um leitor suspenso é recusado antes desta pergunta.
+choice-overdues-block-checkout-search = atraso, atrasado, empréstimo, leitor, impedimento, confirmar, balcão, matriz, OverduesBlockCirc
+choice-overdues-block-checkout-noblock = Empresta
+choice-overdues-block-checkout-confirmation = Pede confirmação antes de emprestar
+choice-overdues-block-checkout-block = Recusa o empréstimo
+choice-restriction-blocks-renewing = O leitor suspenso é impedido de renovar o que já está com ele? Vale também para a renovação automática e o autoatendimento. Na própria conta, o leitor suspenso sempre é enviado ao balcão.
+choice-restriction-blocks-renewing-search = suspenso, suspensão, restrição, renovar, renovação, leitor, impedimento, balcão, matriz, RestrictionBlockRenewing
+choice-block-withdrawn-returns = O balcão recusa a devolução de um exemplar retirado do acervo? Recusar deixa o empréstimo aberto para o leitor, com a multa correndo. Com "Não", o exemplar é devolvido e o balcão é avisado.
+choice-block-withdrawn-returns-search = retirado, baixa, devolução, exemplar, impedimento, balcão, matriz, BlockReturnOfWithdrawnItems
+choice-block-lost-returns = O balcão recusa a devolução de um exemplar marcado como perdido, que continua perdido e emprestado? Com "Não", ele é devolvido e encontrado, e vale a regra de reembolso.
+choice-block-lost-returns-search = perdido, encontrado, devolução, reembolso, exemplar, impedimento, balcão, matriz, BlockReturnOfLostItems
+choice-block-withdrawing-when = Quando um exemplar não pode ser retirado do acervo? Sem nada marcado, o exemplar é retirado mesmo emprestado ou a caminho de outra biblioteca.
+choice-block-withdrawing-when-search = retirar, retirado, baixa, exemplar, empréstimo, trânsito, transferência, impedimento, situação, matriz, PreventWithdrawingItemsStatus
+choice-block-withdrawing-when-checkedout = Enquanto está emprestado
+choice-block-withdrawing-when-intransit = Enquanto está em trânsito para outra biblioteca
 choice-overdues-block-renewing = Quando um leitor tem empréstimos em atraso, quais renovações são recusadas? Uma conta com a permissão Exceções no balcão ainda pode renovar, dando um motivo.
 choice-overdues-block-renewing-search = atraso, atrasado, renovação, renovar, impedimento, matriz, OverduesBlockRenewing
 choice-overdues-block-renewing-allow = Nenhuma: empréstimos em atraso não impedem a renovação
 choice-overdues-block-renewing-block = Todas, enquanto algum empréstimo do leitor estiver em atraso
 choice-overdues-block-renewing-blockitem = Só a renovação do próprio empréstimo em atraso
+choice-restrict-failed-notices = Um leitor fica impedido de pegar emprestado quando um aviso falha porque o e-mail ou o celular dele falta ou está errado? O impedimento dura até a equipe retirar.
+choice-restrict-failed-notices-search = aviso, falhou, e-mail, celular, telefone, endereço, errado, falta, impedimento, suspensão, RestrictPatronsWithFailedNotices
+choice-preview-patrons-without-address = { $patrons ->
+    [0] Todo leitor que pediu avisos tem hoje um endereço no cadastro.
+    [one] 1 leitor pediu avisos e não tem endereço para algum deles: o próximo aviso o impede. Ninguém é impedido por avisos que falharam antes.
+   *[other] { $patrons } leitores pediram avisos e não têm endereço para algum deles: o próximo aviso os impede. Ninguém é impedido por avisos que falharam antes.
+}
+choice-overdue-restriction-end = Quando a suspensão feita por um aviso de atraso termina sozinha?
+choice-overdue-restriction-end-search = suspenso, suspensão, atraso, atrasado, aviso, restrição, devolução, encerrar, terminar, AutoRemoveOverduesRestrictions
+choice-overdue-restriction-end-no = Não termina: a equipe encerra
+choice-overdue-restriction-end-when_no_overdue = Quando um exemplar volta e o leitor não tem mais nada em atraso
+choice-overdue-restriction-end-when_no_overdue_causing_debarment = Quando um exemplar volta e nada do que resta está atrasado o bastante para um aviso que suspende
 choice-group-closed-days = Dias fechados
 choice-fines-calendar = Os dias em que a biblioteca está fechada contam na multa por atraso?
 choice-fines-calendar-search = fechado, feriado, calendário, multa, atraso, dias, finesCalendar
@@ -911,6 +1490,10 @@ choice-fines-include-grace-period = Quando o empréstimo passa da carência, a m
 choice-fines-include-grace-period-search = carência, multa, atraso, dias, FinesIncludeGracePeriod
 choice-charge-fines-on-closed-days = A cobrança diária de multas cobra nos dias em que a biblioteca está fechada? A devolução atrasada sempre cobra a sua multa.
 choice-charge-fines-on-closed-days-search = fechado, feriado, multa, diária, cobrança, ChargeFinesOnClosedDays
+choice-pickup-skips-closed-days = Os dias em que a unidade está fechada ficam fora do prazo de retirada da reserva?
+choice-pickup-skips-closed-days-search = fechado, feriado, reserva, retirada, aguardando, prazo, dias, ExcludeHolidaysFromMaxPickUpDelay
+choice-expire-holds-on-closed-days = A reserva que passou do último dia é cancelada em dia em que a unidade está fechada? Com "Não", ela espera o próximo dia aberto.
+choice-expire-holds-on-closed-days-search = fechado, feriado, reserva, vencer, cancelar, retirada, último dia, ExpireReservesOnHolidays
 choice-suspensions-calendar = Os dias em que a biblioteca está fechada contam nos dias de uma suspensão por atraso?
 choice-suspensions-calendar-search = fechado, feriado, calendário, suspensão, atraso, dias, SuspensionsCalendar
 choice-suspensions-calendar-noSuspensionsWhenClosed = Não: a suspensão termina depois do seu número de dias abertos
@@ -936,9 +1519,222 @@ choice-decrease-loan-high-holds-ignore-statuses-damaged = Danificado
 choice-decrease-loan-high-holds-ignore-statuses-itemlost = Perdido
 choice-decrease-loan-high-holds-ignore-statuses-withdrawn = Retirado
 choice-decrease-loan-high-holds-ignore-statuses-notforloan = Não circula
+choice-patron-loan-notes = O leitor pode escrever, na conta do OPAC, uma nota sobre o livro que está com ele, como uma página rasgada?
+choice-patron-loan-notes-search = nota, observação, empréstimo, página rasgada, dano, OPAC, leitor, conta, AllowCheckoutNotes
+choice-patron-changes-pickup = Em que situações o leitor pode mudar, pelo OPAC, a unidade de retirada da própria reserva? Nenhuma: só o balcão muda.
+choice-patron-changes-pickup-search = reserva, retirada, unidade, biblioteca, mudar, trocar, OPAC, leitor, conta, OPACAllowUserToChangeBranch
+choice-patron-changes-pickup-pending = Na fila
+choice-patron-changes-pickup-intransit = A caminho da unidade de retirada
+choice-patron-changes-pickup-suspended = Suspensa
+choice-preview-holds-that-may-move = { $holds ->
+    [0] Não há reserva agora.
+    [one] Da única reserva que há agora, os leitores podem mudar { $now } agora e { $after } com este valor. Um exemplar que já espera o leitor nunca muda.
+   *[other] Das { $holds } reservas que há agora, os leitores podem mudar { $now } agora e { $after } com este valor. Um exemplar que já espera o leitor nunca muda.
+}
+choice-hold-reminder-days = Quantos dias antes do último dia para retirada o leitor recebe um lembrete da reserva que ainda espera? Zero não envia lembrete.
+choice-hold-reminder-days-search = reserva, reservas, lembrete, retirada, espera, último dia, aviso, dias, HOLD_REMINDER
+choice-hold-for-suggester = O leitor que sugeriu uma compra ganha a reserva do título quando ele é encomendado, ou quando chega, se antes não havia exemplar para reservar?
+choice-hold-for-suggester-search = reserva, reservas, sugestão de aquisição, sugestão de compra, sugeriu, encomenda, automática, PlaceHoldsOnOrdersFromSuggestions
+choice-group-event-notices = Avisos de renovação e de reserva nova
+choice-renewal-notice = A renovação envia um aviso ao leitor que pediu a mensagem de empréstimo?
+choice-renewal-notice-search = renovação, renovar, empréstimo, aviso, mensagem, e-mail, RenewalSendNotice
+choice-hold-placed-patron-email = O leitor recebe um e-mail que confirma a reserva nova?
+choice-hold-placed-patron-email-search = reserva, reserva nova, confirmação, leitor, e-mail, mensagem, EmailPatronWhenHoldIsPlaced
+choice-hold-placed-library-email = A unidade do leitor recebe um e-mail a cada reserva nova?
+choice-hold-placed-library-email-search = reserva, reserva nova, unidade, filial, biblioteca, equipe, e-mail, mensagem, emailLibrarianWhenHoldIsPlaced
+choice-preview-branches-without-email = { $without ->
+    [0] Todas as unidades têm e-mail para receber.
+    [one] { $without } de { $branches } unidades não tem e-mail e não receberia nada. O endereço fica no cadastro de unidades.
+   *[other] { $without } de { $branches } unidades não têm e-mail e não receberiam nada. O endereço fica no cadastro de unidades.
+}
+choice-group-printed-notices = Avisos impressos
+choice-print-notices-max-lines = Quantos exemplares um aviso de atraso impresso lista, no máximo? Zero lista todos.
+choice-print-notices-max-lines-search = aviso impresso, atraso, papel, formulário, linhas, exemplares, limite, PrintNoticesMaxLines
+choice-email-overdues-no-email = A biblioteca recebe por e-mail quantos avisos de atraso do dia esperam no papel porque o leitor não tem e-mail?
+choice-email-overdues-no-email-search = atraso, aviso, papel, impressão, sem e-mail, equipe, biblioteca, resumo, EmailOverduesNoEmail, AddressForFailedOverdueNotices
+choice-pull-not-found = A lista de reservas a separar pode marcar como perdido um exemplar que não está na estante?
+choice-pull-not-found-search = reserva, separar, estante, sumido, perdido, não encontrado, avisar, CanMarkHoldsToPullAsLost
+choice-pull-not-found-do_not_allow = Não
+choice-pull-not-found-allow = Sim
+choice-pull-not-found-allow_and_notify = Sim, e avisa o leitor cuja reserva é cancelada
+choice-pull-not-found-status = Qual número de situação de perdido o exemplar recebe quando não está na estante ao separar? Zero usa o número 1.
+choice-pull-not-found-status-search = reserva, separar, estante, sumido, perdido, situação, número, UpdateItemWhenLostFromHoldList
+choice-group-lost-items = Exemplares perdidos
+choice-lost-status-when-paid = Qual número de situação de perdido o exemplar recebe quando a perda é paga por inteiro? Zero mantém a que ele tem.
+choice-lost-status-when-paid-search = perdido, pago, pagamento, reposição, situação, número, UpdateItemLostStatusWhenPaid
+choice-lost-status-when-writeoff = Qual número de situação de perdido o exemplar recebe quando a perda é abonada? Zero mantém a que ele tem.
+choice-lost-status-when-writeoff-search = perdido, abono, abonado, situação, número, UpdateItemLostStatusWhenWriteoff
+choice-group-return-claims = Devoluções que o leitor alega
+choice-claim-returned-charge-fee = Quando o leitor diz que já devolveu um livro emprestado, a perda do livro é cobrada na hora?
+choice-claim-returned-charge-fee-search = alegação, devolvido, já devolvi, perdido, cobrança, tarifa, reposição, ClaimReturnedChargeFee
+choice-claim-returned-charge-fee-ask = O balcão decide a cada vez
+choice-claim-returned-charge-fee-charge = Sempre
+choice-claim-returned-charge-fee-no_charge = Nunca enquanto o livro é procurado
+choice-claim-returned-lost-value = Qual número de situação de perdido o exemplar recebe quando o leitor diz que já o devolveu? Zero usa o número 1.
+choice-claim-returned-lost-value-search = alegação, devolvido, já devolvi, perdido, situação, número, ClaimReturnedLostValue
+choice-claim-returned-term-days = Quando o leitor diz que devolveu, depois de quantos dias o livro ainda procurado é dado por perdido? Zero espera pela equipe.
+choice-claim-returned-term-days-search = alegação, devolvido, já devolvi, perdido, dias, prazo, desistir
+choice-claim-returned-term-days-no-origin = O Koha não tem preferência para isto: lá a alegação fica aberta até alguém resolvê-la.
+choice-claim-returned-warning-threshold = Acima de quantas alegações de devolução a ficha do leitor avisa? Zero avisa já na primeira.
+choice-claim-returned-warning-threshold-search = alegação, devolvido, já devolvi, aviso, muitas, limite, ClaimReturnedWarningThreshold
+choice-clean-up-return-claims-days = Por quantos dias uma alegação de devolução encerrada é guardada? Zero guarda sempre.
+choice-clean-up-return-claims-days-search = alegação, devolvido, já devolvi, apagar, dias, guardar, limpeza, CleanUpDatabaseReturnClaims
+choice-preview-claims-to-give-up = { $claims ->
+        [0] Nenhuma alegação aberta será dada por perdida na próxima execução.
+        [one] 1 alegação aberta será dada por perdida na próxima execução: o empréstimo termina e a perda é cobrada do leitor.
+       *[other] { $claims } alegações abertas serão dadas por perdidas na próxima execução: os empréstimos terminam e a perda é cobrada dos leitores.
+    }
+choice-preview-claims-to-forget = { $claims ->
+        [0] Nenhuma alegação encerrada será apagada na próxima execução.
+        [one] 1 alegação encerrada será apagada na próxima execução, de vez.
+       *[other] { $claims } alegações encerradas serão apagadas na próxima execução, de vez.
+    }
+choice-preview-prints-shortened = { $waiting ->
+    [0] Nenhum aviso de atraso espera impressão agora.
+    [one] De { $waiting } aviso de atraso que espera impressão agora, { $shortened } listaria só parte dos exemplares.
+   *[other] De { $waiting } avisos de atraso que esperam impressão agora, { $shortened } listariam só parte dos exemplares.
+}
+choice-group-account-messages = Mensagens sobre a conta
+choice-welcome-email = O leitor novo recebe um e-mail de boas-vindas?
+choice-welcome-email-search = boas-vindas, leitor novo, cadastro, e-mail, mensagem, AutoEmailNewUser
+choice-password-change-email = O leitor é avisado por e-mail quando a senha da conta dele muda?
+choice-password-change-email-search = senha, troca, mudança, conta, segurança, e-mail, mensagem, NotifyPasswordChange
+choice-payment-receipt-email = O pagamento ou o abono envia o recibo por e-mail?
+choice-payment-receipt-email-search = pagamento, abono, recibo, tarifas, multas, e-mail, mensagem, AutomaticEmailReceipts
+choice-group-holds = Reservas
+choice-patrons-suspend-holds = O leitor pode suspender e retomar as próprias reservas na página da conta?
+choice-patrons-suspend-holds-search = reserva, suspender, retomar, pausar, conta do leitor, SuspendHoldsOpac
+choice-expire-waiting-holds = A reserva é cancelada quando passa o último dia para buscar?
+choice-expire-waiting-holds-search = reserva, aguardando, retirada, vencida, cancelar, último dia, ExpireReservesMaxPickUpDelay
+choice-total-holds-limit = Quantas reservas o leitor pode ter ao mesmo tempo? Zero não limita.
+choice-total-holds-limit-search = reserva, limite, máximo, total, quantas, maxreserves
+choice-fill-holds-at-checkin = O balcão separa o exemplar para a reserva assim que ele é devolvido? Com "Não", o balcão mostra um botão para apertar.
+choice-fill-holds-at-checkin-search = reserva, devolução, separar, automático, atender, estante, retirada, HoldsAutoFill
+choice-holds-on-damaged-items = Um exemplar danificado pode ser reservado e atender a uma reserva? Com "Não", ele fica de fora até a situação mudar.
+choice-holds-on-damaged-items-search = reserva, danificado, estragado, conserto, situação, exemplar, AllowHoldsOnDamagedItems
+choice-holds-on-own-loans = O leitor pode reservar um título que já está com ele? Com "Não", ele devolve primeiro.
+choice-holds-on-own-loans-search = reserva, empréstimo, mesmo, título, novamente, fila, AllowHoldsOnPatronsPossessions
+choice-renew-when-copies-fill-holds = Um empréstimo pode ser renovado quando outros exemplares na estante bastam para todos os que esperam pelo título? Com "Não", qualquer reserva que o exemplar poderia atender impede a renovação.
+choice-renew-when-copies-fill-holds-search = reserva, renovação, renovar, exemplares, exemplar, estante, fila, espera, automática, AllowRenewalIfOtherItemsAvailable
 choice-group-enrolment = Inscrição
 choice-membership-expiry-days-notice = Quantos dias antes do fim da inscrição o leitor recebe o aviso? Zero não envia aviso.
 choice-membership-expiry-days-notice-search = inscrição, validade, vencimento, fim, aviso, dias, renovar, MembershipExpiryDaysNotice
+choice-notify-borrower-departure = Quantos dias antes do fim da inscrição o cadastro do leitor, a conta dele e o autoatendimento avisam? Zero nunca avisa.
+choice-notify-borrower-departure-search = inscrição, validade, vencimento, fim, alerta, aviso, dias, renovar, balcão, portal, autoatendimento, NotifyBorrowerDeparture
+choice-cardnumber-shortest = Qual o mínimo de caracteres de uma carteirinha? Zero não limita.
+choice-cardnumber-shortest-search = carteirinha, número, tamanho, comprimento, dígitos, código de barras, mínimo, leitura, CardnumberLength
+choice-cardnumber-longest = Qual o máximo de caracteres de uma carteirinha? Zero deixa só o limite de 32 do cadastro.
+choice-cardnumber-longest-search = carteirinha, número, tamanho, comprimento, dígitos, código de barras, máximo, leitura, CardnumberLength
+choice-patron-required-fields = Quais campos todo leitor precisa ter? Carteirinha, sobrenome, unidade e categoria são sempre obrigatórios.
+choice-patron-required-fields-search = formulário de leitor, cadastro, campos, obrigatório, planilha, BorrowerMandatoryField
+choice-patron-required-fields-first_name = Nome
+choice-patron-required-fields-cpf = CPF
+choice-patron-required-fields-external_id = Identificador externo
+choice-patron-required-fields-date_of_birth = Data de nascimento
+choice-patron-required-fields-email = E-mail
+choice-patron-required-fields-second_email = Segundo e-mail
+choice-patron-required-fields-phone = Telefone
+choice-patron-required-fields-address = Endereço
+choice-patron-required-fields-staff_note = Observação interna
+choice-change-staff-password = Quando a equipe cria a senha do leitor, ele precisa escolher outra na primeira vez que entra?
+choice-change-staff-password-search = senha, primeiro acesso, trocar, obrigar, equipe, OPAC, leitor, ForcePasswordResetWhenSetByStaff
+choice-preview-staff-passwords = { $patrons ->
+    [one] Um leitor usa a senha criada pela equipe e teria de escolher outra na próxima vez que usar a conta.
+   *[other] { $patrons } leitores usam a senha criada pela equipe e teriam de escolher outra na próxima vez que usarem a conta.
+}
+choice-patron-hidden-fields = Quais campos a biblioteca deixa fora do formulário de leitor? O que já está no cadastro fica, e um campo deixado de fora nunca é obrigatório.
+choice-patron-hidden-fields-search = formulário de leitor, cadastro, campos, esconder, oculto, deixar de fora, BorrowerUnwantedField
+choice-patron-hidden-fields-first_name = Nome
+choice-patron-hidden-fields-preferred_name = Nome social
+choice-patron-hidden-fields-cpf = CPF
+choice-patron-hidden-fields-external_id = Identificador externo
+choice-patron-hidden-fields-date_of_birth = Data de nascimento
+choice-patron-hidden-fields-email = E-mail
+choice-patron-hidden-fields-second_email = Segundo e-mail
+choice-patron-hidden-fields-phone = Telefone
+choice-patron-hidden-fields-address = Endereço
+choice-patron-hidden-fields-staff_note = Observação interna
+choice-patron-folded-fields = Quais campos o formulário do balcão deixa recolhidos em "Mais campos"? Um campo obrigatório nunca fica recolhido.
+choice-patron-folded-fields-search = formulário de leitor, cadastro, campos, recolher, recolhido, curto, rápido, CollapseFieldsPatronAddForm, PatronQuickAddFields
+choice-patron-folded-fields-first_name = Nome
+choice-patron-folded-fields-preferred_name = Nome social
+choice-patron-folded-fields-cpf = CPF
+choice-patron-folded-fields-external_id = Identificador externo
+choice-patron-folded-fields-date_of_birth = Data de nascimento
+choice-patron-folded-fields-email = E-mail
+choice-patron-folded-fields-second_email = Segundo e-mail
+choice-patron-folded-fields-phone = Telefone
+choice-patron-folded-fields-address = Endereço
+choice-patron-folded-fields-staff_note = Observação interna
+choice-dependent-prefill-fields = Ao cadastrar um dependente, quais campos já vêm preenchidos com os dados do fiador? A equipe pode mudá-los antes de salvar.
+choice-dependent-prefill-fields-search = dependente, fiador, responsável, família, criança, menor, preencher, copiar, PrefillGuaranteeField
+choice-dependent-prefill-fields-surname = Sobrenome
+choice-dependent-prefill-fields-email = E-mail
+choice-dependent-prefill-fields-phone = Telefone
+choice-dependent-prefill-fields-address = Endereço
+choice-patron-age-restriction = Até que idade a biblioteca cadastra alguém? Zero não limita.
+choice-patron-age-restriction-search = idade, anos, criança, menor, nascimento, cadastro, limite, PatronAgeRestriction
+choice-patron-self-registration-age-restriction = Até que idade alguém se cadastra pelo portal? Zero segue o limite do balcão.
+choice-patron-self-registration-age-restriction-search = idade, anos, criança, menor, nascimento, portal, autocadastro, limite, PatronSelfRegistrationAgeRestriction
+choice-fee-on-category-change = O leitor que muda de categoria paga a tarifa de inscrição da nova? O valor vem das regras de circulação; sem regra não há tarifa.
+choice-fee-on-category-change-search = tarifa, cobrança, inscrição, matrícula, categoria, mudança, conta, FeeOnChangePatronCategory
+choice-category-change-by-age = O Elzevir muda sozinho a categoria de quem passou da idade?
+choice-category-change-by-age-search = idade, categoria, aniversário, cresceu, automático, sozinho, crianças, update_patrons_category
+choice-show-patron-first-name = A busca de leitores mostra também o nome de registro de quem usa nome social?
+choice-show-patron-first-name-search = nome, nome social, nome de registro, busca, ShowPatronFirstnameIfDifferentThanPreferredname
+choice-notice-email = Para qual dos dois e-mails do leitor vão os avisos?
+choice-notice-email-search = e-mail, endereço, segundo, trabalho, avisos, mensagens, EmailFieldPrimary, EmailFieldPrecedence, EmailFieldSelection
+choice-notice-email-first_then_second = O primeiro, ou o segundo quando não há primeiro
+choice-notice-email-second_then_first = O segundo, ou o primeiro quando não há segundo
+choice-notice-email-first = Só o primeiro
+choice-notice-email-second = Só o segundo
+choice-notice-email-both = Os dois, na mesma mensagem
+choice-update-expiry-date-on-category-change = Quando um leitor muda de categoria, a inscrição passa a terminar quando a nova categoria determina, contando do dia da mudança?
+choice-update-expiry-date-on-category-change-search = categoria, mudar, trocar, validade, fim da inscrição, UpdateExpiryDateOnCategoryChange
+choice-update-expiry-date-on-category-change-yes = Sim, sem perguntar
+choice-update-expiry-date-on-category-change-softyes = Perguntar, com sim já marcado
+choice-update-expiry-date-on-category-change-softno = Perguntar, com não já marcado
+choice-update-expiry-date-on-category-change-no = Não: fica a data do leitor
+choice-update-messaging-prefs-on-category-change = Quando um leitor muda de categoria, os avisos que ele recebe passam a ser os da nova categoria?
+choice-update-messaging-prefs-on-category-change-search = categoria, mudar, trocar, avisos, mensagens, preferências, UpdateMessagingPrefsOnCategoryChange
+choice-update-messaging-prefs-on-category-change-yes = Sim, sem perguntar
+choice-update-messaging-prefs-on-category-change-softyes = Perguntar, com sim já marcado
+choice-update-messaging-prefs-on-category-change-softno = Perguntar, com não já marcado
+choice-update-messaging-prefs-on-category-change-no = Não: ficam os avisos do leitor
+choice-group-privacy = Privacidade
+choice-policy-consent = A biblioteca pede que os leitores aceitem a sua política de privacidade? O endereço da política é policy_url, em [privacy] no elzevir.toml. Sem ele, ninguém é perguntado.
+choice-policy-consent-search = privacidade, política, consentimento, aceite, aceitar, termos, proteção de dados, LGPD, GDPR, conta, portal
+choice-policy-consent-not_asked = Não
+choice-policy-consent-Permissive = Pede, e deixa seguir sem aceitar
+choice-policy-consent-Enforced = Pede, e fecha a conta até o leitor aceitar
+choice-preview-patrons-to-accept = { $patrons ->
+    [one] Um leitor com senha ainda não aceitou a política.
+   *[other] { $patrons } leitores com senha ainda não aceitaram a política.
+}
+choice-unsubscribe-reflection-days = Quantos dias o leitor tem para voltar atrás depois de não aceitar a política de privacidade, ou de pedir que os seus dados sejam apagados? Passado o prazo, a conta é encerrada: a inscrição termina e as reservas são canceladas. Zero nunca encerra.
+choice-unsubscribe-reflection-days-search = privacidade, política, recusar, não aceitar, apagar, dias, prazo, reflexão, encerrar, conta, inscrição, LGPD, GDPR, UnsubscribeReflectionDelay
+choice-preview-accounts-to-close = { $accounts ->
+    [0] Nenhuma conta seria encerrada na próxima execução.
+    [one] Uma conta seria encerrada na próxima execução, em até uma hora.
+   *[other] { $accounts } contas seriam encerradas na próxima execução, em até uma hora.
+}
+choice-service-idle = Por quanto tempo um atendimento em andamento no balcão dura sem atividade? Depois disso, a volta ao leitor some e a carteirinha é lida de novo.
+choice-service-idle-search = privacidade, atendimento, balcão, tempo, inatividade, parado, minutos, leitor, tela, sessão
+choice-service-idle-no-origin = O Koha não tem preferência para isto: ele não guarda atendimento em andamento.
+choice-service-idle-minutes_5 = 5 minutos
+choice-service-idle-minutes_10 = 10 minutos
+choice-service-idle-minutes_15 = 15 minutos
+choice-service-idle-minutes_30 = 30 minutos
+choice-service-idle-minutes_60 = 1 hora
+choice-preview-next-services = Com { $value }: vale a partir da próxima ficha aberta no balcão. Os atendimentos já em andamento ficam com o tempo com que começaram.
+choice-group-desk-search = Busca no balcão
+choice-item-barcode-fallback-search = Quando nenhum exemplar tem o código digitado para emprestar, procurar no catálogo e oferecer os exemplares encontrados?
+choice-item-barcode-fallback-search-search = código de barras, bipe, busca, catálogo, título, palavra, balcão, emprestar, itemBarcodeFallbackSearch
+choice-enrolment-renewal-base = A partir de quando a inscrição renovada conta o novo período?
+choice-enrolment-renewal-base-search = inscrição, validade, renovar, período, vencimento, BorrowerRenewalPeriodBase
+choice-enrolment-renewal-base-now = Do dia da renovação
+choice-enrolment-renewal-base-dateexpiry = Do fim da inscrição atual
+choice-enrolment-renewal-base-combination = Do que vier depois
 choice-no-limit = Sem limite
 choice-limit-of = Limite de
 choice-number = Número
@@ -953,16 +1749,27 @@ choice-preview-fine-cap =
     Leitores cujas multas por atraso já chegam ao teto: { $now } agora, { $after } com { $value }; as multas deles param de crescer. Multas já lançadas não mudam.
 choice-preview-not-renewing =
     Empréstimos abertos cuja renovação os atrasos recusam: { $now } agora, { $after } com "{ $value }". Contados neste momento; só as próximas renovações mudam.
+choice-preview-patrons-to-move = { $patrons ->
+    [0] Nenhum leitor passou da idade de uma categoria que diz qual vem depois, por isso hoje ninguém mudaria.
+    [one] 1 leitor vai para a categoria seguinte na próxima hora, num lote que pode ser desfeito.
+   *[other] { $patrons } leitores vão para a categoria seguinte na próxima hora, em lotes que podem ser desfeitos.
+}
+choice-preview-ending-soon =
+    Leitores com o aviso de que a inscrição está perto do fim: { $now } agora, { $after } com "{ $value }". Contados neste momento.
 choice-preview-expiry-notice =
     Inscrições que terminam em { $date }, o dia que a rotina olharia hoje: { $ending }. Leitores que ela avisaria: { $told }. Os outros não pediram este aviso, e a categoria deles não o exige.
+choice-preview-hold-reminder =
+    Reservas com último dia para retirada em { $date }, o dia que a rotina olharia hoje: { $holds }, de { $patrons } leitores. Leitores que ela lembraria: { $told }. Os outros não pediram este lembrete.
 choice-yes = Sim
 choice-no = Não
 choice-unsaved = nada salvo (o arquivo ou o padrão do Koha)
 choice-said = { $choice } { $value }
 choice-source-koha = Em vigor: { $value }, padrão do Koha. A biblioteca não salvou valor.
+choice-source-elzevir = Em vigor: { $value }, padrão do Elzevir. A biblioteca não salvou valor.
 choice-source-file = Em vigor: { $value }, do elzevir.toml ({ $key }). A biblioteca não salvou valor.
 choice-source-institution = Em vigor: { $value }, salvo pela biblioteca (versão { $version } das escolhas).
 choice-origin = Vem da preferência do Koha { $names }.
+choice-origin-script = No Koha, uma opção do script { $script }, não uma preferência.
 choice-channel-desk = no balcão
 choice-channel-opac = no OPAC
 choice-channel-api = na API
@@ -999,6 +1806,11 @@ choices-reset = Usar o padrão
 choices-undo = Desfazer
 choices-saved = Escolha salva. Ela decide a partir da próxima operação.
 choices-reset-done = Escolha de volta ao padrão: o elzevir.toml ou o padrão do Koha volta a decidir.
+choice-file-hidden = O arquivo do servidor (elzevir.toml, { $key }) diz "{ $value }", que não está em uso: vale primeiro a escolha salva aqui.
+choices-take-file = Trazer do arquivo do servidor
+choices-take-file-hint = Salva aqui o que o elzevir.toml diz para este grupo, que deixa de depender do arquivo: { $choices }
+choices-file-taken = Os valores do arquivo do servidor foram salvos aqui.
+choices-error-nothing-in-file = O arquivo do servidor não tem mais nada a trazer para este grupo.
 choices-error-stale = Alguém salvou as escolhas depois que você abriu esta página. A página mostra agora o que está salvo; escolha de novo se precisar.
 choices-error-value = Esse valor não serve para a escolha "{ $choice }". Escolha sim ou não e salve de novo.
 choices-error-amount = "{ $choice }": digite um valor de zero ou mais, com no máximo duas casas decimais, como 5,00. Um limite de 0,00 para em qualquer dívida; para nenhum, escolha "Sem limite".
@@ -1039,7 +1851,19 @@ block-matrix-change = Mudar
 block-matrix-change-label = Mudar a resposta de: { $situation }
 block-matrix-debt-over = O leitor deve mais que o teto de dívida para empréstimo
 block-matrix-debt-under = O leitor deve algo, dentro do teto de dívida para empréstimo
+block-matrix-loan-limit = O leitor tem todos os empréstimos que as regras permitem
+block-matrix-not-for-loan = O exemplar não é emprestável
+block-matrix-lost-item = Emprestar um exemplar marcado como perdido
 block-matrix-overdue-renewal = Renovar quando o leitor tem empréstimos atrasados
+block-matrix-on-loan-to-another = Emprestar um exemplar que ainda está com outro leitor
+block-matrix-title-on-loan = Emprestar um segundo exemplar de um título que já está com o leitor
+block-matrix-held-for-another = Emprestar um exemplar reservado para outro leitor
+block-matrix-overdue-checkout = Emprestar a um leitor com empréstimos atrasados
+block-matrix-restricted-renewal = Renovar para um leitor suspenso
+block-matrix-withdrawn-return = Devolver um exemplar retirado do acervo
+block-matrix-lost-return = Devolver um exemplar marcado como perdido
+block-matrix-withdraw-on-loan = Retirar do acervo um exemplar emprestado
+block-matrix-withdraw-in-transit = Retirar do acervo um exemplar em trânsito para outra biblioteca
 block-matrix-answer-blocks = Impede
 block-matrix-answer-needs-exception = Exige exceção
 block-matrix-answer-asks-to-confirm = Pede confirmação
@@ -1069,6 +1893,10 @@ notices-error-days = Os dias de atraso são um número inteiro maior que zero.
 notices-due-hint = O que um leitor novo de cada categoria recebe de início. O leitor, ou a equipe na ficha do leitor, pode mudar depois; uma mudança aqui não alcança os leitores já cadastrados.
 notices-texts = Textos dos avisos
 notices-texts-hint = Cada aviso começa com o texto padrão, na língua do servidor. Mude aqui para usar o texto da biblioteca; os marcadores entre chaves são preenchidos quando o aviso sai, e {"{items}"} vira uma linha por exemplar.
+notices-languages = Idioma dos textos
+notices-language-hint = Os textos para os leitores que escolheram receber as mensagens da biblioteca em { $language }. Enquanto um aviso não tiver texto aqui, eles recebem o que a biblioteca escreveu na própria língua ou, sem ele, o texto padrão em { $language }.
+notices-text-main = o texto na língua da biblioteca
+notices-text-remove = Retirar este texto
 notices-text-overdue1 = Primeiro aviso de atraso
 notices-text-overdue2 = Segundo aviso de atraso
 notices-text-overdue3 = Terceiro aviso de atraso
@@ -1076,9 +1904,20 @@ notices-text-advance = Aviso antes do vencimento
 notices-text-due = Aviso no dia do vencimento
 notices-text-renewal = Aviso de renovação automática
 notices-text-hold = Aviso de reserva disponível
+notices-text-holdplaced-patron = Confirmação de reserva nova
+notices-text-holdplaced = Reserva nova, para a biblioteca
+notices-text-hold-cancellation = Reserva cancelada pela biblioteca
+notices-text-hold-reminder = Lembrete de reserva que ainda espera
+notices-text-welcome = Boas-vindas ao leitor novo
+notices-text-password-change = Aviso de que a senha mudou
+notices-text-account-payment = Recibo de pagamento
+notices-text-account-writeoff = Recibo de abono
 notices-text-membership-expiry = Aviso de inscrição perto do fim
+notices-text-membership-renewed = Confirmação a quem renovou a própria inscrição
 notices-text-checkout = Aviso de empréstimo
+notices-text-renewed = Aviso de renovação
 notices-text-checkin = Aviso de devolução
+notices-text-checkout-note = Nota sobre um empréstimo, para a biblioteca
 notices-text-suggestion-accepted = Sugestão de aquisição aceita
 notices-text-suggestion-rejected = Sugestão de aquisição recusada
 notices-text-suggestion-ordered = Sugestão de aquisição encomendada
@@ -1089,6 +1928,9 @@ notices-text-order-claim = Reclamação de pedidos atrasados ao fornecedor
 notices-text-serial-alert = Novo fascículo de periódico
 notices-text-own = texto da biblioteca
 notices-text-built-in = texto padrão
+notices-text-waits = ainda não é enviado
+notices-text-waits-hint = Este aviso vai por e-mail quando a equipe cancela uma reserva e escolhe um motivo. Ele começa a ser enviado quando você salva o texto, mesmo sem mudar nada.
+notices-text-stop = Parar de enviar este aviso
 notices-text-subject = Assunto
 notices-text-body = Texto
 notices-text-placeholders = Marcadores: { $list }
@@ -1109,8 +1951,10 @@ notices-preview-length = { $count } caracteres
 notices-preview-cut = Cortado: o texto tem { $count } caracteres e este canal aceita { $most }.
 notices-sample-title-1 = As cartas do farol
 notices-sample-title-2 = Rios do interior
+notices-sample-note = A página 32 está rasgada.
 notices-sample-author = Clara Imaginária
 notices-sample-reason = Edição esgotada
+notices-sample-hold-reason = Exemplar extraviado
 notices-sample-periodical = Revista Fictícia de Leitura
 notices-sample-issue = v. 3, n. 2
 notices-sample-vendor = Livraria Exemplo
@@ -1144,6 +1988,10 @@ pull-branch = Estantes de
 pull-every-branch = Todas as bibliotecas
 pull-show = Mostrar
 pull-hint = Exemplares nas estantes que atendem a uma reserva na fila. Leve cada um ao balcão de devolução, que o separa para a reserva. Imprima esta página pelo navegador.
+pull-range = Títulos { $first } a { $last } de { $total }.
+pull-by-shelf = Na ordem das estantes
+pull-whole = Mostrar a lista inteira, para imprimir
+pull-in-pages = Mostrar em páginas
 pull-swapped = O primeiro dia vem depois do último. Inverta as datas para ver a lista.
 pull-empty = Nenhum exemplar nas estantes atende a uma reserva feita nesses dias.
 pull-to-pull = a separar
@@ -1152,6 +2000,18 @@ pull-call-number = Número de chamada
 pull-barcode = Código de barras
 pull-place = Onde
 pull-copy = Cópia
+pull-lost = Não está na estante
+pull-lost-any = O exemplar fica como perdido e sai desta lista. A reserva continua na fila, para outro exemplar do título.
+pull-lost-only = O exemplar fica como perdido, e a reserva é cancelada, porque pede somente este exemplar. O leitor não é avisado.
+pull-lost-only-told = O exemplar fica como perdido, e a reserva é cancelada, porque pede somente este exemplar. O leitor é avisado por e-mail.
+pull-lost-button = Marcar como perdido
+pull-lost-reason = O exemplar não foi encontrado na estante.
+pull-lost-done = Exemplar marcado como perdido. A reserva continua na fila, para outro exemplar do título.
+pull-lost-done-ended = Exemplar marcado como perdido, e a reserva que pedia somente ele foi cancelada. O leitor não foi avisado: fale com ele.
+pull-lost-done-told = Exemplar marcado como perdido, e a reserva que pedia somente ele foi cancelada. O leitor é avisado por e-mail.
+pull-lost-error-choice = Nada mudou: a biblioteca não marca exemplares como perdidos nesta lista. Origem: a escolha de política “{ choice-pull-not-found }”. Próximo passo: use a página do exemplar ou peça a mudança da escolha.
+pull-lost-error-stale = Nada mudou: o exemplar ou a reserva já não está como a lista mostrava. Origem: o exemplar e a reserva agora. Próximo passo: veja a lista de novo, abaixo.
+trail-circ-not-on-shelf = Não estava na estante ao separar uma reserva: o exemplar foi marcado como perdido
 pull-no-barcode = sem código
 pull-summary-every = Reservas feitas de { $first } até { $last }, nas estantes de todas as bibliotecas.
 pull-summary-branch = Reservas feitas de { $first } até { $last }, nas estantes de { $branch }.
@@ -1207,7 +2067,26 @@ hold-slip-printed = Impressa em { $moment }
 hold-slip-none = Esta reserva não tem exemplar separado: ele já foi retirado, ou a reserva foi cancelada ou voltou à fila. Procure-a na lista de reservas aguardando retirada.
 hold-slip-link = Papeleta
 hold-slip-link-row = Papeleta da reserva de { $title }
+holds-queue-link = Ver a fila
+holds-queue-link-row = Ver a fila de reservas de { $title }
 hold-slip-print = Imprimir a papeleta da reserva
+# The loans overdue at the active branch (docs/specs/circulation/overdue-list.md).
+overdue-title = Empréstimos atrasados
+overdue-intro = Empréstimos com o prazo vencido. Exemplares perdidos não aparecem aqui, e nenhum leitor é nomeado.
+overdue-intro-branch = Empréstimos feitos em { $branch } com o prazo vencido. Exemplares perdidos não aparecem aqui, e nenhum leitor é nomeado. Para ver outra unidade, troque-a no cabeçalho.
+overdue-empty = Nenhum empréstimo está atrasado.
+overdue-sorted = Ordem:
+overdue-by-due = Os que venceram primeiro
+overdue-by-title = Por título
+overdue-due = Vencimento
+overdue-late = Atraso
+overdue-days = { $count ->
+    [0] venceu hoje
+    [one] 1 dia
+   *[other] { $count } dias
+}
+loans-range = Empréstimos { $first } a { $last } de { $total }.
+loans-no-barcode = Sem código de barras
 # Ações nas reservas marcadas na lista (docs/specs/circulation/holds.md, itens 32 a 35).
 waiting-collect = Recolher reservas vencidas pelo código de barras
 waiting-collect-button = Recolher
@@ -1257,6 +2136,83 @@ waiting-error-no-day = Escolha o novo último dia antes de mudá-lo.
 waiting-error-no-action = Escolha o que fazer com as reservas marcadas.
 waiting-error-none-ticked = Marque ao menos uma reserva antes.
 waiting-error-too-many = No máximo { $most } reservas de uma vez. Próximo passo: agir uma página por vez.
+queues-title = Filas de reservas por título
+queues-intro = Títulos com reservas que ainda esperam um exemplar. Abra um para ver quem está em cada posição.
+queues-summary = { $count ->
+    [0] Nenhum título tem reservas na fila.
+    [one] Um título tem reservas na fila.
+   *[other] { $count } títulos têm reservas na fila.
+}
+queues-range = Títulos { $first } a { $last } de { $total }.
+queues-order = Ordenar por
+queues-order-longest = fila mais longa
+queues-order-per-copy = mais reservas por exemplar
+queues-order-oldest = reserva mais antiga
+queues-holds = Reservas na fila
+queues-copies = Exemplares em circulação
+queues-oldest = Reserva mais antiga
+queue-title = Fila de reservas de “{ $title }”
+queue-back = Filas de reservas por título
+queue-summary = { $holds ->
+    [0] Nenhuma reserva na fila
+    [one] Uma reserva na fila
+   *[other] { $holds } reservas na fila
+} para { $copies ->
+    [0] nenhum exemplar em circulação.
+    [one] um exemplar em circulação.
+   *[other] { $copies } exemplares em circulação.
+}
+queue-copies = Exemplares do título
+queue-branch = Biblioteca
+queue-on-shelf = Na estante
+queue-out = Emprestados, separados ou encomendados
+queue-out-of-circulation = Perdidos, baixados ou que não circulam
+queue-long = { $copies ->
+    [0] Nenhum exemplar do título está em circulação.
+   *[other] A fila tem mais de { $limit } reservas para cada exemplar em circulação.
+} { $more ->
+    [one] Mais um exemplar a deixaria
+   *[other] Mais { $more } exemplares a deixariam
+} com até { $limit } para cada um.
+queue-suggest = Sugerir a compra deste título
+queue-suggested = Compra já sugerida em { $date }: { $status }
+queue-set-aside = Já separadas ({ $count })
+queue-set-aside-hint = Estas reservas já têm o exemplar e saíram da fila, por isso não têm posição para mudar.
+queue-line = Fila
+queue-empty = Nenhuma reserva na fila aqui.
+queue-range = Reservas { $first } a { $last } de { $total }.
+queue-read-only = Você pode consultar esta fila. Mudar uma reserva de posição pede a permissão “{ $permission }”, dada na página de perfis da equipe.
+queue-choose = Escolher
+queue-choose-row = { $position }ª posição, { $patron }: escolher esta reserva para mudar de posição
+queue-position = Posição
+queue-since = Feita em
+queue-wants = Pede
+queue-any-item = Qualquer exemplar
+queue-one-item = Só { $barcode }
+queue-one-item-unmarked = Um exemplar, sem código de barras
+queue-state = Situação
+queue-queued = Na fila
+queue-suspended = Suspensa
+queue-suspended-until = Suspensa até { $date }
+queue-waiting = Aguardando retirada
+queue-in-transit = A caminho da biblioteca de retirada
+queue-history = Histórico
+queue-history-row = Histórico da reserva de { $patron }
+queue-move = Mudar de posição a reserva escolhida
+queue-new-position = Nova posição
+queue-reason = Motivo
+queue-move-button = Mudar de posição
+queue-move-hint = Alt+↑ e Alt+↓ movem na lista a reserva escolhida; escreva o motivo e confirme. O motivo fica no Histórico das reservas: não escreva dados particulares do leitor.
+queue-move-pending = Posição { "{position}" }, ainda não gravada. Escreva o motivo e confirme.
+queue-moved = A reserva passou da { $from }ª para a { $to }ª posição. As reservas entre elas andaram uma posição.
+queue-error-none-chosen = Escolha primeiro a reserva que vai mudar de posição.
+queue-error-bad-position = Digite a nova posição como número inteiro, por exemplo 1.
+queue-error-not-in-queue = Esta reserva não está mais na fila, então nada mudou: foi separada, retirada ou cancelada nesse meio-tempo. Próximo passo: confira a fila abaixo.
+queue-error-elsewhere = A fila mudou desde que esta página foi aberta, e a reserva está agora na { $value }ª posição, então nada mudou. Próximo passo: confira a fila abaixo e confirme de novo.
+queue-error-same-position = A reserva já está na { $value }ª posição, então nada mudou. Próximo passo: digite outra posição.
+queue-error-no-position = A fila termina na { $value }ª posição, então nada mudou. Próximo passo: digite uma posição de 1 a { $value }.
+queue-error-no-reason = Mudar uma reserva de posição pede um motivo, então nada mudou. Próximo passo: escreva por quê.
+queue-error-long-reason = O motivo tem mais de { $value } caracteres, então nada mudou. Próximo passo: encurte o texto.
 notice-center-title = Central de avisos
 notice-center-intro = O que saiu para os leitores, por qual canal, e o que ainda espera. Os avisos em papel são impressos em:
 notice-center-of-patron = Somente os avisos de { $patron }.
@@ -1268,13 +2224,9 @@ notice-center-runs = { $late ->
     [one] Rodadas do dia: 1 ainda não rodou hoje.
    *[other] Rodadas do dia: { $late } ainda não rodaram hoje.
 }
-notice-center-run-overdue-notices = Avisos de atraso
-notice-center-run-due-notices = Avisos antes e no dia do vencimento
-notice-center-run-renewals = Renovações automáticas
-notice-center-run-fines = Multas
-notice-center-run-holds = Reservas vencidas
 notice-center-run-never = Nunca rodou.
 notice-center-run-off = Desligada nesta biblioteca: a reserva não retirada espera até a equipe cancelar. Quem cuida do servidor liga com expire_waiting na seção [circulation.holds] do elzevir.toml.
+notice-center-run-off-choice = Desligada nesta biblioteca: o número de dias é zero. Quem administra a biblioteca liga em Administração, Escolhas de política.
 notice-center-run-on = Rodou por último em { $date }.
 notice-center-run-queued = Rodou por último em { $date }: { $count ->
     [0] nenhum aviso gerado.
@@ -1325,11 +2277,237 @@ notice-center-because-not-taken = Nenhum canal de telefone aceitou o número “
 notice-center-because-unknown = O motivo não foi gravado (endereço “{ $to }”). Próximo passo: confira o endereço na ficha do leitor e envie de novo.
 notice-center-refused-gone = Este aviso não existe mais, ou o leitor dele foi anonimizado. Nada foi enviado.
 notice-center-refused-pending = Este aviso já espera para sair. Nada mudou.
+notice-center-refused-forgotten = Este aviso sobre uma reserva já foi enviado, e o sistema não guarda o título citado depois do envio. Nada foi enviado de novo. Próximo passo: se for preciso, fale com o leitor.
 notice-center-refused-no-email = A ficha do leitor não tem e-mail, então o aviso não foi enviado de novo. Próximo passo: preencha o e-mail na ficha e envie de novo.
 notice-center-refused-no-number = A ficha do leitor não tem celular, então o aviso não foi enviado de novo. Próximo passo: preencha o celular na ficha e envie de novo.
+notice-center-refused-no-branch-email = A unidade não tem e-mail, então a mensagem para a biblioteca não foi enviada de novo. Próximo passo: preencha o e-mail no cadastro de unidades e envie de novo.
+notice-center-refused-not-waiting = Nenhuma reserva deste lembrete ainda espera até o dia que ele informa: foi retirada, cancelada ou ganhou outro último dia. Nada foi enviado. Próximo passo: veja as reservas aguardando retirada.
 notice-center-pages = Páginas da lista
 notice-center-previous = Página anterior
 notice-center-next = Próxima página
+# What the server does by itself (docs/specs/operations/tasks.md).
+tasks-title = Tarefas automáticas
+tasks-intro = O que o servidor faz sozinho enquanto está ligado: quando fez pela última vez, com que resultado e quando faz de novo.
+tasks-total = { $count ->
+    [one] 1 tarefa.
+   *[other] { $count } tarefas.
+}
+tasks-behind = { $count ->
+    [one] 1 precisa de atenção.
+   *[other] { $count } precisam de atenção.
+}
+tasks-task = Tarefa
+tasks-last = Última vez
+tasks-next = Próxima vez
+tasks-run-now = Executar agora
+task-hourly = A cada hora
+task-daily = Uma vez por dia
+task-monthly = Uma vez a cada 30 dias
+task-scheduled = Nos dias que a biblioteca escolheu
+task-next-soon = Em poucos minutos
+task-next-remote-copy = Depois da próxima cópia de segurança, ou no horário escolhido para ela
+task-never = Ainda não rodou desde que o histórico começou.
+task-last-day = Feita em { $date }.
+task-last = { $when }: { $outcome }.
+task-done = concluída
+task-failed = falhou
+task-interrupted = interrompida, porque o servidor parou no meio
+task-running = rodando
+task-handled = { $count ->
+    [0] Não havia nada a fazer.
+    [one] Tratou 1 registro.
+   *[other] Tratou { $count } registros.
+}
+task-left-out = { $count ->
+    [one] Teve de deixar 1 de fora.
+   *[other] Teve de deixar { $count } de fora.
+}
+task-asked-by = A pedido de { $login }.
+task-by-server = O servidor
+task-by-unsaid = Não fica guardado aqui
+task-done-today = Já feita hoje
+task-behind-failed = A última tentativa falhou. O servidor tenta de novo a cada hora. Próximo passo: use “Executar agora”; se falhar outra vez, mostre isto a quem cuida do servidor.
+task-behind-failed-backup = A última cópia de segurança falhou. O servidor tenta de novo sozinho até três vezes no dia. Próximo passo: use “Executar agora”; se falhar outra vez, mostre isto a quem cuida do servidor.
+task-behind-failed-remote-copy = A última cópia não saiu deste computador. O servidor tenta de novo sozinho quando pode. Próximo passo: se isto continuar aqui amanhã, mostre a quem cuida do servidor.
+task-behind-failed-restore-rehearsal = A última cópia de segurança não abriu no ensaio, então ela pode não servir se for preciso. O servidor tenta de novo amanhã. Próximo passo: faça uma cópia de segurança nova e use “Executar agora” aqui; se falhar de novo, mostre isto a quem cuida do servidor.
+task-behind-since = Não é feita desde { $date }. Próximo passo: use “Executar agora”; se não der certo, mostre isto a quem cuida do servidor.
+task-off = Desligada nesta biblioteca.
+task-off-age-moves = Desligada nesta biblioteca: quem passou da idade da categoria espera a equipe mudar. A escolha fica em Administração, Escolhas de política.
+task-off-return-claims = Desligada nesta biblioteca: a alegação de devolução espera a equipe resolver, e as encerradas ficam guardadas. As escolhas ficam em Administração, Escolhas de política.
+task-off-long-overdue = Desligada nesta biblioteca: o empréstimo muito atrasado continua aberto. Quem cuida do servidor liga com days na seção [circulation.long_overdue] do elzevir.toml.
+task-off-bin-purge = Desligada: nada da lixeira é apagado para sempre sozinho. Depois de ligada, ou de mudar o prazo, espera um dia para começar. A escolha fica em Administração, Prazo da lixeira.
+task-off-covers = Desligada nesta biblioteca: nenhuma fonte externa de capas é consultada. Quem cuida do servidor escolhe as fontes na seção [covers] do elzevir.toml.
+task-off-backup = Sem dias escolhidos: a cópia só é feita quando alguém pede. Quem cuida do servidor escolhe os dias no painel do servidor, em Backup.
+task-off-remote-copy = Desligada: nenhuma cópia sai deste computador sozinha. Se o computador quebrar, as cópias que estão nele se perdem junto. Quem cuida do servidor escolhe o lugar no painel do servidor, em Backup.
+task-off-restore-rehearsal = Espera a primeira cópia de segurança feita neste servidor.
+task-ran = { $task }: concluída agora. { $did }
+task-ran-copy = { $task }: concluída agora.
+task-goes-on = { $task }: começou e continua rodando. Abra esta página de novo em alguns minutos para ver como terminou.
+task-ran-and-failed = { $task }: começou e falhou. O motivo está no registro do servidor. Próximo passo: espere alguns minutos e tente de novo; se falhar outra vez, mostre isto a quem cuida do servidor.
+task-refused-today = { $task }: já foi feita hoje, por isso não rodou de novo. Esta tarefa roda uma vez por dia, e isso evita que alguém receba o mesmo aviso duas vezes. Próxima vez: { $next }.
+task-refused-off = { $task }: nada rodou. { $why }
+task-refused-running = { $task }: já está rodando neste momento, por isso não começou outra vez. Próximo passo: abra esta página de novo em alguns minutos.
+task-refused-busy = { $task }: nada rodou, porque o servidor não conseguiu gravar o início. Próximo passo: espere um minuto e tente de novo.
+task-runs-back = Voltar às tarefas automáticas
+task-runs-which = Quais execuções
+task-runs-every = Todas
+task-runs-eventful = Só as que fizeram algo ou falharam
+task-runs-range = Execuções { $first } a { $last } de { $total }, as mais novas primeiro. O histórico guarda 90 dias.
+task-runs-range-copies = Cópias { $first } a { $last } de { $total }, as mais novas primeiro. O servidor guarda só as últimas. Quem pediu uma cópia por esta página está no Histórico, abaixo.
+task-runs-empty = Nenhuma execução aqui por enquanto.
+task-runs-started = Começou
+task-runs-ended = Terminou
+task-runs-outcome = Resultado
+task-runs-did = O que fez
+task-runs-asked-by = Quem pediu
+task-runs-history = Histórico: quem mandou rodar esta tarefa
+trail-task-about = { $name }: quem mandou rodar
+trail-task-back = Voltar à tarefa
+trail-tasks-run-now = Mandou rodar a tarefa
+hub-pending-late-tasks = { $count ->
+    [one] 1 tarefa automática precisa de atenção
+   *[other] { $count } tarefas automáticas precisam de atenção
+}
+hub-pending-health-troubles = { $count ->
+    [one] 1 parte do sistema precisa de atenção
+   *[other] { $count } partes do sistema precisam de atenção
+}
+
+## A saúde do sistema (docs/specs/operations/system-health.md)
+
+health-title = Saúde do sistema
+health-intro = Cada parte do sistema, como ela está neste momento e o que fazer quando algo não vai bem.
+health-troubled = { $count ->
+    [one] 1 parte precisa de atenção.
+   *[other] { $count } partes precisam de atenção.
+}
+health-all-well = Nada precisa de atenção.
+health-part = Parte
+health-now = Agora
+health-unread = Não foi possível ler. Peça a quem cuida do servidor para ver o registro do servidor.
+health-tasks = Tarefas automáticas
+health-tasks-about = Multas, avisos, renovações e o resto do trabalho que o servidor faz sozinho.
+health-tasks-now = { $count } tarefas.
+health-tasks-behind = { $count ->
+    [one] 1 precisa de atenção.
+   *[other] { $count } precisam de atenção.
+}
+health-tasks-see = Ver as tarefas automáticas
+health-backup = Cópia de segurança
+health-backup-about = A cópia de todos os dados, e a que sai deste computador.
+health-backup-now = No servidor: { $last }
+health-backup-remote = Fora do computador: { $last }
+health-backup-rehearsal = Ensaio de restauração: { $last }
+health-backup-never = Nenhuma cópia de segurança foi feita até hoje. Quem cuida do servidor escolhe os dias no painel; dá para fazer uma agora em Tarefas automáticas.
+health-backup-stays = Nenhuma cópia sai deste computador: se ele quebrar, a cópia de segurança se perde junto. Quem cuida do servidor escolhe um lugar no painel, em Nuvem.
+health-backup-unrehearsed = Ainda não se sabe se a cópia de segurança pode ser restaurada: ela nunca foi ensaiada. O servidor faz isso sozinho; também dá para fazer agora em Tarefas automáticas.
+health-search = Mudanças a caminho da busca
+health-search-about = O que foi mudado e a busca ainda não tem. O balcão continua trabalhando pelo código de barras.
+health-search-now = { $count ->
+    [0] Nenhuma: a busca tem todas as mudanças.
+    [one] 1 mudança a caminho.
+   *[other] { $count } mudanças a caminho.
+}
+health-search-oldest = A mais antiga foi feita em { $since }.
+health-search-failed = A última tentativa de atualizar a busca falhou. Ela tenta de novo sozinha; se isto não sumir, peça a quem cuida do servidor para ver o registro do servidor.
+health-search-late = A busca está atrasada e pode não achar o que foi mudado há pouco. Se isto não sumir, peça a quem cuida do servidor para reiniciá-lo.
+health-index = O que a busca tem
+health-index-about = O que cada busca tem, em comparação com o banco de dados.
+health-index-records = Registros
+health-index-authorities = Autoridades
+health-index-subscriptions = Assinaturas
+health-index-acquisitions = Aquisições
+health-index-pages = Páginas do portal
+health-index-complete = { $documents }, todos.
+health-index-updating = { $documents } de { $rows }, em atualização.
+health-index-differs = { $documents } na busca e { $rows } no banco de dados.
+health-index-unread = não foi possível ler.
+health-index-trouble = Uma busca não confere com o banco de dados, e não há nada a caminho. Quem cuida do servidor refaz o índice da busca.
+health-notices = Avisos aos leitores
+health-notices-about = O que saiu, o que falhou e o que espera, por canal.
+health-notices-email = E-mail
+health-notices-mobile = Telefone
+health-notices-print = Papel
+health-notices-now = nos últimos { $days } dias, { $sent } enviados e { $failed } com falha. Esperando agora: { $waiting }.
+health-notices-off = esta biblioteca não configurou. Esperando agora: { $waiting }.
+health-notices-stuck = { $channel }: há aviso esperando há mais de duas horas. Peça a quem cuida do servidor para conferir este canal.
+health-notices-failing = { $channel }: os últimos avisos falharam, e não por causa do endereço dos leitores. Peça a quem cuida do servidor para conferir este canal.
+health-notices-see = Ver os avisos
+health-writes = Gravação do que é feito
+health-writes-about = Cada empréstimo, devolução e edição espera a sua vez de ser gravado. Com coisas demais ao mesmo tempo, o sistema recusa as próximas em vez de perdê-las em silêncio.
+health-writes-refused = { $count ->
+    [0] Nada foi recusado nos últimos { $days } dias.
+    [one] Uma gravação recusada nos últimos { $days } dias.
+   *[other] { $count } gravações recusadas nos últimos { $days } dias.
+}
+health-writes-last = A última vez foi em { $last }.
+health-writes-peak = O máximo que esperou ao mesmo tempo desde que o servidor foi ligado: { $peak }, de { $capacity } lugares.
+health-writes-trouble = O que foi recusado não foi gravado, e a tela avisou quem fez para tentar de novo. Se isto se repetir, peça a quem cuida do servidor para ver o que o está ocupando.
+health-disk = Disco
+health-disk-about = O espaço onde ficam os dados.
+health-disk-free = Livre: { $size }.
+health-disk-database = Tamanho do banco de dados: { $size }.
+health-disk-low = Resta pouco espaço: uma cópia de segurança pode precisar de { $least }. Sem espaço, nada pode ser gravado. Peça a quem cuida do servidor para liberar espaço.
+health-clock = O relógio do computador
+health-clock-about = Prazos, multas e avisos seguem este relógio.
+health-clock-now = Ele marca { $now }, e a última mudança foi gravada em { $last }.
+health-clock-behind = O relógio voltou, ou estava adiantado antes. Peça a quem cuida do servidor para acertar a data e a hora.
+health-version = Versão
+health-version-about = O Elzevir que roda neste servidor. O painel do servidor diz se há uma mais nova.
+health-version-now = Elzevir { $version }.
+health-version-since = Ligado desde { $since }.
+task-name-fines = Multas
+task-about-fines = Calcula as multas dos empréstimos atrasados, no valor de hoje.
+task-name-expired-holds = Reservas vencidas
+task-about-expired-holds = Cancela as reservas que esperaram além do último dia de retirada.
+task-name-suspended-holds = Reservas suspensas
+task-about-suspended-holds = Devolve à fila as reservas cuja suspensão terminou.
+task-name-auto-renewals = Renovações automáticas
+task-about-auto-renewals = Renova os empréstimos marcados para renovação automática.
+task-name-overdue-notices = Avisos de atraso
+task-about-overdue-notices = Prepara os avisos dos empréstimos em atraso.
+task-name-due-notices = Avisos antes e no dia do vencimento
+task-about-due-notices = Prepara os lembretes dos empréstimos perto de vencer.
+task-name-expiry-notices = Avisos de inscrição perto do fim
+task-about-expiry-notices = Avisa os leitores que a inscrição está perto do fim.
+task-name-hold-reminders = Lembretes de reserva que ainda espera
+task-about-hold-reminders = Lembra os leitores de uma reserva que espera a retirada.
+task-name-long-overdue = Atraso muito longo
+task-about-long-overdue = Marca como perdidos os exemplares com atraso muito longo.
+task-name-return-claims = Alegações de devolução
+task-about-return-claims = Dá por perdidos os exemplares cuja alegação de devolução passou do prazo e apaga as encerradas que passaram dos dias de guarda.
+task-name-account-closing = Contas a encerrar
+task-about-account-closing = Encerra as contas de quem recusou a política de privacidade, depois do prazo para mudar de ideia.
+task-name-age-moves = Categoria pela idade
+task-about-age-moves = Passa para a categoria seguinte os leitores que cresceram além da idade da sua.
+task-name-patrons-retention = Guarda de dados dos leitores
+task-about-patrons-retention = Retira os dados de leitores que passaram do prazo de guarda da biblioteca.
+task-name-serials-late = Fascículos atrasados
+task-about-serials-late = Marca como atrasados os fascículos que não chegaram.
+task-name-unused-images = Imagens sem uso
+task-about-unused-images = Retira as imagens que nenhuma notícia ou página do portal usa.
+task-name-bin-purge = Lixeira
+task-about-bin-purge = Apaga para sempre o que passou do prazo da lixeira.
+task-name-import-batches = Lotes de importação
+task-about-import-batches = Retira os lotes de importação que ninguém concluiu e que passaram do prazo.
+task-name-covers = Capas
+task-about-covers = Procura as capas dos títulos que não têm, nas fontes que a biblioteca escolheu.
+task-name-backup = Cópia de segurança
+task-about-backup = Guarda no servidor uma cópia de todos os dados da biblioteca.
+task-name-remote-copy = Cópia fora do computador
+task-about-remote-copy = Manda a cópia de segurança para o lugar que a biblioteca escolheu, para ela não se perder junto com o computador.
+task-name-restore-rehearsal = Ensaio de restauração
+task-about-restore-rehearsal = Abre a última cópia de segurança num lugar separado, para provar que ela pode ser restaurada, e depois apaga o que abriu. Os dados da biblioteca não são tocados.
+task-index-name = Índice da busca
+task-index-about = Põe na busca o que foi catalogado ou mudado.
+task-index-next = Acompanha cada mudança, em segundos
+task-index-waiting = { $count ->
+    [0] Em dia: todas as mudanças já estão na busca.
+    [one] 1 mudança está a caminho da busca.
+   *[other] { $count } mudanças estão a caminho da busca.
+}
+task-index-unread = Não foi possível ler a situação do índice.
+task-index-behind = A última tentativa falhou, por isso o que mudou há pouco pode não aparecer na busca; o balcão continua funcionando pelo código de barras. O servidor tenta de novo a cada segundo. Próximo passo: se isto continuar aqui em alguns minutos, mostre a quem cuida do servidor.
 patron-notices-title = Avisos enviados
 patron-notices-all = Todos os avisos deste leitor, para ver e enviar de novo
 print-notices-title = Avisos impressos
@@ -1350,6 +2528,7 @@ rule-kind-chargeperiod = Intervalo de cobrança da multa
 rule-kind-chargeperiod_charge_at = Quando cobrar
 rule-kind-daysmode = Cálculo do vencimento (calendário)
 rule-kind-decreaseloanholds = Prazo menor com muitas reservas (dias)
+rule-kind-enrolment_fee = Tarifa de inscrição
 rule-kind-expire_reserves_charge = Tarifa de reserva expirada
 rule-kind-fill_other_biblio_holds_policy = Atender reservas de outros registros
 rule-kind-fine = Valor da multa
@@ -1398,6 +2577,7 @@ rule-kind-suspension_chargeperiod = Intervalo de cobrança da suspensão
 rule-kind-unseen_renewals_allowed = Renovações sem o exemplar em mãos
 rule-kind-waiting_hold_cancellation = Cancelar reservas aguardando retirada
 calendar-error-title = Dê ao fechamento um título de até 50 caracteres.
+calendar-error-hours = O horário de { $weekday } não foi salvo: escreva os horários com hora e minuto, com o fechamento depois da abertura, ou deixe-os vazios.
 calendar-error-dates = Essas datas não formam um intervalo: o último dia vem antes do primeiro, o dia não existe ou o intervalo passa de um ano.
 
 checkout-error-unknown-barcode = Nenhum exemplar tem este código de barras.
@@ -1407,16 +2587,46 @@ checkout-error-needs-confirmation = Este empréstimo precisa da sua confirmaçã
 checkout-error-needs-exception = Este empréstimo precisa de uma exceção no balcão, com o seu motivo; só confirmar não basta.
 checkout-error-exception-not-permitted = Esta conta não tem a permissão Exceções no balcão, então a exceção não foi aberta e nada foi emprestado.
 checkout-error-on-loan = Este exemplar está emprestado. Devolva-o primeiro.
+lent-now-title = Emprestados neste atendimento ({ $count })
+lent-now-due = devolução em { $date }
+lent-now-return = Não pode mais ser desfeito; devolva o exemplar.
+undo-checkout = Desfazer empréstimo
+undo-checkout-of = Desfazer o empréstimo de { $barcode }
+undo-checkout-why = Por que desfazer este empréstimo?
+undo-checkout-done = Empréstimo de { $barcode } desfeito. O exemplar está como antes.
+undo-checkout-hold-back = A reserva do leitor voltou ao lugar.
+undo-checkout-error-other-service = O empréstimo de { $barcode } não é do atendimento em curso e não pode ser desfeito. Devolva o exemplar.
+undo-checkout-error-reason = Escolha um dos motivos da biblioteca para desfazer o empréstimo.
+undo-checkout-error-note = Escreva por que o empréstimo é desfeito.
+undo-checkout-error-not-on-loan = Este empréstimo não está mais aberto: foi devolvido ou já desfeito.
+undo-checkout-error-renewed = O empréstimo foi renovado depois de feito e não pode ser desfeito. Devolva o exemplar.
+undo-checkout-error-charged = A conta já tem uma cobrança deste empréstimo, e ele não pode ser desfeito. Devolva o exemplar.
+undo-checkout-error-noticed = Um aviso sobre este empréstimo já foi enviado ao leitor, e ele não pode ser desfeito. Devolva o exemplar.
+undo-checkout-error-item-changed = Outra operação foi feita com este exemplar depois do empréstimo, e ele não pode ser desfeito. Devolva o exemplar.
+undo-checkout-error-loss-settled = Este exemplar estava perdido, e o empréstimo acertou as cobranças da perda; por isso não pode ser desfeito. Devolva o exemplar.
+undo-checkout-error-not-permitted = Só a conta que emprestou, ou uma com a permissão de exceção no balcão, desfaz o empréstimo.
+checkout-error-due-not-permitted = Esta conta não tem a permissão Escolher a data de devolução. Apague a data, ou peça a uma conta que a tenha.
+# O mesmo exemplar lido de novo para o mesmo leitor pouco depois do empréstimo.
+checkout-already-done = { $barcode } já tinha sido emprestado a este leitor às { $time }, com devolução até { $date }. Nada foi registrado de novo.
 checkout-error-no-due-date = Não há data de devolução: o calendário não tem dia aberto.
-checkin-error-withdrawn = Este exemplar foi retirado do acervo e não pode ser devolvido.
+checkin-error-withdrawn = Este exemplar foi retirado do acervo, e a biblioteca escolheu recusar a devolução dele. Próximo passo: separá-lo, ou tirar a situação de retirado do exemplar.
 renew-error-not-on-loan = Este exemplar não está emprestado.
 renew-error-on-site = Empréstimo para uso local não é renovado.
 renew-error-too-many = Este empréstimo não tem mais renovações.
+renew-error-suspended = O leitor está suspenso, e a biblioteca não renova para leitor suspenso.
+checkout-why-overdue = { $count ->
+    [1] O leitor tem 1 empréstimo atrasado.
+   *[other] O leitor tem { $count } empréstimos atrasados.
+}
+loan-next-return-overdue = Próximo passo: devolver os empréstimos atrasados e depois emprestar.
+loan-next-return-overdue-or-confirm = Próximo passo: devolver os empréstimos atrasados, ou confirmar para emprestar mesmo assim.
 renew-error-overdue = Um empréstimo atrasado impede a renovação.
 renew-error-exception-not-permitted = Esta conta não tem a permissão Exceções no balcão, então a renovação não foi forçada e nada mudou.
 renew-error-too-soon = Ainda é cedo para renovar este empréstimo.
 renew-error-too-much-owing = O leitor deve mais do que o limite para renovar.
 renew-error-on-hold = Alguém está esperando este exemplar; ele não pode ser renovado.
+renew-error-changed = Este empréstimo mudou depois que foi mostrado, então não foi renovado. Veja de novo os empréstimos do leitor.
+renewal-rehearsal-too-many = Entram mais de 50 empréstimos, e no máximo 50 são preparados de uma vez. Renove na ficha do leitor.
 renew-error-restricted = Leitor com restrição renova no balcão.
 renew-why-too-many = Este empréstimo foi renovado { $count } vezes; a regra permite { $max }.
 renew-why-too-much-owing = O leitor deve { $amount }; o limite para renovar é { $limit }.
@@ -1447,8 +2657,15 @@ calendar-annual = Fechado todo ano
 calendar-dated = Datas deste mês em diante
 calendar-none = Nenhum.
 calendar-remove = Tirar
+calendar-hours = Horário de funcionamento
+calendar-hours-hint = A que horas a unidade abre e fecha em cada dia da semana. Deixe vazio o que não houver para dizer. Um dia fechado continua fechado, qualquer que seja o horário. Vencimentos e multas ainda não usam o horário.
+calendar-hours-opens = Abre
+calendar-hours-closes = Fecha
+calendar-hours-opens-on = { $weekday }: abre
+calendar-hours-closes-on = { $weekday }: fecha
+calendar-hours-save = Salvar o horário
 calendar-copy = Copiar para outra unidade
-calendar-copy-hint = A outra unidade recebe os fechamentos semanais e anuais e as datas depois de hoje que ainda não tem. O que ela já tem fica como está.
+calendar-copy-hint = A outra unidade recebe os fechamentos semanais e anuais, o horário de funcionamento e as datas depois de hoje que ainda não tem. O que ela já tem fica como está.
 calendar-copy-to = Unidade
 calendar-weekday-0 = Domingo
 calendar-weekday-1 = Segunda-feira
@@ -1827,6 +3044,7 @@ label-batch-item-type = Tipo de material
 label-batch-branch = Unidade de origem
 label-batch-pages = Páginas do lote
 label-batch-add-to = Adicionar a um lote de etiquetas
+label-print-new-items = Imprimir as etiquetas dos exemplares novos
 label-batch-add-new-items = Adicionar os exemplares novos a um lote de etiquetas
 label-batch-choose-items = { $count ->
     [0] Nenhum exemplar será adicionado.
@@ -2049,7 +3267,9 @@ label-design-ellipsis = Terminar uma linha cortada com "…"
 label-design-split = Dividir o número de chamada para a lombada
 label-design-split-method = Dividir como
 label-design-split-dewey = Dewey (CDD)
+label-design-split-dewey-together = Dewey (CDD), com “v. 3” e “2. ed.” na mesma linha
 label-design-split-lc = Library of Congress (LC, também NLM)
+label-design-split-lc-together = Library of Congress, com “v. 3” e “2. ed.” na mesma linha
 label-design-move-up = Subir
 label-design-move-down = Descer
 label-design-remove = Retirar
@@ -2184,8 +3404,19 @@ checkout-title = Emprestar
 checkout-barcode = Código de barras do exemplar
 checkout-lend = Emprestar
 checkout-on-site = No local, devolve hoje
+loan-renews-from = renova a partir de { $date }
 loan-on-site = No local: devolve hoje, sem renovação
 checkout-confirm = Confirmar e emprestar
+code-list-title = Emprestar uma lista
+code-list-label = Códigos de barras, um por linha
+code-list-lend = Emprestar a lista
+code-list-hint = Até { $limit } códigos por vez. Uma lista de várias linhas colada no campo do código de barras também vem para cá. O que não for emprestado fica na lista.
+code-list-lines = O que houve com cada código da lista
+code-list-done = Emprestados da lista: { $lent } de { $total }.
+code-list-exception = Abrir uma exceção
+code-list-empty = A lista não tem nenhum código. Escreva ou cole um código de barras por linha.
+code-list-too-many = A lista tem { $count } códigos e o limite é de { $limit } por vez, então nada foi emprestado. Tire os códigos que passam do limite, empreste a lista e depois envie os outros.
+code-list-unread = Não lido: o sistema parou de responder antes deste código. Ele fica na lista; envie a lista de novo.
 checkout-keep-loan-period = Manter o prazo
 desk-exception-title = Abrir exceção no balcão
 desk-exception-reason = Motivo
@@ -2231,7 +3462,7 @@ checkout-impossible-not-for-loan = O exemplar não é emprestável.
 checkout-impossible-withdrawn = O exemplar foi retirado do acervo.
 checkout-impossible-restricted = O exemplar é restrito.
 checkout-confirm-renew = O leitor já está com este exemplar.
-checkout-confirm-issued-to-another = Outro leitor está com este exemplar; ele será devolvido antes.
+checkout-confirm-issued-to-another = Outro leitor está com este exemplar.
 checkout-confirm-cannot-borrow = As regras não deixam este leitor emprestar esta política de circulação: o limite é 0.
 checkout-confirm-debt = O leitor deve { $amount }.
 checkout-confirm-debt-over = O leitor deve { $amount }, acima do limite de { $limit }.
@@ -2242,6 +3473,7 @@ checkout-confirm-family-debt-over = A família do leitor deve { $amount }, acima
 checkout-confirm-too-many = O limite de empréstimos foi atingido: { $count } de { $max }.
 checkout-confirm-not-for-loan = O exemplar não é emprestável.
 checkout-confirm-lost = O exemplar está perdido.
+checkout-confirm-title-on-loan = O leitor já está com outro exemplar deste título.
 checkout-confirm-held-waiting = O exemplar aguarda a retirada de uma reserva de outro leitor.
 checkout-confirm-held-in-transit = O exemplar está em trânsito para uma reserva de outro leitor.
 checkout-confirm-held = O exemplar atende a uma reserva de outro leitor.
@@ -2253,19 +3485,24 @@ checkout-confirm-high-holds = { $holds ->
     [one] 1 dia
    *[other] { $days } dias
   }, até { $date }.
+checkout-confirm-due-past = A data escolhida, { $chosen }, é anterior a hoje, então o empréstimo já começa em atraso.
+checkout-confirm-due-beyond = A data escolhida, { $chosen }, passa do prazo do empréstimo, que termina em { $period }.
 # De onde vem o valor de um empréstimo ou renovação recusados, e o que resolve
 # (docs/specs/circulation/checkout.md, itens 24 a 29).
 loan-source-rule = Origem: a regra de circulação “{ $rule }”, { $value }, definida para { $branch } · { $category } · { $policy }.
 loan-source-no-rule = Origem: nenhuma regra de circulação “{ $rule }” cobre esta unidade, categoria de leitor e política, então o valor é 0.
-loan-source-koha-default = Origem: o padrão do Koha para { $setting }; a biblioteca não definiu outro valor.
-loan-source-file = Origem: { $setting }, definido no elzevir.toml por { $key }.
-loan-source-institution = Origem: { $setting }, escolha da biblioteca (versão { $version } das escolhas).
+loan-setting-choice = a escolha de política “{ $question }”
+loan-source-koha-default = Origem: { $setting }, no padrão do Koha; a biblioteca não salvou outro valor.
+loan-source-file = Origem: { $setting }, com o valor que o elzevir.toml dá em { $key }.
+loan-source-institution = Origem: { $setting }, com o valor que a biblioteca salvou (versão { $version } das escolhas).
 loan-source-category-guarantees = Origem: o limite da categoria do leitor para o que os dependentes devem.
 loan-source-category-family = Origem: o limite da categoria do leitor para o que a família deve.
 loan-source-restriction = Origem: uma restrição no cadastro do leitor.
 loan-source-patron-record = Origem: a validade da inscrição do leitor.
 loan-source-item = Origem: a situação do exemplar no catálogo.
 loan-source-loan = Origem: o empréstimo atual do exemplar.
+loan-source-chosen-date = Vem da data em “Devolver em outra data”.
+loan-source-loan-period = Vem do prazo e do calendário desta política.
 loan-source-hold = Origem: a fila de reservas.
 loan-source-see-limit = Origem: o limite de empréstimos da linha seguinte.
 loan-source-on-site = Origem: um empréstimo para uso local vence no fim do dia em que foi feito.
@@ -2274,22 +3511,29 @@ loan-next-lift = Próximo passo: retirar a suspensão no cadastro do leitor.
 loan-next-renew-enrolment = Próximo passo: renovar a inscrição no cadastro do leitor.
 loan-next-pay = Próximo passo: receber um pagamento na conta do leitor.
 loan-next-return-loan = Próximo passo: devolver um empréstimo antes.
-loan-next-confirm-limit = Próximo passo: confirmar para emprestar acima do limite, ou devolver um empréstimo antes.
+loan-next-open-exception-or-return = Próximo passo: abrir uma exceção no balcão, com o motivo, para emprestar acima do limite, ou devolver um empréstimo antes.
+loan-next-ask-exception-or-return = Próximo passo: devolver um empréstimo antes, ou pedir a quem tem a permissão Exceções no balcão que abra uma exceção.
 loan-next-change-rule = A regra é alterada em Administração › Regras de circulação.
 loan-next-ask-rule = Só uma conta com a permissão Política de circulação altera esta regra.
 loan-next-change-choice = A escolha é alterada em Administração › Escolhas de política.
 loan-next-ask-choice = Só uma conta com a permissão Dinheiro e bloqueios de leitores altera esta escolha.
 loan-next-item-status = Próximo passo: mudar a situação do exemplar no catálogo.
 loan-next-renew-instead = Próximo passo: renovar o empréstimo.
-loan-next-confirm-or-check-in = Próximo passo: confirmar para devolvê-lo e emprestar aqui, ou fazer a devolução antes.
+loan-next-check-in-first = Próximo passo: fazer a devolução antes e depois emprestar aqui.
 loan-next-confirm-or-pay = Próximo passo: confirmar para emprestar mesmo assim, ou receber um pagamento antes.
 loan-next-open-exception-or-pay = Próximo passo: abrir uma exceção no balcão, com o seu motivo, para emprestar mesmo assim, ou receber um pagamento antes.
+loan-next-open-exception-or-sooner = Abra uma exceção no balcão, ou escolha uma data mais próxima.
 loan-next-ask-exception-or-pay = Próximo passo: receber um pagamento antes, ou pedir a quem tem a permissão Exceções no balcão que abra uma exceção.
+loan-next-ask-exception-or-sooner = Uma conta com a permissão Exceções no balcão pode abri-la; ou escolha uma data mais próxima.
 loan-next-confirm = Próximo passo: confirmar para emprestar mesmo assim.
-loan-next-confirm-or-status = Próximo passo: confirmar para emprestar mesmo assim, ou mudar a situação do exemplar no catálogo.
+loan-next-open-exception-or-status = Próximo passo: abrir uma exceção no balcão, com o motivo, para emprestar mesmo assim, ou mudar a situação do exemplar no catálogo.
+loan-next-ask-exception-or-status = Próximo passo: mudar a situação do exemplar no catálogo, ou pedir a quem tem a permissão Exceções no balcão que abra uma exceção.
+loan-next-confirm-past-date = Próximo passo: confirmar para emprestar até essa data, como num empréstimo anotado antes no papel, ou escolher outra data.
 loan-next-confirm-found = Próximo passo: confirmar para emprestar; o empréstimo o marca como encontrado.
 loan-next-confirm-shortened = Próximo passo: confirmar para emprestar pelo prazo reduzido, ou marcar “Manter o prazo” antes de confirmar.
 loan-next-confirm-or-leave = Próximo passo: confirmar para emprestar mesmo assim, ou deixá-lo para a reserva.
+loan-next-leave-for-hold = Próximo passo: emprestar outro exemplar, ou cancelar a reserva se ela não vale mais.
+loan-next-confirm-another-copy = Próximo passo: confirmar para emprestar mesmo assim, ou emprestar outro título.
 loan-next-return-today = Próximo passo: devolvê-lo até o fim do dia.
 loan-next-return-and-lend = Próximo passo: devolver o exemplar e emprestá-lo de novo, se nenhuma reserva o espera.
 loan-next-return-overdue-or-exception = Próximo passo: devolver antes os empréstimos atrasados, ou abrir uma exceção no balcão, com o seu motivo, para renovar mesmo assim.
@@ -2297,6 +3541,19 @@ loan-next-return-overdue-or-ask = Próximo passo: devolver antes os empréstimos
 loan-next-return-for-hold = Próximo passo: devolver o exemplar para que ele atenda à reserva.
 loan-next-renew-from = Próximo passo: renovar a partir de { $date }.
 patron-situation-title = Situação
+patron-ready-until = { $count ->
+    [one] Uma reserva pronta para retirar em { $branch }, até { $date }.
+   *[other] { $count } reservas prontas para retirar em { $branch }, a primeira até { $date }.
+}
+patron-ready-past = { $count ->
+    [one] Uma reserva ainda separada em { $branch }: o último dia para retirar foi { $date }.
+   *[other] { $count } reservas ainda separadas em { $branch }: o primeiro prazo a passar foi { $date }.
+}
+patron-ready-open = { $count ->
+    [one] Uma reserva pronta para retirar em { $branch }.
+   *[other] { $count } reservas prontas para retirar em { $branch }.
+}
+patron-ready-see = Ver as reservas
 patron-situation-clear = Em dia: nada impede emprestar, renovar ou reservar.
 patron-situation-why = Por quê?
 patron-situation-stops-checkout = Impede emprestar
@@ -2312,13 +3569,131 @@ situation-hold-limit = O leitor já tem todas as reservas permitidas: { $limit }
 situation-source-hold-settings = Origem: as configurações de reserva da biblioteca ({ $setting }).
 situation-next-cancel-hold = Próximo passo: cancelar uma reserva ou esperar que uma seja atendida.
 patron-suspended = Suspenso até { $date }.
+patron-suspended-late = Suspenso até { $date }: { $late ->
+    [one] 1 dia de atraso
+   *[other] { $late } dias de atraso
+}, { $days ->
+    [one] 1 dia de suspensão
+   *[other] { $days } dias de suspensão
+} { $period ->
+    [one] por dia
+   *[other] a cada { $period } dias
+}.
+suspension-since = Desde { $date }.
+suspension-origin-unknown = A origem não foi registrada.
+suspension-origin-koha = Veio do Koha, que não diz qual regra a criou.
+suspension-origin-failed = A biblioteca escolheu suspender o leitor com endereço ausente ou errado.
+suspension-origin-sheet = Veio de uma planilha de leitores.
+suspension-late = Um exemplar com prazo em { $due } voltou em { $returned }, com { $late ->
+    [one] 1 dia de atraso.
+   *[other] { $late } dias de atraso.
+}
+suspension-claimed = O leitor avisou em { $date } que já tinha devolvido, e os dias depois disso não contam.
+suspension-grace = { $grace ->
+    [one] 1 dia de carência não conta.
+   *[other] { $grace } dias de carência não contam.
+}
+suspension-rule = Quem decidiu foi a regra de circulação “{ $rule }”, { $value }, definida para { $branch } · { $category } · { $policy }.
+suspension-rule-gone = (não está mais no cadastro)
+suspension-limited = A suspensão máxima, de { $max ->
+    [one] 1 dia
+   *[other] { $max } dias
+}, a limitou.
+suspension-added = Foi contada a partir de { $date }, o fim da suspensão anterior.
+suspension-open-days = Os dias em que a biblioteca está fechada não contam.
+suspension-notice = O aviso de atraso { $level } suspendeu o leitor, pela regra de atraso definida para { $branch } · { $category }.
 patron-suspended-lifted = Suspenso até a equipe retirar a suspensão.
 patron-restricted-overdues = Suspenso por atraso até a equipe retirar a suspensão.
+patron-restricted-failed-notice = Suspenso porque um aviso não chegou ao leitor, até a equipe retirar a suspensão. Próximo passo: corrija o e-mail ou o celular no cadastro e retire a suspensão.
+patron-restricted-staff = Restrito pela equipe até { $date }.
+patron-restricted-staff-lifted = Restrito pela equipe até ela retirar a restrição.
+patron-restricted-type = Tipo: { $type }.
+patron-restricted-reason = Motivo: { $reason }
+patron-restricted-placed-by = Registrada por { $login } em { $date }.
+patron-restricted-placed = Registrada em { $date }.
+restriction-error-reason = Escreva o motivo: sem ele a restrição não é registrada nem retirada.
+restriction-error-long = O texto passou do limite: escreva no máximo 500 caracteres.
+restriction-error-ended = Esse dia já chegou, e a restrição não impediria nada. Escolha um dia posterior ou deixe em branco, para valer até a equipe retirar.
+restriction-error-gone = Essa restrição não existe mais; recarregue a página.
+patron-methods-title = Formas de pagamento dos leitores
+patron-methods-hint = O que o balcão escolhe ao receber um pagamento, como dinheiro, cartão ou Pix. Uma forma renomeada ou retirada da lista deixa os pagamentos já recebidos com o nome que tinham. As formas de pagar fornecedores são outra lista, nas Aquisições.
+patron-methods-empty = Ainda não há formas. Os pagamentos são recebidos sem informar uma.
+patron-methods-total = { $count ->
+    [one] { $count } forma
+   *[other] { $count } formas
+}
+patron-methods-name = Forma
+patron-methods-new = Nova forma
+patron-methods-add = Incluir
+patron-methods-remove = Retirar da lista
+patron-methods-saved = Formas de pagamento salvas.
+patron-method-error-name = A forma de pagamento precisa de um nome de 1 a 100 caracteres.
+patron-method-error-taken = Já existe uma forma de pagamento com esse nome.
+patron-method-error-unknown = Essa forma de pagamento não existe mais; recarregue a página.
+restriction-type-error-unknown = Esse tipo de restrição não existe mais; recarregue a página.
+restriction-type-error-name = O tipo de restrição precisa de um nome de 1 a 100 caracteres.
+restriction-type-error-taken = Já existe um tipo de restrição com esse nome.
 restriction-lift = Retirar
 restriction-lifted = Suspensão retirada.
 restriction-error-none = O leitor não tem essa suspensão.
+patron-messages-title = { $count ->
+    [0] Mensagens
+    [one] 1 mensagem aberta
+   *[other] { $count } mensagens abertas
+}
+patron-messages-earlier = { $count ->
+    [one] Mensagens anteriores: 1
+   *[other] Mensagens anteriores: { $count }
+}
+patron-messages-pages = Páginas de mensagens anteriores
+patron-messages-page = Página { $page } de { $pages }
+patron-message-new = Nova mensagem
+patron-message-for = Quem lê
+patron-message-for-desk = Para o balcão
+patron-message-for-patron = Para o leitor
+patron-message-for-desk-hint = Para o balcão: quem atender o leitor da próxima vez
+patron-message-for-patron-hint = Para o leitor: aparece na conta dele no catálogo
+patron-message-text = Mensagem
+patron-message-keep = Guardar mensagem
+patron-message-kept = Mensagem guardada.
+patron-message-resolve = Resolvida
+patron-message-take-back = Retirar
+patron-message-ended = A mensagem foi encerrada e está nas mensagens anteriores.
+patron-message-unread = Ainda não lida
+patron-message-no-password = Ainda não lida: o leitor não tem senha do catálogo
+patron-message-read-on = Lida pelo leitor em { $date }
+patron-message-ended-by = Encerrada por { $login } em { $date }
+patron-message-ended-on = Encerrada em { $date }
+restrictions-title = Restrições
+restrictions-place-link = Restringir este leitor ou retirar uma restrição
+restrictions-none = Nenhuma restrição vale hoje.
+restrictions-lift-on-record = Foi uma regra que a criou: retire na Situação do cadastro.
+restrictions-lift-reason = Por que está sendo retirada
+restrictions-place-title = Restringir este leitor
+restrictions-hint = O leitor restrito não pega emprestado nem reserva, e só renova se a biblioteca permitir a renovação a quem tem restrição.
+restrictions-type = Tipo
+restrictions-type-none = Sem tipo
+restrictions-reason = Motivo, para a equipe
+restrictions-until = Dia em que o leitor volta a poder pegar emprestado
+restrictions-until-hint = Deixe em branco para valer até a equipe retirar.
+restrictions-patron-text = Texto para o leitor
+restrictions-patron-text-hint = Opcional. O leitor o lê na conta dele; o motivo ele nunca vê.
+restrictions-place = Restringir
+restrictions-placed = Leitor restrito.
+restrictions-lifted = Restrição retirada.
+restriction-types-title = Tipos de restrição
+restriction-types-hint = O que a equipe escolhe ao restringir um leitor. Um tipo renomeado ou retirado da lista deixa as restrições já registradas com o nome que tinham.
+restriction-types-empty = Ainda não há tipos. Dá para restringir sem escolher um.
+restriction-types-total = { $count ->
+    [one] 1 tipo
+   *[other] { $count } tipos
+}
+restriction-types-name = Tipo
+restriction-types-new = Novo tipo
+restriction-types-add = Incluir
+restriction-types-remove = Retirar da lista
+restriction-types-saved = Tipos de restrição salvos.
 patron-owes = Deve { $amount }.
-money-decimal-separator = ,
 renew-done = Renovado até { $date }.
 checkin-title = Devolução
 checkin-hint = Bipe cada exemplar; o balcão fica o mesmo até você trocar.
@@ -2340,6 +3715,8 @@ return-when-no-open-day = { $barcode } não foi devolvido. O calendário desta u
 return-when-in-future = Não foi devolvido. A data informada, { $date }, é posterior a agora. Informe o dia em que o exemplar voltou, ou escolha “Agora”.
 return-when-before-checkout = Não foi devolvido. Este empréstimo começou em { $date }, depois da data informada. Informe um dia a partir do empréstimo.
 checkin-not-on-loan = { $barcode } não estava emprestado.
+# O mesmo exemplar lido de novo no balcão pouco depois da devolução.
+checkin-already-done = { $barcode } já tinha sido devolvido às { $time }. Nada foi registrado de novo.
 renewal-desk-title = Renovação
 renewal-desk-hint = Bipe cada exemplar emprestado; ele é renovado pelas mesmas regras da ficha do leitor.
 renewal-desk-renew = Renovar
@@ -2404,7 +3781,7 @@ account-writeoff = Abono
 account-account = Tarifa de inscrição
 account-account-renew = Tarifa de renovação da inscrição
 account-article-request = Tarifa de pedido de artigo
-account-manual = Tarifa manual
+account-manual = Cobrança manual
 account-new-card = Tarifa de nova carteirinha
 account-payout = Pagamento ao leitor
 account-rent = Tarifa de aluguel
@@ -2426,6 +3803,12 @@ account-compensation = Quitado por compensação
 account-refund = Reembolso
 account-replacement = Quitado por reposição
 account-amount-to-pay = Valor
+account-method = Forma de pagamento
+account-method-none = Não informada
+account-error-unknown-method = Essa forma de pagamento não está mais no cadastro, e nada foi registrado. Escolha outra.
+account-error-method-required = Nada foi registrado: informe a forma em que este pagamento foi recebido. A biblioteca exige. { $source }
+account-error-method-required-none = Nada foi registrado: a biblioteca exige a forma de pagamento, e o cadastro de formas está vazio. { $source } Quem pode mudar dinheiro e bloqueios de leitores inclui uma forma em Administração, Formas de pagamento dos leitores.
+account-error-nothing-received = Só um pagamento tem forma de pagamento, e nada foi registrado. Limpe a forma e tente de novo.
 account-pay = Pagar
 account-write-off = Abonar
 account-replace = Quitar por reposição
@@ -2447,10 +3830,54 @@ account-error-already-void = Esse crédito já foi estornado; recarregue a ficha
 account-error-note-too-long = O motivo pode ter até 1.000 caracteres.
 account-error-not-voidable = Só um crédito deste leitor pode ser estornado; recarregue a ficha.
 account-receipt-action = Recibo
+account-receipt-open = Abrir o recibo
+account-none = Nenhum lançamento ainda.
+account-manual-charge-title = Nova cobrança manual
+account-manual-credit-title = Novo crédito manual
+account-manual-charge-hint = Lança uma dívida na conta, como uma capa danificada ou uma chave perdida. Para receber, use depois a seção Conta.
+account-manual-credit-hint = Lança um valor a favor do leitor. Ele não paga nada sozinho: use os créditos na seção Conta.
+account-manual-desk = Lançado em
+account-manual-reason = Motivo
+account-manual-reason-hint = O leitor lê o motivo na própria conta.
+account-manual-barcode = Código de barras do exemplar, se for sobre um
+account-manual-charge-post = Lançar a cobrança
+account-manual-credit-post = Lançar o crédito
+account-manual-charged = Cobrança de { $amount } lançada. O leitor deve { $owed }.
+account-manual-credited = Crédito de { $amount } lançado. O leitor deve { $owed }; o crédito espera até ser usado.
+account-manual-error-reason = Escreva o motivo; o leitor o lê ao lado do lançamento.
+account-manual-error-reason-long = O motivo pode ter até 500 caracteres.
+account-manual-error-item = Nenhum exemplar tem este código de barras. Confira, ou deixe o campo vazio.
+account-use-credits = Usar créditos
+account-use-credits-hint = Os créditos que restam pagam as dívidas, das mais antigas para as mais novas.
+account-credits-used = Os créditos pagaram { $amount }. O leitor deve { $owed }.
+account-error-no-credit = Não há crédito sobrando, ou nada é devido; recarregue o cadastro.
+account-discount-title = Desconto em uma cobrança
+account-discount-action = Desconto
+account-discount-most = Esta cobrança deve { $most }; o desconto pode ir até esse valor.
+account-discount-none = Esta linha não deve nada, então não há o que descontar.
+account-discount-post = Dar o desconto
+account-discounted = Desconto de { $amount }. O leitor deve { $owed }.
+account-refund-title = Reembolso de uma cobrança
+account-refund-action = Reembolso
+account-refund-most = Até { $most } podem ser devolvidos: o que foi pago desta cobrança, menos o que já foi reembolsado.
+account-refund-none = Não resta nada pago desta linha para devolver.
+account-refund-to = Para onde vai o valor
+account-refund-to-patron = Entregue ao leitor
+account-refund-to-credit = Fica como crédito na conta
+account-refund-post = Reembolsar
+account-refund-handed = Reembolso de { $amount } entregue ao leitor. O leitor deve { $owed }.
+account-refund-credited = Reembolso de { $amount } deixado na conta. O leitor deve { $owed }.
+account-reduce-error-charge = Essa linha não é uma cobrança deste leitor que aceite desconto ou reembolso; recarregue o cadastro.
+account-reduce-error-owed = O desconto é maior do que a cobrança deve: { $most }.
+account-reduce-error-given = O reembolso é maior do que pode ser devolvido: { $most }.
+account-already-recorded = Já registrado: { $amount }, em { $day } às { $time }. Nada foi registrado de novo.
+account-form-used = Este formulário já tinha registrado { $amount }, em { $day } às { $time }, e por isso o que você pediu agora não foi registrado. Confira a conta abaixo e, se ainda for preciso, preencha de novo.
+account-error-form-used = Este formulário já tinha sido registrado; recarregue a ficha.
 receipt-title = Recibo: { $what }
 receipt-received = Recebemos de { $name }
 receipt-for = { $what } para { $name }
 receipt-number = Recibo nº
+receipt-method = Forma de pagamento: { $method }
 receipt-cardnumber = Cartão:
 receipt-paid = Débitos quitados
 receipt-available = Saldo a usar
@@ -2458,11 +3885,24 @@ receipt-total = Total
 receipt-owed = Ainda deve
 receipt-void = Estornado
 checkin-found = Estava perdido; agora foi encontrado.
-checkin-kept-lost = Continua perdido e emprestado.
+checkin-not-returned = Não devolvido: { $barcode }.
+checkin-withdrawn = Este exemplar foi retirado do acervo.
+checkin-kept-lost = Continua perdido, e emprestado se estava: a biblioteca escolheu recusar a devolução de exemplares perdidos.
 checkin-send = Envie para { $branch }.
 checkin-needs = Ele é de { $branch }: envie para lá.
 checkin-arrived = A transferência de { $branch } chegou.
 checkin-wrong-branch = Está em trânsito para { $branch }: envie para lá.
+# O passo que encerra a linha de uma devolução (check-in.md, itens 28 a 32).
+checkin-next = Próximo passo:
+checkin-next-shelve = Devolva à estante, em { $branch }.
+checkin-next-look = Confira o exemplar antes de voltar à estante; a situação dele é “{ $status }”.
+checkin-next-stays-lost = Deixe no balcão, tire a situação de perdido do exemplar e depois devolva-o.
+checkin-next-set-aside = Separe para a reserva.
+checkin-next-keep-for-hold = Deixe à parte para a reserva, para quem separa as reservas.
+checkin-next-hold-shelf = Coloque na estante de reservas.
+checkin-next-unknown-barcode = Leia de novo. Se o código estiver certo, o exemplar ainda não está no acervo.
+checkin-next-withdrawn = Deixe no balcão; se ele voltar ao acervo, mude antes a situação dele.
+checkin-next-return-at = Devolva em { $branch }.
 circulation-busy = O sistema está ocupado. Tente de novo.
 pill-cardnumber = Carteirinha
 pill-to-patron = Abrir o leitor que está com ele
@@ -2501,6 +3941,17 @@ hold-history-ending = Resultado
 hold-history-reason = Motivo
 hold-history-filled = Retirada
 hold-history-cancelled = Cancelada
+loan-counts-title = Empréstimos de hoje, em números
+loan-counts-link-hint = Quantos exemplares o leitor tinha, levou, trouxe de volta e tem agora.
+loan-counts-hint = O que o leitor tinha antes de hoje, levou hoje, devolveu hoje e tem agora. Cada empréstimo conta, mesmo quando o mesmo exemplar sai duas vezes.
+loan-counts-no-history = Este leitor não mantém o histórico de leitura, por isso o que já devolveu hoje não entra em nenhuma contagem. O número de emprestados agora está certo.
+loan-counts-none = Este leitor não tem empréstimo agora, e nenhum devolvido hoje está guardado com o nome dele.
+loan-counts-before = Emprestados antes de hoje
+loan-counts-lent = Emprestados hoje
+loan-counts-returned = Devolvidos hoje
+loan-counts-now = Emprestados agora
+loan-counts-total = Total
+loan-counts-no-name = Sem valor
 trail-patron-title = Histórico
 trail-patron-hint = Tudo o que foi registrado sobre este leitor, do mais recente ao mais antigo. Abrir esta página fica registrado como abertura do cadastro.
 trail-summary = { $total ->
@@ -2512,18 +3963,23 @@ trail-no-account = sem conta da equipe (portal, API ou rotina automática)
 trail-blank = (vazio)
 trail-change = { $part }: { $was } → { $became }
 trail-change-unshown = { $part } alterado
+trail-category-notices = Avisos, copiados da nova categoria
 trail-additional-fields = Campos adicionais
 trail-patron-gone = O histórico deste leitor não é mostrado.
 trail-patron-gone-value = O leitor número { $patron } foi anonimizado ou não existe.
 trail-patron-gone-source = O histórico de um leitor anonimizado seria um histórico de leitura sem consentimento, por isso nenhuma tela o mostra (proteção de dados).
 trail-patron-gone-next = Procure o leitor novamente em Leitores.
 trail-patrons-add = Cadastrado
+trail-patrons-add-dependent = Cadastrado com fiador
 trail-patrons-update = Cadastro alterado:
 trail-patrons-update-whole = Cadastro alterado (sem cadastro anterior no histórico para comparar)
 trail-patrons-view = Cadastro aberto
+trail-patrons-consult = Consultado pelo assistente de IA
+trail-patrons-end-service = Atendimento encerrado
 trail-patrons-view-notices = Visto na central de avisos
 trail-patrons-reveal-cpf = CPF mostrado
 trail-patrons-anonymize = Anonimizado
+trail-patrons-delete = Cadastro apagado
 trail-patrons-export = Dados exportados
 trail-patrons-set-password = Senha alterada
 trail-patrons-change-own-password = Senha alterada pelo leitor
@@ -2533,6 +3989,7 @@ trail-patrons-set-reading-history = Histórico de leitura { $state ->
    *[off] não guardado
 }
 trail-patrons-set-due-notices = Avisos de vencimento alterados
+trail-patrons-set-notice-language = Idioma das mensagens alterado
 trail-patrons-set-auto-renew = Renovação automática { $state ->
     [on] ligada
    *[off] desligada
@@ -2546,25 +4003,58 @@ trail-patrons-start-password-recovery = Recuperação de senha iniciada
 trail-patrons-recover-password = Senha escolhida pela recuperação
 trail-patrons-withdraw-password-recovery = Recuperação de senha retirada
 trail-patrons-renew-enrolment = Matrícula renovada
+trail-patrons-renew-own-enrolment = Inscrição renovada pelo leitor
 trail-patrons-replace-card = Carteirinha substituída
 trail-patrons-merge = Mesclado com outro cadastro
 trail-patrons-ask-details = Alteração de dados pedida
 trail-patrons-approve-details = Alteração de dados aprovada
 trail-patrons-deny-details = Alteração de dados recusada
+trail-patrons-write-message = Mensagem escrita
+trail-patrons-close-message = Mensagem encerrada
+trail-patrons-read-message = Mensagem lida pelo leitor
+trail-patrons-answer-policy = Política de privacidade { $state ->
+    [on] aceita pelo leitor
+   *[off] não aceita pelo leitor
+}
+trail-patrons-close-account = Conta encerrada, porque o prazo para voltar atrás acabou: a inscrição terminou e as reservas foram canceladas
+trail-patrons-ask-erasure = Apagamento dos dados pedido pelo leitor
+trail-patrons-withdraw-erasure = Pedido de apagamento retirado pelo leitor
+trail-patrons-approve-erasure = Anonimizado a pedido do leitor
+trail-patrons-decline-erasure = Pedido de apagamento dos dados recusado
+trail-patrons-open-batch = Lote de leitores aberto
+trail-patrons-change-batch = Alterado no lote { $batch }:
+trail-patrons-undo-batch = Lote { $batch } desfeito:
 trail-circ-checkout = Emprestado { $barcode }
+trail-chosen-due = com a data de devolução { $date } pedida no balcão
 trail-desk-exception = por exceção no balcão: { $reason }.
 trail-desk-exception-note = por exceção no balcão: { $reason } ({ $note }).
+trail-circ-undo-checkout = Empréstimo de { $barcode } desfeito
+trail-undo-reason = pelo motivo: { $reason }.
+trail-undo-reason-note = pelo motivo: { $reason } ({ $note }).
+trail-circ-returned-at-checkout = Devolvido { $barcode }, ao ser emprestado a outra pessoa
 trail-circ-checkin = Devolvido { $barcode }
 trail-return-date-box = com a data da caixa de devolução, { $date }.
 trail-return-date-given = com a data de devolução informada no balcão, { $date }.
 trail-return-date-terminal = com a data de devolução enviada pelo autoatendimento, { $date }.
 trail-circ-renew = Renovado { $barcode }
+trail-circ-rehearse-renewals = Renovação dos empréstimos preparada, ainda sem renovar nada
 trail-circ-pay = Pagamento recebido
 trail-circ-void = Crédito anulado
+trail-circ-manual-charge = Cobrança manual lançada
+trail-circ-manual-credit = Crédito manual lançado
+trail-circ-use-credits = Créditos usados para pagar dívidas
+trail-circ-discount = Desconto em uma cobrança
+trail-circ-refund = Reembolso de uma cobrança
 trail-circ-place-hold = Reserva feita de { $barcode }
 trail-circ-cancel-hold = Reserva cancelada
 trail-circ-suspend-hold = Reserva suspensa ou retomada
+trail-circ-change-hold-pickup = Reserva mudada pelo leitor: retirada agora em { $branch }
+trail-circ-move-hold = A reserva passou da { $from }ª para a { $to }ª posição da fila. Motivo: { $reason }
+trail-circ-move-hold-other = Outra reserva do título passou da { $from }ª para a { $to }ª posição e mudou a posição desta. Motivo: { $reason }
 trail-circ-lift-restriction = Restrição retirada
+trail-circ-restrict = Restrição registrada pela equipe
+trail-circ-lift-manual-restriction = Restrição da equipe retirada
+trail-restricted-until = até { $date }.
 trail-circ-mark-notice = Um aviso não pôde ser enviado
 trail-circ-resend-notice = Um aviso posto para sair de novo
 trail-serial-alerts-change = Alertas de fascículo novo alterados
@@ -2575,9 +4065,11 @@ trail-item-hint = Tudo o que foi registrado sobre este exemplar, do mais recente
 trail-item-gone = Exemplar número { $item }, que não existe mais
 trail-item-status = { $status }: { $was } → { $became }
 trail-item-circ-checkout = Emprestado a { $patron }
+trail-item-circ-undo-checkout = Empréstimo a { $patron } desfeito
 trail-item-circ-checkin = Devolvido
 trail-item-circ-renew = Renovado
 trail-item-circ-place-hold = Reserva feita por { $patron }
+trail-item-inventory-read = Lido na estante, em uma sessão de inventário
 trail-circ-set-hold-aside = Separado para uma reserva
 trail-circ-transfer = Enviado a outra biblioteca
 trail-catalog-add-item = Exemplar incluído
@@ -2587,6 +4079,23 @@ trail-catalog-move-item = Movido para outro registro
 trail-catalog-delete-items = Exemplar apagado
 trail-catalog-delete-block = Apagado com o registro
 trail-catalog-restore = Restaurado da lixeira
+trail-catalog-restore-deletion = Restaurado da lixeira com tudo o que foi apagado junto
+trail-catalog-purge-deletion = Apagado para sempre da lixeira
+trail-catalog-undo-save = Desfez uma alteração
+trail-catalog-merge-instances = Fundido com outro registro
+trail-catalog-undo-merge = Desfez uma fusão de registros
+trail-catalog-open-batch = Abriu um lote de registros
+trail-catalog-change-batch = Alterado em um lote
+trail-catalog-apply-call-batch = Número de chamada alterado no lote { $batch }
+trail-catalog-undo-call-batch = Lote { $batch } desfeito: voltou o número de chamada de antes
+trail-catalog-keep-call-numbers = { $state ->
+    [on] Marcou o número de chamada como escolha da biblioteca
+   *[off] Tirou a marca de número de chamada escolhido pela biblioteca
+}
+trail-catalog-spine-labels-replaced = Informou que a etiqueta nova está no livro
+trail-catalog-spine-labels-set-aside = Deixou a etiqueta de lombada para depois
+trail-catalog-spine-labels-wait = Devolveu a etiqueta de lombada para as que faltam trocar
+trail-catalog-tell-records-apart = Marcado como registro diferente, ou de volta à lista
 trail-acquisitions-receive-order-line = Recebido de um pedido
 trail-hold-about = Reserva número { $number } de { $patron }
 trail-line-about = Lançamento número { $number } da conta de { $patron }
@@ -2600,13 +4109,19 @@ trail-yes = sim
 trail-no = não
 trail-heading-set = Cabeçalho definido como { $became }
 trail-heading-changed = Cabeçalho alterado: { $was } → { $became }
+trail-search-terms = Termos só para a busca: { $values }
+trail-search-terms-none = Termos só para a busca retirados
+trail-identifiers = Identificadores em outras bases: { $values }
+trail-identifiers-none = Identificadores em outras bases retirados
 trail-agent-about = Autoridade de nome { $name }
 trail-agent-gone = Autoridade de nome número { $number }, apagada ou fundida em outra
 trail-subject-about = Autoridade de assunto { $name }
 trail-subject-gone = Autoridade de assunto número { $number }, apagada ou fundida em outra
 trail-catalog-back = Voltar ao acervo
 trail-catalog-unlink-authority = Desvinculada de registros
+trail-catalog-name-in-work = Nome corrigido só em uma obra
 trail-catalog-merge-authorities = Fundida com outra autoridade
+trail-catalog-undo-authority-merge = Desfez uma fusão de autoridades
 trail-catalog-mark-distinct-authorities = Marcada como não duplicada
 trail-catalog-delete-authorities = Apagada
 trail-catalog-link-to-authority-records = Ligada a registros de autoridade
@@ -2618,6 +4133,25 @@ trail-part-vendor-active = Ativo
 trail-part-vendor-notes = Notas para a equipe
 trail-part-vendor-contacts = Contatos
 trail-part-vendor-purchasing = Endereço e dados de pedido e faturamento
+trail-donor-about = Doador { $name }
+trail-donor-gone = Doador número { $number }, apagado
+trail-donor-back = Voltar ao doador
+trail-gift-entry-about = Doação ou permuta { $name }
+trail-gift-entry-gone = Doação ou permuta número { $number }, apagada
+trail-gift-entry-back = Voltar à doação ou permuta
+trail-gifts-add-donor = Doador cadastrado
+trail-gifts-edit-donor = Doador alterado
+trail-gifts-erase-donor = Dados do doador apagados
+trail-gifts-delete-donor = Doador apagado
+trail-gifts-create = Doação ou permuta registrada
+trail-gifts-edit = Doação ou permuta alterada
+trail-gifts-delete = Doação ou permuta apagada
+trail-gifts-add-title = Título incluído
+trail-gifts-edit-title = Título alterado
+trail-gifts-remove-title = Título retirado
+trail-gifts-refuse = Título recusado
+trail-gifts-accept = Título aceito
+trail-gifts-reopen = Título de volta à espera
 trail-acquisitions-add-vendor = Fornecedor cadastrado
 trail-acquisitions-edit-vendor = Fornecedor alterado:
 trail-acquisitions-edit-vendor-whole = Fornecedor alterado (sem registro anterior no Histórico para comparar)
@@ -2661,6 +4195,7 @@ trail-policy-about = Política de circulação { $name }
 trail-policy-gone = Política de circulação número { $number }, apagada
 trail-staff-create = Conta criada
 trail-staff-sign-in-refused = Entrada recusada
+trail-staff-signed-in = Entrou
 trail-staff-save-profile = Perfil salvo
 trail-staff-remove-profile = Perfil apagado
 trail-staff-give-profile = Perfil dado a uma conta
@@ -2672,11 +4207,20 @@ trail-staff-set-active = { $state ->
 }
 trail-staff-report-branch-granted = { $login } passa a ver os relatórios de empréstimos de { $branch }
 trail-staff-report-branch-revoked = { $login } deixa de ver os relatórios de empréstimos de { $branch }
+trail-staff-navigation = Navegação própria alterada
+trail-staff-preferences = Preferências próprias alteradas
 trail-staff-active-branch = Unidade ativa trocada para { $branch }
+trail-staff-set-reach = Permissões limitadas a estas unidades: { $branches }
+trail-staff-set-reach-everywhere = Permissões valem em todas as unidades
 trail-reports-category = Categoria de relatório atualizada
 trail-reports-share = Compartilhamento de relatório atualizado
 trail-reports-favorite = Favorito de relatório atualizado
 trail-reports-run = Resposta do relatório preparada
+trail-reports-run-patrons = Abriu { $report } com dados de leitores: { $fields }
+trail-reports-run-patrons-file = Baixou { $report } com dados de leitores: { $fields }
+trail-reports-run-own = o relatório { $number }
+trail-reports-run-received = um relatório compartilhado por um colega
+trail-reports-run-unsaved = um relatório ainda não salvo
 trail-reports-save = Relatório salvo
 trail-catalog-create-branch = Unidade cadastrada: { $name }
 trail-catalog-create-policy = Política de circulação cadastrada: { $name }
@@ -2686,10 +4230,14 @@ trail-catalog-change-registry-delete = Apagada
 trail-catalog-change-registry-contact = Contato alterado
 trail-catalog-change-registry-prefix = Prefixo do código de barras definido
 trail-catalog-change-registry-no-prefix = Prefixo do código de barras retirado
+trail-catalog-change-registry-new-item-place = Localização dos exemplares novos definida
+trail-catalog-change-registry-no-new-item-place = Localização dos exemplares novos retirada
 trail-circ-set-rules = Regras de circulação alteradas
 trail-circ-set-starting-rules = Regra inicial da biblioteca nova gravada na instalação
 trail-circ-change-calendar = Calendário alterado
 trail-circ-set-transfer-limits = Limites de transferência alterados
+trail-circ-set-loss-charge = Cobrança por exemplares perdidos alterada
+trail-circ-change-desk-status = Situação ao passar no balcão alterada
 trail-circ-set-overdue-notice-rules = Regras de aviso de atraso alteradas
 trail-categories-back = Voltar às categorias de leitores
 trail-category-about = Categoria de leitor { $name }
@@ -2698,6 +4246,25 @@ trail-rules-about = Regras de circulação
 trail-rules-back = Voltar às regras de circulação
 trail-catalog-settings-about = Configurações do catálogo
 trail-catalog-settings-back = Voltar às configurações do catálogo
+trail-opac-rules-about = O que o público não vê
+trail-opac-rules-back = Voltar às regras
+trail-opac-rules-save = { $count ->
+        [0] Regras salvas: nada é ocultado por regra.
+        [one] Regras salvas: { $count } regra.
+       *[other] Regras salvas: { $count } regras.
+    }
+trail-opac-rules-emptied-leave = Um registro que fica sem exemplares sai do OPAC.
+trail-opac-rules-emptied-stay = Um registro que fica sem exemplares continua no OPAC.
+trail-opac-rules-exempt = { $count ->
+        [one] Os leitores de uma categoria veem o que elas ocultam.
+       *[other] Os leitores de { $count } categorias veem o que elas ocultam.
+    }
+trail-quality-rules-about = O que a biblioteca espera de um registro
+trail-quality-rules-save = { $count ->
+        [0] Regras salvas: nada é esperado de um registro.
+        [one] Regras salvas: espera-se { $count } propriedade em cada registro.
+       *[other] Regras salvas: esperam-se { $count } propriedades em cada registro.
+    }
 trail-choices-about = Escolhas de política
 trail-choices-back = Voltar às escolhas de política
 trail-appearance-about = Aparência do portal
@@ -2706,14 +4273,20 @@ trail-patrons-create-category = Categoria cadastrada: { $name }
 trail-patrons-update-category = Categoria salva: { $name }
 trail-patrons-delete-category = Categoria apagada
 trail-patrons-set-category-guarantee = Regras de fiadores alteradas
+trail-patrons-set-category-long-overdue = Mudou se os exemplares em atraso são marcados sozinhos como perdidos
+trail-patrons-set-category-expiry-notice = Mudou se todos são avisados de que a inscrição está perto do fim
+trail-patrons-set-category-ages = Idades da categoria alteradas
+trail-patrons-set-category-self-renewal = Renovação pelo leitor alterada
 trail-circ-set-due-notices = Avisos de vencimento alterados
 trail-catalog-settings-profile = Perfil de número de chamada alterado
 trail-catalog-settings-save = Configurações do catálogo salvas
+trail-catalog-settings-choose = Escolha salva: { $choices }
 trail-author-table-publish = Seção da tabela de autores publicada
 trail-author-table-rollback = Seção da tabela de autores voltou a uma versão anterior
 trail-circulation-settings-save = Escolha salva: { $choices }
 trail-circulation-settings-reset = Escolha de volta ao padrão: { $choices }
 trail-circulation-settings-migrate-koha = Escolhas trazidas do Koha: { $choices }
+trail-circulation-settings-take-file = Escolhas trazidas do arquivo do servidor: { $choices }
 trail-circulation-settings-add-exception-reason = Motivo de exceção no balcão incluído: { $name }
 trail-circulation-settings-rename-exception-reason = Motivo de exceção no balcão renomeado: { $name }
 trail-circulation-settings-retire-exception-reason = Motivo de exceção no balcão aposentado: { $name }
@@ -2726,10 +4299,15 @@ trail-appearance-remove-background-image = Imagem de fundo do OPAC apagada
 trail-appearance-icon = Ícone da aba do navegador substituído
 trail-appearance-remove-icon = Ícone da aba do navegador apagado
 trail-appearance-carousel = Carrossel alterado
+trail-appearance-languages = Idiomas do OPAC alterados
+trail-appearance-forms = Forma de datas, horas e valores alterada
 trail-subscriptions-create = Assinatura criada
 trail-subscriptions-edit = Assinatura alterada
 trail-subscriptions-edit-history = Histórico da assinatura alterado
 trail-subscriptions-renew = Assinatura renovada
+trail-subscriptions-renew-batch = Assinatura renovada junto com outras, em um lote
+trail-subscriptions-change-batch = Assinatura alterada junto com outras, em um lote
+trail-subscriptions-undo-batch = Lote { $batch } desfeito
 trail-subscriptions-close = Assinatura encerrada
 trail-subscriptions-reopen = Assinatura reaberta
 trail-subscriptions-delete = Assinatura apagada
@@ -2784,6 +4362,8 @@ holds-place-title = Reservar
 holds-level-record = Qualquer exemplar do registro
 holds-level-item = Este exemplar
 holds-pickup-label = Retirar em
+holds-pickup-item-home = A unidade de origem do exemplar
+holds-pickup-item-holding = A unidade onde o exemplar está
 holds-place = Reservar
 hold-placed = Reserva feita, { $position }º na fila.
 hold-cancelled = Reserva cancelada.
@@ -2792,6 +4372,7 @@ checkin-hold-reserved = Atende a uma reserva com retirada em { $branch }.
 checkin-hold-in-transit = Foi enviado para uma reserva com retirada em { $branch }.
 checkin-hold-waiting = Já aguarda aqui a retirada da reserva.
 checkin-hold-set-aside = Separar para a reserva
+hold-set-aside-done = Está separado para a reserva.
 hold-set-aside-waiting = Coloque na estante de reservas; aguarda retirada até { $date }.
 hold-set-aside-transit = Envie para { $branch }, para a reserva.
 hold-error-wrong-item = Este exemplar não atende a esta reserva.
@@ -2814,6 +4395,8 @@ hold-error-not-reservable = Este exemplar não pode ser reservado.
 hold-error-other-branch = Só leitores da unidade do exemplar podem reservá-lo.
 hold-error-transfer-limit = O exemplar não pode ir para essa biblioteca de retirada.
 hold-error-out-of-circulation = Este exemplar está extraviado, baixado ou fora de empréstimo e não pode ser reservado. Escolha outro exemplar ou qualquer exemplar do registro.
+hold-error-damaged = Este exemplar está danificado, e a biblioteca não aceita reserva de exemplar danificado (Administração, Reservas). Escolha outro exemplar ou mude a situação dele quando for consertado.
+hold-error-already-lent = O leitor já está com este título, e a biblioteca não aceita a reserva nesse caso (Administração, Reservas). Renove o empréstimo ou faça a reserva depois da devolução.
 hold-error-on-shelf = Este exemplar está na estante, e a regra “Reserva de exemplar na estante” aqui é “Se algum indisponível” (0, também o valor quando não há regra): só se reserva exemplar emprestado ou separado. Empreste o exemplar agora ou mude a regra em Administração, Regras de circulação.
 hold-error-other-on-shelf = Um exemplar deste registro está na estante, e a regra “Reserva de exemplar na estante” aqui é “Se todos indisponíveis” (2): a reserva espera todos os exemplares saírem. Empreste o exemplar da estante agora ou mude a regra em Administração, Regras de circulação.
 hold-error-item-choice-not-allowed = A regra “Reserva de exemplar específico pelo OPAC” aqui é “N”: o leitor só reserva o próximo exemplar disponível. Reserve o registro ou mude a regra em Administração, Regras de circulação.
@@ -2852,6 +4435,95 @@ notice-hold-body =
 
     { $library }
 notice-hold-item = - { $title } ({ $barcode })
+notice-overdue-report-subject = Avisos de atraso para imprimir, { $library }: { $count }
+notice-overdue-report-body =
+    { $count ->
+        [one] 1 aviso de atraso de hoje é de leitor sem e-mail e espera impressão.
+       *[other] { $count } avisos de atraso de hoje são de leitores sem e-mail e esperam impressão.
+    }
+
+    Para imprimir: Circulação, Avisos impressos. Unidade: { $library }. Os nomes dos leitores aparecem lá, e não nesta mensagem.
+notice-items-left-out = { $count ->
+    [one] - e mais 1 exemplar que não cabe neste formulário. Peça a lista completa à biblioteca.
+   *[other] - e mais { $count } exemplares que não cabem neste formulário. Peça a lista completa à biblioteca.
+}
+notice-hold-placed-subject = Sua reserva na { $library } está confirmada
+notice-hold-placed-body =
+    Olá, { $name }.
+
+    Recebemos a sua reserva deste título:
+
+    { $title }
+
+    Avisaremos quando ele estiver pronto para retirada na { $library }.
+
+    { $library }
+notice-hold-to-library-subject = Reserva nova: { $title }
+notice-hold-to-library-body =
+    Uma reserva foi feita.
+
+    Título: { $title }
+    Leitor: { $name }, carteirinha { $card }
+    Retirada em: { $pickup }
+notice-hold-cancelled-subject = Sua reserva em { $library } foi cancelada
+notice-hold-cancelled-body =
+    Olá, { $name }.
+
+    Cancelamos a sua reserva deste título:
+
+    { $title }
+
+    Motivo: { $reason }
+
+    { $library }
+notice-hold-reminder-subject = Sua reserva ainda espera na { $library } até { $date }
+notice-hold-reminder-body =
+    Olá, { $name }.
+
+    Estas reservas ainda esperam por você na { $library }, até { $date }:
+
+    { $items }
+
+    Depois desse dia elas podem ir para outro leitor. Se não precisa mais delas, avise a biblioteca.
+
+    { $library }
+notice-welcome-subject = Boas-vindas à { $library }
+notice-welcome-body =
+    Olá, { $name }.
+
+    Seu cadastro na { $library } está pronto. O número da sua carteirinha é { $card }.
+
+    Se tiver alguma dúvida sobre a sua conta, procure a biblioteca.
+
+    { $library }
+notice-password-subject = A senha da sua conta na { $library } mudou
+notice-password-body =
+    Olá, { $name }.
+
+    A senha da sua conta na { $library } foi trocada.
+
+    Se não foi você quem trocou ou pediu a troca, procure a biblioteca.
+
+    { $library }
+notice-payment-subject = Seu pagamento na { $library }
+notice-payment-body =
+    Olá, { $name }.
+
+    Recebemos seu pagamento de { $amount }. Ele foi para:
+
+    { $lines }
+
+    { $library }
+notice-writeoff-subject = Valores abonados na { $library }
+notice-writeoff-body =
+    Olá, { $name }.
+
+    A { $library } abonou { $amount } do que você devia. O abono foi para:
+
+    { $lines }
+
+    { $library }
+notice-payment-line = - { $what }: { $paid } pagos, faltam { $remaining }
 notice-expiry-subject = Sua inscrição na { $library } está perto do fim
 notice-expiry-body =
     Olá, { $name }.
@@ -2859,6 +4531,15 @@ notice-expiry-body =
     Sua inscrição na { $library } termina em { $date }.
 
     Procure a biblioteca para renová-la e continuar pegando emprestado.
+
+    { $library }
+notice-enrolment-renewed-subject = Sua inscrição na { $library } foi renovada
+notice-enrolment-renewed-body =
+    Olá, { $name }.
+
+    Você renovou sua inscrição na { $library }. Agora ela vale até { $date }.
+
+    Se não foi você quem pediu, fale com a biblioteca.
 
     { $library }
 notice-advance-subject = Empréstimos a vencer na { $library }
@@ -2889,6 +4570,15 @@ notice-renewal-body =
     Olá, { $name }.
 
     A { $library } tentou renovar estes empréstimos para você:
+
+    { $items }
+
+    { $library }
+notice-renewed-subject = Exemplares renovados na { $library }
+notice-renewed-body =
+    Olá, { $name }.
+
+    Estes exemplares foram renovados:
 
     { $items }
 
@@ -2925,16 +4615,20 @@ notice-renewal-on-site = é um empréstimo para uso local.
 notice-renewal-too-late = passou do prazo permitido para a renovação automática.
 notice-renewal-too-soon = ainda é cedo para renová-lo.
 notice-renewal-too-many = você atingiu o número máximo de renovações.
+notice-renewal-restricted = o seu cadastro está suspenso.
 notice-renewal-overdue = você tem empréstimos em atraso.
 notice-renewal-owing = você deve mais do que a biblioteca permite.
 notice-renewal-on-hold = outro leitor tem uma reserva para ele.
 notice-mobile-overdue = { $library }: exemplares em atraso: { $items }.
 notice-mobile-hold = { $library }: sua reserva { $items } aguarda retirada até { $date }.
+notice-mobile-hold-reminder = { $library }: sua reserva { $items } ainda espera por você, até { $date }.
 notice-mobile-expiry = { $library }: sua inscrição termina em { $date }. Renove para continuar pegando emprestado.
+notice-mobile-enrolment-renewed = { $library }: sua inscrição foi renovada. Vale até { $date }.
 notice-mobile-advance = { $library }: vence em breve: { $items }.
 notice-mobile-due = { $library }: vence hoje: { $items }.
 notice-mobile-renewal = { $library }: renovação automática: { $items }.
 notice-mobile-checkout = { $library }: você levou { $items }. Obrigado pela visita!
+notice-mobile-renewed = { $library }: renovados { $items }.
 notice-mobile-checkin = { $library }: você devolveu { $items }. Obrigado!
 notice-mobile-item-due = { $title } (vence em { $date })
 notice-mobile-not-renewed = { $title } (não renovado)
@@ -2957,11 +4651,13 @@ notice-suggestion-rejected-body =
 
     Motivo: { $reason }
 notice-suggestion-ordered-subject = Sua sugestão de aquisição foi encomendada
-notice-suggestion-ordered-body = A biblioteca fez a encomenda. Avisaremos de novo quando estiver disponível para empréstimo.
+notice-suggestion-ordered-body = A biblioteca fez a encomenda. Avisaremos de novo quando estiver disponível para empréstimo. { $hold }
 notice-suggestion-available-subject = Sua sugestão de aquisição está disponível
-notice-suggestion-available-body = Agora ela faz parte do acervo e está disponível para empréstimo.
+notice-suggestion-available-body = Agora ela faz parte do acervo e está disponível para empréstimo. { $hold }
 notice-suggestion-no-author = não informado
 notice-suggestion-no-reason = não informado
+notice-suggestion-hold-offered = Para guardá-la para você, faça a reserva em sua conta, em Sugestões de aquisição.
+notice-suggestion-hold-placed = Você já tem uma reserva, e avisaremos quando puder retirar.
 notice-claim-subject = Reclamação de fascículos não recebidos
 notice-claim-body =
     À { $vendor },
@@ -2996,8 +4692,8 @@ notice-order-claim-line-isbn = { $title } (ISBN { $isbn }): cesta { $basket }, f
 notice-order-claim-price = { $price } { $currency }
 notice-mobile-suggestion-accepted = { $library }: sua sugestão { $title } foi aceita.
 notice-mobile-suggestion-rejected = { $library }: sua sugestão { $title } foi recusada. Motivo: { $reason }
-notice-mobile-suggestion-ordered = { $library }: sua sugestão { $title } foi encomendada.
-notice-mobile-suggestion-available = { $library }: sua sugestão { $title } está disponível para empréstimo.
+notice-mobile-suggestion-ordered = { $library }: sua sugestão { $title } foi encomendada. { $hold }
+notice-mobile-suggestion-available = { $library }: sua sugestão { $title } está disponível para empréstimo. { $hold }
 notice-mobile-serial-alert = { $library }: chegou o fascículo { $issue } de { $title }, em { $branch }.
 notice-serial-alert-subject = Novo fascículo disponível: { $title }
 notice-serial-alert-body =
@@ -3014,6 +4710,7 @@ notice-serial-alert-body =
 notice-serial-alert-no-date = não informado
 due-notices-title = Avisos sobre empréstimos
 due-notices-hint = E-mails sobre empréstimos e reservas: empréstimos perto de vencer ou que vencem hoje, o resultado das renovações automáticas, a reserva que aguarda retirada e cada empréstimo e devolução. "Um e-mail para todos" manda um só e-mail do dia, em vez de um por empréstimo ou reserva.
+due-notices-language = Idioma das mensagens da biblioteca
 due-notices-advance = E-mail antes do vencimento
 due-notices-days = Dias antes
 due-notices-digest = Um e-mail para todos os empréstimos do dia
@@ -3022,11 +4719,13 @@ due-notices-renewal = E-mail com o resultado das renovações automáticas
 due-notices-renewal-digest = Um e-mail para todos os empréstimos do dia
 due-notices-hold = E-mail quando uma reserva estiver disponível
 due-notices-hold-digest = Um e-mail para todas as reservas disponíveis no dia
-due-notices-checkout = E-mail a cada empréstimo e renovação no balcão
+due-notices-checkout = E-mail a cada empréstimo
+due-notices-checkout-renewal = E-mail a cada empréstimo e renovação
 due-notices-checkin = E-mail a cada devolução
 due-notices-suggestion = E-mail com a resposta da biblioteca a cada sugestão de aquisição
 due-notices-serial = E-mail quando chegar fascículo novo de um periódico com aviso pedido
 due-notices-expiry = E-mail quando a inscrição estiver perto do fim
+due-notices-hold-reminder = E-mail para lembrar de uma reserva ainda não retirada
 due-notices-mobile = Mensagem no celular
 auto-renew-patron = Renovar automaticamente os empréstimos deste leitor
 auto-renew-own = Renovar meus empréstimos automaticamente
@@ -3034,7 +4733,8 @@ auto-renew-hint = Os empréstimos que as regras da biblioteca permitem são reno
 loans-auto-renew = Renovação automática
 loans-auto-renew-refused = Renovação automática: não renovado, { $reason }
 due-notices-no-email = Este leitor não tem e-mail, então estes avisos não saem.
-due-notices-no-email-own = Você não tem e-mail cadastrado na biblioteca, então estes avisos não saem. Peça no balcão para incluir um.
+due-notices-other-email = Estes avisos não saem: a biblioteca os envia para o outro e-mail, que este leitor não tem. Preencha o outro e-mail no cadastro ou mude, em Escolhas de política, qual e-mail recebe os avisos.
+due-notices-no-email-own = A biblioteca não tem um e-mail seu para estes avisos, então eles não saem. Peça no balcão para incluir um.
 due-notices-saved = Avisos salvos.
 due-notices-error-days = O aviso antes do vencimento sai de 1 a 30 dias antes.
 due-notices-error-digest = As mensagens de empréstimo e devolução não têm resumo.
@@ -3054,6 +4754,16 @@ board-cancel = Cancelar
 board-remove = Apagar recado
 board-edit = Editar
 board-opac-badge = OPAC
+board-arrivals = Chegou o que você pediu
+board-arrival = { $count ->
+    [one] 1 exemplar, { $day }
+   *[other] { $count } exemplares, { $day }
+}
+board-arrivals-more = { $count ->
+    [one] E mais 1.
+   *[other] E mais { $count }.
+}
+board-arrivals-seen = Já vi
 board-error-empty = O recado não pode ficar vazio.
 board-error-long = O recado passa de 1.400 caracteres.
 board-error-full = O mural já guarda 50 recados. Apague um antigo antes.
@@ -3102,7 +4812,31 @@ opac-password-done = Sua senha foi trocada. Você já pode entrar com ela.
 opac-password-change = Trocar a senha
 opac-password-current = Senha atual
 opac-password-wrong-current = A senha atual não está certa.
+opac-password-staff-set = Esta senha foi criada pela biblioteca. Escolha uma que só você conheça para continuar na sua conta.
+opac-password-unchanged = A senha nova é igual à atual. Escolha outra.
 opac-password-changed = Sua senha foi trocada. Os outros lugares em que você estava conectado saíram da conta.
+opac-policy = Política de privacidade
+opac-policy-read = Ler a política de privacidade da biblioteca (abre em outra aba)
+opac-policy-closed = A biblioteca precisa que você aceite a política de privacidade antes de usar a sua conta.
+opac-policy-question = Você aceita a política de privacidade da biblioteca?
+opac-policy-accept = Aceito a política de privacidade da biblioteca
+opac-policy-refuse = Não aceito
+opac-policy-refuse-hint = Se você não aceitar, sairá da conta e ela fica fechada até você aceitar. Você pode voltar a esta página e mudar a resposta.
+opac-policy-closing-before = Se você não aceitar e não mudar a resposta em { $days ->
+    [one] um dia
+   *[other] { $days } dias
+}, a biblioteca encerra a sua conta: a inscrição termina e as reservas são canceladas.
+opac-policy-closing-until = Você pode mudar a resposta até { $date }. Depois disso a biblioteca encerra a sua conta: a inscrição termina e as reservas são canceladas.
+opac-policy-closing-done = A biblioteca encerrou a sua conta porque você não aceitou a política: a inscrição terminou e as reservas foram canceladas. Para voltar a usar a biblioteca, aceite a política e peça à equipe que renove a sua inscrição.
+opac-policy-save = Salvar minha resposta
+opac-policy-saved = Sua resposta sobre a política de privacidade foi salva.
+opac-policy-choose = Escolha uma das duas respostas.
+opac-policy-required = Para criar uma conta aqui, é preciso aceitar a política de privacidade da biblioteca.
+opac-policy-accepted-on = Você aceitou em { $date }.
+opac-policy-refused-on = Você disse em { $date } que não aceita.
+opac-policy-reminder = Você ainda não aceitou a política de privacidade da biblioteca.
+opac-policy-answer = Ler e responder
+opac-policy-rights = Seja qual for a resposta, você pode ver o que a biblioteca guarda sobre você, baixar os dados e pedir que sejam apagados na página
 opac-privacy = Privacidade
 opac-privacy-intro = O que a biblioteca guarda sobre você, por quanto tempo e quantas vezes a equipe da biblioteca abriu o seu cadastro. Você também pode baixar uma cópia de tudo.
 opac-privacy-kept-title = O que guardamos
@@ -3110,17 +4844,26 @@ opac-privacy-kept-patron = Seu cadastro: nome, número do cartão, CPF, contato 
 opac-privacy-kept-additional-fields = Dados adicionais do seu cadastro
 opac-privacy-kept-former-cards = Números de cartão que você usou antes
 opac-privacy-kept-loans = Empréstimos em aberto
+opac-privacy-kept-loan-notes = Suas notas sobre empréstimos em aberto
+opac-privacy-kept-notice-loan-notes = Suas notas sobre empréstimos nas mensagens para a biblioteca
 opac-privacy-kept-returned-loans = Empréstimos devolvidos ligados a você
 opac-privacy-kept-holds = Reservas em aberto
 opac-privacy-kept-ended-holds = Reservas encerradas ligadas a você
 opac-privacy-kept-account-lines = Débitos e pagamentos
 opac-privacy-kept-account-offsets = Pagamentos aplicados a débitos
+opac-privacy-kept-return-claims = Livros que você disse já ter devolvido
 opac-privacy-kept-restrictions = Suspensões e bloqueios
 opac-privacy-kept-notices = Avisos enviados a você
 opac-privacy-kept-notice-items = Exemplares citados nos seus avisos
 opac-privacy-kept-notice-suggestions = Decisões sobre sugestões de compra nos seus avisos
 opac-privacy-kept-notice-serial-issues = Fascículos novos citados nos seus alertas
+opac-privacy-kept-notice-cancelled-holds = Reservas canceladas citadas nos seus avisos
+opac-privacy-kept-notice-placed-holds = Reservas novas citadas nos seus avisos
+opac-privacy-kept-notice-payments = Pagamentos citados nos seus recibos por e-mail
+opac-privacy-kept-notice-payment-lines = Valores listados nos seus recibos por e-mail
 opac-privacy-kept-message-preferences = Suas escolhas de mensagens
+opac-privacy-kept-messages = Mensagens para você e sobre você
+opac-privacy-kept-batches = O que a biblioteca mudou no seu cadastro junto com o de outros leitores
 opac-privacy-kept-telegram-links = Conversas do Telegram ligadas a você
 opac-privacy-kept-suggestions = Suas sugestões de compra
 opac-privacy-kept-lists = Listas que você mantém ou que foram compartilhadas com você
@@ -3130,9 +4873,12 @@ opac-privacy-kept-card-batches = Lotes de carteirinhas que citam você
 opac-privacy-kept-guarantors = Seus fiadores
 opac-privacy-kept-guarantees = Leitores de quem você é fiador
 opac-privacy-kept-detail-request = Seu pedido de mudança de dados, aguardando
+opac-privacy-kept-erasure-request = Seu pedido de apagar os seus dados
+opac-privacy-kept-donor = Seu cadastro como doador da biblioteca
 opac-privacy-kept-password-recovery = Um link para escolher a senha, aguardando
 opac-privacy-kept-origins = Sistemas de onde veio o seu cadastro
 opac-privacy-kept-record-access = Vezes em que a equipe da biblioteca abriu o seu cadastro
+opac-privacy-kept-policy-consent = Sua resposta à política de privacidade da biblioteca
 opac-privacy-kept-other = Outros registros ({ $key })
 opac-privacy-periods-title = Por quanto tempo
 opac-privacy-history-kept-days = Você mantém um histórico de leitura: os exemplares que você devolve e as suas reservas encerradas ficam ligados a você por { $days ->
@@ -3153,6 +4899,7 @@ opac-privacy-suggestions-days = Uma sugestão de compra que não aguarda mais de
 } depois da última mudança.
 opac-privacy-suggestions-kept = As suas sugestões de compra ficam até a biblioteca apagá-las.
 opac-privacy-account = Os seus débitos e pagamentos ficam como registro financeiro da biblioteca, também depois que o cadastro é anonimizado.
+opac-privacy-notices-copied = A biblioteca recebe uma cópia de cada aviso que manda para você por e-mail. Essa cópia fica na caixa de e-mail da biblioteca enquanto ela a guardar lá, também depois que os seus dados são apagados aqui.
 opac-privacy-openings-title = Quem abriu o seu cadastro
 opac-privacy-openings-intro = Quantas vezes por mês a equipe da biblioteca abriu o seu cadastro, viu o seu CPF completo ou copiou os seus dados. Os nomes da equipe não aparecem.
 opac-privacy-openings-none = A equipe da biblioteca não abriu o seu cadastro.
@@ -3165,6 +4912,41 @@ opac-privacy-download-hint = Um arquivo com tudo o que a biblioteca guarda sobre
 opac-privacy-password = Senha
 opac-privacy-download = Baixar meus dados
 opac-privacy-wrong-password = A senha não está certa.
+opac-privacy-correct-title = Corrigir meus dados
+opac-privacy-correct = Pedir a alteração dos meus dados
+opac-privacy-correct-desk = Se algo no seu cadastro está errado, peça à biblioteca que corrija no balcão.
+opac-privacy-erase-title = Apagar meus dados
+opac-privacy-erase-hint = Você pode pedir que a biblioteca apague de vez o seu nome, o número do cartão, o CPF, os contatos e o acesso a esta conta. Os exemplares que você devolveu, as suas reservas encerradas e os seus débitos e pagamentos ficam sem o seu nome. Uma pessoa da equipe da biblioteca responde ao pedido.
+opac-privacy-erase-password-hint = Digite a senha, porque outra pessoa pode usar este computador.
+opac-privacy-erase-obstacles = A biblioteca só pode fazer isso quando não houver nada em aberto. Você ainda tem { $loans ->
+    [0] { $holds ->
+        [one] 1 reserva
+       *[other] { $holds } reservas
+    }
+    [one] { $holds ->
+        [0] 1 exemplar emprestado
+        [one] 1 exemplar emprestado e 1 reserva
+       *[other] 1 exemplar emprestado e { $holds } reservas
+    }
+   *[other] { $holds ->
+        [0] { $loans } exemplares emprestados
+        [one] { $loans } exemplares emprestados e 1 reserva
+       *[other] { $loans } exemplares emprestados e { $holds } reservas
+    }
+}.
+opac-privacy-erase-owed = Você deve { $amount }. Isso não impede o pedido, e o débito fica no registro financeiro da biblioteca.
+opac-privacy-erase-closing-before = Se você pedir e não retirar o pedido em { $days ->
+    [one] um dia
+   *[other] { $days } dias
+}, a biblioteca encerra a sua conta: a inscrição termina e as reservas são canceladas.
+opac-privacy-erase-closing-until = Você pode retirar o pedido até { $date } e manter a sua conta. Depois disso a biblioteca encerra a conta: a inscrição termina e as reservas são canceladas.
+opac-privacy-erase-closing-done = A biblioteca encerrou a sua conta por causa deste pedido: a inscrição terminou e as reservas foram canceladas.
+opac-privacy-erase = Pedir para apagar meus dados
+opac-privacy-erase-asked = O seu pedido foi enviado à biblioteca.
+opac-privacy-erase-waiting = Você pediu em { $date }. O pedido aguarda a resposta da biblioteca.
+opac-privacy-erase-withdraw = Retirar o pedido
+opac-privacy-erase-withdrawn = Você retirou o pedido. Os seus dados continuam como estão.
+opac-privacy-erase-declined = Em { $date } a biblioteca recusou o seu pedido por este motivo:
 opac-privacy-program-title = Sobre o programa
 opac-privacy-program-hint = Esta página trata do que a sua biblioteca guarda. As conexões do programa Elzevir com a internet, como os serviços de onde vêm as capas dos livros, estão na política dele.
 opac-privacy-forget-title = Esquecer meu histórico
@@ -3187,8 +4969,9 @@ opac-registration-open = Criar uma conta
 opac-registration-title = Criar uma conta
 opac-registration-hint = Preencha seus dados e escolha uma senha. A biblioteca confirma o cadastro na sua próxima visita.
 opac-registration-submit = Criar conta
-opac-registration-done = Sua conta está pronta. O número do seu cartão é { $card }: entre com ele e a sua senha.
+opac-registration-done = Sua conta está pronta. O número da sua carteirinha é { $card }: entre com ele e a sua senha.
 opac-registration-duplicate = Talvez já exista uma conta com estes dados; procure a biblioteca.
+opac-registration-age-limit = Esta data de nascimento passa da idade máxima para se cadastrar aqui. Confira a data ou procure a biblioteca.
 opac-registration-no-cardnumber = A biblioteca não consegue dar um número de cartão agora; procure a biblioteca.
 opac-registration-sent = Um link para criar a sua conta foi enviado para { $email }. Abra-o em até 2 dias; ele funciona uma vez.
 opac-registration-confirm-hint = Seu endereço de e-mail está confirmado. Crie a conta para receber o número do seu cartão.
@@ -3210,6 +4993,25 @@ opac-password-mail-body = Alguém pediu para trocar a senha da sua conta na bibl
 opac-account-branch = Biblioteca
 opac-account-category = Categoria
 opac-account-expires = Inscrição válida até
+opac-enrolment-ending = Sua inscrição termina em { $date }. Fale com a biblioteca para renovar.
+opac-enrolment-ended = Sua inscrição terminou em { $date }. Fale com a biblioteca para renovar.
+opac-enrolment-ending-renewable = Sua inscrição termina em { $date }. Você pode renovar aqui.
+opac-enrolment-ended-renewable = Sua inscrição terminou em { $date }. Você ainda pode renovar aqui.
+opac-self-renewal-title = Renovar minha inscrição
+opac-self-renewal-dates = Sua inscrição vale até { $now }. Depois de renovada, valerá até { $renewed }.
+opac-self-renewal-check = Confira o que a biblioteca sabe sobre você
+opac-self-renewal-change = Algo mudou: pedir a correção
+opac-self-renewal-missing = não informado
+opac-self-renewal-unanswered = Responda a todas as perguntas com sim ou não.
+opac-self-renewal-do = Renovar
+opac-self-renewal-done = Sua inscrição foi renovada até { $date }.
+opac-self-renewal-answered-no = Esta renovação precisa ser feita na biblioteca. Traga um documento.
+opac-self-renewal-not-offered = Sua inscrição é renovada na biblioteca. Fale com a equipe.
+opac-self-renewal-restricted = Você não pode renovar a inscrição aqui enquanto sua conta tiver uma restrição. Fale com a biblioteca.
+opac-self-renewal-early = Sua inscrição pode ser renovada aqui a partir de { $date }.
+opac-self-renewal-late = Sua inscrição podia ser renovada aqui até { $date }. Fale com a biblioteca para renovar.
+opac-self-renewal-debt = Você não pode renovar a inscrição aqui: a dívida é de { $owed }, e o limite é { $limit }. Fale com a biblioteca.
+opac-self-renewal-no-later-day = Renovar agora não daria mais tempo à sua inscrição. Fale com a biblioteca.
 opac-hold-place = Reservar
 opac-save-record = Salvar registro
 opac-hold-hint = O primeiro exemplar que ficar livre é separado para você na biblioteca escolhida; avisamos quando estiver à sua espera.
@@ -3231,12 +5033,94 @@ opac-hold-asked = Você pediu o cancelamento desta reserva. Ela termina quando a
 opac-hold-cancel-asked = Pedido feito. A reserva termina quando a biblioteca tirar o exemplar da estante de reservas.
 opac-hold-back-in-queue = Esta reserva voltou para a fila; você já pode cancelá-la.
 opac-hold-set-aside = Este exemplar já está separado para você; para cancelar, fale com o balcão da biblioteca.
+opac-hold-pickup-change = Mudar a unidade de retirada
+opac-hold-pickup-now = Hoje a retirada é em { $branch }. O seu lugar na fila não muda.
+opac-hold-pickup-save = Salvar a unidade de retirada
+opac-hold-pickup-none = Pelas regras da biblioteca, nenhuma outra unidade pode entregar este exemplar. Para retirar em outro lugar, fale com o balcão da biblioteca.
+opac-hold-pickup-back = Voltar à sua conta
+opac-hold-pickup-changed = Unidade de retirada mudada.
+opac-hold-pickup-waiting = O exemplar já espera você na unidade de retirada, por isso a unidade não muda mais por aqui: retire-o lá ou fale com o balcão da biblioteca.
+opac-hold-pickup-off = A biblioteca não permite mudar a unidade de retirada desta reserva na situação de agora. Fale com o balcão da biblioteca.
+
+# Nota do leitor sobre um empréstimo (docs/specs/circulation/loan-notes.md)
+opac-loan-note = A sua nota
+opac-loan-note-write = Escrever uma nota
+opac-loan-note-change = Mudar a nota
+opac-loan-note-title = Nota sobre um empréstimo
+opac-loan-note-label = O que a biblioteca precisa saber sobre este exemplar?
+opac-loan-note-hint = Por exemplo, uma página rasgada ou um disco que falta. A equipe lê. Até { $most } caracteres; deixe em branco para tirar a nota.
+opac-loan-note-save = Salvar a nota
+opac-loan-note-saved = Nota salva. A equipe vai ler.
+opac-loan-note-removed = Nota tirada.
+loan-note-error-off = A biblioteca não recebe notas sobre empréstimos pela conta. Avise o balcão da biblioteca.
+loan-note-error-no-loan = Este exemplar não está emprestado a você, por isso não tem nota.
+loan-note-error-too-long = A nota é longa demais: escreva até 500 caracteres.
+tool-loan-notes = Notas dos leitores nos empréstimos
+loan-notes-title = Notas dos leitores nos empréstimos
+loan-notes-hint = O que os leitores escreveram na conta sobre um exemplar que está com eles. Uma nota que ninguém viu fica aqui depois da devolução; marcada como vista, ela sai junto com o empréstimo.
+loan-notes-off = A biblioteca não recebe notas sobre empréstimos agora. Quem administra liga isso em Escolhas de política, em “Reservas e prazo do empréstimo”.
+loan-notes-none-new = Nenhuma nota espera ser vista.
+loan-notes-none = Não há notas.
+loan-notes-total = { $count ->
+    [one] 1 nota
+   *[other] { $count } notas
+}
+loan-notes-which = Mostrar
+loan-notes-new = Ainda não vistas
+loan-notes-all = Todas
+loan-notes-branch = Unidade do empréstimo
+loan-notes-every-branch = Todas as unidades
+loan-notes-filter = Mostrar as notas
+loan-notes-select = Escolher a nota de { $title }
+loan-notes-item = Exemplar
+loan-notes-note = Nota
+loan-notes-patron = Leitor
+loan-notes-loan-branch = Unidade
+loan-notes-state = Situação
+loan-notes-returned = Exemplar devolvido
+loan-notes-seen = Vista
+loan-notes-not-seen = Não vista
+loan-notes-mark-seen = Marcar como vista
+loan-notes-mark-new = Marcar como não vista
+loan-notes-marked = { $count ->
+    [0] Nada mudou: as notas escolhidas já estavam assim, ou mudaram depois que a página abriu.
+    [one] 1 nota marcada.
+   *[other] { $count } notas marcadas.
+}
+loan-notes-error-none = Escolha pelo menos uma nota.
+loan-notes-error-too-many = Escolha no máximo 100 notas de uma vez.
+hub-pending-claimed-items = { $count ->
+    [one] 1 livro a procurar que um leitor diz ter devolvido
+   *[other] { $count } livros a procurar que leitores dizem ter devolvido
+}
+hub-pending-loan-notes = { $count ->
+    [one] 1 nota de leitor num empréstimo ainda não vista
+   *[other] { $count } notas de leitores nos empréstimos ainda não vistas
+}
+checkin-patron-note = Nota do leitor, de { $date }: { $note }
+trail-circ-write-loan-note = Nota sobre o empréstimo escrita pelo leitor
+trail-circ-remove-loan-note = Nota sobre o empréstimo tirada pelo leitor
+trail-circ-claim-returned = O leitor disse que já devolveu o exemplar
+trail-circ-settle-return-claim-lost = Devolução alegada pelo leitor: o exemplar foi dado por perdido
+trail-circ-settle-return-claim-withdrawn = Devolução alegada pelo leitor: registrada por engano e retirada
+trail-circ-settle-return-claim-brought = Devolução alegada pelo leitor: o leitor trouxe o exemplar
+trail-circ-mark-loan-notes = { $state ->
+    [on] Nota do leitor sobre o empréstimo marcada como vista
+   *[off] Nota do leitor sobre o empréstimo marcada como não vista
+}
+notice-loan-note-subject = Nota num empréstimo: { $title }
+notice-loan-note-body = { $name } escreveu uma nota sobre “{ $title }” ({ $barcode }), emprestado por { $library }:
+
+    { $note }
+
+    As notas dos leitores nos empréstimos estão em Circulação.
 opac-hold-unavailable = Este registro não pode ser reservado pela internet.
 opac-hold-pickup = O exemplar não pode ser retirado nessa biblioteca; escolha outra.
 opac-hold-unknown = Esta reserva não foi encontrada na sua conta.
 opac-hold-restricted = Enquanto houver uma suspensão, as reservas são feitas no balcão da biblioteca.
 opac-hold-debt = Você deve mais que o limite para reservar; pague no balcão da biblioteca.
 opac-hold-already = Você já tem uma reserva deste registro.
+opac-hold-already-lent = Este título já está com você; é possível reservá-lo de novo depois de devolver.
 opac-hold-too-many = Você já tem o máximo de reservas permitido.
 opac-hold-not-allowed = As regras da biblioteca não permitem reservar este registro.
 opac-hold-on-shelf = Há um exemplar na estante da biblioteca, por isso as regras da biblioteca não aceitam reserva agora: pegue-o emprestado no balcão.
@@ -3313,6 +5197,28 @@ opac-owes = Você deve { $amount }.
 opac-suspended = Seus empréstimos estão suspensos até { $date }.
 opac-suspended-lifted = Seus empréstimos estão suspensos; fale com a biblioteca.
 opac-restricted-overdues = Seus empréstimos estão bloqueados por exemplares em atraso; devolva-os e fale com a biblioteca.
+opac-suspension-ask = Pergunte o motivo à biblioteca.
+opac-suspension-late = Você devolveu em { $returned } um exemplar com prazo em { $due }, com { $late ->
+    [one] 1 dia de atraso.
+   *[other] { $late } dias de atraso.
+}
+opac-suspension-claimed = Você avisou em { $date } que já tinha devolvido, e os dias depois disso não contam.
+opac-suspension-days = { $period ->
+    [one] Cada dia de atraso suspende
+   *[other] Cada { $period } dias de atraso suspendem
+} por { $days ->
+    [one] 1 dia.
+   *[other] { $days } dias.
+}
+opac-suspension-notice = O aviso de atraso { $level } foi enviado a você.
+opac-restricted-failed-notice = Seus empréstimos estão bloqueados porque uma mensagem da biblioteca não chegou até você; confira seu e-mail e seu celular e fale com a biblioteca.
+opac-messages-title = { $count ->
+    [one] Uma mensagem da biblioteca
+   *[other] { $count } mensagens da biblioteca
+}
+opac-message-read = Já li
+opac-message-was-read = A mensagem foi marcada como lida.
+opac-message-gone = Essa mensagem não está mais aberta.
 opac-loans-none = Você não tem empréstimos.
 opac-fines-title = Multas e pagamentos
 opac-fines-none = Nada a pagar.
@@ -3322,6 +5228,7 @@ patron-password-none = Este leitor não tem senha e não entra no OPAC.
 patron-password-set = Este leitor entra no OPAC com o número do cartão e uma senha.
 patron-password-new = Nova senha
 patron-password-hint = Pelo menos 8 caracteres, diferente do número do cartão e do CPF. Informe ao leitor pessoalmente; ela não aparece de novo.
+patron-password-first = Na primeira vez que entrar, o leitor terá de escolher outra.
 patron-password-save = Definir senha
 patron-password-remove = Tirar o acesso ao OPAC
 patron-password-saved = A senha do OPAC foi salva.
@@ -3430,16 +5337,49 @@ draft-any = Qualquer campo
 draft-search = Buscar
 draft-back = ← Voltar
 draft-waiting = Buscando…
+draft-queued = Esperando a vez…
+draft-stop = Parar a busca
+draft-stopped = Não respondeu: a busca foi interrompida.
+draft-search-waiting = Buscando nos servidores…
+draft-search-stopped = Busca interrompida. As respostas que chegaram continuam abaixo.
+draft-search-ended = Busca encerrada: { $answered } de { $asked } { $asked ->
+    [one] servidor respondeu
+   *[other] servidores responderam
+}.
+draft-search-left = { $servers ->
+    [one] 1 servidor ficou de fora: a linha dele diz por quê.
+   *[other] { $servers } servidores ficaram de fora: cada linha diz por quê.
+}
+draft-search-network = O motivo pode ser a rede da biblioteca, porque a maioria dos servidores nem foi alcançada. Próximo passo: confira a conexão com a internet e busque de novo.
+draft-search-silent = Próximo passo: use as respostas que chegaram ou busque de novo mais tarde. Se um servidor continuar sem resposta, avise quem cuida da lista de servidores.
 draft-failed = A busca não chegou ao servidor.
 draft-found = { $total ->
     [one] 1 achado
    *[other] { $total } achados
 }
 draft-nothing = Nada achado.
-draft-no-response = Sem resposta.
+draft-no-address = Sem resposta: nenhum computador da rede responde pelo nome do servidor.
+draft-not-listening = Sem resposta: nada responde na porta do servidor.
+draft-insecure = Sem resposta: o certificado do servidor não é válido.
+draft-not-public = Não consultado: o endereço do servidor fica dentro de uma rede particular. Se ele é um servidor desta biblioteca, quem cuida da lista de servidores precisa dizer isso na página dele.
+draft-broken = Sem resposta: o servidor fechou a conexão.
+draft-slow-name = Sem resposta: o nome do servidor não foi encontrado em { $limit } s.
+draft-slow-connection = Sem resposta: a conexão não abriu em { $limit } s.
+draft-slow-answer = Sem resposta: a resposta não chegou em { $limit } s.
+draft-paused-failures = Não consultado: ficou várias vezes sem responder.
+draft-paused-blocked = Não consultado: o servidor bloqueia este programa.
+draft-paused-less = Não consultado: o servidor pediu menos consultas.
+draft-again-minutes = Uma busca volta a consultá-lo em { $minutes } min.
+draft-again-hours = Uma busca volta a consultá-lo em { $hours } h.
+draft-wrong-address = Não consultado: nenhum computador da rede tem o nome do servidor. Quem cuida da lista de servidores precisa corrigir o endereço.
+draft-wrong-port = Não consultado: nada responde na porta do servidor. Quem cuida da lista de servidores precisa corrigi-la.
+draft-wrong-certificate = Não consultado: o certificado do servidor não é válido. Quem cuida da lista de servidores precisa conferir o endereço.
 draft-refused = Recusa:
 draft-unreadable = Registros ilegíveis:
+draft-missing = Registros que o servidor não enviou:
 draft-next = Próxima página
+draft-kept = Resposta guardada: o servidor a enviou em { $when }.
+draft-again = Perguntar de novo
 draft-approve = ✓ Aprovar
 draft-from = Rascunho de
 authority-class-unknown = Escolha uma classe.
@@ -3498,6 +5438,7 @@ inventory-problem-unknown-barcode = nenhum exemplar tem este código
 inventory-problem-withdrawn = baixado
 inventory-problem-checked-out = emprestado
 inventory-problem-wrong-place = fora do lugar
+inventory-problem-set-aside = separado para uma reserva; o lugar dele é a prateleira de reservas
 inventory-problem-was-lost = estava perdido, achado
 inventory-problem-out-of-order = fora de ordem
 inventory-problem-not-scanned = não lido
@@ -3505,6 +5446,80 @@ inventory-problem-no-barcode = sem código de barras
 inventory-error-no-barcodes = Leia ao menos um código, ou peça a lista dos esperados.
 inventory-error-too-many = Uma leitura tem no máximo 20.000 códigos.
 inventory-error-date = O dia da leitura não é uma data.
+shelf-title = Inventário na estante
+shelf-open-link = Ler na estante, com resposta a cada livro
+shelf-by-list = Ler uma lista
+shelf-intro = Leia os códigos de barras livro a livro. Cada leitura responde na hora: no lugar, fora de ordem, de outra estante, emprestado, perdido ou desconhecido.
+shelf-new = Nova sessão
+shelf-open-sessions = Sessões abertas
+shelf-ended-sessions = Sessões encerradas
+shelf-order = Ordem da estante
+shelf-order-by = Os livros estão por
+shelf-order-hint = A ordem diz quais livros estão fora do lugar entre os vizinhos e o que uma faixa de números de chamada abrange.
+shelf-order-ddc = Dewey (CDD)
+shelf-order-udc = CDU
+shelf-order-lcc = Library of Congress
+shelf-order-other = Outra ordem, sem conferência
+shelf-start = Começar a sessão
+shelf-session = Sessão de inventário { $number }
+shelf-opened = aberta em { $when } por { $who }
+shelf-opened-unknown = aberta em { $when }
+shelf-ended = encerrada em { $when }
+shelf-whole = Acervo inteiro
+shelf-range = números de chamada de { $from } a { $to }
+shelf-range-from = números de chamada que começam por { $from }
+shelf-range-to = números de chamada até { $to }
+shelf-counts = Livros lidos: { $read } · Pedem atenção: { $attention }
+shelf-counts-live = Livros lidos: {"{read}"} · Pedem atenção: {"{attention}"}
+shelf-other-sessions = Outras sessões
+shelf-read = Ler
+shelf-lines = Leituras, a última primeiro
+shelf-in-place = No lugar
+shelf-read-before = Já lido em { $when } por { $who }
+shelf-read-before-unknown = Já lido em { $when }
+shelf-belongs = Pelo registro, é de { $place }
+shelf-read-after = Foi lido depois de { $last }
+shelf-between = Vai entre { $before } e { $after }
+shelf-after = Vai depois de { $before }, no fim
+shelf-before = Vai antes de { $after }, no começo
+shelf-line-waiting = Esperando o envio
+shelf-waiting = Leituras esperando neste aparelho: {"{count}"}.
+shelf-offline = Sem conexão. Continue lendo: elas são enviadas sozinhas quando a conexão voltar.
+shelf-sign-in = Sua entrada expirou. Carregue esta página de novo e entre: elas são enviadas então.
+shelf-ended-waiting = A sessão foi encerrada antes de elas chegarem. Elas continuam neste aparelho.
+shelf-unsaved = Este navegador não guarda dados, então não feche esta página antes do envio.
+shelf-missing = Faltantes
+shelf-missing-hint = Livros que esta sessão espera nas suas estantes e ninguém leu nela, na ordem da estante.
+shelf-missing-total = { $count ->
+    [0] Não falta nada.
+    [one] Falta um livro
+   *[other] Faltam { $count } livros
+}
+shelf-attention = Pedem atenção
+shelf-attention-hint = Leituras desta sessão com algo a resolver, na ordem em que foram feitas. A linha continua depois que o caso é resolvido.
+shelf-attention-total = { $count ->
+    [0] Nenhuma leitura pede atenção.
+    [one] Uma leitura
+   *[other] { $count } leituras
+}
+shelf-page = página { $page } de { $pages }
+shelf-csv = Baixar tudo em CSV
+shelf-check-in = Devolver no balcão
+shelf-is-on-loan = emprestado
+shelf-last-seen = Visto pela última vez
+shelf-when-read = Lido
+shelf-read-at = { $when }, { $who }
+shelf-read-at-unknown = { $when }
+shelf-sound = Som quando um livro pede atenção
+inventory-only-with = Só algumas políticas ou situações
+inventory-only-with-hint = Sem marcas, todo livro é esperado. Com marcas, o livro precisa ter uma das marcas de cada grupo.
+shelf-end = Encerrar a sessão
+shelf-end-hint = Nenhum livro mais pode ser lido nela. O que foi marcado como visto continua marcado.
+shelf-end-confirm = Encerrar agora
+shelf-error-unknown = Essa sessão de inventário não existe.
+shelf-error-ended = Esta sessão foi encerrada em { $when }. Abra outra para continuar lendo.
+shelf-error-backwards = A faixa de números de chamada termina antes de começar. Confira as duas pontas e a ordem da estante.
+shelf-error-not-a-barcode = Esta leitura não é um código de barras. Leia o livro de novo.
 
 reports-title = Relatórios
 reports-intro = Contagens lidas do acervo e da circulação, cada uma também em arquivo CSV.
@@ -3514,6 +5529,19 @@ reports-collection = Acervo por classe e conteúdo
 reports-collection-hint = Exemplares não baixados, pela classe principal da CDD do número de chamada e pelo tipo de conteúdo.
 reports-patrons = Leitores ativos
 reports-patrons-hint = Leitores por unidade de origem e categoria, e os que pegaram empréstimo no dia dado ou depois dele.
+reports-payments = Recebido por forma de pagamento
+reports-payments-hint = Pagamentos recebidos dos leitores entre dois dias, ambos incluídos, por biblioteca e forma de pagamento, e os reembolsos entregues a eles. Um pagamento anulado não conta.
+reports-payments-refused = Só uma conta que recebe pagamentos lê este relatório. Quem gerencia as contas da equipe dá essa permissão.
+reports-method = Forma
+reports-method-none = Não informada
+reports-refunds = Reembolsos entregues ao leitor
+reports-entries = Lançamentos
+reports-received = Recebido
+reports-handed-back = Devolvido
+reports-no-branch = Sem biblioteca
+reports-gifts = O que entrou sem compra
+reports-gifts-hint = Doações e permutas recebidas entre dois dias, os dois incluídos, uma por linha, com quantos exemplares vieram e o que foi feito deles.
+reports-gift-copies = Exemplares que vieram
 reports-from = De
 reports-to = Até
 reports-since = Com empréstimo desde
@@ -3528,7 +5556,7 @@ reports-returns-empty = Nenhuma devolução nesta página para o dia selecionado
 reports-receiving-branch = Unidade de devolução
 reports-return-time = Devolvido em
 reports-open-loans = Empréstimos em aberto nas unidades atribuídas
-reports-open-loans-empty = Nenhum empréstimo em aberto nesta página para as unidades atribuídas.
+reports-open-loans-empty = Nenhum empréstimo em aberto nas unidades atribuídas.
 reports-branches-yours = Você vê empréstimos e devoluções individuais em: { $branches }. Estas são as suas unidades de relatório; quem gerencia contas da equipe as concede.
 reports-branches-none = Esta conta não tem unidades de relatório, por isso estas páginas não listam nada. Quem gerencia contas da equipe as concede na página da conta, em Perfis da equipe.
 reports-due-before = Vencimento anterior a
@@ -3536,6 +5564,8 @@ reports-show-overdue = Mostrar empréstimos em atraso
 reports-all-open = Mostrar todos os empréstimos em aberto
 reports-days-overdue = Dias de atraso
 reports-due-date = Data de vencimento
+reports-open-loans-order = Os que vencem primeiro vêm antes.
+reports-item-gone = Exemplar apagado
 reports-branch = Unidade
 reports-category = Categoria
 reports-checkouts = Empréstimos
@@ -3554,7 +5584,7 @@ reports-no-content = Não descrito
 ## Situações do exemplar no balcão (docs/specs/circulacao/lost-items.md)
 item-status-title = Situação do exemplar
 item-status-find = Buscar
-item-status-hint = Marque um exemplar como perdido, danificado ou retirado. Marcar como perdido um exemplar emprestado cobra o leitor e encerra o empréstimo.
+item-status-hint = Marque um exemplar como perdido, danificado ou retirado. Marcar como perdido um exemplar emprestado encerra o empréstimo e cobra o leitor, se a biblioteca escolheu cobrar.
 item-status-call-number = Número de chamada
 item-status-where = Em
 item-status-loan = Empréstimo
@@ -3563,21 +5593,109 @@ item-status-since = desde { $date }
 item-status-not-found = Nenhum exemplar tem o código { $barcode }.
 item-status-saved = Salvo.
 item-status-charged = O leitor foi cobrado em { $amount }.
+item-status-forgiven = A multa por atraso ainda devida foi perdoada: { $amount }.
 item-status-loan-ended = O empréstimo foi encerrado.
 item-status-transfer-cancelled = A transferência dele foi cancelada.
+return-claims-title = Devoluções que o leitor alega
+return-claims-link = Diz que devolveu
+return-claims-claimed = Alega ter devolvido
+return-claims-record-link = Devoluções que o leitor alega: { $total }
+return-claims-total = { $count ->
+        [one] 1 alegação
+       *[other] { $count } alegações
+    }, { $open } em aberto
+return-claims-warning = { $count ->
+        [one] Este leitor já disse uma vez ter devolvido um livro.
+       *[other] Este leitor já disse { $count } vezes ter devolvido um livro.
+    }
+return-claims-see = Ver as alegações
+return-claims-term = { $days ->
+        [one] A alegação ainda aberta depois de 1 dia é dada por perdida sozinha.
+       *[other] A alegação ainda aberta depois de { $days } dias é dada por perdida sozinha.
+    }
+return-claims-new = O leitor diz que já devolveu um livro
+return-claims-no-loans = Nenhum empréstimo deste leitor pode receber alegação: não há nenhum, ou todos já têm a sua.
+return-claims-hint = O empréstimo continua aberto e a multa para de crescer enquanto o livro é procurado. Quando o livro aparece num balcão ou num inventário, a alegação se encerra sozinha, a favor do leitor.
+return-claims-book = Livro emprestado
+return-claims-note = O que o leitor contou
+return-claims-note-hint = Opcional: quando e onde devolveu, e a quem. Só a equipe lê.
+return-claims-charge = Cobrar agora a perda do leitor
+return-claims-always-charges = A biblioteca escolheu cobrar a perda em toda alegação. O valor volta ao leitor se o livro aparecer.
+return-claims-never-charges = A biblioteca escolheu não cobrar por exemplares perdidos, então a alegação não cobra nada.
+return-claims-give-back = Devolver o que já foi cobrado pela perda deste livro
+return-claims-open = Registrar a alegação
+return-claims-made-title = Alegações
+return-claims-none = Este leitor nunca disse já ter devolvido um livro.
+return-claims-made = Alegação feita em { $date }.
+return-claims-charged = A perda foi cobrada do leitor.
+return-claims-paid = A cobrança da perda foi quitada, por isso o empréstimo terminou. O livro ainda é procurado.
+return-claims-outcome-found = Encontrado em { $date }.
+return-claims-outcome-brought = Trazido pelo leitor em { $date }.
+return-claims-outcome-lost = Dado por perdido em { $date }.
+return-claims-outcome-withdrawn = Registrada por engano e retirada em { $date }.
+return-claims-found-later = O livro apareceu em { $date }.
+return-claims-note-shown = Nota: { $note }
+return-claims-book-deleted = Um exemplar que já foi apagado
+return-claims-open-hint = Se o livro está em mãos, faça a devolução: ela encerra a alegação. Dar por perdido termina o empréstimo e cobra a perda, como em qualquer exemplar perdido. Retirar desfaz uma alegação registrada por engano.
+return-claims-lost-status = Situação que recebe
+return-claims-give-up = Dar por perdido
+return-claims-withdraw = Registrada por engano
+return-claims-was-brought = Foi o leitor que trouxe
+return-claims-opened = Alegação registrada. Procure o livro na estante.
+return-claims-given-up = O livro foi dado por perdido.
+return-claims-withdrawn = Alegação retirada. O empréstimo segue como antes.
+return-claims-brought = Ficou registrado que o leitor trouxe o livro.
+claims-list-title = Livros a procurar que leitores dizem ter devolvido
+claims-list-intro = Livros emprestados que um leitor diz já ter devolvido. Estão na ordem das estantes, e nenhum leitor é nomeado.
+claims-list-intro-branch = Livros emprestados que um leitor diz já ter devolvido e que deveriam estar em { $branch }. Estão na ordem das estantes, e nenhum leitor é nomeado. Para ver outra unidade, troque-a no cabeçalho.
+claims-list-next = Ao encontrar um deles, faça a devolução: isso resolve a alegação e o tira da lista. O que for visto em um inventário também sai dela.
+claims-list-empty = Nenhum livro a procurar.
+claims-list-range = Livros { $first } a { $last } de { $total }.
+claims-list-location = Localização
+claims-list-call-number = Número de chamada
+claims-list-made = Alegado em
+claims-list-no-location = Sem localização
+claims-list-no-call-number = Sem número de chamada
+return-claim-error-loan = Este leitor não tem mais este empréstimo. Abra o cadastro de novo para ver como está agora.
+return-claim-error-claimed = Este empréstimo já tem uma alegação de devolução.
+return-claim-error-note = Uma nota tem no máximo 1.000 caracteres.
+return-claim-error-unknown = Este leitor não tem essa alegação.
+return-claim-error-open = Esta alegação ainda está aberta: o exemplar não foi encontrado.
+return-claim-error-settled = Esta alegação já foi encerrada enquanto isso. Abra o cadastro de novo para ver como.
 item-status-error-unknown = Exemplar inexistente.
 item-status-error-stale = Alguém mudou esta situação enquanto isso; confira e tente de novo.
 item-status-error-number = Escolha uma situação da lista.
 item-status-error-label = Um nome tem de 1 a 80 caracteres.
 item-status-error-taken = Outro número desta situação já tem este nome.
+item-status-error-withdraw-on-loan = Este exemplar está emprestado, e a biblioteca escolheu não retirar do acervo exemplares emprestados. Próximo passo: receba a devolução e depois retire o exemplar, ou mude a escolha em Administração.
+item-status-error-withdraw-in-transit = Este exemplar está a caminho de outra biblioteca, e a biblioteca escolheu não retirar do acervo exemplares em trânsito. Próximo passo: registre a chegada do exemplar e depois retire-o, ou mude a escolha em Administração.
 status-names-title = Nomes das situações
 status-names-hint = Dê nome aos números que a biblioteca usa em cada situação. Um número sem nome aparece com o nome genérico.
 status-names-number = Número
 status-names-label = Nome
 status-names-remove = Tirar o nome
+desk-status-title = Quando o exemplar passa no balcão
+desk-status-hint = A biblioteca pode dizer que situação de "não circula" o exemplar recebe ao ser devolvido ou emprestado: por exemplo, um exemplar encomendado fica disponível na primeira devolução. Uma política de circulação com regra própria não segue as regras de todas.
+desk-status-empty = Nenhuma regra: devolver e emprestar deixam a situação como está.
+desk-status-moment = Quando
+desk-status-check-in = O exemplar é devolvido
+desk-status-check-out = O exemplar é emprestado
+desk-status-from = Situação que ele tem
+desk-status-to = Situação que ele recebe
+desk-status-only-tell = Manter a situação e avisar a equipe
+desk-status-remove = Tirar a regra
+desk-status-saved = Regras do balcão gravadas.
+desk-status-error-number = A situação precisa ser um número de -99 a 99.
+desk-status-error-same = A regra dá a situação que o exemplar já tem. Escolha outra.
+desk-status-error-checkout = No empréstimo, a regra precisa dar uma situação. Só avisar a equipe vale apenas na devolução.
+checkin-status-moved = A situação do exemplar passou de "{ $from }" para "{ $to }".
+checkin-status-told = Situação deste exemplar: { $status }.
 checkin-lost-refunded = A cobrança da reposição foi devolvida: { $amount }.
 checkin-processing-refunded = A tarifa de processamento foi devolvida: { $amount }.
 checkin-lost-fine-restored = A multa interrompida pela perda volta a valer.
+found-item-came-back-late = Nenhum valor foi devolvido: o exemplar ficou perdido por { $days } dias, e a biblioteca não devolve nada a partir de { $limit } dias (Administração, Dívida e multa). Para devolver mesmo assim, reembolse a cobrança na conta do leitor.
+found-item-paid-long-ago = Nenhum valor foi devolvido: a reposição foi paga há { $days } dias, e a biblioteca só devolve até { $limit } dias depois do pagamento (Administração, Dívida e multa). Para devolver mesmo assim, reembolse a cobrança na conta do leitor.
+credits-paid-by-themselves = Os créditos pagaram { $amount } do que o leitor devia.
 checkin-lost-fine-charged = A multa até hoje foi cobrada: { $amount }.
 
 import-postgres-file = Dump textual do PostgreSQL
@@ -3629,6 +5747,30 @@ import-rel-target = Candidatos a pai
 import-rel-lineage = Ancestrais
 import-recipe-text = Receita de importação (JSON, versão 1 ou 2). Ela indica cada fonte pelo SHA-256 do inventário.
 import-recipe-review = Ensaiar receita
+import-propose = Propor receita
+import-propose-help = Lê todas as tabelas do conjunto, encontra as colunas que apontam para outras tabelas e propõe um rascunho de receita. Nada é importado nem guardado, e cada coluna espera a sua decisão.
+import-propose-title = Receita proposta
+import-propose-nothing-stored = Nada foi guardado ainda. Escolha o que está em dúvida, proponha de novo se quiser e depois revise a receita.
+import-propose-subject = Tabela que descreve os títulos
+import-propose-written = Referências no rascunho
+import-propose-child = Coluna
+import-propose-parent = Aponta para
+import-propose-by = Decidido por
+import-propose-by-you = Você
+import-propose-by-values = Os valores
+import-propose-with-orphans = Referências com linhas que não encontram nada. Declare-as no texto da receita se confirmar.
+import-propose-orphans = Linhas que não encontram nada
+import-propose-orphan-values = Valores que não encontram nada
+import-propose-alternatives = Referências em dúvida
+import-propose-alternatives-help = Só os valores não decidem estas colunas. Escolha a tabela para a qual cada uma aponta, ou deixe sem decisão.
+import-propose-rows = Linhas
+import-propose-distinct = Valores diferentes
+import-propose-none = Deixar sem decisão
+import-propose-matched = Linhas que encontram
+import-propose-weight = Peso
+import-propose-competing = outras tabelas têm os mesmos valores
+import-propose-again = Propor de novo com estas escolhas
+import-propose-review = Revisar esta receita
 import-recipe-offerable = Receita pronta para importar
 import-recipe-blocked = Receita completa, mas o ensaio achou problemas
 import-recipe-draft = Receita em rascunho: falta uma decisão ou nenhuma coluna vai para o título
@@ -3926,11 +6068,126 @@ import-authority-pending = Relações pendentes
 import-authority-unprojected = Campos com informação sem projeção
 import-patron-plan = Mapeamento de leitores (JSON)
 import-patron-review = Revisar cadastros de leitores
+patron-batches-title = Alterações de vários leitores
+patron-batches-hint = Cada alteração de vários leitores de uma vez tem um número. Abra uma para ver quem mudou ou para desfazê-la por inteiro.
+patron-batches-found = { $count ->
+    [0] Nenhuma alteração de vários leitores ainda
+    [one] 1 lote
+   *[other] { $count } lotes
+}
+patron-batch-pages = Páginas
+patron-batch-number = Lote
+patron-batch-change = Alteração
+patron-batch-made = Feita em
+patron-batch-state = Resultado
+patron-batch-state-done = { $changed } de { $asked } leitores alterados
+patron-batch-state-stopped = Não terminou: { $changed } de { $asked } leitores alterados
+patron-batch-state-undone = Desfeito; { $changed } de { $asked } leitores tinham sido alterados
+patron-batch-change-expires = Fim da inscrição: { $day }
+patron-batch-change-category = Categoria: { $category }
+patron-batch-change-with-expires = , com a inscrição até { $day }
+patron-batch-change-with-notices = , com os avisos da categoria
+patron-batch-change-branch = Unidade: { $branch }
+patron-batch-change-field = { $field }: { $value }
+patron-batch-value-category = { $category }, inscrito até { $day }
+patron-batch-gone = número { $number } (apagado)
+patron-batch-title = Lote { $batch }
+patron-batch-new-title = Alterar vários leitores
+patron-batch-new-hint = Escolha os leitores e a alteração e veja o que ela faria. Nada é gravado antes de você confirmar.
+patron-batch-who = Quais leitores
+patron-batch-by-cards = Os números de carteirinha abaixo
+patron-batch-cards = Números de carteirinha
+patron-batch-cards-hint = Um por linha, digitados, colados ou lidos com o leitor de código de barras. No máximo 1.000.
+patron-batch-by-filter = Todos os que atendem ao que estiver preenchido abaixo
+patron-batch-any = Qualquer
+patron-batch-from = Inscrição termina de
+patron-batch-to = até
+patron-batch-ages = Idade
+patron-batch-ages-over = Acima da maior idade da categoria
+patron-batch-ages-under = Abaixo da menor idade da categoria
+patron-batch-what = O que alterar
+patron-batch-expires = Novo fim da inscrição
+patron-batch-year = Daqui a 12 meses é { $day }.
+patron-batch-what-hint = Um lote altera uma coisa só. Marque qual e preencha o campo ao lado; os outros campos não contam.
+patron-batch-choose = Escolha
+patron-batch-new-category = Nova categoria
+patron-batch-new-branch = Nova unidade
+patron-batch-new-value = Novo valor de { $field }
+patron-batch-clear = Deixar em branco
+patron-batch-field-only = Só para a categoria { $category }.
+patron-batch-move-hint = Nada foi alterado ainda. Escolha o que cada leitor do lote recebe da nova categoria e veja o que vai mudar.
+patron-batch-move-notices = Usar os avisos da categoria no lugar dos de cada leitor
+patron-batch-see = Ver o que vai mudar
+patron-batch-preview = O que vai mudar
+patron-batch-changing = { $count ->
+    [0] Nenhum leitor mudaria
+    [one] 1 leitor muda
+   *[other] { $count } leitores mudam
+}
+patron-batch-right = { $count ->
+    [one] 1 leitor já está com este valor
+   *[other] { $count } leitores já estão com este valor
+}
+patron-batch-left-category = { $count ->
+    [one] 1 leitor fica como está: o campo { $field } não é da categoria dele
+   *[other] { $count } leitores ficam como estão: o campo { $field } não é da categoria deles
+}
+patron-batch-left-waiting = { $count ->
+    [one] 1 inscrição à espera de aceite fica como está; aceite-a na lista de inscrições
+   *[other] { $count } inscrições à espera de aceite ficam como estão; aceite-as na lista de inscrições
+}
+patron-batch-left-guarantor = { $count ->
+    [one] 1 leitor fica como está: ele tem responsável, e a nova categoria não é para quem tem; altere pelo cadastro dele
+   *[other] { $count } leitores ficam como estão: eles têm responsável, e a nova categoria não é para quem tem; altere pelo cadastro de cada um
+}
+patron-batch-outside-ages = { $count ->
+    [one] 1 deles ficaria fora das idades de { $category }
+   *[other] { $count } deles ficariam fora das idades de { $category }
+}
+patron-batch-unknown = { $count } números de carteirinha não foram encontrados; os primeiros estão abaixo
+patron-batch-not-found = Números de carteirinha não encontrados:
+patron-batch-shown = Os primeiros { $shown } de { $total }:
+patron-batch-do = { $count ->
+    [one] Alterar 1 leitor
+   *[other] Alterar { $count } leitores
+}
+patron-batch-before = Antes
+patron-batch-after = Depois
+patron-batch-since = (agora: { $value })
+patron-batch-moved = Nada foi alterado. A prévia dizia { $seen } leitores, e agora { $now } mudariam: alguém editou um leitor nesse meio-tempo. Veja a nova prévia e confirme de novo.
+patron-batch-stopped = A alteração parou antes do fim. O que foi feito está na lista de lotes, onde pode ser desfeito.
+patron-batch-done = Feito.
+patron-batch-undone-now = O lote foi desfeito.
+patron-batch-undone = Desfeito em { $about }
+patron-batch-changed-since = { $count ->
+    [one] 1 leitor fica como está quando o lote é desfeito: ele mudou depois, ou o valor de antes não existe mais ou não serve mais
+   *[other] { $count } leitores ficam como estão quando o lote é desfeito: mudaram depois, ou o valor de antes não existe mais ou não serve mais
+}
+patron-batch-undo = Desfazer este lote…
+patron-batch-undo-hint = { $count ->
+    [one] 1 leitor volta ao valor que tinha antes do lote.
+   *[other] { $count } leitores voltam ao valor que tinham antes do lote.
+}
+patron-batch-undo-do = { $count ->
+    [one] Desfazer para 1 leitor
+   *[other] Desfazer para { $count } leitores
+}
+patron-batch-nobody = Não há leitor deste lote para mostrar: ele não alterou ninguém, ou os cadastros foram anonimizados ou apagados.
+patron-batch-error-empty = Nenhum leitor foi escolhido. Digite os números de carteirinha ou preencha pelo menos um campo do filtro.
+patron-batch-error-list = Foram digitados { $count } números de carteirinha, e uma lista aceita no máximo { $limit }. Divida a lista ou use o filtro.
+patron-batch-error-many = O filtro encontra { $count } leitores, e um lote aceita no máximo { $limit }. Preencha outro campo do filtro.
+patron-batch-error-date = Não foi possível ler uma data. Escolha-a de novo.
+patron-batch-error-no-date = Falta o novo fim da inscrição. Escolha a data.
+patron-batch-error-no-category = Falta a nova categoria. Escolha-a ou marque outra alteração.
+patron-batch-fee = Tarifa de inscrição: { $amount } na conta de cada leitor que muda.
+patron-batch-error-no-branch = Falta a nova unidade. Escolha-a ou marque outra alteração.
+patron-batch-error-no-value = Dê um valor a { $field } ou marque “Deixar em branco”, quando o campo puder ficar em branco; um dos dois, não ambos.
+patron-batch-error-form = Não foi possível ler o que foi escolhido em uma lista. Escolha de novo.
 tool-patron-sheet = Importar leitores de planilha do Koha
 patron-sheet-title = Importar leitores de planilha do Koha
 patron-sheet-intro = Um CSV cuja primeira linha traz os nomes das colunas de leitores do Koha (cardnumber, surname, firstname, branchcode, categorycode, patron_attributes, guarantor_id…). Faça primeiro a prévia: nada é gravado até você enviar o arquivo de novo com Importar.
 patron-sheet-file = Arquivo CSV
-patron-sheet-matchpoint = Encontrar leitores por (cardnumber, ou o código de um campo adicional único)
+patron-sheet-matchpoint = Encontrar leitores por (cardnumber, external_id, ou o código de um campo adicional único)
 patron-sheet-overwrite = Sobrescrever os leitores encontrados
 patron-sheet-overwrite-passwords = Sobrescrever também as senhas do OPAC
 patron-sheet-preserve-fields = Substituir só os campos adicionais que o arquivo traz
@@ -3977,7 +6234,8 @@ import-authority-pending-contributions = Contribuições desta origem ainda pend
 import-authority-pending-subjects = Assuntos desta origem ainda pendentes após a confirmação (obras já importadas)
 
 studio-title = Estúdio de relatórios
-studio-scope = Consulte as primeiras 1.000 linhas da fonte selecionada em ordem de chave em toda a instituição. A prévia exibe até 100 linhas. Contagens e filtros se aplicam à amostra.
+studio-scope = Cada execução lê o acervo inteiro da instituição e mostra o total.
+studio-scope-sql = Uma consulta em SQL lê só as primeiras 1.000 linhas da fonte, em ordem de chave, e mostra até 100 resultados.
 studio-all-methods = Todos os editores
 studio-method = Editor
 studio-blocks = Blocos
@@ -3985,34 +6243,9 @@ studio-sql = SQL analítico
 studio-value = Parâmetro inteiro (:value)
 studio-preview = Executar prévia
 studio-noscript = Ative o JavaScript para editar os blocos. O relatório inicial pode ser executado neste formulário.
-studio-output = Resultado da prévia
-studio-output-rows = Linhas
-studio-output-present = Contar valores presentes
-studio-output-distinct = Contar valores distintos
-studio-group-by = Agrupar por
-studio-no-group = Sem agrupamento
-studio-then-by = Depois por
-studio-add-group = Adicionar campo de agrupamento
-studio-group-hint = Cada combinação de campos forma um grupo. Valores ausentes ficam juntos quando os outros campos coincidem. Um valor distinto pode aparecer em vários grupos.
-studio-output-sum = Soma
-studio-output-avg = Média
-studio-output-min = Mínimo
-studio-output-max = Máximo
-studio-measure-hint = Soma, média, mínimo e máximo mantêm apenas quantidades. Se nenhuma estiver selecionada, a primeira será usada. Desfazer restaura as colunas anteriores.
-studio-summary = Calcular no acervo completo
 studio-summary-title = Resumo do acervo completo
-studio-summary-matched = Linhas da fonte que atendem aos filtros
-studio-summary-refused = Nenhum resultado foi exibido. Confira os blocos e restrinja os filtros para respeitar os limites de 100 grupos, 100 mil valores distintos armazenados e um minuto.
-studio-summary-export = Exportar resumo do acervo completo
-studio-summary-export-hint = Cada download usa os filtros atuais. Alterações no acervo podem mudar os resultados.
-studio-output-by-column = Por coluna
-studio-measure = Medida
-studio-add-measure = Adicionar medida
-studio-output-hint = Escolha Por coluna para aplicar operações diferentes ao mesmo campo. Os cálculos ignoram NULL e incluem zero. Os arquivos da prévia usam a amostra.
-studio-count-scope = Escolha Calcular no acervo completo para incluir todas as linhas filtradas. Escolha Linhas para percorrer ou exportar registros individuais.
 studio-find-column = Buscar coluna
 studio-column-hint = Busque por nome ou ID do campo. As colunas selecionadas continuam visíveis. Enter leva ao primeiro resultado disponível. Esc limpa a busca.
-studio-column-measures = Em “Por coluna”, a busca filtra apenas “Adicionar medida”.
 studio-column-count = Resultados disponíveis
 studio-column-empty = Nenhuma coluna disponível para esta busca. Limpe a busca ou reveja a seleção.
 studio-columns = Colunas em ordem de exibição
@@ -4030,7 +6263,6 @@ studio-less-or-equal = Menor ou igual ao parâmetro
 studio-greater-or-equal = Maior ou igual ao parâmetro
 studio-is-yes = Sim (1)
 studio-is-no = Não (0)
-studio-flag-hint = Sim (1) e Não (0) mantêm a resposta fixa quando você muda o parâmetro.
 studio-is-null = Valor ausente
 studio-is-not-null = Valor presente
 studio-greater = Maior que o parâmetro
@@ -4039,48 +6271,25 @@ studio-or = Qualquer uma (OU)
 studio-not = Negar (NÃO)
 studio-undo = Desfazer
 studio-redo = Refazer
-studio-language = Use um SELECT com uma única fonte ({ $sources }). Compare campos inteiros com :value. Para campos de sim ou não, você também pode usar = 1 ou = 0, como em withdrawn = 0. Use condições booleanas, CASE, COUNT, SUM, MIN, MAX, AVG, GROUP BY, HAVING e ORDER BY. Use os nomes de campo sem aspas. SQL e blocos têm rascunhos independentes.
+studio-language = Use um SELECT com uma única fonte ({ $sources }). Compare campos inteiros com :value. Para campos de sim ou não, você também pode usar = 1 ou = 0, como em withdrawn = 0. Use condições booleanas, CASE, COUNT, SUM, MIN, MAX, AVG, GROUP BY, HAVING e ORDER BY. Use os nomes de campo sem aspas.
 studio-dictionary = Dicionário de dados
 studio-template-agents = Agentes bibliográficos
 studio-agent-grain = Uma linha por agente do catálogo, incluindo agentes sem contribuições para obras.
 studio-agent-kind = Classe do agente (1 pessoa, 2 organização, 3 evento, 4 família)
 studio-has-contributions = Tem pelo menos uma contribuição para uma obra (1 para sim, 0 para não)
-studio-agent-chart = Agentes por presença de contribuições para obras
-studio-agents-with = Com contribuições para obras
-studio-agents-without = Sem contribuições para obras
 studio-template-contributions = Contribuições por obra
 studio-contribution-grain = Uma linha por contribuição, em ordem de work_id e contribution_position. Um agente pode contribuir mais de uma vez para a mesma obra.
 studio-contribution-position = Posição da contribuição na obra
 studio-agent-id = ID do agente bibliográfico
 studio-role-id = ID da função no vocabulário controlado (NULL se a função não tiver código)
 studio-primary-flag = Contribuição principal (1 para sim, 0 para não)
-studio-other-contributions = Outras contribuições
-studio-primary-contributions = Contribuições principais
-studio-primary-chart = Contribuições correspondentes por indicação de principal
 studio-template-subjects = Assuntos do catálogo
 studio-subject-grain = Uma linha por assunto do catálogo, incluindo os que nenhuma obra utiliza.
 studio-subject-kind = Tipo de assunto (1 tópico, 2 lugar, 3 pessoa, 4 título, 5 gênero ou forma, 6 termo cronológico, 7 organização, 8 evento, 9 família)
 studio-has-assignments = Atribuído a pelo menos uma obra (1 para sim, 0 para não)
-studio-subject-chart = Assuntos do catálogo por uso nas obras
-studio-subjects-assigned = Atribuídos a obras
-studio-subjects-unassigned = Sem atribuição a obras
 studio-template-role-works = Obras por função do colaborador
 studio-template-role-instances = Instâncias por função do colaborador
 studio-template-role-items = Exemplares por função do colaborador
-studio-has-contribution = A obra atribui esta função a este agente
-studio-credit-hint = Selecione um agente e uma função na mesma contribuição. Cada seleção substitui a anterior. Você pode usar :value para um dos dois IDs.
-studio-credit-role-id = ID da função na contribuição
-studio-has-any-role = A obra tem uma contribuição em alguma das funções selecionadas
-studio-find-role = Buscar função
-studio-role-hint = Busque pelo nome em inglês ou pelo código, como trl para tradutor. Filtros separados de agente e função podem corresponder a contribuições diferentes na mesma obra.
-studio-remove-role = Retirar função
-studio-added-role = Função adicionada
-studio-removed-role = Função retirada
-studio-no-role = Nenhuma função correspondente no catálogo.
-studio-role-unavailable = Não foi possível carregar as funções. Você ainda pode informar os IDs abaixo.
-studio-role-limit = A lista está cheia. Retire uma função antes de adicionar outra.
-studio-more-roles = Há mais funções correspondentes. Digite mais para refinar a busca.
-studio-role-ids = IDs de função do catálogo em “Contribuições por obra” (até 16, separados por vírgulas). Use :value para o parâmetro inteiro da execução.
 studio-template-relations = Relações entre obras
 studio-relation-grain = Uma linha por vínculo de work_id para related_work_id, em ordem de work_id e relation_position. Uma tradução aponta para a obra original. Vínculos repetidos mantêm suas posições.
 studio-relation-position = Posição da relação na obra de origem
@@ -4088,16 +6297,9 @@ studio-relation-kind = Código da relação (1 tradução, 2 adaptação, 3 part
 studio-related-work-id = ID da obra de destino
 studio-relation-property = Propriedade BIBFRAME (NULL para código desconhecido)
 studio-related-has-items = A obra de destino tem exemplares, inclusive baixados (1 para sim, 0 para não)
-studio-relation-chart = Vínculos por presença de exemplares na obra de destino
-studio-related-no-items = Vínculos com obras sem exemplares
-studio-related-with-items = Vínculos com obras com exemplares
 studio-template-identifier-works = Obras por tipo de identificador
-studio-work-identifier = Pelo menos uma instância da obra tem um dos tipos de identificador selecionados
 studio-template-identifier-instances = Instâncias por tipo de identificador
 studio-template-identifier-items = Exemplares por tipo de identificador
-studio-any-identifier = A instância tem algum dos tipos de identificador selecionados
-studio-identifier-types = Tipos de identificador
-studio-identifier-codes = Códigos de tipo de identificador (até 16, separados por vírgulas). A primeira escolha substitui :value se ele for o único valor. Marque o parâmetro para incluí-lo junto com outros tipos.
 studio-template-identifiers = Identificadores por instância
 studio-identifier-grain = Uma linha por ocorrência de identificador, em ordem de instance_id e identifier_position. Repetições mantêm suas posições. Os valores e qualificadores ficam de fora.
 studio-identifier-position = Posição do identificador na instância
@@ -4110,85 +6312,27 @@ studio-template-related-items = Exemplares por obra de destino
 studio-template-language-works = Obras por idioma
 studio-template-language-instances = Instâncias por idioma da obra
 studio-template-language-items = Exemplares por idioma da obra
-studio-any-kind = A obra tem algum dos tipos de relação selecionados
-studio-link-kinds = Códigos de relação (até 16, separados por vírgulas). A primeira escolha substitui :value se ele for o único valor. Marque o parâmetro para incluí-lo junto com outros tipos.
-studio-relation-kinds = Tipos de relação
-studio-kind-limit = A lista está cheia. Retire um código antes de adicionar outro.
-studio-has-work-relation = A obra tem esta relação com outra obra
-studio-relation-code = Código da relação
-studio-relation-name = Relação por nome
-studio-choose-relation = Escolha uma relação
-studio-link-hint = Informe o ID da obra de destino e escolha a relação desta obra com ela pelo nome ou pelo código. Você pode usar :value em um dos campos.
-studio-has-any-related-work = A obra aponta diretamente para alguma das obras selecionadas
-studio-related-work-ids = IDs das obras de destino em “Relações entre obras” (até 16, separados por vírgulas). Use :value para o parâmetro inteiro da execução.
-studio-has-any-language = A obra tem conteúdo em algum dos idiomas selecionados
-studio-find-language = Buscar idioma
-studio-language-hint = Busque por nome ou código. Ao escolher o primeiro idioma, você substitui :value se ele estiver sozinho.
-studio-remove-language = Retirar idioma
-studio-added-language = Idioma adicionado
-studio-removed-language = Idioma retirado
-studio-no-language = Nenhum idioma do catálogo encontrado.
-studio-language-unavailable = Não foi possível carregar os idiomas. Você ainda pode digitar os IDs abaixo.
-studio-language-limit = A lista está cheia. Retire um idioma antes de adicionar outro.
-studio-more-languages = Há mais idiomas disponíveis. Digite mais letras para refinar a busca.
-studio-language-ids = IDs de idioma do catálogo em “Idiomas por obra” (até 16, separados por vírgulas). Use :value para o parâmetro inteiro da execução.
 studio-language-grain = Uma linha por ocorrência de idioma do conteúdo, em ordem de work_id e language_position. Repetições mantêm suas posições. O idioma do original é registrado separadamente.
 studio-language-position = Posição do idioma na obra
 studio-language-id = ID local do idioma (use nas comparações com números inteiros)
 studio-language-code = Código do idioma, como por ou eng (NULL se inválido)
 studio-is-first = Primeira ocorrência na ordem do catálogo (1 para sim, 0 para não)
-studio-position-chart = Primeiras ocorrências e ocorrências seguintes na ordem do catálogo
-studio-position-first = Primeiras ocorrências
-studio-position-subsequent = Ocorrências seguintes
 studio-template-assignments = Atribuições de assunto por obra
 studio-assignment-grain = Uma linha por atribuição de assunto. A chave é work_id, subject_position. Atribuições repetidas conservam suas posições.
 studio-subject-position = Posição do assunto na obra
 studio-subject-id = ID do assunto no catálogo
 studio-thesaurus-id = ID do termo que identifica o vocabulário de assuntos (NULL quando ausente)
 studio-uncontrolled-flag = Termo de indexação não controlado (1 para sim, 0 para não)
-studio-assignment-chart = Atribuições de assunto por tipo de indexação
-studio-subject-headings = Cabeçalhos de assunto
-studio-uncontrolled-terms = Termos de indexação não controlados
 studio-template-subject-works = Obras por assunto
 studio-template-subject-instances = Instâncias por assunto da obra
 studio-template-subject-items = Exemplares por assunto da obra
-studio-has-any-subject = A obra tem algum dos assuntos selecionados
-studio-find-subject = Encontrar assunto
-studio-remove-subject = Retirar assunto
-studio-added-subject = Assunto adicionado
-studio-removed-subject = Assunto retirado
-studio-subject-hint = Digite pelo menos dois caracteres do início do assunto e pressione Enter. A primeira seleção substitui :value se ele estiver sozinho.
-studio-no-subject = Nenhum outro assunto correspondente no catálogo.
-studio-subject-unavailable = Não foi possível carregar os assuntos. Você ainda pode digitar os IDs abaixo.
-studio-subject-limit = A lista está cheia. Retire um assunto antes de adicionar outro.
-studio-search-subjects = Buscar assuntos
-studio-next-subjects = Próximos assuntos
-studio-loading-subjects = Buscando assuntos…
-studio-subject-ids = IDs de assunto do catálogo (até 16, separados por vírgulas). Use :value para o parâmetro inteiro da execução.
 studio-template-agent-works = Obras por agente
 studio-template-agent-instances = Instâncias por agente da obra
 studio-template-agent-items = Exemplares por agente da obra
-studio-has-any-agent = A obra tem contribuição de algum dos agentes selecionados
-studio-has-any-primary-agent = A obra tem contribuição principal de algum dos agentes selecionados
-studio-find-agent = Encontrar agente
-studio-remove-agent = Retirar agente
-studio-added-agent = Agente adicionado
-studio-removed-agent = Agente retirado
-studio-agent-hint = Digite pelo menos dois caracteres do início do nome no catálogo e pressione Enter. A primeira seleção substitui :value se ele estiver sozinho.
-studio-no-agent = Nenhum outro agente correspondente no catálogo.
-studio-agent-unavailable = Não foi possível carregar os nomes dos agentes. Você ainda pode digitar os IDs abaixo.
-studio-agent-limit = A lista está cheia. Retire um agente antes de adicionar outro.
-studio-search-agents = Buscar agentes
-studio-next-agents = Próximos agentes
-studio-loading-agents = Buscando agentes…
-studio-agent-ids = IDs de agente do catálogo (até 16, separados por vírgulas). Use :value para o parâmetro inteiro da execução.
 studio-template-hubs = Hubs sem obras
 studio-hub-grain = Uma linha por Hub, incluindo os que ainda não têm obras.
 studio-hub-id = ID do Hub
 studio-has-works = Tem pelo menos uma obra (1 para sim, 0 para não)
-studio-hub-chart = Hubs por presença de obras
-studio-with-works = Com obras
-studio-without-works = Sem obras
 studio-template-holdings-summary = Resumo do acervo por obra
 studio-template-holdings-summary-hint = Conte obras, instâncias, exemplares e exemplares baixados. Veja a média e o máximo de exemplares por obra, incluindo obras sem exemplares.
 studio-template-holdings = Acervo por obra
@@ -4206,11 +6350,6 @@ studio-template-instances = Instâncias sem exemplares
 studio-has-items = Tem pelo menos um exemplar (1 para sim, 0 para não), incluindo os baixados.
 studio-work-grain = Uma linha por obra, inclusive obras sem instâncias. Se o Hub estiver ausente, seu ID será NULL.
 studio-instance-grain = Uma linha por instância, inclusive instâncias sem exemplares. O Hub pertence à obra da instância.
-studio-count-entities = Contar todas as linhas correspondentes
-studio-matching-entities = Linhas correspondentes:
-studio-holdings-chart = Linhas correspondentes por presença de exemplares
-studio-without-items = Sem exemplares
-studio-with-items = Com exemplares
 studio-template-bibliographic = Relações bibliográficas dos exemplares
 studio-work = ID da obra
 studio-hub = ID do Hub (opcional)
@@ -4241,12 +6380,183 @@ studio-field-branch-id = ID da unidade
 studio-field-agent-kind = Classe do agente
 studio-field-subject-kind = Classe do assunto
 studio-relation-primary-agent = Entrada principal
+studio-entity-contribution = Contribuição
+studio-entity-work-subject = Assunto de uma obra
+studio-entity-work-language = Idioma de uma obra
+studio-entity-work-relation = Relação entre obras
+studio-entity-identifier = Identificador
+studio-relation-related-work = Obra relacionada
+studio-many-instances = Instâncias
+studio-many-assignments = Obras com este assunto
+studio-field-has-items = Tem exemplares
+studio-field-has-works = Tem obras
+studio-field-has-contributions = Creditado em uma obra
+studio-field-has-assignments = Usado em uma obra
+studio-field-first = Primeiro no registro
+studio-field-publication-year = Ano de publicação
+studio-field-role-term = Papel como escrito
+studio-field-language-code = Código do idioma
+studio-field-bibframe-property = Propriedade BIBFRAME
+studio-field-bibframe-class = Classe BIBFRAME
+studio-entity-loan = Empréstimo
+studio-many-loans = Empréstimos
+studio-entity-patron = Leitor
+studio-field-on-loan = Emprestado
+studio-field-loan-count = Vezes emprestado
+studio-field-loan-id = Número do empréstimo
+studio-field-loan-open = Ainda emprestado
+studio-field-issued-on = Emprestado em
+studio-field-issued-at = Emprestado em, com a hora
+studio-field-issued-hour = Hora do empréstimo
+studio-field-due-on = Devolver até
+studio-field-due-at = Devolver até, com a hora
+studio-field-overdue = Em atraso
+studio-field-days-overdue = Dias de atraso
+studio-field-returned-on = Devolvido em
+studio-field-returned-at = Devolvido em, com a hora
+studio-field-returned-hour = Hora da devolução
+studio-field-renewals = Renovações
+studio-field-renewed-on = Última renovação em
+studio-field-renewed-at = Última renovação em, com a hora
+studio-field-auto-renew = Renovação automática
+studio-field-on-site = Para uso local
+studio-field-loan-category = Categoria do leitor
+studio-field-patron-id = Número do leitor
+studio-field-patron-name = Nome completo (sobrenome, nome social ou nome)
+studio-field-last-issued-on = Último empréstimo em
+studio-field-open-loan-count = Exemplares emprestados agora
+studio-field-anonymized = Anonimizado
+studio-relation-loan-branch = Unidade do empréstimo
+studio-relation-return-branch = Unidade da devolução
+studio-entity-hold = Reserva
+studio-many-holds = Reservas
+studio-field-hold-id = Número da reserva
+studio-field-hold-active = Ativa
+studio-field-hold-standing = Situação da reserva
+studio-field-hold-channel = Feita por
+studio-field-placed-on = Feita em
+studio-field-hold-position = Lugar na fila
+studio-field-item-level = De um exemplar só
+studio-field-suspended-until = Suspensa até
+studio-field-waiting-since = Aguarda retirada desde
+studio-field-pickup-by = Retirar até
+studio-field-cancel-requested = Leitor pediu para cancelar
+studio-field-hold-ended-on = Encerrada em
+studio-field-hold-ended-at = Dia e hora do encerramento
+studio-field-cancellation-reason = Motivo do cancelamento
+studio-relation-pickup-branch = Unidade de retirada
+studio-hold-queued = Na fila
+studio-hold-suspended = Suspensa
+studio-hold-in-transit = Em trânsito para a unidade de retirada
+studio-hold-waiting = Aguardando retirada
+studio-hold-by-staff = Equipe
+studio-hold-by-patron = O leitor, no OPAC ou pela API
+studio-hold-by-routing-list = Lista de circulação
+studio-hold-imported = Trazida de outro sistema
+studio-hold-by-suggestion = Uma sugestão de compra
+studio-entity-account-line = Lançamento da conta
+studio-many-account-lines = Lançamentos da conta
+studio-field-line-id = Número do lançamento
+studio-field-line-debit = É um débito
+studio-field-line-kind = Tipo de lançamento
+studio-field-line-void = Anulado
+studio-field-line-amount = Valor
+studio-field-line-outstanding = Saldo
+studio-field-line-owed = Valor devido
+studio-field-line-created-on = Lançado em
+studio-field-line-created-at = Dia e hora do lançamento
+studio-field-line-changed-on = Última alteração em
+studio-field-line-payment-method = Forma de pagamento
+studio-relation-line-branch = Unidade do lançamento
+studio-entity-transfer = Transferência
+studio-field-transfer-id = Número da transferência
+studio-field-in-transit = Em trânsito
+studio-field-sent-on = Enviado em
+studio-field-sent-at = Dia e hora do envio
+studio-field-arrived-on = Chegou em
+studio-field-arrived-at = Dia e hora da chegada
+studio-relation-from-branch = Unidade de origem
+studio-relation-to-branch = Unidade de destino
+studio-entity-notice = Aviso
+studio-field-notice-id = Número do aviso
+studio-field-notice-kind = Tipo de aviso
+studio-field-notice-channel = Canal
+studio-field-notice-state = Situação do aviso
+studio-field-queued-on = Escrito em
+studio-relation-notice-branch = Unidade do aviso
+studio-entity-subscription = Assinatura
+studio-many-subscriptions = Assinaturas
+studio-field-subscription-id = Número da assinatura
+studio-field-subscription-closed = Encerrada
+studio-field-starts-on = Começa em
+studio-field-ends-on = Termina em
+studio-field-grace-days = Dias de tolerância
+studio-field-adds-items = Cria exemplares na chegada
+studio-field-subscription-note = Nota
+studio-field-subscription-staff-note = Nota da equipe
+studio-field-issue-count = Quantidade de fascículos
+studio-relation-subscription-branch = Unidade da assinatura
+studio-entity-serial-issue = Fascículo
+studio-many-issues = Fascículos
+studio-field-issue-id = Número do registro do fascículo
+studio-field-issue-state = Situação do fascículo
+studio-field-issue-planned-on = Previsto para
+studio-field-issue-published-on = Publicado em
+studio-field-issue-printed-date = Data como impressa
+studio-field-issue-written-number = Número escrito pela equipe
+studio-field-issue-claims = Vezes reclamado
+studio-field-issue-claimed-on = Última reclamação em
+studio-field-issue-note = Nota do fascículo
+studio-entity-vendor = Fornecedor
+studio-field-vendor-id = Número do fornecedor
+studio-field-vendor-active = Fornecedor ativo
+studio-entity-budget = Orçamento
+studio-field-budget-id = Número do orçamento
+studio-entity-fund = Fundo
+studio-field-fund-id = Número do fundo
+studio-field-warn-amount = Valor que gera aviso
+studio-field-fund-notes = Notas do fundo
+studio-relation-parent-fund = Fundo acima
+studio-many-funds-below = Fundos abaixo
+studio-entity-basket = Cesta
+studio-field-basket-id = Número da cesta
+studio-field-basket-closed = Cesta fechada
+studio-entity-order-line = Linha de pedido
+studio-many-order-lines = Linhas de pedido
+studio-field-order-line-id = Número da linha de pedido
+studio-field-received = Exemplares recebidos
+studio-field-list-price = Preço de lista
+studio-field-line-currency = Moeda do preço de lista
+studio-field-estimated-with-tax = Custo estimado de um exemplar, com imposto
+studio-field-estimated-without-tax = Custo estimado de um exemplar, sem imposto
+studio-field-unit-with-tax = Preço real de um exemplar, com imposto
+studio-field-unit-without-tax = Preço real de um exemplar, sem imposto
+studio-field-line-tax = Imposto
+studio-field-received-on = Recebido em
+studio-field-cancelled-on = Cancelado em
+studio-field-cancel-reason = Motivo do cancelamento
+studio-field-line-claimed-on = Última reclamação em
+studio-entity-invoice = Nota fiscal
+studio-field-invoice-id = Número do registro da nota fiscal
+studio-field-invoice-number = Número da nota fiscal
+studio-field-invoice-closed = Nota fiscal fechada
+studio-field-invoice-closed-on = Nota fiscal fechada em
+studio-field-adjustments = Ajustes
+studio-field-invoice-lines = Linhas recebidas nela
+studio-entity-suggestion = Sugestão de aquisição
+studio-many-suggestions = Sugestões de aquisição
+studio-field-suggestion-id = Número da sugestão
+studio-field-suggestion-status = Situação da sugestão
+studio-field-suggestion-cost = Custo previsto
+studio-field-suggested-on = Sugerido em
+studio-field-managed-on = Examinado em
+studio-field-accepted-on = Aceito em
+studio-field-rejected-on = Recusado em
+studio-field-staff-reason = Motivo da decisão
+studio-field-suggestion-staff-note = Nota da equipe
+studio-field-archived = Arquivada
 studio-export = Baixar prévia
 studio-rerun = Cada download executa novamente o rascunho atual. Inclui até 100 linhas de resultado da amostra atual.
-studio-copy-sql = Copiar SQL
-studio-sql-copied = SQL copiado.
-studio-sql-selected = SQL selecionado. Use o comando Copiar do seu dispositivo.
-studio-generated = SQL gerado a partir destes blocos
 studio-sampled = Linhas da fonte na amostra
 studio-returned = Linhas de resultado exibidas
 studio-partial-source = A fonte contém outras linhas fora desta amostra.
@@ -4264,6 +6574,62 @@ studio-name = Nome do relatório
 studio-save = Salvar como privado
 studio-revision = Revisão
 studio-new = Novo relatório / Meus relatórios
+studio-new-sql = Nova consulta em SQL
+studio-sql-query = Consulta
+studio-sql-title = Relatório em SQL
+studio-sql-edit = Mudar a consulta
+studio-sql-scope = Uma consulta lê o acervo inteiro e junta as relações abaixo. As colunas que ela nomeia são copiadas antes de ela rodar, digam o que disserem as condições; por isso o mesmo relatório montado em blocos é mais rápido. Em uma biblioteca muito grande, nomeie só as colunas de que precisa.
+studio-sql-values = Valores em dinheiro estão em centavos, sim é 1 e não é 0, dias são escritos como 2026-01-31, e os nomes de uma lista fixa são os termos do BIBFRAME. O dia da execução é :today.
+studio-sql-relations = O que uma consulta pode ler
+studio-sql-joining = Cada relação tem uma linha para cada coisa que ela nomeia. A coluna que leva a outra relação guarda o id da linha dela, como em JOIN work ON work.id = instance.work.
+studio-sql-leads-to = id de uma linha de
+studio-sql-source = Esta é a consulta da revisão { $revision }. Ao salvar, ela passa a ser a última.
+studio-sql-copied = Esta é a consulta de “{ $name }”, revisão { $revision }. Dê um nome próprio à cópia e salve.
+studio-sql-not-saved = Não foi salvo: esta consulta não pode ser executada. Execute para ver o que mudar.
+studio-sql-not-allowed = Sua conta não pode executar relatórios em SQL. Peça a permissão “{ $permission }” a quem cuida das contas da equipe.
+studio-sql-long = A consulta tem mais de { $limit } caracteres. Encurte.
+studio-sql-not-one-read = Um relatório em SQL é uma só consulta que lê, começando por SELECT ou WITH. Retire o que vem depois dela ou o que muda dados.
+studio-sql-no-relation = Não há nada chamado “{ $name }” para ler. A lista do que uma consulta pode ler está no fim desta página.
+studio-sql-no-column = Nenhuma coluna se chama “{ $name }”. Procure o nome dela na relação, no fim desta página. Um texto vai entre aspas simples.
+studio-sql-ambiguous = Mais de uma relação tem uma coluna chamada “{ $name }”. Escreva a relação antes dela, como em instance.{ $name }.
+studio-sql-no-function = A função “{ $name }” não pode ser usada em um relatório, ou não com o que foi dado a ela.
+studio-sql-no-parameter = Uma consulta não recebe um valor como “{ $name }”. Escreva :today para o dia da execução, ou dois-pontos e o nome de uma pergunta.
+studio-sql-clock = Use :today para o dia da execução. O relógio do computador que guarda o Elzevir pode estar em outro fuso horário.
+studio-sql-syntax = A consulta deixa de fazer sentido em “{ $name }”. Veja o que vem logo antes.
+studio-sql-incomplete = A consulta termina antes de estar completa. Procure um parêntese ou uma aspa que não foi fechada.
+studio-sql-complex = A consulta é grande demais para ser executada. Ela pode mostrar no máximo { $columns } colunas. Nomeie as colunas de que precisa ou divida em dois relatórios.
+studio-sql-unshowable = Uma das colunas não é texto nem número e não pode ser mostrada.
+studio-sql-heavy = Os textos desta resposta são longos demais para uma página. Mostre menos colunas ou junte menos textos.
+studio-sql-other = A consulta não pode ser executada. O banco de dados diz: { $name }
+studio-sql-slow = A consulta foi interrompida porque passou de { $seconds } segundos. Procure um JOIN sem o seu ON, que combina cada linha com todas as outras, ou monte o relatório em blocos.
+studio-sql-slow-copy = O relatório foi interrompido porque passou de { $seconds } segundos, ainda copiando { $relations }. Nomeie menos colunas ou monte o relatório em blocos, que leem só as linhas que mostram.
+studio-sql-large = O que esta consulta lê de { $relations } não cabe no espaço que um relatório tem. Nomeie menos colunas ou monte o relatório em blocos, que leem só as linhas que mostram.
+studio-sql-asks = Perguntas ao executar o relatório
+studio-sql-asks-how = Dê a cada pergunta um nome curto, com letras minúsculas sem acento, algarismos e _. A consulta lê uma resposta como :nome, como em WHERE home_branch = :filial, e várias como uma relação, como em WHERE barcode IN codigos. Uma resposta nunca faz parte da consulta. Para retirar uma pergunta, apague o nome e o texto dela.
+studio-sql-ask = Pergunta { $count }
+studio-sql-ask-name = Nome na consulta
+studio-sql-ask-title = O que a pessoa lê
+studio-sql-ask-answer = Resposta
+studio-sql-ask-text = Texto
+studio-sql-ask-number = Número inteiro
+studio-sql-ask-day = Data
+studio-sql-ask-amount = Valor em dinheiro
+studio-sql-ask-list = Escolhida em uma lista
+studio-sql-ask-many = Quantas
+studio-sql-ask-one = Uma
+studio-sql-ask-several = Várias
+studio-sql-answers = Respostas desta execução
+studio-sql-ask-too-many = Um relatório faz no máximo { $most } perguntas. Retire algumas.
+studio-sql-ask-no-name = Uma pergunta está sem nome na consulta. Dê um nome a ela ou apague o texto para retirá-la.
+studio-sql-ask-bad-name = “{ $name }” não pode ser o nome de uma pergunta. Comece com uma letra e use só letras minúsculas sem acento, algarismos e _.
+studio-sql-ask-taken = O nome “{ $name }” já é de algo que a consulta pode ler. Dê outro nome à pergunta.
+studio-sql-ask-repeated = Duas perguntas se chamam “{ $name }”. Mude uma delas.
+studio-sql-ask-bad-title = O que a pessoa lê tem no máximo 100 caracteres, em uma linha só.
+studio-sql-ask-no-list = Não há uma lista “{ $name }” para escolher. Escolha outra resposta para a pergunta.
+studio-sql-ask-added = A consulta pede “{ $name }”, que ainda não era uma pergunta. Ela foi acrescentada abaixo: diga qual é a resposta e execute o relatório de novo.
+studio-sql-ask-is-several = A pergunta “{ $name }” aceita várias respostas. Escreva IN { $name } em vez de = :{ $name }, ou deixe que ela aceite uma só.
+studio-sql-ask-is-one = A pergunta “{ $name }” aceita uma resposta. Escreva = :{ $name } em vez de IN { $name }, ou deixe que ela aceite várias.
+studio-sql-ask-unused = A consulta não usa a pergunta “{ $name }”. Escreva :{ $name } onde vai a resposta, ou IN { $name } quando ela aceita várias, ou retire a pergunta.
 studio-favorites-only = Somente favoritos
 studio-favorite = Adicionar aos favoritos
 studio-unfavorite = Retirar dos favoritos
@@ -4296,10 +6662,372 @@ studio-run-preview = Prévia
 studio-run-page = Página ao vivo
 studio-run-count = Contagem completa
 studio-run-full = Todas as linhas encontradas
+studio-run-report = Executar relatório
+studio-run-result = Resultado
+studio-run-none = Nenhuma linha passa pelo filtro deste relatório com estas respostas.
+studio-run-lines = { $total ->
+    [one] 1 linha
+   *[other] { $total } linhas
+} no relatório inteiro. Página { $page } de { $pages }.
+studio-lines-per-page = Linhas por página
+studio-lines-show = Mostrar
+studio-file-title = Baixar o relatório inteiro
+studio-file-note = O arquivo traz todas as linhas do relatório, não só as desta página, nesta ordem e com estas respostas. O relatório é executado de novo para gerar o arquivo.
+studio-file-not-allowed = Sua conta não pode baixar relatórios. Peça a permissão “{ $permission }” a quem cuida das contas da equipe.
+studio-file-rows = O formato { $format } comporta no máximo 1.048.576 linhas, contando os títulos, e este relatório tem mais. Baixe em CSV ou peça menos linhas, como as de uma só unidade.
+studio-file-cell = Um texto deste relatório é longo demais para o formato { $format }, que comporta no máximo 32.767 caracteres em cada célula. Baixe o relatório em CSV ou JSON.
+studio-file-size = O arquivo ficaria maior do que o servidor gera. Peça menos linhas, como as de uma só unidade, ou retire colunas do relatório.
+studio-file-failed = O servidor não conseguiu gravar o arquivo. Tente de novo; se acontecer outra vez, peça a quem cuida do servidor para ver o espaço livre no disco.
+studio-run-busy = Já há dois relatórios em execução. Espere um deles terminar e execute este de novo.
+studio-run-too-long = As respostas são longas demais para enviar de uma vez. Encurte a lista colada ou execute o relatório para uma parte dela por vez.
+studio-run-not-allowed = Sua conta não pode mais abrir o estúdio de relatórios, por isso o relatório não foi executado. Fale com quem cuida das contas da equipe.
+studio-run-forbidden = Este relatório lê o campo { $field }, que exige a permissão “{ $permission }”. Peça a permissão a quem cuida das contas da equipe ou retire o campo do relatório.
+studio-run-closed = Este relatório lê “{ $entity }”, o que exige a permissão “{ $permission }”. Peça a permissão a quem cuida das contas da equipe.
+studio-run-branches = Os empréstimos contados aqui são os que saíram ou voltaram em: { $branches }. Estas são as suas unidades de relatório; quem gerencia contas da equipe as concede.
+studio-run-no-branches = Esta conta não tem unidades de relatório, por isso nenhum empréstimo é contado aqui. Quem gerencia contas da equipe as concede na página da conta, em Perfis da equipe.
+studio-run-changed = Este relatório mudou depois que a página foi aberta. Abra de novo para ver o que ele pergunta agora.
+studio-run-slow = O relatório foi interrompido porque passou de { $seconds } segundos. Peça menos linhas, como um período menor ou uma só unidade.
+studio-run-slow-no-filter = O relatório foi interrompido porque passou de { $seconds } segundos. Ele não tem filtro e por isso lê todas as linhas que existem. Acrescente um filtro.
+studio-run-failed = Não foi possível ler o relatório agora. Tente de novo; se acontecer outra vez, avise quem cuida do servidor.
+studio-ask-choose = Escolha
+studio-ask-list = Um valor em cada linha. Linhas em branco não contam.
+studio-ask-list-days = Uma data em cada linha, com ano, mês e dia: 2026-12-31. Linhas em branco não contam.
+studio-ask-missing = Esta pergunta precisa de uma resposta.
+studio-ask-number = Isto não é um número inteiro. Escreva só os algarismos, como 42.
+studio-ask-day = Esta data não existe no calendário. Escreva ano, mês e dia, como 2026-12-31.
+studio-ask-amount = Isto não é um valor em dinheiro. Escreva com até duas casas decimais, como 12,50.
+studio-ask-line = Linha { $line }: { $why }
+studio-ask-not-offered = Este valor não está na lista, ou não está mais. Escolha de novo.
+studio-ask-several = Esta pergunta aceita uma resposta só.
+studio-ask-too-many = A lista tem { $given } valores. O máximo é { $most }.
+studio-measure-count = { $field }: quantos
+studio-measure-distinct = { $field }: quantos diferentes
+studio-measure-sum = { $field }: soma
+studio-measure-mean = { $field }: média
+studio-measure-least = { $field }: menor
+studio-field-or = { $first } ou { $second }
+studio-measure-share = { $measure } (%)
+studio-run-no-value = Sem valor
+studio-run-too-wide = O relatório tem uma coluna para cada valor de um campo, e aqui cabem { $most }. Há mais do que isso. Filtre o relatório para ter menos valores ou agrupe as linhas por esse campo.
+studio-run-totals = Total do relatório
+studio-number-opens = Aperte um número para abrir, em outra aba, as linhas que o formam.
+studio-number-total-apart = Os totais somam só as linhas que este relatório mantém, e elas não estão todas nesta página. Para abrir as linhas de um total, mostre mais linhas por página.
+studio-number-blocks = Abrir estas linhas nos blocos
+studio-number-name = Linhas de “{ $name }”
+studio-number-none = Este número não tem uma lista de linhas. Volte ao relatório e rode-o de novo.
+studio-number-no-day = Esta linha é de uma data que não existe no calendário, por isso não dá para pedir as linhas dela por dia. Abra o total do relatório e procure essa data na lista.
+studio-number-too-much = Não dá para listar as linhas deste número: para separá-las seriam precisos mais valores do que cabem num relatório. Abra uma linha em vez do total.
+studio-chart-name = { $measure }, por { $groups }
+studio-chart-series = { $chart }, com uma série para cada { $field }
+studio-chart-first-series = O gráfico tem os primeiros { $count } valores de { $field }. A tabela tem os outros.
+studio-chart-table = A tabela abaixo tem os mesmos números.
+studio-chart-first = O gráfico mostra as primeiras { $shown } linhas de { $total }, na ordem da tabela. Para ver outras nele, ordene o relatório por um título de coluna ou use um filtro.
+studio-chart-rest = O restante
+studio-chart-below-zero = Uma parte deste relatório é menor que zero, então as linhas não são partes de um todo. Escolha barras para desenhá-las.
+studio-chart-no-whole = Não há nada para somar neste relatório, então não há partes para desenhar.
+studio-field-main-class = Classe principal (Dewey)
+studio-part-year = { $field }: ano
+studio-part-month = { $field }: mês
+studio-part-week = { $field }: semana de
+studio-part-month-of-year = { $field }: mês do ano
+studio-part-day-of-month = { $field }: dia do mês
+studio-part-weekday = { $field }: dia da semana
+studio-month = { $month } de { $year }
+studio-measure-greatest = { $field }: maior
+studio-editor-title = Relatório com blocos
+studio-editor-edit = Mudar os blocos
+studio-editor-start = Abra o primeiro grupo de blocos e pegue o que lista ou o que resume. Os outros encaixam dentro dele.
+studio-editor-noscript = Montar um relatório com blocos precisa de JavaScript, que está desligado neste navegador. Um relatório salvo roda sem ele.
+studio-editor-failed = Não foi possível abrir os blocos. Carregue a página de novo. O relatório salvo não mudou.
+studio-editor-gaps = Ainda não está pronto: falta terminar os blocos marcados abaixo. Escolha um para ir até ele.
+studio-editor-saved = Salvo como revisão { $revision }.
+studio-editor-sound = Todos os lugares estão preenchidos agora.
+studio-editor-undo = Desfazer
+studio-editor-redo = Refazer
+studio-editor-newer-open = Ver a revisão { $revision } em outra aba
+studio-editor-newer-over = Salvar a minha por cima
+studio-try-title = Resultado dos blocos
+studio-try-none = Rode o relatório para ver as primeiras linhas aqui. Ele não precisa estar salvo.
+studio-try-answer = Este relatório pergunta algo. Responda e rode.
+studio-try-refused = O servidor não aceitou este relatório, e ele não rodou. Procure um bloco que diz algo que outro não permite.
+studio-try-failed = O relatório não rodou. Confira a conexão e se você ainda está na sua conta, e tente de novo. Seus blocos não mudaram.
+studio-editor-source = Estes são os blocos da revisão { $revision }. Salvar faz deles a revisão mais recente.
+studio-editor-copied = Estes são os blocos de “{ $name }”, revisão { $revision }. Dê à cópia um nome próprio e salve.
+studio-editor-refused-name = Não foi salvo: o relatório precisa de um nome de até { $limit } caracteres.
+studio-editor-refused-long = Não foi salvo: o relatório é longo demais. Por extenso ele ocupa { $size } caracteres, e o limite é { $limit }. Tire colunas, condições ou valores.
+studio-editor-refused-invalid = Não foi salvo: o servidor não aceitou este relatório. Procure um bloco que diz algo que outro não permite.
+studio-editor-refused-newer = Não foi salvo: a revisão { $revision } foi salva depois que você abriu este relatório. Seus blocos continuam aqui. Veja o que mudou e salve os seus por cima, se forem os certos.
+studio-editor-refused-same-name = Não foi salvo: você já tem um relatório com este nome. Escolha outro nome.
+studio-editor-refused-revisions = Não foi salvo: este relatório chegou ao limite de revisões. Monte-o como um relatório novo.
+studio-editor-refused-reports = Não foi salvo: você tem { $limit } relatórios, que é o limite para cada pessoa.
+studio-editor-refused-other = Não foi salvo: a biblioteca de relatórios recusou. Carregue a página em outra aba e confira o relatório ali.
+studio-block-rows = Listar cada { $entity }
+studio-block-summary = Resumir por grupo cada { $entity }
+studio-block-ask = perguntando
+studio-block-columns = mostrando
+studio-block-order = em ordem de
+studio-block-where = somente onde
+studio-block-groups = uma linha para cada
+studio-block-across = e uma coluna para cada
+studio-block-value = valor de { $field }
+studio-block-measures = medindo
+studio-block-totals = somando
+studio-block-total = a coluna { $column }
+studio-block-last-line = última linha com os totais: { $totals }
+studio-block-keep = somente as linhas onde
+studio-block-chart = com o gráfico
+studio-block-drawing = { $drawing } de { $measure }, { $series }
+studio-block-series-single = um para cada linha
+studio-block-series-of = com uma série para cada { $field }
+studio-block-chart-bars = barras
+studio-block-chart-lines = linhas
+studio-block-chart-shares = partes do todo
+studio-block-limit = só as primeiras linhas: { $limit }
+studio-block-gap-in = { $gap } Em “{ $block }”.
+studio-block-gap-report = O relatório ainda não tem bloco. Comece pelo que lista ou pelo que resume.
+studio-block-gap-second = Já existe um relatório. Tire este bloco ou o outro.
+studio-block-gap-loose = Este bloco está fora do relatório. Encaixe-o no lugar dele ou apague-o.
+studio-block-gap-entity = Escolha do que o relatório trata.
+studio-block-gap-column = Ponha pelo menos uma coluna em “mostrando”.
+studio-block-gap-measure = Ponha pelo menos uma medida em “medindo”.
+studio-block-gap-field = Escolha um campo.
+studio-block-gap-shown = Escolha um dos grupos ou medidas deste resumo para dar a ordem.
+studio-block-gap-listed = Um resumo não tem coluna de lista. Tire este bloco dele.
+studio-block-gap-again = Isto já está no relatório. Escolha outro ou apague este bloco.
+studio-block-gap-total = Escolha uma coluna de números ou valores para somar.
+studio-block-gap-joined = Estes valores não se juntam em um texto. Escolha como contar ou medir.
+studio-block-gap-chart = Escolha uma das medidas deste resumo para desenhar.
+studio-block-gap-chart-series = As séries vêm do último de dois grupos ou dos valores que são colunas. Acrescente um deles ou escolha “um para cada linha”.
+studio-block-gap-chart-group = Um gráfico precisa de grupos. Acrescente um em “uma linha para cada”.
+studio-block-gap-chart-share = As partes do todo são de uma medida mostrada como porcentagem. Acrescente uma em “medindo” e escolha-a aqui.
+studio-block-gap-instead = Escolha outro campo para ler quando o primeiro não tem valor.
+studio-block-gap-list = Escolha o que o relatório procura.
+studio-block-gap-test = Escolha como o campo é comparado.
+studio-block-gap-value = Dê o valor da comparação.
+studio-block-gap-question = Escolha a pergunta cuja resposta é usada aqui.
+studio-block-gap-unused = Nenhuma condição usa a resposta desta pergunta. Use-a ou apague a pergunta.
+studio-block-gap-condition = Ponha uma condição aqui dentro.
+studio-block-gap-limit = Escreva quantas linhas, de 1 a 4.294.967.295.
+studio-block-column = { $field } com o título { $title }
+studio-block-listed = da lista { $many }, { $read }: { $field } com o título { $title }
+studio-block-joined = juntos em um texto
+studio-block-sort = { $field } { $direction }
+studio-block-ascending = em ordem crescente
+studio-block-descending = em ordem decrescente
+studio-block-measure = { $measure }: { $field } com o título { $title }
+studio-block-measure-count = quantos
+studio-block-measure-count-share = porcentagem do total, contando
+studio-block-measure-distinct = quantos diferentes
+studio-block-measure-sum = soma
+studio-block-measure-sum-share = porcentagem do total, somando
+studio-block-measure-average = média
+studio-block-measure-least = menor ou mais antigo
+studio-block-measure-greatest = maior ou mais recente
+studio-block-kept = { $measure }: { $field }
+studio-block-question = perguntar por { $title }
+studio-block-test-equal = é
+studio-block-test-not-equal = não é
+studio-block-test-less = é menor que
+studio-block-test-at-most = é no máximo
+studio-block-test-more = é maior que
+studio-block-test-at-least = é no mínimo
+studio-block-test-less-text = vem antes de
+studio-block-test-at-most-text = é ou vem antes de
+studio-block-test-more-text = vem depois de
+studio-block-test-at-least-text = é ou vem depois de
+studio-block-test-less-day = é antes de
+studio-block-test-at-most-day = é até
+studio-block-test-more-day = é depois de
+studio-block-test-at-least-day = é a partir de
+studio-block-test-starts-with = começa com
+studio-block-test-contains = contém
+studio-block-test-one-of = é um destes
+studio-block-test-one-of-answers = é uma das respostas a
+studio-block-test-missing = não tem valor
+studio-block-test-present = tem valor
+studio-block-test-yes = é sim
+studio-block-test-no = é não
+studio-block-entry = o valor { $value }
+studio-block-all = todas estas
+studio-block-any = qualquer uma destas
+studio-block-not = não é verdade que
+studio-block-some = tem pelo menos um registro em { $many } onde
+studio-block-or = ou, sem valor,
+studio-block-or-add = Sem valor, ler outro campo
+studio-block-or-remove = Ler um campo a menos
+studio-block-answer = a resposta a { $question }
+studio-block-today = hoje, { $count } dias { $direction }
+studio-block-month = primeiro dia do mês, { $count } meses { $direction }
+studio-block-year = primeiro dia do ano, { $count } anos { $direction }
+studio-block-earlier = antes
+studio-block-later = depois
+studio-block-choose = escolha…
+studio-block-search = Digite para encontrar
+studio-block-found = Opções: { $count }
+studio-block-part-report = Relatório
+studio-block-part-shown = O que mostra
+studio-block-part-conditions = Condições
+studio-block-part-values = Valores e perguntas
+studio-blockly-alt-key = Alt
+studio-blockly-announce-cant-scroll-further = Não há mais nada nesta direção.
+studio-blockly-announce-move-after = Movendo { $block } para depois de { $other }.
+studio-blockly-announce-move-around = Movendo { $block } para envolver { $other }.
+studio-blockly-announce-move-before = Movendo { $block } para antes de { $other }.
+studio-blockly-announce-move-canceled = O bloco voltou ao lugar.
+studio-blockly-announce-move-inside = Movendo { $block } para dentro de { $other }.
+studio-blockly-announce-move-of = { $block } de { $other }
+studio-blockly-announce-move-to = Movendo { $block } para { $other }.
+studio-blockly-announce-move-workspace = Movendo { $block } no quadro, fora de outros blocos.
+studio-blockly-announce-scrolled-down = O quadro desceu.
+studio-blockly-announce-scrolled-left = O quadro foi para a esquerda.
+studio-blockly-announce-scrolled-right = O quadro foi para a direita.
+studio-blockly-announce-scrolled-up = O quadro subiu.
+studio-blockly-aria-label-button = botão
+studio-blockly-aria-label-heading = título
+studio-blockly-aria-type-field-checkbox = caixa de seleção
+studio-blockly-aria-type-field-dropdown = escolha
+studio-blockly-aria-type-field-image = imagem
+studio-blockly-aria-type-field-input = caixa
+studio-blockly-aria-type-field-number = número
+studio-blockly-aria-type-field-text-input = texto
+studio-blockly-backspace-key = Backspace
+studio-blockly-block-label-begin-prefix = Início de { $place }
+studio-blockly-block-label-begin-stack = Início dos blocos
+studio-blockly-block-label-collapsed = recolhido
+studio-blockly-block-label-container = bloco que contém outros
+studio-blockly-block-label-disabled = desligado
+studio-blockly-block-label-has-branches = lugares para blocos: { $count }
+studio-blockly-block-label-has-input = tem um lugar para preencher
+studio-blockly-block-label-has-inputs = tem lugares para preencher
+studio-blockly-block-label-replaceable = pode ser trocado
+studio-blockly-block-label-stack-blocks = blocos nesta pilha: { $count }
+studio-blockly-block-label-statement = bloco
+studio-blockly-block-label-toolbox-category = { $name }, grupo de blocos
+studio-blockly-block-label-value = valor
+studio-blockly-bubble-label-default = Aviso
+studio-blockly-bubble-label-warning = Aviso: { $text }
+studio-blockly-caps-lock-key = Caps Lock
+studio-blockly-clean-up = Alinhar os blocos
+studio-blockly-close = Fechar
+studio-blockly-collapsed-warnings-warning = Há avisos dentro deste bloco recolhido.
+studio-blockly-collapse-all = Recolher todos os blocos
+studio-blockly-collapse-block = Recolher este bloco
+studio-blockly-command-key = Command
+studio-blockly-context-menu-key = Menu
+studio-blockly-control-key = Ctrl
+studio-blockly-copy-shortcut = Copiar
+studio-blockly-current-block-announcement = Este bloco: { $block }
+studio-blockly-cut-shortcut = Recortar
+studio-blockly-delete-all-blocks = Apagar todos os { $count } blocos?
+studio-blockly-delete-block = Apagar este bloco
+studio-blockly-delete-key = Delete
+studio-blockly-delete-x-blocks = Apagar { $count } blocos
+studio-blockly-dialog-cancel = Cancelar
+studio-blockly-dialog-ok = OK
+studio-blockly-disable-block = Desligar este bloco
+studio-blockly-duplicate-block = Duplicar
+studio-blockly-enable-block = Ligar este bloco
+studio-blockly-end-key = End
+studio-blockly-enter-key = Enter
+studio-blockly-escape = Esc
+studio-blockly-expand-all = Abrir todos os blocos
+studio-blockly-expand-block = Abrir este bloco
+studio-blockly-external-inputs = Lugares um abaixo do outro
+studio-blockly-field-label-checkbox-checked = Marcada
+studio-blockly-field-label-checkbox-unchecked = Não marcada
+studio-blockly-field-label-edit-prefix = Mudar { $field }
+studio-blockly-field-label-empty = em branco
+studio-blockly-field-label-option-index = Opção { $number }
+studio-blockly-help = Ajuda
+studio-blockly-help-prompt = Tecle { $key } para ver as teclas do editor.
+studio-blockly-home-key = Home
+studio-blockly-icon-label-default = Sinal
+studio-blockly-icon-label-warning-closed = Abrir o aviso
+studio-blockly-icon-label-warning-open = Fechar o aviso
+studio-blockly-inline-inputs = Lugares lado a lado
+studio-blockly-input-label-empty = Em branco
+studio-blockly-input-label-end-statement = Fim de { $place }
+studio-blockly-input-label-index = lugar { $number }
+studio-blockly-input-label-statement = lugar para blocos
+studio-blockly-input-label-value = lugar para um valor
+studio-blockly-insert-key = Insert
+studio-blockly-keyboard-nav-block-navigation-hint = Use { $key } para andar dentro de um bloco.
+studio-blockly-keyboard-nav-constrained-move-hint = Escolha o lugar com as setas e tecle { $key } para deixar o bloco ali.
+studio-blockly-keyboard-nav-copied-hint = Copiado. Tecle { $key } para colar.
+studio-blockly-keyboard-nav-cut-hint = Recortado. Tecle { $key } para colar.
+studio-blockly-keyboard-nav-flyout-label-hint = Escolha um bloco com as setas ou tecle { $key } para ir ao próximo título.
+studio-blockly-keyboard-nav-unconstrained-move-hint = Segure { $key } e use as setas para mover para qualquer lugar; depois tecle { $accept } para deixar o bloco ali.
+studio-blockly-keyboard-nav-workspace-navigation-hint = Use as setas para ir de um bloco a outro.
+studio-blockly-no-parent-announcement = Este bloco não está dentro de outro.
+studio-blockly-page-down-key = Page Down
+studio-blockly-page-up-key = Page Up
+studio-blockly-parent-blocks-announcement = Ele está dentro de: { $blocks }
+studio-blockly-paste-shortcut = Colar
+studio-blockly-pause-key = Pause
+studio-blockly-redo = Refazer
+studio-blockly-reset-zoom = Tamanho normal
+studio-blockly-screenreader-hint = Use as setas para ir de um bloco a outro. Tecle { $key } para ligar ou desligar o modo de leitor de tela.
+studio-blockly-screenreader-mode-disabled = O modo de leitor de tela está desligado. Tecle { $key } para ligar.
+studio-blockly-screenreader-mode-enabled = O modo de leitor de tela está ligado. Tecle { $key } para desligar.
+studio-blockly-shift-key = Shift
+studio-blockly-shortcuts-abort-move = Devolver o bloco ao lugar
+studio-blockly-shortcuts-cleanup = Alinhar os blocos
+studio-blockly-shortcuts-delete = Apagar
+studio-blockly-shortcuts-disconnect = Soltar o bloco dos outros
+studio-blockly-shortcuts-duplicate = Duplicar
+studio-blockly-shortcuts-escape = Sair
+studio-blockly-shortcuts-extended-information = Dizer tudo sobre este bloco
+studio-blockly-shortcuts-finish-move = Deixar o bloco aqui
+studio-blockly-shortcuts-focus-toolbox = Ir para os grupos de blocos
+studio-blockly-shortcuts-focus-workspace = Ir para o quadro
+studio-blockly-shortcuts-information = Dizer o que é este bloco
+studio-blockly-shortcuts-jump-block-end = Ir para o fim do bloco
+studio-blockly-shortcuts-jump-block-start = Ir para o início do bloco
+studio-blockly-shortcuts-jump-bottom-stack = Ir para o último bloco da pilha
+studio-blockly-shortcuts-jump-first-block = Ir para o primeiro bloco
+studio-blockly-shortcuts-jump-last-block = Ir para o último bloco
+studio-blockly-shortcuts-jump-next-page = Descer uma página
+studio-blockly-shortcuts-jump-previous-page = Subir uma página
+studio-blockly-shortcuts-jump-top-stack = Ir para o primeiro bloco da pilha
+studio-blockly-shortcuts-move-down = Mover para baixo
+studio-blockly-shortcuts-move-left = Mover para a esquerda
+studio-blockly-shortcuts-move-right = Mover para a direita
+studio-blockly-shortcuts-move-up = Mover para cima
+studio-blockly-shortcuts-navigate-down = Próximo
+studio-blockly-shortcuts-navigate-left = Para fora do bloco, ou para trás nele
+studio-blockly-shortcuts-navigate-right = Para dentro do bloco, ou para a frente nele
+studio-blockly-shortcuts-navigate-up = Anterior
+studio-blockly-shortcuts-next-heading = Próximo título
+studio-blockly-shortcuts-next-stack = Próxima pilha de blocos
+studio-blockly-shortcuts-perform-action = Mudar ou confirmar
+studio-blockly-shortcuts-previous-heading = Título anterior
+studio-blockly-shortcuts-previous-stack = Pilha de blocos anterior
+studio-blockly-shortcuts-scroll-down = Rolar para baixo
+studio-blockly-shortcuts-scroll-left = Rolar para a esquerda
+studio-blockly-shortcuts-scroll-right = Rolar para a direita
+studio-blockly-shortcuts-scroll-up = Rolar para cima
+studio-blockly-shortcuts-show-context-menu = Abrir o menu
+studio-blockly-shortcuts-show-tooltip = Mostrar a dica
+studio-blockly-shortcuts-start-move = Mover o bloco
+studio-blockly-shortcuts-start-move-stack = Mover o bloco e os que estão abaixo dele
+studio-blockly-shortcuts-toggle-screenreader-mode = Ligar ou desligar o modo de leitor de tela
+studio-blockly-space-key = Espaço
+studio-blockly-tab-key = Tab
+studio-blockly-undo = Desfazer
+studio-blockly-unnamed-key = tecla sem nome
+studio-blockly-workspace-contents-blocks-many = Pilhas de blocos no quadro: { $count }.
+studio-blockly-workspace-contents-blocks-one = Uma pilha de blocos no quadro.
+studio-blockly-workspace-contents-blocks-zero = Nenhum bloco no quadro.
+studio-blockly-workspace-label-1-stack = uma pilha de blocos
+studio-blockly-workspace-label-flyout-workspace = Blocos de { $name }
+studio-blockly-workspace-label-many-stacks = pilhas de blocos: { $count }
+studio-blockly-workspace-label-plain = Quadro de blocos.
+studio-blockly-workspace-roledescription = quadro
+studio-blockly-zoom-in = Aumentar
+studio-blockly-zoom-out = Diminuir
 studio-mine = Meus relatórios
 studio-save-refused = Não foi possível salvar. Confira o título, o SQL e os limites da definição. Se outra revisão foi salva, reabra o relatório antes de editar.
-studio-to-sql = Substituir rascunho SQL por estes blocos
-studio-to-blocks = Substituir rascunho de blocos por este SQL
+studio-to-blocks = Abrir esta consulta em blocos
 studio-convert-statement = Para converter este rascunho, use uma única instrução SELECT escrita em ASCII.
 studio-convert-limit = O rascunho excede o limite de tamanho do editor de blocos. Encurte o SQL ou simplifique o filtro.
 studio-convert-columns = Selecione os campos da fonte pelo nome, sem repetir nenhum campo.
@@ -4320,28 +7048,15 @@ studio-sort = Ordenar por
 studio-prev = Página anterior
 studio-page-size = Relatórios por página
 studio-outdated = Este resultado é de uma execução anterior. Execute o relatório novamente para aplicar as alterações.
-studio-restart = Para continuar daqui, restaure as opções anteriores. Para recomeçar com os novos filtros, escolha Percorrer acervo completo.
 studio-next = Próxima página
 studio-matches = { $total ->
     [one] 1 relatório encontrado
    *[other] { $total } relatórios encontrados
 }. Página { $page } de { $pages }.
 studio-no-match = Nenhum relatório salvo corresponde à busca.
-studio-withdrawal-chart = Exemplares correspondentes por situação de baixa
-studio-retained-items = Não baixados
-studio-withdrawn-items = Baixados
-studio-count = Contar todos os exemplares correspondentes
-studio-matching-items = Exemplares correspondentes:
-studio-count-refused = Não foi possível concluir a contagem. Verifique os blocos e tente novamente.
-studio-browse = Percorrer acervo completo
-studio-browse-hint = Cada página consulta até 1.000 linhas da fonte e exibe até 100 correspondências em ordem de chave. Continue mesmo se uma página não tiver correspondências. Alterações no acervo entre páginas podem afetar o resultado.
-studio-browse-end = Fim do acervo.
 studio-csv-options = Opções de CSV
 studio-csv-semicolon = Usar ponto e vírgula como separador
 studio-csv-bom = Incluir marca de ordem de bytes UTF-8 (BOM)
-studio-full-export = Baixar todas as correspondências
-studio-full-export-hint = Cada download lista as correspondências em ordem de chave e usa o estado do acervo no início da leitura. A preparação é limitada a 60 segundos e 32 MiB.
-studio-full-export-refused = A exportação excedeu seus limites ou a definição de blocos é inválida.
 studio-edit-revision = Editar a partir desta revisão
 studio-edit-source = Editando a partir da revisão
 studio-edit-append = Salve para adicionar uma nova revisão a este relatório.
@@ -4360,6 +7075,11 @@ studio-template-search-hint = Digite palavras do título em qualquer ordem. Ente
 studio-template-clear = Limpar busca de modelos
 studio-template-count = Modelos encontrados:
 studio-template-empty = Nenhum modelo encontrado. Use menos palavras ou limpe a busca.
+studio-ready = Relatórios prontos
+studio-ready-hint = Cada um abre como uma cópia salva em Meus relatórios, pronta para rodar.
+studio-ready-authors = Títulos por autor
+studio-ready-publishers = Editoras com mais títulos
+studio-ready-not-saved = O relatório não foi salvo. Ou já existe um com este título em Meus relatórios, e você pode abri-lo ali, ou já há 100 relatórios, o máximo que cabe.
 studio-templates = Modelos de relatório
 studio-patrons = Leitores cadastrados e ativos
 studio-fund-editor = Editar saldos por fundo
@@ -4423,7 +7143,7 @@ studio-template-branch-summary-hint = Cada unidade conta todos os exemplares, in
 studio-template-owning = Exemplares por unidade de origem
 studio-template-withdrawn = Exemplares baixados
 studio-open-draft = Abrir como rascunho
-studio-import-invalid = Escolha uma definição de relatório válida na versão 1, de até 32 KiB.
+studio-import-invalid = Escolha uma definição de relatório válida, de até 32 KiB.
 
 opac-results-count = { $count ->
     [one] 1 resultado
@@ -4517,6 +7237,8 @@ opac-record-item-call-number = Número de chamada
 opac-record-item-status = Situação
 opac-not-found-title = Registro não encontrado
 opac-not-found-back = Voltar ao catálogo
+opac-withdrawn-title = Registro retirado do catálogo
+opac-withdrawn-text = Este registro estava no catálogo e não está mais. Se você ainda precisa do material, pergunte na biblioteca.
 item-status-available = Disponível
 item-status-not-for-loan = Não circula
 item-status-on-order = Encomendado
@@ -4771,6 +7493,204 @@ identifier-review-row = Instância { $instance } · Revisão { $version } · Ide
 identifier-review-link = Abrir família em nova aba
 batch-items-open = Alterar exemplares
 batch-items-open-list = Abrir como lote
+record-batch-title = Mudar uma propriedade em muitos registros
+record-batch-all = Mudar uma propriedade em todos
+record-batch-selected = Mudar uma propriedade
+record-batch-choose = Nenhum registro foi escolhido. No acervo, selecione os títulos, ou faça uma busca ou abra uma lista salva, e use “Mudar uma propriedade”.
+record-batch-to-catalog = Ir para o acervo
+record-batch-records = O que foi escolhido tem
+record-batch-works = { $count ->
+    [one] { $count } obra
+   *[other] { $count } obras
+}
+record-batch-instances = { $count ->
+    [one] { $count } instância
+   *[other] { $count } instâncias
+}
+record-batch-too-many = São { $count } registros, e um lote muda no máximo { $max }. Escolha menos, por exemplo com mais um filtro na busca.
+record-batch-what = Propriedade a mudar
+record-batch-pick = Escolha…
+record-batch-of-instance = Da instância
+record-batch-of-work = Da obra
+record-batch-type = Tipo de material
+record-batch-shown = Visível ao público
+record-batch-how = O que fazer
+record-batch-how-add = Acrescentar um valor
+record-batch-how-remove = Retirar um valor
+record-batch-how-swap = Trocar um valor por outro
+record-batch-how-set = Deixar só estes valores
+record-batch-how-replace = Corrigir um texto
+record-batch-how-show = Mostrar ao público
+record-batch-how-hide = Esconder do público
+record-batch-continue = Continuar
+record-batch-set-hint = O que a propriedade diz hoje sai. Sem nada preenchido, a propriedade fica vazia.
+record-batch-from = O valor que sai
+record-batch-to = O valor que entra no lugar
+record-batch-find = Texto a procurar
+record-batch-with = Texto que entra no lugar
+record-batch-with-hint = Deixe vazio para retirar o texto.
+record-batch-whole = Só quando for o texto inteiro
+record-batch-see = Ver o que muda
+record-batch-working = Trabalhando…
+record-batch-failed = Não houve resposta. Pode ser que nada tenha mudado: veja de novo o que muda antes de repetir.
+record-batch-preview = O que vai mudar
+record-batch-changing = { $count ->
+    [one] { $count } registro vai mudar
+   *[other] { $count } registros vão mudar
+}
+record-batch-no-change = Nenhum registro vai mudar
+record-batch-right = { $count ->
+    [one] { $count } já está certo
+   *[other] { $count } já estão certos
+}
+record-batch-left-changed-meanwhile = { $count ->
+    [one] { $count } fica de fora: alguém mudou esse registro nesse meio-tempo
+   *[other] { $count } ficam de fora: alguém mudou esses registros nesse meio-tempo
+}
+record-batch-left-gone = { $count ->
+    [one] { $count } fica de fora: não está mais no acervo
+   *[other] { $count } ficam de fora: não estão mais no acervo
+}
+record-batch-left-has-another = { $count ->
+    [one] { $count } fica de fora: já tem outro valor, e esta propriedade só aceita um
+   *[other] { $count } ficam de fora: já têm outro valor, e esta propriedade só aceita um
+}
+record-batch-left-no-title = { $count ->
+    [one] { $count } fica de fora: ficaria sem título
+   *[other] { $count } ficam de fora: ficariam sem título
+}
+record-batch-left-does-not-fit = { $count ->
+    [one] { $count } fica de fora: o valor não combina com o resto da descrição
+   *[other] { $count } ficam de fora: o valor não combina com o resto da descrição
+}
+record-batch-left-itself = { $count ->
+    [one] { $count } fica de fora: a obra ficaria ligada a ela mesma
+   *[other] { $count } ficam de fora: a obra ficaria ligada a ela mesma
+}
+record-batch-do = { $count ->
+    [one] Mudar { $count } registro
+   *[other] Mudar { $count } registros
+}
+record-batch-first = Os primeiros { $shown } dos { $count } que vão mudar:
+record-batch-record = Registro
+record-batch-before = Agora
+record-batch-after = Depois
+record-batch-nothing = (nada)
+record-batch-linked = (registro ligado)
+record-batch-number = Registro { $number }
+record-batch-public = Visível ao público
+record-batch-hidden = Escondido do público
+record-batch-said-add = Acrescentar em “{ $property }”: { $value }
+record-batch-said-remove = Retirar de “{ $property }”: { $value }
+record-batch-said-swap = Em “{ $property }”, trocar “{ $from }” por “{ $to }”
+record-batch-said-set = Deixar em “{ $property }” só: { $value }
+record-batch-said-clear = Esvaziar “{ $property }”
+record-batch-said-replace = Em “{ $property }”, mudar o texto “{ $from }” para “{ $to }”
+record-batch-said-replace-whole = Em “{ $property }”, mudar o texto “{ $from }” para “{ $to }” onde ele for o texto inteiro
+record-batch-moved = Nada foi mudado: alguns destes registros mudaram depois que você viu o que ia acontecer. Esta é a conta nova. Confira antes de confirmar.
+record-batch-stopped = A mudança parou no meio. Os registros já mudados continuam mudados. Veja de novo o que muda: eles contam como já certos, e o botão muda os que faltam.
+record-batch-none = Nenhum registro foi escolhido, ou os escolhidos não têm nenhum deste tipo.
+record-batch-error-what = Escolha a propriedade e o que fazer com ela.
+record-batch-error-value = Esta propriedade não aceita o valor como foi preenchido. Confira o campo.
+record-batch-error-empty = Preencha o valor primeiro.
+record-batch-error-one = Preencha só um valor.
+record-batch-error-same = Os dois valores são iguais, então nada mudaria.
+record-batch-error-title = Do título, só se corrige o texto.
+record-batch-error-no-text = O texto desta propriedade não se corrige aqui. Troque um valor por outro.
+record-batch-error-long = O texto tem mais de 1.000 caracteres.
+record-batch-result = Lote { $number }
+record-batch-who = Por { $who }, em { $when }
+record-batch-asked = { $count ->
+    [one] O lote era de { $count } registro
+   *[other] O lote era de { $count } registros
+}
+record-batch-changed = { $count ->
+    [0] Nenhum registro mudou
+    [one] { $count } registro mudou
+   *[other] { $count } registros mudaram
+}
+record-batch-was-right = { $count ->
+    [one] { $count } já estava certo
+   *[other] { $count } já estavam certos
+}
+record-batch-midway = { $count ->
+    [one] Este lote parou no meio ou ainda está andando. { $count } registro já estava certo ou não foi alcançado.
+   *[other] Este lote parou no meio ou ainda está andando. { $count } registros já estavam certos ou não foram alcançados.
+}
+record-batch-left-title = Registros que ficaram de fora
+record-batch-why = Motivo
+record-batch-why-changed-meanwhile = Alguém mudou o registro nesse meio-tempo
+record-batch-why-gone = Não estava mais no acervo
+record-batch-why-has-another = Já tinha outro valor, e esta propriedade só aceita um
+record-batch-why-no-title = Ficaria sem título
+record-batch-why-does-not-fit = O valor não combinava com o resto da descrição
+record-batch-why-itself = A obra ficaria ligada a ela mesma
+record-batch-why-partly = Algo que ele citava foi fundido ou não está mais no acervo
+record-batch-undo = Desfazer este lote…
+record-batch-undo-title = Desfazer o lote { $number }
+record-batch-goes-back = { $count ->
+    [one] { $count } registro volta ao que era
+   *[other] { $count } registros voltam ao que eram
+}
+record-batch-goes-back-none = Nenhum registro deste lote pode voltar.
+record-batch-undo-do = { $count ->
+    [one] Desfazer em { $count } registro
+   *[other] Desfazer em { $count } registros
+}
+record-batch-undo-cancel = Voltar ao lote
+record-batch-undo-stopped = O desfazer parou no meio. Os registros que voltaram continuam assim. O botão segue com os que faltam.
+record-batch-undone-who = Desfeito por { $who }, em { $when }
+record-batch-back = { $count ->
+    [0] Nenhum registro voltou
+    [one] { $count } registro voltou ao que era
+   *[other] { $count } registros voltaram ao que eram
+}
+record-batch-stay-title = Registros que ficam como estão
+record-batch-stayed-title = Registros que ficaram como estavam
+record-batch-partly-title = Registros que voltaram, mas pedem uma conferida
+record-batch-emptied = O que estava guardado para desfazer foi apagado para sempre em { $when }, depois do prazo da lixeira.
+record-batch-kept = O que está guardado para desfazer dura o mesmo que a lixeira: { $value }.
+record-batch-named-gone = A mudança cita o registro { $number }, que não está mais no acervo.
+record-batch-template = Usar um modelo
+record-batch-template-none = Nenhum
+record-template-save = Salvar como modelo…
+record-template-save-do = Salvar
+record-template-done = Modelo salvo.
+record-template-replace = Trocar pelo desta mudança
+record-template-taken = Já existe o modelo “{ $name }”. { $change } { $who }
+record-template-taken-other = Outro modelo já tem este nome.
+record-template-bad-name = O nome tem entre 1 e 100 caracteres.
+record-template-gone = Este modelo não existe mais. Alguém o apagou.
+record-template-moved = Alguém mudou este modelo depois que você abriu a página. Nada foi salvo, e a página mostra o que está lá agora.
+record-templates-title = Modelos de mudança
+record-templates-hint = Um modelo guarda uma mudança para usar de novo com outros registros. Os registros são escolhidos a cada vez, e a prévia vem antes.
+record-templates-found = { $count ->
+    [0] Nenhum modelo ainda. Salve um embaixo da prévia de uma mudança.
+    [one] { $count } modelo
+   *[other] { $count } modelos
+}
+record-templates-name = Nome
+record-templates-saved = Salvo
+record-templates-who = Por { $who }, em { $when }
+record-templates-manage = Renomear ou apagar
+record-templates-rename = Renomear
+record-templates-delete = Apagar…
+record-templates-delete-about = As mudanças já feitas com ele continuam como estão.
+record-templates-delete-confirm = Apagar o modelo
+record-batches-title = Mudanças em muitos registros
+record-batches-hint = Cada lote tem um número, que aparece também no histórico dos registros. Abra um para ver o que ele fez, ou para desfazer.
+record-batches-found = { $count ->
+    [0] Nenhum lote ainda
+    [one] { $count } lote
+   *[other] { $count } lotes
+}
+record-batches-number = Lote
+record-batches-change = Mudança
+record-batches-made = Feita
+record-batches-state = Resultado
+record-batch-state-done = { $changed } de { $asked } registros mudaram
+record-batch-state-stopped = Parou no meio: { $changed } de { $asked } registros mudaram
+record-batch-state-undone = Desfeito; { $changed } de { $asked } registros tinham mudado
 batch-items-title = Alterar os exemplares das famílias selecionadas
 batch-items-hint = Todos os exemplares de todos os registros das famílias selecionadas são alterados de uma vez, ou nenhum deles é alterado.
 batch-items-keep = Não alterar
@@ -4833,6 +7753,10 @@ facet-item-status-withdrawn = Retirado
 facet-item-status-damaged = Danificado
 facet-item-status-restricted = Restrito
 facet-item-status-not-for-loan = Não circula
+facet-item-source = Origem do exemplar
+facet-item-source-purchase = Compra
+facet-item-source-gift = Doação
+facet-item-source-exchange = Permuta
 facet-acquired = Aquisição
 advanced-acquired-from = Adquirido a partir de
 advanced-acquired-to = Adquirido até
@@ -5062,6 +7986,35 @@ cords-adapted-as = adaptada como
 cords-has-part = tem a parte
 cords-has-supplement = tem o suplemento
 cords-continued-by = continuada por
+cords-link-continuationof = continuação de
+cords-link-continuedinpart = continuação em parte de
+cords-link-replacementof = substitui
+cords-link-replacementinpartof = substitui em parte
+cords-link-mergerof = formada pela fusão de
+cords-link-absorptionof = absorveu
+cords-link-absorptioninpartof = absorveu em parte
+cords-link-separatedfrom = separada de
+cords-link-precededby = precedida por
+cords-link-continuedby = continua como
+cords-link-continuedinpartby = continua em parte como
+cords-link-replacedby = substituída por
+cords-link-replacedinpartby = substituída em parte por
+cords-link-mergedtoform = fundida para formar
+cords-link-absorbedby = absorvida por
+cords-link-absorbedinpartby = absorvida em parte por
+cords-link-splitinto = dividida em
+cords-link-succeededby = sucedida por
+cords-link-translationof = tradução de
+cords-link-translatedas = traduzida como
+cords-link-supplement = tem o suplemento
+cords-link-supplementto = suplemento de
+cords-link-otherphysicalformat = em outro formato
+cords-link-issuedwith = publicada com
+cords-link-otheredition = outra edição
+cords-link-datasource = fonte dos dados
+cords-link-relatedwork = obra relacionada
+title-history = Histórico do título
+title-history-here = este título
 staff-column-hub = Hub
 staff-catalog-columns = Colunas exibidas
 staff-row-shape = { $works ->
@@ -5081,6 +8034,8 @@ staff-badge-hub = Hub
 staff-badge-agent = Agente
 staff-badge-subject = Assunto
 staff-field-authorized-name = Nome autorizado
+staff-field-search-terms = Achar também por (só na busca)
+staff-field-own-identifiers = Identificadores em outras bases
 authority-reach = Salvar altera { $works ->
     [one] uma Obra
    *[other] { $works } Obras
@@ -5088,6 +8043,37 @@ authority-reach = Salvar altera { $works ->
     [one] um registro
    *[other] { $instances } registros
 }.
+authority-reach-changed = Este nome estava em { $read ->
+    [one] uma Obra
+   *[other] { $read } Obras
+} quando o bloco foi aberto e agora está em { $current ->
+    [one] uma Obra
+   *[other] { $current } Obras
+}. Nada foi salvo. Abra o bloco de novo para ver o que mudou e corrija.
+authority-correct = { $works ->
+    [0] Concluir
+    [one] Corrigir em 1 Obra
+   *[other] Corrigir em { $works } Obras
+}
+authority-drop-old = Descartar a forma antiga. Sem isso, ela vira forma variante, e quem buscar por ela continua achando os registros.
+impact-role = { $works } como { $role }
+impact-no-role = { $works } sem papel
+impact-subject = { $works } como assunto
+impact-elsewhere = O nome também aparece em
+impact-subscriptions = { $count ->
+    [one] 1 assinatura aberta
+   *[other] { $count } assinaturas abertas
+}
+impact-orders = { $count ->
+    [one] 1 pedido em aberto
+   *[other] { $count } pedidos em aberto
+}
+impact-lists = { $count ->
+    [one] 1 lista da biblioteca
+   *[other] { $count } listas da biblioteca
+}
+impact-sample = Algumas das Obras
+impact-more = Ver as { $works } no acervo
 authority-identifiers = Também identificado em
 link-authority = Autoridade
 link-authority-label = Vincular uma autoridade existente ou nova à Obra em foco
@@ -5123,6 +8109,9 @@ staff-fields-work = Obra
 staff-fields-instance = Instância
 staff-fields-items = Exemplares
 staff-fields-preferred-title = Título preferido
+staff-fields-title-order = Nas listas, ordenar o título por
+staff-title-order-automatic = Automático: “{ $title }”
+staff-title-order-from = A partir de “{ $title }”
 staff-summary-other-titles = Outros títulos
 staff-summary-origin-date = Data de origem
 staff-summary-content = Conteúdo
@@ -5203,7 +8192,12 @@ staff-relation-supplement-to = suplemento de
 staff-relation-continuation-of = continuação de
 staff-relation-work = Obra { $id }
 edit-error-title-empty = O título não pode ficar vazio.
+edit-error-title-order = O título mudou e não há palavra nesse ponto. Escolha a palavra de novo depois de salvar o título.
 edit-error-heading-empty = O nome autorizado não pode ficar vazio.
+edit-error-search-terms = Escreva no máximo 50 termos, cada um com até 200 caracteres. Tire ou encurte alguns.
+edit-error-search-term-name = “{ $term }” já é um nome desta autoridade ({ $name }), e a busca já a encontra por ele. Tire-o da lista.
+edit-error-identifiers = Escreva no máximo 50 identificadores. Tire alguns.
+edit-error-identifier = “{ $value }” não é um identificador que este campo saiba ler. Copie o endereço da página da autoridade na outra base (VIAF, Wikidata, ISNI, ORCID, GND, LC) ou escreva um número de controle com a sigla de quem o deu, como (DLC)n79021164.
 edit-error-heading-taken = Outro agente já tem esse nome. Para unir os dois, faça uma mesclagem.
 edit-error-subject-taken = Outro assunto do mesmo tipo e tesauro já tem esse cabeçalho. Para unir os dois, faça uma mesclagem.
 edit-error-subdivisions = Mantenha o mesmo número de subdivisões do assunto (partes após --). Altere-as no formulário da Obra.
@@ -5237,11 +8231,34 @@ history-list-items = Exemplares alterados em lote (lista)
 history-items-deleted = Exemplares apagados: { $items }
 history-restored = Restaurado da lixeira
 history-item-restored = Exemplar restaurado da lixeira
+history-deletion-restored = Tudo o que foi apagado junto voltou da lixeira
+history-undone = Desfez uma alteração
+history-merged = Fundidos: { $absorbed } em { $kept }
+history-merge-undone = Desfez uma fusão de registros
+history-in-batch = Alterado no lote { $batch }
+history-batch-undone = Desfez o lote { $batch }
+history-number-kept = Marcou o número de chamada como escolha da biblioteca
+history-number-not-kept = Tirou a marca de número de chamada escolhido pela biblioteca
+history-label-replaced = Informou que a etiqueta nova está no livro
+history-label-set-aside = Deixou a etiqueta de lombada para depois
+history-label-waits = Devolveu a etiqueta de lombada para as que faltam trocar
+history-told-apart = Marcado como registro diferente
+history-listed-again = Voltou à lista de possíveis duplicados
+history-items-purged = Exemplares apagados para sempre da lixeira: { $items }
 history-item-moved = Exemplar movido para outro registro
+history-cataloging-finished = Catalogação dada como pronta
+history-created-at-desk = Criado no balcão, como registro mínimo
+history-desk-record-shown = Registro mínimo revisado: mostrado ao público
+history-desk-record-kept = Registro mínimo revisado: mantido oculto
 history-other = Outra alteração
 edit-done-hint = Ctrl+Enter
 edit-saved = Salvo
 edit-add-row = Acrescentar
+form-index = Grupos do formulário
+form-find = Ir para o campo
+form-find-none = Nenhum campo com esse nome
+form-index-filled = tem valor
+form-index-keys = vão ao grupo seguinte ou ao anterior
 edit-remove-row = Retirar
 edit-discard-question = Descartar suas alterações?
 edit-discard = Descartar
@@ -5313,7 +8330,7 @@ items-describe = Descrição completa do exemplar
 items-close = Fechar
 items-delete = Apagar exemplar
 items-delete-question = Apagar o exemplar desta linha?
-items-delete-hint = Ele é conferido como no lote: um exemplar emprestado, separado ou pedido por uma reserva, ligado a outra descrição, último de um registro com reservas ou em trânsito é mantido. Um exemplar apagado não volta; o histórico guarda o número dele.
+items-delete-hint = Ele é conferido como no lote: um exemplar emprestado, separado ou pedido por uma reserva, ligado a outra descrição, último de um registro com reservas ou em trânsito é mantido. Um exemplar apagado vai para a lixeira e pode ser trazido de volta dela.
 items-delete-confirm = Apagar
 items-delete-cancel = Cancelar
 items-delete-not-saved = Esta linha ainda não foi salva, então não há exemplar para apagar.
@@ -5325,6 +8342,13 @@ items-batch-title = Para o lote inteiro
 items-batch-above = como a linha de cima
 items-row = Linha
 items-refused = Nada foi gravado. Cada célula recusada, com o motivo:
+items-pasted = Linhas preenchidas: {"{rows}"}, das quais {"{added}"} novas. Nada foi salvo ainda: confira e tecle Ctrl+Enter.
+items-pasted-refused = As células foram coladas e nada foi salvo ainda. Corrija estas antes de salvar:
+items-paste-wide = Nada foi colado: o bloco tem {"{columns}"} colunas, e a grade tem {"{room}"} a partir desta célula. Comece de uma célula mais à esquerda ou copie menos colunas.
+items-paste-long = Nada foi colado: {"{rows}"} linhas ficariam para salvar, e cada gravação leva no máximo {"{most}"}. Salve as que estão prontas ou cole em partes.
+items-paste-unknown = “{"{name}"}” não é um nome que esta coluna tenha para esta linha. Tecle F2 para escolher um da lista.
+items-paste-twice = Mais de uma opção se chama “{"{name}"}”. Tecle F2 para escolher qual.
+items-paste-text = O texto passa dos {"{most}"} caracteres que uma célula aceita. Tecle F2 para encurtar.
 items-column-status = Situação
 items-column-barcode = Código de barras
 items-column-inventory = Número de tombo
@@ -5348,6 +8372,33 @@ shelf-agent = Outra Obra com agente principal em comum. Confira a marca do títu
 shelf-work = Outra Obra. Confira a classificação e a entrada autorizada.
 shelf-instance = Mesma Obra em outra Instância. Confira edição, ano e volume.
 shelf-count = Instâncias encontradas
+alternatives-heading = Outro livro já tem este número. Escolha outro ou mantenha este:
+alternatives-none = Outro livro já tem este número, e o Elzevir não achou outro para sugerir. Confira a edição, o ano e o volume, ou mantenha o número e edite na planilha.
+alternatives-author = Este autor já tem outro número nesta estante. Escolha esse número ou mantenha o gerado:
+alternatives-order = O número gerado deixaria este autor fora da ordem alfabética entre os livros desta classe. Escolha o que cabe ou mantenha o gerado:
+alternatives-recorded = O registro veio com outro número do livro, que não começa com a letra desta entrada. Escolha esse número ou mantenha o gerado:
+alternative-keep = Manter o número repetido
+alternative-keep-generated = Manter o número gerado
+alternative-established = O número que este autor já tem na estante
+alternative-ordered = Entre os autores que vêm antes e depois deste
+alternative-recorded = O número do livro que veio com o registro
+alternative-whole-number = O número inteiro da tabela de autor, que este perfil abrevia
+alternative-extra-digit = Mais um dígito no número do autor
+alternative-translator = A inicial do tradutor depois do idioma
+alternative-longer-mark = Mais letras do título
+alternative-longer-writer = Mais letras do nome de quem escreveu
+alternative-year = Com o ano de publicação
+neighbors-heading = Lugar na estante · { $area }
+neighbors-here = Este número
+neighbors-first = Nada antes: seria o primeiro
+neighbors-last = Nada depois: seria o último
+neighbors-unknown = O Elzevir não sabe dizer o lugar deste número: ele não segue a classificação, ou a classificação não tem uma ordem de estante conhecida. Confira na estante.
+neighbors-failed = Não foi possível ler a estante. Confira antes de salvar.
+neighbors-unclear = Os autores desta classe mais próximos deste não estão em ordem alfabética na estante, e por isso o Elzevir não sugere outro número. Confira a estante e digite o número que cabe.
+neighbors-unread = { $count ->
+    [one] 1 exemplar salvo ficou fora desta comparação, porque o número de chamada dele não segue esta classificação.
+   *[other] { $count } exemplares salvos ficaram fora desta comparação, porque o número de chamada deles não segue esta classificação.
+}
 call-scheme = Classificação (primary, ddc para CDD, udc para CDU, lcc ou código local)
 call-table-source = Tabela de consulta da notação
 call-table-default = Tabela padrão
@@ -5356,7 +8407,9 @@ call-method = Notação de autor
 call-table = Entrada principal · tabela instalada
 call-title = Entrada pelo título · tabela instalada
 call-letters = Três primeiras letras da entrada
+call-lc = Entrada principal · Cutter da Biblioteca do Congresso
 call-none = Nenhuma
+call-method-help = A tabela da Biblioteca do Congresso já vem no Elzevir e serve para a classificação dela, como em QA76.73 .C66 2020. Para esse formato, escolha nenhuma marca de título e use classe, notação e ano na composição.
 call-digits = Número da tabela de autor
 call-digits-original = Como está na tabela
 call-digits-three = PHA completa (até 3 algarismos)
@@ -5365,6 +8418,22 @@ call-digits-help = Use estas opções com uma tabela local. A PHA abreviada tran
 call-pha-invalid = A entrada tem mais de três algarismos. Confira a tabela e o perfil PHA.
 filing-personal = Pessoas e famílias
 filing-corporate = Instituições e eventos
+filing-corporate-help = O primeiro elemento do nome é a escolha mais comum: um setor entra pelo nome da instituição, um órgão público pelo país ou cidade, e um evento pelo nome, sem número e ano.
+filing-biography = Biografias
+filing-biography-writer = Pela entrada principal, como qualquer livro
+filing-biography-subject = Pela pessoa retratada
+filing-biography-help = Mantém juntas as biografias de uma pessoa, com a inicial de quem escreveu como marca. A autobiografia vem primeiro, sem marca. O registro precisa dizer que o livro é uma biografia, na forma e gênero ou no assunto.
+filing-criticism = Crítica da obra de um autor
+filing-criticism-author = Pelo autor estudado, com um Z
+filing-criticism-help = Mantém os estudos sobre um autor logo depois dos livros dele: A481Z vem depois de todos os A481. O registro precisa dizer que o livro é crítica, na forma e gênero ou no assunto.
+filing-compiled = Coletâneas e antologias com organizador
+filing-compiled-title = Pelo título
+filing-compiled-help = Para o livro cuja entrada principal só organizou, editou ou compilou a obra. Pelo título, não há marca do título. Quem também escreveu o livro continua como entrada.
+filing-event = Congressos e outros eventos
+filing-event-usual = Nada próprio, como em qualquer livro
+filing-event-year = O ano do evento, no lugar da marca do título
+filing-event-help = Diferencia os anais de cada edição de um evento: C749 2013. O ano vem do nome do evento no registro, como “Congresso (25. : 2013 : Recife)”, e não do ano de publicação.
+filing-people = Pessoas de quem o livro trata
 filing-recorded = Cabeçalho como registrado
 filing-base = Primeiro elemento do nome, sem complementos estruturados
 filing-surname = Até a primeira vírgula, mantendo sobrenomes compostos
@@ -5374,7 +8443,40 @@ filing-adjust = Ajustar entrada e marca do título
 filing-hint = Vale para todas as linhas da prévia. Só o número de chamada vai para o rascunho. Se houver nomes iguais, confira a autoridade antes de informar a entrada local.
 filing-source = Entrada para a notação
 filing-default = Usar regra do perfil
-filing-title = Título da Instância
+filing-title = Título
+filing-which-title = Título usado
+filing-title-instance = Título da Instância
+filing-title-preferred = Título preferido da Obra
+filing-title-typed = Digitar como o título é lido
+filing-title-text = Título como é lido
+filing-title-help = Vale para a entrada por título e para a marca do título. O título preferido é o título uniforme do Hub da Obra ou, sem ele, o título da própria Obra. Ele mantém juntas as traduções de uma Obra.
+call-translation = Letra do idioma da tradução
+call-translation-none = Sem letra
+call-translation-joined = Depois da marca do título (S544sP)
+call-translation-point = Depois de um ponto (S544s.P)
+call-translation-colon = Depois de dois-pontos (S544s:P)
+call-translation-help = Mantém a tradução ao lado do original, com uma letra para o idioma em que ela está. Entra quando o registro tem o idioma original ou uma relação “tradução de”. Use com o título preferido, para que os dois tenham a mesma marca do título.
+call-translator = Inicial do tradutor
+call-translator-never = Só quando sugerida para um número repetido
+call-translator-always = Em toda tradução (S544s.Pl)
+call-translator-help = Separa traduções da mesma obra para o mesmo idioma. Vem depois da letra do idioma e precisa de um colaborador com a função de tradutor.
+call-why-translator = As letras { $letters } indicam o tradutor, { $name }.
+call-why-translator-missing = O registro não tem tradutor com nome em letras de A a Z, e por isso o número ficou sem a inicial do tradutor.
+call-language-letters = Letras dos idiomas
+call-language-letters-help = O código de cada idioma, um espaço e as letras, separados por ponto e vírgula. Troque pelas letras que a sua biblioteca usa.
+call-language-letters-start = por P; eng I; spa E; fre F; ger A; ita It; lat L; jpn J; rus R; chi C; gre G
+call-language-letters-invalid = Confira as letras dos idiomas. Escreva o código de três letras do idioma, um espaço e de uma a quatro letras sem acento, como “por P; eng I”, cada idioma uma vez.
+call-language-leave-out = Deixar de fora
+call-language-type = Digitar as letras
+call-language-text = Letras
+call-why-language = As letras { $letters } indicam o idioma da tradução, { $language }.
+call-why-language-typed = As letras do idioma, { $letters }, foram digitadas para esta prévia.
+call-why-language-left-out = As letras do idioma ficaram de fora nesta prévia.
+call-why-language-unsaid = O livro tem título uniforme, mas o registro não diz se é uma tradução, e por isso ficou sem a letra do idioma. Se for, registre o idioma original na Obra ou digite as letras.
+call-language-missing = O registro diz que o livro é uma tradução, mas a Obra não tem idioma. Registre o idioma ou digite as letras em “Ajustar entrada e marca do título”.
+call-language-several = A tradução está em mais de um idioma: { $languages }. Digite as letras em “Ajustar entrada e marca do título” ou deixe-as de fora.
+call-language-no-letters = O perfil não tem letras para este idioma: { $language }. Peça a um administrador que as acrescente ao perfil ou digite-as em “Ajustar entrada e marca do título”.
+call-language-typed = Digite de uma a quatro letras sem acento para o idioma.
 filing-local = Informar entrada local
 filing-used = Entrada usada
 call-mark = Marca do título
@@ -5387,8 +8489,51 @@ call-all = Sempre
 call-later = A partir do segundo número
 call-never = Nunca
 call-separator = Separador entre partes
+call-trial = Testar com um livro da biblioteca
+call-trial-hint = Leia o código de barras de um livro para ver o número que este perfil daria a ele. Nada é salvo, e o livro continua com o número dele.
+call-trial-barcode = Código de barras de um livro
+call-trial-see = Ver o número
+call-trial-empty = Leia ou digite o código de barras de um livro.
+call-trial-unknown = Nenhum livro tem o código de barras “{ $barcode }”. Confira e tente de novo.
+call-trial-number = Com este perfil: { $number }
+call-trial-today = No livro hoje: { $number }
+call-trial-none = O livro não tem número de chamada hoje.
+call-trial-classes = O registro tem mais de um número de classificação ({ $numbers }). Este exemplo usa { $used }. Ao gerar o número de um livro, o Elzevir pergunta qual usar.
+call-trial-no-data = Não aparece, porque o registro ou o livro não tem: { $parts }.
+call-trial-rule = Fica de fora pelas regras deste perfil: { $parts }.
+call-trial-label = A etiqueta com este número, no desenho usual da biblioteca
+call-trial-label-lines = Linhas da etiqueta: { $lines }
+call-trial-label-cut = Parte do texto não cabe na etiqueta e fica cortada. Use menos partes no número ou um desenho de etiqueta com letras menores.
+call-label-cut = Este número não cabe na etiqueta da lombada.
+call-trial-label-failed = Não foi possível desenhar a etiqueta agora. O número acima está certo. Tente de novo mais tarde.
+call-starters = Começar de um perfil pronto
+call-starters-hint = Escolha o mais parecido com a sua biblioteca. Ele preenche os campos abaixo, e nada é salvo antes de você salvar. O número ao lado de cada um é um exemplo fictício.
+call-starter-school = Escola ou biblioteca pequena, com as três primeiras letras do autor
+call-starter-public = Biblioteca pública, com tabela de autor
+call-starter-academic = Biblioteca universitária, com tabela de autor e o ano
+call-starter-special = Biblioteca especializada, com a CDU, tabela de autor e o ano
+call-starter-congress = Classificação da Biblioteca do Congresso, com o Cutter dela
+call-starter-personal = Acervo pessoal, com as três primeiras letras do autor
+call-builder = Partes do número de chamada
+call-builder-hint = Marque as partes que quer usar e ponha-as na ordem da estante. O texto antes e depois de uma parte só aparece quando a parte tem valor, como “v. ” antes do volume.
+call-builder-unread = A composição escrita abaixo não pôde ser lida em partes. Corrija-a ali ou marque as partes de novo aqui.
+call-builder-text = Este texto não pode ter chaves nem ponto e vírgula.
+call-part-class = Classificação
+call-part-notation = Notação de autor
+call-part-edition = Edição
+call-part-year = Ano de publicação
+call-part-volume = Volume
+call-part-chronology = Data do fascículo
+call-part-copy = Número do exemplar
+call-part-inventory = Tombo
+call-part-before = Texto antes
+call-part-after = Texto depois
+call-part-before-row = Texto antes: { $part }
+call-part-after-row = Texto depois: { $part }
+call-part-up = Mover para cima: { $part }
+call-part-down = Mover para baixo: { $part }
 call-layout = Composição na ordem da estante
-call-layout-hint = Separe as partes com ponto e vírgula. Use um campo por parte. Se faltar o valor, o texto ao redor também será omitido. Os campos abaixo representam classificação, notação, edição, ano, volume, exemplar e tombo.
+call-layout-hint = Separe as partes com ponto e vírgula. Use um campo por parte. Se faltar o valor, o texto ao redor também será omitido. Os campos abaixo representam classificação, notação, edição, ano, volume, data do fascículo, exemplar e tombo.
 call-remove = Apagar perfil
 call-remove-confirm = Confirmar e apagar
 call-scope = Aplicar automaticamente em
@@ -5404,27 +8549,55 @@ call-no-table = Sem tabela de autor instalada. Configure call_number.author_tabl
 call-no-class = A Obra salva não tem a classificação escolhida. Complete o registro ou escolha outro perfil.
 call-entry-gone = O colaborador escolhido para esta prévia não está mais no registro salvo. Reabra a grade e escolha a entrada de novo.
 call-entry-several = Mais de um colaborador serve como entrada, e a prévia não escolhe entre eles. Deixe uma só entrada principal na obra ou informe uma entrada local.
+call-entry-typed-title = O título digitado está vazio ou tem mais de 256 caracteres. Digite o título como ele é lido.
 call-entry-local = A entrada local está vazia ou tem mais de 256 caracteres. Digite o nome ou a palavra que deve ordenar.
 call-entry-heading = Os elementos do nome registrados não deixam nada para ordenar. Corrija o cabeçalho do colaborador na obra ou informe uma entrada local.
-call-entry-no-letter = “{ $text }” não começa com uma letra de A a Z, que a notação de autor exige. Informe uma entrada local, como o número por extenso ou o nome transliterado.
+call-entry-uniform = Não foi possível ler o título uniforme da obra. Faça a prévia de novo ou escolha o título da Instância para esta prévia.
+call-entry-no-letter = “{ $text }” não começa com uma letra de A a Z, que a notação de autor exige. Informe uma entrada local, como o número por extenso ou o nome em letras latinas (as bibliotecas costumam seguir as tabelas de romanização ALA-LC).
 call-entry-no-row = A tabela de autor não tem entrada para a inicial de “{ $text }”. Confira a tabela nas configurações do catálogo ou digite o número na célula.
-call-entry-no-mark = O título “{ $text }” não começa com uma letra de A a Z e por isso não dá marca de título. Escolha “Nenhuma” na marca de título desta prévia ou digite o número na célula.
+call-entry-no-mark = O título “{ $text }” não começa com uma letra de A a Z e por isso não dá marca de título. Em “Título usado”, digite como o título é lido, com o número por extenso, ou escolha “Nenhuma” na marca de título desta prévia.
 call-no-value = Um número proposto está vazio, longo demais ou inválido. Revise os campos e a composição.
 call-profile = Perfil de número de chamada
 call-volume = Volume
+call-volume-each = Um volume por linha, a partir deste
+call-volume-each-hint = Digite o primeiro volume, como 1 ou I, e as linhas seguintes recebem 2, 3 ou II, III.
+call-volume-count = Para dar a cada linha o seu volume, digite o primeiro como número, por exemplo 1 ou I. Para um intervalo ou outro texto, desmarque “Um volume por linha” ou gere uma linha de cada vez.
+call-lc-whole = A classificação do registro já tem dois números de Cutter, e por isso parece um número de chamada inteiro. Deixe no registro só o número da classe, ou use um perfil sem notação de autor.
 call-generate = Gerar para a linha ativa
 call-fill = Gerar para células vazias
 call-choose = Escolha uma classificação e gere novamente
 call-empty = Selecione uma linha ou adicione um exemplar. O lote só inclui células vazias.
 call-changed = A grade mudou. Gere outra prévia.
 call-preview-stale = A tabela de autores ou o perfil de número de chamada mudou depois desta prévia. Nada foi aplicado. Gere outra prévia.
+call-preview-taken = Outro livro recebeu o número { $number } depois desta prévia. Nada foi aplicado. Gere de novo.
 call-table-unverified = A seção da tabela de autores usada por este perfil falhou na verificação, e nenhum número de chamada foi gerado. Peça a um administrador que confira o histórico da tabela de autores.
 call-apply = Aplicar ao rascunho
 call-cancel = Cancelar
 items-suggested-call-number = Número de chamada sugerido:
 items-suggested-entry = entrada da tabela
 call-why-main = Entrada: a entrada principal da obra.
+call-why-subject = Entrada: a pessoa de quem o livro trata.
+call-why-writer = A marca é a inicial de quem escreveu, { $name }.
+call-why-autobiography = É uma autobiografia, e por isso fica sem marca do título e vem antes das biografias.
+call-why-several-people = O registro diz que o livro é uma biografia e tem mais de uma pessoa como assunto: { $names }. Se ele trata de uma delas, escolha a pessoa em “Ajustar entrada e marca do título”.
+call-why-no-person = O registro diz que o livro é uma biografia, mas não tem uma pessoa como assunto, e por isso foi usada a entrada principal. Registre a pessoa como assunto.
+call-why-criticism = É crítica da obra desse autor, e por isso um Z entra no lugar da marca e o livro fica depois dos livros do próprio autor.
+call-why-critic = É crítica da obra desse autor, e por isso a marca é um Z com as letras de quem fez a crítica, { $name }.
+call-why-criticism-several = O registro diz que o livro é crítica e tem mais de uma pessoa como assunto: { $names }. Se ele trata de uma delas, escolha a pessoa em “Ajustar entrada e marca do título”.
+call-why-criticism-no-person = O registro diz que o livro é crítica, mas não tem uma pessoa como assunto, e por isso foi usada a entrada principal. Registre como assunto o autor estudado.
+call-why-event = É um evento, e por isso o ano { $year }, que está no nome dele, entra no lugar da marca do título.
+call-why-event-no-year = É um evento, mas o nome dele no registro não tem um só ano, e por isso nada foi acrescentado. Registre a data no nome do evento.
+call-why-lc = O número de Cutter vem da tabela da Biblioteca do Congresso. É um ponto de partida: compare com os livros de cada lado.
+call-why-lc-between = A tabela da Biblioteca do Congresso não traz uma das primeiras letras, e por isso o número ficou entre as mais próximas. Confira os livros de cada lado antes de usar.
+call-why-lc-numeral = Começa com um numeral, que fica antes da letra A. O número é o meio do intervalo .A12 a .A19. Confira os outros numerais desta classe antes de usar.
+call-why-lc-book = O número de Cutter é o que veio com o registro, “{ $book }”. Se há uma data nele, ela fica de fora, porque quem decide a data é o modelo de composição. Compare com os livros de cada lado.
+call-why-lc-book-other = O registro veio com o número do livro “{ $book }”, que não começa com a letra desta entrada, e por isso não foi usado.
+call-why-lc-book-unread = O registro traz também “{ $book }” depois da classe. Não é um número de Cutter sozinho, e por isso não foi usado. Confira o registro.
+call-why-volume = O volume é o que está gravado no exemplar. Digite outro em “Volume” para trocar nesta prévia.
+call-why-volume-left-out = O volume digitado ficou de fora, porque a composição deste perfil não tem lugar para ele.
+call-why-chronology = A data do fascículo é a que está gravada no exemplar.
 call-why-no-main = Entrada: o título, porque a obra não tem entrada principal.
+call-why-compiled = Entrada: o título, porque a entrada principal do registro só organizou a coletânea.
 call-why-profile-title = Entrada: o título, pela regra do perfil.
 call-why-chosen-title = Entrada: o título, escolhido para esta prévia.
 call-why-chosen-agent = Entrada: um colaborador salvo, escolhido para esta prévia.
@@ -5435,6 +8608,10 @@ call-why-unstructured = O cabeçalho foi usado inteiro, porque os elementos do n
 call-why-surname = Só a parte antes da primeira vírgula foi usada, pela regra do perfil.
 call-why-first-word = Só a primeira palavra foi usada, pela regra do perfil.
 call-why-article = O artigo inicial “{ $word }” do título ficou de fora, pelo idioma da obra.
+call-why-article-uniform = A primeira palavra do título uniforme, “{ $word }”, foi contada, mas pode ser um artigo inicial. Confira o título uniforme.
+call-why-uniform = O título usado é o título uniforme, “{ $title }”.
+call-why-typed-title = O título usado é o digitado para esta prévia, “{ $title }”.
+call-why-work-title = O título usado é o da Obra, “{ $title }”, porque a Obra não tem título uniforme.
 call-why-article-unsure = A primeira palavra do título, “{ $word }”, foi contada, mas pode ser um artigo inicial. Confira o idioma da obra.
 items-column-home-branch = Unidade
 items-barcode-automatic = automático
@@ -5444,7 +8621,33 @@ items-column-collection = Coleção
 items-column-policy = Política de circulação
 items-column-copy = Exemplar
 items-column-price = Preço
-items-keys-hint = As setas movem o foco, Enter edita e desce, F2 edita, Ctrl+D copia a célula acima e Esc cancela. Ler um código de barras na última linha adiciona uma linha.
+
+## Os exemplares de uma busca em lista (docs/specs/catalog/items-as-a-list.md)
+items-found = Exemplares em lista
+items-found-hint = Uma linha para cada exemplar, com as mesmas palavras e filtros do acervo. Os números dos menus contam títulos.
+items-found-as-items = Ver como exemplares
+items-found-as-titles = Ver como títulos
+items-found-words = Palavras
+items-found-acquired-from = Adquirido de
+items-found-acquired-to = até
+items-found-show = Mostrar
+items-found-title = Título
+items-found-place = Unidade e lugar
+items-found-acquired = Adquirido em
+items-found-total = { $count ->
+    [one] { $count } exemplar
+   *[other] { $count } exemplares
+}
+items-found-none = Nenhum exemplar atende a esta busca. Tire um filtro ou mude as palavras.
+items-found-shelf-limit = A ordem da estante vale para até { $limit } exemplares, por isso estes vieram pelo código de barras. Escolha uma unidade, uma localização ou uma classe para usá-la.
+items-found-replacement-price = Preço de reposição
+items-found-actions = O que fazer com os exemplares marcados
+items-found-picked = {"{"}count{"}"} marcados
+items-found-picked-full = Um lote leva até 1.000 exemplares; desmarque alguns para marcar outros.
+items-found-pick = Marcar { $item }
+items-found-pick-page = Marcar os exemplares desta página
+items-found-whole = A lista inteira:
+items-keys-hint = As setas movem o foco, Enter edita e desce, F2 edita, Ctrl+D copia a célula acima e Esc cancela. Ler um código de barras na última linha adiciona uma linha. Ctrl+V cola um bloco de células copiado de uma planilha.
 items-error-price = Digite o preço como 12,50 ou 12.50.
 items-error-branch = Nenhuma unidade tem esse ID.
 items-error-not-in-branch = Essa localização ou coleção não existe na unidade de origem.
@@ -5455,6 +8658,16 @@ items-error-no-barcode-prefix = A unidade desta linha não tem prefixo de códig
 items-error-no-automatic-barcode = Não sobra código de barras automático para esta linha. Digite um código.
 new-family = Nova família
 new-family-hint = N
+pile = Processar uma pilha
+pile-finish = Encerrar
+pile-count = Livros: {"{books}"} · Exemplares: {"{items}"}
+pile-labels = Etiquetas desta pilha: {"{items}"}
+pile-step-scan = Leia o ISBN do próximo livro.
+pile-step-draft = As fontes estão sendo consultadas. ↓ vai para os rascunhos e Enter aprova um. Esc leva ao formulário, para catalogar à mão.
+pile-step-check = Preencha ou confira o registro e tecle Ctrl+Enter.
+pile-step-items = Leia o código de barras de cada exemplar e tecle Ctrl+Enter.
+pile-step-saved = “{"{title}"}”: exemplares novos salvos, {"{items}"}. Leia o ISBN do próximo livro.
+pile-step-unknown = “{"{code}"}” não é um ISBN nem o código de barras de um exemplar do acervo, por isso foi pesquisado como texto. Leia de novo ou use “Nova família” para catalogar à mão.
 new-instance = Instância
 new-instance-label = Nova Instância desta Obra
 new-family-heading = Nova família
@@ -5501,6 +8714,9 @@ registries-email = E-mail
 registries-url = Página web
 registries-barcode-prefix = Prefixo de código de barras
 registries-barcode-prefix-hint = De 1 a 10 letras ou dígitos, sem acentos nem espaços, que iniciam os códigos de barras desta unidade quando os códigos automáticos usam o formato unidade, ano e mês. Deixe vazio para nenhum.
+registries-new-item-place = Localização dos exemplares novos
+registries-new-item-place-none = Nenhuma: cada exemplar novo recebe a sua
+registries-new-item-place-hint = Um exemplar novo salvo sem localização vai para esta, como “Em processamento”. A localização dada ao exemplar tem preferência, e os exemplares já salvos não mudam.
 registries-error-name = Informe um nome de até 256 caracteres. Os campos de contato aceitam até 512 caracteres.
 registries-error-taken = Outra linha desta lista já tem esse nome.
 registries-error-in-use = Este cadastro está em uso. Mova primeiro o que faz referência a ele.
@@ -5715,6 +8931,8 @@ contents-reach-home = Ela aparece na lista sob o mural da página inicial.
 contents-reach-footer = Ela tem um link ao pé de todas as páginas do OPAC.
 contents-reach-standalone = Nenhuma lista a mostra: divulgue o endereço para os leitores chegarem a ela.
 contents-error-footer = Só uma página do OPAC para todas as bibliotecas pode ir nos links do rodapé.
+# The choice of the OPAC's language, in the bar and at the foot (docs/specs/opac/language.md, item 13).
+language-choice = Idioma
 footer-links-label = Páginas da biblioteca
 contents-tabs = Tipos de conteúdo
 contents-filter = Filtrar pelo título
@@ -5727,6 +8945,18 @@ contents-view = Ver
 contents-duplicate = Duplicar
 contents-copy-suffix = { $title } (cópia)
 contents-duplicated = Uma cópia em rascunho foi criada. Mude o que precisar e publique.
+contents-languages = Idiomas deste texto
+contents-language-own = texto principal
+contents-language-missing = não escrito
+contents-language-written = escrito
+contents-language-behind = a rever
+contents-language-hint = O título e o texto que veem as pessoas que leem o OPAC em { $language }. As datas, a biblioteca, o endereço e o resto são os do texto principal. Enquanto nada estiver escrito aqui, elas veem o texto principal.
+contents-language-behind-hint = O texto principal foi salvo depois deste. Confira se os dois ainda dizem o mesmo.
+contents-language-original = Texto principal, para traduzir
+contents-language-remove = Apagar o texto em { $language }…
+contents-language-remove-warning = As pessoas que leem esse idioma voltarão a ver o texto principal.
+contents-language-saved = Texto salvo.
+contents-language-removed = Texto apagado. As pessoas que leem esse idioma voltam a ver o texto principal.
 contents-history = { $count ->
     [one] Versões anteriores (1)
    *[other] Versões anteriores ({ $count })
@@ -5947,29 +9177,39 @@ staff-profile-in-use = Contas ainda seguem este perfil: { $count }. Dê outro pe
 staff-profile-gone = Esse perfil ou essa conta não existe mais.
 staff-profile-last-administrator = Nenhuma conta ficaria com a permissão de perfis e contas da equipe e acesso à interface da equipe.
 staff-permission-staff_interface = Interface da equipe
-staff-permission-system = Sistema: relatório da troca do Koha e cópias anteriores
+staff-permission-assistant = Assistente: perguntar sobre o acervo com as suas palavras
+staff-permission-system = Sistema: relatório da troca do Koha, cópias anteriores e a Central de IA
+staff-permission-tasks = Tarefas automáticas: o que o servidor faz sozinho, e mandar rodar uma agora
 staff-permission-circulation_policy = Política de circulação: regras de empréstimo, renovação e reserva, calendário e limites de transferência
 staff-permission-money_policy = Dinheiro e bloqueios de leitores: multas, tarifas, suspensões, limites de débito e motivos de exceção
+staff-permission-privacy_policy = Política de privacidade: quanto tempo um atendimento em andamento fica em uma tela parada
 staff-permission-notices_policy = Avisos: seus textos e quando são enviados
 staff-permission-catalog_policy = Política do catálogo: códigos de barras automáticos, perfis de número de chamada e tabelas de autor
+staff-permission-catalog_servers = Servidores de catálogos: a lista de catálogos de outras bibliotecas de onde se copiam registros
 staff-permission-opac_appearance = Portal e aparência: a cara do portal, notas públicas e a estação de captura
 staff-permission-cataloguing = Catalogação
+staff-permission-fast_cataloging = Registros mínimos no balcão
 staff-permission-public_lists = Listas da biblioteca no OPAC
 staff-permission-operate_desk = Operar o balcão: emprestar, receber de volta e renovar
-staff-permission-manage_restrictions = Gerir restrições: retirar uma suspensão
+staff-permission-manage_restrictions = Gerir restrições: restringir um leitor e retirar uma restrição
 staff-permission-circulation_back_office = Retaguarda da circulação: transferências, reservas a separar e situações dos exemplares
 staff-permission-desk_exception = Exceções no balcão: passar por cima de uma regra que a matriz de impedimentos manda para exceção, dando um motivo
+staff-permission-choose_due_date = Escolher a data de devolução: emprestar com data diferente da que o prazo dá; depois do prazo, também é preciso a exceção no balcão
 staff-permission-see_patrons = Ver leitores: buscar e abrir o cadastro
 staff-permission-edit_patrons = Cadastrar e editar leitores
 staff-permission-merge_patrons = Mesclar leitores (não pode ser desfeito)
-staff-permission-anonymize_patrons = Anonimizar leitores (não pode ser desfeito)
+staff-permission-anonymize_patrons = Anonimizar e apagar leitores (não pode ser desfeito)
 staff-permission-patron_privacy = Privacidade do leitor: exportar os dados
 staff-permission-report_studio = Estúdio de relatórios
 staff-permission-report_sql = SQL nos relatórios
 staff-permission-report_export = Exportar relatórios
 staff-permission-holds = Reservas para leitores
+staff-permission-reorder_holds = Mudar a ordem de uma fila de reservas
 staff-permission-receive_payments = Receber pagamentos e quitar débitos
 staff-permission-write_off = Abonar débitos e estornar créditos
+staff-permission-manual_charges = Cobranças e créditos manuais: lançar na conta de um leitor, com um motivo
+staff-permission-discount = Desconto: tirar parte ou toda uma cobrança, com um motivo
+staff-permission-refund = Reembolso: devolver o que foi pago de uma cobrança, com um motivo
 staff-permission-staff_accounts = Perfis e contas da equipe
 staff-permission-news_and_pages = Notícias e páginas
 staff-permission-serial_settings = Frequências e padrões de periódicos
@@ -5988,6 +9228,8 @@ staff-permission-contracts = Contratos dos fornecedores
 staff-permission-labels_and_cards = Etiquetas e carteirinhas: folhas, impressoras e layouts
 staff-permission-delete_items = Apagar exemplares, um por vez ou por lista
 staff-permission-delete_records = Apagar instâncias, obras e hubs, e restaurar o que foi apagado
+staff-permission-purge_bin = Apagar para sempre o que está na lixeira (não pode ser desfeito)
+staff-permission-merge_records = Fundir registros duplicados e desfazer uma fusão
 staff-permission-budgets = Orçamentos e fechamento do ano
 staff-permission-funds = Fundos que pode usar
 staff-permission-all_funds = Todos os fundos, de qualquer responsável
@@ -5997,33 +9239,44 @@ staff-permission-invoices = Notas fiscais: criar, alterar e fechar
 staff-permission-reopen_invoices = Reabrir notas fiscais fechadas
 staff-permission-merge_invoices = Juntar notas fiscais
 staff-permission-delete_invoices = Apagar notas fiscais
+staff-permission-gifts = Doadores, doações e permutas
 staff-permission-receive = Pedidos atrasados, reclamações e recebimento
 staff-permission-delete_baskets = Apagar as cestas que gerencia, cancelando suas linhas
 staff-permission-basket_groups = Grupos de cestas: agrupar cestas fechadas, imprimir, reabrir e apagar os grupos
 staff-permission-about-staff_interface = Entrar e ver o catálogo, os relatórios de toda a instituição e o mural interno. Toda conta que trabalha precisa dela.
-staff-permission-about-system = Abre o relatório da troca a partir do Koha e o relatório de memória. Não muda nenhuma regra e não mostra leitores.
+staff-permission-about-assistant = Abre a conversa ao lado das telas, depois que a biblioteca a liga na Central de IA. O que a pessoa escreve e o que se acha no acervo vão para o provedor de IA da biblioteca, e cada pergunta conta nos limites do dia. Não mostra nada que a conta já não pudesse ver, nem leitores.
+staff-permission-about-system = Abre o relatório da troca a partir do Koha e o relatório de memória, e muda as escolhas de "Equipe e acesso", como quem pode mudar as contas que têm esta permissão. Não muda outra regra nem mostra leitor.
+staff-permission-about-tasks = Mostra quando rodaram as multas, os avisos, as renovações e as outras tarefas do servidor, e permite mandar rodar uma agora. Uma tarefa já feita hoje não roda duas vezes.
 staff-permission-about-circulation_policy = Abre Regras de circulação, Escolhas de política, Calendário da biblioteca e Limites de transferência. Risco: uma mudança vale para todo empréstimo feito dali em diante.
 staff-permission-about-money_policy = Em Regras de circulação e Escolhas de política, muda o que é cobrado e o que impede um leitor; também a matriz de impedimentos e os motivos de exceção. Risco: um valor errado cobra ou bloqueia leitores.
+staff-permission-about-privacy_policy = Em Escolhas de política, muda as escolhas de privacidade, como o tempo que um atendimento em andamento no balcão dura sem atividade. Não mostra leitores.
 staff-permission-about-notices_policy = Abre Avisos, em Administração. Risco: os textos chegam aos leitores como estão escritos ali.
-staff-permission-about-catalog_policy = Abre Configurações do catálogo. Os códigos de barras e números de chamada dos novos exemplares seguem essas configurações.
+staff-permission-about-catalog_policy = Abre Configurações do catálogo. Os códigos de barras e números de chamada dos novos exemplares seguem essas configurações. Também define o que o público não vê.
+staff-permission-about-catalog_servers = Inclui, altera e retira os catálogos consultados ao procurar um registro novo. A mudança vale na hora para toda a equipe.
 staff-permission-about-opac_appearance = Abre Aparência e IA para catalogação, e escreve recados públicos. Quem visita o portal vê a mudança na hora.
 staff-permission-about-cataloguing = Criar, editar e importar registros, exemplares e autoridades; inventário; unidades e políticas; lotes de etiquetas. Apagar exemplares é uma permissão à parte.
+staff-permission-about-fast_cataloging = No balcão, cria um registro mínimo para um livro da biblioteca que ninguém catalogou, para que possa ser emprestado. O registro fica oculto do público até quem cataloga revisar. Quem tem Catalogação não precisa dela.
 staff-permission-about-public_lists = Abre Listas da biblioteca: criar, preencher, publicar e apagar. O portal mostra as publicadas a todos.
 staff-permission-about-operate_desk = Abre Devolução, Renovação, Avisos impressos e o cadastro do leitor no balcão, onde pode mostrar o CPF completo. Cada abertura de cadastro fica registrada. Reservas e pagamentos são permissões à parte.
-staff-permission-about-manage_restrictions = No cadastro do leitor, retira uma suspensão antes do fim. Anda junto com o balcão.
-staff-permission-about-circulation_back_office = Abre Reservas a separar, Transferências, Situação do exemplar e os motivos de cancelamento de reserva. Não empresta nada.
+staff-permission-about-manage_restrictions = No cadastro do leitor, restringe com um motivo e retira uma restrição ou suspensão antes do fim. Anda junto com o balcão.
+staff-permission-about-circulation_back_office = Abre Reservas a separar, Transferências, Situação do exemplar, as notas dos leitores nos empréstimos e os motivos de cancelamento de reserva. Não empresta nada.
 staff-permission-about-desk_exception = No empréstimo e na renovação, segue adiante onde as regras recusariam. Cada exceção fica registrada com o motivo. Risco: passa por cima dos limites da biblioteca.
+staff-permission-about-choose_due_date = No empréstimo, escolhe uma data de devolução diferente da do prazo. Uma data depois do prazo pede também a exceção no balcão. Cada escolha fica registrada.
 staff-permission-about-see_patrons = Abre Leitores e Lotes de carteirinhas e mostra dados pessoais. Não muda nada.
 staff-permission-about-edit_patrons = Novo leitor, a edição do cadastro, Categorias de leitor, Campos adicionais do leitor, a importação de planilha, a renovação do cadastro e os pedidos à espera da equipe. Mostra e muda dados pessoais.
 staff-permission-about-merge_patrons = No cadastro do leitor, junta dois cadastros da mesma pessoa em um só. Risco: não pode ser desfeito.
-staff-permission-about-anonymize_patrons = Na edição do cadastro, apaga quem é a pessoa e guarda só números para estatística. Risco: os dados não podem ser recuperados.
+staff-permission-about-anonymize_patrons = Na edição do cadastro, apaga quem é a pessoa e guarda só números para estatística, ou apaga um cadastro feito por engano, com o qual nada aconteceu. Risco: os dados não podem ser recuperados.
 staff-permission-about-patron_privacy = Na edição do cadastro, baixa tudo o que a biblioteca guarda sobre a pessoa. Risco: o arquivo sai do sistema com dados pessoais.
 staff-permission-about-report_studio = Abre o Estúdio de relatórios e seus modelos, sobre o acervo de toda a instituição.
 staff-permission-about-report_sql = No Estúdio de relatórios, escreve a consulta de um relatório em SQL. Só lê. Anda junto com o estúdio.
 staff-permission-about-report_export = No Estúdio de relatórios, baixa as linhas de um relatório em arquivo. Anda junto com o estúdio.
-staff-permission-about-holds = Abre Reservas aguardando retirada, e faz, cancela e suspende reservas no cadastro do leitor.
+staff-permission-about-holds = Abre Reservas aguardando retirada e Filas de reservas por título, e faz, cancela e suspende reservas no cadastro do leitor.
+staff-permission-about-reorder_holds = Na fila de reservas de um título, muda uma reserva de posição, com um motivo que fica no Histórico. Anda junto com Reservas para leitores, que abre a fila.
 staff-permission-about-receive_payments = Na conta do leitor, registra um pagamento, ou quita um débito por reposição ou compensação. Não abona débitos.
 staff-permission-about-write_off = Na conta do leitor, abona um débito ou estorna um crédito. Risco: a biblioteca abre mão de um valor que lhe era devido.
+staff-permission-about-manual_charges = No cadastro do leitor, lança na conta uma dívida ou um valor a favor dele. Anda junto com o balcão.
+staff-permission-about-discount = No cadastro do leitor, diminui uma cobrança que ainda deve. Anda junto com o balcão.
+staff-permission-about-refund = No cadastro do leitor, devolve o que foi pago, na mão do leitor ou como crédito. Anda junto com o balcão.
 staff-permission-about-staff_accounts = Abre Perfis da equipe: contas, senhas e o que cada pessoa pode fazer. Risco: quem a tem pode dar qualquer outra permissão.
 staff-permission-about-news_and_pages = Abre Notícias e páginas: escreve, publica e apaga o que o portal e a interface da equipe mostram.
 staff-permission-about-serial_settings = Abre Frequências de periódicos e Padrões de numeração de periódicos, que todas as assinaturas usam.
@@ -6042,6 +9295,8 @@ staff-permission-about-contracts = Na página do fornecedor, cria, altera e apag
 staff-permission-about-labels_and_cards = Abre as folhas, os ajustes de impressora, os desenhos e as imagens de etiquetas e carteirinhas. Imprimir etiquetas de exemplares pede catalogação.
 staff-permission-about-delete_items = Apaga um exemplar no catálogo, ou muitos em Lotes de exemplares. Anda junto com a catalogação. Exemplares apagados vão para a lixeira, de onde esta permissão também os restaura.
 staff-permission-about-delete_records = Apaga um registro inteiro do catálogo, com os exemplares, e restaura da lixeira o que foi apagado. Anda junto com a catalogação.
+staff-permission-about-purge_bin = Apaga para sempre o que está na lixeira do catálogo. Anda junto com apagar registros. Risco: os registros não podem ser recuperados.
+staff-permission-about-merge_records = Funde dois registros do mesmo recurso em um só e desfaz uma fusão, seja quem for que a fez. Anda junto com a catalogação.
 staff-permission-about-budgets = Abre Orçamentos: cria, altera, trava e apaga orçamentos, e fecha o ano.
 staff-permission-about-funds = Na página do orçamento, cria, altera e apaga os fundos que indicam esta pessoa ou ninguém.
 staff-permission-about-all_funds = Na página do orçamento, usa e altera todos os fundos, também os que indicam outra pessoa.
@@ -6051,6 +9306,7 @@ staff-permission-about-invoices = Abre Notas fiscais: cria, altera e fecha notas
 staff-permission-about-reopen_invoices = Na página da nota fiscal, reabre uma nota fechada. Anda junto com notas fiscais. Risco: muda contas já fechadas.
 staff-permission-about-merge_invoices = Abre Juntar notas fiscais e reúne notas do mesmo fornecedor em uma só. Risco: não pode ser desfeito.
 staff-permission-about-delete_invoices = Na página da nota fiscal, apaga a nota. Risco: ela não pode ser recuperada.
+staff-permission-about-gifts = Abre Doadores, cadastra e corrige quem dá material à biblioteca e apaga os dados deles. Risco: dados apagados não voltam.
 staff-permission-about-receive = Abre Pedidos atrasados, reclama ao fornecedor e recebe o que chegou.
 staff-permission-about-delete_baskets = Na página de uma cesta que esta pessoa gerencia, apaga a cesta e cancela suas linhas. Anda junto com cestas. Risco: não pode ser desfeito.
 staff-permission-about-basket_groups = Nos grupos de cestas do fornecedor, reúne cestas fechadas em um só envio. Anda junto com cestas.
@@ -6070,6 +9326,11 @@ staff-refusal-next-review = Peça a quem gerencia as contas da equipe na sua bib
 staff-not-found-title = Nada neste endereço
 staff-not-found-text = Nada responde em { $address }. O endereço pode estar digitado errado, ou o que ele mostrava não existe mais.
 staff-not-found-search = Digite no campo de busca acima para procurar o que você queria.
+staff-busy-title = O sistema não terminou
+staff-busy-fact = O sistema está ocupado neste momento e não terminou o que foi pedido.
+staff-busy-check = Volte, veja se foi gravado e, se não foi, tente de novo. O que já estava gravado antes está guardado.
+staff-busy-next = Se isto se repetir, avise quem cuida do servidor.
+opac-busy-next = Se isto se repetir, avise a biblioteca.
 staff-page-home = Voltar ao início
 staff-account-password = Senha
 staff-account-set-password = Trocar senha
@@ -6090,6 +9351,23 @@ staff-account-login-taken = Outra conta já usa o login “{ $name }”.
 staff-account-title = Conta da equipe
 staff-account-open = Abrir a conta { $login }
 staff-account-page-history = Histórico desta conta
+staff-reach = Unidades onde esta conta trabalha
+staff-reach-hint = As permissões do perfil valem só nestas unidades: a conta escolhe entre elas no cabeçalho, e emprestar, receber de volta, receber pagamentos e enviar transferências são recusados em qualquer outra. O que não é de nenhuma unidade, como o catálogo, não muda.
+staff-reach-everywhere = Todas as unidades, também as criadas depois
+staff-reach-only = Só as unidades marcadas abaixo
+staff-reach-branches = Unidades
+staff-reach-save = Salvar onde trabalha
+staff-reach-saved = Salvo onde esta conta trabalha.
+staff-reach-now-everywhere = Trabalha em todas as unidades.
+staff-reach-holds-at = Trabalha em: { $branches }.
+staff-reach-nowhere = Não trabalha em nenhuma unidade: as que tinha foram apagadas.
+staff-system-protected = Nada foi salvo: esta conta ou perfil tem a permissão "Sistema", ou passaria a ter, e a sua conta não tem. A biblioteca escolheu que só quem tem essa permissão faz esta mudança ("Equipe e acesso", em Administração, Escolhas de política). Peça a alguém cuja conta tenha.
+staff-reach-own = Esta é a sua própria conta: outra conta que gerencia contas da equipe muda onde ela trabalha.
+staff-reach-empty = Marque pelo menos uma unidade, ou escolha todas. Para que uma conta não trabalhe em lugar nenhum, desative-a.
+staff-reach-branch-gone = Uma unidade do formulário não existe mais; nada foi mudado. Marque as unidades de novo.
+staff-reach-refused-title = Não nesta unidade
+staff-reach-refused = Esta conta tem a permissão "{ $permission }", mas não em { $branch }. Nada foi mudado.
+staff-reach-who-changes = Troque a unidade no cabeçalho e faça de novo, ou peça a quem gerencia contas da equipe que acrescente esta.
 staff-report-branches = Unidades de relatório
 staff-report-branches-scope = Esta conta vê empréstimos e devoluções individuais só nas unidades marcadas. Concedidas agora: { $count }.
 staff-report-branches-no-circulation = As unidades de relatório só valem com a permissão de circulação, que esta conta não tem.
@@ -6109,6 +9387,14 @@ guarantors-hint = O fiador responde por este leitor. Digite a carteirinha de cad
 guarantors-patrons = Fiadores que são leitores
 guarantors-outside = Fiador de fora da biblioteca
 guarantors-change = Alterar fiadores
+patron-move-title = Nova categoria:
+patron-move-hint = Ainda não foi salvo. Escolha o que este leitor recebe da nova categoria e salve.
+patron-move-expiry = Terminar a inscrição em { $date }, como a categoria determina
+patron-move-notices = Usar os avisos da categoria no lugar dos avisos do leitor
+dependent-new = Novo dependente
+dependent-register = Cadastrar dependente
+dependent-guarantor = Fiador
+dependent-hint = Os campos preenchidos vieram do cadastro do fiador. Confira antes de salvar.
 guarantor-relationship = Parentesco
 guarantor-outside-name = Nome do fiador de fora da biblioteca
 guarantor-of = Fiador
@@ -6123,6 +9409,72 @@ guarantee-may-guarantee = Podem ser fiadores
 guarantee-limit-guarantees = Limite de dívida dos dependentes
 guarantee-limit-family = Limite de dívida da família
 patron-category-expiry-notice = Sempre avisar estes leitores de que a inscrição está perto do fim
+outside-ages-title = Fora da idade da categoria
+outside-ages-intro = Leitores cuja idade hoje não é a da categoria. Ninguém perde um empréstimo por isso: mude a categoria quando for a hora.
+outside-ages-intro-branch = Leitores de { $branch } cuja idade hoje não é a da categoria. Ninguém perde um empréstimo por isso: mude a categoria quando for a hora. Para ver outra unidade, troque-a no cabeçalho.
+outside-ages-by-itself = A biblioteca escolheu que o Elzevir mude a categoria sozinho todos os dias. Quem está acima da idade aqui ficou para você: tem um responsável que a categoria seguinte não aceita, também não caberia nas idades dela, ou voltou de um lote que alguém desfez.
+outside-ages-none = Nenhuma categoria diz as suas idades ainda.
+outside-ages-categories = Escolha nas categorias de leitores
+outside-ages-over = Acima da maior idade
+outside-ages-under = Abaixo da menor idade
+outside-ages-unknown = Sem data de nascimento
+outside-ages-change = Mudar todos
+outside-ages-change-to = Mudar para { $category }
+category-ages-title = Idades
+category-ages-intro = De que idade a que idade vai esta categoria. O cadastro de alguém de outra idade nela é recusado, e a ficha de quem passou da idade avisa. Ficar mais velho nunca impede um empréstimo nem uma edição.
+category-ages-field-from = A partir desta idade
+category-ages-field-to = Até esta idade
+category-ages-hint = Em anos completos, as duas incluídas. Vazio: sem limite desse lado. Quem não tem data de nascimento no cadastro não é conferido.
+category-ages-field-next = Quem passa da idade vai para
+category-ages-next-none = Nenhuma categoria é proposta
+category-ages-next-hint = A categoria que o leitor deve ter depois da maior idade.
+category-ages-from-only = { $from ->
+    [one] a partir de 1 ano
+   *[other] a partir de { $from } anos
+}
+category-ages-to-only = { $to ->
+    [0] menos de 1 ano
+    [one] até 1 ano
+   *[other] até { $to } anos
+}
+category-ages-both = { $to ->
+    [one] 1 ano
+   *[other] de { $from } a { $to } anos
+}
+category-ages-age = { $years ->
+    [0] Menos de 1 ano
+    [one] 1 ano
+   *[other] { $years } anos
+}
+category-ages-warning = { $age }: a categoria { $category } é para pessoas com esta idade: { $ages }.
+category-ages-warning-edit = Mudar a categoria
+category-ages-error-outside = A idade desta pessoa não é a da categoria; as idades estão ao lado do nome. Escolha outra categoria ou corrija a data de nascimento.
+opac-category-ages-error-outside = A idade que esta data de nascimento dá não é aceita aqui. Fale com a biblioteca.
+category-ages-error-age = As idades vão de 0 a 150, em anos completos.
+category-ages-error-order = A primeira idade é maior que a segunda. Corrija uma delas.
+category-ages-error-no-limit = Para dizer aonde os leitores vão depois, preencha a maior idade desta categoria.
+category-ages-error-next = Esta categoria não pode vir depois. Escolha outra.
+self-renewal-title = Renovação pelo leitor
+self-renewal-intro = Os leitores desta categoria podem renovar a própria inscrição pela conta deles, sem ir ao balcão. Uma restrição impede, e também uma dívida que impediria um empréstimo.
+self-renewal-offered = Os leitores desta categoria podem renovar a própria inscrição
+self-renewal-before = A partir de quantos dias antes do último dia
+self-renewal-before-hint = { $count ->
+    [0] Vazio: só no último dia, porque a biblioteca não avisa antes.
+    [one] Vazio: a partir de 1 dia antes, quando a biblioteca começa a avisar.
+   *[other] Vazio: a partir de { $count } dias antes, quando a biblioteca começa a avisar.
+}
+self-renewal-after = Até quantos dias depois do último dia
+self-renewal-after-hint = Vazio: até o último dia, e não depois que a inscrição termina.
+self-renewal-debt-below = Mesmo acima do limite de dívida, enquanto dever menos de
+self-renewal-debt-hint = Vazio: valem os limites de dívida do empréstimo.
+self-renewal-questions = Perguntas que o leitor responde antes
+self-renewal-questions-hint = Uma por linha, no máximo 10, para responder com sim ou não: "Você ainda mora no mesmo endereço?" Quem responde não a alguma delas não renova.
+self-renewal-refusal = O que dizer a quem responde não
+self-renewal-refusal-hint = Vazio: "Esta renovação precisa ser feita na biblioteca. Traga um documento."
+self-renewal-error-days = Os dias vão de 0 a 32.767, em números inteiros.
+self-renewal-error-debt = Digite a dívida como um valor, por exemplo 12,50.
+self-renewal-error-text = São no máximo 10 perguntas, e cada texto tem no máximo 500 caracteres.
+patron-category-long-overdue = Nunca marcar sozinho como perdidos os exemplares em atraso destes leitores
 guarantor-view-title = O que os fiadores veem
 guarantor-view-staff-hint = Os fiadores que são leitores veem isto na própria conta do OPAC.
 guarantor-view-checkouts = Empréstimos atuais
@@ -6301,6 +9653,269 @@ delete-selection-left = { $count ->
 }
 history-block-deleted = Apagado: { $block }
 
+# Desfazer uma alteração (docs/specs/catalog/undo.md)
+undo-title = Desfazer uma alteração
+undo-about = Alterado por { $who } em { $when }.
+undo-kept = O que volta a ser como era
+undo-more = { $count ->
+    [one] e mais 1
+   *[other] e mais { $count }
+}
+undo-hint = Só volta o que esta alteração gravou. O que aconteceu depois, como um empréstimo, fica. O Histórico mostra as duas.
+undo-confirm = Desfazer
+undo-link = Desfazer…
+undo-redo = Refazer
+undo-redo-link = Refazer…
+undo-saved = Salvo.
+undo-close = Fechar
+undo-working = Desfazendo…
+undo-failed = Não foi possível desfazer agora. Tente de novo ou abra o Histórico do bloco.
+undo-underneath = O que você digitou aqui está guardado. O bloco mudou por baixo quando você desfez outra alteração: abra de novo antes de salvar.
+undo-nothing = Não há o que desfazer aqui. Esta alteração já foi desfeita, outra veio depois dela ou ela é de um tipo que tem volta própria.
+undo-done = { $count ->
+    [one] Desfeito. 1 bloco está como era.
+   *[other] Desfeito. { $count } blocos estão como eram.
+}
+undo-done-heading = Desfeito. A autoridade está como era antes dessa mudança, em todas as obras que a citam.
+undo-refused = Nada foi desfeito.
+undo-heading = Autoridade “{ $heading }”
+undo-the-authority = A autoridade
+undo-created = { $count ->
+    [one] 1 exemplar criado por esta alteração continua no catálogo. Apague-o se ele não deve existir.
+   *[other] { $count } exemplares criados por esta alteração continuam no catálogo. Apague-os se eles não devem existir.
+}
+undo-left-changed = { $block } fica como está: { $who } alterou em { $when }. Veja o Histórico.
+undo-left-changed-unknown = { $block } fica como está: mudou depois. Veja o Histórico.
+undo-left-gone = { $block } não está mais no catálogo. Se foi apagado, procure na lixeira.
+undo-left-barcode = { $block } fica como está: outro exemplar tem agora o código de barras { $barcode }.
+undo-left-branch = { $block } fica como está: a unidade anterior, “{ $name }”, não existe mais.
+undo-left-policy = { $block } fica como está: a política de circulação anterior, “{ $name }”, não existe mais.
+undo-left-record = { $block } fica como está: o registro anterior, “{ $name }”, não está no catálogo.
+undo-left-heading-agent = Outro agente se chama “{ $heading }” agora. Se forem o mesmo, funda os dois.
+undo-left-heading-subject = Outro assunto se chama “{ $heading }” agora. Se forem o mesmo, funda os dois.
+undo-merge-hint = A fusão volta inteira ou não volta. O que aconteceu depois com os exemplares, como um empréstimo, fica. O Histórico mostra as duas.
+undo-merge-back = { $absorbed } volta ao acervo, separado de { $kept }
+undo-merge-done = Fusão desfeita. { $block } está de volta.
+undo-merge-with = Voltou com ele: { $what }.
+undo-merge-restored = { $block } saiu da lixeira.
+undo-merge-refused = A fusão não foi desfeita. Resolva o que está abaixo e tente de novo.
+undo-merge-changed = { $block } mudou depois da fusão em: { $parts }. Desfaça essa alteração antes, pelo Histórico.
+undo-merge-hub-edited = O título ou a descrição de { $block } mudou depois da fusão. Desfaça essa alteração antes, pelo Histórico.
+undo-merge-hub-changed = { $block } está em outro hub agora. Leve de volta ao hub em que a fusão o deixou.
+undo-merge-kept-gone = { $block } não está no acervo. Se foi apagado, restaure pela lixeira antes.
+undo-merge-kept-absorbed = { $block } foi fundido depois em outro. Desfaça primeiro essa outra fusão.
+undo-merge-elsewhere = { $block } está em outro registro agora. Mova de volta antes.
+undo-merge-in-bin = { $block } está na lixeira. Restaure antes.
+undo-merge-named = { $block } aponta para o bloco que ficou e mudou depois. Desfaça essa alteração antes, pelo Histórico.
+undo-merge-subscription = A assinatura { $id } está com outro registro agora.
+undo-merge-order-line = A linha de pedido { $id } está com outro registro agora.
+undo-merge-suggestion = A sugestão de compra { $id } está com outro registro agora.
+undo-merge-gift-title = O título { $id } de uma doação ou permuta está com outro registro agora.
+undo-merge-deposit = O depósito no repositório digital está com outro registro agora.
+undo-merge-hold = A reserva { $id } espera retirada, ou está em trânsito, com um exemplar do outro registro. Espere a retirada ou cancele a reserva.
+undo-authority-link = Desfazer a fusão de “{ $heading }”…
+undo-authority-hint = A autoridade volta com as suas formas variantes, e cada obra volta a citá-la onde citava. O que foi editado numa obra desde então fica.
+undo-authority-back = “{ $removed }” volta a ser uma autoridade, separada de “{ $kept }”
+undo-authority-works = { $count ->
+    [0] Nenhuma obra a citava
+    [one] { $count } obra que a citava
+   *[other] { $count } obras que a citavam
+}
+undo-authority-done = Fusão desfeita. “{ $heading }” voltou a ser uma autoridade.
+undo-authority-named = { $count ->
+    [0] Nenhuma obra a cita.
+    [one] { $count } obra volta a citá-la.
+   *[other] { $count } obras voltam a citá-la.
+}
+undo-authority-left = { $count ->
+    [one] { $count } obra fica como está: não cita mais a outra autoridade no lugar dela, ou não está no acervo.
+   *[other] { $count } obras ficam como estão: não citam mais a outra autoridade no lugar dela, ou não estão no acervo.
+}
+undo-authority-nothing = Não há nada para desfazer aqui. Esta fusão já foi desfeita, ou a autoridade que ficou foi apagada.
+undo-authority-kept-merged = A autoridade que ficou foi fundida em “{ $heading }” depois. Desfaça primeiro essa fusão, pelo Histórico de “{ $heading }”.
+undo-authority-later = “{ $heading }” foi fundida na mesma autoridade depois, e uma obra citava as duas. Desfaça primeiro essa fusão, pelo mesmo Histórico.
+undo-merge-part-notes = notas
+undo-merge-part-relations = relações com outras obras
+undo-merge-part-description = classes e outras propriedades
+keys-block-undo = Desfazer o que acabou de ser salvo
+
+## A lixeira (docs/specs/catalog/record-bin.md, seção 6)
+bin-title = Lixeira
+bin-intro = O que foi apagado do acervo, uma linha para cada vez que alguém apagou. Abra uma para restaurar tudo ou uma parte.
+bin-search = Título, código de barras ou número
+bin-from = Apagado de
+bin-to = Apagado até
+bin-filter = Buscar
+bin-total = { $count ->
+    [0] Nada na lixeira para esta busca
+    [one] 1 linha, a mais recente primeiro
+   *[other] { $count } linhas, a mais recente primeiro
+}
+bin-what = O que foi apagado
+bin-left = Na lixeira
+bin-when = Quando
+bin-who = Quem
+bin-pages = Páginas da lixeira
+bin-others = { $count ->
+    [one] e mais 1
+   *[other] e mais { $count }
+}
+bin-description-only = Só a descrição: foi apagado antes de a lixeira guardar tudo
+bin-unknown-who = Desconhecido
+bin-back = Voltar para a lixeira
+bin-deletion-title = O que foi apagado junto
+bin-deletion-about = Apagado em { $when } por { $who }.
+bin-deletion-left = Na lixeira: { $counts }
+bin-restore-all = Restaurar tudo
+bin-restore-all-hint = Tudo o que está abaixo volta com os mesmos números e com os vínculos que os blocos tinham entre si. Um bloco restaurado sozinho volta sem os vínculos com os que ficam na lixeira.
+bin-restore-one = Restaurar
+bin-restore-label = Restaurar: { $title }
+bin-item = Exemplar { $item }
+bin-no-permission = Para restaurar, o seu perfil precisa da permissão “{ $permission }”. Fale com quem cuida dos perfis da equipe.
+bin-restored-title = Restaurado
+bin-restored-nothing = Não há mais nada disto na lixeira. Já foi restaurado ou apagado para sempre.
+bin-items-back = { $count ->
+    [one] 1 exemplar voltou.
+   *[other] { $count } exemplares voltaram.
+}
+bin-described-title = Apagado antes de a lixeira guardar tudo
+bin-described-intro = Só a descrição foi guardada. A volta é feita a partir dela, com o mesmo número e o mesmo endereço.
+bin-described-lost-instance = Não foi guardado e não volta: as capas, os lugares em listas, o arquivo e os números de origem, a sugestão de compra que atendia e o que o MARC não diz da descrição.
+bin-described-lost-item = Não foi guardado e não volta: o fascículo e a numeração, a linha de pedido, os lotes de etiquetas e os números em outros sistemas.
+bin-described-items = Exemplares deste registro na lixeira. Escolha quais voltam com ele.
+bin-described-record-first = O exemplar é de { $block }, que não está no acervo. Restaure a Instância primeiro.
+bin-described-record-gone = O exemplar era de { $block }, apagada para sempre. Não há registro para o qual ele possa voltar.
+bin-described-record = Ver a Instância na lixeira
+bin-unfit-described-instance = { $block } voltou a partir da descrição. As capas, as listas, o arquivo de origem e o que o MARC não diz não foram guardados. Confira o registro.
+bin-unfit-described-item = { $block } voltou a partir da descrição. O fascículo, a linha de pedido e os lotes de etiquetas não foram guardados. Confira o exemplar.
+bin-unfit = O que não pôde voltar como era
+bin-rest = Ver o que ainda está na lixeira
+bin-refused-gone = Não está mais na lixeira: { $block }. Nada foi restaurado.
+bin-refused-unreadable = O registro guardado de { $block } não pode ser lido. Nada foi restaurado. O título e o número continuam na lixeira, para você catalogar de novo.
+bin-refused-newer = Uma versão mais nova do Elzevir apagou este bloco: { $block }. Atualize esta para restaurá-lo. Nada foi restaurado.
+bin-refused-record = O exemplar é de um registro que não está no acervo: { $block }. Restaure primeiro a instância.
+bin-refused-work = A obra desta instância não está no acervo nem na lixeira: { $block }. Nada foi restaurado.
+bin-refused-merged = Foi fundido em outro registro: { $block }. Só desfazer a fusão traz de volta.
+bin-refused-changed = Isto mudou desde que você abriu a página, e nada foi restaurado. Veja abaixo o que está na lixeira agora.
+bin-missing-branch = A unidade dele, “{ $name }”, não existe mais. Crie uma unidade com este nome e restaure o exemplar de novo.
+bin-missing-policy = A política de circulação dele, “{ $name }”, não existe mais. Crie uma política com este nome e restaure o exemplar de novo.
+bin-missing-record = O registro dele, “{ $name }”, não está no acervo. Restaure primeiro o registro.
+bin-unfit-barcode = Voltou sem o código de barras { $barcode }: { $block }. Quem tem esse código agora é outro: { $holder }.
+bin-unfit-merged = “{ $was }” foi fundida em “{ $now }”, que ficou ligada no lugar.
+bin-unfit-authority = A autoridade “{ $name }” tinha sido apagada. Foi ligada uma com o mesmo cabeçalho, sem as formas variantes.
+bin-unfit-hub = O hub { $number } não existe mais. A obra voltou sem ele.
+bin-unfit-work = A relação com a obra { $number } ficou de fora: ela não está no acervo.
+bin-unfit-statement = Uma informação da propriedade { $property } ficou de fora: o que ela citava não está no acervo, ou a propriedade não existe mais.
+bin-unfit-class = A classe { $class } ficou de fora: ela não existe mais na ontologia.
+bin-unfit-sublocation = Voltou sem a localização “{ $name }”, que não existe mais: { $block }.
+bin-unfit-collection = Voltou sem a coleção “{ $name }”, que não existe mais: { $block }.
+bin-unfit-item = O exemplar { $item } ficou na lixeira. { $why }
+bin-unfit-list = Não voltou a uma lista que não existe mais.
+bin-unfit-label-batch = Não voltou a um lote de etiquetas que não existe mais.
+bin-unfit-suggestion = Não responde mais a uma sugestão de compra que mudou.
+bin-unfit-issue = Um exemplar não pertence mais a um fascículo que mudou.
+bin-unfit-order-line = Um exemplar não voltou à linha de pedido dele, que mudou ou já tem todos os exemplares.
+bin-unfit-gift-title = Um exemplar não voltou à doação ou permuta em que veio, que mudou desde então. A origem dele foi mantida.
+bin-unfit-external-number = O número dele no sistema de onde veio é de outro registro agora.
+bin-purge-link = Apagar para sempre…
+bin-purge-title = Apagar para sempre
+bin-purge-warning = Ninguém poderá trazer isto de volta, nem quem administra: só uma cópia de segurança feita antes de hoje ainda terá.
+bin-purge-stays = O número, o título e os códigos de barras continuam anotados, porque empréstimos e pedidos antigos os citam, e o número nunca é dado a outro registro.
+bin-purge-confirm = Apagar para sempre
+bin-purge-needed = { $count ->
+    [one] Isto ainda não pode ir: 1 bloco apagado em outra ocasião não poderia voltar sem ele.
+   *[other] Isto ainda não pode ir: { $count } blocos apagados em outra ocasião não poderiam voltar sem ele.
+}
+bin-purge-needed-by = “{ $name }” ({ $by }) precisa disto: { $block }.
+bin-purge-needed-open = Restaure ou apague esse para sempre primeiro
+bin-purge-needed-more = { $count ->
+    [one] e mais 1
+   *[other] e mais { $count }
+}
+bin-purge-back = Voltar
+bin-purged-title = Apagado para sempre
+bin-purged = Saiu da lixeira: { $counts }
+
+## Por quanto tempo a lixeira guarda o que foi apagado (docs/specs/catalog/record-bin.md, itens 47 a 51)
+bin-period-title = Prazo da lixeira
+bin-period-intro = O que foi apagado do catálogo espera na lixeira. Depois deste prazo, aparece numa lista para alguém olhar, na lixeira e na página do Catálogo. Nada é apagado para sempre sozinho, a não ser que a biblioteca peça isso abaixo.
+choice-bin-days = Por quanto tempo a lixeira guarda o que foi apagado, antes de listar para revisão?
+choice-bin-days-search = lixeira, apagado, dias, prazo, guarda, retenção, revisão, limpeza, cleanup_database, deleted-catalog
+choice-channel-catalog = no catálogo
+bin-period-option-for-ever = Para sempre: nada é listado para revisão
+bin-period-option-days = Por um número de dias
+bin-period-number = Dias
+bin-period-for-ever = para sempre
+bin-period-days = { $count ->
+    [one] 1 dia
+   *[other] { $count } dias
+}
+bin-period-unsaved = nada salvo (para sempre, como no Koha)
+bin-period-source-default = Em vigor: { $value }, como num Koha novo. A biblioteca não salvou prazo.
+bin-period-source-library = Em vigor: { $value }, salvo pela biblioteca.
+bin-period-past-now = { $count ->
+    [0] Nada passou do prazo até agora.
+    [one] 1 linha da lixeira já passou do prazo.
+   *[other] { $count } linhas da lixeira já passaram do prazo.
+}
+bin-period-past-now-none = Nada passa do prazo.
+bin-period-preview = { $count ->
+    [0] Com este prazo, nada apareceria hoje para revisão.
+    [one] Com este prazo, 1 linha da lixeira apareceria hoje para revisão.
+   *[other] Com este prazo, { $count } linhas da lixeira apareceriam hoje para revisão.
+}
+bin-period-preview-none = Guardando para sempre, nada apareceria para revisão.
+bin-period-origin = No Koha, é a opção --deleted-catalog da rotina cleanup_database.pl, que apaga para sempre. Aqui o prazo só lista, a não ser que a biblioteca ligue a limpeza automática.
+bin-period-saved = Prazo salvo. Ele conta do dia em que cada coisa foi apagada, também para o que já está na lixeira.
+bin-period-reset-done = De volta ao padrão: a lixeira guarda tudo para sempre.
+bin-period-error-days = Digite um número inteiro de dias, de 1 a { $most }, ou escolha “Para sempre”. Nada foi salvo.
+bin-period-error-stale = Alguém salvou as configurações do catálogo depois que você abriu esta página. A página mostra agora o que está salvo; escolha de novo se precisar.
+bin-period-open = Ver a lixeira
+bin-period-kept = Guardado na lixeira antes da revisão: { $value }.
+bin-period-past = { $count ->
+    [one] 1 linha já passou do prazo.
+   *[other] { $count } linhas já passaram do prazo.
+}
+bin-period-batches = { $count ->
+    [one] 1 mudança em muitos registros também passou do prazo.
+   *[other] { $count } mudanças em muitos registros também passaram do prazo.
+}
+bin-period-change = Mudar o prazo
+bin-period-kept-then-purged = Guardado na lixeira e depois apagado para sempre sozinho: { $value }.
+choice-bin-auto-purge = Apagar para sempre, sozinho, o que passou do prazo?
+choice-bin-auto-purge-search = lixeira, apagado, limpeza, automática, sozinha, para sempre, prazo, retenção, cleanup_database, deleted-catalog
+bin-auto-purge-option-no = Não: espera na lista até alguém olhar
+bin-auto-purge-option-yes = Sim: uma vez por dia, o que passou do prazo é apagado para sempre
+bin-auto-purge-warning = Ninguém poderá trazer de volta o que for apagado para sempre. Começa um dia depois da última mudança nesta página, para dar tempo de desfazer.
+bin-auto-purge-on = Salvo. A partir de amanhã, o que passou do prazo é apagado para sempre uma vez por dia.
+bin-auto-purge-off = Salvo. O que passou do prazo espera até alguém olhar.
+bin-past-title = Apagar para sempre o que passou do prazo
+bin-past-link = Apagar para sempre o que passou do prazo…
+bin-past-look = Ver a lista antes
+bin-past-total = { $count ->
+    [0] Nada do que passou do prazo pode ser apagado para sempre agora.
+    [one] 1 linha da lixeira que passou do prazo pode ser apagada para sempre.
+   *[other] { $count } linhas da lixeira que passaram do prazo podem ser apagadas para sempre.
+}
+bin-past-slice = Vão { $count } de cada vez, das mais antigas para as mais novas.
+bin-past-description-only = { $count ->
+    [one] 1 outra linha foi apagada antes de existir a lixeira, só tem a descrição e fica.
+   *[other] { $count } outras linhas foram apagadas antes de existir a lixeira, só têm a descrição e ficam.
+}
+bin-past-batches = { $count ->
+    [one] 1 mudança em muitos registros também passou do prazo. Depois disto ela não pode mais ser desfeita; os registros ficam como estão.
+   *[other] { $count } mudanças em muitos registros também passaram do prazo. Depois disto elas não podem mais ser desfeitas; os registros ficam como estão.
+}
+bin-past-emptied = { $count ->
+    [one] 1 mudança em muitos registros não pode mais ser desfeita.
+   *[other] { $count } mudanças em muitos registros não podem mais ser desfeitas.
+}
+bin-past-needed = { $count ->
+    [one] 1 linha ficou, porque outra da lixeira precisa dela. Abra-a pela lista para ver qual.
+   *[other] { $count } linhas ficaram, porque outras da lixeira precisam delas. Abra cada uma pela lista para ver qual.
+}
+bin-past-stopped = Parou antes do fim, porque o sistema estava ocupado ou não conseguiu gravar. O que está contado acima já foi; o resto continua na lixeira. Tente de novo.
+
 ## Desvincular uma autoridade de obras (docs/specs/catalog/authorities.md, itens 17 a 27)
 works-dialog = Obras
 works-dialog-label = Ver as obras que citam esta autoridade
@@ -6334,6 +9949,17 @@ unlink-stale = Outra pessoa alterou uma destas obras. Recarregue a página e ten
 unlink-failed = Não foi possível desvincular a autoridade. Tente de novo.
 unlink-error-not-linked = Uma obra não cita mais esta autoridade. Recarregue a página.
 unlink-error-nothing = Escolha uma obra.
+in-work-button = Corrigir só em uma obra…
+in-work-title = Corrigir o nome só em uma obra
+in-work-which = Em qual obra o nome está errado?
+in-work-name = Nome nesta obra
+in-work-stays = Esta obra passa para a autoridade com este nome, que é criada se não existir. A autoridade atual e as outras obras que a citam não mudam.
+in-work-identifiers = Os identificadores que esta obra tem para o nome atual (VIAF, LC e outros) saem, porque dizem quem é a outra pessoa ou o outro assunto.
+in-work-confirm = Corrigir só esta obra
+in-work-stale = Outra pessoa alterou esta obra. Recarregue a página e tente de novo.
+in-work-failed = Não foi possível corrigir o nome. Tente de novo.
+in-work-error-same = Este já é o nome da autoridade. Digite o nome que esta obra deve ter; se duas pessoas têm o mesmo nome, acrescente o que as distingue, como as datas.
+in-work-error-several = Mais de uma autoridade tem este nome, e nada foi alterado. Abra a obra e escolha a certa nas sugestões das contribuições ou dos assuntos.
 
 ## Fundir duas autoridades (docs/specs/catalog/authority-merge.md)
 merge-label = Fundir esta autoridade com outra
@@ -6344,6 +9970,12 @@ merge-choose = Escolha abaixo a autoridade que fica.
 merge-none-chosen = Nenhuma escolhida ainda
 merge-find-label = Autoridade que fica
 merge-placeholder = Nome ou variante
+merge-likely = { $count ->
+    [one] 1 provável duplicata desta autoridade:
+   *[other] { $count } prováveis duplicatas desta autoridade:
+}
+merge-likely-more = { $count } prováveis duplicatas desta autoridade. As { $shown } mais usadas:
+merge-likely-none = Nenhuma provável duplicata desta autoridade. Busque a que fica.
 merge-works = { $count ->
     [one] 1 obra
    *[other] { $count } obras
@@ -6379,10 +10011,134 @@ merge-error-kind = Só autoridades da mesma classe se fundem: pessoa com pessoa,
 merge-error-records = As duas têm registro de autoridade. Revise os dois registros antes de fundir.
 merge-with-it = Fundir com ela…
 
+## Fundir blocos do acervo (docs/specs/catalog/record-merge.md, seção 8)
+merge-record-button = Fundir…
+merge-record-label = Fundir este bloco com outro igual
+merge-record-title-hub = Fundir hub
+merge-record-title-work = Fundir obra
+merge-record-title-instance = Fundir instância
+merge-record-find-hub = Hub que fica: busque por uma das obras dele
+merge-record-find-work = Obra que fica: busque por título, autor, ISBN ou código de barras
+merge-record-find-instance = Instância que fica: busque por título, autor, ISBN ou código de barras
+merge-record-not-found = Nada encontrado. Tente outras palavras do título ou do autor.
+merge-record-itself = Escolha outro bloco: este é o mesmo.
+merge-record-hindered = Estes dois não podem ser fundidos agora
+merge-record-related = Um dos dois faz parte do outro ou aponta para ele. Tire essa ligação antes de fundir.
+merge-record-both-deposited = Os dois têm depósito no repositório digital, e cada registro só pode ter um. Resolva os depósitos antes de fundir.
+merge-record-too-much = Juntos, os dois têm mais informações do que cabe em um registro. Tire o que não serve antes de fundir.
+merge-record-choose = Escolha o que fica
+merge-record-choose-why = Aqui os dois dizem coisas diferentes, e só cabe um valor.
+merge-record-all-kept = Usar tudo do bloco que fica
+merge-record-of-kept = do bloco que fica
+merge-record-of-absorbed = do bloco que sai
+merge-record-main = Entrada principal
+merge-record-no = Não
+merge-record-hub-classes = Classes do Hub
+merge-record-gains = O bloco que fica ganha
+merge-record-gains-nothing = Nada: ele já tem tudo o que o outro diz.
+merge-record-moves = O que muda de lugar
+merge-record-moves-nothing = Nada além da descrição.
+merge-record-holds = { $count ->
+    [one] 1 reserva
+   *[other] { $count } reservas
+}
+merge-record-subscriptions = { $count ->
+    [one] 1 assinatura
+   *[other] { $count } assinaturas
+}
+merge-record-order-lines = { $count ->
+    [one] 1 linha de pedido
+   *[other] { $count } linhas de pedido
+}
+merge-record-suggestions = { $count ->
+    [one] 1 sugestão de compra
+   *[other] { $count } sugestões de compra
+}
+merge-record-lists = { $count ->
+    [one] O lugar em 1 lista
+   *[other] O lugar em { $count } listas
+}
+merge-record-covers = { $count ->
+    [one] 1 capa
+   *[other] { $count } capas
+}
+merge-record-deposits = { $count ->
+    [one] 1 depósito no repositório digital, com os arquivos
+   *[other] { $count } depósitos no repositório digital, com os arquivos
+}
+merge-record-named = { $count ->
+    [one] 1 outra descrição que aponta para o bloco que sai
+   *[other] { $count } outras descrições que apontam para o bloco que sai
+}
+merge-record-queue = A fila de reservas passa a seguir a data de cada reserva: { $places }.
+merge-record-queue-kept = { $place }ª do bloco que fica
+merge-record-queue-absorbed = { $place }ª do bloco que sai
+merge-record-queue-more = { $count ->
+    [one] E mais 1.
+   *[other] E mais { $count }.
+}
+merge-record-hub-left = As duas obras estão em hubs diferentes. Se você escolher o outro, “{ $title }” fica sem obras. O que acontece com ele?
+merge-record-hubs-left = As duas obras estão em hubs diferentes, e o hub que você não escolher fica sem obras. O que acontece com ele?
+merge-record-side-by-side = Ver os dois lado a lado
+merge-record-property = Propriedade
+merge-record-added = entra
+merge-record-undecided = Nada foi fundido: ainda falta escolher o que fica.
+merge-record-emptied = Nada foi fundido: diga o que acontece com o bloco que ficaria vazio.
+merge-record-emptied-kept = Nada foi fundido: o bloco que ficaria vazio não pode ir para a lixeira, porque “{ $title }” aponta para ele.
+merge-record-stale = Alguém mudou um dos dois desde que você abriu esta janela, e nada foi fundido. Confira de novo.
+merge-record-gone = Um dos dois não está mais no acervo, e nada foi fundido.
+merge-record-failed = Não foi possível fundir. Tente de novo.
+merge-record-done = Fundidos
+merge-record-done-into = { $absorbed } agora faz parte de { $kept }.
+merge-record-done-moved = Mudou de lugar: { $what }.
+merge-record-done-emptied = Foi para a lixeira por ficar sem nada: { $block }.
+merge-record-open-kept = Abrir o bloco que ficou
+
 ## Autoridades provavelmente duplicadas (docs/specs/catalog/authority-merge.md, itens 17 e 18)
+record-duplicates-title = Possíveis duplicados
+record-duplicates-hint = Registros com o mesmo ISBN ou ISSN. Funda os que são o mesmo, ou marque os que não são: os volumes de uma coleção, por exemplo, podem trazer todos o ISBN da coleção.
+record-duplicates-apart-hint = Registros com o mesmo número que alguém marcou como diferentes. “Listar de novo” volta atrás.
+record-duplicates-view-groups = Para rever
+record-duplicates-view-apart = Marcados como diferentes
+record-duplicates-none = Não há dois registros com o mesmo ISBN ou ISSN.
+record-duplicates-apart-none = Nada foi marcado como diferente.
+record-duplicates-total = { $count ->
+    [one] { $count } grupo
+   *[other] { $count } grupos
+}
+record-duplicates-pairs = { $count ->
+    [one] { $count } par
+   *[other] { $count } pares
+}
+record-duplicates-same-isbn = Mesmo ISBN { $value }
+record-duplicates-same-issn = Mesmo ISSN { $value }
+record-duplicates-items = { $count ->
+    [0] nenhum exemplar
+    [one] 1 exemplar
+   *[other] { $count } exemplares
+}
+record-duplicates-more = { $count ->
+    [one] E mais 1 registro com o mesmo número.
+   *[other] E mais { $count } registros com o mesmo número.
+}
+record-duplicates-wrong-number = Tantos registros com um só número costuma ser sinal de que o número está errado. Corrija-o nos registros em vez de fundi-los.
+record-duplicates-merge = Fundir…
+record-duplicates-merge-label = Fundir “{ $title }” no primeiro registro do grupo
+record-duplicates-first = Mais exemplares
+record-duplicates-apart = Não é o mesmo
+record-duplicates-apart-label = Manter este registro separado dos outros do grupo
+record-duplicates-join = Listar de novo
+record-duplicates-told-apart = Marcado. Está em “Marcados como diferentes”, onde dá para voltar atrás.
+record-duplicates-listed-again = Desfeito. Os dois voltaram a ser possíveis duplicados.
+record-duplicates-gone = Nada foi marcado: { $record } não está mais no acervo. A lista abaixo está atualizada.
+record-duplicates-too-many = Nada foi marcado: no máximo { $limit } registros por vez.
+record-duplicates-pages = Páginas de possíveis duplicados
 tool-authority-duplicates = Autoridades duplicadas
 authority-duplicates-title = Autoridades provavelmente duplicadas
 authority-duplicates-hint = Autoridades da mesma classe cujos nomes coincidem sem contar maiúsculas, acentos e pontuação final, ou que têm o mesmo identificador. Funda-as na mais usada ou marque as que não são a mesma.
+authority-duplicates-views = Quais duplicatas
+authority-duplicates-view-all = Todas
+authority-duplicates-view-identifier = Mesmo identificador
 authority-duplicates-none = Nenhuma provável duplicata.
 authority-duplicates-total = { $count ->
     [one] { $count } grupo
@@ -6468,6 +10224,17 @@ authority-export-others = { $count ->
 }
 authority-duplicates-gone = Uma destas autoridades não existe mais. Recarregue a lista.
 authority-duplicates-error = Só autoridades da mesma classe podem ser marcadas como diferentes.
+tool-authority-unrecorded = Cabeçalhos sem registro de autoridade
+unrecorded-headings-title = Cabeçalhos sem registro de autoridade
+unrecorded-headings-hint = Agentes e assuntos que as obras usam e que o arquivo de autoridades não tem, os mais usados primeiro. Funda um deles com a sua autoridade, ou traga de outra biblioteca o registro que falta.
+unrecorded-headings-link = Ligar os que combinam com um registro
+unrecorded-headings-no-records = A biblioteca não tem registros de autoridade, então nenhum cabeçalho está à espera de um. Os registros vêm na troca do Koha ou de um arquivo de autoridades.
+unrecorded-headings-none = Todo cabeçalho que as obras usam tem o seu registro de autoridade.
+unrecorded-headings-total = { $count ->
+    [one] 1 cabeçalho, página { $page } de { $pages }
+   *[other] { $count } cabeçalhos, página { $page } de { $pages }
+}
+unrecorded-headings-pages = Páginas de cabeçalhos sem registro de autoridade
 tool-authority-unused = Autoridades sem uso
 unused-authorities-title = Autoridades que nenhuma obra cita
 unused-authorities-hint = Agentes e assuntos que ficaram sem obras, por desvinculação ou edição das obras. Apagar um deles não altera nenhum registro.
@@ -6597,23 +10364,531 @@ edit-error-authority-link = O número de controle do registro de autoridade apro
 suggest-sources = Buscar “{ $name }” nas fontes de autoridade
 authority-sources-close = Fechar as fontes de autoridade
 
+# Os servidores de onde se copiam registros (docs/specs/catalog/copy-cataloging.md, itens 6b a 6h)
+sources-title = Servidores de outros catálogos
+sources-hint = A busca de um registro novo consulta estes catálogos de outras bibliotecas, nesta ordem. Uma mudança vale para a equipe toda a partir da próxima busca. Cada pessoa pode escolher outros na própria busca.
+sources-add = Novo servidor
+sources-new = Novo servidor de outro catálogo
+sources-one = Servidor { $name }
+sources-back = Voltar à lista de servidores
+sources-tabs = Tipo de registro
+sources-records = O que ele responde
+sources-records-bibliographic = Registros bibliográficos
+sources-records-authority = Registros de autoridade
+sources-place = Ordem
+sources-left-out = não consultado, passa do limite
+sources-needs-password = falta a senha
+sources-alone-failures = em pausa: várias vezes sem resposta
+sources-alone-blocked = em pausa: bloqueia este programa
+sources-alone-less = em pausa: pediu menos consultas
+sources-alone-address = para corrigir: o endereço
+sources-alone-port = para corrigir: a porta
+sources-alone-certificate = para corrigir: o certificado
+sources-alone-count = { $count ->
+    [one] 1 servidor não é consultado agora: veja por quê
+   *[other] { $count } servidores não são consultados agora: veja por quê
+}
+sources-name = Nome
+sources-state = Situação
+sources-state-any = Em uso e listados
+sources-state-in-use = Em uso
+sources-state-listed = Listado
+sources-state-hidden = Oculto
+sources-state-alone = Não consultados agora
+sources-about-in-use = Em uso: a busca consulta este servidor.
+sources-about-listed = Listado: o servidor fica guardado aqui e a busca não o consulta.
+sources-about-hidden = Oculto: o servidor está fora da lista do dia a dia e a busca não o consulta.
+sources-timeout-short = Tempo limite
+sources-format = Formato
+sources-address = Endereço
+sources-country = País
+sources-country-any = Qualquer país
+sources-actions = Ações
+sources-order = Ordenar por
+sources-order-search = Ordem da busca
+sources-order-name = Nome
+sources-filter-words = Nome ou endereço
+sources-count = { $shown } de { $total } servidores nesta lista. A busca consulta { $asked } deles.
+sources-hidden = { $count ->
+    [one] Mostrar o oculto
+   *[other] Mostrar os { $count } ocultos
+}
+sources-seconds = { $count } s
+sources-too-many = { $count } servidores estão em uso, e a busca consulta no máximo { $limit }: do número { $next } em diante ficam de fora. Cada servidor custa tempo em toda busca. Próximo passo: pare de consultar os que quase nunca ajudam.
+sources-empty = Ainda não há servidor. Próximo passo: use “Novo servidor” com o endereço que a outra biblioteca publica para Z39.50 ou SRU.
+sources-empty-filtered = Nenhum servidor combina com estes filtros. Próximo passo: retire um filtro acima.
+sources-pages = Páginas da lista
+sources-page = Página { $page } de { $pages }
+sources-page-previous = Anterior
+sources-page-next = Próxima
+sources-do-ask = Consultar
+sources-do-stop = Parar de consultar
+sources-do-hide = Ocultar
+sources-do-show = Mostrar de novo
+sources-do-up = Subir
+sources-do-down = Descer
+sources-done-added = “{ $name }” está na lista.
+sources-done-saved = “{ $name }” salvo. A próxima busca já o usa como está agora.
+sources-done-in-use = “{ $name }” será consultado a partir da próxima busca.
+sources-done-listed = “{ $name }” continua na lista e não é mais consultado.
+sources-done-hidden = “{ $name }” está oculto. As configurações dele ficam guardadas.
+sources-done-moved = “{ $name }” mudou de lugar na ordem.
+sources-done-removed = “{ $name }” foi apagado da lista. Os registros já copiados dele mantêm a origem.
+sources-gone = Nada foi mudado: este servidor não está mais na lista, porque alguém o apagou.
+sources-stale-list = Nada foi mudado em “{ $name }”. A lista mostra como ele está agora; aperte de novo se a mudança ainda fizer sentido.
+sources-changed-by = { $who } mudou este servidor em { $when }, depois que você abriu a página.
+sources-changed-by-someone = Alguém mudou este servidor depois que você abriu a página.
+sources-conflict-next = Nada foi salvo. O que você digitou continua aqui, e a tabela mostra o que difere. Salve de novo para ficar com o seu.
+sources-conflict-same = O que você digitou é igual ao que está guardado agora, então não falta salvar nada.
+sources-conflict-field = Campo
+sources-conflict-kept = Guardado agora
+sources-conflict-typed = Digitado aqui
+sources-conflict-differs = Difere
+sources-conflict-theirs = Descartar o meu e abrir a versão guardada agora
+sources-what = O servidor
+sources-name-hint = O nome é escrito em cada registro como a origem dele. Mudar o nome não muda os registros já copiados.
+sources-country-hint = Duas letras, como BR ou US. Pode ficar em branco.
+sources-timeout = Tempo limite, em segundos
+sources-protocol = Protocolo
+sources-ask-now = Consultar a partir da próxima busca
+sources-host = Endereço, sem a porta
+sources-port = Porta
+sources-databases = Bases de dados
+sources-databases-hint = A biblioteca que mantém o servidor informa o nome da base. Para mais de uma, separe com vírgula.
+sources-charset = Conjunto de caracteres
+sources-charset-auto = O que o registro disser
+sources-charset-hint = Mude só quando os acentos saírem errados.
+sources-url = Endereço
+sources-version = Versão do SRU
+sources-schema = Esquema do registro
+sources-indexes = Índices de busca
+sources-indexes-hint = Como este servidor chama cada campo da busca, por exemplo “bath.isbn”. Um campo em branco é procurado no índice de qualquer campo.
+sources-attributes = Atributos de busca
+sources-attributes-hint = Só para um servidor cuja biblioteca peça. São pares de números da lista Bib-1, separados por espaço, por exemplo “1=4 5=100”. Um campo em branco usa os pares mostrados nele.
+sources-attributes-every = Em toda busca
+sources-attributes-every-hint = Os pares de “Em toda busca” se somam aos de cada campo. Quando os dois têm um par com o mesmo primeiro número, vale o do campo.
+sources-access = Login e senha
+sources-access-hint = Só para um servidor que os peça. Quem dá os dois é a biblioteca que mantém o servidor.
+sources-group = Grupo
+sources-login = Login
+sources-password = Senha
+sources-password-hint = A senha fica num arquivo deste computador que só o Elzevir lê, fora do banco de dados, das cópias de segurança e da lista exportada. O Z39.50, e um endereço que comece com http://, enviam a senha sem criptografia: não use aqui uma senha que abra outra coisa.
+sources-password-kept = A senha está guardada. Deixe o campo em branco para mantê-la, ou escreva outra para trocar.
+sources-password-needed = Este servidor precisa da senha, e nenhuma busca o consulta até você escrevê-la aqui.
+sources-password-again = A senha digitada nunca volta para a tela. Escreva a senha de novo antes de salvar.
+sources-no-password = Este servidor não pede senha. Apagar a que está guardada nesta lista
+sources-own-network = Este servidor fica na rede da própria biblioteca
+sources-own-network-hint = Marque só para um servidor de dentro da biblioteca ou da instituição a que ela pertence. Sem a marca, o Elzevir não segue um endereço que leve para dentro da rede particular, mesmo que outra biblioteca o publique.
+sources-own-network-short = Na rede da própria biblioteca
+sources-index-any = Qualquer campo
+sources-index-isbn = ISBN
+sources-index-issn = ISSN
+sources-index-title = Título
+sources-index-author = Autor
+sources-index-name = Qualquer nome
+sources-index-personal-name = Pessoa
+sources-index-corporate-name = Organização
+sources-index-meeting-name = Evento
+sources-index-uniform-title = Título uniforme
+sources-index-subject = Assunto
+sources-remove = Apagar este servidor
+sources-remove-warning = O endereço e as configurações dele deixam de existir. Os registros já copiados dele mantêm a origem. Para parar de usar e guardar as configurações, oculte o servidor na lista.
+sources-remove-confirm = Apagar o servidor
+sources-error-name = o nome precisa ter de 1 a { $limit } caracteres. Escreva o nome da biblioteca ou do catálogo.
+sources-error-taken = a lista já tem um servidor { $protocol } chamado “{ $name }”, e o nome diz a origem do registro. Escolha outro nome, como o da biblioteca com a cidade.
+sources-error-timeout = o tempo limite “{ $value }” não é um número inteiro de 1 a { $limit }. Escreva quantos segundos o servidor tem para responder.
+sources-error-country = “{ $value }” não é um país em duas letras. Escreva as duas letras, como BR, ou deixe em branco.
+sources-error-url = “{ $value }” não é um endereço SRU. Ele começa com http:// ou https:// e vai sem a parte depois do ponto de interrogação.
+sources-error-url-login = o endereço tem um login ou uma senha antes do “@”. Tire os dois do endereço e escreva nos campos do login e da senha.
+sources-error-schema = o esquema do registro precisa ter de 1 a { $limit } caracteres. Escreva o que o servidor oferece, como marcxml.
+sources-error-attributes = “{ $value }” não é uma lista de atributos. Escreva até { $limit } pares de números separados por espaço, por exemplo “1=4 5=100”, ou deixe em branco para usar os de costume.
+sources-error-attributes-use = os atributos de um campo precisam de um par que comece com 1, que diz onde procurar, por exemplo “1=4” para título. Acrescente esse par, ou deixe o campo em branco para usar os de costume.
+sources-error-index = este índice de busca não serve para o servidor ou passa de { $limit } caracteres. Confira com a biblioteca que mantém o servidor.
+sources-error-host = “{ $value }” não é o endereço de um servidor Z39.50. Escreva só o nome, como z3950.example.org; a porta tem o campo dela.
+sources-error-port = a porta “{ $value }” não é um número de 1 a 65535. A maioria dos servidores Z39.50 usa a 210.
+sources-error-databases = cada base de dados precisa de um nome de 1 a { $limit } caracteres. A biblioteca que mantém o servidor informa qual é.
+sources-error-authority-syntax = o Elzevir lê registros de autoridade só em MARC 21. Escolha MARC 21 como formato.
+sources-error-charset = o conjunto de caracteres { $charset } não combina com { $format }. Escolha “O que o registro disser” ou UTF-8.
+sources-error-choice = uma das escolhas não está entre as oferecidas. Escolha de novo.
+sources-error-group = o grupo passa de { $limit } caracteres, ou tem algum que não é texto. Copie do que a biblioteca que mantém o servidor enviou.
+sources-error-login = o login passa de { $limit } caracteres, ou tem algum que o servidor não aceita; no SRU ele não tem dois-pontos. Copie do que a biblioteca que mantém o servidor enviou.
+sources-error-password = a senha passa de { $limit } caracteres, ou tem algum que não é texto. Copie do que a biblioteca que mantém o servidor enviou.
+sources-error-password-address = o endereço mudou, e a senha guardada só vai para o endereço para o qual foi escrita. Escreva a senha do novo endereço, ou marque que ele não pede senha.
+sources-test = Testar este servidor
+sources-test-do = Testar
+sources-test-do-named = Testar: { $name }
+sources-try = Tentar agora
+sources-try-named = Tentar agora: { $name }
+sources-try-hint = Próximo passo: use “Tentar agora”. Se o servidor responder, a próxima busca já o consulta.
+sources-try-fixed = Próximo passo: corrija o servidor acima e salve. Se a outra biblioteca corrigiu do lado dela, use “Tentar agora”.
+sources-try-passed = A próxima busca volta a consultar este servidor.
+sources-health = Como ele tem respondido
+sources-health-asked = Nada impede a consulta: não há pausa nem nada para corrigir.
+sources-health-slower = Ele pediu menos consultas, por isso até { $when } os servidores do mesmo provedor são consultados um de cada vez.
+sources-moved-short = mudou: veja o endereço novo
+sources-moved = O servidor diz que mudou de vez para “{ $address }”. As buscas vão até lá, e o endereço guardado aqui ainda é o antigo. Próximo passo: abra o formulário com o endereço novo, teste e salve.
+sources-moved-use = Abrir o formulário com o endereço novo
+sources-days-none = Nenhuma busca o consultou nos últimos { $days } dias.
+sources-days-some = Nos últimos { $days } dias ele respondeu { $answered } das { $asked } vezes em que uma busca o consultou.
+sources-days = Dia a dia
+sources-day = Dia
+sources-day-total = Total
+sources-day-answered = Respondeu
+sources-day-time = Tempo comum
+sources-day-no-name = Sem endereço
+sources-day-no-connection = Sem conexão
+sources-day-no-answer = Sem resposta
+sources-day-blocked = Bloqueou
+sources-day-less = Pediu menos
+sources-test-word = Palavra procurada
+sources-test-hint = O teste faz uma busca e lê um registro, com os campos como estão nesta página, e não salva nada. Com a palavra em branco, procura por “{ sources-test-word-title }” nos títulos, ou por “{ sources-test-word-person }” nos nomes de pessoas.
+sources-test-word-title = vida
+sources-test-word-person = Silva
+sources-test-read = Funciona. A busca por “{ $word }” encontrou { $count } { $count ->
+    [one] registro
+   *[other] registros
+}, e o primeiro foi lido: “{ $record }”.
+sources-test-nothing = O servidor respondeu, e a busca por “{ $word }” não encontrou nada, então nenhum registro foi lido. Próximo passo: teste com uma palavra que com certeza está no catálogo dele.
+sources-test-failed = O teste parou em “{ $step }”.
+sources-test-stopped = parou aqui
+sources-test-unsaved = O teste usou o que está digitado abaixo, que ainda não foi salvo.
+sources-test-millis = { $count } ms
+sources-test-step-name = Achar o endereço
+sources-test-step-connection = Conectar
+sources-test-step-security = Conferir o certificado
+sources-test-step-greeting = Começar a conversa
+sources-test-step-search = Buscar
+sources-test-step-record = Ler um registro
+sources-test-no-address = Nenhum computador da rede atende pelo nome “{ $address }”. Próximo passo: confira o endereço com o que a outra biblioteca publica.
+sources-test-timed-out = O servidor não respondeu dentro do tempo limite dele, de { $limit } s. Próximo passo: tente de novo mais tarde ou aumente o tempo limite.
+sources-test-timed-out-name = O endereço do nome do servidor não chegou em { $limit } s. Próximo passo: tente de novo. Se repetir, avise quem cuida da rede da sua biblioteca.
+sources-test-timed-out-connection = A conexão não abriu em { $limit } s. Próximo passo: confira o endereço e a porta. Se estiverem certos, pergunte a quem cuida da rede da sua biblioteca se ela bloqueia esta porta.
+sources-test-not-listening = O computador de “{ $address }” existe, e nada responde nesta porta. Próximo passo: confira a porta com o que a outra biblioteca publica.
+sources-test-broken = O servidor fechou a conexão sem responder. Próximo passo: confira se o protocolo e a porta são os que a outra biblioteca publica e tente de novo mais tarde.
+sources-test-insecure = O certificado de “{ $address }” não é válido, por isso a conexão não foi usada. Próximo passo: avise a biblioteca que mantém o servidor.
+sources-test-not-public = “{ $address }” leva a um endereço de dentro de uma rede particular, por isso nada foi consultado. Próximo passo: se o servidor é desta biblioteca, marque “Este servidor fica na rede da própria biblioteca” na página dele. Se é de outra biblioteca, confira o endereço que ela publica.
+sources-test-refused = O servidor recusou e disse: “{ $said }”. Próximo passo: confira as bases de dados, o formato e os índices de busca com a biblioteca que o mantém.
+sources-test-not-sent = A busca encontrou registros, e o servidor não enviou nenhum. Próximo passo: escolha outro formato ou outro esquema do registro.
+sources-test-unreadable = Um registro veio, e não é um que o Elzevir consiga usar. Próximo passo: confira se o servidor responde com registros bibliográficos ou de autoridade, depois o formato e o conjunto de caracteres dele.
+sources-not-saved = Não foi salvo: { $why }
+sources-not-tested = Não foi testado: { $why }
+sources-error-word = a palavra procurada passa de { $limit } caracteres. Escreva uma palavra só.
+sources-choice = Servidores consultados: { $asked } de { $total }
+sources-choice-hint = Escolha quais servidores as suas buscas consultam. A escolha é só sua e vale para as próximas buscas.
+sources-choice-reset = Voltar à escolha da biblioteca
+sources-choice-none = Nenhum servidor é consultado. Próximo passo: marque pelo menos um acima.
+sources-choice-failed = A escolha não foi guardada, porque o sistema não respondeu. Próximo passo: marque de novo.
+sources-import = Importar uma lista
+sources-export-json = Exportar a lista (JSON)
+sources-export-csv = Exportar para planilha (CSV)
+sources-import-title = Importar uma lista de servidores
+sources-import-file = O arquivo
+sources-import-other = Ler outro arquivo
+sources-import-hint = Serve a lista exportada de outro Elzevir, uma planilha salva como CSV, um arquivo JSON ou YAML, ou a tabela “z3950servers” do Koha em SQL. O arquivo é lido e mostrado antes, e nada entra sem a sua confirmação. Uma senha que esteja no arquivo não é guardada.
+sources-import-choose-file = Arquivo com a lista
+sources-import-read = Ler o arquivo
+sources-import-summary = { $total ->
+        [one] 1 servidor no arquivo
+       *[other] { $total } servidores no arquivo
+    }: { $new ->
+        [one] 1 novo
+       *[other] { $new } novos
+    }, { $listed ->
+        [one] 1 que não entra por ser repetido
+       *[other] { $listed } que não entram por serem repetidos
+    } e { $problems } com problema. Nada entrou ainda.
+sources-import-unread = O arquivo tem campos que o Elzevir não usa, e o conteúdo deles não foi lido: { $fields }.
+sources-import-new = Servidores novos
+sources-import-new-hint = Os marcados entram como listados: ficam guardados, e a busca não os consulta até alguém da equipe pedir.
+sources-import-enters = Entra
+sources-import-choose = Importar “{ $name }”
+sources-import-renamed = No arquivo ele se chama “{ $name }”. A lista já tem um servidor com esse nome.
+sources-import-confirm = Importar os marcados
+sources-import-none-chosen = Nada entrou, porque nenhum servidor novo está marcado. Próximo passo: marque pelo menos um.
+sources-import-done = { $count ->
+        [0] Nenhum servidor entrou, porque a lista já tinha todos.
+        [one] 1 servidor entrou, e a busca ainda não o consulta. Próximo passo: teste o servidor e aperte “Consultar” se quiser usá-lo.
+       *[other] { $count } servidores entraram, e a busca ainda não os consulta. Próximo passo: teste os que interessam e aperte “Consultar” em cada um.
+    }
+sources-import-problems = Servidores com problema
+sources-import-here = Servidores repetidos
+sources-import-number = Nº no arquivo
+sources-import-why = Por que não entra
+sources-import-listed = Já está na lista, com o nome “{ $name }”.
+sources-import-repeated = É igual ao nº { $number } deste arquivo.
+sources-import-no-kind = Falta o protocolo. Escreva z3950 ou sru no campo “kind”.
+sources-import-choice = O campo “{ $field }” diz “{ $value }”. Escreva um destes: { $takes }.
+sources-import-other-protocol = O campo “{ $field }” não existe em um servidor { $protocol }. Apague o valor dele ou corrija o protocolo.
+sources-import-too-big = Nada foi lido: o arquivo passa de { $limit } MiB. Próximo passo: divida a lista em arquivos menores.
+sources-import-too-many = Nada foi lido: o arquivo tem mais de { $limit } servidores. Próximo passo: divida a lista em arquivos menores.
+sources-import-not-text = Nada foi lido: o arquivo não é um texto em UTF-8. Próximo passo: em uma planilha, salve como “CSV UTF-8”.
+sources-import-broken = Nada foi lido: a linha { $line } do arquivo está incompleta ou fora do formato. Próximo passo: corrija a linha, ou exporte a lista de novo.
+sources-import-no-servers = Nada foi lido: o arquivo não tem uma lista de servidores. Próximo passo: exporte uma lista e use o arquivo como modelo. Em CSV, a primeira linha traz os nomes das colunas.
+sources-import-password = Ele precisa de uma senha, que não vem no arquivo. Nenhuma busca o consulta até você escrever a senha na página dele.
+sources-koha-transformation = No Koha os registros dele passavam por uma transformação (XSLT), que não vem.
+sources-koha-attributes = No Koha as buscas dele tinham atributos que o Elzevir não lê. Teste com um título que você conhece.
+sources-koha-libraries = No Koha só algumas bibliotecas o usavam. Aqui ele vale para todas.
+sources-koha-options = No Koha ele tinha uma opção de SRU que o Elzevir não tem.
+sources-koha-fields = No Koha ele tinha um índice de busca que o Elzevir não usa.
+sources-koha-charset = O conjunto de caracteres do Koha não vem. O Elzevir lê o que o registro disser.
+sources-koha-time-limit = O tempo limite era maior que o permitido e foi reduzido.
+sources-koha-name = O nome faltava ou era longo demais. Confira como ficou.
+sources-koha-no-address = O endereço está vazio ou não é o de um servidor. Corrija o endereço no arquivo.
+sources-koha-no-database = A base de dados tem um nome que a busca não aceita. Corrija o nome no arquivo.
+sources-koha-no-format = O Elzevir não lê o formato de registro que ele pede. Ele lê MARC 21, e UNIMARC só em registros bibliográficos.
+trail-source-server-about = Servidor { $name }
+trail-source-server-gone = Servidor número { $number }, apagado
+trail-source-server-back = Voltar ao servidor
+trail-sources-add-server = Servidor cadastrado
+trail-sources-enter-servers-of-file = Servidor lido do arquivo elzevir.toml
+trail-sources-migrate-koha-servers = Servidor trazido do Koha
+trail-sources-import-servers = Servidor importado de um arquivo
+trail-sources-edit-server = Servidor alterado:
+trail-sources-edit-server-whole = Servidor alterado (não há versão anterior no Histórico para comparar)
+trail-sources-set-server-state-in-use = Posto em uso
+trail-sources-set-server-state-listed = Mantido na lista, sem ser consultado
+trail-sources-set-server-state-hidden = Ocultado
+trail-sources-move-server-up = Subiu na ordem
+trail-sources-move-server-down = Desceu na ordem
+trail-sources-remove-server = Servidor apagado
+
+
+# O assistente (docs/specs/interface/assistant.md)
+assistant-title = Assistente de IA
+assistant-new = Nova conversa
+assistant-help = Ajuda local
+assistant-log = Conversa
+assistant-you = Você perguntou
+assistant-ask = Pergunte sobre o acervo ou sobre o Elzevir
+assistant-send = Enviar
+assistant-privacy = O que você escreve, o nome da tela aberta e o que se acha no acervo e na ajuda vão para { $provider } ({ $model }). Não escreva nomes nem dados de leitores. A conversa não fica guardada.
+assistant-privacy-patrons = O que você escreve, o nome da tela aberta e o que se acha no acervo e na ajuda vão para { $provider } ({ $model }). Do leitor que você escolher, só vão números e datas. Não escreva nomes nem dados de leitores. A conversa não fica guardada.
+assistant-patron-choose = Escolher leitor
+assistant-patron-chosen = Leitor da pergunta:
+assistant-patron-search = Procurar um leitor
+assistant-patron-hint = Leia a carteirinha, ou digite o número dela, o CPF ou o nome. Esta busca fica na biblioteca.
+assistant-patron-find = Procurar
+assistant-patrons-none = Nenhum leitor encontrado.
+assistant-patrons-more = { $count ->
+    [one] Há mais 1. Digite mais do nome.
+   *[other] Há mais { $count }. Digite mais do nome.
+}
+assistant-about-patron = Sobre o leitor que você escolheu
+assistant-patron-loading = Abrindo a ficha do leitor…
+assistant-patron-gone = Esta ficha não está mais aqui. Pergunte de novo.
+assistant-lost-patrons = Não foi possível ler os leitores. Tente de novo daqui a pouco.
+assistant-patrons-off = A biblioteca não aceita perguntas sobre leitores no assistente. Quem cuida da Central de IA pode mudar isso.
+assistant-failed-patrons = O assistente só responde sobre leitores a quem pode operar o balcão de circulação. Quem cuida dos perfis da equipe pode dar essa permissão.
+assistant-failed-cataloguing = O assistente só prepara mudanças em registros para quem pode catalogar. Quem cuida dos perfis da equipe pode dar essa permissão.
+assistant-failed-reports = O assistente só procura relatórios para quem pode usar o Estúdio de relatórios. Quem cuida dos perfis da equipe pode dar essa permissão.
+assistant-patron-loans = { $loans ->
+    [0] Nenhum empréstimo
+    [one] 1 empréstimo
+   *[other] { $loans } empréstimos
+}{ $overdue ->
+    [0] {""}
+   *[other] , { $overdue } em atraso
+}
+assistant-patron-next-due = Próxima devolução: { $date }
+assistant-patron-holds = { $holds ->
+    [one] 1 reserva
+   *[other] { $holds } reservas
+}{ $ready ->
+    [0] {""}
+    [one] , 1 pronta para retirar
+   *[other] , { $ready } prontas para retirar
+}
+assistant-patron-enrolment = Cadastro válido até { $date }
+assistant-patron-clear = Nada impede um empréstimo, uma renovação ou uma reserva.
+assistant-patron-read-at = Como estava às { $time }
+assistant-proposal = Proposta do assistente
+assistant-proposal-loading = Abrindo a proposta…
+assistant-proposal-gone = Esta proposta não está mais aqui e não pode mais ser confirmada. Peça de novo.
+assistant-proposal-expired = O tempo para confirmar esta proposta passou, e nada foi mudado. Peça de novo para ver como está agora.
+assistant-proposal-discarded = Descartada. Nada foi mudado.
+assistant-proposal-running = Está sendo feita agora. A ficha do leitor mostra o resultado.
+assistant-proposal-done = Confirmada. O que aconteceu:
+assistant-proposal-discard = Descartar
+assistant-proposal-until = Nada foi mudado ainda. Pode ser confirmada até as { $time }.
+assistant-renewal-title = Renovação de empréstimos:
+assistant-renewal-would = { $count ->
+    [one] 1 empréstimo seria renovado.
+   *[other] { $count } empréstimos seriam renovados.
+}
+assistant-renewal-days = Devolução em { $before }, renovado até { $after }.
+assistant-renewal-fine = Multa pelo atraso: { $amount }.
+assistant-renewal-still-overdue = Continua em atraso depois da renovação, que conta da devolução anterior.
+assistant-renewal-not = Não seria renovado: { $loans }. { $why }
+assistant-renewal-none = Nenhum destes empréstimos pode ser renovado agora, então não há o que confirmar.
+assistant-renewal-confirm = { $count ->
+    [one] Renovar 1 empréstimo
+   *[other] Renovar { $count } empréstimos
+}
+assistant-renewal-changed = Os empréstimos mudaram depois de mostrados, então nenhum foi renovado. Peça de novo para ver como estão agora.
+assistant-renewal-busy = O sistema está ocupado, e nenhum empréstimo foi renovado. Peça de novo daqui a pouco.
+assistant-renewal-unsure = A renovação não terminou como esperado, e alguns empréstimos podem ter sido renovados. Confira as datas na ficha do leitor antes de renovar de novo.
+assistant-edit-title = Mudança em um registro:
+assistant-edit-title-subjects = Mais assuntos para um registro:
+assistant-edit-before = Agora: { $value }
+assistant-edit-after = Depois: { $value }
+assistant-edit-empty = (vazio)
+assistant-edit-existing = Assuntos que tem agora, e que ficam: { $subjects }
+assistant-edit-no-subjects = Não tem nenhum assunto agora.
+assistant-edit-editions = { $count ->
+    [one] Isto é da obra, e a biblioteca tem 1 edição dela.
+   *[other] Isto é da obra, então as { $count } edições dela vão mostrar a mudança.
+}
+assistant-edit-confirm = { $count ->
+    [one] Mudar 1 campo
+   *[other] Mudar { $count } campos
+}
+assistant-edit-confirm-subjects = { $count ->
+    [one] Acrescentar 1 assunto
+   *[other] Acrescentar { $count } assuntos
+}
+assistant-edit-running = Está sendo feita agora. O registro no acervo mostra o resultado.
+assistant-edit-saved = O registro foi mudado.
+assistant-edit-undo = Desfazer esta mudança…
+assistant-edit-changed = O registro ou o assunto mudou depois de mostrado, então nada foi mudado. Peça de novo para ver como está agora.
+assistant-edit-refused = O acervo não aceitou esta mudança, e nada foi mudado. Abra o registro e mude pelo formulário, que mostra o que cada campo precisa.
+assistant-edit-busy = O sistema está ocupado, e nada foi mudado. Peça de novo daqui a pouco.
+assistant-edit-unsure = A mudança não terminou como esperado. Abra o registro para ver se ele mudou antes de tentar de novo.
+assistant-name-title = Correção de um nome:
+assistant-name-reach = { $works ->
+    [0] Nenhuma obra tem este nome agora, então nenhum registro muda.
+    [one] Muda 1 obra e { $instances ->
+        [one] 1 registro
+       *[other] { $instances } registros
+    }.
+   *[other] Muda { $works } obras e { $instances ->
+        [one] 1 registro
+       *[other] { $instances } registros
+    }.
+}
+assistant-name-old-form = A forma antiga fica como variante, e quem buscar por ela continua achando os registros.
+assistant-name-one-work = Se o nome está errado em uma obra só, não confirme: abra o nome no acervo e use “Corrigir só em uma obra…”.
+assistant-name-confirm = { $works ->
+    [0] Corrigir o nome
+    [one] Corrigir em 1 obra
+   *[other] Corrigir em { $works } obras
+}
+assistant-name-saved = O nome foi corrigido.
+assistant-name-changed = O nome, ou o número de obras que o têm, mudou depois de mostrado, então nada foi mudado. Peça de novo para ver como está agora.
+assistant-name-refused = O acervo não aceitou esta correção, e nada foi mudado. Abra o nome no acervo e corrija por lá.
+assistant-name-unsure = A correção não terminou como esperado. Abra o nome no acervo para ver se ele mudou antes de tentar de novo.
+assistant-deposit-title-start = Começar um depósito digital:
+assistant-deposit-title-publish = Publicar arquivos digitais:
+assistant-deposit-start = Ele começa como rascunho, que só a equipe vê. Depois você envia os arquivos na tela do depósito.
+assistant-deposit-publish = Qualquer pessoa vai poder achar no catálogo público. O endereço fica para sempre: se o depósito for retirado depois, um aviso fica no lugar dele.
+assistant-deposit-again = Este depósito já foi público e foi retirado.
+assistant-deposit-file-public = Qualquer pessoa vai poder abrir.
+assistant-deposit-file-staff = Só a equipe pode abrir.
+assistant-deposit-file-empty = Ainda não tem conteúdo, então não aparece.
+assistant-deposit-confirm-start = Começar o depósito
+assistant-deposit-confirm-publish = Publicar o depósito
+assistant-deposit-running = Está sendo feito agora. A tela do depósito mostra o resultado.
+assistant-deposit-started = O depósito foi começado como rascunho. Abra para enviar os arquivos.
+assistant-deposit-published = O depósito está público. Para voltar atrás, abra e retire o depósito.
+assistant-deposit-changed = O depósito ou o registro mudou depois de mostrado, então nada foi feito. Peça de novo para ver como está agora.
+assistant-deposit-unsure = Isto não terminou como esperado. Abra o depósito para ver como está antes de tentar de novo.
+assistant-key-own = Quem responde aqui é a sua própria chave. Só você a usa, e o gasto vai para a sua conta.
+assistant-key-library = Quem responde aqui é a chave da biblioteca. O gasto vai para a conta da biblioteca.
+assistant-key-use-own = Usar uma chave só minha
+assistant-no-key = Nenhuma chave de acesso responde a você ainda. A biblioteca não tem uma para o assistente e aceita que cada pessoa use a própria chave.
+assistant-no-key-register = Cadastrar minha chave
+assistant-destination-changed = A chave ou o provedor que responde mudou enquanto este painel estava aberto. A sua pergunta não foi enviada. Veja acima do botão quem responde agora e envie de novo.
+assistant-start = Pergunte com as suas palavras. O assistente pesquisa no acervo da biblioteca e na ajuda do Elzevir, e mostra os registros e as telas que achou. Ele não altera nada sozinho: o que ele preparar só é feito quando você confirma no botão.
+assistant-example-available = Quais romances podem ser emprestados agora?
+assistant-example-subject = O que temos sobre jardinagem em espanhol?
+assistant-example-clue = Um leitor quer um livro sobre uma baleia e um capitão. Temos?
+assistant-example-screen = Onde cadastro um feriado?
+assistant-waiting = Procurando a resposta…
+assistant-queued = Outras perguntas da biblioteca estão sendo respondidas. A sua está na fila…
+assistant-searching = Procurando no Elzevir…
+assistant-stop = Parar
+assistant-stopped = Você parou esta resposta. O que foi escrito e achado até então continua aqui.
+assistant-about = Sobre:
+assistant-open-record = Registro aberto:
+assistant-open-screen = Tela aberta:
+assistant-open-leave = Tirar da pergunta
+assistant-due = próxima devolução em { $date }
+assistant-more-holdings = { $count ->
+    [one] e mais 1 lugar
+   *[other] e mais { $count } lugares
+}
+assistant-ready = Resposta pronta.
+assistant-ended = A conversa anterior terminou. Esta começa do início.
+assistant-items = { $items ->
+    [one] 1 exemplar
+   *[other] { $items } exemplares
+}, { $available ->
+    [0] nenhum disponível
+    [one] 1 disponível
+   *[other] { $available } disponíveis
+}
+assistant-no-items = Sem exemplares
+assistant-searches = { $count ->
+    [one] A pesquisa que foi feita
+   *[other] As { $count } pesquisas que foram feitas
+}
+assistant-found = { $count ->
+    [0] Nenhum registro encontrado.
+    [one] 1 registro encontrado.
+   *[other] { $count } registros encontrados.
+}
+assistant-approximate = Só foram achadas palavras de grafia parecida.
+assistant-open-search = Abrir na pesquisa
+assistant-report = Relatório achado pelo assistente
+assistant-report-own = Dos seus relatórios
+assistant-report-received = Compartilhado com você
+assistant-report-ready = Relatório pronto: pegue a sua cópia na página que abre
+assistant-report-blank = você responde na página
+assistant-report-open = Abrir o relatório
+assistant-report-not-run = Nada foi rodado. Confira as respostas e rode na página dele.
+assistant-new-report = Relatório novo, preparado pelo assistente
+assistant-new-report-lists = Cada linha é um registro de: { $rows }
+assistant-new-report-adds = Cada linha soma vários registros de: { $rows }
+assistant-new-report-shows = Mostra
+assistant-new-report-asks = Pergunta a cada vez
+assistant-new-report-open = Abrir no editor
+assistant-new-report-not-saved = Nada foi salvo nem rodado. Confira os blocos, principalmente as condições, antes de usar.
+assistant-empty = Escreva uma pergunta.
+assistant-too-long = A pergunta está longa demais. Ela pode ter até { $limit } caracteres.
+assistant-busy = A pergunta anterior ainda está sendo respondida. Espere terminar.
+assistant-lost = O servidor não respondeu. A sua pergunta continua no campo. Tente de novo.
+assistant-signed-out = A sua sessão terminou. Entre de novo para continuar.
+assistant-closed = O assistente está desligado. A ajuda local continua funcionando.
+assistant-limit-institution = A biblioteca chegou ao limite diário de pedidos à IA ({ $limit }), definido na Central de IA, em Administração. Novas perguntas voltam depois da meia-noite. A pesquisa do acervo funciona como sempre.
+assistant-limit-operator = Você chegou ao seu limite diário de pedidos à IA ({ $limit }), definido para cada pessoa na Central de IA, em Administração. Você pode perguntar de novo depois da meia-noite. A pesquisa do acervo funciona como sempre.
+assistant-failed-ceiling = A resposta demorou demais e foi interrompida. Se algo foi achado, está abaixo. Tente uma pergunta mais simples.
+assistant-failed-permission = A sua conta não tem a permissão de usar o assistente. Quem cuida dos perfis da equipe pode dar essa permissão.
+assistant-failed-reading = Não foi possível ler os dados da biblioteca. Tente de novo daqui a pouco.
+assistant-failed-network = O provedor de IA não respondeu. Tente de novo em alguns minutos. A pesquisa do acervo funciona como sempre.
+assistant-failed-credit = A conta da biblioteca no provedor de IA está sem crédito ou chegou ao limite. Avise quem cuida da Central de IA.
+assistant-failed-settings = O provedor de IA recusou a chave ou o modelo da biblioteca. Avise quem cuida da Central de IA.
+assistant-failed-credit-own = A sua conta no provedor de IA está sem crédito ou chegou ao limite. A pergunta não foi repetida com outra chave. Veja a sua conta no site do provedor ou apague a sua chave em Minha chave de IA.
+assistant-failed-settings-own = O provedor de IA recusou a sua chave ou o seu modelo. A pergunta não foi repetida com outra chave. Confira os dois em Minha chave de IA.
+assistant-failed-provider = O provedor de IA mandou uma resposta que não pôde ser usada. Tente de novo ou pergunte de outro jeito.
+assistant-failed-server = Este servidor não conseguiu começar a conversa. Tente de novo e, se continuar, avise quem cuida do servidor.
+
 ## As configurações do catálogo (docs/specs/catalog/automatic-barcodes.md, item 17).
-ai-usage-today = Uso de hoje (UTC)
+ai-usage-today = Uso de hoje
 ai-usage-used = Autorizações
 ai-usage-limit = Limite diário
 ai-usage-left = Restantes
 ai-usage-unlimited = Sem limite diário
 ai-usage-details = Ver solicitações e tokens
+ai-usage-questions = Perguntas ao assistente
 ai-usage-photos = Lotes de fotografias
 ai-usage-failed = Falhas
 ai-usage-open = Sem resultado registrado
 ai-usage-input = Tokens de entrada
+ai-usage-cached = { $count } do cache do provedor
 ai-usage-output = Tokens de saída
 ai-usage-reported = Solicitações com contagem de tokens
 ai-usage-partial = Os totais incluem apenas os dados informados pelo provedor. O consumo das demais solicitações é desconhecido.
-ai-usage-note = Cada autorização conta para toda a instituição, mesmo em caso de falha ou interrupção. A contagem recomeça à meia-noite UTC.
+ai-usage-note = Cada pedido conta para toda a instituição, mesmo o que falhou ou foi interrompido. Um pedido que não saiu do servidor não conta. A contagem recomeça à meia-noite.
 ai-usage-error = Não foi possível consultar o uso de hoje.
-ai-settings-title = IA para catalogação
 ai-settings-current = Em uso agora
 ai-settings-off = Desativada
 ai-settings-next = Após reiniciar o servidor
@@ -6627,6 +10902,242 @@ ai-settings-save = Salvar escolha
 ai-settings-saved = Escolha salva. Reinicie o servidor para aplicar a mudança.
 ai-settings-stale = Outro administrador salvou uma alteração. Recarregue a página e revise sua escolha.
 ai-settings-invalid = Selecione uma opção disponível e confirme a escolha.
+ai-center-title = Central de IA
+ai-center-on = A IA está ligada. Quem responde é { $provider }.
+ai-center-off = A IA está desligada
+ai-center-off-next = Para ligar, escolha o provedor e digite a chave, teste um modelo e escolha as funções. Não é preciso editar arquivo nem reiniciar o servidor. A catalogação manual funciona de qualquer forma.
+ai-center-not-working = A IA está ligada, mas não está respondendo
+ai-center-no-key = Não há chave de acesso. Digite-a abaixo.
+ai-center-key-elsewhere = A chave salva é de outro endereço de provedor, por isso não é usada. Digite abaixo a chave deste provedor.
+ai-center-failed = O servidor não conseguiu iniciá-la. Digite a chave de novo abaixo. Se não resolver, peça a quem cuida do servidor que rode o diagnóstico.
+ai-center-turn-off = Desligar a IA
+ai-center-provider-heading = 1. Provedor e chave
+ai-center-provider = Empresa que responde pela IA
+ai-center-choose = Escolha
+ai-center-other = Outro, compatível com OpenAI ou Anthropic
+ai-center-other-legend = Outro provedor
+ai-center-name = Nome para mostrar
+ai-center-address = Endereço completo
+ai-center-address-hint = Começa com https:// e costuma terminar com /chat/completions. Endereços da rede local não são aceitos.
+ai-center-protocol = Formato
+ai-center-protocol-chat = OpenAI (chat/completions)
+ai-center-protocol-messages = Anthropic (messages)
+ai-center-key = Chave de acesso
+ai-center-key-hint = A chave fica guardada só no servidor desta biblioteca. Depois de salva, esta página mostra apenas os quatro últimos caracteres.
+ai-center-key-keep = Deixe o campo vazio para manter a chave salva.
+ai-center-keys-where = Onde consigo uma chave?
+ai-center-provider-save = Salvar e conferir a chave
+ai-center-key-saved = Chave com final { $ending }, salva em { $when }.
+ai-center-key-saved-short = Chave salva em { $when }.
+ai-center-key-other = A chave salva em { $when } é de outro endereço e não é usada.
+ai-center-key-unusable = Há um arquivo de chave no servidor que não pode ser usado. Digite a chave de novo para substituí-lo.
+ai-center-key-library = Esta é a chave da biblioteca: todos com permissão usam, e o gasto sai dessa conta.
+ai-center-whose = De quem é esta chave?
+ai-center-whose-library = Da biblioteca: todos com permissão usam, e o gasto sai desta conta.
+ai-center-whose-mine = Só minha: ninguém mais usa.
+ai-center-whose-hint = Com "Só minha", os outros que têm a permissão também podem cadastrar uma chave própria, e a leitura de fotografias e as sugestões de catalogação ficam desligadas até a biblioteca ter uma chave.
+ai-center-own-heading = Uma chave para cada pessoa
+ai-center-own-what = Além da chave da biblioteca, ou no lugar dela, cada pessoa pode usar uma chave própria no assistente. Ela serve só a essa pessoa, o gasto vai para a conta dela e não entra nos limites definidos aqui.
+ai-center-own-offer = Deixar quem tem a permissão do assistente usar uma chave própria
+ai-center-own-sends = As perguntas e as fichas encontradas vão então para a empresa que a pessoa escolheu, pelo contrato dela com essa empresa. Desligar isto para essas chaves na mesma hora.
+ai-center-own-count = { $count ->
+    [0] Ninguém tem chave própria.
+    [one] Uma pessoa tem chave própria. Só a dona a vê.
+   *[other] { $count } pessoas têm chave própria. Cada chave só é vista por quem a cadastrou.
+}
+ai-center-own-save = Salvar esta escolha
+ai-center-own-saved = Escolha salva. Já está em vigor.
+ai-center-patrons-heading = Perguntas sobre leitores
+ai-center-patrons-what = Quem opera o balcão pode escolher um leitor e perguntar, por exemplo, se há algo em atraso. Também pode pedir para preparar a renovação dos empréstimos, e só o botão na tela renova. Vem desligado.
+ai-center-patrons-offer = Aceitar perguntas sobre leitores
+ai-center-patrons-sends = Envia só números e datas: quantos empréstimos, atrasos, reservas e cobranças em aberto, quantos motivos impedem um empréstimo, e quantos empréstimos uma renovação renovaria. Vale para a chave da biblioteca e para as chaves de cada pessoa.
+ai-center-patrons-never = Nunca envia o nome, os documentos, o contato, os títulos, os valores nem os motivos. Isso o Elzevir mostra na tela, direto deste servidor. Cada pergunta sobre um leitor fica registrada no histórico dele.
+ai-center-patrons-save = Salvar esta escolha
+ai-center-no-functions = A IA da biblioteca está desligada, porque nenhuma função está ligada. As outras escolhas foram mantidas.
+ai-center-key-remove = Apagar a chave
+ai-center-key-remove-confirm = Apagar a chave do servidor e desligar a IA.
+ai-center-listed = O provedor aceitou a chave e listou { $count } modelos.
+ai-center-not-listed = O provedor não listou os modelos. { $cause }
+ai-center-models-heading = 2. Modelos e teste
+ai-center-models-hint = Modelo é a versão da IA que faz o trabalho. Escolha na lista do provedor ou digite o nome.
+ai-center-models-later = Disponível depois de salvar o provedor e a chave.
+ai-center-test-hint = O teste envia uma pergunta curta e um desenho feito pelo Elzevir, e nada da biblioteca. O provedor pode cobrar um valor pequeno.
+ai-center-models-test = Salvar e testar
+ai-center-models-save = Salvar sem testar
+ai-center-test-heading = Teste de { $when }
+ai-center-detail = Detalhe técnico:
+ai-center-functions-heading = 3. O que a IA faz
+ai-center-functions-later = Disponível depois de escolher um modelo.
+ai-center-functions-start = Salvar e ligar a IA
+ai-center-functions-save = Salvar funções
+ai-center-never-sent = Nestas funções, o Elzevir não acrescenta nenhum dado de leitor ao que envia.
+ai-center-needs-model = Escolha um modelo no passo 2.
+ai-center-needs-test = O modelo precisa passar no teste de imagem do passo 2.
+ai-center-needs-tool-test = O modelo precisa pedir dados ao Elzevir no teste do passo 2.
+ai-center-conversation-users = { $count ->
+    [0] Nenhuma conta tem ainda a permissão para usar. Ela é dada em um perfil da equipe.
+    [one] Uma conta pode usar.
+   *[other] { $count } contas podem usar.
+ }
+ai-center-conversation-profiles = Perfis da equipe
+ai-center-provider-saved = Provedor salvo.
+ai-center-models-saved = Modelos salvos.
+ai-center-tested = Teste concluído. O resultado está no passo 2.
+ai-center-functions-saved = Funções salvas. Já estão em vigor.
+ai-center-turned-on = A IA está ligada. Não é preciso reiniciar o servidor.
+ai-center-turned-off = A IA está desligada, também para quem usa chave própria. As outras escolhas foram mantidas.
+ai-center-key-removed = A chave da biblioteca foi apagada, e a IA dela está desligada.
+ai-use-conversation = Conversa
+ai-use-photos = Leitura de fotografias
+ai-use-suggestions = Sugestões de catalogação
+ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas, os nomes e os assuntos do acervo encontrados para a pergunta e, quando ela pergunta isso, quantos arquivos digitais uma ficha tem e quantas tarefas esperam no balcão. Quando ela pede um relatório, envia os nomes dos relatórios que ela pode abrir e do que cada um mostra e pergunta, com listas curtas de escolha, como a das unidades, e nunca uma linha de um relatório. Quando ela pede um relatório novo, escreve o relatório para ela conferir no editor e envia os nomes do que um relatório pode ter. A pedido, prepara a mudança de um campo, mais assuntos para uma ficha, a correção de um nome ou a publicação de arquivos digitais, que só o botão de quem pode catalogar faz. A conversa não fica guardada.
+ai-sends-photos = Envia as imagens do livro que o catalogador escolher, de páginas ou capas.
+ai-sends-suggestions = Envia o ISBN e os nomes dos campos que faltam, quando o catalogador pede durante a revisão de uma fotografia.
+ai-proof-no-model = Sem modelo, este uso fica desligado.
+ai-proof-tool-untested = Precisa de um modelo que saiba pedir dados ao Elzevir. Este ainda não foi testado.
+ai-proof-tool = Este modelo pediu dados ao Elzevir no teste.
+ai-proof-tool-failed = Este modelo não pediu dados ao Elzevir no teste. Escolha outro.
+ai-proof-text = Serve qualquer modelo que responda a perguntas.
+ai-proof-image-untested = Precisa de um modelo que leia imagens. Este ainda não foi testado.
+ai-proof-image = Este modelo leu a imagem de teste.
+ai-proof-image-failed = Este modelo não leu a imagem de teste. Escolha outro.
+ai-step-answer-passed = Respondeu à pergunta.
+ai-step-answer-not-shown = Não respondeu à pergunta.
+ai-step-answer-skipped = A pergunta não foi enviada.
+ai-step-answer-failed = Não respondeu à pergunta. { $cause }
+ai-step-tool-passed = Pediu dados ao Elzevir, como o teste queria.
+ai-step-tool-not-shown = Não pediu dados ao Elzevir.
+ai-step-tool-skipped = O pedido de dados ao Elzevir não foi testado.
+ai-step-tool-failed = Não conseguiu pedir dados ao Elzevir. { $cause }
+ai-step-image-passed = Leu a imagem de teste.
+ai-step-image-not-shown = Não leu a imagem de teste.
+ai-step-image-skipped = A leitura de imagem não foi testada.
+ai-step-image-failed = Não conseguiu ler a imagem de teste. { $cause }
+ai-cause-key = O provedor recusou a chave. Confira se ela foi copiada inteira e ainda vale.
+ai-cause-network = O provedor não respondeu. Confira a internet do servidor ou tente de novo em alguns minutos.
+ai-cause-limit = A conta no provedor está sem crédito ou atingiu o limite. Confira no site do provedor.
+ai-cause-not-found = O provedor não conhece este modelo ou este endereço. Confira o nome.
+ai-cause-provider = O provedor não aceitou o pedido para este modelo.
+ai-cause-server = Este servidor não conseguiu preparar a conexão. Procure quem cuida dele.
+ai-refused-stale = Outra pessoa salvou uma alteração enquanto esta página estava aberta. A página agora mostra o que está salvo. Confira e tente de novo.
+ai-refused-no-provider = Escolha um provedor.
+ai-refused-name = O nome do provedor ou do modelo está vazio ou é longo demais.
+ai-refused-address = O endereço não foi aceito. Ele precisa estar completo, começar com https:// e ficar fora da rede local.
+ai-refused-no-model = { $function }: escolha um modelo no passo 2.
+ai-refused-not-proven = { $function }: o modelo { $model } não passou no teste. Teste-o no passo 2 ou escolha outro.
+ai-refused-need-photos = As sugestões de catalogação são pedidas durante a revisão de uma fotografia. Ligue também a leitura de fotografias.
+ai-first-heading = Antes de começar
+ai-first-what = A IA responde a perguntas da equipe sobre o acervo, lê fotografias de um livro e sugere como preencher a ficha. Ela não altera nada sozinha: uma pessoa confere e confirma tudo.
+ai-first-sends = Para isso, as perguntas, as fichas encontradas, as páginas fotografadas, o ISBN e os nomes dos campos que faltam vão para uma empresa fora da biblioteca, pela internet.
+ai-first-never = Nenhum dado de leitor vai junto. Perguntas sobre leitores são uma escolha à parte, que vem desligada. A chave de acesso fica neste servidor.
+ai-first-cost = A empresa cobra pelo uso, na conta que você abre com ela. Aqui você pode definir um limite de pedidos por dia.
+ai-center-step-done = Feito
+ai-center-limits-hint = Para segurar o gasto, defina quantos pedidos por dia são permitidos:
+ai-diagnosis-heading = Diagnóstico, para quem estiver ajudando você
+ai-diagnosis-hint = Copie este texto ao pedir ajuda. Ele não traz a chave de acesso.
+ai-diagnosis-none = nenhum
+ai-diagnosis-on = ligada
+ai-diagnosis-off = desligada
+ai-diagnosis-version = Versão do Elzevir
+ai-diagnosis-state = Situação
+ai-diagnosis-provider = Provedor
+ai-diagnosis-address = Endereço
+ai-diagnosis-format = Formato
+ai-diagnosis-dialect = Nomes dos parâmetros
+ai-diagnosis-key = Chave
+ai-diagnosis-conversation = Conversa
+ai-diagnosis-photos = Leitura de fotografias
+ai-diagnosis-suggestions = Sugestões de catalogação
+ai-diagnosis-limit = Limite diário da biblioteca
+ai-diagnosis-own-keys = Chaves de cada pessoa
+ai-diagnosis-patrons = Perguntas sobre leitores
+ai-diagnosis-limit-person = Limite diário de cada pessoa
+ai-diagnosis-listing = Última resposta à lista de modelos
+ai-use-title = Uso e limites da IA
+ai-use-link = Uso por pessoa e limites do dia
+ai-use-people = Uso por pessoa
+ai-use-period = Período mostrado
+ai-usage-days-1 = Hoje
+ai-usage-days-7 = Últimos 7 dias
+ai-usage-days-30 = Últimos 30 dias
+ai-usage-days-90 = Últimos 90 dias
+ai-usage-gone = Conta que não existe mais
+ai-use-none = Ninguém usou a IA neste período.
+ai-use-person = Pessoa
+ai-use-function = Função
+ai-use-requests = Pedidos
+ai-use-unknown = desconhecido
+ai-use-cost = Tokens são a medida pela qual a empresa cobra. O que ela lê do próprio cache, poucos minutos depois de ler pela primeira vez, custa menos. O preço está na tabela dela e na sua conta.
+ai-limits-heading = Limites do dia
+ai-limits-hint = A contagem recomeça à meia-noite. Deixe o campo vazio para não ter limite. Zero impede todos os pedidos novos.
+ai-limits-institution = Pedidos por dia na biblioteca toda
+ai-limits-operator = Pedidos por dia para cada pessoa
+ai-limits-by-file = O limite da biblioteca é de { $limit } pedidos por dia. Ele vem de ai_daily_limit, no arquivo elzevir.toml do servidor, e só muda ali.
+ai-limits-save = Salvar limites
+ai-limits-saved = Limites salvos. Valem a partir do próximo pedido.
+ai-limits-not-saved = Não foi possível salvar os limites. Tente de novo.
+ai-refused-limit = Um limite é um número inteiro, como 50, ou um campo vazio. Nada foi alterado.
+ai-refused-no-function = Escolha ao menos uma função.
+ai-refused-denied = Sua conta não pode alterar a Central de IA.
+ai-refused-key = Isto não parece uma chave de acesso. Copie de novo no site do provedor, sem espaços no meio.
+ai-refused-no-key = Digite a chave de acesso deste provedor.
+ai-refused-whose = Diga de quem é esta chave: da biblioteca ou só sua. Nada foi salvo.
+ai-refused-choose-model = Escolha ao menos um modelo para testar.
+ai-refused-busy = Há outro teste em andamento. Aguarde o fim.
+ai-refused-key-file = O servidor não conseguiu gravar ou ler o arquivo da chave. Procure quem cuida do servidor.
+ai-refused-not-started = Não foi possível pôr a mudança em vigor agora. Tente de novo. Se continuar, procure quem cuida do servidor.
+ai-refused-open-connection = A chave não foi recebida porque esta conexão não é protegida. Abra esta página por um endereço https://, ou no próprio computador do servidor, e digite a chave lá.
+own-key-title = Minha chave de IA
+own-key-before = O que saber sobre uma chave própria
+own-key-only-you = Só você a usa. A pergunta de outra pessoa nunca sai com ela, e o gasto vai para a sua conta no provedor.
+own-key-no-switch = Se ela falhar ou o crédito acabar, o assistente avisa. Ele não continua sozinho com a chave da biblioteca.
+own-key-conversation = Ela serve à conversa com o assistente. A leitura de fotografias e as sugestões de catalogação usam a chave da biblioteca.
+own-key-sends = As suas perguntas e as fichas encontradas vão para a empresa que você escolher, pelo seu contrato com ela. Não escreva nomes nem dados de leitores.
+own-key-server = Ela fica em um arquivo no servidor da biblioteca. Nenhuma tela a mostra a ninguém, mas quem controla esse computador alcança os arquivos dele. O Histórico da biblioteca mostra que você salvou uma chave e de qual empresa.
+own-key-state-own = Você usa a sua própria chave: { $provider } ({ $model }).
+own-key-state-library = Você usa a chave da biblioteca: { $provider } ({ $model }).
+own-key-state-none = Nenhuma chave responde a você ainda
+own-key-next-type = Para usar uma chave própria, escolha o provedor e digite a chave abaixo, depois teste um modelo.
+own-key-next-test = A sua chave está salva, mas ainda não responde. Teste um modelo no passo 2.
+own-key-not-offered = Esta biblioteca não aceita chaves de cada pessoa no momento. Quem decide isso é quem cuida da Central de IA.
+own-key-kept = Esta biblioteca deixou de aceitar chaves de cada pessoa. A sua está guardada e ninguém a usa. Você pode apagá-la abaixo.
+own-key-model-heading = 2. Modelo e teste
+own-key-test = Salvar e testar
+own-key-tested = Teste concluído. O resultado está no passo 2.
+own-key-remove = Apagar minha chave
+own-key-remove-confirm = Apagar minha chave do servidor.
+own-key-removed = A sua chave foi apagada do servidor. Para cancelá-la de vez, apague-a também no site do provedor.
+own-key-refused-denied = Para usar uma chave própria, a sua conta precisa da permissão de usar o assistente. Quem cuida dos perfis da equipe pode dá-la. Nada foi salvo.
+ai-settings-by-file = Neste servidor, quem decide sobre a IA é o arquivo elzevir.toml. Por isso, o provedor e a chave não são alterados nesta página.
+trail-ai-about = Central de IA
+trail-ai-back = Voltar à Central de IA
+trail-ai-select-capture = Perfil do elzevir.toml escolhido
+trail-ai-connect = Provedor escolhido: { $name }
+trail-ai-models = Modelos escolhidos: { $name }
+trail-ai-tested = Modelo testado: { $name }
+trail-ai-functions-none = Todas as funções desligadas
+trail-ai-functions-photos = Funções ligadas: leitura de fotografias
+trail-ai-functions-photos-suggestions = Funções ligadas: leitura de fotografias e sugestões de catalogação
+trail-ai-functions-conversation = Funções ligadas: conversa
+trail-ai-functions-conversation-photos = Funções ligadas: conversa e leitura de fotografias
+trail-ai-functions-conversation-photos-suggestions = Funções ligadas: conversa, leitura de fotografias e sugestões de catalogação
+trail-ai-own-keys = { $state ->
+    [on] Chaves de cada pessoa aceitas
+   *[off] Chaves de cada pessoa deixaram de ser aceitas
+}
+trail-ai-patrons = { $state ->
+    [on] Perguntas sobre leitores aceitas
+   *[off] Perguntas sobre leitores deixaram de ser aceitas
+}
+trail-ai-own-key-saved = Salvou uma chave própria: { $name }
+trail-ai-own-model = Escolheu o modelo da chave própria: { $name }
+trail-ai-own-tested = Testou o modelo da chave própria: { $name }
+trail-ai-own-key-removed = Apagou a chave própria
+trail-ai-limits = Limites diários alterados
+trail-ai-turn-on = IA ligada
+trail-ai-turn-off = IA desligada
+trail-ai-key-saved = Chave de acesso salva
+trail-ai-key-removed = Chave de acesso apagada e IA desligada
 
 tool-catalog-settings = Configurações do catálogo
 catalog-settings-title = Configurações do catálogo
@@ -6655,6 +11166,201 @@ catalog-settings-save = Salvar
 catalog-settings-saved = Configurações do catálogo salvas.
 catalog-settings-error-stale = Alguém mudou as configurações do catálogo enquanto isso. Confira e salve de novo.
 catalog-settings-error-format = Escolha um dos formatos.
+
+# What the public does not see by rule (docs/specs/catalog/opac-visibility.md, items 18 to 21).
+opac-rules-title = O que o público não vê
+opac-rules-intro = Os exemplares que casam com qualquer regra marcada aqui saem do OPAC, da API e da busca feita por outras bibliotecas. A equipe continua a vê-los e a circulá-los.
+opac-rules-now-none = Nenhuma regra oculta nada agora.
+opac-rules-now = As regras salvas ocultam { $copies ->
+        [one] { $copies } exemplar
+       *[other] { $copies } exemplares
+    } agora, e { $records ->
+        [0] nenhum registro sai do OPAC
+        [one] { $records } registro sai do OPAC
+       *[other] { $records } registros saem do OPAC
+    } com eles.
+opac-rules-preview = Prévia, ainda sem salvar: as regras marcadas abaixo ocultam { $copies ->
+        [one] { $copies } exemplar
+       *[other] { $copies } exemplares
+    }, e { $records ->
+        [0] nenhum registro sai do OPAC
+        [one] { $records } registro sai do OPAC
+       *[other] { $records } registros saem do OPAC
+    } com eles.
+opac-rules-hide = Ocultar os exemplares
+opac-rules-group-status = Perdidos, danificados ou em outra situação
+opac-rules-group-policy = De uma política de circulação
+opac-rules-group-collection = De uma coleção
+opac-rules-group-sublocation = De uma localização
+opac-rules-group-home = De uma unidade de origem
+opac-rules-group-holding = Que estão agora em uma unidade
+opac-rules-marked = { $count ->
+        [one] ({ $count } marcada)
+       *[other] ({ $count } marcadas)
+    }
+opac-rules-copies = { $count ->
+        [0] nenhum exemplar
+        [one] { $count } exemplar
+       *[other] { $count } exemplares
+    }
+opac-rules-any = { $status }, por qualquer motivo
+opac-rules-one-status = { $status }: { $name }
+opac-rules-emptied = Quando todos os exemplares de um registro ficam ocultos
+opac-rules-emptied-leaves = O registro também sai do OPAC
+opac-rules-emptied-stays = O registro fica, sem exemplares
+opac-rules-emptied-default = Este é o padrão, o mesmo do Koha.
+opac-rules-emptied-library = A biblioteca escolheu assim.
+opac-rules-emptied-hint = Um registro com arquivo publicado ou endereço para ler on-line nunca sai.
+opac-rules-exempt = Categorias de leitores que veem esses exemplares mesmo assim
+opac-rules-exempt-hint = Com a conta aberta no OPAC, os leitores destas categorias encontram e reservam o que as regras ocultam. Um registro ocultado um a um, no próprio formulário, continua oculto também para eles.
+opac-rules-saved = Regras salvas. Já estão valendo.
+opac-rules-error-stale = Nada foi salvo: alguém mudou estas regras enquanto isso. O que você marcou continua aqui; os números acima são das regras salvas agora. Salve de novo para substituí-las.
+opac-rules-error-too-many = Nada foi salvo: há { $given } regras marcadas e a biblioteca guarda no máximo { $limit }. Desmarque algumas e salve de novo.
+opac-rules-error-unregistered = Nada foi salvo: uma unidade, localização, coleção ou política de circulação que você marcou foi apagada enquanto isso. Ela já não está na lista; salve de novo.
+opac-rules-error-category = Nada foi salvo: uma categoria de leitores que você marcou foi apagada enquanto isso. Ela já não está na lista; salve de novo.
+opac-rules-error-no-status = Nada foi salvo: o número 0 de “{ $status }” é o exemplar sem problema. Marque outro número.
+opac-on-order-title = Exemplares a caminho
+choice-opac-on-order = Dizer no OPAC quantos exemplares de um título foram encomendados e ainda não chegaram?
+choice-opac-on-order-search = opac, portal, encomendado, encomenda, a caminho, compra, aquisição, pedido, OPACAcquisitionDetails
+opac-on-order-no = Não: o público vê um título só pelos exemplares que a biblioteca tem
+opac-on-order-yes = Sim: “A caminho”, com a quantidade, na busca e no registro. Nunca o fornecedor nem o preço
+opac-on-order-titles = { $count ->
+    [0] Nenhum título do OPAC tem exemplares a caminho agora.
+    [one] 1 título do OPAC tem exemplares a caminho agora.
+   *[other] { $count } títulos do OPAC têm exemplares a caminho agora.
+}
+opac-on-order-saved = Salvo. Já está valendo.
+opac-on-order-error-stale = Nada foi salvo: alguém mudou as configurações do catálogo enquanto isso. A escolha abaixo é a que vale agora; escolha de novo e salve.
+opac-on-the-way = { $count ->
+    [one] A caminho: 1 exemplar encomendado
+   *[other] A caminho: { $count } exemplares encomendados
+}
+
+## O que espera o catalogador (docs/specs/catalog/quality-rules.md, seção 5).
+to-catalog-title = Títulos recebidos a catalogar
+to-catalog-intro = O primeiro exemplar de cada um destes títulos chegou por um pedido, e o registro pode ainda estar tão curto quanto o pedido o escreveu. O título sai sozinho quando o registro tem tudo o que a biblioteca espera, ou quando você diz que a catalogação está pronta.
+to-catalog-total = { $count ->
+        [0] Nenhum título espera catalogação.
+        [one] 1 título espera catalogação.
+       *[other] { $count } títulos esperam catalogação.
+    }
+to-catalog-what = Título
+to-catalog-received = Recebido em
+to-catalog-missing = Ainda falta
+to-catalog-finish = Catalogação pronta
+to-catalog-finish-of = Catalogação pronta: { $title }
+to-catalog-done = Saiu da lista: { $title }.
+to-catalog-done-untitled = O título saiu da lista.
+to-catalog-gone = Nada mudou: este título já não estava na lista. Alguém o concluiu, o registro ficou completo ou o recebimento foi desfeito.
+to-catalog-pages = Páginas dos títulos recebidos
+desk-record-heading = Registro mínimo no balcão
+desk-record-intro = Para um livro da biblioteca que ninguém catalogou. O registro nasce oculto do público e espera o catalogador, e o livro já pode ser emprestado.
+desk-record-barcode = Código de barras
+desk-record-title = Título
+desk-record-author = Autor (opcional)
+desk-record-isbn = ISBN (opcional)
+desk-record-policy = Política de circulação
+desk-record-branch = O exemplar é criado em { $branch }, a unidade em que você está trabalhando.
+desk-record-create = Criar o registro
+desk-record-create-anyway = Criar mesmo assim
+desk-record-no-branch = Um exemplar precisa de uma unidade, e não há nenhuma em que você possa trabalhar. Quem cataloga cria unidades em Cadastros; quem cuida das contas da equipe diz onde cada conta trabalha.
+desk-record-findings = Confira antes de criar
+desk-record-open = Abrir o registro
+desk-record-found-isbn-barcode = O código { $code } é o ISBN impresso no livro, igual em todos os exemplares da edição. Leia a etiqueta da biblioteca, se houver.
+desk-record-found-alike = O acervo já tem o código de barras { $barcode }, em “{ $title }”. Pode ser este mesmo livro, com a etiqueta gasta.
+desk-record-found-same-isbn = “{ $title }” já tem este ISBN. Este pode ser mais um exemplar dele, que quem cataloga acrescenta àquele registro.
+desk-record-taken = Nada foi criado: o código de barras { $barcode } já está em “{ $title }”.
+desk-record-created = Criado: “{ $title }”, código de barras { $barcode }. Já pode ser emprestado.
+desk-record-created-patron = “{ $title }” agora tem um registro mínimo, com o código de barras { $barcode }. O público não o vê, e ele espera o catalogador.
+desk-record-list = Ver os que esperam revisão
+desk-record-offer = O livro é da biblioteca e ninguém catalogou?
+desk-record-offer-hint = Escreva um registro mínimo e empreste agora. Ele nasce oculto do público e espera o catalogador.
+desk-record-offer-ask = Se o livro é da biblioteca e ninguém catalogou, alguém com a permissão “Criar registro mínimo no balcão” o registra, e então ele pode ser emprestado.
+desk-record-create-lend = Criar e emprestar
+desk-record-create-anyway-lend = Criar mesmo assim e emprestar
+desk-record-error-barcode-empty = Leia ou digite o código de barras da etiqueta.
+desk-record-error-barcode = Um código de barras tem no máximo 64 caracteres e nenhum espaço no meio.
+desk-record-error-policy = Escolha a política de circulação.
+desk-records-title = Registros mínimos a revisar
+desk-records-intro = O balcão criou estes registros para emprestar um livro que não estava catalogado. O público não os vê. Complete cada um no acervo e depois diga aqui se o público pode ver.
+desk-records-total = { $count ->
+        [one] 1 registro espera revisão
+       *[other] { $count } registros esperam revisão
+    }
+desk-records-since = Criado em
+desk-records-by = Criado por
+desk-records-review = Revisar
+desk-records-show = Revisado: mostrar no OPAC
+desk-records-show-of = Revisado, mostrar no OPAC: { $title }
+desk-records-keep = Revisado: manter oculto
+desk-records-keep-of = Revisado, manter oculto: { $title }
+desk-records-done = Saiu da lista: { $title }.
+desk-records-done-untitled = O registro saiu da lista.
+desk-records-gone = Nada mudou: este registro já não estava na lista. Alguém o revisou, ou ele foi para a lixeira.
+desk-records-pages = Páginas dos registros mínimos
+
+## Valores padrão do registro novo (docs/specs/catalog/record-creation.md, itens 37 a 46).
+defaults-title = Valores padrão do registro novo
+defaults-intro = Com o que o registro novo começa, um conjunto para cada tipo de conteúdo. Cada valor vem marcado no formulário até quem cataloga confirmar ou mudar. Os registros já guardados nunca mudam.
+defaults-open-catalog = Para criar ou mudar um conjunto, abra um registro novo no catálogo, preencha o que se repete e escolha “Guardar como valores padrão”.
+defaults-none = Ainda não há valores padrão: o registro novo começa como livro impresso.
+defaults-remove = Retirar
+defaults-remove-of = Retirar os valores padrão de { $content }
+defaults-removed = Valores padrão retirados: { $content }.
+defaults-stale = Nada foi retirado: alguém mudou estes valores enquanto isso. A página mostra como estão agora.
+defaults-yes = sim
+defaults-start = Começar com
+defaults-keep = Guardar como valores padrão
+defaults-replace = Substituir os valores padrão
+defaults-kept = Guardados como valores padrão de { $content }. Títulos, identificadores e ligações com outros registros ficaram de fora. Este registro ainda não foi criado.
+defaults-replace-ask = { $content } já tem valores padrão. Nada foi guardado ainda: aperte de novo para substituir.
+defaults-error-content = Escolha um tipo de conteúdo: os valores padrão são guardados para ele.
+trail-defaults-kept = guardou os valores padrão de { $content }
+trail-defaults-removed = retirou os valores padrão de { $content }
+edit-default = valor padrão
+
+## O que a biblioteca espera de um registro (docs/specs/catalog/quality-rules.md).
+quality-rules-title = O que a biblioteca espera de um registro
+quality-rules-intro = Marque o que todo registro deveria ter. O registro sem uma das propriedades marcadas conta como incompleto. Isso não esconde nenhum campo, não impede ninguém de salvar e não muda nada para o público.
+quality-rules-now-none = Ainda não se espera nada de um registro.
+quality-rules-now = { $count ->
+        [0] Nenhum registro está incompleto agora.
+        [one] { $count } registro está incompleto agora.
+       *[other] { $count } registros estão incompletos agora.
+    }
+quality-rules-measuring = O catálogo ainda está sendo lido para uma regra salva há pouco, então os números ainda podem subir.
+quality-rules-preview = Prévia, ainda sem salvar: com o que está marcado abaixo, { $count ->
+        [0] nenhum registro de { $total } fica incompleto.
+        [one] { $count } registro de { $total } fica incompleto.
+       *[other] { $count } registros de { $total } ficam incompletos.
+    }
+quality-rules-of-work = Da obra
+quality-rules-of-instance = Da instância
+quality-rules-of-item = De cada exemplar
+quality-rules-marked = { $count ->
+        [one] ({ $count } marcada)
+       *[other] ({ $count } marcadas)
+    }
+quality-rules-missing = { $count ->
+        [0] não falta em nenhum registro
+        [one] falta em { $count } registro
+       *[other] falta em { $count } registros
+    }
+quality-rules-saved = Regras salvas. Já estão valendo.
+quality-suggested-title = Do seu Koha
+quality-suggested-koha = As planilhas de catalogação do seu Koha exigiam estas propriedades, e aqui nada as pede ainda. Nenhuma passa a contar antes de você salvar.
+quality-suggested-group = { $entity }: { $names }
+quality-suggested-mark = Marcar todas abaixo e ver a prévia
+quality-suggested-without = Nenhuma regra daqui pede o mesmo que estes campos, que lá também eram exigidos: { $fields }.
+quality-rules-error-stale = Nada foi salvo: alguém mudou estas regras enquanto isso. O que você marcou continua aqui; os números acima são das regras salvas agora. Salve de novo para substituí-las.
+quality-mark = { $count ->
+        [one] falta { $count }
+       *[other] faltam { $count }
+    }
+quality-field = A biblioteca espera um valor aqui
+quality-filter = Falta preencher
+quality-filter-any = Qualquer campo esperado
+quality-filter-measuring = O acervo ainda está sendo lido para uma regra nova: esta lista pode crescer.
 
 ## A aparência da biblioteca (docs/specs/interface/appearance.md).
 tool-appearance = Aparência
@@ -6723,6 +11429,32 @@ appearance-background-own = Seu próprio fundo
 appearance-background-send = Enviar fundo
 appearance-background-hint = Uma imagem PNG, JPEG, GIF ou WebP de até 12 MiB, com pelo menos 600 pixels no lado menor. Uma foto do celular serve: ela é reduzida sozinha, e o lugar onde foi tirada não é publicado.
 appearance-background-remove = Apagar imagem de fundo
+appearance-languages = Idiomas do OPAC
+appearance-languages-intro = Quem visita o OPAC lê no próprio idioma, entre os que você oferecer aqui. As páginas da equipe continuam no idioma desta instalação.
+appearance-languages-first = Idioma principal
+appearance-languages-first-hint = Mostrado a quem não pede nenhum dos idiomas oferecidos, e aos buscadores da internet.
+appearance-languages-offered = Idiomas oferecidos
+appearance-languages-offered-hint = O idioma principal é sempre oferecido. Com dois ou mais, cada visitante começa no idioma que o navegador dele prefere. Notícias, páginas e áreas do site aparecem no texto principal até alguém escrever o texto do outro idioma.
+appearance-languages-place = Onde o visitante troca o idioma
+appearance-languages-place-hint = Aparece só quando há dois ou mais idiomas. O navegador lembra a escolha por um ano.
+appearance-languages-place-both = Na barra e no pé da página
+appearance-languages-place-top = Na barra
+appearance-languages-place-footer = No pé da página
+appearance-languages-place-hidden = Em lugar nenhum: só o navegador decide
+appearance-languages-save = Salvar idiomas
+appearance-languages-saved = Idiomas do OPAC salvos.
+appearance-languages-error = Escolha idiomas da lista.
+appearance-languages-error-place = Escolha um dos lugares da lista.
+appearance-forms = Datas, horas e valores
+appearance-forms-intro = Como o OPAC, as páginas da equipe, os avisos e os impressos escrevem cada um, em todos os idiomas.
+appearance-forms-date = Data
+appearance-forms-time = Hora
+appearance-forms-amount = Valor
+appearance-forms-language = Como faz o idioma da página: { $example }
+appearance-forms-hint = O sinal antes dos centavos é também o que a equipe usa ao digitar valores. Os campos em que se escolhe uma data seguem o navegador, e os arquivos para baixar mantêm a forma que os programas leem.
+appearance-forms-save = Salvar datas, horas e valores
+appearance-forms-saved = Datas, horas e valores salvos.
+appearance-forms-error = Escolha uma das formas da lista.
 appearance-background-image-saved = Imagem de fundo salva e em uso.
 appearance-background-image-removed = Imagem de fundo apagada. O desenho escolhido antes está em uso.
 appearance-error-background = Escolha um fundo da lista.
@@ -6894,17 +11626,110 @@ expiry-tick = Marcar { $title }
 expiry-public-note = Nota no OPAC
 expiry-staff-note = Nota interna
 expiry-renew-selected = Renovar as marcadas
-expiry-renewed = { $count ->
-    [one] { $count } assinatura renovada.
-   *[other] { $count } assinaturas renovadas.
-}
-expiry-skipped = Estas não foram renovadas:
 expiry-skipped-line = { $title }: { $reason }
 expiry-skipped-closed = está encerrada.
 expiry-skipped-no-end = não tem data de fim para recomeçar.
 expiry-skipped-no-length = não tem duração para manter. Renove-a no formulário dela.
 expiry-skipped-irregular = a periodicidade é irregular, então a data de fim precisa ser digitada. Renove-a no formulário dela.
-expiry-skipped-failed = não pôde ser gravada agora. Tente de novo.
+subscription-batches-title = Alterações de várias assinaturas
+subscription-batches-hint = Cada alteração de várias assinaturas de uma vez tem um número. Abra uma para ver quais assinaturas mudaram ou para desfazê-la por inteiro.
+subscription-batches-found = { $count ->
+    [0] Nenhum lote ainda
+    [one] { $count } lote
+   *[other] { $count } lotes
+}
+subscription-batch-change-these = Alterar ou renovar estas assinaturas…
+subscription-batch-number = Lote
+subscription-batch-change = Alteração
+subscription-batch-made = Feita em
+subscription-batch-state = Resultado
+subscription-batch-title = Lote { $batch }
+subscription-batch-changed = { $count ->
+    [one] { $count } assinatura alterada
+   *[other] { $count } assinaturas alteradas
+}
+subscription-batch-undone = { $changed }; desfeito em { $about }
+subscription-batch-change-renew = Renovação
+subscription-batch-change-vendor = Fornecedor: { $vendor }
+subscription-batch-change-place = Destino dos novos exemplares: { $place }
+subscription-batch-vendor-gone = fornecedor apagado
+subscription-batch-no-vendor = Sem fornecedor
+subscription-batch-place-gone = (apagado)
+subscription-batch-term = { $start } a { $end }
+subscription-batch-term-open = Desde { $start }, sem data de fim
+subscription-batch-new-title = Alterar várias assinaturas
+subscription-batch-new-hint = Escolha o que alterar, veja o que mudaria e só então confirme. A alteração de várias assinaturas pode ser desfeita por inteiro.
+subscription-batch-what = O que alterar
+subscription-batch-what-hint = Um lote altera uma coisa só. Marque qual e preencha o campo ao lado; os outros campos não contam.
+subscription-batch-renew = Renovar
+subscription-batch-renew-hint = Cada uma recomeça na sua data de fim e mantém a sua própria duração.
+subscription-batch-vendor = Fornecedor
+subscription-batch-new-vendor = Novo fornecedor
+subscription-batch-place = Destino dos novos exemplares
+subscription-batch-new-branch = Biblioteca
+subscription-batch-new-sublocation = Localização
+subscription-batch-new-collection = Coleção
+subscription-batch-place-hint = A localização e a coleção são opcionais e precisam ser da biblioteca escolhida. Em branco, a assinatura que já é dessa biblioteca mantém as suas.
+subscription-batch-choose = Escolha
+subscription-batch-see = Ver o que vai mudar
+subscription-batch-which = { $count ->
+    [one] Qual assinatura ({ $count })
+   *[other] Quais assinaturas ({ $count })
+}
+subscription-batch-preview = O que vai mudar
+subscription-batch-changing = { $count ->
+    [0] Nenhuma assinatura vai mudar
+    [one] { $count } assinatura vai mudar
+   *[other] { $count } assinaturas vão mudar
+}
+subscription-batch-right = { $count ->
+    [one] { $count } já está assim
+   *[other] { $count } já estão assim
+}
+subscription-batch-left = { $count ->
+    [one] { $count } fica como está; o motivo está abaixo
+   *[other] { $count } ficam como estão; os motivos estão abaixo
+}
+subscription-batch-left-title = Estas ficam como estão:
+subscription-batch-do = { $count ->
+    [one] Alterar { $count } assinatura
+   *[other] Alterar { $count } assinaturas
+}
+subscription-batch-do-renew = { $count ->
+    [one] Renovar { $count } assinatura
+   *[other] Renovar { $count } assinaturas
+}
+subscription-batch-before = Antes
+subscription-batch-after = Depois
+subscription-batch-now = (agora: { $value })
+subscription-batch-given-back = (voltou ao valor de antes)
+subscription-batch-moved = Nada foi alterado: alguém editou uma destas assinaturas depois da prévia. Esta é a prévia como está agora; confira e confirme de novo.
+subscription-batch-moved-again = Nada foi alterado: alguém editou uma destas assinaturas no mesmo instante. Peça de novo para ver o que vai mudar.
+subscription-batch-done = Feito. Se algo estiver errado, este lote pode ser desfeito abaixo.
+subscription-batch-undone-now = O lote foi desfeito.
+subscription-batch-changed-since = { $count ->
+    [one] { $count } assinatura mudou de novo depois do lote; desfazer a deixa como está agora.
+   *[other] { $count } assinaturas mudaram de novo depois do lote; desfazer as deixa como estão agora.
+}
+subscription-batch-kept = { $count ->
+    [one] { $count } assinatura tinha mudado depois do lote e ficou como estava.
+   *[other] { $count } assinaturas tinham mudado depois do lote e ficaram como estavam.
+}
+subscription-batch-undo = Desfazer este lote…
+subscription-batch-undo-hint = Cada assinatura volta a ter o que tinha antes. As sugestões de compra que uma renovação criou também saem, enquanto ninguém decidiu sobre elas.
+subscription-batch-undo-do = { $count ->
+    [one] Desfazer em { $count } assinatura
+   *[other] Desfazer em { $count } assinaturas
+}
+subscription-batch-none-left = Não há assinatura deste lote para mostrar: elas foram apagadas depois.
+subscription-batch-none-found = A busca não encontrou assinatura para alterar.
+subscription-batch-none-picked = Nenhuma assinatura está marcada. Marque pelo menos uma.
+subscription-batch-no-change = Marque o que alterar.
+subscription-batch-too-many = São { $count } assinaturas, e um lote aceita no máximo { $limit }. Restrinja a busca por biblioteca, fornecedor ou título.
+subscription-batch-size = Um lote aceita de 1 a 500 assinaturas.
+subscription-batch-nothing = Nenhuma destas assinaturas mudaria.
+subscription-batch-unknown = Não existe este lote de assinaturas.
+subscription-batch-undone-before = Este lote já foi desfeito.
 subscription-new = Nova assinatura
 subscription-edit = Editar assinatura
 subscription-pick-intro = Qual periódico a biblioteca vai receber? Busque no catálogo pelo título, ISSN ou quaisquer palavras.
@@ -7048,6 +11873,36 @@ subscription-preview-comes-out = Não sai
 subscription-preview-skip-issue = { $number } não sai
 subscription-preview-incomplete = Os fascículos aparecem aqui quando a previsão estiver preenchida.
 subscription-page-back = Todas as assinaturas
+subscription-continued = Este título continua como
+subscription-situation-title = Situação
+subscription-situation-clear = Em dia: nada a reclamar, e não vence em breve.
+subscription-situation-closed = Encerrada: nenhum fascículo é esperado nem reclamado até ser reaberta.
+subscription-situation-to-claim = { $count ->
+    [one] { $count } fascículo a reclamar
+   *[other] { $count } fascículos a reclamar
+}
+subscription-situation-vendor = De { $name }.
+subscription-situation-no-vendor = Sem fornecedor: não dá para reclamar os fascículos atrasados.
+subscription-situation-choose-vendor = Escolher fornecedor
+subscription-situation-absent = { $count ->
+    [one] { $count } fascículo não veio.
+   *[other] { $count } fascículos não vieram.
+}
+subscription-situation-days-left = { $count ->
+    [0] Termina hoje.
+    [one] Falta { $count } dia.
+   *[other] Faltam { $count } dias.
+}
+subscription-situation-days-past = { $count ->
+    [one] Há { $count } dia.
+   *[other] Há { $count } dias.
+}
+subscription-situation-nothing-expected = Nenhum fascículo previsto, então nenhum será marcado como atrasado.
+subscription-claim = Reclamar fascículos
+subscription-sections = Seções desta assinatura
+subscription-panel-came = Fascículos que vieram
+subscription-panel-latest = o último de { $date }
+subscription-panel-absent = Fascículos que não vieram
 subscription-page-expected = Próximo fascículo
 subscription-page-none-expected = Nenhum fascículo previsto.
 subscription-page-delivery = Onde os fascículos chegam
@@ -7122,6 +11977,12 @@ subscription-history-lists-hint = Separe os fascículos com “; ”.
 subscription-history-save = Salvar histórico
 subscription-page-preview = Previsão dos fascículos
 subscription-page-preview-intro = Do fascículo esperado em diante, como a assinatura os prevê.
+subscription-cost = Custo
+subscription-cost-none = Nenhuma linha de pedido paga esta assinatura.
+subscription-cost-unread = Não deu para ler o custo agora. Abra a página de novo daqui a pouco.
+subscription-cost-years = Custo por ano
+subscription-cost-years-how = Com imposto, pelo dia em que cada linha foi criada, sem as linhas canceladas.
+subscription-orders-invoice = Nota fiscal
 subscription-orders-title = Linhas de pedido
 subscription-orders-line = Linha
 subscription-orders-basket = Cesta
@@ -7155,6 +12016,37 @@ subscription-page-all-issues = { $count ->
     [one] Ver { $count } fascículo
    *[other] Ver todos os { $count } fascículos
 }
+subscription-page-relations = A que esta assinatura está ligada
+relation-map-list = Lista de relações
+relation-map-total = { $count ->
+    [one] { $count } relação
+   *[other] { $count } relações
+}
+relation-kind-subscription = Assinatura
+relation-kind-issue = Fascículo
+relation-column-issues = Fascículos
+relation-column-items = Exemplares
+relation-subscribes = assina
+relation-subscribed-by = assinada por
+relation-issue-of = fascículo de
+relation-issue = fascículo
+relation-became-item = virou exemplar
+relation-from-issue = veio do fascículo
+relation-broken-late = atrasado
+relation-broken-claimed = reclamado
+relation-broken-missing = não veio
+relation-broken-overdue = passou da data
+relation-more-issues = { $count ->
+    [one] { $count } outro fascículo
+   *[other] { $count } outros fascículos
+}
+relation-more-items = { $count ->
+    [one] e mais { $count } exemplar
+   *[other] e mais { $count } exemplares
+}
+keys-relation-move = Ir ao bloco ao lado, acima ou abaixo, no desenho das relações
+keys-relation-list = Ver as relações do bloco em lista e ir ao bloco da outra ponta
+keys-relation-back = Fechar a lista de relações e voltar ao bloco
 subscription-issues-title = Fascículos de { $title }
 subscription-issues-name = Fascículos da assinatura
 subscription-issues-back = Voltar à assinatura
@@ -7230,6 +12122,43 @@ issues-generate-bad-count = Marque de 1 a 99 fascículos como recebidos.
 issue-receive = Receber fascículos
 receive-title = Receber fascículos de { $title }
 receive-issues-title = Receber fascículos
+cover-receive-title = Receber fascículos pela capa
+cover-field = Código de barras da capa ou ISSN
+cover-receive = Receber
+cover-hint = Leia uma capa depois da outra. O código menor, ao lado do código de barras, diz qual é o fascículo; sem ele, você escolhe. Se a capa não tem código de barras, digite o ISSN.
+cover-results = Capas lidas
+cover-count = Nesta sequência: { $done } recebidos, { $asking } a escolher, { $refused } não recebidos.
+cover-not-a-code = Este não é o código da capa de um periódico. Leia o código de barras que começa com 977 ou digite o ISSN.
+cover-no-subscription = Nenhuma assinatura tem o ISSN { $issn }.
+cover-search-catalog = Buscar no catálogo
+cover-subscription-closed = Não recebido: a assinatura está encerrada. Abra a assinatura para reabrir ou renovar.
+cover-nothing-expected = Não recebido: a assinatura não espera nenhum fascículo.
+cover-open-form = Abrir o formulário de recebimento
+cover-choose-first = Ainda não recebido: escolha o fascículo.
+cover-changed = Não recebido: o fascículo mudou nesse meio-tempo. Leia a capa de novo.
+cover-absent = { $number } não veio: esta capa é do fascículo seguinte
+cover-absent-marked = { $number } marcado como faltando, nunca recebido.
+cover-supplement = É um suplemento ou número especial (F7)
+cover-supplement-number = Número ou nome do suplemento
+cover-supplement-unnamed = Não recebido: escreva o número ou o nome do suplemento.
+cover-supplement-not-chosen = Não recebido: há um nome de suplemento escrito e outra resposta escolhida. Leia a capa de novo e escolha uma das duas.
+cover-supplement-key = Receber suplemento ou número especial
+cover-already = { $number } já tinha sido recebido.
+cover-received = { $number } recebido.
+cover-not-received = { $number } não foi recebido.
+cover-next = Próximo esperado: { $number }, { $day }.
+cover-items = { $count ->
+    [one] 1 exemplar criado
+   *[other] { $count } exemplares criados
+}
+cover-taken = Nenhum exemplar foi criado com o código { $barcode }, que já é de outro.
+cover-alerts = { $count ->
+    [one] 1 leitor pediu aviso de fascículo novo.
+   *[other] { $count } leitores pediram aviso de fascículo novo.
+}
+cover-choice-title = Qual é o fascículo de { $title }?
+cover-choice-hint = As setas para cima e para baixo escolhem, Enter recebe, Esc deixa para depois. Ler outra capa também deixa para depois.
+cover-choice-unmatched = O código ao lado do código de barras não corresponde a nenhum fascículo aguardado.
 receive-intro = Altere o que chegou, o que atrasou ou falta e salve: o próximo fascículo esperado é previsto para você.
 receive-none = Nenhum fascículo esperado ou atrasado. Acrescente abaixo um fascículo que a assinatura não previa.
 receive-new = Fascículo não previsto
@@ -7376,6 +12305,14 @@ claims-column-claimed = Última reclamação
 claims-never = Nunca
 claims-tick-label = Reclamar { $number } de { $title }
 claims-send = Reclamar os fascículos marcados
+claims-see = Ver a mensagem
+claims-see-all = Marcar todos e ver a mensagem
+claims-preview = { $count ->
+    [one] A mensagem de { $count } fascículo
+   *[other] A mensagem de { $count } fascículos
+}
+claims-preview-hint = Nada foi enviado ainda. Este é o e-mail que o fornecedor vai receber, um só para todos estes fascículos.
+claims-send-this = Enviar esta mensagem
 claims-done = { $count ->
     [0] A reclamação de { $count } fascículos foi enviada por e-mail.
     [one] A reclamação de { $count } fascículo foi enviada por e-mail.
@@ -7697,12 +12634,23 @@ opac-suggestion-reason = Motivo da biblioteca: { $reason }
 opac-suggestion-delete = Apagar
 opac-suggestion-sent = Sua sugestão foi enviada.
 opac-suggestion-deleted = Sua sugestão foi apagada.
+opac-suggestion-hold = Reservar, para retirar em { $branch }
+opac-suggestion-waiting = Você tem uma reserva
 staff-suggestion-title = Sugerir uma aquisição
 staff-suggestion-hint = Para um leitor, digite o número da carteirinha; deixe vazio para uma sugestão da própria biblioteca. Os limites do leitor não valem aqui.
 staff-suggestion-card = Carteirinha do leitor
 staff-suggestion-card-hint = Vazio: a sugestão é da biblioteca.
 staff-suggestion-duplicate = O acervo já tem este título. Veja antes de salvar a sugestão:
 staff-suggestion-save = Salvar sugestão
+staff-suggestion-queue-note = Fila de reservas em { $date }: { $holds ->
+    [0] nenhuma reserva
+    [one] uma reserva
+   *[other] { $holds } reservas
+} para { $copies ->
+    [0] nenhum exemplar em circulação.
+    [one] um exemplar em circulação.
+   *[other] { $copies } exemplares em circulação.
+}
 staff-suggestion-saved = Sugestão salva.
 opac-account-suggestions = Sugestões de aquisição
 suggestion-field-title = Título
@@ -7824,6 +12772,7 @@ suggestion-edit-changed = Editada por último em { $day } por { $login }.
 ## Currencies (docs/specs/acquisitions/budgets.md)
 tool-currencies = Moedas
 tool-vendors = Fornecedores
+tool-donors = Doadores
 tool-baskets = Cestas e pedidos
 tool-invoices = Notas fiscais
 tool-late-orders = Pedidos atrasados
@@ -7914,6 +12863,224 @@ vendor-error-has-invoices = { $count ->
 }
 vendor-error-in-contact = Contato { $number }: { $reason }
 vendor-error-in-other-name = Outro nome { $number }: { $reason }
+donors-title = Doadores
+donors-add = Novo doador
+donors-hint = Quem doa livros e outros materiais à biblioteca, ou troca com ela. Doação não é compra, por isso o doador não é um fornecedor.
+donors-empty = Ainda não há doadores. Cadastre quem doa material à biblioteca, para poder agradecer e encontrar as doações depois. A doação de quem prefere não se identificar não precisa de doador.
+donors-filter = Buscar pelo nome ou número
+donors-filter-apply = Buscar
+donors-count = { $total ->
+    [0] Nenhum doador encontrado.
+    [one] 1 doador.
+   *[other] { $pages ->
+        [one] { $total } doadores.
+       *[other] { $total } doadores. Página { $page } de { $pages }.
+    }
+}
+donors-pages = Páginas de doadores
+donors-back = Todos os doadores
+donors-new = Novo doador
+donors-record = Doador
+donors-deleted = O doador número { $number } foi apagado.
+donor-name = Nome
+donor-kind = Pessoa ou instituição
+donor-kind-person = Pessoa
+donor-kind-institution = Instituição
+donor-email = E-mail
+donor-phone = Telefone
+donor-address = Endereço
+donor-notes = Notas para a equipe
+donor-notes-hint = Não escreva aqui o número de um documento de identidade. A biblioteca não precisa dele para guardar uma doação.
+donor-who = Quem é o doador
+donor-patron-part = Quando o doador é leitor da biblioteca
+donor-card = Número do cartão
+donor-card-hint = Com o número do cartão, o nome, o endereço e os contatos vêm do cadastro do leitor, então deixe esses campos em branco. Se não for leitor, deixe o número do cartão em branco.
+donor-is-patron = Este doador é leitor da biblioteca:
+donor-called-patron = Leitor da biblioteca (doador { $number })
+donor-called-erased = Doador { $number }, dados apagados
+donor-registered = Doador número { $number }, cadastrado em { $day }.
+donor-withheld-note = Este doador é leitor da biblioteca, e sua conta não pode ver dados de leitores. Você pode alterar as notas da biblioteca sobre o doador.
+donor-erased-note = O nome, o endereço, os contatos e as notas deste doador foram apagados. Só ficou o número.
+donor-gifts = O que veio deste doador
+donor-gifts-new = Registrar uma doação deste doador
+donor-saved = O doador foi salvo.
+donor-erased = Os dados do doador foram apagados.
+donor-other-open = Abrir esse doador
+donor-same-name-anyway = Cadastrar assim mesmo
+donor-erase = Apagar os dados deste doador
+donor-erase-warning = O nome, o endereço, os contatos e as notas serão apagados, e também a ligação com o cadastro de leitor, se houver. O cadastro do leitor não muda. O doador fica só com o número. Use quando a pessoa pedir, ou quando a biblioteca não precisar mais dos dados.
+donor-erase-understood = Entendo que isso não pode ser desfeito
+donor-erase-confirm = Apagar os dados
+donor-erase-unconfirmed = Nada foi apagado. Marque a caixa que diz que você entende que isso não pode ser desfeito e envie de novo.
+donor-delete = Apagar este doador
+donor-delete-warning = Para um doador cadastrado por engano. Ele sai da lista, e isso não pode ser desfeito.
+donor-delete-confirm = Apagar o doador
+donor-error-name = O doador precisa de um nome. Se ele for leitor da biblioteca, digite o número do cartão.
+donor-error-too-long = { $field }: no máximo { $limit } caracteres. Encurte e salve de novo.
+donor-error-email = O endereço de e-mail não é válido. Corrija ou deixe em branco.
+donor-error-institution-card = Uma instituição não tem cartão de leitor. Escolha "Pessoa" ou deixe o número do cartão em branco.
+donor-error-besides-card = Com o número do cartão, o nome, o endereço e os contatos vêm do cadastro do leitor. Apague esses campos ou apague o número do cartão.
+donor-error-no-cardholder = Nenhum leitor tem esse número de cartão. Confira o número, ou deixe em branco e digite o nome.
+donor-error-already = Esse leitor já é o doador número { $number }.
+donor-error-same-name = O doador número { $number } já tem esse nome. Se este for outro, escolha "Cadastrar assim mesmo".
+donor-error-stale = Outra pessoa alterou o doador enquanto esta página estava aberta. Abra o doador de novo e refaça a alteração.
+donor-error-erased = Os dados deste doador foram apagados, então ele não pode ser alterado.
+donor-error-unknown = Este doador foi apagado.
+donor-error-has-entries = { $count ->
+    [one] Uma doação ou permuta tem este doador
+   *[other] { $count } doações ou permutas têm este doador
+}, por isso ele fica. Para tirar os dados da pessoa, use "Apagar os dados".
+gifts-title = Doações e permutas
+gifts-add = Nova doação ou permuta
+gifts-hint = O que chegou à biblioteca sem compra: cada doação ou permuta, com seus títulos e o que foi feito deles. Quem doa está em
+gifts-empty = Ainda não há nada registrado. Quando alguém trouxer livros, registre a doação, anote os títulos e decida cada um: o que fica vira exemplar da biblioteca, e o que não fica diz para onde foi.
+gifts-of = Só o que veio de
+gifts-of-anyone = Ver de todos
+gifts-views = Quais doações e permutas
+gifts-waiting = Com título esperando
+gifts-all = Todas
+gifts-count = { $total ->
+    [0] Nenhuma encontrada.
+    [one] 1 doação ou permuta.
+   *[other] { $pages ->
+        [one] { $total } doações e permutas.
+       *[other] { $total } doações e permutas. Página { $page } de { $pages }.
+    }
+}
+gifts-pages = Páginas de doações e permutas
+gifts-back = Todas as doações e permutas
+gifts-new = Nova doação ou permuta
+gifts-deleted = A doação ou permuta número { $number } foi apagada.
+gift-entry = Doação ou permuta
+gift-title = Título de uma doação ou permuta
+gift-called = Doação { $number }
+gift-called-exchange = Permuta { $number }
+gift-anonymous = Sem nome
+gift-entry-part = Sobre esta doação ou permuta
+gift-kind = Como veio
+gift-kind-gift = Doação
+gift-kind-exchange = Permuta com outra biblioteca ou instituição
+gift-donor = Doador
+gift-donor-hint = Digite o nome ou o número do doador. Deixe em branco quando a pessoa preferir não ser identificada. Para quem ainda não tem cadastro:
+gift-donor-which = Qual é o doador?
+gift-donor-choice = { $name } ({ $kind }, número { $number })
+gift-branch = Biblioteca que recebeu
+gift-received-on = Recebida em
+gift-note = Observações para a equipe
+gift-note-hint = Esta observação é apagada junto com os dados do doador. Não escreva aqui número de documento.
+gift-saved = A doação ou permuta foi salva.
+gift-delete = Apagar esta doação ou permuta
+gift-delete-warning = Para uma registrada por engano. Ela vai embora com seus títulos, e isso não pode ser desfeito. Uma que tem título aceito não é apagada.
+gift-delete-confirm = Apagar
+gift-copies-waiting = Exemplares esperando
+gift-copies-accepted = Aceitos
+gift-copies-refused = Recusados
+gift-titles = Títulos
+gift-titles-none = Nenhum título anotado ainda.
+gift-titles-summary = Exemplares: { $waiting } esperando, { $accepted } aceitos, { $refused } recusados.
+gift-title-add = Anotar um título
+gift-title-add-hint = Leia o ISBN com o leitor de código de barras. Se o catálogo já tiver o livro, o título vem de lá. Se não, digite o título.
+gift-title-add-button = Incluir título
+gift-title-isbn = ISBN
+gift-title-title = Título
+gift-title-author = Autor
+gift-title-year = Ano
+gift-title-copies = Exemplares
+gift-title-added = Incluído: { $title }
+gift-title-decided = { $title }: { $decision }
+gift-title-removed = O título foi retirado.
+gift-title-edit = Corrigir o que foi anotado
+gift-title-items = Ver os exemplares
+gift-title-remove = Retirar este título
+gift-title-remove-warning = Para um título anotado por engano. O título que a biblioteca não vai guardar deve ser recusado, para que fique registrado para onde ele foi.
+gift-title-remove-confirm = Retirar o título
+gift-decision = Decisão
+gift-decision-waiting = Esperando
+gift-decision-accepted = Aceito em { $day }, { $items }
+gift-decision-items = { $count ->
+    [0] sem nenhum exemplar no catálogo
+    [one] 1 exemplar
+   *[other] { $count } exemplares
+}
+gift-decision-refused = Recusado em { $day }: { $destination }
+gift-papers = Papéis para o doador
+gift-papers-hint = Cada um abre em outra aba, pronto para imprimir. Eles dizem o que foi feito dos títulos até agora, então imprima de novo depois de decidir os outros.
+gift-papers-agreement = Termo
+gift-papers-thanks = Carta de agradecimento
+gift-papers-anonymous = Não há termo nem carta de agradecimento, porque ninguém foi identificado. Para imprimir, preencha o doador abaixo.
+gift-papers-erased = Não há termo nem carta de agradecimento, porque os dados do doador foram apagados.
+gift-papers-nothing = O termo e a carta de agradecimento aparecem quando houver um título anotado que não volte para quem trouxe.
+gift-papers-withheld = O doador é leitor da biblioteca, e sua conta não pode ver dados de leitores. Quem atende no balcão pode imprimir o termo e a carta de agradecimento.
+gift-agreement-title = Termo de doação { $number }
+gift-agreement-title-exchange = Termo de permuta { $number }
+gift-agreement-received = Recebida em { $day }
+gift-agreement-opening = { $donor } entrega em doação, de livre vontade e sem pagamento, o material listado abaixo, e declara que pode dispor dele. Quem recebe: { $branch }.
+gift-agreement-opening-exchange = { $donor } entrega em permuta o material listado abaixo, e declara que pode dispor dele. Quem recebe: { $branch }.
+gift-agreement-rows = Material recebido
+gift-agreement-terms = O material que fica passa a ser da biblioteca, que decide o que entra no acervo. O que não entrar pode ser devolvido, repassado a outra biblioteca, escola ou pessoa, ou descartado.
+gift-paper-refused = Material com que a biblioteca não ficou
+gift-paper-document = Documento de identidade:
+gift-paper-signed-on = Local e data:
+gift-thanks-title = Agradecimento
+gift-thanks-opening = { $copies ->
+    [one] Em { $day } recebemos a sua doação de um livro ou outro material. Agradecemos por pensar na biblioteca e em todas as pessoas que a frequentam.
+   *[other] Em { $day } recebemos a sua doação de { $copies } livros e outros materiais. Agradecemos por pensar na biblioteca e em todas as pessoas que a frequentam.
+}
+gift-thanks-opening-exchange = { $copies ->
+    [one] Em { $day } recebemos o livro ou outro material enviado em permuta. Agradecemos por compartilhar o seu acervo com a nossa biblioteca.
+   *[other] Em { $day } recebemos os { $copies } livros e outros materiais enviados em permuta. Agradecemos por compartilhar o seu acervo com a nossa biblioteca.
+}
+gift-thanks-rows = Já fazem parte do nosso acervo
+gift-thanks-closing = As portas da biblioteca estão sempre abertas para você.
+gift-accept = Aceitar este título
+gift-accept-search-hint = Os livros que ficam precisam de um registro no catálogo. Escolha um que a biblioteca já tem, traga de uma fonte ou digite um novo.
+gift-accept-record = Registro no catálogo
+gift-accept-other = Usar outro registro
+gift-accept-new-hint = O registro é criado quando o título é aceito. O catalogador o revisa depois.
+gift-accept-copies = Exemplares que ficam
+gift-accept-copies-hint = Se ficam menos do que vieram, os outros continuam esperando uma decisão.
+gift-accept-items = Exemplares
+gift-accept-items-hint = Um exemplar para cada cópia que fica, já disponível, com estes campos. O lugar do último título aceito vem preenchido.
+gift-accept-confirm = Aceitar o título
+gift-refuse = Recusar este título
+gift-refuse-hint = Nenhum exemplar é criado. Dá para mudar de ideia depois.
+gift-refuse-confirm = Recusar o título
+gift-destination = Para onde vai
+gift-destination-returned = De volta para quem trouxe
+gift-destination-passed-on = Para outra biblioteca, escola ou pessoa
+gift-destination-discarded = Para a reciclagem
+gift-reopen = Pôr de volta à espera
+gift-reopen-hint = O título volta a esperar uma decisão, e pode ser aceito ou recusado.
+gift-accepted-hint = O título faz parte do acervo. Para decidir de novo, apague antes os exemplares criados a partir dele.
+gift-error-too-long = { $field }: no máximo { $limit } caracteres. Encurte e salve de novo.
+gift-error-not-yet = O dia em que chegou é depois de hoje. Corrija a data.
+gift-error-day = Diga em que dia chegou.
+gift-error-branch = Escolha a biblioteca que recebeu.
+gift-error-exchange = Uma permuta precisa dizer com quem foi feita. Digite o doador, ou escolha "Doação".
+gift-error-title = Digite o título do livro.
+gift-error-copies = Exemplares é um número de 1 a 1.000, e não mais do que chegou.
+gift-error-isbn = Este ISBN não é válido. Digite o título do livro, e corrija o ISBN ou deixe como está impresso.
+gift-error-isbn-new = O catálogo ainda não tem este ISBN. Digite o título do livro.
+gift-error-destination = Escolha para onde o título vai.
+gift-error-entry-gone = Esta doação ou permuta foi apagada.
+gift-error-title-gone = Este título foi retirado.
+gift-error-stale = Outra pessoa mudou isto enquanto a página estava aberta. Abra a página de novo e refaça a mudança.
+gift-error-donor-unknown = Nenhum doador tem este nome ou número. Confira, cadastre o doador, ou deixe o campo em branco quando a pessoa preferir não ser identificada.
+gift-error-donor-several = Mais de um doador tem isto no nome. Escolha um abaixo.
+gift-error-donor-erased = Os dados deste doador foram apagados, por isso ele não pode ser citado em outra doação. Deixe o campo em branco, ou cadastre o doador de novo.
+gift-error-full = Esta doação já tem 2.000 títulos. Registre outra para o restante.
+gift-error-accepted = Este título já foi aceito.
+gift-error-waiting = Este título já está esperando uma decisão.
+gift-error-has-accepted = { $count ->
+    [one] Um título foi aceito
+   *[other] { $count } títulos foram aceitos
+}, por isso esta doação ou permuta não é apagada: os exemplares dizem que vieram nela.
+gift-error-has-items = { $count ->
+    [one] Um exemplar criado a partir deste título ainda está no catálogo
+   *[other] { $count } exemplares criados a partir deste título ainda estão no catálogo
+}. Apague-os antes.
+gift-error-record-gone = Este registro não está mais no catálogo. Procure outro.
+
 vendors-title = Fornecedores
 vendors-add = Novo fornecedor
 vendors-hint = As agências, livrarias e editoras pelas quais a biblioteca assina ou compra. As reclamações de fascículos atrasados vão por e-mail para os contatos marcados para recebê-las.
@@ -7925,6 +13092,7 @@ vendors-count = { $total ->
     [one] { $shown } de { $total } fornecedor
    *[other] { $shown } de { $total } fornecedores
 }
+vendors-range = Fornecedores { $first } a { $last } de { $total }, por nome
 vendors-name = Nome
 vendors-state = Situação
 vendors-contacts = Contatos
@@ -8207,6 +13375,22 @@ receiving-title = Receber na nota fiscal
 receiving-invoice = A nota fiscal
 receiving-closed = Esta nota fiscal está fechada e não recebe mais nada.
 receiving-closed-link = Abrir a nota fiscal para reabri-la
+receiving-read = Código do livro
+receiving-read-hint = Leia o ISBN da contracapa, ou o código de barras de um exemplar já etiquetado. A linha que espera por ele abre com os exemplares preenchidos.
+receiving-read-find = Achar a linha
+receiving-read-answer = Para que serve o código
+receiving-read-several = { $count } linhas deste fornecedor esperam este livro. Escolha a que será recebida.
+receiving-read-not-a-book = “{ $code }” não é um ISBN nem o código de barras de um exemplar. Leia de novo o código da contracapa, ou procure a linha pelo título.
+receiving-read-not-awaited = Nenhuma linha deste fornecedor espera o livro { $code }.
+receiving-read-title-not-awaited = Nenhuma linha deste fornecedor espera “{ $title }” ({ $code }).
+receiving-read-here = Exemplares já recebidos nesta nota fiscal
+receiving-read-close = Fechar a cesta { $name }, que tem o livro e ainda está aberta
+receiving-read-order = Pedir na cesta { $name }
+receiving-read-new-basket = Pedir em uma cesta nova
+receiving-read-add-copies = Acrescentar exemplares no acervo, sem pedido
+receiving-read-catalog = Catalogar, sem pedido
+receiving-read-ways-hint = Uma linha é recebida depois que a cesta dela é fechada, menos em um pedido permanente. Depois, leia o livro de novo.
+receiving-labels = Pôr os exemplares desta nota fiscal em um lote de etiquetas
 receiving-awaiting = Linhas à espera de recebimento
 receiving-awaiting-none = Nenhuma linha deste fornecedor espera recebimento.
 receiving-filter-title = Título
@@ -8219,6 +13403,10 @@ receiving-copies-standing = Pedido permanente
 receiving-receive = Receber
 receiving-by-fund = Recebido por fundo
 receipt-saved = Exemplares recebidos.
+receipt-saved-title = “{ $title }”: { $copies ->
+    [1] 1 exemplar recebido.
+   *[other] { $copies } exemplares recebidos.
+}
 receipt-undone = Recebimento desfeito: os exemplares aguardam recebimento de novo.
 receipt-already-saved = Este recebimento já foi registrado. Nada foi recebido duas vezes.
 receipt-already-undone = Este recebimento já foi desfeito. Nada mais mudou.
@@ -8427,6 +13615,35 @@ order-line-remove = Retirar esta linha
 order-line-saved = A linha foi salva.
 order-line-read-only = Só quem gerencia a cesta muda as linhas dela, e só enquanto a cesta está aberta.
 order-line-status = Situação
+order-line-relations = A que este pedido está ligado
+relation-column-origin = De onde vem
+relation-column-result = O que resultou
+relation-kind-suggestion = Sugestão
+relation-line-number = Linha { $number }
+relation-line-copies = { $received } de { $quantity } recebidos
+relation-order-of = pedido de
+relation-ordered-as = pedida em
+relation-in-basket = na cesta
+relation-has-line = tem a linha
+relation-paid-by = paga por
+relation-pays-for = paga
+relation-part-of = parte de
+relation-received-in-part = recebida em parte
+relation-received-on = recebida em
+relation-received = trouxe
+relation-buys = compra
+relation-bought-by = comprada por
+relation-from-line = veio de
+relation-broken-cancelled = cancelada
+relation-part-copies = { $count ->
+    [one] { $count } exemplar
+   *[other] { $count } exemplares
+}
+relation-part-invoice = na nota fiscal { $number }
+relation-more-parts = { $count ->
+    [one] { $count } outra parte recebida
+   *[other] { $count } outras partes recebidas
+}
 order-line-status-new = nova
 order-line-status-ordered = encomendada
 order-line-status-partial = recebida em parte
@@ -8604,6 +13821,18 @@ order-line-subscription-on-order = Já encomendada
 order-line-subscription-other-vendor = Comprada de outro fornecedor
 order-line-from-subscription = Esta linha paga a assinatura { $number }. Ela parte da última linha recebida para a assinatura e não cria exemplares: os fascículos os criam quando chegam.
 order-line-subscription = Assinatura
+order-source-title = Fontes de outras bibliotecas
+order-source-intro = A descrição vem inteira da fonte, e o registro é criado junto com a linha. Nada é digitado duas vezes.
+order-source-search = Buscar em { $source }
+order-source-again = Buscar de novo
+order-source-use = Usar esta descrição
+order-source-from = Registro descrito por { $source }
+order-source-hint = O registro é criado junto com a linha, como a fonte o descreve. O catalogador revisa depois.
+order-source-suggestion = Buscar esta sugestão no catálogo e nas fontes
+order-line-held-items = Exemplares na biblioteca
+order-line-held-holds = Reservas à espera
+order-line-held-ordered = Exemplares já encomendados
+order-line-held-none = Nenhum
 order-record-not-found = Não está no catálogo?
 order-record-type = Digitar um registro novo
 order-record-heading = Nova linha com registro novo
@@ -8613,7 +13842,7 @@ order-record-full-form = Ou catalogue-o por completo numa nova aba e depois proc
 order-record-ean = EAN
 order-record-edition = Edição
 order-record-use = Usar este registro
-order-record-duplicates-hint = Use um dos registros listados ou crie o digitado mesmo assim.
+order-record-duplicates-hint = Use um dos registros listados ou crie o novo mesmo assim.
 order-record-error-long = Cada campo do registro aceita no máximo 255 caracteres.
 order-file-title = Linhas de um arquivo MARC
 order-file-link = Criar linhas de um arquivo MARC
@@ -8858,6 +14087,15 @@ instance-orders-total = { $count ->
 }
 instance-orders-none = Nenhuma linha de pedido compra este registro.
 instance-orders-line = Linha
+staff-instance-loans = { $count ->
+    [one] 1 emprestado
+   *[other] { $count } emprestados
+}
+staff-instance-holds = { $count ->
+    [one] 1 reserva
+   *[other] { $count } reservas
+}
+staff-instance-holds-label = Ver a fila de reservas deste título
 staff-instance-subscriptions = { $count ->
     [one] Assinatura (1)
    *[other] Assinaturas ({ $count })
@@ -8926,6 +14164,190 @@ item-batches-error-empty = A lista não tem nenhum código de barras ou número 
 item-batches-error-too-many = A lista tem { $count } entradas distintas; uma lista aceita no máximo { $max }.
 item-batches-error-too-big = A lista passa de 1 MiB.
 item-batches-error-encoding = O arquivo não é texto UTF-8.
+call-audit-title = Conferir números de chamada
+call-audit-intro = Compara o número de chamada de cada exemplar com o que o perfil daria. Nada muda. Um número diferente pode ser uma escolha da biblioteca, então confira o livro antes de alterar.
+call-audit-back = Voltar aos lotes de exemplares
+call-audit-with = Comparar com
+call-audit-compare = Comparar
+call-audit-results = Resultados
+call-audit-all = Todos os exemplares
+call-audit-missing = Sem número de chamada
+call-audit-unreadable = Sem classificação que se possa ler
+call-audit-other-class = Outra classificação
+call-audit-other-ending = Mesma classificação, outro final
+call-audit-longer = O número do perfil com algo a mais no fim
+call-audit-written = Mesmo número, escrito de outro jeito
+call-audit-same = Mesmo número
+call-audit-unchecked = Não comparado
+call-audit-shared = Repetido em outro livro
+call-audit-shared-with = Outros livros com este número: { $count }. Por exemplo, “{ $title }”.
+call-audit-no-profile = Nenhum perfil vale para este exemplar.
+call-audit-saved = No livro
+call-audit-proposed = Pelo perfil
+call-audit-result = Resultado
+call-audit-reason = Motivo
+call-audit-empty = Nenhum exemplar tem este resultado.
+call-audit-download = Baixar estes exemplares (CSV)
+call-audit-file = numeros-de-chamada.csv
+call-audit-pin = Marca dos perfis e das tabelas de autor usados: { $mark }. Ela muda quando um deles muda.
+call-audit-back-list = Voltar à lista de exemplares
+call-audit-scheme = Classificação do registro
+call-audit-scheme-any = Qualquer uma
+call-audit-scheme-ddc = Dewey (CDD)
+call-audit-scheme-udc = Decimal Universal (CDU)
+call-audit-scheme-lcc = Library of Congress (LCC)
+call-audit-scheme-other = Outro esquema, ou sem esquema informado
+call-audit-scheme-none = Sem classificação
+call-audit-read = Exemplares lidos: {"{"}read{"}"}. Faltam: {"{"}left{"}"}.
+call-audit-next = Ler a próxima parte
+call-audit-part = Estes números são só desta parte.
+call-audit-go = Ler todo o resto
+call-audit-stop = Parar
+call-audit-done = Todos os exemplares foram lidos.
+call-audit-stopped = Leitura parada. “Ler todo o resto” continua daqui.
+call-audit-failed = A leitura não respondeu. “Ler todo o resto” continua daqui.
+call-audit-changed = Um perfil ou uma tabela de autor mudou durante a leitura, então estes números misturam duas regras. Use “Comparar” para começar de novo.
+call-audit-more = A página mostra os primeiros {"{"}max{"}"} exemplares. O arquivo tem todos.
+call-audit-download-whole = Baixar todos os exemplares com este resultado (CSV)
+call-audit-kept = Mantido pela biblioteca
+call-kept-keep = Manter estes números
+call-kept-release = Deixar de manter
+call-kept-hint = Marque os exemplares cujo número a biblioteca escolheu, mesmo que o perfil dê outro. Uma alteração de muitos exemplares deixa o número mantido como está. A marca acaba quando alguém dá outro número ao exemplar.
+call-kept-pick-all = Marcar todos os exemplares mostrados
+call-kept-open = Abrir os marcados como lista
+call-kept-open-hint = Na lista você pode marcar os números que a biblioteca mantém.
+call-kept-done = Números mantidos a partir de agora: { $count }.
+call-kept-undone = Números que deixaram de ser mantidos: { $count }.
+call-kept-already = Já estavam assim: { $count }.
+call-kept-other = Alterados ou apagados depois que a página abriu, e deixados como estão: { $count }.
+call-kept-empty = Sem número de chamada para manter: { $count }.
+call-kept-none = Marque ao menos um exemplar com número de chamada.
+call-kept-failed = Não foi possível marcar os números. Nada mudou. Tente de novo.
+call-review-use = Usar os números do perfil…
+call-review-use-hint = Marque os exemplares que devem receber o número do perfil. A próxima página mostra cada alteração, e nada é gravado antes de você confirmar.
+call-review-title = Alterar números de chamada
+call-review-intro = O que cada exemplar marcado receberia do seu perfil. Nada foi alterado ainda. Depois da alteração, as etiquetas destes livros precisam ser impressas de novo.
+call-review-back = Voltar à comparação
+call-review-none = Marque ao menos um exemplar.
+call-review-changes = { $count ->
+    [0] Nenhum exemplar mudaria
+    [one] 1 exemplar muda
+   *[other] { $count } exemplares mudam
+}
+call-review-left = { $count ->
+    [one] 1 exemplar fica como está
+   *[other] { $count } exemplares ficam como estão
+}
+call-review-gone = { $count ->
+    [one] 1 exemplar marcado foi apagado e não está aqui.
+   *[other] { $count } exemplares marcados foram apagados e não estão aqui.
+}
+call-review-hint = A alteração recebe um número e pode ser desfeita por inteiro. Um exemplar que alguém editar nesse meio-tempo fica como está.
+call-review-do = { $count ->
+    [one] Alterar 1 número
+   *[other] Alterar { $count } números
+}
+call-review-same = Já tem este número.
+call-review-unwritable = O número do perfil é longo demais para ser gravado. Confira o registro e o perfil.
+call-review-twice = Outro livro desta lista receberia o mesmo número. Altere um deles à mão primeiro.
+call-review-taken = Outro livro já tem este número: “{ $title }”.
+call-review-moved = Nada foi alterado. Um exemplar, um registro, um perfil ou uma tabela de autor mudou depois que você viu a revisão. Veja a nova revisão e confirme de novo.
+call-review-failed = Nada foi alterado: o catálogo não respondeu. Tente de novo.
+call-batches-title = Alterações de números de chamada
+call-batches-hint = Cada alteração de muitos números de chamada tem um número. Abra uma para ver cada exemplar ou para desfazer tudo de uma vez.
+call-batches-found = { $count ->
+    [0] Nenhuma alteração de muitos números de chamada ainda
+    [one] 1 lote
+   *[other] { $count } lotes
+}
+call-batch-title = Lote { $batch } de números de chamada
+call-batch-state-done = { $changed } de { $asked } exemplares alterados
+call-batch-state-stopped = Não terminou: { $changed } de { $asked } exemplares alterados
+call-batch-state-undone = Desfeito; { $changed } de { $asked } exemplares tinham sido alterados
+call-batch-done = Pronto. As etiquetas dos exemplares alterados precisam ser impressas de novo.
+call-batch-undone-now = O lote foi desfeito.
+call-batch-stopped = A alteração parou antes do fim. Os exemplares abaixo ficaram com o número novo. Para continuar, confira a mesma lista de novo; para voltar atrás, desfaça este lote.
+call-batch-already-undone = Alguém já tinha desfeito este lote.
+call-batch-undo-failed = A operação de desfazer parou antes do fim. Escolha “Desfazer” de novo para continuar de onde parou.
+call-batch-undone = Desfeito em { $about }
+call-batch-left = { $count ->
+    [one] 1 exemplar ficou como estava; ele é o primeiro da lista, com o motivo.
+   *[other] { $count } exemplares ficaram como estavam; eles são os primeiros da lista, com o motivo.
+}
+call-batch-stay = { $count ->
+    [one] 1 exemplar alterado não recebe o número antigo de volta: alguém deu outro número a ele, manteve este ou apagou o exemplar.
+   *[other] { $count } exemplares alterados não recebem o número antigo de volta: alguém deu outro número a eles, manteve este ou apagou os exemplares.
+}
+call-batch-undo-hint = { $count ->
+    [one] 1 exemplar recebe de volta o número que tinha antes do lote.
+   *[other] { $count } exemplares recebem de volta o número que tinham antes do lote.
+}
+call-batch-undo-do = { $count ->
+    [one] Desfazer em 1 exemplar
+   *[other] Desfazer em { $count } exemplares
+}
+call-batch-nothing = Este lote não tem exemplar para mostrar: cada um já tinha o seu número ou foi apagado para sempre.
+call-batch-deleted = Exemplar apagado
+call-fate-changed = Alterado
+call-fate-kept-since = Alterado, e mantido pela biblioteca depois
+call-fate-changed-since = Tem outro número agora: { $number }
+call-fate-emptied-since = Está sem número agora
+call-fate-deleted-since = Alterado, e apagado depois
+call-fate-given-back = Recebeu o número antigo de volta
+call-fate-left-at-undoing = Não desfeito: alguém o alterou, manteve ou apagou depois
+call-fate-gone = Não alterado: foi apagado
+call-fate-kept = Não alterado: a biblioteca mantém o número dele
+call-fate-changed-meanwhile = Não alterado: o exemplar ou o registro foi editado depois da revisão
+call-fate-taken = Não alterado: outro livro tem este número
+call-batch-labels = { $count ->
+    [one] { $count } etiqueta a trocar
+   *[other] { $count } etiquetas a trocar
+}
+spine-labels-title = Etiquetas a trocar
+spine-labels-hint = O número de chamada destes exemplares mudou, e o livro ainda está com a etiqueta antiga. Eles estão na ordem do número antigo, que é onde os livros estão na estante. Imprima as etiquetas novas, cole nos livros e depois informe aqui.
+spine-labels-of-batch = Só as etiquetas do lote { $batch } de números de chamada.
+spine-labels-open-batch = Abrir o lote
+spine-labels-every-batch = Ver todas as etiquetas
+spine-labels-every-branch = Todas as filiais
+spine-labels-views = Situação das etiquetas
+spine-labels-waiting = A trocar
+spine-labels-set-aside = Para depois
+spine-labels-replaced = Trocadas
+spine-labels-came-back = Não precisa trocar
+spine-labels-came-back-hint = O número mudou e voltou antes de a etiqueta ser trocada. A etiqueta que está no livro está certa.
+spine-labels-empty = Nenhuma etiqueta aqui.
+spine-labels-on-book = No livro
+spine-labels-number = Etiqueta nova
+spine-labels-batch = Lote
+spine-labels-told = Informado em
+spine-labels-no-label = Sem etiqueta
+spine-labels-take-off = Tire a etiqueta: o exemplar está sem número
+spine-labels-do-print = Imprimir as etiquetas…
+spine-labels-do-replaced = A etiqueta nova está no livro
+spine-labels-do-set-aside = Deixar para depois
+spine-labels-do-again = Voltar para as que faltam trocar
+spine-labels-done-hint = Informe só com a etiqueta já colada no livro. Se a impressão falhou, é só imprimir de novo: nada muda aqui.
+spine-labels-again-hint = Para uma etiqueta que afinal não estava no livro ou que precisa ser impressa mais uma vez.
+spine-labels-none-to-print = Marque pelo menos um exemplar que tenha número de chamada.
+spine-labels-none-picked = Marque pelo menos um exemplar.
+spine-labels-failed = Não foi possível registrar agora. Tente de novo.
+spine-labels-back = Voltar às etiquetas a trocar
+spine-labels-done-replaced = { $count ->
+    [one] { $count } etiqueta trocada.
+   *[other] { $count } etiquetas trocadas.
+}
+spine-labels-done-set-aside = { $count ->
+    [one] { $count } etiqueta ficou para depois.
+   *[other] { $count } etiquetas ficaram para depois.
+}
+spine-labels-done-waits = { $count ->
+    [one] { $count } etiqueta está entre as que faltam trocar.
+   *[other] { $count } etiquetas estão entre as que faltam trocar.
+}
+spine-labels-done-other = { $count ->
+    [one] { $count } exemplar ficou como estava: o número dele mudou depois que esta página foi aberta, ou ele foi apagado. Confira a etiqueta antes de colar no livro.
+   *[other] { $count } exemplares ficaram como estavam: os números mudaram depois que esta página foi aberta, ou eles foram apagados. Confira as etiquetas antes de colar nos livros.
+}
 item-batches-change = Alterar estes exemplares
 item-batches-change-hint = Cada campo começa em "Sem alteração". Escolha um valor, ou Limpar para esvaziá-lo. Cada exemplar é conferido sozinho: o que falhar é apontado e os outros mudam.
 item-batches-keep = Sem alteração
@@ -8986,16 +14408,16 @@ item-batches-refused = Recusado
 item-batches-gone = Não encontrado
 item-batches-gone-detail = O exemplar foi apagado depois da leitura da lista.
 item-batches-delete = Apagar estes exemplares
-item-batches-delete-hint = Cada exemplar é conferido sozinho, como no Koha. Um exemplar emprestado, separado para uma reserva, pedido por uma reserva, ligado a outra descrição, último de um registro com reservas ou em trânsito é mantido, e o resultado diz por quê. Um exemplar apagado não volta; o histórico guarda o número dele.
+item-batches-delete-hint = Cada exemplar é conferido sozinho, como no Koha. Um exemplar emprestado, separado para uma reserva, pedido por uma reserva, ligado a outra descrição, último de um registro com reservas ou em trânsito é mantido, e o resultado diz por quê. Um exemplar apagado vai para a lixeira e pode ser trazido de volta dela.
 item-batches-delete-ask = { $count ->
     [0] Apagar 0 exemplares…
     [one] Apagar 1 exemplar…
    *[other] Apagar { $count } exemplares…
 }
 item-batches-delete-question = { $count ->
-    [0] Apagar 0 exemplares? Não é possível desfazer.
-    [one] Apagar 1 exemplar? Não é possível desfazer.
-   *[other] Apagar { $count } exemplares? Não é possível desfazer.
+    [0] Apagar 0 exemplares? Eles vão para a lixeira.
+    [one] Apagar 1 exemplar? Ele vai para a lixeira.
+   *[other] Apagar { $count } exemplares? Eles vão para a lixeira.
 }
 item-batches-delete-confirm = { $count ->
     [0] Sim, apagar 0 exemplares
@@ -9086,13 +14508,16 @@ item-batches-keep-order = Uma linha de pedido não cancelada compra este registr
 
 capture-photos-open = Ler fotografias
 capture-photos-privacy = Escolha a folha de rosto ou a ficha catalográfica de uma única publicação. Ao enviar, você compartilha as imagens com o provedor de IA da biblioteca. Evite fotografar dados pessoais.
-capture-photos-files = Selecione de 1 a 3 imagens JPEG, até 2 MiB por imagem e 4 MiB no total
+capture-photos-files = Selecione de 1 a 3 fotografias em JPEG
+capture-photos-size = Fotografias grandes, como as de um celular, são reduzidas neste navegador antes do envio.
+capture-photos-limits = Este navegador está com os scripts desligados. Escolha imagens de até 2 MiB cada uma e 4 MiB no total.
 capture-photos-read = Enviar para transcrição
 capture-photos-wait = Abrindo a transcrição…
 capture-photos-result = Transcrição das fotografias
 capture-photos-invalid = Confira se as imagens estão legíveis, em JPEG e dentro dos limites de tamanho.
 capture-photos-failed = Não foi possível obter a transcrição. Reabra o painel para conferir se há um resultado antes de enviar novamente.
-capture-photos-limit = A instituição atingiu o limite diário de IA. Você pode continuar a catalogação manualmente.
+capture-limit-institution = A biblioteca atingiu o limite diário de pedidos à IA ({ $limit }), definido nas configurações de IA, em Administração. Novos pedidos voltam à meia-noite. Você pode continuar a catalogação manualmente.
+capture-limit-operator = Você atingiu o seu limite diário de pedidos à IA ({ $limit }), definido para cada pessoa nas configurações de IA, em Administração. Novos pedidos voltam à meia-noite. Você pode continuar a catalogação manualmente.
 capture-photos-busy = Há outra leitura em andamento. Tente novamente em instantes.
 capture-photos-discard = Descartar transcrição
 capture-isbn-check = Conferir ISBN
@@ -9124,6 +14549,10 @@ capture-gaps-failed = As sugestões estão indisponíveis. Você pode continuar 
 capture-choose = Escolha um valor
 capture-replace = Digitar outro valor
 capture-omit = Omitir esta lista
+capture-leave-out = Deixar de fora
+capture-take-agreeing = Usar o que não diverge
+capture-remaining = Escolha o valor de cada propriedade ainda em aberto.
+capture-all-chosen = Todas as propriedades têm uma escolha. Confira e prepare a prévia.
 capture-prepare = Preparar prévia
 capture-fields-invalid = Confira o título, os nomes e os ISBNs. Preencha cada lista ou escolha omiti-la.
 capture-prepare-failed = Não foi possível obter a prévia. Reabra a leitura de fotografias antes de tentar de novo.
@@ -9141,6 +14570,41 @@ capture-omitted = Omitido
 capture-stale = Esta revisão expirou ou mudou. Abra uma nova prévia.
 capture-retry = Esta revisão já foi enviada. Uma nova tentativa recupera o resultado sem criar outro registro.
 capture-repeat = Tentar a confirmação novamente
+photo-subjects-menu = Assuntos por fotografia
+photo-subjects-title = Assuntos por fotografia
+photo-subjects-now = Assuntos que ela tem agora: { $subjects }
+photo-subjects-read = Ler o sumário ou a quarta capa
+photo-subjects-notice = O envio compartilha as imagens com o provedor de IA da biblioteca, e nada mais da ficha. Deixe informações pessoais fora do enquadramento. A resposta pode levar até um minuto.
+photo-subjects-send = Enviar e sugerir assuntos
+photo-subjects-found = Assuntos que a biblioteca já tem
+photo-subjects-found-about = O modelo sugeriu as palavras, e o Elzevir as procurou nos assuntos da biblioteca. Marque os que servem para este livro.
+photo-subjects-term = Sugerido pelo modelo: { $heading }
+photo-subjects-already = esta obra já tem
+photo-subjects-works = { $count ->
+    [one] { $count } obra
+   *[other] { $count } obras
+}
+photo-subjects-editions = { $count ->
+    [one] { $count } edição desta obra vai mostrá-los.
+   *[other] As { $count } edições desta obra vão mostrá-los.
+}
+photo-subjects-add = Acrescentar os assuntos marcados
+photo-subjects-unknown = Palavras sem assunto na biblioteca
+photo-subjects-unknown-about = São só palavras a conferir. Nada aqui cria um assunto: procure outra forma, ou crie o assunto no formulário da ficha.
+photo-subjects-search = Procurar nas autoridades
+photo-subjects-added = { $count ->
+    [one] { $count } assunto foi acrescentado.
+   *[other] { $count } assuntos foram acrescentados.
+}
+photo-subjects-none = O modelo não encontrou assunto nestas fotografias. Tente o sumário ou a quarta capa, com o texto legível.
+photo-subjects-choose = Nenhum assunto foi marcado, então nada foi acrescentado. Envie as fotografias de novo e marque pelo menos um.
+photo-subjects-present = A obra já tem estes assuntos, então nada foi acrescentado.
+photo-subjects-gone = Um dos assuntos não está mais na biblioteca, então nada foi acrescentado. Envie as fotografias de novo.
+photo-subjects-changed = A ficha mudou no mesmo momento, então nada foi acrescentado. Envie as fotografias de novo.
+photo-subjects-invalid = Escolha de 1 a 3 fotografias JPEG legíveis, de até 2 MiB cada e 4 MiB no total. Nada foi enviado ao provedor.
+photo-subjects-denied = A sua conta não tem mais a permissão de catalogar. Nada foi enviado ao provedor.
+photo-subjects-failed = Nenhuma sugestão voltou. Você pode tentar de novo, ou escolher os assuntos no formulário da ficha.
+photo-subjects-unsure = Não terminou como esperado. Confira os assuntos abaixo antes de tentar de novo.
 
 inspect-title = Consultar tabelas de autor
 inspect-help = As contagens mostram as entradas que a geração usa agora: a versão salva selecionada, quando existe, ou o arquivo de inicialização. Pesquise pela entrada de ordenação para ver o número original sem ajustes do perfil ou marca da obra.

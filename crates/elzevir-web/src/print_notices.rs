@@ -8,7 +8,10 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::loans::ScheduledRenewal;
-use elzevir_app::notices::{NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, PendingNotice};
+use elzevir_app::notices::{
+    NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, OverdueReport, PendingNotice, SuggestionHold,
+};
+use elzevir_domain::account::PaymentKind;
 use elzevir_domain::auto_renewal::{AutoRenewal, AutoRenewalRefusal};
 use elzevir_domain::notice::NoticeLevel;
 use elzevir_domain::notice_text::{NoticeText, NoticeTextKind, fill};
@@ -17,7 +20,8 @@ use elzevir_web_templates::{I18n, PrintedNotice, StaffPrintNotices};
 use jiff::tz::TimeZone;
 use serde::Deserialize;
 
-use crate::circulation::{now, open};
+use crate::account_messages::payment_lines;
+use crate::circulation::{money, now, open};
 use crate::patrons::shown;
 use crate::security::tokens_match;
 use crate::{AppState, render};
@@ -35,13 +39,22 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
         NoticeAbout::Advance
         | NoticeAbout::Due
         | NoticeAbout::AutoRenewal
+        | NoticeAbout::Renewed
         | NoticeAbout::Checkout => "notice-due-item",
         NoticeAbout::Overdue(_)
         | NoticeAbout::HoldWaiting(_)
         | NoticeAbout::Checkin
         | NoticeAbout::Suggestion(_)
         | NoticeAbout::SerialIssue(_)
-        | NoticeAbout::EnrolmentEnding(_) => "notice-overdue-item",
+        | NoticeAbout::HoldReminder(_)
+        | NoticeAbout::EnrolmentEnding(_)
+        | NoticeAbout::EnrolmentRenewed(_)
+        | NoticeAbout::HoldCancelled(_)
+        | NoticeAbout::HoldPlaced(_)
+        | NoticeAbout::LoanNote(_)
+        | NoticeAbout::Welcome(_)
+        | NoticeAbout::PasswordChange
+        | NoticeAbout::Payment(_) => "notice-overdue-item",
     };
     let item_line = |item: &NoticeItem| match &item.due {
         Some(due) => {
@@ -63,12 +76,11 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
             &[("title", &item.title), ("barcode", &item.barcode)],
         ),
     };
-    let items = notice
-        .items
-        .iter()
-        .map(item_line)
-        .collect::<Vec<_>>()
-        .join("\n");
+    let mut lines = notice.items.iter().map(item_line).collect::<Vec<_>>();
+    if notice.left_out > 0 {
+        lines.push(t.get_numbers("notice-items-left-out", &[("count", notice.left_out)]));
+    }
+    let items = lines.join("\n");
     let text = notice
         .text
         .clone()
@@ -79,6 +91,23 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
         .map(|(name, value)| (*name, value.as_str()))
         .collect::<Vec<_>>();
     (fill(&text.subject, &values), fill(&text.body, &values))
+}
+
+/// The subject and the text of what a branch is told about its overdue notices that wait on
+/// paper for want of an e-mail address (notices.md, item 33d).
+#[must_use]
+pub fn overdue_report_text(t: &I18n, report: &OverdueReport) -> (String, String) {
+    let said = |key| {
+        t.get_count_and_texts(
+            key,
+            ("count", report.notices),
+            &[("library", &report.library)],
+        )
+    };
+    (
+        said("notice-overdue-report-subject"),
+        said("notice-overdue-report-body"),
+    )
 }
 
 /// The kind of text a notice takes.
@@ -95,6 +124,26 @@ pub(crate) const fn notice_kind(about: &NoticeAbout) -> NoticeTextKind {
         NoticeAbout::Suggestion(about) => NoticeTextKind::Suggestion(about.decision),
         NoticeAbout::SerialIssue(_) => NoticeTextKind::SerialAlert,
         NoticeAbout::EnrolmentEnding(_) => NoticeTextKind::EnrolmentEnding,
+        NoticeAbout::EnrolmentRenewed(_) => NoticeTextKind::EnrolmentRenewed,
+        NoticeAbout::HoldCancelled(_) => NoticeTextKind::HoldCancelled,
+        NoticeAbout::HoldReminder(_) => NoticeTextKind::HoldReminder,
+        NoticeAbout::Renewed => NoticeTextKind::Renewed,
+        NoticeAbout::LoanNote(_) => NoticeTextKind::LoanNote,
+        NoticeAbout::HoldPlaced(about) => {
+            if about.to_library {
+                NoticeTextKind::HoldPlacedToLibrary
+            } else {
+                NoticeTextKind::HoldPlaced
+            }
+        }
+        NoticeAbout::Welcome(_) => NoticeTextKind::Welcome,
+        NoticeAbout::PasswordChange => NoticeTextKind::PasswordChange,
+        NoticeAbout::Payment(about) => match about.kind {
+            PaymentKind::Writeoff => NoticeTextKind::Writeoff,
+            PaymentKind::Payment | PaymentKind::Replacement | PaymentKind::Compensation => {
+                NoticeTextKind::Payment
+            }
+        },
     }
 }
 
@@ -102,7 +151,8 @@ pub(crate) const fn notice_kind(about: &NoticeAbout) -> NoticeTextKind {
 /// a hold or of an enrolment, a suggestion's title, author and reason, the last two said as not given when
 /// empty (docs/specs/acquisitions/suggestions.md, item 24), and a serial issue's title,
 /// number, published date, said as not given when unknown, and branch
-/// (docs/specs/serials/history-and-alerts.md, item 27).
+/// (docs/specs/serials/history-and-alerts.md, item 27); the card number of a welcome, and
+/// the amount and the debits of a payment (docs/specs/circulation/account-messages.md).
 pub(crate) fn values_of(
     t: &I18n,
     notice: &PendingNotice,
@@ -114,7 +164,10 @@ pub(crate) fn values_of(
         ("items", items.to_owned()),
     ];
     match &notice.about {
-        NoticeAbout::HoldWaiting(day) | NoticeAbout::EnrolmentEnding(day) => {
+        NoticeAbout::HoldWaiting(day)
+        | NoticeAbout::HoldReminder(day)
+        | NoticeAbout::EnrolmentEnding(day)
+        | NoticeAbout::EnrolmentRenewed(day) => {
             values.push(("date", shown(t, *day)));
         }
         NoticeAbout::Suggestion(about) => {
@@ -130,6 +183,15 @@ pub(crate) fn values_of(
                 "reason",
                 given(&about.reason, "notice-suggestion-no-reason"),
             ));
+            values.push((
+                "hold",
+                about.hold.map_or_else(String::new, |hold| {
+                    t.get(match hold {
+                        SuggestionHold::Offered => "notice-suggestion-hold-offered",
+                        SuggestionHold::Placed => "notice-suggestion-hold-placed",
+                    })
+                }),
+            ));
         }
         NoticeAbout::SerialIssue(about) => {
             let published = about
@@ -139,6 +201,25 @@ pub(crate) fn values_of(
             values.push(("issue", about.issue.clone()));
             values.push(("published", published));
             values.push(("branch", about.branch.clone()));
+        }
+        NoticeAbout::HoldCancelled(about) => {
+            values.push(("title", about.title.clone()));
+            values.push(("reason", about.reason.clone()));
+        }
+        NoticeAbout::HoldPlaced(about) => {
+            values.push(("title", about.title.clone()));
+            values.push(("pickup", about.pickup.clone()));
+            values.push(("card", about.card.clone()));
+        }
+        NoticeAbout::LoanNote(about) => {
+            values.push(("title", about.title.clone()));
+            values.push(("barcode", about.barcode.clone()));
+            values.push(("note", about.note.clone()));
+        }
+        NoticeAbout::Welcome(card) => values.push(("card", card.clone())),
+        NoticeAbout::Payment(about) => {
+            values.push(("amount", money(t, about.amount)));
+            values.push(("lines", payment_lines(t, about)));
         }
         _ => values.push(("date", String::new())),
     }
@@ -163,8 +244,9 @@ const fn reason_key(why: AutoRenewalRefusal) -> &'static str {
         Why::TooLate => "notice-renewal-too-late",
         Why::TooSoon => "notice-renewal-too-soon",
         Why::TooMany => "notice-renewal-too-many",
+        Why::Restricted => "notice-renewal-restricted",
         Why::Overdue => "notice-renewal-overdue",
-        Why::TooMuchOwing => "notice-renewal-owing",
+        Why::TooMuchOwing | Why::DebtFirst => "notice-renewal-owing",
         Why::OnHold => "notice-renewal-on-hold",
     }
 }
@@ -199,6 +281,24 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
         }
         NoticeTextKind::Hold => ("notice-hold-subject", "notice-hold-body"),
         NoticeTextKind::EnrolmentEnding => ("notice-expiry-subject", "notice-expiry-body"),
+        NoticeTextKind::EnrolmentRenewed => (
+            "notice-enrolment-renewed-subject",
+            "notice-enrolment-renewed-body",
+        ),
+        NoticeTextKind::HoldReminder => {
+            ("notice-hold-reminder-subject", "notice-hold-reminder-body")
+        }
+        NoticeTextKind::Renewed => ("notice-renewed-subject", "notice-renewed-body"),
+        NoticeTextKind::HoldPlaced => ("notice-hold-placed-subject", "notice-hold-placed-body"),
+        NoticeTextKind::HoldPlacedToLibrary => (
+            "notice-hold-to-library-subject",
+            "notice-hold-to-library-body",
+        ),
+        NoticeTextKind::LoanNote => ("notice-loan-note-subject", "notice-loan-note-body"),
+        NoticeTextKind::Welcome => ("notice-welcome-subject", "notice-welcome-body"),
+        NoticeTextKind::PasswordChange => ("notice-password-subject", "notice-password-body"),
+        NoticeTextKind::Payment => ("notice-payment-subject", "notice-payment-body"),
+        NoticeTextKind::Writeoff => ("notice-writeoff-subject", "notice-writeoff-body"),
         NoticeTextKind::Advance => ("notice-advance-subject", "notice-advance-body"),
         NoticeTextKind::Due => ("notice-due-subject", "notice-due-body"),
         NoticeTextKind::AutoRenewal => ("notice-renewal-subject", "notice-renewal-body"),
@@ -211,15 +311,19 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
         NoticeTextKind::Order => return built_in_order_text(t),
         NoticeTextKind::OrderClaim => return built_in_order_claim_text(t),
         NoticeTextKind::SerialAlert => return built_in_serial_alert_text(t),
+        NoticeTextKind::HoldCancelled => return built_in_hold_cancelled_text(t),
     };
-    let placeholders =
-        ["name", "library", "items", "date"].map(|name| (name, format!("{{{name}}}")));
+    let placeholders = [
+        "name", "library", "items", "date", "card", "amount", "lines", "title", "pickup",
+        "barcode", "note",
+    ]
+    .map(|name| (name, format!("{{{name}}}")));
     let values: Vec<(&str, &str)> = placeholders
         .iter()
         .map(|(name, value)| (*name, value.as_str()))
         .collect();
     NoticeText {
-        subject: t.get_with(subject_key, "library", "{library}"),
+        subject: t.get_texts(subject_key, &values),
         body: t.get_texts(body_key, &values),
     }
 }
@@ -288,12 +392,27 @@ fn built_in_serial_alert_text(t: &I18n) -> NoticeText {
     }
 }
 
+/// The text offered for the notice of a cancelled hold, which Koha does not ship; it goes
+/// only once the library saves one (docs/specs/circulation/holds.md, item 24b).
+fn built_in_hold_cancelled_text(t: &I18n) -> NoticeText {
+    let values = [
+        ("name", "{name}"),
+        ("library", "{library}"),
+        ("title", "{title}"),
+        ("reason", "{reason}"),
+    ];
+    NoticeText {
+        subject: t.get_texts("notice-hold-cancelled-subject", &values),
+        body: t.get_texts("notice-hold-cancelled-body", &values),
+    }
+}
+
 /// The built-in text of a decision on a purchase suggestion: the decision's subject and
 /// paragraph between the greeting, the suggestion and the signature (suggestions.md,
 /// item 24).
 fn built_in_suggestion_text(t: &I18n, decision: SuggestionDecision) -> NoticeText {
-    let placeholders =
-        ["name", "library", "title", "author", "reason"].map(|name| (name, format!("{{{name}}}")));
+    let placeholders = ["name", "library", "title", "author", "reason", "hold"]
+        .map(|name| (name, format!("{{{name}}}")));
     let values: Vec<(&str, &str)> = placeholders
         .iter()
         .map(|(name, value)| (*name, value.as_str()))
@@ -349,13 +468,16 @@ pub(crate) async fn print_notices(
         t,
         csrf: &session.csrf,
         notices: pending
-            .iter()
-            .map(|notice| {
-                let (subject, text) = notice_text(t, notice, time_zone);
+            .into_iter()
+            .map(|mut notice| {
+                let own = state.library_language();
+                let language = notice.choose_language(own);
+                let (subject, text) = notice_text(state.texts_in(language), &notice, time_zone);
                 PrintedNotice {
+                    lang: (language != own).then(|| language.tag()),
                     id: notice.id.0,
-                    name: notice.name.clone(),
-                    address: notice.address.clone(),
+                    name: notice.name,
+                    address: notice.address,
                     subject,
                     text,
                 }

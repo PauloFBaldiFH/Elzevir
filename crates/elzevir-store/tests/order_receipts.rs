@@ -12,7 +12,10 @@
 
 use std::collections::BTreeSet;
 
+use elzevir_app::board::{BoardCommand, NoticeBoard};
+use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::editing::{CatalogEditor, Edit, EditFailed};
 use elzevir_app::invoices::{
     InvoiceChangeRefusal, InvoiceCommand, InvoiceHeader, InvoiceId, InvoiceOutput, Invoices,
     InvoicesError,
@@ -25,6 +28,7 @@ use elzevir_app::order_receipts::{
     LineReceipt, ReceiptCount, ReceiptPrice, ReceiptUndo, Received, SuggestionReceived, Undone,
     invoice_line_totals,
 };
+use elzevir_app::quality_rules::{QualityRulesStore, TITLES_PER_PAGE};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::vendors::{VendorCommand, VendorId, VendorOutput, Vendors};
 use elzevir_domain::acquisitions::amount::{Amount, DecimalMark};
@@ -37,10 +41,15 @@ use elzevir_domain::acquisitions::receipt::{ItemStatusChange, ReceiptRefusal};
 use elzevir_domain::acquisitions::totals::{Balance, PriceRounding};
 use elzevir_domain::acquisitions::vendor::Vendor;
 use elzevir_domain::barcode::AutoBarcode;
-use elzevir_domain::catalog::{BranchId, ItemId, PolicyId};
+use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, PolicyId};
+use elzevir_domain::quality::QualityRule;
+use elzevir_domain::statement::EntityKind;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 use rusqlite::Connection;
+
+#[path = "order_receipts/on_the_way.rs"]
+mod on_the_way;
 
 fn amount(text: &str) -> Amount {
     Amount::parse(text, DecimalMark::Point).unwrap()
@@ -958,6 +967,8 @@ fn a_subscription_line_makes_no_items_on_receiving() {
         .unwrap();
     assert_eq!(items, 0);
     assert_eq!(library.stored(LineId(1))[..3], ["1", "1", "complete"]);
+    // Nor does its record wait for the cataloger (quality-rules.md, item 24).
+    assert_eq!(library.to_catalog(), []);
 }
 
 #[test]
@@ -1424,4 +1435,231 @@ fn a_receipt_undone_again_is_already_undone() {
         send(other),
         Err(InvoicesError::Refused(InvoiceChangeRefusal::LineStale))
     ));
+}
+
+impl Library {
+    /// The titles that wait for cataloging, with how many expected properties each misses.
+    fn to_catalog(&self) -> Vec<(i64, String, usize)> {
+        let page = self.store.titles_to_catalog(1).unwrap();
+        assert_eq!(page.total, u64::try_from(page.titles.len()).unwrap());
+        page.titles
+            .into_iter()
+            .map(|title| {
+                (
+                    title.instance.0,
+                    title.received_on.to_string(),
+                    title.missing.len(),
+                )
+            })
+            .collect()
+    }
+
+    fn expect(&self, staff: StaffId, rules: Vec<QualityRule>) {
+        let version = self.store.quality_rules().unwrap().row_version;
+        self.store
+            .save_quality_rules(staff, rules, version)
+            .unwrap();
+    }
+}
+
+/// docs/specs/catalog/quality-rules.md, items 24, 26 and 27.
+#[test]
+fn the_first_copy_received_puts_the_title_before_who_catalogs_it() {
+    let library = library();
+    library.line(1, 1, 5, false);
+    library.line(2, 1, 1, false);
+    library.items_on_order(1);
+    assert_eq!(library.to_catalog(), []);
+    // Two of the five: the title waits from the day they came.
+    let split = library
+        .received(LineReceipt {
+            items: vec![ItemId(21), ItemId(22)],
+            ..receipt(1, 1, 2, "29.99")
+        })
+        .split
+        .unwrap();
+    let waiting = [(10, "2027-01-05".to_owned(), 0)];
+    assert_eq!(library.to_catalog(), waiting);
+
+    // Another line of the title, received later, neither adds it again nor holds its day.
+    library.received(LineReceipt {
+        received_on: date(2027, 1, 9),
+        ..receipt(2, 1, 1, "29.99")
+    });
+    assert_eq!(library.to_catalog(), waiting);
+    // Undoing one receipt leaves the other, and undoing both takes the title off.
+    library.undone(split, ItemStatusChange::Unchanged);
+    assert_eq!(library.to_catalog(), waiting);
+    library.undone(LineId(2), ItemStatusChange::Unchanged);
+    assert_eq!(library.to_catalog(), []);
+}
+
+/// Item 24: what the library already had, and what its serials work uses, do not wait.
+#[test]
+fn a_title_the_library_already_had_does_not_wait_for_cataloging() {
+    let library = library();
+    library.line(1, 1, 1, false);
+    library
+        .connection()
+        .execute_batch(
+            "INSERT INTO branches (id, name) VALUES (1, 'Central');
+             INSERT INTO circulation_policies (id, name) VALUES (1, 'Livros');
+             INSERT INTO items (id, instance_id, home_branch, holding_branch, policy_id,
+                 acquired_on)
+                 VALUES (90, 10, 1, 1, 1, '2020-01-02');",
+        )
+        .unwrap();
+    library.received(receipt(1, 1, 1, "29.99"));
+    assert_eq!(library.to_catalog(), []);
+}
+
+/// Items 26 and 28.
+#[test]
+fn a_title_leaves_when_it_is_complete_or_when_someone_says_it_is_done() {
+    let library = library();
+    library.line(1, 1, 1, false);
+    let head = account(&library.store, "chefe", &[Permission::CatalogPolicy]);
+    let cataloger = account(&library.store, "catalogo", &[Permission::Cataloguing]);
+    let extent = QualityRule::new(EntityKind::Instance, "extent").unwrap();
+    let subject = QualityRule::new(EntityKind::Work, "subject").unwrap();
+    library.expect(head, vec![extent.clone(), subject.clone()]);
+    library.received(receipt(1, 1, 1, "29.99"));
+    assert_eq!(library.to_catalog(), [(10, "2027-01-05".to_owned(), 2)]);
+
+    // With nothing expected any more, only a person takes it off; with a rule it meets, it
+    // leaves by itself, and there is nothing left to finish.
+    library.expect(head, vec![]);
+    assert_eq!(library.to_catalog(), [(10, "2027-01-05".to_owned(), 0)]);
+    let title = QualityRule::new(EntityKind::Instance, "extent").unwrap();
+    library
+        .connection()
+        .execute("UPDATE instances SET extent = '200 p.' WHERE id = 10", [])
+        .unwrap();
+    library.expect(head, vec![title]);
+    assert_eq!(library.to_catalog(), []);
+    let finish = |staff| {
+        library
+            .store
+            .apply(staff, Edit::FinishCataloging(InstanceId(10)))
+    };
+    assert_eq!(
+        finish(cataloger),
+        Err(EditFailed::Refused(
+            CatalogRefusal::NotWaitingForCataloging(InstanceId(10))
+        ))
+    );
+    // A rule turned on later brings it back.
+    library.expect(head, vec![extent, subject]);
+    assert_eq!(library.to_catalog(), [(10, "2027-01-05".to_owned(), 1)]);
+
+    assert!(finish(head).is_err(), "the head may not catalog");
+    assert_eq!(library.to_catalog().len(), 1);
+    assert_eq!(
+        finish(cataloger),
+        Ok(CatalogOutput::CatalogingFinished(InstanceId(10)))
+    );
+    assert_eq!(library.to_catalog(), []);
+    assert!(finish(cataloger).is_err());
+    // Said once: the record's History has one line of it.
+    let lines: i64 = library
+        .connection()
+        .query_row(
+            "SELECT count(*) FROM audit_entities e JOIN audit_log a ON a.seq = e.audit_seq
+             WHERE a.kind = 'catalog.finish_cataloging' AND e.entity_id = 10",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(lines, 1);
+}
+
+/// Item 25.
+#[test]
+fn the_list_of_titles_received_has_pages_and_starts_with_the_one_that_waits_longest() {
+    let library = library();
+    let titles = TITLES_PER_PAGE + 1;
+    library
+        .connection()
+        .execute_batch(&format!(
+            "WITH RECURSIVE n (id) AS (SELECT 101 UNION ALL SELECT id + 1 FROM n
+                 WHERE id < 100 + {titles})
+             INSERT INTO instances (id, work_id, title) SELECT id, 1, 'Livro ' || id FROM n;
+             INSERT INTO instances_to_catalog (instance_id, origin, since)
+                 SELECT id, 'order', CASE id WHEN 130 THEN '2026-12-01' ELSE '2027-01-05' END
+                 FROM instances WHERE id > 100;"
+        ))
+        .unwrap();
+    let page = |page| library.store.titles_to_catalog(page).unwrap();
+    let first = page(1);
+    assert_eq!(first.titles.len(), TITLES_PER_PAGE);
+    assert_eq!(first.total, u64::try_from(titles).unwrap());
+    assert_eq!(first.titles.first().unwrap().instance, InstanceId(130));
+    let last = page(2);
+    assert_eq!((last.page, last.titles.len()), (2, 1));
+    // A page past the end, as after finishing the last title of it, is the last one.
+    assert_eq!(page(9), last);
+}
+
+/// What the staff home of `staff` tells: the lines with their copies, and how many in all.
+fn told(library: &Library, staff: StaffId, limit: usize) -> (Vec<(i64, u16)>, usize) {
+    let arrivals = library.store.arrivals(staff, limit).unwrap();
+    let newest = arrivals
+        .newest
+        .iter()
+        .map(|arrival| (arrival.line.0, arrival.copies))
+        .collect();
+    (newest, arrivals.total)
+}
+
+#[test]
+fn whoever_created_the_line_is_told_what_arrived_until_they_say_they_saw_it() {
+    let library = library();
+    let (clerk, receiver) = (library.clerk, library.receiver);
+    library.line(1, 1, 5, false);
+    library.line(2, 1, 1, false);
+    library.line(3, 1, 1, false);
+    library
+        .connection()
+        .execute_batch(&format!(
+            "UPDATE order_lines SET creator_id = {} WHERE id = 1;
+             UPDATE order_lines SET creator_id = {} WHERE id = 2;",
+            clerk.0, receiver.0
+        ))
+        .unwrap();
+    let split = library.received(receipt(1, 1, 2, "29.99")).split.unwrap();
+    assert_eq!(told(&library, clerk, 5), (vec![(split.0, 2)], 1));
+    let first = library.store.arrivals(clerk, 5).unwrap().newest.remove(0);
+    assert_eq!(first.title, "Romance fictício");
+    assert_eq!(first.on, date(2027, 1, 5));
+    library.received(LineReceipt {
+        received_on: date(2027, 1, 6),
+        ..receipt(1, 2, 3, "29.99")
+    });
+    assert_eq!(told(&library, clerk, 5), (vec![(1, 3), (split.0, 2)], 2));
+    assert_eq!(told(&library, clerk, 1), (vec![(1, 3)], 2));
+    // Who received their own order knows it, and a line without a creator tells no one.
+    library.received(receipt(2, 1, 1, "29.99"));
+    library.received(receipt(3, 1, 1, "29.99"));
+    assert_eq!(told(&library, receiver, 5), (vec![], 0));
+
+    // Another person's button takes nothing from this home.
+    let seen = |staff: StaffId, line: i64| {
+        let command = BoardCommand::ArrivalsSeen(vec![LineId(line)]);
+        NoticeBoard::change(&library.store, staff, command).unwrap();
+    };
+    seen(receiver, 1);
+    assert_eq!(told(&library, clerk, 5).1, 2);
+    seen(clerk, 1);
+    seen(clerk, 1);
+    assert_eq!(told(&library, clerk, 5), (vec![(split.0, 2)], 1));
+
+    // Undoing the first receipt gives its copies to line 1 and takes the note away.
+    library.undone(LineId(1), ItemStatusChange::Unchanged);
+    library.undone(split, ItemStatusChange::Unchanged);
+    assert_eq!(told(&library, clerk, 5), (vec![], 0));
+    // Received in full again, it is told again, and undoing takes it away.
+    library.received(receipt(1, library.version(1), 5, "29.99"));
+    assert_eq!(told(&library, clerk, 5), (vec![(1, 5)], 1));
+    library.undone(LineId(1), ItemStatusChange::Unchanged);
+    assert_eq!(told(&library, clerk, 5), (vec![], 0));
 }

@@ -18,7 +18,19 @@ const fn situation_key(situation: MatrixSituation) -> &'static str {
     match situation {
         MatrixSituation::DebtOverLimit => "block-matrix-debt-over",
         MatrixSituation::DebtUnderLimit => "block-matrix-debt-under",
+        MatrixSituation::LoanLimit => "block-matrix-loan-limit",
+        MatrixSituation::NotForLoan => "block-matrix-not-for-loan",
+        MatrixSituation::LostItem => "block-matrix-lost-item",
         MatrixSituation::OverdueAtRenewal => "block-matrix-overdue-renewal",
+        MatrixSituation::OnLoanToAnother => "block-matrix-on-loan-to-another",
+        MatrixSituation::TitleOnLoan => "block-matrix-title-on-loan",
+        MatrixSituation::HeldForAnother => "block-matrix-held-for-another",
+        MatrixSituation::OverdueAtCheckout => "block-matrix-overdue-checkout",
+        MatrixSituation::RestrictedAtRenewal => "block-matrix-restricted-renewal",
+        MatrixSituation::WithdrawnAtCheckin => "block-matrix-withdrawn-return",
+        MatrixSituation::LostAtCheckin => "block-matrix-lost-return",
+        MatrixSituation::WithdrawnOnLoan => "block-matrix-withdraw-on-loan",
+        MatrixSituation::WithdrawnInTransit => "block-matrix-withdraw-in-transit",
     }
 }
 
@@ -52,11 +64,12 @@ pub(crate) async fn matrix(State(state): State<AppState>, headers: HeaderMap) ->
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let Ok(Ok(policy)) = tokio::task::spawn_blocking(move || store.policy_in_force()).await else {
+    let Ok(Ok(policy)) = tokio::task::spawn_blocking(move || store.policies_in_force()).await
+    else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
-    let rows: Vec<MatrixRowShown> = block_matrix(&policy)
+    let rows: Vec<MatrixRowShown> = block_matrix(&policy.circulation)
         .iter()
         .map(|row| {
             let held = in_force(&policy, row.choice);

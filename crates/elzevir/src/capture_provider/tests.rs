@@ -3,7 +3,10 @@
 
 use super::*;
 use elzevir_ai::validate_proposal;
-use elzevir_app::staff::Permission;
+use elzevir_app::{
+    capture_usage::{DailyLimit, LimitOf},
+    staff::Permission,
+};
 use elzevir_store::{ElzevirHandler, StoreConfig};
 use serde_json::{Value, json};
 
@@ -26,7 +29,14 @@ fn institution() -> (tempfile::TempDir, Audit, rusqlite::Connection) {
         )
         .unwrap();
     }
-    (dir, Audit::new(Arc::new(store)).unwrap(), db)
+    (dir, Audit::new(Arc::new(store), quota(None)).unwrap(), db)
+}
+
+fn quota(file: Option<u32>) -> Quota {
+    Quota {
+        file,
+        zone: TimeZone::UTC,
+    }
 }
 
 fn events(db: &rusqlite::Connection) -> Vec<Value> {
@@ -48,7 +58,7 @@ fn profile() -> Profile {
     Profile::new("private provider", "private text model")
 }
 
-fn proposal() -> Reply {
+fn proposal() -> Reply<Proposal> {
     Reply::from(Ok(GapOutcome::Completed {
         suggestion: Some(validate_proposal(br#"{"Work":{"title":"private title"}}"#).unwrap()),
         usage: None,
@@ -82,7 +92,7 @@ async fn only_a_committed_exchange_releases_a_scoped_proposal() {
 async fn denied_before_dispatch_or_revoked_during_the_exchange() {
     let (_dir, audit, db) = institution();
     let denied = audit
-        .exchange(StaffId(2), profile(), Operation::SuggestGaps, || async {
+        .exchange::<Proposal, _>(StaffId(2), profile(), Operation::SuggestGaps, || async {
             panic!("unauthorized dispatch")
         })
         .await;
@@ -181,9 +191,58 @@ async fn invalid_photos_fail_locally_and_use_the_vision_identity() {
         events(&db),
         [
             json!({"operation":{"photos":{"images":2,"bytes":3}}, "profile":Profile::new("private provider","private vision")}),
-            json!({"authorization":1,"outcome":"failed","usage":null})
+            json!({"authorization":1,"outcome":"not_sent","usage":null})
         ]
     );
+}
+
+#[tokio::test]
+async fn subjects_have_their_own_operation_and_leave_only_after_the_audit() {
+    let (_dir, audit, db) = institution();
+    let operation = Operation::Subjects {
+        images: 2,
+        bytes: 70,
+    };
+    let terms = |reply: &[u8]| elzevir_ai::subjects::validate_subjects(reply).unwrap();
+    let reading = |terms: Option<SubjectTerms>| {
+        Reply::from(Ok(SubjectReading {
+            terms,
+            usage: Some(usage()),
+        }))
+    };
+    let some = reading(Some(terms(br#"{"Work":{"subject":["private heading"]}}"#)));
+    let read = audit.exchange(ACTOR, profile(), operation, || async { some });
+    assert_eq!(
+        read.await.unwrap(),
+        Some(vec!["private heading".to_owned()])
+    );
+    let none = audit.exchange(ACTOR, profile(), operation, || async { reading(None) });
+    assert_eq!(none.await.unwrap(), None);
+    let rows = events(&db);
+    assert_eq!(
+        rows[0],
+        json!({"operation":{"subjects":{"images":2,"bytes":70}}, "profile":profile()})
+    );
+    assert_eq!(rows[1]["outcome"], "proposed");
+    assert_eq!(rows[3]["outcome"], "empty");
+    // The use of the day counts them with the photographs.
+    let store = Arc::clone(&audit.store);
+    let day = Day::of(Timestamp::now(), &TimeZone::UTC).unwrap();
+    let used = elzevir_app::ai_settings::CaptureSettings::daily_usage(&*store, day)
+        .unwrap()
+        .unwrap();
+    assert_eq!((used.photos, used.suggestions), (2, 0));
+
+    // Without the end in the audit, no heading leaves.
+    db.execute_batch(
+        "CREATE TRIGGER fail_finish BEFORE INSERT ON audit_log
+         WHEN NEW.kind='catalog.capture_finished'
+         BEGIN SELECT RAISE(ABORT, 'private failure'); END;",
+    )
+    .unwrap();
+    let some = reading(Some(terms(br#"{"Work":{"subject":["private heading"]}}"#)));
+    let lost = audit.exchange(ACTOR, profile(), operation, || async { some });
+    assert!(matches!(lost.await, Err(Error::Unavailable)));
 }
 
 #[tokio::test]
@@ -213,7 +272,7 @@ async fn cancellation_during_dispatch_leaves_billing_unknown() {
     let (started, sent) = tokio::sync::oneshot::channel();
     let exchange = audit.exchange(ACTOR, profile(), Operation::SuggestGaps, || async {
         started.send(()).unwrap();
-        std::future::pending().await
+        std::future::pending::<Reply<Proposal>>().await
     });
     tokio::select! {
         result = sent => result.unwrap(),
@@ -227,20 +286,47 @@ async fn cancellation_during_dispatch_leaves_billing_unknown() {
 
 #[tokio::test]
 async fn zero_daily_allowance_prevents_dispatch_and_leaves_no_audit_row() {
-    let (_dir, audit, db) = institution();
+    let (_dir, mut audit, db) = institution();
+    audit.quota = quota(Some(0));
     let dispatched = std::sync::atomic::AtomicBool::new(false);
     let result = audit
-        .exchange(
-            ACTOR,
-            profile().with_daily_limit(Some(0)),
-            Operation::SuggestGaps,
-            || async {
-                dispatched.store(true, std::sync::atomic::Ordering::Relaxed);
-                proposal()
-            },
-        )
+        .exchange(ACTOR, profile(), Operation::SuggestGaps, || async {
+            dispatched.store(true, std::sync::atomic::Ordering::Relaxed);
+            proposal()
+        })
         .await;
-    assert!(matches!(result, Err(Error::DailyLimit)));
+    assert!(matches!(
+        result,
+        Err(Error::DailyLimit(DailyLimit {
+            of: LimitOf::Institution,
+            limit: 0
+        }))
+    ));
     assert!(!dispatched.load(std::sync::atomic::Ordering::Relaxed));
     assert!(events(&db).is_empty());
+}
+
+#[tokio::test]
+async fn what_never_left_gives_its_place_back_and_a_doubt_does_not() {
+    let (_dir, mut audit, _db) = institution();
+    audit.quota = quota(Some(1));
+    let run = |reply| {
+        audit.exchange(ACTOR, profile(), Operation::SuggestGaps, || async {
+            Reply::from(reply)
+        })
+    };
+    let exchange = |error| Err(GapError::Exchange(error));
+    for error in [
+        TransportError::Unreachable,
+        TransportError::Busy,
+        TransportError::Unreachable,
+    ] {
+        let result = run(exchange(error)).await;
+        assert!(matches!(result, Err(Error::Unavailable)), "{error}");
+    }
+    // The deadline proves nothing about what left, so this one takes the only place.
+    let result = run(exchange(TransportError::Timeout)).await;
+    assert!(matches!(result, Err(Error::Unavailable)));
+    let result = run(exchange(TransportError::Timeout)).await;
+    assert!(matches!(result, Err(Error::DailyLimit(_))));
 }

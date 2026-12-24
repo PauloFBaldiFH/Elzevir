@@ -41,8 +41,8 @@ const GROUPS: [Facet; 14] = [
 /// (docs/specs/repository/deposit.md, stage 5, items 20 and 22).
 const REPOSITORY_GROUPS: [Facet; 2] = [Facet::DigitalCollection, Facet::FileFormat];
 
-/// The staff's own groups, after the catalog's (item 45).
-const STAFF_GROUPS: [Facet; 1] = [Facet::ItemStatus];
+/// The staff's own groups, after the catalog's (items 45 and 45a).
+const STAFF_GROUPS: [Facet; 2] = [Facet::ItemStatus, Facet::ItemSource];
 
 /// Where the staff panel's script counts (item 15).
 const STAFF_COUNT: &str = "/equipe/acervo/contagem";
@@ -144,6 +144,7 @@ pub(crate) fn panel(
         years: None,
         sort: None,
         acquired: None,
+        incomplete: None,
     };
     AdvancedPanel {
         open,
@@ -243,6 +244,11 @@ fn hidden_fields(asked: Asked<'_>, t: &I18n, codes: &CodeLists) -> (&'static str
             ),
         })
         .chain(scoped)
+        .chain(asked.incomplete.map(|missing| KeptFilter {
+            name: crate::incomplete::PARAM.to_owned(),
+            value: missing.written(),
+            label: format!("{}: {}", t.get("quality-filter"), missing.label(t)),
+        }))
         .collect();
     (action, hidden)
 }
@@ -387,9 +393,12 @@ pub(crate) async fn count(
         return StatusCode::UNAUTHORIZED.into_response();
     }
     let index = std::sync::Arc::clone(&state.inner.opac.index);
+    let reading = state.clone();
     let counted = tokio::task::spawn_blocking(move || {
-        let params = CatalogParams::from_pairs(&pairs);
-        index.facets(&params.asked(), SearchScope::Staff)
+        let params = CatalogParams::from_pairs(&pairs).narrowed(&reading)?;
+        index
+            .facets(&params.asked(), SearchScope::Staff)
+            .map_err(drop)
     })
     .await;
     let Ok(Ok(counts)) = counted else {
@@ -462,6 +471,7 @@ mod tests {
             years: None,
             sort: None,
             acquired: None,
+            incomplete: None,
         };
         let shown = panel(asked, &counts, true, &t, &codes);
         let group = shown
@@ -516,6 +526,7 @@ mod tests {
             years: None,
             sort: None,
             acquired: None,
+            incomplete: None,
         };
         let staff = panel(asked(facets::STAFF_LISTING), &counts, true, &t, &codes);
         let names: Vec<&str> = staff

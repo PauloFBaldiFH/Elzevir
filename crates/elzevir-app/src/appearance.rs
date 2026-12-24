@@ -2,6 +2,8 @@
 //! The library's name, logo, accent color, background and browser icon
 //! (docs/specs/interface/appearance.md, items 1 to 7 and 15 to 21).
 
+use elzevir_domain::language::{LanguageSelector, OpacLanguages};
+use elzevir_domain::written_forms::WrittenForms;
 use serde::{Deserialize, Serialize};
 
 use crate::backdrop::{Background, BackgroundChoice, BackgroundImage, IconImage};
@@ -240,6 +242,14 @@ pub struct Appearance {
     pub icon: Option<ImageId>,
     /// The carousel of the OPAC home (docs/specs/opac/cover-carousel.md, item 14).
     pub carousel: crate::carousel::HomeCarousel,
+    /// The languages the OPAC offers, the first answering whoever asks for none of them;
+    /// `None` while the library has not chosen, which is the language of the installation
+    /// alone (docs/specs/opac/language.md, items 1 and 15).
+    pub languages: Option<OpacLanguages>,
+    /// Where the OPAC shows the choice of language.
+    pub language_selector: LanguageSelector,
+    /// How dates, times and amounts are written (docs/specs/opac/written-forms.md).
+    pub forms: WrittenForms,
     /// Its version, for an edit.
     pub row_version: i64,
 }
@@ -304,6 +314,24 @@ pub enum AppearanceCommand {
         /// The version the person edited.
         row_version: i64,
     },
+    /// The languages of the OPAC, with the version the person read
+    /// (docs/specs/opac/language.md, item 15).
+    Languages {
+        /// The languages offered, the library's preferred first.
+        languages: OpacLanguages,
+        /// Where the pages show the choice.
+        selector: LanguageSelector,
+        /// The version the person edited.
+        row_version: i64,
+    },
+    /// How dates, times and amounts are written, with the version the person read
+    /// (docs/specs/opac/written-forms.md, item 6).
+    Forms {
+        /// The three forms.
+        forms: WrittenForms,
+        /// The version the person edited.
+        row_version: i64,
+    },
     /// The switch: Koha's `LibraryName`, which leaves the logo and accent as they are
     /// (spec, item 8).
     MigrateKohaName(LibraryName),
@@ -323,6 +351,8 @@ impl AppearanceCommand {
             Self::SetIcon { .. } => "appearance.icon",
             Self::RemoveIcon => "appearance.remove_icon",
             Self::Carousel { .. } => "appearance.carousel",
+            Self::Languages { .. } => "appearance.languages",
+            Self::Forms { .. } => "appearance.forms",
             Self::MigrateKohaName(_) => "appearance.migrate_koha",
         }
     }
@@ -340,6 +370,8 @@ impl AppearanceCommand {
             | Self::RemoveBackgroundImage
             | Self::RemoveIcon
             | Self::Carousel { .. }
+            | Self::Languages { .. }
+            | Self::Forms { .. }
             | Self::MigrateKohaName(_) => None,
         }
     }

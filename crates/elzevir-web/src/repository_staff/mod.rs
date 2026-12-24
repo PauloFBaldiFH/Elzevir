@@ -34,6 +34,21 @@ impl Desk {
         }
     }
 }
+impl Desk {
+    /// The repository itself, for the assistant (docs/specs/interface/assistant.md,
+    /// section 5.15).
+    pub(super) fn port(&self) -> &dyn r::RepositoryDesk {
+        &*self.port
+    }
+}
+/// The screen of the deposit of `instance`, or the offer to start one.
+pub(super) fn deposit_page(instance: r::InstanceId) -> String {
+    format!("/equipe/acervo/instancia/{}/deposito", instance.0)
+}
+/// The identity of a new deposit; `None` when the system gives no random bytes.
+pub(super) fn new_deposit() -> Option<r::DepositId> {
+    fresh().ok().map(r::DepositId)
+}
 const ROOT: &str = "/equipe/repositorio";
 const MAX_FILE: usize = 1 << 30;
 #[derive(Clone, Copy)]
@@ -140,7 +155,7 @@ fn redirect(id: r::DepositId) -> Response {
     Redirect::to(&format!("{ROOT}/{:032x}", id.0)).into_response()
 }
 /// The message key of a file's role.
-const fn role_key(role: r::FileRole) -> &'static str {
+pub(super) const fn role_key(role: r::FileRole) -> &'static str {
     match role {
         r::FileRole::Primary => "desk-primary",
         r::FileRole::Supplement => "desk-supplement",
@@ -319,11 +334,7 @@ fn uploaded(t: &elzevir_web_templates::I18n, zone: &jiff::tz::TimeZone, at: i64)
         |_| String::new(),
         |moment| {
             let moment = moment.to_zoned(zone.clone());
-            format!(
-                "{} {}",
-                crate::patrons::shown(t, moment.date()),
-                moment.strftime("%H:%M")
-            )
+            crate::patrons::moment_text(t, moment.datetime())
         },
     )
 }

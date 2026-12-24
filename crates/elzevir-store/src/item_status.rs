@@ -5,6 +5,7 @@
 
 use elzevir_app::circulation_rules::{CirculationDeskError, CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_app::desk_statuses::DeskStatusRule;
 use elzevir_app::item_status::{
     ItemAtTheDesk, ItemStatusChange, ItemStatusChanged, ItemStatusDesk, ItemStatusLine,
     ItemStatusRefusal, StatusKind, StatusName, StatusNameChange, checked_change, checked_name,
@@ -13,15 +14,18 @@ use elzevir_domain::account::OverdueStatus;
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
+use elzevir_domain::withdrawal::WithdrawalBlock;
 use jiff::Zoned;
+use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::accounts::{OverdueLoan, close_overdue};
 use crate::circulation_rules::read_rules;
 use crate::long_overdue::charge_lost;
-use crate::lost_found::{FoundAt, found_by_rules};
-use crate::returns::close_loan;
+use crate::lost_credits::forgive_growing_fine;
+use crate::lost_found::{FoundAt, found_by_rules, lost_on};
+use crate::returns::{LoanEnd, close_loan};
 use crate::{CommandFailed, ElzevirStore, StoreError};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -138,8 +142,16 @@ pub(crate) fn set_status(
             CirculationOutput::ItemStatusChanged(done),
         ));
     }
+    if change.kind == StatusKind::Withdrawn
+        && change.to != 0
+        && let Some(found) =
+            kept_from_withdrawal(connection, change.item, policy).map_err(storage)?
+    {
+        return Err(refused(ItemStatusRefusal::NotWithdrawn(found)));
+    }
     let at = change.at.to_string();
     let (column, since) = columns(change.kind);
+    let lost_on = lost_on(connection, change.item.0, &change.at).map_err(storage)?;
     // The moment is kept when the status goes from 0 to a number and cleared at 0
     // (Koha: the `*_on` columns of `Koha::Item::store`).
     connection
@@ -154,13 +166,13 @@ pub(crate) fn set_status(
         )
         .map_err(storage)?;
     if change.kind == StatusKind::Lost {
-        lose(connection, change, &item, &at, &mut done).map_err(storage)?;
+        lose(connection, change, &item, (&at, policy), &mut done).map_err(storage)?;
         if change.to == 0 {
             // Found at the item page: the rules of the Item's home branch (item 10).
             done.found = found_by_rules(
                 connection,
                 change.item.0,
-                FoundAt::ELSEWHERE,
+                FoundAt::elsewhere(lost_on),
                 (&change.at, policy),
             )
             .map_err(storage)?;
@@ -171,6 +183,27 @@ pub(crate) fn set_status(
     ))
 }
 
+/// What keeps `item` from being withdrawn, by the library's choice (item 6).
+///
+/// Koha: `Koha::Item::store`, with `items.onloan` and `get_transfer`.
+pub(crate) fn kept_from_withdrawal(
+    connection: &Connection,
+    item: ItemId,
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<Option<WithdrawalBlock>> {
+    let (on_loan, in_transit) = connection
+        .prepare_cached(
+            "SELECT EXISTS (SELECT 1 FROM loans WHERE item_id = ?1),
+                    EXISTS (SELECT 1 FROM transfers
+                            WHERE item_id = ?1 AND arrived_at IS NULL)",
+        )?
+        .query_row([item.0], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    Ok(policy
+        .block_withdrawing_when()
+        .value
+        .found(on_loan, in_transit))
+}
+
 /// What a batch change of the lost status does after the Item is written
 /// (docs/specs/catalog/item-batches.md, item 16). Koha's `batch_update` calls `LostItem`
 /// with `batchmod` only when the Item goes from 0 to lost, so a change from one lost
@@ -179,8 +212,8 @@ pub(crate) fn set_status(
 pub(crate) fn lost_in_batch(
     connection: &Connection,
     item: ItemId,
-    from: i64,
-    to: i64,
+    (from, to): (i64, i64),
+    lost_on: Option<Date>,
     (at, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<ItemStatusChanged> {
     let mut done = ItemStatusChanged::default();
@@ -195,9 +228,47 @@ pub(crate) fn lost_in_batch(
             to,
             at: at.clone(),
         };
-        lose(connection, &change, &found, &at.to_string(), &mut done)?;
+        lose(
+            connection,
+            &change,
+            &found,
+            (&at.to_string(), policy),
+            &mut done,
+        )?;
     } else if from > 0 && to == 0 {
-        done.found = found_by_rules(connection, item.0, FoundAt::ELSEWHERE, (at, policy))?;
+        done.found = found_by_rules(
+            connection,
+            item.0,
+            FoundAt::elsewhere(lost_on),
+            (at, policy),
+        )?;
+    }
+    Ok(done)
+}
+
+/// What the desk giving up a claimed Item does after its status is written
+/// (docs/specs/circulation/return-claims.md, item 11).
+pub(crate) fn declare_lost(
+    connection: &Connection,
+    item: ItemId,
+    (at, policy): (&Zoned, &CirculationPolicy),
+) -> rusqlite::Result<ItemStatusChanged> {
+    let mut done = ItemStatusChanged::default();
+    if let Some(found) = find_item(connection, item, StatusKind::Lost)? {
+        let change = ItemStatusChange {
+            item,
+            kind: StatusKind::Lost,
+            from: found.current,
+            to: found.current,
+            at: at.clone(),
+        };
+        lose(
+            connection,
+            &change,
+            &found,
+            (&at.to_string(), policy),
+            &mut done,
+        )?;
     }
     Ok(done)
 }
@@ -209,7 +280,7 @@ fn lose(
     connection: &Connection,
     change: &ItemStatusChange,
     item: &Item,
-    at: &str,
+    (at, policy): (&str, &CirculationPolicy),
     done: &mut ItemStatusChanged,
 ) -> rusqlite::Result<()> {
     let loan: Option<(i64, PatronId)> = connection
@@ -226,18 +297,33 @@ fn lose(
             item: change.item.0,
             branch: item.holding,
         };
+        let choices = policy.lost_items();
+        if choices.forgives_fine {
+            done.forgiven = forgive_growing_fine(connection, &about, at)?;
+        }
         close_overdue(connection, patron, change.item.0, OverdueStatus::Lost, at)?;
-        let rules = read_rules(connection)?;
-        done.charged = charge_lost(
-            connection,
-            &rules,
-            &about,
-            item.policy,
-            item.replacement_price,
-            at,
-        )?;
-        close_loan(connection, loan, at, item.holding)?;
+        if choices.charges {
+            let rules = read_rules(connection)?;
+            done.charged = charge_lost(
+                connection,
+                &rules,
+                &about,
+                item.policy,
+                item.replacement_price,
+                at,
+            )?;
+        }
+        let end = LoanEnd {
+            returned: &change.at,
+            now: &change.at,
+            branch: item.holding,
+            policy,
+        };
+        close_loan(connection, loan, &end)?;
         done.loan_ended = true;
+    }
+    if change.to > 0 {
+        crate::return_claims::item_given_up(connection, change.item, at)?;
     }
     // Koha keeps the cancelled transfer with its reason (`ItemLost`); the Elzevir keeps no
     // cancelled transfers.
@@ -292,6 +378,12 @@ impl ItemStatusDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn desk_statuses(&self) -> Result<Vec<DeskStatusRule>, CirculationDeskError> {
+        self.readers()
+            .read(crate::desk_statuses::read)
+            .map_err(|error| unavailable(&error))
+    }
+
     fn item_at_the_desk(
         &self,
         barcode: &str,
@@ -301,13 +393,13 @@ impl ItemStatusDesk for ElzevirStore {
                 c.query_row(
                     "SELECT i.id, i.barcode, n.title, i.call_number, i.holding_branch, b.name,
                             l.due, i.lost, i.lost_on, i.damaged, i.damaged_on, i.withdrawn,
-                            i.withdrawn_on
+                            i.withdrawn_on, i.home_branch
                      FROM items i
                      JOIN instances n ON n.id = i.instance_id
                      JOIN branches b ON b.id = i.holding_branch
                      LEFT JOIN loans l ON l.item_id = i.id
                      WHERE i.barcode = ?1",
-                    [barcode],
+                    [crate::policy::scanned_barcode(c, barcode)?],
                     |row| {
                         let line = |kind, number: usize| -> rusqlite::Result<ItemStatusLine> {
                             Ok(ItemStatusLine {
@@ -322,6 +414,7 @@ impl ItemStatusDesk for ElzevirStore {
                             title: row.get(2)?,
                             call_number: row.get(3)?,
                             holding: BranchId(row.get(4)?),
+                            home: BranchId(row.get(13)?),
                             holding_name: row.get(5)?,
                             due: moment(6, row.get(6)?)?,
                             statuses: vec![

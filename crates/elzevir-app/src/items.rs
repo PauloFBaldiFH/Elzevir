@@ -3,7 +3,7 @@
 //! (docs/specs/catalog/items.md): the batch, its refusals by cell, and the
 //! validation that runs before the command.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::catalog::{
@@ -343,12 +343,73 @@ pub trait ItemGridSource: Send + Sync {
         probes: &[crate::call_number::ShelfProbe],
     ) -> Result<Vec<Vec<crate::call_number::ShelfMatch>>, CatalogReadError>;
 
+    /// Where a call number stands among the saved Items of its area, on a read snapshot.
+    ///
+    /// # Errors
+    /// When the shelf cannot be read.
+    fn shelf_place(
+        &self,
+        query: &crate::call_number::ShelfQuery,
+    ) -> Result<crate::call_number::ShelfPlace, CatalogReadError>;
+
+    /// The call numbers the main author of the Instance's Work already has in an area, from
+    /// every Item there that is not withdrawn. The number of `area` does not matter.
+    ///
+    /// # Errors
+    /// When the shelf cannot be read.
+    fn author_numbers(
+        &self,
+        instance: InstanceId,
+        area: &crate::call_number::ShelfProbe,
+    ) -> Result<Vec<String>, CatalogReadError>;
+
+    /// The Items of an area whose call number has `class` in it, of any Work but the
+    /// Instance's own. The number of `area` does not matter.
+    ///
+    /// # Errors
+    /// When the shelf cannot be read.
+    fn class_entries(
+        &self,
+        instance: InstanceId,
+        area: &crate::call_number::ShelfProbe,
+        class: &str,
+    ) -> Result<Vec<crate::call_number::ClassEntry>, CatalogReadError>;
+
+    /// The uniform title of a Hub, or `None` when no Hub has this id.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn hub_title(
+        &self,
+        hub: elzevir_domain::catalog::HubId,
+    ) -> Result<Option<String>, CatalogReadError>;
+
     /// The Items of `instance`, in creation order.
     ///
     /// # Errors
     ///
     /// When storage fails.
     fn grid_items(&self, instance: InstanceId) -> Result<Vec<GridItem>, CatalogReadError>;
+
+    /// The volume and the chronology saved with the Items of `instance` that have any
+    /// (call-number.md, sections 31 and 32).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn volumes(
+        &self,
+        instance: InstanceId,
+    ) -> Result<HashMap<ItemId, crate::call_number::SavedVolume>, CatalogReadError>;
+
+    /// The Items of `instance` whose call number the library keeps as it is
+    /// (call-number.md, section 44).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn kept_numbers(&self, instance: InstanceId) -> Result<HashSet<ItemId>, CatalogReadError>;
 
     /// Each line of `list` with the Item it names, in the list's order
     /// (docs/specs/catalog/item-batches.md, items 5 and 6). A barcode is matched as typed,

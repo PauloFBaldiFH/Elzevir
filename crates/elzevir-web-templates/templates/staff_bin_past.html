@@ -1,0 +1,29 @@
+{# Deleting for good what is past the period of the bin (docs/specs/catalog/record-bin.md, items 52 to 54). #}
+{% extends "staff_base.html" %}
+{% block scope %}acervo{% endblock %}
+{% block title %}{{ t.get("bin-past-title") }}{% endblock %}
+{% block content %}
+<div class="registries bin-page">
+<h1>{{ t.get("bin-past-title") }}</h1>
+{% if let Some(text) = gone %}<p role="status">{{ text }}</p>{% endif %}
+{% if let Some(text) = emptied %}<p role="status">{{ text }}</p>{% endif %}
+{% if let Some(text) = needed %}<p role="status">{{ text }}</p>{% endif %}
+{% if stopped %}<p role="alert">{{ t.get("bin-past-stopped") }}</p>{% endif %}
+<p class="form-hint">{{ period }}</p>
+<p>{{ total }}{% if let Some(text) = most %} {{ text }}{% endif %}</p>
+{% if let Some(text) = described %}<p class="form-hint">{{ text }}</p>{% endif %}
+{% if let Some(text) = batches %}<p>{{ text }}{% if let Some(href) = batch_list %} <a href="{{ href }}">{{ t.get("record-batches-title") }}</a>{% endif %}</p>{% endif %}
+{% if offers %}
+<p>{{ t.get("bin-purge-warning") }}</p>
+<p class="form-hint">{{ t.get("bin-purge-stays") }}</p>
+<form method="post" action="{{ endpoint }}" class="form-actions">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="ate" value="{{ until }}">
+  <a class="button-link" href="{{ list }}" autofocus>{{ t.get("bin-past-look") }}</a>
+  <button type="submit" class="danger">{{ t.get("bin-purge-confirm") }}</button>
+</form>
+{% else %}
+<p><a href="/equipe/acervo/lixeira" autofocus>{{ t.get("bin-back") }}</a></p>
+{% endif %}
+</div>
+{% endblock %}

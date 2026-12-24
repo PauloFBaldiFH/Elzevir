@@ -3,6 +3,7 @@
 
 use std::collections::BTreeSet;
 
+use elzevir_app::circulation_settings::CirculationSettingsStore as _;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::{Permission, StaffAccount, StaffDirectory, StaffDirectoryError, StaffId};
 use rusqlite::{ErrorCode, OptionalExtension, params};
@@ -93,6 +94,12 @@ impl CommandHandler for ElzevirHandler {
         // And an agent or subject whose heading, variant forms or usage changed is
         // reindexed in the authorities' index (docs/specs/catalog/editing.md, item 63).
         crate::authority_index::announce(tx)?;
+        // Last, the records announced above are read again for what the library expects of
+        // a record (docs/specs/catalog/quality-rules.md, item 7).
+        crate::quality_rules::refresh(tx)?;
+        // And the first copy an order brought puts its record before who catalogs it
+        // (item 27 there).
+        crate::titles_to_catalog::react(tx)?;
         Ok(output)
     }
 }
@@ -139,7 +146,7 @@ fn import_registrations(
         crate::authority_import::apply(tx, a)?;
     }
     if let (Some(command), Some(create)) = (catalog, selection) {
-        crate::joint_catalog::apply(tx, command, create)?;
+        crate::joint_catalog::apply(tx, origin, command, create)?;
     }
     Ok(WriteOutput::RegistrationsImported)
 }
@@ -169,15 +176,15 @@ fn dispatch(
         WriteCommand::ImportAuthorities(cmd) => crate::authority_import::apply(tx, cmd),
         WriteCommand::MigrateKohaAuthorities(batch) => crate::koha_authorities::apply(tx, batch),
         WriteCommand::MigrateKohaList(list) => crate::koha_lists::apply(tx, list),
-        WriteCommand::MigrateKohaLabelBatches(batches) => {
-            crate::koha_label_batches::apply(tx, batches)
-        }
-        WriteCommand::MigrateKohaCardBatches(batches) => {
-            crate::koha_card_batches::apply(tx, batches)
-        }
+        WriteCommand::MigrateKohaLabelBatches(cmd) => crate::koha_label_batches::apply(tx, cmd),
+        WriteCommand::MigrateKohaCardBatches(cmd) => crate::koha_card_batches::apply(tx, cmd),
         // The audit row the writer has just written is the whole effect (koha-cutover.md,
         // item 11a).
         WriteCommand::KohaSwitchReported(_) => Ok(WriteOutput::KohaSwitchReportRecorded),
+        WriteCommand::KohaSwitchPreviewed(_) => Ok(WriteOutput::KohaSwitchPreviewRecorded),
+        WriteCommand::KohaSwitchAccepted(accepted) => {
+            crate::koha_switch_report::check_acceptance(tx, accepted)
+        }
         // Likewise, the files are already gone; the row records who removed what, and why
         // (backup.md, "The previous copy").
         WriteCommand::PreviousCopyRemoved(_) => Ok(WriteOutput::PreviousCopyRemovalRecorded),
@@ -187,30 +194,15 @@ fn dispatch(
         }
         WriteCommand::ImportPatrons(cmd) => crate::patron_import::apply(tx, cmd),
         WriteCommand::SelectCapture(choice) => crate::ai_settings::apply(tx, choice),
+        WriteCommand::AiCenter(command) => crate::ai_center::apply(tx, command),
+        WriteCommand::OwnAi(command) => crate::own_ai_key::apply(tx, command),
         WriteCommand::CaptureUsage(scope, event) => crate::capture_usage::apply(tx, *scope, event),
+        WriteCommand::AssistantTurn(scope, event) => {
+            crate::capture_usage::apply_turn(tx, *scope, event)
+        }
         WriteCommand::ConfirmCapture(c) => crate::capture_confirmation::apply(tx, c),
         WriteCommand::Repository(cmd) => crate::repository::dispatch(tx, cmd),
-        WriteCommand::Staff(StaffCommand::SetReportBranch {
-            login,
-            branch,
-            grant,
-        }) => set_report_branch(tx, login, *branch, *grant),
-        WriteCommand::Staff(StaffCommand::Create {
-            login,
-            password_hash,
-            permissions,
-        }) => create_staff(tx, login, password_hash, permissions),
-        WriteCommand::Staff(StaffCommand::Profile(command)) => {
-            crate::staff_profiles::apply(tx, command)
-        }
-        WriteCommand::Staff(StaffCommand::MigrateKoha(batch)) => {
-            crate::koha_staff::apply(tx.connection(), batch)
-        }
-        // The audit row the writer has just written is the whole effect.
-        WriteCommand::Staff(StaffCommand::SignInRefused(_)) => {
-            Ok(WriteOutput::SignInRefusalRecorded)
-        }
-        WriteCommand::Staff(StaffCommand::ActiveBranch(change)) => active_branch(tx, change.to),
+        WriteCommand::Staff(command) => staff(tx, command),
         WriteCommand::Catalog(command) => crate::catalog::apply(tx, command),
         WriteCommand::Patrons(command) => crate::patrons::apply(tx, command),
         WriteCommand::Circulation(command) => crate::circulation_rules::apply(tx, command),
@@ -219,6 +211,9 @@ fn dispatch(
         WriteCommand::Appearance(command) => crate::appearance::apply(tx, command),
         WriteCommand::AuthorTable(command) => crate::author_tables::apply(tx, command),
         WriteCommand::CatalogSettings(command) => crate::catalog_settings::apply(tx, command),
+        WriteCommand::OpacRules(command) => crate::opac_rules::apply(tx, command),
+        WriteCommand::QualityRules(command) => crate::quality_rules::apply(tx, command),
+        WriteCommand::RecordDefaults(command) => crate::record_defaults::apply(tx, command),
         WriteCommand::CirculationSettings(command) => {
             crate::circulation_settings::apply(tx, command)
         }
@@ -226,6 +221,9 @@ fn dispatch(
         WriteCommand::Serials(command) => crate::serial_settings::apply(tx, command),
         WriteCommand::Currencies(command) => crate::currencies::apply(tx, command),
         WriteCommand::Vendors(command) => crate::vendors::apply(tx, command),
+        WriteCommand::SourceServers(command) => crate::source_servers::apply(tx, command),
+        WriteCommand::Donors(command) => crate::donors::apply(tx, command),
+        WriteCommand::Gifts(command) => crate::gifts::apply(tx, command),
         WriteCommand::Baskets(command) => crate::baskets::apply(tx, command),
         WriteCommand::BasketGroups(command) => crate::basket_groups::apply(tx, command),
         WriteCommand::OrderLines(command) => crate::order_lines::apply(tx, command),
@@ -237,11 +235,41 @@ fn dispatch(
         WriteCommand::RoutingLists(command) => crate::routing_lists::apply(tx, command),
         WriteCommand::PrintSettings(command) => crate::print_settings::apply(tx, command),
         WriteCommand::LabelBatches(command) => crate::label_batches::apply(tx, command),
+        WriteCommand::ShelfInventory(command) => crate::shelf_inventory::apply(tx, command),
         WriteCommand::CardBatches(command) => crate::card_batches::apply(tx, command),
         WriteCommand::Budgets(command) => crate::budgets::apply(tx, command),
+        WriteCommand::Tasks(command) => crate::task_runs::apply(tx, command),
         WriteCommand::Subscriptions(command) => crate::subscriptions::apply(tx, command),
         WriteCommand::Issues(command) => crate::serial_issues::apply(tx, command),
         WriteCommand::PurchaseSuggestions(command) => purchase_suggestions::apply(tx, command),
+    }
+}
+
+/// The commands about the staff's accounts, sessions and profiles.
+fn staff(
+    tx: &WriteTx<'_>,
+    command: &StaffCommand,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    match command {
+        StaffCommand::SetReportBranch {
+            login,
+            branch,
+            grant,
+        } => set_report_branch(tx, login, *branch, *grant),
+        StaffCommand::Create {
+            login,
+            password_hash,
+            permissions,
+        } => create_staff(tx, login, password_hash, permissions),
+        StaffCommand::Profile(command) => crate::staff_profiles::apply(tx, command),
+        StaffCommand::MigrateKoha(batch) => crate::koha_staff::apply(tx.connection(), batch),
+        // The audit row the writer has just written is the whole effect.
+        StaffCommand::SignInRefused(_) | StaffCommand::SignedIn(_) => {
+            Ok(WriteOutput::SignInRecorded)
+        }
+        StaffCommand::ActiveBranch(change) => active_branch(tx, change.to),
+        StaffCommand::Navigation(saved) => crate::staff_navigation::save(tx, saved),
+        StaffCommand::Preferences(saved) => crate::staff_preferences::save(tx, saved),
     }
 }
 
@@ -450,6 +478,29 @@ impl elzevir_app::staff::SignInJournal for ElzevirStore {
         // No actor: nobody is signed in. The row is the audit log's own.
         let pending = self
             .submit(WriteCommand::Staff(StaffCommand::SignInRefused(refusal)))
+            .map_err(|error| StaffDirectoryError(error.to_string()))?;
+        pending
+            .wait()
+            .map(|_recorded| ())
+            .map_err(|failure| StaffDirectoryError(failure.to_string()))
+    }
+
+    fn accepted(&self, signed_in: elzevir_app::staff::SignedIn) -> Result<(), StaffDirectoryError> {
+        let recorded = self
+            .policies_in_force()
+            .map_err(|error| StaffDirectoryError(error.to_string()))?
+            .staff
+            .record_sign_ins()
+            .value;
+        if !recorded {
+            return Ok(());
+        }
+        // The account is the actor of its own sign-in.
+        let pending = self
+            .submit_as(
+                signed_in.staff.0,
+                WriteCommand::Staff(StaffCommand::SignedIn(signed_in)),
+            )
             .map_err(|error| StaffDirectoryError(error.to_string()))?;
         pending
             .wait()

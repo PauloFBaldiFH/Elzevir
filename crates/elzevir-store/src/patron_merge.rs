@@ -15,7 +15,7 @@ use crate::{CommandFailed, StoreError};
 type Failed = CommandFailed<WriteRefusal>;
 
 /// What moves as it is, by table (item 33).
-const MOVED: [&str; 10] = [
+const MOVED: [&str; 18] = [
     "UPDATE loans SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE holds SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE account_lines SET patron_id = ?1 WHERE patron_id = ?2",
@@ -24,8 +24,19 @@ const MOVED: [&str; 10] = [
     "UPDATE patron_origins SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE patron_former_cards SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE suggestions SET patron_id = ?1 WHERE patron_id = ?2",
+    "UPDATE return_claims SET patron_id = ?1 WHERE patron_id = ?2",
+    "UPDATE patron_messages SET patron_id = ?1 WHERE patron_id = ?2",
     // Card batch entries, in place (docs/specs/circulation/patron-cards.md, item 33).
     crate::card_batches::MERGED,
+    // A request to erase the person's data that waits (patron-account.md, item 83).
+    crate::patron_erasure::MERGED[0],
+    crate::patron_erasure::MERGED[1],
+    // Their answer to the privacy policy (privacy-policy-consent.md, item 10).
+    crate::policy_answers::MERGED,
+    // Whether the person gave something (docs/specs/acquisitions/gifts.md, item 12).
+    crate::donors::MERGED[0],
+    crate::donors::MERGED[1],
+    crate::donors::MERGED[2],
     // The Koha number of the record that goes leads to the one kept, at the edge.
     "UPDATE koha_keys SET local_id = ?1 WHERE kind = 2 AND local_id = ?2",
 ];
@@ -33,12 +44,16 @@ const MOVED: [&str; 10] = [
 /// What goes with the record (item 34): links to guarantors on both sides, as Koha's
 /// `borrower_relationships` cascade; its own preferences, password link, chats and request
 /// to change its details.
-const DROPPED: [&str; 6] = [
+const DROPPED: [&str; 9] = [
+    // Undoing a batch never writes on another person (patron-batches.md, item 2).
+    "DELETE FROM patron_batch_rows WHERE patron_id = ?1",
     "DELETE FROM patron_guarantors WHERE guarantee_id = ?1 OR guarantor_id = ?1",
     "DELETE FROM due_notice_preferences WHERE patron_id = ?1",
     "DELETE FROM patron_password_recovery WHERE patron_id = ?1",
     "DELETE FROM telegram_links WHERE patron_id = ?1",
     "DELETE FROM patron_detail_requests WHERE patron_id = ?1",
+    "DELETE FROM patron_erasure_requests WHERE patron_id = ?1",
+    "DELETE FROM patron_policy_answers WHERE patron_id = ?1",
     "DELETE FROM patrons WHERE id = ?1",
 ];
 
@@ -88,6 +103,8 @@ pub(crate) fn merge(
     move_notices(connection, keeper, merged)?;
     move_field_values(connection, keeper, merged)?;
     move_restrictions(connection, keeper, merged)?;
+    crate::manual_restrictions::merge_history(connection, keeper, merged)
+        .map_err(StoreError::from)?;
     // Its number stays taken and still finds the person (item 34).
     run(
         "INSERT OR REPLACE INTO patron_former_cards (cardnumber, patron_id, replaced_on)
@@ -178,20 +195,23 @@ fn move_field_values(
 }
 
 /// A kind both records hold keeps the later end, and one without an end wins: Koha keeps
-/// both and restricts the patron until the later one (item 33).
+/// both and restricts the patron until the later one (item 33). The later end comes with its
+/// own origin and day (suspension.md, item 26). The staff's own restrictions
+/// all go to the record kept: each is a decision of its own (suspension.md, item 19).
 fn move_restrictions(
     connection: &Connection,
     keeper: PatronId,
     merged: PatronId,
 ) -> Result<(), StoreError> {
     for sql in [
-        "UPDATE patron_restrictions AS kept SET expires = CASE
-             WHEN kept.expires IS NULL OR gone.expires IS NULL THEN NULL
-             ELSE max(kept.expires, gone.expires) END
+        "UPDATE patron_restrictions AS kept
+         SET expires = gone.expires, created_at = gone.created_at, origin = gone.origin
          FROM patron_restrictions AS gone
-         WHERE kept.patron_id = ?1 AND gone.patron_id = ?2 AND gone.kind = kept.kind",
+         WHERE kept.patron_id = ?1 AND gone.patron_id = ?2 AND gone.kind = kept.kind
+           AND kept.kind <> 'MANUAL' AND kept.expires IS NOT NULL
+           AND (gone.expires IS NULL OR gone.expires > kept.expires)",
         "DELETE FROM patron_restrictions
-         WHERE patron_id = ?2
+         WHERE patron_id = ?2 AND kind <> 'MANUAL'
            AND kind IN (SELECT kind FROM patron_restrictions WHERE patron_id = ?1)",
         "UPDATE patron_restrictions SET patron_id = ?1 WHERE patron_id = ?2",
     ] {

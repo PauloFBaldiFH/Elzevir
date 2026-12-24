@@ -15,7 +15,8 @@ use std::collections::BTreeMap;
 
 use elzevir_app::catalog::{CodeLists, ItemNotes, ItemView, Movement};
 use elzevir_app::material::{CarrierKind, ContentKind, Material};
-use elzevir_app::opac::{self, RecordPage, ResultsPage};
+use elzevir_app::opac::{self, Missing, RecordPage, ResultsPage};
+use elzevir_app::opac_rules::OpacSight;
 use elzevir_domain::catalog::{
     AgentKind, IdentifierKind, InstanceId, ItemId, NoteKind, SubjectKind, WorkRelationKind,
 };
@@ -25,6 +26,7 @@ use crate::AppState;
 
 mod hosts;
 mod patron;
+pub(crate) use patron::bearer;
 
 /// The `OpenAPI` document, written by hand and checked against the routes by the tests.
 pub(crate) const OPENAPI: &str = include_str!("openapi.json");
@@ -43,6 +45,8 @@ const CURRENT_TOKEN_PATH: &str = "/api/v1/patron/tokens/current";
 const ACCOUNT_PATH: &str = "/api/v1/patron/account";
 /// Path of the patron's loans.
 const LOANS_PATH: &str = "/api/v1/patron/loans";
+/// Path of the note about a loan.
+const NOTE_PATH: &str = "/api/v1/patron/loans/{item}/note";
 /// Path of a loan's renewal.
 const RENEWAL_PATH: &str = "/api/v1/patron/loans/{item}/renewal";
 /// Path of the patron's account lines.
@@ -53,6 +57,8 @@ const HOLDS_PATH: &str = "/api/v1/patron/holds";
 const HOLD_PATH: &str = "/api/v1/patron/holds/{id}";
 /// Path of a hold's suspension.
 const SUSPENSION_PATH: &str = "/api/v1/patron/holds/{id}/suspension";
+/// Path of a hold's pickup branch.
+const PICKUP_PATH: &str = "/api/v1/patron/holds/{id}/pickup";
 
 /// Largest body of a request, in bytes (an explicit input limit, spec item 8).
 const MAX_BODY: usize = 4 * 1024;
@@ -60,7 +66,8 @@ const MAX_BODY: usize = 4 * 1024;
 /// Every operation the router answers under `/api/v1`, as path and method, each of which
 /// the document describes (spec, item 2).
 #[cfg(test)]
-const OPERATIONS: [(&str, &str); 14] = [
+const OPERATIONS: [(&str, &str); 16] = [
+    (NOTE_PATH, "put"),
     (OPENAPI_PATH, "get"),
     (SEARCH_PATH, "get"),
     (INSTANCE_PATH, "get"),
@@ -75,6 +82,7 @@ const OPERATIONS: [(&str, &str); 14] = [
     (HOLD_PATH, "delete"),
     (SUSPENSION_PATH, "put"),
     (SUSPENSION_PATH, "delete"),
+    (PICKUP_PATH, "put"),
 ];
 
 /// The API routes, with JSON answers for an unknown path or method (spec, item 3).
@@ -95,6 +103,8 @@ pub(crate) fn routes() -> Router<AppState> {
             SUSPENSION_PATH,
             put(patron::suspend_hold).delete(patron::resume_hold),
         )
+        .route(NOTE_PATH, put(patron::write_note))
+        .route(PICKUP_PATH, put(patron::change_pickup))
         .layer(DefaultBodyLimit::max(MAX_BODY))
         .method_not_allowed_fallback(|| async {
             error(StatusCode::METHOD_NOT_ALLOWED, "method_not_allowed")
@@ -389,7 +399,7 @@ async fn instance(State(state): State<AppState>, Path(id): Path<String>) -> Resp
     let ports = state.inner.opac.clone();
     let host_reader = state.hosts.clone();
     let read = tokio::task::spawn_blocking(move || {
-        let Some(page) = opac::record(&*ports.catalog, id).map_err(drop)? else {
+        let Some(page) = opac::record(&*ports.catalog, id, OpacSight::Public).map_err(drop)? else {
             return Ok(None);
         };
         let codes = ports.catalog.codes().map_err(drop)?;
@@ -405,7 +415,16 @@ async fn instance(State(state): State<AppState>, Path(id): Path<String>) -> Resp
     .await;
     match read {
         Ok(Ok(Some(record))) => Json(record).into_response(),
-        Ok(Ok(None)) => error(StatusCode::NOT_FOUND, "not_found"),
+        Ok(Ok(None)) => match crate::opac::why_missing(&state, id, None).await {
+            Some(Missing::Merged(InstanceId(kept))) => {
+                let address = INSTANCE_PATH.replace("{id}", &kept.to_string());
+                let body = error(StatusCode::MOVED_PERMANENTLY, "merged");
+                crate::opac::merged(&address, body)
+            }
+            Some(Missing::Withdrawn) => crate::opac::gone(error(StatusCode::GONE, "gone")),
+            Some(Missing::Unknown) => error(StatusCode::NOT_FOUND, "not_found"),
+            None => unavailable(),
+        },
         Ok(Err(())) | Err(_) => unavailable(),
     }
 }

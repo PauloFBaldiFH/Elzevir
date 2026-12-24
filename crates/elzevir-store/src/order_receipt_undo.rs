@@ -11,6 +11,7 @@ use elzevir_app::item_deletion::DeletedResult;
 use elzevir_app::order_line_items::ON_ORDER;
 use elzevir_app::order_lines::LineId;
 use elzevir_app::order_receipts::{ReceiptUndo, Undone};
+use elzevir_app::quality_rules::{FIRST_COPY_RETURNED, FirstCopy};
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::basket::ItemsMade;
 use elzevir_domain::acquisitions::rate::TaxRate;
@@ -87,7 +88,10 @@ pub(crate) fn undo_receipt(tx: &WriteTx<'_>, undo: &ReceiptUndo) -> Checked<Invo
         }
     }
     match shape {
-        UndoShape::Itself => reopen(connection, undo.line)?,
+        UndoShape::Itself => {
+            reopen(connection, undo.line)?;
+            crate::order_arrivals::untell(connection, undo.line).map_err(storage)?;
+        }
         UndoShape::IntoParent { grows } => {
             if grows {
                 grow(connection, awaiting, line.quantity, undo)?;
@@ -97,10 +101,39 @@ pub(crate) fn undo_receipt(tx: &WriteTx<'_>, undo: &ReceiptUndo) -> Checked<Invo
                 .map_err(storage)?;
         }
     }
+    if let Some(instance) = line.instance {
+        announce_no_copy(tx, instance)?;
+    }
     Ok(InvoiceOutput::ReceiptUndone(Undone {
         awaiting,
         merged: shape != UndoShape::Itself,
     }))
+}
+
+/// Says that no receipt of `instance` is left (docs/specs/catalog/quality-rules.md, items
+/// 26 and 27).
+fn announce_no_copy(tx: &WriteTx<'_>, instance: InstanceId) -> Checked<()> {
+    let left: bool = tx
+        .connection()
+        .query_row(
+            "SELECT EXISTS (
+                 SELECT 1 FROM order_lines l JOIN order_line_receipts r ON r.line_id = l.id
+                 WHERE l.instance_id = ?1 AND r.received_on IS NOT NULL)",
+            [instance.0],
+            |row| row.get(0),
+        )
+        .map_err(storage)?;
+    if !left {
+        tx.emit_effect(
+            FIRST_COPY_RETURNED,
+            &FirstCopy {
+                instance,
+                received_on: None,
+            },
+        )
+        .map_err(CommandFailed::from)?;
+    }
+    Ok(())
 }
 
 fn read_received(connection: &Connection, id: LineId) -> Checked<ReceivedLine> {

@@ -7,32 +7,55 @@
 mod advanced_panel;
 mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
+mod report_editor;
+mod report_run;
+mod report_statement;
+mod self_renewal;
 mod staff_invoices;
 mod staff_repository;
 pub use staff_invoices::{
     AdjustmentView, AdjustmentsView, AwaitingRow, FundReceivedRow, InvoiceButton, InvoiceDuplicate,
     InvoiceFilterView, InvoiceForm, InvoiceLineRow, InvoiceLinesView, InvoiceRow, MergeRow,
-    ReceiptSuggestion, ReceivedLineRow, StaffAdjustmentReasons, StaffInvoice, StaffInvoiceMerge,
-    StaffInvoices, StaffReceipt, StaffReceiving, StaffShipments,
+    ReadingAnswer, ReadingLink, ReceiptSuggestion, ReceivedLineRow, StaffAdjustmentReasons,
+    StaffInvoice, StaffInvoiceMerge, StaffInvoices, StaffReceipt, StaffReceiving, StaffShipments,
 };
 pub use staff_repository::{
     DepositCardFile, DepositCardVersion, DepositCardView, DeskFileFormat, DeskVersionRow,
     StaffDeposit, StaffDepositCard, StaffDepositFile,
 };
+pub use staff_return_claims::{
+    ClaimActions, ClaimTyped, ClaimableRow, ReturnClaimRow, StaffReturnClaims,
+};
 mod ai_settings;
+mod assistant;
+pub use assistant::{
+    AssistantDeposit, AssistantDepositCard, AssistantDepositFile, AssistantDepositStep,
+    AssistantEdit, AssistantEditCard, AssistantEditRow, AssistantEdits, AssistantHolding,
+    AssistantLive, AssistantLog, AssistantName, AssistantNameCard, AssistantNewReport,
+    AssistantNoKey, AssistantPanel, AssistantPatronCard, AssistantPatronList, AssistantPatronRow,
+    AssistantPiece, AssistantPlace, AssistantRead, AssistantRecord, AssistantRenewal,
+    AssistantRenewalCard, AssistantRenewalRow, AssistantReport, AssistantSearch, AssistantSubject,
+    AssistantTurn,
+};
 mod appearance;
 mod board;
 mod catalog_settings;
+mod category_ages;
 mod circulation_choices;
 mod contents;
 mod covers;
+mod photo_subjects;
 pub use covers::{ChoiceRow, CoverRow, LinkRow, StaffCoverChoices, StaffCovers};
+pub use photo_subjects::{PhotoSubject, StaffPhotoSubjects};
+mod link_lines;
+pub use link_lines::{LinkLines, TitleLine};
 mod drawn_cover;
 mod sketched_cover;
 pub use drawn_cover::drawn_cover;
 pub use sketched_cover::sketched_cover;
 mod due_notices;
 mod home_carousel;
+mod loan_notes;
 mod markdown;
 mod opac_account;
 pub use home_carousel::{CarouselCover, HomeCarouselView};
@@ -40,19 +63,25 @@ mod opac_lists;
 mod opac_routing_lists;
 mod opac_serial_alerts;
 mod opac_subscriptions;
+mod patron_batches;
 mod patron_details;
+mod patron_messages;
 mod purchase_suggestions;
 mod staff_authority_duplicates;
 mod staff_authority_export;
+mod staff_authority_in_work;
 mod staff_authority_linking;
 mod staff_authority_list;
 mod staff_authority_merge;
 mod staff_authority_unlink;
+mod staff_authority_unrecorded;
 mod staff_authority_unused;
 mod staff_authority_works;
 mod staff_bar;
 mod staff_basket_groups;
 mod staff_baskets;
+mod staff_bin;
+mod staff_bin_period;
 mod staff_block_deletion;
 mod staff_budget_copy;
 mod staff_budget_funds;
@@ -65,9 +94,13 @@ mod staff_card_summary;
 mod staff_catalog;
 mod staff_circulation_rules;
 mod staff_cords;
+mod staff_cover_receiving;
 mod staff_currencies;
+mod staff_desk_record;
 mod staff_detail_lines;
+mod staff_donors;
 mod staff_duplicates;
+mod staff_gifts;
 mod staff_holds_to_pull;
 mod staff_host_parts;
 mod staff_koha_switch;
@@ -76,11 +109,18 @@ mod staff_refusal;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
 mod patron_sections;
+mod relation_map;
 mod staff_account;
+mod staff_call_audit;
+mod staff_call_batches;
 mod staff_card_batches;
 mod staff_card_designs;
 mod staff_card_print;
+mod staff_claims_to_look_for;
+mod staff_enrolments_ending;
 mod staff_expiry_worklist;
+mod staff_health;
+mod staff_hold_queue;
 mod staff_hold_slip;
 mod staff_hub_series;
 mod staff_import;
@@ -92,61 +132,88 @@ mod staff_item_batches;
 mod staff_item_grid;
 mod staff_item_move;
 mod staff_item_status;
+mod staff_items_found;
 mod staff_label_batches;
 mod staff_label_designs;
 mod staff_label_print;
 mod staff_label_range;
 mod staff_late_orders;
 mod staff_library_lists;
+mod staff_navigation;
 mod staff_notice_center;
 mod staff_notice_rules;
+mod staff_opac_rules;
 mod staff_order_file;
 mod staff_order_lines;
+mod staff_outside_ages;
+mod staff_overdue_loans;
 mod staff_patrons;
+mod staff_preferences;
 mod staff_print_images;
 mod staff_print_settings;
 mod staff_profiles;
+mod staff_quality_rules;
+mod staff_record_batch;
+mod staff_record_defaults;
+mod staff_record_duplicates;
 mod staff_record_fields;
 mod staff_record_form;
+mod staff_record_merge;
 mod staff_registries;
 mod staff_reports;
+mod staff_return_claims;
 mod staff_routing_list;
 mod staff_serials;
+mod staff_shelf_inventory;
+mod staff_source_servers;
+mod staff_spine_labels;
 mod staff_subscription_form;
 mod staff_subscription_history;
 mod staff_subscription_renew;
+mod staff_tasks;
+mod staff_titles_to_catalog;
 mod staff_trail;
 mod staff_transfers;
+mod staff_undo;
 mod staff_vendors;
 mod staff_waiting_holds;
+mod subscription_batches;
 
 pub use advanced_panel::{
     AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow, PanelSaving,
 };
-pub use ai_settings::{CaptureOption, CaptureTotals, StaffCaptureSettings};
-pub use appearance::{CarouselGroup, StaffAppearance};
-pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
-pub use catalog_settings::{
-    BarcodeFormatChoice, ProfileForm, StaffCatalogSettings, TableInspection, VersionRow,
+pub use ai_settings::{
+    AiAccepted, AiModelTest, AiPresetShown, AiStepShown, AiTestShown, AiTokens, AiUsageLine,
+    AiUseShown, CaptureOption, CaptureTotals, StaffAiCenter, StaffAiUsage, StaffCaptureSettings,
+    StaffOwnKey,
 };
+pub use appearance::{CarouselGroup, FormsGroup, LanguagesGroup, StaffAppearance};
+pub use board::{ArrivalRow, ArrivalsCard, BoardCard, KindChoice, StaffBoardNote, note_color};
+pub use catalog_settings::{
+    BarcodeFormatChoice, ProfileForm, StaffCatalogSettings, StarterChoice, TableInspection,
+    VersionRow,
+};
+pub use category_ages::{CategoryAgesForm, OutsideAgesLine, StaffCategoryAges};
 pub use circulation_choices::{
-    ChoiceGroupShown, ChoiceShown, MatrixRowShown, StaffBlockMatrix, StaffCirculationChoices,
-    StaffExceptionReasons,
+    ChoiceGroupShown, ChoiceShown, FileValues, MatrixRowShown, StaffBlockMatrix,
+    StaffCirculationChoices, StaffExceptionReasons,
 };
 pub use contents::{
-    BlockForm, BlockKind, ButtonForm, CellForm, ContentChoice, ContentPreview, ContentPreviewFrame,
-    ContentRow, ContentTab, DrawnBlock, DrawnButton, DrawnCard, DrawnCell, DrawnContact, DrawnLink,
-    EditorTexts, FoundPage, NewsCard, OpacContentPage, OpacNewsList, PageBlocks, PageLink,
-    PageStateForm, ReadContent, ShowcaseTexts, StaffContentForm, StaffContentPage, StaffContents,
-    VersionLine,
+    BlockForm, BlockKind, ButtonForm, CellForm, ContentChoice, ContentLanguage, ContentLanguages,
+    ContentPreview, ContentPreviewFrame, ContentRow, ContentTab, DrawnBlock, DrawnButton,
+    DrawnCard, DrawnCell, DrawnContact, DrawnLink, EditorTexts, FoundPage, LanguageState, NewsCard,
+    OpacContentPage, OpacNewsList, PageBlocks, PageLink, PageStateForm, ReadContent, ShowcaseTexts,
+    StaffContentForm, StaffContentPage, StaffContents, VersionLine,
 };
-pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
+pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection, NoticeLanguageChoice};
+pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
 pub use markdown::{markdown_excerpt, markdown_html};
 pub use opac_account::{
     HoldGivingUp, HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm,
-    OpacHoldRow, OpacLoan, OpacLogin, OpacNotice, OpacPasswordAsk, OpacPasswordChange,
-    OpacPasswordNew, OpacPrivacy, OpacRegistration, OpacRelative, OwnPasswordStep, PatronPanel,
-    PickupChoice, PrivacyMonth, RegistrationStep, RegistrationValues,
+    OpacHoldPickup, OpacHoldRow, OpacLoan, OpacLogin, OpacNote, OpacNotice, OpacPasswordAsk,
+    OpacPasswordChange, OpacPasswordNew, OpacPolicy, OpacPrivacy, OpacRegistration, OpacRelative,
+    OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure, PrivacyMonth, RegistrationStep,
+    RegistrationValues,
 };
 pub use opac_lists::{
     AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,
@@ -160,31 +227,53 @@ pub use opac_serial_alerts::{
 pub use opac_subscriptions::{
     OpacIssueRow, OpacIssueSummary, OpacIssueYear, OpacSerialIssues, OpacSubscriptionView,
 };
+pub use patron_batches::{
+    PatronBatchField, PatronBatchForm, PatronBatchLine, PatronBatchPreview, PatronBatchRow,
+    StaffPatronBatch, StaffPatronBatchNew, StaffPatronBatches,
+};
 pub use patron_details::{
-    DetailInput, DetailRequestView, OpacDetails, RegistrationView, RegistrationsView,
-    StaffDetailRequests,
+    DetailInput, DetailRequestView, ErasureRequestView, OpacDetails, RegistrationView,
+    RegistrationsView, StaffDetailRequests,
+};
+pub use patron_messages::{
+    EndedMessageRow, MessageDraft, MessageRow, MessagesPanel, OpacMessageRow,
 };
 pub use patron_sections::PatronSection;
 pub use purchase_suggestions::{
     FundGroup, OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView,
     StaffSuggestionEdit, StaffSuggestionForm, StaffSuggestionReasons, StaffSuggestions,
-    SuggestedBy, SuggestionChoice, SuggestionCostFields, SuggestionDuplicate, SuggestionHolder,
-    SuggestionInput, SuggestionInputKind, WorklistLine, WorklistReader, WorklistTab,
+    SuggestedBy, SuggestionChoice, SuggestionCostFields, SuggestionDuplicate, SuggestionHoldRow,
+    SuggestionHolder, SuggestionInput, SuggestionInputKind, WorklistLine, WorklistReader,
+    WorklistTab,
 };
-pub use staff_account::{BranchBox, StaffAccountPage};
+pub use relation_map::{
+    Carries, RelationBlock, RelationColumn, RelationGroup, RelationLine, RelationMap, Tie,
+};
+pub use report_editor::ReportEditor;
+pub use report_run::{
+    ChartJoint, ChartLine, ChartName, ChartPoint, ChartShape, ChartStrip, ReportAnswer, ReportCell,
+    ReportHeading, ReportQuestion, ReportRun, ReportRunChart, ReportRunLines,
+};
+pub use report_statement::{ReportStatement, SqlAsk, SqlColumn, SqlRelation};
+pub use self_renewal::{
+    OpacSelfRenewal, OwnRenewalOffer, OwnRenewalStep, SelfRenewalForm, StaffSelfRenewal,
+};
+pub use staff_account::{BranchBox, ReachView, StaffAccountPage};
 pub use staff_authority_duplicates::{
     AuthorityDuplicatesPage, DuplicateGroupView, DuplicateMemberView,
 };
 pub use staff_authority_export::{AuthorityExportPage, ExportChoice, FoundAuthorities, LeftOut};
+pub use staff_authority_in_work::NameInWorkDialog;
 pub use staff_authority_linking::{AmbiguousView, AuthorityLinkingPage, LinkView};
 pub use staff_authority_list::{AuthorityListPage, AuthorityRow, AuthorityTab};
 pub use staff_authority_merge::{AuthorityMergeDialog, MergeSide, MergeSwap};
 pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
+pub use staff_authority_unrecorded::{UnrecordedHeadingView, UnrecordedHeadingsPage};
 pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, UnusedNotice};
 pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{
-    BarBranch, BarKey, BarLink, BarScope, BarSearch, HubLink, HubSection, MapHub, ReturnMode,
-    ReturnWhen, ScopeKind, StaffBar, StaffBarLine, StaffHub, StaffMap,
+    AiButton, BarBranch, BarKey, BarLink, BarPin, BarScope, BarSearch, HubLink, HubSection, MapHub,
+    ReadingLine, ReturnMode, ReturnWhen, ScopeKind, StaffBar, StaffBarLine, StaffHub, StaffMap,
 };
 pub use staff_basket_groups::{
     BasketGroupForm, BasketGroupRow, GroupActions, GroupBasketLink, StaffBasketGroup,
@@ -195,6 +284,12 @@ pub use staff_baskets::{
     BasketUsersForm, OrderVendorRow, StaffBasket, StaffCancelReasons, StaffOrderVendors,
     StaffVendorBaskets,
 };
+pub use staff_bin::{
+    BinBack, BinBlockView, BinDeletionPage, BinDescribedItem, BinDescribedPage, BinListPage,
+    BinNeededView, BinPastPage, BinPeriodView, BinPurgePage, BinPurgedPage, BinRestoredPage,
+    BinRowView,
+};
+pub use staff_bin_period::{AutoPurgeView, BinPeriodPage};
 pub use staff_block_deletion::{
     BlockDeletedDialog, BlockDeletionDialog, EmptiedAnswer, EmptiedQuestion, FamiliesDeletedDialog,
     FamilyDeletionDialog, KeptFamilies, KeptFamily, ObstacleLine,
@@ -206,7 +301,14 @@ pub use staff_budget_funds::{
 };
 pub use staff_budget_move::{MoveTarget, MovedFundRow, StaffBudgetMove};
 pub use staff_budgets::{BudgetForm, BudgetRow, StaffBudgets};
-pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
+pub use staff_calendar::{DayCell, EntryLine, HoursLine, StaffCalendar};
+pub use staff_call_audit::{
+    CallAuditCount, CallAuditRow, CallAuditScheme, StaffCallAudit, StaffCallAuditWhole,
+};
+pub use staff_call_batches::{
+    CallBatchItemRow, CallBatchLine, CallReviewRow, StaffCallBatch, StaffCallBatches,
+    StaffCallReview,
+};
 pub use staff_card_batches::{
     CardBatchEntryRow, StaffCardBatch, StaffCardBatchChoose, StaffCardBatchNew, StaffCardBatches,
 };
@@ -218,34 +320,56 @@ pub use staff_card_dialog::{CardDialog, CardView};
 pub use staff_card_print::StaffCardPrint;
 pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{
-    ActiveFilter, AuthorityLine, BatchChoices, BlockDeleting, CompactMeta, Cord, DepositSegment,
+    ActiveFilter, AuthorityLine, BatchChoices, BlockOffer, CompactMeta, Cord, DepositSegment,
     DigitalFiles, FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine,
-    ListAdding, PillInstance, PillLine, SavedListLink, SavedSearchLink, ScanLine, SignalCountLine,
-    StaffCatalog, StaffItemPill, WorkLine, WorkListLink,
+    ListAdding, PhotoSubjects, PillInstance, PillLine, SavedListLink, SavedSearchLink, ScanLine,
+    SignalCountLine, StaffCatalog, StaffItemPill, StaffLendServed, WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{
-    Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
+    Choice, LossPart, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
 };
+pub use staff_claims_to_look_for::{ClaimLookedFor, StaffClaimsToLookFor};
 pub use staff_cords::{
     CordLineView, CordListView, CordNotice, CordRoleForm, CordTarget, StaffCords, StaffCordsDialog,
 };
+pub use staff_cover_receiving::{
+    CoverAnswer, CoverAnswerPart, CoverChoice, CoverLine, CoverOption, CoverOther, CoverOutcome,
+    StaffCoverReceiving,
+};
 pub use staff_currencies::{CurrencyChoice, CurrencyForm, CurrencyRow, StaffCurrencies};
+pub use staff_desk_record::{
+    DeskFinding, DeskRecordForm, DeskRecordOffer, DeskRecordPage, WaitingDeskRecordView,
+    WaitingDeskRecordsPage,
+};
 pub use staff_detail_lines::{
     DetailCell, DetailLine, DetailLineFragment, DetailPicker, DetailValue,
 };
+pub use staff_donors::{DonorFields, DonorPatron, DonorRow, DonorState, StaffDonor, StaffDonors};
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
+pub use staff_enrolments_ending::{EndingRow, StaffEnrolmentsEnding};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
+pub use staff_gifts::{
+    GiftAccept, GiftAcceptForm, GiftDonorChoice, GiftEntryFields, GiftEntryRow, GiftPapers,
+    GiftRecord, GiftSearch, GiftTitleFields, GiftTitleRow, GiftTitleState, GiftTitles, GiftView,
+    StaffGiftEntries, StaffGiftEntry, StaffGiftTitle,
+};
+pub use staff_health::{HealthPart, StaffHealth};
+pub use staff_hold_queue::{
+    MoveForm, QueuePurchase, QueueRowView, QueueSuggestion, QueuedTitleView, StaffHoldQueue,
+    StaffHoldQueues,
+};
 pub use staff_hold_slip::{HoldSlipView, StaffHoldSlip};
 pub use staff_holds_to_pull::{PullItemView, PullRowView, StaffHoldsToPull};
 pub use staff_host_parts::{HostChoiceDialog, HostPartView, HostPartsDialog};
 pub use staff_hub_series::{HubSeriesDialog, SeriesWorkView};
 pub use staff_import::{
-    BiblivreForm, FieldMapping, ImportBatchLink, ImportChoice, ImportColumn, ImportColumns,
-    ImportDetail, ImportDraft, ImportMatching, ImportPage, ImportPreview, ImportReceipt,
-    ImportRule, ImportSample, ImportUpload, ImportView, JunctionMapping, LibraryBatchRow,
-    PatronChoiceView, PatronPartView, PatronProposalView, PatronRecipeView, PatronWriteView,
-    PostgresTable, RecipeItemsView, RecipeLinkView, RecipeView, RecipeWriteItems, RecipeWriteView,
-    RecordBlocks, RefusedLinkRow, RefusedTitle, RelationView, RelationsView, SourceMemberRow,
+    AlternativeOption, AlternativesView, BiblivreForm, FieldMapping, ImportBatchLink, ImportChoice,
+    ImportColumn, ImportColumns, ImportDetail, ImportDraft, ImportMatching, ImportPage,
+    ImportPreview, ImportReceipt, ImportRule, ImportSample, ImportUpload, ImportView,
+    JunctionMapping, LibraryBatchRow, PatronChoiceView, PatronPartView, PatronProposalView,
+    PatronRecipeView, PatronWriteView, PostgresTable, ProposalView, RecipeItemsView,
+    RecipeLinkView, RecipeView, RecipeWriteItems, RecipeWriteView, RecordBlocks, RefusedLinkRow,
+    RefusedTitle, RelationView, RelationsView, SourceMemberRow,
 };
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_orders::InstanceOrdersDialog;
@@ -262,10 +386,14 @@ pub use staff_item_grid::{
 };
 pub use staff_item_move::{ItemMoveDialog, MoveChoice, MoveRecord};
 pub use staff_item_status::{
-    ItemStatusView, StaffHoldReasons, StaffItemStatus, StaffStatusNames, StatusForm,
-    StatusKindNames,
+    DeskStatusLine, DeskStatusPart, ItemStatusView, StaffHoldReasons, StaffItemStatus,
+    StaffStatusNames, StatusForm, StatusKindNames,
 };
-pub use staff_koha_switch::{StaffKohaSwitch, SwitchListLink, SwitchRow};
+pub use staff_items_found::{FoundItemLine, ItemColumn, StaffItemsFound};
+pub use staff_koha_switch::{
+    StaffKohaPreview, StaffKohaPreviewGroup, StaffKohaSwitch, SwitchGap, SwitchGroup,
+    SwitchListLink, SwitchRow,
+};
 pub use staff_label_batches::{
     BatchAdded, BatchEntryRow, BatchPageLink, BatchRow, PrintDefaultsBox, StaffLabelBatch,
     StaffLabelBatchChoose, StaffLabelBatchNew, StaffLabelBatches,
@@ -280,30 +408,43 @@ pub use staff_library_lists::{
     LibraryListChoice, LibraryListEntryRow, LibraryListOption, LibraryListRow, ListSortChoice,
     StaffLibraryList, StaffLibraryLists,
 };
+pub use staff_navigation::{HubPlace, PinGroup, PinRow, StaffNavigation};
 pub use staff_notice_center::{NoticeRow, NoticeTab, RunRow, StaffNoticeCenter};
 pub use staff_notice_rules::{
     NoticeLevelRow, NoticePreview, NoticePreviewCase, NoticePreviewMessage, NoticeRuleLine,
-    NoticeTextForm, NoticeTextState, PrintedNotice, StaffNoticeRules, StaffPrintNotices,
+    NoticeTextForm, NoticeTextLanguage, NoticeTextState, PrintedNotice, StaffNoticeRules,
+    StaffPrintNotices,
+};
+pub use staff_opac_rules::{
+    OnOrderView, OpacExemptCategory, OpacRuleGroup, OpacRuleOption, OpacRulesPage,
 };
 pub use staff_order_file::{
     OrderFileBatch, OrderFileChosen, OrderFileMade, OrderFileRecord, StaffOrderFile,
 };
 pub use staff_order_lines::{
-    BasketSumsRow, BasketTotalsView, OrderLineCancelling, OrderLineChoice, OrderLineDuplicate,
-    OrderLineForm, OrderLineItems, OrderLineMove, OrderLineRemoval, OrderLineRow,
-    OrderLineSubscriptionChoice, StaffOrderLine, StaffOrderLinePick, StaffOrderLineTransfer,
-    TransferBasket, TransferVendor,
+    BasketSumsRow, BasketTotalsView, OrderLineCancelling, OrderLineChoice, OrderLineDraft,
+    OrderLineDuplicate, OrderLineForm, OrderLineItems, OrderLineMove, OrderLineRemoval,
+    OrderLineRow, OrderLineSource, OrderLineSubscriptionChoice, StaffOrderLine, StaffOrderLinePick,
+    StaffOrderLineTransfer, TransferBasket, TransferVendor,
 };
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
+pub use staff_outside_ages::{OutsideAgesCount, OutsideAgesRow, StaffOutsideAges};
+pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
 pub use staff_patrons::{
-    AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeskOption, DuplicateRow,
-    DuplicatesView, ExtraInput, FirstCategoryView, GuarantorRow, HoldHistoryRow, HoldRow,
-    HoldSuspensionAction, LoanLine, Notice, PasswordSection, PatronFieldForm, PatronFormValues,
-    PatronHeader, PatronLine, RestrictionRow, SheetChoices, SheetLineView, SheetResult,
-    SituationAction, SituationRow, SlipLine, SlipSection, StaffCheckin, StaffCheckoutSlip,
-    StaffHoldHistory, StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm,
-    StaffPatronGuarantors, StaffPatronSheet, StaffPatrons, StaffRenewal, StatusChip,
+    AccountRow, AnonymizeSection, AsideForm, CategoryLine, CategoryMoveView, ChosenDueField,
+    CodeList, DeleteSection, DependentView, DeskFound, DeskFoundItem, DeskOption, DuplicateRow,
+    DuplicatesView, EnrolmentEnding, EntryTyped, ExtraInput, FieldRule, FirstCategoryView,
+    GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, LentNowRow, ListedCode,
+    LoanCountLine, LoanLine, Notice, PasswordSection, PatronClaims, PatronFieldForm,
+    PatronFormRules, PatronFormValues, PatronHeader, PatronLine, PatronWarnings, ReductionTyped,
+    RestrictionLift, RestrictionRow, RestrictionTyped, SheetChoices, SheetLineView, SheetResult,
+    SituationAction, SituationRow, SlipLine, SlipSection, StaffChargeReduction, StaffCheckin,
+    StaffCheckoutSlip, StaffHoldHistory, StaffLoanCounts, StaffManualEntry, StaffPatron,
+    StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors,
+    StaffPatronPaymentMethods, StaffPatronRestrictions, StaffPatronSheet, StaffPatrons,
+    StaffRenewal, StaffRestrictionTypes, StatusChip,
 };
+pub use staff_preferences::StaffPreferences;
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};
 pub use staff_print_settings::{
     AdjustmentForm, AdjustmentRow, LengthGroup, LengthInput, PrintChoice, PrintTab, SheetForm,
@@ -312,49 +453,86 @@ pub use staff_print_settings::{
 pub use staff_profiles::{
     MemberView, PermissionBox, ProfileView, StaffProfilesPage, UndecidedView,
 };
+pub use staff_quality_rules::{
+    IncompleteMenu, IncompleteOption, MissingMark, QualityEntity, QualityGroup, QualityOption,
+    QualityRulesPage, QualitySuggestion,
+};
+pub use staff_record_batch::{
+    RecordBatchChoice, RecordBatchLeft, RecordBatchListed, RecordBatchPage, RecordBatchPreview,
+    RecordBatchResult, RecordBatchRow, RecordBatchUndo, RecordBatchValues, RecordBatches,
+    RecordTemplateRow, RecordTemplateSaved, RecordTemplates,
+};
+pub use staff_record_defaults::{DefaultsLine, DefaultsPart, DefaultsSet, RecordDefaultsPage};
+pub use staff_record_duplicates::{
+    ApartPairView, RecordDuplicateView, RecordDuplicatesPage, RecordGroupView,
+};
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
 pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,
     DraftNote, DraftOutcome, DraftStation, FormCell, FormColumn, FormField, FormInput, FormOption,
-    FormPart, FormSection, History, HistoryLine, IdentifierChip, ImportOriginPanel, NewRecordForm,
-    OriginLine, RecordForm, RelationChoice, RelationOption, RelatorList,
+    FormPart, FormSection, History, HistoryLine, IdentifierChip, ImpactLine, ImpactNote,
+    ImportOriginPanel, NewRecordForm, OriginLine, RecordForm, RelationChoice, RelationOption,
+    RelatorList, StartOption,
 };
-pub use staff_refusal::{StaffBranchRefused, StaffNotFound, StaffRefusal};
+pub use staff_record_merge::{ComparedRow, ComparedValue, MergedSide, RecordMergeDialog};
+pub use staff_refusal::{OpacBusy, StaffBranchRefused, StaffBusy, StaffNotFound, StaffRefusal};
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
     CsvOptions, DailyReturns, FundParameters, GuidedReport, OpenLoans, ReportChart, ReportHistory,
-    ReportStudio, ReportTable, ReportTemplates, SourceCounts, StaffReports, StudioCirculation,
-    StudioCodeList, StudioFundOrders, StudioResult, StudioRun, StudioScope,
+    ReportStudio, ReportTable, ReportTemplates, StaffReports, StudioCirculation, StudioDictionary,
+    StudioForm, StudioFundOrders, StudioResult, StudioRun, StudioSaved,
 };
 pub use staff_routing_list::{RoutingRow, SlipIssue, StaffRoutingList, StaffRoutingSlip};
 pub use staff_serial_alerts::{AlertPatronRow, PatronAlertRow, SubscriptionAlerts};
 pub use staff_serials::{
-    ClaimRow, ClaimVendorLink, ClaimVendorShown, CloseButton, CounterFields, DeleteConfirm,
-    ExpiryWarning, GenerateFields, IssueRow, PartBody, PatternPart, ReceiveBlock,
+    ClaimPreview, ClaimRow, ClaimVendorLink, ClaimVendorShown, CloseButton, CounterFields,
+    DeleteConfirm, ExpiryWarning, GenerateFields, IssueRow, PartBody, PatternPart, ReceiveBlock,
     ReceiveItemFields, SerialListKeys, SerialRowLine, StaffIssueReceiving, StaffSerialClaims,
     StaffSerialFrequencyForm, StaffSerialPatternForm, StaffSerialRows, StaffSubscription,
-    StaffSubscriptionIssues, StaffSubscriptions, SubscriptionFact, SubscriptionIssue,
-    SubscriptionLink, SubscriptionOrderRow, SubscriptionRow,
+    StaffSubscriptionIssues, StaffSubscriptions, SubscriptionCost, SubscriptionFact,
+    SubscriptionFigure, SubscriptionIssue, SubscriptionLink, SubscriptionOrderRow,
+    SubscriptionPanel, SubscriptionRow, SubscriptionSituation, SuccessorView,
 };
+pub use staff_shelf_inventory::{
+    ShelfAnswer, ShelfLineView, ShelfListLine, ShelfSessionRow, StaffShelfList, StaffShelfSession,
+    StaffShelfSessions,
+};
+pub use staff_source_servers::{
+    ChosenServer, ImportedServer, KeptServer, SearchedServers, ServerAction, ServerChoice,
+    ServerConflict, ServerForm, ServerHealth, ServerImportPage, ServerIndex, ServerLink,
+    ServerPreview, ServerRow, ServerTab, ServerTestResult, ServerTestStep, SourceChoice,
+    SourceChoiceAnswer, SourceServerPage, SourceServersPage, SourceSlot, StationSources,
+};
+pub use staff_spine_labels::{SpineLabelRow, SpineLabelView, StaffSpineLabels};
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
     SubscriptionCounter, SubscriptionInstance, SubscriptionPreview, WeekdayBox,
 };
 pub use staff_subscription_history::StaffSubscriptionHistory;
 pub use staff_subscription_renew::{RenewSuggestionFields, StaffSubscriptionRenew};
+pub use staff_tasks::{RunLine, StaffTaskRuns, StaffTasks, TaskIndex, TaskRow};
+pub use staff_titles_to_catalog::{TitleToCatalogView, TitlesToCatalogPage};
 pub use staff_trail::{StaffEntityTrail, StaffPatronTrail, TrailChange, TrailLine};
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
+pub use staff_undo::{UndoPage, UndonePage};
 pub use staff_vendors::{
     ContactCard, ContractForm, ContractRow, MethodChoice, OtherNameRow, PurchasingFields,
     StaffPaymentMethods, StaffVendor, StaffVendorContracts, StaffVendors, VendorContracts,
     VendorCurrency, VendorForm, VendorRow, VendorSubscriptions,
 };
 pub use staff_waiting_holds::{StaffWaitingHolds, WaitingGroupView, WaitingRowView};
+pub use subscription_batches::{
+    StaffSubscriptionBatch, StaffSubscriptionBatchNew, StaffSubscriptionBatches,
+    SubscriptionBatchForm, SubscriptionBatchLine, SubscriptionBatchPreview, SubscriptionBatchValue,
+    SubscriptionTick,
+};
 
-use std::sync::RwLock;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, RwLock};
 
 use askama::Template;
+use elzevir_domain::language::{Language, LanguageSelector, OpacLanguages};
+use elzevir_domain::written_forms::{DateForm, TimeForm, WrittenForms};
 use fluent_bundle::concurrent::FluentBundle;
 use fluent_bundle::{FluentResource, FluentValue};
 use unic_langid::{LanguageIdentifier, langid};
@@ -362,22 +540,67 @@ use unic_langid::{LanguageIdentifier, langid};
 /// English messages, compiled into the binary.
 const EN_MESSAGES: &str = include_str!("../locales/en/main.ftl");
 const PT_BR_MAIN: &str = include_str!("../locales/pt-BR/main.ftl");
+/// The labels of the BIBFRAME ontology, which publishes them in English only.
+const PT_BR_ONTOLOGY: &str = include_str!("../locales/pt-BR/ontology.ftl");
+/// The values of the Library of Congress vocabularies, published in English only.
+const PT_BR_VOCABULARIES: &str = include_str!("../locales/pt-BR/vocabularies.ftl");
 
-/// Interface texts for one language, and the library's brand they are shown under.
+/// Interface texts for one language, and the library's brand they are shown under. A clone
+/// is the same texts and the same brand, not a copy of them.
+#[derive(Clone)]
 pub struct I18n {
-    lang: LanguageIdentifier,
-    bundle: FluentBundle<FluentResource>,
-    // Every page already receives the texts; the brand, one per institution like its
-    // language, travels with them rather than through each page's own fields.
+    language: Language,
+    bundle: Arc<FluentBundle<FluentResource>>,
+    // Every page already receives the texts; what the library shows of itself, one per
+    // institution, travels with them rather than through each page's own fields, and is
+    // the same in every language (docs/specs/opac/language.md, item 10).
+    site: Arc<Site>,
+    // The blocks drawn the same for every reader, read on every page like the brand. Their
+    // labels are in this language.
+    site_blocks: Arc<RwLock<SiteBlocks>>,
+}
+
+/// The languages the OPAC offers and where its pages show the choice
+/// (docs/specs/opac/language.md, items 1 and 13).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LanguagesOffered {
+    /// The languages, the library's preferred first.
+    pub languages: OpacLanguages,
+    /// Where the choice shows.
+    pub selector: LanguageSelector,
+}
+
+/// What the pages of every language show of the library.
+struct Site {
+    // The language the library writes in, which its staff interface is in.
+    library: Language,
+    languages: RwLock<LanguagesOffered>,
+    // How the library writes dates, times and amounts (docs/specs/opac/written-forms.md).
+    forms: RwLock<WrittenForms>,
     brand: RwLock<Brand>,
-    // The blocks drawn the same for every reader, read on every page like the brand.
-    site_blocks: RwLock<SiteBlocks>,
     // Whether the institution has the repository, which adds the Repository scope to the
     // OPAC bar on every page (docs/specs/repository/deposit.md, stage 5, item 4).
     repository: AtomicBool,
     // Whether the library has published a list, which adds "Lists" to the OPAC bar on
     // every page (docs/specs/opac/lists.md, item 12).
     public_lists: AtomicBool,
+}
+
+impl Site {
+    /// Nothing of the library yet, in `language` alone.
+    fn of(language: Language) -> Self {
+        Self {
+            library: language,
+            languages: RwLock::new(LanguagesOffered {
+                languages: OpacLanguages::only(language),
+                selector: LanguageSelector::default(),
+            }),
+            forms: RwLock::default(),
+            brand: RwLock::default(),
+            repository: AtomicBool::default(),
+            public_lists: AtomicBool::default(),
+        }
+    }
 }
 
 /// The home page blocks drawn the same for every reader, as safe HTML from
@@ -443,6 +666,14 @@ impl Default for Brand {
     }
 }
 
+/// `language` as Fluent chooses plural forms and writes numbers by.
+fn identifier(language: Language) -> LanguageIdentifier {
+    match language {
+        Language::English => langid!("en"),
+        Language::Portuguese => langid!("pt-BR"),
+    }
+}
+
 /// The message files could not be loaded.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("invalid Fluent messages for {lang}: {detail}")]
@@ -458,7 +689,7 @@ impl I18n {
     ///
     /// Fails only if the embedded `.ftl` file is invalid, which the tests rule out.
     pub fn english() -> Result<Self, I18nError> {
-        Self::load(langid!("en"), EN_MESSAGES)
+        Self::load(Language::English, &[EN_MESSAGES])
     }
 
     /// Brazilian Portuguese language bundle for the import workspace.
@@ -466,7 +697,7 @@ impl I18n {
     /// # Errors
     /// Fails if the embedded Fluent resource is invalid.
     pub fn import_portuguese() -> Result<Self, I18nError> {
-        Self::load(langid!("pt-BR"), PT_BR_MAIN)
+        Self::load(Language::Portuguese, &[PT_BR_MAIN])
     }
 
     /// Brazilian Portuguese, with English for keys awaiting translation.
@@ -474,44 +705,91 @@ impl I18n {
     /// # Errors
     /// Reports invalid embedded Fluent resources.
     pub fn portuguese() -> Result<Self, I18nError> {
-        let mut localized = Self::load(langid!("pt-BR"), EN_MESSAGES)?;
-        let resource =
-            FluentResource::try_new(PT_BR_MAIN.to_owned()).map_err(|(_, errors)| I18nError {
-                lang: "pt-BR".into(),
-                detail: format!("{errors:?}"),
-            })?;
-        localized.bundle.add_resource_overriding(resource);
-        Ok(localized)
+        Self::load(
+            Language::Portuguese,
+            &[EN_MESSAGES, PT_BR_MAIN, PT_BR_ONTOLOGY, PT_BR_VOCABULARIES],
+        )
     }
 
-    fn load(lang: LanguageIdentifier, source: &str) -> Result<Self, I18nError> {
+    /// The texts in `language`.
+    ///
+    /// # Errors
+    /// Reports invalid embedded Fluent resources.
+    pub fn of(language: Language) -> Result<Self, I18nError> {
+        match language {
+            Language::English => Self::english(),
+            Language::Portuguese => Self::portuguese(),
+        }
+    }
+
+    /// These texts under the brand of `other`: what the library shows of itself is one,
+    /// whatever the language of the page (docs/specs/opac/language.md, item 10).
+    #[must_use]
+    pub fn beside(mut self, other: &Self) -> Self {
+        self.site = Arc::clone(&other.site);
+        self
+    }
+
+    /// The messages of `sources`, each one's taking the place of the same ones before it.
+    fn load(language: Language, sources: &[&str]) -> Result<Self, I18nError> {
         let error = |detail: String| I18nError {
-            lang: lang.to_string(),
+            lang: language.tag().to_owned(),
             detail,
         };
-        let resource = FluentResource::try_new(source.to_owned())
-            .map_err(|(_, errors)| error(format!("{errors:?}")))?;
-        let mut bundle = FluentBundle::new_concurrent(vec![lang.clone()]);
+        let mut bundle = FluentBundle::new_concurrent(vec![identifier(language)]);
         // Unicode isolation marks around placeables would end up inside HTML attributes.
         bundle.set_use_isolating(false);
-        bundle
-            .add_resource(resource)
-            .map_err(|errors| error(format!("{errors:?}")))?;
+        for (place, source) in sources.iter().enumerate() {
+            let resource = FluentResource::try_new((*source).to_owned())
+                .map_err(|(_, errors)| error(format!("{errors:?}")))?;
+            if place == 0 {
+                bundle
+                    .add_resource(resource)
+                    .map_err(|errors| error(format!("{errors:?}")))?;
+            } else {
+                bundle.add_resource_overriding(resource);
+            }
+        }
         Ok(Self {
-            lang,
-            bundle,
-            brand: RwLock::new(Brand::default()),
-            site_blocks: RwLock::new(SiteBlocks::default()),
-            repository: AtomicBool::new(false),
-            public_lists: AtomicBool::new(false),
+            language,
+            bundle: Arc::new(bundle),
+            site: Arc::new(Site::of(language)),
+            site_blocks: Arc::default(),
         })
+    }
+
+    /// The label of a class or property of the BIBFRAME ontology in this language, or
+    /// `english`, the ontology's own, when the language has none
+    /// (docs/specs/catalog/complete-bibframe.md, item 27b).
+    #[must_use]
+    pub fn ontology(&self, term: &str, english: &str) -> String {
+        let key = format!("bf-{term}");
+        if self.bundle.has_message(&key) {
+            self.get(&key)
+        } else {
+            english.to_owned()
+        }
+    }
+
+    /// The name of the value `code` of a Library of Congress vocabulary in this language,
+    /// or `english`, the vocabulary's own, when the language has none
+    /// (docs/specs/catalog/complete-bibframe.md, item 27e).
+    #[must_use]
+    pub fn concept(&self, scheme: &str, code: &str, english: &str) -> String {
+        let key = format!("v-{scheme}-{code}");
+        if self.bundle.has_message(&key) {
+            self.get(&key)
+        } else {
+            english.to_owned()
+        }
     }
 
     /// The library's brand as the pages show it now.
     #[must_use]
     pub fn brand(&self) -> Brand {
         // A writer that panicked left a whole value behind: `set_brand` replaces it at once.
-        self.brand
+        self.site
+            .brand
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
@@ -520,6 +798,7 @@ impl I18n {
     /// Shows `brand` on every page from now on (appearance.md, item 7).
     pub fn set_brand(&self, brand: Brand) {
         *self
+            .site
             .brand
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = brand;
@@ -557,23 +836,111 @@ impl I18n {
     /// Whether the OPAC bar offers the Repository scope.
     #[must_use]
     pub fn repository(&self) -> bool {
-        self.repository.load(Ordering::Relaxed)
+        self.site.repository.load(Ordering::Relaxed)
     }
 
     /// Offers the Repository scope in the OPAC bar from now on, or stops offering it.
     pub fn set_repository(&self, enabled: bool) {
-        self.repository.store(enabled, Ordering::Relaxed);
+        self.site.repository.store(enabled, Ordering::Relaxed);
     }
 
     /// Whether the OPAC bar links to the library's lists.
     #[must_use]
     pub fn public_lists(&self) -> bool {
-        self.public_lists.load(Ordering::Relaxed)
+        self.site.public_lists.load(Ordering::Relaxed)
     }
 
     /// Links the OPAC bar to the library's lists from now on, or stops linking it.
     pub fn set_public_lists(&self, shown: bool) {
-        self.public_lists.store(shown, Ordering::Relaxed);
+        self.site.public_lists.store(shown, Ordering::Relaxed);
+    }
+
+    /// The languages the OPAC offers now.
+    #[must_use]
+    pub fn languages_offered(&self) -> LanguagesOffered {
+        // A writer that panicked left a whole value behind: the next change replaces it.
+        self.site
+            .languages
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Offers `offered` on every page from now on (docs/specs/opac/language.md, item 1).
+    pub fn set_languages_offered(&self, offered: LanguagesOffered) {
+        *self
+            .site
+            .languages
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = offered;
+    }
+
+    /// How the library writes dates, times and amounts now.
+    #[must_use]
+    pub fn forms(&self) -> WrittenForms {
+        *self
+            .site
+            .forms
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Writes dates, times and amounts as `forms` says from now on, in every language
+    /// (docs/specs/opac/written-forms.md, item 1).
+    pub fn set_forms(&self, forms: WrittenForms) {
+        *self
+            .site
+            .forms
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = forms;
+    }
+
+    /// The library's form of a date for the scripts, which write some in the browser; none
+    /// while the language decides, as the browser knows how each language does.
+    #[must_use]
+    pub fn date_pattern(&self) -> Option<&'static str> {
+        match self.forms().date {
+            DateForm::Language => None,
+            form => Some(form.as_str()),
+        }
+    }
+
+    /// Whether the library writes the time with the twelve hours clock.
+    #[must_use]
+    pub fn twelve_hours(&self) -> bool {
+        self.forms().time == TimeForm::Hours12
+    }
+
+    /// The mark before the decimals, in what is shown and in what is typed.
+    #[must_use]
+    pub fn decimal_separator(&self) -> char {
+        self.forms().amount.decimal_mark(self.language).character()
+    }
+
+    /// The other languages the bar offers the reader; none when there is no choice there
+    /// (docs/specs/opac/language.md, item 13).
+    #[must_use]
+    pub fn languages_in_bar(&self) -> Vec<Language> {
+        let offered = self.languages_offered();
+        if !offered.selector.in_bar() {
+            return Vec::new();
+        }
+        offered
+            .languages
+            .iter()
+            .filter(|language| *language != self.language)
+            .collect()
+    }
+
+    /// Every language the foot of the page offers, this one's too; none when there is no
+    /// choice there.
+    #[must_use]
+    pub fn languages_in_footer(&self) -> Vec<Language> {
+        let offered = self.languages_offered();
+        if !offered.selector.in_footer() || !offered.languages.several() {
+            return Vec::new();
+        }
+        offered.languages.iter().collect()
     }
 
     /// The name in the browser tab and the bars: the library's, or Elzevir's.
@@ -585,17 +952,31 @@ impl I18n {
     /// The language tag, for `<html lang>`.
     #[must_use]
     pub fn lang(&self) -> String {
-        self.lang.to_string()
+        self.language.tag().to_owned()
+    }
+
+    /// The language the library writes in, whatever the one of these texts
+    /// (docs/specs/opac/language.md, item 18).
+    #[must_use]
+    pub fn library_language(&self) -> Language {
+        self.site.library
+    }
+
+    /// The language of these texts.
+    #[must_use]
+    pub const fn language(&self) -> Language {
+        self.language
     }
 
     /// The address of Elzevir's own privacy policy in the interface language
     /// (docs/specs/operations/privacy-policy.md, item 4).
     #[must_use]
     pub fn privacy_policy(&self) -> &'static str {
-        if self.lang.language.as_str() == "pt" {
-            "https://github.com/PauloFBaldiFH/Elzevir/blob/main/PRIVACY.pt-BR.md"
-        } else {
-            "https://github.com/PauloFBaldiFH/Elzevir/blob/main/PRIVACY.md"
+        match self.language {
+            Language::Portuguese => {
+                "https://github.com/PauloFBaldiFH/Elzevir/blob/main/PRIVACY.pt-BR.md"
+            }
+            Language::English => "https://github.com/PauloFBaldiFH/Elzevir/blob/main/PRIVACY.md",
         }
     }
 
@@ -848,6 +1229,9 @@ pub struct ResultLine {
     pub cover: Option<String>,
     /// The sketch of its main cover, when the server kept one (covers.md, item 29).
     pub sketch: Option<String>,
+    /// What the OPAC says of its copies on the way (docs/specs/acquisitions/orders.md, item
+    /// 24a), read when it has no copy.
+    pub on_the_way: Option<String>,
     /// Whether the row has "Save to a list" and a checkbox for "Save selected to a list"
     /// (docs/specs/opac/lists.md, item 19).
     pub saving: bool,
@@ -896,6 +1280,8 @@ impl ResultLine {
         // Online access stands in for copies on the shelf (search-and-record.md, item 4).
         if self.available == 0 && self.online.is_some() {
             t.get("opac-availability-online")
+        } else if let (0, Some(text)) = (self.items, &self.on_the_way) {
+            text.clone()
         } else if self.items == 0 {
             t.get("opac-availability-no-items")
         } else if self.available == 0 {
@@ -1085,7 +1471,7 @@ pub struct OpacRecordBody<'a> {
     /// Identifiers.
     pub identifiers: Vec<&'a str>,
     /// Language codes.
-    pub languages: Vec<&'a str>,
+    pub languages: Vec<String>,
     /// Summary.
     pub summary: Option<&'a str>,
     /// Target audience.
@@ -1158,12 +1544,26 @@ pub struct OpacRecord<'a> {
     pub hosts: Vec<HostLine>,
     /// Its parts visible in the OPAC, by title, read for each request (item 24).
     pub parts: Vec<HostPartView>,
+    /// The drawn [`LinkLines`] of its Work, read for each request
+    /// (docs/specs/catalog/linking-entries.md, item 20).
+    pub work_links: String,
+    /// Its own drawn [`LinkLines`].
+    pub edition_links: String,
     /// Its subscriptions, oldest first, read for each request
     /// (docs/specs/serials/history-and-alerts.md, item 10).
     pub subscriptions: Vec<OpacSubscriptionView>,
+    /// What the OPAC says of the copies on the way of each edition the page shows, by
+    /// Instance (docs/specs/acquisitions/orders.md, item 24a).
+    pub on_the_way: std::collections::BTreeMap<i64, String>,
 }
 
 impl OpacRecord<'_> {
+    /// "On the way: 2 copies ordered", for the edition `id`.
+    #[must_use]
+    pub fn coming(&self, id: &i64) -> Option<&str> {
+        self.on_the_way.get(id).map(String::as_str)
+    }
+
     /// "Parts (N)" of the record's parts list (parts-and-host.md, item 24).
     #[must_use]
     pub fn parts_text(&self) -> String {
@@ -1256,6 +1656,15 @@ pub struct OpacNotFound<'a> {
     pub t: &'a I18n,
 }
 
+/// The page for a record that was withdrawn from the catalog
+/// (docs/specs/catalog/record-bin.md, item 57).
+#[derive(Template)]
+#[template(path = "opac_withdrawn.html")]
+pub struct OpacWithdrawn<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+}
+
 /// Percent-encodes `text` for a query string: unreserved characters stay, everything else
 /// becomes `%XX` per UTF-8 byte.
 #[must_use]
@@ -1300,8 +1709,20 @@ pub struct StaffHome<'a> {
     pub t: &'a I18n,
     /// The modules this operator may see, in the draft's order; placeholders have no link.
     pub modules: Vec<BarLink>,
+    /// The screens the account pinned, above the modules
+    /// (docs/specs/interface/personal-navigation.md, item 5).
+    pub pins: Vec<BarPin>,
+    /// The page where the account changes its navigation, where accounts keep one.
+    pub customize: Option<&'static str>,
+    /// Why the home opened in place of the first screen the account chose
+    /// (docs/specs/interface/account-preferences.md, item 8).
+    pub instead: Option<String>,
     /// The notes of the board, newest first; with no news either, the welcome note.
     pub notes: Vec<BoardCard>,
+    /// What arrived of what this operator ordered, before everything else on the board.
+    pub arrivals: Option<ArrivalsCard>,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
     /// The published news on the board, before the notes.
     pub news: Vec<NewsCard>,
     /// The staff pages, under the board.
@@ -1412,6 +1833,19 @@ mod tests {
             include_str!("../templates/staff_form_piece.html"),
             include_str!("../templates/staff_registries.html"),
             include_str!("../templates/staff_inventory.html"),
+            include_str!("../templates/inventory_area.html"),
+            include_str!("../templates/staff_shelf_sessions.html"),
+            include_str!("../templates/staff_shelf_session.html"),
+            include_str!("../templates/staff_shelf_list.html"),
+            include_str!("../templates/staff_items_found.html"),
+            include_str!("../templates/facet_menus.html"),
+            include_str!("../templates/shelf_line.html"),
+            include_str!("../templates/staff_call_audit.html"),
+            include_str!("../templates/staff_call_audit_whole.html"),
+            include_str!("../templates/call_audit_table.html"),
+            include_str!("../templates/staff_call_review.html"),
+            include_str!("../templates/staff_call_batches.html"),
+            include_str!("../templates/staff_call_batch.html"),
             include_str!("../templates/staff_item_batches.html"),
             include_str!("../templates/staff_reports.html"),
             include_str!("../templates/report_templates.html"),
@@ -1426,9 +1860,14 @@ mod tests {
             include_str!("../templates/staff_patron_categories.html"),
             include_str!("../templates/staff_patron_form.html"),
             include_str!("../templates/staff_patron_guarantors.html"),
+            include_str!("../templates/staff_patron_restrictions.html"),
+            include_str!("../templates/staff_restriction_types.html"),
+            include_str!("../templates/staff_patron_payment_methods.html"),
             include_str!("../templates/staff_circulation_rules.html"),
             include_str!("../templates/staff_koha_switch.html"),
             include_str!("../templates/staff_waiting_holds.html"),
+            include_str!("../templates/staff_hold_queues.html"),
+            include_str!("../templates/staff_hold_queue.html"),
             include_str!("../templates/staff_notice_center.html"),
             include_str!("../templates/staff_notice_rules.html"),
             include_str!("../templates/staff_print_notices.html"),

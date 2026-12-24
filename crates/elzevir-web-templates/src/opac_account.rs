@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{AccountRow, HoldSuspensionAction, I18n};
+use crate::{AccountRow, HoldSuspensionAction, I18n, OwnRenewalOffer};
 
 /// What the "Patron account" panel shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -84,6 +84,8 @@ pub enum OwnPasswordStep {
     Form {
         /// Message key of the refusal, if any.
         error: Option<&'static str>,
+        /// Whether the staff set the password and the account waits for another one (item 86).
+        must_change: bool,
     },
     /// The password changed.
     Done,
@@ -114,7 +116,30 @@ pub struct PrivacyMonth {
     pub copied: usize,
 }
 
-/// `GET /conta/privacidade` (docs/specs/opac/patron-account.md, items 64 to 68).
+/// The "Erase my data" part of the Privacy page (docs/specs/opac/patron-account.md, items
+/// 79 to 82).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PrivacyErasure {
+    /// The day a request that waits was made.
+    pub waiting: Option<String>,
+    /// The day the last request was declined and why, when no other waits.
+    pub declined: Option<(String, String)>,
+    /// Open loans now; none may be left.
+    pub loans: u64,
+    /// Active holds now; none may be left.
+    pub holds: u64,
+    /// The balance that stays on the account, when the patron owes.
+    pub owed: Option<String>,
+    /// When the account is closed for the request, while the library closes accounts
+    /// (docs/specs/opac/privacy-policy-consent.md, item 17).
+    pub closing: Option<String>,
+    /// Why the last form was refused, by message key.
+    pub error: Option<&'static str>,
+    /// What the last form did, by message key.
+    pub done: Option<&'static str>,
+}
+
+/// `GET /conta/privacidade` (docs/specs/opac/patron-account.md, items 64 to 82).
 #[derive(Template)]
 #[template(path = "opac_privacy.html")]
 pub struct OpacPrivacy<'a> {
@@ -126,8 +151,15 @@ pub struct OpacPrivacy<'a> {
     pub kept: Vec<(String, usize)>,
     /// For how long, as sentences generated from the retention in force (item 66).
     pub periods: Vec<String>,
+    /// Where the library's own policy is answered, while patrons are asked
+    /// (docs/specs/opac/privacy-policy-consent.md, item 4).
+    pub policy: Option<&'static str>,
     /// Who opened the record, per month, the latest first (item 67).
     pub openings: Vec<PrivacyMonth>,
+    /// Whether the patron may ask to correct their details on the OPAC (item 78).
+    pub corrects: bool,
+    /// The request to erase the data; `None` while the library takes none.
+    pub erasure: Option<PrivacyErasure>,
     /// The refusal of the download's password, by message key (item 68).
     pub error: Option<&'static str>,
     /// The refusal of the forget form, by message key (item 73).
@@ -144,6 +176,8 @@ pub struct RegistrationValues {
     pub surname: String,
     /// Given name.
     pub first_name: String,
+    /// The name the person uses in place of the given name.
+    pub preferred_name: String,
     /// Date of birth, as typed (`YYYY-MM-DD`).
     pub date_of_birth: String,
     /// E-mail address.
@@ -154,6 +188,8 @@ pub struct RegistrationValues {
     pub address: String,
     /// The branch chosen.
     pub branch: i64,
+    /// Whether the box of the privacy policy was ticked.
+    pub accepts_policy: bool,
 }
 
 /// What `/conta/cadastro` shows (items 36 to 39).
@@ -163,9 +199,20 @@ pub enum RegistrationStep {
         /// Anti-forgery token of the form.
         csrf: String,
         /// What was typed.
-        values: RegistrationValues,
+        values: Box<RegistrationValues>,
+        /// The fields the library requires and leaves out.
+        rules: crate::PatronFormRules,
+        /// The greatest age the library registers here, said beside the date of birth when
+        /// it chose one.
+        age_limit: Option<String>,
+        /// What the enrolment adds to the account (docs/specs/circulation/enrolment-fee.md,
+        /// item 12).
+        fee: Option<String>,
         /// The branches offered, by id and name.
         branches: Vec<(i64, String)>,
+        /// The address of the privacy policy to accept, while the library asks
+        /// (docs/specs/opac/privacy-policy-consent.md, item 8).
+        policy: Option<String>,
         /// Fluent key of the refusal shown.
         error: Option<&'static str>,
     },
@@ -191,6 +238,30 @@ pub enum RegistrationStep {
         /// Fluent key of the reason.
         error: &'static str,
     },
+}
+
+/// `GET /conta/politica` (docs/specs/opac/privacy-policy-consent.md, item 4).
+#[derive(Template)]
+#[template(path = "opac_policy.html")]
+pub struct OpacPolicy<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the patron session.
+    pub csrf: &'a str,
+    /// The address of the policy.
+    pub url: &'a str,
+    /// Whether the account opens only for who accepts.
+    pub required: bool,
+    /// Whether it is closed to this patron now.
+    pub closed: bool,
+    /// The last answer.
+    pub accepted: Option<bool>,
+    /// The last answer with its day, as shown.
+    pub last: Option<String>,
+    /// When the account is closed for a refusal, while the library closes accounts (item 17).
+    pub closing: Option<String>,
+    /// Fluent key of the refusal shown.
+    pub error: Option<&'static str>,
 }
 
 /// `GET` and `POST /conta/cadastro`: a person creating their own account.
@@ -234,6 +305,15 @@ pub struct OpacAccount<'a> {
     /// The additional fields shown on the OPAC: name and value
     /// (docs/specs/circulation/patron-attributes.md, item 13).
     pub extra: Vec<(String, String)>,
+    /// The warning that the enrolment ended or is about to end
+    /// (docs/specs/circulation/expiry-notices.md, item 13).
+    pub enrolment: Option<String>,
+    /// The renewal of the enrolment by the patron, or what stops it
+    /// (docs/specs/circulation/self-renewal.md, item 6).
+    pub own_renewal: Option<OwnRenewalOffer>,
+    /// The library's messages to the patron that they have not read, the latest first
+    /// (docs/specs/circulation/patron-messages.md, item 4).
+    pub messages: Vec<crate::OpacMessageRow>,
     /// The restrictions that hold today, as told to the patron.
     pub restrictions: Vec<String>,
     /// What the patron owes, when something.
@@ -277,6 +357,11 @@ pub struct OpacAccount<'a> {
     /// Where the routing lists that name the patron are, while the patron is on one
     /// (docs/specs/serials/routing-lists.md, item 17).
     pub routing_lists: Option<&'static str>,
+    /// Where the library's privacy policy is answered, while patrons are asked
+    /// (docs/specs/opac/privacy-policy-consent.md, item 4).
+    pub policy: Option<&'static str>,
+    /// The same address, when the patron is asked and has not accepted (item 5).
+    pub policy_reminder: Option<&'static str>,
 }
 
 /// A loan on the patron's account page.
@@ -296,6 +381,18 @@ pub struct OpacLoan {
     pub renewable: bool,
     /// The automatic renewal, as shown, while it is on.
     pub auto_renewal: Option<String>,
+    /// The patron's note, while the library takes notes about this loan
+    /// (docs/specs/circulation/loan-notes.md, item 2).
+    pub note: Option<OpacNote>,
+}
+
+/// The note of a loan on the patron's account page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpacNote {
+    /// Where it is written.
+    pub url: String,
+    /// What the patron wrote, when they did.
+    pub text: Option<String>,
 }
 
 /// What a guarantee lets their guarantors see.
@@ -344,6 +441,8 @@ pub struct OpacHoldRow {
     pub giving_up: HoldGivingUp,
     /// What the patron may do with its suspension; nothing when the library turned it off.
     pub suspension: HoldSuspensionAction,
+    /// Whether they may move it to another pickup branch.
+    pub pickup_may_change: bool,
 }
 
 /// What a patron may do on their account to give a hold up.
@@ -377,6 +476,26 @@ pub struct HoldItemChoice {
     pub id: i64,
     /// How the patron tells it apart: policy, branch, call number, barcode, due date.
     pub label: String,
+}
+
+/// `GET /conta/reservas/{hold}/retirada`: moving a hold to another pickup branch.
+#[derive(Template)]
+#[template(path = "opac_hold_pickup.html")]
+pub struct OpacHoldPickup<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the patron's session.
+    pub csrf: &'a str,
+    /// Where the form posts.
+    pub action: String,
+    /// The Instance's title.
+    pub title: String,
+    /// The name of the branch it is picked up at now.
+    pub now: String,
+    /// The branches that serve; empty when no other one does.
+    pub pickups: Vec<PickupChoice>,
+    /// Why the change was refused, as shown.
+    pub error: Option<String>,
 }
 
 /// `GET /conta/reservar/{id}`: placing a hold on a record.

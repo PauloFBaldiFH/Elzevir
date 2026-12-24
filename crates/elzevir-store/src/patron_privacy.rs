@@ -20,15 +20,20 @@ const PERSONAL_KEYS: &[&str] = &[
     "cardnumber",
     "surname",
     "first_name",
+    "preferred_name",
     "cpf",
+    "external_id",
     "date_of_birth",
     "email",
+    "second_email",
     "phone",
     "mobile_number",
     "address",
     "staff_note",
     "extra",
     "password_hash",
+    // The restrictions of a patron who came from Koha, with what the staff wrote.
+    "restrictions",
 ];
 
 /// Item 2: refused while the patron has loans or holds; else every personal field goes,
@@ -42,36 +47,29 @@ pub(crate) fn anonymize(
     connection: &Connection,
     patron: PatronId,
 ) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
-    let found: Option<(String, Option<String>)> = connection
-        .query_row(
-            "SELECT cardnumber, cpf FROM patrons WHERE id = ?1 AND anonymized_at IS NULL",
-            [patron.0],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        )
-        .optional()
-        .map_err(StoreError::from)?;
-    let Some((cardnumber, cpf)) = found else {
-        return Err(refused(PatronRefusal::UnknownPatron));
-    };
     let has = |sql: &str| -> Result<bool, StoreError> {
         Ok(connection
             .query_row(sql, [patron.0], |_| Ok(()))
             .optional()?
             .is_some())
     };
+    if !has("SELECT 1 FROM patrons WHERE id = ?1 AND anonymized_at IS NULL")? {
+        return Err(refused(PatronRefusal::UnknownPatron));
+    }
     if has("SELECT 1 FROM loans WHERE patron_id = ?1")? {
         return Err(refused(PatronRefusal::HasLoans));
     }
     if has("SELECT 1 FROM holds WHERE patron_id = ?1")? {
         return Err(refused(PatronRefusal::HasHolds));
     }
-    let mut identifiers = BTreeSet::from([cardnumber]);
-    identifiers.extend(cpf);
-    identifiers.extend(former_identifiers(connection, patron)?);
-    identifiers.extend(former_cards(connection, patron)?);
-    scrub_audit_log(connection, identifiers)?;
+    forget_identity(connection, patron)?;
+    crate::manual_restrictions::scrub_history(connection, patron).map_err(StoreError::from)?;
+    crate::accounts::scrub_history(connection, patron).map_err(StoreError::from)?;
+    crate::return_claims::scrub_history(connection, patron).map_err(StoreError::from)?;
     // Item 35: their loans and holds in the log, all ended by now.
     crate::patron_loan_log::forget(connection, patron, HistoryPart::All)?;
+    // Before the ended loans lose the patron, which is how their notes are found.
+    crate::loan_notes::forget_patron(connection, patron).map_err(StoreError::from)?;
     // The tables whose treatment the declaration of personal data decides alone (items 22
     // to 27): the history and the ended holds stay without the patron (item 3), a notice
     // keeps what it was about and not where it went (item 4), and the rest goes.
@@ -80,13 +78,18 @@ pub(crate) fn anonymize(
             .execute(sql, [patron.0])
             .map_err(StoreError::from)?;
     }
+    crate::hold_cancellation_notice::forget_patron(connection, patron).map_err(StoreError::from)?;
     // Item 2: the record itself stays for statistics and the account.
     connection
         .execute(
             "UPDATE patrons SET cardnumber = 'anon-' || id, surname = '', first_name = NULL,
-                    cpf = NULL, date_of_birth = NULL, email = NULL, phone = NULL,
+                    preferred_name = NULL,
+                    cpf = NULL, external_id = NULL, date_of_birth = NULL, email = NULL,
+                    second_email = NULL, phone = NULL,
                     mobile_number = NULL, address = NULL, staff_note = NULL,
-                    password_hash = NULL, reading_history = 0,
+                    password_hash = NULL, password_set_by_staff = 0,
+                    notice_language = NULL,
+                    reading_history = 0,
                     anonymized_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
                     row_version = row_version + 1
              WHERE id = ?1",
@@ -97,6 +100,21 @@ pub(crate) fn anonymize(
     // (docs/specs/serials/routing-lists.md, item 19).
     crate::routing_list_privacy::anonymize(connection, patron).map_err(StoreError::from)?;
     Ok(PatronOutput::Anonymized(patron))
+}
+
+/// Item 5: the audit log loses the personal fields of the patron, found by the card numbers
+/// and CPFs they have and had.
+pub(crate) fn forget_identity(connection: &Connection, patron: PatronId) -> Result<(), StoreError> {
+    let (cardnumber, cpf): (String, Option<String>) = connection.query_row(
+        "SELECT cardnumber, cpf FROM patrons WHERE id = ?1",
+        [patron.0],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    let mut identifiers = BTreeSet::from([cardnumber]);
+    identifiers.extend(cpf);
+    identifiers.extend(former_identifiers(connection, patron)?);
+    identifiers.extend(former_cards(connection, patron)?);
+    scrub_audit_log(connection, identifiers)
 }
 
 /// The card numbers and CPFs the patron had before: the logged updates of the record name

@@ -5,6 +5,7 @@
     reason = "integration helpers fail the test on error"
 )]
 
+mod after_post;
 #[path = "staff_import/movements.rs"]
 mod movements;
 #[path = "staff_import/recipe_items.rs"]
@@ -13,6 +14,8 @@ mod recipe_items;
 mod recipe_links;
 #[path = "staff_import/recipe_patrons.rs"]
 mod recipe_patrons;
+#[path = "staff_import/recipe_propose.rs"]
+mod recipe_propose;
 #[path = "staff_import/registration.rs"]
 mod registration;
 #[path = "staff_import/selection.rs"]
@@ -62,7 +65,19 @@ fn start(data: &Path) -> (Server, SocketAddr) {
     }
 }
 
+/// Sends the request and reads the answer, going on to the page of an operation done.
 fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
+    let response = send(address, method, path, headers, body);
+    if method != "POST" {
+        return response;
+    }
+    after_post::shown(path, response, |page| {
+        send(address, "GET", page, headers, "")
+    })
+}
+
+/// Sends one request and reads its answer.
+fn send(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
     let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap();
     // Full-size registration and dependency reviews scan the staged SQL fixture.
     let seconds = if path.ends_with("/cadastros") || path.ends_with("/dependencias") {
@@ -632,6 +647,7 @@ fn staff_import_reviews_private_revisions_and_commits_with_the_session_actor() {
         let page = get(result, &ana);
         assert_status(&page, 200);
         assert!(page.contains("saved edits were deleted"));
+        assert!(page.contains("This is import 1."), "{page}");
     }
     assert_status(&get(result, &bia), 404);
     let download = get(&format!("{result}?download=true"), &ana);
@@ -640,6 +656,7 @@ fn staff_import_reviews_private_revisions_and_commits_with_the_session_actor() {
         serde_json::from_str(download.split_once("\r\n\r\n").unwrap().1).unwrap();
     assert_eq!(report["receipt"]["stored"], 4);
     assert_eq!(report["removed"], true);
+    assert_eq!(report["import"], 1);
     assert!(!download.contains("Revised title"));
     assert!(!original.exists());
     assert_status(

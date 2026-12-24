@@ -14,6 +14,8 @@ use elzevir_app::koha_migration::{
     KohaMigrated, KohaPlan, Leftover, TransferLeftover, plan_with,
 };
 use elzevir_app::patrons::{PatronCommand, PatronOutput};
+use elzevir_app::restrictions::MAX_REASON_CHARS;
+use elzevir_app::return_claims::MAX_NOTE_CHARS;
 
 use elzevir_store::ElzevirStore;
 
@@ -34,6 +36,11 @@ pub(crate) struct MigrateKohaArgs {
     /// `REAL=BRL`; repeat it for each (docs/specs/acquisitions/budgets.md, item 7).
     #[arg(long = "currency", value_name = "NAME=CODE")]
     currencies: Vec<String>,
+    /// The code of the Koha patron attribute type whose values are the patrons' external
+    /// identifiers, such as a school's enrolment number
+    /// (docs/specs/circulation/patron-attributes.md, item 17a).
+    #[arg(long, value_name = "CODE")]
+    external_id_attribute: Option<String>,
 }
 
 /// Reads the dump, writes in batches and prints the report (items 1 to 18).
@@ -46,8 +53,12 @@ pub(crate) fn run(args: &MigrateKohaArgs) -> Result<(), String> {
     let zone = loaded.time_zone;
     let today = jiff::Timestamp::now().to_zoned(zone.clone()).date();
     let input = open(&args.dump)?;
-    let plan = plan_with(input, today, &zone, &loaded.numbers)
+    let mut plan = plan_with(input, today, &zone, &loaded.numbers)
         .map_err(|e| format!("{}: {e}", args.dump.display()))?;
+    crate::koha_attributes_cli::choose_external_id(
+        &mut plan,
+        args.external_id_attribute.as_deref(),
+    )?;
     let done = migrate_patrons(&data.store, &plan)?;
     let staff = crate::koha_staff_cli::migrate(&data.store, &plan)?;
     let attributes = crate::koha_attributes_cli::migrate(&data.store, &plan)?;
@@ -276,6 +287,22 @@ pub(crate) fn report(plan: &KohaPlan, done: &KohaMigrated) -> String {
         done.restrictions, plan.ended_restrictions
     ));
     lines.push(format!(
+        "messages about and to patrons: {} migrated, {} left out",
+        done.messages, plan.messages_left
+    ));
+    lines.push(format!(
+        "restriction types: {} added to the register; {} comments cut to {MAX_REASON_CHARS} characters",
+        done.restriction_types, plan.cut_comments
+    ));
+    lines.push(format!(
+        "answers to the privacy policy: {} migrated",
+        done.policy_answers
+    ));
+    lines.push(format!(
+        "payment methods: {} added to the register",
+        done.payment_methods
+    ));
+    lines.push(format!(
         "OPAC passwords: {} migrated, {} in a format older than bcrypt left out",
         done.passwords, plan.old_passwords
     ));
@@ -319,6 +346,7 @@ pub(crate) const fn circulation_leftover(why: CirculationLeftover) -> &'static s
         CirculationLeftover::Record => "no record, or two, with its biblionumber",
         CirculationLeftover::Branch => "branchcode not in branches",
         CirculationLeftover::ItemOnLoan => "Item already lent to another patron",
+        CirculationLeftover::LoanEnded => "its loan ended, or did not come",
     }
 }
 
@@ -359,6 +387,7 @@ pub(crate) fn circulation_report(plan: &KohaPlan, done: &KohaCirculationMigrated
         done.already_migrated
     ));
     lines.extend(transfer_lines(plan, done));
+    lines.extend(claim_lines(plan, done));
     let mut text = lines.join("\n");
     text.push('\n');
     text
@@ -389,6 +418,27 @@ fn transfer_lines(plan: &KohaPlan, done: &KohaCirculationMigrated) -> Vec<String
         lines.push(format!(
             "  branchtransfer_id {number}: {}",
             transfer_leftover(*why)
+        ));
+    }
+    lines
+}
+
+/// The open return claims, by Koha's numbers only (return-claims.md, item 31).
+fn claim_lines(plan: &KohaPlan, done: &KohaCirculationMigrated) -> Vec<String> {
+    let mut left = plan.claims_left.clone();
+    left.extend(done.claims_left.iter().copied());
+    left.sort_unstable();
+    let mut lines = vec![format!(
+        "open return claims: {} migrated, {} already migrated, {} left out, {} notes cut to {MAX_NOTE_CHARS} characters",
+        done.claims,
+        done.claims_existing,
+        left.len(),
+        plan.claim_notes_cut
+    )];
+    for (number, why) in &left {
+        lines.push(format!(
+            "  return_claims.id {number}: {}",
+            circulation_leftover(*why)
         ));
     }
     lines

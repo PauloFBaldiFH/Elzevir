@@ -2,14 +2,16 @@
 //! The queue of notices as the sender reads it (docs/specs/circulation/notices.md).
 
 use elzevir_domain::auto_renewal::AutoRenewal;
+use elzevir_domain::catalog::BranchId;
+use elzevir_domain::language::Language;
 use elzevir_domain::notice::NoticeLevel;
 use elzevir_domain::notice_text::NoticeText;
 use elzevir_domain::suggestion::SuggestionDecision;
 use jiff::Zoned;
 use jiff::civil::Date;
-use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
 
+use crate::account_messages::PaymentAbout;
 use crate::notice_center::{DailyRun, NoticeAsk, NoticesPage};
 
 /// `notices.id`.
@@ -47,7 +49,32 @@ pub enum NoticeFailure {
     NotTaken,
 }
 
+impl NoticeFailure {
+    /// Whether the failure is about the patron's own address: it cannot be read, or the mail
+    /// server says that nobody receives there (`550`, `551` and `553`, RFC 5321, section
+    /// 4.2.3). Any other refusal may come from the library's side: its password, a message
+    /// taken for spam, or a phone channel, which gives the same answer for its own key and
+    /// for the number.
+    #[must_use]
+    pub const fn is_about_the_address(self) -> bool {
+        matches!(
+            self,
+            Self::BadAddress
+                | Self::Refused {
+                    code: Some(550 | 551 | 553)
+                }
+        )
+    }
+}
+
 impl NoticeOutcome {
+    /// Whether the notice failed because of the patron's own address
+    /// ([`NoticeFailure::is_about_the_address`]).
+    #[must_use]
+    pub const fn is_about_the_address(self) -> bool {
+        matches!(self, Self::NotDelivered(why) if why.is_about_the_address())
+    }
+
     /// The status stored with the notice.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
@@ -82,6 +109,37 @@ pub struct SuggestionAbout {
     pub author: Option<String>,
     /// The staff's reason, when they gave one.
     pub reason: Option<String>,
+    /// What it says about the reader's hold on the title, when there is something to say.
+    pub hold: Option<SuggestionHold>,
+}
+
+/// What the notice of a suggestion ordered or available says about the reader's hold
+/// (docs/specs/acquisitions/suggestions.md, item 24a).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SuggestionHold {
+    /// The reader has none and may place one in the portal.
+    Offered,
+    /// The reader waits for the title already.
+    Placed,
+}
+
+impl SuggestionHold {
+    /// The stored name.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Offered => "offered",
+            Self::Placed => "placed",
+        }
+    }
+
+    /// The value named `name`.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        [Self::Offered, Self::Placed]
+            .into_iter()
+            .find(|hold| hold.as_str() == name)
+    }
 }
 
 /// The serial issue an alert is about, as it was when queued
@@ -98,6 +156,42 @@ pub struct SerialIssueAbout {
     pub branch: String,
 }
 
+/// The hold a cancellation notice is about, as it was when queued
+/// (docs/specs/circulation/holds.md, item 24).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CancelledHoldAbout {
+    /// The title the hold was for.
+    pub title: String,
+    /// The library's reason, by its name.
+    pub reason: String,
+}
+
+/// The hold a message that it was placed is about, as it was then
+/// (docs/specs/circulation/renewal-and-hold-placed-notices.md, items 4 to 6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlacedHoldAbout {
+    /// Whether the message goes to the patron's branch, and not to the patron.
+    pub to_library: bool,
+    /// The title the hold is for.
+    pub title: String,
+    /// The name of the pickup branch.
+    pub pickup: String,
+    /// The patron's card number, as it is now.
+    pub card: String,
+}
+
+/// The patron's note about a loan, as the message to the branch says it
+/// (docs/specs/circulation/loan-notes.md, item 9).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoanNoteAbout {
+    /// The title of the Item's Instance.
+    pub title: String,
+    /// The Item's barcode.
+    pub barcode: String,
+    /// What the patron wrote.
+    pub note: String,
+}
+
 /// What a notice is about.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NoticeAbout {
@@ -105,6 +199,8 @@ pub enum NoticeAbout {
     Overdue(NoticeLevel),
     /// A hold waiting to be picked up until this day.
     HoldWaiting(Date),
+    /// Holds still waiting, until this day (docs/specs/circulation/hold-reminder.md).
+    HoldReminder(Date),
     /// Loans due soon.
     Advance,
     /// Loans due today.
@@ -124,6 +220,25 @@ pub enum NoticeAbout {
     /// The patron's enrolment ends on this day
     /// (docs/specs/circulation/expiry-notices.md).
     EnrolmentEnding(Date),
+    /// The patron renewed their own enrolment, which now ends on this day
+    /// (docs/specs/circulation/self-renewal.md, item 13).
+    EnrolmentRenewed(Date),
+    /// The library cancelled the patron's hold (docs/specs/circulation/holds.md, item 24).
+    HoldCancelled(CancelledHoldAbout),
+    /// The patron has a new account, with this card number
+    /// (docs/specs/circulation/account-messages.md, item 3).
+    Welcome(String),
+    /// The password of the patron's account changed (account-messages.md, item 4).
+    PasswordChange,
+    /// A payment or a write-off was recorded (account-messages.md, item 5).
+    Payment(PaymentAbout),
+    /// Items renewed, with their new due dates
+    /// (docs/specs/circulation/renewal-and-hold-placed-notices.md, item 2).
+    Renewed,
+    /// A hold was placed (renewal-and-hold-placed-notices.md, items 4 and 5).
+    HoldPlaced(PlacedHoldAbout),
+    /// A patron wrote a note about a loan (loan-notes.md, item 9).
+    LoanNote(LoanNoteAbout),
 }
 
 /// A notice waiting to go out, by e-mail or on paper.
@@ -145,12 +260,55 @@ pub struct PendingNotice {
     pub about: NoticeAbout,
     /// The Items, the first due first.
     pub items: Vec<NoticeItem>,
+    /// How many Items the library's limit of printed lines left out of `items`
+    /// (docs/specs/circulation/notices.md, item 33a).
+    pub left_out: u64,
     /// The patron's Telegram chat for a notice to the phone, linked for its number
     /// (message-preferences.md, item 25).
     pub chat: Option<i64>,
     /// The library's text for this notice; `None` is the built-in one. A notice to the
     /// phone has its short text in `body` and an empty `subject`.
     pub text: Option<NoticeText>,
+    /// The language the patron reads the library's messages in, while the library offers
+    /// it; `None` is the library's (docs/specs/circulation/notice-language.md, items 1
+    /// and 2).
+    pub language: Option<Language>,
+    /// The library's text for this notice written in `language`.
+    pub translation: Option<NoticeText>,
+}
+
+impl PendingNotice {
+    /// The language this notice goes in, from a library whose own is `own`; `text` becomes
+    /// the library's text in it. What the library wrote only in its own language goes as it
+    /// is, whole, because it may say what the built-in text does not
+    /// (docs/specs/circulation/notice-language.md, item 3).
+    ///
+    /// Koha: `C4::Letters::GetPreparedLetter`, which takes the patron's language, else the
+    /// letter `default`.
+    pub fn choose_language(&mut self, own: Language) -> Language {
+        let Some(theirs) = self.language.filter(|language| *language != own) else {
+            return own;
+        };
+        if let Some(translation) = self.translation.take() {
+            self.text = Some(translation);
+            return theirs;
+        }
+        if self.text.is_some() { own } else { theirs }
+    }
+}
+
+/// The overdue notices of a day that wait on paper at a branch because their patrons have no
+/// e-mail address, to be told to the library (docs/specs/circulation/notices.md, item 33d).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OverdueReport {
+    /// The branch.
+    pub branch: BranchId,
+    /// Its name.
+    pub library: String,
+    /// Its e-mail address.
+    pub email: Option<String>,
+    /// How many notices.
+    pub notices: u64,
 }
 
 /// Reading the queue failed.
@@ -173,6 +331,15 @@ pub trait NoticeQueue: Send + Sync {
     ///
     /// When storage fails.
     fn pending_prints(&self, limit: usize) -> Result<Vec<PendingNotice>, NoticeQueueError>;
+
+    /// The overdue notices of `today` still to be printed for want of an e-mail address, by
+    /// branch, for the branches not told yet; none when the library chose not to be told
+    /// (docs/specs/circulation/notices.md, items 33d and 33e).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn overdue_reports(&self, today: Date) -> Result<Vec<OverdueReport>, NoticeQueueError>;
 
     /// The oldest notices to a mobile number still pending, at most `limit`, each with the
     /// number in `to`, its Telegram chat, and the library's short text
@@ -199,13 +366,13 @@ pub trait NoticeQueue: Send + Sync {
     /// When storage fails.
     fn center(&self, ask: &NoticeAsk) -> Result<NoticesPage, NoticeQueueError>;
 
-    /// When each daily run of circulation last went through, by the days of `zone`
-    /// (docs/specs/circulation/notices.md, item 48).
+    /// When each daily run of circulation last went through (docs/specs/circulation/notices.md,
+    /// item 48).
     ///
     /// # Errors
     ///
     /// When storage fails.
-    fn runs(&self, zone: &TimeZone) -> Result<Vec<DailyRun>, NoticeQueueError>;
+    fn runs(&self) -> Result<Vec<DailyRun>, NoticeQueueError>;
 }
 
 /// A channel to the phone (docs/specs/circulation/message-preferences.md, item 15).

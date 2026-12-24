@@ -1,22 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Fixed reports, each also as CSV (docs/specs/operations/reports.md).
 
+pub mod behind;
 pub mod catalog;
+pub mod compiler;
 mod conversion;
 pub mod definition;
 pub mod explanation;
+pub mod file;
 pub mod guided;
 pub mod model;
 pub mod projections;
+pub mod questions;
+pub mod ready;
 pub use conversion::{ConversionDiagnostic, ConversionError, SqlPosition};
+pub mod run;
 pub mod spreadsheet;
+pub mod sql;
 pub mod studio;
-mod summary;
 
-use elzevir_domain::catalog::BranchId;
-use jiff::civil::Date;
+use elzevir_domain::acquisitions::gift::GiftKind;
+use elzevir_domain::catalog::{BranchId, Money};
+use jiff::civil::{Date, DateTime};
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
+use crate::gifts::{CopyCounts, GiftEntryId};
 use crate::material::ContentKind;
 
 /// Comparison text for guided requests and private title searches.
@@ -29,6 +37,21 @@ pub fn search_text(text: &str) -> String {
         .flat_map(char::to_lowercase)
         .collect();
     folded.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// One entry without a purchase, for the report of entries (item 9e). It names no donor.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GiftLine {
+    /// Which entry.
+    pub entry: GiftEntryId,
+    /// A gift or an exchange.
+    pub kind: GiftKind,
+    /// The day it came.
+    pub received_on: Date,
+    /// The branch that received it.
+    pub branch: String,
+    /// Its copies, by what became of them.
+    pub copies: CopyCounts,
 }
 
 /// The days a report counts, both included (item 1).
@@ -55,6 +78,30 @@ impl Period {
             && self.from <= self.to
             && self.to <= self.from.saturating_add(365.days())
     }
+}
+
+/// How the money of a line of the report of payments came or went (item 9b).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MoneyLine {
+    /// Payments received in the method of this name.
+    Received(String),
+    /// Payments whose method was not stated.
+    NotStated,
+    /// Refunds handed to the patron.
+    HandedBack,
+}
+
+/// The payments of one branch in one method, or what it handed back.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PaymentsLine {
+    /// The branch's name; none for an entry without one.
+    pub branch: Option<String>,
+    /// Which money.
+    pub what: MoneyLine,
+    /// How many entries.
+    pub entries: u64,
+    /// How much, always positive.
+    pub amount: Money,
 }
 
 /// Event counts at one branch, optionally broken down by category.
@@ -171,17 +218,29 @@ impl BranchTotal for PatronsLine {
 
 /// One open checkout at an assigned lending branch.
 pub struct OpenLoanLine {
-    /// Stable loan ID used for pagination.
-    pub id: i64,
     /// Issuing branch.
     pub branch: String,
-    /// Catalog item ID.
-    pub item: i64,
-    /// Due date as stored by circulation.
-    pub due: String,
+    /// The Item's barcode, if it has one.
+    pub barcode: Option<String>,
+    /// The title of the Item's Instance.
+    pub title: String,
+    /// When the loan is due, on the library's clock.
+    pub due: DateTime,
     /// Calendar days past the due date when the operator filters by date.
     pub days_overdue: Option<i64>,
 }
+
+/// A page of the open loans at the operator's assigned branches, the first due first.
+#[derive(Default)]
+pub struct OpenLoansPage {
+    /// How many loans the whole list has.
+    pub total: u64,
+    /// The page's rows, at most [`OPEN_LOANS_PER_PAGE`].
+    pub rows: Vec<OpenLoanLine>,
+}
+
+/// Rows a page of the open loans shows.
+pub const OPEN_LOANS_PER_PAGE: usize = 50;
 
 /// A check-in at one of the operator's assigned receiving branches.
 pub struct ReturnLine {
@@ -189,10 +248,12 @@ pub struct ReturnLine {
     pub id: i64,
     /// Branch where the item was checked in.
     pub branch: String,
-    /// Catalog item ID.
-    pub item: i64,
-    /// Timestamp recorded at check-in.
-    pub returned_at: String,
+    /// The Item's barcode, if it has one and still exists.
+    pub barcode: Option<String>,
+    /// The title of the Item's Instance; `None` when the Item was deleted.
+    pub title: Option<String>,
+    /// When the loan ended, on the library's clock.
+    pub returned_at: DateTime,
 }
 
 /// Why a report could not be read.
@@ -202,6 +263,41 @@ pub struct ReportError(pub String);
 
 /// Port: reading the reports. The store implements it from the read pool.
 pub trait ReportReader: Send + Sync {
+    /// One page of a block report with its total, both from one snapshot, as this operator
+    /// may read it now.
+    ///
+    /// # Errors
+    /// On a refusal, a run over [`run::DEADLINE`], or a storage failure.
+    fn run_report(
+        &self,
+        operator: crate::staff::StaffId,
+        asked: run::Asked<'_>,
+    ) -> Result<run::ReportPage, run::RunError>;
+
+    /// Every line of a block report in its order, as this operator may read it now, each given
+    /// to `visit` until it breaks, after the values that are columns. All are of one instant,
+    /// and none is kept. Gives their totals, when the report has them and nothing broke, and
+    /// the names of the personal fields of a patron it read.
+    ///
+    /// # Errors
+    /// On a refusal, a read over [`run::EXPORT_DEADLINE`], or a storage failure.
+    fn visit_report(
+        &self,
+        operator: crate::staff::StaffId,
+        filled: compiler::Filled<'_>,
+        visit: &mut dyn FnMut(run::Piece) -> std::ops::ControlFlow<()>,
+    ) -> Result<run::Visited, run::RunError>;
+
+    /// What each of these lists of the library offers, by name
+    /// (docs/specs/operations/reports.md, "Report questions", item 2).
+    ///
+    /// # Errors
+    /// On a storage failure.
+    fn list_choices(
+        &self,
+        lists: Vec<model::CodeList>,
+    ) -> Result<Vec<Vec<(i64, String)>>, ReportError>;
+
     /// Direct charges of order lines and invoices for permitted funds in one budget. No
     /// result on revoked access.
     ///
@@ -285,16 +381,17 @@ pub trait ReportReader: Send + Sync {
         grouping: catalog::CirculationGrouping,
     ) -> Result<Option<Vec<catalog::CirculationRow>>, ReportError>;
 
-    /// Reads up to 51 open loans after the cursor for the current operator's assigned branches.
+    /// Page `page` (from 1) of the open loans at the current operator's assigned branches,
+    /// with the whole list's total; past the end, the total and no rows.
     ///
     /// # Errors
     /// On storage failure.
     fn open_loans(
         &self,
         operator: crate::staff::StaffId,
-        after: i64,
+        page: usize,
         due_before: Option<Date>,
-    ) -> Result<Vec<OpenLoanLine>, ReportError>;
+    ) -> Result<OpenLoansPage, ReportError>;
 
     /// Reads up to 51 check-ins on the given local day, after the exclusive return ID.
     ///
@@ -380,26 +477,8 @@ pub trait ReportReader: Send + Sync {
         sql: bool,
     ) -> Result<Option<studio::History>, ReportError>;
 
-    /// Local subject or Agent headings for the block editor.
-    ///
-    /// # Errors
-    /// Returns an error if the institution's headings cannot be read.
-    fn heading_choices(
-        &self,
-        class: crate::authority_search::AuthorityClass,
-        lookup: catalog::HeadingLookup,
-    ) -> Result<catalog::HeadingPage, ReportError>;
-
-    /// Registered language or relator IDs with public names for the block editor.
-    ///
-    /// # Errors
-    /// Returns an error if the institution's vocabulary cannot be read.
-    fn term_choices(
-        &self,
-        vocabulary: elzevir_domain::catalog::Vocabulary,
-    ) -> Result<Vec<catalog::TermChoice>, ReportError>;
-
-    /// Checks a SQL definition against an empty isolated inventory before import.
+    /// Whether a statement can run, whoever runs it: over a source of format version 1, or over
+    /// the relations of the report model. Nothing is read.
     fn accepts_inventory_sql(&self, sql: &str) -> bool;
 
     /// Updates a preference on an accessible report without editing the definition.
@@ -423,30 +502,6 @@ pub trait ReportReader: Send + Sync {
         draft: studio::Draft,
     ) -> Result<i64, studio::PreviewError>;
 
-    /// Reads the next live page of an institution-wide block report.
-    /// The continuation is the exclusive source row ID for the next call.
-    ///
-    /// # Errors
-    /// Returns a validation or storage failure.
-    fn inventory_page(
-        &self,
-        definition: studio::Definition,
-        value: i64,
-        after: Option<studio::PageCursor>,
-    ) -> Result<(studio::Preview, Option<studio::PageCursor>), studio::PreviewError>;
-
-    /// Visits bounded pages of a block report from one consistent inventory snapshot.
-    /// The flag is true on the final page, including for an empty inventory.
-    ///
-    /// # Errors
-    /// Stops on validation, storage or visitor failure.
-    fn visit_inventory_snapshot(
-        &self,
-        definition: &studio::Definition,
-        value: i64,
-        visit: &mut dyn FnMut(&studio::Preview, bool) -> Result<(), studio::PreviewError>,
-    ) -> Result<(), studio::PreviewError>;
-
     /// Runs one statement on an isolated, bounded inventory projection.
     ///
     /// # Errors
@@ -458,12 +513,44 @@ pub trait ReportReader: Send + Sync {
         value: i64,
     ) -> Result<studio::Preview, studio::PreviewError>;
 
+    /// Runs a statement over the relations of the report model, as `operator` may read them.
+    ///
+    /// # Errors
+    ///
+    /// When the account may not, when the statement is refused, or when it reads too much.
+    fn run_sql(
+        &self,
+        operator: crate::staff::StaffId,
+        asked: sql::Asked<'_>,
+    ) -> Result<sql::SqlPage, sql::SqlError>;
+
+    /// Gives every line of the answer of a statement to `visit` until it breaks, for an
+    /// account that may export.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::run_sql`].
+    fn visit_sql(
+        &self,
+        operator: crate::staff::StaffId,
+        filled: sql::Filled<'_>,
+        visit: &mut dyn FnMut(run::Piece) -> std::ops::ControlFlow<()>,
+    ) -> Result<run::Visited, sql::SqlError>;
+
     /// Loans issued and returned in `period`, by branch and category, in name order.
     ///
     /// # Errors
     ///
     /// When storage fails.
     fn circulation(&self, period: Period) -> Result<Vec<CirculationLine>, ReportError>;
+
+    /// The money received and handed back in `period`, by branch and method, in name order
+    /// (item 9b).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn payments(&self, period: Period) -> Result<Vec<PaymentsLine>, ReportError>;
 
     /// The Items of the collection, by main class and content, classes in order.
     ///
@@ -479,6 +566,14 @@ pub trait ReportReader: Send + Sync {
     ///
     /// When storage fails.
     fn patrons(&self, since: Date) -> Result<Vec<PatronsLine>, ReportError>;
+
+    /// What came without a purchase in `period`, an entry a line, the first received
+    /// first (items 9e to 9g).
+    ///
+    /// # Errors
+    ///
+    /// When the store does not answer.
+    fn gifts(&self, period: Period) -> Result<Vec<GiftLine>, ReportError>;
 }
 
 #[cfg(test)]

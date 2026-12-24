@@ -18,7 +18,7 @@
   {% endfor %}{% if !library_pages.is_empty() %}<aside class="library-pages" aria-labelledby="library-pages-title">
     <h2 class="eyebrow" id="library-pages-title">{{ t.get("opac-library-pages") }}</h2>
     <ul class="library-pages-list">{% for found in library_pages %}
-      <li><a class="library-page-title" href="{{ found.url }}">{{ found.title }}</a>{% if !found.excerpt.is_empty() %}<p class="library-page-excerpt">{{ found.excerpt }}</p>{% endif %}</li>{% endfor %}
+      <li><a class="library-page-title" href="{{ found.url }}"{% if let Some(lang) = found.lang %} lang="{{ lang }}"{% endif %}>{{ found.title }}</a>{% if !found.excerpt.is_empty() %}<p class="library-page-excerpt"{% if let Some(lang) = found.lang %} lang="{{ lang }}"{% endif %}>{{ found.excerpt }}</p>{% endif %}</li>{% endfor %}
     </ul>
   </aside>{% endif %}
   {% if let Some(browse) = headings %}

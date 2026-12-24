@@ -27,6 +27,33 @@ pub enum DepositStep {
     Collection,
 }
 
+/// Procedures of the call numbers (docs/specs/catalog/call-number.md, section 48).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CallNumberStep {
+    /// Make the profiles the numbers come from.
+    Profiles,
+    /// Consult, publish and give back an author table.
+    Tables,
+    /// Generate a number in the item grid.
+    Generate,
+    /// Compare the numbers of the collection with the profiles.
+    Check,
+    /// Change many numbers and undo it.
+    Batch,
+    /// Replace the spine labels a change leaves.
+    Labels,
+}
+
+impl CallNumberStep {
+    /// What the screen of the procedure requires.
+    const fn right(self) -> Permission {
+        match self {
+            Self::Profiles | Self::Tables => Permission::CatalogPolicy,
+            Self::Generate | Self::Check | Self::Batch | Self::Labels => Permission::Cataloguing,
+        }
+    }
+}
+
 /// A documented staff task or the explicit lack of guidance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Topic {
@@ -44,6 +71,8 @@ pub enum Topic {
     CirculationReport(ReportStep),
     /// Local instructions for the staff repository desk.
     Deposit(DepositStep),
+    /// Local instructions for the call numbers.
+    CallNumber(CallNumberStep),
     /// A screen with no documented procedure.
     Other,
 }
@@ -64,7 +93,8 @@ impl Topic {
             }
             Self::Search | Self::Advanced | Self::Other => true,
             Self::Photos | Self::Daily | Self::Deposit(_) => granted(Permission::Cataloguing),
-            Self::Settings => granted(Permission::OpacAppearance),
+            Self::Settings => granted(Permission::System),
+            Self::CallNumber(step) => granted(step.right()),
         }
     }
 }
@@ -111,6 +141,37 @@ mod tests {
             assert!(!topic.allowed(&operator, &account));
             account.active = true;
         }
+    }
+
+    #[test]
+    fn the_help_of_the_call_numbers_requires_what_its_screen_requires() {
+        use CallNumberStep::{Batch, Check, Generate, Labels, Profiles, Tables};
+        let steps = |right| {
+            let permissions = std::collections::BTreeSet::from([Permission::StaffInterface, right]);
+            let operator = StaffIdentity {
+                id: StaffId(7),
+                login: "shelf".into(),
+                permissions: permissions.clone(),
+            };
+            let account = StaffAccount {
+                id: operator.id,
+                login: operator.login.clone(),
+                password_hash: String::new(),
+                active: true,
+                permissions,
+            };
+            [Profiles, Tables, Generate, Check, Batch, Labels]
+                .map(|step| Topic::CallNumber(step).allowed(&operator, &account))
+        };
+        assert_eq!(
+            steps(Permission::CatalogPolicy),
+            [true, true, false, false, false, false]
+        );
+        assert_eq!(
+            steps(Permission::Cataloguing),
+            [false, false, true, true, true, true]
+        );
+        assert_eq!(steps(Permission::System), [false; 6]);
     }
 
     #[test]

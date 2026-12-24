@@ -91,6 +91,9 @@ tools that Elzevir runs. Its contracts are in the
   system; then the scenario suite, removal of the old route and the
   staff guide.
 - **Out.** Patrons, operations, reports, and the OPAC.
+- **Delivered** on 2026-12-22 (pull request 1647), with a fifth part asked
+  by Paulo that day: whether a person may use a key of their own (item
+  2.11 of the specification).
 
 ### E5. Patrons and circulation, read only
 
@@ -105,6 +108,13 @@ tools that Elzevir runs. Its contracts are in the
   reference of one conversation is not valid in another.
 - **Pull requests.** Picker, patron situation and cards; then Item and
   counters.
+- **Added.** The library decides whether the assistant takes questions
+  about patrons at all, and that choice starts off (item 2.12 of the
+  specification).
+- **Chosen in the second part.** The Item is found by its barcode, as the
+  search field does with a scan. The counters are the ones that the hubs
+  of Circulation and Patrons show, with their permissions, so there is no
+  second list of them to keep.
 - **Out.** A search for a patron by name made by the model, edits, and
   reading history.
 
@@ -123,6 +133,9 @@ tools that Elzevir runs. Its contracts are in the
   needs a scenario on the oracle first.
 - **Pull requests.** Mechanism and renewal; then catalog edits; then the
   second group.
+- **Chosen in the first part.** No table for proposals: what makes a
+  confirmation safe is the command, which writes what was shown or
+  refuses. The focus stays on the question and does not go to Confirm.
 - **Out.** A patron's personal data by value, loan rules, categories and
   other configuration, fines and money, batches without a checked list,
   deletions.
@@ -163,6 +176,18 @@ tools that Elzevir runs. Its contracts are in the
   system, and the adjustments it asks for.
 - **Accepted when** the cost of a turn falls against what E4 measured,
   with the number before and after, and the session has its record.
+- **Cost, measured without a provider** by
+  `crates/elzevir/tests/assistant_cost.rs`, with the real instructions and
+  tools, two rounds of tools in each question, bytes in place of tokens
+  and the dearest reading of a cache (a tenth of the price). Against
+  sending everything at the full price, what the model reads costs 51% in
+  the first question, 13 to 15% in the next ones, and 33% once the oldest
+  turn leaves the conversation. A question answered with no tool, or
+  asked more than a few minutes after the last one, gains less, or pays
+  up to a quarter more for what it writes to the cache. A real provider
+  was not measured.
+- **The budget per person** is the daily limit per operator that E3
+  delivered. A limit in tokens waits for a library that needs it.
 
 ### Rules of every stage
 
@@ -174,10 +199,10 @@ and states its exit class. No stage adds a phrase family.
 
 ### Pull request 1514
 
-Pull request 1514 (IA5e) stays a draft (Paulo, 2026-12-21). Stage E4
-takes its record projection and its recheck as the body of the record
-tool and does not publish its phrases. It is closed, with credit, when
-that part of E4 is on `main`.
+Pull request 1514 (IA5e) stayed a draft (Paulo, 2026-12-21). Stage E4
+took its record projection and its recheck as the body of the record
+tool and did not publish its phrases. With that part of E4 on `main`
+(pull request 1647), it was closed, with credit, on 2026-12-22.
 
 ### Put off
 
@@ -1421,7 +1446,8 @@ public search, index, permissions and provider boundary stay unchanged.
 
 ### IA5d local catalog conversation
 
-After #1484 at `89a7bf8b6`, prioritize [multi-turn lookup](../specs/interface/contextual-help.md#catalog-conversation-ia5d).
+After #1484 at `89a7bf8b6`, prioritize a multi-turn lookup. It left with
+stage E4, replaced by the [assistant](../specs/interface/assistant.md).
 Keep at most six operator messages in the dialog. Rust interprets a
 new question, an additional clue or an ordinal selection. Ordered
 references are untrusted comparison values. Only the current public

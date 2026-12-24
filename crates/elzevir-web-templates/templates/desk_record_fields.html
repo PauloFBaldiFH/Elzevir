@@ -1,0 +1,17 @@
+{% if !form.findings.is_empty() %}<section class="codes-alert codes-refused" role="alert" aria-labelledby="desk-record-findings">
+  <h2 id="desk-record-findings">{{ t.get("desk-record-findings") }}</h2>
+  <ul>{% for finding in &form.findings %}<li>{{ finding.text }}{% if let Some(href) = &finding.href %} <a href="{{ href }}">{{ t.get("desk-record-open") }}</a>{% endif %}</li>{% endfor %}</ul>
+</section>{% endif %}
+<label>{{ t.get("desk-record-barcode") }} <input{% if let Some(owner) = form.owner %} form="{{ owner }}"{% endif %} type="text" name="codigo" value="{{ form.barcode }}" maxlength="64" autocomplete="off" required{% if form.starts_at("barcode") %} autofocus{% endif %}{% if form.error("barcode").is_some() %} aria-invalid="true" aria-describedby="desk-record-error-barcode"{% endif %}></label>
+{% if let Some(why) = form.error("barcode") %}<p class="form-error" id="desk-record-error-barcode">{{ why }}</p>{% endif %}
+<label>{{ t.get("desk-record-title") }} <input{% if let Some(owner) = form.owner %} form="{{ owner }}"{% endif %} type="text" name="titulo" value="{{ form.title }}" maxlength="255" autocomplete="off" required{% if form.starts_at("title") %} autofocus{% endif %}{% if form.error("title").is_some() %} aria-invalid="true" aria-describedby="desk-record-error-title"{% endif %}></label>
+{% if let Some(why) = form.error("title") %}<p class="form-error" id="desk-record-error-title">{{ why }}</p>{% endif %}
+<label>{{ t.get("desk-record-author") }} <input{% if let Some(owner) = form.owner %} form="{{ owner }}"{% endif %} type="text" name="autor" value="{{ form.author }}" maxlength="255" autocomplete="off"{% if form.starts_at("author") %} autofocus{% endif %}{% if form.error("author").is_some() %} aria-invalid="true" aria-describedby="desk-record-error-author"{% endif %}></label>
+{% if let Some(why) = form.error("author") %}<p class="form-error" id="desk-record-error-author">{{ why }}</p>{% endif %}
+<label>{{ t.get("desk-record-isbn") }} <input{% if let Some(owner) = form.owner %} form="{{ owner }}"{% endif %} type="text" name="isbn" value="{{ form.isbn }}" maxlength="32" autocomplete="off"{% if form.starts_at("isbn") %} autofocus{% endif %}{% if form.error("isbn").is_some() %} aria-invalid="true" aria-describedby="desk-record-error-isbn"{% endif %}></label>
+{% if let Some(why) = form.error("isbn") %}<p class="form-error" id="desk-record-error-isbn">{{ why }}</p>{% endif %}
+<label>{{ t.get("desk-record-policy") }} <select{% if let Some(owner) = form.owner %} form="{{ owner }}"{% endif %} name="politica" required{% if form.starts_at("policy") %} autofocus{% endif %}{% if form.error("policy").is_some() %} aria-invalid="true" aria-describedby="desk-record-error-policy"{% endif %}>
+  {% if form.no_policy %}<option value="" selected></option>{% endif %}
+  {% for choice in &form.policies %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+</select></label>
+{% if let Some(why) = form.error("policy") %}<p class="form-error" id="desk-record-error-policy">{{ why }}</p>{% endif %}

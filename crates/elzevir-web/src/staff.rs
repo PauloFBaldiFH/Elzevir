@@ -5,15 +5,17 @@ use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 
 use axum::Form;
-use axum::extract::{ConnectInfo, State};
+use axum::extract::{ConnectInfo, Query, State};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::identity::{IdentityProvider, Proof};
-use elzevir_app::staff::{LoginRefused, Permission, SignInRefused};
+use elzevir_app::staff::{LoginRefused, Permission, SignInRefused, SignedIn};
+use elzevir_app::staff_preferences::Preferences;
 use elzevir_web_templates::{PendingChip, StaffHome, StaffLogin};
 use serde::Deserialize;
 
+use crate::patron_card::forget_zooms;
 use crate::security::{random_token, tokens_match};
 use crate::session::ActiveSession;
 use crate::{AppState, render};
@@ -21,21 +23,44 @@ use crate::{AppState, render};
 pub(crate) const SESSION_COOKIE: &str = "elzevir_session";
 const LOGIN_CSRF_COOKIE: &str = "elzevir_login_csrf";
 
+/// What the address of the home says.
+#[derive(Deserialize)]
+pub(crate) struct HomeParams {
+    /// The home opened in place of the first screen the account chose.
+    inicial: Option<String>,
+}
+
 /// `GET /equipe`: the staff home, or a redirect to sign in.
-pub(crate) async fn home(State(state): State<AppState>, headers: HeaderMap) -> Response {
+pub(crate) async fn home(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(params): Query<HomeParams>,
+) -> Response {
     let Some(session) = current_session(&state, &headers) else {
         return Redirect::to("/equipe/login").into_response();
     };
     let editor = session.identity.can(Permission::NewsAndPages);
     let shown = crate::contents_shown::staff_home(&state, editor).await;
     let notes = crate::board::staff_cards(&state, &session, shown.news.len()).await;
+    let arrivals = crate::board::arrivals_card(&state, &session).await;
     let mut pending = pending_chips(&state, &session).await;
     pending.extend(crate::waiting_registrations::home_chips(&state, &session).await);
+    pending.extend(crate::enrolments_ending::home_chip(&state, &session).await);
+    pending.extend(crate::outside_ages::home_chip(&state, &session).await);
     pending.extend(crate::serials::expiry::home_chip(&state, &session).await);
+    let personal = crate::personal_nav::of(&state, &session).await;
     render(&StaffHome {
         t: &state.inner.i18n,
-        modules: crate::staff_bar::home_modules(&state, &session),
+        instead: params
+            .inicial
+            .and_then(|_| crate::staff_preferences::why_home(&state, &session)),
+        modules: crate::staff_bar::modules(&state, &session, &personal),
+        pins: personal.pins,
+        customize: crate::personal_nav::offered(&state, &session)
+            .then_some(crate::personal_nav::PATH),
         notes,
+        arrivals,
+        csrf: &session.csrf,
         news: shown.news,
         pages: shown.pages,
         blocks: shown.blocks,
@@ -62,6 +87,7 @@ async fn pending_chips(state: &AppState, session: &ActiveSession) -> Vec<Pending
         return Vec::new();
     };
     let t = &state.inner.i18n;
+    let opens_overdue = crate::staff_bar::circulates(state, session);
     let opens_waiting = state.loans.is_some() && crate::waiting_holds::sees_waiting_holds(session);
     [
         ("home-pending-overdue", counts.overdue),
@@ -74,13 +100,21 @@ async fn pending_chips(state: &AppState, session: &ActiveSession) -> Vec<Pending
     .map(|(key, count)| PendingChip {
         module: "hub-circulation",
         text: t.get_numbers(key, &[("count", count)]),
-        // The waiting holds, and those whose patrons asked to cancel, open their work list
-        // for those who act on holds (holds.md, item 26).
-        href: (opens_waiting && matches!(key, "home-pending-holds" | "home-pending-cancellations"))
-            .then(|| match branch {
-                Some(branch) => format!("{}?biblioteca={}", crate::waiting_holds::PATH, branch.0),
-                None => crate::waiting_holds::PATH.to_owned(),
-            }),
+        href: match key {
+            // The list is the active branch's, as the count is (overdue-list.md, item 2).
+            "home-pending-overdue" if opens_overdue => Some(crate::overdue_loans::PATH.to_owned()),
+            // The waiting holds, and those whose patrons asked to cancel, open their work list
+            // for those who act on holds (holds.md, item 26).
+            "home-pending-holds" | "home-pending-cancellations" if opens_waiting => {
+                Some(match branch {
+                    Some(branch) => {
+                        format!("{}?biblioteca={}", crate::waiting_holds::PATH, branch.0)
+                    }
+                    None => crate::waiting_holds::PATH.to_owned(),
+                })
+            }
+            _ => None,
+        },
     })
     .collect()
 }
@@ -158,8 +192,19 @@ pub(crate) async fn log_in(
     let refusal = match checked {
         Ok((Ok(identity), _)) => {
             guard.signed_in(&form.login, origin, Instant::now());
+            // Brings what another process saved, such as the switch from Koha.
+            crate::access_limits::refresh(&state).await;
+            record_accepted(
+                &state,
+                SignedIn {
+                    staff: identity.id,
+                    origin,
+                },
+            )
+            .await;
             let branch = crate::active_branch::starting(&state, identity.id).await;
-            return start_session(&state, identity, branch);
+            let preferences = crate::staff_preferences::starting(&state, identity.id).await;
+            return start_session(&state, identity, branch, &preferences);
         }
         Ok((Err(LoginRefused::InvalidCredentials), staff)) => {
             let refusal = SignInRefused {
@@ -190,6 +235,15 @@ pub(crate) async fn log_in(
         Some((refusal, None)),
         StatusCode::UNAUTHORIZED,
     )
+}
+
+/// Writes a sign-in that worked to the audit log, when the library chose to record them.
+async fn record_accepted(state: &AppState, signed_in: SignedIn) {
+    let Some(journal) = state.sign_in_journal.clone() else {
+        return;
+    };
+    // As with a refusal: a full queue does not close the staff door.
+    let _unwritten = tokio::task::spawn_blocking(move || journal.accepted(signed_in)).await;
 }
 
 /// Writes a refused sign-in to the audit log, when the log is connected.
@@ -276,11 +330,25 @@ fn start_session(
     state: &AppState,
     identity: elzevir_app::staff::StaffIdentity,
     branch: Option<i64>,
+    preferences: &Preferences,
 ) -> Response {
+    let staff = identity.id;
     let Ok(id) = state.inner.sessions.start_at(identity, branch) else {
         return (StatusCode::INTERNAL_SERVER_ERROR, "internal error").into_response();
     };
-    let mut response = Redirect::to("/equipe").into_response();
+    state.inner.sessions.prefer(staff, preferences);
+    let first = state
+        .inner
+        .sessions
+        .touch(&id)
+        .map_or("/equipe", |session| {
+            crate::staff_preferences::first_page(state, &session)
+        });
+    let mut response = Redirect::to(first).into_response();
+    if preferences.opening_view.is_some() {
+        // What the browser remembers may be of who used it before.
+        forget_zooms(&mut response);
+    }
     set_cookie(
         &mut response,
         &session_cookie(SESSION_COOKIE, &id, state.inner.config.secure_cookies),

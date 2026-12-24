@@ -7,10 +7,13 @@ use std::sync::Arc;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
+use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::history::{
     Change, HISTORY_LIMIT, HistoryEntry, ImportOrigin, ORIGIN_LIMIT, Part, entry,
 };
+use elzevir_app::spine_labels::LabelNews;
 use elzevir_app::staff::Permission;
+use elzevir_app::undo::Saved;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use elzevir_web_templates::{
@@ -19,6 +22,7 @@ use elzevir_web_templates::{
 
 use crate::form_sections::work_sections;
 use crate::new_record::blank;
+use crate::patrons::logged_text;
 use crate::staff::current_session;
 use crate::{AppState, render};
 
@@ -79,23 +83,13 @@ fn origin_line(t: &I18n, row: ImportOrigin) -> OriginLine {
             .collect()
     };
     OriginLine {
-        when: shown(&row.at),
+        when: logged_text(t, &row.at),
         at: row.at,
         who: row.staff.unwrap_or_else(|| t.get("history-system")),
         origin: row.origin,
         identity: pairs(row.identity),
         preserved: pairs(row.preserved),
     }
-}
-
-/// `2026-11-16T15:32:22Z` reads `2026-11-16 15:32 UTC`; the script shows it in the
-/// viewer's own time.
-fn shown(at: &str) -> String {
-    format!(
-        "{} {} UTC",
-        at.get(..10).unwrap_or(at),
-        at.get(11..16).unwrap_or("")
-    )
 }
 
 async fn history(state: &AppState, headers: &HeaderMap, entity: EntityKind, id: i64) -> Response {
@@ -107,8 +101,20 @@ async fn history(state: &AppState, headers: &HeaderMap, entity: EntityKind, id: 
     }
     let port = Arc::clone(&state.inner.staff_ports.history);
     let subject = EntityRef { entity, id };
-    let read = tokio::task::spawn_blocking(move || port.history(subject, HISTORY_LIMIT)).await;
-    let Ok(Ok(logged)) = read else {
+    let merges = session.identity.can(Permission::MergeRecords);
+    let read = tokio::task::spawn_blocking(move || {
+        let logged = port.history(subject, HISTORY_LIMIT)?;
+        let mut undone = Vec::from_iter(crate::undoing::last_of(
+            port.as_ref(),
+            Saved::Block(subject),
+        ));
+        if merges {
+            undone.extend(port.merges_of(subject)?);
+        }
+        Ok::<_, CatalogReadError>((logged, undone))
+    })
+    .await;
+    let Ok(Ok((logged, undone))) = read else {
         return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
     };
     let t = &state.inner.i18n;
@@ -119,21 +125,32 @@ async fn history(state: &AppState, headers: &HeaderMap, entity: EntityKind, id: 
     };
     let lines = logged
         .into_iter()
-        .map(|logged| line(t, &sections, entry(logged)))
+        .map(|logged| {
+            let undo = undone
+                .contains(&logged.seq)
+                .then(|| crate::undoing::address(logged.seq));
+            line(t, &sections, entry(logged), undo)
+        })
         .collect();
     render(&History { t, lines })
 }
 
-fn line(t: &I18n, sections: &[FormSection], entry: HistoryEntry) -> HistoryLine {
+fn line(
+    t: &I18n,
+    sections: &[FormSection],
+    entry: HistoryEntry,
+    undo: Option<String>,
+) -> HistoryLine {
     let when = entry
         .at
         .as_deref()
-        .map_or_else(|| t.get("history-unknown-time"), shown);
+        .map_or_else(|| t.get("history-unknown-time"), |at| logged_text(t, at));
     HistoryLine {
         at: entry.at.unwrap_or_default(),
         when,
         who: entry.actor.unwrap_or_else(|| t.get("history-system")),
         what: what(t, sections, &entry.change),
+        undo,
     }
 }
 
@@ -155,6 +172,9 @@ fn what(t: &I18n, sections: &[FormSection], change: &Change) -> String {
         Change::ItemsDeleted(labels) => {
             t.get_with("history-items-deleted", "items", &labels.join(", "))
         }
+        Change::ItemsPurged(labels) => {
+            t.get_with("history-items-purged", "items", &labels.join(", "))
+        }
         Change::BlockDeleted(block) => t.get_with(
             "history-block-deleted",
             "block",
@@ -162,8 +182,37 @@ fn what(t: &I18n, sections: &[FormSection], change: &Change) -> String {
         ),
         Change::Restored => t.get("history-restored"),
         Change::ItemRestored => t.get("history-item-restored"),
+        Change::DeletionRestored => t.get("history-deletion-restored"),
+        Change::Undone => t.get("history-undone"),
+        Change::Merged { absorbed, kept } => t.get_texts(
+            "history-merged",
+            &[
+                (
+                    "absorbed",
+                    &crate::block_deletion::number_text(t, *absorbed),
+                ),
+                ("kept", &crate::block_deletion::number_text(t, *kept)),
+            ],
+        ),
+        Change::MergeUndone => t.get("history-merge-undone"),
+        Change::BatchUndone(batch) => {
+            t.get_with("history-batch-undone", "batch", &batch.0.to_string())
+        }
+        Change::NumberKept(true) => t.get("history-number-kept"),
+        Change::NumberKept(false) => t.get("history-number-not-kept"),
+        Change::LabelTold(LabelNews::OnTheBook) => t.get("history-label-replaced"),
+        Change::LabelTold(LabelNews::SetAside) => t.get("history-label-set-aside"),
+        Change::LabelTold(LabelNews::Waits) => t.get("history-label-waits"),
+        Change::InBatch(batch) => t.get_with("history-in-batch", "batch", &batch.0.to_string()),
+        Change::AuthorityMergeUndone => t.get("trail-catalog-undo-authority-merge"),
+        Change::ToldApart => t.get("history-told-apart"),
+        Change::ListedAgain => t.get("history-listed-again"),
         Change::ItemMoved => t.get("history-item-moved"),
         Change::InstanceMoved => t.get("history-instance-moved"),
+        Change::CatalogingFinished => t.get("history-cataloging-finished"),
+        Change::CreatedAtDesk => t.get("history-created-at-desk"),
+        Change::DeskRecordReviewed { shown: true } => t.get("history-desk-record-shown"),
+        Change::DeskRecordReviewed { shown: false } => t.get("history-desk-record-kept"),
         Change::Other => t.get("history-other"),
     }
 }

@@ -16,6 +16,7 @@ const MARK: &str = include_str!("../assets/elzevir-mark.svg");
 const WELCOME_CRAB: &str = include_str!("../assets/elzevir-welcome-crab.svg");
 const THEME_SCRIPT: &str = include_str!("../assets/elzevir-theme.js");
 const STAFF_SCRIPT: &str = include_str!("../assets/elzevir-staff.js");
+const ASSISTANT_SCRIPT: &str = include_str!("../assets/elzevir-assistant.js");
 const OPAC_SCRIPT: &str = include_str!("../assets/elzevir-opac.js");
 const HTMX: &str = include_str!("../assets/htmx-2.0.10.min.js");
 /// The drawings of the OPAC backgrounds, two masks each
@@ -110,6 +111,45 @@ const BACKDROPS: [(&str, &str); 22] = [
         include_str!("../assets/backdrops/confetti-b.svg"),
     ),
 ];
+/// The library of the block editor of reports, with its style sheet, its images and its
+/// license (docs/specs/operations/reports.md, "Block editor", items 1 to 3).
+const BLOCKLY: [(&str, &str, &[u8]); 7] = [
+    (
+        "blockly-13.5.1.min.js",
+        "text/javascript; charset=utf-8",
+        include_bytes!("../assets/blockly/blockly-13.5.1.min.js"),
+    ),
+    (
+        "blockly.css",
+        "text/css; charset=utf-8",
+        include_bytes!("../assets/blockly/blockly.css"),
+    ),
+    (
+        "dropdown-arrow.svg",
+        "image/svg+xml; charset=utf-8",
+        include_bytes!("../assets/blockly/dropdown-arrow.svg"),
+    ),
+    (
+        "sprites.svg",
+        "image/svg+xml; charset=utf-8",
+        include_bytes!("../assets/blockly/sprites.svg"),
+    ),
+    (
+        "handclosed.cur",
+        "image/vnd.microsoft.icon",
+        include_bytes!("../assets/blockly/handclosed.cur"),
+    ),
+    (
+        "handdelete.cur",
+        "image/vnd.microsoft.icon",
+        include_bytes!("../assets/blockly/handdelete.cur"),
+    ),
+    (
+        "LICENSE",
+        "text/plain; charset=utf-8",
+        include_bytes!("../assets/blockly/LICENSE"),
+    ),
+];
 const CACHE: &str = "public, max-age=3600";
 
 pub(crate) async fn stylesheet() -> impl IntoResponse {
@@ -149,6 +189,17 @@ pub(crate) async fn capture_script() -> impl IntoResponse {
             (header::CACHE_CONTROL, CACHE),
         ],
         include_str!("../assets/elzevir-capture.js"),
+    )
+}
+
+/// Makes photographs small enough to be sent (ai-proposals.md, "Photographs from a phone").
+pub(crate) async fn photos_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-photos.js"),
     )
 }
 
@@ -194,6 +245,85 @@ pub(crate) async fn report_script() -> impl IntoResponse {
     )
 }
 
+/// The set-up of the block editor of reports (docs/specs/operations/reports.md, "Block
+/// editor", item 2).
+pub(crate) async fn report_blocks_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-report-blocks.js"),
+    )
+}
+
+/// The blocks of a report and their way to a definition and back
+/// (docs/specs/operations/reports.md, "Blocks of a report").
+pub(crate) async fn report_editor_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-report-editor.js"),
+    )
+}
+
+/// The page of the block editor (docs/specs/operations/reports.md, "Page of the block editor").
+pub(crate) async fn report_page_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-report-page.js"),
+    )
+}
+
+/// The style of the page and of the lists the editor opens.
+pub(crate) async fn report_editor_style() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/css; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-report-editor.css"),
+    )
+}
+
+/// The sequence of a pile of books (pile-cataloging.md).
+pub(crate) async fn pile_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-pile.js"),
+    )
+}
+
+/// What is picked in the list of Items (items-as-a-list.md, item 10).
+pub(crate) async fn items_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-items.js"),
+    )
+}
+
+/// The readings of a live inventory (inventory.md, section 6).
+pub(crate) async fn shelf_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-shelf.js"),
+    )
+}
+
 /// The canvas cords, shared by the staff listing and the OPAC record
 /// (docs/specs/opac/search-and-record.md, item 21).
 pub(crate) async fn cords_script() -> impl IntoResponse {
@@ -206,6 +336,39 @@ pub(crate) async fn cords_script() -> impl IntoResponse {
     )
 }
 
+/// Receiving serial issues by their covers (docs/specs/serials/receiving.md, items 38 to 42).
+pub(crate) async fn covers_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-covers.js"),
+    )
+}
+
+/// The keyboard of a relation map (docs/specs/interface/relation-map.md, item 7).
+pub(crate) async fn relations_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-relations.js"),
+    )
+}
+
+/// Finding a field in a long record form (docs/specs/catalog/editing.md, items 64 to 68).
+pub(crate) async fn form_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-form.js"),
+    )
+}
+
 /// The catalog card dialog (docs/specs/catalog/catalog-card.md, items 1 to 3).
 pub(crate) async fn card_script() -> impl IntoResponse {
     (
@@ -214,6 +377,29 @@ pub(crate) async fn card_script() -> impl IntoResponse {
             (header::CACHE_CONTROL, CACHE),
         ],
         include_str!("../assets/elzevir-card.js"),
+    )
+}
+
+/// The notice that offers to undo a save (docs/specs/catalog/undo.md, items 24 to 26).
+pub(crate) async fn undo_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-undo.js"),
+    )
+}
+
+/// Changing one property in many records (docs/specs/catalog/record-batches.md, items 28 to
+/// 33).
+pub(crate) async fn record_batch_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-record-batch.js"),
     )
 }
 
@@ -335,6 +521,16 @@ pub(crate) async fn staff_script() -> impl IntoResponse {
     )
 }
 
+pub(crate) async fn assistant_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        ASSISTANT_SCRIPT,
+    )
+}
+
 pub(crate) async fn opac_script() -> impl IntoResponse {
     (
         [
@@ -355,6 +551,22 @@ pub(crate) async fn backdrop(Path(file): Path<String>) -> Response {
                 (header::CACHE_CONTROL, CACHE),
             ],
             *drawing,
+        )
+            .into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+/// `GET /static/blockly/{file}`: a file of the block editor's library
+/// (docs/specs/operations/reports.md, "Block editor", item 1).
+pub(crate) async fn blockly(Path(file): Path<String>) -> Response {
+    match BLOCKLY.iter().find(|(name, ..)| *name == file) {
+        Some((_, kind, content)) => (
+            [
+                (header::CONTENT_TYPE, *kind),
+                (header::CACHE_CONTROL, CACHE),
+            ],
+            *content,
         )
             .into_response(),
         None => StatusCode::NOT_FOUND.into_response(),

@@ -12,7 +12,7 @@ use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::import::{ImportOptions, import_marc21};
 use elzevir_app::item_deletion::ItemDeletion;
-use elzevir_app::record_bin::{Restore, RestoreRefusal, Restored, RestoredItems};
+use elzevir_app::record_bin::{Restore, RestoreDeletion, RestoreRefusal, Restored, RestoredItems};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_data::bibframe::{self, PropertyKind, properties_of};
 use elzevir_data::vocabulary;
@@ -71,8 +71,8 @@ fn control(tag: [u8; 3], value: &str) -> Field {
     }
 }
 
-/// The record that will be whole: it says its own number, hosts and parts that are not in
-/// the catalog, agents and subjects with their links, and two Items.
+/// The record that will be whole: it says its own number, hosts, parts and related titles
+/// that are not in the catalog, agents and subjects with their links, and two Items.
 fn full_record() -> Vec<Field> {
     vec![
         control(*b"001", "9660001"),
@@ -94,7 +94,7 @@ fn full_record() -> Vec<Field> {
             *b"1 ",
             &[(b'a', "Fictício, Autor"), (b'4', "aut"), (b'0', "(XX)a1")],
         ),
-        data(*b"245", *b"10", &[(b'a', "Registro inteiro")]),
+        data(*b"245", *b"12", &[(b'a', "O registro inteiro")]),
         data(*b"500", *b"  ", &[(b'a', "Nota do registro")]),
         data(
             *b"650",
@@ -155,6 +155,16 @@ fn full_record() -> Vec<Field> {
                 (b'w', "(XX-Outro)557"),
             ],
         ),
+        data(
+            *b"776",
+            *b"08",
+            &[(b't', "Em outro suporte"), (b'w', "(XX-Outro)880")],
+        ),
+        data(
+            *b"780",
+            *b"00",
+            &[(b't', "Título anterior"), (b'w', "(XX-Outro)881")],
+        ),
         item_field("FICT-W1"),
         item_field("FICT-W2"),
         control(*b"008", "261221s2026    bl            000 0 por d"),
@@ -209,6 +219,16 @@ pub(crate) fn renamed_record(number: &str, title: &str, barcode: &str) -> Vec<u8
     ])
 }
 
+/// A serial that names the one it continues, `before`, by control number.
+pub(crate) fn following_record(number: &str, title: &str, before: &str, named: &str) -> Vec<u8> {
+    iso2709(vec![
+        control(*b"001", number),
+        control(*b"003", "XX-Ficticia"),
+        data(*b"245", *b"10", &[(b'a', title)]),
+        data(*b"780", *b"00", &[(b't', before), (b'w', named)]),
+    ])
+}
+
 /// A record that names its host by control number.
 pub(crate) fn part_record(number: &str, title: &str, host: &str) -> Vec<u8> {
     iso2709(vec![
@@ -217,6 +237,32 @@ pub(crate) fn part_record(number: &str, title: &str, host: &str) -> Vec<u8> {
         data(*b"245", *b"10", &[(b'a', title)]),
         data(*b"773", *b"0 ", &[(b'w', host)]),
     ])
+}
+
+/// A record with these ISBNs, as typed, part of `host` when there is one.
+pub(crate) fn isbn_record(
+    number: &str,
+    title: &str,
+    isbns: &[&str],
+    host: Option<&str>,
+) -> Vec<u8> {
+    let mut fields = vec![
+        control(*b"001", number),
+        control(*b"003", "XX-Ficticia"),
+        data(*b"245", *b"10", &[(b'a', title)]),
+        data(
+            *b"264",
+            *b" 1",
+            &[(b'b', "Editora Fictícia"), (b'c', "1999")],
+        ),
+    ];
+    fields.extend(
+        isbns
+            .iter()
+            .map(|isbn| data(*b"020", *b"  ", &[(b'a', isbn)])),
+    );
+    fields.extend(host.map(|host| data(*b"773", *b"0 ", &[(b'w', host)])));
+    iso2709(fields)
 }
 
 /// A value the ontology allows for `property`, as the coverage test of the model picks.
@@ -373,7 +419,8 @@ impl Library {
     }
 
     fn number(&mut self) {
-        let instance = self.number_of("SELECT id FROM instances WHERE title = 'Registro inteiro'");
+        let instance =
+            self.number_of("SELECT id FROM instances WHERE title = 'O registro inteiro'");
         let other = self.number_of("SELECT id FROM instances WHERE title = 'Registro vizinho'");
         self.full = Full {
             hub: 70,
@@ -562,6 +609,36 @@ impl Library {
             panic!("expected the restoration, got {output:?}")
         };
         restored
+    }
+
+    pub(crate) fn try_restore_deletion(&self, deletion: i64, records: bool) -> Answer {
+        self.run(CatalogCommand::RestoreDeletion(RestoreDeletion {
+            deletion,
+            records,
+        }))
+    }
+
+    /// Brings back everything `deletion` took.
+    pub(crate) fn restore_deletion(&self, deletion: i64, records: bool) -> Restored {
+        let output = self.try_restore_deletion(deletion, records).unwrap();
+        let CatalogOutput::Restored(restored) = output else {
+            panic!("expected the restoration, got {output:?}")
+        };
+        restored
+    }
+
+    /// The deletion that put `entity` in the bin.
+    pub(crate) fn deletion_of(&self, entity: EntityRef) -> i64 {
+        let table = match entity.entity {
+            EntityKind::Hub => "deleted_hubs",
+            EntityKind::Work => "deleted_works",
+            EntityKind::Instance => "deleted_instances",
+            EntityKind::Item => "deleted_items",
+        };
+        self.number_of(&format!(
+            "SELECT audit_seq FROM {table} WHERE id = {}",
+            entity.id
+        ))
     }
 
     /// Why `entity` is not restored.

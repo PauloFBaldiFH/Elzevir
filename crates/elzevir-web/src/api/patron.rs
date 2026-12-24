@@ -17,14 +17,17 @@ use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
 };
 use elzevir_app::holds::{
-    GivingUp, HoldCancellation, HoldCancellationRequest, HoldId, HoldLevel, HoldRefused,
-    HoldRequest, HoldSuspensionRequest, PatronHold, Suspension, SuspensionChange,
+    GivingUp, HoldCancellation, HoldCancellationRequest, HoldId, HoldLevel, HoldPickupChange,
+    HoldRefused, HoldRequest, HoldSuspensionRequest, PatronHold, PickupChangeRefusal, Suspension,
+    SuspensionChange,
 };
 use elzevir_app::identity::{IdentityProvider, Proof};
+use elzevir_app::loan_notes::{LoanNote, LoanNoteRefusal};
 use elzevir_app::loans::{LoanDesk, PatronLoan, RenewRequest};
 use elzevir_app::opac;
 use elzevir_app::patron_account::{PatronIdentity, PatronLoginRefused};
 use elzevir_app::patrons::ReadingHistory;
+use elzevir_app::restrictions::{HeldRestriction, RestrictionCause};
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::hold::{Found, HoldRefusal};
 use elzevir_domain::patron::PatronId;
@@ -38,7 +41,7 @@ use crate::opac_account::refusal_code;
 use crate::patron_login::PATRON_IDLE;
 
 /// The token of the request and the patron behind it, while the token lives.
-fn bearer(state: &AppState, headers: &HeaderMap) -> Option<(String, PatronIdentity)> {
+pub(crate) fn bearer(state: &AppState, headers: &HeaderMap) -> Option<(String, PatronIdentity)> {
     let token = headers
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
@@ -199,12 +202,31 @@ struct Restriction {
     kind: &'static str,
     /// The day it ends; `null` when only the staff lift it.
     until: Option<String>,
+    /// What the staff wrote for the patron on a restriction they placed; never the staff's
+    /// own reason.
+    message: Option<String>,
 }
 
-const fn restriction_kind(kind: RestrictionKind) -> &'static str {
-    match kind {
-        RestrictionKind::Suspension => "suspension",
-        RestrictionKind::Overdues => "overdues",
+/// A restriction as the patron's application reads it.
+fn restriction(held: HeldRestriction) -> Restriction {
+    let (kind, message) = match held.cause {
+        RestrictionCause::Rule(made) => (
+            match made.kind {
+                RestrictionKind::Suspension => "suspension",
+                RestrictionKind::Overdues => "overdues",
+                RestrictionKind::FailedNotice => "failed_notice",
+            },
+            None,
+        ),
+        RestrictionCause::Staff(placed) => ("staff", placed.patron_text),
+    };
+    Restriction {
+        kind,
+        until: match held.end {
+            SuspensionEnd::Day(day) => Some(day.to_string()),
+            SuspensionEnd::WhenLifted => None,
+        },
+        message,
     }
 }
 
@@ -235,16 +257,7 @@ pub(crate) async fn account(State(state): State<AppState>, headers: HeaderMap) -
             branch: account.branch_name,
             category: account.category_name,
             expires: account.expires.to_string(),
-            restrictions: restrictions
-                .into_iter()
-                .map(|(kind, end)| Restriction {
-                    kind: restriction_kind(kind),
-                    until: match end {
-                        SuspensionEnd::Day(day) => Some(day.to_string()),
-                        SuspensionEnd::WhenLifted => None,
-                    },
-                })
-                .collect(),
+            restrictions: restrictions.into_iter().map(restriction).collect(),
             owed,
             keeps_history: account.reading_history == ReadingHistory::Kept,
         }))
@@ -262,15 +275,16 @@ pub(crate) async fn account(State(state): State<AppState>, headers: HeaderMap) -
 }
 
 /// Reads with the patron's desk off the async runtime, and answers with `shape` of it.
-async fn read_own<T, B>(
+async fn read_own<T, B, R>(
     state: &AppState,
     headers: &HeaderMap,
-    read: fn(&dyn LoanDesk, PatronId) -> Result<Vec<T>, CirculationDeskError>,
+    read: R,
     shape: fn(T) -> B,
 ) -> Response
 where
     T: Send + 'static,
     B: Serialize,
+    R: FnOnce(&dyn LoanDesk, PatronId) -> Result<Vec<T>, CirculationDeskError> + Send + 'static,
 {
     let Some(desk) = state.loans.clone() else {
         return not_found();
@@ -299,10 +313,25 @@ struct LoanJson {
     renewals: u32,
     renewals_left: u32,
     on_site: bool,
+    note: Option<NoteJson>,
 }
 
-fn loan_json(loan: PatronLoan) -> LoanJson {
+/// The patron's note about a loan.
+#[derive(Serialize)]
+struct NoteJson {
+    text: String,
+    written_at: String,
+}
+
+fn loan_json(loan: PatronLoan, notes: &[(ItemId, LoanNote)]) -> LoanJson {
     LoanJson {
+        note: notes
+            .iter()
+            .find(|(item, _)| *item == loan.item)
+            .map(|(_, note)| NoteJson {
+                text: note.text.clone(),
+                written_at: note.at.to_string(),
+            }),
         item: loan.item.0,
         title: loan.title,
         call_number: loan.call_number,
@@ -317,13 +346,68 @@ fn loan_json(loan: PatronLoan) -> LoanJson {
 
 /// `GET /api/v1/patron/loans` (item 15).
 pub(crate) async fn loans(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    let notes = state.loan_words.notes.clone();
     read_own(
         &state,
         &headers,
-        |desk, patron| desk.loans(patron),
-        loan_json,
+        move |desk, patron| {
+            let written = match notes {
+                Some(notes) if notes.taken()? => notes.of_patron(patron)?,
+                _ => Vec::new(),
+            };
+            let loans = desk.loans(patron)?;
+            Ok(loans
+                .into_iter()
+                .map(|loan| loan_json(loan, &written))
+                .collect())
+        },
+        std::convert::identity,
     )
     .await
+}
+
+/// Body of a note about a loan.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct NoteBody {
+    text: String,
+}
+
+/// `PUT /api/v1/patron/loans/{item}/note` (item 17b): the patron's note about a loan of
+/// their own; an empty text removes it.
+pub(crate) async fn write_note(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(item): Path<String>,
+    body: Result<Json<NoteBody>, JsonRejection>,
+) -> Response {
+    let Some(notes) = state.loan_words.notes.clone() else {
+        return not_found();
+    };
+    let Some((_, patron)) = bearer(&state, &headers) else {
+        return unauthorized();
+    };
+    let Ok(item) = item.parse::<i64>() else {
+        return not_found();
+    };
+    let Ok(Json(body)) = body else {
+        return bad_request();
+    };
+    let at = now(&state);
+    let written = tokio::task::spawn_blocking(move || {
+        notes.write_note(patron.id, ItemId(item), &body.text, at)
+    });
+    match written.await {
+        Ok(Ok(_)) => no_content(),
+        Ok(Err(CirculationDeskError::Refused(CirculationRefusal::LoanNote(refusal)))) => {
+            match refusal {
+                LoanNoteRefusal::Off => refused("not_allowed"),
+                LoanNoteRefusal::TooLong { .. } => refused("too_long"),
+                _ => not_found(),
+            }
+        }
+        Ok(Err(_)) | Err(_) => unavailable(),
+    }
 }
 
 #[derive(Serialize)]
@@ -332,12 +416,9 @@ struct DebtJson {
     kind: String,
     amount: i64,
     outstanding: i64,
+    reason: Option<String>,
 }
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "read_own maps the rows it owns"
-)]
 fn debt_json(line: AccountLine) -> DebtJson {
     DebtJson {
         date: line.day.to_string(),
@@ -348,6 +429,7 @@ fn debt_json(line: AccountLine) -> DebtJson {
         .to_ascii_lowercase(),
         amount: line.amount.0,
         outstanding: line.outstanding.0,
+        reason: line.reason,
     }
 }
 
@@ -374,6 +456,7 @@ struct HoldJson {
     suspended: bool,
     suspended_until: Option<String>,
     cancellation: &'static str,
+    pickup_may_change: bool,
 }
 
 fn hold_json(hold: PatronHold) -> HoldJson {
@@ -400,6 +483,7 @@ fn hold_json(hold: PatronHold) -> HoldJson {
             GivingUp::Asked => "requested",
             GivingUp::AtTheDesk => "desk",
         },
+        pickup_may_change: hold.pickup_may_change,
     }
 }
 
@@ -438,7 +522,9 @@ const fn hold_reason(refusal: &HoldRefused) -> &'static str {
         | HoldRefused::UnknownBarcode
         | HoldRefused::WrongItem
         | HoldRefused::ItemOnLoan
-        // The list of waiting holds is the desk's too.
+        // The list of waiting holds and the order of a queue are the desk's too.
+        | HoldRefused::Move(_)
+        | HoldRefused::MoveReason(_)
         | HoldRefused::TooManyAtOnce { .. }
         | HoldRefused::NoWaitingHold
         | HoldRefused::NotPastLastDay(_) => "unavailable",
@@ -448,9 +534,11 @@ const fn hold_reason(refusal: &HoldRefused) -> &'static str {
         }
         // A patron gives no reason; a reason that is gone reads as the hold being gone.
         HoldRefused::UnknownHold | HoldRefused::UnknownReason => "unknown_hold",
-        HoldRefused::SetAside | HoldRefused::NotSetAside | HoldRefused::SuspendSetAside => {
-            "set_aside"
-        }
+        HoldRefused::SetAside
+        | HoldRefused::NotSetAside
+        | HoldRefused::SuspendSetAside
+        | HoldRefused::PickupChange(PickupChangeRefusal::Waiting) => "set_aside",
+        HoldRefused::PickupChange(PickupChangeRefusal::NotAllowed) => "not_allowed",
         HoldRefused::Rules(refusal) => match refusal {
             HoldRefusal::Restricted => "restricted",
             HoldRefusal::DebtLimit { .. } => "debt",
@@ -463,6 +551,7 @@ const fn hold_reason(refusal: &HoldRefused) -> &'static str {
             HoldRefusal::OnShelf | HoldRefusal::OtherOnShelf => "on_shelf",
             HoldRefusal::ItemChoiceNotAllowed => "item_not_allowed",
             HoldRefusal::ItemChoiceRequired => "item_required",
+            HoldRefusal::AlreadyLent => "already_on_loan",
             _ => "not_allowed",
         },
     }
@@ -485,9 +574,11 @@ pub(crate) async fn place_hold(
         return bad_request();
     };
     let at = now(&state);
-    let catalog = std::sync::Arc::clone(&state.inner.opac.catalog);
     let placed = tokio::task::spawn_blocking(move || {
-        let Some(page) = opac::record(&*catalog, InstanceId(body.instance)).map_err(drop)? else {
+        let catalog = &*state.inner.opac.catalog;
+        let sight = crate::opac_rules::sight_of(&state, Some(patron));
+        let asked = InstanceId(body.instance);
+        let Some(page) = opac::standing_record(catalog, asked, sight).map_err(drop)? else {
             return Ok(None);
         };
         // A record hold names the record through any of its Items, as on the OPAC; an Item
@@ -626,6 +717,7 @@ pub(crate) async fn renew(
             desk: None,
             at,
             by_patron: Some(patron),
+            as_shown: None,
         };
         desk.renew_own(patron, request).map(Some)
     })
@@ -665,8 +757,10 @@ pub(crate) async fn suspend_hold(
     Path(hold): Path<String>,
     body: Result<Json<SuspensionBody>, JsonRejection>,
 ) -> Response {
-    let Some((patron, hold)) = suspension_target(&state, &headers, &hold) else {
-        return suspension_denied(&state, &headers);
+    let (patron, hold) = match suspension_target(&state, &headers, &hold).await {
+        Ok(Some(target)) => target,
+        Ok(None) => return suspension_denied(&state, &headers),
+        Err(_) => return unavailable(),
     };
     let Ok(Json(body)) = body else {
         return bad_request();
@@ -686,25 +780,32 @@ pub(crate) async fn resume_hold(
     headers: HeaderMap,
     Path(hold): Path<String>,
 ) -> Response {
-    let Some((patron, hold)) = suspension_target(&state, &headers, &hold) else {
-        return suspension_denied(&state, &headers);
+    let (patron, hold) = match suspension_target(&state, &headers, &hold).await {
+        Ok(Some(target)) => target,
+        Ok(None) => return suspension_denied(&state, &headers),
+        Err(_) => return unavailable(),
     };
     change_suspension(&state, patron, hold, SuspensionChange::Resume).await
 }
 
 /// The patron and the hold of a suspension request, when the token is good, the library
-/// lets patrons suspend and the id is a number.
-fn suspension_target(
+/// lets patrons suspend and the id is a number; the error is a policy that cannot be read.
+async fn suspension_target(
     state: &AppState,
     headers: &HeaderMap,
     hold: &str,
-) -> Option<(PatronId, HoldId)> {
-    state.loans.as_ref()?;
-    if !state.inner.config.patrons_suspend_holds {
-        return None;
+) -> Result<Option<(PatronId, HoldId)>, StatusCode> {
+    if state.loans.is_none() {
+        return Ok(None);
     }
-    let (_, patron) = bearer(state, headers)?;
-    Some((patron.id, HoldId(hold.parse().ok()?)))
+    let Some((_, patron)) = bearer(state, headers) else {
+        return Ok(None);
+    };
+    let policy = crate::policy_in_force::read(state).await?;
+    let hold = hold.parse().ok().map(HoldId);
+    Ok(hold
+        .filter(|_| policy.patrons_suspend_holds().value)
+        .map(|hold| (patron.id, hold)))
 }
 
 /// Why `suspension_target` found nothing: no token, or nothing to act on.
@@ -738,6 +839,52 @@ async fn change_suspension(
             HoldRefused::SuspendSetAside,
         )))) => refused("set_aside"),
         Ok(Err(CirculationDeskError::Refused(_))) => error(StatusCode::NOT_FOUND, "not_found"),
+        Ok(Err(_)) | Err(_) => unavailable(),
+    }
+}
+
+/// Body of a change of pickup branch.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PickupBody {
+    pickup: i64,
+}
+
+/// `PUT /api/v1/patron/holds/{id}/pickup` (item 16b): moves a hold of the patron's own to
+/// another pickup branch.
+pub(crate) async fn change_pickup(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(hold): Path<String>,
+    body: Result<Json<PickupBody>, JsonRejection>,
+) -> Response {
+    let Some(desk) = state.loans.clone() else {
+        return not_found();
+    };
+    let Some((_, patron)) = bearer(&state, &headers) else {
+        return unauthorized();
+    };
+    let Ok(hold) = hold.parse::<i64>() else {
+        return not_found();
+    };
+    let Ok(Json(body)) = body else {
+        return bad_request();
+    };
+    let command = CirculationCommand::ChangeHoldPickup(HoldPickupChange {
+        patron: patron.id,
+        hold: HoldId(hold),
+        pickup: BranchId(body.pickup),
+        at: now(&state),
+    });
+    match tokio::task::spawn_blocking(move || desk.patron_hold(command)).await {
+        Ok(Ok(_)) => no_content(),
+        // Someone else's hold, or one already gone.
+        Ok(Err(CirculationDeskError::Refused(CirculationRefusal::Hold(
+            HoldRefused::UnknownHold,
+        )))) => not_found(),
+        Ok(Err(CirculationDeskError::Refused(CirculationRefusal::Hold(refusal)))) => {
+            refused(hold_reason(&refusal))
+        }
         Ok(Err(_)) | Err(_) => unavailable(),
     }
 }

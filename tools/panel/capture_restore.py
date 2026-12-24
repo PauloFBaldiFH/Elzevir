@@ -13,69 +13,78 @@ from capture_backups import wait_for
 from capture_dashboard import Terminal, capture
 
 
+def pick(term, path):
+    """The list opens by itself, and the chosen file is checked without another question."""
+    term.click("Escolher backup")
+    term.wait_for("Explorador de pastas")
+    term.send(b"\x1b[200~" + os.fsencode(path) + b"\x1b[201~")
+    term.wait_for("Pressione Enter")
+    term.send(b"\r")
+    term.wait_for(Path(path).name[-20:])
+    term.click("Usar este arquivo")
+
+
 def recover_first_use(binary, home, output, env, archive, password):
     from capture_first_use import sign_in
 
     env = dict(env, HOME=str(home), XDG_DATA_HOME=str(home), XDG_CONFIG_HOME=str(home))
     data = home / "elzevir"
-    data.mkdir(parents=True)
+    home.mkdir(parents=True)
     config = data / "server.toml"
     runtime = data / "elzevir-runtime.json"
+    damaged = home / "incompleto.elzevir.zst"
+    damaged.write_bytes(archive.read_bytes()[:128])
+    before = sorted(home.iterdir())
+
+    def choose(path):
+        pick(term, path)
+
+    # What the file manager runs. The file waits in the form and nothing is written.
+    term = Terminal(binary, ["open", damaged, "--lang", "pt-BR"], env)
+    try:
+        term.size(80, 24)
+        term.wait_for("Conferir backup")
+        term.wait_for(damaged.name)
+        capture(term, output, "abrir-pelo-gerenciador-80x24")
+        assert sorted(home.iterdir()) == before
+    finally:
+        term.close()
+
     term = Terminal(binary, ["start", "--listen", "127.0.0.1:0", "--lang", "pt-BR"], env)
     try:
         term.size(80, 24)
         term.wait_for("Já tenho backup")
         term.click("Já tenho backup")
-        term.wait_for("Preparar biblioteca")
+        term.wait_for("1. Escolha o arquivo do backup")
         capture(term, output, "primeira-restauracao-80x24")
-        term.click("Preparar biblioteca")
-        term.click("Cancelar")
+        term.send(b"\x1b")
         term.wait_for("Já tenho backup")
-        assert not list(data.iterdir())
         term.send(b"4")
-        term.wait_for("Preparar biblioteca")
-        term.send(b"c")
-        term.click("Avançar")
-        term.send(b"Destino vazio")
-        term.click("Avançar")
-        term.click("Avançar")
-        temporary = secrets.token_urlsafe(24).encode()
-        for _ in range(2):
-            term.send(temporary)
-            assert not term.contains(temporary.decode())
-            term.click("Avançar")
-        term.wait_for("Perfil inicial")
-        term.send(b"2")
-        term.click("Revisar")
-        term.wait_for("Vazio")
-        term.wait_for("serviço parado")
-        assert not list(data.iterdir())
-        capture(term, output, "preparar-destino-80x24")
-        term.click("Criar", last=True)
-        term.wait_for("Escolher cópia")
-        term.wait_for("Fora do ar")
-        original = config.read_bytes()
-        assert b"Destino vazio" in original and not runtime.exists()
-        damaged = home / "incompleto.elzevir.zst"
-        damaged.write_bytes(archive.read_bytes()[:128])
-        term.click("Escolher cópia")
-        term.send(b"\x1b[200~" + os.fsencode(damaged) + b"\x1b[201~")
-        term.wait_for("Arquivo regular legível")
-        term.click("Validar cópia", last=True)
-        term.wait_for("Validação falhou. Nada foi restaurado.")
-        assert config.read_bytes() == original and not runtime.exists()
+        term.wait_for("1. Escolha o arquivo do backup")
+        term.click("Escolher backup")
+        term.wait_for(damaged.name)
+        assert not term.contains("Na nuvem")
+        capture(term, output, "escolher-na-instalacao-nova-80x24")
+        term.send(b"\x1b")
+        term.wait_for("1. Escolha o arquivo do backup")
+        choose(damaged)
+        term.wait_for("O backup está danificado ou incompleto.")
+        assert sorted(home.iterdir()) == before
         capture(term, output, "copia-incompleta-80x24")
-        term.click("Escolher cópia")
-        term.send(b"\x1b[200~" + os.fsencode(archive) + b"\x1b[201~")
-        term.wait_for("Arquivo regular legível")
-        term.click("Validar cópia", last=True)
-        term.wait_for("O serviço continuará parado.")
-        assert config.read_bytes() == original and not runtime.exists()
+        choose(archive)
+        term.wait_for("os ajustes da cópia.")
+        term.wait_for("Biblioteca: Biblioteca Horizonte")
+        # The buttons are the last part of the frame.
+        term.wait_for("Confirmar escolha")
+        capture(term, output, "confirmar-biblioteca-nova-80x24")
+        assert sorted(home.iterdir()) == before
         term.click("Restaurar", last=True)
-        assert config.read_bytes() == original
+        term.wait_for("(*) Restaurar")
+        assert sorted(home.iterdir()) == before
         term.click("Confirmar escolha", last=True)
-        term.wait_for("Revise os ajustes, inicie em Serviço e confira o catálogo.")
+        term.wait_for("Biblioteca restaurada")
         assert b"Biblioteca Horizonte" in config.read_bytes() and not runtime.exists()
+        assert not [p for p in home.iterdir() if p.name.startswith(".elzevir-")]
         capture(term, output, "destino-restaurado-80x24")
     finally:
         term.close()
@@ -107,12 +116,12 @@ def exercise(binary, root, output, baseline):
                               capture_output=True, check=True, timeout=30).stdout
 
     def wait_for_review():
-        term.wait_for("elzevir backup restore --help")
+        term.wait_for("O servidor para antes.")
         # The summary can arrive before the button. The underlying "Voltar à
         # central" is still visible in a partial frame and shares its prefix.
         def back_visible():
             term.read(0.1)
-            return any(line.strip(" │|") == "Voltar" for line in term.screen.display)
+            return any("Parar o servidor" in line and "Voltar" in line for line in term.screen.display)
         wait_for(back_visible, "review back button")
 
     def serve():
@@ -133,6 +142,16 @@ def exercise(binary, root, output, baseline):
         cli("backup", "verify", "--input", archive, *(["--recovery-key", data / "backup.key"] if baseline else []))
         if not baseline:
             recover_first_use(binary, root / "Nova coleção", output, env, archive, password)
+            # With a library running, the command also stops at the form.
+            term = Terminal(binary, ["open", archive, "--lang", "pt-BR"], env)
+            try:
+                term.size(120, 36)
+                term.wait_for("Conferir backup")
+                term.wait_for(archive.name[-30:])
+                capture(term, output, "abrir-com-biblioteca-120x36")
+                assert not term.contains("Confirmar escolha")
+            finally:
+                term.close()
         term = Terminal(binary, ["panel", "--config", config, "--lang", "pt-BR"], env)
         term.size(80, 24)
         term.wait_for("No ar")
@@ -169,38 +188,38 @@ def exercise(binary, root, output, baseline):
             capture(term, output, "antes-revisao")
             return
         capture(term, output, "restauracao-inicial")
-        term.click("Escolher cópia")
-        term.click("Escolher arquivo")
+        term.click("Escolher backup")
         term.click("Na nuvem")
-        term.wait_for("Revisar download")
+        term.wait_for("Cópia fora deste computador")
         term.click("Central de backups", last=True)
         term.click("Restaurar dados")
-        term.click("Escolher cópia")
-        term.click("Escolher arquivo")
-        term.wait_for(archive.name)
+        term.click("Escolher backup")
+        # A narrow list shortens the name and keeps its end, which tells copies apart.
+        term.wait_for(archive.name[-30:])
         capture(term, output, "escolher-arquivo-80x24")
         term.size(160, 45)
-        term.wait_for(archive.name)
+        term.wait_for("Item selecionado")
+        term.wait_for(archive.name[-30:])
         capture(term, output, "escolher-arquivo-160x45")
         term.size(80, 24)
-        term.click(archive.name)
-        term.wait_for("Restauração sem chave.")
-        assert not term.contains("Escolher chave")
-        term.click("Validar cópia", last=True)
+        term.wait_for(archive.name[-30:])
+        term.send(b"\x1b[B")
+        term.wait_for(archive.name)
+        term.send(b"\r")
         wait_for_review()
         capture(term, output, "revisao-pessoal-80x24")
         term.click("Voltar")
-        wait_for(lambda: (term.read(0.1) or not term.contains("elzevir backup restore --help")), "review closed")
-        term.wait_for("Cópia validada ·")
+        wait_for(lambda: (term.read(0.1) or not term.contains("O servidor para antes.")), "review closed")
+        term.wait_for("Conferido ·")
         capture(term, output, "copia-validada-80x24")
-        term.click("Revisar cópia")
+        term.click("Revisar backup")
         wait_for_review()
         term.size(160, 45)
         wait_for_review()
         capture(term, output, "revisao-pessoal")
         term.click("Voltar")
-        wait_for(lambda: (term.read(0.1) or not term.contains("elzevir backup restore --help")), "review closed")
-        term.wait_for("Escolher cópia")
+        wait_for(lambda: (term.read(0.1) or not term.contains("O servidor para antes.")), "review closed")
+        term.wait_for("Escolher backup")
         assert "policy" in json.loads(cli("operations", "--data-dir", data, "list"))
         term.close()
         term = None
@@ -213,21 +232,28 @@ def exercise(binary, root, output, baseline):
             "--config", config, "--data-dir", data, "--confirm-restore")
         assert b"Biblioteca Horizonte" in config.read_bytes()
         config.write_bytes(original.replace(b"Biblioteca Horizonte", b"Nome temporario"))
+        server = serve()
+        wait_for(lambda: (data / "elzevir-runtime.json").exists(), "service to stop started")
         term = Terminal(binary, ["panel", "--config", config, "--lang", "pt-BR"], env)
         term.size(80, 24)
-        term.wait_for("Fora do ar")
+        term.wait_for("No ar")
         term.send(b"4")
         term.click("Restaurar dados")
-        term.click("Escolher cópia")
-        term.send(b"\x1b[200~" + os.fsencode(archive) + b"\x1b[201~")
-        term.wait_for("Arquivo regular legível")
-        term.click("Validar cópia", last=True)
+        pick(term, archive)
+        wait_for_review()
+        term.click("Parar o servidor", last=True)
+        term.wait_for("saem do ar.")
+        assert server.poll() is None
+        term.click("Parar", last=True)
+        server.wait(timeout=15)
+        # The same backup is checked again by itself, and the restore still waits for the choice.
         term.wait_for("O serviço continuará parado.")
         capture(term, output, "confirmacao-pessoal-80x24")
         term.click("Restaurar", last=True)
         assert b"Nome temporario" in config.read_bytes()
         term.click("Confirmar escolha", last=True)
-        term.wait_for("Revise os ajustes, inicie em Serviço e confira o catálogo.")
+        term.wait_for("Restaurado.")
+        term.wait_for("Iniciar o servidor")
         assert b"Biblioteca Horizonte" in config.read_bytes()
         assert not (data / "elzevir-restore.json").exists()
         capture(term, output, "resultado-pessoal-80x24")

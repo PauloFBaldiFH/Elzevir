@@ -26,7 +26,7 @@ use crate::session::ActiveSession;
 pub(crate) const LIST: &str = "/equipe/leitores/alteracoes";
 
 /// The registrations of one page of the list; `None` while the library does not take
-/// registrations on the OPAC (item 40a).
+/// registrations on the OPAC, and for who does not edit patrons (items 40a and 51).
 ///
 /// # Errors
 /// The answer when storage fails.
@@ -35,8 +35,10 @@ pub(crate) async fn view(
     session: &ActiveSession,
     page: usize,
 ) -> Result<Option<RegistrationsView>, Response> {
-    let (Some(registration), Some(desk)) = (state.registration.clone(), state.patrons.clone())
-    else {
+    let (Some(registration), Some(desk)) = (
+        state.registration.clone().filter(|_| manages(session)),
+        state.patrons.clone(),
+    ) else {
         return Ok(None);
     };
     let waiting = registration.offer.category;
@@ -62,10 +64,16 @@ pub(crate) async fn view(
     let Ok(Some((found, page, categories))) = read else {
         return Err(StatusCode::SERVICE_UNAVAILABLE.into_response());
     };
-    let categories = categories
+    // Accepting a registration is a change of category.
+    let categories = crate::enrolment_fee::charged_on_change(state, categories)
+        .await
         .into_iter()
         .filter(|category| category.id != waiting)
-        .map(|category| (category.id.0, category.name))
+        .map(|category| {
+            let t = &state.inner.i18n;
+            let name = crate::enrolment_fee::beside(t, category.name, category.fee);
+            (category.id.0, name)
+        })
         .collect();
     Ok(Some(section(state, session, found, page, categories)))
 }
@@ -156,17 +164,30 @@ pub(crate) async fn home_chips(state: &AppState, session: &ActiveSession) -> Vec
     if !crate::patron_details::reviews_requests(state, session) {
         return Vec::new();
     }
-    let requests = match state.pending.clone() {
+    let edits = crate::staff_bar::manages_patrons(state, session);
+    let erases = crate::patron_erasure::answers(state, session);
+    let work = match state.pending.clone() {
         Some(reader) => tokio::task::spawn_blocking(move || reader.patrons_work().ok())
             .await
             .ok()
-            .flatten()
-            .map(|work| work.detail_requests),
+            .flatten(),
         None => None,
     };
+    let registrations = if edits {
+        opening_count(state).await
+    } else {
+        None
+    };
     [
-        ("hub-pending-self-registrations", opening_count(state).await),
-        ("hub-pending-detail-requests", requests),
+        ("hub-pending-self-registrations", registrations),
+        (
+            "hub-pending-detail-requests",
+            work.filter(|_| edits).map(|work| work.detail_requests),
+        ),
+        (
+            "hub-pending-erasure-requests",
+            work.filter(|_| erases).map(|work| work.erasure_requests),
+        ),
     ]
     .into_iter()
     .filter_map(|(key, count)| Some((key, count.filter(|count| *count > 0)?)))

@@ -4,9 +4,10 @@
 //! log says it still names the same thing: once deleted or merged, SQLite may have given it
 //! to another.
 
+use elzevir_app::catalog::NewWorkRelation;
 use elzevir_app::entity_image::{AgentImage, Named, SubjectImage};
 use elzevir_app::record_bin::{MissingLink, Unfit};
-use elzevir_domain::catalog::Vocabulary;
+use elzevir_domain::catalog::{Vocabulary, WorkId};
 use elzevir_domain::statement::{self, Description, EntityKind, Statement, Value};
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -57,13 +58,17 @@ impl Class {
         }
     }
 
-    /// Whether a command after `?2` deleted authority `?1` or merged it into another.
+    /// Whether a command after `?2` deleted authority `?1` or merged it into another, and it
+    /// did not come back by its number since.
     const fn gone_since(self) -> &'static str {
         match self {
             Self::Agent => {
                 "SELECT EXISTS (
                      SELECT 1 FROM audit_entities e JOIN audit_log l ON l.seq = e.audit_seq
                      WHERE e.entity_kind = 8 AND e.entity_id = ?1 AND e.audit_seq > ?2
+                       AND NOT EXISTS (SELECT 1 FROM authority_merge_undo m
+                                       WHERE m.audit_seq = l.seq AND m.class = 'agent'
+                                         AND m.removed = ?1 AND m.returned_as = ?1)
                        AND (l.kind = 'catalog.delete_authorities'
                             OR (l.kind = 'catalog.merge_authorities'
                                 AND json_extract(l.command,
@@ -77,6 +82,9 @@ impl Class {
                 "SELECT EXISTS (
                      SELECT 1 FROM audit_entities e JOIN audit_log l ON l.seq = e.audit_seq
                      WHERE e.entity_kind = 9 AND e.entity_id = ?1 AND e.audit_seq > ?2
+                       AND NOT EXISTS (SELECT 1 FROM authority_merge_undo m
+                                       WHERE m.audit_seq = l.seq AND m.class = 'subject'
+                                         AND m.removed = ?1 AND m.returned_as = ?1)
                        AND (l.kind = 'catalog.delete_authorities'
                             OR (l.kind = 'catalog.merge_authorities'
                                 AND json_extract(l.command,
@@ -352,6 +360,8 @@ fn standing_statements(
         let mut statement = statement.clone();
         match &mut statement.value {
             Value::Entity(entity) => {
+                // One that was merged since is the one that stayed (record-merge.md, item 5).
+                *entity = crate::record_merge::standing(connection, *entity)?;
                 if current_version(connection, *entity)?.is_none() {
                     unfits.add(Unfit::StatementDropped(statement.property));
                     continue;
@@ -364,6 +374,34 @@ fn standing_statements(
             Value::Literal { .. } | Value::Concept { .. } | Value::Iri(_) => {}
         }
         kept.push(statement);
+    }
+    Ok(kept)
+}
+
+/// The relations of `of` that still name a Work of the catalog. One that was merged since is
+/// the one that stayed (record-merge.md, item 25).
+pub(super) fn relations(
+    connection: &Connection,
+    of: WorkId,
+    was: &[NewWorkRelation],
+    unfits: &mut Unfits,
+) -> Result<Vec<NewWorkRelation>, StoreError> {
+    let mut kept = Vec::with_capacity(was.len());
+    for relation in was {
+        let named = super::entity(EntityKind::Work, relation.work.0);
+        let stands = crate::record_merge::standing(connection, named)?;
+        if current_version(connection, stands)?.is_none() {
+            unfits.add(Unfit::RelatedWorkMissing(relation.work));
+            continue;
+        }
+        let relation = NewWorkRelation {
+            work: WorkId(stands.id),
+            ..*relation
+        };
+        // It went into the very Work that named it, or into another it names too.
+        if relation.work != of && !kept.contains(&relation) {
+            kept.push(relation);
+        }
     }
     Ok(kept)
 }

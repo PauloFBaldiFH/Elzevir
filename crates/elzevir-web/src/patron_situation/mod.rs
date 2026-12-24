@@ -6,9 +6,13 @@
 use elzevir_domain::checkout::{Alert, Confirm, Impossible};
 use elzevir_domain::hold::HoldRefusal;
 use elzevir_domain::situation::{CheckoutLine, SituationLine};
-use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
-use elzevir_web_templates::{I18n, RestrictionRow, SituationAction, SituationRow};
+use elzevir_domain::suspension::RestrictionKind;
+use elzevir_web_templates::{
+    EnrolmentEnding, I18n, PatronWarnings, RestrictionLift, RestrictionRow, SituationAction,
+    SituationRow,
+};
 
+use elzevir_app::restrictions::{HeldRestriction, RestrictionCause, StaffRestriction};
 use elzevir_app::staff::Permission;
 
 use crate::AppState;
@@ -16,6 +20,7 @@ use crate::circulation::{money, shortened_text, suspension_text};
 use crate::circulation_rules::{Names, names};
 use crate::loan_refusals::{Explained, Sources, confirm, debt_warning, impossible, renewal};
 use crate::session::ActiveSession;
+use crate::suspension_reason;
 
 /// What the record lets the operator do, which decides each line's action.
 pub(crate) struct Allowed {
@@ -27,24 +32,61 @@ pub(crate) struct Allowed {
     pub(crate) lift: bool,
 }
 
-/// The patron's restrictions as shown: a suspension with its end, or the restriction of
-/// the overdue notices.
+/// The patron's restrictions as shown: a suspension with its end and calculation, the
+/// restriction of the overdue notices or of a notice that failed, each with where it came
+/// from, or one the staff placed, with its type, reason, author and day.
 pub(crate) fn restriction_rows(
     t: &I18n,
-    restrictions: &[(RestrictionKind, SuspensionEnd)],
+    restrictions: &[HeldRestriction],
+    names: &Names,
 ) -> Vec<RestrictionRow> {
     restrictions
         .iter()
-        .map(|(kind, end)| RestrictionRow {
-            kind: kind.as_str(),
-            text: match kind {
-                RestrictionKind::Suspension => {
-                    suspension_text(t, *end, "patron-suspended", "patron-suspended-lifted")
-                }
-                RestrictionKind::Overdues => t.get("patron-restricted-overdues"),
+        .map(|held| match &held.cause {
+            RestrictionCause::Rule(made) => RestrictionRow {
+                lift: RestrictionLift::Kind(made.kind.as_str()),
+                text: match made.kind {
+                    RestrictionKind::Suspension => {
+                        suspension_reason::until_and_why(t, held.end, made)
+                    }
+                    RestrictionKind::Overdues => t.get("patron-restricted-overdues"),
+                    RestrictionKind::FailedNotice => t.get("patron-restricted-failed-notice"),
+                },
+                detail: Some(suspension_reason::for_staff(t, made, names)),
+            },
+            RestrictionCause::Staff(placed) => RestrictionRow {
+                lift: RestrictionLift::Placed(placed.id.0),
+                text: suspension_text(
+                    t,
+                    held.end,
+                    "patron-restricted-staff",
+                    "patron-restricted-staff-lifted",
+                ),
+                detail: Some(placed_text(t, placed)),
             },
         })
         .collect()
+}
+
+/// What a restriction the staff placed says of itself: its type, why, and who placed it and
+/// when, each only when the restriction has it.
+fn placed_text(t: &I18n, placed: &StaffRestriction) -> String {
+    let day = crate::patrons::shown(t, placed.placed_on);
+    let mut said = Vec::new();
+    if let Some(name) = &placed.type_name {
+        said.push(t.get_with("patron-restricted-type", "type", name));
+    }
+    if let Some(reason) = &placed.reason {
+        said.push(t.get_with("patron-restricted-reason", "reason", reason));
+    }
+    said.push(match &placed.placed_by {
+        Some(login) => t.get_texts(
+            "patron-restricted-placed-by",
+            &[("login", login), ("date", &day)],
+        ),
+        None => t.get_with("patron-restricted-placed", "date", &day),
+    });
+    said.join(" ")
 }
 
 /// The hold check's refusal of the patron, worded with its source and next step.
@@ -172,12 +214,33 @@ pub(crate) fn rows(
                 operation: t.get(operation),
                 tone,
                 fact: explained.fact,
-                source: explained.source,
+                source: restricted_source(line, explained.source, restrictions),
                 next: explained.next,
                 action: action(line, restrictions, allowed),
             }
         })
         .collect()
+}
+
+/// The source of a stop: for one made by a restriction, also what each restriction says of
+/// itself, whoever may lift it (suspension.md, items 23 and 28).
+fn restricted_source(
+    line: &SituationLine,
+    source: String,
+    restrictions: &[RestrictionRow],
+) -> String {
+    let by_restriction = matches!(
+        line,
+        SituationLine::Checkout(CheckoutLine::Impossible(Impossible::Suspended(_)))
+            | SituationLine::Hold(HoldRefusal::Restricted)
+    );
+    if !by_restriction {
+        return source;
+    }
+    restrictions
+        .iter()
+        .filter_map(|row| row.detail.as_deref())
+        .fold(source, |said, detail| format!("{said} {detail}"))
 }
 
 /// A warning that belongs to the Item: its fact, with the Item as its source.
@@ -190,12 +253,12 @@ fn item_alert(t: &I18n, fact: String) -> Explained {
 }
 
 /// The rows of `lines` for the account of `session`, with the actions of `restrictions`
-/// and the scope names of a limit's rule, read only when a line has one.
+/// and the scope names of a limit's or a suspension's rule, read only when one is named.
 pub(crate) async fn shown(
     state: &AppState,
     session: &ActiveSession,
     lines: &[SituationLine],
-    restrictions: &[(RestrictionKind, SuspensionEnd)],
+    restrictions: &[HeldRestriction],
 ) -> Vec<SituationRow> {
     let t = &state.inner.i18n;
     let names_a_rule = lines.iter().any(|line| {
@@ -207,7 +270,7 @@ pub(crate) async fn shown(
             )
         )
     });
-    let names = if names_a_rule {
+    let names = if names_a_rule || suspension_reason::names_a_rule(restrictions) {
         names(state).await
     } else {
         None
@@ -228,9 +291,39 @@ pub(crate) async fn shown(
     rows(
         t,
         lines,
-        &restriction_rows(t, restrictions),
+        &restriction_rows(t, restrictions, sources.names),
         (&sources, &allowed),
     )
+}
+
+/// What the record warns of without stopping anything.
+pub(crate) async fn warnings(
+    state: &AppState,
+    session: &ActiveSession,
+    patron: &elzevir_app::patrons::Patron,
+    today: jiff::civil::Date,
+) -> PatronWarnings {
+    PatronWarnings {
+        renew: crate::enrolment_fee::renew_button(state, patron.fields.category).await,
+        ending: enrolment_ending(state, session, patron, today).await,
+        ages: crate::category_ages::warning(state, session, patron, today).await,
+    }
+}
+
+/// The warning that the enrolment is about to end, with whether this operator renews it.
+/// It stops nothing, so it is no line of the situation (docs/specs/circulation/patrons.md,
+/// item 37).
+async fn enrolment_ending(
+    state: &AppState,
+    session: &ActiveSession,
+    patron: &elzevir_app::patrons::Patron,
+    today: jiff::civil::Date,
+) -> Option<EnrolmentEnding> {
+    let ending = crate::enrolment_ending::warning(state, patron.fields.expires?, today).await?;
+    Some(EnrolmentEnding {
+        text: ending.text(&state.inner.i18n, "patron-enrolment-ending"),
+        renew: session.identity.can(Permission::EditPatrons),
+    })
 }
 
 #[cfg(test)]

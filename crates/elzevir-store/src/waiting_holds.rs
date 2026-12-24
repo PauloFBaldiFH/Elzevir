@@ -14,6 +14,7 @@ use elzevir_app::waiting_holds::{
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::hold::HoldId;
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::CirculationPolicy;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::circulation_rules::read_rules;
@@ -39,7 +40,7 @@ pub(crate) fn waiting_holds(
     // `found = 'W'` is the predicate of the home count (pending.rs), so with no branch
     // the list and the count agree.
     let mut statement = connection.prepare_cached(
-        "SELECT h.id, h.patron_id, p.surname, p.first_name, n.title, i.barcode,
+        "SELECT h.id, h.patron_id, p.surname, coalesce(p.preferred_name, p.first_name), n.title, i.barcode,
                 h.pickup_id, b.name, h.waiting_since, h.expires_on, r.hold_id IS NOT NULL
          FROM holds h
          JOIN patrons p ON p.id = h.patron_id
@@ -140,13 +141,13 @@ pub(crate) fn act(connection: &Connection, change: &WaitingHoldsChange) -> Appli
                     params![hold.0, day.to_string()],
                 )
                 .map(|_| Ok(())),
-            WaitingAction::Cancel(_) => end_hold(
+            WaitingAction::Cancel(_) => crate::hold_cancellation_notice::cancel(
                 connection,
                 hold.0,
-                &change.at.to_string(),
-                ("CANCELLED", reason.as_deref()),
+                reason.as_deref(),
+                &change.at,
             )
-            .and_then(|()| fix_priority(connection, found.instance))
+            .and_then(|_| fix_priority(connection, found.instance))
             .map(Ok),
         }
         .map_err(storage)?;
@@ -165,7 +166,11 @@ pub(crate) fn act(connection: &Connection, change: &WaitingHoldsChange) -> Appli
 ///
 /// Koha: `circ/waitingreserves.pl`, `cancel` (`C4::Reserves::ModReserveCancelAll`, then
 /// `ModItemTransfer` with the reason `CancelReserve`)
-pub(crate) fn collect(connection: &Connection, request: &CollectWaitingHold) -> Applied {
+pub(crate) fn collect(
+    connection: &Connection,
+    request: &CollectWaitingHold,
+    policy: &CirculationPolicy,
+) -> Applied {
     let item = match checked_barcode(&request.barcode) {
         Some(barcode) => find_item(connection, barcode).map_err(storage)?,
         None => None,
@@ -197,7 +202,7 @@ pub(crate) fn collect(connection: &Connection, request: &CollectWaitingHold) -> 
     end_hold(connection, hold.0, &at, ("CANCELLED", None)).map_err(storage)?;
     fix_priority(connection, found.instance).map_err(storage)?;
     let rules = read_rules(connection).map_err(storage)?;
-    let next = hold_answered(connection, &rules, &item, item.holding).map_err(storage)?;
+    let next = hold_answered(connection, &rules, &item, (item.holding, policy)).map_err(storage)?;
     let destination = CollectedDestination::of(
         next.map(|next| next.pickup),
         item.holding,

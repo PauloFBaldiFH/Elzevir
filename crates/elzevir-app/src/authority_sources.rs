@@ -9,6 +9,8 @@ use elzevir_marc::Record;
 use crate::authority_duplicates::folded;
 use crate::drafts::{DraftField, DraftQueryError, MAX_QUERY_VALUE_CHARS, SourceResult};
 use crate::marc_mapping::{AuthorityHeading, authority_heading};
+use crate::source_search::{AskedServer, Listener, Stop, gathered, one_by_one};
+use crate::source_servers::ServerId;
 
 /// A search of authority sources: a name and the class it should have (items 5 and 6).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -192,24 +194,49 @@ pub fn review_page(
 
 /// The authority servers configured for the institution.
 pub trait AuthoritySource: Send + Sync {
-    /// Asks every enabled authority server for page `page` (from 1) of `query`, in
-    /// parallel, in the configured order.
+    /// The authority servers in use, in the order of the list.
+    fn authority_sources(&self) -> Vec<AskedServer>;
+
+    /// Asks one authority server for page `page` (from 1) of `query`. `None` when it is not
+    /// among those in use.
+    fn search_one_authority(
+        &self,
+        server: ServerId,
+        query: &AuthorityQuery,
+        page: u32,
+    ) -> Option<SourceResult<AuthorityDraft>>;
+
+    /// As [`DraftSource::search_again`](crate::drafts::DraftSource::search_again).
+    fn search_authority_again(
+        &self,
+        server: ServerId,
+        query: &AuthorityQuery,
+        page: u32,
+    ) -> Option<SourceResult<AuthorityDraft>> {
+        self.search_one_authority(server, query, page)
+    }
+
+    /// As [`DraftSource::search_each`](crate::drafts::DraftSource::search_each).
+    fn search_each_authority(
+        &self,
+        query: &AuthorityQuery,
+        page: u32,
+        stop: &Stop,
+        hear: &Listener<'_, AuthorityDraft>,
+    ) {
+        one_by_one(self.authority_sources(), stop, hear, |server| {
+            self.search_one_authority(server, query, page)
+        });
+    }
+
+    /// Asks every authority server in use, and answers in the order of the list.
     fn search_authorities(
         &self,
         query: &AuthorityQuery,
         page: u32,
-    ) -> Vec<SourceResult<AuthorityDraft>>;
-
-    /// The enabled authority servers' names, in the configured order.
-    fn authority_sources(&self) -> Vec<String>;
-
-    /// Asks authority server `index` (from 0) alone; `None` when there is no such server.
-    fn search_one_authority(
-        &self,
-        index: usize,
-        query: &AuthorityQuery,
-        page: u32,
-    ) -> Option<SourceResult<AuthorityDraft>>;
+    ) -> Vec<SourceResult<AuthorityDraft>> {
+        gathered(|hear| self.search_each_authority(query, page, &Stop::default(), hear))
+    }
 }
 
 #[cfg(test)]

@@ -9,6 +9,7 @@ The rule is exact parity by default. A differential scenario may diverge from th
 Each deviation is a `## DEV-NNNN: título` section with **one** `deviation` block of simple keys, followed by the reason in prose:
 
 ````text
+
 ## DEV-0001: Vencimento não cai em feriado cadastrado depois do empréstimo
 
 ```deviation
@@ -65,13 +66,13 @@ Koha's `tools/newHolidays.pl` does not save an entry on an existing holiday (`is
 ```deviation
 id: DEV-0003
 area: sip2
-koha: C4::SIP::Sip::MsgType::handle_block_patron, C4::SIP::Sip::MsgType::handle_hold, C4::SIP::Sip::MsgType::handle_item_status_update, C4::SIP::Sip::MsgType::handle_patron_enable, C4::SIP::Sip::MsgType::handle_fee_paid, C4::SIP::Sip::MsgType::handle_renew_all
+koha: C4::SIP::Sip::MsgType::handle_block_patron, C4::SIP::Sip::MsgType::handle_hold, C4::SIP::Sip::MsgType::handle_item_status_update, C4::SIP::Sip::MsgType::handle_patron_enable, C4::SIP::Sip::MsgType::handle_fee_paid
 scenarios: crates/elzevir-sip2/tests/codec.rs, crates/elzevir/tests/sip2_oracle.rs
 decided_by: Paulo
 date: 2026-11-26
 ```
 
-Koha handles blocking patrons (`01`), holds (`15`), item updates (`19`), enabling patrons (`25`), payment (`37`), and renewing all (`65`), and accepts transactions queued offline (`BI` and `98` with `offline_ok`). Elzevir v0 handles login, terminal status, patron, item, checkout, check-in, renewal, and end of session. Other messages receive `96`, are not advertised in `BX`, and `offline_ok` says `N`. A terminal that follows `BX` does not send them ([SIP2](specs/circulation/sip2.md), items 13 and 29).
+Koha handles blocking patrons (`01`), holds (`15`), item updates (`19`), enabling patrons (`25`), and payment (`37`), and accepts transactions queued offline (`BI` and `98` with `offline_ok`). Elzevir handles login, terminal status, patron, item, checkout, check-in, renewal of one loan or of all, and end of session. Other messages receive `96`, are not advertised in `BX`, and `offline_ok` says `N`. A terminal that follows `BX` does not send them ([SIP2](specs/circulation/sip2.md), items 13 and 29).
 
 ## DEV-0004: SIP2 uses the Elzevir name in its greeting and branch names for branches
 
@@ -145,11 +146,11 @@ id: DEV-0009
 area: circulacao
 koha: C4::Circulation::AddReturn, circ/returns.pl
 scenarios: crates/elzevir-store/tests/backdated_returns.rs, crates/elzevir/tests/sip2_server.rs
-decided_by: Paulo; the part about a SIP2 terminal is proposed with roadmap item W2-14 and awaits his confirmation
+decided_by: Paulo
 date: 2026-12-21
 ```
 
-Koha takes any return date `AddReturn` is given. Its desk's date picker offers only past dates, but the server does not check: a date in the future charges the fine up to that date (17.00 for a return date 22 days late, recorded on the oracle), and a date before the checkout closes the loan before it began, with no fine. Elzevir refuses both, with nothing written: `ReturnedInFuture` with the date given and `ReturnedBeforeCheckout` with the day of the checkout. Every other recorded case gives Koha's fine, check-in date and suspension (`crates/elzevir-store/tests/data/koha-backdated-returns-oracle.tsv`; [check-in](specs/circulation/check-in.md), item 20). The return box is never refused for a loan newer than its date: Koha closes that loan before it began there too, and Elzevir ends it at the check-in and says so (item 23). A return date from a SIP2 terminal is not refused either, because nobody at a kiosk can correct it: one after the check-in or before the checkout counts as the time of the check-in, where Koha charges up to the future date (17.00 recorded) or closes the loan before it began. Koha's server fails on a return date that is no date, with the Item still on loan; Elzevir checks the Item in at the time of the check-in (`crates/elzevir/tests/data/koha-sip2-return-date-oracle.tsv`; [SIP2](specs/circulation/sip2.md), item 27).
+Koha takes any return date `AddReturn` is given. Its desk's date picker offers only past dates, but the server does not check: a date in the future charges the fine up to that date (17.00 for a return date 22 days late, recorded on the oracle), and a date before the checkout closes the loan before it began, with no fine. Elzevir refuses both, with nothing written: `ReturnedInFuture` with the date given and `ReturnedBeforeCheckout` with the day of the checkout. Every other recorded case gives Koha's fine, check-in date and suspension (`crates/elzevir-store/tests/data/koha-backdated-returns-oracle.tsv`; [check-in](specs/circulation/check-in.md), item 20). The return box is never refused for a loan newer than its date: Koha closes that loan before it began there too, and Elzevir ends it at the check-in and says so (item 23). A return date from a SIP2 terminal is not refused either (confirmed by Paulo on 2026-12-22), because nobody at a kiosk can correct it: one after the check-in or before the checkout counts as the time of the check-in, where Koha charges up to the future date (17.00 recorded) or closes the loan before it began. Koha's server fails on a return date that is no date, with the Item still on loan; Elzevir checks the Item in at the time of the check-in (`crates/elzevir/tests/data/koha-sip2-return-date-oracle.tsv`; [SIP2](specs/circulation/sip2.md), item 27).
 
 ## DEV-0010: One request to cancel a waiting hold, and no fixed reason from SIP2
 
@@ -201,4 +202,186 @@ decided_by: Paulo
 date: 2026-12-21
 ```
 
-When an authority is renamed, Koha corrects the bibliographic records linked to it and leaves the old heading in the `5XX` of other authorities, until someone edits each. In Elzevir the link names the authority and not its text, so the exported `5XX` has the heading in use ([exporting authorities](specs/catalog/authority-export.md), item 11). The renamed record itself goes out byte for byte as Koha's.
+When an authority is renamed, Koha corrects the bibliographic records linked to it and leaves the old heading in the `5XX` of other authorities, until someone edits each. In Elzevir the link names the authority and not its text, so the exported `5XX` has the heading in use ([exporting authorities](specs/catalog/authority-export.md), item 11). The renamed record itself goes out byte for byte as Koha's, but for the old form it keeps (DEV-0014).
+
+## DEV-0014: A corrected authority heading keeps its old form as a `4XX`
+
+```deviation
+id: DEV-0014
+area: marc
+koha: C4::AuthoritiesMarc::ModAuthority
+scenarios: crates/elzevir-store/tests/authority_export_koha/mod.rs
+decided_by: Paulo
+date: 2026-12-19
+```
+
+Koha replaces the heading and loses the old one, unless the cataloger types it as a `4XX`. In Elzevir the old form becomes a variant form unless "Forget the old form" is chosen (the design of `S-BLK-03`, approved with Pass 3 of the v7.5 audit; [authorities](specs/catalog/authorities.md), item 46), so a search for it still finds the records and the exported authority has one `4XX` more. With the old form dropped, the record goes out byte for byte as Koha's.
+
+## DEV-0015: The same Item read twice at the desk counts no in-house use
+
+```deviation
+id: DEV-0015
+area: circulacao
+koha: C4::Circulation::AddReturn
+scenarios: crates/elzevir-store/tests/in_library.rs
+decided_by: Paulo
+date: 2026-12-19
+```
+
+With `RecordLocalUseOnReturn` on, Koha counts an in-house use for every reading of an Item that is not on loan, so a book read twice by mistake after its return counts as used in the library. At the staff's desk Elzevir answers that the Item had already been returned and counts nothing when its last loan ended there in the last 5 minutes (item `W2-07` of the evolution roadmap, approved on that date: "a repeated checkout or check-in answers already done"; [operating by code](specs/catalog/barcode-scan.md), item 21). SIP2 terminals keep Koha's count.
+
+## DEV-0016: A chosen due date after the loan period needs a desk exception
+
+```deviation
+id: DEV-0016
+area: circulacao
+koha: circ/circulation.pl, C4::Circulation::CanBookBeIssued, C4::Circulation::AddIssue
+scenarios: crates/elzevir-store/tests/checkout_policy_choices/chosen_due.rs
+decided_by: Paulo (roadmap card W2-16 and decision S-CIR-01 of Pass 3, document 70, approved on 2026-12-19)
+date: 2026-12-22
+```
+
+With `SpecifyDueDate` on, any Koha desk account may type any due date, and a date years after the loan period is accepted without a question. Elzevir takes the same date as Koha in every recorded case (`crates/elzevir-store/tests/data/koha-chosen-due-dates-oracle.tsv`), a day before the checkout included, which both ask to confirm, but after the loan period it asks for a desk exception with its reason. Choosing a date is also a permission of its own ([checkout](specs/circulation/checkout.md), items 33 to 37).
+
+## DEV-0017: Merging two records keeps the place of a patron who had a hold on both
+
+```deviation
+id: DEV-0017
+area: reservas
+koha: C4::Reserves::MergeHolds
+scenarios: crates/elzevir-store/tests/record_bin/koha-merge-holds.tsv
+decided_by: Paulo
+date: 2026-12-22
+```
+
+Koha orders the queue of the record that stays by the date of placing and remembers one hold for each patron and date. When a patron placed holds on both records on the same day, the second one takes the place of the first in that list: the first patron of the queue goes to the end, and two holds end with the same priority (case "one patron on both, same day" of the recording). Elzevir gives each hold its own place, by the date and then by the order of placing, so nobody loses the turn and no two holds share a priority ([merging records](specs/catalog/record-merge.md), item 6).
+
+## DEV-0018: Merging a record without holds leaves the queue of the other as the staff arranged it
+
+```deviation
+id: DEV-0018
+area: reservas
+koha: C4::Reserves::MergeHolds
+scenarios: crates/elzevir-store/tests/record_bin/koha-merge-holds.tsv
+decided_by: Paulo
+date: 2026-12-22
+```
+
+Koha orders the queue of the record that stays again by date even when the absorbed record had no hold, which undoes in silence an order the staff had given to it (case "nothing on the absorbed one" of the recording). In Elzevir a queue that gains no hold does not change ([merging records](specs/catalog/record-merge.md), item 6). When holds do come from the absorbed record, the queue is ordered by date, as in Koha.
+
+## DEV-0019: A failed notice restricts the patron only for the patron's own address
+
+```deviation
+id: DEV-0019
+area: circulacao
+koha: Koha::Notice::Message::restrict_patron_when_notice_fails, C4::Letters::SendQueuedMessages
+scenarios: crates/elzevir-store/tests/event_notices/failed.rs
+decided_by: Paulo
+date: 2026-12-22
+```
+
+With `RestrictPatronsWithFailedNotices` on, Koha restricts the patron of every e-mail or SMS that failed, whatever the reason but a repeated message, and its daily job reads the failures of the last seven days again, so a patron freed by the staff is restricted again for the same notice. Elzevir restricts when the notice fails, once, and only when the record has no address, the address cannot be read, or the mail server says that nobody receives there. A wrong server password, a missing phone channel, or a refusal by a phone channel restricts nobody, because the fault may be the library's ([notices](specs/circulation/notices.md), items 17b and 17c).
+
+## DEV-0020: A checkout made by mistake can be undone
+
+```deviation
+id: DEV-0020
+area: circulacao
+koha: C4::Circulation::AddIssue, C4::Reserves::MoveReserve
+scenarios: crates/elzevir-store/tests/checkout_policy_choices/undo.rs
+decided_by: Paulo (ADR 0024, accepted on 2026-12-20, option A on both choices)
+date: 2026-12-20
+```
+
+Koha has no undo; a mistaken checkout is corrected by a check-in, which counts a checkout and a check-in in the statistics, keeps the loan in the reading history, and does not give back the hold the checkout filled. Elzevir undoes a checkout within the same service while nothing else happened to it: the Item, the hold and the statistics are as before, and `audit_log` keeps both operations ([checkout](specs/circulation/checkout.md), items 38 to 43; [ADR 0024](adr/0024-undoing-a-checkout.md)).
+
+## DEV-0021: A discount on a fine still growing does not start a second fine
+
+```deviation
+id: DEV-0021
+area: multas
+koha: Koha::Account::Line::reduce, C4::Overdues::UpdateFine
+scenarios: crates/elzevir-store/tests/checkout_reductions/mod.rs
+decided_by: Paulo
+date: 2026-12-21
+```
+
+Koha writes `DISCOUNTED` or `REFUNDED` over the state of the charge. `UpdateFine` looks for the growing fine of a loan by its state `UNRETURNED`, so after a discount it finds none and charges the whole fine again in a new line, as seen on the oracle (`tools/koha-parity/manual_account.pl`: a fine of 2.00, a discount of 1.00 and one more day leave 4.00 owed for a fine of 3.00). Elzevir keeps the state of the charge. The fine goes on growing from its own amount and the discount stays ([account](specs/circulation/account.md), item 49). For a charge that no longer grows, the amounts are the same as Koha's.
+
+## DEV-0022: A refund gives back only what somebody gave, and works on a charge partly paid
+
+```deviation
+id: DEV-0022
+area: multas
+koha: Koha::Account::Line::reduce, Koha::Account::Line::payout, members/boraccount.pl
+scenarios: crates/elzevir-store/tests/checkout_reductions/mod.rs
+decided_by: Paulo
+date: 2026-12-21
+```
+
+Koha offers a refund on every charge that owes less than its amount, whatever lowered it, so a charge that was only written off can be paid out in cash to a patron who gave nothing. Elzevir counts what was given for the charge and leaves out write-offs, forgiven amounts, discounts and cancellations. And when a charge partly paid is refunded in cash, Koha puts the refund on what the charge still owes and then stops with an error, because the refund has nothing left to pay out; Elzevir records the refund and the payout, and the charge keeps what it owes. Both were seen on the oracle (`tools/koha-parity/manual_account.pl`). Every other step of the recording leaves the same lines and the same balance as Koha ([account](specs/circulation/account.md), items 46 and 47, edge cases 17 and 18).
+
+## DEV-0023: The terminal says nothing of a restriction a rule made, beyond that the patron is blocked
+
+```deviation
+id: DEV-0023
+area: sip2
+koha: Koha::Patron::Debarments::UpdateBorrowerDebarmentFlags, C4::SIP::ILS::Patron::new
+scenarios: crates/elzevir/tests/sip2_renew_all/mod.rs, crates/elzevir/tests/data/koha-sip2-renew-all-oracle.tsv
+decided_by: Paulo
+date: 2026-12-23
+```
+
+Koha joins the comments of all the patron's restrictions and the terminal shows them. The restriction of an overdue notice has the comment `OVERDUES_PROCESS` and a date, and the one of a failed e-mail `Email address invalid`: an internal code and an English sentence, which do not tell the patron what to do. Elzevir shows the text the staff wrote for the patron, as Koha does, and for a restriction a rule made only blocks the patron, with the same flags as Koha ([SIP2](specs/circulation/sip2.md), item 21a).
+
+## DEV-0024: The hold for who suggested a purchase follows the hold rules
+
+```deviation
+id: DEV-0024
+area: reservas
+koha: Koha::Suggestion::place_hold
+scenarios: crates/elzevir-store/tests/hold_rules/suggester_hold.rs
+decided_by: Paulo
+date: 2026-12-21
+```
+
+With `PlaceHoldsOnOrdersFromSuggestions`, Koha calls `AddReserve` when a suggestion is ordered: it checks no rule, so a restricted patron gets a hold too, and it never tries again. In Elzevir the same choice places the hold only when the rules of every other hold allow it, on ordering or, when there was no Item to hold yet, on the receipt (card `W3-24` of the evolution roadmap; [purchase suggestions](specs/acquisitions/suggestions.md), item 24a). The library sees fewer holds that nobody could fill, and a reader without the hold still hears that the title arrived.
+
+## DEV-0025: A claim that the Item was already returned stops the suspension too
+
+```deviation
+id: DEV-0025
+area: circulacao
+koha: Koha::Checkout::claim_returned, C4::Circulation::_debar_user_on_return
+scenarios: crates/elzevir-store/tests/return_claims.rs
+decided_by: Paulo
+date: 2026-12-23
+```
+
+In Koha, a patron's claim that they already returned an Item stops the fine but not the suspension: a loan due 8 days ago, claimed at 5 and found at 8, is fined for 5 days and suspends the patron for 8, as seen on the oracle (`tools/koha-parity/return_claims.pl`). The days between are the ones the book spent lost inside the library. Elzevir counts the days late up to the claim for both. The suspension still starts on the day of the check-in, and every other step of the recording is the same as Koha's ([return claims](specs/circulation/return-claims.md), item 18).
+
+## DEV-0026: The `T-prefix` filter leaves alone what is not a number
+
+```deviation
+id: DEV-0026
+area: circulacao
+koha: C4::Circulation::barcodedecode
+scenarios: crates/elzevir-domain/tests/data/koha-barcode-filter-oracle.tsv
+decided_by: Paulo
+date: 2026-12-22
+```
+
+With `itemBarcodeInputFilter` set to `T-prefix`, Koha turns any text that is not a number into one: `B-77` becomes `T0000000`, and `2600 23 15` becomes `T0002600`, which can be the barcode of another Item. In the cataloguing form the same function runs on saving, so an Item typed as `B-77` is saved as `T0000000`. Elzevir leaves such text as it was typed, so the desk answers "unknown barcode" and the form keeps what the person wrote. The other 151 readings of the recording are the same as Koha's ([checkout](specs/circulation/checkout.md), item 12a).
+
+## DEV-0027: An item type's price of zero is no price
+
+```deviation
+id: DEV-0027
+area: circulacao
+koha: C4::Overdues::CalcFine
+scenarios: crates/elzevir-store/tests/data/koha-default-replacement-cost-oracle.tsv
+decided_by: Paulo
+date: 2026-12-22
+```
+
+This is about a fine whose rule stops at the replacement price, with `useDefaultReplacementCost` on. When the item type's price is zero and the Item has none, Koha stops the fine at zero, so nothing is ever owed for that Item. When the Item's price is zero and the item type has none, Koha does the opposite and does not stop the fine at all, though it does with the preference off. In Elzevir a policy either has a price above zero or has none, and without one the Item's own price decides: no price does not stop the fine, and zero stops it at zero. What a loss charges is the same as Koha's in all 36 recorded cases ([lost items](specs/circulation/lost-items.md), item 4a).

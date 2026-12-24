@@ -4,11 +4,12 @@
 //!
 //! A policy choice is a value that changes the result of an operation and that the library,
 //! not the server operator, decides. The registry, `data/elzevir/policy-choices.json`,
-//! declares each one; `cargo xtask codegen` turns it into [`ChoiceKey`] and its
+//! declares each one; `cargo xtask codegen` turns it into one enumeration per domain
+//! ([`ChoiceKey`] for circulation, the OPAC and the staff, [`CatalogChoiceKey`] for the catalog) and its
 //! [`ChoiceInfo`]. These types are written by hand; the table is generated.
 
 use crate::RuleScope;
-pub use crate::generated::policy_choices::ChoiceKey;
+pub use crate::generated::policy_choices::{CatalogChoiceKey, ChoiceKey};
 
 /// What a stored value does in this version, for circulation rules and policy choices
 /// alike (decision D3 of the v7.5 audit: values are kept whatever the effect).
@@ -37,6 +38,12 @@ pub type ChoiceEffect = DeclaredEffect<&'static str, &'static str>;
 pub enum ChoiceDomain {
     /// Circulation: the row `circulation_settings`.
     Circulation,
+    /// The catalog: the row `catalog_settings`.
+    Catalog,
+    /// The OPAC and the patron's account in it: the row `opac_account_settings`.
+    Opac,
+    /// The staff accounts: the row `staff_settings`.
+    Staff,
 }
 
 /// The type of a choice's value, with the value Koha installs.
@@ -114,6 +121,34 @@ pub fn koha_amount(text: &str) -> Result<Option<i64>, &str> {
     Ok(Some(units * 100 + cents + round_up))
 }
 
+/// Reads Koha's `timeout` in whole minutes, rounded up: seconds, or days with `d` and hours
+/// with `h` after the number; empty and `0` are ten minutes. `None` for any other text,
+/// which Koha reads as ten minutes with a warning and the switch reports as not brought.
+///
+/// Koha: `C4::Auth::_timeout_syspref`.
+#[must_use]
+pub fn koha_minutes(text: &str) -> Option<u32> {
+    if text.is_empty() || text == "0" {
+        return Some(10);
+    }
+    let (number, minutes) = match text.strip_suffix(['d', 'D']) {
+        Some(days) => (days, 24 * 60),
+        None => match text.strip_suffix(['h', 'H']) {
+            Some(hours) => (hours, 60),
+            None => (text, 0),
+        },
+    };
+    if number.is_empty() || !number.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    let number: u32 = number.parse().ok()?;
+    if minutes == 0 {
+        Some(number.div_ceil(60))
+    } else {
+        number.checked_mul(minutes)
+    }
+}
+
 /// When a saved value takes effect, for the screen to say.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Moment {
@@ -140,6 +175,12 @@ pub enum ChoicePermission {
     CirculationPolicy,
     /// The policy of money and patron blocks.
     MoneyPolicy,
+    /// The privacy policy.
+    PrivacyPolicy,
+    /// The policy of the catalog.
+    CatalogPolicy,
+    /// The administration of the system, for what guards the accounts that hold it.
+    System,
 }
 
 /// A channel through which an operation reaches the library's policy (ADR 0021, item 1).
@@ -155,6 +196,8 @@ pub enum Channel {
     Sip2,
     /// The periodic run: automatic renewal, fines and notices.
     PeriodicRun,
+    /// The staff screens of the catalog.
+    Catalog,
 }
 
 /// Everything the registry declares about one choice.
@@ -171,8 +214,14 @@ pub struct ChoiceInfo {
     /// The levels allowed an exception (branch, patron category). Empty for every choice
     /// until roadmap item `R-03` turns exceptions on (ADR 0021, item 5).
     pub exceptions: &'static [RuleScope],
-    /// The Koha preferences the choice comes from.
+    /// The Koha preferences the choice comes from; empty when [`Self::koha_job`] says it, or
+    /// [`Self::no_koha_origin`] why there is none.
     pub koha_origin: &'static [&'static str],
+    /// The option of a Koha scheduled job the choice comes from, when it is no preference.
+    pub koha_job: Option<&'static str>,
+    /// Fluent ID of the reason why Koha has no preference for the choice, whose default is
+    /// then Elzevir's own (docs/specs/operations/policy-choices.md, item 32).
+    pub no_koha_origin: Option<&'static str>,
     /// What the value does in this version.
     pub effect: ChoiceEffect,
     /// When a saved value takes effect.
@@ -199,9 +248,61 @@ impl ChoiceKey {
     }
 }
 
+impl CatalogChoiceKey {
+    /// The stable key, such as `catalog.bin.bin_days`.
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        self.info().key
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The catalog's choices are of the catalog's row, and the others of the rows that the
+    /// page of the policy choices shows.
+    #[test]
+    fn each_enumeration_holds_the_choices_of_its_domain() {
+        for choice in CatalogChoiceKey::ALL {
+            assert_eq!(CatalogChoiceKey::from_key(choice.key()), Some(choice));
+            assert_eq!(ChoiceKey::from_key(choice.key()), None);
+            assert_eq!(choice.info().domain, ChoiceDomain::Catalog);
+        }
+        for choice in ChoiceKey::ALL {
+            assert_ne!(choice.info().domain, ChoiceDomain::Catalog);
+        }
+    }
+
+    /// Koha's names of an option set that are no option here.
+    const NO_OPTION: [&str; 7] = [
+        "surname",
+        "cardnumber",
+        "streetnumber",
+        "city",
+        "state",
+        "zipcode",
+        "country",
+    ];
+
+    #[test]
+    fn a_time_is_read_as_koha_reads_it() {
+        for (text, minutes) in [
+            ("1d", Some(1440)),
+            ("2D", Some(2880)),
+            ("8h", Some(480)),
+            ("600", Some(10)),
+            ("90", Some(2)),
+            ("", Some(10)),
+            ("0", Some(10)),
+            ("d", None),
+            ("1 day", None),
+            ("-5", None),
+            ("9999999d", None),
+        ] {
+            assert_eq!(koha_minutes(text), minutes, "{text:?}");
+        }
+    }
 
     #[test]
     fn every_key_round_trips_and_names_its_column() {
@@ -230,6 +331,9 @@ mod tests {
                 choice.key()
             );
         }
+        for choice in CatalogChoiceKey::ALL {
+            assert_eq!(choice.info().permission, ChoicePermission::CatalogPolicy);
+        }
     }
 
     #[test]
@@ -242,11 +346,16 @@ mod tests {
     }
 
     /// Every Koha origin is a preference of the pinned inventory, and the registry's
-    /// default is the value a new Koha installation has.
+    /// default is the value a new Koha installation has. A choice without an origin says why.
     #[test]
     fn origins_are_koha_preferences_with_the_same_default() {
         for choice in ChoiceKey::ALL {
-            assert!(!choice.info().koha_origin.is_empty(), "{}", choice.key());
+            assert_eq!(
+                choice.info().koha_origin.is_empty(),
+                choice.info().koha_job.is_some() || choice.info().no_koha_origin.is_some(),
+                "{}",
+                choice.key()
+            );
             for name in choice.info().koha_origin {
                 let preference = crate::koha_syspref(name).unwrap();
                 match choice.info().value {
@@ -266,11 +375,22 @@ mod tests {
                         values,
                         koha_default,
                     } => {
-                        assert_eq!(preference.default, koha_default, "{}", choice.key());
+                        // One choice for several preferences has names of its own: `xtask` checks
+                        // Koha's text of each, and the switch's reader that they give this.
+                        // Koha may also install an empty value that the registry names, which
+                        // the code generator checks (`koha_empty`).
+                        let one = choice.info().koha_origin.len() == 1;
+                        if one && (!preference.default.is_empty() || values.contains(&"")) {
+                            assert_eq!(preference.default, koha_default, "{}", choice.key());
+                        }
                         assert!(values.contains(&koha_default), "{}", choice.key());
                     }
                     ChoiceType::WholeNumber { koha_default } => assert_eq!(
-                        preference.default.parse::<u32>().unwrap_or(0),
+                        preference.default.parse::<u32>().unwrap_or_else(|_| {
+                            // Text that is no number is a time; empty is zero.
+                            let time = Some(preference.default).filter(|text| !text.is_empty());
+                            time.and_then(koha_minutes).unwrap_or(0)
+                        }),
                         koha_default,
                         "{}",
                         choice.key()
@@ -279,10 +399,18 @@ mod tests {
                         values,
                         koha_default,
                     } => {
-                        assert_eq!(
-                            preference.default,
-                            koha_default.join(","),
-                            "{}",
+                        // Koha separates a set by commas or by bars. Its patron form also names
+                        // two fields that are always required here, and the fields a dependent
+                        // copies name the parts of the address, one field here: no options.
+                        let (options, always): (Vec<&str>, Vec<&str>) = preference
+                            .default
+                            .split([',', '|'])
+                            .filter(|value| !value.is_empty())
+                            .partition(|value| values.contains(value));
+                        assert_eq!(options, koha_default, "{}", choice.key());
+                        assert!(
+                            always.iter().all(|value| NO_OPTION.contains(value)),
+                            "{}: {always:?}",
                             choice.key()
                         );
                         assert!(
@@ -303,7 +431,9 @@ mod tests {
         use crate::{KOHA_SYSPREFS, SysprefDestination};
         let origins: Vec<&str> = ChoiceKey::ALL
             .iter()
-            .flat_map(|choice| choice.info().koha_origin.iter().copied())
+            .map(|choice| choice.info())
+            .chain(CatalogChoiceKey::ALL.iter().map(|choice| choice.info()))
+            .flat_map(|info| info.koha_origin.iter().copied())
             .collect();
         for syspref in KOHA_SYSPREFS {
             assert_eq!(

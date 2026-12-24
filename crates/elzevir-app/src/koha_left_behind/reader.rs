@@ -9,6 +9,7 @@ use jiff::civil::Date;
 use super::tables::{Place, Table, place};
 use super::{LeftBehind, LeftLine, NoticeCounterpart, Topic};
 use crate::import::koha_sql::{DumpError, DumpProblem, MAX_DATABASE_DUMP_BYTES, Target};
+use crate::koha_migration::policy_answers::PRIVACY_POLICY;
 
 /// Most names kept of each kind; Koha installations have tens or hundreds.
 const MAX_NAMES: usize = 100_000;
@@ -16,7 +17,7 @@ const MAX_NAMES: usize = 100_000;
 const MAX_NAME_CHARS: usize = 255;
 
 /// The categories of authorised values a step of the switch reads by name (item 12).
-const READ_CATEGORIES: [&str; 12] = [
+const READ_CATEGORIES: [&str; 13] = [
     "ADJ_REASON",
     "CCODE",
     "DAMAGED",
@@ -25,6 +26,7 @@ const READ_CATEGORIES: [&str; 12] = [
     "LOST",
     "NOT_LOAN",
     "OPAC_SUG",
+    "PAYMENT_TYPE",
     "SUGGEST",
     "VENDOR_PAYMENT_METHOD",
     "VENDOR_TYPE",
@@ -151,9 +153,9 @@ impl LeftTables {
             }
             Table::AdditionalFieldValues => add(&mut self.field_values, cells.text("field_id"))?,
             Table::Letters => {
-                let module = cells.text("module");
-                if !crate::koha_migration::reads_letters_of(module.as_bytes()) {
-                    add(&mut self.notices, (module, cells.text("code")))?;
+                let (module, code) = (cells.text("module"), cells.text("code"));
+                if !crate::koha_migration::reads_letters_of(module.as_bytes(), code.as_bytes()) {
+                    add(&mut self.notices, (module, code))?;
                 }
             }
             Table::PluginData | Table::PluginMethods => {
@@ -183,10 +185,10 @@ impl LeftTables {
             }
             Table::CreditTypes
             | Table::DebitTypes
-            | Table::RestrictionTypes
             | Table::RecordSources
             | Table::MessageQueue
             | Table::ReturnClaims
+            | Table::Consents
             | Table::Statistics
             | Table::Transfers => {
                 if let Some(topic) = topic_of(table, cells) {
@@ -277,18 +279,18 @@ fn topic_of(table: Table, cells: &Cells) -> Option<Topic> {
     let the_library_made = !cells.is_on("is_system");
     match table {
         Table::CreditTypes | Table::DebitTypes => the_library_made.then_some(Topic::ChargeTypes),
-        Table::RestrictionTypes => the_library_made.then_some(Topic::RestrictionTypes),
         Table::RecordSources => the_library_made.then_some(Topic::RecordSources),
         Table::MessageQueue => Some(if cells.text("status") == "pending" {
             Topic::UnsentNotices
         } else {
             Topic::SentNotices
         }),
-        Table::ReturnClaims => Some(if cells.text("resolution").is_empty() {
-            Topic::OpenReturnClaims
-        } else {
-            Topic::ResolvedReturnClaims
-        }),
+        // The open claims come (return-claims.md, item 30).
+        Table::ReturnClaims => {
+            (!cells.text("resolution").is_empty()).then_some(Topic::ResolvedReturnClaims)
+        }
+        // The answers to the privacy policy come (privacy-policy-consent.md, item 13).
+        Table::Consents => (cells.text("type") != PRIVACY_POLICY).then_some(Topic::PatronConsents),
         // The local uses come (koha-circulation.md, item 22).
         Table::Statistics => (cells.text("type") != "localuse").then_some(Topic::Statistics),
         // The open transfers come (transfers.md, item 17).
@@ -378,12 +380,10 @@ const fn columns(table: Table) -> &'static [&'static str] {
         Table::Frameworks => &["frameworkcode", "frameworktext"],
         Table::FrameworkFields => &["tagfield", "mandatory", "frameworkcode"],
         Table::FrameworkSubfields => &["tagfield", "tagsubfield", "mandatory", "frameworkcode"],
-        Table::CreditTypes | Table::DebitTypes | Table::RestrictionTypes | Table::RecordSources => {
-            &["is_system"]
-        }
+        Table::CreditTypes | Table::DebitTypes | Table::RecordSources => &["is_system"],
         Table::MessageQueue => &["status"],
         Table::ReturnClaims => &["resolution"],
-        Table::Statistics => &["type"],
+        Table::Consents | Table::Statistics => &["type"],
         Table::Transfers => &["datearrived", "datecancelled"],
     }
 }

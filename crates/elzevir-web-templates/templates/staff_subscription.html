@@ -8,25 +8,35 @@
 <header class="subscription-head">
   <h1>{{ title }}</h1>
   <p class="entity-history-link"><a href="{{ trail }}">{{ t.get("trail-changes-link") }}</a></p>
-  {% if edit_url.is_some() || renew_url.is_some() || close.is_some() || routing.is_some() %}<div class="subscription-actions">{% if let Some(url) = edit_url %}<a class="tool-btn" href="{{ url }}">{{ t.get("subscription-page-edit") }}</a>{% endif %}{% if let Some((url, label)) = routing %}<a class="tool-btn" href="{{ url }}">{{ label }}</a>{% endif %}{% if let Some(url) = renew_url %}<a class="tool-btn" href="{{ url }}">{{ t.get("subscription-renew") }}</a>{% endif %}{% if let Some(button) = close %}<form method="post" action="{{ button.url }}" class="subscription-close">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <input type="hidden" name="row_version" value="{{ button.row_version }}">
-    <button type="submit" class="tool-btn">{% if button.reopen %}{{ t.get("subscription-reopen") }}{% else %}{{ t.get("subscription-close") }}{% endif %}</button>
-  </form>{% endif %}</div>{% endif %}
   <p class="subscription-head-tags">{% if !issn.is_empty() %}<span>ISSN {{ issn }}</span>{% endif %}<span class="contents-status {{ state_class }}">{{ state }}</span></p>
 </header>
 {% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
 {% if let Some(done) = done %}<p class="codes-alert codes-saved" role="status">{{ done }}</p>{% endif %}
-{% include "staff_expiry_warning.html" %}
-<section class="subscription-expected" aria-labelledby="subscription-expected-title">
-  <h2 id="subscription-expected-title">{{ t.get("subscription-page-expected") }}</h2>
-  {% if let Some((number, day)) = expected %}<p class="subscription-expected-number">{{ number }}</p><p class="muted">{{ day }}</p>{% else %}<p class="muted">{{ t.get("subscription-page-none-expected") }}</p>{% endif %}
+{% if let Some(successor) = successor %}<p class="codes-alert subscription-successor">{{ t.get("subscription-continued") }} {% if let Some(href) = successor.href %}<a href="{{ href }}">{{ successor.title }}</a>{% else %}<strong>{{ successor.title }}</strong>{% endif %}{% if let Some((href, name)) = successor.subscription %} · <a href="{{ href }}">{{ name }}</a>{% endif %}</p>{% endif %}
+{% if !title_history.is_empty() %}<div class="subscription-title-history">{{ title_history|safe }}</div>{% endif %}
+{# Zone 1, the situation, with the patron card's lines (item 24.5). #}
+<section class="subscription-situation" aria-labelledby="subscription-situation-title">
+  <h2 id="subscription-situation-title" class="visually-hidden">{{ t.get("subscription-situation-title") }}</h2>
+  {% if panel.situation.is_empty() %}<p class="situation-clear">{{ t.get("subscription-situation-clear") }}</p>{% else %}<ul class="situation-list">{% for line in panel.situation %}
+    <li class="situation-line {{ line.tone }}"><span class="situation-operation">{{ line.text }}</span>{% if let Some(more) = line.more %} <span>{{ more }}</span>{% endif %}{% if let Some((url, label)) = line.action %} <a class="situation-action" href="{{ url }}">{{ label }}</a>{% endif %}</li>{% endfor %}
+  </ul>{% endif %}
+  <dl class="subscription-figures">{% for figure in panel.figures %}<div><dt>{{ figure.label }}</dt><dd><span class="subscription-figure">{{ figure.value }}</span>{% if let Some(note) = figure.note %} <span class="muted">{{ note }}</span>{% endif %}</dd></div>{% endfor %}</dl>
 </section>
-<section class="subscription-issues" aria-labelledby="subscription-issues-title">
+{# Zone 2, the actions (item 24.6). #}
+{% if receive_url.is_some() || panel.claim_url.is_some() || edit_url.is_some() || renew_url.is_some() || close.is_some() || routing.is_some() %}<div class="subscription-actions subscription-panel-actions">{% if let Some(url) = receive_url %}<a class="tool-btn tool-primary" href="{{ url }}">{{ t.get("issue-receive") }}</a>{% endif %}{% if let Some(url) = panel.claim_url %}<a class="tool-btn" href="{{ url }}">{{ t.get("subscription-claim") }}</a>{% endif %}{% if let Some(url) = renew_url %}<a class="tool-btn" href="{{ url }}">{{ t.get("subscription-renew") }}</a>{% endif %}{% if let Some(url) = edit_url %}<a class="tool-btn" href="{{ url }}">{{ t.get("subscription-page-edit") }}</a>{% endif %}{% if let Some((url, label)) = routing %}<a class="tool-btn" href="{{ url }}">{{ label }}</a>{% endif %}{% if let Some(button) = close %}<form method="post" action="{{ button.url }}" class="subscription-close">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="row_version" value="{{ button.row_version }}">
+    <button type="submit" class="tool-btn">{% if button.reopen %}{{ t.get("subscription-reopen") }}{% else %}{{ t.get("subscription-close") }}{% endif %}</button>
+  </form>{% endif %}</div>{% endif %}
+{# Zone 3, the sections (item 24.7). #}
+<nav class="subscription-sections" aria-label="{{ t.get("subscription-sections") }}"><a href="#fasciculos">{{ t.get("subscription-page-issues") }}</a>{% if cost.is_some() %} <a href="#pedidos">{{ t.get("subscription-cost") }}</a>{% endif %} <a href="#historico">{{ t.get("subscription-page-history") }}</a>{% if alerts.is_some() %} <a href="#avisos">{{ t.get("subscription-alerts-title") }}</a>{% endif %} <a href="#entrega">{{ t.get("subscription-page-delivery") }}</a> <a href="#previsao">{{ t.get("subscription-page-prediction") }}</a> <a href="#proximos">{{ t.get("subscription-page-preview") }}</a></nav>
+<section class="subscription-issues" id="fasciculos" aria-labelledby="subscription-issues-title">
   <h2 id="subscription-issues-title">{{ t.get("subscription-page-issues") }}</h2>
   {% if latest.is_empty() %}<p class="muted">{{ t.get("subscription-issues-empty") }}</p>{% else %}{% let rows = latest.clone() %}{% let ticks = false %}{% include "staff_issue_table.html" %}{% endif %}
-  <p class="subscription-actions">{% if let Some(url) = receive_url %}<a class="tool-btn tool-primary" href="{{ url }}">{{ t.get("issue-receive") }}</a> {% endif %}<a class="tool-btn" href="{{ issues_url }}">{{ all_issues }}</a></p>
+  <p class="subscription-actions"><a class="tool-btn" href="{{ issues_url }}">{{ all_issues }}</a></p>
 </section>
+{{ relations|safe }}
+{% if let Some(cost) = cost %}{% include "staff_subscription_cost.html" %}{% endif %}
 <section class="subscription-history" id="historico" aria-labelledby="subscription-history-title">
   <h2 id="subscription-history-title">{{ t.get("subscription-page-history") }}</h2>
   <dl class="account-facts subscription-facts issue-history">{% for fact in history %}<dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd>{% endfor %}</dl>
@@ -50,11 +60,11 @@
   </table></div>{% endif %}{% endif %}
 </section>{% endif %}
 <div class="subscription-groups">
-<section aria-labelledby="subscription-delivery-title">
+<section id="entrega" aria-labelledby="subscription-delivery-title">
   <h2 id="subscription-delivery-title">{{ t.get("subscription-page-delivery") }}</h2>
   <dl class="account-facts subscription-facts">{% for fact in delivery %}<dt>{{ fact.label }}</dt><dd>{% if let Some(href) = fact.href %}<a href="{{ href }}">{{ fact.value }}</a>{% else %}{{ fact.value }}{% endif %}</dd>{% endfor %}</dl>
 </section>
-<section aria-labelledby="subscription-prediction-title">
+<section id="previsao" aria-labelledby="subscription-prediction-title">
   <h2 id="subscription-prediction-title">{{ t.get("subscription-page-prediction") }}</h2>
   <dl class="account-facts subscription-facts">{% for fact in prediction %}<dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd>{% endfor %}</dl>
 </section>
@@ -63,7 +73,7 @@
   <h2 id="subscription-notes-title">{{ t.get("subscription-page-notes") }}</h2>
   <dl class="account-facts subscription-facts subscription-notes">{% for fact in notes %}<dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd>{% endfor %}</dl>
 </section>{% endif %}
-<section aria-labelledby="subscription-preview-title">
+<section id="proximos" aria-labelledby="subscription-preview-title">
   <h2 id="subscription-preview-title">{{ t.get("subscription-page-preview") }}</h2>
   {% if issues.is_empty() %}<p class="muted">{{ t.get("subscription-page-preview-none") }}</p>{% else %}<p class="muted">{{ t.get("subscription-page-preview-intro") }}</p>
   <div class="contents-scroll"><table class="subscription-preview">
@@ -80,31 +90,6 @@
   </table></div>{% endif %}
   {% if let Some(more) = more %}<p class="muted">{{ more }}</p>{% endif %}
 </section>
-{% if !orders.is_empty() %}<section class="subscription-orders" id="pedidos" aria-labelledby="subscription-orders-title">
-  <h2 id="subscription-orders-title">{{ t.get("subscription-orders-title") }}</h2>
-  <div class="contents-scroll"><table class="subscription-orders-table">
-    <thead><tr>
-      <th scope="col">{{ t.get("subscription-orders-line") }}</th>
-      <th scope="col">{{ t.get("subscription-orders-basket") }}</th>
-      <th scope="col">{{ t.get("subscription-orders-created") }}</th>
-      <th scope="col">{{ t.get("subscription-orders-status") }}</th>
-      <th scope="col">{{ t.get("subscription-orders-fund") }}</th>
-      <th scope="col">{{ t.get("subscription-orders-copies") }}</th>
-      <th scope="col">{{ t.get("subscription-orders-cost-excluded") }}</th>
-      <th scope="col">{{ t.get("subscription-orders-cost-included") }}</th>
-    </tr></thead>
-    <tbody>{% for order in orders %}<tr>
-      <th scope="row"><a class="currency-link" href="{{ order.href }}">{{ order.number }}</a></th>
-      <td><a class="currency-link" href="{{ order.basket_href }}">{{ order.basket }}</a></td>
-      <td>{{ order.created }}</td>
-      <td>{{ order.status }}</td>
-      <td>{{ order.fund }}</td>
-      <td>{{ order.copies }}</td>
-      <td class="currency-rate">{{ order.cost_excluded }}</td>
-      <td class="currency-rate">{{ order.cost_included }}</td>
-    </tr>{% endfor %}</tbody>
-  </table></div>
-</section>{% endif %}
 {% if let Some((url, row_version)) = delete %}
 <details class="content-remove"{% if refused.is_some() %} open{% endif %}>
   <summary>{{ t.get("subscription-delete") }}</summary>

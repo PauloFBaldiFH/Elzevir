@@ -9,11 +9,14 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::board::{
-    Audience, BoardCommand, BoardError, BoardNote, BoardNoteId, BoardRefusal, MAX_NOTES,
-    NoteContent, NoteKind, NoteText, NoteTextError, NoticeBoard, OPAC_NOTES,
+    ARRIVALS_SHOWN, Audience, BoardCommand, BoardError, BoardNote, BoardNoteId, BoardRefusal,
+    MAX_NOTES, NoteContent, NoteKind, NoteText, NoteTextError, NoticeBoard, OPAC_NOTES,
 };
+use elzevir_app::order_lines::LineId;
 use elzevir_app::staff::Permission;
-use elzevir_web_templates::{BoardCard, KindChoice, StaffBoardNote, note_color};
+use elzevir_web_templates::{
+    ArrivalRow, ArrivalsCard, BoardCard, I18n, KindChoice, StaffBoardNote, note_color,
+};
 use serde::Deserialize;
 
 use crate::security::tokens_match;
@@ -45,7 +48,12 @@ fn may_change(session: &ActiveSession, audience: Audience) -> bool {
 /// The cards of `notes` in board order; `session` is the staff member looking, `None`
 /// on the OPAC, which never names who wrote a note (spec, item 6). `before` cards come
 /// first on the board, so the colours carry on from them.
-fn cards(notes: Vec<BoardNote>, session: Option<&ActiveSession>, before: usize) -> Vec<BoardCard> {
+fn cards(
+    t: &I18n,
+    notes: Vec<BoardNote>,
+    session: Option<&ActiveSession>,
+    before: usize,
+) -> Vec<BoardCard> {
     notes
         .into_iter()
         .enumerate()
@@ -56,7 +64,7 @@ fn cards(notes: Vec<BoardNote>, session: Option<&ActiveSession>, before: usize) 
             kind_key: kind_key(note.kind),
             text: note.text,
             author: session.map(|_| note.author),
-            day: note.on.strftime("%d/%m/%Y").to_string(),
+            day: crate::patrons::shown(t, note.on),
             color: note_color(before + index),
             public: note.audience == Audience::Public,
         })
@@ -91,6 +99,7 @@ pub(crate) async fn staff_cards(
     before: usize,
 ) -> Vec<BoardCard> {
     cards(
+        &state.inner.i18n,
         read_notes(state.board.clone(), None).await,
         Some(session),
         before,
@@ -100,10 +109,90 @@ pub(crate) async fn staff_cards(
 /// The public notes of the OPAC home, after `before` news.
 pub(crate) async fn opac_cards(state: &AppState, before: usize) -> Vec<BoardCard> {
     cards(
+        &state.inner.i18n,
         read_notes(state.board.clone(), Some(Audience::Public)).await,
         None,
         before,
     )
+}
+
+/// What arrived of what the operator ordered and they have not said they saw (spec, item
+/// 10); a failure shows none, since the home works without it.
+pub(crate) async fn arrivals_card(
+    state: &AppState,
+    session: &ActiveSession,
+) -> Option<ArrivalsCard> {
+    let board = state.board.clone()?;
+    let staff = session.identity.id;
+    let read = tokio::task::spawn_blocking(move || board.arrivals(staff, ARRIVALS_SHOWN)).await;
+    let Ok(Ok(arrivals)) = read else {
+        return None;
+    };
+    if arrivals.newest.is_empty() {
+        return None;
+    }
+    let t = &state.inner.i18n;
+    let opens = crate::order_line_pages::keeps_order_lines(state, session);
+    let more = arrivals.total.saturating_sub(arrivals.newest.len());
+    Some(ArrivalsCard {
+        lines: arrivals
+            .newest
+            .iter()
+            .map(|arrival| arrival.line.0.to_string())
+            .collect::<Vec<_>>()
+            .join(","),
+        more: (more > 0).then(|| t.get_numbers("board-arrivals-more", &[("count", more as u64)])),
+        rows: arrivals
+            .newest
+            .into_iter()
+            .map(|arrival| ArrivalRow {
+                url: opens.then(|| crate::order_line_pages::line_page_of(arrival.line)),
+                title: arrival.title,
+                told: t.get_count_and_texts(
+                    "board-arrival",
+                    ("count", u64::from(arrival.copies)),
+                    &[("day", &crate::patrons::shown(t, arrival.on))],
+                ),
+            })
+            .collect(),
+    })
+}
+
+/// The fields of the button that says the arrivals were seen.
+#[derive(Deserialize)]
+pub(crate) struct SeenFields {
+    csrf: String,
+    /// The lines the home showed, with commas between.
+    linhas: String,
+}
+
+/// `POST /equipe/mural/chegadas`: takes from the operator's own home the arrivals it
+/// showed (spec, item 10). One that arrived meanwhile stays.
+pub(crate) async fn arrivals_seen(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(fields): Form<SeenFields>,
+) -> Response {
+    let (session, board) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    if !tokens_match(&session.csrf, &fields.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let lines: Result<Vec<LineId>, _> = fields
+        .linhas
+        .split(',')
+        .take(ARRIVALS_SHOWN)
+        .map(|line| line.parse().map(LineId))
+        .collect();
+    let Ok(lines) = lines else {
+        return (StatusCode::BAD_REQUEST, "unknown line").into_response();
+    };
+    match apply(&board, &session, BoardCommand::ArrivalsSeen(lines)).await {
+        Ok(()) => Redirect::to("/equipe").into_response(),
+        Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
 }
 
 /// The fields the note form posts.
@@ -403,6 +492,7 @@ const fn refusal_key(refusal: &BoardRefusal) -> &'static str {
 mod tests {
     use super::*;
     use elzevir_app::staff::{StaffId, StaffIdentity};
+    use elzevir_app::staff_preferences::Preferences;
     use elzevir_web_templates::I18n;
     use std::collections::BTreeSet;
 
@@ -415,6 +505,9 @@ mod tests {
             },
             csrf: String::new(),
             branch: None,
+            preferences: Preferences::default(),
+            serving: None,
+            kept_due: None,
         }
     }
 
@@ -432,21 +525,36 @@ mod tests {
 
     #[test]
     fn the_opac_never_names_the_author_nor_links_to_the_form() {
-        let shown = cards(vec![note(1, Audience::Public)], None, 0);
+        let shown = cards(
+            &I18n::english().unwrap(),
+            vec![note(1, Audience::Public)],
+            None,
+            0,
+        );
         assert_eq!(shown[0].author, None);
         assert_eq!(shown[0].edit, None);
-        assert_eq!(shown[0].day, "20/11/2026");
+        assert_eq!(shown[0].day, "2026-11-20", "the form of the language");
         assert!(I18n::english().unwrap().has(shown[0].kind_key));
     }
 
     #[test]
     fn only_administrators_get_to_edit_public_notes() {
         let notes = || vec![note(1, Audience::Public), note(2, Audience::Staff)];
-        let desk = cards(notes(), Some(&session(&[Permission::StaffInterface])), 0);
+        let desk = cards(
+            &I18n::english().unwrap(),
+            notes(),
+            Some(&session(&[Permission::StaffInterface])),
+            0,
+        );
         assert_eq!(desk[0].edit, None);
         assert_eq!(desk[1].edit.as_deref(), Some("/equipe/mural/2"));
         assert_eq!(desk[1].color, "note-blue");
-        let admin = cards(notes(), Some(&session(&[Permission::OpacAppearance])), 0);
+        let admin = cards(
+            &I18n::english().unwrap(),
+            notes(),
+            Some(&session(&[Permission::OpacAppearance])),
+            0,
+        );
         assert_eq!(admin[0].edit.as_deref(), Some("/equipe/mural/1"));
         assert_eq!(admin[0].author.as_deref(), Some("ana"));
     }

@@ -1,6 +1,6 @@
 ---
 source: crates/elzevir-panel/tests/sections.rs
-expression: "screen(&panel, lang, (120, 34)).join(\"\\n\")"
+expression: "still(&panel, lang)"
 ---
   ▣ ELZEVIR  Biblioteca Horizonte                                                                            ● Running
      1 Home          2 Health          3 Access         4 Backup         5 Updates        6 Service        7 Settings
@@ -18,8 +18,12 @@ expression: "screen(&panel, lang, (120, 34)).join(\"\\n\")"
    ● Local staff             Not checked yet                 Configured address      127.0.0.1:7390
 
    Last check              2026-12-21 22:15                  Other computers and phones cannot open the library at
-   The test opens the catalog and the staff sign-in page     this address. To serve the local network, change the
-   from this computer.                                       address in Settings.
+   The test opens the catalog and the staff sign-in page     this address. To serve the library's network, use Local
+   from this computer.                                       network.
+
+
+   Internet
+   Start the server in Service to publish the library or see how it is.
 
 
 
@@ -28,11 +32,7 @@ expression: "screen(&panel, lang, (120, 34)).join(\"\\n\")"
 
 
 
-
-
-
-
-                                                  Test local access [v]
+           Test local access [v]                     - Local network                           - Publish
 
 
   Tab, Enter · Esc back · Ctrl+P sections · Q quit

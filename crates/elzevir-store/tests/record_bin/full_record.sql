@@ -1,13 +1,15 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- What the import does not write, so that every column of the full record has something.
 -- Fictional data only; `{name}` is a number the test puts in.
-INSERT INTO hubs (id, title, sort_key) VALUES ({hub}, 'Hub inteiro', 'hub inteiro');
+INSERT INTO hubs (id, title, nonsort, sort_key, title_key)
+    VALUES ({hub}, 'O hub inteiro', 2, 'hub inteiro', 'o hub inteiro');
 INSERT OR IGNORE INTO ontology_names (name) VALUES ('Print'), ('Electronic');
 DELETE FROM entity_classes WHERE subject_kind = 3 AND subject_id = {instance};
 INSERT INTO entity_classes (subject_kind, subject_id, position, class)
     SELECT 3, {instance}, name = 'Print', id FROM ontology_names
     WHERE name IN ('Print', 'Electronic');
-UPDATE works SET hub_id = {hub}, summary = 'Um resumo.', audience = 'Adultos' WHERE id = {work};
+UPDATE works SET hub_id = {hub}, summary = 'Um resumo.', audience = 'Adultos'
+    WHERE id = {work};
 INSERT INTO work_relations (work_id, position, kind, related_work_id)
     VALUES ({work}, 0, 1, {other_work}), ({work}, 1, 2, {other_work});
 UPDATE instances SET edition = '2. ed.', place = 'Cidade Fictícia', publisher = 'Editora Fictícia',
@@ -42,11 +44,11 @@ INSERT OR REPLACE INTO original_records (instance_id, original, declared, decode
 INSERT INTO covers (instance_id, position, source, open_library_number, archive_identifier,
                     media_type, image, image_width, image_height, thumbnail, thumbnail_width,
                     thumbnail_height, added_by, added_at, sketch)
-    VALUES ({instance}, 0, 'local', NULL, NULL, 'image/png', x'0102', 300, 400, x'0304', 100, 140,
+    VALUES ({instance}, 1, 'local', NULL, NULL, 'image/png', x'0102', 300, 400, x'0304', 100, 140,
             {staff}, 1700000001, replace(hex(zeroblob(81)), '0', 'a')),
-           ({instance}, 1, 'open_library', 91, NULL, 'image/jpeg', x'0506', 301, 401, x'0708', 101,
+           ({instance}, 2, 'open_library', 91, NULL, 'image/jpeg', x'0506', 301, 401, x'0708', 101,
             141, NULL, 1700000002, NULL),
-           ({instance}, 2, 'internet_archive', NULL, 'livro-ficticio', 'image/jpeg', x'090A', 302,
+           ({instance}, 3, 'internet_archive', NULL, 'livro-ficticio', 'image/jpeg', x'090A', 302,
             402, x'0B0C', 102, 142, NULL, 1700000003, NULL);
 INSERT INTO cover_links (instance_id, source, address, found_at, sketch)
     VALUES ({instance}, 'google', 'https://books.google.com/books/content?id=ficticio',
@@ -106,3 +108,16 @@ INSERT INTO order_lines (id, basket_id, instance_id, fund_id, quantity, rate, li
     VALUES (9, 1, {instance}, 1, 2, 100000, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
             'cancelled', '2026-01-05');
 INSERT INTO order_line_items (item_id, line_id) VALUES ({item}, 9), ({plain}, 9);
+
+-- A rule that neither record has: none continues another Work.
+INSERT INTO quality_rules (id, entity, property) VALUES (1, 2, 'continues');
+INSERT INTO quality_misses (instance_id, rule_id) VALUES ({instance}, 1), ({other}, 1);
+
+INSERT INTO gift_entries (id, kind, branch_id, received_on, note)
+    SELECT 12, 'gift', home_branch, '2026-02-03', 'Caixa da feira' FROM items WHERE id = {item};
+INSERT INTO gift_titles (id, entry_id, title, author, isbn, year, copies, decision, decided_on,
+                         instance_id)
+    VALUES (13, 12, 'Registro doado', 'Autora Fictícia', '9788500000001', '2020', 1, 'accepted',
+            '2026-02-04', {instance});
+INSERT INTO item_sources (item_id, source, title_id)
+    VALUES ({item}, 'gift', 13), ({plain}, 'purchase', NULL);

@@ -37,9 +37,36 @@
 {% include "author_table_inspection.html" %}
 {% include "author_table_preview.html" %}
 <datalist id="call-schemes"><option value="primary"></option><option value="ddc"></option><option value="udc"></option><option value="lcc"></option></datalist>
+{# The parts of a layout as rows (docs/specs/catalog/call-number.md, section 36). elzevir-staff.js puts one copy in each
+   profile and keeps the written layout, the only value sent. #}
+<template id="call-builder">
+<fieldset class="call-builder call-wide" data-refused="{{ t.get("call-builder-text") }}">
+<legend>{{ t.get("call-builder") }}</legend>
+<p class="form-hint">{{ t.get("call-builder-hint") }}</p>
+<p class="codes-alert codes-refused" role="alert" hidden>{{ t.get("call-builder-unread") }}</p>
+<ol>
+{% for (part, label) in [("class", "call-part-class"), ("notation", "call-part-notation"), ("edition", "call-part-edition"), ("year", "call-part-year"), ("volume", "call-part-volume"), ("chronology", "call-part-chronology"), ("copy", "call-part-copy"), ("inventory", "call-part-inventory")] %}{% let name = t.get(label) %}
+<li data-part="{{ part }}">
+<label class="call-part-use"><input type="checkbox"> {{ name }}</label>
+<label>{{ t.get("call-part-before") }}<input class="call-part-before" maxlength="64" spellcheck="false" aria-label="{{ t.get_with("call-part-before-row", "part", name) }}"></label>
+<label>{{ t.get("call-part-after") }}<input class="call-part-after" maxlength="64" spellcheck="false" aria-label="{{ t.get_with("call-part-after-row", "part", name) }}"></label>
+<span class="call-part-moves"><button type="button" data-move="up" aria-label="{{ t.get_with("call-part-up", "part", name) }}">↑</button>
+<button type="button" data-move="down" aria-label="{{ t.get_with("call-part-down", "part", name) }}">↓</button></span>
+</li>
+{% endfor %}
+</ol>
+</fieldset>
+</template>
 {% for profile in profiles %}
-<details{% if profile.name.is_empty() && profiles.len() == 1 %} open{% endif %}>
+<details{% if profile.name.is_empty() %} id="call-new"{% if profiles.len() == 1 || self.started() %} open{% endif %}{% endif %}>
 <summary>{% if profile.name.is_empty() %}{{ t.get("call-profile-new") }}{% else %}{{ profile.name }}{% endif %}</summary>
+{% if profile.name.is_empty() %}<nav class="call-starters" aria-labelledby="call-starters-title">
+<h3 id="call-starters-title">{{ t.get("call-starters") }}</h3>
+<p class="form-hint">{{ t.get("call-starters-hint") }}</p>
+<ul>{% for starter in starters %}
+<li><a href="/equipe/admin/catalogo?modelo={{ starter.code }}#call-new"{% if starter.selected %} aria-current="true"{% endif %}>{{ starter.label }}</a> <code>{{ starter.example }}</code></li>{% endfor %}
+</ul>
+</nav>{% endif %}
 <form method="post" action="/equipe/admin/catalogo/chamada" class="call-profile">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <input type="hidden" name="row_version" value="{{ row_version }}">
@@ -64,8 +91,9 @@
 <option value="table"{% if profile.method == "table" %} selected{% endif %}>{{ t.get("call-table") }}</option>
 <option value="title"{% if profile.method == "title" %} selected{% endif %}>{{ t.get("call-title") }}</option>
 <option value="letters"{% if profile.method == "letters" %} selected{% endif %}>{{ t.get("call-letters") }}</option>
+<option value="lc"{% if profile.method == "lc" %} selected{% endif %}>{{ t.get("call-lc") }}</option>
 <option value="none"{% if profile.method == "none" %} selected{% endif %}>{{ t.get("call-none") }}</option>
-</select></label>
+</select><small>{{ t.get("call-method-help") }}</small></label>
 {% if !table_names.is_empty() || !profile.table_name.is_empty() %}
 <label>{{ t.get("call-table-source") }}<select name="table_name">
 <option value="">{{ t.get("call-table-default") }}</option>
@@ -91,7 +119,38 @@
 <option value="first"{% if profile.corporate == "first" %} selected{% endif %}>{{ t.get("filing-first") }}</option>
 <option value="base"{% if profile.corporate == "base" %} selected{% endif %}>{{ t.get("filing-base") }}</option>
 <option value="full"{% if profile.corporate == "full" %} selected{% endif %}>{{ t.get("filing-full") }}</option>
-</select></label>
+</select><small>{{ t.get("filing-corporate-help") }}</small></label>
+<label>{{ t.get("filing-biography") }}<select name="biography">
+<option value="writer"{% if profile.biography == "writer" %} selected{% endif %}>{{ t.get("filing-biography-writer") }}</option>
+<option value="subject"{% if profile.biography == "subject" %} selected{% endif %}>{{ t.get("filing-biography-subject") }}</option>
+</select><small>{{ t.get("filing-biography-help") }}</small></label>
+<label>{{ t.get("filing-criticism") }}<select name="criticism">
+<option value="critic"{% if profile.criticism == "critic" %} selected{% endif %}>{{ t.get("filing-biography-writer") }}</option>
+<option value="author"{% if profile.criticism == "author" %} selected{% endif %}>{{ t.get("filing-criticism-author") }}</option>
+</select><small>{{ t.get("filing-criticism-help") }}</small></label>
+<label>{{ t.get("filing-compiled") }}<select name="compiled">
+<option value="organizer"{% if profile.compiled == "organizer" %} selected{% endif %}>{{ t.get("filing-biography-writer") }}</option>
+<option value="title"{% if profile.compiled == "title" %} selected{% endif %}>{{ t.get("filing-compiled-title") }}</option>
+</select><small>{{ t.get("filing-compiled-help") }}</small></label>
+<label>{{ t.get("filing-event") }}<select name="event">
+<option value="usual"{% if profile.event == "usual" %} selected{% endif %}>{{ t.get("filing-event-usual") }}</option>
+<option value="year"{% if profile.event == "year" %} selected{% endif %}>{{ t.get("filing-event-year") }}</option>
+</select><small>{{ t.get("filing-event-help") }}</small></label>
+<label>{{ t.get("filing-which-title") }}<select name="title">
+<option value="instance"{% if profile.title == "instance" %} selected{% endif %}>{{ t.get("filing-title-instance") }}</option>
+<option value="preferred"{% if profile.title == "preferred" %} selected{% endif %}>{{ t.get("filing-title-preferred") }}</option>
+</select><small>{{ t.get("filing-title-help") }}</small></label>
+<label>{{ t.get("call-translation") }}<select name="translation">
+<option value="none"{% if profile.translation == "none" %} selected{% endif %}>{{ t.get("call-translation-none") }}</option>
+<option value="joined"{% if profile.translation == "joined" %} selected{% endif %}>{{ t.get("call-translation-joined") }}</option>
+<option value="point"{% if profile.translation == "point" %} selected{% endif %}>{{ t.get("call-translation-point") }}</option>
+<option value="colon"{% if profile.translation == "colon" %} selected{% endif %}>{{ t.get("call-translation-colon") }}</option>
+</select><small>{{ t.get("call-translation-help") }}</small></label>
+<label>{{ t.get("call-translator") }}<select name="translator">
+<option value="never"{% if profile.translator == "never" %} selected{% endif %}>{{ t.get("call-translator-never") }}</option>
+<option value="always"{% if profile.translator == "always" %} selected{% endif %}>{{ t.get("call-translator-always") }}</option>
+</select><small>{{ t.get("call-translator-help") }}</small></label>
+<label>{{ t.get("call-language-letters") }}<input name="language_letters" maxlength="1024" spellcheck="false" value="{{ profile.language_letters }}"><small>{{ t.get("call-language-letters-help") }}</small></label>
 <label>{{ t.get("call-mark") }}<select name="mark">
 <option value="none"{% if profile.mark == "none" %} selected{% endif %}>{{ t.get("call-none") }}</option>
 <option value="one"{% if profile.mark == "one" %} selected{% endif %}>{{ t.get("call-one") }}</option>
@@ -109,9 +168,9 @@
 <option value="never"{% if profile.copy == "never" %} selected{% endif %}>{{ t.get("call-never") }}</option>
 </select></label>
 <label>{{ t.get("call-separator") }}<input name="separator" maxlength="8" value="{{ profile.separator }}"></label>
-<label class="call-wide">{{ t.get("call-layout") }}<input name="layout" required maxlength="256" spellcheck="false" value="{{ profile.layout }}"></label>
+<label class="call-wide call-layout">{{ t.get("call-layout") }}<input name="layout" required maxlength="256" spellcheck="false" value="{{ profile.layout }}"></label>
 <p class="form-hint call-wide">{{ t.get("call-layout-hint") }}
-<code>&#123;class&#125; &#123;notation&#125; &#123;edition&#125; &#123;year&#125; &#123;volume&#125; &#123;copy&#125; &#123;inventory&#125;</code></p>
+<code>&#123;class&#125; &#123;notation&#125; &#123;edition&#125; &#123;year&#125; &#123;volume&#125; &#123;chronology&#125; &#123;copy&#125; &#123;inventory&#125;</code></p>
 <div class="form-actions call-wide">
 <button type="button" class="call-example" data-error="{{ t.get("edit-failed") }}">{{ t.get("call-example") }}</button>
 <button type="submit" name="action" value="{% if profile.name.is_empty() %}create{% else %}save{% endif %}">{{ t.get("catalog-settings-save") }}</button>
@@ -119,6 +178,13 @@
 <button type="submit" name="action" value="remove" formnovalidate>{{ t.get("call-remove-confirm") }}</button></details>{% endif %}
 </div>
 <output class="call-wide" aria-live="polite"></output>
+<fieldset class="call-wide call-trial" data-error="{{ t.get("edit-failed") }}" hidden>
+<legend>{{ t.get("call-trial") }}</legend>
+<p class="form-hint">{{ t.get("call-trial-hint") }}</p>
+<div class="call-trial-field"><label>{{ t.get("call-trial-barcode") }}<input name="trial" maxlength="256" autocomplete="off" spellcheck="false"></label>
+<button type="button">{{ t.get("call-trial-see") }}</button></div>
+<output aria-live="polite"></output>
+{% include "number_label.html" %}</fieldset>
 </form>
 </details>
 {% endfor %}

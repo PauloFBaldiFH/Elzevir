@@ -5,19 +5,27 @@
 pub(crate) mod capture;
 
 use std::collections::HashMap;
-use std::sync::{Mutex, PoisonError};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use std::collections::BTreeSet;
 
 use elzevir_app::staff::{Permission, StaffId, StaffIdentity};
+use elzevir_app::staff_preferences::Preferences;
+use elzevir_domain::patron::PatronId;
+use jiff::civil::Date;
 
+use crate::after_post::Kept;
+use crate::assistant::Talk;
 use crate::security::random_token;
+use crate::undo_checkout::LentNow;
 
 /// Active sessions of one kind, keyed by an unguessable id stored in a cookie.
 pub struct SessionStore<T> {
     active: Mutex<HashMap<String, Session<T>>>,
-    idle: Duration,
+    /// Milliseconds without requests that end a session.
+    idle: AtomicU64,
 }
 
 /// The staff's sessions.
@@ -47,17 +55,51 @@ pub(crate) struct HeldReview {
 
 type PendingReview = Option<Box<HeldReview>>;
 
+/// How many answers wait for their page in one session: one for each tab in use at once,
+/// and an answer whose page never came gives way to newer ones.
+const KEPT_ANSWERS: usize = 8;
+
 struct Session<T> {
     identity: T,
     csrf: String,
     /// The staff session's active branch, once chosen; patron sessions have none.
     branch: Option<i64>,
+    /// How the staff account likes its interface; the standard for patron sessions.
+    preferences: Preferences,
+    /// The patron being served, for a staff session with a service in progress. It is kept
+    /// here alone: the browser never receives it.
+    serving: Option<Service>,
+    /// The due date kept for the readings of that service (checkout.md, item 35).
+    kept_due: Option<Date>,
+    /// What was lent in that service, to undo it (checkout.md, item 44).
+    lent: Vec<LentNow>,
     last_seen: Instant,
+    /// What operations left for the pages they send the browser to, by page.
+    answers: Vec<(String, Kept)>,
     capture: Option<Box<capture::Held>>,
     correction: PendingCorrection,
     author_review: PendingReview,
     capture_generation: u64,
     reading: Option<capture::Reading>,
+    /// The conversation with the assistant, which is never stored.
+    talk: Option<Arc<Talk>>,
+}
+
+impl<T> Session<T> {
+    /// Whether `patron` is the one being served.
+    fn serves(&self, patron: PatronId) -> bool {
+        self.serving.is_some_and(|service| service.patron == patron)
+    }
+}
+
+/// A service in progress (interface §24.4, item 5).
+#[derive(Clone, Copy)]
+struct Service {
+    patron: PatronId,
+    /// How long it lasts without any request of the session: shorter than the session,
+    /// because it points at a patron. The library's choice when the service began
+    /// (docs/specs/operations/policy-choices.md, item 32).
+    idle: Duration,
 }
 
 /// A live session as seen by a request.
@@ -69,10 +111,22 @@ pub(crate) struct Live<T> {
     /// staff-profiles.md, items 50 to 55); `None` until it has one, when the first branch
     /// stands in.
     pub(crate) branch: Option<i64>,
+    /// How the account likes its interface
+    /// (docs/specs/interface/account-preferences.md, item 4).
+    pub(crate) preferences: Preferences,
+    /// The patron being served (interface §24.4, item 5). No page may show it outside the
+    /// patron's own record.
+    pub(crate) serving: Option<PatronId>,
+    /// The due date kept for the readings of that service.
+    pub(crate) kept_due: Option<Date>,
 }
 
 /// A live staff session.
 pub(crate) type ActiveSession = Live<StaffIdentity>;
+
+fn milliseconds(idle: Duration) -> u64 {
+    u64::try_from(idle.as_millis()).unwrap_or(u64::MAX)
+}
 
 impl<T: Clone> SessionStore<T> {
     /// Sessions expire after `idle` without requests.
@@ -80,8 +134,17 @@ impl<T: Clone> SessionStore<T> {
     pub fn new(idle: Duration) -> Self {
         Self {
             active: Mutex::new(HashMap::new()),
-            idle,
+            idle: AtomicU64::new(milliseconds(idle)),
         }
+    }
+
+    /// Changes how long a session lasts without requests, the open ones included.
+    pub(crate) fn last_for(&self, idle: Duration) {
+        self.idle.store(milliseconds(idle), Ordering::Relaxed);
+    }
+
+    fn idle(&self) -> Duration {
+        Duration::from_millis(self.idle.load(Ordering::Relaxed))
     }
 
     /// Starts a session and returns its id.
@@ -99,19 +162,25 @@ impl<T: Clone> SessionStore<T> {
         let csrf = random_token()?;
         let mut active = self.lock();
         let now = Instant::now();
-        active.retain(|_, s| now.duration_since(s.last_seen) < self.idle);
+        active.retain(|_, s| now.duration_since(s.last_seen) < self.idle());
         active.insert(
             id.clone(),
             Session {
                 identity,
                 csrf,
                 branch,
+                preferences: Preferences::default(),
+                serving: None,
+                kept_due: None,
+                lent: Vec::new(),
                 last_seen: now,
+                answers: Vec::new(),
                 capture: None,
                 correction: None,
                 author_review: None,
                 reading: None,
                 capture_generation: 0,
+                talk: None,
             },
         );
         Ok(id)
@@ -119,19 +188,35 @@ impl<T: Clone> SessionStore<T> {
 
     /// The session with `id`, if it exists and has not expired; refreshes its idle timer.
     pub(crate) fn touch(&self, id: &str) -> Option<Live<T>> {
+        self.touch_at(id, Instant::now())
+    }
+
+    fn touch_at(&self, id: &str, now: Instant) -> Option<Live<T>> {
         let mut active = self.lock();
-        let now = Instant::now();
         let session = active.get_mut(id)?;
-        if now.duration_since(session.last_seen) >= self.idle {
+        let quiet = now.saturating_duration_since(session.last_seen);
+        if quiet >= self.idle() {
             active.remove(id);
             return None;
         }
+        session.serving = session.serving.filter(|service| quiet < service.idle);
         session.last_seen = now;
         Some(Live {
             identity: session.identity.clone(),
             csrf: session.csrf.clone(),
             branch: session.branch,
+            preferences: session.preferences.clone(),
+            serving: session.serving.map(|service| service.patron),
+            kept_due: session.kept_due.filter(|_| session.serving.is_some()),
         })
+    }
+
+    /// Who the open session `id` belongs to, without refreshing its idle timer.
+    pub(crate) fn peek(&self, id: &str) -> Option<T> {
+        self.lock()
+            .get(id)
+            .filter(|session| session.last_seen.elapsed() < self.idle())
+            .map(|session| session.identity.clone())
     }
 
     /// Ends a session.
@@ -147,7 +232,7 @@ impl<T: Clone> SessionStore<T> {
 
     fn count_at(&self, now: Instant) -> usize {
         let mut active = self.lock();
-        active.retain(|_, session| now.saturating_duration_since(session.last_seen) < self.idle);
+        active.retain(|_, session| now.saturating_duration_since(session.last_seen) < self.idle());
         active.len()
     }
 
@@ -161,7 +246,7 @@ impl<T: Clone> SessionStore<T> {
 impl SessionStore<elzevir_app::patron_account::PatronIdentity> {
     /// Ends every open session of `patron` but the one with id `keep`
     /// (docs/specs/opac/patron-account.md, item 63).
-    pub(crate) fn end_patron_except(&self, patron: elzevir_domain::patron::PatronId, keep: &str) {
+    pub(crate) fn end_patron_except(&self, patron: PatronId, keep: &str) {
         self.lock()
             .retain(|id, session| session.identity.id != patron || id == keep);
     }
@@ -174,13 +259,146 @@ impl Sessions {
         let mut active = self.lock();
         match active.get_mut(id) {
             Some(session)
-                if session.last_seen.elapsed() < self.idle && session.identity == *operator =>
+                if session.last_seen.elapsed() < self.idle() && session.identity == *operator =>
             {
                 session.branch = Some(branch);
                 true
             }
             _ => false,
         }
+    }
+
+    /// Gives every open session of `staff`, on any computer, the preferences the account
+    /// has now (docs/specs/interface/account-preferences.md, item 4).
+    pub(crate) fn prefer(&self, staff: StaffId, preferences: &Preferences) {
+        for session in self.lock().values_mut() {
+            if session.identity.id == staff {
+                session.preferences.clone_from(preferences);
+            }
+        }
+    }
+
+    /// Leaves `kept` for the next opening of `page` in the session `id` of `operator`,
+    /// over what waited there.
+    ///
+    /// # Errors
+    ///
+    /// Gives `kept` back when the session has ended or belongs to someone else.
+    pub(crate) fn keep_answer(
+        &self,
+        id: &str,
+        operator: &StaffIdentity,
+        page: &str,
+        kept: Kept,
+    ) -> Result<(), Kept> {
+        let mut active = self.lock();
+        match active.get_mut(id) {
+            Some(session)
+                if session.last_seen.elapsed() < self.idle() && session.identity == *operator =>
+            {
+                session.answers.retain(|(waiting, _)| waiting != page);
+                if session.answers.len() >= KEPT_ANSWERS {
+                    session.answers.remove(0);
+                }
+                session.answers.push((page.to_owned(), kept));
+                Ok(())
+            }
+            _ => Err(kept),
+        }
+    }
+
+    /// Takes what an operation left for `page` in the session `id` of `operator`.
+    pub(crate) fn take_answer(
+        &self,
+        id: &str,
+        operator: &StaffIdentity,
+        page: &str,
+    ) -> Option<Kept> {
+        let mut active = self.lock();
+        let session = active.get_mut(id)?;
+        if session.last_seen.elapsed() >= self.idle() || session.identity != *operator {
+            return None;
+        }
+        let at = session
+            .answers
+            .iter()
+            .position(|(waiting, _)| waiting == page)?;
+        Some(session.answers.remove(at).1)
+    }
+
+    /// Makes a patron the service in progress of the session `id` of `operator`, in place of
+    /// the one before, for as long as no request of the session is `Duration` away from the
+    /// last, or ends it with `None` (interface §24.4, item 5). Nothing changes when the
+    /// session has ended or belongs to someone else.
+    pub(crate) fn serve(
+        &self,
+        id: &str,
+        operator: &StaffIdentity,
+        service: Option<(PatronId, Duration)>,
+    ) {
+        let mut active = self.lock();
+        if let Some(session) = active.get_mut(id)
+            && session.last_seen.elapsed() < self.idle()
+            && session.identity == *operator
+        {
+            if session.serving.map(|service| service.patron) != service.map(|(patron, _)| patron) {
+                session.kept_due = None;
+                session.lent.clear();
+            }
+            session.serving = service.map(|(patron, idle)| Service { patron, idle });
+        }
+    }
+
+    /// Keeps `due` for the next readings of the service of `patron`, or stops keeping one
+    /// (checkout.md, item 35). It goes with that service: nothing changes when the session
+    /// serves someone else.
+    pub(crate) fn keep_due(
+        &self,
+        id: &str,
+        operator: &StaffIdentity,
+        patron: PatronId,
+        due: Option<Date>,
+    ) {
+        let mut active = self.lock();
+        if let Some(session) = active.get_mut(id)
+            && session.identity == *operator
+            && session.serves(patron)
+        {
+            session.kept_due = due;
+        }
+    }
+
+    /// Keeps a checkout of the service of `patron`. The latest one of an Item takes the
+    /// place of an earlier one, which was returned or undone.
+    pub(crate) fn note_lent(
+        &self,
+        id: &str,
+        operator: &StaffIdentity,
+        patron: PatronId,
+        lent: LentNow,
+    ) {
+        let mut active = self.lock();
+        if let Some(session) = active.get_mut(id)
+            && session.identity == *operator
+            && session.serves(patron)
+        {
+            session.lent.retain(|kept| kept.barcode != lent.barcode);
+            session.lent.push(lent);
+        }
+    }
+
+    /// What was lent in the service of `patron`, in order; nothing when the session serves
+    /// someone else.
+    pub(crate) fn lent(
+        &self,
+        id: &str,
+        operator: &StaffIdentity,
+        patron: PatronId,
+    ) -> Vec<LentNow> {
+        self.lock()
+            .get(id)
+            .filter(|session| session.identity == *operator && session.serves(patron))
+            .map_or_else(Vec::new, |session| session.lent.clone())
     }
 
     /// Replace or consume the pending selection under the same lock as logout.
@@ -192,7 +410,7 @@ impl Sessions {
     ) -> Option<T> {
         let mut active = self.lock();
         let session = active.get_mut(id)?;
-        if session.last_seen.elapsed() >= self.idle
+        if session.last_seen.elapsed() >= self.idle()
             || session.identity != *operator
             || !operator.can(Permission::StaffInterface)
             || !operator.can(Permission::Cataloguing)
@@ -212,7 +430,7 @@ impl Sessions {
     ) -> Option<T> {
         let mut active = self.lock();
         let session = active.get_mut(id)?;
-        if session.last_seen.elapsed() >= self.idle
+        if session.last_seen.elapsed() >= self.idle()
             || session.identity != *operator
             || !operator.can(Permission::StaffInterface)
             || !operator.can(Permission::CatalogPolicy)
@@ -220,6 +438,25 @@ impl Sessions {
             return None;
         }
         Some(action(&mut session.author_review))
+    }
+
+    /// Reaches the conversation of the session under the same lock as logout, while its
+    /// operator may use the assistant.
+    pub(crate) fn with_talk<T>(
+        &self,
+        id: &str,
+        operator: &StaffIdentity,
+        action: impl FnOnce(&mut Option<Arc<Talk>>) -> T,
+    ) -> Option<T> {
+        let mut active = self.lock();
+        let session = active.get_mut(id)?;
+        if session.last_seen.elapsed() >= self.idle()
+            || session.identity != *operator
+            || !operator.can(Permission::Assistant)
+        {
+            return None;
+        }
+        Some(action(&mut session.talk))
     }
 
     /// Ends every open session of the `accounts` (docs/specs/operations/staff-profiles.md,
@@ -254,6 +491,12 @@ impl Sessions {
             if !permissions.contains(&Permission::CatalogPolicy) {
                 session.author_review = None;
             }
+            if !permissions.contains(&Permission::Assistant) {
+                session.talk = None;
+            }
+            if !permissions.contains(&Permission::OperateDesk) {
+                session.serving = None;
+            }
             session.identity.permissions.clone_from(permissions);
             permissions.contains(&Permission::StaffInterface)
         });
@@ -277,16 +520,172 @@ mod operational_tests {
                 },
                 csrf: "fictional-csrf".to_owned(),
                 branch: None,
+                preferences: Preferences::default(),
+                serving: None,
+                kept_due: None,
+                lent: Vec::new(),
                 last_seen: now,
+                answers: Vec::new(),
                 capture: None,
                 correction: None,
                 author_review: None,
                 reading: None,
+                talk: None,
                 capture_generation: 0,
             },
         );
         assert_eq!(sessions.count_at(now + Duration::from_secs(59)), 1);
         assert_eq!(sessions.count_at(now + Duration::from_mins(1)), 0);
+    }
+
+    fn operator(permissions: &[Permission]) -> StaffIdentity {
+        StaffIdentity {
+            id: StaffId(1),
+            login: "fictional".to_owned(),
+            permissions: permissions.iter().copied().collect(),
+        }
+    }
+
+    #[test]
+    fn a_service_ends_after_its_quiet_time_and_the_session_goes_on() {
+        let sessions = Sessions::new(Duration::from_hours(8));
+        let desk = operator(&[Permission::StaffInterface, Permission::OperateDesk]);
+        let id = sessions.start(desk.clone()).unwrap();
+        sessions.serve(&id, &desk, Some((PatronId(7), Duration::from_mins(15))));
+        let start = Instant::now();
+        let serving = |at: Duration| sessions.touch_at(&id, start + at).unwrap().serving;
+        // Each request starts the time again.
+        assert_eq!(serving(Duration::from_mins(14)), Some(PatronId(7)));
+        assert_eq!(serving(Duration::from_mins(28)), Some(PatronId(7)));
+        assert_eq!(serving(Duration::from_mins(44)), None);
+        assert_eq!(serving(Duration::from_mins(45)), None);
+        // The next service keeps the time it began with.
+        sessions.serve(&id, &desk, Some((PatronId(8), Duration::from_mins(30))));
+        assert_eq!(serving(Duration::from_mins(74)), Some(PatronId(8)));
+        assert_eq!(serving(Duration::from_mins(104)), None);
+    }
+
+    #[test]
+    fn a_service_belongs_to_one_session_and_to_who_operates_the_desk() {
+        let sessions = Sessions::new(Duration::from_hours(8));
+        let desk = operator(&[Permission::StaffInterface, Permission::OperateDesk]);
+        let here = sessions.start(desk.clone()).unwrap();
+        let there = sessions.start(desk.clone()).unwrap();
+        let serving = |id: &str| sessions.touch(id).unwrap().serving;
+        sessions.serve(&here, &desk, Some((PatronId(7), Duration::from_mins(15))));
+        assert_eq!((serving(&here), serving(&there)), (Some(PatronId(7)), None));
+        // The next patron takes the place of the one before.
+        sessions.serve(&here, &desk, Some((PatronId(8), Duration::from_mins(15))));
+        assert_eq!(serving(&here), Some(PatronId(8)));
+        let other = StaffIdentity {
+            id: StaffId(2),
+            ..desk.clone()
+        };
+        sessions.serve(&here, &other, Some((PatronId(9), Duration::from_mins(15))));
+        assert_eq!(serving(&here), Some(PatronId(8)));
+        // Losing the desk drops the pointer with the permission.
+        let without = BTreeSet::from([Permission::StaffInterface]);
+        sessions.follow(&[(StaffId(1), without)]);
+        sessions.follow(&[(StaffId(1), desk.permissions)]);
+        assert_eq!(serving(&here), None);
+    }
+
+    #[test]
+    fn preferences_reach_every_session_of_the_account_and_no_other() {
+        let sessions = Sessions::new(Duration::from_hours(8));
+        let ana = operator(&[Permission::StaffInterface]);
+        let rui = StaffIdentity {
+            id: StaffId(2),
+            ..ana.clone()
+        };
+        let (here, there) = (
+            sessions.start(ana.clone()).unwrap(),
+            sessions.start(ana.clone()).unwrap(),
+        );
+        let other = sessions.start(rui).unwrap();
+        let chosen = Preferences {
+            first_screen: Some("/equipe/acervo".to_owned()),
+            ..Preferences::default()
+        };
+        sessions.prefer(ana.id, &chosen);
+        let preferences = |id: &str| sessions.touch(id).unwrap().preferences;
+        assert_eq!(preferences(&here), chosen);
+        assert_eq!(preferences(&there), chosen);
+        assert_eq!(preferences(&other), Preferences::default());
+    }
+
+    #[test]
+    fn a_kept_due_date_goes_with_its_service() {
+        let sessions = Sessions::new(Duration::from_hours(8));
+        let desk = operator(&[Permission::StaffInterface, Permission::OperateDesk]);
+        let id = sessions.start(desk.clone()).unwrap();
+        let start = Instant::now();
+        let kept = |at: Duration| sessions.touch_at(&id, start + at).unwrap().kept_due;
+        let due = Some(jiff::civil::date(2027, 1, 15));
+        sessions.serve(&id, &desk, Some((PatronId(7), Duration::from_mins(15))));
+        sessions.keep_due(&id, &desk, PatronId(7), due);
+        // The same patron's record opened again keeps it; another patron's drops it.
+        sessions.serve(&id, &desk, Some((PatronId(7), Duration::from_mins(15))));
+        assert_eq!(kept(Duration::ZERO), due);
+        sessions.serve(&id, &desk, Some((PatronId(8), Duration::from_mins(15))));
+        sessions.keep_due(&id, &desk, PatronId(7), due);
+        assert_eq!(kept(Duration::ZERO), None);
+        // The quiet time that ends the service drops it too, even for the same patron.
+        sessions.keep_due(&id, &desk, PatronId(8), due);
+        assert_eq!(kept(Duration::from_mins(16)), None);
+        sessions.serve(&id, &desk, Some((PatronId(8), Duration::from_mins(15))));
+        assert_eq!(kept(Duration::from_mins(17)), None);
+    }
+
+    fn lent(barcode: &str, loan: i64) -> LentNow {
+        LentNow {
+            desk: elzevir_domain::catalog::BranchId(1),
+            loan: elzevir_app::loans::LoanId(loan),
+            barcode: barcode.to_owned(),
+            at: "2026-12-22T10:00:00[UTC]".parse().unwrap(),
+            before: elzevir_app::undo_checkout::BeforeCheckout {
+                holding_branch: elzevir_domain::catalog::BranchId(1),
+                lost: 0,
+                lost_on: None,
+                settled: false,
+                last_issued_on: None,
+                hold: None,
+            },
+        }
+    }
+
+    #[test]
+    fn what_was_lent_goes_with_its_service() {
+        let sessions = Sessions::new(Duration::from_hours(8));
+        let desk = operator(&[Permission::StaffInterface, Permission::OperateDesk]);
+        let id = sessions.start(desk.clone()).unwrap();
+        let start = Instant::now();
+        let kept = |patron: i64| -> Vec<i64> {
+            sessions
+                .lent(&id, &desk, PatronId(patron))
+                .iter()
+                .map(|lent| lent.loan.0)
+                .collect()
+        };
+        sessions.serve(&id, &desk, Some((PatronId(7), Duration::from_mins(15))));
+        sessions.note_lent(&id, &desk, PatronId(7), lent("0001", 1));
+        sessions.note_lent(&id, &desk, PatronId(7), lent("0002", 2));
+        // Lent again after its return: only the latest checkout counts.
+        sessions.note_lent(&id, &desk, PatronId(7), lent("0001", 3));
+        sessions.note_lent(&id, &desk, PatronId(8), lent("0003", 4));
+        sessions.serve(&id, &desk, Some((PatronId(7), Duration::from_mins(15))));
+        assert_eq!((kept(7), kept(8)), (vec![2, 3], vec![]));
+        // Another patron, and back: that is another service.
+        sessions.serve(&id, &desk, Some((PatronId(8), Duration::from_mins(15))));
+        sessions.serve(&id, &desk, Some((PatronId(7), Duration::from_mins(15))));
+        assert!(kept(7).is_empty());
+        // So is the same patron after the quiet time.
+        sessions.note_lent(&id, &desk, PatronId(7), lent("0001", 5));
+        assert_eq!(kept(7), [5]);
+        sessions.touch_at(&id, start + Duration::from_mins(16));
+        assert!(kept(7).is_empty());
+        sessions.serve(&id, &desk, Some((PatronId(7), Duration::from_mins(15))));
+        assert!(kept(7).is_empty());
     }
 
     fn held() -> Box<HeldReview> {

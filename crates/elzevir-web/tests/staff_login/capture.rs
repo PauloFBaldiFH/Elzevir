@@ -7,6 +7,8 @@ use elzevir_app::capture_lookup::{CaptureLookup, IsbnEvidence, LocalCandidates, 
 use elzevir_app::capture_matches::{CaptureMatches, FinalIsbns, MatchSnapshot};
 use elzevir_app::capture_selection::{Choice, FieldChoices};
 use elzevir_app::drafts::{DraftSummary, SourceOutcome, SourceResult};
+use elzevir_app::source_search::{AskedServer, NoAnswer};
+use elzevir_app::source_servers::ServerId;
 use elzevir_domain::catalog::{InstanceId, WorkId};
 use elzevir_web::CaptureApprovalError;
 
@@ -46,8 +48,10 @@ fn build(ticket: ApprovalTicket) -> Result<Confirmation, PrepareError> {
         sources: vec![SourceResult {
             source: "North".into(),
             outcome: SourceOutcome::Found {
+                kept: None,
                 total: 1,
                 skipped: 0,
+                missing: 0,
                 drafts: vec![SourceCandidate {
                     origin: "sru:North".into(),
                     summary: DraftSummary::default(),
@@ -64,6 +68,7 @@ fn build(ticket: ApprovalTicket) -> Result<Confirmation, PrepareError> {
             title: Choice::Edition,
             contributions: Choice::Omit,
             isbns: Choice::Photograph,
+            ..FieldChoices::default()
         },
         None,
         &Candidates,
@@ -522,8 +527,8 @@ async fn staff_check_only_the_selected_isbn_in_their_own_reading() {
 
 struct Sources;
 impl elzevir_app::drafts::DraftSource for Sources {
-    fn sources(&self) -> Vec<String> {
-        vec!["North".into(), "South".into()]
+    fn sources(&self) -> Vec<AskedServer> {
+        Vec::new()
     }
     fn search(&self, query: &elzevir_app::drafts::DraftQuery, page: u32) -> Vec<SourceResult> {
         assert_eq!(
@@ -541,13 +546,13 @@ impl elzevir_app::drafts::DraftSource for Sources {
             },
             SourceResult {
                 source: "South".into(),
-                outcome: SourceOutcome::NoResponse,
+                outcome: SourceOutcome::NoResponse(NoAnswer::Broken),
             },
         ]
     }
     fn search_one(
         &self,
-        _: usize,
+        _: ServerId,
         _: &elzevir_app::drafts::DraftQuery,
         _: u32,
     ) -> Option<SourceResult> {
@@ -660,41 +665,4 @@ async fn contextual_help_omits_deposit_links_without_a_staff_desk() {
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     assert_eq!(response.headers()["cache-control"], "no-store");
     assert!(body(response).await.is_empty());
-}
-
-#[tokio::test]
-async fn catalog_chat_authorizes_before_parsing_and_fails_closed() {
-    let app = app();
-    let (session, token) = login(&app).await;
-    let ask = |cookie: &str, csrf: &str, text: &str| {
-        Request::post("/equipe/ia/conversa")
-            .header(header::COOKIE, cookie)
-            .header("x-elzevir-csrf", csrf)
-            .header(header::CONTENT_TYPE, "application/json")
-            .body(Body::from(text.to_owned()))
-            .unwrap()
-    };
-    for (cookie, csrf, text, status) in [
-        ("", "", "broken", 401),
-        (session.as_str(), "wrong", "broken", 403),
-        (
-            &session,
-            &token,
-            r#"{"message":"winter","url":"private"}"#,
-            422,
-        ),
-        (&session, &token, r#"{"message":"the second one"}"#, 422),
-        (&session, &token, r#"{"message":"offlinefixture"}"#, 503),
-    ] {
-        let response = send(&app, ask(cookie, csrf, text)).await;
-        assert_eq!(response.status(), status);
-        assert_eq!(response.headers()["cache-control"], "no-store");
-        assert!(body(response).await.is_empty());
-    }
-    assert_eq!(
-        send(&app, ask(&session, &token, &"x".repeat(4097)))
-            .await
-            .status(),
-        413
-    );
 }

@@ -2,13 +2,15 @@
 //! The declarations of the smaller command families: covers, serials, acquisitions, staff
 //! profiles, patron categories, password recovery, enrolment and detail requests.
 
-use super::{AuditEntity as E, Touched, Touches, Untouched, as_variant, one};
+use super::{AuditEntity as E, Touched, Touches, Untouched, one};
 use crate::basket_groups::GroupCommand;
 use crate::baskets::{BasketCommand, BasketOutput};
 use crate::budgets::{BudgetCommand, BudgetOutput};
 use crate::catalog::CatalogOutput;
 use crate::commands::WriteOutput;
 use crate::covers::CoverCommand;
+use crate::donors::DonorCommand;
+use crate::gifts::{GiftCommand, GiftOutput};
 use crate::invoice_adjustments::AdjustmentChange;
 use crate::invoices::{InvoiceCommand, InvoiceOutput};
 use crate::late_orders::LateOrderCommand;
@@ -20,6 +22,7 @@ use crate::patrons::{CategoryChange, PatronOutput};
 use crate::registries::{RegistryChange, RegistryEntry};
 use crate::serial_alerts::{SerialAlertChange, SerialAlertCommand};
 use crate::serial_issues::IssueCommand;
+use crate::source_servers::{Brought, ServerCommand, ServerOutput};
 use crate::staff_profiles::ProfileCommand;
 use crate::subscriptions::{SubscriptionCommand, SubscriptionOutput};
 use crate::vendors::{VendorCommand, VendorOutput};
@@ -58,6 +61,21 @@ pub(super) fn subscription(command: &SubscriptionCommand, output: &WriteOutput) 
         | SubscriptionCommand::Renew { id, .. }
         | SubscriptionCommand::Close { id, .. }
         | SubscriptionCommand::Reopen { id, .. } => one(E::Subscription, id.0),
+        SubscriptionCommand::ChangeSeveral(_) | SubscriptionCommand::UndoSeveral { .. } => {
+            let changed = as_variant!(output, WriteOutput::Subscriptions).and_then(|done| {
+                if let SubscriptionOutput::Batch(done) = done {
+                    Some(&done.changed)
+                } else {
+                    None
+                }
+            });
+            Touches::default()
+                .ids(
+                    E::Subscription,
+                    changed.into_iter().flatten().map(|id| id.0),
+                )
+                .or(Untouched::Run)
+        }
         SubscriptionCommand::MigrateKoha { .. } => Touched::Nothing(Untouched::Bulk),
     }
 }
@@ -109,6 +127,71 @@ pub(super) fn vendor(command: &VendorCommand, output: &WriteOutput) -> Touched {
     }
 }
 
+/// A server records are copied from. The servers of the file each start their History with
+/// the entry; a mark is the operator's own and shows in none.
+pub(super) fn source_server(command: &ServerCommand, output: &WriteOutput) -> Touched {
+    match command {
+        ServerCommand::Add(_)
+        | ServerCommand::EnterFromFile(_)
+        | ServerCommand::MigrateKoha(_)
+        | ServerCommand::Import(_) => match as_variant!(output, WriteOutput::SourceServers) {
+            Some(ServerOutput::Saved { id, .. }) => one(E::SourceServer, id.0),
+            Some(
+                ServerOutput::Entered(ids) | ServerOutput::Brought(Brought { entered: ids, .. }),
+            ) => Touches::default()
+                .ids(E::SourceServer, ids.iter().map(|id| id.0))
+                .or(Untouched::Run),
+            Some(
+                ServerOutput::Moved
+                | ServerOutput::Removed
+                | ServerOutput::Marked
+                | ServerOutput::Heard,
+            )
+            | None => Touched::Nothing(Untouched::Run),
+        },
+        ServerCommand::Edit { id, .. }
+        | ServerCommand::SetState { id, .. }
+        | ServerCommand::Move { id, .. }
+        | ServerCommand::Remove { id, .. } => one(E::SourceServer, id.0),
+        ServerCommand::Mark { .. } => Touched::Nothing(Untouched::NoHistory),
+        ServerCommand::Heard(_) => Touched::Nothing(Untouched::Run),
+    }
+}
+
+/// A donor; the number of a new one comes with the answer.
+pub(super) fn donor(command: &DonorCommand, output: &WriteOutput) -> Touched {
+    command
+        .donor()
+        .or_else(|| as_variant!(output, WriteOutput::Donors).map(|done| done.donor()))
+        .map_or(Touched::Nothing(Untouched::Run), |id| one(E::Donor, id.0))
+}
+
+/// An entry without a purchase, with its donor when the entry is opened or changed, and the
+/// Items and the record of an accepted title.
+pub(super) fn gift(command: &GiftCommand, output: &WriteOutput) -> Touched {
+    let done = as_variant!(output, WriteOutput::Gifts);
+    let entry = command.entry().or_else(|| done.map(GiftOutput::entry));
+    let donor = match command {
+        GiftCommand::Create { entry, .. } | GiftCommand::Edit { entry, .. } => entry.donor,
+        GiftCommand::Delete { .. }
+        | GiftCommand::AddTitle { .. }
+        | GiftCommand::EditTitle { .. }
+        | GiftCommand::RemoveTitle { .. }
+        | GiftCommand::Refuse { .. }
+        | GiftCommand::Accept { .. }
+        | GiftCommand::Reopen { .. } => None,
+    };
+    let accepted = done.and_then(|done| as_variant!(done, GiftOutput::Accepted));
+    let mut touches = Touches::default()
+        .maybe(E::GiftEntry, entry.map(|entry| entry.0))
+        .maybe(E::Donor, donor.map(|donor| donor.0))
+        .maybe(E::Instance, accepted.map(|accepted| accepted.instance.0));
+    for item in accepted.map_or(&[][..], |accepted| &accepted.items) {
+        touches = touches.id(E::Item, item.0);
+    }
+    touches.or(Untouched::Run)
+}
+
 /// A basket.
 pub(super) fn basket(command: &BasketCommand, output: &WriteOutput) -> Touched {
     match command {
@@ -153,15 +236,19 @@ pub(super) fn group(command: &GroupCommand) -> Touched {
     }
 }
 
-/// An order line.
+/// An order line. The hold placed for the reader who suggested the purchase is named by the
+/// hold alone: the link to the reader is the hold's, and ends with it.
 pub(super) fn line(command: &LineCommand, output: &WriteOutput) -> Touched {
-    let saved = as_variant!(output, WriteOutput::OrderLines).and_then(|done| {
-        if let LineOutput::Saved { id, .. } = done {
-            Some(id.0)
-        } else {
-            None
-        }
-    });
+    let (saved, holds) = as_variant!(output, WriteOutput::OrderLines)
+        .and_then(|done| {
+            if let LineOutput::Saved { id, holds, .. } = done {
+                Some((id.0, holds.as_slice()))
+            } else {
+                None
+            }
+        })
+        .unzip();
+    let holds = holds.unwrap_or_default();
     match command {
         LineCommand::Add {
             basket, instance, ..
@@ -169,10 +256,12 @@ pub(super) fn line(command: &LineCommand, output: &WriteOutput) -> Touched {
             .id(E::Basket, basket.0)
             .id(E::Instance, instance.0)
             .maybe(E::OrderLine, saved)
+            .ids(E::Hold, holds.iter().map(|hold| hold.0))
             .or(Untouched::Run),
         LineCommand::AddWithRecord { basket, .. } => Touches::default()
             .id(E::Basket, basket.0)
             .maybe(E::OrderLine, saved)
+            .ids(E::Hold, holds.iter().map(|hold| hold.0))
             .or(Untouched::Run),
         LineCommand::Edit { id, .. } | LineCommand::Remove { id, .. } => one(E::OrderLine, id.0),
         LineCommand::Cancel(cancel) => one(E::OrderLine, cancel.id.0),
@@ -222,12 +311,18 @@ pub(super) fn invoice(command: &InvoiceCommand, output: &WriteOutput) -> Touched
             AdjustmentChange::Edit { .. } | AdjustmentChange::Delete { .. },
         )
         | InvoiceCommand::AdjustmentReason(_) => Touched::Nothing(Untouched::NoHistory),
-        InvoiceCommand::Receive(receipt) => Touches::default()
-            .id(E::OrderLine, receipt.line.0)
-            .id(E::Invoice, receipt.invoice.0)
-            .id(E::Fund, receipt.fund.0)
-            .ids(E::Item, receipt.items.iter().map(|item| item.0))
-            .or(Untouched::Run),
+        InvoiceCommand::Receive(receipt) => {
+            let holds = as_variant!(output, WriteOutput::Invoices)
+                .and_then(|done| as_variant!(done, InvoiceOutput::Received))
+                .map_or(&[][..], |done| done.holds.as_slice());
+            Touches::default()
+                .id(E::OrderLine, receipt.line.0)
+                .id(E::Invoice, receipt.invoice.0)
+                .id(E::Fund, receipt.fund.0)
+                .ids(E::Item, receipt.items.iter().map(|item| item.0))
+                .ids(E::Hold, holds.iter().map(|hold| hold.0))
+                .or(Untouched::Run)
+        }
         InvoiceCommand::UndoReceipt(undo) => one(E::OrderLine, undo.line.0),
         InvoiceCommand::MigrateKoha(_)
         | InvoiceCommand::MigrateKohaReasons(_)
@@ -326,9 +421,9 @@ pub(super) fn profile(command: &ProfileCommand, output: &WriteOutput) -> Touched
         ProfileCommand::Open { login, profile, .. } => {
             touches.login(login).id(E::StaffProfile, profile.0)
         }
-        ProfileCommand::SetPassword { staff, .. } | ProfileCommand::SetActive { staff, .. } => {
-            touches.id(E::StaffAccount, staff.0)
-        }
+        ProfileCommand::SetPassword { staff, .. }
+        | ProfileCommand::SetActive { staff, .. }
+        | ProfileCommand::SetReach { staff, .. } => touches.id(E::StaffAccount, staff.0),
     }
     // Only an output from another family (a store bug) leaves a save with no profile.
     .or(Untouched::NoHistory)
@@ -346,7 +441,10 @@ pub(super) fn category(change: &CategoryChange, output: &PatronOutput) -> Touche
         CategoryChange::Update { category, .. }
         | CategoryChange::Delete(category)
         | CategoryChange::SetGuarantee { category, .. }
-        | CategoryChange::SetExpiryNotice { category, .. } => one(E::PatronCategory, category.0),
+        | CategoryChange::SetLongOverdue { category, .. }
+        | CategoryChange::SetExpiryNotice { category, .. }
+        | CategoryChange::SetSelfRenewal { category, .. }
+        | CategoryChange::SetAges { category, .. } => one(E::PatronCategory, category.0),
     }
 }
 
@@ -372,6 +470,7 @@ pub(super) fn recovery(command: &RecoveryCommand, output: &PatronOutput) -> Touc
 pub(super) fn enrolment(command: &EnrolmentCommand, output: &PatronOutput) -> Touched {
     match command {
         EnrolmentCommand::Renew { patron, .. }
+        | EnrolmentCommand::RenewOwn { patron, .. }
         | EnrolmentCommand::ReplaceCard { patron, .. }
         | EnrolmentCommand::AcceptRegistration { patron, .. } => one(E::Patron, patron.0),
         EnrolmentCommand::Merge { keeper, .. } => {
@@ -407,9 +506,10 @@ pub(super) fn registry(change: &RegistryChange, output: &CatalogOutput) -> Touch
             .copied()
             .flatten(),
         RegistryChange::Rename { entry, .. } | RegistryChange::Delete(entry) => Some(*entry),
-        RegistryChange::Contact { branch, .. } | RegistryChange::BarcodePrefix { branch, .. } => {
-            Some(RegistryEntry::Branch(*branch))
-        }
+        RegistryChange::Contact { branch, .. }
+        | RegistryChange::BarcodePrefix { branch, .. }
+        | RegistryChange::NewItemPlace { branch, .. } => Some(RegistryEntry::Branch(*branch)),
+        RegistryChange::KohaNewItemPlace { .. } => return Touched::Nothing(Untouched::Bulk),
     };
     match entry {
         Some(RegistryEntry::Branch(branch)) => one(E::Branch, branch.0),

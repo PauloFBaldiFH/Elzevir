@@ -3,6 +3,7 @@
 //! the logged commands that touched it, a page at a time, each described in the
 //! language of the screen, and for a changed record, what each part was and became.
 
+use elzevir_domain::catalog::BranchId;
 use serde_json::Value;
 
 use crate::audit_entities::AuditEntity;
@@ -10,17 +11,22 @@ use crate::catalog::CatalogReadError;
 use crate::circulation_rules::CirculationCommand;
 use crate::commands::WriteCommand;
 use crate::patrons::{PatronCommand, PatronFields, ReadingHistory};
+use crate::restrictions::StaffRestrictionCommand;
+use crate::return_claims::{ClaimSettlement, ReturnClaimCommand};
 
 mod records;
+mod servers;
 
 pub use records::{AGENT_HEADING_KINDS, SUBJECT_HEADING_KINDS, VENDOR_RECORD_KINDS, VendorPart};
+pub use servers::{SERVER_RECORD_KINDS, ServerPart, server_changes, server_parts};
 
 /// Lines a page of a trail shows.
 pub const TRAIL_PAGE_SIZE: usize = 50;
 
 /// The kinds of command that hold a patron's whole record, so that two of them in a row
 /// say what changed.
-pub const PATRON_RECORD_KINDS: [&str; 2] = ["patrons.add", "patrons.update"];
+pub const PATRON_RECORD_KINDS: [&str; 3] =
+    ["patrons.add", "patrons.add_dependent", "patrons.update"];
 
 /// One logged command in the trail of an entity.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,6 +42,27 @@ pub struct TrailEntry {
     pub actor: Option<String>,
     /// The command, as the log keeps it.
     pub command: String,
+}
+
+impl TrailEntry {
+    /// The branch the command was given at, when the log says it: the desk of a checkout, a
+    /// check-in, a renewal, a transfer, a payment, a void or an Item set aside. `None` for a
+    /// command that holds no desk, one given without a desk (the OPAC, the API) and one this
+    /// build does not know. It is never taken from the patron's or the Item's branch
+    /// (docs/specs/catalog/history.md, section 5, item 8).
+    #[must_use]
+    pub fn desk(&self) -> Option<BranchId> {
+        // Read by field and not as a whole command: the line of an ended loan or hold lost its
+        // patron and keeps its desk (docs/specs/circulation/lgpd.md, item 36).
+        let command: Value = serde_json::from_str(&self.command).ok()?;
+        let (name, request) = command.get("Circulation")?.as_object()?.iter().next()?;
+        let field = match name.as_str() {
+            "Checkout" | "Checkin" | "Renew" | "Pay" | "VoidCredit" | "SetHoldAside" => "desk",
+            "Transfer" => "from",
+            _ => return None,
+        };
+        request.get(field)?.as_i64().map(BranchId)
+    }
 }
 
 /// A page of a trail, newest first.
@@ -141,6 +168,7 @@ pub fn record_kinds(entity: AuditEntity) -> &'static [&'static str] {
     match entity {
         AuditEntity::Patron => &PATRON_RECORD_KINDS,
         AuditEntity::Vendor => &VENDOR_RECORD_KINDS,
+        AuditEntity::SourceServer => &SERVER_RECORD_KINDS,
         AuditEntity::Agent => &AGENT_HEADING_KINDS,
         AuditEntity::Subject => &SUBJECT_HEADING_KINDS,
         _ => &[],
@@ -166,12 +194,18 @@ pub enum PatronPart {
     Surname,
     /// The first name.
     FirstName,
+    /// The name the person uses in place of the first name.
+    PreferredName,
     /// The ID number, never shown in a trail, as the record masks it.
     IdNumber,
+    /// The number another institution gave the person.
+    ExternalId,
     /// The date of birth.
     DateOfBirth,
     /// The e-mail.
     Email,
+    /// The second e-mail.
+    SecondEmail,
     /// The phone.
     Phone,
     /// The mobile number.
@@ -192,6 +226,8 @@ pub enum PatronPart {
     ReadingHistory,
     /// The additional fields.
     AdditionalFields,
+    /// The notices the patron wants, taken from the new category.
+    CategoryNotices,
 }
 
 /// A part of a record whose changes the trail lists.
@@ -201,6 +237,8 @@ pub enum Part {
     Patron(PatronPart),
     /// A part of a vendor's record.
     Vendor(VendorPart),
+    /// A part of what the library wrote about a server of other catalogs.
+    Server(ServerPart),
 }
 
 /// What a part was and became; `values` is `None` where the trail does not show them.
@@ -210,6 +248,17 @@ pub struct PartChange {
     pub part: Part,
     /// What it was and what it became, each empty when blank.
     pub values: Option<(String, String)>,
+}
+
+/// Whose report was opened with personal data of patrons.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpenedReport {
+    /// One of the account's own, by its number.
+    Own(i64),
+    /// One that a colleague shared.
+    Received,
+    /// Blocks in their editor, not saved yet.
+    Unsaved,
 }
 
 /// What a logged command did, in the words of the screen.
@@ -227,6 +276,9 @@ pub enum What {
         /// The desk exception a checkout or a renewal went through, with its reason and
         /// note (docs/specs/circulation/desk-exceptions.md, items 14 and 17).
         exception: Option<crate::desk_exceptions::DeskException>,
+        /// The due date the desk asked for in place of the loan period's (checkout.md,
+        /// item 37).
+        chosen_due: Option<jiff::civil::Date>,
     },
     /// An Item was checked in with another return date than the reading's
     /// (docs/specs/circulation/check-in.md, items 21 to 26).
@@ -243,6 +295,14 @@ pub enum What {
         /// How much.
         amount: elzevir_domain::catalog::Money,
     },
+    /// The staff restricted the patron, or lifted a restriction they had placed
+    /// (docs/specs/circulation/suspension.md, item 20).
+    Restricted {
+        /// Until when; `None` until lifted. `None` too when it was lifted.
+        until: Option<jiff::civil::Date>,
+        /// Why; empty once the patron is anonymized.
+        reason: String,
+    },
     /// A status of an Item changed, from one number to another (0 is none).
     Status {
         /// Which status.
@@ -251,6 +311,23 @@ pub enum What {
         from: i64,
         /// The number it got.
         to: i64,
+    },
+    /// A hold moved in the queue of its title (docs/specs/circulation/holds.md, item 58).
+    MovedInQueue {
+        /// Which hold: the History of a hold it passed shows the line too.
+        hold: i64,
+        /// The position it had.
+        from: u32,
+        /// The position it got.
+        to: u32,
+        /// Why.
+        reason: String,
+    },
+    /// A patron moved their own hold to another pickup branch
+    /// (docs/specs/opac/patron-account.md, item 25b).
+    HoldPickup {
+        /// The branch chosen.
+        branch: i64,
     },
     /// A choice turned on or off.
     Turned {
@@ -285,6 +362,31 @@ pub enum What {
         /// The branch's number.
         branch: i64,
     },
+    /// A batch changed the patron, or its undoing gave a value back (patron-batches.md,
+    /// item 15).
+    Batch {
+        /// The command kind.
+        kind: String,
+        /// The number of the batch.
+        number: i64,
+        /// Whether it is the undoing.
+        undone: bool,
+    },
+    /// The branches where an account's permissions hold were set (staff-profiles.md,
+    /// item 42a).
+    Reach {
+        /// The branches' numbers; `None` is every branch.
+        branches: Option<Vec<i64>>,
+    },
+    /// A report with personal data of patrons was opened or downloaded.
+    OpenedPatrons {
+        /// Whose report it was.
+        report: OpenedReport,
+        /// The personal fields it read, by their names in the report model.
+        fields: Vec<String>,
+        /// Whether it left as a file.
+        file: bool,
+    },
     /// Policy choices were saved (`Some`) or emptied back to the file or Koha's default
     /// (`None`), in the order the command gives them (policy-choices.md, item 21).
     Chose {
@@ -298,14 +400,48 @@ pub enum What {
         /// The reason the change gave, if any (item 23).
         reason: Option<String>,
     },
-    /// An authority's heading was set: to `became`, from `was` when an earlier edit in
-    /// the trail set it.
-    Renamed {
-        /// The heading an earlier edit left, if the trail has one.
-        was: Option<String>,
-        /// The heading it got.
-        became: String,
+    /// The rules of what the public does not see were saved (docs/specs/catalog/
+    /// opac-visibility.md, item 21).
+    HidFromPublic {
+        /// How many rules were left.
+        rules: usize,
+        /// Whether a record left without copies leaves the OPAC.
+        hides_emptied_records: bool,
+        /// How many patron categories see what the rules hide.
+        exempt_categories: usize,
     },
+    /// What the library expects of a record was saved (docs/specs/catalog/
+    /// quality-rules.md, item 15).
+    Expects {
+        /// How many properties are expected from then on.
+        properties: usize,
+    },
+    /// The default values of a new record were kept or removed (docs/specs/catalog/
+    /// record-creation.md, item 45).
+    RecordDefaults {
+        /// The content type they are of.
+        content: String,
+        /// Whether they were removed.
+        removed: bool,
+    },
+    /// A policy choice of the catalog was saved, or emptied back to Koha's default
+    /// (policy-choices.md, item 30).
+    ChoseForCatalog(crate::catalog_settings::CatalogChoice),
+    /// An authority was edited in its block.
+    Authority(AuthorityEdited),
+}
+
+/// What an edit of an authority left; each part is `None` when the edit did not touch it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AuthorityEdited {
+    /// The heading an earlier edit left, if the trail has one and this edit set another.
+    pub was: Option<String>,
+    /// The heading it got.
+    pub became: Option<String>,
+    /// Its search-only terms, none when it lost them all.
+    pub terms: Option<Vec<String>>,
+    /// Its own identifiers, none when it lost them all.
+    pub identifiers: Option<Vec<String>>,
 }
 
 /// The line of `entry`. `earlier` is the previous command of [`record_kinds`] in the same
@@ -319,8 +455,12 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         barcode: barcode.cloned(),
         patron,
         exception: None,
+        chosen_due: None,
     };
     let done = |barcode: Option<&String>| named(barcode, None);
+    if let Some(line) = ai_line(entry).or_else(|| report_line(entry)) {
+        return line;
+    }
     let Ok(command) = serde_json::from_str::<WriteCommand>(&entry.command) else {
         return without_patron(entry);
     };
@@ -336,15 +476,33 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             kind: entry.kind.clone(),
             on: *on,
         },
-        WriteCommand::Patrons(PatronCommand::Update(update)) => {
-            match earlier.and_then(|earlier| record_of(&earlier.command)) {
-                Some(before) => What::Changed(changes(&before, &update.fields)),
-                None => What::ChangedWhole,
-            }
-        }
+        WriteCommand::Patrons(PatronCommand::Update(update)) => updated(update, earlier),
+        WriteCommand::Patrons(PatronCommand::Batch(batch)) => batch_line(
+            entry,
+            batch.batch().map(|(number, undone)| (number.0, undone)),
+        )
+        .unwrap_or_else(|| done(None)),
+        WriteCommand::Catalog(crate::catalog::CatalogCommand::CallNumbers(batch)) => batch_line(
+            entry,
+            batch.batch().map(|(number, undone)| (number.0, undone)),
+        )
+        .unwrap_or_else(|| done(None)),
+        WriteCommand::Subscriptions(crate::subscriptions::SubscriptionCommand::UndoSeveral {
+            batch,
+            ..
+        }) => What::Batch {
+            kind: entry.kind.clone(),
+            number: batch.0,
+            undone: true,
+        },
         WriteCommand::Vendors(crate::vendors::VendorCommand::Edit { vendor, .. }) => {
             records::vendor(vendor, earlier.map(|earlier| earlier.command.as_str()))
         }
+        WriteCommand::SourceServers(command) => servers::line(entry, command, earlier),
+        WriteCommand::Catalog(crate::catalog::CatalogCommand::KeepNumbers(marks)) => What::Turned {
+            kind: entry.kind.clone(),
+            on: marks.keep,
+        },
         WriteCommand::Catalog(crate::catalog::CatalogCommand::UpdateAgent(update)) => {
             records::heading(&update.changes, earlier.map(|e| e.command.as_str()))
                 .unwrap_or_else(|| done(None))
@@ -367,27 +525,179 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         WriteCommand::Catalog(crate::catalog::CatalogCommand::ChangeRegistry(change)) => {
             records::registry(&entry.kind, change)
         }
-        WriteCommand::Staff(crate::commands::StaffCommand::Profile(
-            crate::staff_profiles::ProfileCommand::SetActive { active, .. },
-        )) => What::Turned {
-            kind: entry.kind.clone(),
+        WriteCommand::Staff(staff) => staff_line(&entry.kind, staff).unwrap_or_else(|| done(None)),
+        WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
+        command => catalog_choice(command).unwrap_or_else(|| done(None)),
+    }
+}
+
+/// The line of what a batch wrote or, when undone, gave back; `None` for its opening.
+fn batch_line(entry: &TrailEntry, batch: Option<(i64, bool)>) -> Option<What> {
+    batch.map(|(number, undone)| What::Batch {
+        kind: entry.kind.clone(),
+        number,
+        undone,
+    })
+}
+
+/// The line of what the library chose for its catalog; `None` for any other command.
+fn catalog_choice(command: &WriteCommand) -> Option<What> {
+    match command {
+        WriteCommand::OpacRules(crate::opac_rules::OpacRulesCommand::Save {
+            rules,
+            hide_emptied_records,
+            exempt_categories,
+            ..
+        }) => Some(What::HidFromPublic {
+            rules: rules.len(),
+            hides_emptied_records: hide_emptied_records.unwrap_or(true),
+            exempt_categories: exempt_categories.len(),
+        }),
+        WriteCommand::QualityRules(crate::quality_rules::QualityRulesCommand::Save {
+            rules,
+            ..
+        }) => Some(What::Expects {
+            properties: rules.len(),
+        }),
+        WriteCommand::CatalogSettings(
+            crate::catalog_settings::CatalogSettingsCommand::Choose { choice, .. },
+        ) => Some(What::ChoseForCatalog(*choice)),
+        WriteCommand::RecordDefaults(command) => {
+            use crate::record_defaults::RecordDefaultsCommand as Defaults;
+            let (Defaults::Save { content, .. } | Defaults::Remove { content, .. }) = command;
+            Some(What::RecordDefaults {
+                content: content.clone(),
+                removed: matches!(command, Defaults::Remove { .. }),
+            })
+        }
+        _ => None,
+    }
+}
+
+/// The line of an edit of a patron: what changed since `earlier`, and the notices taken from
+/// the new category.
+fn updated(update: &crate::patrons::PatronUpdate, earlier: Option<&TrailEntry>) -> What {
+    let Some(before) = earlier.and_then(|earlier| record_of(&earlier.command)) else {
+        return What::ChangedWhole;
+    };
+    let mut parts = changes(&before, &update.fields);
+    if update.category_notices {
+        parts.push(PartChange {
+            part: Part::Patron(PatronPart::CategoryNotices),
+            values: None,
+        });
+    }
+    What::Changed(parts)
+}
+
+/// The line of a change of a staff account or profile that says more than its kind; `None`
+/// for the others.
+fn staff_line(kind: &str, staff: &crate::commands::StaffCommand) -> Option<What> {
+    use crate::commands::StaffCommand;
+    Some(match staff {
+        StaffCommand::Profile(crate::staff_profiles::ProfileCommand::SetActive {
+            active, ..
+        }) => What::Turned {
+            kind: kind.to_owned(),
             on: *active,
         },
-        WriteCommand::Staff(crate::commands::StaffCommand::SetReportBranch {
+        StaffCommand::Profile(crate::staff_profiles::ProfileCommand::SetReach {
+            reach, ..
+        }) => What::Reach {
+            branches: match reach {
+                crate::staff_profiles::Reach::Everywhere => None,
+                crate::staff_profiles::Reach::Only(branches) => {
+                    Some(branches.iter().map(|branch| branch.0).collect())
+                }
+            },
+        },
+        StaffCommand::SetReportBranch {
             login,
             branch,
             grant,
-        }) => What::Reports {
+        } => What::Reports {
             login: login.clone(),
             branch: *branch,
             grant: *grant,
         },
-        WriteCommand::Staff(crate::commands::StaffCommand::ActiveBranch(change)) => {
-            What::ActiveBranch { branch: change.to }
-        }
-        WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
-        _ => done(None),
+        StaffCommand::ActiveBranch(change) => What::ActiveBranch { branch: change.to },
+        _ => return None,
+    })
+}
+
+/// The line of a report that read personal data of patrons
+/// (docs/specs/operations/reports.md, "Patrons in a report"). Any other run is a line of its
+/// kind.
+fn report_line(entry: &TrailEntry) -> Option<What> {
+    if entry.kind != "reports.run" {
+        return None;
     }
+    let run = serde_json::from_str::<crate::reports::studio::Run>(&entry.command).ok()?;
+    (!run.patron_fields.is_empty()).then(|| What::OpenedPatrons {
+        report: match run.saved {
+            Some(saved) => OpenedReport::Own(saved.report_id),
+            None if run.unsaved => OpenedReport::Unsaved,
+            None => OpenedReport::Received,
+        },
+        fields: run.patron_fields,
+        file: run.download.is_some(),
+    })
+}
+
+/// The line of a change of the AI Center, which names the provider, the models or the
+/// functions. These commands are written and never read back as commands.
+fn ai_line(entry: &TrailEntry) -> Option<What> {
+    let part = entry.kind.strip_prefix("ai.")?;
+    let command = serde_json::from_str::<Value>(&entry.command).ok()?;
+    let change = if let Some(own) = part.strip_prefix("own_").filter(|own| *own != "keys") {
+        command.get("OwnAi")?.get("change")?.get(own)?
+    } else {
+        command.get("AiCenter")?.get("change")?.get(part)?
+    };
+    let text = |field: &str| change.get(field).and_then(Value::as_str);
+    let on = |field: &str| change.get(field).and_then(Value::as_bool) == Some(true);
+    let name = match part {
+        "connect" => text("provider")?.to_owned(),
+        "tested" | "own_model" | "own_tested" => text("model")?.to_owned(),
+        "own_key_saved" => change
+            .get("connection")?
+            .get("provider")?
+            .as_str()?
+            .to_owned(),
+        "own_keys" | "patrons" => {
+            return Some(What::Turned {
+                kind: entry.kind.clone(),
+                on: change.as_bool()?,
+            });
+        }
+        "models" => ["conversation", "photos", "suggestions"]
+            .into_iter()
+            .filter_map(text)
+            .collect::<Vec<_>>()
+            .join(" · "),
+        "functions" => {
+            let which = match (on("conversation"), on("photos"), on("suggestions")) {
+                (false, false, _) => "none",
+                (false, true, false) => "photos",
+                (false, true, true) => "photos_suggestions",
+                (true, false, _) => "conversation",
+                (true, true, false) => "conversation_photos",
+                (true, true, true) => "conversation_photos_suggestions",
+            };
+            return Some(What::Done {
+                kind: format!("{}.{which}", entry.kind),
+                barcode: None,
+                patron: None,
+                exception: None,
+                chosen_due: None,
+            });
+        }
+        _ => return None,
+    };
+    Some(What::Named {
+        kind: entry.kind.clone(),
+        name,
+    })
 }
 
 /// A moment to the minute, as a line shows it: a terminal sends its own clock's time with
@@ -396,11 +706,21 @@ fn minute(at: &jiff::Zoned) -> i64 {
     at.timestamp().as_second().div_euclid(60)
 }
 
-/// The line of a command this build cannot read: its kind, and the Item and the desk
-/// exception of a circulation command, which stay when an ended loan or hold loses its
-/// patron (docs/specs/circulation/lgpd.md, item 36).
+/// The line of a command this build cannot read: its kind, and the Item, the desk
+/// exception and the chosen due date of a circulation command, which stay when an ended
+/// loan or hold loses its patron (docs/specs/circulation/lgpd.md, item 36).
 fn without_patron(entry: &TrailEntry) -> What {
     let command = serde_json::from_str::<Value>(&entry.command).unwrap_or_default();
+    // The log keeps whether the patron accepted, and nothing else of the answer
+    // (privacy-policy-consent.md, item 11).
+    if entry.kind == "patrons.answer_policy"
+        && let Some(on) = command.get("accepted").and_then(Value::as_bool)
+    {
+        return What::Turned {
+            kind: entry.kind.clone(),
+            on,
+        };
+    }
     let request = command
         .get("Circulation")
         .and_then(Value::as_object)
@@ -412,7 +732,12 @@ fn without_patron(entry: &TrailEntry) -> What {
         patron: None,
         // One that cannot be read is left out, as any other part of such a command.
         exception: field("exception")
+            .or_else(|| field("reason"))
             .and_then(|exception| serde_json::from_value(exception.clone()).ok()),
+        // An on-site loan ends today whatever the field said.
+        chosen_due: field("chosen_due")
+            .filter(|_| field("on_site").and_then(Value::as_bool) != Some(true))
+            .and_then(|day| serde_json::from_value(day.clone()).ok()),
     }
 }
 
@@ -424,6 +749,7 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
         barcode: barcode.cloned(),
         patron,
         exception: None,
+        chosen_due: None,
     };
     let done = |barcode: Option<&String>| named(barcode, None);
     match circulation {
@@ -432,6 +758,15 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             barcode: Some(request.barcode.clone()),
             patron: Some(request.patron.0),
             exception: request.exception.clone(),
+            // An on-site loan ends today whatever the field said.
+            chosen_due: request.chosen_due.filter(|_| !request.on_site),
+        },
+        CirculationCommand::UndoCheckout(request) => What::Done {
+            kind: entry.kind.clone(),
+            barcode: Some(request.barcode.clone()),
+            patron: Some(request.patron.0),
+            exception: Some(request.reason.clone()),
+            chosen_due: None,
         },
         CirculationCommand::Checkin(request) => match &request.returned {
             Some(date) if minute(date.moment()) != minute(&request.at) => What::Returned {
@@ -445,6 +780,7 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             barcode: Some(request.barcode.clone()),
             patron: request.by_patron.map(|p| p.0),
             exception: request.exception.clone(),
+            chosen_due: None,
         },
         CirculationCommand::PlaceHold(request) => {
             named(Some(&request.barcode), Some(request.patron.0))
@@ -452,6 +788,41 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
         CirculationCommand::Pay(payment) => What::Paid {
             kind: payment.kind,
             amount: payment.amount,
+        },
+        CirculationCommand::MoveHold(change) => What::MovedInQueue {
+            hold: change.hold.0,
+            from: change.from,
+            to: change.to,
+            reason: change.reason.trim().to_owned(),
+        },
+        CirculationCommand::LoanNote(crate::loan_notes::LoanNoteCommand::Mark { seen, .. }) => {
+            What::Turned {
+                kind: entry.kind.clone(),
+                on: *seen,
+            }
+        }
+        CirculationCommand::ChangeHoldPickup(change) => What::HoldPickup {
+            branch: change.pickup.0,
+        },
+        CirculationCommand::StaffRestriction(StaffRestrictionCommand::Place(asked)) => {
+            What::Restricted {
+                until: asked.until,
+                reason: asked.reason.clone(),
+            }
+        }
+        CirculationCommand::StaffRestriction(StaffRestrictionCommand::Lift(lift)) => {
+            What::Restricted {
+                until: None,
+                reason: lift.reason.clone(),
+            }
+        }
+        CirculationCommand::ReturnClaim(ReturnClaimCommand::Settle(asked)) => What::Named {
+            kind: match asked.how {
+                ClaimSettlement::Lost { .. } => format!("{}.lost", entry.kind),
+                ClaimSettlement::Withdrawn => format!("{}.withdrawn", entry.kind),
+                ClaimSettlement::BroughtByPatron => format!("{}.brought", entry.kind),
+            },
+            name: String::new(),
         },
         CirculationCommand::SetItemStatus(change) => What::Status {
             status: change.kind,
@@ -498,7 +869,7 @@ fn chosen(
             choice: Choice(key),
             ..
         } => vec![(*key, None)],
-        C::MigrateKoha { values } => values
+        C::MigrateKoha { values } | C::TakeFile { values, .. } => values
             .iter()
             .map(|(Choice(key), value)| (*key, Some(*value)))
             .collect(),
@@ -510,6 +881,7 @@ fn chosen(
 fn record_of(command: &str) -> Option<PatronFields> {
     match serde_json::from_str::<WriteCommand>(command).ok()? {
         WriteCommand::Patrons(PatronCommand::Add(fields)) => Some(*fields),
+        WriteCommand::Patrons(PatronCommand::AddDependent(new)) => Some(new.fields),
         WriteCommand::Patrons(PatronCommand::Update(update)) => Some(update.fields),
         _ => None,
     }
@@ -543,13 +915,28 @@ pub fn changes(before: &PatronFields, after: &PatronFields) -> Vec<PartChange> {
         before.first_name.shown(),
         after.first_name.shown(),
     );
+    shown(
+        P::PreferredName,
+        before.preferred_name.shown(),
+        after.preferred_name.shown(),
+    );
     let id_number = (P::IdNumber, json(&before.cpf) != json(&after.cpf));
+    shown(
+        P::ExternalId,
+        before.external_id.shown(),
+        after.external_id.shown(),
+    );
     shown(
         P::DateOfBirth,
         before.date_of_birth.shown(),
         after.date_of_birth.shown(),
     );
     shown(P::Email, before.email.shown(), after.email.shown());
+    shown(
+        P::SecondEmail,
+        before.second_email.shown(),
+        after.second_email.shown(),
+    );
     shown(P::Phone, before.phone.shown(), after.phone.shown());
     shown(
         P::MobileNumber,
@@ -589,6 +976,7 @@ pub fn changes(before: &PatronFields, after: &PatronFields) -> Vec<PartChange> {
     parts.sort_by_key(|change| match change.part {
         Part::Patron(part) => part as u8,
         Part::Vendor(part) => part as u8,
+        Part::Server(part) => part as u8,
     });
     parts
 }

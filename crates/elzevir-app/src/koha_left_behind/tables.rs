@@ -66,6 +66,14 @@ macro_rules! topics {
             /// Every subject, in the order of the report.
             pub const ALL: &'static [Self] = &[$($(Self::$topic,)+)+];
 
+            /// The subject's name, which the texts of the interface are found by.
+            #[must_use]
+            pub const fn name(self) -> &'static str {
+                match self {
+                    $($(Self::$topic => stringify!($topic),)+)+
+                }
+            }
+
             /// The group the subject is reported in.
             #[must_use]
             pub const fn group(self) -> Group {
@@ -85,12 +93,8 @@ topics! {
         PatronChanges,
         /// Notices written and not sent yet.
         UnsentNotices,
-        /// Late or missing materials patrons say they returned, still open.
-        OpenReturnClaims,
     }
     SetUpAgain {
-        /// The Z39.50 and SRU servers records are searched in.
-        RecordServers,
         /// The mail servers set on Koha's screens.
         MailServers,
         /// The self-check and gate accounts.
@@ -125,8 +129,6 @@ topics! {
         CashRegisters,
         /// Kinds of charge and of credit the library made.
         ChargeTypes,
-        /// Kinds of restriction the library made.
-        RestrictionTypes,
         /// Lists of patrons.
         PatronLists,
         /// Messages left on patron records at the desk.
@@ -159,8 +161,6 @@ topics! {
         Desks,
         /// Groups of branches.
         BranchGroups,
-        /// Opening hours by day of the week.
-        OpeningHours,
         /// Values, item types and patron categories limited to some branches.
         BranchLimits,
         /// Limits and costs that decide where Items float or come from.
@@ -245,7 +245,7 @@ topics! {
         LastBorrowers,
         /// Circulation without the patron's identity.
         PseudonymizedCirculation,
-        /// Consents patrons gave or refused.
+        /// Consents of the kinds a plugin added.
         PatronConsents,
         /// Discharges issued.
         Discharges,
@@ -287,10 +287,10 @@ pub(super) enum Table {
     FrameworkSubfields,
     CreditTypes,
     DebitTypes,
-    RestrictionTypes,
     RecordSources,
     MessageQueue,
     ReturnClaims,
+    Consents,
     Statistics,
     Transfers,
 }
@@ -349,6 +349,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "issues"
         | "items"
         | "itemtypes"
+        | "library_hours"
         | "message_attributes"
         | "old_issues"
         | "old_reserves"
@@ -357,6 +358,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "printers_profile"
         | "repeatable_holidays"
         | "reserves"
+        | "restriction_types"
         | "search_filters"
         | "serial"
         | "serialitems"
@@ -372,7 +374,9 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "user_permissions"
         | "virtualshelfcontents"
         | "virtualshelfshares"
-        | "virtualshelves" => Place::Switch,
+        | "virtualshelves"
+        | "z3950servers"
+        | "z3950servers_branches" => Place::Switch,
 
         "borrower_attribute_types" => Place::Read(Table::AttributeTypes),
         "authorised_values" => Place::Read(Table::AuthorisedValues),
@@ -389,7 +393,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "marc_subfield_structure" => Place::Read(Table::FrameworkSubfields),
         "account_credit_types" => Place::Read(Table::CreditTypes),
         "account_debit_types" => Place::Read(Table::DebitTypes),
-        "restriction_types" => Place::Read(Table::RestrictionTypes),
         "record_sources" => Place::Read(Table::RecordSources),
         "message_queue" => Place::Read(Table::MessageQueue),
         "return_claims" => Place::Read(Table::ReturnClaims),
@@ -513,13 +516,11 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "tags"
         | "tags_approval"
         | "tags_index"
-        | "ticket_updates"
-        | "z3950servers_branches" => Place::Detail,
+        | "ticket_updates" => Place::Detail,
 
         "pending_offline_operations" => counted(Topic::OfflineOperations),
         "borrower_modifications" => counted(Topic::PatronChanges),
 
-        "z3950servers" => counted(Topic::RecordServers),
         "smtp_servers" => counted(Topic::MailServers),
         "sip_accounts" => counted(Topic::SipAccounts),
 
@@ -558,7 +559,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "aqorder_users" => counted(Topic::OrderWatchers),
         "desks" => counted(Topic::Desks),
         "library_groups" => counted(Topic::BranchGroups),
-        "library_hours" => counted(Topic::OpeningHours),
         "authorised_values_branches" | "categories_branches" | "itemtypes_branches" => {
             counted(Topic::BranchLimits)
         }
@@ -600,7 +600,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "search_history" => counted(Topic::SearchHistory),
         "items_last_borrower" => counted(Topic::LastBorrowers),
         "pseudonymized_transactions" => counted(Topic::PseudonymizedCirculation),
-        "patron_consent" => counted(Topic::PatronConsents),
+        "patron_consent" => Place::Read(Table::Consents),
         "discharges" => counted(Topic::Discharges),
         "edifact_messages" => counted(Topic::VendorMessages),
         "linktracker" => counted(Topic::LinkClicks),

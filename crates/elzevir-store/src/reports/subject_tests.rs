@@ -1,157 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use elzevir_app::authority_search::AuthorityClass;
-use elzevir_app::reports::catalog::{HeadingLookup, MembershipOperand};
 use elzevir_app::reports::studio::{Cell, Definition};
-use elzevir_domain::catalog::Vocabulary;
 use rusqlite::Connection;
 
 use super::studio;
 
 #[test]
-fn agent_picker_keeps_namesakes_and_subject_ids_separate() {
-    let db = Connection::open_in_memory().unwrap();
-    db.execute_batch(
-        "CREATE TABLE agents(id INTEGER PRIMARY KEY, heading TEXT NOT NULL, identity TEXT);
-         CREATE INDEX agents_by_heading ON agents(heading COLLATE NOCASE);
-         CREATE TABLE subjects(id INTEGER PRIMARY KEY, heading TEXT NOT NULL);
-         INSERT INTO subjects VALUES (1,'Taylor County');
-         WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<8)
-         INSERT INTO agents SELECT i,'Taylor, Robin','private' FROM seq;
-         INSERT INTO agents VALUES (9007199254740993,'Taylor, Robin','other');",
-    )
-    .unwrap();
-    let search = |after| {
-        studio::heading_choices(
-            &db,
-            AuthorityClass::Agent,
-            HeadingLookup::Prefix {
-                prefix: "taY".into(),
-                after,
-            },
-        )
-        .unwrap()
-    };
-    let first = search(None);
-    assert!(first.more);
-    assert_eq!(first.choices.len(), 8);
-    assert_eq!(first.choices[7].id, "8");
-    let next = search(Some(8));
-    assert!(!next.more);
-    assert_eq!(next.choices.len(), 1);
-    assert_eq!(next.choices[0].id, "9007199254740993");
-    let selected = |class| {
-        studio::heading_choices(
-            &db,
-            class,
-            HeadingLookup::Selected(MembershipOperand::parse("1, :value, 1").unwrap()),
-        )
-        .unwrap()
-        .choices
-    };
-    let agents = selected(AuthorityClass::Agent);
-    assert_eq!(agents.len(), 1);
-    assert_eq!(agents[0].heading, "Taylor, Robin");
-    assert_eq!(
-        selected(AuthorityClass::Subject)[0].heading,
-        "Taylor County"
-    );
-}
-
-#[test]
-fn subject_picker_pages_tied_headings_and_resolves_saved_ids() {
-    let db = Connection::open_in_memory().unwrap();
-    db.execute_batch(
-        "CREATE TABLE subjects(id INTEGER PRIMARY KEY, heading TEXT NOT NULL);
-         CREATE INDEX subjects_by_heading ON subjects(heading COLLATE NOCASE);
-         WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<9)
-         INSERT INTO subjects SELECT i,'Art%_Theory' FROM seq;
-         INSERT INTO subjects VALUES (10,'ArtXYZ'),(9007199254740993,'art%_Zoo');",
-    )
-    .unwrap();
-    let search = |after| {
-        studio::heading_choices(
-            &db,
-            AuthorityClass::Subject,
-            HeadingLookup::Prefix {
-                prefix: "art%_".into(),
-                after,
-            },
-        )
-        .unwrap()
-    };
-    let first = search(None);
-    assert_eq!(first.choices.len(), 8);
-    assert!(first.more);
-    assert_eq!(first.choices[7].id, "8");
-    let next = search(Some(8));
-    assert!(!next.more);
-    assert_eq!(next.choices.len(), 2);
-    assert_eq!(next.choices[0].id, "9");
-    assert_eq!(next.choices[1].id, "9007199254740993");
-    assert!(search(Some(100)).choices.is_empty());
-    let saved = studio::heading_choices(
-        &db,
-        AuthorityClass::Subject,
-        HeadingLookup::Selected(
-            MembershipOperand::parse(":value, 9007199254740993, 100, 9007199254740993").unwrap(),
-        ),
-    )
-    .unwrap();
-    assert_eq!(saved.choices.len(), 1);
-    assert_eq!(saved.choices[0].heading, "art%_Zoo");
-}
-
-#[test]
-fn language_choices_keep_local_ids_and_only_public_vocabulary_names() {
-    let db = Connection::open_in_memory().unwrap();
-    db.execute_batch(
-        "CREATE TABLE terms(id INTEGER PRIMARY KEY,vocabulary,code,label,UNIQUE(vocabulary,code));
-         INSERT INTO terms VALUES (9007199254740993,1,'por','Private label'),(2,1,'eng','eng'),
-             (3,2,'fre','Other vocabulary'),(4,1,'=xx','Invalid'),(5,1,'zzz','Unknown'),
-             (6,1,zeroblob(100000),'Oversized'),(0,1,'ita','Invalid ID');",
-    )
-    .unwrap();
-    let choices = studio::term_choices(&db, Vocabulary::Language).unwrap();
-    let public = serde_json::to_value(&choices).unwrap();
-    assert_eq!(
-        public,
-        serde_json::json!([
-            {"id":"2","code":"eng","label":"English"},
-            {"id":"9007199254740993","code":"por","label":"Portuguese"}
-        ])
-    );
-    let sql = format!(
-        "SELECT work_id FROM works_v1 WHERE has_any_language(work_id, {}) ORDER BY work_id",
-        choices[1].id
-    );
-    assert!(
-        Definition::try_from_sql(&sql)
-            .unwrap()
-            .sql()
-            .unwrap()
-            .contains("9007199254740993")
-    );
-}
-
-#[test]
-fn role_choices_only_show_current_public_relators() {
-    let db = Connection::open_in_memory().unwrap();
-    db.execute_batch("CREATE TABLE terms(id INTEGER PRIMARY KEY,vocabulary,code,label,UNIQUE(vocabulary,code));
-        INSERT INTO terms VALUES (9007199254740993,2,'trl','Local name'),(1,1,'aut','Wrong vocabulary'),
-        (2,2,'aft','Deprecated'),(3,2,'local','Free term'),(4,2,'=xx','Invalid');").unwrap();
-    let choices = studio::term_choices(&db, Vocabulary::Relator).unwrap();
-    assert_eq!(
-        serde_json::to_value(choices).unwrap(),
-        serde_json::json!([
-            {"id":"9007199254740993","code":"trl","label":"translator"}
-        ])
-    );
-}
-
-#[test]
 fn matching_two_subjects_keeps_each_work_instance_and_item_once() {
-    let mut db = Connection::open_in_memory().unwrap();
+    let db = Connection::open_in_memory().unwrap();
     db.execute_batch(
         "CREATE TABLE works(id INTEGER PRIMARY KEY, hub_id);
          CREATE TABLE instances(id INTEGER PRIMARY KEY, work_id);
@@ -199,16 +55,8 @@ fn matching_two_subjects_keeps_each_work_instance_and_item_once() {
             .into_iter()
             .map(|id| vec![Some(Cell::Integer(id))])
             .collect::<Vec<_>>();
-        let preview =
-            studio::run_sample(plan.sample(&db, None, 17).unwrap(), &sql, 17, &plan).unwrap();
+        let preview = studio::run_sample(plan.sample(&db, 17).unwrap(), &sql, 17, &plan).unwrap();
         assert_eq!(preview.rows, truth);
-        let mut exported = Vec::new();
-        studio::visit_snapshot(&mut db, &blocks, 17, &mut |page, _| {
-            exported.extend_from_slice(&page.rows);
-            Ok(())
-        })
-        .unwrap();
-        assert_eq!(exported, truth);
     }
     for (sql, expected) in [
         (
@@ -226,40 +74,12 @@ fn matching_two_subjects_keeps_each_work_instance_and_item_once() {
     ] {
         let plan = studio::query_plan(sql).unwrap();
         assert_eq!(
-            studio::run_sample(plan.sample(&db, None, 0).unwrap(), sql, 0, &plan)
+            studio::run_sample(plan.sample(&db, 0).unwrap(), sql, 0, &plan)
                 .unwrap()
                 .rows,
             [vec![Some(Cell::Integer(expected))]]
         );
     }
-}
-
-#[test]
-fn subject_filter_crosses_an_empty_parent_sample() {
-    let mut db = Connection::open_in_memory().unwrap();
-    db.execute_batch(
-        "CREATE TABLE works(id INTEGER PRIMARY KEY,hub_id);
-        CREATE TABLE instances(id INTEGER PRIMARY KEY,work_id);
-        CREATE TABLE items(id INTEGER PRIMARY KEY,instance_id);
-        CREATE TABLE work_subjects(work_id,subject_id);
-        CREATE INDEX by_subject ON work_subjects(subject_id,work_id);
-        WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<1120)
-        INSERT INTO works SELECT n,NULL FROM seq;
-        INSERT INTO work_subjects SELECT id,4 FROM works WHERE id>1000;",
-    )
-    .unwrap();
-    let blocks = Definition::try_from_sql(
-        "SELECT hub_id FROM works_v1 WHERE has_any_subject(work_id,4) ORDER BY work_id",
-    )
-    .unwrap();
-    let mut pages = Vec::new();
-    studio::visit_snapshot(&mut db, &blocks, 0, &mut |page, last| {
-        assert_eq!(page.columns, ["hub_id"]);
-        pages.push((page.rows.len(), last));
-        Ok(())
-    })
-    .unwrap();
-    assert_eq!(pages, [(0, false), (100, false), (20, true)]);
 }
 
 #[test]
@@ -293,7 +113,7 @@ fn both_editors_refuse_unavailable_sources_and_invalid_subject_lists() {
 
 #[test]
 fn agent_membership_preserves_parent_grain_and_keeps_subject_ids_separate() {
-    let mut db = Connection::open_in_memory().unwrap();
+    let db = Connection::open_in_memory().unwrap();
     db.execute_batch(
         "CREATE TABLE works(id INTEGER PRIMARY KEY, hub_id);
          CREATE TABLE instances(id INTEGER PRIMARY KEY, work_id);
@@ -309,8 +129,7 @@ fn agent_membership_preserves_parent_grain_and_keeps_subject_ids_separate() {
     for source in ["inventory_v1", "inventory_v2"] {
         let sql = format!("SELECT item_id FROM {source} WHERE withdrawn = :value ORDER BY item_id");
         let plan = studio::query_plan(&sql).unwrap();
-        let preview =
-            studio::run_sample(plan.sample(&db, None, 1).unwrap(), &sql, 1, &plan).unwrap();
+        let preview = studio::run_sample(plan.sample(&db, 1).unwrap(), &sql, 1, &plan).unwrap();
         assert_eq!(preview.rows, [vec![Some(Cell::Integer(102))]]);
     }
     for (source, key, filter, ids) in [
@@ -370,56 +189,15 @@ fn agent_membership_preserves_parent_grain_and_keeps_subject_ids_separate() {
         ),
     ] {
         let sql = format!("SELECT {key} FROM {source} WHERE {filter} ORDER BY {key}");
-        let blocks = Definition::try_from_sql(&sql).unwrap();
+        Definition::try_from_sql(&sql).unwrap();
         let plan = studio::query_plan(&sql).unwrap();
-        let preview =
-            studio::run_sample(plan.sample(&db, None, 7).unwrap(), &sql, 7, &plan).unwrap();
+        let preview = studio::run_sample(plan.sample(&db, 7).unwrap(), &sql, 7, &plan).unwrap();
         let expected: Vec<_> = ids
             .into_iter()
             .map(|id| vec![Some(Cell::Integer(id))])
             .collect();
         assert_eq!(preview.rows, expected, "{sql}");
-        let mut exported = Vec::new();
-        studio::visit_snapshot(&mut db, &blocks, 7, &mut |page, _| {
-            exported.extend_from_slice(&page.rows);
-            Ok(())
-        })
-        .unwrap();
-        assert_eq!(exported, expected, "{sql}");
     }
-}
-
-#[test]
-fn instance_export_pages_by_instance_when_only_work_ids_are_visible() {
-    let mut db = Connection::open_in_memory().unwrap();
-    db.execute_batch(
-        "CREATE TABLE works(id INTEGER PRIMARY KEY, hub_id);
-         CREATE TABLE instances(id INTEGER PRIMARY KEY, work_id);
-         CREATE TABLE items(id INTEGER PRIMARY KEY, instance_id);
-         CREATE TABLE contributions(work_id,position,agent_id,is_primary,PRIMARY KEY(work_id,position)) WITHOUT ROWID;
-         INSERT INTO works VALUES (7,NULL),(8,NULL);
-         INSERT INTO contributions VALUES (7,0,31,1),(8,0,31,0),(8,1,31,0);
-         WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<1120)
-         INSERT INTO instances SELECT n,CASE WHEN n<=1000 THEN 7 ELSE 8 END FROM seq;",
-    ).unwrap();
-    let blocks = Definition::try_from_sql(
-        "SELECT work_id FROM instances_v1 WHERE has_any_agent(work_id, :value)
-         AND NOT (has_any_primary_agent(work_id, :value)) ORDER BY instance_id",
-    )
-    .unwrap();
-    let mut pages = Vec::new();
-    studio::visit_snapshot(&mut db, &blocks, 31, &mut |page, last| {
-        assert_eq!(page.columns, ["work_id"]);
-        assert!(
-            page.rows
-                .iter()
-                .all(|row| row.as_slice() == [Some(Cell::Integer(8))])
-        );
-        pages.push((page.rows.len(), last));
-        Ok(())
-    })
-    .unwrap();
-    assert_eq!(pages, [(0, false), (100, false), (20, true)]);
 }
 
 #[test]
@@ -460,8 +238,7 @@ fn language_membership_matches_distinct_parents_at_each_grain() {
     ] {
         let sql = format!("SELECT count(*) FROM works_v1 WHERE {filter}");
         let plan = studio::query_plan(&sql).unwrap();
-        let result =
-            studio::run_sample(plan.sample(&db, None, 0).unwrap(), &sql, 0, &plan).unwrap();
+        let result = studio::run_sample(plan.sample(&db, 0).unwrap(), &sql, 0, &plan).unwrap();
         assert_eq!(result.rows, [vec![Some(Cell::Integer(count))]], "{filter}");
     }
 }
@@ -534,8 +311,7 @@ fn related_work_filter_keeps_distinct_parents_and_only_direct_outgoing_links() {
     ] {
         let sql = format!("SELECT count(*) FROM works_v1 WHERE {filter}");
         let plan = studio::query_plan(&sql).unwrap();
-        let result =
-            studio::run_sample(plan.sample(&db, None, 0).unwrap(), &sql, 0, &plan).unwrap();
+        let result = studio::run_sample(plan.sample(&db, 0).unwrap(), &sql, 0, &plan).unwrap();
         assert_eq!(result.rows, [vec![Some(Cell::Integer(count))]], "{filter}");
     }
 }
@@ -560,7 +336,7 @@ fn check_parent_keys(db: &mut Connection, predicate: &str, links: &str, conditio
         ),
     ] {
         let sql = format!("SELECT {key} FROM {source} WHERE {predicate} ORDER BY {key}");
-        let blocks = Definition::try_from_sql(&sql).unwrap();
+        Definition::try_from_sql(&sql).unwrap();
         let plan = studio::query_plan(&sql).unwrap();
         let reference: Vec<i64> = db
             .prepare(&format!(
@@ -577,22 +353,14 @@ fn check_parent_keys(db: &mut Connection, predicate: &str, links: &str, conditio
             .into_iter()
             .map(|id| vec![Some(Cell::Integer(id))])
             .collect();
-        let preview =
-            studio::run_sample(plan.sample(db, None, 7).unwrap(), &sql, 7, &plan).unwrap();
+        let preview = studio::run_sample(plan.sample(db, 7).unwrap(), &sql, 7, &plan).unwrap();
         assert_eq!(preview.rows, expected);
-        let mut exported = Vec::new();
-        studio::visit_snapshot(db, &blocks, 7, &mut |page, _| {
-            exported.extend_from_slice(&page.rows);
-            Ok(())
-        })
-        .unwrap();
-        assert_eq!(exported, expected);
     }
 }
 
 #[test]
 fn work_identifier_filters_count_each_work_once_across_its_instances() {
-    let mut db = Connection::open_in_memory().unwrap();
+    let db = Connection::open_in_memory().unwrap();
     db.execute_batch(
         "CREATE TABLE works(id INTEGER PRIMARY KEY,hub_id);
          CREATE TABLE instances(id INTEGER PRIMARY KEY,work_id);
@@ -625,54 +393,18 @@ fn work_identifier_filters_count_each_work_once_across_its_instances() {
             canonical
         );
         let plan = studio::query_plan(&sql).unwrap();
-        let preview =
-            studio::run_sample(plan.sample(&db, None, 6).unwrap(), &sql, 6, &plan).unwrap();
+        let preview = studio::run_sample(plan.sample(&db, 6).unwrap(), &sql, 6, &plan).unwrap();
         let expected: Vec<_> = ids
             .into_iter()
             .map(|id| vec![Some(Cell::Integer(id))])
             .collect();
         assert_eq!(preview.rows, expected);
-        let mut exported = Vec::new();
-        studio::visit_snapshot(&mut db, &blocks, 6, &mut |page, _| {
-            exported.extend_from_slice(&page.rows);
-            Ok(())
-        })
-        .unwrap();
-        assert_eq!(exported, expected);
     }
 }
 
 #[test]
-fn work_identifier_export_continues_after_a_page_without_matching_works() {
-    let mut db = Connection::open_in_memory().unwrap();
-    db.execute_batch(
-        "CREATE TABLE works(id INTEGER PRIMARY KEY,hub_id);
-         CREATE TABLE instances(id INTEGER PRIMARY KEY,work_id);
-         CREATE TABLE items(id INTEGER PRIMARY KEY,instance_id);
-         CREATE TABLE instance_identifiers(instance_id,position,kind);
-         WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<1002)
-         INSERT INTO works SELECT n,2000-n FROM seq;
-         INSERT INTO instances VALUES(1,1001),(2,1001),(3,1002);
-         INSERT INTO instance_identifiers VALUES(1,0,8),(2,0,8),(3,0,8);",
-    )
-    .unwrap();
-    let blocks=Definition::try_from_sql(
-        "SELECT hub_id FROM works_v1 WHERE has_instance_with_identifier_kind(work_id,:value) ORDER BY work_id"
-    ).unwrap();
-    let mut pages = Vec::new();
-    studio::visit_snapshot(&mut db, &blocks, 8, &mut |page, last| {
-        assert_eq!(page.columns, ["hub_id"]);
-        pages.push((page.rows.clone(), last));
-        Ok(())
-    })
-    .unwrap();
-    let row = |id| vec![Some(Cell::Integer(id))];
-    assert_eq!(pages, [(vec![], false), (vec![row(999), row(998)], true)]);
-}
-
-#[test]
 fn identifier_membership_keeps_editions_separate_and_combines_with_work_filters() {
-    let mut db = Connection::open_in_memory().unwrap();
+    let db = Connection::open_in_memory().unwrap();
     db.execute_batch(
         "CREATE TABLE works(id INTEGER PRIMARY KEY,hub_id);
          CREATE TABLE instances(id INTEGER PRIMARY KEY,work_id);
@@ -697,68 +429,13 @@ fn identifier_membership_keeps_editions_separate_and_combines_with_work_filters(
             let canonical = blocks.sql().unwrap();
             assert!(canonical.contains("has_any_identifier_kind(instance_id, 1, :value)"));
             let plan = studio::query_plan(&sql).unwrap();
-            let preview =
-                studio::run_sample(plan.sample(&db, None, 6).unwrap(), &sql, 6, &plan).unwrap();
+            let preview = studio::run_sample(plan.sample(&db, 6).unwrap(), &sql, 6, &plan).unwrap();
             let expected: Vec<_> = ids
                 .into_iter()
                 .map(|id| vec![Some(Cell::Integer(id))])
                 .collect();
             assert_eq!(preview.rows, expected);
-            let mut exported = Vec::new();
-            studio::visit_snapshot(&mut db, &blocks, 6, &mut |page, _| {
-                exported.extend_from_slice(&page.rows);
-                Ok(())
-            })
-            .unwrap();
-            assert_eq!(exported, expected);
         }
-    }
-}
-
-#[test]
-fn membership_filters_page_items_by_hidden_key_after_an_empty_sample() {
-    let mut db = Connection::open_in_memory().unwrap();
-    db.execute_batch(
-        "CREATE TABLE works(id INTEGER PRIMARY KEY,hub_id);
-         CREATE TABLE instances(id INTEGER PRIMARY KEY,work_id);
-         CREATE TABLE items(id INTEGER PRIMARY KEY,instance_id,home_branch,holding_branch,withdrawn);
-         CREATE TABLE terms(id INTEGER PRIMARY KEY,vocabulary);
-         CREATE TABLE work_languages(work_id,position,language,PRIMARY KEY(work_id,position)) WITHOUT ROWID;
-         INSERT INTO works VALUES (1,NULL),(2,NULL);
-         INSERT INTO instances VALUES (10,1),(20,2);
-         INSERT INTO terms VALUES (7,1);
-         INSERT INTO work_languages VALUES (2,0,7),(2,1,7);
-         CREATE TABLE work_relations(work_id,position,kind,related_work_id);
-         INSERT INTO work_relations VALUES (2,0,1,1),(2,1,3,1);
-         CREATE TABLE instance_identifiers(instance_id,position,kind);
-         INSERT INTO instance_identifiers VALUES(20,0,1),(20,1,1);
-         WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<1121)
-         INSERT INTO items SELECT n,CASE WHEN n<=1000 THEN 10 ELSE 20 END,1,1,0 FROM seq;",
-    ).unwrap();
-    for filter in [
-        "has_any_language(work_id,7)",
-        "has_any_related_work(work_id,1)",
-        "has_work_relation(work_id,1,3)",
-        "has_any_identifier_kind(instance_id,1)",
-        "has_any_relation_kind(work_id,1,3)",
-    ] {
-        let blocks = Definition::try_from_sql(&format!(
-            "SELECT work_id FROM inventory_v2 WHERE {filter} ORDER BY item_id"
-        ))
-        .unwrap();
-        let mut pages = Vec::new();
-        studio::visit_snapshot(&mut db, &blocks, 0, &mut |page, last| {
-            assert_eq!(page.columns, ["work_id"]);
-            assert!(
-                page.rows
-                    .iter()
-                    .all(|row| row.as_slice() == [Some(Cell::Integer(2))])
-            );
-            pages.push((page.rows.len(), last));
-            Ok(())
-        })
-        .unwrap();
-        assert_eq!(pages, [(0, false), (100, false), (21, true)]);
     }
 }
 
@@ -810,7 +487,7 @@ fn membership_budget_counts_each_relationship_separately() {
 
 #[test]
 fn role_membership_preserves_parent_grain_and_checks_the_term_vocabulary() {
-    let mut db = Connection::open_in_memory().unwrap();
+    let db = Connection::open_in_memory().unwrap();
     db.execute_batch(
         "CREATE TABLE works(id INTEGER PRIMARY KEY,hub_id);
          CREATE TABLE instances(id INTEGER PRIMARY KEY,work_id);
@@ -849,7 +526,7 @@ fn role_membership_preserves_parent_grain_and_checks_the_term_vocabulary() {
             ),
         ] {
             let sql = format!("SELECT {key} FROM {source} WHERE {condition} ORDER BY {key}");
-            let blocks = Definition::try_from_sql(&sql).unwrap();
+            Definition::try_from_sql(&sql).unwrap();
             let plan = studio::query_plan(&sql).unwrap();
             let expected: Vec<_> = db
                 .prepare(&format!(
@@ -861,16 +538,8 @@ fn role_membership_preserves_parent_grain_and_checks_the_term_vocabulary() {
                 .unwrap()
                 .collect::<rusqlite::Result<_>>()
                 .unwrap();
-            let preview =
-                studio::run_sample(plan.sample(&db, None, 7).unwrap(), &sql, 7, &plan).unwrap();
+            let preview = studio::run_sample(plan.sample(&db, 7).unwrap(), &sql, 7, &plan).unwrap();
             assert_eq!(preview.rows, expected);
-            let mut exported = Vec::new();
-            studio::visit_snapshot(&mut db, &blocks, 7, &mut |page, _| {
-                exported.extend_from_slice(&page.rows);
-                Ok(())
-            })
-            .unwrap();
-            assert_eq!(exported, expected);
         }
     }
     for (filter, count) in [
@@ -893,8 +562,7 @@ fn role_membership_preserves_parent_grain_and_checks_the_term_vocabulary() {
     ] {
         let sql = format!("SELECT count(*) FROM works_v1 WHERE {filter}");
         let plan = studio::query_plan(&sql).unwrap();
-        let result =
-            studio::run_sample(plan.sample(&db, None, 0).unwrap(), &sql, 0, &plan).unwrap();
+        let result = studio::run_sample(plan.sample(&db, 0).unwrap(), &sql, 0, &plan).unwrap();
         assert_eq!(result.rows, [vec![Some(Cell::Integer(count))]], "{filter}");
     }
 }

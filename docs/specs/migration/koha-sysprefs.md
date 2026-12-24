@@ -8,34 +8,34 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `AccessControlAllowOrigin` | (empty) | Platform: Hidden preference in Koha (internal state, OAI-PMH, usage statistics). |
-| `ActionLogsTraceDepth` | `0` | Platform: Hidden preference in Koha (internal state, OAI-PMH, usage statistics). |
+| `AccessControlAllowOrigin` | (empty) | Planned choice (`U-04`): A page of another site cannot read the API in the browser (api.md, item 5), while a program can. Which sites may comes with the accounts for other systems. |
+| `ActionLogsTraceDepth` | `0` | Platform: It adds the path of the Perl code to each line of the log. The History keeps the command, the person and the change (history.md). |
 | `ChildNeedsGuarantor` | `0` | Library data: Each patron category says whether its patrons never, may or must have a guarantor (guarantors.md, item 2). The switch reads it to fill the categories. |
-| `ElasticsearchIndexStatus_authorities` | `0` | Fixed behavior: Search always uses Tantivy. |
-| `ElasticsearchIndexStatus_biblios` | `0` | Fixed behavior: Search always uses Tantivy. |
-| `OAI-PMH:AutoUpdateSets` | `0` | Platform: Hidden preference in Koha (internal state, OAI-PMH, usage statistics). |
-| `OAI-PMH:AutoUpdateSetsEmbedItemData` | `0` | Platform: Hidden preference in Koha (internal state, OAI-PMH, usage statistics). |
-| `OAI-PMH:ConfFile` | (empty) | Platform: Hidden preference in Koha (internal state, OAI-PMH, usage statistics). |
-| `OAI-PMH:DeletedRecord` | `persistent` | Platform: Hidden preference in Koha (internal state, OAI-PMH, usage statistics). |
-| `OAI-PMH:HarvestEmailReport` | (empty) | Platform: Hidden preference in Koha (internal state, OAI-PMH, usage statistics). |
+| `ElasticsearchIndexStatus_authorities` | `0` | Platform: It is about the servers Zebra and Elasticsearch. Elzevir has its own search engine inside the program (search.md). |
+| `ElasticsearchIndexStatus_biblios` | `0` | Platform: It is about the servers Zebra and Elasticsearch. Elzevir has its own search engine inside the program (search.md). |
+| `OAI-PMH:AutoUpdateSets` | `0` | Planned choice (`W4-17`): The OAI-PMH server has no sets yet (oai-pmh.md, item 11). They come with this card, always up to date because they are read from the database. |
+| `OAI-PMH:AutoUpdateSetsEmbedItemData` | `0` | Planned choice (`W4-17`): The OAI-PMH server has no sets yet (oai-pmh.md, item 11). They come with this card, always up to date because they are read from the database. |
+| `OAI-PMH:ConfFile` | (empty) | Planned choice (`W4-17`): It is a file with more formats and with items in the records. The server offers `oai_dc`, `marc21` and `marcxml` (oai-pmh.md, item 10), and the card adds BIBFRAME. |
+| `OAI-PMH:DeletedRecord` | `persistent` | Fixed behavior: Deleted records are announced for good, `persistent`, Koha's default (oai-pmh.md, item 8). A harvester that is not told would keep showing what left the collection. |
+| `OAI-PMH:HarvestEmailReport` | (empty) | Deferred: It is the report of Koha as a harvester. Elzevir serves its records and does not collect from other repositories. Resumes when a library in use harvests records from others by OAI-PMH. |
 | `OAI-PMH:MaxCount` | `50` | **`[oai] max_count`**. See docs/specs/opac/oai-pmh.md, item 2. |
 | `OAI-PMH:archiveID` | `KOHA-OAI-TEST` | **`[oai] repository_identifier`**. See docs/specs/opac/oai-pmh.md, item 2. |
-| `OPACdidyoumean` | (empty) | Platform: Hidden preference in Koha (internal state, OAI-PMH, usage statistics). |
-| `RESTdefaultPageSize` | `20` | Platform: Hidden preference in Koha (internal state, OAI-PMH, usage statistics). |
-| `UsageStatsID` | (empty) | Platform: Hidden preference in Koha (internal state, OAI-PMH, usage statistics). |
-| `UsageStatsLastUpdateTime` | (empty) | Platform: Hidden preference in Koha (internal state, OAI-PMH, usage statistics). |
-| `UsageStatsPublicID` | (empty) | Platform: Hidden preference in Koha (internal state, OAI-PMH, usage statistics). |
+| `OPACdidyoumean` | (empty) | Interface: A search with no result suggests the corrected words (advanced-search.md, item 60). There are no plugins to choose. |
+| `RESTdefaultPageSize` | `20` | Fixed behavior: 20 results a page, Koha's default (api.md, item 6), and the program that reads asks for the next one. |
+| `UsageStatsID` | (empty) | Platform: It sends numbers of the library to the site of the Koha community. Elzevir sends nothing about its use to anyone. |
+| `UsageStatsLastUpdateTime` | (empty) | Platform: It sends numbers of the library to the site of the Koha community. Elzevir sends nothing about its use to anyone. |
+| `UsageStatsPublicID` | (empty) | Platform: It sends numbers of the library to the site of the Koha community. Elzevir sends nothing about its use to anyone. |
 
 ## Accounting
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `AccountAutoReconcile` | `0` | Planned choice (`W2-28`): Today a credit waits until staff use it to pay a charge (account.md). Using it by itself changes what the patron owes, so each institution chooses, among the choices about money. |
+| `AccountAutoReconcile` | `0` | Policy choice: `circulation.debt.auto_use_credits` of data/elzevir/policy-choices.json, in the group "Debt and fines" (docs/specs/circulation/account.md, item 40), set under Administration. |
 | `AutoCreditNumber` | (empty) | Planned choice (`W2-13`): A receipt shows the number of the payment line, one sequence for the whole library. The numbering by year or by branch that public accounting asks for comes with receiving payment. |
 | `EnablePointOfSale` | `0` | Deferred: The desk records payments of patrons, and the type of payment comes with `W2-13`. Cash registers and sales to people without a record are a separate accounting module (account.md, section 6). Resumes when a library in use sells items at the desk or balances more than one cash register a day. |
 | `FinePaymentAutoPopup` | `0` | Planned choice (`W2-13`): The receipt is offered after a payment and opens when asked for (receipts.md). Printing it at once suits a desk that always hands it over, so it becomes a choice of receiving payment. |
 | `RequireCashRegister` | `0` | Deferred: The desk records payments of patrons, and the type of payment comes with `W2-13`. Cash registers and sales to people without a record are a separate accounting module (account.md, section 6). Resumes when a library in use sells items at the desk or balances more than one cash register a day. |
-| `RequirePaymentType` | `0` | Planned choice (`W2-13`): The card creates the types of payment (cash, card, Pix and others) and the choice to require one. |
+| `RequirePaymentType` | `0` | Policy choice: `circulation.debt.require_payment_method` of data/elzevir/policy-choices.json, in the group "Debt and fines" (docs/specs/circulation/account.md, item 54), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `RoundFinesAtPayment` | `0` | Fixed behavior: Nothing to round: every amount is a whole number of cents, so no debt ever has a fraction left (account.md). |
 | `UseCashRegisters` | `0` | Deferred: The desk records payments of patrons, and the type of payment comes with `W2-13`. Cash registers and sales to people without a record are a separate accounting module (account.md, section 6). Resumes when a library in use sells items at the desk or balances more than one cash register a day. |
 
@@ -56,7 +56,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `CalculateFundValuesIncludingTax` | `1` | **`[acquisitions] fund_values_include_tax`**. See docs/specs/acquisitions/budgets.md, item 19. |
 | `CancelOrdersInClosedBaskets` | `0` | Fixed behavior: Always allowed: a line is cancelled with a reason and the day, in an open or a closed basket (orders.md, item 19), and the audit log names who did it. Refusing it would force the library to reopen an order it already sent. |
 | `ClaimsBccCopy` | `0` | Deferred: A staff account has no e-mail address, so there is nobody to send the copy to (late-issues.md, item 21). The claim itself is kept with its text. Resumes when staff accounts have an e-mail address. |
-| `CurrencyFormat` | `US` | Field in `elzevir.toml`: Planned for elzevir.toml ([instituicao] formato_moeda), with no field yet. Non-default values go to [koha_legacy]. |
+| `CurrencyFormat` | `US` | Planned choice (`W4-10`): Amounts are written in the way of the interface's language, and stored in cents. When the language is of each visitor, so is the form of the amount. |
 | `EDIFACT` | `0` | Deferred: Electronic orders and invoices need a real vendor account to be tested against. Orders go by e-mail and PDF, and invoices are typed (orders.md and receiving.md). Resumes when a library in use has a vendor that exchanges EDIFACT messages. |
 | `EdifactInvoiceImport` | `automatic` | Deferred: Electronic orders and invoices need a real vendor account to be tested against. Orders go by e-mail and PDF, and invoices are typed (orders.md and receiving.md). Resumes when a library in use has a vendor that exchanges EDIFACT messages. |
 | `EdifactLSL` | `ccode` | Deferred: Electronic orders and invoices need a real vendor account to be tested against. Orders go by e-mail and PDF, and invoices are typed (orders.md and receiving.md). Resumes when a library in use has a vendor that exchanges EDIFACT messages. |
@@ -77,50 +77,50 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `AddressForFailedOverdueNotices` | (empty) | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `AllowPKIAuth` | `None` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `CSVDelimiter` | `,` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `DebugLevel` | `2` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `DefaultToLoggedInLibraryCircRules` | `0` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `DefaultToLoggedInLibraryNoticesSlips` | `0` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `DefaultToLoggedInLibraryOverdueTriggers` | `0` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `ElasticsearchMARCFormat` | `base64ISO2709` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `EmailOverduesNoEmail` | `1` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `ForceLibrarySelection` | `0` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `GoogleOAuth2ClientID` | (empty) | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `GoogleOAuth2ClientSecret` | (empty) | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). Password or key: not copied. |
-| `GoogleOpenIDConnect` | `0` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `GoogleOpenIDConnectAutoRegister` | `0` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `GoogleOpenIDConnectDefaultBranch` | (empty) | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `GoogleOpenIDConnectDefaultCategory` | (empty) | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `GoogleOpenIDConnectDomain` | (empty) | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `IndependentBranches` | `0` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `IndependentBranchesPatronModifications` | `0` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `IndependentBranchesTransfers` | `0` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `JobsNotificationMethod` | `STOMP` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
+| `AddressForFailedOverdueNotices` | (empty) | **`[notices] overdue_report_to`**. See docs/specs/circulation/notices.md, item 33e. |
+| `AllowPKIAuth` | `None` | Deferred: A certificate in the browser asks each person to install a file, and an identity provider already accepts certificates for the institutions that issue them. Resumes when an institution in use signs in with certificates and has no OpenID Connect server (card `U-01`). |
+| `CSVDelimiter` | `,` | Interface: Staff choose the separator when they download, comma or semicolon (reports.md, "CSV options"), since it depends on the program that opens the file. |
+| `DebugLevel` | `2` | Platform: A page never shows internal data of an error. The details go to the log, for who runs the server (operational-logs.md). |
+| `DefaultToLoggedInLibraryCircRules` | `0` | Planned choice (`R-02`): The screens of rules open with every branch. Opening at the branch where the account works comes with the reach of staff by branch. |
+| `DefaultToLoggedInLibraryNoticesSlips` | `0` | Planned choice (`R-02`): The screens of rules open with every branch. Opening at the branch where the account works comes with the reach of staff by branch. |
+| `DefaultToLoggedInLibraryOverdueTriggers` | `0` | Planned choice (`R-02`): The screens of rules open with every branch. Opening at the branch where the account works comes with the reach of staff by branch. |
+| `ElasticsearchMARCFormat` | `base64ISO2709` | Platform: It is about the servers Zebra and Elasticsearch. Elzevir has its own search engine inside the program (search.md). |
+| `EmailOverduesNoEmail` | `1` | Policy choice: `circulation.printed_notices.email_overdues_no_email` of data/elzevir/policy-choices.json, in the group "Printed notices" (docs/specs/circulation/notices.md, item 33d), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `ForceLibrarySelection` | `0` | Planned choice (`R-02`): The session starts at the branch of the account, and staff change it in the header (staff-profiles.md, items 50 to 55). Asking for it, or deciding by the address of the computer, comes with the reach of staff by branch. |
+| `GoogleOAuth2ClientID` | (empty) | Planned choice (`U-01`): Google signs in by OpenID Connect, which is the first protocol of the card, limited to the domain of the institution. |
+| `GoogleOAuth2ClientSecret` | (empty) | Planned choice (`U-01`): Google signs in by OpenID Connect, which is the first protocol of the card, limited to the domain of the institution. Password or key: not copied. |
+| `GoogleOpenIDConnect` | `0` | Planned choice (`U-01`): Google signs in by OpenID Connect, which is the first protocol of the card, limited to the domain of the institution. |
+| `GoogleOpenIDConnectAutoRegister` | `0` | Planned choice (`U-01`): Creating the patron at the first sign-in, in a branch and a category, is decided with the card. |
+| `GoogleOpenIDConnectDefaultBranch` | (empty) | Planned choice (`U-01`): Creating the patron at the first sign-in, in a branch and a category, is decided with the card. |
+| `GoogleOpenIDConnectDefaultCategory` | (empty) | Planned choice (`U-01`): Creating the patron at the first sign-in, in a branch and a category, is decided with the card. |
+| `GoogleOpenIDConnectDomain` | (empty) | Planned choice (`U-01`): Google signs in by OpenID Connect, which is the first protocol of the card, limited to the domain of the institution. |
+| `IndependentBranches` | `0` | Planned choice (`R-02`): Permissions apply to the whole institution. The card gives each profile its reach: in which branches it works, sees pending work and reads patrons. It replaces Koha's one switch for everything. |
+| `IndependentBranchesPatronModifications` | `0` | Planned choice (`R-02`): Permissions apply to the whole institution. The card gives each profile its reach: in which branches it works, sees pending work and reads patrons. It replaces Koha's one switch for everything. |
+| `IndependentBranchesTransfers` | `0` | Planned choice (`R-02`): Permissions apply to the whole institution. The card gives each profile its reach: in which branches it works, sees pending work and reads patrons. It replaces Koha's one switch for everything. |
+| `JobsNotificationMethod` | `STOMP` | Platform: It chooses how Koha wakes its worker program. Long tasks run inside the server, with no message broker. |
 | `KohaAdminEmailAddress` | `root@localhost` | **`[oai] admin_email`**. The address reported by OAI-PMH Identify. See docs/specs/opac/oai-pmh.md, item 2. |
-| `ReplytoDefault` | (empty) | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `ReturnpathDefault` | (empty) | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `SearchEngine` | `Zebra` | Fixed behavior: Search always uses Tantivy. |
-| `SendAllEmailsTo` | (empty) | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `SessionRestrictionByIP` | `1` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `SessionStorage` | `mysql` | Fixed behavior: Elzevir uses its own sessions (doc 05). |
-| `StaffLoginLibraryBasedOnIP` | `1` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `StaffLoginRestrictLibraryByIP` | `0` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `UsageStats` | `2` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `UsageStatsCountry` | (empty) | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `UsageStatsGeolocation` | (empty) | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `UsageStatsLibrariesInfo` | `0` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `UsageStatsLibraryName` | (empty) | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `UsageStatsLibraryType` | (empty) | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `UsageStatsLibraryUrl` | (empty) | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `casAuthentication` | `0` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `casLogout` | `0` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `casServerUrl` | `https://localhost:8443/cas` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `casServerVersion` | `2` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `noItemTypeImages` | `0` | Platform: Covered by Elzevir's platform (panel, server elzevir.toml, sessions, SMTP). |
-| `timeout` | `1d` | Field in `elzevir.toml`: Planned for elzevir.toml ([equipe] sessao_ociosa), with no field yet. Non-default values go to [koha_legacy]. |
-| `virtualshelves` | `1` | Fixed behavior: Fixed on: lists are always on; the switch reports 0. See docs/specs/opac/lists.md, item 37. |
+| `ReplytoDefault` | (empty) | **`[notices] email_reply_to`**. See docs/specs/circulation/notices.md, item 18a. |
+| `ReturnpathDefault` | (empty) | **`[notices] email_return_path`**. See docs/specs/circulation/notices.md, item 18b. |
+| `SearchEngine` | `Zebra` | Platform: It is about the servers Zebra and Elasticsearch. Elzevir has its own search engine inside the program (search.md). |
+| `SendAllEmailsTo` | (empty) | Platform: It sends every message to one address, for tests. Without the section `[notices.email]` nothing is sent and the notices wait (notices.md, item 18), so a test copy never writes to a real patron. |
+| `SessionRestrictionByIP` | `1` | Platform: A session is a random key in a protected cookie, ended by inactivity (staff-profiles.md). Tying it to the address would sign people out when a notebook changes from cable to wireless. |
+| `SessionStorage` | `mysql` | Platform: It chooses among storage programs for the sessions of Koha. Elzevir keeps them in the server itself. |
+| `StaffLoginLibraryBasedOnIP` | `1` | Planned choice (`R-02`): The session starts at the branch of the account, and staff change it in the header (staff-profiles.md, items 50 to 55). Asking for it, or deciding by the address of the computer, comes with the reach of staff by branch. |
+| `StaffLoginRestrictLibraryByIP` | `0` | Planned choice (`R-02`): The session starts at the branch of the account, and staff change it in the header (staff-profiles.md, items 50 to 55). Asking for it, or deciding by the address of the computer, comes with the reach of staff by branch. |
+| `UsageStats` | `2` | Platform: It sends numbers of the library to the site of the Koha community. Elzevir sends nothing about its use to anyone. |
+| `UsageStatsCountry` | (empty) | Platform: It sends numbers of the library to the site of the Koha community. Elzevir sends nothing about its use to anyone. |
+| `UsageStatsGeolocation` | (empty) | Platform: It sends numbers of the library to the site of the Koha community. Elzevir sends nothing about its use to anyone. |
+| `UsageStatsLibrariesInfo` | `0` | Platform: It sends numbers of the library to the site of the Koha community. Elzevir sends nothing about its use to anyone. |
+| `UsageStatsLibraryName` | (empty) | Platform: It sends numbers of the library to the site of the Koha community. Elzevir sends nothing about its use to anyone. |
+| `UsageStatsLibraryType` | (empty) | Platform: It sends numbers of the library to the site of the Koha community. Elzevir sends nothing about its use to anyone. |
+| `UsageStatsLibraryUrl` | (empty) | Platform: It sends numbers of the library to the site of the Koha community. Elzevir sends nothing about its use to anyone. |
+| `casAuthentication` | `0` | Planned choice (`U-01`): Staff and patrons sign in with a local password. The card brings the identity provider of the institution, OpenID Connect first, and most CAS servers in use speak it too. |
+| `casLogout` | `0` | Planned choice (`U-01`): Staff and patrons sign in with a local password. The card brings the identity provider of the institution, OpenID Connect first, and most CAS servers in use speak it too. |
+| `casServerUrl` | `https://localhost:8443/cas` | Planned choice (`U-01`): Staff and patrons sign in with a local password. The card brings the identity provider of the institution, OpenID Connect first, and most CAS servers in use speak it too. |
+| `casServerVersion` | `2` | Planned choice (`U-01`): Staff and patrons sign in with a local password. The card brings the identity provider of the institution, OpenID Connect first, and most CAS servers in use speak it too. |
+| `noItemTypeImages` | `0` | Interface: Content and carrier are shown with an icon and its name together (listing.md), so there is no icon alone to hide. |
+| `timeout` | `1d` | Policy choice: `staff.accounts.session_minutes` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 26a), in minutes, set under Administration > Policy choices; the switch saves the time Koha had. It ends the staff session; a patron session keeps its 30 minutes. |
+| `virtualshelves` | `1` | Fixed behavior: Lists are always on (lists.md, item 37), and the switch reports when Koha had them off. A library that does not want them publishes none, and the lists of a patron are private. |
 
 ## Authorities
 
@@ -160,8 +160,8 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `AggressiveMatchOnISSN` | `0` | Fixed behavior: Always: the ISSN is compared without its hyphen on both sides (record-matching.md). |
 | `AlternateHoldingsField` | (empty) | Platform: They show a MARC field as if it were items. What the import reads as holdings becomes items, and the original record is kept (universal-import.md). |
 | `AlternateHoldingsSeparator` | (empty) | Platform: They show a MARC field as if it were items. What the import reads as holdings becomes items, and the original record is kept (universal-import.md). |
-| `AlwaysShowHoldingsTableFilters` | `0` | Planned choice (`W3-17`): The grid of items has no filter or sorting of its own yet (items.md). It comes with the items as a list. |
-| `ApplyFrameworkDefaults` | `new` | Platform: It is about default values of MARC frameworks. The form takes the values of the previous record, marked as inherited (record-creation.md, item 17). |
+| `AlwaysShowHoldingsTableFilters` | `0` | Interface: The list of items always shows its filters and orders by its headings, so there is nothing to turn on (items-as-a-list.md, items 5 and 7). |
+| `ApplyFrameworkDefaults` | `new` | Platform: It says when the default values of a MARC framework apply. The library keeps its own default values, one set for each content type, and they fill new records only, marked until confirmed (record-creation.md, items 37 to 46). |
 | `AuthoritySeparator` | `--` | Fixed behavior: Subdivisions of a subject are written with "--", the form of the Library of Congress lists, on the screens and in the search. The catalog card alone uses the dash of the Brazilian practice (catalog-card.md, item 15). |
 | `BibtexExportAdditionalFields` | (empty) | Platform: They add MARC fields by tag to the file. The BibTeX and RIS files are made from the model, with the fields those formats define (citation-and-interchange.md). |
 | `CatalogConcerns` | `0` | Planned choice (`W4-11`): The card lets the public point out an error in a record, which becomes a task of the cataloger. Staff reports and who is told come with it. |
@@ -189,7 +189,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `MarcFieldForModifierName` | (empty) | Platform: They write staff names into the MARC record, which then leaves with every export. The History says who created and who changed each record (history.md). |
 | `MaxComponentRecords` | `300` | Fixed behavior: A host lists up to 300 parts, Koha's default (parts-and-host.md), and the search by the host finds them all. |
 | `MergeReportFields` | (empty) | Interface: The merge shows both records whole before it happens, and the History keeps the one that went (moving.md and history.md). |
-| `NewItemsDefaultLocation` | (empty) | Planned choice (`W3-10`): A new item starts in the location of the previous one (items.md, item 19). A fixed first location, such as "processing", comes with the grid for repetitive work. |
+| `NewItemsDefaultLocation` | (empty) | Library data: Each branch chooses, under Branches and policies, the location where its new items start when they name none (items.md, items 44 to 47). Locations belong to a branch in Elzevir, so the switch gives every branch the one of Koha's code. |
 | `NotesToHide` | (empty) | Planned choice (`W3-16`): Notes have a type, and those meant for staff never go to the OPAC. Hiding other types comes with the rules of what the public sees. |
 | `OpacSuppression` | `0` | Fixed behavior: The mark of a hidden record always applies (opac-visibility.md). Koha's switch lets a library mark records and still show them by mistake. |
 | `OpacSuppressionByIPRange` | (empty) | Planned choice (`W3-16`): A hidden record is hidden for everyone (opac-visibility.md). Showing it only inside the building, as archives and restricted collections do, comes with the rules of what the public sees. |
@@ -199,7 +199,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `SeparateHoldings` | `0` | Interface: Each item shows its branch, the facet by branch filters the list, and the count of each branch is on the same page (search-and-record.md). |
 | `SeparateHoldingsBranch` | `homebranch` | Interface: Each item shows its branch, the facet by branch filters the list, and the count of each branch is on the same page (search-and-record.md). |
 | `ShowComponentRecords` | `nowhere` | Fixed behavior: Always shown, to staff and to the public, when the record has parts (parts-and-host.md, items 20 and 24). A record without parts shows nothing, so hiding them would only keep an article from being found. |
-| `SpineLabelAutoPrint` | `0` | Deferred: Printing a spine label at check-in or receipt is outside task 9.14 (labels-and-cards-study.md, section 9). |
+| `SpineLabelAutoPrint` | `0` | Interface: After a save, the pile offers the labels of every new item at once, ready to print on one sheet or to keep in a batch (pile-cataloging.md, items 15 and 16). A print dialog for each item would spend a sheet of many labels on one. |
 | `SpineLabelFormat` | `<itemcallnumber><copynumber>` | Fixed behavior: Fixed: the quick spine label prints with the library's default label design, whose elements replace this format (labels.md, item 66). |
 | `StripWhitespaceChars` | `0` | Fixed behavior: Always: spaces and line breaks around a value are removed when it is saved. They are never part of a title or a name, and they make two equal headings look different. |
 | `SubfieldsToAllowForRestrictedBatchmod` | (empty) | Planned choice (`W2-28`): A profile may edit items or not, whole (item-batches.md). An assistant who may change only the location or the status is common, so limiting the fields becomes a choice of the group "Staff and access". |
@@ -225,27 +225,27 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `AgeRestrictionMarker` | (empty) | Interface: No marker to search for in MARC text: the audience is a property of the Work (`bf:intendedAudience`), described with its own field. The warning at the desk comes with `W2-29`. |
 | `AgeRestrictionOverride` | `0` | Planned choice (`W2-29`): The card brings the check of the patron's age against the audience of the Work, and whether staff may go on. |
 | `AllFinesNeedOverride` | `1` | Policy choice: `circulation.desk_blocks.all_fines_need_override` of data/elzevir/policy-choices.json, a debt row of the block matrix (docs/specs/circulation/desk-exceptions.md), set under Administration > Policy choices; the switch saves the value Koha had. |
-| `AllowAllMessageDeletion` | `0` | Planned choice (`W2-24`): Messages about a patron for the desk come with this card, with who may delete them. |
-| `AllowCheckoutNotes` | `0` | Planned choice (`W2-26`): A patron cannot write a note about a loan, such as a torn page. It comes with the complete account in the OPAC. |
+| `AllowAllMessageDeletion` | `0` | Fixed behavior: The desk of any branch ends a message, which stays in the record: ending erases nothing, so Koha's reason for the limit does not apply. See docs/specs/circulation/patron-messages.md. |
+| `AllowCheckoutNotes` | `0` | Policy choice: `circulation.loans.patron_loan_notes` of data/elzevir/policy-choices.json, in the group "Holds and loan period" (docs/specs/circulation/loan-notes.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `AllowFineOverride` | `0` | Policy choice: `circulation.desk_blocks.allow_fine_override` of data/elzevir/policy-choices.json, a debt row of the block matrix (docs/specs/circulation/desk-exceptions.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `AllowFineOverrideRenewing` | `0` | Planned choice (`W2-17`): The card brings the renewal by exception, with its reason, for the patron over the debt limit too. |
-| `AllowHoldCheckoutOverride` | `1` | Planned choice (`W2-28`): Lending an item held for another patron asks to confirm (holds.md, item 16), as in Koha by default. Blocking it becomes a row of the block matrix. |
+| `AllowHoldCheckoutOverride` | `1` | Policy choice: `circulation.desk_blocks.allow_held_item_checkout` of data/elzevir/policy-choices.json (docs/specs/circulation/desk-exceptions.md, item 36), set under Administration. |
 | `AllowHoldDateInFuture` | `0` | Planned choice (`W2-28`): A hold enters the queue the day it is placed (holds.md, section 6). Holds for a later day become a choice of the group "Holds". |
 | `AllowHoldItemTypeSelection` | `0` | Planned choice (`W4-13`): A hold is for one item or for any copy of the edition. Choosing by material comes with the hold on the Work, where the editions and media are together. |
 | `AllowHoldPolicyOverride` | `0` | Planned choice (`W2-28`): Staff follow the hold rules like everyone (holds.md, section 6). Going past them becomes a row of the block matrix, with the reason kept. |
-| `AllowHoldsOnDamagedItems` | `1` | Planned choice (`W2-28`): A damaged item takes and fills holds, as in Koha by default (lost-items.md, item 7). A library that keeps damaged items for repair needs the opposite, so it becomes a choice of the group "Holds". |
-| `AllowHoldsOnPatronsPossessions` | `1` | Planned choice (`W2-28`): A patron may hold a title already on loan to them, as in Koha by default (holds.md, item 6). Refusing it, to keep one patron from holding a title in a chain, becomes a choice of the group "Holds". |
+| `AllowHoldsOnDamagedItems` | `1` | Policy choice: `circulation.holds.holds_on_damaged_items` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 6a), set under Administration. |
+| `AllowHoldsOnPatronsPossessions` | `1` | Policy choice: `circulation.holds.holds_on_own_loans` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 6a), set under Administration. |
 | `AllowItemsOnHoldCheckoutSCO` | `0` | Deferred: It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md). Resumes when a library in use wants self-service with no SIP2 terminal (card `H-02`). |
 | `AllowItemsOnHoldCheckoutSIP` | `0` | Planned choice (`W4-16`): A terminal refuses an item held for another patron (sip2.md, item 26), Koha's default. The other two answers become a choice of the terminal. |
 | `AllowItemsOnLoanCheckoutSIP` | `0` | Planned choice (`W4-16`): A terminal refuses an item still on loan to someone else, Koha's default. Ending the other loan by itself becomes a choice of the terminal. |
-| `AllowMultipleIssuesOnABiblio` | `1` | Planned choice (`W2-28`): A patron may take two copies of the same title today, as in Koha by default. Limiting it to one, common where textbooks are few, becomes a choice of the group "Loan and due date". |
-| `AllowNotForLoanOverride` | `0` | Planned choice (`W2-28`): Blocked today, as in Koha by default (checkout.md, item 8). It becomes a row of the block matrix. |
-| `AllowRenewalIfOtherItemsAvailable` | `0` | Planned choice (`W2-28`): A hold that the item could fill stops the renewal, even with another copy on the shelf, as in Koha by default (renewal.md). Letting it be renewed when copies are enough becomes a choice of the group "Holds". |
+| `AllowMultipleIssuesOnABiblio` | `1` | Policy choice: `circulation.desk_blocks.allow_several_copies` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 33), set under Administration. |
+| `AllowNotForLoanOverride` | `0` | Policy choice: `circulation.desk_blocks.allow_not_for_loan_override` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 22), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `AllowRenewalIfOtherItemsAvailable` | `0` | Policy choice: `circulation.holds.renew_when_copies_fill_holds` of data/elzevir/policy-choices.json (docs/specs/circulation/renewal.md, item 2a), set under Administration. |
 | `AllowRenewalLimitOverride` | `0` | Planned choice (`W2-17`): The card brings the renewal by exception, with its reason, past the limit or before the earliest day. |
 | `AllowRenewalOnHoldOverride` | `0` | Planned choice (`W2-17`): A hold always blocks the renewal today (renewal.md, item 3). The renewal by exception includes this case, as its own answer. |
 | `AllowReturnToBranch` | `anywhere` | Planned choice (`R-03`): Any branch takes a return, as in Koha by default (check-in.md, section 2). Restricting it matters only between branches with separate collections. |
 | `AllowSetAutomaticRenewal` | `1` | Planned choice (`W2-28`): Staff cannot mark a single loan for automatic renewal; the circulation rule and the patron decide (automatic-renewal.md, section 6). Marking it at the desk becomes a choice of the group "Loan and due date". |
-| `AllowTooManyOverride` | `1` | Planned choice (`W2-28`): Going over the loan limit asks to confirm, as in Koha by default (checkout.md, item 8). The hard limit that schools ask for becomes a row of the block matrix. |
+| `AllowTooManyOverride` | `1` | Policy choice: `circulation.desk_blocks.allow_too_many_override` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 21), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `AlwaysLoadCheckoutsTable` | `0` | Interface: The loans come with the page of the patron, drawn by the server, so there is no table to load later and nothing to delay (patrons.md, item 19). |
 | `ArticleRequests` | `0` | Deferred: Copies on request are a service of their own, with a queue, formats and copyright limits. Interlibrary loan (`W6-03`) covers the request that leaves the library. Resumes when a library in use sends patrons copies of articles or chapters. |
 | `ArticleRequestsLinkControl` | `calc` | Deferred: It only decides when the link to ask for a copy shows in the search results. Resumes when copies of articles on request exist. |
@@ -254,11 +254,11 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `ArticleRequestsMandatoryFieldsRecordOnly` | (empty) | Deferred: It only sets what the form that asks for a copy requires. Resumes when copies of articles on request exist. |
 | `ArticleRequestsOpacHostRedirection` | `0` | Deferred: Elzevir already links a part to its host (parts-and-host.md); this only moves the request for a copy to the host. Resumes when copies of articles on request exist. |
 | `ArticleRequestsSupportedFormats` | `PHOTOCOPY` | Deferred: It only lists the formats of the copy (photocopy, scan). Resumes when copies of articles on request exist. |
-| `AutoClaimReturnStatusOnCheckin` | (empty) | Planned choice (`W3-19`): The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices. |
-| `AutoClaimReturnStatusOnCheckout` | (empty) | Planned choice (`W3-19`): The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices. |
-| `AutoRemoveOverduesRestrictions` | `no` | Planned choice (`W2-28`): A suspension made by an overdue notice ends only when staff lift it, as in Koha by default (notices.md, item 17). Ending it when the last overdue item comes back becomes a choice of the group "Patron blocks". |
+| `AutoClaimReturnStatusOnCheckin` | (empty) | Fixed behavior: Always on: a check-in of the item settles its claim as found, in the patron's favor, and the staff may then say on the claim that the patron brought it (docs/specs/circulation/return-claims.md, items 8 and 10). Koha asks the staff when the preference is empty, with the book in hand. |
+| `AutoClaimReturnStatusOnCheckout` | (empty) | Fixed behavior: Always on: a checkout of the item settles its claim as found, in the patron's favor, and the staff may then say on the claim that the patron brought it (docs/specs/circulation/return-claims.md, items 8 and 10). Koha asks the staff when the preference is empty, with the book in hand. |
+| `AutoRemoveOverduesRestrictions` | `no` | Policy choice: `circulation.desk_blocks.overdue_restriction_end` of data/elzevir/policy-choices.json (docs/specs/circulation/notices.md, item 17a), set under Administration. |
 | `AutoResumeSuspendedHolds` | `1` | Fixed behavior: A hold suspended until a day returns to the queue on that day (holds.md, item 19). Off, in Koha, it would stay suspended after the day the patron chose, with nobody told. |
-| `AutoReturnCheckedOutItems` | `0` | Planned choice (`W2-28`): Today an item on loan to someone else is refused until it is checked in (checkout.md, item 15). Ending the other loan in the same step becomes a row of the block matrix. |
+| `AutoReturnCheckedOutItems` | `0` | Policy choice: `circulation.desk_blocks.auto_return_checked_out` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 31), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `AutoSelfCheckAllowed` | `0` | Deferred: It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md). Resumes when a library in use wants self-service with no SIP2 terminal (card `H-02`). |
 | `AutoSelfCheckID` | (empty) | Deferred: It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md). Resumes when a library in use wants self-service with no SIP2 terminal (card `H-02`). |
 | `AutoSelfCheckPass` | (empty) | Deferred: It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md). Resumes when a library in use wants self-service with no SIP2 terminal (card `H-02`). Password or key: not copied. |
@@ -266,60 +266,60 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `AutomaticCheckinAutoFill` | `0` | Deferred: It is for material that returns itself, such as passes and digital items, and Elzevir has no automatic check-in. Resumes when loans that end by themselves on their due date exist. |
 | `AutomaticConfirmTransfer` | `0` | Interface: There is no dialog to dismiss: the check-in itself sends the item to its branch and says so (check-in.md, item 8). |
 | `AutomaticItemReturn` | `1` | Planned choice (`R-03`): On today, as in Koha by default: the check-in opens the transfer to the item's branch (check-in.md, item 8). Asking staff first matters only between branches. |
-| `AutomaticRenewalPeriodBase` | `date_due` | **`[circulation] automatic_renewal_base`**. See docs/specs/circulation/automatic-renewal.md, item 6. |
-| `BatchCheckouts` | `0` | Planned choice (`W2-18`): One barcode at a time today. The card lets the same field take a list of barcodes, for a class or a box of books. |
-| `BatchCheckoutsValidCategories` | (empty) | Planned choice (`W2-18`): It limits lists of barcodes to some patron categories. Whether a library needs that limit is decided with the list itself; the loan limits of each category apply to every item either way. |
-| `BlockReturnOfLostItems` | `0` | Planned choice (`W2-28`): Accepted today, as in Koha by default (lost-items.md, item 9). It decides whether the desk or someone else handles the refund, so it becomes a row of the block matrix (decision F-01). |
-| `BlockReturnOfWithdrawnItems` | `1` | Planned choice (`W2-28`): Refused today, as in Koha by default. Refusing leaves the loan open on the patron, with the fine running, for something the library did to the item, so it becomes a row of the block matrix (decision F-01). |
+| `AutomaticRenewalPeriodBase` | `date_due` | Policy choice: `circulation.loans.automatic_renewal_base` of data/elzevir/policy-choices.json, in the group "Loans and due dates" (docs/specs/circulation/automatic-renewal.md, item 6), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `BatchCheckouts` | `0` | Interface: The patron record takes a list of up to 100 barcodes, one per line, at any time: each code goes through the same checks as one read alone, so there is nothing to turn on (barcode-scan.md, items 21 to 26). |
+| `BatchCheckoutsValidCategories` | (empty) | Interface: Koha hides the batch tab from the other categories, whose Items can still be lent one by one, so the preference protects no rule. The loan rules of the patron's category apply to every code of the list (barcode-scan.md, item 24). |
+| `BlockReturnOfLostItems` | `0` | Policy choice: `circulation.desk_blocks.block_lost_returns` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 26), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `BlockReturnOfWithdrawnItems` | `1` | Policy choice: `circulation.desk_blocks.block_withdrawn_returns` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 25), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `BranchTransferLimitsType` | `ccode` | Library data: Limits go by circulation policy, the item type of Koha. A collection belongs to one branch in Elzevir, so a limit by collection has no meaning (transfers.md, section 3). The switch reads it to bring the limits. |
 | `BundleLostValue` | `5` | Deferred: Koha uses it for bundles of items, and Elzevir has none (lost-items.md, section 6). A kit is one item today, with its pieces in the notes. Resumes when a library in use lends kits whose pieces have barcodes of their own. |
 | `BundleNotLoanValue` | `3` | Deferred: Koha uses it for bundles of items, and Elzevir has none (lost-items.md, section 6). A kit is one item today, with its pieces in the notes. Resumes when a library in use lends kits whose pieces have barcodes of their own. |
 | `CalculateFinesOnBackdate` | `1` | Fixed behavior: No setting: it only matters when CalculateFinesOnReturn is off, and Elzevir always charges on return (decision F-01); a backdated check-in counts the fine up to its date (check-in.md, items 15 to 20). |
 | `CalculateFinesOnReturn` | `1` | Fixed behavior: Always on (decision F-01). Off, the days between the last daily run and the check-in would never be charged: a loss in the calculation, not a policy. A library without fines leaves the fine of its rules blank. |
-| `CanMarkHoldsToPullAsLost` | `do_not_allow` | Planned choice (`W3-19`): The list of holds to pull does not mark an item not found on the shelf (holds-to-pull.md). The card brings the search on the shelf and its two outcomes. |
+| `CanMarkHoldsToPullAsLost` | `do_not_allow` | Policy choice: `circulation.holds.can_mark_holds_to_pull_as_lost` of data/elzevir/policy-choices.json, in the group "Holds and loan period" (docs/specs/circulation/holds-to-pull.md, item 10), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `ChargeFinesOnClosedDays` | `0` | Policy choice: `circulation.closed_days.charge_fines_on_closed_days` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/fines.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `CircAutoPrintQuickSlip` | `qslip` | Planned choice (`W2-05`): An empty field does nothing today. Ending the service with a key, with or without the slip, comes with this card. |
 | `CircConfirmItemParts` | `0` | Planned choice (`W2-15`): An item with several pieces shows no reminder at the desk. The card makes the check-in say, on its line, what staff must look at. |
 | `CircControl` | `ItemHomeLibrary` | Planned choice (`R-03`): The rules of the branch where the item is apply today, as in Koha by default (checkout.md, item 13). In a network the institution chooses whose rules decide. |
 | `CircControlReturnsBranch` | `ItemHomeLibrary` | Planned choice (`R-03`): The return rule of the item's home branch applies today, as in Koha by default (check-in.md, item 7). In a network the institution chooses. |
 | `CircSidebar` | `1` | Interface: The staff header has the circulation actions on every page, with the same keys, so there is no side menu to turn on or off. |
-| `ClaimReturnedChargeFee` | `ask` | Planned choice (`W3-19`): The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices. |
-| `ClaimReturnedLostValue` | (empty) | Planned choice (`W3-19`): The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices. |
-| `ClaimReturnedWarningThreshold` | (empty) | Planned choice (`W3-19`): The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices. |
-| `CleanUpDatabaseReturnClaims` | (empty) | Planned choice (`W3-19`): The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices. |
+| `ClaimReturnedChargeFee` | `ask` | Policy choice: `circulation.return_claims.claim_returned_charge_fee` of data/elzevir/policy-choices.json, in the group "Returns the patron claims" (docs/specs/circulation/return-claims.md), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `ClaimReturnedLostValue` | (empty) | Policy choice: `circulation.return_claims.claim_returned_lost_value` of data/elzevir/policy-choices.json, in the group "Returns the patron claims" (docs/specs/circulation/return-claims.md), set under Administration > Policy choices; the switch saves the value Koha had; with none, a claimed Item gets the lost status 1, where Koha offers no claims. |
+| `ClaimReturnedWarningThreshold` | (empty) | Policy choice: `circulation.return_claims.claim_returned_warning_threshold` of data/elzevir/policy-choices.json, in the group "Returns the patron claims" (docs/specs/circulation/return-claims.md), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `CleanUpDatabaseReturnClaims` | (empty) | Policy choice: `circulation.return_claims.clean_up_return_claims_days` of data/elzevir/policy-choices.json, in the group "Returns the patron claims" (docs/specs/circulation/return-claims.md), set under Administration > Policy choices; the switch saves the value Koha had; the hourly run erases, with no job to schedule. |
 | `ConfirmFutureHolds` | `0` | Planned choice (`W2-28`): It says how many days before its date a future hold may take an item, so it comes with holds for a later day. |
-| `ConsiderLibraryHoursInCirculation` | `close` | Planned choice (`U-03`): The calculation exists (due-date.md), and it waits for the opening hours of the library and for hourly loans. |
+| `ConsiderLibraryHoursInCirculation` | `close` | Planned choice (`U-03`): The calculation exists (due-date.md) and the calendar keeps the opening hours (docs/specs/circulation/calendar.md, item 15); the choice comes with hourly loans. |
 | `ConsiderOnSiteCheckoutsAsNormalCheckouts` | `1` | Planned choice (`W2-29`): On-site loans count for the loan limit today, as in Koha by default (checkout.md, item 4). The card makes it a choice. |
 | `CumulativeRestrictionPeriods` | `0` | Policy choice: `circulation.closed_days.cumulative_restriction_periods` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/suspension.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `CurbsidePickup` | `0` | Deferred: Scheduled pickup at the door is a service of its own. The hold waiting for pickup, with its notice and its last day, exists (holds.md). Resumes when a public library in use asks for it. |
 | `DefaultHoldExpirationdate` | `0` | Planned choice (`W2-28`): A hold in the queue has no end date (holds.md, section 6). The default end date becomes a choice of the group "Holds". |
 | `DefaultHoldExpirationdatePeriod` | `0` | Planned choice (`W2-28`): A hold in the queue has no end date (holds.md, section 6). The default end date becomes a choice of the group "Holds". |
 | `DefaultHoldExpirationdateUnitOfTime` | `days` | Planned choice (`W2-28`): A hold in the queue has no end date (holds.md, section 6). The default end date becomes a choice of the group "Holds". |
-| `DefaultHoldPickupLocation` | `loggedinlibrary` | Planned choice (`W2-28`): The hold form at the desk starts with the branch the staff member works at. Starting with the item's branch instead becomes a choice of the group "Holds". |
+| `DefaultHoldPickupLocation` | `loggedinlibrary` | Policy choice: `circulation.holds.default_pickup` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 3a), set under Administration. |
 | `DefaultLongOverdueChargeValue` | (empty) | **`[circulation.long_overdue] charge`**. Enabled when it equals DefaultLongOverdueLostValue. See docs/specs/circulation/account.md, item 22. |
 | `DefaultLongOverdueDays` | (empty) | **`[circulation.long_overdue] days`**. See docs/specs/circulation/account.md, item 20. |
 | `DefaultLongOverdueLostValue` | (empty) | **`[circulation.long_overdue] lost_status`**. See docs/specs/circulation/account.md, item 20. |
-| `DefaultLongOverduePatronCategories` | (empty) | Planned choice (`W2-28`): Long overdue items of every category are marked lost (account.md, section 5). Sparing some categories, such as teachers, becomes a choice beside the other long overdue ones. |
-| `DefaultLongOverdueSkipLostStatuses` | (empty) | Planned choice (`W2-28`): Long overdue items of every category are marked lost (account.md, section 5). Sparing some categories, such as teachers, becomes a choice beside the other long overdue ones. |
-| `DefaultLongOverdueSkipPatronCategories` | (empty) | Planned choice (`W2-28`): Long overdue items of every category are marked lost (account.md, section 5). Sparing some categories, such as teachers, becomes a choice beside the other long overdue ones. |
+| `DefaultLongOverduePatronCategories` | (empty) | Library data: Each patron category says whether the long overdue run leaves its patrons alone (account.md, item 25a). The switch reads the two lists to mark the categories. |
+| `DefaultLongOverdueSkipLostStatuses` | (empty) | **`[circulation.long_overdue] skip_lost_statuses`**. See docs/specs/circulation/account.md, item 20. |
+| `DefaultLongOverdueSkipPatronCategories` | (empty) | Library data: Each patron category says whether the long overdue run leaves its patrons alone (account.md, item 25a). The switch reads the two lists to mark the categories. |
 | `DisplayAddHoldGroups` | `0` | Deferred: Holds that cancel each other when the first is met. `W4-13` covers the most common case, any edition of the same Work. Resumes when a library in use asks for one hold to be met by any of several titles. |
 | `DisplayClearScreenButton` | `no` | Planned choice (`W2-05`): The card brings the button and the key that end the service and leave the screen clean for the next patron. |
 | `DisplayMultiItemHolds` | `0` | Planned choice (`W2-28`): One hold at a time, on the chosen copy or on any. Several copies at once, for a class, becomes a choice of the group "Holds". |
 | `DisplayMultiPlaceHold` | `1` | Planned choice (`W2-28`): Holds are placed title by title. Several titles from the results in one step becomes a choice of the group "Holds". |
-| `EmailPatronWhenHoldIsPlaced` | `0` | Planned choice (`W2-25`): The OPAC confirms on the screen, and a notice goes when the item is ready. The confirmation by e-mail comes with the missing notices. |
+| `EmailPatronWhenHoldIsPlaced` | `0` | Policy choice: `circulation.hold_notices.hold_placed_patron_email` of data/elzevir/policy-choices.json, in the group "Notices of renewals and new holds" (docs/specs/circulation/renewal-and-hold-placed-notices.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `EnableBooking` | `1` | Deferred: Booking an item for a future date needs hourly loans and opening hours first (`U-03`). Resumes when a university library in use shows it depends on it (card `H-01`). |
 | `EnableItemGroupHolds` | `0` | Deferred: It needs groups of items. Holding the right volume is already possible by choosing the item (holds.md, item 4.9). Resumes when a university library in use finds holds on one item insufficient for its volumes. |
-| `ExcludeHolidaysFromMaxPickUpDelay` | `0` | Planned choice (`W2-28`): Closed days count for the pickup period, as in Koha by default (holds.md, item 26). A library that closes for a week loses the patron's hold, so it joins the question about which closed days count. |
+| `ExcludeHolidaysFromMaxPickUpDelay` | `0` | Policy choice: `circulation.closed_days.pickup_skips_closed_days` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 12a), set under Administration. |
 | `ExpireReservesAutoFill` | `0` | Planned choice (`W2-28`): When a hold expires, the next one is found when staff check the item in (holds.md, item 18). Passing it on at once becomes a choice of the group "Holds". |
 | `ExpireReservesAutoFillEmail` | (empty) | Planned choice (`W2-28`): It is the address told when an expired hold passes to the next patron by itself, so it comes with that choice. |
-| `ExpireReservesMaxPickUpDelay` | `0` | **`[circulation.holds] expire_waiting`**. See docs/specs/circulation/holds.md, item 18. |
+| `ExpireReservesMaxPickUpDelay` | `0` | Policy choice: `circulation.holds.expire_waiting_holds` of data/elzevir/policy-choices.json, in the group "Holds" (docs/specs/circulation/holds.md, item 18), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `ExpireReservesMaxPickUpDelayCharge` | `0` | Planned choice (`W2-33`): No charge for a hold not picked up today (holds.md, section 6). The card brings the fee, and with it how much. |
-| `ExpireReservesOnHolidays` | `1` | Planned choice (`W2-28`): A hold past its last day is cancelled even on a closed day, as in Koha by default (holds.md, item 18). It joins the question about which closed days count. |
+| `ExpireReservesOnHolidays` | `1` | Policy choice: `circulation.closed_days.expire_holds_on_closed_days` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 18a), set under Administration. |
 | `ExportCircHistory` | `0` | Deferred: The loans go out in the complete copy of the patron's data (lgpd.md, item 9), and patrons download their own reading history (patron-account.md, item 72). What is missing is the export of those titles as catalog records from the patron record. Resumes when a library asks to take the titles a patron has on loan out as catalog records. |
 | `ExportRemoveFields` | (empty) | Deferred: The loans go out in the complete copy of the patron's data (lgpd.md, item 9), and patrons download their own reading history (patron-account.md, item 72). What is missing is the export of those titles as catalog records from the patron record. Resumes when a library asks to take the titles a patron has on loan out as catalog records. |
 | `FilterBeforeOverdueReport` | `0` | Interface: The page of open loans opens with its filters and reads one page at a time, so a long list never holds the server (reports.md). |
 | `FineNoRenewals` | `100` | Policy choice: `circulation.debt.renewal_debt_limit` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had. |
-| `FineNoRenewalsBlockAutoRenew` | `0` | Planned choice (`W2-28`): Debt does not stop an automatic renewal, as in Koha by default (automatic-renewal.md). It is a block by debt, so the institution chooses. |
+| `FineNoRenewalsBlockAutoRenew` | `0` | Policy choice: `circulation.debt.debt_blocks_automatic_renewal` of data/elzevir/policy-choices.json (docs/specs/circulation/automatic-renewal.md, item 5a), set under Administration. |
 | `FineNoRenewalsBlockSelfCheckRenew` | `0` | Deferred: It applies only to Koha's web self-checkout. A SIP2 terminal refuses the renewal of a blocked patron (sip2.md, item 28). Resumes when self-service in the browser exists (card `H-02`). |
 | `FineNotifyAtCheckin` | `0` | Planned choice (`W2-15`): The check-in posts the fine to the patron's account. Saying so on the line of the check-in comes with this card. |
 | `FinesIncludeGracePeriod` | `1` | Policy choice: `circulation.closed_days.fines_include_grace_period` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/fines.md), set under Administration > Policy choices; the switch saves the value Koha had. |
@@ -328,18 +328,18 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `HoldCancellationRequestSIP` | `0` | Planned choice (`W4-16`): A terminal cannot cancel a hold yet: SIP2 message `15` comes with this card (sip2.md, item 13). |
 | `HoldFeeMode` | `not_always` | Planned choice (`W2-33`): Hold fees come with this card, with the moment they are charged and the one that applies when the copies differ. |
 | `HoldRatioDefault` | `3` | Planned choice (`W4-01`): There is no report of holds per copy yet. The card builds the reports from the shared readings, and this is its starting number. |
-| `HoldsAutoFill` | `0` | Planned choice (`W2-28`): Staff confirm at check-in that the item is set aside for the hold (holds.md, item 14). A desk that always confirms loses a step for each item, so the group "Holds" lets the library set it aside at once. |
-| `HoldsAutoFillPrintSlip` | `0` | Planned choice (`W2-22`): Hold slips come with this card, and with them whether the slip opens by itself. |
+| `HoldsAutoFill` | `0` | Policy choice: `circulation.holds.fill_holds_at_checkin` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 14a), set under Administration. |
+| `HoldsAutoFillPrintSlip` | `0` | Planned choice (`W2-28`): In Koha it opens the slip only of a hold that HoldsAutoFill set aside, so it comes with that choice. The slip itself is on the list of holds waiting for pickup (holds.md, item 47). |
 | `HoldsNeedProcessingSIP` | `0` | Planned choice (`W2-28`): A return at a SIP2 terminal sets the item aside for the hold at once (sip2.md, item 27), which tells the patron to come before staff take the item to the shelf. Waiting for staff becomes a choice of the group "Holds". |
 | `HoldsQueueParallelLoopsCount` | `1` | Platform: It splits the work of Koha's nightly program that builds the queue. The list is a direct reading of the database and needs no program. |
 | `HoldsQueuePrioritizeBranch` | `homebranch` | Planned choice (`R-04`): It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers. |
 | `HoldsQueueSkipClosed` | `0` | Planned choice (`R-04`): It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers. |
-| `HoldsSplitQueue` | `nothing` | Planned choice (`W2-21`): The card shows the queue of a title to staff. Whether it is split by pickup branch or material is decided with that screen. |
-| `HoldsSplitQueueNumbering` | `actual` | Planned choice (`W2-21`): The card shows the queue of a title to staff. Whether it is split by pickup branch or material is decided with that screen. |
+| `HoldsSplitQueue` | `nothing` | Interface: The queue of a title is one, as the check-in reads it, and the page narrows it to one pickup branch (holds.md, item 54). |
+| `HoldsSplitQueueNumbering` | `actual` | Fixed behavior: The positions shown are always those of the whole queue, Koha's actual numbering: one that starts again in each group shows a position the hold does not have (holds.md, item 54). |
 | `HoldsToPullStartDate` | `2` | Interface: The list starts two days back, Koha's default, and staff change both days on the page (holds-to-pull.md, item 1). |
 | `HomeOrHoldingBranch` | `holdingbranch` | Planned choice (`R-03`): The rules of the branch where the item is apply today, as in Koha by default (checkout.md, item 13). In a network the institution chooses whose rules decide. |
 | `HouseboundModule` | `0` | Deferred: Home delivery needs routes and volunteers, a service of its own. Resumes when a public library in use delivers books at home. |
-| `IssueLostItem` | `alert` | Planned choice (`W2-28`): Lending a lost item warns, as in Koha by default (checkout.md, item 8). Asking to confirm, or saying nothing, becomes a row of the block matrix (decision F-01). |
+| `IssueLostItem` | `alert` | Policy choice: `circulation.desk_blocks.lost_item_checkout` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 23), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `IssuingInProcess` | `0` | Planned choice (`W2-33`): It asks whether the rental fee of the loan being made counts for the debt limit. Rental fees come with this card. |
 | `ItemsDeniedRenewal` | (empty) | Planned choice (`W2-28`): The number of renewals of the circulation rule is what denies one (0 renewals for a policy). Denying by location, collection or status, such as new books, becomes a choice of the group "Loan and due date". |
 | `LoadCheckoutsTableDelay` | `0` | Interface: The loans come with the page of the patron, drawn by the server, so there is no table to load later and nothing to delay (patrons.md, item 19). |
@@ -347,47 +347,47 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `LocalHoldsPriorityItemControl` | `holdingbranch` | Deferred: It lets a patron of the item's branch pass others in the queue. The queue goes by the day of the hold, the same for everyone, until a network decides otherwise. Resumes when a network in use asks for its own patrons to come first (decision D2, card `R-04`). |
 | `LocalHoldsPriorityPatronControl` | `PickupLibrary` | Deferred: It lets a patron of the item's branch pass others in the queue. The queue goes by the day of the hold, the same for everyone, until a network decides otherwise. Resumes when a network in use asks for its own patrons to come first (decision D2, card `R-04`). |
 | `LostChargesControl` | `ItemHomeLibrary` | Planned choice (`R-03`): It says which branch's rule applies to a lost item (lost-items.md, items 4 and 10). Koha's default applies, and a network chooses with the other questions of which branch supplies the rule. |
-| `ManualRenewalPeriodBase` | `date_due` | **`[circulation] renewal_base`**. See docs/specs/circulation/renewal.md, item 5. |
+| `ManualRenewalPeriodBase` | `date_due` | Policy choice: `circulation.loans.renewal_base` of data/elzevir/policy-choices.json, in the group "Loans and due dates" (docs/specs/circulation/renewal.md, item 5), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `MarkLostItemsAsReturned` | `batchmod,moredetail,cronjob,additem,pendingreserves,onpaymen…` | Fixed behavior: Koha default for the job: charging for loss ends the loan. mark_returned in elzevir.toml does the same without charging (conta.md, item 22). |
 | `NoIssuesChargeGuarantees` | (empty) | Library data: The limit is set in each patron category (guarantors.md, item 10), where Koha only falls back to this value. The switch brings it into each category without one of its own. |
 | `NoIssuesChargeGuarantorsWithGuarantees` | (empty) | Library data: The limit is set in each patron category (guarantors.md, item 10), where Koha only falls back to this value. The switch brings it into each category without one of its own. |
-| `NoRefundOnLostFinesPaidAge` | (empty) | Planned choice (`W2-28`): A lost item that comes back is refunded however long it took, as in Koha by default (lost-items.md, item 16). A term for the refund, once the copy was already replaced, becomes a choice of the debt rules. |
-| `NoRefundOnLostReturnedItemsAge` | (empty) | Planned choice (`W2-28`): A lost item that comes back is refunded however long it took, as in Koha by default (lost-items.md, item 16). A term for the refund, once the copy was already replaced, becomes a choice of the debt rules. |
+| `NoRefundOnLostFinesPaidAge` | (empty) | Policy choice: `circulation.debt.paid_lost_refund_days` of data/elzevir/policy-choices.json, in the group "Debt and fines" (docs/specs/circulation/lost-items.md, item 16), set under Administration. |
+| `NoRefundOnLostReturnedItemsAge` | (empty) | Policy choice: `circulation.debt.lost_refund_days` of data/elzevir/policy-choices.json, in the group "Debt and fines" (docs/specs/circulation/lost-items.md, item 16), set under Administration. |
 | `NoRenewalBeforePrecision` | `exact_time` | Fixed behavior: The exact time, as in Koha by default (decision F-01). It moves the earliest renewal by hours, never the due date. It comes back to the table with hourly loans (`U-03`). |
-| `NoticeBcc` | (empty) | Planned choice (`W2-25`): No hidden copy of the notices goes to the library: the queue keeps each one with its text and result (notices.md). An outside copy sends personal data to one more mailbox, so it is decided with the notice center. |
+| `NoticeBcc` | (empty) | **`[notices] notice_copy_to`**. See docs/specs/circulation/notices.md, items 18d and 18e. |
 | `OPACAllowHoldDateInFuture` | `0` | Planned choice (`W2-28`): It lets patrons, and not only staff, choose the later day, so it comes with holds for a later day. |
-| `OPACAllowUserToChangeBranch` | (empty) | Planned choice (`W2-26`): A patron chooses the pickup branch when placing the hold and cannot change it later. The change comes with the complete account in the OPAC. |
+| `OPACAllowUserToChangeBranch` | (empty) | Policy choice: `circulation.holds.patron_changes_pickup` of data/elzevir/policy-choices.json, in the group "Holds and loan period" (docs/specs/opac/patron-account.md, item 25b), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `OPACAllowUserToChooseBranch` | `1` | Planned choice (`W4-18`): The patron chooses the pickup branch, with their own first (patron-account.md, item 22). Fixing it at the patron's branch, where nothing travels between branches, becomes a choice of the group of the OPAC. |
 | `OPACHoldsIfAvailableAtPickup` | `1` | Planned choice (`W2-28`): A hold may be picked up at a branch that has the title on the shelf, as in Koha by default. The rule "on shelf holds" decides for the whole title (holds.md, item 4.8); deciding by the pickup branch becomes a choice of the group "Holds". |
 | `OPACHoldsIfAvailableAtPickupExceptions` | (empty) | Planned choice (`W2-28`): A hold may be picked up at a branch that has the title on the shelf, as in Koha by default. The rule "on shelf holds" decides for the whole title (holds.md, item 4.8); deciding by the pickup branch becomes a choice of the group "Holds". |
 | `OPACMandatoryHoldDates` | (empty) | Planned choice (`W2-28`): The hold form in the OPAC asks for no dates. Requiring them only makes sense once holds have a start and an end day, in the same group. |
 | `OnSiteCheckoutAutoCheck` | `0` | Planned choice (`W2-29`): The desk chooses "on site" for each loan. Keeping it chosen for the next one suits a reading room. |
-| `OnSiteCheckouts` | `0` | **`[circulation] on_site_checkouts`**. See docs/specs/circulation/checkout.md, item 19. |
+| `OnSiteCheckouts` | `0` | Policy choice: `circulation.loans.on_site_checkouts` of data/elzevir/policy-choices.json, in the group "Loans and due dates" (docs/specs/circulation/checkout.md, item 19), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `OnSiteCheckoutsForce` | `0` | Planned choice (`W2-29`): A blocked patron cannot use a book on site through the desk (checkout.md, item 21). Reading in the library is often allowed to a patron who may not take books home, so it becomes a choice. |
 | `OverdueNoticeCalendar` | `0` | Policy choice: `circulation.closed_days.overdue_notice_calendar` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/notices.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `OverdueNoticeFrom` | `cron` | Planned choice (`R-05`): The notice speaks for the branch of the checkout (notices.md, item 6), as in Koha by default. Speaking for the branch of the item or of the patron comes with the voice of each branch. |
-| `OverduesBlockCirc` | `noblock` | Planned choice (`W2-28`): An overdue loan does not stop a checkout, as in Koha by default. The three answers (block, confirm, allow) become a choice of the group "Patron blocks". |
+| `OverduesBlockCirc` | `noblock` | Policy choice: `circulation.desk_blocks.overdues_block_checkout` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 28), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `OverduesBlockRenewing` | `allow` | Policy choice: `circulation.desk_blocks.overdues_block_renewing` of data/elzevir/policy-choices.json, the overdue-renewal row of the block matrix (docs/specs/circulation/desk-exceptions.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `PatronAutoComplete` | `1` | Planned choice (`W4-20`): The patron is found after Enter, by name, card or document (patrons.md). Suggestions while typing come with this card. |
 | `PatronRestrictionTypes` | `0` | Planned choice (`W2-11`): The card brings the restriction placed by staff, with its reason. |
-| `PlaceHoldsOnOrdersFromSuggestions` | `0` | Planned choice (`W3-24`): Ordering from a suggestion places no hold for the patron who suggested it (orders.md, section 5). The card closes the loop with that patron. |
-| `PreventWithdrawingItemsStatus` | (empty) | Planned choice (`W2-28`): An item on loan or waiting for a patron may be withdrawn, as in Koha by default (lost-items.md, item 6). Refusing it becomes a row of the block matrix. |
-| `PrintNoticesMaxLines` | `0` | Planned choice (`W2-25`): A printed overdue notice lists every item. A limit of lines, for a preprinted form, comes with the texts of the notices. |
-| `ProcessingFeeNote` | (empty) | Planned choice (`W2-28`): The processing fee is charged with its type and the title (lost-items.md, item 4), with no text of the library's. The text becomes a choice among those about money. |
+| `PlaceHoldsOnOrdersFromSuggestions` | `0` | Policy choice: `circulation.holds.hold_for_suggester` of data/elzevir/policy-choices.json, in the group "Holds and loan period" (docs/specs/acquisitions/suggestions.md, item 24a), set under Administration > Policy choices; the switch saves the value Koha had. The hold follows the hold rules, on ordering or on the receipt. |
+| `PreventWithdrawingItemsStatus` | (empty) | Policy choice: `circulation.desk_blocks.block_withdrawing_when` of data/elzevir/policy-choices.json, two rows of the block matrix (docs/specs/circulation/lost-items.md, item 6), set under Administration. |
+| `PrintNoticesMaxLines` | `0` | Policy choice: `circulation.printed_notices.print_notices_max_lines` of data/elzevir/policy-choices.json, in the group "Printed notices" (docs/specs/circulation/notices.md, item 33a), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `ProcessingFeeNote` | (empty) | Library data: The note of the processing fee is set for each circulation policy, with its other rules (docs/specs/circulation/lost-items.md, item 4a); the switch gives Koha's one text to every policy. |
 | `RandomizeHoldsQueueWeight` | `0` | Planned choice (`R-04`): It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers. |
 | `RealTimeHoldsQueue` | `0` | Interface: The list of holds to pull is read at the moment it opens, so it is always up to date and there is nothing to rebuild (holds-to-pull.md). |
 | `RecallsMaxPickUpDelay` | `7` | Deferred: Asking a patron to bring a loan back early changes a due date already promised. The shorter loan for titles in demand exists (high-holds.md). Resumes when a university library in use shows it depends on it (card `H-01`). |
-| `RecordLocalUseOnReturn` | `0` | **`[circulation] record_local_use`**. See docs/specs/circulation/check-in.md, item 10. |
+| `RecordLocalUseOnReturn` | `0` | Policy choice: `circulation.loans.record_local_use` of data/elzevir/policy-choices.json, in the group "Loans and due dates" (docs/specs/circulation/check-in.md, item 10), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `RecordStaffUserOnCheckout` | `0` | Fixed behavior: Always recorded: every checkout goes to the audit log with the staff account that made it. A desk operation with no author could not be checked later. |
 | `RefundLostOnReturnControl` | `CheckinLibrary` | Planned choice (`R-03`): It says which branch's rule applies to a lost item (lost-items.md, items 4 and 10). Koha's default applies, and a network chooses with the other questions of which branch supplies the rule. |
 | `RenewAccruingItemInOpac` | `0` | Deferred: It renews an overdue loan when the patron pays online, and there is no online payment. Resumes when patrons can pay in the OPAC. |
 | `RenewAccruingItemWhenPaid` | `0` | Planned choice (`W2-28`): Paying the fine does not renew the loan. Doing both in one step changes a due date because of money, so it becomes a choice of the group "Loan and due date". |
-| `RenewalSendNotice` | `0` | Planned choice (`W2-25`): A renewal at the desk sends no message, as in Koha by default (message-preferences.md, item 12). It is one of the missing notices of this card. |
+| `RenewalSendNotice` | `0` | Policy choice: `circulation.renewal_notices.renewal_notice` of data/elzevir/policy-choices.json, in the group "Notices of renewals and new holds" (docs/specs/circulation/renewal-and-hold-placed-notices.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `RentalFeesCheckoutConfirmation` | `0` | Planned choice (`W2-33`): Rental fees come with this card, which states the fee before charging it. |
 | `ReservesControlBranch` | `PatronLibrary` | Planned choice (`R-03`): The hold rules of the patron's branch apply, as in Koha by default (holds.md, item 4). In a network the institution chooses. |
 | `ReservesMaxPickUpDelay` | `7` | Library data: It is the circulation rule `holds_pickup_period`, with 7 days when no rule says otherwise (holds.md, item 15). A value other than Koha's default becomes the general rule at the switch, where Koha has none, and fills each blank rule (koha-cutover.md, item 7c). |
 | `ReservesNeedReturns` | `1` | Fixed behavior: A hold on an item on the shelf waits until staff read the item (holds.md, item 7), Koha's default. Saying "ready for pickup" before anyone took the book from the shelf would send the patron a promise nobody checked. |
-| `RestrictionBlockRenewing` | `0` | Planned choice (`W2-28`): A suspended patron still renews at the desk, as in Koha by default (suspension.md, section 5). It becomes a choice of the group "Patron blocks". |
+| `RestrictionBlockRenewing` | `0` | Policy choice: `circulation.desk_blocks.restriction_blocks_renewing` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 29), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `ReturnBeforeExpiry` | `0` | Policy choice: `circulation.due_date.return_before_expiry` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had. |
 | `SCOAllowCheckin` | `0` | Deferred: It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md). Resumes when a library in use wants self-service with no SIP2 terminal (card `H-02`). |
 | `SCOBatchCheckoutsValidCategories` | (empty) | Deferred: It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md). Resumes when a library in use wants self-service with no SIP2 terminal (card `H-02`). |
@@ -408,14 +408,14 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `ShowAllCheckins` | `0` | Interface: The answer to each barcode shows on its own line in the result strip, on loan or not (interaction specification, section 22). |
 | `ShowPatronImageInWebBasedSelfCheck` | `0` | Deferred: It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md). Resumes when a library in use wants self-service with no SIP2 terminal (card `H-02`). |
 | `SkipHoldTrapOnNotForLoanValue` | (empty) | Planned choice (`W2-28`): An item with a positive "not for loan" status fills no hold, and one on order may (holds.md, item 13). Keeping out only some of those statuses, such as an item still being processed, becomes a choice of the group "Holds". |
-| `SpecifyDueDate` | `1` | Planned choice (`W2-16`): The card shows the due date before the loan and lets staff choose another. |
+| `SpecifyDueDate` | `1` | Fixed behavior: Choosing the due date is a permission of each account, not one switch for the library (staff-profiles.md, item 41; checkout.md, items 33 to 37). `switch-from-koha` gives it with the desk while Koha has the preference on. |
 | `SpecifyReturnDate` | `1` | Fixed behavior: Always offered, as with Koha's default (on): the check-in desk and the header date a return now, on the return box's day or on a date given (check-in.md, items 22 to 27). Turning it off in Koha only hides the field, against a date left on by mistake; here the mode is a visible band that ends on its own, and the History keeps who gave which date. |
 | `StaffSearchResultsDisplayBranch` | `holdingbranch` | Interface: Search results show the counts of each branch, and the record shows both the home and the current branch of each item, so there is nothing to choose between. |
 | `StaticHoldsQueueWeight` | `0` | Planned choice (`R-04`): It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers. |
 | `StockRotation` | `0` | Deferred: Moving collections between branches by a schedule. One by one, a transfer does the same (transfers.md). Resumes when a network of branches in use asks for it. |
 | `StoreLastBorrower` | `0` | Planned choice (`W4-18`): After a return, the item keeps the patron only when the patron keeps the reading history (patrons.md, section 5). A library that needs the last borrower to charge for damage found later chooses for how long, in the group "Privacy and retention". |
 | `SuspendHoldsIntranet` | `1` | Fixed behavior: Staff can always suspend and resume a hold on the patron record (holds.md, item 19). Without it a patron who travels would lose the place in the queue, and the permission of the desk already says who may act. |
-| `SuspendHoldsOpac` | `1` | **`[circulation.holds] patrons_suspend`**. See docs/specs/opac/patron-account.md, item 25a. |
+| `SuspendHoldsOpac` | `1` | Policy choice: `circulation.holds.patrons_suspend_holds` of data/elzevir/policy-choices.json, in the group "Holds" (docs/specs/opac/patron-account.md, item 25a), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `SuspensionsCalendar` | `noSuspensionsWhenClosed` | Policy choice: `circulation.closed_days.suspensions_calendar` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/suspension.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `SwitchOnSiteCheckouts` | `0` | Planned choice (`W2-29`): An on-site loan becomes a normal one by a check-in and a new checkout. Doing it in one step becomes a choice. |
 | `TitleHoldFeeStrategy` | `highest` | Planned choice (`W2-33`): Hold fees come with this card, with the moment they are charged and the one that applies when the copies differ. |
@@ -426,11 +426,11 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `UnseenRenewals` | `0` | Deferred: Every renewal counts for one limit, that of the circulation rule (rules.md). A second limit, for renewals nobody saw the item for, only matters where patrons renew many times from home. Resumes when a library in use needs to limit renewals made without showing the item. |
 | `UpdateItemLocationOnCheckin` | (empty) | Planned choice (`W2-28`): Moving an item from "processing" or "new books" to its shelf when it passes the desk is done by hand today. The rule becomes a choice of the desk, written with the library's own locations. |
 | `UpdateItemLocationOnCheckout` | (empty) | Planned choice (`W2-28`): Moving an item from "processing" or "new books" to its shelf when it passes the desk is done by hand today. The rule becomes a choice of the desk, written with the library's own locations. |
-| `UpdateItemLostStatusWhenPaid` | `0` | Planned choice (`W3-19`): Paying for a lost item leaves its status as it is. A status "lost and paid" of the library's comes with the full cycle of lost items. |
-| `UpdateItemLostStatusWhenWriteoff` | `0` | Planned choice (`W3-19`): Paying for a lost item leaves its status as it is. A status "lost and paid" of the library's comes with the full cycle of lost items. |
-| `UpdateItemWhenLostFromHoldList` | (empty) | Planned choice (`W3-19`): The list of holds to pull does not mark an item not found on the shelf (holds-to-pull.md). The card brings the search on the shelf and its two outcomes. |
-| `UpdateNotForLoanStatusOnCheckin` | (empty) | Planned choice (`W2-28`): Freeing an item that was on order or in processing when it passes the desk is done by hand today. The rule becomes a choice of the desk, by circulation policy. |
-| `UpdateNotForLoanStatusOnCheckout` | (empty) | Planned choice (`W2-28`): Freeing an item that was on order or in processing when it passes the desk is done by hand today. The rule becomes a choice of the desk, by circulation policy. |
+| `UpdateItemLostStatusWhenPaid` | `0` | Policy choice: `circulation.lost_items.update_item_lost_status_when_paid` of data/elzevir/policy-choices.json, in the group "Lost items" (docs/specs/circulation/lost-items.md, item 21), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `UpdateItemLostStatusWhenWriteoff` | `0` | Policy choice: `circulation.lost_items.update_item_lost_status_when_writeoff` of data/elzevir/policy-choices.json, in the group "Lost items" (docs/specs/circulation/lost-items.md, item 21), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `UpdateItemWhenLostFromHoldList` | (empty) | Policy choice: `circulation.holds.update_item_when_lost_from_hold_list` of data/elzevir/policy-choices.json, in the group "Holds and loan period" (docs/specs/circulation/holds-to-pull.md, item 10), set under Administration > Policy choices; the switch saves the number of `itemlost`, and brings nothing of a list that names other fields. |
+| `UpdateNotForLoanStatusOnCheckin` | (empty) | Library data: The library writes the rules, by circulation policy or for all, on the page of the status names (lost-items.md, item 2a), and the switch brings the ones of Koha. |
+| `UpdateNotForLoanStatusOnCheckout` | (empty) | Library data: The library writes the rules on the page of the status names (lost-items.md, item 2a), and the switch brings the ones of Koha. Here they may also differ by circulation policy. |
 | `UpdateTotalIssuesOnCirc` | `0` | Interface: The loans of a title are always counted from the loans themselves, so there is no stored total to keep up to date. |
 | `UseBranchTransferLimits` | `0` | Library data: The library registers the pairs of branches an item may not go between; with none registered, items go anywhere (transfers.md). The switch brings the limits only when Koha enforced them. |
 | `UseCirculationDesks` | `0` | Deferred: A desk belongs to a branch, and the branch is what loans and holds record. Desks inside a branch are one more level. Resumes when a branch in use has more than one desk where holds wait. |
@@ -443,141 +443,141 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `WaitingNotifyAtCheckin` | `0` | Planned choice (`W2-15`): The check-in says when the item fills a hold, and not that the patron who brings it has another one waiting. That comes with this card. |
 | `WaitingNotifyAtCheckout` | `0` | Planned choice (`W2-03`): The record shows the holds of the patron. The list of situations of the card puts "hold waiting for pickup" where staff see it before lending. |
 | `WebBasedSelfCheck` | `0` | Deferred: It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md). Resumes when a library in use wants self-service with no SIP2 terminal (card `H-02`). |
-| `WhenLostChargeReplacementFee` | `1` | Planned choice (`W2-28`): Marking an item on loan as lost charges its replacement price, as in Koha by default (lost-items.md, item 4). A school that asks for another copy instead of money needs it off, so it becomes a choice of the debt rules. |
-| `WhenLostForgiveFine` | `0` | Planned choice (`W2-28`): The overdue fine stays when the item is declared lost, as in Koha by default (lost-items.md, item 4). Charging only the replacement becomes a choice of the debt rules (decision D2). |
+| `WhenLostChargeReplacementFee` | `1` | Policy choice: `circulation.debt.charge_lost_items` of data/elzevir/policy-choices.json, in the group "Debt and fines" (docs/specs/circulation/lost-items.md, item 4), set under Administration. |
+| `WhenLostForgiveFine` | `0` | Policy choice: `circulation.debt.forgive_lost_item_fine` of data/elzevir/policy-choices.json, in the group "Debt and fines" (docs/specs/circulation/lost-items.md, item 4), set under Administration. |
 | `canreservefromotherbranches` | `1` | Planned choice (`R-03`): Koha reads it only with separate branches. The rule "holds allowed from" already limits holds by branch and policy (holds.md, item 4.6). |
 | `decreaseLoanHighHolds` | `0` | Policy choice: `circulation.high_holds.decrease_loan_high_holds` of data/elzevir/policy-choices.json, in the group "Holds and loan period" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `decreaseLoanHighHoldsControl` | `static` | Policy choice: `circulation.high_holds.decrease_loan_high_holds_control` of data/elzevir/policy-choices.json, in the group "Holds and loan period" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `decreaseLoanHighHoldsDuration` | (empty) | Policy choice: `circulation.high_holds.decrease_loan_high_holds_duration` of data/elzevir/policy-choices.json, in the group "Holds and loan period" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `decreaseLoanHighHoldsIgnoreStatuses` | (empty) | Policy choice: `circulation.high_holds.decrease_loan_high_holds_ignore_statuses` of data/elzevir/policy-choices.json, in the group "Holds and loan period" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `decreaseLoanHighHoldsValue` | (empty) | Policy choice: `circulation.high_holds.decrease_loan_high_holds_value` of data/elzevir/policy-choices.json, in the group "Holds and loan period" (docs/specs/circulation/high-holds.md), set under Administration > Policy choices; the switch saves the value Koha had. |
-| `emailLibrarianWhenHoldIsPlaced` | `0` | Planned choice (`W2-25`): The work list of holds to pull tells staff (holds-to-pull.md), and no message goes to them. An e-mail to the branch comes with the missing notices. |
+| `emailLibrarianWhenHoldIsPlaced` | `0` | Policy choice: `circulation.hold_notices.hold_placed_library_email` of data/elzevir/policy-choices.json, in the group "Notices of renewals and new holds" (docs/specs/circulation/renewal-and-hold-placed-notices.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `finesCalendar` | `noFinesWhenClosed` | Policy choice: `circulation.closed_days.fines_calendar` of data/elzevir/policy-choices.json, in the group "Closed days" (docs/specs/circulation/fines.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `finesMode` | `off` | Library data: The fine value of the circulation rule decides: a rule with a value charges, and one without does not. The switch reads the preference with the rules: outside `production` the fine values stay in Koha and the report lists each one (koha-cutover.md, item 7c). |
-| `itemBarcodeFallbackSearch` | `0` | Planned choice (`W2-10`): A barcode that is not found answers that it does not exist. Going to the catalog with the same text comes with the navigation that follows the work. |
-| `itemBarcodeInputFilter` | (empty) | Planned choice (`W2-28`): Spaces around the barcode are removed and nothing else (checkout.md, item 12). Older scanners and barcodes with extra digits need more, so it becomes a choice of the desk. |
+| `itemBarcodeFallbackSearch` | `0` | Policy choice: `circulation.desk_search.item_barcode_fallback_search` of data/elzevir/policy-choices.json, in the group "Search at the desk" (docs/specs/circulation/desk-search.md), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `itemBarcodeInputFilter` | (empty) | Policy choice: `circulation.loans.barcode_filter` of data/elzevir/policy-choices.json (docs/specs/circulation/checkout.md, item 12a), set under Administration > Policy choices; the switch saves the value Koha had. `libsuite8`, which writes the code of the branch into the barcode, does not come: a branch has no code here. |
 | `maxoutstanding` | `5` | Policy choice: `circulation.debt.hold_debt_limit` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had. |
-| `maxreserves` | `50` | Planned choice (`W2-28`): At most 50 holds for each patron, Koha's default (holds.md, item 3.4). The total becomes a choice of the group "Holds"; the limits by category and policy are rules already. |
+| `maxreserves` | `50` | Policy choice: `circulation.holds.total_holds_limit` of data/elzevir/policy-choices.json, in the group "Holds" (docs/specs/circulation/holds.md, item 3), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `noissuescharge` | `5` | Policy choice: `circulation.debt.checkout_debt_limit` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had. |
 | `numReturnedItemsToShow` | `20` | Interface: The answer to each barcode shows on its own line in the result strip, on loan or not (interaction specification, section 22). |
 | `previousIssuesDefaultSortOrder` | `asc` | Interface: One list of loans, the earliest due first (patrons.md, item 19), so what is late or about to be is always on top. |
 | `todaysIssuesDefaultSortOrder` | `desc` | Interface: One list of loans, the earliest due first (patrons.md, item 19), so what is late or about to be is always on top. |
 | `useDaysMode` | `Calendar` | Library data: It is the circulation rule `daysmode`. A value other than Koha's default becomes the general rule at the switch, where Koha has none, and fills each blank rule (koha-cutover.md, item 7c). |
-| `useDefaultReplacementCost` | `0` | Planned choice (`W2-28`): An item with no replacement price charges nothing when lost (lost-items.md, section 6). A default price becomes a choice of the debt rules (decision D2). |
+| `useDefaultReplacementCost` | `0` | Library data: Each circulation policy has a default replacement price, and one without it charges nothing, which is what the preference turned off means (docs/specs/circulation/lost-items.md, item 4a); the switch brings the prices of the item types when Koha uses them. |
 
 ## E-resource management
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `ERMModule` | `0` | Deferred: ERM is outside v1. |
-| `ERMProviderEbscoApiKey` | (empty) | Deferred: ERM is outside v1. Password or key: not copied. |
-| `ERMProviderEbscoCustomerID` | (empty) | Deferred: ERM is outside v1. |
-| `ERMProviders` | `local` | Deferred: ERM is outside v1. |
+| `ERMModule` | `0` | Deferred: It manages licenses, packages and usage numbers of online resources. The reader already reaches them by the record (search-and-record.md, item 22), and few libraries hold enough contracts to need the rest. Resumes when the access to online resources is in use and a university library asks to manage licenses. |
+| `ERMProviderEbscoApiKey` | (empty) | Deferred: It manages licenses, packages and usage numbers of online resources. The reader already reaches them by the record (search-and-record.md, item 22), and few libraries hold enough contracts to need the rest. Resumes when the access to online resources is in use and a university library asks to manage licenses. Password or key: not copied. |
+| `ERMProviderEbscoCustomerID` | (empty) | Deferred: It manages licenses, packages and usage numbers of online resources. The reader already reaches them by the record (search-and-record.md, item 22), and few libraries hold enough contracts to need the rest. Resumes when the access to online resources is in use and a university library asks to manage licenses. |
+| `ERMProviders` | `local` | Deferred: It manages licenses, packages and usage numbers of online resources. The reader already reaches them by the record (search-and-record.md, item 22), and few libraries hold enough contracts to need the rest. Resumes when the access to online resources is in use and a university library asks to manage licenses. |
 
 ## Enhanced content
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `AllowMultipleCovers` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `AmazonAssocTag` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `AllowMultipleCovers` | `0` | Interface: An edition has up to 10 covers, and the first is the main one (covers.md, item 1). |
+| `AmazonAssocTag` | (empty) | Fixed behavior: No link goes to a store, so there is no referral code. The page of a public library does not earn by what a reader buys. |
 | `AmazonCoverImages` | `0` | Fixed behavior: Elzevir shows the same covers to staff and readers, so OPACAmazonCoverImages decides. See docs/specs/catalog/covers.md, item 28. |
-| `AmazonLocaleTld` | `com` | Deferred: Koha 26.05.06 renamed AmazonLocale to AmazonLocaleTld. External enrichment services (covers, reviews) are deferred until after v1. |
-| `Babeltheque` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `Babeltheque_url_js` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `Babeltheque_url_update` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `CoceHost` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `CoceProviders` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `CustomCoverImages` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `CustomCoverImagesURL` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `FRBRizeEditions` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `AmazonLocaleTld` | `com` | Platform: The cover is found by the ISBN at one address, the same for every country (covers.md, item 26), and no other data of the store is used. |
+| `Babeltheque` | `0` | Deferred: It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy. Resumes when a library in use has a contract with the service. |
+| `Babeltheque_url_js` | (empty) | Deferred: It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy. Resumes when a library in use has a contract with the service. |
+| `Babeltheque_url_update` | (empty) | Deferred: It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy. Resumes when a library in use has a contract with the service. |
+| `CoceHost` | (empty) | Platform: Coce is a separate server that remembers the addresses of covers. The server looks for each cover once and keeps the address or the image (covers.md). |
+| `CoceProviders` | (empty) | Platform: Coce is a separate server that remembers the addresses of covers. The server looks for each cover once and keeps the address or the image (covers.md). |
+| `CustomCoverImages` | `0` | Deferred: Covers come from a file or from the outside sources that the library turns on (covers.md). An address template for any server needs its own rules of privacy and of what the page may load. Resumes when a library in use has its covers on a server of its own. |
+| `CustomCoverImagesURL` | (empty) | Deferred: Covers come from a file or from the outside sources that the library turns on (covers.md). An address template for any server needs its own rules of privacy and of what the page may load. Resumes when a library in use has its covers on a server of its own. |
+| `FRBRizeEditions` | `0` | Interface: The other editions are the other Instances of the same Work, from the collection itself, on every page of a record (search-and-record.md, item 21). No outside service has to be asked. |
 | `GoogleJackets` | `0` | **`[covers] sources`**. Kept in sources when on, in Elzevir's order. See docs/specs/catalog/covers.md, item 28. |
-| `HTML5MediaEnabled` | `not` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `HTML5MediaExtensions` | `webm\|ogg\|ogv\|oga\|vtt` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `HTML5MediaYouTube` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `IntranetCoce` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `KohaManualBaseURL` | `https://koha-community.org/manual/` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `KohaManualLanguage` | `en` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `LibraryThingForLibrariesEnabled` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `LibraryThingForLibrariesID` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `LibraryThingForLibrariesTabbedView` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `HTML5MediaEnabled` | `not` | Deferred: A sound or a film is a link that opens in the browser, or a deposited file (deposit.md). Playing videos of other sites inside the page would tell them who is watching. Resumes when a library in use asks for audio and video on the page of the record. |
+| `HTML5MediaExtensions` | `webm\|ogg\|ogv\|oga\|vtt` | Deferred: A sound or a film is a link that opens in the browser, or a deposited file (deposit.md). Playing videos of other sites inside the page would tell them who is watching. Resumes when a library in use asks for audio and video on the page of the record. |
+| `HTML5MediaYouTube` | `0` | Deferred: A sound or a film is a link that opens in the browser, or a deposited file (deposit.md). Playing videos of other sites inside the page would tell them who is watching. Resumes when a library in use asks for audio and video on the page of the record. |
+| `IntranetCoce` | `0` | Platform: Coce is a separate server that remembers the addresses of covers. The server looks for each cover once and keeps the address or the image (covers.md). |
+| `KohaManualBaseURL` | `https://koha-community.org/manual/` | Platform: The help is of Elzevir itself, opened beside the screen (contextual-help.md). |
+| `KohaManualLanguage` | `en` | Platform: The help is of Elzevir itself, opened beside the screen (contextual-help.md). |
+| `LibraryThingForLibrariesEnabled` | `0` | Deferred: It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy. Resumes when a library in use has a contract with the service. |
+| `LibraryThingForLibrariesID` | (empty) | Deferred: It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy. Resumes when a library in use has a contract with the service. |
+| `LibraryThingForLibrariesTabbedView` | `0` | Deferred: It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy. Resumes when a library in use has a contract with the service. |
 | `LocalCoverImages` | `0` | Fixed behavior: Elzevir always shows a cover it keeps; the switch reports when Koha had this off. See docs/specs/catalog/covers.md, item 17. |
-| `NovelistSelectEnabled` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `NovelistSelectPassword` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. Password or key: not copied. |
-| `NovelistSelectProfile` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `NovelistSelectStaffEnabled` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `NovelistSelectStaffProfile` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `NovelistSelectStaffView` | `tab` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `NovelistSelectView` | `tab` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `NovelistSelectEnabled` | `0` | Deferred: It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy. Resumes when a library in use has a contract with the service. |
+| `NovelistSelectPassword` | (empty) | Deferred: It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy. Resumes when a library in use has a contract with the service. Password or key: not copied. |
+| `NovelistSelectProfile` | (empty) | Deferred: It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy. Resumes when a library in use has a contract with the service. |
+| `NovelistSelectStaffEnabled` | `0` | Deferred: It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy. Resumes when a library in use has a contract with the service. |
+| `NovelistSelectStaffProfile` | (empty) | Deferred: It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy. Resumes when a library in use has a contract with the service. |
+| `NovelistSelectStaffView` | `tab` | Deferred: It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy. Resumes when a library in use has a contract with the service. |
+| `NovelistSelectView` | `tab` | Deferred: It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy. Resumes when a library in use has a contract with the service. |
 | `OPACAmazonCoverImages` | `0` | **`[covers] sources`**. Kept in sources when on, in Elzevir's order. See docs/specs/catalog/covers.md, item 28. |
-| `OPACCustomCoverImages` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `OPACFRBRizeEditions` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `OPACCustomCoverImages` | `0` | Deferred: Covers come from a file or from the outside sources that the library turns on (covers.md). An address template for any server needs its own rules of privacy and of what the page may load. Resumes when a library in use has its covers on a server of its own. |
+| `OPACFRBRizeEditions` | `0` | Interface: The other editions are the other Instances of the same Work, from the collection itself, on every page of a record (search-and-record.md, item 21). No outside service has to be asked. |
 | `OPACLocalCoverImages` | `0` | Fixed behavior: Elzevir always shows a cover it keeps; the switch reports when Koha had this off. See docs/specs/catalog/covers.md, item 17. |
-| `OPACOverDrive` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `OpacCoce` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `OPACOverDrive` | `0` | Deferred: Each platform has its own contract and its own way of lending. The title may be in the catalog with its link, which already counts as available (search-and-record.md, item 24). Resumes when a library in use has a contract with an e-book platform. |
+| `OpacCoce` | `0` | Platform: Coce is a separate server that remembers the addresses of covers. The server looks for each cover once and keeps the address or the image (covers.md). |
 | `OpenLibraryCovers` | `0` | **`[covers] sources`**. Kept in sources when on, in Elzevir's order. See docs/specs/catalog/covers.md, item 28. |
-| `OpenLibrarySearch` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `OverDriveAuthName` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `OverDriveCirculation` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `OverDriveClientKey` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. Password or key: not copied. |
-| `OverDriveClientSecret` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. Password or key: not copied. |
-| `OverDriveLibraryID` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `OverDrivePasswordRequired` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `OverDriveUsername` | `cardnumber` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `OverDriveWebsiteID` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `SyndeticsAuthorNotes` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `SyndeticsAwards` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `SyndeticsClientCode` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `SyndeticsCoverImageSize` | `MC` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `SyndeticsCoverImages` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `SyndeticsEditions` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `SyndeticsEnabled` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `SyndeticsExcerpt` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `SyndeticsReviews` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `SyndeticsSeries` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `SyndeticsSummary` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `SyndeticsTOC` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `TagsEnabled` | `1` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `TagsExternalDictionary` | (empty) | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `TagsInputOnDetail` | `1` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `TagsInputOnList` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `TagsModeration` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `TagsShowOnDetail` | `10` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `TagsShowOnList` | `6` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
-| `ThingISBN` | `0` | Deferred: External enrichment services (covers, reviews) are deferred until after v1. |
+| `OpenLibrarySearch` | `0` | Fixed behavior: The OPAC shows what the library has. A search that finds nothing suggests the corrected words and a purchase, and mixing in books that are not here would send the reader to the shelf for nothing. |
+| `OverDriveAuthName` | (empty) | Deferred: Each platform has its own contract and its own way of lending. The title may be in the catalog with its link, which already counts as available (search-and-record.md, item 24). Resumes when a library in use has a contract with an e-book platform. |
+| `OverDriveCirculation` | `0` | Deferred: Each platform has its own contract and its own way of lending. The title may be in the catalog with its link, which already counts as available (search-and-record.md, item 24). Resumes when a library in use has a contract with an e-book platform. |
+| `OverDriveClientKey` | (empty) | Deferred: Each platform has its own contract and its own way of lending. The title may be in the catalog with its link, which already counts as available (search-and-record.md, item 24). Resumes when a library in use has a contract with an e-book platform. Password or key: not copied. |
+| `OverDriveClientSecret` | (empty) | Deferred: Each platform has its own contract and its own way of lending. The title may be in the catalog with its link, which already counts as available (search-and-record.md, item 24). Resumes when a library in use has a contract with an e-book platform. Password or key: not copied. |
+| `OverDriveLibraryID` | (empty) | Deferred: Each platform has its own contract and its own way of lending. The title may be in the catalog with its link, which already counts as available (search-and-record.md, item 24). Resumes when a library in use has a contract with an e-book platform. |
+| `OverDrivePasswordRequired` | `0` | Deferred: Each platform has its own contract and its own way of lending. The title may be in the catalog with its link, which already counts as available (search-and-record.md, item 24). Resumes when a library in use has a contract with an e-book platform. |
+| `OverDriveUsername` | `cardnumber` | Deferred: Each platform has its own contract and its own way of lending. The title may be in the catalog with its link, which already counts as available (search-and-record.md, item 24). Resumes when a library in use has a contract with an e-book platform. |
+| `OverDriveWebsiteID` | (empty) | Deferred: Each platform has its own contract and its own way of lending. The title may be in the catalog with its link, which already counts as available (search-and-record.md, item 24). Resumes when a library in use has a contract with an e-book platform. |
+| `SyndeticsAuthorNotes` | `0` | Deferred: It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy. Resumes when a library in use has a contract with the service. |
+| `SyndeticsAwards` | `0` | Deferred: It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy. Resumes when a library in use has a contract with the service. |
+| `SyndeticsClientCode` | `0` | Deferred: It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy. Resumes when a library in use has a contract with the service. |
+| `SyndeticsCoverImageSize` | `MC` | Deferred: It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy. Resumes when a library in use has a contract with the service. |
+| `SyndeticsCoverImages` | `0` | Deferred: It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy. Resumes when a library in use has a contract with the service. |
+| `SyndeticsEditions` | `0` | Interface: The other editions are the other Instances of the same Work, from the collection itself, on every page of a record (search-and-record.md, item 21). No outside service has to be asked. |
+| `SyndeticsEnabled` | `0` | Deferred: It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy. Resumes when a library in use has a contract with the service. |
+| `SyndeticsExcerpt` | `0` | Deferred: It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy. Resumes when a library in use has a contract with the service. |
+| `SyndeticsReviews` | `0` | Deferred: It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy. Resumes when a library in use has a contract with the service. |
+| `SyndeticsSeries` | `0` | Deferred: It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy. Resumes when a library in use has a contract with the service. |
+| `SyndeticsSummary` | `0` | Deferred: It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy. Resumes when a library in use has a contract with the service. |
+| `SyndeticsTOC` | `0` | Deferred: It is a paid service of reviews, covers and suggestions, mostly for books in English or French. Its script would run inside the page and see what each person reads, so each one needs a study of privacy. Resumes when a library in use has a contract with the service. |
+| `TagsEnabled` | `1` | Deferred: Free words of readers compete with the subjects chosen by the library, and need someone to moderate them every day. A list, private or shared, already lets a reader organize what they found (lists.md). Resumes when a library in use asks for it and says who will moderate. |
+| `TagsExternalDictionary` | (empty) | Deferred: Free words of readers compete with the subjects chosen by the library, and need someone to moderate them every day. A list, private or shared, already lets a reader organize what they found (lists.md). Resumes when a library in use asks for it and says who will moderate. |
+| `TagsInputOnDetail` | `1` | Deferred: Free words of readers compete with the subjects chosen by the library, and need someone to moderate them every day. A list, private or shared, already lets a reader organize what they found (lists.md). Resumes when a library in use asks for it and says who will moderate. |
+| `TagsInputOnList` | `0` | Deferred: Free words of readers compete with the subjects chosen by the library, and need someone to moderate them every day. A list, private or shared, already lets a reader organize what they found (lists.md). Resumes when a library in use asks for it and says who will moderate. |
+| `TagsModeration` | `0` | Deferred: Free words of readers compete with the subjects chosen by the library, and need someone to moderate them every day. A list, private or shared, already lets a reader organize what they found (lists.md). Resumes when a library in use asks for it and says who will moderate. |
+| `TagsShowOnDetail` | `10` | Deferred: Free words of readers compete with the subjects chosen by the library, and need someone to moderate them every day. A list, private or shared, already lets a reader organize what they found (lists.md). Resumes when a library in use asks for it and says who will moderate. |
+| `TagsShowOnList` | `6` | Deferred: Free words of readers compete with the subjects chosen by the library, and need someone to moderate them every day. A list, private or shared, already lets a reader organize what they found (lists.md). Resumes when a library in use asks for it and says who will moderate. |
+| `ThingISBN` | `0` | Interface: The other editions are the other Instances of the same Work, from the collection itself, on every page of a record (search-and-record.md, item 21). No outside service has to be asked. |
 
 ## I18N/L10N
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `AddressFormat` | `us` | Field in `elzevir.toml`: Planned for elzevir.toml ([interface], with languages and date formats), with no field yet. Non-default values go to [koha_legacy]. |
-| `CalendarFirstDayOfWeek` | `0` | Field in `elzevir.toml`: Planned for elzevir.toml ([interface] primeiro_dia_semana), with no field yet. Non-default values go to [koha_legacy]. |
-| `FacetSortingLocale` | `default` | Field in `elzevir.toml`: Planned for elzevir.toml ([interface], with languages and date formats), with no field yet. Non-default values go to [koha_legacy]. |
-| `OPACLanguages` | `en` | Field in `elzevir.toml`: Planned for elzevir.toml ([interface] idiomas_opac), with no field yet. Non-default values go to [koha_legacy]. |
-| `StaffInterfaceLanguages` | `en` | Field in `elzevir.toml`: Planned for elzevir.toml ([interface], with languages and date formats), with no field yet. Non-default values go to [koha_legacy]. |
-| `TimeFormat` | `24hr` | Field in `elzevir.toml`: Planned for elzevir.toml ([interface] formato_hora), with no field yet. Non-default values go to [koha_legacy]. |
-| `TranslateNotices` | `0` | Field in `elzevir.toml`: Planned for elzevir.toml ([interface], with languages and date formats), with no field yet. Non-default values go to [koha_legacy]. |
-| `alphabet` | `A B C D E F G H I J K L M N O P Q R S T U V W X Y Z` | Field in `elzevir.toml`: Planned for elzevir.toml ([interface], with languages and date formats), with no field yet. Non-default values go to [koha_legacy]. |
-| `dateformat` | `us` | Field in `elzevir.toml`: Planned for elzevir.toml ([interface] formato_data), with no field yet. Non-default values go to [koha_legacy]. |
-| `opaclanguagesdisplay` | `0` | Field in `elzevir.toml`: Planned for elzevir.toml ([interface], with languages and date formats), with no field yet. Non-default values go to [koha_legacy]. |
+| `AddressFormat` | `us` | Planned choice (`R-05`): The address of a patron is one text (patrons.md), printed as it was typed. The address of each branch, with its parts in the order of the country, comes with the voice of each branch. |
+| `CalendarFirstDayOfWeek` | `0` | Planned choice (`W4-08`): The calendar starts on Sunday (calendar.md, item 11), the use in Brazil. Starting on Monday is a preference of each person. |
+| `FacetSortingLocale` | `default` | Interface: The values of a facet are in the order of how many families each one has (facets.md, item 3), and the mode "browse" ignores accents and capitals (advanced-search.md, item 58). |
+| `OPACLanguages` | `en` | Planned choice (`W4-10`): The OPAC has one language for everyone. The card gives each visitor their own, with a selector. |
+| `StaffInterfaceLanguages` | `en` | Planned choice (`W4-08`): The staff interface has one language for everyone. Each account keeps its own with this card. |
+| `TimeFormat` | `24hr` | Planned choice (`W4-10`): Dates and times are written in the way of the interface's language. When the language is of each visitor, so is the form of the date. |
+| `TranslateNotices` | `0` | Planned choice (`W4-10`): Each notice has one text (notices.md, item 35). A text for each language, sent in the one the patron chose, comes with the language of each person. |
+| `alphabet` | `A B C D E F G H I J K L M N O P Q R S T U V W X Y Z` | Interface: The mode "browse" starts at any text typed (advanced-search.md, item 58), so there is no row of letters to define. |
+| `dateformat` | `us` | Planned choice (`W4-10`): Dates and times are written in the way of the interface's language. When the language is of each visitor, so is the form of the date. |
+| `opaclanguagesdisplay` | `0` | Planned choice (`W4-10`): The OPAC has one language for everyone. The card gives each visitor their own, with a selector. |
 
 ## Interlibrary loans
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `AutoILLBackendPriority` | (empty) | Deferred: Interlibrary loan is outside v1. |
-| `CirculateILL` | `0` | Deferred: Interlibrary loan is outside v1. |
-| `ILLCheckAvailability` | `0` | Deferred: Interlibrary loan is outside v1. |
-| `ILLDefaultStaffEmail` | (empty) | Deferred: Interlibrary loan is outside v1. |
-| `ILLHiddenRequestStatuses` | (empty) | Deferred: Interlibrary loan is outside v1. |
-| `ILLHistoryCheck` | `0` | Deferred: Interlibrary loan is outside v1. |
-| `ILLModule` | `0` | Deferred: Interlibrary loan is outside v1. |
-| `ILLModuleDisclaimerByType` | (empty) | Deferred: Interlibrary loan is outside v1. |
-| `ILLModuleUnmediated` | `0` | Deferred: Interlibrary loan is outside v1. |
-| `ILLOpacUnauthenticatedRequest` | `0` | Deferred: Interlibrary loan is outside v1. |
-| `ILLOpacbackends` | (empty) | Deferred: Interlibrary loan is outside v1. |
-| `ILLPartnerCode` | `IL` | Deferred: Interlibrary loan is outside v1. |
-| `ILLRequestsTabs` | (empty) | Deferred: Interlibrary loan is outside v1. |
-| `ILLSendStaffNotices` | (empty) | Deferred: Interlibrary loan is outside v1. |
+| `AutoILLBackendPriority` | (empty) | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
+| `CirculateILL` | `0` | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
+| `ILLCheckAvailability` | `0` | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
+| `ILLDefaultStaffEmail` | (empty) | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
+| `ILLHiddenRequestStatuses` | (empty) | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
+| `ILLHistoryCheck` | `0` | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
+| `ILLModule` | `0` | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
+| `ILLModuleDisclaimerByType` | (empty) | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
+| `ILLModuleUnmediated` | `0` | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
+| `ILLOpacUnauthenticatedRequest` | `0` | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
+| `ILLOpacbackends` | (empty) | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
+| `ILLPartnerCode` | `IL` | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
+| `ILLRequestsTabs` | (empty) | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
+| `ILLSendStaffNotices` | (empty) | Planned choice (`W6-03`): There is no interlibrary loan yet. The card brings the request, the partner libraries and the loan of what came from outside, and decides this choice with them. |
 
 ## Logging
 
@@ -587,7 +587,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `AdditionalContentLog` | `0` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
 | `ApiKeyLog` | `0` | Fixed behavior: There are no API keys to log: `/api/v1` is public, and patrons sign in to it with their own card (api.md, item 8). When systems get accounts (`U-04`), creating or revoking one is a command, and every command goes to the audit log. |
 | `AuthFailureLog` | `0` | Fixed behavior: Always on for staff accounts: each refused sign-in goes to the audit log with its origin, and never with what was typed (staff-profiles.md, item 25). |
-| `AuthSuccessLog` | `0` | Planned choice (`W2-28`): A sign-in that works is not recorded today; a refused one is (staff-profiles.md, item 25). Who entered and when is personal data of staff, so keeping it is a choice of the group "Staff and access". |
+| `AuthSuccessLog` | `0` | Policy choice: `staff.accounts.record_sign_ins` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 25a), set under Administration > Policy choices; the switch saves the value Koha had. It covers staff sign-ins; a patron's sign-in in the OPAC is not recorded. |
 | `AuthoritiesLog` | `1` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
 | `BorrowersLog` | `1` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
 | `CardnumberLog` | `1` | Fixed behavior: The audit_log records every write. There is no setting to enable or disable. |
@@ -634,7 +634,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `MaxTotalSuggestions` | (empty) | **`[suggestions] max_total`**, not filled by the import. How many suggestions a reader may make in the period (suggestions.md, item 4). The switch does not bring the number. |
 | `NotHighlightedWords` | `and\|or\|not` | Fixed behavior: The words searched are not marked. A record is also found by the stem of the word, by a variant form of a name and by a subject that shows only on its page, so marking the typed text alone would mislead about why it came. |
 | `NumberOfSuggestionDays` | (empty) | **`[suggestions] period_days`**, not filled by the import. The period of the limit of suggestions (suggestions.md, item 4). The switch does not bring the number. |
-| `OPACAcquisitionDetails` | `0` | Planned choice (`W3-24`): The public does not see that a copy is on order. The card tells who asked for a title where its purchase is, and the same reading serves the page of the record. |
+| `OPACAcquisitionDetails` | `0` | Policy choice: `catalog.portal.opac_on_order` of data/elzevir/policy-choices.json (docs/specs/acquisitions/orders.md, item 24a), set under Administration > What the public does not see; the switch saves the value Koha had. |
 | `OPACAuthorIdentifiersAndInformation` | (empty) | Planned choice (`W3-13`): Identifiers of a person, such as ORCID or VIAF, are kept and not shown to the public. The card gives the authority its identity on the web. |
 | `OPACBaseURL` | (empty) | **`[oai] base_url, [opac] address`**. With /oai appended, the address reported by OAI-PMH Identify (docs/specs/opac/oai-pmh.md, item 2); without the final /, where e-mailed links point (docs/specs/opac/patron-account.md, item 28). |
 | `OPACComments` | `1` | Deferred: Opinions of readers under their names are personal data, and in a school library most readers are minors. Without someone to moderate them every day the cost is greater than the gain. Resumes when a library in use asks for it and says who will moderate. |
@@ -651,7 +651,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OPACMySummaryHTML` | (empty) | Planned choice (`W4-11`): It is HTML of the library with links that search the same title elsewhere. The card brings the ways to reach the text, and links to other catalogs belong there, chosen from a list and not written as HTML. |
 | `OPACNoResultsFound` | (empty) | Planned choice (`W4-09`): A search with no result suggests the corrected words (advanced-search.md, item 60). What the library says to who found nothing comes with the card that studies those searches. |
 | `OPACOpenURLItemTypes` | (empty) | Planned choice (`W4-11`): The card brings the ways to reach the full text through the subscriptions of the institution, by proxy, and a link resolver is the other one. |
-| `OPACPatronDetails` | `1` | **`[opac] patron_details`**. 0 becomes false; on is the default. See docs/specs/opac/patron-account.md, item 47. |
+| `OPACPatronDetails` | `1` | Policy choice: `opac.account.patron_details` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 47), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `OPACPlayMusicalInscripts` | `0` | Deferred: It draws and plays the opening notes of a work from field `031`. It serves only music collections, and drawing them needs a music engraving program inside the server. Resumes when a library with a music collection asks for it. |
 | `OPACPopupAuthorsSearch` | `0` | Interface: Each author and subject of a record is a link, and the filters of the results combine several of them (facets.md). |
 | `OPACPrivacy` | `0` | Fixed behavior: Fixed on. Patrons choose whether to retain their reading history (docs/specs/opac/patron-account.md). |
@@ -700,9 +700,9 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OpacCloud` | `0` | Interface: The subject filter shows the most frequent subjects of any search with their counts (facets.md, item 3), and in text, which a screen reader can follow. |
 | `OpacExportOptions` | `bibtex,dc,marcxml,marc8,utf8,marcstd,mods,ris,isbd` | Fixed behavior: The four formats are always offered: RIS, BibTeX, MODS and Dublin Core (citation-and-interchange.md). Hiding one helps no reader, and MARC goes out through OAI-PMH, SRU and Z39.50. |
 | `OpacFavicon` | (empty) | Interface: The library sends its own browser icon under Administration, one for the OPAC and the staff interface (appearance.md, items 19 and 20). The address Koha kept is not carried over, because the image is on another server, and the switch names it for review when set (item 9 there). |
-| `OpacHiddenItems` | (empty) | Planned choice (`W3-16`): A record is hidden one by one (opac-visibility.md). The card brings the rules by status, collection and type, with what happens to a record left with no visible copy. |
-| `OpacHiddenItemsExceptions` | (empty) | Planned choice (`W3-16`): A record is hidden one by one (opac-visibility.md). The card brings the rules by status, collection and type, with what happens to a record left with no visible copy. |
-| `OpacHiddenItemsHidesRecord` | `1` | Planned choice (`W3-16`): A record is hidden one by one (opac-visibility.md). The card brings the rules by status, collection and type, with what happens to a record left with no visible copy. |
+| `OpacHiddenItems` | (empty) | Library data: The library marks what the public does not see by status, circulation policy, collection, place and branch (opac-visibility.md, items 8 to 21). The switch turns Koha's text into those rules and names the columns that no rule says. |
+| `OpacHiddenItemsExceptions` | (empty) | Library data: The same page marks the patron categories that see, signed in, what the rules hide (opac-visibility.md, items 26 to 29); the switch marks the ones Koha listed. |
+| `OpacHiddenItemsHidesRecord` | `1` | Library data: The same page asks what happens to a record left without copies (opac-visibility.md, item 10); the switch brings the answer. |
 | `OpacHighlightedWords` | `1` | Fixed behavior: The words searched are not marked. A record is also found by the stem of the word, by a variant form of a name and by a subject that shows only on its page, so marking the typed text alone would mislead about why it came. |
 | `OpacHoldNotes` | `0` | Planned choice (`W2-28`): A hold takes no note from the patron. It becomes a choice of the group "Holds", with who reads the note. |
 | `OpacKohaUrl` | `1` | Interface: The foot of the page has only what the library writes in the site areas (page-builder.md), and no text of the program to hide. |
@@ -715,7 +715,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OpacMetaRobots` | `noindex,nofollow` | Planned choice (`W4-11`): The card makes the catalog easy to find in search engines, with what the pages tell them and what they may read. |
 | `OpacNewsLibrarySelect` | `0` | Planned choice (`R-05`): News may belong to one branch (news-and-pages.md). Choosing whose news to read comes with the voice of each branch. |
 | `OpacNoItemTypeImages` | `0` | Interface: Content and carrier are shown with an icon and its name together (search-and-record.md, item 16), so there is no icon alone to hide. |
-| `OpacPasswordChange` | `1` | **`[opac] password_change`**. 0 becomes false; on is the default. The per-category categories.change_password is not carried. See docs/specs/opac/patron-account.md, item 59. |
+| `OpacPasswordChange` | `1` | Policy choice: `opac.account.password_change` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 59), set under Administration > Policy choices; the switch saves the value Koha had. The per-category categories.change_password is not carried. |
 | `OpacPublic` | `1` | Planned choice (`W4-18`): The catalog is open to everyone. A school or a company library that shows it only to its own people needs the choice, which goes to the group of the OPAC. |
 | `OpacRenewalAllowed` | `1` | Planned choice (`W4-18`): Patrons renew from their account, under the rules of the desk (patron-account.md, item 18). A library that wants to see the book before renewing needs it off, so it becomes a choice of the group of the OPAC. |
 | `OpacRenewalBranch` | `checkoutbranch` | Planned choice (`R-03`): A renewal by the patron records no branch, and one at the desk records where it was made (renewal.md, item 15). Which branch counts it is one of the questions of a network. |
@@ -730,13 +730,13 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OpenURLImageLocation` | (empty) | Planned choice (`W4-11`): The card brings the ways to reach the full text through the subscriptions of the institution, by proxy, and a link resolver is the other one. |
 | `OpenURLResolverURL` | (empty) | Planned choice (`W4-11`): The card brings the ways to reach the full text through the subscriptions of the institution, by proxy, and a link resolver is the other one. |
 | `OpenURLText` | (empty) | Planned choice (`W4-11`): The card brings the ways to reach the full text through the subscriptions of the institution, by proxy, and a link resolver is the other one. |
-| `PatronSelfModificationBorrowerUnwantedField` | (empty) | Planned choice (`W2-24`): The form asks for a fixed set of fields (patron-account.md, items 36 and 48). Which ones it shows and requires comes with the registration form of the library. |
-| `PatronSelfModificationMandatoryField` | (empty) | Planned choice (`W2-24`): The form asks for a fixed set of fields (patron-account.md, items 36 and 48). Which ones it shows and requires comes with the registration form of the library. |
+| `PatronSelfModificationBorrowerUnwantedField` | (empty) | Fixed behavior: One patron form serves the desk and the portal: the fields BorrowerUnwantedField gives are left out here too. See docs/specs/circulation/patron-form.md, item 7. |
+| `PatronSelfModificationMandatoryField` | (empty) | Fixed behavior: One patron form serves the desk and the portal: a patron may not empty a field BorrowerMandatoryField gives. See docs/specs/circulation/patron-form.md, item 7. |
 | `PatronSelfRegistration` | `0` | **`[opac] self_registration`**. Only with a category Koha has in PatronSelfRegistrationDefaultCategory, as in Koha. See docs/specs/opac/patron-account.md, item 35. |
-| `PatronSelfRegistrationAgeRestriction` | (empty) | Planned choice (`W2-24`): The date of birth is asked and does not limit who registers. The age accepted comes with the registration form of the library. |
+| `PatronSelfRegistrationAgeRestriction` | (empty) | Policy choice: `circulation.enrolment.patron_self_registration_age_restriction` of data/elzevir/policy-choices.json, in the group "Enrolment" (docs/specs/circulation/patrons.md, item 63), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `PatronSelfRegistrationAlert` | `0` | Planned choice (`W2-24`): The registrations that wait are in one list for the staff, counted on the pages where they look (patron-account.md, items 40a and 40b). A message to an address when one arrives comes with the rest of the card. |
-| `PatronSelfRegistrationBorrowerMandatoryField` | `surname\|firstname` | Planned choice (`W2-24`): The form asks for a fixed set of fields (patron-account.md, items 36 and 48). Which ones it shows and requires comes with the registration form of the library. |
-| `PatronSelfRegistrationBorrowerUnwantedField` | (empty) | Planned choice (`W2-24`): The form asks for a fixed set of fields (patron-account.md, items 36 and 48). Which ones it shows and requires comes with the registration form of the library. |
+| `PatronSelfRegistrationBorrowerMandatoryField` | `surname\|firstname` | Fixed behavior: One patron form serves the desk and the portal: the fields BorrowerMandatoryField gives are required here too, and the first name while it shows. See docs/specs/circulation/patron-form.md, item 6. |
+| `PatronSelfRegistrationBorrowerUnwantedField` | (empty) | Fixed behavior: One patron form serves the desk and the portal: the fields BorrowerUnwantedField gives are left out here too. See docs/specs/circulation/patron-form.md, item 6. |
 | `PatronSelfRegistrationConfirmEmail` | `0` | Fixed behavior: The e-mail is typed once. The link sent to it proves that it works (patron-account.md, item 41), which typing it twice does not. |
 | `PatronSelfRegistrationDefaultCategory` | (empty) | **`[opac] self_registration_category`**. Koha's code becomes the category's name. See docs/specs/opac/patron-account.md, item 35. |
 | `PatronSelfRegistrationEmailMustBeUnique` | `0` | Planned choice (`W2-24`): A registration equal to another by name and birth is refused (patron-account.md, item 37). Families share an e-mail, so refusing a repeated one is a choice, and comes with the registration form of the library. |
@@ -758,7 +758,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `ShowReviewerPhoto` | `1` | Deferred: Opinions of readers under their names are personal data, and in a school library most readers are minors. Without someone to moderate them every day the cost is greater than the gain. Resumes when a library in use asks for it and says who will moderate. |
 | `SocialNetworks` | (empty) | Fixed behavior: There are no buttons of social networks. They tell the network which page the person is reading, and the address of the record can be shared from any browser. |
 | `TrackClicks` | `0` | Fixed behavior: No link that a reader opens is recorded (search-and-record.md, section 2). It would tell what a person reads, which the privacy rules keep out of the catalog. |
-| `hidelostitems` | `0` | Planned choice (`W3-16`): A lost copy shows as lost (search-and-record.md, item 7). Leaving out items by their status is one of the rules of what the public sees. |
+| `hidelostitems` | `0` | Library data: Koha hides every lost item with one switch. In Elzevir it is one of the rules of what the public does not see (opac-visibility.md, item 8), and the switch brings it when it was on. |
 | `numSearchRSSResults` | `50` | Planned choice (`W4-11`): A search cannot be followed by RSS. The card makes the catalog reach who is outside it, and a feed of a search belongs there. |
 | `opacbookbag` | `1` | Interface: The results have a box in each title and "Save selected to a list" (lists.md, item 19), and a list is saved in the four formats. It stays in the account, while Koha's cart is lost when the browser closes. |
 | `opaclayoutstylesheet` | `opac.css` | Interface: Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9). |
@@ -772,77 +772,77 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `AllowPatronToControlAutorenewal` | `0` | **`[circulation] patrons_control_automatic_renewal`**. See docs/specs/circulation/automatic-renewal.md, item 16. |
+| `AllowPatronToControlAutorenewal` | `0` | Policy choice: `circulation.loans.patrons_control_automatic_renewal` of data/elzevir/policy-choices.json, in the group "Loans and due dates" (docs/specs/circulation/automatic-renewal.md, item 16), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `AllowStaffToSetCheckoutsVisibilityForGuarantor` | `0` | Fixed behavior: Staff with the patrons permission may always set it, at the request of the patron or the family (guarantors.md, item 13). Nothing shows to the guarantor until someone turns it on, and each change is logged. |
 | `AllowStaffToSetFinesVisibilityForGuarantor` | `0` | Fixed behavior: Staff with the patrons permission may always set it, at the request of the patron or the family (guarantors.md, item 13). Nothing shows to the guarantor until someone turns it on, and each change is logged. |
 | `AnonymizeLastBorrower` | `0` | Planned choice (`W4-18`): The last borrower is kept only with the reading history, whose period is already a setting. This period comes with the choice to keep the last borrower at all, in the group "Privacy and retention". |
 | `AnonymizeLastBorrowerDays` | `0` | Planned choice (`W4-18`): The last borrower is kept only with the reading history, whose period is already a setting. This period comes with the choice to keep the last borrower at all, in the group "Privacy and retention". |
-| `AutoApprovePatronProfileSettings` | `0` | **`[opac] approve_details`**. 1 becomes true. See docs/specs/opac/patron-account.md, item 50. |
-| `AutoEmailNewUser` | `0` | Planned choice (`W2-25`): A new patron gets no welcome message. It comes with the missing notices. |
-| `AutoRenewalNotices` | `preferences` | **`[circulation] automatic_renewal_notices`**. See docs/specs/circulation/automatic-renewal.md, item 13. |
-| `AutomaticEmailReceipts` | `0` | Planned choice (`W2-13`): The receipt of a payment is printed (receipts.md). Sending it by e-mail comes with receiving payment. |
-| `BorrowerMandatoryField` | `surname\|cardnumber` | Planned choice (`W2-24`): The card lets the library choose what its patron form asks for and what it requires. |
-| `BorrowerRenewalPeriodBase` | `now` | **`[circulation] enrolment_renewal_base`**. now, dateexpiry and combination become now, expiry and combination. See docs/specs/circulation/patrons.md, item 27. |
-| `BorrowerUnwantedField` | (empty) | Planned choice (`W2-24`): The card lets the library choose what its patron form asks for and what it requires. |
+| `AutoApprovePatronProfileSettings` | `0` | Policy choice: `opac.account.approve_details` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 50), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `AutoEmailNewUser` | `0` | Policy choice: `circulation.account_messages.welcome_email` of data/elzevir/policy-choices.json, in the group "Messages about the account" (docs/specs/circulation/account-messages.md), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `AutoRenewalNotices` | `preferences` | Policy choice: `circulation.loans.automatic_renewal_notices` of data/elzevir/policy-choices.json, in the group "Loans and due dates" (docs/specs/circulation/automatic-renewal.md, item 13), set under Administration > Policy choices; the switch saves the value Koha had. `cron` becomes `never`, since Koha's daily run is not given `--send-notices`. |
+| `AutomaticEmailReceipts` | `0` | Policy choice: `circulation.account_messages.payment_receipt_email` of data/elzevir/policy-choices.json, in the group "Messages about the account" (docs/specs/circulation/account-messages.md), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `BorrowerMandatoryField` | `surname\|cardnumber` | Policy choice: `circulation.enrolment.patron_required_fields` of data/elzevir/policy-choices.json, in the group "Enrolment" (docs/specs/circulation/patron-form.md), set under Administration > Policy choices; the switch turns the columns Koha had into fields. |
+| `BorrowerRenewalPeriodBase` | `now` | Policy choice: `circulation.enrolment.enrolment_renewal_base` of data/elzevir/policy-choices.json, in the group "Enrolment" (docs/specs/circulation/patrons.md, item 27), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `BorrowerUnwantedField` | (empty) | Policy choice: `circulation.enrolment.patron_hidden_fields` of data/elzevir/policy-choices.json, in the group "Enrolment" (docs/specs/circulation/patron-form.md), set under Administration > Policy choices; the switch turns the columns Koha had into fields. |
 | `BorrowersTitles` | `Mr\|Mrs\|Miss\|Ms` | Library data: A library that uses titles such as "Dr." registers an additional field with its list of values (patron-attributes.md). |
-| `CardnumberLength` | (empty) | Planned choice (`W2-24`): A card number has up to 32 characters (patrons.md, item 4). A fixed length, which catches a scan cut short, comes with the library's own form. |
+| `CardnumberLength` | (empty) | Policy choice: `circulation.enrolment.cardnumber_shortest` and `circulation.enrolment.cardnumber_longest` of data/elzevir/policy-choices.json, in the group "Enrolment" (docs/specs/circulation/patrons.md, item 53), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `CheckPrevCheckout` | `hardno` | Planned choice (`W2-29`): The card warns when the patron already took the title, for patrons who agreed to keep their reading history, with the period to look back as a choice. |
 | `CheckPrevCheckoutDelay` | `0` | Planned choice (`W2-29`): The card warns when the patron already took the title, for patrons who agreed to keep their reading history, with the period to look back as a choice. |
-| `CollapseFieldsPatronAddForm` | (empty) | Planned choice (`W2-24`): There is one short form (patrons.md, item 4). Which fields come first and which stay folded comes with the library's own form. |
+| `CollapseFieldsPatronAddForm` | (empty) | Policy choice: `circulation.enrolment.patron_folded_fields` of data/elzevir/policy-choices.json, in the group "Enrolment" (docs/specs/circulation/patron-form.md), set under Administration > Policy choices; the switch turns the sections Koha collapsed and the columns its quick form left out into fields. |
 | `CookieConsent` | `0` | Fixed behavior: No banner: the only cookies are those that keep a person signed in, and no visitor is tracked. There is nothing to consent to. |
 | `CookieConsentedJS` | (empty) | Platform: It runs a script of the library's after consent. Elzevir loads no script that the library writes (appearance.md, item 9). |
 | `DefaultPatronSearchFields` | `firstname\|preferred_name\|middle_name\|surname\|othernames\|card…` | Library data: The search always reads the card number, former cards, CPF and name, and each additional field says whether it is searched too (patron-attributes.md, item 14). |
 | `DefaultPatronSearchMethod` | `starts_with` | Interface: The search finds any part of the name, which includes the ones that start with the text, and an exact card number or CPF comes alone and first (patrons.md, item 10). |
-| `EmailFieldPrecedence` | `email\|emailpro\|B_email` | Planned choice (`W2-24`): A patron has one e-mail address (patrons.md, item 4), so there is nothing to choose between. A second address, such as the one from work or of the family, comes with the fields of the library's form. |
-| `EmailFieldPrimary` | (empty) | Planned choice (`W2-24`): A patron has one e-mail address (patrons.md, item 4), so there is nothing to choose between. A second address, such as the one from work or of the family, comes with the fields of the library's form. |
-| `EmailFieldSelection` | (empty) | Planned choice (`W2-24`): A patron has one e-mail address (patrons.md, item 4), so there is nothing to choose between. A second address, such as the one from work or of the family, comes with the fields of the library's form. |
+| `EmailFieldPrecedence` | `email\|emailpro\|B_email` | Policy choice: `circulation.enrolment.notice_email` of data/elzevir/policy-choices.json, in the group "Enrolment" (docs/specs/circulation/patrons.md, item 76): one choice in place of Koha's three preferences on the address of the notices. The switch reads the three together and saves the answer, less the alternate contact's address and the card number. |
+| `EmailFieldPrimary` | (empty) | Policy choice: `circulation.enrolment.notice_email` of data/elzevir/policy-choices.json, in the group "Enrolment" (docs/specs/circulation/patrons.md, item 76): one choice in place of Koha's three preferences on the address of the notices. The switch reads the three together and saves the answer, less the alternate contact's address and the card number. |
+| `EmailFieldSelection` | (empty) | Policy choice: `circulation.enrolment.notice_email` of data/elzevir/policy-choices.json, in the group "Enrolment" (docs/specs/circulation/patrons.md, item 76): one choice in place of Koha's three preferences on the address of the notices. The switch reads the three together and saves the answer, less the alternate contact's address and the card number. |
 | `EmailSMSSendDriverFromAddress` | (empty) | **`[notices.sms]`**, not filled by the import. Koha names a Perl driver and its account. Elzevir sends to the address of any SMS service, with the token in an environment variable, and has WhatsApp and Telegram beside it (message-preferences.md, item 20). |
 | `EnableBorrowerFiles` | `0` | Deferred: Copies of documents are the heaviest personal data a library can hold. The fields and the notes cover what the desk needs (patrons.md and patron-attributes.md). Resumes when a library in use has to keep documents of patrons, with its legal basis and period stated. |
 | `EnableExpiredPasswordReset` | `0` | Fixed behavior: Passwords do not expire. Forcing people to change them from time to time leads to weaker ones, and current guidance on passwords advises against it. |
 | `EnhancedMessagingPreferences` | `1` | Fixed behavior: Always on: staff see and change which notices each patron gets (message-preferences.md). Off, a patron who asks to stop a notice could not be served. |
 | `EnhancedMessagingPreferencesOPAC` | `1` | Fixed behavior: Always on: patrons choose their own notices in the OPAC account (message-preferences.md, item 6). They decide how the library writes to them. |
 | `ExtendedPatronAttributes` | `1` | Library data: Always available: a library that wants no additional field registers none (patron-attributes.md). |
-| `FailedLoginAttempts` | (empty) | Fixed behavior: After 5 wrong passwords in 15 minutes the card number waits 15 minutes (patron-account.md, item 7). A lock that lasts until staff act, as Koha's, would let anyone lock another person out. The attempts and the wait of staff accounts become a choice with `W2-28`. |
+| `FailedLoginAttempts` | (empty) | Policy choice: `staff.accounts.wrong_passwords_before_wait` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 22; docs/specs/opac/patron-account.md, item 7), set under Administration > Policy choices; the switch saves the number Koha had. The number starts a wait that ends by itself, for staff and patrons; a lock that lasts until staff act, as in Koha, would let anyone lock another person out. |
 | `FallbackToSMSIfNoEmail` | `0` | Interface: The patron chooses e-mail, mobile or both for each notice, the answer to a suggestion included, so nothing falls back by itself to a number they did not choose (message-preferences.md, items 2 and 21). |
-| `FeeOnChangePatronCategory` | `1` | Planned choice (`W2-24`): Categories charge no enrolment fee (patrons.md, section 5). The enrolment cycle decides the fee, and charging it on a change of category goes with it. |
-| `ForcePasswordResetWhenSetByStaff` | `0` | Planned choice (`W2-26`): A password that staff set works until the patron changes it. Asking for a new one at the first sign-in comes with the complete account. |
+| `FeeOnChangePatronCategory` | `1` | Policy choice: `circulation.enrolment.fee_on_category_change` of data/elzevir/policy-choices.json, in the group "Enrolment" (docs/specs/circulation/enrolment-fee.md, item 6), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `ForcePasswordResetWhenSetByStaff` | `0` | Policy choice: `circulation.enrolment.change_staff_password` of data/elzevir/policy-choices.json, in the group "Enrolment" (docs/specs/opac/patron-account.md, items 84 to 90), set under Administration > Policy choices; the switch saves the value Koha had. One choice serves the library: `categories.force_password_reset_when_set_by_staff` is not carried. |
 | `IntranetReadingHistoryHolds` | `1` | Fixed behavior: The ended holds open with the circulation permission, and each opening is logged (holds.md, item 25). Staff answer "what happened to my hold" with it, and the permission already says who may. |
 | `ListOwnerDesignated` | (empty) | Fixed behavior: Nobody inherits the lists: a patron owns no public list, and a shared one is handed over by its owner or ends with them (lists.md, items 25 and 27). A person who took over private reading lists would see what someone else read. |
 | `ListOwnershipUponPatronDeletion` | `delete` | Fixed behavior: Fixed at delete: anonymizing a patron deletes the lists they own; the switch reports transfer and transfer_public. See docs/specs/opac/lists.md, items 27 and 37. |
 | `LockExpiredDelay` | (empty) | Fixed behavior: No account locking. An expired patron cannot sign in to the OPAC because of expiry, and anonymization follows [privacy] (docs/specs/circulation/lgpd.md, item 14). |
 | `MaxFine` | (empty) | Policy choice: `circulation.debt.overdue_fine_cap` of data/elzevir/policy-choices.json, set under Administration > Policy choices; the switch saves the value Koha had. |
 | `MembershipExpiryDaysNotice` | (empty) | Policy choice: `circulation.enrolment.membership_expiry_days_notice` of data/elzevir/policy-choices.json, in the group "Enrolment" (docs/specs/circulation/expiry-notices.md), set under Administration > Policy choices; the switch saves the value Koha had. |
-| `NotifyBorrowerDeparture` | `30` | Planned choice (`W2-24`): The desk is told when the enrolment has expired, not before. How many days ahead comes with the enrolment cycle. |
-| `NotifyPasswordChange` | `1` | Planned choice (`W2-26`): The page and the History say that the password changed (patron-account.md, item 62), and no notice goes out. The notice, which warns of a change the patron did not make, comes with the complete account. |
-| `PatronAgeRestriction` | (empty) | Planned choice (`W2-24`): Self-registration has no age limit. It is often a rule of the institution for minors, so it comes with the library's own form. |
+| `NotifyBorrowerDeparture` | `30` | Policy choice: `circulation.enrolment.notify_borrower_departure` of data/elzevir/policy-choices.json, in the group "Enrolment" (docs/specs/circulation/expiry-notices.md, item 11), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `NotifyPasswordChange` | `1` | Policy choice: `circulation.account_messages.password_change_email` of data/elzevir/policy-choices.json, in the group "Messages about the account" (docs/specs/circulation/account-messages.md), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `PatronAgeRestriction` | (empty) | Policy choice: `circulation.enrolment.patron_age_restriction` of data/elzevir/policy-choices.json, in the group "Enrolment" (docs/specs/circulation/patrons.md, item 63), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `PatronAnonymizeDelay` | (empty) | **`[privacy] anonymize_expired_days`**. Does not require a locked account. See docs/specs/circulation/lgpd.md, item 14. |
 | `PatronDuplicateMatchingAddFields` | `surname\|firstname\|dateofbirth` | Fixed behavior: Surname, given name and date of birth, Koha's default, compared without case and with a missing value treated as unknown (patrons.md, item 18c). Card number and CPF are unique anyway, and the staff member decides in the end. |
-| `PatronQuickAddFields` | (empty) | Planned choice (`W2-24`): There is one short form (patrons.md, item 4). Which fields come first and which stay folded comes with the library's own form. |
+| `PatronQuickAddFields` | (empty) | Policy choice: `circulation.enrolment.patron_folded_fields` of data/elzevir/policy-choices.json, in the group "Enrolment" (docs/specs/circulation/patron-form.md), set under Administration > Policy choices; the switch turns the sections Koha collapsed and the columns its quick form left out into fields. |
 | `PatronRemovalDelay` | (empty) | Fixed behavior: An anonymized patron is never deleted. The record remains for statistics and the account (docs/specs/circulation/lgpd.md, item 16). |
 | `PatronsPerPage` | `20` | Interface: Pages of 50, with the true total and the arrow keys to walk the list (patrons.md, item 10). |
 | `PhoneNotification` | `0` | Deferred: Voice calls need a service under contract. Notices reach the phone as SMS, WhatsApp or Telegram (message-preferences.md). Resumes when a library in use has a service that calls patrons. |
-| `PrefillGuaranteeField` | `phone,email,streetnumber,address,city,state,zipcode,country` | Planned choice (`W2-24`): The form of a dependent starts empty. Copying the address and phone of the guarantor comes with the library's own form. |
-| `PrivacyPolicyConsent` | (empty) | Planned choice (`W2-26`): The page "Privacy" (patron-account.md, items 64 to 70) says what the library keeps and for how long, and asks for no consent to a policy of the library. The consent, with the address of the policy, comes with the complete account. |
-| `PrivacyPolicyURL` | (empty) | Planned choice (`W2-26`): The page "Privacy" (patron-account.md, items 64 to 70) says what the library keeps and for how long, and asks for no consent to a policy of the library. The consent, with the address of the policy, comes with the complete account. |
-| `ProtectSuperlibrarianPrivileges` | `1` | Planned choice (`W2-28`): An account that manages staff accounts may give any permission today, administration included (staff-profiles.md). Reserving it to those who already have it becomes a choice of the group "Staff and access". |
+| `PrefillGuaranteeField` | `phone,email,streetnumber,address,city,state,zipcode,country` | Policy choice: `circulation.enrolment.dependent_prefill_fields` of data/elzevir/policy-choices.json, in the group "Enrolment" (docs/specs/circulation/guarantors.md, item 17), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `PrivacyPolicyConsent` | (empty) | Policy choice: `circulation.privacy.policy_consent` of data/elzevir/policy-choices.json, in the group "Privacy" (docs/specs/opac/privacy-policy-consent.md, item 2), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `PrivacyPolicyURL` | (empty) | **`[privacy] policy_url`**. An http or https address; any other value stays for review. See docs/specs/opac/privacy-policy-consent.md, items 1 and 12. |
+| `ProtectSuperlibrarianPrivileges` | `1` | Policy choice: `staff.accounts.protect_system_accounts` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 48a), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `Pseudonymization` | `0` | Interface: Loans and returns stay for the statistics when a patron is anonymized or the period of the history ends, with the link to the person removed (lgpd.md, items 2 and 13). There is no second copy of the database to protect. |
 | `PseudonymizationPatronFields` | (empty) | Interface: Loans and returns stay for the statistics when a patron is anonymized or the period of the history ends, with the link to the person removed (lgpd.md, items 2 and 13). There is no second copy of the database to protect. |
 | `PseudonymizationTransactionFields` | (empty) | Interface: Loans and returns stay for the statistics when a patron is anonymized or the period of the history ends, with the link to the person removed (lgpd.md, items 2 and 13). There is no second copy of the database to protect. |
-| `RedirectGuaranteeEmail` | `0` | Planned choice (`W2-25`): Notices go only to the patron. A copy to the guarantor comes with the missing notices, and for minors with card `X-02`. |
+| `RedirectGuaranteeEmail` | `0` | Planned choice (`W2-25`): Notices go only to the patron. A copy to the guarantor waits for the legal review of card `X-02`, because it is about minors (Paulo, 2026-12-22). |
 | `RequireStrongPassword` | `1` | Fixed behavior: The length is what protects a password, and there is no rule about capital letters and digits, which leads people to predictable ones such as "Senha123" (patron-account.md). |
-| `RestrictPatronsWithFailedNotices` | `0` | Planned choice (`W2-25`): A failed notice stays in the queue as failed (notices.md, item 21). The notice center shows it to staff, and what to do with the patron is chosen there. |
+| `RestrictPatronsWithFailedNotices` | `0` | Policy choice: `circulation.desk_blocks.restrict_failed_notices` of data/elzevir/policy-choices.json, in the group "Desk blocks and exceptions" (docs/specs/circulation/notices.md, items 17a to 17e), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `SMSSendAdditionalOptions` | (empty) | **`[notices.sms]`**, not filled by the import. Koha names a Perl driver and its account. Elzevir sends to the address of any SMS service, with the token in an environment variable, and has WhatsApp and Telegram beside it (message-preferences.md, item 20). |
 | `SMSSendDriver` | (empty) | **`[notices.sms]`**, not filled by the import. Koha names a Perl driver and its account. Elzevir sends to the address of any SMS service, with the token in an environment variable, and has WhatsApp and Telegram beside it (message-preferences.md, item 20). |
 | `SMSSendMaxChar` | (empty) | **`[notices.sms] max_chars`**, not filled by the import. Same rule: a longer text is cut and ends with "..." (message-preferences.md, item 20). |
 | `SMSSendPassword` | (empty) | **`[notices.sms]`**, not filled by the import. Koha names a Perl driver and its account. Elzevir sends to the address of any SMS service, with the token in an environment variable, and has WhatsApp and Telegram beside it (message-preferences.md, item 20). Password or key: not copied. |
 | `SMSSendUsername` | (empty) | **`[notices.sms]`**, not filled by the import. Koha names a Perl driver and its account. Elzevir sends to the address of any SMS service, with the token in an environment variable, and has WhatsApp and Telegram beside it (message-preferences.md, item 20). |
-| `ShowPatronFirstnameIfDifferentThanPreferredname` | `0` | Planned choice (`W2-24`): There is one given name and no preferred name yet. The preferred name, which includes the social name used in Brazil, comes with the fields of the library's form, and with it which name each screen shows. |
-| `StatisticsFields` | `location\|itype\|ccode` | Planned choice (`W2-26`): The patron record has no tab of counts. The card brings the full account of the patron, and the counts by policy, location and collection depend on the reading history they agreed to keep. |
+| `ShowPatronFirstnameIfDifferentThanPreferredname` | `0` | Policy choice: `circulation.enrolment.show_patron_first_name` of data/elzevir/policy-choices.json, in the group "Enrolment" (docs/specs/circulation/patrons.md, item 71), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `StatisticsFields` | `location\|itype\|ccode` | Policy choice: `circulation.loans.loan_count_fields` of data/elzevir/policy-choices.json, in the group "Loans and due dates" (docs/specs/circulation/loan-counts.md), set under Administration > Policy choices. The switch saves the fields Koha had when they are among the five that group Items; one that names another column of the Item stays in the report. |
 | `TalkingTechItivaPhoneNotification` | `0` | Deferred: Voice calls need a service under contract. Notices reach the phone as SMS, WhatsApp or Telegram (message-preferences.md). Resumes when a library in use has a service that calls patrons. |
 | `TrackLastPatronActivityTriggers` | (empty) | Planned choice (`W4-18`): The last day a patron was active is not kept. It is what tells an abandoned record from an active one when personal data is removed, so what counts as activity becomes a choice of the group "Privacy and retention". |
-| `UnsubscribeReflectionDelay` | (empty) | Planned choice (`W2-26`): The card brings the request of a patron to be erased, which staff answer. The days to change their mind come with it. |
-| `UpdateExpiryDateOnCategoryChange` | `softyes` | Planned choice (`W2-24`): Moving a patron to another category keeps the expiry date, which staff change in the same form (patrons.md, item 16). Asking, or recalculating, comes with the enrolment cycle. |
-| `UpdateMessagingPrefsOnCategoryChange` | `softyes` | Planned choice (`W2-24`): Moving a patron to another category keeps their notices. Asking, or taking those of the new category, comes with the enrolment cycle. |
+| `UnsubscribeReflectionDelay` | (empty) | Policy choice: `circulation.privacy.unsubscribe_reflection_days` of data/elzevir/policy-choices.json, in the group "Privacy" (docs/specs/opac/privacy-policy-consent.md, items 14 to 18), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `UpdateExpiryDateOnCategoryChange` | `softyes` | Policy choice: `circulation.enrolment.update_expiry_date_on_category_change` of data/elzevir/policy-choices.json, in the group "Enrolment" (docs/specs/circulation/patrons.md, item 58), set under Administration > Policy choices; the switch saves the value Koha had. |
+| `UpdateMessagingPrefsOnCategoryChange` | `softyes` | Policy choice: `circulation.enrolment.update_messaging_prefs_on_category_change` of data/elzevir/policy-choices.json, in the group "Enrolment" (docs/specs/circulation/patrons.md, item 58), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `autoMemberNum` | `0` | Interface: Self-registration and the replacement of a card take the next number when the field is empty (patrons.md, item 29), and staff may always type the one on the card. |
 | `autoMemberNumValue` | `0` | Interface: The next number is read from the numbers in use, former cards included, so there is no counter to keep right (patrons.md, item 30). |
 | `borrowerRelationship` | `father\|mother` | Library data: The library keeps its own list of relationships (guarantors.md, item 1), and the switch brings Koha's. |
@@ -856,9 +856,9 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `PreservationModule` | `0` | Deferred: Preservation is outside v1. |
-| `PreservationNotForLoanDefaultTrainIn` | (empty) | Deferred: Preservation is outside v1. |
-| `PreservationNotForLoanWaitingListIn` | (empty) | Deferred: Preservation is outside v1. |
+| `PreservationModule` | `0` | Deferred: It organizes groups of items sent to treatment. Until then a status of the item takes it out of circulation, with the name the library gives (items.md). Resumes when a special library or archive in use asks for the queue of conservation. |
+| `PreservationNotForLoanDefaultTrainIn` | (empty) | Deferred: It organizes groups of items sent to treatment. Until then a status of the item takes it out of circulation, with the name the library gives (items.md). Resumes when a special library or archive in use asks for the queue of conservation. |
+| `PreservationNotForLoanWaitingListIn` | (empty) | Deferred: It organizes groups of items sent to treatment. Until then a status of the item takes it out of circulation, with the name the library gives (items.md). Resumes when a special library or archive in use asks for the queue of conservation. |
 
 ## Searching
 
@@ -944,78 +944,78 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `AudioAlerts` | `0` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `AuthorityXSLTDetailsDisplay` | (empty) | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `AuthorityXSLTResultsDisplay` | (empty) | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `Display856uAsImage` | `OFF` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `DisplayIconsXSLT` | `1` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `FilterSearchResultsByLoggedInBranch` | `0` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `HidePatronName` | `0` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `IntranetAddMastheadLibraryPulldown` | `0` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `IntranetCatalogSearchPulldown` | `0` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `IntranetCirculationHomeHTML` | (empty) | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
+| `AudioAlerts` | `0` | Planned choice (`W4-08`): The desk answers with text and color in the result strip, and with no sound. A sound for what needs attention helps who reads barcodes without looking at the screen, and is a preference of each person. |
+| `AuthorityXSLTDetailsDisplay` | (empty) | Platform: It points at files that turn MARC into a page of Koha. The staff pages are drawn from the model and belong to the program. |
+| `AuthorityXSLTResultsDisplay` | (empty) | Platform: It points at files that turn MARC into a page of Koha. The staff pages are drawn from the model and belong to the program. |
+| `Display856uAsImage` | `OFF` | Interface: An image of the edition is one of its covers (covers.md). The other links of the record are shown as addresses. |
+| `DisplayIconsXSLT` | `1` | Interface: Content and carrier are shown with an icon and its name together (listing.md), so there is no icon alone to hide. |
+| `FilterSearchResultsByLoggedInBranch` | `0` | Planned choice (`W4-08`): The filter by branch is one click away and starts empty. Starting at the branch of the session is a preference of each person. |
+| `HidePatronName` | `0` | Interface: The catalog never has patron data: an item says it is on loan and until when, and not to whom (interaction specification). The name appears only on the pages that need the circulation permission, with the opening recorded. |
+| `IntranetAddMastheadLibraryPulldown` | `0` | Interface: The branch is a filter of the list and of the panel, with how many families each one has (facets.md). |
+| `IntranetCatalogSearchPulldown` | `0` | Interface: One box searches every field, and the panel opened with `Alt+K` chooses the field of each row (advanced-search.md, item 14). |
+| `IntranetCirculationHomeHTML` | (empty) | Interface: Staff read the news and the pages written for them, and the noticeboard of the home page (news-and-pages.md and noticeboard.md), with no HTML inside the menus. |
 | `IntranetFavicon` | (empty) | Interface: The library sends its own browser icon under Administration, one for the OPAC and the staff interface (appearance.md, items 19 and 20). The address Koha kept is not carried over, because the image is on another server, and the switch names it for review when set (item 9 there). |
-| `IntranetNav` | (empty) | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `IntranetSlipPrinterJS` | (empty) | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
+| `IntranetNav` | (empty) | Interface: Staff read the news and the pages written for them, and the noticeboard of the home page (news-and-pages.md and noticeboard.md), with no HTML inside the menus. |
+| `IntranetSlipPrinterJS` | (empty) | Platform: It is a script for an old extension of Firefox. Receipts and labels go out as a PDF of the exact size of the paper (receipts.md and labels.md). |
 | `IntranetUserCSS` | (empty) | Interface: Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9). |
 | `IntranetUserJS` | (empty) | Interface: Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9). |
-| `ReportsExportFormatODS` | `1` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `ReportsExportLimit` | (empty) | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `StaffHighlightedWords` | `1` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `StaffLangSelectorMode` | `footer` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `TwoFactorAuthentication` | `disabled` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `UseWYSIWYGinSystemPreferences` | `0` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `XSLTDetailsDisplay` | `default` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `XSLTListsDisplay` | `default` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `XSLTResultsDisplay` | `default` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `intranet_includes` | `includes` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `intranetbookbag` | `1` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `intranetcolorstylesheet` | (empty) | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `intranetstylesheet` | (empty) | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `showLastPatron` | `0` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `showLastPatronCount` | `10` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `staffClientBaseURL` | (empty) | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `staffShibOnly` | `0` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `template` | `prog` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `viewISBD` | `1` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `viewLabeledMARC` | `0` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `viewMARC` | `1` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
+| `ReportsExportFormatODS` | `1` | Interface: Reports always offer ODS beside CSV, TSV, JSON and XLSX (reports.md). |
+| `ReportsExportLimit` | (empty) | Fixed behavior: A report has a limit of size for each file, and says so when it is reached (reports.md). The limit protects the server, and a report that needs fewer rows says how many. |
+| `StaffHighlightedWords` | `1` | Fixed behavior: The words searched are not marked, and the editions that answered the search are (listing.md, item 13). A record is also found by the stem of a word or a variant form of a name, which marking the typed text would hide. |
+| `StaffLangSelectorMode` | `footer` | Planned choice (`W4-08`): The staff interface has one language for everyone. Each account keeps its own with this card. |
+| `TwoFactorAuthentication` | `disabled` | Planned choice (`U-02`): Staff sign in with a password only, with a growing wait after wrong ones (staff-profiles.md, item 22). The card brings the second factor, required by profile if the institution wants. |
+| `UseWYSIWYGinSystemPreferences` | `0` | Platform: It is an editor of HTML inside Koha's list of preferences. No choice here is written in HTML. |
+| `XSLTDetailsDisplay` | `default` | Platform: It points at files that turn MARC into a page of Koha. The staff pages are drawn from the model and belong to the program. |
+| `XSLTListsDisplay` | `default` | Platform: It points at files that turn MARC into a page of Koha. The staff pages are drawn from the model and belong to the program. |
+| `XSLTResultsDisplay` | `default` | Platform: It points at files that turn MARC into a page of Koha. The staff pages are drawn from the model and belong to the program. |
+| `intranet_includes` | `includes` | Platform: It points at files that turn MARC into a page of Koha. The staff pages are drawn from the model and belong to the program. |
+| `intranetbookbag` | `1` | Interface: The list of the catalog has boxes to select families and act on all of them, lists for staff and library lists (batch.md and lists.md), which stay after the browser closes. |
+| `intranetcolorstylesheet` | (empty) | Interface: Elzevir loads no style that the library writes. The logo and the accent color are chosen under Administration, and the switch names it for review when set (appearance.md, item 9). |
+| `intranetstylesheet` | (empty) | Interface: Elzevir loads no style that the library writes. The logo and the accent color are chosen under Administration, and the switch names it for review when set (appearance.md, item 9). |
+| `showLastPatron` | `0` | Planned choice (`W2-10`): There is no list of the last patrons opened. Going back to where the work was comes with the navigation that follows it, and shows only what the account may read. |
+| `showLastPatronCount` | `10` | Planned choice (`W2-10`): There is no list of the last patrons opened. Going back to where the work was comes with the navigation that follows it, and shows only what the account may read. |
+| `staffClientBaseURL` | (empty) | Platform: The addresses of the staff interface and of the catalog are keys of `elzevir.toml`, checked when the server starts (access-addresses.md). |
+| `staffShibOnly` | `0` | Planned choice (`U-01`): The card brings the entry through the institution. The local administration account stays for the day the provider does not answer. |
+| `template` | `prog` | Platform: It points at files that turn MARC into a page of Koha. The staff pages are drawn from the model and belong to the program. |
+| `viewISBD` | `1` | Platform: It is a template of MARC fields for a text view. The catalog card shows the description in the ISBD order (catalog-card.md). |
+| `viewLabeledMARC` | `0` | Interface: The MARC record is one of the read-only views and exports of the record (citation-and-interchange.md), always there for who knows it. |
+| `viewMARC` | `1` | Interface: The MARC record is one of the read-only views and exports of the record (citation-and-interchange.md), always there for who knows it. |
 
 ## Tools
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `AdditionalContentsEditor` | `tinymce` | To be decided: Decide for each tool when it is specified. |
-| `AllNoticeCSS` | (empty) | To be decided: Decide for each tool when it is specified. |
-| `AllNoticeStylesheet` | (empty) | To be decided: Decide for each tool when it is specified. |
+| `AdditionalContentsEditor` | `tinymce` | Interface: Pages are made of blocks, with a preview, or of Markdown (page-builder.md). There is no HTML to edit. |
+| `AllNoticeCSS` | (empty) | Platform: They are styles for notices written in HTML. A notice is plain text that the library edits (notices.md, item 35), which every mail program and telephone shows, and no message loads a file from outside. |
+| `AllNoticeStylesheet` | (empty) | Platform: They are styles for notices written in HTML. A notice is plain text that the library edits (notices.md, item 35), which every mail program and telephone shows, and no message loads a file from outside. |
 | `BarcodeSeparators` | `\s\r\n` | Fixed behavior: Koha default, fixed: item batches split barcodes on spaces, tabs and line breaks (item-batches.md, item 2). |
-| `EmailNoticeCSS` | (empty) | To be decided: Decide for each tool when it is specified. |
-| `EmailNoticeStylesheet` | (empty) | To be decided: Decide for each tool when it is specified. |
+| `EmailNoticeCSS` | (empty) | Platform: They are styles for notices written in HTML. A notice is plain text that the library edits (notices.md, item 35), which every mail program and telephone shows, and no message loads a file from outside. |
+| `EmailNoticeStylesheet` | (empty) | Platform: They are styles for notices written in HTML. A notice is plain text that the library edits (notices.md, item 35), which every mail program and telephone shows, and no message loads a file from outside. |
 | `ImageLimit` | `5` | Fixed behavior: Replaced by a fixed limit: a library keeps at most 50 library images for card designs (patron-cards.md, item 8). |
 | `MaxItemsToDisplayForBatchDel` | `1000` | Fixed behavior: Fixed: item batches show every Item of the list, at most 1,000 (item-batches.md, item 4). |
 | `MaxItemsToDisplayForBatchMod` | `1000` | Fixed behavior: Fixed: item batches show every Item of the list, at most 1,000 (item-batches.md, item 4). |
 | `MaxItemsToProcessForBatchMod` | `1000` | Fixed behavior: Koha default, fixed: a list of item batches holds at most 1,000 Items (item-batches.md, item 4). |
-| `NewsAuthorDisplay` | `none` | To be decided: Decide for each tool when it is specified. |
-| `PrintNoticeCSS` | (empty) | To be decided: Decide for each tool when it is specified. |
-| `PrintNoticeStylesheet` | (empty) | To be decided: Decide for each tool when it is specified. |
-| `PrintSlipCSS` | (empty) | To be decided: Decide for each tool when it is specified. |
-| `PrintSlipStylesheet` | (empty) | To be decided: Decide for each tool when it is specified. |
-| `UploadPurgeTemporaryFilesDays` | (empty) | To be decided: Decide for each tool when it is specified. |
+| `NewsAuthorDisplay` | `none` | Fixed behavior: The author's name is not shown (news-and-pages.md, section 6), Koha's default. A news item speaks for the library, and the History keeps who wrote it. |
+| `PrintNoticeCSS` | (empty) | Platform: They are styles for notices written in HTML. A notice is plain text that the library edits (notices.md, item 35), which every mail program and telephone shows, and no message loads a file from outside. |
+| `PrintNoticeStylesheet` | (empty) | Platform: They are styles for notices written in HTML. A notice is plain text that the library edits (notices.md, item 35), which every mail program and telephone shows, and no message loads a file from outside. |
+| `PrintSlipCSS` | (empty) | Platform: They are styles for slips printed by the browser. A receipt is a PDF whose template the library may replace (receipts.md, item 5). |
+| `PrintSlipStylesheet` | (empty) | Platform: They are styles for slips printed by the browser. A receipt is a PDF whose template the library may replace (receipts.md, item 5). |
+| `UploadPurgeTemporaryFilesDays` | (empty) | Fixed behavior: A file whose upload was not finished is removed by itself after seven days (deposit.md). It never belonged to a record, so there is nothing to keep. |
 
 ## Web services
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `AutoShareWithMana` | `subscription` | To be decided: Decide in each service's spec (OAI-PMH, SRU, REST). |
-| `ILS-DI` | `0` | To be decided: Decide in each service's spec (OAI-PMH, SRU, REST). |
-| `ILS-DI:AuthorizedIPs` | (empty) | To be decided: Decide in each service's spec (OAI-PMH, SRU, REST). |
-| `IdRef` | `0` | To be decided: Decide in each service's spec (OAI-PMH, SRU, REST). |
-| `Mana` | `2` | To be decided: Decide in each service's spec (OAI-PMH, SRU, REST). |
-| `ManaToken` | (empty) | To be decided: Decide in each service's spec (OAI-PMH, SRU, REST). Password or key: not copied. |
+| `AutoShareWithMana` | `subscription` | Platform: Mana is a server where Koha libraries share subscriptions and reports. No information of the library goes to an outside server. |
+| `ILS-DI` | `0` | Platform: It is an old protocol of discovery programs, with the password of the patron in the address. Availability, holds and renewals are in the API (api.md), with a token. |
+| `ILS-DI:AuthorizedIPs` | (empty) | Platform: It is an old protocol of discovery programs, with the password of the patron in the address. Availability, holds and renewals are in the API (api.md), with a token. |
+| `IdRef` | `0` | Platform: It asks a French service about authors, and only from UNIMARC records. Outside authorities are searched by staff, by SRU and Z39.50 (authority-sources.md). |
+| `Mana` | `2` | Platform: Mana is a server where Koha libraries share subscriptions and reports. No information of the library goes to an outside server. |
+| `ManaToken` | (empty) | Platform: Mana is a server where Koha libraries share subscriptions and reports. No information of the library goes to an outside server. Password or key: not copied. |
 | `OAI-PMH` | `0` | **`[oai] enabled`**. See docs/specs/opac/oai-pmh.md, item 2. |
-| `RESTAPIRenewalBranch` | `apiuserbranch` | To be decided: Decide in each service's spec (OAI-PMH, SRU, REST). |
-| `RESTBasicAuth` | `0` | To be decided: Decide in each service's spec (OAI-PMH, SRU, REST). |
-| `RESTOAuth2ClientCredentials` | `0` | To be decided: Decide in each service's spec (OAI-PMH, SRU, REST). |
-| `RESTPublicAPI` | `1` | To be decided: Decide in each service's spec (OAI-PMH, SRU, REST). |
-| `RESTPublicAnonymousRequests` | `1` | To be decided: Decide in each service's spec (OAI-PMH, SRU, REST). |
-| `SvcMaxReportRows` | `10` | To be decided: Decide in each service's spec (OAI-PMH, SRU, REST). |
+| `RESTAPIRenewalBranch` | `apiuserbranch` | Planned choice (`R-03`): A renewal by the API records no branch, as one in the OPAC. Which branch counts it is one of the questions of a network. |
+| `RESTBasicAuth` | `0` | Fixed behavior: Off, Koha's default: the API gives a token that ends by inactivity (api.md, items 8 and 9). Basic authentication would send the password in every request. |
+| `RESTOAuth2ClientCredentials` | `0` | Planned choice (`U-04`): The API serves the public and the patron. An account for another system, with its own key and permissions, comes with this card. |
+| `RESTPublicAPI` | `1` | Planned choice (`W4-18`): The search and the records are open in the API (api.md, items 6 and 7), as in the OPAC. Closing them follows the choice of a catalog that is not public, in the group of the OPAC. |
+| `RESTPublicAnonymousRequests` | `1` | Planned choice (`W4-18`): The search and the records are open in the API (api.md, items 6 and 7), as in the OPAC. Closing them follows the choice of a catalog that is not public, in the group of the OPAC. |
+| `SvcMaxReportRows` | `10` | Planned choice (`U-04`): No report can be read by another system yet. It comes with the accounts for other systems, with a limit of rows. |

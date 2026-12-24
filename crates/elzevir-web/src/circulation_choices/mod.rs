@@ -1,0 +1,1214 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The institution's policy choices under Administration
+//! (docs/specs/operations/policy-choices.md, items 17 to 21): each choice of the registry
+//! with its value in force and its source, what saving the other value would touch, the
+//! last change with its undo, and the History.
+
+mod from_file;
+
+use std::sync::Arc;
+
+use axum::Form;
+use axum::extract::{Query, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsError,
+    CirculationSettingsRefusal, CirculationSettingsStore, Impact, LastChange, LoggedChange,
+    MoneyLimit, OptionName, OptionSet, Policies, PolicyRows, choice_permission, in_force,
+    last_change,
+};
+use elzevir_app::staff::Permission;
+use elzevir_data::policy_choice::{Channel, ChoiceInfo, ChoiceType, Moment, Sensitivity};
+use elzevir_domain::catalog::Money;
+use elzevir_domain::policy::Source;
+use elzevir_web_templates::{ChoiceGroupShown, ChoiceShown, I18n, StaffCirculationChoices};
+use serde::Deserialize;
+
+use crate::security::tokens_match;
+use crate::session::ActiveSession;
+use crate::staff::current_session;
+use crate::{AppState, render};
+
+pub(crate) use from_file::bring;
+
+const PAGE: &str = "/equipe/admin/escolhas";
+
+/// Whether the staff bar offers the page: whoever may change some of the choices sees
+/// them all, each with the permission that changes it
+/// (docs/specs/operations/staff-profiles.md, item 43d).
+pub(crate) fn offered(state: &AppState, session: &ActiveSession) -> bool {
+    state.circulation_settings.is_some()
+        && crate::staff_bar::CHOICES
+            .iter()
+            .any(|policy| session.identity.can(*policy))
+}
+
+/// Whether the operator keeps the reasons for a desk exception, which go with the block
+/// matrix (item 43d).
+pub(crate) fn keeps_reasons(state: &AppState, session: &ActiveSession) -> bool {
+    state.circulation_settings.is_some() && session.identity.can(Permission::MoneyPolicy)
+}
+
+/// The place of `choice` on the page.
+fn anchor(choice: ChoiceKey) -> String {
+    choice.key().replace('.', "-")
+}
+
+/// The address of `choice` on the page.
+pub(crate) fn href(choice: ChoiceKey) -> String {
+    format!("{PAGE}#{}", anchor(choice))
+}
+
+/// The value of `choice` in force under `policies`, and where it comes from.
+pub(crate) fn in_force_text(t: &I18n, choice: ChoiceKey, policies: &Policies) -> String {
+    let resolved = in_force(policies, choice);
+    source_text(t, choice, resolved.value, resolved.source)
+}
+
+/// The signed-in operator and the choices, for who may change some of them, or the answer
+/// that ends the request.
+pub(crate) fn open(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<(ActiveSession, Arc<dyn CirculationSettingsStore>), Box<Response>> {
+    open_for(state, headers, &crate::staff_bar::CHOICES)
+}
+
+/// The signed-in operator and the choices, for who has any of `needed`, or the answer that
+/// ends the request.
+pub(crate) fn open_for(
+    state: &AppState,
+    headers: &HeaderMap,
+    needed: &[Permission],
+) -> Result<(ActiveSession, Arc<dyn CirculationSettingsStore>), Box<Response>> {
+    let Some(session) = current_session(state, headers) else {
+        return Err(Box::new(Redirect::to("/equipe/login").into_response()));
+    };
+    let Some(store) = state.circulation_settings.clone() else {
+        return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
+    };
+    if !needed.iter().any(|needed| session.identity.can(*needed)) {
+        return Err(Box::new(crate::refusal::lacks(needed)));
+    }
+    Ok((session, store))
+}
+
+/// A value of `choice` as read: yes, no, or the file's or Koha's when nothing is saved.
+fn value_text(t: &I18n, choice: ChoiceKey, value: Option<ChoiceValue>) -> String {
+    match value {
+        Some(ChoiceValue::Boolean(true)) => t.get("choice-yes"),
+        Some(ChoiceValue::Boolean(false)) => t.get("choice-no"),
+        Some(ChoiceValue::MoneyLimit(limit)) => limit_text(t, limit),
+        Some(ChoiceValue::Option(name)) => option_text(t, choice, name),
+        Some(ChoiceValue::WholeNumber(number)) => number.to_string(),
+        Some(ChoiceValue::OptionSet(set)) => set_text(t, choice, set),
+        None => t.get("choice-unsaved"),
+    }
+}
+
+/// The values of a set choice as the screen names them, joined; "None" for the empty set.
+fn set_text(t: &I18n, choice: ChoiceKey, set: OptionSet) -> String {
+    let names = set.names();
+    if names.is_empty() {
+        return t.get("choice-none");
+    }
+    names
+        .iter()
+        .map(|name| t.get(&format!("{}-{name}", choice.info().question)))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// A value of a list choice as the screen names it: its own label, by the question of the
+/// choice. Two choices can share one of Koha's words (`ignoreCalendar`), each with its
+/// own label, so the word alone does not say which.
+fn option_text(t: &I18n, choice: ChoiceKey, name: OptionName) -> String {
+    if ChoiceValue::Option(name).fits(choice) {
+        t.get(&format!("{}-{}", choice.info().question, name.0))
+    } else {
+        name.0.to_owned()
+    }
+}
+
+/// A money limit as read: "No limit", or the amount.
+fn limit_text(t: &I18n, limit: MoneyLimit) -> String {
+    match limit {
+        MoneyLimit::NoLimit => t.get("choice-no-limit"),
+        MoneyLimit::Above(amount) => crate::circulation::money(t, amount),
+    }
+}
+
+/// A choice and a value, as a History line names them (item 21).
+pub(crate) fn said(t: &I18n, choice: ChoiceKey, value: Option<ChoiceValue>) -> String {
+    t.get_texts(
+        "choice-said",
+        &[
+            ("choice", &t.get(choice.info().question)),
+            ("value", &value_text(t, choice, value)),
+        ],
+    )
+}
+
+/// Choices and values, as one History line names them.
+pub(crate) fn said_all(t: &I18n, choices: &[(ChoiceKey, Option<ChoiceValue>)]) -> String {
+    choices
+        .iter()
+        .map(|(choice, value)| said(t, *choice, *value))
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
+/// Where the value in force comes from (item 17).
+pub(crate) fn source_text(
+    t: &I18n,
+    choice: ChoiceKey,
+    value: ChoiceValue,
+    source: Source,
+) -> String {
+    let value = value_text(t, choice, Some(value));
+    match source {
+        // A choice Koha does not have falls back to Elzevir's own default (item 32).
+        Source::KohaDefault if choice.info().no_koha_origin.is_some() => {
+            t.get_with("choice-source-elzevir", "value", &value)
+        }
+        Source::KohaDefault => t.get_with("choice-source-koha", "value", &value),
+        Source::File(key) => t.get_texts("choice-source-file", &[("value", &value), ("key", key)]),
+        Source::Institution { row_version } => t.get_texts(
+            "choice-source-institution",
+            &[("value", &value), ("version", &row_version.to_string())],
+        ),
+    }
+}
+
+const fn channel_key(channel: Channel) -> &'static str {
+    match channel {
+        Channel::Desk => "choice-channel-desk",
+        Channel::Opac => "choice-channel-opac",
+        Channel::Api => "choice-channel-api",
+        Channel::Sip2 => "choice-channel-sip2",
+        Channel::PeriodicRun => "choice-channel-periodic-run",
+        Channel::Catalog => "choice-channel-catalog",
+    }
+}
+
+/// Where the choice decides and when a saved value applies.
+pub(crate) fn applies_text(t: &I18n, info: &ChoiceInfo) -> String {
+    let channels = info
+        .consumers
+        .iter()
+        .map(|channel| t.get(channel_key(*channel)))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let moment = match info.moment {
+        Moment::NextOperations => "choice-moment-next-operations",
+    };
+    t.get_with(moment, "channels", &channels)
+}
+
+/// What saving `value` would touch (items 19 and 23).
+fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue) -> String {
+    let shown_value = value_text(t, choice, Some(value));
+    let (key, loans, patrons) = match impact {
+        Impact::LoansPastEnrolment { loans, patrons } => {
+            ("choice-preview-past-enrolment", loans, patrons)
+        }
+        Impact::LoansAtEnrolmentEnd { loans, patrons } => {
+            ("choice-preview-at-enrolment-end", loans, patrons)
+        }
+        Impact::NextServices => {
+            return t.get_with("choice-preview-next-services", "value", &shown_value);
+        }
+        Impact::PatronsToTell { day, ending, told } => {
+            return t.get_texts(
+                "choice-preview-expiry-notice",
+                &[
+                    ("date", &crate::patrons::shown(t, day)),
+                    ("ending", &ending.to_string()),
+                    ("told", &told.to_string()),
+                ],
+            );
+        }
+        Impact::HoldsToRemind {
+            day,
+            holds,
+            patrons,
+            told,
+        } => {
+            return t.get_texts(
+                "choice-preview-hold-reminder",
+                &[
+                    ("date", &crate::patrons::shown(t, day)),
+                    ("holds", &holds.to_string()),
+                    ("patrons", &patrons.to_string()),
+                    ("told", &told.to_string()),
+                ],
+            );
+        }
+        Impact::BranchesWithoutEmail { branches, without } => {
+            return t.get_numbers(
+                "choice-preview-branches-without-email",
+                &[("branches", branches), ("without", without)],
+            );
+        }
+        Impact::PrintsShortened { waiting, shortened } => {
+            return t.get_numbers(
+                "choice-preview-prints-shortened",
+                &[("waiting", waiting), ("shortened", shortened)],
+            );
+        }
+        Impact::HoldsThatMayMove { now, after, holds } => {
+            return t.get_numbers(
+                "choice-preview-holds-that-may-move",
+                &[("now", now), ("after", after), ("holds", holds)],
+            );
+        }
+        Impact::PatronsWithoutAddress { patrons } => {
+            let key = "choice-preview-patrons-without-address";
+            return t.get_numbers(key, &[("patrons", patrons)]);
+        }
+        Impact::PatronsToAccept { patrons } => {
+            return t.get_numbers("choice-preview-patrons-to-accept", &[("patrons", patrons)]);
+        }
+        Impact::StaffPasswords { patrons } => {
+            return t.get_numbers("choice-preview-staff-passwords", &[("patrons", patrons)]);
+        }
+        Impact::PatronsToMove { patrons } => {
+            return t.get_numbers("choice-preview-patrons-to-move", &[("patrons", patrons)]);
+        }
+        Impact::AccountsToClose { accounts: n } => {
+            return t.get_numbers("choice-preview-accounts-to-close", &[("accounts", n)]);
+        }
+        Impact::ClaimsToGiveUp { claims: n } => {
+            return t.get_numbers("choice-preview-claims-to-give-up", &[("claims", n)]);
+        }
+        Impact::ClaimsToForget { claims: n } => {
+            return t.get_numbers("choice-preview-claims-to-forget", &[("claims", n)]);
+        }
+        Impact::PatronsOverLimit { now, after } => {
+            return counts(t, "choice-preview-debt-limit", now, after, &shown_value);
+        }
+        Impact::PatronsAtFineCap { now, after } => {
+            return counts(t, "choice-preview-fine-cap", now, after, &shown_value);
+        }
+        Impact::EnrolmentsEnding { now, after } => {
+            return counts(t, "choice-preview-ending-soon", now, after, &shown_value);
+        }
+        Impact::LoansNotRenewing { now, after } => {
+            return counts(t, "choice-preview-not-renewing", now, after, &shown_value);
+        }
+    };
+    t.get_numbers(key, &[("loans", loans), ("patrons", patrons)])
+}
+
+/// A preview that counts patrons now and with the value previewed.
+fn counts(t: &I18n, key: &str, now: u64, after: u64, value: &str) -> String {
+    t.get_texts(
+        key,
+        &[
+            ("now", &now.to_string()),
+            ("after", &after.to_string()),
+            ("value", value),
+        ],
+    )
+}
+
+/// The last change and the form that undoes it: saving the value it replaced, or
+/// emptying the column when it replaced none (item 20).
+fn last_text(t: &I18n, choice: ChoiceKey, last: &LastChange) -> (String, String) {
+    let when = last.at.as_deref().map_or_else(
+        || t.get("history-unknown-time"),
+        |at| crate::patrons::logged_text(t, at),
+    );
+    let who = last
+        .actor
+        .clone()
+        .unwrap_or_else(|| t.get("trail-no-account"));
+    let mut text = t.get_texts(
+        "choice-last-change",
+        &[
+            ("when", &when),
+            ("who", &who),
+            ("was", &value_text(t, choice, last.before)),
+            ("became", &value_text(t, choice, last.after)),
+        ],
+    );
+    if let Some(reason) = &last.reason {
+        text.push(' ');
+        text.push_str(&t.get_with("choice-reason-said", "reason", reason));
+    }
+    (text, undo_value(last.before))
+}
+
+/// The value the undo button posts to restore `before`: `save:` and the value, or
+/// `reset:` when nothing was saved (item 20).
+fn undo_value(before: Option<ChoiceValue>) -> String {
+    match before {
+        Some(ChoiceValue::Boolean(true)) => "save:yes".to_owned(),
+        Some(ChoiceValue::Boolean(false)) => "save:no".to_owned(),
+        Some(ChoiceValue::MoneyLimit(MoneyLimit::NoLimit)) => "save:no_limit".to_owned(),
+        Some(ChoiceValue::MoneyLimit(MoneyLimit::Above(Money(cents)))) => format!("save:c{cents}"),
+        Some(ChoiceValue::Option(name)) => format!("save:{}", name.0),
+        Some(ChoiceValue::WholeNumber(number)) => format!("save:n{number}"),
+        Some(ChoiceValue::OptionSet(set)) => format!("save:{}", set.names().join(",")),
+        None => "reset:".to_owned(),
+    }
+}
+
+/// What the page reads, together.
+struct Shown {
+    rows: PolicyRows,
+    policy: Policies,
+    /// What the file and Koha's defaults alone give (item 30).
+    file: Policies,
+    changes: Vec<LoggedChange>,
+    /// The preview of each choice and the value it previews: for a yes-or-no choice the
+    /// value other than the one in force; for an amount, the one the person asked to see.
+    impacts: Vec<(ChoiceKey, ChoiceValue, Option<Impact>)>,
+    /// What the person typed in the form previewed or refused, kept for them.
+    typed: Option<Typed>,
+}
+
+/// What the person typed in one choice's form, kept when the page comes back to them.
+#[derive(Clone)]
+struct Typed {
+    choice: ChoiceKey,
+    value: Option<ChoiceValue>,
+    amount: String,
+    reason: String,
+}
+
+/// The value a yes-or-no choice would take if saved now: the other one. An amount has no
+/// single other value: its preview waits for the amount the person types.
+const fn other(value: ChoiceValue) -> Option<ChoiceValue> {
+    match value {
+        ChoiceValue::Boolean(on) => Some(ChoiceValue::Boolean(!on)),
+        ChoiceValue::MoneyLimit(_)
+        | ChoiceValue::Option(_)
+        | ChoiceValue::WholeNumber(_)
+        | ChoiceValue::OptionSet(_) => None,
+    }
+}
+
+async fn read(
+    store: &Arc<dyn CirculationSettingsStore>,
+    typed: Option<Typed>,
+    at: jiff::Zoned,
+) -> Result<Shown, Box<Response>> {
+    let store = Arc::clone(store);
+    let read = move || -> Result<Shown, CirculationSettingsError> {
+        let rows = store.rows()?;
+        let policy = store.resolved(&rows);
+        let mut impacts = Vec::new();
+        for choice in ChoiceKey::ALL {
+            let previewed = match &typed {
+                Some(typed) if typed.choice == choice => typed.value,
+                _ => other(in_force(&policy, choice).value),
+            };
+            if let Some(value) = previewed {
+                impacts.push((choice, value, store.impact(choice, value, &at)?));
+            }
+        }
+        Ok(Shown {
+            rows,
+            policy,
+            file: store.file_policies(),
+            changes: store.changes()?,
+            impacts,
+            typed,
+        })
+    };
+    match tokio::task::spawn_blocking(read).await {
+        Ok(Ok(shown)) => Ok(shown),
+        _ => Err(Box::new(StatusCode::SERVICE_UNAVAILABLE.into_response())),
+    }
+}
+
+/// Whether the library saved a value for `choice` in the row.
+#[expect(clippy::too_many_lines, reason = "one match arm per choice")]
+const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
+    let row = &rows.circulation;
+    match choice {
+        ChoiceKey::PatronDetails => rows.opac.patron_details.is_some(),
+        ChoiceKey::ApproveDetails => rows.opac.approve_details.is_some(),
+        ChoiceKey::PasswordChange => rows.opac.password_change.is_some(),
+        ChoiceKey::ProtectSystemAccounts => rows.staff.protect_system_accounts.is_some(),
+        ChoiceKey::RecordSignIns => rows.staff.record_sign_ins.is_some(),
+        ChoiceKey::WrongPasswordsBeforeWait => rows.staff.wrong_passwords_before_wait.is_some(),
+        ChoiceKey::SessionMinutes => rows.staff.session_minutes.is_some(),
+        ChoiceKey::ReturnBeforeExpiry => row.return_before_expiry.is_some(),
+        ChoiceKey::CheckoutDebtLimit => row.checkout_debt_limit.is_some(),
+        ChoiceKey::RenewalDebtLimit => row.renewal_debt_limit.is_some(),
+        ChoiceKey::HoldDebtLimit => row.hold_debt_limit.is_some(),
+        ChoiceKey::OverdueFineCap => row.overdue_fine_cap.is_some(),
+        ChoiceKey::RequirePaymentMethod => row.require_payment_method.is_some(),
+        ChoiceKey::AllowFineOverride => row.allow_fine_override.is_some(),
+        ChoiceKey::AllFinesNeedOverride => row.all_fines_need_override.is_some(),
+        ChoiceKey::AllowTooManyOverride => row.allow_too_many_override.is_some(),
+        ChoiceKey::AllowNotForLoanOverride => row.allow_not_for_loan_override.is_some(),
+        ChoiceKey::LostItemCheckout => row.lost_item_checkout.is_some(),
+        ChoiceKey::AutoReturnCheckedOut => row.auto_return_checked_out.is_some(),
+        ChoiceKey::ChargeLostItems => row.charge_lost_items.is_some(),
+        ChoiceKey::ForgiveLostItemFine => row.forgive_lost_item_fine.is_some(),
+        ChoiceKey::LostRefundDays => row.lost_refund_days.is_some(),
+        ChoiceKey::PaidLostRefundDays => row.paid_lost_refund_days.is_some(),
+        ChoiceKey::AllowSeveralCopies => row.allow_several_copies.is_some(),
+        ChoiceKey::FillHoldsAtCheckin => row.fill_holds_at_checkin.is_some(),
+        ChoiceKey::HoldsOnDamagedItems => row.holds_on_damaged_items.is_some(),
+        ChoiceKey::HoldsOnOwnLoans => row.holds_on_own_loans.is_some(),
+        ChoiceKey::PickupSkipsClosedDays => row.pickup_skips_closed_days.is_some(),
+        ChoiceKey::ExpireHoldsOnClosedDays => row.expire_holds_on_closed_days.is_some(),
+        ChoiceKey::DebtBlocksAutomaticRenewal => row.debt_blocks_automatic_renewal.is_some(),
+        ChoiceKey::RenewWhenCopiesFillHolds => row.renew_when_copies_fill_holds.is_some(),
+        ChoiceKey::AllowHeldItemCheckout => row.allow_held_item_checkout.is_some(),
+        ChoiceKey::BarcodeFilter => row.barcode_filter.is_some(),
+        ChoiceKey::DefaultPickup => row.default_pickup.is_some(),
+        ChoiceKey::BlockWithdrawingWhen => row.block_withdrawing_when.is_some(),
+        ChoiceKey::OverdueRestrictionEnd => row.overdue_restriction_end.is_some(),
+        ChoiceKey::AutoUseCredits => row.auto_use_credits.is_some(),
+        ChoiceKey::OverduesBlockCheckout => row.overdues_block_checkout.is_some(),
+        ChoiceKey::RestrictionBlocksRenewing => row.restriction_blocks_renewing.is_some(),
+        ChoiceKey::BlockWithdrawnReturns => row.block_withdrawn_returns.is_some(),
+        ChoiceKey::BlockLostReturns => row.block_lost_returns.is_some(),
+        ChoiceKey::OverduesBlockRenewing => row.overdues_block_renewing.is_some(),
+        ChoiceKey::FinesCalendar => row.fines_calendar.is_some(),
+        ChoiceKey::FinesIncludeGracePeriod => row.fines_include_grace_period.is_some(),
+        ChoiceKey::ChargeFinesOnClosedDays => row.charge_fines_on_closed_days.is_some(),
+        ChoiceKey::SuspensionsCalendar => row.suspensions_calendar.is_some(),
+        ChoiceKey::CumulativeRestrictionPeriods => row.cumulative_restriction_periods.is_some(),
+        ChoiceKey::OverdueNoticeCalendar => row.overdue_notice_calendar.is_some(),
+        ChoiceKey::DecreaseLoanHighHolds => row.decrease_loan_high_holds.is_some(),
+        ChoiceKey::DecreaseLoanHighHoldsControl => row.decrease_loan_high_holds_control.is_some(),
+        ChoiceKey::DecreaseLoanHighHoldsValue => row.decrease_loan_high_holds_value.is_some(),
+        ChoiceKey::DecreaseLoanHighHoldsDuration => row.decrease_loan_high_holds_duration.is_some(),
+        ChoiceKey::ItemBarcodeFallbackSearch => row.item_barcode_fallback_search.is_some(),
+        ChoiceKey::MembershipExpiryDaysNotice => row.membership_expiry_days_notice.is_some(),
+        ChoiceKey::HoldReminderDays => row.hold_reminder_days.is_some(),
+        ChoiceKey::HoldForSuggester => row.hold_for_suggester.is_some(),
+        ChoiceKey::WelcomeEmail => row.welcome_email.is_some(),
+        ChoiceKey::PasswordChangeEmail => row.password_change_email.is_some(),
+        ChoiceKey::PaymentReceiptEmail => row.payment_receipt_email.is_some(),
+        ChoiceKey::NotifyBorrowerDeparture => row.notify_borrower_departure.is_some(),
+        ChoiceKey::CardnumberShortest => row.cardnumber_shortest.is_some(),
+        ChoiceKey::CardnumberLongest => row.cardnumber_longest.is_some(),
+        ChoiceKey::PatronAgeRestriction => row.patron_age_restriction.is_some(),
+        ChoiceKey::PatronSelfRegistrationAgeRestriction => {
+            row.patron_self_registration_age_restriction.is_some()
+        }
+        ChoiceKey::ShowPatronFirstName => row.show_patron_first_name.is_some(),
+        ChoiceKey::NoticeEmail => row.notice_email.is_some(),
+        ChoiceKey::FeeOnCategoryChange => row.fee_on_category_change.is_some(),
+        ChoiceKey::CategoryChangeByAge => row.category_change_by_age.is_some(),
+        ChoiceKey::PatronRequiredFields => row.patron_required_fields.is_some(),
+        ChoiceKey::PatronHiddenFields => row.patron_hidden_fields.is_some(),
+        ChoiceKey::ServiceIdle => row.service_idle.is_some(),
+        ChoiceKey::RenewalNotice => row.renewal_notice.is_some(),
+        ChoiceKey::HoldPlacedPatronEmail => row.hold_placed_patron_email.is_some(),
+        ChoiceKey::HoldPlacedLibraryEmail => row.hold_placed_library_email.is_some(),
+        ChoiceKey::ClaimReturnedChargeFee => row.claim_returned_charge_fee.is_some(),
+        ChoiceKey::ClaimReturnedLostValue => row.claim_returned_lost_value.is_some(),
+        ChoiceKey::ClaimReturnedTermDays => row.claim_returned_term_days.is_some(),
+        ChoiceKey::ClaimReturnedWarningThreshold => row.claim_returned_warning_threshold.is_some(),
+        ChoiceKey::CleanUpReturnClaimsDays => row.clean_up_return_claims_days.is_some(),
+        ChoiceKey::CanMarkHoldsToPullAsLost => row.can_mark_holds_to_pull_as_lost.is_some(),
+        ChoiceKey::UpdateItemWhenLostFromHoldList => {
+            row.update_item_when_lost_from_hold_list.is_some()
+        }
+        ChoiceKey::UpdateItemLostStatusWhenPaid => row.update_item_lost_status_when_paid.is_some(),
+        ChoiceKey::UpdateItemLostStatusWhenWriteoff => {
+            row.update_item_lost_status_when_writeoff.is_some()
+        }
+        ChoiceKey::PrintNoticesMaxLines => row.print_notices_max_lines.is_some(),
+        ChoiceKey::EmailOverduesNoEmail => row.email_overdues_no_email.is_some(),
+        ChoiceKey::PatronFoldedFields => row.patron_folded_fields.is_some(),
+        ChoiceKey::DependentPrefillFields => row.dependent_prefill_fields.is_some(),
+        ChoiceKey::UpdateExpiryDateOnCategoryChange => {
+            row.update_expiry_date_on_category_change.is_some()
+        }
+        ChoiceKey::UpdateMessagingPrefsOnCategoryChange => {
+            row.update_messaging_prefs_on_category_change.is_some()
+        }
+        ChoiceKey::RestrictFailedNotices => row.restrict_failed_notices.is_some(),
+        ChoiceKey::PatronChangesPickup => row.patron_changes_pickup.is_some(),
+        ChoiceKey::PatronLoanNotes => row.patron_loan_notes.is_some(),
+        ChoiceKey::PolicyConsent => row.policy_consent.is_some(),
+        ChoiceKey::UnsubscribeReflectionDays => row.unsubscribe_reflection_days.is_some(),
+        ChoiceKey::ChangeStaffPassword => row.change_staff_password.is_some(),
+        ChoiceKey::LoanCountFields => row.loan_count_fields.is_some(),
+        ChoiceKey::RenewalBase => row.renewal_base.is_some(),
+        ChoiceKey::AutomaticRenewalBase => row.automatic_renewal_base.is_some(),
+        ChoiceKey::AutomaticRenewalNotices => row.automatic_renewal_notices.is_some(),
+        ChoiceKey::PatronsControlAutomaticRenewal => {
+            row.patrons_control_automatic_renewal.is_some()
+        }
+        ChoiceKey::OnSiteCheckouts => row.on_site_checkouts.is_some(),
+        ChoiceKey::RecordLocalUse => row.record_local_use.is_some(),
+        ChoiceKey::EnrolmentRenewalBase => row.enrolment_renewal_base.is_some(),
+        ChoiceKey::PatronsSuspendHolds => row.patrons_suspend_holds.is_some(),
+        ChoiceKey::ExpireWaitingHolds => row.expire_waiting_holds.is_some(),
+        ChoiceKey::TotalHoldsLimit => row.total_holds_limit.is_some(),
+        ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
+            row.decrease_loan_high_holds_ignore_statuses.is_some()
+        }
+    }
+}
+
+/// An amount as typed in the form: the language's separator, no thousands mark.
+fn amount_field(t: &I18n, limit: MoneyLimit) -> String {
+    limit
+        .amount()
+        .map(|amount| crate::circulation::money(t, amount))
+        .unwrap_or_default()
+}
+
+fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
+    let info = choice.info();
+    let resolved = in_force(&shown.policy, choice);
+    let last = last_change(&shown.changes, choice).map(|last| last_text(t, choice, &last));
+    let typed = shown.typed.as_ref().filter(|typed| typed.choice == choice);
+    // The form shows what the person typed, else the value in force.
+    let value = typed
+        .and_then(|typed| typed.value)
+        .unwrap_or(resolved.value);
+    let amount = match (typed, value) {
+        (Some(typed), _) => typed.amount.clone(),
+        (None, ChoiceValue::MoneyLimit(limit)) => amount_field(t, limit),
+        (None, ChoiceValue::WholeNumber(number)) => number.to_string(),
+        (None, ChoiceValue::Boolean(_) | ChoiceValue::Option(_) | ChoiceValue::OptionSet(_)) => {
+            String::new()
+        }
+    };
+    ChoiceShown {
+        key: info.key,
+        anchor: anchor(choice),
+        question: t.get(info.question),
+        field: match info.value {
+            ChoiceType::Boolean { .. } => "yes_no",
+            ChoiceType::MoneyLimit { .. } => "money",
+            ChoiceType::Options { .. } => "list",
+            ChoiceType::WholeNumber { .. } => "number",
+            ChoiceType::OptionSet { .. } => "set",
+        },
+        options: match info.value {
+            ChoiceType::Options { values, .. } | ChoiceType::OptionSet { values, .. } => values
+                .iter()
+                .map(|name| (*name, t.get(&format!("{}-{name}", info.question))))
+                .collect(),
+            ChoiceType::Boolean { .. }
+            | ChoiceType::MoneyLimit { .. }
+            | ChoiceType::WholeNumber { .. } => Vec::new(),
+        },
+        picked: match value {
+            ChoiceValue::Boolean(true) => "yes",
+            ChoiceValue::Boolean(false) => "no",
+            ChoiceValue::MoneyLimit(MoneyLimit::NoLimit) => "no_limit",
+            ChoiceValue::MoneyLimit(MoneyLimit::Above(_)) => "limit",
+            ChoiceValue::Option(name) => name.0,
+            ChoiceValue::WholeNumber(_) => "number",
+            ChoiceValue::OptionSet(_) => "set",
+        },
+        checked: match value {
+            ChoiceValue::OptionSet(set) => set.names(),
+            _ => Vec::new(),
+        },
+        amount,
+        reason: typed.map(|typed| typed.reason.clone()).unwrap_or_default(),
+        needs_reason: !matches!(info.sensitivity, Sensitivity::Ordinary),
+        source: source_text(t, choice, resolved.value, resolved.source),
+        origin: match (info.koha_job, info.no_koha_origin) {
+            (Some(script), _) => t.get_with("choice-origin-script", "script", script),
+            (None, Some(reason)) => t.get(reason),
+            (None, None) => t.get_with("choice-origin", "names", &info.koha_origin.join(", ")),
+        },
+        applies: applies_text(t, info),
+        preview: shown
+            .impacts
+            .iter()
+            .find(|(key, _, _)| *key == choice)
+            .and_then(|(_, value, impact)| {
+                impact.map(|impact| preview_text(t, choice, impact, *value))
+            }),
+        hidden: from_file::hidden(
+            t,
+            &shown.file,
+            choice,
+            (resolved.value, saved(&shown.rows, choice)),
+        ),
+        saved: saved(&shown.rows, choice),
+        row_version: shown.rows.version(choice),
+        locked: None,
+        undo: last.as_ref().map(|(_, undo)| undo.clone()),
+        last: last.map(|(text, _)| text),
+    }
+}
+
+/// Draws the page.
+fn page(
+    state: &AppState,
+    session: &ActiveSession,
+    shown: &Shown,
+    notice: Option<String>,
+    refused: Option<(StatusCode, String)>,
+) -> Response {
+    let t = &state.inner.i18n;
+    let mut groups: Vec<ChoiceGroupShown> = Vec::new();
+    let mut group_keys: Vec<&str> = Vec::new();
+    for choice in ChoiceKey::ALL {
+        let group = choice.info().group;
+        let one = ChoiceShown {
+            locked: crate::staff_bar::locked(t, session, choice_permission(choice)),
+            ..choice_shown(t, shown, choice)
+        };
+        if let Some(existing) = group_keys
+            .iter()
+            .position(|key| *key == group)
+            .and_then(|index| groups.get_mut(index))
+        {
+            existing.choices.push(one);
+        } else {
+            group_keys.push(group);
+            groups.push(ChoiceGroupShown {
+                name: t.get(group),
+                file: from_file::offered(t, (&shown.file, &shown.rows), session, group),
+                choices: vec![one],
+            });
+        }
+    }
+    let status = refused
+        .as_ref()
+        .map_or(StatusCode::OK, |(status, _)| *status);
+    let body = render(&StaffCirculationChoices {
+        t,
+        csrf: &session.csrf,
+        groups,
+        reasons_link: keeps_reasons(state, session),
+        notice,
+        refused: refused.map(|(_, message)| message),
+    });
+    (status, body).into_response()
+}
+
+/// Query string of the page: what the last change did.
+#[derive(Default, Deserialize)]
+pub(crate) struct PageParams {
+    #[serde(default)]
+    feito: Option<String>,
+}
+
+/// `GET /equipe/admin/escolhas`: the choices (item 17).
+pub(crate) async fn form(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(params): Query<PageParams>,
+) -> Response {
+    let (session, store) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let shown = match read(&store, None, crate::circulation::now(&state)).await {
+        Ok(shown) => shown,
+        Err(response) => return *response,
+    };
+    let t = &state.inner.i18n;
+    let notice = match params.feito.as_deref() {
+        Some("salvo") => Some(t.get("choices-saved")),
+        Some("arquivo") => Some(t.get("choices-file-taken")),
+        Some("padrao") => Some(t.get("choices-reset-done")),
+        _ => None,
+    };
+    page(&state, &session, &shown, notice, None)
+}
+
+/// The fields a choice's form posts.
+pub(crate) struct ChoiceFields {
+    csrf: String,
+    row_version: i64,
+    choice: String,
+    action: String,
+    /// The radio button picked; for a set choice, every box checked, joined by commas.
+    value: String,
+    /// The amount typed for a money choice whose value is `limit`, or the number of a
+    /// whole-number choice.
+    amount: String,
+    /// Why, for a choice that moves money or blocks patrons (item 23).
+    reason: String,
+    /// The undo button: `save:yes`, `save:no`, `save:no_limit`, `save:c<cents>`,
+    /// `save:n<number>`, `save:` and the names of a set, or `reset:`, in place of the
+    /// action and value (item 20).
+    undo: String,
+}
+
+/// The most boxes a set's form posts: the most values a set choice declares.
+const MAX_CHECKED: usize = 16;
+
+impl ChoiceFields {
+    /// The fields from the form's pairs, where a set's checked boxes repeat `value`; a
+    /// field the form does not send is empty, and past [`MAX_CHECKED`] values the rest
+    /// are dropped (the set then does not fit and is refused).
+    fn from_pairs(pairs: Vec<(String, String)>) -> Self {
+        let mut fields = Self {
+            csrf: String::new(),
+            row_version: 0,
+            choice: String::new(),
+            action: String::new(),
+            value: String::new(),
+            amount: String::new(),
+            reason: String::new(),
+            undo: String::new(),
+        };
+        let mut values: Vec<String> = Vec::new();
+        for (name, text) in pairs {
+            match name.as_str() {
+                "csrf" => fields.csrf = text,
+                "row_version" => fields.row_version = text.trim().parse().unwrap_or(0),
+                "choice" => fields.choice = text,
+                "action" => fields.action = text,
+                "value" if values.len() < MAX_CHECKED => values.push(text),
+                "amount" => fields.amount = text,
+                "reason" => fields.reason = text,
+                "undo" => fields.undo = text,
+                _ => {}
+            }
+        }
+        fields.value = values.join(",");
+        fields
+    }
+}
+
+/// What the fields ask for.
+#[derive(Debug, PartialEq, Eq)]
+enum Asked {
+    /// A command to apply.
+    Change(CirculationSettingsCommand),
+    /// The impact of a value, without saving it.
+    Preview(ChoiceKey, ChoiceValue),
+}
+
+/// Why the fields ask for nothing.
+#[derive(Debug, PartialEq, Eq)]
+enum Unasked {
+    /// They name no choice, no action, or a value no form sends.
+    Malformed,
+    /// The amount typed is not an amount.
+    Amount(ChoiceKey),
+    /// The number typed is not a whole number of zero or more.
+    Number(ChoiceKey),
+}
+
+/// The value the fields name for `choice`.
+fn value_of(choice: ChoiceKey, value: &str, amount: &str) -> Result<ChoiceValue, Unasked> {
+    match (choice.info().value, value) {
+        (ChoiceType::Boolean { .. }, "yes") => Ok(ChoiceValue::Boolean(true)),
+        (ChoiceType::Boolean { .. }, "no") => Ok(ChoiceValue::Boolean(false)),
+        (ChoiceType::MoneyLimit { .. }, "no_limit") => {
+            Ok(ChoiceValue::MoneyLimit(MoneyLimit::NoLimit))
+        }
+        (ChoiceType::MoneyLimit { .. }, "limit") => crate::patron_account::typed_amount(amount)
+            .map(|amount| ChoiceValue::MoneyLimit(MoneyLimit::Above(amount)))
+            .ok_or(Unasked::Amount(choice)),
+        (ChoiceType::MoneyLimit { .. }, cents) => cents
+            .strip_prefix('c')
+            .and_then(|cents| cents.parse::<i64>().ok())
+            .map(|cents| ChoiceValue::MoneyLimit(MoneyLimit::Above(Money(cents))))
+            .ok_or(Unasked::Malformed),
+        (ChoiceType::Options { .. }, name) => OptionName::declared(name)
+            .map(ChoiceValue::Option)
+            .filter(|value| value.fits(choice))
+            .ok_or(Unasked::Malformed),
+        (ChoiceType::WholeNumber { .. }, "number") => whole_number(amount)
+            .map(ChoiceValue::WholeNumber)
+            .ok_or(Unasked::Number(choice)),
+        (ChoiceType::WholeNumber { .. }, undone) => undone
+            .strip_prefix('n')
+            .and_then(whole_number)
+            .map(ChoiceValue::WholeNumber)
+            .ok_or(Unasked::Malformed),
+        // The checked boxes, joined by commas; none checked is the empty set.
+        (ChoiceType::OptionSet { .. }, names) => OptionSet::from_text(names)
+            .map(ChoiceValue::OptionSet)
+            .filter(|value| value.fits(choice))
+            .ok_or(Unasked::Malformed),
+        (ChoiceType::Boolean { .. }, _) => Err(Unasked::Malformed),
+    }
+}
+
+/// A whole number as typed: digits only, blanks around them allowed.
+fn whole_number(typed: &str) -> Option<u32> {
+    let typed = typed.trim();
+    if typed.is_empty() || !typed.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    typed.parse().ok()
+}
+
+/// What the fields ask for, or why they ask for nothing.
+fn command(fields: &ChoiceFields) -> Result<Asked, Unasked> {
+    let choice = ChoiceKey::from_key(&fields.choice).ok_or(Unasked::Malformed)?;
+    let (action, value, amount) = if fields.undo.is_empty() {
+        (
+            fields.action.as_str(),
+            fields.value.as_str(),
+            fields.amount.as_str(),
+        )
+    } else {
+        let (action, value) = fields.undo.split_once(':').ok_or(Unasked::Malformed)?;
+        (action, value, "")
+    };
+    let row_version = fields.row_version;
+    let reason = Some(fields.reason.trim().to_owned()).filter(|reason| !reason.is_empty());
+    match action {
+        "save" => Ok(Asked::Change(CirculationSettingsCommand::Save {
+            choice: Choice(choice),
+            value: value_of(choice, value, amount)?,
+            row_version,
+            reason,
+        })),
+        "preview" => Ok(Asked::Preview(choice, value_of(choice, value, amount)?)),
+        "reset" => Ok(Asked::Change(CirculationSettingsCommand::Reset {
+            choice: Choice(choice),
+            row_version,
+            reason,
+        })),
+        _ => Err(Unasked::Malformed),
+    }
+}
+
+/// The refusal's message: what happened, and what to do next.
+fn refusal_text(t: &I18n, refusal: CirculationSettingsRefusal) -> String {
+    match refusal {
+        CirculationSettingsRefusal::Stale => t.get("choices-error-stale"),
+        CirculationSettingsRefusal::OtherRow(Choice(key))
+        | CirculationSettingsRefusal::WrongType(Choice(key))
+        | CirculationSettingsRefusal::OtherPermission(Choice(key)) => {
+            t.get_with("choices-error-value", "choice", &t.get(key.info().question))
+        }
+        CirculationSettingsRefusal::NegativeAmount(Choice(key)) => t.get_with(
+            "choices-error-amount",
+            "choice",
+            &t.get(key.info().question),
+        ),
+        CirculationSettingsRefusal::ReasonRequired(Choice(key)) => t.get_with(
+            "choices-error-reason",
+            "choice",
+            &t.get(key.info().question),
+        ),
+        // The register of exception reasons has its own page, which names the reason.
+        CirculationSettingsRefusal::ExceptionReason(refusal) => t.get_texts(
+            refusal.message_key(),
+            &[
+                ("name", ""),
+                (
+                    "max",
+                    &elzevir_app::desk_exceptions::MAX_REASON_CHARS.to_string(),
+                ),
+            ],
+        ),
+    }
+}
+
+/// What the person typed, to show again with a preview or a refusal.
+fn typed(fields: &ChoiceFields) -> Option<Typed> {
+    let choice = ChoiceKey::from_key(&fields.choice)?;
+    Some(Typed {
+        choice,
+        value: value_of(choice, &fields.value, &fields.amount).ok(),
+        amount: fields.amount.chars().take(32).collect(),
+        reason: fields
+            .reason
+            .chars()
+            .take(elzevir_app::circulation_settings::REASON_MAX_CHARS)
+            .collect(),
+    })
+}
+
+/// The page again, with what the person typed, and a refusal when there is one.
+async fn again(
+    state: &AppState,
+    session: &ActiveSession,
+    store: &Arc<dyn CirculationSettingsStore>,
+    fields: &ChoiceFields,
+    refused: Option<String>,
+) -> Response {
+    match read(store, typed(fields), crate::circulation::now(state)).await {
+        Ok(shown) => page(
+            state,
+            session,
+            &shown,
+            None,
+            refused.map(|message| (StatusCode::UNPROCESSABLE_ENTITY, message)),
+        ),
+        Err(response) => *response,
+    }
+}
+
+/// `POST /equipe/admin/escolhas`: saves one choice, empties it, or undoes its last
+/// change, over the version read (items 18 and 20).
+pub(crate) async fn save(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(pairs): Form<Vec<(String, String)>>,
+) -> Response {
+    let fields = ChoiceFields::from_pairs(pairs);
+    let (session, store) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    if !tokens_match(&session.csrf, &fields.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    // The page offers no button for a choice the account cannot change, so only a form made
+    // by hand sends one; the writer checks it once more.
+    if let Some(needed) = ChoiceKey::from_key(&fields.choice)
+        .map(choice_permission)
+        .filter(|needed| !session.identity.can(*needed))
+    {
+        return crate::refusal::lacks(&[needed]);
+    }
+    let command = match command(&fields) {
+        Ok(Asked::Change(command)) => command,
+        // A preview saves nothing: the page comes back with the impact of the value typed.
+        Ok(Asked::Preview(..)) => return again(&state, &session, &store, &fields, None).await,
+        Err(wrong @ (Unasked::Amount(choice) | Unasked::Number(choice))) => {
+            let t = &state.inner.i18n;
+            let key = if wrong == Unasked::Number(choice) {
+                "choices-error-number"
+            } else {
+                "choices-error-amount"
+            };
+            let message = t.get_with(key, "choice", &t.get(choice.info().question));
+            return again(&state, &session, &store, &fields, Some(message)).await;
+        }
+        Err(Unasked::Malformed) => return StatusCode::BAD_REQUEST.into_response(),
+    };
+    let done = match command {
+        CirculationSettingsCommand::Reset { .. } => "padrao",
+        _ => "salvo",
+    };
+    let writer = Arc::clone(&store);
+    let actor = session.identity.id;
+    let result = tokio::task::spawn_blocking(move || writer.change(actor, command))
+        .await
+        .unwrap_or_else(|error| Err(CirculationSettingsError::Unavailable(error.to_string())));
+    match result {
+        Ok(()) => {
+            crate::access_limits::refresh(&state).await;
+            Redirect::to(&format!("{PAGE}?feito={done}")).into_response()
+        }
+        Err(CirculationSettingsError::Refused(refusal)) => {
+            // The page comes back with what is stored now, so the person sees what the
+            // other change left before choosing again.
+            let message = refusal_text(&state.inner.i18n, refusal);
+            // A stale version shows what is stored now; any other refusal keeps what the
+            // person typed, so the reason or the amount is not lost.
+            let fields = if refusal == CirculationSettingsRefusal::Stale {
+                ChoiceFields {
+                    choice: String::new(),
+                    ..fields
+                }
+            } else {
+                fields
+            };
+            again(&state, &session, &store, &fields, Some(message)).await
+        }
+        Err(CirculationSettingsError::Busy | CirculationSettingsError::Unavailable(_)) => {
+            StatusCode::SERVICE_UNAVAILABLE.into_response()
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fields(action: &str, value: &str, undo: &str) -> ChoiceFields {
+        ChoiceFields {
+            csrf: String::new(),
+            row_version: 4,
+            choice: "circulation.due_date.return_before_expiry".to_owned(),
+            action: action.to_owned(),
+            value: value.to_owned(),
+            amount: String::new(),
+            reason: String::new(),
+            undo: undo.to_owned(),
+        }
+    }
+
+    #[test]
+    fn every_option_of_every_choice_has_its_text_in_both_languages() {
+        use elzevir_data::policy_choice::ChoiceType;
+        for t in [I18n::english().unwrap(), I18n::portuguese().unwrap()] {
+            for choice in ChoiceKey::ALL {
+                let info = choice.info();
+                let mut keys = vec![info.question.to_owned(), info.search_words.to_owned()];
+                if let ChoiceType::Options { values, .. } | ChoiceType::OptionSet { values, .. } =
+                    info.value
+                {
+                    keys.extend(
+                        values
+                            .iter()
+                            .map(|name| format!("{}-{name}", info.question)),
+                    );
+                }
+                for key in keys {
+                    assert!(t.has(&key), "no text for {key}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_undo_button_wins_over_the_radio() {
+        let choice = Choice(ChoiceKey::ReturnBeforeExpiry);
+        assert_eq!(
+            command(&fields("save", "yes", "")),
+            Ok(Asked::Change(CirculationSettingsCommand::Save {
+                choice,
+                value: ChoiceValue::Boolean(true),
+                row_version: 4,
+                reason: None,
+            }))
+        );
+        assert_eq!(
+            command(&fields("save", "yes", "reset:")),
+            Ok(Asked::Change(CirculationSettingsCommand::Reset {
+                choice,
+                row_version: 4,
+                reason: None,
+            }))
+        );
+        assert_eq!(
+            command(&fields("save", "maybe", "")),
+            Err(Unasked::Malformed)
+        );
+        assert_eq!(command(&fields("drop", "", "")), Err(Unasked::Malformed));
+        let mut unknown = fields("save", "yes", "");
+        unknown.choice = "circulation.due_date".to_owned();
+        assert_eq!(command(&unknown), Err(Unasked::Malformed));
+    }
+
+    /// A whole number is typed in the field and undone as `n` and the number; a set comes
+    /// from the repeated boxes, none checked being the empty set.
+    #[test]
+    fn number_and_set_fields_read_what_was_typed_or_checked() {
+        let pairs = |list: &[(&str, &str)]| {
+            ChoiceFields::from_pairs(
+                list.iter()
+                    .map(|(name, text)| ((*name).to_owned(), (*text).to_owned()))
+                    .collect(),
+            )
+        };
+        let duration = ChoiceKey::DecreaseLoanHighHoldsDuration;
+        let typed = |amount: &str| {
+            pairs(&[
+                ("row_version", "4"),
+                ("choice", duration.key()),
+                ("action", "save"),
+                ("value", "number"),
+                ("amount", amount),
+            ])
+        };
+        assert!(matches!(
+            command(&typed(" 7 ")),
+            Ok(Asked::Change(CirculationSettingsCommand::Save {
+                value: ChoiceValue::WholeNumber(7),
+                row_version: 4,
+                ..
+            }))
+        ));
+        for wrong in ["", "-1", "7 days", "1.5", "99999999999"] {
+            assert_eq!(
+                command(&typed(wrong)),
+                Err(Unasked::Number(duration)),
+                "{wrong:?}"
+            );
+        }
+        let mut undo = typed("");
+        undo.undo = "save:n12".to_owned();
+        assert!(matches!(
+            command(&undo),
+            Ok(Asked::Change(CirculationSettingsCommand::Save {
+                value: ChoiceValue::WholeNumber(12),
+                ..
+            }))
+        ));
+        assert_eq!(undo_value(Some(ChoiceValue::WholeNumber(12))), "save:n12");
+        let statuses = ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses;
+        let checked = |boxes: &[&str]| {
+            let mut list = vec![("choice", statuses.key()), ("action", "save")];
+            list.extend(boxes.iter().map(|name| ("value", *name)));
+            command(&pairs(&list))
+        };
+        let set = OptionSet::from_text("damaged,withdrawn").unwrap();
+        assert!(matches!(
+            checked(&["withdrawn", "damaged"]),
+            Ok(Asked::Change(CirculationSettingsCommand::Save {
+                value: ChoiceValue::OptionSet(found),
+                ..
+            })) if found == set
+        ));
+        assert!(matches!(
+            checked(&[]),
+            Ok(Asked::Change(CirculationSettingsCommand::Save {
+                value: ChoiceValue::OptionSet(OptionSet::EMPTY),
+                ..
+            }))
+        ));
+        assert_eq!(checked(&["shelved"]), Err(Unasked::Malformed));
+        assert_eq!(
+            undo_value(Some(ChoiceValue::OptionSet(set))),
+            "save:damaged,withdrawn"
+        );
+        assert_eq!(
+            undo_value(Some(ChoiceValue::OptionSet(OptionSet::EMPTY))),
+            "save:"
+        );
+    }
+
+    /// An amount is typed with a comma or a point; "No limit" is its own value; the undo
+    /// carries cents; a preview saves nothing.
+    #[test]
+    fn money_fields_read_an_amount_or_no_limit() {
+        let cap = ChoiceKey::OverdueFineCap;
+        let mut typed = fields("save", "limit", "");
+        typed.choice = cap.key().to_owned();
+        typed.amount = " 20,50 ".to_owned();
+        typed.reason = " board decision ".to_owned();
+        let limit = ChoiceValue::MoneyLimit(MoneyLimit::Above(Money(2_050)));
+        assert_eq!(
+            command(&typed),
+            Ok(Asked::Change(CirculationSettingsCommand::Save {
+                choice: Choice(cap),
+                value: limit,
+                row_version: 4,
+                reason: Some("board decision".to_owned()),
+            }))
+        );
+        typed.action = "preview".to_owned();
+        assert_eq!(command(&typed), Ok(Asked::Preview(cap, limit)));
+        typed.amount = "abc".to_owned();
+        assert_eq!(command(&typed), Err(Unasked::Amount(cap)));
+        typed.value = "no_limit".to_owned();
+        assert_eq!(
+            command(&typed),
+            Ok(Asked::Preview(
+                cap,
+                ChoiceValue::MoneyLimit(MoneyLimit::NoLimit)
+            ))
+        );
+        typed.undo = "save:c500".to_owned();
+        assert!(matches!(
+            command(&typed),
+            Ok(Asked::Change(CirculationSettingsCommand::Save {
+                value: ChoiceValue::MoneyLimit(MoneyLimit::Above(Money(500))),
+                ..
+            }))
+        ));
+        assert_eq!(undo_value(Some(limit)), "save:c2050");
+        assert_eq!(
+            undo_value(Some(ChoiceValue::MoneyLimit(MoneyLimit::NoLimit))),
+            "save:no_limit"
+        );
+        typed.undo = "save:yes".to_owned();
+        assert_eq!(command(&typed), Err(Unasked::Malformed));
+    }
+}

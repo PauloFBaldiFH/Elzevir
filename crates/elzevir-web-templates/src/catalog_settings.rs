@@ -26,6 +26,8 @@ pub struct StaffCatalogSettings<'a> {
     pub scopes: &'a [(String, String)],
     /// Whether the installation provides an author table.
     pub table_available: bool,
+    /// The kinds of library a new profile can start from.
+    pub starters: Vec<StarterChoice>,
     /// Inspection of the loaded snapshot, independent of profile edits.
     pub inspection: Option<TableInspection>,
     /// Installed named sections.
@@ -34,6 +36,25 @@ pub struct StaffCatalogSettings<'a> {
     pub notice: Option<String>,
     /// Why the last change was refused, as shown.
     pub refused: Option<String>,
+}
+
+/// A kind of library a new call number profile can start from.
+pub struct StarterChoice {
+    /// Its name in the address.
+    pub code: &'static str,
+    /// Its name as read.
+    pub label: String,
+    /// A fictional call number it gives.
+    pub example: String,
+    /// Whether the new form shows it.
+    pub selected: bool,
+}
+
+impl StaffCatalogSettings<'_> {
+    /// Whether a kind of library was chosen, so the new form opens.
+    fn started(&self) -> bool {
+        self.starters.iter().any(|starter| starter.selected)
+    }
 }
 
 /// One automatic barcode format on the catalog settings page.
@@ -69,6 +90,22 @@ pub struct ProfileForm {
     pub personal: &'static str,
     /// Organization and meeting filing.
     pub corporate: &'static str,
+    /// Which title files.
+    pub title: &'static str,
+    /// Whether a translation gets the letters of its language.
+    pub translation: &'static str,
+    /// Who a biography stands under.
+    pub biography: &'static str,
+    /// Who criticism of an author's work stands under.
+    pub criticism: &'static str,
+    /// Where a collection stands when its main entry only organized it.
+    pub compiled: &'static str,
+    /// What tells apart the papers of the editions of one event.
+    pub event: &'static str,
+    /// Whether the translator's initial follows the language.
+    pub translator: &'static str,
+    /// The letters of each language.
+    pub language_letters: String,
     /// Automatic destination.
     pub scope: String,
     /// Empty selects the original table.

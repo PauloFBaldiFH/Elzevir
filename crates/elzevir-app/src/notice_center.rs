@@ -6,9 +6,9 @@ use elzevir_domain::notice::Transport;
 use elzevir_domain::notice_text::NoticeTextKind;
 use elzevir_domain::patron::PatronId;
 use jiff::civil::Date;
-use jiff::tz::TimeZone;
 
 use crate::notices::{NoticeFailure, NoticeId};
+use crate::tasks::Task;
 
 /// Lines of one page of the center.
 pub const NOTICES_PER_PAGE: usize = 50;
@@ -29,6 +29,28 @@ pub enum NoticeState {
 impl NoticeState {
     /// Every state, in the order the page shows them.
     pub const ALL: [Self; 4] = [Self::ToSend, Self::ToPrint, Self::Sent, Self::Failed];
+
+    /// What a report in SQL has for it, whatever the language.
+    #[must_use]
+    pub const fn term(self) -> &'static str {
+        match self {
+            Self::ToSend => "to-send",
+            Self::ToPrint => "to-print",
+            Self::Sent => "sent",
+            Self::Failed => "failed",
+        }
+    }
+
+    /// The number a report has for it.
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::ToSend => 1,
+            Self::ToPrint => 2,
+            Self::Sent => 3,
+            Self::Failed => 4,
+        }
+    }
 
     /// The state of a notice stored as `status` that goes by `transport`; `None` for a
     /// status the store never writes.
@@ -140,6 +162,10 @@ pub enum RunName {
     DueNotices,
     /// The automatic renewals.
     AutoRenewals,
+    /// The notices of enrolments about to end (expiry-notices.md, item 4).
+    ExpiryNotices,
+    /// The reminders of holds waiting for pickup (hold-reminder.md, item 3).
+    HoldReminders,
     /// The fines of overdue loans.
     Fines,
     /// The end of holds past their last day.
@@ -148,13 +174,29 @@ pub enum RunName {
 
 impl RunName {
     /// Every run, in the order the page shows them.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 7] = [
         Self::OverdueNotices,
         Self::DueNotices,
         Self::AutoRenewals,
+        Self::ExpiryNotices,
+        Self::HoldReminders,
         Self::Fines,
         Self::ExpiredHolds,
     ];
+
+    /// The task it is in the registry (docs/specs/operations/tasks.md, item 1).
+    #[must_use]
+    pub const fn task(self) -> Task {
+        match self {
+            Self::OverdueNotices => Task::OverdueNotices,
+            Self::DueNotices => Task::DueNotices,
+            Self::AutoRenewals => Task::AutoRenewals,
+            Self::ExpiryNotices => Task::ExpiryNotices,
+            Self::HoldReminders => Task::HoldReminders,
+            Self::Fines => Task::Fines,
+            Self::ExpiredHolds => Task::ExpiredHolds,
+        }
+    }
 }
 
 /// When a run last went through.
@@ -177,6 +219,10 @@ pub enum ResendRefusal {
     /// It already waits.
     #[error("the notice already waits to go out")]
     StillPending,
+    /// The message about a hold cancelled or placed went out, and what it said is not kept
+    /// (holds.md, item 24; renewal-and-hold-placed-notices.md, item 6).
+    #[error("what the notice said is no longer kept")]
+    Forgotten,
     /// The patron has no address or number for its channel.
     #[error("the patron has no address for this channel")]
     NoAddress {
@@ -185,6 +231,14 @@ pub enum ResendRefusal {
         /// The channel.
         channel: Transport,
     },
+    /// The message to the library, whose branch has no e-mail address
+    /// (docs/specs/circulation/renewal-and-hold-placed-notices.md, item 8).
+    #[error("the branch has no e-mail address")]
+    NoBranchAddress,
+    /// A reminder of holds that no longer wait with the day it tells
+    /// (docs/specs/circulation/hold-reminder.md, item 9).
+    #[error("no hold of this reminder still waits")]
+    NoLongerWaiting,
 }
 
 impl ResendRefusal {
@@ -194,21 +248,16 @@ impl ResendRefusal {
         match self {
             Self::Gone => "notice-center-refused-gone",
             Self::StillPending => "notice-center-refused-pending",
+            Self::Forgotten => "notice-center-refused-forgotten",
             Self::NoAddress {
                 channel: Transport::Mobile,
                 ..
             } => "notice-center-refused-no-number",
             Self::NoAddress { .. } => "notice-center-refused-no-email",
+            Self::NoBranchAddress => "notice-center-refused-no-branch-email",
+            Self::NoLongerWaiting => "notice-center-refused-not-waiting",
         }
     }
-}
-
-/// The day in the library's time zone of a time the audit log stored in UTC.
-#[must_use]
-pub fn day_of(at: &str, zone: &TimeZone) -> Option<Date> {
-    at.parse::<jiff::Timestamp>()
-        .ok()
-        .map(|at| at.to_zoned(zone.clone()).date())
 }
 
 #[cfg(test)]
@@ -240,15 +289,5 @@ mod tests {
         };
         assert_eq!(page.total(None), 15);
         assert_eq!(page.total(Some(NoticeState::Sent)), 4);
-    }
-
-    #[test]
-    fn a_logged_time_belongs_to_the_librarys_day() {
-        let zone = TimeZone::get("America/Sao_Paulo").unwrap();
-        assert_eq!(
-            day_of("2026-12-22T01:30:00Z", &zone),
-            Some(jiff::civil::date(2026, 12, 21))
-        );
-        assert_eq!(day_of("yesterday", &zone), None);
     }
 }

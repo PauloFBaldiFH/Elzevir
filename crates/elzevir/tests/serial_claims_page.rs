@@ -511,6 +511,44 @@ fn the_page_lists_vendors_and_issues_and_says_when_claims_cannot_go() {
     );
 }
 
+/// The message is seen before it goes, for one issue and for all of the vendor's; the mail
+/// server of the test takes one message, which is the claim's.
+fn sees_the_message_first(
+    address: SocketAddr,
+    session: &str,
+    token: &str,
+    [eight, eleven]: [&str; 2],
+) {
+    // The message is seen first, for one issue and for all of them, and nothing goes.
+    let one = [
+        ("csrf", token),
+        ("fornecedor", "1"),
+        ("fasciculo", eight),
+        ("acao", "ver"),
+    ];
+    let seen = post(address, session, PAGE, &one);
+    assert_status(&seen, 200);
+    assert!(seen.contains("The message for 1 issue"), "{seen}");
+    assert!(
+        seen.contains("Claim of serial issues not received"),
+        "{seen}"
+    );
+    assert!(
+        seen.contains("Revista Fictícia de Letras: No. 8, expected on")
+            && !seen.contains("Revista Fictícia de Letras: No. 11, expected on"),
+        "{seen}"
+    );
+    let all = [one[0], one[1], ("acao", "ver-todos")];
+    let seen = post(address, session, PAGE, &all);
+    assert!(seen.contains("The message for 2 issues"), "{seen}");
+    for id in [eight, eleven] {
+        let sent_again = format!("type=\"hidden\" name=\"fasciculo\" value=\"{id}\"");
+        assert!(seen.contains(&sent_again), "{seen}");
+    }
+    let empty = [one[0], one[1], one[3]];
+    assert_status(&post(address, session, PAGE, &empty), 422);
+}
+
 #[test]
 fn a_claim_goes_by_e_mail_and_then_counts_and_marks_the_issues() {
     let data = tempfile::tempdir().unwrap();
@@ -531,15 +569,22 @@ fn a_claim_goes_by_e_mail_and_then_counts_and_marks_the_issues() {
     );
     assert_status(&none, 422);
     let (eight, eleven) = (ticked_id(&vendor, "No. 8"), ticked_id(&vendor, "No. 11"));
+    let token = csrf(&vendor);
+    sees_the_message_first(address, &session, &token, [&eight, &eleven]);
+    let untouched = "SELECT count(*) FROM serial_issues WHERE claims > 0";
+    assert_eq!(count(data.path(), untouched), 0);
+
+    // "Send this message" sends what was shown.
     let claimed = post(
         address,
         &session,
         PAGE,
         &[
-            ("csrf", &csrf(&vendor)),
+            ("csrf", &token),
             ("fornecedor", "1"),
             ("fasciculo", &eight),
             ("fasciculo", &eleven),
+            ("acao", "enviar"),
         ],
     );
     assert_status(&claimed, 303);
@@ -655,4 +700,71 @@ fn a_mail_server_that_refuses_records_nothing_and_a_vendor_without_contact_canno
         "{refused}"
     );
     drop(server);
+}
+
+/// The figure `label` of a subscription's page.
+fn figure(page: &str, label: &str) -> String {
+    page.split(&format!(
+        "<dt>{label}</dt><dd><span class=\"subscription-figure\">"
+    ))
+    .nth(1)
+    .and_then(|rest| rest.split("</span>").next())
+    .unwrap_or_else(|| panic!("no figure {label}: {page}"))
+    .to_owned()
+}
+
+#[test]
+fn the_subscription_page_counts_what_the_claims_page_lists() {
+    let data = tempfile::tempdir().unwrap();
+    let id = library(data.path());
+    grant_claims(data.path());
+    let (_server, address) = start(data.path());
+    let path = format!("/equipe/periodicos/assinaturas/{}", id.0);
+    let session = sign_in(address, "recebe");
+    let claims = get(address, &session, &format!("{PAGE}?fornecedor=1"));
+    let listed = claims.matches("<td data-label=\"Number\">").count();
+    assert_eq!(listed, 2, "{claims}");
+    let page = get(address, &session, &path);
+    assert_status(&page, 200);
+    assert_eq!(
+        figure(&page, "Issues that did not come"),
+        listed.to_string()
+    );
+    assert_eq!(figure(&page, "Issues that came"), "3");
+    let line = format!(
+        "<span class=\"situation-operation\">{listed} issues to claim</span> <span>From Agência Fictícia de Periódicos.</span> <a class=\"situation-action\" href=\"{PAGE}?fornecedor=1\">Claim issues</a>"
+    );
+    assert!(page.contains(&line), "{page}");
+    // Who may not claim reads the count without the link.
+    let editor = sign_in(address, "editor");
+    let page = get(address, &editor, &path);
+    assert!(page.contains("2 issues to claim"), "{page}");
+    assert!(!page.contains(PAGE), "{page}");
+
+    // Without a vendor both pages agree that nothing can be claimed.
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute("DELETE FROM subscription_vendors", [])
+        .unwrap();
+    let claims = get(address, &session, PAGE);
+    assert!(claims.contains("No issue is late or missing."), "{claims}");
+    let page = get(address, &session, &path);
+    assert!(
+        page.contains("No vendor: its late issues cannot be claimed.")
+            && page.contains("2 issues did not come.")
+            && !page.contains("issues to claim"),
+        "{page}"
+    );
+
+    // Closed, it leaves the work lists, and its page says only that.
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute("UPDATE subscriptions SET closed = 1", [])
+        .unwrap();
+    let page = get(address, &session, &path);
+    assert!(
+        page.contains("Closed: no issue is expected or claimed until it is reopened.")
+            && page.matches("class=\"situation-line").count() == 1,
+        "{page}"
+    );
 }

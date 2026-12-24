@@ -20,8 +20,10 @@ fn build(ticket: ApprovalTicket) -> Result<Confirmation, PrepareError> {
         sources: vec![SourceResult {
             source: "North".into(),
             outcome: SourceOutcome::Found {
+                kept: None,
                 total: 1,
                 skipped: 0,
+                missing: 0,
                 drafts: vec![SourceCandidate {
                     origin: "sru:North".into(),
                     summary: DraftSummary::default(),
@@ -39,6 +41,7 @@ fn build(ticket: ApprovalTicket) -> Result<Confirmation, PrepareError> {
             title: Choice::Edition,
             contributions: Choice::Omit,
             isbns: Choice::Photograph,
+            ..FieldChoices::default()
         },
         None,
         MatchSnapshot {

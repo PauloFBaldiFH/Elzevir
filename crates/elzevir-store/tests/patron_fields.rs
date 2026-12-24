@@ -75,6 +75,9 @@ fn library() -> Library {
                 cardnumber: cardnumber.to_owned(),
                 surname: "Fictitious".to_owned(),
                 first_name: None,
+                preferred_name: None,
+                second_email: None,
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: None,
@@ -386,6 +389,8 @@ fn save(
         PatronCommand::Update(Box::new(PatronUpdate {
             patron,
             row_version: stored.row_version,
+            category_notices: false,
+            checked_on: None,
             fields: PatronFields {
                 extra,
                 ..stored.fields
@@ -615,6 +620,8 @@ fn a_second_save_from_an_old_form_is_stale() {
         PatronCommand::Update(Box::new(PatronUpdate {
             patron,
             row_version: read.row_version,
+            category_notices: false,
+            checked_on: None,
             fields: PatronFields {
                 extra: vec![text(locker, "13")],
                 ..read.fields

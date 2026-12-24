@@ -192,7 +192,10 @@ stop here: each one added is code that phase R1 replaces.
   repeats it through the real store with desks working.
 - **Portability.** The generated SQL uses joins, subqueries, common table
   expressions, aggregates, and SQLite's date functions, with no extension
-  and no engine-specific table. Cancellation is behind the store's port,
+  and no engine-specific table. A few text rules of Elzevir (search without
+  accents, the order of titles and of the shelf, the year of a publication)
+  are lent to the connection as plain functions of one text (`RS1-07`);
+  another engine has to be lent them too. Cancellation is behind the store's port,
   so another engine can implement the deadline its own way. Nothing here
   starts a move away from SQLite.
 - **Every later phase follows the Definition of Done.** New screens enter
@@ -219,8 +222,9 @@ R1 depends on R0. R2 and R3 depend on R1 and can run side by side. The
 first slice of R4 is card `W2-19`, which is therefore built on the new
 engine; it depends on R1 only, and the rest of R4 on R2. R5 and R6 depend
 on R4; R6 also on `W4-06`. R7 depends on R4 and on `W3-01`. The cards of
-R1 to R4 are in [doc 03](../architecture/03-reconstruction-strategy.md),
-"Report Studio: phases R1 to R4".
+R1 to R4 and of R5 to R8 are in
+[doc 03](../architecture/03-reconstruction-strategy.md), in the two
+"Report Studio" sections.
 
 ## Decisions on the open questions
 
@@ -236,7 +240,7 @@ The study put four more questions to Paulo. He answered them on
 2. **SQL mode stays, as the advanced tier.** It reads the relations the
    model publishes, inside the isolated database of ADR 0009, and comes
    after the blocks (phase R7). The `ReportSql` permission keeps guarding
-   it.
+   it. [ADR 0035](0035-sql-mode-over-the-report-model.md) says how.
 3. **Reports may show patron fields** (name, card number, phone, e-mail),
    only to an account with the patron permission and a granted branch,
    and opening such a report is written to History
@@ -246,8 +250,15 @@ The study put four more questions to Paulo. He answered them on
    or template is added on the sampled engine. Who carries out each phase
    is arranged as the phases open.
 
-One smaller question is still open, in the corpus: whether OPAC sign-ins
-become a report source (entry C-15). It is asked when phase R4 is planned.
+One smaller question was left open, in the corpus: whether OPAC sign-ins
+become a report source (entry C-15). Paulo answered it on 2026-12-23, with
+the cards of phases R5 to R8: as a count only, never as a list of who
+signed in. The same approval set three more rules for personal data in
+those phases (a kept result, a result that leaves the system, and SQL
+mode), written in [doc 03](../architecture/03-reconstruction-strategy.md),
+"Report Studio: phases R5 to R8". The third changes what ADR 0009 copies
+to the isolated database, and gets its own ADR before the card that
+builds it.
 
 ## Reversal
 

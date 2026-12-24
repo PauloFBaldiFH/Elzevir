@@ -85,6 +85,12 @@ pub struct RenewalSettings {
     /// `FineNoRenewals`: a balance above it blocks; `None` never blocks. With its source,
     /// which the refusal carries.
     pub fine_limit: Resolved<Option<Money>>,
+    /// `RestrictionBlockRenewing` (Koha: off): a suspended or restricted patron renews
+    /// nothing. With its source, which the refusal carries.
+    pub restriction: Resolved<bool>,
+    /// `FineNoRenewalsBlockAutoRenew` (Koha: off): the automatic renewal looks at the debt
+    /// before anything else, and with no limit any debt refuses it.
+    pub debt_first_when_automatic: bool,
 }
 
 /// The Koha defaults, for unit tests; operations take theirs from
@@ -98,6 +104,10 @@ impl Default for RenewalSettings {
 
 /// The loan to renew, as the check reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is one independent fact of the loan or its patron, as Koha reads them"
+)]
 pub struct RenewalFacts<'a> {
     /// The circulation rules.
     pub rules: &'a [CirculationRule],
@@ -109,6 +119,8 @@ pub struct RenewalFacts<'a> {
     pub renewals: u32,
     /// Whether it is a loan inside the library.
     pub on_site: bool,
+    /// Whether the patron is suspended or restricted.
+    pub restricted: bool,
     /// Whether another loan of the patron is overdue.
     pub other_overdue: bool,
     /// The patron's balance: debits less unused credits (`FineNoRenewalsIncludeCredits` on,
@@ -135,6 +147,12 @@ pub enum RenewalRefusal {
         /// covers the loan, which allows none (docs/specs/circulation/renewal.md, item 8).
         /// Boxed so that the refusal stays small in every result that carries it.
         rule: Option<Box<CirculationRule>>,
+    },
+    /// The patron is suspended or restricted (Koha: `restriction`).
+    #[error("the patron is suspended or restricted")]
+    Restricted {
+        /// Where `RestrictionBlockRenewing`, which blocked, comes from.
+        origin: Source,
     },
     /// An overdue loan blocks it (Koha: `overdue`).
     #[error("an overdue loan blocks the renewal")]
@@ -228,29 +246,37 @@ pub(crate) fn limits(
     }
     patron_blocks(
         settings,
+        facts.restricted,
         facts.due < facts.now,
         facts.other_overdue,
         facts.balance,
     )
 }
 
-/// The overdue block and the fine block, which hold for the patron's loans whatever their
-/// count: `this_overdue` for the loan renewed, `other_overdue` for any other loan of the
+/// The restriction, the overdue block and the fine block, which hold for the patron's loans
+/// whatever their count: `restricted` for a suspended or restricted patron, `this_overdue` for the loan renewed, `other_overdue` for any other loan of the
 /// patron. With `this_overdue` false and any loan of the patron as `other_overdue`, a
 /// refusal stops every renewal of the patron, so their situation states it
 /// (docs/specs/circulation/patrons.md, item 40).
 ///
 /// # Errors
 ///
-/// [`RenewalRefusal::Overdue`] or [`RenewalRefusal::TooMuchOwing`], in Koha's order.
+/// [`RenewalRefusal::Restricted`], [`RenewalRefusal::Overdue`] or
+/// [`RenewalRefusal::TooMuchOwing`], in Koha's order.
 ///
-/// Koha: `C4::Circulation::CanBookBeRenewed` (`overdue`, `too_much_owing`).
+/// Koha: `C4::Circulation::CanBookBeRenewed` (`restriction`, `overdue`, `too_much_owing`).
 pub fn patron_blocks(
     settings: &RenewalSettings,
+    restricted: bool,
     this_overdue: bool,
     other_overdue: bool,
     balance: Money,
 ) -> Result<(), RenewalRefusal> {
+    if restricted && settings.restriction.value {
+        return Err(RenewalRefusal::Restricted {
+            origin: settings.restriction.source,
+        });
+    }
     let blocked = match settings.overdues.value {
         OverduesBlockRenewing::Allow => false,
         OverduesBlockRenewing::Block => this_overdue || other_overdue,
@@ -281,16 +307,47 @@ pub(crate) fn soonest(
     settings: RenewalSettings,
     before: Option<&str>,
 ) -> Option<Zoned> {
+    soonest_before(
+        (facts.rules, &facts.at),
+        &facts.due,
+        settings.precision,
+        before,
+    )
+}
+
+/// The soonest a loan due at `due` may be renewed by the `norenewalbefore` rule at `at`;
+/// `None` when no rule sets a moment. It is the moment [`can_renew`] refuses before, so a
+/// screen that tells it never disagrees with the refusal
+/// (docs/specs/circulation/renewal.md, item 20).
+///
+/// Koha: `C4::Circulation::GetSoonestRenewDate`.
+#[must_use]
+pub fn renewable_from(
+    rules: &[CirculationRule],
+    at: &RuleScopeKey,
+    due: &Zoned,
+    precision: NoRenewalBeforePrecision,
+) -> Option<Zoned> {
+    let rule = effective_rule(rules, RuleKind::Norenewalbefore, at)?;
+    soonest_before((rules, at), due, precision, Some(rule.value.as_str()))
+}
+
+fn soonest_before(
+    (rules, at): (&[CirculationRule], &RuleScopeKey),
+    due: &Zoned,
+    precision: NoRenewalBeforePrecision,
+    before: Option<&str>,
+) -> Option<Zoned> {
     let before = i64::from(perl_whole(before.filter(|value| !value.is_empty())?));
-    let hours = effective_rule(facts.rules, RuleKind::Lengthunit, &facts.at)
-        .is_some_and(|rule| rule.value == "hours");
+    let hours =
+        effective_rule(rules, RuleKind::Lengthunit, at).is_some_and(|rule| rule.value == "hours");
     let span = if hours {
         Span::new().try_hours(before).ok()?
     } else {
         Span::new().try_days(before).ok()?
     };
-    let soonest = facts.due.checked_sub(span).ok()?;
-    if settings.precision == NoRenewalBeforePrecision::Date && !hours {
+    let soonest = due.checked_sub(span).ok()?;
+    if precision == NoRenewalBeforePrecision::Date && !hours {
         return soonest.start_of_day().ok();
     }
     Some(soonest)
@@ -330,6 +387,7 @@ mod tests {
             due: on(26, 23),
             renewals: 0,
             on_site: false,
+            restricted: false,
             other_overdue: false,
             balance: Money(0),
             on_hold: false,
@@ -421,6 +479,55 @@ mod tests {
         );
     }
 
+    /// The moment a loan line tells is the moment the renewal is refused before
+    /// (docs/specs/circulation/renewal.md, item 20).
+    #[test]
+    fn the_moment_told_is_the_moment_the_renewal_opens() {
+        let rules = [
+            rule(RuleKind::Renewalsallowed, "2"),
+            rule(RuleKind::Norenewalbefore, "3"),
+        ];
+        let asked = facts(&rules);
+        for precision in [
+            NoRenewalBeforePrecision::ExactTime,
+            NoRenewalBeforePrecision::Date,
+        ] {
+            let settings = RenewalSettings {
+                precision,
+                ..RenewalSettings::default()
+            };
+            let told = renewable_from(&rules, &asked.at, &asked.due, precision).unwrap();
+            let at = |now: Zoned| {
+                can_renew(
+                    &RenewalFacts {
+                        now,
+                        ..asked.clone()
+                    },
+                    &settings,
+                    false,
+                )
+            };
+            assert_eq!(at(told.clone()), Ok(()));
+            assert!(matches!(
+                at(told.checked_sub(Span::new().seconds(1)).unwrap()),
+                Err(RenewalRefusal::TooSoon { soonest, .. }) if soonest == told
+            ));
+        }
+        for none in [
+            &[rule(RuleKind::Norenewalbefore, "")][..],
+            &[rule(RuleKind::Renewalsallowed, "2")][..],
+        ] {
+            assert_eq!(
+                renewable_from(
+                    none,
+                    &asked.at,
+                    &asked.due,
+                    NoRenewalBeforePrecision::ExactTime
+                ),
+                None
+            );
+        }
+    }
     #[test]
     fn a_renewal_may_wait_for_its_earliest_date() {
         let rules = [

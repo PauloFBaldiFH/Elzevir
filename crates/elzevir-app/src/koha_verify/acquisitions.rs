@@ -12,18 +12,19 @@ use super::{Cause, Footprint, Table, TableCheck, Unexplained, sorted};
 use crate::koha_migration::{KohaPlan, notice_of};
 use crate::staff::Permission;
 
-/// The notices Koha's acquisitions letters can set (koha-cutover.md, item 9d).
-const LETTER_NOTICES: [NoticeTextKind; 6] = [
+/// The notices the switch reads from Koha's letters (koha-cutover.md, item 9d).
+const LETTER_NOTICES: [NoticeTextKind; 7] = [
     NoticeTextKind::Suggestion(SuggestionDecision::Accepted),
     NoticeTextKind::Suggestion(SuggestionDecision::Rejected),
     NoticeTextKind::Suggestion(SuggestionDecision::Ordered),
     NoticeTextKind::Suggestion(SuggestionDecision::Available),
     NoticeTextKind::Order,
     NoticeTextKind::OrderClaim,
+    NoticeTextKind::HoldCancelled,
 ];
 
 /// The permissions the acquisitions and suggestions sub-permissions of Koha give (item 32).
-const ACQUISITION_PERMISSIONS: [(Permission, &str); 16] = [
+const ACQUISITION_PERMISSIONS: [(Permission, &str); 17] = [
     (Permission::Currencies, "currencies_manage"),
     (Permission::Vendors, "vendors_manage"),
     (Permission::Contracts, "contracts_manage"),
@@ -35,6 +36,7 @@ const ACQUISITION_PERMISSIONS: [(Permission, &str); 16] = [
     (Permission::BasketGroups, "group_manage"),
     (Permission::DeleteBaskets, "delete_baskets"),
     (Permission::ReceiveOrders, "order_receive"),
+    (Permission::Gifts, "order_receive"),
     (Permission::Invoices, "edit_invoices"),
     (Permission::ReopenInvoices, "reopen_closed_invoices"),
     (Permission::MergeInvoices, "merge_invoices"),

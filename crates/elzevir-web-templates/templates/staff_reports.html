@@ -32,11 +32,31 @@
   <input type="date" id="report-since" name="desde" value="{{ since }}" required>
   <button type="submit">{{ t.get("reports-show") }}</button>
 </form>
+{% if payments %}<form method="get" action="/equipe/relatorios" class="report-form">
+  <h2>{{ t.get("reports-payments") }}</h2>
+  <p class="form-hint">{{ t.get("reports-payments-hint") }}</p>
+  <input type="hidden" name="relatorio" value="recebido">
+  <label for="received-from">{{ t.get("reports-from") }}</label>
+  <input type="date" id="received-from" name="de" value="{{ from }}" required>
+  <label for="received-to">{{ t.get("reports-to") }}</label>
+  <input type="date" id="received-to" name="ate" value="{{ to }}" required>
+  <button type="submit">{{ t.get("reports-show") }}</button>
+</form>{% endif %}
+<form method="get" action="/equipe/relatorios" class="report-form">
+  <h2>{{ t.get("reports-gifts") }}</h2>
+  <p class="form-hint">{{ t.get("reports-gifts-hint") }}</p>
+  <input type="hidden" name="relatorio" value="entradas">
+  <label for="report-gifts-from">{{ t.get("reports-from") }}</label>
+  <input type="date" id="report-gifts-from" name="de" value="{{ from }}" required>
+  <label for="report-gifts-to">{{ t.get("reports-to") }}</label>
+  <input type="date" id="report-gifts-to" name="ate" value="{{ to }}" required>
+  <button type="submit">{{ t.get("reports-show") }}</button>
+</form>
 </div>
 {% if let Some(key) = refused %}<p class="codes-alert codes-refused" role="alert">{{ t.get(key) }}</p>{% endif %}
 {% if let Some(table) = table %}
 <section class="report-result" aria-labelledby="report-result-title">
-  <h2 id="report-result-title">{% if report == "circulacao" %}{{ t.get("reports-circulation") }}{% else if report == "acervo" %}{{ t.get("reports-collection") }}{% else %}{{ t.get("reports-patrons") }}{% endif %}</h2>
+  <h2 id="report-result-title">{% if report == "circulacao" %}{{ t.get("reports-circulation") }}{% else if report == "acervo" %}{{ t.get("reports-collection") }}{% else if report == "recebido" %}{{ t.get("reports-payments") }}{% else if report == "entradas" %}{{ t.get("reports-gifts") }}{% else %}{{ t.get("reports-patrons") }}{% endif %}</h2>
   {% if let Some(url) = csv_url %}<p><a href="{{ url }}" download>{{ t.get("reports-csv") }}</a></p>{% endif %}
   {% include "report_table.html" %}
 </section>

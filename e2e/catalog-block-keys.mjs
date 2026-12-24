@@ -186,8 +186,9 @@ async function check(name, browser, base) {
   const exercised = ["↑ ↓", "→", "← →", "Enter", "G, then A H W I X", "F2 / E", "M", "N", "Esc"];
   // The keys this script does not press are proved by their own tests: C by
   // catalog-cords.mjs, Ctrl+Enter and Ctrl+D by the grid's, Alt+↑ and Alt+↓ by the form's,
-  // Alt+Z by the zoom's.
-  const elsewhere = ["C", "Ctrl+Enter", "Ctrl+D", "Alt+↑ Alt+↓", "Alt+Z"];
+  // Alt+PgUp, Alt+PgDn and Ctrl+/ by record-form-index.mjs, Alt+Z by the zoom's, P by
+  // pile-cataloging.mjs, Ctrl+Z by catalog-undo.mjs.
+  const elsewhere = ["C", "Ctrl+Enter", "Ctrl+D", "Alt+↑ Alt+↓", "Alt+PgUp Alt+PgDn", "Ctrl+/", "Alt+Z", "P", "Ctrl+Z"];
   assert.deepEqual([...listed].sort(), [...exercised, ...elsewhere].sort(), `${name}: the screen's keys in the help`);
   await press("Escape");
   await until(page, async () => !(await help.evaluate((dialog) => dialog.open)), `${name}: Esc closes the help`);
@@ -229,6 +230,9 @@ async function check(name, browser, base) {
   await expect("instance", "G I after reopening");
   await press("F2");
   await until(page, () => form.isVisible(), `${name}: F2 opens the form`);
+  // From the block, the next group of the form is its first one (editing.md, item 66).
+  await press("Alt+PageDown");
+  assert.ok(await form.locator(".form-section").first().evaluate((group) => group.contains(document.activeElement)), `${name}: Alt+PgDn enters the form`);
   const field = form.locator('input[type="text"]:not([readonly])').first();
   await field.fill(`${await field.inputValue()} (e2e)`);
   await page.locator(".card-instance").first().focus();

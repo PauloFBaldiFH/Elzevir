@@ -103,6 +103,10 @@ pub enum Relation {
     WorkInverse(WorkRelationKind),
     /// A Work, to the series it belongs to.
     InSeries,
+    /// A Work or an Instance, to the resource a linking entry names, with the LC
+    /// relationship seen from the block of the list
+    /// (docs/specs/catalog/linking-entries.md, item 16).
+    Linked(&'static str),
 }
 
 /// What is at the other end of a relation.
@@ -157,6 +161,32 @@ impl CordEnd {
             Self::Subject(id, ..) => Block::Subject(*id),
             Self::Described(_) => return None,
         })
+    }
+}
+
+/// How an Item is named at the end of a relation (item 5); never who has it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ItemName {
+    /// The Item.
+    pub id: ItemId,
+    /// Its barcode, by which its place in the catalog is reached.
+    pub barcode: Option<String>,
+    /// Its inventory number.
+    pub inventory_number: Option<String>,
+    /// Its call number.
+    pub call_number: Option<String>,
+}
+
+impl ItemName {
+    /// Its barcode, else its inventory number, else its call number, else its own number.
+    #[must_use]
+    pub fn shown(&self) -> String {
+        [&self.barcode, &self.inventory_number, &self.call_number]
+            .into_iter()
+            .flatten()
+            .next()
+            .cloned()
+            .unwrap_or_else(|| format!("#{}", self.id.0))
     }
 }
 

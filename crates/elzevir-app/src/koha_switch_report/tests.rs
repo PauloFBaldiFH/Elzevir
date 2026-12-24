@@ -25,9 +25,9 @@ const PREFERENCES: [(&str, &str); 14] = [
     ("SMSSendPassword", "fictional"),
     ("virtualshelves", "0"),
     ("OPACUserCSS", "#logo { display: none; }"),
-    ("AccessControlAllowOrigin", "*"),
+    ("UsageStats", "1"),
     ("EDIFACT", "1"),
-    ("AccountAutoReconcile", "1"),
+    ("UseCourseReserves", "1"),
     ("useDaysMode", "Days"),
     ("finesCalendar", "ignoreCalendar"),
     ("dateformat", "iso"),
@@ -51,7 +51,7 @@ fn every_preference_off_its_default_is_in_exactly_one_list_with_its_reason() {
     let lines = &report.lines;
     assert_eq!(
         fate(lines, "ExpireReservesMaxPickUpDelay"),
-        PreferenceFate::Field("[circulation.holds] expire_waiting".to_owned())
+        PreferenceFate::Choice("circulation.holds.expire_waiting_holds".to_owned())
     );
     // A value the field does not take is not brought, with the field named.
     assert_eq!(
@@ -62,16 +62,10 @@ fn every_preference_off_its_default_is_in_exactly_one_list_with_its_reason() {
     assert_eq!(fate(lines, "SMSSendPassword"), PreferenceFate::Secret);
     assert_eq!(fate(lines, "virtualshelves"), PreferenceFate::Fixed);
     assert_eq!(fate(lines, "OPACUserCSS"), PreferenceFate::Interface);
-    assert_eq!(
-        fate(lines, "AccessControlAllowOrigin"),
-        PreferenceFate::Platform
-    );
+    assert_eq!(fate(lines, "UsageStats"), PreferenceFate::Platform);
     assert_eq!(fate(lines, "EDIFACT"), PreferenceFate::LaterModule);
     // A choice a roadmap card creates, and a field still to be written.
-    assert_eq!(
-        fate(lines, "AccountAutoReconcile"),
-        PreferenceFate::NoFieldYet
-    );
+    assert_eq!(fate(lines, "UseCourseReserves"), PreferenceFate::NoFieldYet);
     assert_eq!(fate(lines, "useDaysMode"), PreferenceFate::BecomesRule);
     // A policy choice since W1-8d: the switch saves it under Administration.
     assert!(matches!(
@@ -92,9 +86,9 @@ fn every_preference_off_its_default_is_in_exactly_one_list_with_its_reason() {
 
     let mut switch = SwitchReport {
         preferences: report.lines,
-        rules: Vec::new(),
+        ..SwitchReport::default()
     };
-    switch.read_by_the_switch();
+    switch.read_by_the_switch(&KohaHiding::default());
     assert_eq!(
         fate(&switch.preferences, "MARCOrgCode"),
         PreferenceFate::Step(SwitchStep::AuthorityRecords)

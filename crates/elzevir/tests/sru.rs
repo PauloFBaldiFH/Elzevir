@@ -8,9 +8,12 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+#[path = "common/bin.rs"]
+mod bin;
 mod common;
 
 use std::collections::HashMap;
+use std::net::SocketAddr;
 use std::num::NonZeroUsize;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -18,18 +21,20 @@ use std::time::{Duration, Instant};
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
+use elzevir_app::bin_listing::BinQuery;
 use elzevir_app::catalog::{CatalogCommand, CatalogReader, InstanceChange, InstanceUpdate};
 use elzevir_app::commands::WriteCommand;
 use elzevir_app::drafts::{DraftField, DraftQuery, DraftSource, SourceOutcome, TypedQuery};
 use elzevir_app::memory::{MemoryProbe, MemoryReport};
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::search::{IndexOptions, SearchIndex, SearchQuery, SearchScope, index_pending};
+use elzevir_app::source_servers::ServerId;
 use elzevir_app::sru::SruSettings;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_search::TantivyIndex;
 use elzevir_sources::{
-    DEFAULT_TIMEOUT, Dialer, DraftServer, DraftSources, HttpAnswer, SruServer as SruSource,
-    SruVersion, Transport, TransportError,
+    Credentials, DEFAULT_TIMEOUT, Dialer, DraftServer, DraftSources, HttpAnswer,
+    SruServer as SruSource, SruVersion, Transport, TransportError,
 };
 use elzevir_store::ElzevirStore;
 use elzevir_web::{AppState, OpacPorts, SruEvent, SruServer, StaffPorts, WebConfig, router};
@@ -416,6 +421,53 @@ fn a_hidden_instance_is_never_sent() {
     assert!(!numbers(&after).contains(&label));
 }
 
+/// A deleted record is not sent, even before the index knows, and is again once restored
+/// (record-bin.md, item 60).
+#[test]
+fn a_deleted_instance_is_absent_until_it_is_restored() {
+    let catalog = Catalog::new();
+    let (app, events) = catalog.app();
+    let instance = bin::delete_one(&catalog.store);
+    let title = {
+        let deletion = &catalog.store.deletions(&BinQuery::default()).unwrap().rows[0];
+        deletion.title.clone()
+    };
+    let named = format!("dc.title=\"{}\"", title.replace('"', " "));
+    let stale = search(&app, &named, &[("maximumRecords", "20")]);
+    assert!(stale.contains("info:srw/diagnostic/1/64"), "{stale}");
+    let unavailable = events.lock().unwrap().last().unwrap().unavailable.clone();
+    assert_eq!(unavailable, [instance.0]);
+
+    catalog.reindex();
+    let found = total(&search(&app, &named, &[]));
+    assert_eq!(found, total(&stale) - 1);
+
+    bin::restore_all(&catalog.store);
+    catalog.reindex();
+    assert_eq!(total(&search(&app, &named, &[])), found + 1);
+}
+
+/// Of two records merged, only the one that stayed is sent, also for what the other was
+/// found by (record-merge.md, item 43).
+#[test]
+fn of_two_records_merged_only_the_one_that_stayed_is_sent() {
+    let catalog = Catalog::new();
+    let (app, _) = catalog.app();
+    let absorbed = catalog.first("anuario estatistico");
+    let kept = catalog.first("9788560342013");
+    let of_the_absorbed = || search(&app, "dc.barcode=1511", &[]);
+    let before = numbers(&of_the_absorbed());
+    let batch = bin::merge(&catalog.store, absorbed, kept);
+    catalog.reindex();
+    let after = of_the_absorbed();
+    assert_eq!(total(&after), 1);
+    assert_ne!(numbers(&after), before);
+
+    bin::unmerge(&catalog.store, batch);
+    catalog.reindex();
+    assert_eq!(numbers(&of_the_absorbed()), before);
+}
+
 #[test]
 fn bad_requests_get_their_diagnostics() {
     let catalog = Catalog::new();
@@ -485,7 +537,13 @@ fn without_the_sru_section_there_is_no_server() {
 struct Routed(Router);
 
 impl Transport for Routed {
-    fn get(&self, url: &str, _: Duration) -> Result<HttpAnswer, TransportError> {
+    fn get(
+        &self,
+        url: &str,
+        _: Option<&str>,
+        _: bool,
+        _: Duration,
+    ) -> Result<HttpAnswer, TransportError> {
         let path = url
             .strip_prefix("https://biblioteca.example")
             .ok_or(TransportError::NoResponse)?;
@@ -493,6 +551,8 @@ impl Transport for Routed {
         Ok(HttpAnswer {
             status: status.as_u16(),
             body: body.into_bytes(),
+            retry_after: None,
+            moved_to: None,
         })
     }
 }
@@ -502,7 +562,11 @@ struct NoDialer;
 impl Dialer for NoDialer {
     type Stream = std::io::Cursor<Vec<u8>>;
 
-    fn dial(&self, _: &str, _: u16, _: Instant) -> std::io::Result<Self::Stream> {
+    fn resolve(&self, _: &str, port: u16, _: Instant) -> std::io::Result<Vec<SocketAddr>> {
+        Ok(vec![SocketAddr::from(([192, 0, 2, 1], port))])
+    }
+
+    fn connect(&self, _: &[SocketAddr], _: Instant, _: Instant) -> std::io::Result<Self::Stream> {
         Err(std::io::ErrorKind::ConnectionRefused.into())
     }
 }
@@ -523,10 +587,15 @@ fn elzevirs_own_client_finds_the_records() {
                 (DraftField::Title, "dc.title".to_owned()),
                 (DraftField::Author, "dc.creator".to_owned()),
             ]),
+            own_network: false,
+            credentials: Credentials::default(),
         })
     };
     let sources = DraftSources::new(
-        vec![server(SruVersion::V1_2), server(SruVersion::V2_0)],
+        vec![
+            (ServerId(1), server(SruVersion::V1_2)),
+            (ServerId(2), server(SruVersion::V2_0)),
+        ],
         Routed(app),
         NoDialer,
     );
@@ -543,11 +612,13 @@ fn elzevirs_own_client_finds_the_records() {
             total,
             drafts,
             skipped,
+            missing,
+            ..
         } = &result.outcome
         else {
             panic!("{}: {:?}", result.source, result.outcome);
         };
-        assert_eq!((*total, *skipped), (1, 0), "{}", result.source);
+        assert_eq!((*total, *skipped, *missing), (1, 0, 0), "{}", result.source);
         assert_eq!(drafts[0].summary.title, "Perfil - Anuário Estatístico");
     }
     let by_isbn = DraftQuery::new(&TypedQuery {

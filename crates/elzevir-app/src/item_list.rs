@@ -149,7 +149,7 @@ pub fn selection_list<L: CatalogListing + ?Sized>(
 
 /// The box's text for `items`. A barcode that is empty or holds a space would not read
 /// back as itself (item 2), so then the whole list is of Item numbers.
-fn listed(items: &[&ItemView]) -> (ListKind, String) {
+pub(crate) fn listed(items: &[&ItemView]) -> (ListKind, String) {
     let barcodes: Option<Vec<&str>> = items
         .iter()
         .map(|item| {
@@ -804,6 +804,12 @@ pub enum ItemResult {
         /// Each field and why.
         problems: Vec<(ItemColumn, RowProblem)>,
     },
+    /// The library chose not to withdraw an Item in this situation (item 16a); nothing of
+    /// the Item changed.
+    NotWithdrawn {
+        /// The situation.
+        because: elzevir_domain::withdrawal::WithdrawalBlock,
+    },
     /// The Item no longer exists (item 10).
     Gone,
 }
@@ -891,6 +897,8 @@ mod tests {
             due: None,
             movement: crate::catalog::Movement::default(),
             acquired_on: None,
+            source: None,
+            opac_hidden: false,
         }
     }
 

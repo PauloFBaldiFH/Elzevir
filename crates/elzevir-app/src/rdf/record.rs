@@ -5,15 +5,17 @@
 
 use elzevir_data::vocabulary;
 use elzevir_domain::catalog::{AgentKind, AuthorityLinkKind, NoteKind, SubjectKind};
+use elzevir_domain::initial_articles::skipped;
 use elzevir_domain::statement::{Description, EntityKind, EntityRef, Statement, Value};
 
 use super::deposit::deposit_nodes;
 use super::items::{HeldItem, item_node};
 use super::mads::{describe_subject, name_elements};
-use super::{BF, BFLC, IriBase, MADSRDF, Node, Object, RDF};
-use crate::catalog::{AuthorityLink, HubLink, NewContribution, NewInstance, NewRecord, NewSubject};
+use super::{BF, BFLC, IriBase, MADSRDF, Node, Object, RDF, literal};
+use crate::catalog::{AuthorityLink, HubLink, NewContribution, NewRecord, NewSubject};
 use crate::covers::CoverId;
 use crate::export::{ExportedDeposit, InstanceLinks, StoredRecord};
+use crate::listing::hub_nonsort;
 
 /// The Work, the Instance and the Items of `stored`, in that order. The Items are `items`,
 /// read by name (item 28b), not the edge-coded ones of `stored`; the Instance's covers are
@@ -35,7 +37,7 @@ pub fn record_graph(
     let mut work = work_node(&stored.record, base);
     work.iri = Some(work_iri.clone());
     work.add("hasInstance", Object::Iri(instance_iri.clone()));
-    let mut instance = instance_node(&stored.record.instance, base);
+    let mut instance = instance_node(&stored.record, base);
     instance.add("instanceOf", Object::Iri(work_iri));
     for cover in covers {
         instance.node("coverArt", cover_node(*cover, base));
@@ -88,7 +90,11 @@ const fn entity(entity: EntityKind, id: i64) -> EntityRef {
 
 fn work_node(record: &NewRecord, base: &IriBase) -> Node {
     let mut work = described("Work", &record.work_description);
-    work.node("title", title(&record.work_title));
+    let titled = |text: &str, said| title(text, said, &record.languages);
+    work.node(
+        "title",
+        titled(&record.work_title, record.instance.nonsort.work),
+    );
     match &record.hub {
         Some(HubLink::Stored(hub)) => work.add(
             "expressionOf",
@@ -97,7 +103,13 @@ fn work_node(record: &NewRecord, base: &IriBase) -> Node {
         // A Hub not stored yet is described in place, by its title.
         Some(HubLink::Titled(hub_title)) => {
             let mut hub = described("Hub", &Description::default());
-            hub.node("title", title(hub_title));
+            let said = hub_nonsort(
+                hub_title,
+                record.instance.nonsort.hub,
+                &record.work_title,
+                &record.languages,
+            );
+            hub.node("title", title::<&str>(hub_title, said, &[]));
             work.node("expressionOf", hub);
         }
         None => {}
@@ -136,9 +148,17 @@ fn work_node(record: &NewRecord, base: &IriBase) -> Node {
     work
 }
 
-fn instance_node(data: &NewInstance, base: &IriBase) -> Node {
+fn instance_node(record: &NewRecord, base: &IriBase) -> Node {
+    let data = &record.instance;
     let mut instance = described("Instance", &data.description);
-    instance.node("title", title(&data.title));
+    instance.node(
+        "title",
+        title(
+            &data.title,
+            record.instance.nonsort.instance,
+            &record.languages,
+        ),
+    );
     if let Some(edition) = &data.edition {
         instance.text("editionStatement", edition);
     }
@@ -201,9 +221,16 @@ fn described(entity: &str, description: &Description) -> Node {
     node
 }
 
-fn title(main: &str) -> Node {
+/// The title, with the characters that do not count in its order when there are some, or
+/// when somebody said there are none (title-order.md, item 14).
+fn title<L: AsRef<str>>(main: &str, said: Option<u8>, languages: &[L]) -> Node {
     let mut title = Node::blank("Title");
     title.text("mainTitle", main);
+    if let Some(count) = skipped(main, said, languages).or(said.filter(|count| *count == 0)) {
+        title
+            .properties
+            .push((format!("{BFLC}nonSortNum"), literal(&count.to_string())));
+    }
     title
 }
 
@@ -413,7 +440,9 @@ pub(super) mod tests {
     use elzevir_domain::statement::Resource;
 
     use super::*;
-    use crate::catalog::{ItemStatus, NamePart, NewIdentifier, NewNote, NewWorkRelation};
+    use crate::catalog::{
+        ItemStatus, NamePart, NewIdentifier, NewInstance, NewNote, NewWorkRelation,
+    };
     use crate::description::printed_book;
     use crate::rdf::write_turtle;
     use elzevir_domain::catalog::NamePartKind;
@@ -479,6 +508,7 @@ pub(super) mod tests {
             enumeration: Some("v. 12".into()),
             chronology: Some("2020".into()),
             acquired_on: Some("2020-03-01".to_owned()),
+            source: Some(elzevir_domain::acquisitions::gift::ItemSource::Gift),
             status: ItemStatus::default(),
             description: Description::default(),
         };
@@ -491,6 +521,7 @@ pub(super) mod tests {
             collection: None,
             copy_number: None,
             acquired_on: None,
+            source: None,
             status: ItemStatus {
                 lost: 1,
                 restricted: 2,
@@ -552,8 +583,10 @@ pub(super) mod tests {
                 instance: NewInstance {
                     origin: None,
                     reviewed: None,
+                    import: None,
                     original: None,
                     title: "Dom Casmurro".to_owned(),
+                    nonsort: crate::catalog::TitleCounts::default(),
                     description: instance,
                     edition: Some("2. ed.".to_owned()),
                     place: Some("Rio de Janeiro".to_owned()),

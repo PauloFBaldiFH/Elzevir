@@ -13,8 +13,7 @@ use fluent_syntax::{ast, parser};
 use serde_json::Value;
 
 use super::read;
-
-const GLOSSARY: &str = "data/elzevir/glossary.json";
+use crate::glossary::JSON as GLOSSARY;
 
 /// The language packs checked, by glossary language.
 const PACKS: [(&str, &[&str]); 2] = [
@@ -30,6 +29,8 @@ const PACKS: [(&str, &[&str]); 2] = [
         "pt-BR",
         &[
             "crates/elzevir-web-templates/locales/pt-BR/main.ftl",
+            "crates/elzevir-web-templates/locales/pt-BR/ontology.ftl",
+            "crates/elzevir-web-templates/locales/pt-BR/vocabularies.ftl",
             "crates/elzevir-panel/locales/pt-BR.ftl",
             "desktop/locales/pt-BR.ftl",
         ],

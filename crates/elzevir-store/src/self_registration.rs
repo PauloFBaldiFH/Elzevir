@@ -20,42 +20,76 @@ use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::patrons::refused;
-use crate::{CommandFailed, ElzevirStore, StoreError};
+use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
 
 type Failed = CommandFailed<WriteRefusal>;
 
 /// Enrols the person inside the writer's transaction (items 37 and 38).
 pub(crate) fn apply(
-    connection: &Connection,
+    tx: &WriteTx<'_>,
     registration: &SelfRegistration,
 ) -> Result<PatronOutput, Failed> {
+    let connection = tx.connection();
     if possible_duplicate(connection, registration).map_err(StoreError::from)? {
         return Err(refused(PatronRefusal::PossibleDuplicate));
     }
     let cardnumber = crate::patron_enrolment::next_cardnumber(connection)?;
-    let PatronOutput::Added(patron) =
-        crate::patrons::add(connection, &registration.fields(cardnumber.clone()))?
-    else {
-        return Err(refused(PatronRefusal::UnknownPatron));
-    };
+    let patron = crate::patrons::enrolled(tx, &registration.fields(cardnumber.clone()))?;
     connection
         .execute(
             "UPDATE patrons SET password_hash = ?1 WHERE id = ?2",
             params![registration.password_hash, patron.0],
         )
         .map_err(StoreError::from)?;
+    if let Some((at, policy_url)) = &registration.accepted_policy {
+        crate::policy_answers::apply(
+            connection,
+            &elzevir_app::policy_answers::PolicyAnswer {
+                patron,
+                accepted: true,
+                at: *at,
+                policy_url: policy_url.clone(),
+            },
+        )?;
+    }
     Ok(PatronOutput::SelfRegistered(Registered {
         patron,
         cardnumber,
     }))
 }
 
+/// Refuses a registration without a field the library requires, among those the portal
+/// asks, and of who is past its age limit (patrons.md, item 65). A registration kept until its e-mail is confirmed was checked when it was typed:
+/// the person cannot mend it from the link.
+pub(crate) fn check_form(
+    connection: &Connection,
+    registration: &SelfRegistration,
+) -> Result<(), Failed> {
+    crate::patrons::check_form(
+        connection,
+        &registration.fields(String::new()),
+        &elzevir_app::patrons::PORTAL_FIELDS,
+    )?;
+    let (_, limit) = crate::policy::age_limits(connection)?;
+    let past = |born| limit.refuses(born, registration.enrolled);
+    if registration.date_of_birth.is_some_and(past) {
+        return Err(refused(PatronRefusal::AbovePortalAgeLimit));
+    }
+    crate::category_ages::check(
+        connection,
+        &registration.fields(String::new()),
+        registration.enrolled,
+    )
+    .map_err(crate::category_ages::on_portal)
+}
+
 /// Keeps, confirms or takes back a registration that waits for its e-mail (items 42
 /// to 44).
 pub(crate) fn apply_request(
-    connection: &Connection,
+    tx: &WriteTx<'_>,
     request: &RegistrationRequest,
 ) -> Result<PatronOutput, Failed> {
+    let connection = tx.connection();
     match request {
         RegistrationRequest::Keep {
             key_hash,
@@ -65,6 +99,7 @@ pub(crate) fn apply_request(
             delete_ended(connection, *at)?;
             // The checks of item 37 now, so that the person learns of a refusal at once.
             checked_patron(registration.fields("1".to_owned())).map_err(refused)?;
+            check_form(connection, registration)?;
             if possible_duplicate(connection, registration).map_err(StoreError::from)? {
                 return Err(refused(PatronRefusal::PossibleDuplicate));
             }
@@ -103,7 +138,7 @@ pub(crate) fn apply_request(
             let mut registration: SelfRegistration =
                 serde_json::from_str(&typed).map_err(StoreError::from)?;
             registration.enrolled = *today;
-            apply(connection, &registration)
+            apply(tx, &registration)
         }
         RegistrationRequest::Withdraw { key_hash } => {
             connection
@@ -134,7 +169,8 @@ fn possible_duplicate(
     registration: &SelfRegistration,
 ) -> rusqlite::Result<bool> {
     let mut statement = connection.prepare(
-        "SELECT surname, first_name, date_of_birth FROM patrons WHERE anonymized_at IS NULL",
+        "SELECT surname, first_name, date_of_birth, preferred_name FROM patrons
+         WHERE anonymized_at IS NULL",
     )?;
     let mut rows = statement.query([])?;
     while let Some(row) = rows.next()? {
@@ -146,7 +182,14 @@ fn possible_duplicate(
             first_name: first_name.as_deref(),
             date_of_birth: born.and_then(|text| text.parse::<Date>().ok()),
         };
-        if may_be(known, registration) {
+        // The person may have typed either name (patrons.md, item 72).
+        let preferred: Option<String> = row.get(3)?;
+        let called = preferred.as_deref().map(|name| Known {
+            first_name: Some(name),
+            ..known
+        });
+        if may_be(known, registration) || called.is_some_and(|called| may_be(called, registration))
+        {
             return Ok(true);
         }
     }
@@ -160,9 +203,9 @@ pub(crate) fn desk_duplicates(
     typed: &TypedPerson,
 ) -> rusqlite::Result<PossibleDuplicates> {
     let mut statement = connection.prepare_cached(
-        "SELECT id, cardnumber, surname, first_name, date_of_birth FROM patrons
+        "SELECT id, cardnumber, surname, first_name, date_of_birth, preferred_name FROM patrons
          WHERE anonymized_at IS NULL
-         ORDER BY surname, first_name, cardnumber",
+         ORDER BY surname, coalesce(preferred_name, first_name), cardnumber",
     )?;
     let mut rows = statement.query([])?;
     let mut found = PossibleDuplicates::default();
@@ -182,7 +225,13 @@ pub(crate) fn desk_duplicates(
             first_name: first_name.as_deref(),
             date_of_birth: born,
         };
-        if !same_person(on_file, typed) {
+        let preferred: Option<String> = row.get(5)?;
+        let called = preferred.as_deref().map(|name| Known {
+            first_name: Some(name),
+            ..on_file
+        });
+        if !same_person(on_file, typed) && !called.is_some_and(|called| same_person(called, typed))
+        {
             continue;
         }
         found.total += 1;
@@ -191,7 +240,7 @@ pub(crate) fn desk_duplicates(
                 id: PatronId(row.get(0)?),
                 cardnumber: row.get(1)?,
                 surname,
-                first_name,
+                first_name: preferred.or(first_name),
                 date_of_birth: born,
             });
         }
@@ -351,7 +400,8 @@ fn waiting_rows(
 ) -> rusqlite::Result<Vec<WaitingPatron>> {
     connection
         .prepare_cached(
-            "SELECT p.id, p.surname, p.first_name, p.cardnumber, b.name, p.enrolled
+            "SELECT p.id, p.surname, coalesce(p.preferred_name, p.first_name), p.cardnumber, b.name,
+                    p.enrolled
              FROM patrons p JOIN branches b ON b.id = p.branch_id
              WHERE p.category_id = ?1 AND p.anonymized_at IS NULL
              ORDER BY p.enrolled, p.id LIMIT ?2 OFFSET ?3",

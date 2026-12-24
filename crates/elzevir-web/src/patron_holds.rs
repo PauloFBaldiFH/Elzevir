@@ -17,15 +17,17 @@ use elzevir_app::holds::{
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
-use elzevir_domain::hold::Found;
+use elzevir_domain::hold::{Found, HoldPickup};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::suspension::RestrictionKind;
-use elzevir_web_templates::{HoldRow, HoldSuspensionAction, I18n, PatronSection};
+use elzevir_web_templates::{HoldRow, HoldSuspensionAction, I18n, PatronSection, ReadingLine};
 use jiff::civil::Date;
 use serde::Deserialize;
 
 use crate::AppState;
-use crate::circulation::{Outcome, checkin_page, now, ok, open, page, refusal_notices, refused};
+use crate::circulation::{
+    Outcome, answer, checkin_answer, now, ok, open, refusal_notices, refused,
+};
 use crate::patrons::shown;
 use crate::security::tokens_match;
 
@@ -45,11 +47,55 @@ pub(crate) fn hold_rows(t: &I18n, holds: &[PatronHold]) -> Vec<HoldRow> {
                 status(t, hold)
             },
             slip: hold.found.map(|_| crate::hold_slip::url(hold.id.0)),
+            queue: hold
+                .found
+                .is_none()
+                .then(|| crate::hold_queue::url(hold.instance.0)),
             suspension: match (hold.found, hold.suspended) {
                 (Some(_), _) => HoldSuspensionAction::None,
                 (None, Some(_)) => HoldSuspensionAction::Resume,
                 (None, None) => HoldSuspensionAction::Suspend,
             },
+        })
+        .collect()
+}
+
+/// The holds ready for pickup, one line for each pickup branch with the first last day.
+/// A hold past its day is still on the shelf until it is collected back, so it has a line
+/// that says so; one whose cancellation the patron asked for has none
+/// (docs/specs/circulation/patrons.md, item 47).
+pub(crate) fn ready_lines(t: &I18n, holds: &[PatronHold], today: Date) -> Vec<String> {
+    let mut groups: Vec<(&str, bool, Option<Date>, u64)> = Vec::new();
+    for hold in holds
+        .iter()
+        .filter(|hold| hold.found == Some(Found::Waiting) && hold.giving_up != GivingUp::Asked)
+    {
+        let past = hold.expires_on.is_some_and(|until| until < today);
+        match groups
+            .iter_mut()
+            .find(|(branch, over, ..)| *branch == hold.pickup && *over == past)
+        {
+            Some((_, _, first, count)) => {
+                *first = [*first, hold.expires_on].into_iter().flatten().min();
+                *count += 1;
+            }
+            None => groups.push((&hold.pickup, past, hold.expires_on, 1)),
+        }
+    }
+    groups
+        .into_iter()
+        .map(|(branch, past, first, count)| {
+            let date = first.map(|day| shown(t, day)).unwrap_or_default();
+            let key = match (first, past) {
+                (None, _) => "patron-ready-open",
+                (Some(_), true) => "patron-ready-past",
+                (Some(_), false) => "patron-ready-until",
+            };
+            t.get_numbers_and_texts(
+                key,
+                &[("count", count)],
+                &[("branch", branch), ("date", &date)],
+            )
         })
         .collect()
 }
@@ -100,6 +146,17 @@ pub(crate) async fn set_aside(
         return StatusCode::FORBIDDEN.into_response();
     }
     let desk = BranchId(form.desk);
+    if let Err(refusal) = crate::active_branch::within_reach(
+        &state,
+        &session,
+        desk,
+        Permission::CirculationBackOffice,
+    )
+    .await
+    {
+        return refusal;
+    }
+    let code = form.barcode.trim().to_owned();
     let command = CirculationCommand::SetHoldAside(HoldAside {
         hold: HoldId(form.hold),
         barcode: form.barcode,
@@ -109,54 +166,101 @@ pub(crate) async fn set_aside(
     let actor = session.identity.id;
     let done = tokio::task::spawn_blocking(move || loans.circulate(actor, command)).await;
     let t = &state.inner.i18n;
-    // Whoever sets an Item aside may print its slip (holds.md, items 50 and 51).
-    let slip = matches!(done, Ok(Ok(CirculationOutput::HoldSetAside(_))))
-        .then(|| crate::hold_slip::url(form.hold));
-    let notices = match done {
-        Ok(Ok(CirculationOutput::HoldSetAside(aside))) => match aside.expires_on {
-            Some(until) if aside.found == Found::Waiting => vec![ok(t.get_with(
-                "hold-set-aside-waiting",
-                "date",
-                &shown(t, until),
-            ))],
-            _ => {
-                let catalog = Arc::clone(&state.inner.opac.catalog);
-                let Ok(Ok(codes)) = tokio::task::spawn_blocking(move || catalog.codes()).await
-                else {
-                    return StatusCode::SERVICE_UNAVAILABLE.into_response();
-                };
-                let branch = codes
-                    .branches
-                    .into_iter()
-                    .find(|branch| branch.id == aside.pickup)
-                    .map(|branch| branch.name)
-                    .unwrap_or_default();
-                vec![refused(t.get_with(
-                    "hold-set-aside-transit",
-                    "branch",
-                    &branch,
-                ))]
-            }
-        },
-        Ok(Ok(_)) => Vec::new(),
-        Ok(Err(CirculationDeskError::Refused(refusal))) => refusal_notices(t, &refusal),
-        Ok(Err(CirculationDeskError::Busy)) => vec![refused(t.get("circulation-busy"))],
+    let mut line = ReadingLine::of(&code, Vec::new());
+    match done {
+        Ok(Ok(CirculationOutput::HoldSetAside(aside))) => {
+            line.notices = vec![ok(t.get("hold-set-aside-done"))];
+            // Whoever sets an Item aside may print its slip (holds.md, items 50 and 51).
+            line.slip = Some(crate::hold_slip::url(form.hold));
+            line.next = Some(match aside.expires_on {
+                Some(until) if aside.found == Found::Waiting => {
+                    t.get_with("hold-set-aside-waiting", "date", &shown(t, until))
+                }
+                _ => {
+                    let catalog = Arc::clone(&state.inner.opac.catalog);
+                    let Ok(Ok(codes)) = tokio::task::spawn_blocking(move || catalog.codes()).await
+                    else {
+                        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+                    };
+                    let branch = codes
+                        .branches
+                        .into_iter()
+                        .find(|branch| branch.id == aside.pickup)
+                        .map(|branch| branch.name)
+                        .unwrap_or_default();
+                    t.get_with("hold-set-aside-transit", "branch", &branch)
+                }
+            });
+        }
+        Ok(Ok(_)) => {}
+        Ok(Err(CirculationDeskError::Refused(refusal))) => {
+            line.notices = refusal_notices(t, &refusal);
+        }
+        Ok(Err(CirculationDeskError::Busy)) => {
+            line.notices = vec![refused(t.get("circulation-busy"))];
+        }
         Ok(Err(CirculationDeskError::Unavailable(_))) | Err(_) => {
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
-    };
-    checkin_page(
-        &state,
-        &session,
-        Some(desk),
-        crate::circulation::CheckinView {
-            notices,
-            slip,
-            returns,
-            ..crate::circulation::CheckinView::default()
-        },
-    )
-    .await
+    }
+    line.title = crate::checkin_line::ItemRead::of(&state, &code).await.title;
+    checkin_answer(&state, (&headers, &session), (desk, returns), line).await
+}
+
+/// The pickup branch the hold form asked for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Pickup {
+    /// This one.
+    Branch(BranchId),
+    /// The one of the Item, which only its barcode tells: its home, or where it is.
+    OfItem(HoldPickup),
+}
+
+/// The value the form sends for a pickup branch that comes from the Item (holds.md, item 3a).
+pub(crate) const fn pickup_of_item(choice: HoldPickup) -> Option<(&'static str, &'static str)> {
+    match choice {
+        HoldPickup::Desk => None,
+        HoldPickup::ItemHome => Some(("homebranch", "holds-pickup-item-home")),
+        HoldPickup::ItemHolding => Some(("holdingbranch", "holds-pickup-item-holding")),
+    }
+}
+
+impl Pickup {
+    /// Reads the field: a branch, or one of the values of [`pickup_of_item`].
+    fn read(value: &str) -> Option<Self> {
+        match HoldPickup::from_koha(value) {
+            Some(HoldPickup::Desk) => None,
+            Some(of_item) => Some(Self::OfItem(of_item)),
+            None => value.parse().ok().map(|id| Self::Branch(BranchId(id))),
+        }
+    }
+
+    /// The branch, reading the Item where it comes from it. An unknown barcode has none:
+    /// `desk` stands in, and placing the hold refuses the barcode.
+    async fn branch(
+        self,
+        state: &AppState,
+        barcode: &str,
+        desk: Option<BranchId>,
+    ) -> Result<BranchId, CirculationDeskError> {
+        let of_item = match self {
+            Self::Branch(branch) => return Ok(branch),
+            Self::OfItem(of_item) => of_item,
+        };
+        let unavailable = |why: &str| CirculationDeskError::Unavailable(why.to_owned());
+        let Some(items) = state.item_statuses.clone() else {
+            return Err(unavailable("no Items to read"));
+        };
+        let barcode = barcode.trim().to_owned();
+        let item = tokio::task::spawn_blocking(move || items.item_at_the_desk(&barcode))
+            .await
+            .map_err(|error| unavailable(&error.to_string()))??;
+        Ok(match item {
+            Some(item) if of_item == HoldPickup::ItemHome => item.home,
+            Some(item) => item.holding,
+            None => desk.unwrap_or(BranchId(0)),
+        })
+    }
 }
 
 /// What the hold form asked for.
@@ -164,7 +268,7 @@ enum Asked {
     Place {
         barcode: String,
         level: HoldLevel,
-        pickup: BranchId,
+        pickup: Pickup,
     },
     Cancel(HoldId, Option<CancellationReasonId>),
     Suspension(HoldId, SuspensionChange),
@@ -188,7 +292,7 @@ fn read_form(fields: Vec<(String, String)>) -> Option<(String, Option<BranchId>,
             "barcode" => barcode = value,
             "level" if value == "item" => level = Some(HoldLevel::Item),
             "level" if value == "record" => level = Some(HoldLevel::Record),
-            "pickup" => pickup = value.parse().ok().map(BranchId),
+            "pickup" => pickup = Pickup::read(&value),
             // The empty choice is a cancellation without a reason.
             "reason" if value.is_empty() => {}
             "reason" => reason = Some(CancellationReasonId(value.parse().ok()?)),
@@ -256,14 +360,19 @@ pub(crate) async fn change(
             barcode,
             level,
             pickup,
-        } => CirculationCommand::PlaceHold(HoldRequest {
-            patron,
-            barcode,
-            level,
-            pickup,
-            at,
-            by_patron: false,
-        }),
+        } => {
+            let Ok(pickup) = pickup.branch(&state, &barcode, desk).await else {
+                return StatusCode::SERVICE_UNAVAILABLE.into_response();
+            };
+            CirculationCommand::PlaceHold(HoldRequest {
+                patron,
+                barcode,
+                level,
+                pickup,
+                at,
+                by_patron: false,
+            })
+        }
         Asked::Cancel(hold, reason) => CirculationCommand::CancelHold(HoldCancellation {
             patron,
             hold,
@@ -303,7 +412,7 @@ pub(crate) async fn change(
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
     }
-    page(
+    answer(
         &state,
         &session,
         &headers,
@@ -364,7 +473,7 @@ pub(crate) async fn lift_restriction(
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
     }
-    page(
+    answer(
         &state,
         &session,
         &headers,
@@ -386,6 +495,52 @@ mod tests {
             .collect()
     }
 
+    fn hold(pickup: &str, found: Option<Found>, expires_on: Option<&str>) -> PatronHold {
+        PatronHold {
+            id: HoldId(1),
+            instance: elzevir_domain::catalog::InstanceId(1),
+            title: "Dom Casmurro".to_owned(),
+            barcode: None,
+            pickup: pickup.to_owned(),
+            placed_on: "2026-12-01".parse().unwrap(),
+            priority: 0,
+            found,
+            expires_on: expires_on.map(|day| day.parse().unwrap()),
+            suspended: None,
+            giving_up: GivingUp::Ask,
+            pickup_may_change: false,
+        }
+    }
+
+    #[test]
+    fn ready_holds_are_told_by_pickup_branch_and_last_day() {
+        let t = I18n::english().unwrap();
+        let today = "2026-12-21".parse().unwrap();
+        let waiting = Some(Found::Waiting);
+        let holds = [
+            hold("Central", waiting, Some("2026-12-30")),
+            hold("Central", None, None),
+            hold("Central", Some(Found::InTransit), None),
+            hold("Central", waiting, Some("2026-12-21")),
+            hold("Central", waiting, Some("2026-12-20")),
+            hold("Norte", waiting, None),
+            PatronHold {
+                giving_up: GivingUp::Asked,
+                pickup_may_change: false,
+                ..hold("Central", waiting, Some("2026-12-22"))
+            },
+        ];
+        assert_eq!(
+            ready_lines(&t, &holds, today),
+            [
+                "2 holds ready for pickup at Central, the first until 2026-12-21.",
+                "One hold still set aside at Central: its last pickup day was 2026-12-20.",
+                "One hold ready for pickup at Norte.",
+            ]
+        );
+        assert!(ready_lines(&t, &holds[1..3], today).is_empty());
+    }
+
     #[test]
     fn the_form_places_or_cancels() {
         let Some((_, desk, Asked::Place { level, pickup, .. })) = read_form(fields(&[
@@ -400,7 +555,11 @@ mod tests {
         };
         assert_eq!(
             (desk, level, pickup),
-            (Some(BranchId(2)), HoldLevel::Record, BranchId(1))
+            (
+                Some(BranchId(2)),
+                HoldLevel::Record,
+                Pickup::Branch(BranchId(1))
+            )
         );
         assert!(matches!(
             read_form(fields(&[("op", "cancel:7"), ("reason", "")])),

@@ -5,6 +5,7 @@
 //! patron.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use axum::Router;
 use axum::extract::{Path, Query, State};
@@ -12,17 +13,24 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use elzevir_app::audit_entities::AuditEntity;
+use elzevir_app::authority_unlink::LinkedAuthority;
+use elzevir_app::authority_unmerge::{KeptAuthorityMerge, UndoAuthorityMerge};
 use elzevir_app::catalog::CatalogReadError;
+use elzevir_app::donors::DonorId;
+use elzevir_app::gifts::GiftEntryId;
+use elzevir_app::source_servers::ServerId;
 use elzevir_app::trail::{
     TRAIL_PAGE_SIZE, TrailEntry, TrailPage, TrailReader, What, describe, record_kinds,
 };
+use elzevir_app::undo::Saved;
 use elzevir_app::vendors::VendorId;
-use elzevir_web_templates::StaffEntityTrail;
+use elzevir_domain::catalog::{AgentId, SubjectId};
+use elzevir_web_templates::{I18n, StaffEntityTrail, TrailLine};
 
 use crate::patron_trail::TrailQuery;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
-use crate::trail_lines::Words;
+use crate::trail_lines::{Words, desks};
 use crate::{AppState, render};
 
 /// What sets one entity's History apart.
@@ -84,6 +92,32 @@ const VENDOR: Kept = Kept {
     gone: "trail-vendor-gone",
     list: "/equipe/aquisicao/fornecedores",
     back: "trail-vendor-back",
+};
+
+/// A donor is called by the number, so the page names nobody (gifts.md, item 14).
+const DONOR: Kept = Kept {
+    entity: AuditEntity::Donor,
+    access: crate::donors::keeps_donors,
+    scope: "",
+    page: |id| crate::donors::page_of(DonorId(id)),
+    address: |id| format!("{}/historico", crate::donors::page_of(DonorId(id))),
+    about: "trail-donor-about",
+    gone: "trail-donor-gone",
+    list: crate::donors::LIST,
+    back: "trail-donor-back",
+};
+
+/// An entry without a purchase is called by its number (gifts.md, item 26).
+const GIFT_ENTRY: Kept = Kept {
+    entity: AuditEntity::GiftEntry,
+    access: crate::gifts::keeps_gifts,
+    scope: "",
+    page: |id| crate::gifts::page_of(GiftEntryId(id)),
+    address: |id| format!("{}/historico", crate::gifts::page_of(GiftEntryId(id))),
+    about: "trail-gift-entry-about",
+    gone: "trail-gift-entry-gone",
+    list: crate::gifts::LIST,
+    back: "trail-gift-entry-back",
 };
 
 const SUBSCRIPTION: Kept = Kept {
@@ -232,6 +266,71 @@ const CATALOG_SETTINGS: Kept = Kept {
     back: "trail-catalog-settings-back",
 };
 
+/// The rules of what the public does not see, one entity.
+const OPAC_RULES: Kept = Kept {
+    entity: AuditEntity::Settings,
+    access: crate::opac_rules::offered,
+    scope: "",
+    page: |_| crate::opac_rules::PAGE.to_owned(),
+    address: |_| format!("{}/historico", crate::opac_rules::PAGE),
+    about: "trail-opac-rules-about",
+    gone: "trail-opac-rules-about",
+    list: crate::opac_rules::PAGE,
+    back: "trail-opac-rules-back",
+};
+
+/// The servers records are copied from (docs/specs/catalog/copy-cataloging.md, item 4).
+const SOURCE_SERVER: Kept = Kept {
+    entity: AuditEntity::SourceServer,
+    access: crate::source_servers::offered,
+    scope: "",
+    page: |id| crate::source_servers::page_of(ServerId(id)),
+    address: |id| format!("{}/historico", crate::source_servers::page_of(ServerId(id))),
+    about: "trail-source-server-about",
+    gone: "trail-source-server-gone",
+    list: crate::source_servers::LIST,
+    back: "trail-source-server-back",
+};
+
+/// A task of the server, whose name is the interface's and not the store's.
+const TASK: Kept = Kept {
+    entity: AuditEntity::Task,
+    access: crate::tasks::offered,
+    scope: "",
+    page: crate::tasks::page_of,
+    address: |id| format!("{}/historico", crate::tasks::page_of(id)),
+    about: "trail-task-about",
+    gone: "trail-task-about",
+    list: crate::tasks::PATH,
+    back: "trail-task-back",
+};
+
+/// The default values of a new record, one entity.
+const RECORD_DEFAULTS: Kept = Kept {
+    entity: AuditEntity::Settings,
+    access: crate::record_defaults::offered,
+    scope: "",
+    page: |_| crate::record_defaults::PAGE.to_owned(),
+    address: |_| format!("{}/historico", crate::record_defaults::PAGE),
+    about: "defaults-title",
+    gone: "defaults-title",
+    list: crate::record_defaults::PAGE,
+    back: "trail-opac-rules-back",
+};
+
+/// What the library expects of a record, one entity.
+const QUALITY_RULES: Kept = Kept {
+    entity: AuditEntity::Settings,
+    access: crate::quality_rules::offered,
+    scope: "",
+    page: |_| crate::quality_rules::PAGE.to_owned(),
+    address: |_| format!("{}/historico", crate::quality_rules::PAGE),
+    about: "trail-quality-rules-about",
+    gone: "trail-quality-rules-about",
+    list: crate::quality_rules::PAGE,
+    back: "trail-opac-rules-back",
+};
+
 /// The institution's policy choices, the row `circulation_settings`
 /// (docs/specs/operations/policy-choices.md, item 21).
 const CIRCULATION_CHOICES: Kept = Kept {
@@ -244,6 +343,19 @@ const CIRCULATION_CHOICES: Kept = Kept {
     gone: "trail-choices-about",
     list: "/equipe/admin/escolhas",
     back: "trail-choices-back",
+};
+
+/// The AI Center, one more row of settings (docs/specs/interface/assistant.md, item 2.9).
+const AI_CENTER: Kept = Kept {
+    entity: AuditEntity::Settings,
+    access: crate::ai_settings::offered,
+    scope: "",
+    page: |_| "/equipe/admin/ia".to_owned(),
+    address: |_| "/equipe/admin/ia/historico".to_owned(),
+    about: "trail-ai-about",
+    gone: "trail-ai-about",
+    list: "/equipe/admin/ia",
+    back: "trail-ai-back",
 };
 
 /// The portal's appearance, the other row of settings.
@@ -288,11 +400,13 @@ const POLICY: Kept = Kept {
 
 /// The records of the History pages of section 8 a hub page's "Recent" section lists
 /// (interface §22 item 19), with their hub and, for an entity there is one of, its id.
-const RECENT: [(&str, &Kept, Option<i64>); 17] = [
+const RECENT: &[(&str, &Kept, Option<i64>)] = &[
     ("authorities", &AGENT, None),
     ("authorities", &SUBJECT, None),
     ("serials", &SUBSCRIPTION, None),
     ("acquisitions", &VENDOR, None),
+    ("acquisitions", &DONOR, None),
+    ("acquisitions", &GIFT_ENTRY, None),
     ("acquisitions", &BASKET, None),
     ("acquisitions", &ORDER_LINE, None),
     ("acquisitions", &INVOICE, None),
@@ -303,6 +417,8 @@ const RECENT: [(&str, &Kept, Option<i64>); 17] = [
     ("administration", &STAFF_PROFILE, None),
     ("administration", &BRANCH, None),
     ("administration", &POLICY, None),
+    ("administration", &SOURCE_SERVER, None),
+    ("administration", &TASK, None),
     (
         "administration",
         &RULES,
@@ -315,8 +431,28 @@ const RECENT: [(&str, &Kept, Option<i64>); 17] = [
     ),
     (
         "administration",
+        &OPAC_RULES,
+        Some(elzevir_app::audit_entities::OPAC_SETTINGS),
+    ),
+    (
+        "administration",
+        &QUALITY_RULES,
+        Some(elzevir_app::audit_entities::QUALITY_SETTINGS),
+    ),
+    (
+        "administration",
+        &RECORD_DEFAULTS,
+        Some(elzevir_app::audit_entities::RECORD_DEFAULTS),
+    ),
+    (
+        "administration",
         &APPEARANCE,
         Some(elzevir_app::audit_entities::APPEARANCE),
+    ),
+    (
+        "administration",
+        &AI_CENTER,
+        Some(elzevir_app::audit_entities::AI_CENTER),
     ),
 ];
 
@@ -361,6 +497,13 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/acervo/autoridade/{id}/historico", get(agent))
         .route("/equipe/acervo/assunto/{id}/historico", get(subject))
         .route("/equipe/aquisicao/fornecedores/{id}/historico", get(vendor))
+        .route("/equipe/aquisicao/doadores/{id}/historico", get(donor))
+        .route("/equipe/aquisicao/doacoes/{id}/historico", get(gift_entry))
+        .route(
+            "/equipe/admin/servidores/{id}/historico",
+            get(source_server),
+        )
+        .route("/equipe/admin/tarefas/{id}/historico", get(task))
         .route(
             "/equipe/periodicos/assinaturas/{id}/alteracoes",
             get(subscription),
@@ -389,8 +532,15 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/leitores/categorias/{id}/historico", get(category))
         .route("/equipe/admin/regras/historico", get(rules))
         .route("/equipe/admin/catalogo/historico", get(catalog_settings))
+        .route("/equipe/admin/visibilidade/historico", get(opac_rules))
+        .route("/equipe/admin/qualidade/historico", get(quality_rules))
+        .route(
+            "/equipe/admin/valores-padrao/historico",
+            get(record_defaults),
+        )
         .route("/equipe/admin/aparencia/historico", get(appearance))
         .route("/equipe/admin/escolhas/historico", get(circulation_choices))
+        .route("/equipe/admin/ia/historico", get(ai_center))
 }
 
 /// A History page's handler: the path's id and the page asked for, read as `$kept` says.
@@ -422,6 +572,27 @@ page!(
     /// `GET /equipe/aquisicao/fornecedores/{id}/historico`: a vendor's History.
     vendor,
     VENDOR
+);
+page!(
+    /// `GET /equipe/admin/servidores/{id}/historico`: a server's History.
+    source_server,
+    SOURCE_SERVER
+);
+page!(
+    /// `GET /equipe/admin/tarefas/{id}/historico`: who asked for a task to run.
+    task,
+    TASK
+);
+page!(
+    /// `GET /equipe/aquisicao/doadores/{id}/historico`: a donor's History.
+    donor,
+    DONOR
+);
+page!(
+    /// `GET /equipe/aquisicao/doacoes/{id}/historico`: the History of an entry without a
+    /// purchase.
+    gift_entry,
+    GIFT_ENTRY
 );
 page!(
     /// `GET /equipe/periodicos/assinaturas/{id}/alteracoes`: a subscription's History. Its
@@ -511,10 +682,37 @@ one!(
     elzevir_app::audit_entities::CATALOG_SETTINGS
 );
 one!(
+    /// `GET /equipe/admin/visibilidade/historico`: the History of the rules of what the
+    /// public does not see.
+    opac_rules,
+    OPAC_RULES,
+    elzevir_app::audit_entities::OPAC_SETTINGS
+);
+one!(
+    /// `GET /equipe/admin/qualidade/historico`: the History of what the library expects of
+    /// a record.
+    quality_rules,
+    QUALITY_RULES,
+    elzevir_app::audit_entities::QUALITY_SETTINGS
+);
+one!(
+    /// `GET /equipe/admin/valores-padrao/historico`: the History of the default values of
+    /// a new record.
+    record_defaults,
+    RECORD_DEFAULTS,
+    elzevir_app::audit_entities::RECORD_DEFAULTS
+);
+one!(
     /// `GET /equipe/admin/escolhas/historico`: the policy choices' History.
     circulation_choices,
     CIRCULATION_CHOICES,
     elzevir_app::audit_entities::CIRCULATION_SETTINGS
+);
+one!(
+    /// `GET /equipe/admin/ia/historico`: the AI Center's History.
+    ai_center,
+    AI_CENTER,
+    elzevir_app::audit_entities::AI_CENTER
 );
 one!(
     /// `GET /equipe/admin/aparencia/historico`: the appearance's History.
@@ -531,6 +729,10 @@ struct Read {
     whats: Vec<What>,
     /// The names of the branches the lines name.
     branches: BTreeMap<i64, String>,
+    /// The last renaming of an authority, which can be undone.
+    undo: Option<i64>,
+    /// The merges into an authority that can be undone.
+    merges: Vec<KeptAuthorityMerge>,
 }
 
 async fn history(
@@ -550,6 +752,7 @@ async fn history(
         return StatusCode::NOT_FOUND.into_response();
     };
     let entity = kept.entity;
+    let history = Arc::clone(&state.inner.staff_ports.history);
     let read = tokio::task::spawn_blocking(move || {
         let offset = (page - 1).saturating_mul(TRAIL_PAGE_SIZE);
         let read = trail.trail(entity, id, offset, TRAIL_PAGE_SIZE)?;
@@ -560,18 +763,17 @@ async fn history(
             .zip(&earlier)
             .map(|(entry, earlier)| describe(entry, earlier.as_ref()))
             .collect();
-        let mut branches = BTreeMap::new();
-        for what in &whats {
-            if let What::Reports { branch, .. } | What::ActiveBranch { branch } = what
-                && let Some(name) = trail.name(AuditEntity::Branch, *branch)?
-            {
-                branches.insert(*branch, name);
-            }
-        }
+        let branches = branches_named(trail.as_ref(), &read.entries, &whats)?;
         Ok::<_, CatalogReadError>(Read {
             name: trail.name(entity, id)?,
             whats,
             branches,
+            // Of these entities, only an authority's name goes back (undo.md, item 17).
+            undo: saved(entity, id).and_then(|saved| crate::undoing::last_of(&*history, saved)),
+            merges: match saved(entity, id) {
+                Some(Saved::Authority(kept)) => history.authority_merges(kept)?,
+                _ => Vec::new(),
+            },
             page: read,
         })
     })
@@ -587,9 +789,23 @@ async fn history(
         .entries
         .iter()
         .zip(read.whats)
-        .map(|(entry, what)| words.line(entry, what))
+        .map(|(entry, what)| TrailLine {
+            undo: (Some(entry.seq) == read.undo).then(|| crate::undoing::address(entry.seq)),
+            unmerge: read
+                .merges
+                .iter()
+                .filter(|merge| merge.merge == entry.seq)
+                .map(|merge| unmerging(t, merge))
+                .collect(),
+            ..words.line(entry, what)
+        })
         .collect();
-    let (about, back) = match read.name {
+    let name = match elzevir_app::tasks::Task::from_number(id) {
+        Some(task) if entity == AuditEntity::Task => Some(crate::tasks::name(t, task)),
+        None if entity == AuditEntity::Task => return StatusCode::NOT_FOUND.into_response(),
+        _ => read.name,
+    };
+    let (about, back) = match name {
         Some(name) => (
             t.get_texts(kept.about, &[("name", &name), ("number", &id.to_string())]),
             (kept.page)(id),
@@ -611,6 +827,55 @@ async fn history(
         pages: u64::try_from(pages).unwrap_or(u64::MAX),
         address: (kept.address)(id),
     })
+}
+
+/// The names of the branches the lines speak of: where each act happened, and those the act
+/// itself is about.
+fn branches_named(
+    trail: &dyn TrailReader,
+    entries: &[TrailEntry],
+    whats: &[What],
+) -> Result<BTreeMap<i64, String>, CatalogReadError> {
+    let mut branches = desks(trail, entries)?;
+    for what in whats {
+        let named: &[i64] = match what {
+            What::Reports { branch, .. } | What::ActiveBranch { branch } => {
+                std::slice::from_ref(branch)
+            }
+            What::Reach {
+                branches: Some(branches),
+            } => branches,
+            _ => &[],
+        };
+        for branch in named {
+            if let Some(name) = trail.name(AuditEntity::Branch, *branch)? {
+                branches.insert(*branch, name);
+            }
+        }
+    }
+    Ok(branches)
+}
+
+/// "Undo the merge of …", and where.
+fn unmerging(t: &I18n, merge: &KeptAuthorityMerge) -> (String, String) {
+    let (removed, heading) = &merge.removed;
+    let undo = UndoAuthorityMerge {
+        merge: merge.merge,
+        removed: *removed,
+    };
+    (
+        t.get_with("undo-authority-link", "heading", heading),
+        crate::authority_unmerging::address(undo),
+    )
+}
+
+/// What of `entity` a save can be undone in.
+const fn saved(entity: AuditEntity, id: i64) -> Option<Saved> {
+    match entity {
+        AuditEntity::Agent => Some(Saved::Authority(LinkedAuthority::Agent(AgentId(id)))),
+        AuditEntity::Subject => Some(Saved::Authority(LinkedAuthority::Subject(SubjectId(id)))),
+        _ => None,
+    }
 }
 
 /// For each change of a record on the page, the record before it: the next older one on

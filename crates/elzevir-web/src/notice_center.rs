@@ -215,7 +215,7 @@ fn read(
     (queue, patrons): (&dyn NoticeQueue, &dyn PatronDesk),
     actor: elzevir_app::staff::StaffId,
     mut ask: NoticeAsk,
-    (zone, mailed): (&jiff::tz::TimeZone, bool),
+    mailed: bool,
 ) -> Result<Read, PatronDeskError> {
     let unavailable = |error: elzevir_app::notices::NoticeQueueError| {
         PatronDeskError::Unavailable(error.to_string())
@@ -236,7 +236,7 @@ fn read(
         )?;
     }
     let runs = if ask.patron.is_none() {
-        queue.runs(zone).map_err(unavailable)?
+        queue.runs().map_err(unavailable)?
     } else {
         Vec::new()
     };
@@ -281,7 +281,7 @@ async fn show(
             (&*queue, &*patrons),
             actor,
             ask,
-            (&config.config.time_zone, config.config.notices_by_email),
+            config.config.notices_by_email,
         )
     })
     .await;
@@ -293,18 +293,37 @@ async fn show(
     if read.ask.page != asked && !after_action {
         return Redirect::to(&url(&read.ask)).into_response();
     }
+    // The hourly run cancels the holds past their last pickup day (holds.md, item 18).
+    let expires_holds = match crate::policy_in_force::read(state).await {
+        Ok(policy) => policy.expire_waiting_holds().value,
+        Err(status) => return status.into_response(),
+    };
+    let (tells_expiry, reminds_of_holds, _) = crate::due_notices::messages_chosen(state).await;
+    let on = Running {
+        mails: state.inner.config.notices_by_email,
+        expires_holds,
+        tells_expiry,
+        reminds_of_holds,
+    };
     let t = &state.inner.i18n;
-    render(&page_of(
-        t,
-        &session.csrf,
-        read,
-        today(state),
-        (
-            !state.inner.config.notices_by_email,
-            state.inner.config.expires_waiting_holds,
-        ),
-        notices,
-    ))
+    render(&page_of(t, &session.csrf, read, today(state), on, notices))
+}
+
+/// What this library keeps on: a run that is off is never late (item 48).
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is one switch of the library, on its own"
+)]
+#[derive(Debug, Clone, Copy)]
+struct Running {
+    /// The server sends e-mail.
+    mails: bool,
+    /// Holds past their last day end by themselves.
+    expires_holds: bool,
+    /// Patrons are told that their enrolment is about to end.
+    tells_expiry: bool,
+    /// Patrons are reminded of a hold waiting for pickup.
+    reminds_of_holds: bool,
 }
 
 fn page_of<'a>(
@@ -312,7 +331,7 @@ fn page_of<'a>(
     csrf: &'a str,
     read: Read,
     today: Date,
-    (no_mail, expires_holds): (bool, bool),
+    on: Running,
     notices: Vec<Notice>,
 ) -> StaffNoticeCenter<'a> {
     let Read {
@@ -330,7 +349,12 @@ fn page_of<'a>(
     let runs: Vec<RunRow> = runs
         .iter()
         .map(|run| {
-            let on = run.name != RunName::ExpiredHolds || expires_holds;
+            let on = match run.name {
+                RunName::ExpiredHolds => on.expires_holds,
+                RunName::ExpiryNotices => on.tells_expiry,
+                RunName::HoldReminders => on.reminds_of_holds,
+                _ => true,
+            };
             run_row(t, run, on, today)
         })
         .collect();
@@ -343,7 +367,7 @@ fn page_of<'a>(
             .map(|patron| (patron.0, named.unwrap_or_default())),
         late_runs: number(runs.iter().filter(|run| run.late.is_some()).count()),
         runs,
-        no_mail: (no_mail && waiting_for_mail > 0).then(|| {
+        no_mail: (!on.mails && waiting_for_mail > 0).then(|| {
             t.get_numbers(
                 "notice-center-no-mail",
                 &[("count", number(waiting_for_mail))],
@@ -415,7 +439,7 @@ fn tabs(t: &I18n, ask: &NoticeAsk, page: &NoticesPage) -> Vec<NoticeTab> {
         .collect()
 }
 
-fn channel_name(t: &I18n, channel: Transport) -> String {
+pub(crate) fn channel_name(t: &I18n, channel: Transport) -> String {
     t.get(match channel {
         Transport::Email => "notice-center-by-email",
         Transport::Mobile => "notice-center-by-phone",
@@ -424,7 +448,7 @@ fn channel_name(t: &I18n, channel: Transport) -> String {
 }
 
 /// The name of a notice's text, as the notices screen heads it (item 34).
-fn kind_name(t: &I18n, kind: NoticeTextKind) -> String {
+pub(crate) fn kind_name(t: &I18n, kind: NoticeTextKind) -> String {
     t.get(&format!(
         "notices-text-{}",
         kind.as_str().to_ascii_lowercase().replace('_', "-")
@@ -501,7 +525,10 @@ fn row(t: &I18n, line: &NoticeLine) -> NoticeRow {
 /// keeps off says so and is never late.
 fn run_row(t: &I18n, run: &DailyRun, on: bool, today: Date) -> RunRow {
     let said = match (run.day, run.queued) {
-        _ if !on => t.get("notice-center-run-off"),
+        _ if !on => t.get(match run.name {
+            RunName::ExpiryNotices | RunName::HoldReminders => "notice-center-run-off-choice",
+            _ => "notice-center-run-off",
+        }),
         (None, _) => t.get("notice-center-run-never"),
         (Some(day), None) => t.get_with("notice-center-run-on", "date", &shown(t, day)),
         (Some(day), Some(queued)) => t.get_count_and_texts(
@@ -511,13 +538,7 @@ fn run_row(t: &I18n, run: &DailyRun, on: bool, today: Date) -> RunRow {
         ),
     };
     RunRow {
-        name: t.get(match run.name {
-            RunName::OverdueNotices => "notice-center-run-overdue-notices",
-            RunName::DueNotices => "notice-center-run-due-notices",
-            RunName::AutoRenewals => "notice-center-run-renewals",
-            RunName::Fines => "notice-center-run-fines",
-            RunName::ExpiredHolds => "notice-center-run-holds",
-        }),
+        name: crate::tasks::name(t, run.name.task()),
         said,
         late: (on && run.day != Some(today)).then(|| t.get("notice-center-run-late")),
     }
@@ -627,7 +648,13 @@ mod tests {
                 let off = run_row(&t, &run, false, today);
                 assert_eq!(off.late, None);
                 assert_ne!(off.said, row.said);
-                assert!(off.said.contains("expire_waiting"), "{}", off.said);
+                let by_choice = matches!(name, RunName::ExpiryNotices | RunName::HoldReminders);
+                assert_eq!(
+                    off.said.contains("expire_waiting"),
+                    !by_choice,
+                    "{}",
+                    off.said
+                );
             }
         }
     }

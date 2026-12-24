@@ -18,17 +18,17 @@ expression: text
    * Local staff             Does not answer                           Configured address      127.0.0.1:0
 
    Last check              2026-11-16 12:00                            Other computers and phones cannot open the library at this
-   The test opens the catalog and the staff sign-in page from this     address. To serve the local network, change the address in
-   computer.                                                           Settings.
+   The test opens the catalog and the staff sign-in page from this     address. To serve the library's network, use Local network.
+   computer.
+
+
+   Internet
+   Start the server in Service to publish the library or see how it is.
 
 
 
 
-
-
-
-
-                                                            Test local access [v]
+              Test local access [v]                           Local network [r]                                - Publish
 
 
   Tab, Enter · Esc back · Ctrl+P sections · Q quit

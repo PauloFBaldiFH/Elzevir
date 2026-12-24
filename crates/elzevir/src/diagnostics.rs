@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Explicit diagnostics composed from the existing process and safe local observations.
 
+use crate::support_archive::Destination;
 use elzevir_panel::{CheckResult, Diagnostics, ExportState, ObservationRequest};
 use std::path::{Path, PathBuf};
 
@@ -33,7 +34,12 @@ pub(crate) fn run(args: DiagnoseArgs) -> Result<(), String> {
     let mut context = Context::default();
     let diagnostics = context.observe(&directory, &status, &ObservationRequest::Verify);
     if let Some(output) = args.output {
-        export(&directory, &status, &diagnostics, Some(&output))?;
+        export(
+            &directory,
+            &status,
+            &diagnostics,
+            Destination::File(&output),
+        )?;
     }
     println!("{}", report(&directory, &status, &diagnostics));
     Ok(())
@@ -81,10 +87,14 @@ impl Context {
             self.values.catalog_http = addresses.catalog_test;
         }
         if request == &ObservationRequest::Export {
-            self.values.export = match export(directory, status, &self.values, None) {
-                Ok(path) => ExportState::Saved(path.to_string_lossy().into_owned()),
-                Err(_) => ExportState::Failed,
-            };
+            self.values.export = support_folders(std::env::home_dir())
+                .iter()
+                .find_map(|folder| {
+                    export(directory, status, &self.values, Destination::Folder(folder)).ok()
+                })
+                .map_or(ExportState::Failed, |path| {
+                    ExportState::Saved(path.to_string_lossy().into_owned())
+                });
         }
         self.values.clone()
     }
@@ -166,11 +176,29 @@ fn check_code(value: crate::health::Check) -> &'static str {
     }
 }
 
+/// Where the panel saves the support file, the first that accepts it: the person's downloads,
+/// their own folder, and last the folder in which the panel was opened, which a shortcut may
+/// have set to a system folder.
+fn support_folders(home: Option<PathBuf>) -> Vec<PathBuf> {
+    let mut folders = Vec::new();
+    if let Some(home) = home.filter(|home| home.is_absolute()) {
+        folders.extend(
+            ["Downloads", "Transferências"]
+                .map(|name| home.join(name))
+                .into_iter()
+                .filter(|folder| folder.is_dir()),
+        );
+        folders.push(home);
+    }
+    folders.push(PathBuf::new());
+    folders
+}
+
 fn export(
     directory: &Path,
     status: &crate::status::Status,
     values: &Diagnostics,
-    output: Option<&Path>,
+    output: Destination<'_>,
 ) -> Result<PathBuf, String> {
     let report = serde_json::to_vec_pretty(&report(directory, status, values))
         .map_err(|_| "cannot encode diagnostic report")?;
@@ -186,6 +214,28 @@ fn export(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_support_file_goes_where_a_person_looks_for_it() {
+        let home = tempfile::tempdir().unwrap();
+        let own = home.path().to_owned();
+        let last = PathBuf::new();
+        assert_eq!(support_folders(None), std::slice::from_ref(&last));
+        assert_eq!(
+            support_folders(Some(own.clone())),
+            [own.clone(), last.clone()]
+        );
+        let downloads = own.join("Transferências");
+        std::fs::create_dir(&downloads).unwrap();
+        assert_eq!(
+            support_folders(Some(own.clone())),
+            [downloads.clone(), own, last]
+        );
+        let saved =
+            crate::support_archive::publish(b"{}", b"", Destination::Folder(&downloads)).unwrap();
+        assert_eq!(saved.parent(), Some(downloads.as_path()));
+        assert!(saved.extension().is_some_and(|kind| kind == "zip") && saved.is_file());
+    }
 
     #[test]
     fn explicit_checks_survive_polls_but_not_a_new_or_missing_identity() {

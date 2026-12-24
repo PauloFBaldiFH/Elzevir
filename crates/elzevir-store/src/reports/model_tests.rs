@@ -5,8 +5,21 @@
 
 use std::collections::BTreeMap;
 
-use elzevir_app::reports::model::{Entity, EntityId, Kind, Link, Scope};
+use elzevir_app::reports::model::{
+    Entity, EntityId, Exposure, FixedList, Kind, Link, Scope, Source, Stored,
+};
 use rusqlite::Connection;
+
+/// The number of an issue is written from these in the language of the screen.
+const COUNTER: &str = "where the numbering of the issues stands";
+/// A choice of how its pages work.
+const SCREEN: &str = "how its pages show it, and nothing of the subscription";
+/// What the last day of a subscription is worked out from.
+const LENGTH: &str = "how the last day was given, which the report has";
+
+const TAX: &str = "the same price is offered with the tax and without it";
+const TYPED: &str = "what was typed on the form; the prices say what came of it";
+const RETAIL: &str = "the list price before the discount, in the currency of the library";
 
 /// Columns no report field offers, each with why.
 const LEFT_OUT: &[(&str, &str, &str)] = &[
@@ -14,6 +27,10 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
     ("instances", "row_version", "edit control"),
     ("works", "row_version", "edit control"),
     ("works", "sort_key", "computed from the title for sorting"),
+    ("works", "nonsort", "part of how the title is sorted"),
+    ("instances", "nonsort", "part of how the title is sorted"),
+    ("hubs", "nonsort", "part of how the title is sorted"),
+    ("hubs", "title_key", "computed from the title for finding"),
     ("hubs", "row_version", "edit control"),
     ("hubs", "sort_key", "computed from the title for sorting"),
     ("agents", "row_version", "edit control"),
@@ -36,9 +53,193 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
         "tells apart equal headings when linking",
     ),
     ("branches", "row_version", "edit control"),
+    (
+        "notices",
+        "to_address",
+        "where one message went; the patron leads to the address and number of today",
+    ),
+    ("notices", "created_at", "the day it was written says it"),
+    (
+        "notices",
+        "hold_until",
+        "part of the text of a hold notice; the hold has the day",
+    ),
+    (
+        "notices",
+        "expires",
+        "part of the text of an enrolment notice; the patron has the day",
+    ),
+    (
+        "subscriptions",
+        "frequency_id",
+        "a frequency of the product has its name in the language of the screen",
+    ),
+    (
+        "subscriptions",
+        "pattern_id",
+        "a pattern of the product has its name in the language of the screen",
+    ),
+    (
+        "subscriptions",
+        "language",
+        "the language its issues are numbered in",
+    ),
+    ("funds", "code_key", "the code as it is compared"),
+    (
+        "funds",
+        "warn_percent",
+        "in hundredths of a percent; the budget page says when it is passed",
+    ),
+    (
+        "funds",
+        "owner_id",
+        "a staff account; it decides who may use the fund",
+    ),
+    (
+        "funds",
+        "access",
+        "who may use the fund, which the report already follows",
+    ),
+    ("vendors", "row_version", "edit control"),
+    ("baskets", "row_version", "edit control"),
+    (
+        "baskets",
+        "items_made",
+        "when its Items are made, a choice about the work",
+    ),
+    ("baskets", "creator_id", "a staff account"),
+    ("order_lines", "row_version", "edit control"),
+    (
+        "order_lines",
+        "deleted_instance_id",
+        "the number of a record that is gone",
+    ),
+    (
+        "order_lines",
+        "rate",
+        "the prices are already in the currency of the library",
+    ),
+    ("order_lines", "list_includes_tax", TAX),
+    ("order_lines", "estimated", TAX),
+    ("order_lines", "unit", TAX),
+    (
+        "order_lines",
+        "discount",
+        "the estimated cost already has it",
+    ),
+    ("order_lines", "tax_rate", "the tax is offered as an amount"),
+    ("order_lines", "typed_replacement", TYPED),
+    ("order_lines", "typed_unit", TYPED),
+    ("order_lines", "retail", RETAIL),
+    ("order_lines", "retail_tax_included", RETAIL),
+    ("order_lines", "retail_tax_excluded", RETAIL),
+    ("order_lines", "creator_id", "a staff account"),
+    ("invoices", "row_version", "edit control"),
+    ("invoices", "number_key", "the number as it is compared"),
+    (
+        "suggestions",
+        "note",
+        "what a patron wrote to the library, personal data",
+    ),
+    (
+        "suggestions",
+        "changed_on",
+        "the last edit, which the History tells",
+    ),
+    ("suggestions", "created_by", "a staff account"),
+    ("suggestions", "managed_by", "a staff account"),
+    ("suggestions", "accepted_by", "a staff account"),
+    ("suggestions", "rejected_by", "a staff account"),
+    ("suggestions", "changed_by", "a staff account"),
+    ("suggestions", "manager_id", "a staff account"),
+    ("subscriptions", "value_x", COUNTER),
+    ("subscriptions", "value_y", COUNTER),
+    ("subscriptions", "value_z", COUNTER),
+    ("subscriptions", "inner_x", COUNTER),
+    ("subscriptions", "inner_y", COUNTER),
+    ("subscriptions", "inner_z", COUNTER),
+    ("subscriptions", "in_unit", COUNTER),
+    ("subscriptions", "first_issue", COUNTER),
+    ("subscriptions", "skip_numbers", COUNTER),
+    ("subscriptions", "length_unit", LENGTH),
+    ("subscriptions", "length", LENGTH),
+    ("subscriptions", "typed_end", LENGTH),
+    ("subscriptions", "row_version", "edit control"),
+    ("subscriptions", "opac_issue_count", SCREEN),
+    ("subscriptions", "staff_issue_count", SCREEN),
+    ("subscriptions", "manual_history", SCREEN),
+    ("subscriptions", "offers_alerts", SCREEN),
+    ("serial_issues", "in_unit", COUNTER),
+    ("serial_issues", "value_x", COUNTER),
+    ("serial_issues", "value_y", COUNTER),
+    ("serial_issues", "value_z", COUNTER),
+    ("serial_issues", "row_version", "edit control"),
+    (
+        "account_lines",
+        "loan_id",
+        "the Item says what was lent, and a line can outlive its loan",
+    ),
+    (
+        "account_lines",
+        "staff_id",
+        "who posted it, which the History tells",
+    ),
+    (
+        "account_lines",
+        "note",
+        "what the staff wrote about the line, in free words",
+    ),
+    (
+        "account_lines",
+        "send_id",
+        "keeps one form from being recorded twice",
+    ),
+    (
+        "holds",
+        "created_at",
+        "the moment of `placed_on`, which an ended hold does not keep",
+    ),
+    (
+        "loans",
+        "auto_renew_result",
+        "what the last automatic run answered, a code of the desk",
+    ),
+    ("patrons", "cpf", "shown one at a time, each time noted"),
+    ("patrons", "password_hash", "a secret"),
+    (
+        "patrons",
+        "password_set_by_staff",
+        "whose password the staff know, which is as good as the secret",
+    ),
+    (
+        "patrons",
+        "staff_note",
+        "what the staff wrote about the person, in free words",
+    ),
+    (
+        "patrons",
+        "notice_language",
+        "how to write to the patron, not who they are",
+    ),
+    ("patrons", "row_version", "edit control"),
+    (
+        "patrons",
+        "auto_renew",
+        "a choice of the patron, read by the renewal",
+    ),
+    (
+        "patrons",
+        "guarantor_sees_checkouts",
+        "a choice of the patron about the guarantor",
+    ),
+    (
+        "patrons",
+        "guarantor_sees_fines",
+        "a choice of the patron about the guarantor",
+    ),
 ];
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct Column {
     stored: String,
     required: bool,
@@ -72,82 +273,297 @@ fn the_model_names_the_schema_as_it_is() {
     let db = crate::schema::open_writer(&dir.path().join("model.db")).unwrap();
     for id in EntityId::ALL {
         let entity = id.entity();
-        let stored = columns(&db, entity.table);
+        let stored = columns_of(&db, entity);
         let at = |column: &str| {
             stored
                 .get(column)
-                .unwrap_or_else(|| panic!("{} has no column {column}", entity.table))
+                .unwrap_or_else(|| panic!("{} has no column {column}", entity.name))
         };
-        assert!(at(entity.key).key, "{} is not the key", entity.key);
-        if let Scope::GrantedBranch(column) = entity.scope {
-            at(column);
-        }
-        for field in entity.fields {
-            let name = format!("{}.{}", entity.name, field.name);
-            let column = at(field.column);
-            let kept_as = match field.kind {
-                Kind::Text | Kind::Date => "TEXT",
-                Kind::Identifier | Kind::Money | Kind::YesNo | Kind::Coded(_) | Kind::Fixed(_) => {
-                    "INTEGER"
-                }
-            };
-            assert_eq!(column.stored, kept_as, "{name}");
-            assert_eq!(field.kind == Kind::Identifier, column.key, "{name}");
-            let zero_is_missing = match field.kind {
-                Kind::Coded(list) => {
-                    let names = columns(&db, list.table);
-                    assert!(names.contains_key(list.key), "{name}: {list:?}");
-                    assert!(names.contains_key(list.label), "{name}: {list:?}");
-                    if let Some((column, _)) = list.only {
-                        assert!(names.contains_key(column), "{name}: {list:?}");
-                    }
-                    list.zero_is_missing
-                }
-                _ => false,
-            };
-            assert_eq!(
-                field.optional,
-                !column.required || zero_is_missing,
-                "{name}"
-            );
-        }
-        for relation in entity.relations {
-            let name = format!("{}.{}", entity.name, relation.name);
-            let target = relation.target.entity();
-            match relation.link {
-                Link::Column(column) => {
-                    assert_eq!(relation.optional, !at(column).required, "{name}");
-                    assert!(references(&db, entity.table, column, target), "{name}");
-                }
-                Link::First(first) => {
-                    // The two columns are the primary key, so one row comes first.
-                    let joining = columns(&db, first.table);
-                    let key: Vec<_> = (joining.iter())
-                        .filter(|(_, column)| column.key)
-                        .map(|(name, _)| name.as_str())
-                        .collect();
-                    assert_eq!(key, sorted([first.from, first.order]), "{name}");
-                    assert!(joining.contains_key(first.flag), "{name}");
-                    assert!(references(&db, first.table, first.from, entity), "{name}");
-                    assert!(references(&db, first.table, first.to, target), "{name}");
-                    assert!(relation.optional, "{name}: nothing says a row exists");
-                }
+        let key = key(&stored);
+        assert_eq!(key, sorted(entity.key), "{}", entity.name);
+        if let Scope::GrantedBranch(columns) = entity.scope {
+            for column in columns {
+                let kept = entity.relations.iter().any(|relation| {
+                    relation.link == Link::Column(column)
+                        && KEPT_NUMBERS.contains(&(entity.name, relation.name))
+                });
+                let branch = EntityId::Branch.entity();
+                assert!(kept || references(&db, entity, column, branch), "{column}");
             }
         }
+        if let Some(erased) = entity.erased {
+            assert!(!at(erased).required, "{}", entity.name);
+        }
+        fields_are_kept_as_said(&db, entity, &stored);
+        relations_lead_as_said(&db, entity, &stored);
     }
 }
 
-fn sorted(mut names: [&str; 2]) -> [&str; 2] {
+fn fields_are_kept_as_said(db: &Connection, entity: &Entity, stored: &BTreeMap<String, Column>) {
+    let at = |column: &str| {
+        stored
+            .get(column)
+            .unwrap_or_else(|| panic!("{} has no column {column}", entity.name))
+    };
+    let key = key(stored);
+    for field in entity.fields {
+        let name = format!("{}.{}", entity.name, field.name);
+        if let Source::Year(source) | Source::MainClass(source) = field.source {
+            assert_eq!(at(source).stored, "TEXT", "{name}");
+            // Not every date has a year, nor every call number a class.
+            assert!(field.optional, "{name}");
+            continue;
+        }
+        // `flaws` checks what these follow; nothing says the record has one.
+        if matches!(
+            field.source,
+            Source::Entry(_) | Source::Content | Source::Carrier | Source::Note(_)
+        ) {
+            assert!(field.optional, "{name}");
+            continue;
+        }
+        if let Source::Clock(source) = field.source {
+            assert_eq!(at(source).stored, "TEXT", "{name}");
+            assert_eq!(field.optional, !at(source).required, "{name}");
+            continue;
+        }
+        if let Source::Set(source) = field.source {
+            assert!(!at(source).required && !field.optional, "{name}");
+            continue;
+        }
+        if let Source::Name(surname, preferred, first) = field.source {
+            assert_eq!(
+                [at(surname), at(preferred), at(first)].map(|column| column.stored.as_str()),
+                ["TEXT"; 3]
+            );
+            assert!(field.optional, "{name}");
+            continue;
+        }
+        let Source::Column(source) = field.source else {
+            // Computed, so it always has a value; `flaws` checks what it follows.
+            assert!(!field.optional, "{name}");
+            continue;
+        };
+        let column = at(source);
+        let kept_as = match field.kind {
+            Kind::Text | Kind::CallNumber | Kind::Date | Kind::Moment => "TEXT",
+            Kind::Identifier
+            | Kind::Number
+            | Kind::Money
+            | Kind::Price
+            | Kind::YesNo
+            | Kind::Coded(_)
+            | Kind::Fixed(_) => "INTEGER",
+        };
+        assert_eq!(column.stored, kept_as, "{name}");
+        let identifies = key == [source];
+        assert_eq!(field.kind == Kind::Identifier, identifies, "{name}");
+        let can_be_missing = match field.kind {
+            Kind::Coded(list) => {
+                let names = columns(db, list.table);
+                assert!(names.contains_key(list.key), "{name}: {list:?}");
+                assert!(names.contains_key(list.label), "{name}: {list:?}");
+                if let Some((column, _)) = list.only {
+                    assert!(names.contains_key(column), "{name}: {list:?}");
+                }
+                list.zero_is_missing || list.like.is_some()
+            }
+            Kind::Fixed(FixedList::IdentifierClass | FixedList::WorkRelationProperty) => true,
+            _ => false,
+        };
+        // Personal data goes with the anonymization, whatever the column asks for.
+        let can_be_lost = matches!(field.exposure, Exposure::Personal(_));
+        assert_eq!(
+            field.optional,
+            !column.required || can_be_missing || can_be_lost,
+            "{name}"
+        );
+    }
+}
+
+fn relations_lead_as_said(db: &Connection, entity: &Entity, stored: &BTreeMap<String, Column>) {
+    let at = |column: &str| {
+        stored
+            .get(column)
+            .unwrap_or_else(|| panic!("{} has no column {column}", entity.name))
+    };
+    for relation in entity.relations {
+        let name = format!("{}.{}", entity.name, relation.name);
+        let target = relation.target.entity();
+        match relation.link {
+            Link::Column(column) => {
+                // A row that keeps the number of what is gone refers to nothing.
+                let leads = references(db, entity, column, target);
+                assert_eq!(relation.optional, !at(column).required || !leads, "{name}");
+                let kept = KEPT_NUMBERS.contains(&(entity.name, relation.name));
+                assert_ne!(leads, kept, "{name}");
+            }
+            Link::First(first) => {
+                // The two columns are the primary key, so one row comes first.
+                let joining = columns(db, first.table);
+                let from = sorted(&[first.from, first.order]);
+                assert_eq!(key(&joining), from, "{name}");
+                assert!(joining.contains_key(first.flag), "{name}");
+                assert!(refers(db, first.table, first.from, entity), "{name}");
+                assert!(refers(db, first.table, first.to, target), "{name}");
+                assert!(relation.optional, "{name}: nothing says a row exists");
+            }
+        }
+    }
+    for many in entity.many {
+        let list = many.target.entity();
+        let name = format!("{}.{}", entity.name, many.name);
+        let kept = list.relations.iter().any(|relation| {
+            relation.link == Link::Column(many.column)
+                && KEPT_NUMBERS.contains(&(list.name, relation.name))
+        });
+        assert!(references(db, list, many.column, entity) || kept, "{name}");
+    }
+}
+
+fn sorted<'a>(names: &[&'a str]) -> Vec<&'a str> {
+    let mut names = names.to_vec();
     names.sort_unstable();
     names
 }
 
-/// Whether a foreign key leads from this column to the entity.
-fn references(db: &Connection, table: &str, column: &str, target: &Entity) -> bool {
+/// The columns of the primary key, by name.
+fn key(columns: &BTreeMap<String, Column>) -> Vec<&str> {
+    (columns.iter())
+        .filter(|(_, column)| column.key)
+        .map(|(name, _)| name.as_str())
+        .collect()
+}
+
+/// The columns of an entity and what each is in one table.
+type ArmColumns = &'static [(&'static str, &'static str)];
+
+/// The tables of an entity, each with what a column of the entity is there.
+fn tables(entity: &Entity) -> Vec<(&'static str, Option<ArmColumns>)> {
+    match entity.stored {
+        Stored::Table(table) => vec![(table, None)],
+        Stored::Arms(arms) => (arms.iter())
+            .map(|arm| (arm.table, Some(arm.columns)))
+            .collect(),
+    }
+}
+
+/// The type an expression says at its end, empty when it says none.
+fn written_type(is: &str) -> &str {
+    let types = ["INTEGER", "TEXT"].into_iter();
+    let mut said = types.filter(|kept_as| is.ends_with(&format!(" AS {kept_as})")));
+    said.next().unwrap_or_default()
+}
+
+/// The columns of an entity. In several tables, a value is there when each of them has it,
+/// and is of the type of the first that keeps it as it is.
+fn columns_of(db: &Connection, entity: &Entity) -> BTreeMap<String, Column> {
+    let mut together = BTreeMap::<String, Column>::new();
+    for (table, arm) in tables(entity) {
+        let stored = columns(db, table);
+        let Some(arm) = arm else { return stored };
+        // The database reads every expression of the declaration.
+        let read: Vec<_> = arm.iter().map(|(_, is)| *is).collect();
+        db.prepare(&format!("SELECT {} FROM {table}", read.join(", ")))
+            .unwrap();
+        for (name, is) in arm {
+            let key = entity.key.contains(name);
+            let column = stored.get(*is).cloned().unwrap_or_else(|| Column {
+                // An expression that says its type says it at the end.
+                stored: written_type(is).to_owned(),
+                required: key
+                    || ["0", "1"].contains(is)
+                    || [" ELSE ", "SELECT count("]
+                        .iter()
+                        .any(|always| is.contains(always))
+                    || is.ends_with(", 0) AS INTEGER)"),
+                key,
+            });
+            let number = if ["0", "1"].contains(is) {
+                "INTEGER"
+            } else {
+                ""
+            };
+            let known = together.entry((*name).to_owned()).or_insert(Column {
+                stored: number.to_owned(),
+                required: true,
+                key,
+            });
+            known.required &= column.required;
+            if known.stored.is_empty() {
+                known.stored = column.stored;
+            }
+        }
+    }
+    together
+}
+
+/// Relations from a number a row keeps after what it names was deleted.
+const KEPT_NUMBERS: [(&str, &str); 6] = [
+    ("loan", "item"),
+    ("hold", "instance"),
+    ("hold", "item"),
+    ("account_line", "item"),
+    ("account_line", "branch"),
+    ("transfer", "item"),
+];
+
+/// Links that are in another table, with its column.
+const OF_ANOTHER: [(&str, &str, &str); 3] = [
+    (
+        "(SELECT v.vendor_id FROM subscription_vendors v \
+         WHERE v.subscription_id = subscriptions.id)",
+        "subscription_vendors",
+        "vendor_id",
+    ),
+    (
+        "(SELECT r.invoice_id FROM order_line_receipts r WHERE r.line_id = order_lines.id)",
+        "order_line_receipts",
+        "invoice_id",
+    ),
+    (
+        "(SELECT o.line_id FROM order_line_suggestions o \
+         WHERE o.suggestion_id = suggestions.id)",
+        "order_line_suggestions",
+        "line_id",
+    ),
+];
+
+/// Whether a foreign key leads from this column to the entity, wherever the column is stored.
+fn references(db: &Connection, entity: &Entity, column: &str, target: &Entity) -> bool {
+    tables(entity).into_iter().all(|(table, arm)| {
+        let is = arm.map_or(Some(column), |arm| {
+            (arm.iter()).find_map(|(name, is)| (*name == column).then_some(*is))
+        });
+        // The home branch of the patron the row is about.
+        let of_patron =
+            format!("(SELECT p.branch_id FROM patrons p WHERE p.id = {table}.patron_id)");
+        // The branch of the subscription an issue is of.
+        let of_subscription = format!(
+            "(SELECT s.branch_id FROM subscriptions s WHERE s.id = {table}.subscription_id)"
+        );
+        // What another table says of the row: that column leads to the entity.
+        let elsewhere = OF_ANOTHER.iter().any(|(expression, table, column)| {
+            is == Some(expression) && refers(db, table, column, target)
+        });
+        is == Some("NULL")
+            || elsewhere
+            || is == Some(&of_patron) && refers(db, "patrons", "branch_id", target)
+            || is == Some(&of_subscription) && refers(db, "subscriptions", "branch_id", target)
+            || is.is_some_and(|is| refers(db, table, is, target))
+    })
+}
+
+fn refers(db: &Connection, table: &str, column: &str, target: &Entity) -> bool {
+    let of = match target.stored {
+        Stored::Table(table) => table,
+        Stored::Arms([arm]) => arm.table,
+        Stored::Arms(_) => return false,
+    };
     db.query_row(
         "SELECT EXISTS (SELECT 1 FROM pragma_foreign_key_list(?1)
          WHERE \"from\" = ?2 AND \"table\" = ?3 AND \"to\" = ?4)",
-        [table, column, target.table, target.key],
+        [table, column, of, target.key[0]],
         |row| row.get(0),
     )
     .unwrap()
@@ -161,18 +577,37 @@ fn a_column_a_report_cannot_read_has_a_reason() {
     let mut explained = 0;
     for id in EntityId::ALL {
         let entity = id.entity();
-        for column in columns(&db, entity.table).into_keys() {
-            let offered = entity.fields.iter().any(|field| field.column == column)
-                || entity
-                    .relations
+        let offered = |column: &str| {
+            let read = |source| match source {
+                Source::Column(source) | Source::Clock(source) | Source::Set(source) => {
+                    source == column
+                }
+                _ => false,
+            };
+            (entity.fields.iter()).any(|field| read(field.source))
+                || (entity.relations.iter())
+                    .any(|relation| matches!(relation.link, Link::Column(link) if link == column))
+        };
+        for (stored, arm) in tables(entity) {
+            for column in columns(&db, stored).into_keys() {
+                let offered = arm.map_or_else(
+                    || offered(&column),
+                    |arm| {
+                        // By itself, or in what stands for a column of the entity here.
+                        let words = |is: &str| {
+                            is.split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+                                .any(|word| word == column)
+                        };
+                        arm.iter().any(|(name, is)| words(is) && offered(name))
+                    },
+                );
+                let left_out = LEFT_OUT
                     .iter()
-                    .any(|relation| matches!(relation.link, Link::Column(link) if link == column));
-            let left_out = LEFT_OUT
-                .iter()
-                .any(|(table, name, _)| *table == entity.table && *name == column);
-            explained += usize::from(left_out && !offered);
-            if offered == left_out {
-                unexplained.push(format!("{}.{column}", entity.table));
+                    .any(|(table, name, _)| *table == stored && *name == column);
+                explained += usize::from(left_out && !offered);
+                if offered == left_out {
+                    unexplained.push(format!("{stored}.{column}"));
+                }
             }
         }
     }

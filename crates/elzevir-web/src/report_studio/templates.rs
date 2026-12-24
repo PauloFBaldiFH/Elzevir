@@ -3,20 +3,27 @@
 
 use std::sync::Arc;
 
-use axum::extract::{Query, State};
+use axum::extract::{Form, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::reports::ReportReader;
 use elzevir_app::reports::catalog::{
     Aggregation, BlockSource, BranchSource, ColumnAggregate, Field, InventorySource, Membership,
 };
-use elzevir_app::reports::studio::{Definition, Predicate};
-use elzevir_app::staff::{Permission, StaffAccount};
+use elzevir_app::reports::definition::{self, Condition, Filter, Operand, Test};
+use elzevir_app::reports::ready::Ready;
+use elzevir_app::reports::studio::{Definition, Draft, Predicate, PreviewError};
+use elzevir_app::staff::{Permission, StaffAccount, StaffId};
+use elzevir_web_templates::I18n;
 use serde::Deserialize;
 
+use super::questions::Saved;
 use super::{Input, access};
+use crate::security::tokens_match;
+use crate::session::ActiveSession;
 use crate::{AppState, render};
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum Template {
     FundOrders,
@@ -85,26 +92,34 @@ pub(super) async fn branches(state: &AppState) -> Result<Vec<(i64, String)>, Sta
 }
 
 pub(super) async fn list(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    let (session, account) = match access(&state, &headers).await {
-        Ok(pair) => pair,
-        Err(response) => return *response,
-    };
+    match access(&state, &headers).await {
+        Ok(pair) => page(&state, &pair, None).await,
+        Err(response) => *response,
+    }
+}
+
+/// The templates and the ready reports, with why one of these was not saved.
+async fn page(
+    state: &AppState,
+    (session, account): &(ActiveSession, StaffAccount),
+    refused: Option<&'static str>,
+) -> Response {
     if state.reports.is_none() {
         return StatusCode::NOT_FOUND.into_response();
     }
-    let branches = match branches(&state).await {
+    let branches = match branches(state).await {
         Ok(rows) => rows,
         Err(status) => return status.into_response(),
     };
     let mut operational = Vec::new();
-    if state.budgets.is_some() && super::fund_orders::allowed(&account) {
+    if state.budgets.is_some() && super::fund_orders::allowed(account) {
         operational.push(("pedidos-por-fundo", "studio-fund-orders"));
         operational.push(("modelo?template=fund_orders", "studio-fund-editor"));
     }
     if account.permissions.contains(&Permission::OperateDesk) {
         operational.push(("circulacao", "studio-circulation"));
-        if super::circulation_access(&state, &account).await.is_ok() {
-            if super::guided::allowed(&session, &account) {
+        if super::circulation_access(state, account).await.is_ok() {
+            if super::guided::allowed(session, account) {
                 operational.push(("assistente", "studio-guided"));
             }
             operational.push(("modelo?template=circulation", "studio-circulation-editor"));
@@ -115,11 +130,72 @@ pub(super) async fn list(State(state): State<AppState>, headers: HeaderMap) -> R
     }
     let page = elzevir_web_templates::ReportTemplates {
         t: &state.inner.i18n,
+        csrf: &session.csrf,
+        refused,
+        ready: Ready::ALL
+            .map(|ready| (ready.name(), ready.title()))
+            .to_vec(),
         branches,
         operational,
         can_sql: account.permissions.contains(&Permission::ReportSql),
     };
-    ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+    let status = refused.map_or(StatusCode::OK, |_| StatusCode::CONFLICT);
+    (status, [(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+}
+
+#[derive(Deserialize)]
+pub(super) struct Taken {
+    csrf: String,
+    report: String,
+}
+
+/// Saves a copy of a ready report in the operator's library and opens it where it runs.
+pub(super) async fn take(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(form): Form<Taken>,
+) -> Response {
+    let who = match access(&state, &headers).await {
+        Ok(pair) => pair,
+        Err(response) => return *response,
+    };
+    if !tokens_match(&who.0.csrf, &form.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let Some(ready) = Ready::by_name(&form.report) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    let Some(reader) = state.reports.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let title = state.inner.i18n.get(ready.title());
+    match keep(reader, who.1.id, title, ready.definition().to_owned()).await {
+        Ok(address) => Redirect::to(&address).into_response(),
+        Err(StatusCode::CONFLICT) => page(&state, &who, Some("studio-ready-not-saved")).await,
+        Err(status) => status.into_response(),
+    }
+}
+
+/// Saves a definition of version 2 as a new report of the operator, and says where it runs.
+/// A conflict is a title the library has already, or a full library.
+async fn keep(
+    reader: Arc<dyn ReportReader>,
+    operator: StaffId,
+    name: String,
+    body: String,
+) -> Result<String, StatusCode> {
+    let draft = Draft {
+        id: 0,
+        name,
+        revision: 0,
+        mode: "blocks".into(),
+        body,
+    };
+    match tokio::task::spawn_blocking(move || reader.save_draft(operator, draft)).await {
+        Ok(Ok(id)) => Ok(Saved::Own(id).address()),
+        Ok(Err(PreviewError::Refused)) => Err(StatusCode::CONFLICT),
+        _ => Err(StatusCode::SERVICE_UNAVAILABLE),
+    }
 }
 
 pub(super) async fn open(
@@ -138,11 +214,7 @@ pub(super) async fn open(
         Ok(input) => input,
         Err(status) => return status.into_response(),
     };
-    let page = match super::editor(&state, &session, &account, &input).await {
-        Ok(page) => page,
-        Err(status) => return status.into_response(),
-    };
-    ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+    super::start(&state, &session, &account, &input, None).await
 }
 
 async fn template_input(
@@ -150,15 +222,33 @@ async fn template_input(
     account: &StaffAccount,
     query: TemplateQuery,
 ) -> Result<Input, StatusCode> {
-    use InventorySource::{Bibliographic, InstanceHoldings, Instances, Works};
-    use Membership::{Agent, Language, RelatedWork, Role, Subject};
-
     let t = &state.inner.i18n;
-    let all = |source, title| unfiltered_template(t.get(title), source);
-    let by = |source, relation, title| membership_template(t.get(title), source, relation);
     match query.template {
         kind @ (Template::OwningBranch | Template::HoldingBranch) => {
             branch_template(state, kind, query.branch).await
+        }
+        Template::Withdrawn => withdrawn_template(account, t.get("studio-template-withdrawn")),
+        kind @ (Template::Circulation | Template::Patrons) => {
+            super::circulation_access(state, account).await?;
+            fixed_template(t, kind)
+        }
+        // The blocks tell nothing of the funds, but nobody starts what they may not run.
+        Template::FundOrders if !super::fund_orders::allowed(account) => Err(StatusCode::FORBIDDEN),
+        kind => fixed_template(t, kind),
+    }
+}
+
+/// The templates that are the same for everyone who may open them.
+fn fixed_template(t: &I18n, kind: Template) -> Result<Input, StatusCode> {
+    use InventorySource::{Bibliographic, InstanceHoldings, Instances, Works};
+    use Membership::{Agent, Language, RelatedWork, Role, Subject};
+
+    let all = |source, title| unfiltered_template(t.get(title), source);
+    let by = |source, relation, title| membership_template(t.get(title), source, relation);
+    match kind {
+        // Each needs a branch or a permission of its own.
+        Template::OwningBranch | Template::HoldingBranch | Template::Withdrawn => {
+            Err(StatusCode::INTERNAL_SERVER_ERROR)
         }
         Template::OwningBranchSummary => {
             branch_summary(t.get("studio-template-owning-summary"), Field::HomeBranchId)
@@ -170,15 +260,14 @@ async fn template_input(
         Template::FundOrders => {
             unfiltered_template(t.get("studio-fund-balances"), BlockSource::FundOrders)
         }
-        kind @ (Template::Circulation | Template::Patrons) => {
-            super::circulation_access(state, account).await?;
-            let (source, title) = if matches!(kind, Template::Patrons) {
-                (BranchSource::Patrons, "studio-patrons")
-            } else {
-                (BranchSource::Circulation, "studio-circulation-compare")
-            };
-            unfiltered_template(t.get(title), BlockSource::Assigned(source))
-        }
+        Template::Circulation => unfiltered_template(
+            t.get("studio-circulation-compare"),
+            BlockSource::Assigned(BranchSource::Circulation),
+        ),
+        Template::Patrons => unfiltered_template(
+            t.get("studio-patrons"),
+            BlockSource::Assigned(BranchSource::Patrons),
+        ),
         Template::Bibliographic => bibliographic_template(t.get("studio-template-bibliographic")),
         Template::WorksBySubject => by(Works, Subject, "studio-template-subject-works"),
         Template::InstancesBySubject => by(Instances, Subject, "studio-template-subject-instances"),
@@ -244,9 +333,10 @@ async fn template_input(
         Template::InstancesWithoutItems => {
             without_children_template(t.get("studio-template-instances"), Instances)
         }
-        Template::Withdrawn => withdrawn_template(account, t.get("studio-template-withdrawn")),
     }
 }
+
+const WITHDRAWN: &str = "SELECT item_id, instance_id, home_branch_id, holding_branch_id FROM inventory_v1 WHERE withdrawn = 1 ORDER BY item_id";
 
 fn withdrawn_template(account: &StaffAccount, name: String) -> Result<Input, StatusCode> {
     if !account.permissions.contains(&Permission::ReportSql) {
@@ -254,7 +344,7 @@ fn withdrawn_template(account: &StaffAccount, name: String) -> Result<Input, Sta
     }
     Ok(Input {
         name,
-        sql: "SELECT item_id, instance_id, home_branch_id, holding_branch_id FROM inventory_v1 WHERE withdrawn = 1 ORDER BY item_id".into(),
+        sql: WITHDRAWN.into(),
         mode: "sql".into(),
         ..Input::default()
     })
@@ -274,17 +364,36 @@ async fn branch_template(
     } else {
         ("studio-template-holding", Field::HoldingBranchId)
     };
+    let definition = of_branch(field, branch).ok_or(StatusCode::INTERNAL_SERVER_ERROR)?;
     Ok(Input {
         name: state.inner.i18n.get(title),
-        definition: serde_json::json!({
-            "version": 1,
-            "columns": Field::ALL,
-            "filter": {"equal": field}
-        })
-        .to_string(),
-        value: branch,
+        definition,
         ..Input::default()
     })
+}
+
+/// The report of a branch, which asks for none.
+fn of_branch(field: Field, branch: i64) -> Option<String> {
+    let old = serde_json::from_str(&branch_blocks(field)).ok()?;
+    let mut report = definition::convert(&old).ok()?;
+    report.questions.clear();
+    if let Some(Filter::Where(Condition {
+        is: Test::Equal(value),
+        ..
+    })) = &mut report.filter
+    {
+        *value = Operand::Number(branch);
+    }
+    serde_json::to_string(&report).ok()
+}
+
+fn branch_blocks(field: Field) -> String {
+    serde_json::json!({
+        "version": 1,
+        "columns": Field::ALL,
+        "filter": {"equal": field}
+    })
+    .to_string()
 }
 
 fn holdings_summary(name: String) -> Result<Input, StatusCode> {
@@ -416,4 +525,101 @@ fn block_input(name: String, blocks: &Definition) -> Result<Input, StatusCode> {
         definition: serde_json::to_string(blocks).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?,
         ..Input::default()
     })
+}
+
+#[cfg(test)]
+pub(super) mod tests {
+    use elzevir_app::reports::definition::{self, OpenError, Show, Unconverted};
+
+    use super::*;
+
+    const ALL: [Template; 41] = [
+        Template::FundOrders,
+        Template::Circulation,
+        Template::Patrons,
+        Template::Bibliographic,
+        Template::WorkHoldings,
+        Template::WorkHoldingsSummary,
+        Template::HubHoldings,
+        Template::InstanceHoldings,
+        Template::WorksWithoutItems,
+        Template::HubsWithoutWorks,
+        Template::InstancesWithoutItems,
+        Template::WorksBySubject,
+        Template::InstancesBySubject,
+        Template::ItemsBySubject,
+        Template::WorksByAgent,
+        Template::InstancesByAgent,
+        Template::ItemsByAgent,
+        Template::WorksByRole,
+        Template::InstancesByRole,
+        Template::ItemsByRole,
+        Template::WorksByRelatedWork,
+        Template::InstancesByRelatedWork,
+        Template::ItemsByRelatedWork,
+        Template::WorksByLanguage,
+        Template::InstancesByLanguage,
+        Template::ItemsByLanguage,
+        Template::Contributions,
+        Template::WorkSubjects,
+        Template::WorkLanguages,
+        Template::WorkRelations,
+        Template::WorksByIdentifierType,
+        Template::InstancesByIdentifierType,
+        Template::ItemsByIdentifierType,
+        Template::InstanceIdentifiers,
+        Template::Subjects,
+        Template::Agents,
+        Template::OwningBranchSummary,
+        Template::HoldingBranchSummary,
+        Template::OwningBranch,
+        Template::HoldingBranch,
+        Template::Withdrawn,
+    ];
+
+    /// The definition a template puts in the editor.
+    fn blocks(t: &I18n, template: Template) -> String {
+        match template {
+            Template::OwningBranch => branch_blocks(Field::HomeBranchId),
+            Template::HoldingBranch => branch_blocks(Field::HoldingBranchId),
+            // Written in SQL, which the Studio already turns into blocks.
+            Template::Withdrawn => {
+                serde_json::to_string(&Definition::from_sql(WITHDRAWN).unwrap()).unwrap()
+            }
+            _ => fixed_template(t, template).unwrap().definition,
+        }
+    }
+
+    /// The version 2 of each template that has one, with the name of the template.
+    pub(in crate::report_studio) fn converted() -> Vec<(String, serde_json::Value)> {
+        let t = I18n::english().unwrap();
+        (ALL.into_iter())
+            .filter_map(|template| {
+                let old: Definition = serde_json::from_str(&blocks(&t, template)).unwrap();
+                let new = definition::convert(&old).ok()?;
+                Some((format!("{template:?}"), serde_json::to_value(new).unwrap()))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn every_template_converts_to_the_version_2_definition() {
+        let t = I18n::english().unwrap();
+        let (mut rows, mut summaries) = (0, 0);
+        for template in ALL {
+            match definition::open(&blocks(&t, template)) {
+                Ok(report) => match report.definition().show {
+                    Show::Rows(_) => rows += 1,
+                    Show::Summary(_) => summaries += 1,
+                },
+                // Loans and patrons by branch enter the report model with their own card.
+                Err(OpenError::Unconverted(Unconverted::NotInTheModel)) => assert!(
+                    matches!(template, Template::Circulation | Template::Patrons),
+                    "{template:?}"
+                ),
+                Err(error) => panic!("{template:?}: {error}"),
+            }
+        }
+        assert_eq!((rows, summaries), (36, 3));
+    }
 }

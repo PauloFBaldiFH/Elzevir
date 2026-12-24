@@ -40,6 +40,8 @@ row_id! {
     PolicyId,
     /// A code in one of the [`Vocabulary`] lists.
     TermId,
+    /// A batch: an operation on many rows that is undone as a whole (ADR 0026, decision 10).
+    BatchId,
 }
 
 /// Declares a fixed vocabulary with a stable storage number per variant.
@@ -95,6 +97,19 @@ stable_enum! {
         Meeting = 3,
         /// A family.
         Family = 4,
+    }
+}
+
+impl AgentKind {
+    /// Local BIBFRAME class name of an Agent.
+    #[must_use]
+    pub const fn bibframe_class(self) -> &'static str {
+        match self {
+            Self::Person => "Person",
+            Self::Organization => "Organization",
+            Self::Meeting => "Meeting",
+            Self::Family => "Family",
+        }
     }
 }
 
@@ -158,6 +173,22 @@ stable_enum! {
 }
 
 impl SubjectKind {
+    /// Local BIBFRAME class name of what a heading names.
+    #[must_use]
+    pub const fn bibframe_class(self) -> &'static str {
+        match self {
+            Self::Topic => "Topic",
+            Self::Place => "Place",
+            Self::Person => "Person",
+            Self::Title => "Title",
+            Self::GenreForm => "GenreForm",
+            Self::Temporal => "Temporal",
+            Self::Organization => "Organization",
+            Self::Meeting => "Meeting",
+            Self::Family => "Family",
+        }
+    }
+
     /// The kind of agent a subject of this kind is, if it names one (BIBFRAME `Agent`
     /// subclasses as subject).
     #[must_use]

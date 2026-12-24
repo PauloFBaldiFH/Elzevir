@@ -1,12 +1,91 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Institutional call number profiles and the automatic
-//! barcode format (docs/specs/catalog/automatic-barcodes.md, items 16 to 20).
+//! Institutional call number profiles, the automatic barcode format
+//! (docs/specs/catalog/automatic-barcodes.md, items 16 to 20) and the catalog's policy
+//! choices (docs/specs/operations/policy-choices.md, items 27 to 29).
 
 use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::barcode_format::{AutomaticRefusal, BarcodePrefix};
+use elzevir_domain::bin_period::BinPeriod;
 use serde::{Deserialize, Serialize};
 
 use crate::staff::StaffId;
+
+pub use elzevir_data::policy_choice::CatalogChoiceKey;
+
+/// A policy choice of the catalog with the value it has or gets; `None` is an empty column,
+/// where Koha's default applies.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CatalogChoice {
+    /// How long the bin keeps what was deleted before it is listed for review
+    /// (docs/specs/catalog/record-bin.md, item 47).
+    BinDays(Option<BinPeriod>),
+    /// Whether what is past that period is deleted for good by itself (item 55).
+    BinAutoPurge(bool),
+    /// Whether the OPAC says how many copies of a title are on the way
+    /// (docs/specs/acquisitions/orders.md, item 24a).
+    ///
+    /// Koha: `OPACAcquisitionDetails`.
+    OpacOnOrder(bool),
+}
+
+impl CatalogChoice {
+    /// The registry's entry of the choice.
+    #[must_use]
+    pub const fn key(self) -> CatalogChoiceKey {
+        match self {
+            Self::BinDays(_) => CatalogChoiceKey::BinDays,
+            Self::BinAutoPurge(_) => CatalogChoiceKey::BinAutoPurge,
+            Self::OpacOnOrder(_) => CatalogChoiceKey::OpacOnOrder,
+        }
+    }
+
+    /// The choice with nothing saved.
+    #[must_use]
+    pub const fn unsaved(key: CatalogChoiceKey) -> Self {
+        match key {
+            CatalogChoiceKey::BinDays => Self::BinDays(None),
+            CatalogChoiceKey::BinAutoPurge => Self::BinAutoPurge(false),
+            CatalogChoiceKey::OpacOnOrder => Self::OpacOnOrder(false),
+        }
+    }
+}
+
+/// One logged change of a policy choice of the catalog, oldest first in a History.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoggedCatalogChoice {
+    /// When, `YYYY-MM-DDTHH:MM:SSZ` in UTC, if kept.
+    pub at: Option<String>,
+    /// The staff login, if any.
+    pub actor: Option<String>,
+    /// The choice, with the value it got.
+    pub choice: CatalogChoice,
+}
+
+/// The last change of a choice, with what it replaced, for the screen to undo it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LastCatalogChoice {
+    /// The change.
+    pub change: LoggedCatalogChoice,
+    /// The choice before it.
+    pub before: CatalogChoice,
+}
+
+/// The last change of `key` in `logged`, oldest first.
+#[must_use]
+pub fn last_choice(
+    logged: &[LoggedCatalogChoice],
+    key: CatalogChoiceKey,
+) -> Option<LastCatalogChoice> {
+    let mut of_key = logged
+        .iter()
+        .filter(|entry| entry.choice.key() == key)
+        .rev();
+    let change = of_key.next()?.clone();
+    let before = of_key
+        .next()
+        .map_or(CatalogChoice::unsaved(key), |entry| entry.choice);
+    Some(LastCatalogChoice { change, before })
+}
 
 /// The stored catalog settings (item 16).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -14,6 +93,12 @@ pub struct CatalogSettings {
     /// The barcode format saved on the screen; `None` until the screen or the switch saves
     /// one, when `elzevir.toml` gives it.
     pub auto_barcode: Option<AutoBarcode>,
+    /// How long the bin keeps what was deleted; `None` until the library chooses.
+    pub bin_period: Option<BinPeriod>,
+    /// Whether what is past the period is deleted for good by itself.
+    pub bin_auto_purge: bool,
+    /// Whether the OPAC says how many copies of a title are on the way.
+    pub opac_on_order: bool,
     /// Its version, for an edit.
     pub row_version: i64,
 }
@@ -24,6 +109,12 @@ impl CatalogSettings {
     #[must_use]
     pub fn auto_barcode_or(&self, file: AutoBarcode) -> AutoBarcode {
         self.auto_barcode.unwrap_or(file)
+    }
+
+    /// The period of the bin in force: the saved one, else for ever, as in Koha.
+    #[must_use]
+    pub fn bin_period_in_force(&self) -> BinPeriod {
+        self.bin_period.unwrap_or_default()
     }
 }
 
@@ -46,11 +137,21 @@ pub enum CatalogSettingsCommand {
         /// Catalog settings revision the administrator read.
         row_version: i64,
     },
+    /// Saves one policy choice, or empties it, over the version the person read.
+    Choose {
+        /// The choice and its value; `None` in it empties the column.
+        choice: CatalogChoice,
+        /// The version the person edited.
+        row_version: i64,
+    },
     /// The switch: Koha's `autoBarcode` (item 20).
     MigrateKoha {
         /// The format Koha had.
         auto_barcode: AutoBarcode,
     },
+    /// The switch: a choice from its Koha preference, whatever the row's version, since it
+    /// runs before anyone saves one here.
+    MigrateKohaChoice(CatalogChoice),
 }
 
 impl CatalogSettingsCommand {
@@ -60,7 +161,9 @@ impl CatalogSettingsCommand {
         match self {
             Self::Profile { .. } => "catalog_settings.profile",
             Self::Save { .. } => "catalog_settings.save",
+            Self::Choose { .. } => "catalog_settings.choose",
             Self::MigrateKoha { .. } => "catalog_settings.migrate_koha",
+            Self::MigrateKohaChoice(_) => "catalog_settings.migrate_koha_choice",
         }
     }
 }
@@ -150,6 +253,12 @@ pub trait CatalogSettingsStore: Send + Sync {
         command: crate::call_number::versions::Command,
     ) -> Result<i64, CatalogSettingsError>;
 
+    /// Every logged change of the catalog's policy choices, oldest first.
+    ///
+    /// # Errors
+    /// [`CatalogSettingsError::Unavailable`] when storage fails.
+    fn choice_changes(&self) -> Result<Vec<LoggedCatalogChoice>, CatalogSettingsError>;
+
     /// The stored settings.
     ///
     /// # Errors
@@ -192,10 +301,45 @@ mod tests {
         let saved = CatalogSettings {
             auto_barcode: Some(AutoBarcode::Off),
             row_version: 2,
+            ..CatalogSettings::default()
         };
         assert_eq!(
             saved.auto_barcode_or(AutoBarcode::Incremental),
             AutoBarcode::Off
+        );
+    }
+
+    /// The value in force with nothing saved is the one the registry gives as Koha's.
+    #[test]
+    fn the_bin_keeps_for_ever_until_the_library_chooses() {
+        let elzevir_data::policy_choice::ChoiceType::WholeNumber { koha_default } =
+            CatalogChoiceKey::BinDays.info().value
+        else {
+            panic!("a number of days");
+        };
+        let in_force = CatalogSettings::default().bin_period_in_force();
+        assert_eq!(u32::from(in_force), koha_default);
+        assert_eq!(in_force, BinPeriod::ForEver);
+    }
+
+    #[test]
+    fn the_last_change_of_a_choice_says_what_it_replaced() {
+        let logged = |days: Option<u32>| LoggedCatalogChoice {
+            at: None,
+            actor: None,
+            choice: CatalogChoice::BinDays(days.and_then(BinPeriod::from_days)),
+        };
+        let last = |changes: &[LoggedCatalogChoice]| {
+            last_choice(changes, CatalogChoiceKey::BinDays).map(|last| (last.before, last.change))
+        };
+        assert_eq!(last(&[]), None);
+        assert_eq!(
+            last(&[logged(Some(90))]),
+            Some((CatalogChoice::BinDays(None), logged(Some(90))))
+        );
+        assert_eq!(
+            last(&[logged(Some(90)), logged(Some(30)), logged(None)]),
+            Some((logged(Some(30)).choice, logged(None)))
         );
     }
 

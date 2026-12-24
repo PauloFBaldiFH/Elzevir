@@ -13,8 +13,7 @@ use elzevir_domain::patron::PatronId;
 
 use super::*;
 
-/// The library of [`library`], with an account that may open exceptions, a fine of 3.00 a
-/// day, the patron owing 6.00 after a late return, and `AllowFineOverride` saved on.
+/// The library of [`library`], with a fine of 3.00 a day, the patron owing 6.00 after a late return, and `AllowFineOverride` saved on.
 fn owing(data: &Path) -> i64 {
     let patron = library(data);
     let store = ElzevirStore::open(
@@ -23,21 +22,6 @@ fn owing(data: &Path) -> i64 {
         ElzevirHandler,
     )
     .unwrap();
-    submit(
-        &store,
-        WriteCommand::Staff(StaffCommand::Create {
-            login: "exc".to_owned(),
-            password_hash: hash_password("synthetic-password").unwrap(),
-            permissions: [
-                Permission::StaffInterface,
-                Permission::OperateDesk,
-                Permission::EditPatrons,
-                Permission::DeskException,
-            ]
-            .into_iter()
-            .collect(),
-        }),
-    );
     submit(
         &store,
         WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
@@ -64,6 +48,7 @@ fn owing(data: &Path) -> i64 {
             confirmed: true,
             exception: None,
             keep_loan_period: false,
+            chosen_due: None,
             at: at("2026-11-01"),
         })),
     );
@@ -74,6 +59,8 @@ fn owing(data: &Path) -> i64 {
             desk: central,
             at: at("2026-11-10"),
             returned: None,
+            at_desk: false,
+            fill_hold: false,
         })),
     );
     submit(

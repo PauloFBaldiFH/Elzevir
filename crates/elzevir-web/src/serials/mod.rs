@@ -2,7 +2,10 @@
 //! The staff pages of the serial frequencies and numbering patterns
 //! (docs/specs/serials/frequencies-and-patterns.md, items 13 to 19): what both lists share.
 
+mod batch_change;
+pub(crate) mod batches;
 pub(crate) mod claims;
+pub(crate) mod cover;
 pub(crate) mod expiry;
 pub(crate) mod frequencies;
 pub(crate) mod history;
@@ -11,10 +14,12 @@ pub(crate) mod issue_actions;
 pub(crate) mod issues;
 pub(crate) mod opac_alerts;
 pub(crate) mod opac_subscriptions;
+mod panel;
 mod pattern_parts;
 pub(crate) mod patterns;
 pub(crate) mod receive;
 mod receive_items;
+mod relations;
 pub(crate) mod renewal;
 pub(crate) mod routing;
 pub(crate) mod routing_patron;
@@ -23,6 +28,7 @@ pub(crate) mod staff_alerts;
 pub(crate) mod subscription_form;
 pub(crate) mod subscription_page;
 pub(crate) mod subscriptions;
+mod titles;
 
 use std::sync::Arc;
 
@@ -35,14 +41,30 @@ use elzevir_app::serials::{
     SerialSettingsError, SerialUses,
 };
 use elzevir_app::staff::Permission;
+use elzevir_domain::patron::PatronId;
 use elzevir_domain::serial::RowState;
-use elzevir_web_templates::{SerialListKeys, SerialRowLine, StaffSerialRows};
+use elzevir_web_templates::{
+    PatronAlertRow, PatronRoutingRow, SerialListKeys, SerialRowLine, StaffSerialRows,
+};
 use serde::Deserialize;
 
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
+
+/// What the patron's record shows of the serials: the requests for notice of new issues and
+/// the routing lists the patron is on.
+pub(crate) async fn patron_rows(
+    state: &AppState,
+    session: &ActiveSession,
+    patron: PatronId,
+) -> (Vec<PatronAlertRow>, Vec<PatronRoutingRow>) {
+    (
+        staff_alerts::patron_rows(state, session, patron).await,
+        routing_patron::patron_rows(state, session, patron).await,
+    )
+}
 
 /// One of the two lists.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

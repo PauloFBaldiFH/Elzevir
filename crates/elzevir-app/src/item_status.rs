@@ -4,6 +4,7 @@
 
 use elzevir_domain::account::DebitType;
 use elzevir_domain::catalog::{BranchId, ItemId, Money};
+use elzevir_domain::withdrawal::WithdrawalBlock;
 use jiff::Zoned;
 use serde::{Deserialize, Serialize};
 
@@ -101,6 +102,34 @@ pub struct LostFound {
     pub restored: bool,
     /// The fine of the last loan charged up to the return (`charge`).
     pub charged: Option<Money>,
+    /// Why nothing was given back, when a term of the library kept a charge (item 16).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub no_refund: Option<NoRefund>,
+    /// How much of what the patron owes the refunds paid, when the library uses credits by
+    /// itself (account.md, item 40).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub credits_used: Option<Money>,
+}
+
+/// The term of the library that kept the charge of a found Item
+/// (docs/specs/circulation/lost-items.md, item 16).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NoRefund {
+    /// The Item came back too late (`circulation.debt.lost_refund_days`).
+    CameBackLate {
+        /// How many days it was lost.
+        days: u32,
+        /// The library's term.
+        limit: u32,
+    },
+    /// Its charge was paid too long ago (`circulation.debt.paid_lost_refund_days`).
+    PaidLongAgo {
+        /// How many days ago.
+        days: u32,
+        /// The library's term.
+        limit: u32,
+    },
 }
 
 /// What changing a status did.
@@ -108,6 +137,9 @@ pub struct LostFound {
 pub struct ItemStatusChanged {
     /// What the patron was charged, when an Item on loan was lost (item 4).
     pub charged: Vec<(DebitType, Money)>,
+    /// The overdue fine forgiven, when the library forgives it at the loss (item 4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forgiven: Option<Money>,
     /// Whether a loan ended (item 4).
     pub loan_ended: bool,
     /// Whether an open transfer was cancelled (item 4).
@@ -134,6 +166,9 @@ pub enum ItemStatusRefusal {
     /// Another number of the same kind has this name.
     #[error("another status has this name")]
     LabelTaken,
+    /// The library chose not to withdraw an Item in this situation (item 6).
+    #[error("the library withdraws no item in this situation: {}", .0.koha_name())]
+    NotWithdrawn(WithdrawalBlock),
 }
 
 impl ItemStatusRefusal {
@@ -146,6 +181,10 @@ impl ItemStatusRefusal {
             Self::BadNumber => "item-status-error-number",
             Self::BadLabel => "item-status-error-label",
             Self::LabelTaken => "item-status-error-taken",
+            Self::NotWithdrawn(WithdrawalBlock::OnLoan) => "item-status-error-withdraw-on-loan",
+            Self::NotWithdrawn(WithdrawalBlock::InTransit) => {
+                "item-status-error-withdraw-in-transit"
+            }
         }
     }
 }
@@ -218,6 +257,8 @@ pub struct ItemAtTheDesk {
     pub call_number: Option<String>,
     /// Where it is.
     pub holding: BranchId,
+    /// The branch it belongs to.
+    pub home: BranchId,
     /// The name of where it is.
     pub holding_name: String,
     /// When its loan is due, while it is on loan.
@@ -236,6 +277,19 @@ pub trait ItemStatusDesk: Send + Sync {
     fn status_names(
         &self,
     ) -> Result<Vec<StatusName>, crate::circulation_rules::CirculationDeskError>;
+
+    /// The rules of the status an Item gets when it passes the desk
+    /// (docs/specs/circulation/lost-items.md, item 2a), by moment, policy and status.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn desk_statuses(
+        &self,
+    ) -> Result<
+        Vec<crate::desk_statuses::DeskStatusRule>,
+        crate::circulation_rules::CirculationDeskError,
+    >;
 
     /// The Item with this barcode, if any.
     ///

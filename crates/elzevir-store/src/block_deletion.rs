@@ -398,7 +398,7 @@ fn record_reasons(
 }
 
 /// The block as the screen names it: an Item by its Instance.
-fn neighbor(connection: &Connection, other: EntityRef) -> Result<Neighbor, StoreError> {
+pub(crate) fn neighbor(connection: &Connection, other: EntityRef) -> Result<Neighbor, StoreError> {
     let sql = match other.entity {
         EntityKind::Hub => "SELECT id, title FROM hubs WHERE id = ?1",
         EntityKind::Work => "SELECT id, title FROM works WHERE id = ?1",
@@ -497,6 +497,17 @@ fn above(connection: &Connection, block: EntityRef) -> Result<Vec<EntityRef>, St
         let Some(id) = id else { return Ok(found) };
         at = entity(kind, id);
         found.push(at);
+    }
+}
+
+/// The blocks above that the absence of `block` leaves empty, whatever is under it.
+pub(crate) fn emptied_by(
+    connection: &Connection,
+    block: EntityRef,
+) -> Result<Vec<Emptied>, StoreError> {
+    match contents(connection, block)? {
+        Some(contents) => emptied(connection, &contents, &above(connection, block)?),
+        None => Ok(Vec::new()),
     }
 }
 

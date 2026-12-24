@@ -7,7 +7,7 @@ use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::notice_center::{
     DailyRun, FailedBecause, NoticeAsk, NoticeLine, NoticeState, NoticesPage, ResendRefusal,
-    RunName, day_of,
+    RunName,
 };
 use elzevir_app::notices::{NoticeId, NoticeOutcome};
 use elzevir_domain::due_notice::Transports;
@@ -15,7 +15,6 @@ use elzevir_domain::notice::Transport;
 use elzevir_domain::notice_text::NoticeTextKind;
 use elzevir_domain::patron::PatronId;
 use jiff::civil::Date;
-use jiff::tz::TimeZone;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
@@ -36,7 +35,7 @@ fn unreadable(column: usize, what: &str) -> rusqlite::Error {
     rusqlite::Error::FromSqlConversionFailure(column, Type::Text, what.into())
 }
 
-fn transport_at(row: &Row<'_>, column: usize) -> rusqlite::Result<Transport> {
+pub(crate) fn transport_at(row: &Row<'_>, column: usize) -> rusqlite::Result<Transport> {
     let name: String = row.get(column)?;
     Transport::from_name(&name).ok_or_else(|| unreadable(column, "no such transport"))
 }
@@ -105,7 +104,7 @@ fn lines(
         .unwrap_or(i64::MAX)
         .saturating_mul(limit);
     let mut statement = connection.prepare_cached(&format!(
-        "SELECT x.id, x.patron_id, p.surname, p.first_name, x.kind, x.level, b.name,
+        "SELECT x.id, x.patron_id, p.surname, coalesce(p.preferred_name, p.first_name), x.kind, x.level, b.name,
                 x.transport, x.day, x.status, x.sent_at, x.to_address
          FROM (SELECT n.* {from}
                  AND (?2 IS NULL OR n.transport = ?2)
@@ -170,7 +169,7 @@ fn line(row: &Row<'_>) -> rusqlite::Result<NoticeLine> {
 
 /// Why the sender says `notice` failed, from the last time it was marked: the command is
 /// logged with the patron as one of its entities, so only theirs are read.
-fn said(
+pub(crate) fn said(
     connection: &Connection,
     patron: PatronId,
     notice: NoticeId,
@@ -219,7 +218,7 @@ pub(crate) fn resend(
     };
     let found = connection
         .query_row(
-            "SELECT n.patron_id, n.transport, n.status = 'pending'
+            "SELECT n.patron_id, n.transport, n.status = 'pending', n.kind
              FROM notices n JOIN patrons p ON p.id = n.patron_id
              WHERE n.id = ?1 AND p.anonymized_at IS NULL",
             [notice.0],
@@ -228,25 +227,43 @@ pub(crate) fn resend(
                     PatronId(row.get(0)?),
                     transport_at(row, 1)?,
                     row.get::<_, bool>(2)?,
+                    row.get::<_, String>(3)?,
                 ))
             },
         )
         .optional()
         .map_err(storage)?;
-    let Some((patron, channel, waits)) = found else {
+    let Some((patron, channel, waits, kind)) = found else {
         return refused(ResendRefusal::Gone);
     };
     if waits {
         return refused(ResendRefusal::StillPending);
     }
+    if crate::hold_cancellation_notice::forgotten(connection, notice).map_err(storage)? {
+        return refused(ResendRefusal::Forgotten);
+    }
+    let kind = NoticeTextKind::from_name(&kind);
+    if kind == Some(NoticeTextKind::HoldReminder)
+        && !crate::hold_reminders::still_true(connection, notice.0).map_err(storage)?
+    {
+        return refused(ResendRefusal::NoLongerWaiting);
+    }
     let by = Transports {
         email: channel == Transport::Email,
         sms: channel == Transport::Mobile,
     };
-    let to = destinations(connection, patron, by)
-        .map_err(storage)?
-        .into_iter()
-        .find_map(|(_, to)| to);
+    let to = if kind.is_some_and(NoticeTextKind::to_library) {
+        let to = crate::hold_placed_notices::branch_address(connection, notice.0);
+        let Some(to) = to.map_err(storage)? else {
+            return refused(ResendRefusal::NoBranchAddress);
+        };
+        Some(to)
+    } else {
+        destinations(connection, patron, by)
+            .map_err(storage)?
+            .into_iter()
+            .find_map(|(_, to)| to)
+    };
     if to.is_none() && channel != Transport::Print {
         return refused(ResendRefusal::NoAddress { patron, channel });
     }
@@ -263,21 +280,17 @@ pub(crate) fn resend(
 }
 
 /// When each daily run last went through, and the notices it queued that day.
-pub(crate) fn runs(connection: &Connection, zone: &TimeZone) -> rusqlite::Result<Vec<DailyRun>> {
+pub(crate) fn runs(connection: &Connection) -> rusqlite::Result<Vec<DailyRun>> {
     RunName::ALL
         .into_iter()
         .map(|name| {
-            let day = match name {
-                RunName::OverdueNotices => once_a_day(connection, "overdue_notices")?,
-                RunName::DueNotices => once_a_day(connection, "due_notices")?,
-                RunName::AutoRenewals => once_a_day(connection, "auto_renewals")?,
-                RunName::Fines => logged(connection, "circ.charge_overdues", zone)?,
-                RunName::ExpiredHolds => logged(connection, "circ.expire_holds", zone)?,
-            };
+            let day = crate::task_runs::last_day(connection, name.task())?;
             let kinds: &[&str] = match name {
                 RunName::OverdueNotices => &["OVERDUE"],
                 RunName::DueNotices => &["ADVANCE", "DUE"],
                 RunName::AutoRenewals => &["RENEWAL"],
+                RunName::ExpiryNotices => &["MEMBERSHIP_EXPIRY"],
+                RunName::HoldReminders => &["HOLD_REMINDER"],
                 RunName::Fines | RunName::ExpiredHolds => &[],
             };
             let queued = match day {
@@ -287,23 +300,6 @@ pub(crate) fn runs(connection: &Connection, zone: &TimeZone) -> rusqlite::Result
             Ok(DailyRun { name, day, queued })
         })
         .collect()
-}
-
-/// The last day the run called `name` went through (`notices.rs`, `first_run_today`).
-fn once_a_day(connection: &Connection, name: &str) -> rusqlite::Result<Option<Date>> {
-    let day: Option<String> = connection
-        .prepare_cached("SELECT day FROM daily_runs WHERE name = ?1")?
-        .query_row([name], |row| row.get(0))
-        .optional()?;
-    Ok(day.and_then(|day| day.parse().ok()))
-}
-
-/// The day of the last logged command of `kind`, for a run that goes every hour.
-fn logged(connection: &Connection, kind: &str, zone: &TimeZone) -> rusqlite::Result<Option<Date>> {
-    let at: Option<String> = connection
-        .prepare_cached("SELECT max(at) FROM audit_log WHERE kind = ?1")?
-        .query_row([kind], |row| row.get(0))?;
-    Ok(at.and_then(|at| day_of(&at, zone)))
 }
 
 /// The notices of `kinds` queued on `day`. Notices are numbered as they are queued, so it

@@ -64,5 +64,6 @@ interface and the CLI. The proposal preserves the contract described above.
 I0 contains documentation only, with no new formats available.
 
 - Matching against existing records and reimporting without duplicates: task 1.10.
+- The number each import gets, and undoing it: [undoing an import](undoing-an-import.md).
 - MARCXML is now planned in I3 of the universal spec. UNIMARC is handled by projection to MARC21 ([UNIMARC](unimarc.md)). The CLI is described in [command line](command-line.md).
 - Speeding up the writer (for example, avoiding serializing the source record bytes as a JSON list in `audit_log`): when a real use case calls for it.

@@ -9,53 +9,136 @@ use crate::policy_choice::{
     Sensitivity,
 };
 
-/// A policy choice, one per entry of the registry.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum ChoiceKey {
-    /// `circulation.closed_days.charge_fines_on_closed_days`.
-    ChargeFinesOnClosedDays,
-    /// `circulation.closed_days.cumulative_restriction_periods`.
-    CumulativeRestrictionPeriods,
-    /// `circulation.closed_days.fines_calendar`.
-    FinesCalendar,
-    /// `circulation.closed_days.fines_include_grace_period`.
-    FinesIncludeGracePeriod,
-    /// `circulation.closed_days.overdue_notice_calendar`.
-    OverdueNoticeCalendar,
-    /// `circulation.closed_days.suspensions_calendar`.
-    SuspensionsCalendar,
-    /// `circulation.debt.checkout_debt_limit`.
-    CheckoutDebtLimit,
-    /// `circulation.debt.hold_debt_limit`.
-    HoldDebtLimit,
-    /// `circulation.debt.overdue_fine_cap`.
-    OverdueFineCap,
-    /// `circulation.debt.renewal_debt_limit`.
-    RenewalDebtLimit,
-    /// `circulation.desk_blocks.all_fines_need_override`.
-    AllFinesNeedOverride,
-    /// `circulation.desk_blocks.allow_fine_override`.
-    AllowFineOverride,
-    /// `circulation.desk_blocks.overdues_block_renewing`.
-    OverduesBlockRenewing,
-    /// `circulation.due_date.return_before_expiry`.
-    ReturnBeforeExpiry,
-    /// `circulation.enrolment.membership_expiry_days_notice`.
-    MembershipExpiryDaysNotice,
-    /// `circulation.high_holds.decrease_loan_high_holds`.
-    DecreaseLoanHighHolds,
-    /// `circulation.high_holds.decrease_loan_high_holds_control`.
-    DecreaseLoanHighHoldsControl,
-    /// `circulation.high_holds.decrease_loan_high_holds_duration`.
-    DecreaseLoanHighHoldsDuration,
-    /// `circulation.high_holds.decrease_loan_high_holds_ignore_statuses`.
-    DecreaseLoanHighHoldsIgnoreStatuses,
-    /// `circulation.high_holds.decrease_loan_high_holds_value`.
-    DecreaseLoanHighHoldsValue,
-}
-
 /// No choice allows an exception by level before roadmap item R-03.
 const NO_EXCEPTION: &[RuleScope] = &[];
+
+/// `catalog.bin.bin_auto_purge`.
+const BIN_AUTO_PURGE: ChoiceInfo = ChoiceInfo {
+    key: "catalog.bin.bin_auto_purge",
+    domain: ChoiceDomain::Catalog,
+    column: "bin_auto_purge",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: Some("cleanup_database.pl --deleted-catalog"),
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "bin-title",
+    question: "choice-bin-auto-purge",
+    search_words: "choice-bin-auto-purge-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::PeriodicRun, Channel::Catalog],
+};
+
+/// `catalog.bin.bin_days`.
+const BIN_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "catalog.bin.bin_days",
+    domain: ChoiceDomain::Catalog,
+    column: "bin_days",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: Some("cleanup_database.pl --deleted-catalog"),
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "bin-title",
+    question: "choice-bin-days",
+    search_words: "choice-bin-days-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Catalog],
+};
+
+/// `catalog.portal.opac_on_order`.
+const OPAC_ON_ORDER: ChoiceInfo = ChoiceInfo {
+    key: "catalog.portal.opac_on_order",
+    domain: ChoiceDomain::Catalog,
+    column: "opac_on_order",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACAcquisitionDetails"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "opac-rules-title",
+    question: "choice-opac-on-order",
+    search_words: "choice-opac-on-order-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `circulation.account_messages.password_change_email`.
+const PASSWORD_CHANGE_EMAIL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.account_messages.password_change_email",
+    domain: ChoiceDomain::Circulation,
+    column: "password_change_email",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["NotifyPasswordChange"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-account-messages",
+    question: "choice-password-change-email",
+    search_words: "choice-password-change-email-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `circulation.account_messages.payment_receipt_email`.
+const PAYMENT_RECEIPT_EMAIL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.account_messages.payment_receipt_email",
+    domain: ChoiceDomain::Circulation,
+    column: "payment_receipt_email",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AutomaticEmailReceipts"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-account-messages",
+    question: "choice-payment-receipt-email",
+    search_words: "choice-payment-receipt-email-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.account_messages.welcome_email`.
+const WELCOME_EMAIL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.account_messages.welcome_email",
+    domain: ChoiceDomain::Circulation,
+    column: "welcome_email",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AutoEmailNewUser"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-account-messages",
+    question: "choice-welcome-email",
+    search_words: "choice-welcome-email-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
 
 /// `circulation.closed_days.charge_fines_on_closed_days`.
 const CHARGE_FINES_ON_CLOSED_DAYS: ChoiceInfo = ChoiceInfo {
@@ -67,6 +150,8 @@ const CHARGE_FINES_ON_CLOSED_DAYS: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["ChargeFinesOnClosedDays"],
+    koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-closed-days",
@@ -87,6 +172,8 @@ const CUMULATIVE_RESTRICTION_PERIODS: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["CumulativeRestrictionPeriods"],
+    koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-closed-days",
@@ -95,6 +182,26 @@ const CUMULATIVE_RESTRICTION_PERIODS: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.closed_days.expire_holds_on_closed_days`.
+const EXPIRE_HOLDS_ON_CLOSED_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.closed_days.expire_holds_on_closed_days",
+    domain: ChoiceDomain::Circulation,
+    column: "expire_holds_on_closed_days",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ExpireReservesOnHolidays"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-closed-days",
+    question: "choice-expire-holds-on-closed-days",
+    search_words: "choice-expire-holds-on-closed-days-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::PeriodicRun],
 };
 
 /// `circulation.closed_days.fines_calendar`.
@@ -108,6 +215,8 @@ const FINES_CALENDAR: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["finesCalendar"],
+    koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-closed-days",
@@ -126,6 +235,8 @@ const FINES_INCLUDE_GRACE_PERIOD: ChoiceInfo = ChoiceInfo {
     value: ChoiceType::Boolean { koha_default: true },
     exceptions: NO_EXCEPTION,
     koha_origin: &["FinesIncludeGracePeriod"],
+    koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-closed-days",
@@ -146,6 +257,8 @@ const OVERDUE_NOTICE_CALENDAR: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["OverdueNoticeCalendar"],
+    koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-closed-days",
@@ -154,6 +267,28 @@ const OVERDUE_NOTICE_CALENDAR: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[Channel::PeriodicRun],
+};
+
+/// `circulation.closed_days.pickup_skips_closed_days`.
+const PICKUP_SKIPS_CLOSED_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.closed_days.pickup_skips_closed_days",
+    domain: ChoiceDomain::Circulation,
+    column: "pickup_skips_closed_days",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ExcludeHolidaysFromMaxPickUpDelay"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-closed-days",
+    question: "choice-pickup-skips-closed-days",
+    search_words: "choice-pickup-skips-closed-days-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
 };
 
 /// `circulation.closed_days.suspensions_calendar`.
@@ -167,6 +302,8 @@ const SUSPENSIONS_CALENDAR: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["SuspensionsCalendar"],
+    koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-closed-days",
@@ -175,6 +312,48 @@ const SUSPENSIONS_CALENDAR: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.debt.auto_use_credits`.
+const AUTO_USE_CREDITS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.auto_use_credits",
+    domain: ChoiceDomain::Circulation,
+    column: "auto_use_credits",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AccountAutoReconcile"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-auto-use-credits",
+    search_words: "choice-auto-use-credits-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.debt.charge_lost_items`.
+const CHARGE_LOST_ITEMS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.charge_lost_items",
+    domain: ChoiceDomain::Circulation,
+    column: "charge_lost_items",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["WhenLostChargeReplacementFee"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-charge-lost-items",
+    search_words: "choice-charge-lost-items-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::PeriodicRun],
 };
 
 /// `circulation.debt.checkout_debt_limit`.
@@ -187,6 +366,8 @@ const CHECKOUT_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["noissuescharge"],
+    koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-debt-and-fines",
@@ -195,6 +376,50 @@ const CHECKOUT_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.debt.debt_blocks_automatic_renewal`.
+const DEBT_BLOCKS_AUTOMATIC_RENEWAL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.debt_blocks_automatic_renewal",
+    domain: ChoiceDomain::Circulation,
+    column: "debt_blocks_automatic_renewal",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["FineNoRenewalsBlockAutoRenew"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-debt-blocks-automatic-renewal",
+    search_words: "choice-debt-blocks-automatic-renewal-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::PeriodicRun],
+};
+
+/// `circulation.debt.forgive_lost_item_fine`.
+const FORGIVE_LOST_ITEM_FINE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.forgive_lost_item_fine",
+    domain: ChoiceDomain::Circulation,
+    column: "forgive_lost_item_fine",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["WhenLostForgiveFine"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-forgive-lost-item-fine",
+    search_words: "choice-forgive-lost-item-fine-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::PeriodicRun],
 };
 
 /// `circulation.debt.hold_debt_limit`.
@@ -207,6 +432,8 @@ const HOLD_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["maxoutstanding"],
+    koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-debt-and-fines",
@@ -215,6 +442,26 @@ const HOLD_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[Channel::Opac, Channel::Api],
+};
+
+/// `circulation.debt.lost_refund_days`.
+const LOST_REFUND_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.lost_refund_days",
+    domain: ChoiceDomain::Circulation,
+    column: "lost_refund_days",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["NoRefundOnLostReturnedItemsAge"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-lost-refund-days",
+    search_words: "choice-lost-refund-days-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::Sip2],
 };
 
 /// `circulation.debt.overdue_fine_cap`.
@@ -227,6 +474,8 @@ const OVERDUE_FINE_CAP: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["MaxFine"],
+    koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-debt-and-fines",
@@ -235,6 +484,26 @@ const OVERDUE_FINE_CAP: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::Money,
     consumers: &[Channel::Desk, Channel::Sip2, Channel::PeriodicRun],
+};
+
+/// `circulation.debt.paid_lost_refund_days`.
+const PAID_LOST_REFUND_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.paid_lost_refund_days",
+    domain: ChoiceDomain::Circulation,
+    column: "paid_lost_refund_days",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["NoRefundOnLostFinesPaidAge"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-paid-lost-refund-days",
+    search_words: "choice-paid-lost-refund-days-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::Sip2],
 };
 
 /// `circulation.debt.renewal_debt_limit`.
@@ -247,6 +516,8 @@ const RENEWAL_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["FineNoRenewals"],
+    koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-debt-and-fines",
@@ -263,6 +534,28 @@ const RENEWAL_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     ],
 };
 
+/// `circulation.debt.require_payment_method`.
+const REQUIRE_PAYMENT_METHOD: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.require_payment_method",
+    domain: ChoiceDomain::Circulation,
+    column: "require_payment_method",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RequirePaymentType"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-require-payment-method",
+    search_words: "choice-require-payment-method-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.desk_blocks.all_fines_need_override`.
 const ALL_FINES_NEED_OVERRIDE: ChoiceInfo = ChoiceInfo {
     key: "circulation.desk_blocks.all_fines_need_override",
@@ -271,6 +564,8 @@ const ALL_FINES_NEED_OVERRIDE: ChoiceInfo = ChoiceInfo {
     value: ChoiceType::Boolean { koha_default: true },
     exceptions: NO_EXCEPTION,
     koha_origin: &["AllFinesNeedOverride"],
+    koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-desk-blocks",
@@ -291,11 +586,251 @@ const ALLOW_FINE_OVERRIDE: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["AllowFineOverride"],
+    koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-desk-blocks",
     question: "choice-allow-fine-override",
     search_words: "choice-allow-fine-override-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.desk_blocks.allow_held_item_checkout`.
+const ALLOW_HELD_ITEM_CHECKOUT: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.allow_held_item_checkout",
+    domain: ChoiceDomain::Circulation,
+    column: "allow_held_item_checkout",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowHoldCheckoutOverride"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-allow-held-item-checkout",
+    search_words: "choice-allow-held-item-checkout-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.desk_blocks.allow_not_for_loan_override`.
+const ALLOW_NOT_FOR_LOAN_OVERRIDE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.allow_not_for_loan_override",
+    domain: ChoiceDomain::Circulation,
+    column: "allow_not_for_loan_override",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowNotForLoanOverride"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-allow-not-for-loan-override",
+    search_words: "choice-allow-not-for-loan-override-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.desk_blocks.allow_several_copies`.
+const ALLOW_SEVERAL_COPIES: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.allow_several_copies",
+    domain: ChoiceDomain::Circulation,
+    column: "allow_several_copies",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowMultipleIssuesOnABiblio"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-allow-several-copies",
+    search_words: "choice-allow-several-copies-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.desk_blocks.allow_too_many_override`.
+const ALLOW_TOO_MANY_OVERRIDE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.allow_too_many_override",
+    domain: ChoiceDomain::Circulation,
+    column: "allow_too_many_override",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowTooManyOverride"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-allow-too-many-override",
+    search_words: "choice-allow-too-many-override-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.desk_blocks.auto_return_checked_out`.
+const AUTO_RETURN_CHECKED_OUT: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.auto_return_checked_out",
+    domain: ChoiceDomain::Circulation,
+    column: "auto_return_checked_out",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AutoReturnCheckedOutItems"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-auto-return-checked-out",
+    search_words: "choice-auto-return-checked-out-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.desk_blocks.block_lost_returns`.
+const BLOCK_LOST_RETURNS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.block_lost_returns",
+    domain: ChoiceDomain::Circulation,
+    column: "block_lost_returns",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["BlockReturnOfLostItems"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-block-lost-returns",
+    search_words: "choice-block-lost-returns-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.desk_blocks.block_withdrawing_when`.
+const BLOCK_WITHDRAWING_WHEN: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.block_withdrawing_when",
+    domain: ChoiceDomain::Circulation,
+    column: "block_withdrawing_when",
+    value: ChoiceType::OptionSet {
+        values: &["checkedout", "intransit"],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PreventWithdrawingItemsStatus"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-block-withdrawing-when",
+    search_words: "choice-block-withdrawing-when-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.desk_blocks.block_withdrawn_returns`.
+const BLOCK_WITHDRAWN_RETURNS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.block_withdrawn_returns",
+    domain: ChoiceDomain::Circulation,
+    column: "block_withdrawn_returns",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["BlockReturnOfWithdrawnItems"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-block-withdrawn-returns",
+    search_words: "choice-block-withdrawn-returns-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.desk_blocks.lost_item_checkout`.
+const LOST_ITEM_CHECKOUT: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.lost_item_checkout",
+    domain: ChoiceDomain::Circulation,
+    column: "lost_item_checkout",
+    value: ChoiceType::Options {
+        values: &["confirm", "alert", "nothing"],
+        koha_default: "alert",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["IssueLostItem"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-lost-item-checkout",
+    search_words: "choice-lost-item-checkout-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.desk_blocks.overdue_restriction_end`.
+const OVERDUE_RESTRICTION_END: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.overdue_restriction_end",
+    domain: ChoiceDomain::Circulation,
+    column: "overdue_restriction_end",
+    value: ChoiceType::Options {
+        values: &["no", "when_no_overdue", "when_no_overdue_causing_debarment"],
+        koha_default: "no",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AutoRemoveOverduesRestrictions"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-overdue-restriction-end",
+    search_words: "choice-overdue-restriction-end-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2, Channel::PeriodicRun],
+};
+
+/// `circulation.desk_blocks.overdues_block_checkout`.
+const OVERDUES_BLOCK_CHECKOUT: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.overdues_block_checkout",
+    domain: ChoiceDomain::Circulation,
+    column: "overdues_block_checkout",
+    value: ChoiceType::Options {
+        values: &["noblock", "confirmation", "block"],
+        koha_default: "noblock",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OverduesBlockCirc"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-overdues-block-checkout",
+    search_words: "choice-overdues-block-checkout-search",
     permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[Channel::Desk, Channel::Sip2],
@@ -312,6 +847,8 @@ const OVERDUES_BLOCK_RENEWING: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["OverduesBlockRenewing"],
+    koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-desk-blocks",
@@ -328,6 +865,84 @@ const OVERDUES_BLOCK_RENEWING: ChoiceInfo = ChoiceInfo {
     ],
 };
 
+/// `circulation.desk_blocks.restrict_failed_notices`.
+const RESTRICT_FAILED_NOTICES: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.restrict_failed_notices",
+    domain: ChoiceDomain::Circulation,
+    column: "restrict_failed_notices",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RestrictPatronsWithFailedNotices"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-restrict-failed-notices",
+    search_words: "choice-restrict-failed-notices-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[
+        Channel::Desk,
+        Channel::Opac,
+        Channel::Api,
+        Channel::Sip2,
+        Channel::PeriodicRun,
+    ],
+};
+
+/// `circulation.desk_blocks.restriction_blocks_renewing`.
+const RESTRICTION_BLOCKS_RENEWING: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.restriction_blocks_renewing",
+    domain: ChoiceDomain::Circulation,
+    column: "restriction_blocks_renewing",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RestrictionBlockRenewing"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-restriction-blocks-renewing",
+    search_words: "choice-restriction-blocks-renewing-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[
+        Channel::Desk,
+        Channel::Opac,
+        Channel::Api,
+        Channel::Sip2,
+        Channel::PeriodicRun,
+    ],
+};
+
+/// `circulation.desk_search.item_barcode_fallback_search`.
+const ITEM_BARCODE_FALLBACK_SEARCH: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_search.item_barcode_fallback_search",
+    domain: ChoiceDomain::Circulation,
+    column: "item_barcode_fallback_search",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["itemBarcodeFallbackSearch"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-search",
+    question: "choice-item-barcode-fallback-search",
+    search_words: "choice-item-barcode-fallback-search-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.due_date.return_before_expiry`.
 const RETURN_BEFORE_EXPIRY: ChoiceInfo = ChoiceInfo {
     key: "circulation.due_date.return_before_expiry",
@@ -338,6 +953,8 @@ const RETURN_BEFORE_EXPIRY: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["ReturnBeforeExpiry"],
+    koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-loans-and-due-dates",
@@ -354,6 +971,156 @@ const RETURN_BEFORE_EXPIRY: ChoiceInfo = ChoiceInfo {
     ],
 };
 
+/// `circulation.enrolment.cardnumber_longest`.
+const CARDNUMBER_LONGEST: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.cardnumber_longest",
+    domain: ChoiceDomain::Circulation,
+    column: "cardnumber_longest",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CardnumberLength"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-cardnumber-longest",
+    search_words: "choice-cardnumber-longest-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `circulation.enrolment.cardnumber_shortest`.
+const CARDNUMBER_SHORTEST: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.cardnumber_shortest",
+    domain: ChoiceDomain::Circulation,
+    column: "cardnumber_shortest",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CardnumberLength"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-cardnumber-shortest",
+    search_words: "choice-cardnumber-shortest-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `circulation.enrolment.category_change_by_age`.
+const CATEGORY_CHANGE_BY_AGE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.category_change_by_age",
+    domain: ChoiceDomain::Circulation,
+    column: "category_change_by_age",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: Some("misc/cronjobs/update_patrons_category.pl"),
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-category-change-by-age",
+    search_words: "choice-category-change-by-age-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::PeriodicRun],
+};
+
+/// `circulation.enrolment.change_staff_password`.
+const CHANGE_STAFF_PASSWORD: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.change_staff_password",
+    domain: ChoiceDomain::Circulation,
+    column: "change_staff_password",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ForcePasswordResetWhenSetByStaff"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-change-staff-password",
+    search_words: "choice-change-staff-password-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::Api],
+};
+
+/// `circulation.enrolment.dependent_prefill_fields`.
+const DEPENDENT_PREFILL_FIELDS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.dependent_prefill_fields",
+    domain: ChoiceDomain::Circulation,
+    column: "dependent_prefill_fields",
+    value: ChoiceType::OptionSet {
+        values: &["surname", "email", "phone", "address"],
+        koha_default: &["phone", "email", "address"],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PrefillGuaranteeField"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-dependent-prefill-fields",
+    search_words: "choice-dependent-prefill-fields-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.enrolment.enrolment_renewal_base`.
+const ENROLMENT_RENEWAL_BASE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.enrolment_renewal_base",
+    domain: ChoiceDomain::Circulation,
+    column: "enrolment_renewal_base",
+    value: ChoiceType::Options {
+        values: &["now", "dateexpiry", "combination"],
+        koha_default: "now",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["BorrowerRenewalPeriodBase"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-enrolment-renewal-base",
+    search_words: "choice-enrolment-renewal-base-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.enrolment.fee_on_category_change`.
+const FEE_ON_CATEGORY_CHANGE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.fee_on_category_change",
+    domain: ChoiceDomain::Circulation,
+    column: "fee_on_category_change",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["FeeOnChangePatronCategory"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-fee-on-category-change",
+    search_words: "choice-fee-on-category-change-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::PeriodicRun],
+};
+
 /// `circulation.enrolment.membership_expiry_days_notice`.
 const MEMBERSHIP_EXPIRY_DAYS_NOTICE: ChoiceInfo = ChoiceInfo {
     key: "circulation.enrolment.membership_expiry_days_notice",
@@ -362,6 +1129,8 @@ const MEMBERSHIP_EXPIRY_DAYS_NOTICE: ChoiceInfo = ChoiceInfo {
     value: ChoiceType::WholeNumber { koha_default: 0 },
     exceptions: NO_EXCEPTION,
     koha_origin: &["MembershipExpiryDaysNotice"],
+    koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-enrolment",
@@ -370,6 +1139,268 @@ const MEMBERSHIP_EXPIRY_DAYS_NOTICE: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::PeriodicRun],
+};
+
+/// `circulation.enrolment.notice_email`.
+const NOTICE_EMAIL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.notice_email",
+    domain: ChoiceDomain::Circulation,
+    column: "notice_email",
+    value: ChoiceType::Options {
+        values: &[
+            "first_then_second",
+            "second_then_first",
+            "first",
+            "second",
+            "both",
+        ],
+        koha_default: "first_then_second",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[
+        "EmailFieldPrimary",
+        "EmailFieldPrecedence",
+        "EmailFieldSelection",
+    ],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-notice-email",
+    search_words: "choice-notice-email-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::PeriodicRun],
+};
+
+/// `circulation.enrolment.notify_borrower_departure`.
+const NOTIFY_BORROWER_DEPARTURE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.notify_borrower_departure",
+    domain: ChoiceDomain::Circulation,
+    column: "notify_borrower_departure",
+    value: ChoiceType::WholeNumber { koha_default: 30 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["NotifyBorrowerDeparture"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-notify-borrower-departure",
+    search_words: "choice-notify-borrower-departure-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Sip2],
+};
+
+/// `circulation.enrolment.patron_age_restriction`.
+const PATRON_AGE_RESTRICTION: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.patron_age_restriction",
+    domain: ChoiceDomain::Circulation,
+    column: "patron_age_restriction",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PatronAgeRestriction"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-patron-age-restriction",
+    search_words: "choice-patron-age-restriction-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `circulation.enrolment.patron_folded_fields`.
+const PATRON_FOLDED_FIELDS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.patron_folded_fields",
+    domain: ChoiceDomain::Circulation,
+    column: "patron_folded_fields",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "first_name",
+            "preferred_name",
+            "cpf",
+            "external_id",
+            "date_of_birth",
+            "email",
+            "second_email",
+            "phone",
+            "address",
+            "staff_note",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CollapseFieldsPatronAddForm", "PatronQuickAddFields"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-patron-folded-fields",
+    search_words: "choice-patron-folded-fields-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.enrolment.patron_hidden_fields`.
+const PATRON_HIDDEN_FIELDS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.patron_hidden_fields",
+    domain: ChoiceDomain::Circulation,
+    column: "patron_hidden_fields",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "first_name",
+            "preferred_name",
+            "cpf",
+            "external_id",
+            "date_of_birth",
+            "email",
+            "second_email",
+            "phone",
+            "address",
+            "staff_note",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["BorrowerUnwantedField"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-patron-hidden-fields",
+    search_words: "choice-patron-hidden-fields-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `circulation.enrolment.patron_required_fields`.
+const PATRON_REQUIRED_FIELDS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.patron_required_fields",
+    domain: ChoiceDomain::Circulation,
+    column: "patron_required_fields",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "first_name",
+            "cpf",
+            "external_id",
+            "date_of_birth",
+            "email",
+            "second_email",
+            "phone",
+            "address",
+            "staff_note",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["BorrowerMandatoryField"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-patron-required-fields",
+    search_words: "choice-patron-required-fields-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `circulation.enrolment.patron_self_registration_age_restriction`.
+const PATRON_SELF_REGISTRATION_AGE_RESTRICTION: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.patron_self_registration_age_restriction",
+    domain: ChoiceDomain::Circulation,
+    column: "patron_self_registration_age_restriction",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PatronSelfRegistrationAgeRestriction"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-patron-self-registration-age-restriction",
+    search_words: "choice-patron-self-registration-age-restriction-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `circulation.enrolment.show_patron_first_name`.
+const SHOW_PATRON_FIRST_NAME: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.show_patron_first_name",
+    domain: ChoiceDomain::Circulation,
+    column: "show_patron_first_name",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ShowPatronFirstnameIfDifferentThanPreferredname"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-show-patron-first-name",
+    search_words: "choice-show-patron-first-name-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.enrolment.update_expiry_date_on_category_change`.
+const UPDATE_EXPIRY_DATE_ON_CATEGORY_CHANGE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.update_expiry_date_on_category_change",
+    domain: ChoiceDomain::Circulation,
+    column: "update_expiry_date_on_category_change",
+    value: ChoiceType::Options {
+        values: &["yes", "softyes", "softno", "no"],
+        koha_default: "softyes",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["UpdateExpiryDateOnCategoryChange"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-update-expiry-date-on-category-change",
+    search_words: "choice-update-expiry-date-on-category-change-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.enrolment.update_messaging_prefs_on_category_change`.
+const UPDATE_MESSAGING_PREFS_ON_CATEGORY_CHANGE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.update_messaging_prefs_on_category_change",
+    domain: ChoiceDomain::Circulation,
+    column: "update_messaging_prefs_on_category_change",
+    value: ChoiceType::Options {
+        values: &["yes", "softyes", "softno", "no"],
+        koha_default: "softyes",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["UpdateMessagingPrefsOnCategoryChange"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-update-messaging-prefs-on-category-change",
+    search_words: "choice-update-messaging-prefs-on-category-change-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
 };
 
 /// `circulation.high_holds.decrease_loan_high_holds`.
@@ -382,6 +1413,8 @@ const DECREASE_LOAN_HIGH_HOLDS: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["decreaseLoanHighHolds"],
+    koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-holds-and-loan-period",
@@ -403,6 +1436,8 @@ const DECREASE_LOAN_HIGH_HOLDS_CONTROL: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["decreaseLoanHighHoldsControl"],
+    koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-holds-and-loan-period",
@@ -421,6 +1456,8 @@ const DECREASE_LOAN_HIGH_HOLDS_DURATION: ChoiceInfo = ChoiceInfo {
     value: ChoiceType::WholeNumber { koha_default: 0 },
     exceptions: NO_EXCEPTION,
     koha_origin: &["decreaseLoanHighHoldsDuration"],
+    koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-holds-and-loan-period",
@@ -442,6 +1479,8 @@ const DECREASE_LOAN_HIGH_HOLDS_IGNORE_STATUSES: ChoiceInfo = ChoiceInfo {
     },
     exceptions: NO_EXCEPTION,
     koha_origin: &["decreaseLoanHighHoldsIgnoreStatuses"],
+    koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-holds-and-loan-period",
@@ -460,6 +1499,8 @@ const DECREASE_LOAN_HIGH_HOLDS_VALUE: ChoiceInfo = ChoiceInfo {
     value: ChoiceType::WholeNumber { koha_default: 0 },
     exceptions: NO_EXCEPTION,
     koha_origin: &["decreaseLoanHighHoldsValue"],
+    koha_job: None,
+    no_koha_origin: None,
     effect: ChoiceEffect::Decides,
     moment: Moment::NextOperations,
     group: "choice-group-holds-and-loan-period",
@@ -470,99 +1511,1446 @@ const DECREASE_LOAN_HIGH_HOLDS_VALUE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
+/// `circulation.hold_notices.hold_placed_library_email`.
+const HOLD_PLACED_LIBRARY_EMAIL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.hold_notices.hold_placed_library_email",
+    domain: ChoiceDomain::Circulation,
+    column: "hold_placed_library_email",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["emailLibrarianWhenHoldIsPlaced"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-event-notices",
+    question: "choice-hold-placed-library-email",
+    search_words: "choice-hold-placed-library-email-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
+};
+
+/// `circulation.hold_notices.hold_placed_patron_email`.
+const HOLD_PLACED_PATRON_EMAIL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.hold_notices.hold_placed_patron_email",
+    domain: ChoiceDomain::Circulation,
+    column: "hold_placed_patron_email",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["EmailPatronWhenHoldIsPlaced"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-event-notices",
+    question: "choice-hold-placed-patron-email",
+    search_words: "choice-hold-placed-patron-email-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
+};
+
+/// `circulation.hold_notices.hold_reminder_days`.
+const HOLD_REMINDER_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.hold_notices.hold_reminder_days",
+    domain: ChoiceDomain::Circulation,
+    column: "hold_reminder_days",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: Some("misc/cronjobs/holds/holds_reminder.pl"),
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds-and-loan-period",
+    question: "choice-hold-reminder-days",
+    search_words: "choice-hold-reminder-days-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::PeriodicRun],
+};
+
+/// `circulation.holds.can_mark_holds_to_pull_as_lost`.
+const CAN_MARK_HOLDS_TO_PULL_AS_LOST: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.can_mark_holds_to_pull_as_lost",
+    domain: ChoiceDomain::Circulation,
+    column: "can_mark_holds_to_pull_as_lost",
+    value: ChoiceType::Options {
+        values: &["do_not_allow", "allow", "allow_and_notify"],
+        koha_default: "do_not_allow",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CanMarkHoldsToPullAsLost"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds-and-loan-period",
+    question: "choice-pull-not-found",
+    search_words: "choice-pull-not-found-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.holds.default_pickup`.
+const DEFAULT_PICKUP: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.default_pickup",
+    domain: ChoiceDomain::Circulation,
+    column: "default_pickup",
+    value: ChoiceType::Options {
+        values: &["loggedinlibrary", "homebranch", "holdingbranch"],
+        koha_default: "loggedinlibrary",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["DefaultHoldPickupLocation"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-default-pickup",
+    search_words: "choice-default-pickup-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.holds.expire_waiting_holds`.
+const EXPIRE_WAITING_HOLDS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.expire_waiting_holds",
+    domain: ChoiceDomain::Circulation,
+    column: "expire_waiting_holds",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ExpireReservesMaxPickUpDelay"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-expire-waiting-holds",
+    search_words: "choice-expire-waiting-holds-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::PeriodicRun],
+};
+
+/// `circulation.holds.fill_holds_at_checkin`.
+const FILL_HOLDS_AT_CHECKIN: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.fill_holds_at_checkin",
+    domain: ChoiceDomain::Circulation,
+    column: "fill_holds_at_checkin",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["HoldsAutoFill"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-fill-holds-at-checkin",
+    search_words: "choice-fill-holds-at-checkin-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.holds.hold_for_suggester`.
+const HOLD_FOR_SUGGESTER: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.hold_for_suggester",
+    domain: ChoiceDomain::Circulation,
+    column: "hold_for_suggester",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PlaceHoldsOnOrdersFromSuggestions"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-hold-for-suggester",
+    search_words: "choice-hold-for-suggester-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.holds.holds_on_damaged_items`.
+const HOLDS_ON_DAMAGED_ITEMS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.holds_on_damaged_items",
+    domain: ChoiceDomain::Circulation,
+    column: "holds_on_damaged_items",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowHoldsOnDamagedItems"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-holds-on-damaged-items",
+    search_words: "choice-holds-on-damaged-items-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
+};
+
+/// `circulation.holds.holds_on_own_loans`.
+const HOLDS_ON_OWN_LOANS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.holds_on_own_loans",
+    domain: ChoiceDomain::Circulation,
+    column: "holds_on_own_loans",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowHoldsOnPatronsPossessions"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-holds-on-own-loans",
+    search_words: "choice-holds-on-own-loans-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
+};
+
+/// `circulation.holds.patron_changes_pickup`.
+const PATRON_CHANGES_PICKUP: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.patron_changes_pickup",
+    domain: ChoiceDomain::Circulation,
+    column: "patron_changes_pickup",
+    value: ChoiceType::OptionSet {
+        values: &["pending", "intransit", "suspended"],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACAllowUserToChangeBranch"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds-and-loan-period",
+    question: "choice-patron-changes-pickup",
+    search_words: "choice-patron-changes-pickup-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::Api],
+};
+
+/// `circulation.holds.patrons_suspend_holds`.
+const PATRONS_SUSPEND_HOLDS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.patrons_suspend_holds",
+    domain: ChoiceDomain::Circulation,
+    column: "patrons_suspend_holds",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["SuspendHoldsOpac"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-patrons-suspend-holds",
+    search_words: "choice-patrons-suspend-holds-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::Api],
+};
+
+/// `circulation.holds.renew_when_copies_fill_holds`.
+const RENEW_WHEN_COPIES_FILL_HOLDS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.renew_when_copies_fill_holds",
+    domain: ChoiceDomain::Circulation,
+    column: "renew_when_copies_fill_holds",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowRenewalIfOtherItemsAvailable"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-renew-when-copies-fill-holds",
+    search_words: "choice-renew-when-copies-fill-holds-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[
+        Channel::Desk,
+        Channel::Opac,
+        Channel::Api,
+        Channel::Sip2,
+        Channel::PeriodicRun,
+    ],
+};
+
+/// `circulation.holds.total_holds_limit`.
+const TOTAL_HOLDS_LIMIT: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.total_holds_limit",
+    domain: ChoiceDomain::Circulation,
+    column: "total_holds_limit",
+    value: ChoiceType::WholeNumber { koha_default: 50 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["maxreserves"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-total-holds-limit",
+    search_words: "choice-total-holds-limit-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
+};
+
+/// `circulation.holds.update_item_when_lost_from_hold_list`.
+const UPDATE_ITEM_WHEN_LOST_FROM_HOLD_LIST: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.update_item_when_lost_from_hold_list",
+    domain: ChoiceDomain::Circulation,
+    column: "update_item_when_lost_from_hold_list",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["UpdateItemWhenLostFromHoldList"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds-and-loan-period",
+    question: "choice-pull-not-found-status",
+    search_words: "choice-pull-not-found-status-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.loans.automatic_renewal_base`.
+const AUTOMATIC_RENEWAL_BASE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.loans.automatic_renewal_base",
+    domain: ChoiceDomain::Circulation,
+    column: "automatic_renewal_base",
+    value: ChoiceType::Options {
+        values: &["date_due", "now"],
+        koha_default: "date_due",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AutomaticRenewalPeriodBase"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-loans-and-due-dates",
+    question: "choice-automatic-renewal-base",
+    search_words: "choice-automatic-renewal-base-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::PeriodicRun],
+};
+
+/// `circulation.loans.automatic_renewal_notices`.
+const AUTOMATIC_RENEWAL_NOTICES: ChoiceInfo = ChoiceInfo {
+    key: "circulation.loans.automatic_renewal_notices",
+    domain: ChoiceDomain::Circulation,
+    column: "automatic_renewal_notices",
+    value: ChoiceType::Options {
+        values: &["preferences", "never"],
+        koha_default: "preferences",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AutoRenewalNotices"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-loans-and-due-dates",
+    question: "choice-automatic-renewal-notices",
+    search_words: "choice-automatic-renewal-notices-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::PeriodicRun],
+};
+
+/// `circulation.loans.barcode_filter`.
+const BARCODE_FILTER: ChoiceInfo = ChoiceInfo {
+    key: "circulation.loans.barcode_filter",
+    domain: ChoiceDomain::Circulation,
+    column: "barcode_filter",
+    value: ChoiceType::Options {
+        values: &["OFF", "whitespace", "cuecat", "T-prefix", "EAN13"],
+        koha_default: "OFF",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["itemBarcodeInputFilter"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-loans-and-due-dates",
+    question: "choice-barcode-filter",
+    search_words: "choice-barcode-filter-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
+};
+
+/// `circulation.loans.loan_count_fields`.
+const LOAN_COUNT_FIELDS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.loans.loan_count_fields",
+    domain: ChoiceDomain::Circulation,
+    column: "loan_count_fields",
+    value: ChoiceType::OptionSet {
+        values: &["location", "itype", "ccode", "homebranch", "holdingbranch"],
+        koha_default: &["location", "itype", "ccode"],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["StatisticsFields"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-loans-and-due-dates",
+    question: "choice-loan-count-fields",
+    search_words: "choice-loan-count-fields-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.loans.on_site_checkouts`.
+const ON_SITE_CHECKOUTS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.loans.on_site_checkouts",
+    domain: ChoiceDomain::Circulation,
+    column: "on_site_checkouts",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OnSiteCheckouts"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-loans-and-due-dates",
+    question: "choice-on-site-checkouts",
+    search_words: "choice-on-site-checkouts-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.loans.patron_loan_notes`.
+const PATRON_LOAN_NOTES: ChoiceInfo = ChoiceInfo {
+    key: "circulation.loans.patron_loan_notes",
+    domain: ChoiceDomain::Circulation,
+    column: "patron_loan_notes",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowCheckoutNotes"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds-and-loan-period",
+    question: "choice-patron-loan-notes",
+    search_words: "choice-patron-loan-notes-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::Api],
+};
+
+/// `circulation.loans.patrons_control_automatic_renewal`.
+const PATRONS_CONTROL_AUTOMATIC_RENEWAL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.loans.patrons_control_automatic_renewal",
+    domain: ChoiceDomain::Circulation,
+    column: "patrons_control_automatic_renewal",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowPatronToControlAutorenewal"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-loans-and-due-dates",
+    question: "choice-patrons-control-automatic-renewal",
+    search_words: "choice-patrons-control-automatic-renewal-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `circulation.loans.record_local_use`.
+const RECORD_LOCAL_USE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.loans.record_local_use",
+    domain: ChoiceDomain::Circulation,
+    column: "record_local_use",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RecordLocalUseOnReturn"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-loans-and-due-dates",
+    question: "choice-record-local-use",
+    search_words: "choice-record-local-use-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.loans.renewal_base`.
+const RENEWAL_BASE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.loans.renewal_base",
+    domain: ChoiceDomain::Circulation,
+    column: "renewal_base",
+    value: ChoiceType::Options {
+        values: &["date_due", "now"],
+        koha_default: "date_due",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ManualRenewalPeriodBase"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-loans-and-due-dates",
+    question: "choice-renewal-base",
+    search_words: "choice-renewal-base-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
+};
+
+/// `circulation.lost_items.update_item_lost_status_when_paid`.
+const UPDATE_ITEM_LOST_STATUS_WHEN_PAID: ChoiceInfo = ChoiceInfo {
+    key: "circulation.lost_items.update_item_lost_status_when_paid",
+    domain: ChoiceDomain::Circulation,
+    column: "update_item_lost_status_when_paid",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["UpdateItemLostStatusWhenPaid"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-lost-items",
+    question: "choice-lost-status-when-paid",
+    search_words: "choice-lost-status-when-paid-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.lost_items.update_item_lost_status_when_writeoff`.
+const UPDATE_ITEM_LOST_STATUS_WHEN_WRITEOFF: ChoiceInfo = ChoiceInfo {
+    key: "circulation.lost_items.update_item_lost_status_when_writeoff",
+    domain: ChoiceDomain::Circulation,
+    column: "update_item_lost_status_when_writeoff",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["UpdateItemLostStatusWhenWriteoff"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-lost-items",
+    question: "choice-lost-status-when-writeoff",
+    search_words: "choice-lost-status-when-writeoff-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.printed_notices.email_overdues_no_email`.
+const EMAIL_OVERDUES_NO_EMAIL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.printed_notices.email_overdues_no_email",
+    domain: ChoiceDomain::Circulation,
+    column: "email_overdues_no_email",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["EmailOverduesNoEmail"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-printed-notices",
+    question: "choice-email-overdues-no-email",
+    search_words: "choice-email-overdues-no-email-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::PeriodicRun],
+};
+
+/// `circulation.printed_notices.print_notices_max_lines`.
+const PRINT_NOTICES_MAX_LINES: ChoiceInfo = ChoiceInfo {
+    key: "circulation.printed_notices.print_notices_max_lines",
+    domain: ChoiceDomain::Circulation,
+    column: "print_notices_max_lines",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PrintNoticesMaxLines"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-printed-notices",
+    question: "choice-print-notices-max-lines",
+    search_words: "choice-print-notices-max-lines-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.privacy.policy_consent`.
+const POLICY_CONSENT: ChoiceInfo = ChoiceInfo {
+    key: "circulation.privacy.policy_consent",
+    domain: ChoiceDomain::Circulation,
+    column: "policy_consent",
+    value: ChoiceType::Options {
+        values: &["not_asked", "Permissive", "Enforced"],
+        koha_default: "not_asked",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PrivacyPolicyConsent"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-privacy",
+    question: "choice-policy-consent",
+    search_words: "choice-policy-consent-search",
+    permission: ChoicePermission::PrivacyPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::Api],
+};
+
+/// `circulation.privacy.unsubscribe_reflection_days`.
+const UNSUBSCRIBE_REFLECTION_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.privacy.unsubscribe_reflection_days",
+    domain: ChoiceDomain::Circulation,
+    column: "unsubscribe_reflection_days",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["UnsubscribeReflectionDelay"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-privacy",
+    question: "choice-unsubscribe-reflection-days",
+    search_words: "choice-unsubscribe-reflection-days-search",
+    permission: ChoicePermission::PrivacyPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::PeriodicRun],
+};
+
+/// `circulation.renewal_notices.renewal_notice`.
+const RENEWAL_NOTICE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.renewal_notices.renewal_notice",
+    domain: ChoiceDomain::Circulation,
+    column: "renewal_notice",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RenewalSendNotice"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-event-notices",
+    question: "choice-renewal-notice",
+    search_words: "choice-renewal-notice-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[
+        Channel::Desk,
+        Channel::Opac,
+        Channel::Api,
+        Channel::Sip2,
+        Channel::PeriodicRun,
+    ],
+};
+
+/// `circulation.return_claims.claim_returned_charge_fee`.
+const CLAIM_RETURNED_CHARGE_FEE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.return_claims.claim_returned_charge_fee",
+    domain: ChoiceDomain::Circulation,
+    column: "claim_returned_charge_fee",
+    value: ChoiceType::Options {
+        values: &["ask", "charge", "no_charge"],
+        koha_default: "ask",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ClaimReturnedChargeFee"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-return-claims",
+    question: "choice-claim-returned-charge-fee",
+    search_words: "choice-claim-returned-charge-fee-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.return_claims.claim_returned_lost_value`.
+const CLAIM_RETURNED_LOST_VALUE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.return_claims.claim_returned_lost_value",
+    domain: ChoiceDomain::Circulation,
+    column: "claim_returned_lost_value",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ClaimReturnedLostValue"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-return-claims",
+    question: "choice-claim-returned-lost-value",
+    search_words: "choice-claim-returned-lost-value-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.return_claims.claim_returned_term_days`.
+const CLAIM_RETURNED_TERM_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.return_claims.claim_returned_term_days",
+    domain: ChoiceDomain::Circulation,
+    column: "claim_returned_term_days",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-claim-returned-term-days-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-return-claims",
+    question: "choice-claim-returned-term-days",
+    search_words: "choice-claim-returned-term-days-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.return_claims.claim_returned_warning_threshold`.
+const CLAIM_RETURNED_WARNING_THRESHOLD: ChoiceInfo = ChoiceInfo {
+    key: "circulation.return_claims.claim_returned_warning_threshold",
+    domain: ChoiceDomain::Circulation,
+    column: "claim_returned_warning_threshold",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ClaimReturnedWarningThreshold"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-return-claims",
+    question: "choice-claim-returned-warning-threshold",
+    search_words: "choice-claim-returned-warning-threshold-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.return_claims.clean_up_return_claims_days`.
+const CLEAN_UP_RETURN_CLAIMS_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.return_claims.clean_up_return_claims_days",
+    domain: ChoiceDomain::Circulation,
+    column: "clean_up_return_claims_days",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CleanUpDatabaseReturnClaims"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-return-claims",
+    question: "choice-clean-up-return-claims-days",
+    search_words: "choice-clean-up-return-claims-days-search",
+    permission: ChoicePermission::PrivacyPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.service.service_idle`.
+const SERVICE_IDLE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.service.service_idle",
+    domain: ChoiceDomain::Circulation,
+    column: "service_idle",
+    value: ChoiceType::Options {
+        values: &[
+            "minutes_5",
+            "minutes_10",
+            "minutes_15",
+            "minutes_30",
+            "minutes_60",
+        ],
+        koha_default: "minutes_15",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-service-idle-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-privacy",
+    question: "choice-service-idle",
+    search_words: "choice-service-idle-search",
+    permission: ChoicePermission::PrivacyPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `opac.account.approve_details`.
+const APPROVE_DETAILS: ChoiceInfo = ChoiceInfo {
+    key: "opac.account.approve_details",
+    domain: ChoiceDomain::Opac,
+    column: "approve_details",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AutoApprovePatronProfileSettings"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-patron-account",
+    question: "choice-approve-details",
+    search_words: "choice-approve-details-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `opac.account.password_change`.
+const PASSWORD_CHANGE: ChoiceInfo = ChoiceInfo {
+    key: "opac.account.password_change",
+    domain: ChoiceDomain::Opac,
+    column: "password_change",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OpacPasswordChange"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-patron-account",
+    question: "choice-password-change",
+    search_words: "choice-password-change-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `opac.account.patron_details`.
+const PATRON_DETAILS: ChoiceInfo = ChoiceInfo {
+    key: "opac.account.patron_details",
+    domain: ChoiceDomain::Opac,
+    column: "patron_details",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACPatronDetails"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-patron-account",
+    question: "choice-patron-details",
+    search_words: "choice-patron-details-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `staff.accounts.protect_system_accounts`.
+const PROTECT_SYSTEM_ACCOUNTS: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.protect_system_accounts",
+    domain: ChoiceDomain::Staff,
+    column: "protect_system_accounts",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ProtectSuperlibrarianPrivileges"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-protect-system-accounts",
+    search_words: "choice-protect-system-accounts-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `staff.accounts.record_sign_ins`.
+const RECORD_SIGN_INS: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.record_sign_ins",
+    domain: ChoiceDomain::Staff,
+    column: "record_sign_ins",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AuthSuccessLog"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-record-sign-ins",
+    search_words: "choice-record-sign-ins-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `staff.accounts.session_minutes`.
+const SESSION_MINUTES: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.session_minutes",
+    domain: ChoiceDomain::Staff,
+    column: "session_minutes",
+    value: ChoiceType::WholeNumber { koha_default: 1440 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["timeout"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-session-minutes",
+    search_words: "choice-session-minutes-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `staff.accounts.wrong_passwords_before_wait`.
+const WRONG_PASSWORDS_BEFORE_WAIT: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.wrong_passwords_before_wait",
+    domain: ChoiceDomain::Staff,
+    column: "wrong_passwords_before_wait",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["FailedLoginAttempts"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-wrong-passwords-before-wait",
+    search_words: "choice-wrong-passwords-before-wait-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
+};
+
+/// A policy choice of `circulation` or `opac` or `staff`, one per entry of the registry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ChoiceKey {
+    /// `circulation.account_messages.password_change_email`.
+    PasswordChangeEmail,
+    /// `circulation.account_messages.payment_receipt_email`.
+    PaymentReceiptEmail,
+    /// `circulation.account_messages.welcome_email`.
+    WelcomeEmail,
+    /// `circulation.closed_days.charge_fines_on_closed_days`.
+    ChargeFinesOnClosedDays,
+    /// `circulation.closed_days.cumulative_restriction_periods`.
+    CumulativeRestrictionPeriods,
+    /// `circulation.closed_days.expire_holds_on_closed_days`.
+    ExpireHoldsOnClosedDays,
+    /// `circulation.closed_days.fines_calendar`.
+    FinesCalendar,
+    /// `circulation.closed_days.fines_include_grace_period`.
+    FinesIncludeGracePeriod,
+    /// `circulation.closed_days.overdue_notice_calendar`.
+    OverdueNoticeCalendar,
+    /// `circulation.closed_days.pickup_skips_closed_days`.
+    PickupSkipsClosedDays,
+    /// `circulation.closed_days.suspensions_calendar`.
+    SuspensionsCalendar,
+    /// `circulation.debt.auto_use_credits`.
+    AutoUseCredits,
+    /// `circulation.debt.charge_lost_items`.
+    ChargeLostItems,
+    /// `circulation.debt.checkout_debt_limit`.
+    CheckoutDebtLimit,
+    /// `circulation.debt.debt_blocks_automatic_renewal`.
+    DebtBlocksAutomaticRenewal,
+    /// `circulation.debt.forgive_lost_item_fine`.
+    ForgiveLostItemFine,
+    /// `circulation.debt.hold_debt_limit`.
+    HoldDebtLimit,
+    /// `circulation.debt.lost_refund_days`.
+    LostRefundDays,
+    /// `circulation.debt.overdue_fine_cap`.
+    OverdueFineCap,
+    /// `circulation.debt.paid_lost_refund_days`.
+    PaidLostRefundDays,
+    /// `circulation.debt.renewal_debt_limit`.
+    RenewalDebtLimit,
+    /// `circulation.debt.require_payment_method`.
+    RequirePaymentMethod,
+    /// `circulation.desk_blocks.all_fines_need_override`.
+    AllFinesNeedOverride,
+    /// `circulation.desk_blocks.allow_fine_override`.
+    AllowFineOverride,
+    /// `circulation.desk_blocks.allow_held_item_checkout`.
+    AllowHeldItemCheckout,
+    /// `circulation.desk_blocks.allow_not_for_loan_override`.
+    AllowNotForLoanOverride,
+    /// `circulation.desk_blocks.allow_several_copies`.
+    AllowSeveralCopies,
+    /// `circulation.desk_blocks.allow_too_many_override`.
+    AllowTooManyOverride,
+    /// `circulation.desk_blocks.auto_return_checked_out`.
+    AutoReturnCheckedOut,
+    /// `circulation.desk_blocks.block_lost_returns`.
+    BlockLostReturns,
+    /// `circulation.desk_blocks.block_withdrawing_when`.
+    BlockWithdrawingWhen,
+    /// `circulation.desk_blocks.block_withdrawn_returns`.
+    BlockWithdrawnReturns,
+    /// `circulation.desk_blocks.lost_item_checkout`.
+    LostItemCheckout,
+    /// `circulation.desk_blocks.overdue_restriction_end`.
+    OverdueRestrictionEnd,
+    /// `circulation.desk_blocks.overdues_block_checkout`.
+    OverduesBlockCheckout,
+    /// `circulation.desk_blocks.overdues_block_renewing`.
+    OverduesBlockRenewing,
+    /// `circulation.desk_blocks.restrict_failed_notices`.
+    RestrictFailedNotices,
+    /// `circulation.desk_blocks.restriction_blocks_renewing`.
+    RestrictionBlocksRenewing,
+    /// `circulation.desk_search.item_barcode_fallback_search`.
+    ItemBarcodeFallbackSearch,
+    /// `circulation.due_date.return_before_expiry`.
+    ReturnBeforeExpiry,
+    /// `circulation.enrolment.cardnumber_longest`.
+    CardnumberLongest,
+    /// `circulation.enrolment.cardnumber_shortest`.
+    CardnumberShortest,
+    /// `circulation.enrolment.category_change_by_age`.
+    CategoryChangeByAge,
+    /// `circulation.enrolment.change_staff_password`.
+    ChangeStaffPassword,
+    /// `circulation.enrolment.dependent_prefill_fields`.
+    DependentPrefillFields,
+    /// `circulation.enrolment.enrolment_renewal_base`.
+    EnrolmentRenewalBase,
+    /// `circulation.enrolment.fee_on_category_change`.
+    FeeOnCategoryChange,
+    /// `circulation.enrolment.membership_expiry_days_notice`.
+    MembershipExpiryDaysNotice,
+    /// `circulation.enrolment.notice_email`.
+    NoticeEmail,
+    /// `circulation.enrolment.notify_borrower_departure`.
+    NotifyBorrowerDeparture,
+    /// `circulation.enrolment.patron_age_restriction`.
+    PatronAgeRestriction,
+    /// `circulation.enrolment.patron_folded_fields`.
+    PatronFoldedFields,
+    /// `circulation.enrolment.patron_hidden_fields`.
+    PatronHiddenFields,
+    /// `circulation.enrolment.patron_required_fields`.
+    PatronRequiredFields,
+    /// `circulation.enrolment.patron_self_registration_age_restriction`.
+    PatronSelfRegistrationAgeRestriction,
+    /// `circulation.enrolment.show_patron_first_name`.
+    ShowPatronFirstName,
+    /// `circulation.enrolment.update_expiry_date_on_category_change`.
+    UpdateExpiryDateOnCategoryChange,
+    /// `circulation.enrolment.update_messaging_prefs_on_category_change`.
+    UpdateMessagingPrefsOnCategoryChange,
+    /// `circulation.high_holds.decrease_loan_high_holds`.
+    DecreaseLoanHighHolds,
+    /// `circulation.high_holds.decrease_loan_high_holds_control`.
+    DecreaseLoanHighHoldsControl,
+    /// `circulation.high_holds.decrease_loan_high_holds_duration`.
+    DecreaseLoanHighHoldsDuration,
+    /// `circulation.high_holds.decrease_loan_high_holds_ignore_statuses`.
+    DecreaseLoanHighHoldsIgnoreStatuses,
+    /// `circulation.high_holds.decrease_loan_high_holds_value`.
+    DecreaseLoanHighHoldsValue,
+    /// `circulation.hold_notices.hold_placed_library_email`.
+    HoldPlacedLibraryEmail,
+    /// `circulation.hold_notices.hold_placed_patron_email`.
+    HoldPlacedPatronEmail,
+    /// `circulation.hold_notices.hold_reminder_days`.
+    HoldReminderDays,
+    /// `circulation.holds.can_mark_holds_to_pull_as_lost`.
+    CanMarkHoldsToPullAsLost,
+    /// `circulation.holds.default_pickup`.
+    DefaultPickup,
+    /// `circulation.holds.expire_waiting_holds`.
+    ExpireWaitingHolds,
+    /// `circulation.holds.fill_holds_at_checkin`.
+    FillHoldsAtCheckin,
+    /// `circulation.holds.hold_for_suggester`.
+    HoldForSuggester,
+    /// `circulation.holds.holds_on_damaged_items`.
+    HoldsOnDamagedItems,
+    /// `circulation.holds.holds_on_own_loans`.
+    HoldsOnOwnLoans,
+    /// `circulation.holds.patron_changes_pickup`.
+    PatronChangesPickup,
+    /// `circulation.holds.patrons_suspend_holds`.
+    PatronsSuspendHolds,
+    /// `circulation.holds.renew_when_copies_fill_holds`.
+    RenewWhenCopiesFillHolds,
+    /// `circulation.holds.total_holds_limit`.
+    TotalHoldsLimit,
+    /// `circulation.holds.update_item_when_lost_from_hold_list`.
+    UpdateItemWhenLostFromHoldList,
+    /// `circulation.loans.automatic_renewal_base`.
+    AutomaticRenewalBase,
+    /// `circulation.loans.automatic_renewal_notices`.
+    AutomaticRenewalNotices,
+    /// `circulation.loans.barcode_filter`.
+    BarcodeFilter,
+    /// `circulation.loans.loan_count_fields`.
+    LoanCountFields,
+    /// `circulation.loans.on_site_checkouts`.
+    OnSiteCheckouts,
+    /// `circulation.loans.patron_loan_notes`.
+    PatronLoanNotes,
+    /// `circulation.loans.patrons_control_automatic_renewal`.
+    PatronsControlAutomaticRenewal,
+    /// `circulation.loans.record_local_use`.
+    RecordLocalUse,
+    /// `circulation.loans.renewal_base`.
+    RenewalBase,
+    /// `circulation.lost_items.update_item_lost_status_when_paid`.
+    UpdateItemLostStatusWhenPaid,
+    /// `circulation.lost_items.update_item_lost_status_when_writeoff`.
+    UpdateItemLostStatusWhenWriteoff,
+    /// `circulation.printed_notices.email_overdues_no_email`.
+    EmailOverduesNoEmail,
+    /// `circulation.printed_notices.print_notices_max_lines`.
+    PrintNoticesMaxLines,
+    /// `circulation.privacy.policy_consent`.
+    PolicyConsent,
+    /// `circulation.privacy.unsubscribe_reflection_days`.
+    UnsubscribeReflectionDays,
+    /// `circulation.renewal_notices.renewal_notice`.
+    RenewalNotice,
+    /// `circulation.return_claims.claim_returned_charge_fee`.
+    ClaimReturnedChargeFee,
+    /// `circulation.return_claims.claim_returned_lost_value`.
+    ClaimReturnedLostValue,
+    /// `circulation.return_claims.claim_returned_term_days`.
+    ClaimReturnedTermDays,
+    /// `circulation.return_claims.claim_returned_warning_threshold`.
+    ClaimReturnedWarningThreshold,
+    /// `circulation.return_claims.clean_up_return_claims_days`.
+    CleanUpReturnClaimsDays,
+    /// `circulation.service.service_idle`.
+    ServiceIdle,
+    /// `opac.account.approve_details`.
+    ApproveDetails,
+    /// `opac.account.password_change`.
+    PasswordChange,
+    /// `opac.account.patron_details`.
+    PatronDetails,
+    /// `staff.accounts.protect_system_accounts`.
+    ProtectSystemAccounts,
+    /// `staff.accounts.record_sign_ins`.
+    RecordSignIns,
+    /// `staff.accounts.session_minutes`.
+    SessionMinutes,
+    /// `staff.accounts.wrong_passwords_before_wait`.
+    WrongPasswordsBeforeWait,
+}
+
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 107] = [
+        Self::PasswordChangeEmail,
+        Self::PaymentReceiptEmail,
+        Self::WelcomeEmail,
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
+        Self::ExpireHoldsOnClosedDays,
         Self::FinesCalendar,
         Self::FinesIncludeGracePeriod,
         Self::OverdueNoticeCalendar,
+        Self::PickupSkipsClosedDays,
         Self::SuspensionsCalendar,
+        Self::AutoUseCredits,
+        Self::ChargeLostItems,
         Self::CheckoutDebtLimit,
+        Self::DebtBlocksAutomaticRenewal,
+        Self::ForgiveLostItemFine,
         Self::HoldDebtLimit,
+        Self::LostRefundDays,
         Self::OverdueFineCap,
+        Self::PaidLostRefundDays,
         Self::RenewalDebtLimit,
+        Self::RequirePaymentMethod,
         Self::AllFinesNeedOverride,
         Self::AllowFineOverride,
+        Self::AllowHeldItemCheckout,
+        Self::AllowNotForLoanOverride,
+        Self::AllowSeveralCopies,
+        Self::AllowTooManyOverride,
+        Self::AutoReturnCheckedOut,
+        Self::BlockLostReturns,
+        Self::BlockWithdrawingWhen,
+        Self::BlockWithdrawnReturns,
+        Self::LostItemCheckout,
+        Self::OverdueRestrictionEnd,
+        Self::OverduesBlockCheckout,
         Self::OverduesBlockRenewing,
+        Self::RestrictFailedNotices,
+        Self::RestrictionBlocksRenewing,
+        Self::ItemBarcodeFallbackSearch,
         Self::ReturnBeforeExpiry,
+        Self::CardnumberLongest,
+        Self::CardnumberShortest,
+        Self::CategoryChangeByAge,
+        Self::ChangeStaffPassword,
+        Self::DependentPrefillFields,
+        Self::EnrolmentRenewalBase,
+        Self::FeeOnCategoryChange,
         Self::MembershipExpiryDaysNotice,
+        Self::NoticeEmail,
+        Self::NotifyBorrowerDeparture,
+        Self::PatronAgeRestriction,
+        Self::PatronFoldedFields,
+        Self::PatronHiddenFields,
+        Self::PatronRequiredFields,
+        Self::PatronSelfRegistrationAgeRestriction,
+        Self::ShowPatronFirstName,
+        Self::UpdateExpiryDateOnCategoryChange,
+        Self::UpdateMessagingPrefsOnCategoryChange,
         Self::DecreaseLoanHighHolds,
         Self::DecreaseLoanHighHoldsControl,
         Self::DecreaseLoanHighHoldsDuration,
         Self::DecreaseLoanHighHoldsIgnoreStatuses,
         Self::DecreaseLoanHighHoldsValue,
+        Self::HoldPlacedLibraryEmail,
+        Self::HoldPlacedPatronEmail,
+        Self::HoldReminderDays,
+        Self::CanMarkHoldsToPullAsLost,
+        Self::DefaultPickup,
+        Self::ExpireWaitingHolds,
+        Self::FillHoldsAtCheckin,
+        Self::HoldForSuggester,
+        Self::HoldsOnDamagedItems,
+        Self::HoldsOnOwnLoans,
+        Self::PatronChangesPickup,
+        Self::PatronsSuspendHolds,
+        Self::RenewWhenCopiesFillHolds,
+        Self::TotalHoldsLimit,
+        Self::UpdateItemWhenLostFromHoldList,
+        Self::AutomaticRenewalBase,
+        Self::AutomaticRenewalNotices,
+        Self::BarcodeFilter,
+        Self::LoanCountFields,
+        Self::OnSiteCheckouts,
+        Self::PatronLoanNotes,
+        Self::PatronsControlAutomaticRenewal,
+        Self::RecordLocalUse,
+        Self::RenewalBase,
+        Self::UpdateItemLostStatusWhenPaid,
+        Self::UpdateItemLostStatusWhenWriteoff,
+        Self::EmailOverduesNoEmail,
+        Self::PrintNoticesMaxLines,
+        Self::PolicyConsent,
+        Self::UnsubscribeReflectionDays,
+        Self::RenewalNotice,
+        Self::ClaimReturnedChargeFee,
+        Self::ClaimReturnedLostValue,
+        Self::ClaimReturnedTermDays,
+        Self::ClaimReturnedWarningThreshold,
+        Self::CleanUpReturnClaimsDays,
+        Self::ServiceIdle,
+        Self::ApproveDetails,
+        Self::PasswordChange,
+        Self::PatronDetails,
+        Self::ProtectSystemAccounts,
+        Self::RecordSignIns,
+        Self::SessionMinutes,
+        Self::WrongPasswordsBeforeWait,
     ];
 
     /// What the registry declares about this choice.
     #[must_use]
+    #[expect(clippy::too_many_lines, reason = "one line for each choice")]
     pub const fn info(self) -> &'static ChoiceInfo {
         match self {
+            Self::PasswordChangeEmail => &PASSWORD_CHANGE_EMAIL,
+            Self::PaymentReceiptEmail => &PAYMENT_RECEIPT_EMAIL,
+            Self::WelcomeEmail => &WELCOME_EMAIL,
             Self::ChargeFinesOnClosedDays => &CHARGE_FINES_ON_CLOSED_DAYS,
             Self::CumulativeRestrictionPeriods => &CUMULATIVE_RESTRICTION_PERIODS,
+            Self::ExpireHoldsOnClosedDays => &EXPIRE_HOLDS_ON_CLOSED_DAYS,
             Self::FinesCalendar => &FINES_CALENDAR,
             Self::FinesIncludeGracePeriod => &FINES_INCLUDE_GRACE_PERIOD,
             Self::OverdueNoticeCalendar => &OVERDUE_NOTICE_CALENDAR,
+            Self::PickupSkipsClosedDays => &PICKUP_SKIPS_CLOSED_DAYS,
             Self::SuspensionsCalendar => &SUSPENSIONS_CALENDAR,
+            Self::AutoUseCredits => &AUTO_USE_CREDITS,
+            Self::ChargeLostItems => &CHARGE_LOST_ITEMS,
             Self::CheckoutDebtLimit => &CHECKOUT_DEBT_LIMIT,
+            Self::DebtBlocksAutomaticRenewal => &DEBT_BLOCKS_AUTOMATIC_RENEWAL,
+            Self::ForgiveLostItemFine => &FORGIVE_LOST_ITEM_FINE,
             Self::HoldDebtLimit => &HOLD_DEBT_LIMIT,
+            Self::LostRefundDays => &LOST_REFUND_DAYS,
             Self::OverdueFineCap => &OVERDUE_FINE_CAP,
+            Self::PaidLostRefundDays => &PAID_LOST_REFUND_DAYS,
             Self::RenewalDebtLimit => &RENEWAL_DEBT_LIMIT,
+            Self::RequirePaymentMethod => &REQUIRE_PAYMENT_METHOD,
             Self::AllFinesNeedOverride => &ALL_FINES_NEED_OVERRIDE,
             Self::AllowFineOverride => &ALLOW_FINE_OVERRIDE,
+            Self::AllowHeldItemCheckout => &ALLOW_HELD_ITEM_CHECKOUT,
+            Self::AllowNotForLoanOverride => &ALLOW_NOT_FOR_LOAN_OVERRIDE,
+            Self::AllowSeveralCopies => &ALLOW_SEVERAL_COPIES,
+            Self::AllowTooManyOverride => &ALLOW_TOO_MANY_OVERRIDE,
+            Self::AutoReturnCheckedOut => &AUTO_RETURN_CHECKED_OUT,
+            Self::BlockLostReturns => &BLOCK_LOST_RETURNS,
+            Self::BlockWithdrawingWhen => &BLOCK_WITHDRAWING_WHEN,
+            Self::BlockWithdrawnReturns => &BLOCK_WITHDRAWN_RETURNS,
+            Self::LostItemCheckout => &LOST_ITEM_CHECKOUT,
+            Self::OverdueRestrictionEnd => &OVERDUE_RESTRICTION_END,
+            Self::OverduesBlockCheckout => &OVERDUES_BLOCK_CHECKOUT,
             Self::OverduesBlockRenewing => &OVERDUES_BLOCK_RENEWING,
+            Self::RestrictFailedNotices => &RESTRICT_FAILED_NOTICES,
+            Self::RestrictionBlocksRenewing => &RESTRICTION_BLOCKS_RENEWING,
+            Self::ItemBarcodeFallbackSearch => &ITEM_BARCODE_FALLBACK_SEARCH,
             Self::ReturnBeforeExpiry => &RETURN_BEFORE_EXPIRY,
+            Self::CardnumberLongest => &CARDNUMBER_LONGEST,
+            Self::CardnumberShortest => &CARDNUMBER_SHORTEST,
+            Self::CategoryChangeByAge => &CATEGORY_CHANGE_BY_AGE,
+            Self::ChangeStaffPassword => &CHANGE_STAFF_PASSWORD,
+            Self::DependentPrefillFields => &DEPENDENT_PREFILL_FIELDS,
+            Self::EnrolmentRenewalBase => &ENROLMENT_RENEWAL_BASE,
+            Self::FeeOnCategoryChange => &FEE_ON_CATEGORY_CHANGE,
             Self::MembershipExpiryDaysNotice => &MEMBERSHIP_EXPIRY_DAYS_NOTICE,
+            Self::NoticeEmail => &NOTICE_EMAIL,
+            Self::NotifyBorrowerDeparture => &NOTIFY_BORROWER_DEPARTURE,
+            Self::PatronAgeRestriction => &PATRON_AGE_RESTRICTION,
+            Self::PatronFoldedFields => &PATRON_FOLDED_FIELDS,
+            Self::PatronHiddenFields => &PATRON_HIDDEN_FIELDS,
+            Self::PatronRequiredFields => &PATRON_REQUIRED_FIELDS,
+            Self::PatronSelfRegistrationAgeRestriction => &PATRON_SELF_REGISTRATION_AGE_RESTRICTION,
+            Self::ShowPatronFirstName => &SHOW_PATRON_FIRST_NAME,
+            Self::UpdateExpiryDateOnCategoryChange => &UPDATE_EXPIRY_DATE_ON_CATEGORY_CHANGE,
+            Self::UpdateMessagingPrefsOnCategoryChange => {
+                &UPDATE_MESSAGING_PREFS_ON_CATEGORY_CHANGE
+            }
             Self::DecreaseLoanHighHolds => &DECREASE_LOAN_HIGH_HOLDS,
             Self::DecreaseLoanHighHoldsControl => &DECREASE_LOAN_HIGH_HOLDS_CONTROL,
             Self::DecreaseLoanHighHoldsDuration => &DECREASE_LOAN_HIGH_HOLDS_DURATION,
             Self::DecreaseLoanHighHoldsIgnoreStatuses => &DECREASE_LOAN_HIGH_HOLDS_IGNORE_STATUSES,
             Self::DecreaseLoanHighHoldsValue => &DECREASE_LOAN_HIGH_HOLDS_VALUE,
+            Self::HoldPlacedLibraryEmail => &HOLD_PLACED_LIBRARY_EMAIL,
+            Self::HoldPlacedPatronEmail => &HOLD_PLACED_PATRON_EMAIL,
+            Self::HoldReminderDays => &HOLD_REMINDER_DAYS,
+            Self::CanMarkHoldsToPullAsLost => &CAN_MARK_HOLDS_TO_PULL_AS_LOST,
+            Self::DefaultPickup => &DEFAULT_PICKUP,
+            Self::ExpireWaitingHolds => &EXPIRE_WAITING_HOLDS,
+            Self::FillHoldsAtCheckin => &FILL_HOLDS_AT_CHECKIN,
+            Self::HoldForSuggester => &HOLD_FOR_SUGGESTER,
+            Self::HoldsOnDamagedItems => &HOLDS_ON_DAMAGED_ITEMS,
+            Self::HoldsOnOwnLoans => &HOLDS_ON_OWN_LOANS,
+            Self::PatronChangesPickup => &PATRON_CHANGES_PICKUP,
+            Self::PatronsSuspendHolds => &PATRONS_SUSPEND_HOLDS,
+            Self::RenewWhenCopiesFillHolds => &RENEW_WHEN_COPIES_FILL_HOLDS,
+            Self::TotalHoldsLimit => &TOTAL_HOLDS_LIMIT,
+            Self::UpdateItemWhenLostFromHoldList => &UPDATE_ITEM_WHEN_LOST_FROM_HOLD_LIST,
+            Self::AutomaticRenewalBase => &AUTOMATIC_RENEWAL_BASE,
+            Self::AutomaticRenewalNotices => &AUTOMATIC_RENEWAL_NOTICES,
+            Self::BarcodeFilter => &BARCODE_FILTER,
+            Self::LoanCountFields => &LOAN_COUNT_FIELDS,
+            Self::OnSiteCheckouts => &ON_SITE_CHECKOUTS,
+            Self::PatronLoanNotes => &PATRON_LOAN_NOTES,
+            Self::PatronsControlAutomaticRenewal => &PATRONS_CONTROL_AUTOMATIC_RENEWAL,
+            Self::RecordLocalUse => &RECORD_LOCAL_USE,
+            Self::RenewalBase => &RENEWAL_BASE,
+            Self::UpdateItemLostStatusWhenPaid => &UPDATE_ITEM_LOST_STATUS_WHEN_PAID,
+            Self::UpdateItemLostStatusWhenWriteoff => &UPDATE_ITEM_LOST_STATUS_WHEN_WRITEOFF,
+            Self::EmailOverduesNoEmail => &EMAIL_OVERDUES_NO_EMAIL,
+            Self::PrintNoticesMaxLines => &PRINT_NOTICES_MAX_LINES,
+            Self::PolicyConsent => &POLICY_CONSENT,
+            Self::UnsubscribeReflectionDays => &UNSUBSCRIBE_REFLECTION_DAYS,
+            Self::RenewalNotice => &RENEWAL_NOTICE,
+            Self::ClaimReturnedChargeFee => &CLAIM_RETURNED_CHARGE_FEE,
+            Self::ClaimReturnedLostValue => &CLAIM_RETURNED_LOST_VALUE,
+            Self::ClaimReturnedTermDays => &CLAIM_RETURNED_TERM_DAYS,
+            Self::ClaimReturnedWarningThreshold => &CLAIM_RETURNED_WARNING_THRESHOLD,
+            Self::CleanUpReturnClaimsDays => &CLEAN_UP_RETURN_CLAIMS_DAYS,
+            Self::ServiceIdle => &SERVICE_IDLE,
+            Self::ApproveDetails => &APPROVE_DETAILS,
+            Self::PasswordChange => &PASSWORD_CHANGE,
+            Self::PatronDetails => &PATRON_DETAILS,
+            Self::ProtectSystemAccounts => &PROTECT_SYSTEM_ACCOUNTS,
+            Self::RecordSignIns => &RECORD_SIGN_INS,
+            Self::SessionMinutes => &SESSION_MINUTES,
+            Self::WrongPasswordsBeforeWait => &WRONG_PASSWORDS_BEFORE_WAIT,
         }
     }
 
     /// Looks a choice up by its stable key.
     #[must_use]
     pub fn from_key(key: &str) -> Option<Self> {
-        match key {
-            "circulation.closed_days.charge_fines_on_closed_days" => {
-                Some(Self::ChargeFinesOnClosedDays)
-            }
-            "circulation.closed_days.cumulative_restriction_periods" => {
-                Some(Self::CumulativeRestrictionPeriods)
-            }
-            "circulation.closed_days.fines_calendar" => Some(Self::FinesCalendar),
-            "circulation.closed_days.fines_include_grace_period" => {
-                Some(Self::FinesIncludeGracePeriod)
-            }
-            "circulation.closed_days.overdue_notice_calendar" => Some(Self::OverdueNoticeCalendar),
-            "circulation.closed_days.suspensions_calendar" => Some(Self::SuspensionsCalendar),
-            "circulation.debt.checkout_debt_limit" => Some(Self::CheckoutDebtLimit),
-            "circulation.debt.hold_debt_limit" => Some(Self::HoldDebtLimit),
-            "circulation.debt.overdue_fine_cap" => Some(Self::OverdueFineCap),
-            "circulation.debt.renewal_debt_limit" => Some(Self::RenewalDebtLimit),
-            "circulation.desk_blocks.all_fines_need_override" => Some(Self::AllFinesNeedOverride),
-            "circulation.desk_blocks.allow_fine_override" => Some(Self::AllowFineOverride),
-            "circulation.desk_blocks.overdues_block_renewing" => Some(Self::OverduesBlockRenewing),
-            "circulation.due_date.return_before_expiry" => Some(Self::ReturnBeforeExpiry),
-            "circulation.enrolment.membership_expiry_days_notice" => {
-                Some(Self::MembershipExpiryDaysNotice)
-            }
-            "circulation.high_holds.decrease_loan_high_holds" => Some(Self::DecreaseLoanHighHolds),
-            "circulation.high_holds.decrease_loan_high_holds_control" => {
-                Some(Self::DecreaseLoanHighHoldsControl)
-            }
-            "circulation.high_holds.decrease_loan_high_holds_duration" => {
-                Some(Self::DecreaseLoanHighHoldsDuration)
-            }
-            "circulation.high_holds.decrease_loan_high_holds_ignore_statuses" => {
-                Some(Self::DecreaseLoanHighHoldsIgnoreStatuses)
-            }
-            "circulation.high_holds.decrease_loan_high_holds_value" => {
-                Some(Self::DecreaseLoanHighHoldsValue)
-            }
-            _ => None,
+        Self::ALL.iter().copied().find(|choice| choice.key() == key)
+    }
+}
+
+/// A policy choice of `catalog`, one per entry of the registry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum CatalogChoiceKey {
+    /// `catalog.bin.bin_auto_purge`.
+    BinAutoPurge,
+    /// `catalog.bin.bin_days`.
+    BinDays,
+    /// `catalog.portal.opac_on_order`.
+    OpacOnOrder,
+}
+
+impl CatalogChoiceKey {
+    /// Every choice, sorted by key.
+    pub const ALL: [Self; 3] = [Self::BinAutoPurge, Self::BinDays, Self::OpacOnOrder];
+
+    /// What the registry declares about this choice.
+    #[must_use]
+    pub const fn info(self) -> &'static ChoiceInfo {
+        match self {
+            Self::BinAutoPurge => &BIN_AUTO_PURGE,
+            Self::BinDays => &BIN_DAYS,
+            Self::OpacOnOrder => &OPAC_ON_ORDER,
         }
+    }
+
+    /// Looks a choice up by its stable key.
+    #[must_use]
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.iter().copied().find(|choice| choice.key() == key)
     }
 }

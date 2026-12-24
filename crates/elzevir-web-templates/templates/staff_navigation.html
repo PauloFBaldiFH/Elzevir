@@ -1,0 +1,38 @@
+{# What an account's navigation puts first (docs/specs/interface/personal-navigation.md). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("nav-title") }}{% endblock %}
+{% block content %}
+<div class="content-form my-navigation">
+<h1>{{ t.get("nav-title") }}</h1>
+<p class="muted">{{ t.get("nav-intro") }} <a href="/equipe/preferencias">{{ t.get("prefs-from-nav") }}</a></p>
+{% if let Some(message) = notice %}<p class="codes-alert" role="status">{{ message }}</p>{% endif %}
+{% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
+<form method="post" action="/equipe/navegacao" data-unsaved="false">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="revisao" value="{{ revision }}">
+  <fieldset aria-describedby="nav-pins-hint">
+    <legend>{{ t.get("nav-pins") }}</legend>
+    <p class="form-hint" id="nav-pins-hint">{{ t.get("nav-pins-hint") }}</p>
+    {% if let Some(message) = left_out %}<p class="form-hint" role="note">{{ message }}</p>{% endif %}
+    <ol class="nav-pins">{% for row in rows %}
+      <li><select name="tela" aria-label="{{ t.get_with("nav-pin-screen", "number", &row.number.to_string()) }}"><option value="">{{ t.get("nav-pin-none") }}</option>{% for group in groups %}
+        <optgroup label="{{ group.name }}">{% for (route, name) in &group.screens %}<option value="{{ route }}"{% if *route == row.screen %} selected{% endif %}>{{ name }}</option>{% endfor %}</optgroup>{% endfor %}</select>
+      <select name="letra" aria-label="{{ t.get_with("nav-pin-letter", "number", &row.number.to_string()) }}"><option value="">{{ t.get("nav-letter-none") }}</option>{% for letter in letters %}<option value="{{ letter }}"{% if row.letter.as_ref() == Some(letter) %} selected{% endif %}>Alt+{{ letter.to_ascii_uppercase() }}</option>{% endfor %}</select></li>{% endfor %}
+    </ol>
+  </fieldset>
+  {% if hubs.len() > 1 %}<fieldset aria-describedby="nav-hubs-hint">
+    <legend>{{ t.get("nav-hubs") }}</legend>
+    <p class="form-hint" id="nav-hubs-hint">{{ t.get("nav-hubs-hint") }}</p>
+    <ul class="nav-hubs">{% for hub in hubs %}
+      <li><label><select name="ordem-{{ hub.key }}">{% for place in 1..=hubs.len() %}<option{% if place == hub.place %} selected{% endif %}>{{ place }}</option>{% endfor %}</select> {{ hub.name }}</label></li>{% endfor %}
+    </ul>
+  </fieldset>{% endif %}
+  <div class="form-actions">
+    <button type="submit">{{ t.get("nav-save") }}</button>
+    <button type="submit" name="padrao" value="1" class="tool-btn">{{ t.get("nav-reset") }}</button>
+    <a href="/equipe">{{ t.get("nav-back") }}</a>
+  </div>
+</form>
+</div>
+{% endblock %}

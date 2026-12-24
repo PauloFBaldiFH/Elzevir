@@ -535,10 +535,10 @@ fn the_declared_system_follows_its_version_and_older_schemas_stay_undeclared() {
     assert_eq!(selected(&store), None);
     store.shutdown().unwrap();
 
-    // The same library as migration 240 left it: no column, and still a valid image.
+    // The same library as migration 336 left it: no column, and still a valid image.
     let db = rusqlite::Connection::open(&path).unwrap();
     db.execute_batch(
-        "ALTER TABLE author_table_versions DROP COLUMN system; PRAGMA user_version=240;",
+        "ALTER TABLE author_table_versions DROP COLUMN system; PRAGMA user_version=336;",
     )
     .unwrap();
     drop(db);

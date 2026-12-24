@@ -5,6 +5,8 @@
 // convenience kept in localStorage. No inline script or style: the CSP forbids them, so
 // everything is set from this module.
 import { closePhotos, photoAction } from "/static/elzevir-capture.js";
+import { bookSaved, drawPile, expected, expectItems, inPile, labelLinks, nextBook, pileStep, resumePile, togglePile } from "/static/elzevir-pile.js";
+import "/static/elzevir-form.js";
 import { chain, draw, element, light, measure, nodeId, redrawAll, unlight, watch } from "/static/elzevir-cords.js";
 // Column toggles: `data-toggle` names the class set on the catalog when the column is hidden.
 function storedHidden(name) {
@@ -167,6 +169,7 @@ async function loadFields(card) {
     card.append(box);
     card.dataset.fieldsState = "loaded";
     startForm(card);
+    showMissing(card, box);
     const grid = card.closest(".family-grid");
     if (grid) follow(grid);
   } catch {
@@ -226,6 +229,39 @@ function editBlock(card) {
   if (!card) return;
   if (!card.classList.contains("focused")) focusLevel(card);
   if (card.classList.contains("focused")) loadFields(card);
+}
+
+// What the block misses, as the form just read says it: a field filled and saved takes
+// the mark off (quality-rules.md, item 18).
+function showMissing(card, box) {
+  const read = box.querySelector("template.form-missing");
+  const top = card.querySelector(":scope > .card-top");
+  if (!read || !top) return;
+  const held = top.querySelector(".missing-mark");
+  const focused = held !== null && held === document.activeElement;
+  held?.remove();
+  top.querySelector(":scope > .entity-pill")?.after(read.content.cloneNode(true));
+  if (focused) (top.querySelector(".missing-mark") ?? card).focus();
+}
+
+// The mark goes to the first field that misses a value, or to the copies (item 17).
+async function fillMissing(mark) {
+  const stack = mark.closest(".items-stack");
+  if (stack) {
+    const items = stack.previousElementSibling?.querySelector('[data-action="edit-items"]');
+    if (items) openItemGrid(items);
+    return;
+  }
+  const card = mark.closest(".card[data-level]");
+  if (!card) return;
+  if (!card.classList.contains("focused")) focusLevel(card);
+  // An edit not sent elsewhere kept the focus: its question is open.
+  if (!card.classList.contains("focused")) return;
+  await loadFields(card);
+  const field = card.querySelector(".form-field[data-expected]");
+  if (!field) return;
+  field.querySelector("input:not([type=hidden]), select, textarea, .row-add")?.focus({ preventScroll: true });
+  field.scrollIntoView({ block: "center" });
 }
 
 // The record toolbar (listagem.md, item 45f).
@@ -365,15 +401,16 @@ async function openItemAt(pill) {
   return true;
 }
 
-// M (interface §7.1): the keyboard way to what dragging does. On an authority it chooses
-// the one to merge into; on an Instance, the Work it moves to; on an Item, the Instance.
-// The arrows go through the blocks that may receive it, Enter or M opens the decision, and
-// Esc leaves the mode with nothing changed.
+// M (interface §7.1): the keyboard way to what dragging does. The arrows go through the
+// blocks that may receive this one, a line says what each choice does, Enter or M opens the
+// decision, and Esc leaves the mode with nothing changed.
 let choosing = null;
 
-function keysStatus(text) {
+function keysStatus(text, floating = false) {
   const status = document.getElementById("catalog-keys-status");
   if (!status) return;
+  // While a block is dragged the line floats: in its place it would push the cards down.
+  status.classList.toggle("floating", floating);
   status.textContent = text ?? "";
   status.hidden = !text;
 }
@@ -383,35 +420,65 @@ function authorityChoice(card) {
   return found ? { kind: found[1], choice: `bf:${found[1] === "autoridade" ? "Agent" : "Subject"}/${found[2]}` } : null;
 }
 
-function startChoosing(block) {
-  const status = document.getElementById("catalog-keys-status");
-  let targets = [];
-  let open = null;
-  let text = status?.dataset.move;
-  if (block.dataset.level === "auth") {
+const BESIDE = {
+  hub: { cards: ".card-hub", prefix: "bf:Hub/" },
+  work: { cards: ".card-work", prefix: "bf:Work/" },
+  instance: { cards: ".card-instance", prefix: "bf:Instance/" },
+};
+
+// Where a block may go, in the order the arrows offer it: into another block of its level,
+// which merges the two (record-merge.md, item 33), or under another parent, which moves it.
+// Each way has its cards, the lines that say which it is, for the arrows and for a drop, and
+// the decision it opens.
+function waysOf(block) {
+  const says = document.getElementById("catalog-keys-status")?.dataset ?? {};
+  const level = block.dataset.level;
+  const ways = [];
+  const way = (cards, says, drops, open) => ways.push({ cards: cards.filter((card) => card !== block && reachable(card)), says, drops, open });
+  if (level === "auth") {
     const own = authorityChoice(block);
     const endpoint = block.querySelector('[data-action="merge-authority"]')?.dataset.merge;
-    if (!own || !endpoint) return false;
-    targets = [...document.querySelectorAll('.card[data-level="auth"]')].filter((card) => card !== block && authorityChoice(card)?.kind === own.kind);
-    open = (card) => openMove(endpoint, authorityChoice(card).choice);
-    text = status?.dataset.merge;
-  } else if (block.dataset.level === "instance" && block.querySelector(':scope > .card-top[draggable="true"]')) {
-    targets = [...document.querySelectorAll(".card-work")].filter((card) => !tokens(block).includes(card.dataset.node));
-    open = (card) => openMove(instanceMover(block.dataset.node.slice(1)), `bf:Work/${card.dataset.node.slice(1)}`);
-  } else if (block.dataset.level === "items" && block.draggable) {
-    targets = [...document.querySelectorAll(".card-instance")].filter((card) => card.dataset.node !== block.dataset.parent);
-    open = (card) => openMove(itemMover(block.dataset.item), `bf:Instance/${card.dataset.node.slice(1)}`);
-  } else return false;
-  targets = targets.filter(reachable);
+    const same = (card) => authorityChoice(card)?.kind === own.kind;
+    if (own && endpoint) way([...document.querySelectorAll('.card[data-level="auth"]')].filter(same), says.merge, says.dropMerge, (card) => openMove(endpoint, authorityChoice(card).choice));
+    return ways;
+  }
+  const beside = BESIDE[level];
+  const endpoint = recordMerger(block);
+  if (beside && endpoint) {
+    const others = [...document.querySelectorAll(beside.cards)].filter((card) => card.dataset.node !== block.dataset.node);
+    way(others, says.mergeRecord, says.dropMerge, (card) => openMove(endpoint, beside.prefix + card.dataset.node.slice(1)));
+  }
+  const parent = level === "instance" ? BESIDE.work : level === "items" ? BESIDE.instance : null;
+  if (parent && block.querySelector('[data-action="move-instance"], [data-action="move-item"]')) {
+    const mover = level === "instance" ? instanceMover(block.dataset.node.slice(1)) : itemMover(block.dataset.item);
+    const others = [...document.querySelectorAll(parent.cards)].filter((card) => !tokens(block).includes(card.dataset.node));
+    way(others, says.move, says.dropMove, (card) => openMove(mover, parent.prefix + card.dataset.node.slice(1)));
+  }
+  return ways;
+}
+
+// Where "Merge…" of a Hub, a Work or an Instance goes; none for who may not merge.
+const recordMerger = (block) => block.querySelector('[data-action="merge-record"]')?.dataset.merge;
+
+function showReceivers(cards) {
+  document.querySelector(".catalog")?.classList.add("moving-item");
+  for (const card of cards) card.classList.add("drop-ready");
+}
+
+function startChoosing(block) {
+  const ways = waysOf(block);
+  if (ways.length === 0) return false;
+  const targets = ways.flatMap(({ cards, says, open }) => cards.map((card) => ({ card, says, open })));
   if (targets.length === 0) {
-    keysStatus(status?.dataset.none);
+    // With no other block on screen, the merge dialog looks for one (record-merge.md, item 33).
+    const endpoint = recordMerger(block);
+    if (endpoint) openMove(endpoint);
+    else keysStatus(document.getElementById("catalog-keys-status")?.dataset.none);
     return true;
   }
-  choosing = { source: block, targets, open, at: 0 };
+  choosing = { source: block, targets, at: 0 };
   block.classList.add("choosing-source");
-  document.querySelector(".catalog")?.classList.add("moving-item");
-  for (const card of targets) card.classList.add("drop-ready");
-  keysStatus(text);
+  showReceivers(targets.map(({ card }) => card));
   pointChoice(0);
   return true;
 }
@@ -419,9 +486,10 @@ function startChoosing(block) {
 function pointChoice(at) {
   if (!choosing) return;
   choosing.at = (at + choosing.targets.length) % choosing.targets.length;
-  for (const card of choosing.targets) card.classList.remove("drop-over");
-  const card = choosing.targets[choosing.at];
+  for (const { card } of choosing.targets) card.classList.remove("drop-over");
+  const { card, says } = choosing.targets[choosing.at];
   card.classList.add("drop-over");
+  keysStatus(says);
   card.focus();
 }
 
@@ -430,7 +498,7 @@ function stopChoosing(refocus) {
   const { source } = choosing;
   source.classList.remove("choosing-source");
   document.querySelector(".catalog")?.classList.remove("moving-item");
-  for (const card of choosing.targets) card.classList.remove("drop-ready", "drop-over");
+  for (const { card } of choosing.targets) card.classList.remove("drop-ready", "drop-over");
   choosing = null;
   keysStatus(null);
   if (refocus) source.focus();
@@ -442,9 +510,9 @@ function chooseKey(event) {
   if (event.key === "Escape") {
     stopChoosing(true);
   } else if (event.key === "Enter" || event.key.toLowerCase() === "m") {
-    const { open, targets, at } = choosing;
+    const { open, card } = choosing.targets[choosing.at];
     stopChoosing(false);
-    open(targets[at]);
+    open(card);
   } else if (event.key === "ArrowDown" || event.key === "ArrowRight") {
     pointChoice(choosing.at + 1);
   } else if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
@@ -692,6 +760,12 @@ document.addEventListener("keydown", (event) => {
     document.getElementById("bar-query")?.focus();
     return;
   }
+  // P processes a pile of books (pile-cataloging.md, item 1).
+  if (event.key.toLowerCase() === "p" && !event.shiftKey && document.querySelector("[data-action=pile]")) {
+    event.preventDefault();
+    pile();
+    return;
+  }
   // N creates (criacao.md, item 14), where the screen offers it.
   if (event.key.toLowerCase() === "n" && document.querySelector("[data-action=new-family]")) {
     event.preventDefault();
@@ -770,7 +844,7 @@ document.addEventListener("keydown", (event) => {
     const creating = newPanel()?.querySelector(".record-form");
     if (creating) {
       if (dirty(creating)) askDiscard(creating);
-      else closeNew();
+      else leaveNew();
       return;
     }
     if (fullView()) {
@@ -1019,7 +1093,7 @@ function fieldValue(field) {
     case "select":
       return part.querySelector("select").value || null;
     case "values":
-      return [...part.querySelectorAll(".form-rows input")].map((input) => input.value).filter((value) => value.trim());
+      return [...part.querySelectorAll(".form-rows select, .form-rows input")].map((input) => input.value).filter((value) => value.trim());
     case "rows":
       return [...part.querySelectorAll(".form-rows > .form-row")].map(rowObject);
     case "group":
@@ -1044,7 +1118,7 @@ function changeOf(field, value) {
   return property ? { [field.dataset.change]: { property, rows: value } } : { [field.dataset.change]: value };
 }
 
-function snapshot(form) {
+export function snapshot(form) {
   const values = {};
   for (const field of form.querySelectorAll(".form-field[data-change]")) {
     values[fieldKey(field)] = JSON.stringify(fieldValue(field));
@@ -1052,7 +1126,7 @@ function snapshot(form) {
   return values;
 }
 
-function changes(form) {
+export function changes(form) {
   const before = JSON.parse(form.dataset.initial || "{}");
   const now = snapshot(form);
   const list = [];
@@ -1067,7 +1141,7 @@ function changes(form) {
 }
 
 // A new record sends every filled field, the carried-over ones too (criacao.md, item 18).
-function filled(scope) {
+export function filled(scope) {
   const list = [];
   for (const field of scope.querySelectorAll(".form-field[data-change]")) {
     const value = fieldValue(field);
@@ -1093,7 +1167,7 @@ function createBody(form) {
 const dirty = (form) => changes(form).length > 0;
 
 // A form or an item grid with something not sent yet.
-function dirtyForm(scope) {
+export function dirtyForm(scope) {
   return [...scope.querySelectorAll(".record-form, elz-item-grid")].find((editor) => (editor.localName === "elz-item-grid" ? editor.dirty : dirty(editor))) ?? null;
 }
 
@@ -1122,14 +1196,20 @@ function clearErrors(form) {
   for (const row of form.querySelectorAll(".form-row.invalid-row")) row.classList.remove("invalid-row");
 }
 
-function showAlert(form, text) {
+export function showAlert(form, text) {
   const alert = form.querySelector(".form-alert");
   if (!alert) return;
   alert.textContent = text;
   alert.hidden = false;
 }
 
-async function reloadFields(card) {
+// The answer to a save says where to undo it (undo.md, item 24): the page's notice offers it.
+function offerUndo(response) {
+  const address = response.headers.get("X-Elzevir-Undo");
+  if (address) document.dispatchEvent(new CustomEvent("elzevir-saved", { detail: address }));
+}
+
+export async function reloadFields(card) {
   card.querySelector(".all-fields-box")?.remove();
   delete card.dataset.fieldsState;
   await loadFields(card);
@@ -1157,6 +1237,9 @@ async function submitForm(form) {
   const list = changes(form);
   clearErrors(form);
   if (!card || list.length === 0) return;
+  // The notice of the edit before this one says nothing of this one.
+  const told = form.querySelector(".form-saved");
+  if (told) told.hidden = true;
   const token = document.querySelector(".catalog")?.dataset.csrf ?? "";
   let response;
   try {
@@ -1164,13 +1247,15 @@ async function submitForm(form) {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", "X-Elzevir-Csrf": token },
-      body: JSON.stringify({ version: Number(form.dataset.version), changes: list }),
+      // An authority's edit also says how many Works the form told (autoridades.md, item 47).
+      body: JSON.stringify({ version: Number(form.dataset.version), changes: list, ...(form.dataset.works && { works: Number(form.dataset.works) }) }),
     });
   } catch {
     showAlert(form, form.dataset.failed);
     return;
   }
   if (response.ok) {
+    offerUndo(response);
     const title = list.find((change) => "Title" in change)?.Title;
     if (title !== undefined) {
       const shown = card.querySelector(".title-main");
@@ -1243,6 +1328,21 @@ function closeNew() {
   newPanel()?.remove();
 }
 
+// The pile's button: turning it on may change the page, so an edit under way is asked
+// about first, as before any other change of page.
+function pile() {
+  const pending = inPile() ? null : dirtyForm(document);
+  if (pending) askDiscard(pending);
+  else togglePile();
+}
+
+// The form closed without creating; in a pile the next book starts (pile-cataloging.md,
+// item 12).
+function leaveNew() {
+  closeNew();
+  nextBook();
+}
+
 async function openNew(url, place) {
   const pending = dirtyForm(document);
   if (pending) return askDiscard(pending);
@@ -1266,13 +1366,17 @@ async function openNew(url, place) {
   panel.scrollIntoView({ block: "nearest" });
   // The cursor goes to the first empty field (item 13).
   const empty = [...form.querySelectorAll(".form-field input[type=text], .form-field textarea")].find((input) => !input.value);
-  (empty ?? form.querySelector("input, textarea, select"))?.focus();
+  (empty ?? form.querySelector(".form-field :is(input, textarea, select)"))?.focus();
+  pileStep("check");
 }
 
-async function newFamily(isbn) {
+// `content` starts the family with the default values of that content type, and with
+// nothing of the previous record (record-creation.md, item 41).
+async function newFamily(isbn, content) {
   const params = new URLSearchParams();
   const previous = recalled(PREVIOUS);
-  if (previous) params.set("from", previous);
+  if (content) params.set("comecar", content);
+  else if (previous) params.set("from", previous);
   // A scanned ISBN the catalog does not have (bipe.md, item 10).
   if (isbn) params.set("isbn", isbn);
   const query = params.toString();
@@ -1400,9 +1504,11 @@ async function submitNew(form, options = {}) {
   }
   // A link answers with the Work's new version; a creation with 201.
   if (response.status === 201 || (form.dataset.create === "authority" && response.ok)) {
+    offerUndo(response);
     const answer = await response.json().catch(() => ({}));
     // Nothing is pending any more: the panel goes before the page moves.
     form.dataset.initial = JSON.stringify(snapshot(form));
+    expectItems(answer.instance);
     if (options.family) {
       goTo(options.family);
     } else if (form.dataset.create === "family") {
@@ -1424,6 +1530,45 @@ async function submitNew(form, options = {}) {
     if (expired) return showAlert(form, expired.message);
     if (answer?.errors) return showFieldErrors(form, answer);
   }
+  showAlert(form, form.dataset.failed);
+}
+
+// "Keep as default values": the form's values start the next records of its content type
+// (record-creation.md, items 38 to 40). A type that has a set already asks for a second
+// press, which names the version it replaces.
+async function keepDefaults(form, button) {
+  clearErrors(form);
+  const answered = form.querySelector(".defaults-answer");
+  const say = (text) => {
+    answered.textContent = text;
+    answered.hidden = false;
+  };
+  answered.hidden = true;
+  form.querySelector(".form-alert").hidden = true;
+  const body = createBody(form);
+  if (button.dataset.replaces) body.replaces = Number(button.dataset.replaces);
+  delete button.dataset.replaces;
+  button.textContent = button.dataset.keep;
+  let response;
+  try {
+    response = await fetch("/equipe/acervo/nova/padrao", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-Elzevir-Csrf": document.querySelector(".catalog")?.dataset.csrf ?? "" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    showAlert(form, form.dataset.failed);
+    return;
+  }
+  const answer = await response.json().catch(() => null);
+  if (response.ok && answer) return say(answer.message);
+  if (response.status === 409 && answer?.replaces) {
+    button.dataset.replaces = String(answer.replaces);
+    button.textContent = button.dataset.replace;
+    return say(answer.message);
+  }
+  if (response.status === 422 && answer?.errors) return showFieldErrors(form, answer);
   showAlert(form, form.dataset.failed);
 }
 
@@ -1459,8 +1604,8 @@ document.addEventListener("click", (event) => {
 });
 
 // The capture station (estacao-de-captura.md, items 1 to 6): it takes the place of the
-// form's blocks while open; every source is asked on its own, and each answer shows as
-// it arrives.
+// form's blocks while open; the servers are asked in one search, and each answer shows
+// as it arrives (copy-cataloging.md, items 13 to 15b).
 function stationOf(form) {
   return form.querySelector(".draft-station");
 }
@@ -1474,8 +1619,10 @@ function toggleStation(form, open) {
   const station = stationOf(form);
   if (!station) return;
   station.hidden = !open;
-  for (const part of form.querySelectorAll(".form-part, .form-actions, .draft-tools")) part.hidden = open;
+  for (const part of form.querySelectorAll(".form-index, .form-part, .form-actions, .draft-tools")) part.hidden = open;
+  pileStep(open ? "draft" : "check");
   if (!open) {
+    stopSearch(station);
     form.querySelector(".form-field input, .form-field textarea")?.focus();
     return;
   }
@@ -1483,7 +1630,23 @@ function toggleStation(form, open) {
   const typed = form.querySelector('[data-part="work"] .form-field[data-change="Title"] input');
   if (title && !title.value && typed?.value) title.value = typed.value;
   const isbn = station.querySelector('input[name="isbn"]');
-  (isbn && !isbn.value && title?.value ? title : isbn)?.focus();
+  const first = isbn && !isbn.value && title?.value ? title : isbn;
+  first?.focus();
+  // Another reading replaces the ISBN instead of joining it (pile-cataloging.md, item 7).
+  first?.select();
+}
+
+// The arrows walk the drafts of every source, from the query to the last one and back
+// (pile-cataloging.md, item 7).
+function walkDrafts(form, event) {
+  const station = stationOf(form);
+  const stops = [...station.querySelectorAll('[data-action="draft-approve"], [data-action="draft-again"], [data-action="draft-more"]')];
+  const at = stops.indexOf(event.target);
+  if (at < 0 && !(event.key === "ArrowDown" && event.target.closest(".draft-query input"))) return;
+  event.preventDefault();
+  const next = at + (event.key === "ArrowDown" ? 1 : -1);
+  if (next < 0) station.querySelector('input[name="isbn"]')?.focus();
+  else stops[next]?.focus();
 }
 
 function stationQuery(station, page) {
@@ -1495,14 +1658,121 @@ function stationQuery(station, page) {
   return params;
 }
 
-async function askSource(station, slot, params) {
+// The search under way of each station.
+const searches = new WeakMap();
+
+// Tells `hear` each event of a server-sent stream, until it ends or `wanted` says no.
+async function eachEvent(response, wanted, hear) {
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let text = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done || !wanted()) return;
+    text += value;
+    const events = text.split("\n\n");
+    text = events.pop();
+    for (const event of events) {
+      const lines = event.split("\n");
+      const part = (name) => lines.find((line) => line.startsWith(`${name}: `))?.slice(name.length + 2);
+      // A line that only says the stream is alive has no event.
+      if (part("event")) hear(part("event"), JSON.parse(part("data")));
+    }
+  }
+}
+
+function stopSearch(station) {
+  searches.get(station)?.abort();
+}
+
+// Asks every server the operator chose, in one search. The page leaves a server that is
+// still to answer saying why it did not: stopped, or the search broke.
+async function askServers(station, params, refine) {
+  stopSearch(station);
+  const search = new AbortController();
+  searches.set(station, search);
+  const list = station.querySelector(".draft-sources");
+  const state = station.querySelector(".draft-search-state");
+  const status = state.querySelector(".draft-status");
+  const stop = state.querySelector('[data-action="draft-stop"]');
+  const slot = (server) => list.querySelector(`:scope > [data-server="${server}"]`);
+  const say = (one, text) => { one.querySelector(".draft-answer").textContent = text; };
+  const waiting = new Set(list.children);
+  station.querySelector(".draft-query-error").hidden = true;
+  station.dataset.asked = params.toString();
+  status.textContent = state.dataset.waiting;
+  stop.hidden = false;
+  for (const one of waiting) say(one, state.dataset.queued);
+  let said = null;
+  try {
+    const endpoint = list.dataset.endpoint ?? "/equipe/acervo/fontes";
+    const response = await fetch(`${endpoint}?${params}`, {
+      credentials: "same-origin",
+      headers: { Accept: "text/event-stream" },
+      signal: search.signal,
+    });
+    if (response.status === 422) {
+      const error = station.querySelector(".draft-query-error");
+      error.textContent = await response.text();
+      error.hidden = false;
+      for (const one of waiting) say(one, "");
+      waiting.clear();
+      said = "";
+    } else if (response.ok) {
+      const wanted = () => {
+        // Closing the form takes its search with it.
+        if (!station.isConnected) search.abort();
+        return !search.signal.aborted;
+      };
+      await eachEvent(response, wanted, (name, { server, body }) => {
+        const one = server === undefined ? null : slot(server);
+        if (name === "servers") {
+          // Server-rendered by Askama, which escapes every value.
+          list.innerHTML = body;
+          waiting.clear();
+          for (const each of list.children) {
+            waiting.add(each);
+            say(each, state.dataset.queued);
+          }
+        } else if (name === "started" && one) {
+          say(one, list.dataset.waiting);
+        } else if (name === "answer" && one) {
+          waiting.delete(one);
+          // Server-rendered by Askama, which escapes every value.
+          one.querySelector(".draft-answer").innerHTML = body;
+          one.dataset.query = params.toString();
+          refine?.(one);
+        } else if (name === "ended") {
+          said = body;
+        }
+      });
+    }
+  } catch {
+    // Said below: stopped, or the search broke.
+  }
+  // Another search took its place.
+  if (searches.get(station) !== search) return;
+  const stopped = search.signal.aborted;
+  for (const one of waiting) say(one, stopped ? state.dataset.stopped : list.dataset.failed);
+  status.textContent = said ?? (stopped ? state.dataset.ended : list.dataset.failed);
+  if (document.activeElement === stop) {
+    // The button goes away; the drafts that came, or the search itself, take its focus.
+    const next = station.querySelector('[data-action$="-approve"]')
+      ?? station.querySelector('.draft-query input, [data-action="authority-search"]');
+    (next ?? station.closest(".form-row")?.querySelector('.cell[data-name="heading"]'))?.focus();
+  }
+  stop.hidden = true;
+}
+
+// Asks one server: the next page of its answer, or one just added to the choice.
+async function askSource(station, slot, params, again = false) {
   const answer = slot.querySelector(".draft-answer");
   const list = station.querySelector(".draft-sources");
   answer.textContent = list.dataset.waiting;
   let response;
   try {
     const endpoint = list.dataset.endpoint ?? "/equipe/acervo/fontes";
-    response = await fetch(`${endpoint}/${encodeURIComponent(slot.dataset.source)}?${params}`, {
+    const anew = again ? "&again=1" : "";
+    response = await fetch(`${endpoint}/${encodeURIComponent(slot.dataset.server)}?${params}${anew}`, {
       credentials: "same-origin",
       headers: { Accept: "text/html" },
     });
@@ -1527,12 +1797,72 @@ async function askSource(station, slot, params) {
   slot.dataset.query = params.toString();
 }
 
+// Which servers this operator's search asks (copy-cataloging.md, items 4c to 4f). Each box
+// is kept at once; the servers still asked keep their answers, and one just ticked answers
+// the search already made.
+async function keepChoice(station, change, focused) {
+  const box = station.querySelector(".draft-choice-box");
+  const choice = box.querySelector(".draft-choice");
+  const body = JSON.stringify({ records: choice.dataset.records, ...change });
+  const token = document.querySelector(".catalog")?.dataset.csrf ?? "";
+  let html = null;
+  try {
+    const response = await fetch("/equipe/acervo/servidores-da-busca", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json", "x-elzevir-csrf": token },
+      body,
+    });
+    if (response.ok) html = await response.text();
+  } catch {
+    // Said below, as any other failure.
+  }
+  if (html === null) {
+    const ticked = change.server && choice.querySelector(`[data-server="${change.server}"]`);
+    if (ticked) ticked.checked = !change.asked;
+    const said = choice.querySelector(".draft-choice-said");
+    said.textContent = choice.dataset.failed;
+    said.hidden = false;
+    return;
+  }
+  const answer = document.createElement("template");
+  // Server-rendered by Askama, which escapes every value.
+  answer.innerHTML = html;
+  const held = box.contains(document.activeElement);
+  box.replaceChildren(...answer.content.querySelector(".draft-choice-box").childNodes);
+  box.querySelector(".draft-choice").open = true;
+  if (held) (box.querySelector(focused) ?? box.querySelector("summary")).focus();
+  const list = station.querySelector(".draft-sources");
+  const before = new Map([...list.children].map((slot) => [slot.dataset.server, slot]));
+  const added = [];
+  list.replaceChildren(...[...answer.content.querySelectorAll(".draft-source")].map((slot) => {
+    const kept = before.get(slot.dataset.server);
+    if (!kept) added.push(slot);
+    return kept ?? slot;
+  }));
+  if (station.dataset.asked === undefined) return;
+  for (const slot of added) askSource(station, slot, new URLSearchParams(station.dataset.asked));
+}
+
+// One change after the other, so that the last answer shows them all.
+const choicesWaiting = new WeakMap();
+function changeChoice(station, change, focused) {
+  if (!station) return;
+  const next = (choicesWaiting.get(station) ?? Promise.resolve()).then(() => keepChoice(station, change, focused));
+  choicesWaiting.set(station, next);
+}
+
+document.addEventListener("change", (event) => {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement) || !input.matches(".draft-choice [data-server]")) return;
+  const server = Number(input.dataset.server);
+  changeChoice(input.closest(".draft-station, .authority-station"), { server, asked: input.checked }, `[data-server="${server}"]`);
+});
+
 function searchStation(form) {
   const station = stationOf(form);
   if (!station) return;
-  station.querySelector(".draft-query-error").hidden = true;
-  const params = stationQuery(station);
-  for (const slot of station.querySelectorAll(".draft-source")) askSource(station, slot, params);
+  askServers(station, stationQuery(station));
 }
 
 function nextPage(form, button) {
@@ -1542,6 +1872,19 @@ function nextPage(form, button) {
   const params = new URLSearchParams(slot.dataset.query ?? "");
   params.set("page", button.dataset.page);
   askSource(station, slot, params);
+}
+
+// Asks the server itself for an answer that was kept (copy-cataloging.md, item 16). The
+// button goes with the old answer, so what takes its place takes the focus.
+async function askAgain(button) {
+  const station = button.closest(".draft-station, .authority-station, .row-sources");
+  const slot = button.closest(".draft-source");
+  if (!station || !slot) return;
+  const answer = slot.querySelector(".draft-answer");
+  answer.tabIndex = -1;
+  answer.focus();
+  await askSource(station, slot, new URLSearchParams(slot.dataset.query ?? ""), true);
+  if (document.activeElement === answer) slot.querySelector('[data-action$="-approve"]')?.focus();
 }
 
 // The search of authority sources under the "+ Authority" row (fontes-de-autoridade.md,
@@ -1554,12 +1897,11 @@ function searchAuthorities(form) {
   const station = form.querySelector(".authority-station");
   const row = linkRow(form);
   if (!station || !row) return;
-  station.querySelector(".draft-query-error").hidden = true;
   station.querySelector(".draft-sources").hidden = false;
   const params = new URLSearchParams();
   params.set("name", row.querySelector('[data-name="heading"]').value);
   params.set("class", row.querySelector('[data-name="kind"]').value);
-  for (const slot of station.querySelectorAll(".draft-source")) askSource(station, slot, params);
+  askServers(station, params);
 }
 
 // Approving fills the row with the class, the heading and the control number; nothing is
@@ -1581,6 +1923,11 @@ function approveAuthority(form, button) {
     .join(": ");
   note.hidden = false;
   station.querySelector(".draft-sources").hidden = true;
+  // The search has its answer.
+  stopSearch(station);
+  searches.delete(station);
+  station.querySelector(".draft-search-state .draft-status").textContent = "";
+  station.querySelector('[data-action="draft-stop"]').hidden = true;
   heading.focus();
 }
 
@@ -1630,8 +1977,10 @@ document.addEventListener("click", (event) => {
     if (action.dataset.action === "edit-items" && action.dataset.pick === "focused") openItemGrid(itemsButton(action));
     else if (action.dataset.action === "edit-items" && action.dataset.from) openItemGrid(action);
     else if (action.dataset.action === "edit-block") editBlock(action.closest(".card[data-level]"));
+    else if (action.dataset.action === "missing-field") fillMissing(action);
     else if (action.dataset.action === "collapse-family") collapseFamily(action);
     else if (action.dataset.action === "family-to-list") familyToList(action.dataset.head);
+    if (action.dataset.action === "pile") return pile();
     if (action.dataset.action === "new-family") newFamily();
     else if (action.dataset.action === "new-instance" && action.dataset.from) newInstance(focusedInstance(action));
     else if (action.dataset.action === "new-work" && action.dataset.from) newWork(focusedInstance(action));
@@ -1684,7 +2033,7 @@ document.addEventListener("click", (event) => {
       }
       case "discard": {
         if (form.dataset.create) {
-          closeNew();
+          leaveNew();
           break;
         }
         const card = form.closest(".card");
@@ -1693,11 +2042,17 @@ document.addEventListener("click", (event) => {
       }
       case "cancel-new":
         if (dirty(form)) askDiscard(form);
-        else closeNew();
+        else leaveNew();
         break;
       case "keep":
         form.querySelector(".form-discard").hidden = true;
-        form.querySelector("input, textarea, select")?.focus();
+        form.querySelector(".form-field :is(input, textarea, select)")?.focus();
+        break;
+      case "keep-defaults":
+        keepDefaults(form, action);
+        break;
+      case "start-with":
+        newFamily(null, action.dataset.content);
         break;
       case "photo-open":
       case "photo-read":
@@ -1716,8 +2071,17 @@ document.addEventListener("click", (event) => {
       case "draft-search":
         searchStation(form);
         break;
+      case "draft-stop":
+        stopSearch(action.closest(".draft-station, .authority-station, .row-sources"));
+        break;
+      case "draft-choice-reset":
+        changeChoice(action.closest(".draft-station, .authority-station"), {}, "summary");
+        break;
       case "draft-more":
         nextPage(form, action);
+        break;
+      case "draft-again":
+        askAgain(action);
         break;
       case "draft-approve":
         if (action.dataset.draft) approveDraft(action.dataset.draft);
@@ -1758,6 +2122,14 @@ document.addEventListener("click", (event) => {
 document.addEventListener("keydown", (event) => {
   const form = event.target instanceof Element ? event.target.closest(".record-form") : null;
   if (!form) return;
+  if (form.dataset.create === "batch") {
+    // Its own script counts what would change (record-batches.md, item 29); nothing is saved here.
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      form.requestSubmit();
+    }
+    return;
+  }
   if (form.querySelector(".photo-station:not([hidden])")) {
     if (event.key === "Escape") {
       event.preventDefault();
@@ -1773,6 +2145,7 @@ document.addEventListener("keydown", (event) => {
     else searchStation(form);
     return;
   }
+  if (stationOpen(form) && (event.key === "ArrowDown" || event.key === "ArrowUp")) return walkDrafts(form, event);
   if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
     event.preventDefault();
     submitForm(form);
@@ -1781,7 +2154,7 @@ document.addEventListener("keydown", (event) => {
     if (event.target.closest(".form-row")?.querySelector(":scope > .suggestions")) return;
     event.preventDefault();
     if (dirty(form)) askDiscard(form);
-    else if (form.dataset.create) closeNew();
+    else if (form.dataset.create) leaveNew();
     else form.closest(".card")?.focus();
   }
 }, true);
@@ -1869,9 +2242,7 @@ function openRowSources(row, input) {
   const params = new URLSearchParams();
   params.set("name", input.value.trim());
   params.set("class", kind?.value ?? "");
-  for (const slot of box.querySelectorAll(".draft-source")) {
-    askSource(box, slot, params).then(() => offerable(kind, slot));
-  }
+  askServers(box, params, (slot) => offerable(kind, slot));
 }
 
 // A record of a class the row cannot hold, such as a topic in a contribution, cannot be
@@ -1887,6 +2258,7 @@ function offerable(kind, slot) {
 function closeRowSources(row, refocus) {
   const box = row?.querySelector(":scope > .row-sources");
   if (!box) return false;
+  stopSearch(box);
   box.remove();
   if (refocus) row.querySelector('.cell[data-name="heading"]')?.focus();
   return true;
@@ -2148,11 +2520,31 @@ document.addEventListener("keydown", (event) => {
       return;
     }
   }
-  // A plain Enter in a one-line field does not send the form: Ctrl+Enter does (item 29).
-  if (event.key === "Enter" && !event.ctrlKey && !event.metaKey && target instanceof HTMLInputElement) {
+  // A plain Enter in a one-line field does not send the form: Ctrl+Enter does (item 29). The
+  // change of many records only counts what would change, so there Enter does it too.
+  if (event.key === "Enter" && !event.ctrlKey && !event.metaKey && target instanceof HTMLInputElement && !target.closest(".record-batch-values")) {
     event.preventDefault();
   }
 }, true);
+
+// A moment in the viewer's own time, written as the library chose, or as the language does
+// while it has not (docs/specs/opac/written-forms.md, item 4).
+function writtenMoment(at) {
+  const { dateForm, timeForm } = document.documentElement.dataset;
+  const language = document.documentElement.lang || undefined;
+  if (!dateForm && !timeForm) return at.toLocaleString(language, { dateStyle: "short", timeStyle: "short" });
+  const two = (number) => String(number).padStart(2, "0");
+  const [day, month, year] = [two(at.getDate()), two(at.getMonth() + 1), String(at.getFullYear())];
+  const date = {
+    dmy: `${day}/${month}/${year}`, dmy_dots: `${day}.${month}.${year}`,
+    mdy: `${month}/${day}/${year}`, ymd: `${year}-${month}-${day}`,
+  }[dateForm] ?? at.toLocaleDateString(language, { dateStyle: "short" });
+  const hour = at.getHours();
+  const time = timeForm === "12"
+    ? `${two(hour % 12 || 12)}:${two(at.getMinutes())} ${hour < 12 ? "AM" : "PM"}`
+    : `${two(hour)}:${two(at.getMinutes())}`;
+  return `${date} ${time}`;
+}
 
 // The History of the focused block (historico.md): read from the server the first time
 // it is shown; the times the server wrote in UTC are shown in the viewer's own time.
@@ -2177,7 +2569,7 @@ document.addEventListener("click", async (event) => {
   }
   for (const time of target.querySelectorAll("time[datetime]")) {
     const at = new Date(time.getAttribute("datetime"));
-    if (!Number.isNaN(at.getTime())) time.textContent = at.toLocaleString(document.documentElement.lang || undefined, { dateStyle: "short", timeStyle: "short" });
+    if (!Number.isNaN(at.getTime())) time.textContent = writtenMoment(at);
   }
 });
 
@@ -2280,15 +2672,47 @@ function nextInventory(start, step) {
   return start.slice(0, match.index) + grown + start.slice(match.index + match[1].length);
 }
 
+// Most rows one batch carries, and most characters one cell takes (items.md, items 11 and 40).
+const GRID_ROWS = 500;
+const CELL_LENGTH = 256;
+
+// The cells a spreadsheet puts on the clipboard: a tab between columns, a line break
+// between lines, and quotes around a cell that has either inside.
+function clipboardCells(text) {
+  const source = text.replace(/\r\n?/g, "\n");
+  const quoted = /"((?:[^"]|"")*)"(?=[\t\n]|$)/y;
+  const plain = /[^\t\n]*/y;
+  const lines = [[]];
+  for (let at = 0; ; at += 1) {
+    quoted.lastIndex = plain.lastIndex = at;
+    const found = quoted.exec(source);
+    const value = found ? found[1].replaceAll('""', '"') : plain.exec(source)[0];
+    at = found ? quoted.lastIndex : plain.lastIndex;
+    lines.at(-1).push(value.replace(/\s+/g, " ").trim());
+    if (at >= source.length) break;
+    if (source[at] === "\n") lines.push([]);
+  }
+  while (lines.length && lines.at(-1).every((value) => !value)) lines.pop();
+  return lines;
+}
+
 class ItemGridElement extends HTMLElement {
   connectedCallback() {
     if (this.ready) return;
     this.ready = true;
     this.callTools = this.querySelector(".call-tools");
     this.callTools?.addEventListener("input", (event) => {
+      // A choice among the suggestions belongs to the open preview.
+      if (event.target.closest(".call-alternatives")) return;
       this.cancelNumbers();
       if (event.target.matches(".call-source")) {
         this.callTools.querySelector(".call-local").closest("label").hidden = event.target.value !== "local";
+      }
+      if (event.target.matches(".call-title")) {
+        this.callTools.querySelector(".call-title-text").closest("label").hidden = event.target.value !== "typed";
+      }
+      if (event.target.matches(".call-language")) {
+        this.callTools.querySelector(".call-language-text").closest("label").hidden = event.target.value !== "typed";
       }
       if (event.target.matches(".call-profile-name")) this.callTools.querySelector(".call-choice").hidden = true;
     });
@@ -2317,6 +2741,7 @@ class ItemGridElement extends HTMLElement {
     this.saved = false;
     this.addEventListener("keydown", (event) => this.key(event));
     this.addEventListener("click", (event) => this.click(event));
+    this.addEventListener("paste", (event) => this.paste(event));
     this.addEventListener("dblclick", (event) => {
       const cell = event.target instanceof Element ? event.target.closest("td[role=gridcell]") : null;
       if (cell && !this.input) this.edit(cell);
@@ -2386,6 +2811,36 @@ class ItemGridElement extends HTMLElement {
     return `${this.dataset.row} ${row.sectionRowIndex + 1}, ${heading}: ${cell.dataset.reason ?? ""}`;
   }
 
+  // Marks a cell as refused, with its reason in text (items.md, item 33).
+  refuse(cell, reason) {
+    cell.classList.add("invalid");
+    cell.title = reason;
+    cell.dataset.reason = reason;
+    cell.setAttribute("aria-invalid", "true");
+    cell.setAttribute("aria-describedby", "grid-cell-reason");
+  }
+
+  // Another value, or another save, takes the refusal away (items.md, item 43).
+  accept(cell) {
+    if (!cell.classList.contains("invalid")) return;
+    cell.classList.remove("invalid");
+    cell.removeAttribute("title");
+    cell.removeAttribute("aria-invalid");
+    cell.removeAttribute("aria-describedby");
+    delete cell.dataset.reason;
+    delete cell.dataset.unusable;
+    if (cell.tabIndex === 0) this.tellReason(cell);
+  }
+
+  // Every refused cell with its reason under one heading, and the focus on the first.
+  showRefusals(heading) {
+    const reasons = [...this.querySelectorAll("td.invalid")].map((cell) => this.reasonOf(cell));
+    const rowReasons = [...this.querySelectorAll("tr.invalid")].map((row) => `${this.dataset.row} ${row.sectionRowIndex + 1}: ${row.title}`);
+    this.alert([heading, ...rowReasons, ...reasons].join("\n"));
+    const first = this.querySelector("td.invalid");
+    if (first) this.place(first);
+  }
+
   // What the batch carries: the code of a coded cell, which shows the name (item 29).
   value(cell) {
     return cell.dataset.value ?? cell.textContent;
@@ -2393,6 +2848,7 @@ class ItemGridElement extends HTMLElement {
 
   setValue(cell, value) {
     cell.classList.remove("cell-suggested");
+    this.accept(cell);
     const list = this.lists[this.columns[this.cells(cell.parentElement).indexOf(cell)]?.list ?? ""];
     if (list) {
       cell.dataset.value = value;
@@ -2400,6 +2856,19 @@ class ItemGridElement extends HTMLElement {
     } else {
       cell.textContent = value;
     }
+    this.tellFirstPlace(cell.parentElement);
+  }
+
+  // A new row without a location says where the save puts it: the first location of its
+  // home branch (items.md, item 45).
+  tellFirstPlace(row) {
+    if (row.dataset.id) return;
+    const index = this.columns.findIndex((column) => column.list === "locations");
+    const cell = this.cells(row)[index];
+    if (!cell) return;
+    const first = this.offered(cell, this.columns[index]).find((option) => "first" in option.dataset);
+    if (first) cell.dataset.placeholder = first.value;
+    else delete cell.dataset.placeholder;
   }
 
   // A typed name or code becomes the code; anything else stays as typed.
@@ -2420,11 +2889,14 @@ class ItemGridElement extends HTMLElement {
     for (const other of this.querySelectorAll("tbody td[tabindex='0']")) other.tabIndex = -1;
     cell.tabIndex = 0;
     cell.focus();
+    this.tellReason(cell);
+  }
+
+  tellReason(cell) {
     const reason = this.querySelector(".grid-cell-reason");
-    if (reason) {
-      reason.textContent = this.reasonOf(cell);
-      reason.hidden = !reason.textContent;
-    }
+    if (!reason) return;
+    reason.textContent = this.reasonOf(cell);
+    reason.hidden = !reason.textContent;
   }
 
   at(cell) {
@@ -2466,12 +2938,8 @@ class ItemGridElement extends HTMLElement {
     const select = document.createElement("select");
     select.dataset.before = cell.textContent;
     select.setAttribute("aria-label", this.querySelector(`th[data-col="${column.name}"]`)?.textContent ?? "");
-    const home = this.columns.findIndex((other) => other.name === "home_branch");
-    const branch = home >= 0 ? this.value(this.cells(cell.parentElement)[home]) : "";
-    const perBranch = column.list === "locations" || column.list === "collections";
     select.append(new Option("", ""));
-    for (const option of this.querySelector(`#grid-list-${column.list}`)?.options ?? []) {
-      if (perBranch && option.dataset.branch !== branch) continue;
+    for (const option of this.offered(cell, column)) {
       select.append(new Option(option.value, option.dataset.code ?? option.value));
     }
     select.value = this.value(cell);
@@ -2514,8 +2982,19 @@ class ItemGridElement extends HTMLElement {
     row.classList.toggle("row-changed", this.cells(row).some((cell) => this.value(cell) !== cell.dataset.orig));
   }
 
-  // A new row copies the inherited columns of `from` (item 19).
-  newRow(from) {
+  // What a cell not yet saved starts with: the batch value, the one it copies from the row
+  // above, or, for a call number, the suggested one, marked until it is confirmed by
+  // saving or typed over (call-number.md).
+  start(cell, column, copied = "") {
+    this.setValue(cell, this.batchValue(column.name) || copied);
+    if (column.name !== "call_number" || this.value(cell) || !this.dataset.suggested) return;
+    this.setValue(cell, this.dataset.suggested);
+    cell.classList.add("cell-suggested");
+  }
+
+  // A new row copies the inherited columns of `from` (item 19), but not those a pasted
+  // block `covers` (item 37).
+  newRow(from, covers = () => false) {
     const row = document.createElement("tr");
     row.className = "row-new";
     const signal = document.createElement("td");
@@ -2527,14 +3006,7 @@ class ItemGridElement extends HTMLElement {
       cell.setAttribute("role", "gridcell");
       cell.tabIndex = -1;
       row.append(cell);
-      const batch = this.batchValue(column.name);
-      this.setValue(cell, batch || (column.inherited && above[index] ? this.value(above[index]) : ""));
-      // The first call number starts as the suggested one, marked until it is confirmed
-      // by saving or typed over (numero-de-chamada.md).
-      if (column.name === "call_number" && !this.value(cell) && this.dataset.suggested) {
-        this.setValue(cell, this.dataset.suggested);
-        cell.classList.add("cell-suggested");
-      }
+      this.start(cell, column, column.inherited && above[index] && !covers(index) ? this.value(above[index]) : "");
       // The save gives an empty barcode the automatic one (automatic-barcodes.md, item 8).
       if (column.name === "barcode" && this.dataset.automatic) cell.dataset.placeholder = this.dataset.automatic;
     });
@@ -2563,6 +3035,106 @@ class ItemGridElement extends HTMLElement {
     if (first) this.place(this.cells(first)[0]);
   }
 
+  // A block copied from a spreadsheet fills the grid from the focused cell (items.md,
+  // items 36 to 42).
+  paste(event) {
+    const cell = event.target instanceof Element ? event.target.closest("td[role=gridcell]") : null;
+    if (!cell) return; // the tools above the grid are ordinary fields
+    const lines = clipboardCells(event.clipboardData?.getData("text/plain") ?? "");
+    const width = Math.max(0, ...lines.map((line) => line.findLastIndex((value) => value) + 1));
+    // One value goes into the text being typed, as in any field.
+    if (this.input && lines.length <= 1 && width <= 1) return;
+    event.preventDefault();
+    if (!width) return;
+    this.cancel();
+    const { row, rows, column } = this.at(cell);
+    const refusal = this.tooMuch(lines, width, rows.slice(rows.indexOf(row)), column);
+    if (refusal) {
+      this.alert(refusal);
+      this.place(cell);
+      return;
+    }
+    const covers = (index) => index >= column && index < column + width;
+    const filled = [];
+    let created = 0;
+    lines.forEach((line, index) => {
+      if (!line.some((value) => value)) return;
+      let target = rows[rows.indexOf(row) + index];
+      if (!target) {
+        target = this.newRow(this.body.rows[this.body.rows.length - 1], covers);
+        created += 1;
+      }
+      this.fill(target, column, width, line);
+      filled.push(target);
+    });
+    if (filled.some((each) => each.querySelector("td[data-unusable]"))) return this.showRefusals(this.dataset.pastedRefused);
+    this.alert(this.dataset.pasted.replace("{rows}", filled.length).replace("{added}", created));
+    this.place(this.cells(filled[0])[column]);
+  }
+
+  // Why a block does not fit: too many columns, or too many rows left to save (item 41).
+  tooMuch(lines, width, below, column) {
+    const room = this.columns.length - column;
+    if (width > room) return this.dataset.pasteWide.replace("{columns}", width).replace("{room}", room);
+    const waiting = new Set(this.body.querySelectorAll("tr.row-new, tr.row-changed"));
+    let added = 0;
+    lines.forEach((line, index) => {
+      if (!line.some((value) => value)) return;
+      if (below[index]) waiting.add(below[index]);
+      else added += 1;
+    });
+    const total = waiting.size + added;
+    return total > GRID_ROWS ? this.dataset.pasteLong.replace("{rows}", total).replace("{most}", GRID_ROWS) : "";
+  }
+
+  // One line of the block over one row, in the grid's order, so the home branch is known
+  // before its places.
+  fill(row, from, width, line) {
+    const cells = this.cells(row);
+    delete row.dataset.auto;
+    for (let index = from; index < from + width; index += 1) {
+      const text = line[index - from] ?? "";
+      if (text) this.pasteInto(cells[index], this.columns[index], text);
+      else if (!row.dataset.id) this.start(cells[index], this.columns[index]);
+    }
+    this.mark(row);
+  }
+
+  // A pasted text a column cannot take stays in the cell, refused (item 40).
+  pasteInto(cell, column, text) {
+    let problem = text.length > CELL_LENGTH ? this.dataset.pasteText.replace("{most}", CELL_LENGTH) : "";
+    let value = text;
+    if (column.list && !problem) {
+      const found = this.named(cell, column, text);
+      if (found.length === 1) [value] = found;
+      else problem = (found.length ? this.dataset.pasteTwice : this.dataset.pasteUnknown).replace("{name}", () => text);
+    }
+    this.setValue(cell, value);
+    if (!problem) return;
+    cell.textContent = text;
+    this.refuse(cell, problem);
+    cell.dataset.unusable = "";
+  }
+
+  // The options of a column with this name, for this row (item 39); the exact letter case
+  // decides between two.
+  named(cell, column, text) {
+    const wanted = text.toLowerCase();
+    const options = this.offered(cell, column).filter((option) => option.value.replace(/\s+/g, " ").trim().toLowerCase() === wanted);
+    const exact = options.filter((option) => option.value === text);
+    return (exact.length === 1 ? exact : options).map((option) => option.dataset.code ?? option.value);
+  }
+
+  // The options a list column has for a row: shelving places and collections are those of
+  // its home branch.
+  offered(cell, column) {
+    const options = [...(this.querySelector(`#grid-list-${column.list}`)?.options ?? [])];
+    if (column.list !== "locations" && column.list !== "collections") return options;
+    const home = this.columns.findIndex((other) => other.name === "home_branch");
+    const branch = home >= 0 ? this.value(this.cells(cell.parentElement)[home]) : "";
+    return options.filter((option) => option.dataset.branch === branch);
+  }
+
   // The free barcodes from the typed one on, from the server, so the grid never saves a
   // taken one (item-batches.md, items 35 and 36), counted by the library's format with the
   // new rows' home branch, which they copy from the last row (automatic-barcodes.md,
@@ -2588,10 +3160,27 @@ class ItemGridElement extends HTMLElement {
     return answer.barcodes;
   }
 
+  // A row waiting for the first barcode of a book of the pile (pile-cataloging.md, item 5).
+  // With automatic barcodes the row is an Item already, numbered by the save.
+  awaitScan() {
+    let row = this.body.rows[this.body.rows.length - 1] ?? null;
+    if (!row || row.dataset.id) {
+      row = this.newRow(row);
+      if (!this.dataset.automatic) row.dataset.auto = "";
+    }
+    const cell = this.cells(row)[this.columns.findIndex((column) => column.name === "barcode")];
+    this.place(cell);
+    this.edit(cell, "");
+  }
+
+  told(created) {
+    this.dispatchEvent(new CustomEvent("grid-saved", { bubbles: true, detail: { created } }));
+  }
+
   // "+N rows" with the tools' count, first inventory number and step, and first barcode.
   async add() {
     this.commit();
-    const count = Math.min(Math.max(Number(this.querySelector(".grid-add-count")?.value) || 1, 1), 500);
+    const count = Math.min(Math.max(Number(this.querySelector(".grid-add-count")?.value) || 1, 1), GRID_ROWS);
     const start = this.querySelector(".grid-add-inventory")?.value.trim() ?? "";
     const step = Math.max(Number(this.querySelector(".grid-add-step")?.value) || 1, 1);
     const firstBarcode = this.querySelector(".grid-add-barcode")?.value.trim() ?? "";
@@ -2634,16 +3223,26 @@ class ItemGridElement extends HTMLElement {
       JSON.stringify(before) === JSON.stringify(snapshot());
     const choices = tools.querySelector(".call-choice");
     const sourceChoice = tools.querySelector(".call-source").value;
+    const titleChoice = tools.querySelector(".call-title").value;
+    const languageChoice = {
+      none: "left_out", typed: { typed: tools.querySelector(".call-language-text").value },
+    }[tools.querySelector(".call-language").value] ?? null;
     const request = {
       name: tools.querySelector(".call-profile-name").value,
       adjustment: {
         source: sourceChoice,
         local: sourceChoice === "local" ? tools.querySelector(".call-local").value : "",
         mark: tools.querySelector(".call-mark").value || null,
+        title: titleChoice === "typed" ? null : titleChoice || null,
+        typed_title: titleChoice === "typed" ? tools.querySelector(".call-title-text").value : null,
+        language: languageChoice,
       },
       volume: tools.querySelector(".call-volume").value,
+      volume_each: tools.querySelector(".call-volume-each").checked,
       choice: choices.hidden ? "" : choices.querySelector("select").value,
-      rows: before.map(([, copy, inventory, home, collection]) => ({ copy, inventory, home, collection })),
+      rows: before.map(([, copy, inventory, home, collection], i) => ({
+        copy, inventory, home, collection, item: Number(targets[i].dataset.id) || null,
+      })),
     };
     const pending = { targets, call, current };
     this.numberPreview = pending;
@@ -2679,6 +3278,11 @@ class ItemGridElement extends HTMLElement {
     if (!current()) return this.alert(tools.dataset.changed);
     pending.values = result.values;
     pending.pinned = { pin: result.pin ?? "", names: result.names ?? [] };
+    // What the preview says about other books, compared again on apply (section 24).
+    pending.compared = result.sources.map((source, i) => ({
+      name: source.name, home: before[i][3], collection: before[i][4],
+      seen: this.seenBooks(result, source),
+    }));
     const panel = tools.querySelector(".call-result");
     const filingLabel = tools.querySelector(".call-adjust").dataset.filing;
     const lines = result.values.map((value, i) => {
@@ -2696,11 +3300,73 @@ class ItemGridElement extends HTMLElement {
             hit.count + " · #" + hit.instance + " " + example;
         }).join("\n");
       return "#" + (targets[i].sectionRowIndex + 1) + " · " + source.name + filing + entry +
-        " · " + (before[i][0] ? before[i][0] + " → " : "") + value + why + (notice ? "\n↳ " + notice : "");
+        " · " + (before[i][0] ? before[i][0] + " → " : "") + value + why + (notice ? "\n↳ " + notice : "") +
+        (source.fit ? "\n↳ " + source.fit : "");
     });
     panel.querySelector("output").textContent = lines.join("\n");
+    const place = panel.querySelector(".call-place");
+    this.showPlace(place, result.sources[0]?.place);
+    const drawing = panel.querySelector(".number-label");
+    const showLabel = (detail) =>
+      drawing.dispatchEvent(new CustomEvent("elz:number-label", { bubbles: true, detail }));
+    showLabel(result.sources[0]?.label);
+    this.showAlternatives(panel.querySelector(".call-alternatives"), result, (option) => {
+      pending.values = [option.number];
+      pending.compared[0].seen = option.seen;
+      this.showPlace(place, option.place);
+      showLabel(option.label);
+    });
     panel.hidden = false;
     panel.querySelector("button").focus();
+  }
+
+  // How many other books the preview said have the number, or null when it did not compare.
+  seenBooks(result, source) {
+    return result.matches?.[source.check]?.reduce((sum, hit) => sum + hit.count, 0) ?? null;
+  }
+
+  // A shared number stays chosen until the person picks another (call-number.md, section 23).
+  showAlternatives(box, result, choose) {
+    const [source] = result.sources;
+    const other = source?.alternatives;
+    box.hidden = !other;
+    if (!other) return;
+    const legend = box.querySelector("legend");
+    legend.textContent = other.heading;
+    const seen = this.seenBooks(result, source);
+    const shared = { number: result.values[0], why: other.keep, place: source.place, label: source.label, seen };
+    // Each option was free when the server offered it.
+    const free = other.options.map((option) => ({ ...option, seen: 0 }));
+    const options = free.length ? [shared, ...free] : [];
+    box.replaceChildren(legend, ...options.map((option, i) => {
+      const label = document.createElement("label");
+      const radio = document.createElement("input");
+      radio.type = "radio";
+      radio.name = "call-alternative";
+      radio.checked = i === 0;
+      radio.addEventListener("change", () => choose(option));
+      const number = document.createElement("span");
+      number.textContent = option.number;
+      label.append(radio, " ", number, " · " + option.why);
+      return label;
+    }));
+  }
+
+  // The saved Items on each side of a single previewed number (call-number.md, section 22).
+  showPlace(box, place) {
+    box.hidden = !place;
+    if (!place) return;
+    const [heading, note] = box.querySelectorAll("p");
+    heading.textContent = place.heading;
+    box.querySelector("ol").replaceChildren(...place.lines.map((line) => {
+      const item = document.createElement("li");
+      if (line.here) item.setAttribute("aria-current", "true");
+      const number = document.createElement("span");
+      number.textContent = line.number;
+      item.append(number, line.number ? " · " + line.text : line.text);
+      return item;
+    }));
+    note.textContent = place.note ?? "";
   }
 
   // The server confirms that the profiles and author table sections are still those
@@ -2715,7 +3381,10 @@ class ItemGridElement extends HTMLElement {
       const response = await fetch(this.dataset.endpoint + "/chamada/vigente", {
         method: "POST", credentials: "same-origin",
         headers: { "Content-Type": "application/json", "X-Elzevir-Csrf": token },
-        body: JSON.stringify(preview.pinned),
+        body: JSON.stringify({
+          ...preview.pinned,
+          numbers: preview.values.map((number, i) => ({ number, ...preview.compared[i] })),
+        }),
       });
       if (response.ok) answer = await response.json();
     } catch {
@@ -2733,6 +3402,7 @@ class ItemGridElement extends HTMLElement {
   key(event) {
     const target = event.target;
     if (!(target instanceof Element)) return;
+    if (event.altKey && event.code === "KeyI") return; // the help of the header
     if (this.callTools && event.key === "Escape" && this.numberPreview) {
       event.preventDefault();
       event.stopPropagation();
@@ -2944,7 +3614,7 @@ class ItemGridElement extends HTMLElement {
     box.className = "card item-describe";
     box.dataset.fields = `/equipe/acervo/exemplar/${id}/campos`;
     this.after(box);
-    loadFields(box).then(() => box.querySelector("input, select, textarea")?.focus());
+    loadFields(box).then(() => box.querySelector(".form-field :is(input, select, textarea)")?.focus());
   }
 
   // "Delete Item" for the current row asks first, naming its barcode; the second click
@@ -3031,13 +3701,11 @@ class ItemGridElement extends HTMLElement {
     alert.hidden = false;
   }
 
-  // The Items a save created are offered to a label batch (labels.md, item 56).
+  // The labels of the Items a save created: printed at once or kept in a label batch
+  // (labels.md, item 56).
   offerLabels(created) {
     const offer = this.querySelector(".grid-label-batch");
-    if (!offer) return;
-    offer.hidden = created.length === 0;
-    const items = created.map((id) => `item=${encodeURIComponent(id)}`).join("&");
-    offer.querySelector("a").href = `/equipe/etiquetas/lotes/adicionar?${items}`;
+    if (offer) labelLinks(offer, created);
   }
 
   async save() {
@@ -3047,19 +3715,15 @@ class ItemGridElement extends HTMLElement {
       if (row.previousElementSibling) row.remove();
     }
     const sent = [...this.body.rows].filter((row) => row.classList.contains("row-new") || row.classList.contains("row-changed"));
-    for (const cell of this.querySelectorAll("td.invalid")) {
-      cell.classList.remove("invalid");
-      cell.removeAttribute("title");
-      cell.removeAttribute("aria-invalid");
-      cell.removeAttribute("aria-describedby");
-      delete cell.dataset.reason;
-    }
+    for (const cell of this.querySelectorAll("td.invalid:not([data-unusable])")) this.accept(cell);
     for (const row of this.querySelectorAll("tr.invalid")) row.classList.remove("invalid");
     this.querySelector(".grid-alert").hidden = true;
     const reason = this.querySelector(".grid-cell-reason");
     if (reason) reason.hidden = true;
     this.offerLabels([]);
-    if (sent.length === 0) return;
+    if (sent.length === 0) return this.told([]);
+    // A pasted text no column accepts stays here until it is put right (item 40).
+    if (this.querySelector("td[data-unusable]")) return this.showRefusals(this.dataset.refused);
     const rows = sent.map((row) => {
       const object = { id: row.dataset.id ? Number(row.dataset.id) : null };
       this.cells(row).forEach((cell, index) => {
@@ -3081,6 +3745,7 @@ class ItemGridElement extends HTMLElement {
       return;
     }
     if (response.ok) {
+      offerUndo(response);
       const answer = await response.json();
       this.dataset.version = String(answer.version);
       const created = [];
@@ -3096,6 +3761,7 @@ class ItemGridElement extends HTMLElement {
       this.saved = true;
       this.alert(this.dataset.saved);
       this.offerLabels(created);
+      this.told(created);
       return;
     }
     if (response.status === 409) {
@@ -3118,17 +3784,9 @@ class ItemGridElement extends HTMLElement {
         row.title = error.message;
         continue;
       }
-      cell.classList.add("invalid");
-      cell.title = error.message;
-      cell.dataset.reason = error.message;
-      cell.setAttribute("aria-invalid", "true");
-      cell.setAttribute("aria-describedby", "grid-cell-reason");
+      this.refuse(cell, error.message);
     }
-    const reasons = [...this.querySelectorAll("td.invalid")].map((cell) => this.reasonOf(cell));
-    const rowReasons = [...this.querySelectorAll("tr.invalid")].map((row) => `${this.dataset.row} ${row.sectionRowIndex + 1}: ${row.title}`);
-    this.alert([this.dataset.refused, ...rowReasons, ...reasons].join("\n"));
-    const first = this.querySelector("td.invalid");
-    if (first) this.place(first);
+    this.showRefusals(this.dataset.refused);
   }
 }
 
@@ -3193,26 +3851,61 @@ async function openScanned() {
   // Once per answer: the attributes stay in the page while it is edited.
   delete families.dataset.scan;
   if (kind === "new-isbn") {
-    if (document.querySelector('[data-action="new-family"]')) newFamily(families.dataset.scanIsbn);
+    if (document.querySelector('[data-action="new-family"]')) await newFamily(families.dataset.scanIsbn);
     return;
   }
-  const button = families.querySelector(`[data-action="edit-items"][data-from="${CSS.escape(families.dataset.scanInstance ?? "")}"]`);
+  // The header of the Items column has a button of the same name for the first Instance.
+  const button = families.querySelector(`.card-instance [data-action="edit-items"][data-from="${CSS.escape(families.dataset.scanInstance ?? "")}"]`);
   if (!button) return;
   await openItemGrid(button);
   const grid = families.querySelector("elz-item-grid");
+  if (!grid) return nextBook();
   const item = families.dataset.scanItem;
-  const row = item ? grid?.querySelector(`tbody tr[data-id="${CSS.escape(item)}"]`) : null;
+  const row = item ? grid.querySelector(`tbody tr[data-id="${CSS.escape(item)}"]`) : null;
   const cell = row?.querySelector("td[role=gridcell]");
   if (cell) grid.place(cell);
+  else if (inPile()) grid.awaitScan();
+  pileStep("items");
 }
-openScanned();
+
+// What a page of the catalog opens by itself: the grid of the Instance just created in a
+// pile (pile-cataloging.md, item 9), or what was scanned.
+async function openWaiting() {
+  drawPile();
+  const created = expected();
+  const button = created ? document.querySelector(`.card-instance [data-action="edit-items"][data-from="${CSS.escape(created)}"]`) : null;
+  if (button) {
+    const details = button.closest(".family-focus");
+    if (details) details.open = true;
+    await openItemGrid(button);
+    button.closest(".family-grid")?.querySelector("elz-item-grid")?.awaitScan();
+    pileStep("items");
+    return;
+  }
+  if (document.getElementById("families")?.dataset.scan) return openScanned();
+  resumePile();
+}
+openWaiting();
 document.addEventListener("htmx:afterSettle", openScanned);
+document.addEventListener("grid-saved", (event) => {
+  const family = event.target.closest?.(".family-focus");
+  const instance = event.target.closest?.(".grid-slot")?.dataset.parent ?? "";
+  bookSaved(instance, family?.querySelector(".row-title")?.textContent.trim() ?? "", event.detail.created);
+});
 
 document.addEventListener("grid-close", (event) => {
   const element = event.target;
   if (!(element instanceof HTMLElement)) return;
   const grid = element.closest(".family-grid");
   const instance = grid?.querySelector(`[data-node="${element.closest(".grid-slot")?.dataset.parent}"]`);
+  if (grid && inPile()) {
+    // The next book's page reads the list again.
+    closeItemGrids(grid);
+    clearLevel(grid);
+    follow(grid);
+    nextBook();
+    return;
+  }
   if (element.saved) {
     // The pills show the saved Items after the family is read again (item 24).
     location.reload();
@@ -3283,6 +3976,8 @@ function showSelection() {
   if (labels) labels.href = `/equipe/acervo/lote/etiquetas?${heads}`;
   const itemBatch = bar.querySelector("a.selection-item-batch");
   if (itemBatch) itemBatch.href = `/equipe/acervo/exemplares/lote?${heads}`;
+  const recordBatch = bar.querySelector("a.selection-record-batch");
+  if (recordBatch) recordBatch.href = `/equipe/acervo/registros/lote?${heads}`;
   const labelBatch = bar.querySelector("a.selection-label-batch");
   if (labelBatch) labelBatch.href = `/equipe/etiquetas/lotes/adicionar?${heads}`;
   const labelPrint = bar.querySelector("a.selection-label-print");
@@ -3628,15 +4323,34 @@ document.addEventListener("keydown", (event) => {
   box.querySelector("summary")?.focus();
 }, true);
 
-// A box that opens takes the card number at once; one swapped in after a refusal too.
+document.addEventListener("click", (event) => {
+  const box = event.target instanceof Element && event.target.closest("[data-lend-cancel]")?.closest("details.lend-box");
+  if (!box) return;
+  box.open = false;
+  box.querySelector("summary")?.focus();
+});
+
+// A box that opens takes the card number at once; one swapped in after a refusal too. One
+// that closes forgets who was being served: no name stays in the catalog (§24.4, item 5).
 document.addEventListener("toggle", (event) => {
   const box = event.target;
+  if (box instanceof HTMLDetailsElement && box.classList.contains("lend-box") && !box.open) {
+    box.querySelector(".lend-ask")?.replaceChildren();
+  }
   if (box instanceof HTMLDetailsElement && box.classList.contains("lend-box") && box.open) {
     box.querySelector("input[name=cardnumber]")?.focus();
   }
 }, true);
 document.addEventListener("htmx:afterSwap", (event) => {
-  event.target?.querySelector?.("details.lend-box[open] input[name=cardnumber]")?.focus();
+  event.target?.querySelector?.("details.lend-box[open] input[type=text][name=cardnumber]")?.focus();
+});
+// The question takes the focus once htmx has taken over its form: an Enter before that would
+// leave the catalog for the bare answer.
+document.addEventListener("htmx:afterSettle", (event) => {
+  if (!(event.target instanceof Element) || !event.target.matches(".lend-ask")) return;
+  // The box may have been closed while the server was answering.
+  if (event.target.closest("details.lend-box")?.open) event.target.querySelector("button")?.focus();
+  else event.target.replaceChildren();
 });
 
 // The "Contained in" row that opened the find-a-record dialog (parts-and-host.md,
@@ -3703,10 +4417,15 @@ async function confirmMove(form) {
     deleteBlock(form);
     return;
   }
+  if (form.classList.contains("record-merge-form")) {
+    mergeRecords(form);
+    return;
+  }
   const confirm = form.querySelector(".move-confirm");
   const problem = form.querySelector(".move-problem");
-  // The list of likely duplicates opens the merge dialog outside the catalog screen.
-  const token = document.querySelector(".catalog, .authority-duplicates")?.dataset.csrf ?? "";
+  // The lists of likely duplicates and of headings without a record open the merge dialog
+  // outside the catalog screen.
+  const token = document.querySelector(".catalog, .authority-duplicates, .authority-unrecorded")?.dataset.csrf ?? "";
   confirm.disabled = true;
   let response;
   try {
@@ -3722,6 +4441,7 @@ async function confirmMove(form) {
     return;
   }
   if (response.ok) {
+    offerUndo(response);
     // An Instance opens the destination's family; an Item's records are read again, and
     // the open family stays open by its fragment.
     if (form.dataset.family) goTo(form.dataset.family);
@@ -3748,6 +4468,10 @@ function moveBody(form) {
   if (form.classList.contains("unlink-form")) {
     const works = [...form.querySelectorAll("[name=work]:checked")];
     return { works: works.map((input) => ({ work: Number(input.value), version: Number(input.dataset.version) })) };
+  }
+  if (form.classList.contains("in-work-form")) {
+    const work = form.querySelector("[name=work]:checked");
+    return { work: Number(work.value), version: Number(work.dataset.version), heading: form.querySelector("[name=heading]").value };
   }
   if (form.classList.contains("series-form")) {
     return {
@@ -3779,7 +4503,16 @@ document.addEventListener("click", (event) => {
   const unlink = target?.closest('[data-action="unlink-authority"]');
   if (unlink) {
     event.preventDefault();
-    openMove(unlinker(unlink));
+    openMove(`${unlink.dataset.unlink}?${familyWorks(unlink)}`);
+    return;
+  }
+  // "Correct in one Work only" takes the name already typed in the block (authorities.md,
+  // item 49).
+  const inWork = target?.closest('[data-action="name-in-work"]');
+  if (inWork) {
+    event.preventDefault();
+    const typed = inWork.closest("form")?.querySelector('[data-change="Heading"] input')?.value ?? "";
+    openMove(`${inWork.dataset.inWork}?${familyWorks(inWork)}&nome=${encodeURIComponent(typed)}`);
     return;
   }
   const merge = target?.closest('[data-action="merge-authority"]');
@@ -3866,15 +4599,19 @@ async function showDeletion(request, failed) {
     return;
   }
   dialog.innerHTML = await response.text();
+  offerUndo(response);
   // The families that are gone leave the selection (record-bin.md, item 34).
   for (const head of JSON.parse(dialog.querySelector("[data-gone]")?.dataset.gone ?? "[]")) selected.delete(head);
   saveSelection();
   showSelection();
   if (!dialog.open) dialog.showModal();
   dialog.querySelector("[autofocus]")?.focus();
+  // The answers given before a refusal are still there.
+  const merging = dialog.querySelector("form.record-merge-form");
+  if (merging) mergeReady(merging);
 }
 
-const catalogToken = () => document.querySelector(".catalog")?.dataset.csrf ?? "";
+const catalogToken = () => document.querySelector(".catalog, .record-duplicates")?.dataset.csrf ?? "";
 
 const postDeletion = (address, body) =>
   fetch(address, {
@@ -3914,17 +4651,70 @@ document.addEventListener("click", (event) => {
   showDeletion(fetch(open.dataset.delete, { credentials: "same-origin" }), () => {});
 });
 
-// Once something was deleted, closing the dialog reads the listing again.
+// Merging two blocks (record-merge.md, items 27 to 32): the server draws the two side by
+// side, and the answer to the merge, which is the dialog again when nothing was merged.
+const owedChoices = (form) => {
+  const names = new Set([...form.querySelectorAll("input[type=radio]")].map((input) => input.name));
+  return [...names].filter((name) => !form.querySelector(`input[name="${CSS.escape(name)}"]:checked`));
+};
+
+function mergeReady(form) {
+  const confirm = form.querySelector(".move-confirm");
+  if (confirm) confirm.disabled = owedChoices(form).length > 0;
+}
+
+function mergeRecords(form) {
+  const confirm = form.querySelector(".move-confirm");
+  if (!confirm || confirm.disabled || owedChoices(form).length > 0) return;
+  confirm.disabled = true;
+  const decisions = [...form.querySelectorAll('input[name^="decide-"]:checked')].map((input) => ({ part: input.name.slice("decide-".length), side: input.value }));
+  const request = postDeletion(form.dataset.endpoint, {
+    into: Number(form.dataset.to),
+    from_version: Number(form.dataset.version),
+    into_version: Number(form.dataset.toVersion),
+    decisions,
+    emptied: form.querySelector("[name=emptied]:checked")?.value ?? null,
+  });
+  showDeletion(request, () => {
+    form.querySelector(".move-problem").textContent = form.dataset.failed;
+    confirm.disabled = false;
+  });
+}
+
+document.addEventListener("change", (event) => {
+  const form = event.target instanceof HTMLInputElement ? event.target.closest("form.record-merge-form") : null;
+  if (form && event.target.type === "radio") mergeReady(form);
+});
+
+document.addEventListener("click", (event) => {
+  const target = event.target instanceof Element ? event.target : null;
+  const open = target?.closest('[data-action="merge-record"]');
+  if (open) {
+    event.preventDefault();
+    event.stopPropagation();
+    // The list of possible duplicates opens it with the one that stays chosen.
+    openMove(open.dataset.merge, open.dataset.choose);
+    return;
+  }
+  const all = target?.closest(".merge-all-kept");
+  if (!all) return;
+  const form = all.closest("form");
+  for (const input of form.querySelectorAll('input[name^="decide-"][value="kept"]')) input.checked = true;
+  mergeReady(form);
+  (form.querySelector(".move-confirm:not(:disabled)") ?? form.querySelector("[name=emptied]:not(:disabled)"))?.focus();
+});
+
+// Once something was deleted or merged, closing the dialog reads the listing again.
 document.addEventListener("close", (event) => {
   if (event.target instanceof Element && event.target.querySelector(".delete-done")) location.reload();
 }, true);
 
-// The unlink dialog of an authority block lists the Works of its family that name it
-// (authorities.md, items 17 and 18).
-function unlinker(button) {
+// The Works of an authority block's family, for the dialogs that list those that name it
+// (authorities.md, items 17, 18 and 49).
+function familyWorks(button) {
   const family = button.closest(".family-grid");
   const works = [...(family?.querySelectorAll(".card-work[data-node]") ?? [])].map((card) => card.dataset.node.slice(1));
-  return `${button.dataset.unlink}?obras=${works.slice(0, 64).join(",")}`;
+  return `obras=${works.slice(0, 64).join(",")}`;
 }
 
 // "Unlink" waits for a Work, and warns when a checked Work loses its main entry
@@ -3948,13 +4738,24 @@ document.addEventListener("change", (event) => {
   if (confirm && form.dataset.ready) confirm.disabled = false;
 });
 
-// Enter in the series dialog turns the Hub into a series; it never submits the cancel.
+// A name typed again after a refusal can be sent again (authorities.md, item 54).
+document.addEventListener("input", (event) => {
+  const form = event.target instanceof HTMLInputElement ? event.target.closest("form.in-work-form") : null;
+  if (!form || !form.querySelector("[name=work]:checked")) return;
+  form.querySelector(".move-confirm").disabled = false;
+  form.querySelector("[role=alert]").textContent = "";
+});
+
+// Enter in the series dialog turns the Hub into a series, and in the name of one Work
+// corrects it; it never submits the cancel.
 document.addEventListener("keydown", (event) => {
   const input = event.target;
   if (event.key !== "Enter" || !(input instanceof HTMLInputElement)) return;
-  const form = input.closest("form.series-form");
+  const form = input.closest("form.series-form, form.in-work-form");
   if (!form) return;
   event.preventDefault();
+  // Without a Work chosen there is nothing to correct yet.
+  if (form.classList.contains("in-work-form") && !form.querySelector("[name=work]:checked")) return;
   confirmMove(form);
 });
 
@@ -3968,58 +4769,60 @@ document.addEventListener("keydown", (event) => {
   openMove(form.dataset.endpoint, input.value);
 });
 
-// An Item pill drops on an Instance block (items 10), an Instance block, by its top bar,
-// on a Work block (item 23).
+// An Item pill drops on an Instance block (moving.md, item 10); a Hub, a Work or an
+// Instance, by its top bar, on another of its level, which merges the two (record-merge.md,
+// item 34); an Instance also on a Work block (moving.md, item 23). A drop only opens the
+// decision, and a line says which one while the block is over a card.
 let dragged = null;
 
 function dropTarget(event) {
-  const card = event.target instanceof Element && dragged ? event.target.closest(dragged.targets) : null;
-  if (!card || card.dataset.node === dragged.parent) return null;
-  return card;
+  const card = event.target instanceof Element && dragged ? event.target.closest(".card") : null;
+  const way = card && dragged.find(({ cards }) => cards.includes(card));
+  return way ? { card, way } : null;
 }
 
 document.addEventListener("dragstart", (event) => {
   const element = event.target instanceof Element ? event.target : null;
-  const pill = element?.closest('li.item-pill[draggable="true"]');
-  const top = pill ? null : element?.closest('.card-instance > .card-top[draggable="true"]');
-  if (pill) dragged = { mover: itemMover(pill.dataset.item), parent: pill.dataset.parent, targets: ".card-instance", prefix: "bf:Instance/" };
-  else if (top) {
-    const card = top.closest(".card-instance");
-    dragged = { mover: instanceMover(card.dataset.node.slice(1)), parent: card.dataset.parent, targets: ".card-work", prefix: "bf:Work/" };
-  } else return;
+  if (!element?.matches('li.item-pill[draggable="true"], .card > .card-top[draggable="true"]')) return;
+  const block = blockOf(element);
+  if (!block) return;
+  dragged = waysOf(block);
   event.dataTransfer.effectAllowed = "move";
-  event.dataTransfer.setData("text/plain", dragged.mover);
-  document.querySelector(".catalog")?.classList.add("moving-item");
-  for (const card of document.querySelectorAll(dragged.targets)) {
-    if (card.dataset.node !== dragged.parent) card.classList.add("drop-ready");
-  }
+  event.dataTransfer.setData("text/plain", block.dataset.block ?? "");
+  showReceivers(dragged.flatMap(({ cards }) => cards));
 });
 
 document.addEventListener("dragend", () => {
+  if (!dragged) return;
   dragged = null;
+  keysStatus(null);
   document.querySelector(".catalog")?.classList.remove("moving-item");
   for (const card of document.querySelectorAll(".drop-ready, .drop-over")) card.classList.remove("drop-ready", "drop-over");
 });
 
 document.addEventListener("dragover", (event) => {
-  const card = dropTarget(event);
-  if (!card) return;
+  const target = dropTarget(event);
+  if (!target) return;
   event.preventDefault();
   event.dataTransfer.dropEffect = "move";
-  for (const other of document.querySelectorAll(".drop-over")) if (other !== card) other.classList.remove("drop-over");
-  card.classList.add("drop-over");
+  if (target.card.classList.contains("drop-over")) return;
+  for (const other of document.querySelectorAll(".drop-over")) other.classList.remove("drop-over");
+  target.card.classList.add("drop-over");
+  keysStatus(target.way.drops, true);
 });
 
 document.addEventListener("dragleave", (event) => {
   const card = event.target instanceof Element ? event.target.closest(".drop-over") : null;
-  if (card && !card.contains(event.relatedTarget)) card.classList.remove("drop-over");
+  if (!card || card.contains(event.relatedTarget)) return;
+  card.classList.remove("drop-over");
+  if (dragged) keysStatus(null);
 });
 
 document.addEventListener("drop", (event) => {
-  const card = dropTarget(event);
-  if (!card) return;
+  const target = dropTarget(event);
+  if (!target) return;
   event.preventDefault();
-  openMove(dragged.mover, `${dragged.prefix}${card.dataset.node.slice(1)}`);
+  target.way.open(target.card);
 });
 
 // A line's name that is an IRI shows the link that opens it (editing.md, item 57).

@@ -12,6 +12,8 @@ use elzevir_app::{
     capture_lookup::{CaptureCatalog, IsbnEvidence, LocalCandidates, LookupError, lookup_isbn},
     catalog::CatalogReadError,
     drafts::{Draft, DraftQuery, DraftSource, DraftSummary, SourceOutcome, SourceResult},
+    source_search::{AskedServer, NoAnswer},
+    source_servers::ServerId,
 };
 use elzevir_domain::{capture::CaptureFields, catalog::AgentKind};
 use elzevir_marc::{Field, Record, Subfield, Tag};
@@ -43,10 +45,10 @@ impl CaptureCatalog for Catalog {
 #[derive(Default)]
 struct Sources(AtomicUsize);
 impl DraftSource for Sources {
-    fn sources(&self) -> Vec<String> {
+    fn sources(&self) -> Vec<AskedServer> {
         panic!("use the existing aggregate lookup")
     }
-    fn search_one(&self, _: usize, _: &DraftQuery, _: u32) -> Option<SourceResult> {
+    fn search_one(&self, _: ServerId, _: &DraftQuery, _: u32) -> Option<SourceResult> {
         panic!("unexpected extra request")
     }
     fn search(&self, query: &DraftQuery, page: u32) -> Vec<SourceResult> {
@@ -82,6 +84,7 @@ impl DraftSource for Sources {
                 .chain(values.iter().map(|v| field(*b"020", v)))
                 .collect(),
             },
+            original: None,
             summary: DraftSummary {
                 title: "Title as printed".into(),
                 isbns: values.into_iter().map(str::to_owned).collect(),
@@ -102,14 +105,16 @@ impl DraftSource for Sources {
             SourceResult {
                 source: "North".into(),
                 outcome: SourceOutcome::Found {
+                    kept: None,
                     total: 45,
                     skipped: 1,
+                    missing: 4,
                     drafts,
                 },
             },
             SourceResult {
                 source: "South".into(),
-                outcome: SourceOutcome::NoResponse,
+                outcome: SourceOutcome::NoResponse(NoAnswer::Broken),
             },
             SourceResult {
                 source: "West".into(),
@@ -135,12 +140,14 @@ fn the_first_page_keeps_each_sources_evidence_and_failures() {
     let SourceOutcome::Found {
         total,
         skipped,
+        missing,
         drafts,
+        ..
     } = &north.outcome
     else {
         panic!("missing page")
     };
-    assert_eq!((*total, *skipped), (45, 1));
+    assert_eq!((*total, *skipped, *missing), (45, 1, 4));
     assert_eq!(
         drafts.iter().map(|d| d.evidence).collect::<Vec<_>>(),
         [
@@ -157,7 +164,7 @@ fn the_first_page_keeps_each_sources_evidence_and_failures() {
     assert_eq!(drafts[0].summary.isbns[1], "0-306-40615-2");
     assert_eq!(drafts[0].origin, "sru:North");
     assert_eq!(drafts[0].summary.title, "Title as printed");
-    assert_eq!(south.outcome, SourceOutcome::NoResponse);
+    assert_eq!(south.outcome, SourceOutcome::NoResponse(NoAnswer::Broken));
     assert_eq!(west.outcome, SourceOutcome::Refused("unavailable".into()));
 }
 #[test]
@@ -187,6 +194,7 @@ fn review_uses_native_work_and_ordered_headings_and_preserves_both_sides() {
             (AgentKind::Organization, "Atlas Collective".into()),
         ],
         isbns: vec!["9780306406157".into(), "9788560342013".into()],
+        ..CaptureFields::default()
     };
     let review = lookup.review_source(photo.clone(), 0, 0).unwrap();
     assert_eq!(

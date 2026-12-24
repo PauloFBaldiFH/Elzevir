@@ -3,7 +3,9 @@
 //! theirs (docs/specs/circulation/patrons.md, items 27 to 36), and accepting the
 //! registration a person made on the OPAC (docs/specs/opac/patron-account.md, item 40c).
 
+use elzevir_domain::catalog::Money;
 use elzevir_domain::patron::{EnrolmentRenewalBase, PatronCategoryId, PatronId};
+use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
@@ -20,6 +22,18 @@ pub enum EnrolmentCommand {
         today: Date,
         /// Where the new period starts.
         base: EnrolmentRenewalBase,
+    },
+    /// The patron renews their own enrolment, while the rule of their category lets them
+    /// (docs/specs/circulation/self-renewal.md, item 8).
+    RenewOwn {
+        /// The patron.
+        patron: PatronId,
+        /// Now, in the library's time zone.
+        at: Zoned,
+        /// Where the new period starts.
+        base: EnrolmentRenewalBase,
+        /// The library has a channel to phones.
+        phone: bool,
     },
     /// Gives the patron a new card number (item 29).
     ReplaceCard {
@@ -60,6 +74,7 @@ impl EnrolmentCommand {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Renew { .. } => "patrons.renew_enrolment",
+            Self::RenewOwn { .. } => "patrons.renew_own_enrolment",
             Self::ReplaceCard { .. } => "patrons.replace_card",
             Self::Merge { .. } => "patrons.merge",
             Self::AcceptRegistration { .. } => "patrons.accept_registration",
@@ -76,6 +91,9 @@ pub enum EnrolmentOutput {
         patron: PatronId,
         /// The new last day of the enrolment.
         expires: Date,
+        /// The fee added to the account, when the category has one
+        /// (docs/specs/circulation/enrolment-fee.md, item 5).
+        fee: Option<Money>,
     },
     /// The patron's card now has `cardnumber`.
     CardReplaced {

@@ -80,6 +80,9 @@ impl Library {
                 cardnumber: "100".to_owned(),
                 surname: "Ávila".to_owned(),
                 first_name: Some("Ana".to_owned()),
+                preferred_name: None,
+                second_email: None,
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: Some("ana@example.org".to_owned()),
@@ -211,6 +214,8 @@ fn approving_puts_only_the_fields_asked_on_the_record() {
             PatronCommand::Update(Box::new(PatronUpdate {
                 patron: library.ana,
                 row_version: record.row_version,
+                category_notices: false,
+                checked_on: None,
                 fields: edited,
             })),
         )

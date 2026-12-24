@@ -24,12 +24,14 @@ toml.workspace = true
 oxrdf.workspace = true
 oxttl.workspace = true
 thiserror.workspace = true
+serde_norway.workspace = true
 unicode-normalization.workspace = true
 jiff = { workspace = true, features = ["serde"] }
 
 sha2 = "0.10"
 html5ever = { version = "0.40", default-features = false }
 base64 = "0.23"
+zeroize = "1"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 
 [dev-dependencies]

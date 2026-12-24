@@ -3,16 +3,17 @@
 //! whole Koha database dump (docs/specs/migration/koha-patrons.md). Koha's codes stay
 //! at this edge: the writer keeps them in its edge tables, never in the core.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::BufRead;
 
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::{BranchId, Money};
+use elzevir_domain::category_ages::{AgeRange, MAX_AGE};
 use elzevir_domain::due_notice::DueNotices;
 use elzevir_domain::guarantor::GuarantorView;
 use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults, NumberKind};
 use elzevir_domain::patron::{Enrolment, MAX_ENROLMENT_MONTHS, PatronCategoryId};
-use elzevir_domain::suspension::RestrictionKind;
-use jiff::civil::{Date, DateTime};
+use elzevir_domain::self_renewal::{MAX_DAYS, MAX_QUESTIONS, MAX_TEXT, SelfRenewal};
+use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
 
@@ -34,6 +35,7 @@ mod contents;
 mod contents_html;
 mod covers;
 mod currencies;
+mod desk_statuses;
 mod due_notices;
 mod dump;
 mod ended_holds;
@@ -46,14 +48,22 @@ mod label_layouts;
 mod letters;
 mod lists;
 mod local_uses;
+mod long_overdue;
+mod loss_charges;
+mod messages;
+mod opening_hours;
 mod order_claims;
 mod order_lines;
 mod overdue_rules;
 mod place_names;
+pub(crate) mod policy_answers;
 mod print_settings;
+mod restrictions;
+mod return_claims;
 mod rules;
 mod search_filters;
 mod serials;
+mod source_servers;
 mod staff;
 mod suggestions;
 mod transfer_limits;
@@ -83,6 +93,7 @@ pub use calendar::{
     HOLIDAYS_PER_COMMAND, HolidayLeftover, HolidayTable, KohaCalendarBatch, KohaCalendarMigrated,
     KohaHoliday, UNTITLED, holiday_name,
 };
+pub use opening_hours::{HoursLeftover, KohaHours, hours_name};
 pub use order_claims::{KohaOrderClaimRows, KohaOrderClaims, ORDER_CLAIMS_PER_COMMAND};
 pub use order_lines::{
     KohaLinePrices, KohaOrderLine, KohaOrderLineRow, LineLeftOut, ORDER_LINES_PER_COMMAND,
@@ -114,6 +125,7 @@ pub use currencies::{
     CurrenciesRead, CurrencyLeftover, KohaCurrenciesBatch, KohaCurrenciesMigrated, KohaCurrency,
     KohaCurrencyRow,
 };
+pub use desk_statuses::KohaDeskStatus;
 pub use due_notices::DueNoticesRead;
 use dump::{KohaTables, Row, Table};
 pub use dump::{LEFT_OUT_COLUMNS, MAX_KOHA_ROWS};
@@ -144,11 +156,16 @@ pub use lists::{
     ListsRead,
 };
 pub use local_uses::KohaLocalUse;
+pub use loss_charges::KohaLossCharge;
+pub use messages::KohaMessage;
 pub use overdue_rules::{KohaOverdueRule, OverdueLeftover, OverdueRulesRead};
+pub use policy_answers::KohaPolicyAnswer;
 pub use print_settings::{
     KohaAdjustment, KohaPrintBatch, KohaProfileRow, KohaSheet, KohaTemplateRow, KohaUnit, LeftOut,
     LeftOutRow, PrintSettingsRead, profile_column, template_column,
 };
+use restrictions::RestrictionTypes;
+pub use return_claims::KohaClaim;
 pub use rules::{
     KohaRule, KohaRulesBatch, KohaRulesMigrated, RuleLeftover, checked as checked_rule,
 };
@@ -166,6 +183,9 @@ pub use serials::subscriptions::{
 pub use serials::{
     FrequencyTarget, KohaFrequency, KohaFrequencyRow, KohaPattern, KohaPatternRow,
     KohaSerialsBatch, KohaSerialsMigrated, NamedRow, PatternTarget, SerialsRead,
+};
+pub use source_servers::{
+    KohaServer, ServerLeftOut, ServerNote, SourceServersRead, koha_server, koha_servers,
 };
 pub use staff::{KohaStaff, KohaStaffBatch, KohaStaffMigrated, StaffLeftover, koha_permissions};
 pub use suggestions::{
@@ -226,13 +246,43 @@ pub struct KohaCategory {
     /// (expiry-notices.md, item 9); left out of the record when off.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub expiry_notice: bool,
+    /// How its patrons renew their own enrolment (self-renewal.md, item 12); left out of the
+    /// record when Koha does not offer it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub self_renewal: Option<SelfRenewal>,
+    /// `dateofbirthrequired` and `upperagelimit`, when Koha has one of them and they are in
+    /// order (docs/specs/circulation/category-ages.md, item 22).
+    pub ages: Option<AgeRange>,
+    /// Its patrons' overdue Items are never declared lost by the periodic run (account.md,
+    /// item 25a); left out of the record when they are, as in a new Koha.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub long_overdue_spared: bool,
 }
 
-/// A restriction of a migrated patron, one per kind (item 15).
+/// What restricted a migrated patron.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum KohaRestrictionKind {
+    /// A late return.
+    Suspension,
+    /// An overdue notice.
+    Overdues,
+    /// A notice that did not reach the patron.
+    FailedNotice,
+    /// The staff, or a Koha process Elzevir has no rule for (item 14).
+    Manual {
+        /// The name of its type, when it had one other than Koha's `MANUAL`.
+        type_name: Option<String>,
+        /// Koha's comment, which the staff and the patron read.
+        comment: Option<String>,
+    },
+}
+
+/// A restriction of a migrated patron: one of each rule, and every one the staff placed
+/// (items 14 and 15).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KohaRestriction {
     /// Its kind.
-    pub kind: RestrictionKind,
+    pub kind: KohaRestrictionKind,
     /// Its last day; `None` until the staff lift it.
     pub expires: Option<Date>,
     /// When the earliest Koha restriction it joins was created, in the library's zone.
@@ -254,10 +304,16 @@ pub struct KohaPatron {
     pub surname: String,
     /// First name.
     pub first_name: Option<String>,
+    /// The name the person uses, when Koha has another than the first name (patrons.md, item 74).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preferred_name: Option<String>,
     /// Date of birth.
     pub date_of_birth: Option<Date>,
     /// E-mail address.
     pub email: Option<String>,
+    /// `emailpro`, the second address (patrons.md, item 81).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub second_email: Option<String>,
     /// Phone number.
     pub phone: Option<String>,
     /// `smsalertnumber`, completed with the library's country and area code; one that
@@ -275,11 +331,20 @@ pub struct KohaPatron {
     pub reading_history: ReadingHistory,
     /// The restrictions still holding.
     pub restrictions: Vec<KohaRestriction>,
+    /// What the staff wrote about and to the patron (patron-messages.md, item 8).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub messages: Vec<KohaMessage>,
+    /// The answer to the privacy policy (privacy-policy-consent.md, item 13).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy_answer: Option<KohaPolicyAnswer>,
     /// The notices before and on the due date, in place of the category's
     /// (due-notices.md, item 16).
     pub due_notices: DueNotices,
     /// Koha's bcrypt hash of the OPAC password, kept until the patron signs in (item 12).
     pub password_hash: Option<String>,
+    /// Whether the staff set that password and the patron has not changed it (item 12b).
+    #[serde(default)]
+    pub password_set_by_staff: bool,
     /// `autorenew_checkouts`: whether the loans are renewed automatically
     /// (automatic-renewal.md, item 18).
     pub auto_renew: bool,
@@ -307,9 +372,12 @@ impl KohaPatron {
             cardnumber: self.cardnumber.clone(),
             surname: self.surname.clone(),
             first_name: self.first_name.clone(),
+            preferred_name: self.preferred_name.clone(),
+            external_id: None,
             cpf: None,
             date_of_birth: self.date_of_birth,
             email: self.email.clone(),
+            second_email: self.second_email.clone(),
             phone: self.phone.clone(),
             mobile_number: self.mobile_number.clone(),
             address: self.address.clone(),
@@ -326,14 +394,19 @@ impl KohaPatron {
     fn clear(&mut self, field: PatronField) -> bool {
         match field {
             PatronField::FirstName => self.first_name = None,
+            PatronField::PreferredName => self.preferred_name = None,
             PatronField::DateOfBirth => self.date_of_birth = None,
             PatronField::Email => self.email = None,
+            PatronField::SecondEmail => self.second_email = None,
             PatronField::Phone => self.phone = None,
             PatronField::MobileNumber => self.mobile_number = None,
             PatronField::Address => self.address = None,
             PatronField::Expires => self.expires = None,
             PatronField::StaffNote => self.staff_note = None,
-            PatronField::Cardnumber | PatronField::Surname | PatronField::Cpf => return false,
+            PatronField::Cardnumber
+            | PatronField::Surname
+            | PatronField::Cpf
+            | PatronField::ExternalId => return false,
         }
         true
     }
@@ -346,6 +419,12 @@ pub struct KohaBatch {
     pub branches: Vec<KohaBranch>,
     /// Categories to link or create.
     pub categories: Vec<KohaCategory>,
+    /// The restriction types the library made, by name.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub restriction_types: Vec<String>,
+    /// The methods payments are received in, by name.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub payment_methods: Vec<String>,
     /// Patrons to add.
     pub patrons: Vec<KohaPatron>,
 }
@@ -367,6 +446,14 @@ pub struct KohaMigrated {
     pub already_migrated: usize,
     /// Restrictions added.
     pub restrictions: usize,
+    /// Messages about and to the patrons added.
+    pub messages: usize,
+    /// Restriction types added to the register; one it already had is not counted.
+    pub restriction_types: usize,
+    /// Answers to the privacy policy added.
+    pub policy_answers: usize,
+    /// Payment methods added to the register; one it already had is not counted.
+    pub payment_methods: usize,
     /// OPAC passwords brought, also to patrons a former run added without one.
     pub passwords: usize,
     /// Patrons left out because another patron has the card number.
@@ -383,6 +470,10 @@ impl KohaMigrated {
         self.patrons_added += other.patrons_added;
         self.already_migrated += other.already_migrated;
         self.restrictions += other.restrictions;
+        self.messages += other.messages;
+        self.restriction_types += other.restriction_types;
+        self.policy_answers += other.policy_answers;
+        self.payment_methods += other.payment_methods;
         self.passwords += other.passwords;
         self.cardnumber_taken.extend(other.cardnumber_taken);
     }
@@ -455,6 +546,16 @@ pub struct KohaPlan {
     pub staff_left: BTreeMap<StaffLeftover, usize>,
     /// Restrictions that already ended, not brought.
     pub ended_restrictions: usize,
+    /// Messages not brought: without a text, a type or a day, or of a patron that does not
+    /// come.
+    pub messages_left: usize,
+    /// The restriction types the library made (item 14a).
+    pub restriction_types: Vec<String>,
+    /// The payment methods, the `PAYMENT_TYPE` authorised values (koha-circulation.md,
+    /// item 10a).
+    pub payment_methods: Vec<String>,
+    /// Comments of restrictions longer than a reason may be, cut.
+    pub cut_comments: usize,
     /// Passwords in a format older than bcrypt, not brought.
     pub old_passwords: usize,
     /// The patrons' `smsalertnumber`, by how they came (message-preferences.md, item 14).
@@ -508,6 +609,8 @@ pub struct KohaPlan {
     pub fines_off: Vec<KohaRule>,
     /// The rules that take the place of a preference, for any scope and without an `id`.
     pub rules_of_preferences: Vec<KohaRule>,
+    /// The rules made of the enrolment fees of the categories, without an `id` (item 7f).
+    pub rules_of_categories: Vec<KohaRule>,
     /// The overdue notice rules that come, by `overduerules_id` (koha-cutover.md, item 7d).
     pub overdue_rules: Vec<KohaOverdueRule>,
     /// What reading the overdue notice rules left out or changed.
@@ -518,8 +621,15 @@ pub struct KohaPlan {
     pub holidays: Vec<KohaHoliday>,
     /// Calendar rows left out, by table and `id`.
     pub holidays_left: Vec<(HolidayTable, u64, HolidayLeftover)>,
+    /// The opening hours that come, by branch and weekday (koha-cutover.md, item 7b.1).
+    pub hours: Vec<KohaHours>,
+    /// The weekdays whose opening hours are left out, by name.
+    pub hours_left: Vec<(String, HoursLeftover)>,
     /// The patron attribute types (patron-attributes.md, item 16).
     pub attribute_types: Vec<KohaFieldType>,
+    /// The `code` of the type the library named as the external identifier
+    /// ([`KohaPlan::choose_external_id`]).
+    pub external_id_type: Option<String>,
     /// The values the patrons hold.
     pub attribute_values: Vec<KohaAttributeValue>,
     /// What reading the attributes left out or changed.
@@ -545,12 +655,26 @@ pub struct KohaPlan {
     pub status_dates: Vec<KohaStatusDates>,
     /// The branch transfer limits (transfers.md, item 14).
     pub transfer_limits: Vec<KohaTransferLimit>,
+    /// What the item types say of their lost items (lost-items.md, item 4a).
+    pub loss_charges: Vec<KohaLossCharge>,
+    /// The status an item gets at the desk (lost-items.md, item 2a).
+    pub desk_statuses: Vec<KohaDeskStatus>,
+    /// Lines of those rules that could not be read or that change nothing.
+    pub desk_statuses_left: usize,
+    /// Item types with a default replacement cost that Koha does not use.
+    pub replacement_costs_off: usize,
     /// Limit rows left out, by why.
     pub transfer_limits_left: BTreeMap<TransferLimitsLeft, usize>,
     /// The open transfers that come, one per Item (transfers.md, item 17).
     pub transfers: Vec<KohaTransfer>,
     /// Open transfers left out, by `branchtransfer_id`.
     pub transfers_left: Vec<(u64, TransferLeftover)>,
+    /// The open return claims that come (return-claims.md, item 30).
+    pub claims: Vec<KohaClaim>,
+    /// Open return claims left out, by `return_claims.id`.
+    pub claims_left: Vec<(u64, CirculationLeftover)>,
+    /// Notes of claims longer than Elzevir keeps, cut.
+    pub claim_notes_cut: usize,
     /// Koha's list of relationships (guarantors.md, item 15).
     pub relationships: Vec<String>,
     /// The links of guarantees to guarantors that come.
@@ -638,6 +762,8 @@ pub struct KohaPlan {
     pub uploads: Vec<KohaUpload>,
     /// The search filters (advanced-search.md, item 57).
     pub search_filters: Vec<KohaSearchFilter>,
+    /// The servers records are copied from (copy-cataloging.md, item 9).
+    pub source_servers: SourceServersRead,
     /// The acquisitions modules' letters (koha-cutover.md, item 9d).
     pub letters: Vec<KohaLetter>,
 }
@@ -655,11 +781,15 @@ impl KohaPlan {
         let mut batches = vec![KohaBatch {
             branches: self.branches.clone(),
             categories: self.categories.clone(),
+            restriction_types: self.restriction_types.clone(),
+            payment_methods: self.payment_methods.clone(),
             patrons: chunks.next().map(<[_]>::to_vec).unwrap_or_default(),
         }];
         batches.extend(chunks.map(|patrons| KohaBatch {
             branches: Vec::new(),
             categories: Vec::new(),
+            restriction_types: Vec::new(),
+            payment_methods: Vec::new(),
             patrons: patrons.to_vec(),
         }));
         batches
@@ -707,7 +837,14 @@ pub fn plan_with(
             plan.categories.push(category);
         }
     }
-    let mut restrictions = restrictions(rows(Table::Debarments), today, zone, &mut plan);
+    let expiring = expiring_categories(rows(Table::Categories));
+    let types = RestrictionTypes::read(rows(Table::RestrictionTypes));
+    plan.restriction_types.clone_from(&types.made);
+    let mut restrictions =
+        restrictions::read(rows(Table::Debarments), &types, today, zone, &mut plan);
+    let (mut messages, unreadable) = messages::read(&tables.rows);
+    plan.messages_left = unreadable;
+    let mut policy_answers = policy_answers::read(rows(Table::PolicyAnswers), zone);
     for row in rows(Table::Borrowers) {
         plan.staff += usize::from(number(text(row, "flags").as_deref()).is_some());
         let password = text(row, "password").filter(|hash| hash != "!");
@@ -726,7 +863,11 @@ pub fn plan_with(
                 patron.restrictions = restrictions
                     .remove(&patron.borrowernumber)
                     .unwrap_or_default();
+                patron.messages = messages.remove(&patron.borrowernumber).unwrap_or_default();
+                patron.policy_answer = policy_answers.remove(&patron.borrowernumber);
                 patron.password_hash = bcrypt;
+                patron.password_set_by_staff =
+                    !expiring.contains(&patron.category) && password_ended(row, today);
                 patron.mobile_number = text(row, "smsalertnumber")
                     .and_then(|raw| plan.mobile_numbers.read(&raw, numbers));
                 plan.old_passwords += usize::from(old.is_some());
@@ -735,6 +876,7 @@ pub fn plan_with(
             Err(left) => plan.left.push(left),
         }
     }
+    plan.messages_left += messages.values().map(Vec::len).sum::<usize>();
     circulation::read(&tables.rows, zone, &mut plan);
     accounts::read(&tables.rows, zone, &mut plan);
     history::read(&tables.rows, zone, &mut plan);
@@ -743,6 +885,8 @@ pub fn plan_with(
     rules::read(&tables.rows, &mut plan);
     overdue_rules::read(&tables.rows, &mut plan);
     transfer_limits::read(&tables.rows, &mut plan);
+    loss_charges::read(&tables.rows, &mut plan);
+    desk_statuses::read(&tables.rows, &mut plan);
     staff::read(&tables.rows, &mut plan);
     contents::read(&tables.rows, &mut plan);
     covers::read(&tables.rows, &mut plan);
@@ -753,13 +897,7 @@ pub fn plan_with(
     serials::subscriptions::routing::read(&tables.rows, &mut plan);
     serials::issues::read(&tables.rows, &mut plan);
     suggestions::read(&tables.rows, &mut plan);
-    currencies::read(&tables.rows, &mut plan);
-    budgets::read(&tables.rows, &mut plan);
-    vendors::read(&tables.rows, &mut plan);
-    invoices::read(&tables.rows, &mut plan);
-    baskets::read(&tables.rows, &mut plan);
-    order_lines::read(&tables.rows, &mut plan);
-    order_claims::read(&tables.rows, &mut plan);
+    acquisitions(&tables.rows, &mut plan);
     lists::read(&tables.rows, zone, &mut plan);
     print_settings::read(&tables.rows, &mut plan);
     label_layouts::read(&tables.rows, &mut plan);
@@ -767,16 +905,31 @@ pub fn plan_with(
     label_batches::read(&tables.rows, &mut plan);
     card_batches::read(&tables.rows, &mut plan);
     search_filters::read(&tables.rows, &mut plan);
+    source_servers::read(&tables.rows, &mut plan);
     letters::read(&tables.rows, &mut plan);
     transfers::read(&tables.rows, zone, &mut plan);
+    return_claims::read(&tables.rows, zone, &mut plan);
     calendar::read(&tables.rows, &mut plan);
+    opening_hours::read(&tables.rows, &mut plan);
     attributes::read(&tables.rows, &mut plan);
     due_notices::read(&tables.rows, &mut plan);
     plan.sip2_currency = attributes::active_currency(&tables.rows);
     item_statuses::read(&tables.rows, zone, &mut plan);
     place_names::read(&tables.rows, &mut plan);
     guarantors::read(&tables.rows, &mut plan);
+    long_overdue::read(&tables.rows, &mut plan);
     Ok(plan)
+}
+
+/// The tables of the acquisitions module. The orders name the vendors and the funds.
+fn acquisitions(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
+    currencies::read(rows, plan);
+    budgets::read(rows, plan);
+    vendors::read(rows, plan);
+    invoices::read(rows, plan);
+    baskets::read(rows, plan);
+    order_lines::read(rows, plan);
+    order_claims::read(rows, plan);
 }
 
 /// The cell `column` as trimmed text; `None` when NULL, empty or not UTF-8.
@@ -835,6 +988,62 @@ pub(crate) fn category_name(description: Option<String>, code: &str) -> String {
         .collect()
 }
 
+/// The failure text the form of Koha's categories fills in by itself.
+const KOHA_SELF_RENEWAL_FAILURE: &str = "Your self-renewal can't be processed at this time. Please visit your library to complete your renewal.";
+
+/// How the patrons of the category renew their own enrolment, when Koha offers it
+/// (self-renewal.md, item 12). A value over a limit of the rule is cut to it.
+fn self_renewal(row: &Row) -> Option<SelfRenewal> {
+    if text(row, "self_renewal_enabled").as_deref() != Some("1") {
+        return None;
+    }
+    let days = |column| {
+        text(row, column)
+            .and_then(|days| days.parse::<i64>().ok())
+            .map(|days| u32::try_from(days).unwrap_or(0).min(MAX_DAYS))
+    };
+    let cut = |text: &str| text.trim().chars().take(MAX_TEXT).collect::<String>();
+    SelfRenewal {
+        offered: true,
+        days_before: days("self_renewal_availability_start"),
+        days_after: days("self_renewal_if_expired").unwrap_or(0),
+        debt: text(row, "self_renewal_fines_block")
+            .and_then(|amount| amount.parse::<i64>().ok())
+            .and_then(|units| units.checked_mul(100))
+            .filter(|cents| *cents > 0)
+            .map(Money),
+        questions: text(row, "self_renewal_information_message")
+            .unwrap_or_default()
+            .split('|')
+            .map(cut)
+            .filter(|question| !question.is_empty())
+            .take(MAX_QUESTIONS)
+            .collect(),
+        refusal: text(row, "self_renewal_failure_message")
+            .filter(|text| text.trim() != KOHA_SELF_RENEWAL_FAILURE)
+            .map(|text| cut(&text))
+            .unwrap_or_default(),
+    }
+    .checked()
+    .ok()
+}
+
+/// The ages of the category, when Koha has them. Koha takes any number and any order; an age
+/// over the greatest one Elzevir names limits nobody.
+fn category_ages(row: &Row) -> Option<AgeRange> {
+    let age = |column| {
+        text(row, column)
+            .and_then(|age| age.parse::<u32>().ok())
+            .filter(|age| (1..=MAX_AGE).contains(age))
+    };
+    let range = AgeRange {
+        from: age("dateofbirthrequired"),
+        to: age("upperagelimit"),
+    };
+    let ordered = range.from.zip(range.to).is_none_or(|(from, to)| from <= to);
+    (!range.is_open() && ordered).then_some(range)
+}
+
 /// The category, and whether it took the default period.
 fn category(row: &Row) -> Option<(KohaCategory, bool)> {
     let code = text(row, "categorycode")?;
@@ -855,62 +1064,28 @@ fn category(row: &Row) -> Option<(KohaCategory, bool)> {
             due_notices: DueNotices::default(),
             guarantee: KohaGuarantee::default(),
             expiry_notice: text(row, "enforce_expiry_notice").as_deref() == Some("1"),
+            self_renewal: self_renewal(row),
+            ages: category_ages(row),
+            long_overdue_spared: false,
         },
         default,
     ))
 }
 
-/// The restrictions still holding on `today`, by patron and kind (items 14 and 15).
-fn restrictions(
-    rows: &[Row],
-    today: Date,
-    zone: &TimeZone,
-    plan: &mut KohaPlan,
-) -> BTreeMap<u64, Vec<KohaRestriction>> {
-    // Per patron and kind: the end (`None` without one) and the earliest creation.
-    let mut found: BTreeMap<(u64, &'static str), (RestrictionKind, Option<Date>, DateTime)> =
-        BTreeMap::new();
-    let midnight = today.to_datetime(jiff::civil::Time::midnight());
-    for row in rows {
-        let Some(patron) = number(text(row, "borrowernumber").as_deref()) else {
-            continue;
-        };
-        let kind = match text(row, "type").as_deref() {
-            Some("OVERDUES") => RestrictionKind::Overdues,
-            _ => RestrictionKind::Suspension,
-        };
-        // Koha: `9999-12-31` is a restriction without end.
-        let expires = date(text(row, "expiration").as_deref()).filter(|day| day.year() < 9999);
-        if expires.is_some_and(|day| day < today) {
-            plan.ended_restrictions += 1;
-            continue;
-        }
-        // A `TIMESTAMP`, in UTC in the dump (circulation::zoned_from_utc).
-        let created = text(row, "created")
-            .and_then(|at| at.parse::<DateTime>().ok())
-            .and_then(|at| at.to_zoned(TimeZone::UTC).ok())
-            .map_or(midnight, |at| at.with_time_zone(zone.clone()).datetime());
-        found
-            .entry((patron, kind.as_str()))
-            .and_modify(|(_, end, earliest)| {
-                // Koha: `UpdateBorrowerDebarmentFlags`; no end wins, else the latest.
-                *end = end.zip(expires).map(|(a, b)| a.max(b));
-                *earliest = (*earliest).min(created);
-            })
-            .or_insert((kind, expires, created));
-    }
-    let mut patrons: BTreeMap<u64, Vec<KohaRestriction>> = BTreeMap::new();
-    for ((patron, _), (kind, expires, created)) in found {
-        let created_at = created
-            .to_zoned(zone.clone())
-            .map_or_else(|_| created.to_string(), |at| at.to_string());
-        patrons.entry(patron).or_default().push(KohaRestriction {
-            kind,
-            expires,
-            created_at,
-        });
-    }
-    patrons
+/// Whether the patron has to choose another password from `today` on.
+fn password_ended(row: &Row, today: Date) -> bool {
+    date(text(row, "password_expiration_date").as_deref()).is_some_and(|day| day <= today)
+}
+
+/// The categories where passwords expire by themselves, so that the day of one says nothing
+/// about who set it (item 12b).
+fn expiring_categories(rows: &[Row]) -> BTreeSet<String> {
+    rows.iter()
+        .filter(|row| {
+            number(text(row, "password_expiry_days").as_deref()).is_some_and(|days| days > 0)
+        })
+        .filter_map(|row| text(row, "categorycode"))
+        .collect()
 }
 
 /// The patron as Koha has it, or why it does not come (item 11).
@@ -926,6 +1101,9 @@ fn patron(row: &Row, today: Date, plan: &KohaPlan) -> Result<KohaPatron, (u64, L
         Some(surname) => surname,
         None => first_name.take().ok_or(left(Leftover::Name))?,
     };
+    // Koha keeps a copy of the first name when the person has no other.
+    let preferred_name = text(row, "preferred_name")
+        .filter(|name| Some(name) != first_name.as_ref() && *name != surname);
     let branch = text(row, "branchcode")
         .filter(|code| plan.branches.iter().any(|branch| branch.code == *code))
         .ok_or(left(Leftover::UnknownBranch))?;
@@ -945,8 +1123,10 @@ fn patron(row: &Row, today: Date, plan: &KohaPlan) -> Result<KohaPatron, (u64, L
         cardnumber,
         surname,
         first_name,
+        preferred_name,
         date_of_birth: date(text(row, "dateofbirth").as_deref()),
-        email: text(row, "email").or_else(|| text(row, "emailpro")),
+        email: text(row, "email"),
+        second_email: text(row, "emailpro"),
         phone: text(row, "phone")
             .or_else(|| text(row, "mobile"))
             .or_else(|| text(row, "phonepro")),
@@ -971,8 +1151,11 @@ fn patron(row: &Row, today: Date, plan: &KohaPlan) -> Result<KohaPatron, (u64, L
             ReadingHistory::NotKept
         },
         restrictions: Vec::new(),
+        messages: Vec::new(),
+        policy_answer: None,
         due_notices: DueNotices::default(),
         password_hash: None,
+        password_set_by_staff: false,
         // Koha's column is on by default.
         auto_renew: text(row, "autorenew_checkouts").as_deref() != Some("0"),
         guarantor_view: GuarantorView::default(),
@@ -1005,9 +1188,12 @@ const fn field_name(field: PatronField) -> &'static str {
         PatronField::Cardnumber => "cardnumber",
         PatronField::Surname => "surname",
         PatronField::FirstName => "first_name",
+        PatronField::PreferredName => "preferred_name",
         PatronField::Cpf => "cpf",
+        PatronField::ExternalId => "external_id",
         PatronField::DateOfBirth => "date_of_birth",
         PatronField::Email => "email",
+        PatronField::SecondEmail => "emailpro",
         PatronField::Phone => "phone",
         PatronField::MobileNumber => "mobile_number",
         PatronField::Address => "address",

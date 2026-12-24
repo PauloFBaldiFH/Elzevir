@@ -10,7 +10,6 @@ use elzevir_app::catalog::{
     NewWorkRelation, WorkChange, WorkUpdate,
 };
 use elzevir_app::commands::WriteRefusal;
-use elzevir_app::listing::sort_key;
 use elzevir_app::matching::identifier_key;
 use elzevir_domain::catalog::{InstanceId, MatchRule, Vocabulary, WorkId};
 use rusqlite::{Connection, OptionalExtension, ToSql, params};
@@ -132,7 +131,7 @@ fn set(connection: &Connection, sql: &str, id: i64, value: &dyn ToSql) -> Result
     Ok(())
 }
 
-fn apply_work_change(
+pub(crate) fn apply_work_change(
     connection: &Connection,
     work: WorkId,
     change: &WorkChange,
@@ -142,10 +141,14 @@ fn apply_work_change(
         WorkChange::Title(title) => {
             connection
                 .execute(
-                    "UPDATE works SET title = ?2, sort_key = ?3 WHERE id = ?1",
-                    params![id, title, sort_key(title)],
+                    "UPDATE works SET title = ?2, nonsort = NULL WHERE id = ?1",
+                    params![id, title],
                 )
                 .map_err(StoreError::from)?;
+            crate::title_order::refile_work(connection, work)?;
+        }
+        WorkChange::TitleOrder(start) => {
+            crate::title_order::start_at(connection, work, *start)?;
         }
         WorkChange::Classes(classes) => {
             let subject = EntityRef {
@@ -187,6 +190,7 @@ fn apply_work_change(
                 id,
             )?;
             link_languages(connection, id, languages)?;
+            crate::title_order::refile_work(connection, work)?;
         }
         WorkChange::Contributions(contributions) => {
             let contributions = keep_role_terms(connection, id, contributions)?;
@@ -374,14 +378,17 @@ fn keep_subject_details(
         .collect())
 }
 
-fn apply_instance_change(
+pub(crate) fn apply_instance_change(
     connection: &Connection,
     instance: InstanceId,
     change: &InstanceChange,
 ) -> Result<(), CommandFailed<WriteRefusal>> {
     let id = instance.0;
     let (sql, value): (&str, &dyn ToSql) = match change {
-        InstanceChange::Title(title) => ("UPDATE instances SET title = ?2 WHERE id = ?1", title),
+        InstanceChange::Title(title) => (
+            "UPDATE instances SET title = ?2, nonsort = NULL WHERE id = ?1",
+            title,
+        ),
         InstanceChange::Classes(classes) => {
             let subject = EntityRef {
                 entity: EntityKind::Instance,
@@ -405,10 +412,17 @@ fn apply_instance_change(
         InstanceChange::Series(series) => {
             ("UPDATE instances SET series = ?2 WHERE id = ?1", series)
         }
-        InstanceChange::OpacHidden(hidden) => (
-            "UPDATE instances SET opac_hidden = ?2 WHERE id = ?1",
-            hidden,
-        ),
+        InstanceChange::OpacHidden(hidden) => {
+            // A minimal record of the desk that the public sees was reviewed
+            // (docs/specs/circulation/desk-record.md, item 15).
+            if !hidden {
+                crate::desk_records::leave(connection, instance)?;
+            }
+            (
+                "UPDATE instances SET opac_hidden = ?2 WHERE id = ?1",
+                hidden,
+            )
+        }
         InstanceChange::Identifiers(identifiers) => {
             clear(
                 connection,
@@ -454,7 +468,7 @@ fn apply_instance_change(
 
 /// The ISBN and ISSN match keys follow the identifiers; the Koha `biblionumber` key comes
 /// from the source record, which an edit keeps, so it stays.
-fn refresh_identifier_keys(
+pub(crate) fn refresh_identifier_keys(
     connection: &Connection,
     instance: InstanceId,
     identifiers: &[elzevir_app::catalog::NewIdentifier],

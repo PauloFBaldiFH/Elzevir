@@ -28,6 +28,9 @@ pub struct StaffId(pub i64);
 pub enum Permission {
     /// May log in to the staff interface at all.
     StaffInterface,
+    /// May talk with the assistant, which sends the conversation to the library's AI
+    /// provider (docs/specs/interface/assistant.md, section 5.1).
+    Assistant,
     /// May operate the installation: the Koha switch report, previous copies and the
     /// memory report (docs/specs/operations/staff-profiles.md, item 41).
     ///
@@ -35,6 +38,11 @@ pub enum Permission {
     // Commands logged before the split name the broad permission, which it covered.
     #[serde(alias = "administration")]
     System,
+    /// May see what the server does by itself and run a task now
+    /// (docs/specs/operations/tasks.md, item 20).
+    ///
+    /// Koha: the `parameters.manage_background_jobs` permission.
+    Tasks,
     /// May change the library's circulation policy: the rules that move no money, the
     /// calendar, the transfer limits and the choices of the loan and holds groups
     /// (item 41).
@@ -47,6 +55,11 @@ pub enum Permission {
     ///
     /// Koha: the `parameters.manage_circ_rules` permission.
     MoneyPolicy,
+    /// May change the privacy choices, such as how long a service in progress lasts
+    /// without activity (item 41).
+    ///
+    /// Koha: the `parameters.manage_sysprefs` permission.
+    PrivacyPolicy,
     /// May change the notices' texts and when they go out (item 41).
     ///
     /// Koha: the `tools.edit_notices` and `edit_notice_status_triggers` permissions.
@@ -56,8 +69,12 @@ pub enum Permission {
     ///
     /// Koha: the `parameters.manage_sysprefs` and `manage_classifications` permissions.
     CatalogPolicy,
-    /// May change how the portal looks, the capture station's provider and the public
-    /// noticeboard (item 41).
+    /// May keep the list of servers records are copied from
+    /// (docs/specs/catalog/copy-cataloging.md, item 4).
+    ///
+    /// Koha: the `parameters.manage_search_targets` permission.
+    CatalogServers,
+    /// May change how the portal looks and the public noticeboard (item 41).
     ///
     /// Koha: the `parameters.manage_sysprefs` permission.
     OpacAppearance,
@@ -65,6 +82,11 @@ pub enum Permission {
     ///
     /// Koha: the `editcatalogue` permission.
     Cataloguing,
+    /// May create a minimal record at the desk, for a book of the library that nobody has
+    /// cataloged (docs/specs/circulation/desk-record.md, item 11).
+    ///
+    /// Koha: the `editcatalogue.fast_cataloging` permission.
+    FastCataloging,
     /// May operate the desk: open a patron's record there, lend, renew, take Items back,
     /// mark printed notices and reveal the full ID number
     /// (docs/specs/operations/staff-profiles.md, item 41); holds and payments need
@@ -90,6 +112,12 @@ pub enum Permission {
     /// Koha: the `circulate.force_checkout` and `circulate.override_renewals` permissions,
     /// and `circulate` for the preferences the matrix gathers.
     DeskException,
+    /// May lend with a due date other than the loan period's
+    /// (docs/specs/circulation/checkout.md, item 36); past the loan period it also needs
+    /// [`Self::DeskException`].
+    ///
+    /// Koha: none; the `SpecifyDueDate` preference gives it to every desk account.
+    ChooseDueDate,
     /// May find patrons and open their records outside the desk
     /// (docs/specs/operations/staff-profiles.md, item 41).
     ///
@@ -107,8 +135,8 @@ pub enum Permission {
     ///
     /// Koha: the `borrowers.merge_borrowers` permission.
     MergePatrons,
-    /// May anonymize a patron and apply the retention times, which cannot be undone
-    /// (item 41).
+    /// May anonymize a patron, apply the retention times and delete a record made by
+    /// mistake, which cannot be undone (item 41).
     ///
     /// Koha: the `borrowers.delete_borrowers` and `tools.delete_anonymize_patrons`
     /// permissions.
@@ -128,6 +156,11 @@ pub enum Permission {
     ///
     /// Koha: the `reserveforothers` permission.
     Holds,
+    /// May move a hold in the queue of its title, with a reason
+    /// (docs/specs/circulation/holds.md, item 55).
+    ///
+    /// Koha: the `reserveforothers.modify_holds_priority` permission.
+    ReorderHolds,
     /// May receive a payment, and settle a debt by replacement or compensation
     /// (docs/specs/operations/staff-profiles.md, item 41).
     ///
@@ -138,6 +171,18 @@ pub enum Permission {
     ///
     /// Koha: the `updatecharges.writeoff` permission.
     WriteOff,
+    /// May post a manual charge or a manual credit (item 41; account.md, item 38).
+    ///
+    /// Koha: the `updatecharges.manual_invoice` and `manual_credit` permissions.
+    ManualCharges,
+    /// May take a discount off a charge (item 41; account.md, item 45).
+    ///
+    /// Koha: the `updatecharges.discount` permission.
+    Discount,
+    /// May give back what was paid of a charge (item 41; account.md, item 46).
+    ///
+    /// Koha: the `updatecharges.refund` permission, whose page pays the money out too.
+    Refund,
     /// May edit staff profiles and give them to staff accounts.
     ///
     /// Koha: the `permissions` and `staffaccess` permissions.
@@ -232,6 +277,16 @@ pub enum Permission {
     /// Koha: `editcatalogue.edit_catalogue`, which deletes a record, and
     /// `editcatalogue.records_restore`.
     DeleteRecords,
+    /// May delete for good what is in the bin, which nobody can bring back
+    /// (docs/specs/catalog/record-bin.md, item 44).
+    ///
+    /// Koha: no permission; `cleanup_database.pl --deleted-catalog` does it on the server.
+    PurgeBin,
+    /// May merge two records of the same resource into one, and undo a merge, whoever did it
+    /// (docs/specs/catalog/record-merge.md, item 18).
+    ///
+    /// Koha: `editcatalogue.edit_catalogue`, which `cataloguing/merge.pl` asks for.
+    MergeRecords,
     /// May add, edit, lock and delete budgets and close the year
     /// (docs/specs/acquisitions/budgets.md, item 15).
     ///
@@ -286,17 +341,24 @@ pub enum Permission {
     ///
     /// Koha: the `acquisition.group_manage` permission.
     BasketGroups,
+    /// May keep the donors and the material that comes without a purchase
+    /// (docs/specs/acquisitions/gifts.md, item 13). Koha has none: a gift is an order there.
+    Gifts,
 }
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 54] = [
+    pub const ALL: [Self; 67] = [
         Self::StaffInterface,
+        Self::Assistant,
         Self::System,
+        Self::Tasks,
         Self::CirculationPolicy,
         Self::MoneyPolicy,
+        Self::PrivacyPolicy,
         Self::NoticesPolicy,
         Self::CatalogPolicy,
+        Self::CatalogServers,
         Self::OpacAppearance,
         Self::StaffAccounts,
         Self::NewsAndPages,
@@ -316,18 +378,27 @@ impl Permission {
         Self::ReceiveOrders,
         Self::DeleteBaskets,
         Self::BasketGroups,
+        Self::Gifts,
         Self::Cataloguing,
+        Self::FastCataloging,
         Self::PublicLists,
         Self::LabelsAndCards,
         Self::DeleteItems,
         Self::DeleteRecords,
+        Self::PurgeBin,
+        Self::MergeRecords,
         Self::OperateDesk,
         Self::DeskException,
+        Self::ChooseDueDate,
         Self::ManageRestrictions,
         Self::CirculationBackOffice,
         Self::Holds,
+        Self::ReorderHolds,
         Self::ReceivePayments,
         Self::WriteOff,
+        Self::ManualCharges,
+        Self::Discount,
+        Self::Refund,
         Self::SeePatrons,
         Self::EditPatrons,
         Self::MergePatrons,
@@ -362,17 +433,23 @@ impl Permission {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::StaffInterface => "staff_interface",
+            Self::Assistant => "assistant",
             Self::System => "system",
+            Self::Tasks => "tasks",
             Self::CirculationPolicy => "circulation_policy",
             Self::MoneyPolicy => "money_policy",
+            Self::PrivacyPolicy => "privacy_policy",
             Self::NoticesPolicy => "notices_policy",
             Self::CatalogPolicy => "catalog_policy",
+            Self::CatalogServers => "catalog_servers",
             Self::OpacAppearance => "opac_appearance",
             Self::Cataloguing => "cataloguing",
+            Self::FastCataloging => "fast_cataloging",
             Self::OperateDesk => "operate_desk",
             Self::ManageRestrictions => "manage_restrictions",
             Self::CirculationBackOffice => "circulation_back_office",
             Self::DeskException => "desk_exception",
+            Self::ChooseDueDate => "choose_due_date",
             Self::SeePatrons => "see_patrons",
             Self::EditPatrons => "edit_patrons",
             Self::MergePatrons => "merge_patrons",
@@ -382,8 +459,12 @@ impl Permission {
             Self::ReportSql => "report_sql",
             Self::ReportExport => "report_export",
             Self::Holds => "holds",
+            Self::ReorderHolds => "reorder_holds",
             Self::ReceivePayments => "receive_payments",
             Self::WriteOff => "write_off",
+            Self::ManualCharges => "manual_charges",
+            Self::Discount => "discount",
+            Self::Refund => "refund",
             Self::StaffAccounts => "staff_accounts",
             Self::NewsAndPages => "news_and_pages",
             Self::SerialSettings => "serial_settings",
@@ -403,6 +484,8 @@ impl Permission {
             Self::LabelsAndCards => "labels_and_cards",
             Self::DeleteItems => "delete_items",
             Self::DeleteRecords => "delete_records",
+            Self::PurgeBin => "purge_bin",
+            Self::MergeRecords => "merge_records",
             Self::Budgets => "budgets",
             Self::Funds => "funds",
             Self::AllFunds => "all_funds",
@@ -415,6 +498,7 @@ impl Permission {
             Self::ReceiveOrders => "receive",
             Self::DeleteBaskets => "delete_baskets",
             Self::BasketGroups => "basket_groups",
+            Self::Gifts => "gifts",
         }
     }
 
@@ -423,17 +507,23 @@ impl Permission {
     pub fn from_name(name: &str) -> Option<Self> {
         match name {
             "staff_interface" => Some(Self::StaffInterface),
+            "assistant" => Some(Self::Assistant),
             "system" => Some(Self::System),
+            "tasks" => Some(Self::Tasks),
             "circulation_policy" => Some(Self::CirculationPolicy),
             "money_policy" => Some(Self::MoneyPolicy),
+            "privacy_policy" => Some(Self::PrivacyPolicy),
             "notices_policy" => Some(Self::NoticesPolicy),
             "catalog_policy" => Some(Self::CatalogPolicy),
+            "catalog_servers" => Some(Self::CatalogServers),
             "opac_appearance" => Some(Self::OpacAppearance),
             "cataloguing" => Some(Self::Cataloguing),
+            "fast_cataloging" => Some(Self::FastCataloging),
             "operate_desk" => Some(Self::OperateDesk),
             "manage_restrictions" => Some(Self::ManageRestrictions),
             "circulation_back_office" => Some(Self::CirculationBackOffice),
             "desk_exception" => Some(Self::DeskException),
+            "choose_due_date" => Some(Self::ChooseDueDate),
             "see_patrons" => Some(Self::SeePatrons),
             "edit_patrons" => Some(Self::EditPatrons),
             "merge_patrons" => Some(Self::MergePatrons),
@@ -443,8 +533,12 @@ impl Permission {
             "report_sql" => Some(Self::ReportSql),
             "report_export" => Some(Self::ReportExport),
             "holds" => Some(Self::Holds),
+            "reorder_holds" => Some(Self::ReorderHolds),
             "receive_payments" => Some(Self::ReceivePayments),
             "write_off" => Some(Self::WriteOff),
+            "manual_charges" => Some(Self::ManualCharges),
+            "discount" => Some(Self::Discount),
+            "refund" => Some(Self::Refund),
             "staff_accounts" => Some(Self::StaffAccounts),
             "news_and_pages" => Some(Self::NewsAndPages),
             "serial_settings" => Some(Self::SerialSettings),
@@ -464,6 +558,8 @@ impl Permission {
             "labels_and_cards" => Some(Self::LabelsAndCards),
             "delete_items" => Some(Self::DeleteItems),
             "delete_records" => Some(Self::DeleteRecords),
+            "purge_bin" => Some(Self::PurgeBin),
+            "merge_records" => Some(Self::MergeRecords),
             "budgets" => Some(Self::Budgets),
             "funds" => Some(Self::Funds),
             "all_funds" => Some(Self::AllFunds),
@@ -476,6 +572,7 @@ impl Permission {
             "receive" => Some(Self::ReceiveOrders),
             "delete_baskets" => Some(Self::DeleteBaskets),
             "basket_groups" => Some(Self::BasketGroups),
+            "gifts" => Some(Self::Gifts),
             _ => None,
         }
     }
@@ -487,8 +584,8 @@ impl Permission {
     /// checking the expiry of subscriptions in 10.6b1, routing lists in 10.7b1, receiving orders
     /// in 11.6a1, deleting baskets in 11.4a4, basket groups in 11.4a6, the desk exception in
     /// W1-8c, the parts of the circulation, fines, patrons and administration permissions in
-    /// W2-06, and deleting records in W3-02), which the
-    /// command line still gives along with it, as migrations 91, 108, 117, 120, 133, 139,
+    /// W2-06, deleting records in W3-02, and manual charges, discounts and refunds in W2-12), and the assistant, which came with no work of
+    /// before. The command line still gives them along with it, as migrations 91, 108, 117, 120, 133, 139,
     /// 142, 144, 152, 155, 156, 164, 182, 192, 200, 203, 210, 225 and the split's did
     /// for the accounts of their time
     /// (docs/specs/operations/staff-profiles.md, items 10 and 43).
@@ -497,9 +594,14 @@ impl Permission {
         match self {
             Self::OperateDesk => &[
                 Self::Holds,
+                Self::ReorderHolds,
                 Self::ReceivePayments,
                 Self::WriteOff,
+                Self::ManualCharges,
+                Self::Discount,
+                Self::Refund,
                 Self::DeskException,
+                Self::ChooseDueDate,
                 Self::ManageRestrictions,
                 Self::CirculationBackOffice,
             ],
@@ -516,10 +618,14 @@ impl Permission {
                 Self::DeleteRecords,
             ],
             Self::System => &[
+                Self::Tasks,
+                Self::Assistant,
                 Self::CirculationPolicy,
                 Self::MoneyPolicy,
+                Self::PrivacyPolicy,
                 Self::NoticesPolicy,
                 Self::CatalogPolicy,
+                Self::CatalogServers,
                 Self::OpacAppearance,
                 Self::StaffAccounts,
                 Self::NewsAndPages,
@@ -548,6 +654,7 @@ impl Permission {
                 Self::ReceiveOrders,
                 Self::DeleteBaskets,
                 Self::BasketGroups,
+                Self::Gifts,
             ],
             _ => &[],
         }
@@ -643,7 +750,17 @@ pub struct SignInRefused {
     pub unchecked: u32,
 }
 
-/// Port: where refused staff sign-ins are recorded.
+/// A staff sign-in that worked, as the audit log keeps it when the library chose to record
+/// them (docs/specs/operations/staff-profiles.md, item 25a).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct SignedIn {
+    /// The account.
+    pub staff: StaffId,
+    /// The address the connection came from, when the listener knows it.
+    pub origin: Option<std::net::IpAddr>,
+}
+
+/// Port: where staff sign-ins are recorded.
 pub trait SignInJournal: Send + Sync {
     /// Records one refusal.
     ///
@@ -651,6 +768,13 @@ pub trait SignInJournal: Send + Sync {
     ///
     /// Storage failures.
     fn refused(&self, refusal: SignInRefused) -> Result<(), StaffDirectoryError>;
+
+    /// Records a sign-in that worked, when the library chose to record them.
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    fn accepted(&self, signed_in: SignedIn) -> Result<(), StaffDirectoryError>;
 }
 
 /// A staff member changed the active branch of their session (interface §22 item 2;
@@ -722,11 +846,28 @@ pub fn can_inventory_sources(permissions: &BTreeSet<Permission>) -> bool {
     .all(|permission| permissions.contains(permission))
 }
 
+/// Whether `permissions` may create a minimal record at the desk: its own permission, or
+/// cataloging, which does as much and more (docs/specs/circulation/desk-record.md, item
+/// 11).
+///
+/// Koha: `fast_cataloging` or `edit_catalogue`, on `cataloguing/addbiblio.pl`.
+#[must_use]
+pub fn creates_desk_records(permissions: &BTreeSet<Permission>) -> bool {
+    permissions.contains(&Permission::FastCataloging)
+        || permissions.contains(&Permission::Cataloguing)
+}
+
 impl StaffIdentity {
     /// May inspect mixed sources containing catalog, patron and circulation data.
     #[must_use]
     pub fn can_inventory_sources(&self) -> bool {
         can_inventory_sources(&self.permissions)
+    }
+
+    /// May create a minimal record at the desk ([`creates_desk_records`]).
+    #[must_use]
+    pub fn creates_desk_records(&self) -> bool {
+        creates_desk_records(&self.permissions)
     }
 
     /// Whether this staff member holds `permission`.

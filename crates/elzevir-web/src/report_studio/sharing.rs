@@ -2,15 +2,16 @@
 //! Grants apply to one definition, never to an owner's query results.
 use std::sync::Arc;
 
-use axum::extract::{Form, Path, State};
-use axum::http::{HeaderMap, StatusCode, header};
+use axum::extract::{Form, Path, Query, State};
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::reports::studio::{LibraryChange, PreviewError};
 use elzevir_app::staff::{Permission, StaffId};
 use serde::Deserialize;
 
-use super::{Input, access, editor};
-use crate::{AppState, render, security::tokens_match};
+use super::questions::{self, Saved};
+use super::{Input, access, start};
+use crate::{AppState, security::tokens_match};
 
 #[derive(Deserialize)]
 pub(super) struct Change {
@@ -73,10 +74,18 @@ pub(super) async fn change(
     }
 }
 
+#[derive(Deserialize)]
+pub(super) struct Opening {
+    /// To start a report of one's own from it, in place of running it.
+    #[serde(default)]
+    copy: bool,
+}
+
 pub(super) async fn open(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path((id, revision)): Path<(i64, i64)>,
+    Query(opening): Query<Opening>,
 ) -> Response {
     let (session, account) = match access(&state, &headers).await {
         Ok(pair) => pair,
@@ -93,9 +102,8 @@ pub(super) async fn open(
             Ok(Ok(None)) => return StatusCode::NOT_FOUND.into_response(),
             _ => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
         };
-    let input = Input::from(draft);
-    match editor(&state, &session, &account, &input).await {
-        Ok(page) => ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response(),
-        Err(status) => status.into_response(),
+    if !opening.copy && questions::runs_here(&draft) {
+        return questions::ask(State(state), headers, Saved::Received(id, revision)).await;
     }
+    start(&state, &session, &account, &Input::from(draft), None).await
 }

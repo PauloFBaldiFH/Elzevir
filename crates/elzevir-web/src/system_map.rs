@@ -7,7 +7,7 @@ use axum::extract::{Query, State};
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::authority_duplicates::folded;
-use elzevir_web_templates::{HubLink, MapHub, StaffMap};
+use elzevir_web_templates::{BarPin, HubLink, I18n, MapHub, StaffMap};
 
 use crate::generated::staff_screens::{HUBS, SCREENS};
 use crate::screens::Screen;
@@ -43,17 +43,15 @@ pub(crate) async fn page(
         .unwrap_or_default();
     let t = &state.inner.i18n;
     let words = query_words(&query);
-    let hubs: Vec<MapHub> = std::iter::once(HOME)
+    let mut hubs: Vec<MapHub> = std::iter::once(HOME)
         .chain(
             HUBS.iter()
                 .map(|hub| (hub.key, hub.route, hub.name_key, hub.tone)),
         )
         .filter_map(|(key, route, name_key, tone)| {
-            let links: Vec<HubLink> = SCREENS
-                .iter()
+            let links: Vec<HubLink> = listed()
                 .filter(|screen| {
                     screen.hub == key
-                        && shown(screen)
                         && (screen.allowed)(&state, &session)
                         && matches(&words, &t.get(screen.name_key), screen.words)
                 })
@@ -85,6 +83,13 @@ pub(crate) async fn page(
             &[("count", u64::try_from(total).unwrap_or(u64::MAX))],
         )
     };
+    if words.is_empty() {
+        // Listed again under their hubs, and so not counted (personal-navigation.md, item 5).
+        let pins = crate::personal_nav::of(&state, &session).await.pins;
+        if !pins.is_empty() {
+            hubs.insert(0, pinned(t, &pins));
+        }
+    }
     render(&StaffMap {
         t,
         query,
@@ -93,9 +98,32 @@ pub(crate) async fn page(
     })
 }
 
+/// The screens the map lists, whoever may open them.
+pub(crate) fn listed() -> impl Iterator<Item = &'static Screen> {
+    SCREENS.iter().filter(|screen| shown(screen))
+}
+
+/// The section of the account's pinned screens, whose heading leads to where they are
+/// chosen.
+fn pinned(t: &I18n, pins: &[BarPin]) -> MapHub {
+    MapHub {
+        name: t.get("nav-pins"),
+        href: crate::personal_nav::PATH,
+        tone: "admin",
+        links: pins
+            .iter()
+            .map(|pin| HubLink {
+                href: Some(pin.link.href.to_owned()),
+                text: t.get(pin.link.label_key),
+                keys: pin.keys(),
+            })
+            .collect(),
+    }
+}
+
 /// Whether the map lists `screen`: what its hub page lists (a screen with no parameter that
 /// answers alone), but not the hub pages, which head their sections, nor the map itself.
-fn shown(screen: &Screen) -> bool {
+pub(crate) fn shown(screen: &Screen) -> bool {
     screen.kind != "hub"
         && !screen.route.contains('{')
         && screen.from.is_none()

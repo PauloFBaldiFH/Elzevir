@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The library's name, logo, accent, background and browser icon on SQLite
 //! (docs/specs/interface/appearance.md, items 1 to 8 and 15 to 21), and the home carousel (docs/specs/opac/cover-carousel.md, items 14 to
-//! 16).
+//! 16), and the languages of the OPAC (docs/specs/opac/language.md, item 15).
 
 use elzevir_app::appearance::{
     Accent, Appearance, AppearanceCommand, AppearanceError, AppearanceOutput, AppearanceRefusal,
@@ -16,6 +16,8 @@ use elzevir_app::content_images::{ImageBytes, ImageId};
 use elzevir_app::contents::ContentRefusal;
 use elzevir_app::record_lists::ListId;
 use elzevir_app::staff::StaffId;
+use elzevir_domain::language::{Language, LanguageSelector, OpacLanguages};
+use elzevir_domain::written_forms::{AmountForm, DateForm, TimeForm, WrittenForms};
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
@@ -100,6 +102,18 @@ pub(crate) fn apply(
             row_version,
         } => {
             save_carousel(connection, carousel, *row_version)?;
+            AppearanceOutput::Done
+        }
+        AppearanceCommand::Languages {
+            languages,
+            selector,
+            row_version,
+        } => {
+            save_languages(connection, languages, *selector, *row_version)?;
+            AppearanceOutput::Done
+        }
+        AppearanceCommand::Forms { forms, row_version } => {
+            save_forms(connection, *forms, *row_version)?;
             AppearanceOutput::Done
         }
         AppearanceCommand::MigrateKohaName(name) => {
@@ -231,6 +245,61 @@ fn save_carousel(
     Ok(())
 }
 
+/// Saves the languages of the OPAC over the version the person read
+/// (docs/specs/opac/language.md, item 15).
+fn save_languages(
+    connection: &Connection,
+    languages: &OpacLanguages,
+    selector: LanguageSelector,
+    row_version: i64,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let tags: Vec<&str> = languages.iter().map(Language::tag).collect();
+    let changed = connection
+        .execute(
+            "UPDATE appearance SET opac_languages = ?1, language_selector = ?2,
+                                   row_version = row_version + 1
+             WHERE id = 1 AND row_version = ?3",
+            params![tags.join(","), selector.as_str(), row_version],
+        )
+        .map_err(StoreError::from)?;
+    if changed == 0 {
+        return Err(refused(AppearanceRefusal::Stale));
+    }
+    Ok(())
+}
+
+/// Saves how dates, times and amounts are written over the version the person read
+/// (docs/specs/opac/written-forms.md, item 6).
+fn save_forms(
+    connection: &Connection,
+    forms: WrittenForms,
+    row_version: i64,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let changed = connection
+        .execute(
+            "UPDATE appearance SET date_form = ?1, time_form = ?2, amount_form = ?3,
+                                   row_version = row_version + 1
+             WHERE id = 1 AND row_version = ?4",
+            params![
+                forms.date.as_str(),
+                forms.time.as_str(),
+                forms.amount.as_str(),
+                row_version
+            ],
+        )
+        .map_err(StoreError::from)?;
+    if changed == 0 {
+        return Err(refused(AppearanceRefusal::Stale));
+    }
+    Ok(())
+}
+
+/// The languages a row keeps, or `None` for a list this program does not write.
+fn stored_languages(tags: &str) -> Option<OpacLanguages> {
+    let list: Option<Vec<Language>> = tags.split(',').map(Language::from_tag).collect();
+    OpacLanguages::of(&list?)
+}
+
 /// The logo, the background image and the icon, which the hourly run keeps whatever the
 /// texts mention (spec, item 4).
 pub(crate) fn images(connection: &Connection) -> rusqlite::Result<Vec<ImageId>> {
@@ -269,10 +338,59 @@ const BACKGROUND_COLUMNS: [(&str, &str); 4] = [
     ),
 ];
 
-/// Adds each column of the background and the icon that the row lacks, so that a step run
-/// again on a schema that already has them changes nothing.
+/// The columns of the languages of the OPAC (docs/specs/opac/language.md, item 15).
+const LANGUAGE_COLUMNS: [(&str, &str); 2] = [
+    (
+        "opac_languages",
+        "ALTER TABLE appearance ADD COLUMN opac_languages TEXT CHECK (opac_languages <> '')",
+    ),
+    (
+        "language_selector",
+        "ALTER TABLE appearance ADD COLUMN language_selector TEXT NOT NULL DEFAULT 'both'
+             CHECK (language_selector IN ('hidden', 'top', 'footer', 'both'))",
+    ),
+];
+
+/// The columns of how dates, times and amounts are written
+/// (docs/specs/opac/written-forms.md, item 6).
+const FORM_COLUMNS: [(&str, &str); 3] = [
+    (
+        "date_form",
+        "ALTER TABLE appearance ADD COLUMN date_form TEXT NOT NULL DEFAULT 'language'
+             CHECK (date_form IN ('language', 'dmy', 'dmy_dots', 'mdy', 'ymd'))",
+    ),
+    (
+        "time_form",
+        "ALTER TABLE appearance ADD COLUMN time_form TEXT NOT NULL DEFAULT '24'
+             CHECK (time_form IN ('24', '12'))",
+    ),
+    (
+        "amount_form",
+        "ALTER TABLE appearance ADD COLUMN amount_form TEXT NOT NULL DEFAULT 'language'
+             CHECK (amount_form IN ('language', 'comma_point', 'point_comma', 'space_comma',
+                 'apostrophe_point'))",
+    ),
+];
+
+/// Adds the columns of the background and the icon.
 pub(crate) fn add_background_columns(connection: &Connection) -> rusqlite::Result<()> {
-    for (column, sql) in BACKGROUND_COLUMNS {
+    add_columns(connection, &BACKGROUND_COLUMNS)
+}
+
+/// Adds the columns of the languages of the OPAC.
+pub(crate) fn add_language_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_columns(connection, &LANGUAGE_COLUMNS)
+}
+
+/// Adds the columns of how dates, times and amounts are written.
+pub(crate) fn add_form_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_columns(connection, &FORM_COLUMNS)
+}
+
+/// Adds each of `columns` that the row lacks, so that a step run again on a schema that
+/// already has them changes nothing.
+fn add_columns(connection: &Connection, columns: &[(&str, &str)]) -> rusqlite::Result<()> {
+    for (column, sql) in columns {
         let present: bool = connection.query_row(
             "SELECT EXISTS (SELECT 1 FROM pragma_table_info('appearance') WHERE name = ?1)",
             [column],
@@ -322,6 +440,17 @@ fn appearance(row: &Row<'_>) -> rusqlite::Result<Appearance> {
             },
         },
         icon: row.get::<_, Option<i64>>(11)?.map(ImageId),
+        languages: match row.get::<_, Option<String>>(12)? {
+            Some(tags) => Some(stored_languages(&tags).ok_or_else(|| invalid(12))?),
+            None => None,
+        },
+        language_selector: LanguageSelector::from_name(&row.get::<_, String>(13)?)
+            .ok_or_else(|| invalid(13))?,
+        forms: WrittenForms {
+            date: DateForm::from_name(&row.get::<_, String>(14)?).ok_or_else(|| invalid(14))?,
+            time: TimeForm::from_name(&row.get::<_, String>(15)?).ok_or_else(|| invalid(15))?,
+            amount: AmountForm::from_name(&row.get::<_, String>(16)?).ok_or_else(|| invalid(16))?,
+        },
     })
 }
 
@@ -332,7 +461,8 @@ impl AppearanceSettings for ElzevirStore {
                 c.query_row(
                     "SELECT name, logo_id, accent, row_version, carousel_model, carousel_list_id,
                             carousel_count, carousel_moves, background, background_image_id,
-                            background_image_shown, icon_id
+                            background_image_shown, icon_id, opac_languages, language_selector,
+                            date_form, time_form, amount_form
                      FROM appearance WHERE id = 1",
                     [],
                     appearance,

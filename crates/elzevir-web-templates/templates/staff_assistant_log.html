@@ -1,0 +1,64 @@
+{% if ended %}<p class="assistant-note">{{ t.get("assistant-ended") }}</p>{% endif %}
+{% if turns.is_empty() %}<div class="assistant-start">
+  <p>{{ t.get("assistant-start") }}</p>
+  <ul>{% for key in ["assistant-example-available", "assistant-example-subject", "assistant-example-clue", "assistant-example-screen"] %}<li><button type="button" class="tool-btn" data-example>{{ t.get(key) }}</button></li>{% endfor %}</ul>
+</div>{% else %}<ol class="assistant-turns"{% if self.waits() %} data-waiting{% endif %}>{% for turn in turns %}
+  <li class="assistant-turn">
+    {% if let Some(title) = turn.about %}<p class="assistant-about">{{ t.get("assistant-about") }} <bdi>{{ title }}</bdi></p>{% endif %}
+    {% if turn.patron %}<p class="assistant-about">{{ t.get("assistant-about-patron") }}</p>{% endif %}
+    <p class="assistant-question"><span class="visually-hidden">{{ t.get("assistant-you") }}: </span>{{ turn.question }}</p>
+    {% if let Some(live) = turn.live %}{% include "staff_assistant_live.html" %}{% else %}<div class="assistant-answer">
+      {% if let Some(problem) = turn.problem %}<p class="assistant-problem">{{ problem }}</p>{% endif %}
+      {% for paragraph in turn.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
+      {% if turn.stopped %}<p class="assistant-note">{{ t.get("assistant-stopped") }}</p>{% endif %}
+    </div>
+    {% for card in &turn.patrons %}<div class="assistant-patron" data-patron-card="{{ card }}"><p class="assistant-waiting">{{ t.get("assistant-patron-loading") }}</p></div>
+    {% endfor %}{% for card in &turn.proposals %}<div class="assistant-patron" role="group" aria-label="{{ t.get("assistant-proposal") }}" data-proposal-card="{{ card }}"><p class="assistant-waiting">{{ t.get("assistant-proposal-loading") }}</p></div>
+    {% endfor %}{% if !turn.records.is_empty() %}<ul class="assistant-records">{% for record in turn.records %}
+      <li><a href="{{ record.href }}"><bdi>{{ record.title }}</bdi></a>
+        <small>{% if let Some(name) = record.contributor %}<bdi>{{ name }}</bdi> · {% endif %}{% if let Some(date) = record.date %}<bdi>{{ date }}</bdi> · {% endif %}{{ record.items }}</small>
+        {% if let Some(read) = record.read %}{% if let Some(publisher) = read.publisher %}<small><bdi>{{ publisher }}</bdi></small>{% endif %}
+        {% if !read.holdings.is_empty() %}<ul class="assistant-holdings">{% for one in read.holdings %}
+          <li><bdi>{{ one.place }}</bdi>{% if let Some(call_number) = one.call_number %} · <bdi>{{ call_number }}</bdi>{% endif %} · {{ one.state }}{% if let Some(due) = one.due %} · {{ due }}{% endif %}</li>{% endfor %}{% if read.more > 0 %}
+          <li>{{ self.count("assistant-more-holdings", *read.more) }}</li>{% endif %}
+        </ul>{% endif %}{% endif %}</li>{% endfor %}
+    </ul>{% endif %}
+    {% if !turn.places.is_empty() %}<ul class="assistant-records">{% for place in turn.places %}
+      <li><a href="{{ place.href }}">{{ place.name }}</a> <small>{{ place.area }}</small></li>{% endfor %}
+    </ul>{% endif %}
+    {% for report in turn.reports %}<div class="assistant-patron" role="group" aria-label="{{ t.get("assistant-report") }}">
+      <p><strong><bdi>{{ report.name }}</bdi></strong> <small>{{ report.whose }}</small></p>
+      {% if !report.asks.is_empty() %}<ul class="assistant-reasons">{% for (ask, said) in report.asks %}
+        <li><bdi>{{ ask }}</bdi>: {% if let Some(said) = said %}<strong><bdi>{{ said }}</bdi></strong>{% else %}{{ t.get("assistant-report-blank") }}{% endif %}</li>{% endfor %}
+      </ul>{% endif %}
+      {% if let Some(action) = report.action %}<form method="post" action="{{ action }}" class="assistant-actions">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="fill" value="1">{% for (name, value) in report.fields %}
+        <input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+        <button class="tool-btn">{{ t.get("assistant-report-open") }}</button>
+      </form>{% else %}<p class="assistant-actions"><a class="tool-btn" href="{{ report.href }}">{{ t.get("assistant-report-open") }}</a></p>{% endif %}
+      <small>{{ t.get("assistant-report-not-run") }}</small>
+    </div>
+    {% endfor %}{% if let Some(new) = turn.new_report %}<div class="assistant-patron" role="group" aria-label="{{ t.get("assistant-new-report") }}">
+      <p><strong><bdi>{{ new.name }}</bdi></strong> <small>{{ t.get("assistant-new-report") }}</small></p>
+      <ul class="assistant-reasons">
+        <li>{{ new.rows }}</li>
+        <li>{{ t.get("assistant-new-report-shows") }}: <bdi>{{ new.shows.join("; ") }}</bdi></li>{% if !new.asks.is_empty() %}
+        <li>{{ t.get("assistant-new-report-asks") }}: <bdi>{{ new.asks.join("; ") }}</bdi></li>{% endif %}
+      </ul>
+      <form method="post" action="{{ new.action }}" class="assistant-actions">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="check" value="true"><input type="hidden" name="revision" value="0">
+        <input type="hidden" name="name" value="{{ new.name }}"><input type="hidden" name="definition" value="{{ new.definition }}">
+        <button class="tool-btn">{{ t.get("assistant-new-report-open") }}</button>
+      </form>
+      <small>{{ t.get("assistant-new-report-not-saved") }}</small>
+    </div>
+    {% endif %}{% if !turn.searches.is_empty() %}<details class="assistant-searches">
+      <summary>{{ self.count("assistant-searches", turn.searches.len()) }}</summary>
+      <ul>{% for search in turn.searches %}
+        <li>{% for (label, value) in search.understood %}<span class="assistant-condition">{{ label }}: <bdi>{{ value }}</bdi></span> {% endfor %}
+          <span>{{ self.count("assistant-found", *search.total) }}{% if search.approximate %} {{ t.get("assistant-approximate") }}{% endif %}</span>
+          <a href="{{ search.href }}">{{ t.get("assistant-open-search") }}</a></li>{% endfor %}
+      </ul>
+    </details>{% endif %}{% endif %}
+  </li>{% endfor %}
+</ol>{% endif %}

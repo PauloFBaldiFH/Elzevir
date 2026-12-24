@@ -6,9 +6,11 @@
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::assistant::guide::{DeskCount, DeskCounts, Place};
 use elzevir_app::import::independent::Class;
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{HubLink, HubSection, StaffHub};
+use futures_util::future::join_all;
 
 use crate::generated::staff_screens::{HUBS, PENDING, SCOPES, SCREENS};
 use crate::screens::{Count, HubEntry, PendingEntry, Screen};
@@ -195,23 +197,41 @@ impl Counts {
         let wants = |domain: &[Count]| lines.iter().any(|line| domain.contains(&line.count));
         let circulation = wants(&[
             Count::HoldsToPull,
+            Count::OverdueLoans,
+            Count::ClaimedItems,
             Count::WaitingHolds,
             Count::NoticesToPrint,
         ]);
-        let patrons = wants(&[Count::DetailRequests]);
+        let patrons = wants(&[Count::DetailRequests, Count::ErasureRequests]);
         if !circulation && !patrons {
             return Self::default();
         }
-        let today = crate::patrons::today(state);
+        let now = jiff::Timestamp::now().to_zoned(state.inner.config.time_zone.clone());
         tokio::task::spawn_blocking(move || Self {
             circulation: circulation
-                .then(|| reader.circulation_work(today, branch).ok())
+                .then(|| reader.circulation_work(&now, branch).ok())
                 .flatten(),
             patrons: patrons.then(|| reader.patrons_work().ok()).flatten(),
             branch,
         })
         .await
         .unwrap_or_default()
+    }
+}
+
+/// Whether what `count` counts is this operator's: the list of the patrons' requests opens
+/// to who answers any of its three kinds, and shows each its own.
+fn answers(count: Count, state: &AppState, session: &ActiveSession) -> bool {
+    match count {
+        Count::DetailRequests | Count::EnrolmentsEnding | Count::GrownPatrons => {
+            crate::staff_bar::manages_patrons(state, session)
+        }
+        // A library that takes no registration has no such list.
+        Count::SelfRegistrations => {
+            state.registration.is_some() && crate::staff_bar::manages_patrons(state, session)
+        }
+        Count::ErasureRequests => crate::patron_erasure::answers(state, session),
+        _ => true,
     }
 }
 
@@ -235,18 +255,47 @@ async fn count(
             (count, href)
         })
     };
+    if !answers(line.count, state, session) {
+        return None;
+    }
     match line.count {
         Count::HoldsToPull => at_branch(counts.circulation.map(|work| work.holds_to_pull)),
+        // These lists are always the active branch's, so their addresses name none.
+        Count::OverdueLoans => own(counts.circulation.map(|work| work.overdue)),
+        Count::ClaimedItems => own(counts.circulation.map(|work| work.claimed_items)),
         Count::WaitingHolds => at_branch(counts.circulation.map(|work| work.waiting_holds)),
+        Count::LoanNotes => at_branch(counts.circulation.map(|work| work.loan_notes)),
         Count::NoticesToPrint => own(counts.circulation.map(|work| work.notices_to_print)),
         Count::DetailRequests => own(counts.patrons.map(|work| work.detail_requests)),
         Count::SelfRegistrations => own(crate::waiting_registrations::opening_count(state).await),
+        Count::ErasureRequests => own(counts.patrons.map(|work| work.erasure_requests)),
+        // The list is always the active branch's, so its address names none.
+        Count::EnrolmentsEnding => {
+            own(crate::enrolments_ending::opening_count(state, session).await)
+        }
+        Count::GrownPatrons => own(crate::outside_ages::opening_count(state, session).await),
         Count::PendingSuggestions => own(crate::suggestion_worklist::opening_count(state).await),
         Count::LateOrderLines => own(crate::late_orders::opening_count(state).await),
         Count::ExpiringSubscriptions => crate::serials::expiry::expiring(state)
             .await
             .map(|(count, href)| (count, Some(href))),
+        Count::UnrecordedHeadings => own(crate::authority_unrecorded::opening_count(state).await),
+        Count::HeadingsToLink => own(crate::authority_linking::opening_count(state).await),
         Count::UnusedAuthorities => own(crate::authority_unused::opening_count(state).await),
+        // The staff search opens with the filter on, so it lists exactly the records counted
+        // (docs/specs/catalog/quality-rules.md, item 23).
+        Count::IncompleteRecords => crate::titles_to_catalog::incomplete_count(state, session)
+            .await
+            .map(|count| (count, Some(crate::incomplete::any_url()))),
+        Count::TitlesToCatalog => own(crate::titles_to_catalog::opening_count(state).await),
+        Count::DeskRecords => own(crate::desk_records::opening_count(state).await),
+        Count::SharedIdentifiers => crate::authority_duplicates::identifier_count(state)
+            .await
+            .map(|(count, href)| (count, Some(href))),
+        Count::PastBin => crate::bin_period::pending(state).await,
+        Count::LateTasks => own(crate::tasks::late_count(state).await),
+        Count::HealthTroubles => own(crate::system_health::troubled_count(state).await),
+        Count::DuplicateRecords => own(crate::record_duplicates::opening_count(state).await),
         Count::StagedBatches => own(crate::importing::library_count(state, session).await),
         Count::AuthorityImports => {
             own(crate::importing::class_count(state, session, Class::Authorities).await)
@@ -268,19 +317,80 @@ async fn pending(hub: &str, state: &AppState, session: &ActiveSession) -> Vec<Hu
     let branch = crate::active_branch::active(state, session).await;
     let counts = Counts::read(&lines, state, branch).await;
     let t = &state.inner.i18n;
-    let mut shown = Vec::new();
-    for line in lines {
-        if let Some((count, href)) = count(line, &counts, state, session).await
-            && count > 0
-        {
-            shown.push(HubLink {
+    // Together, so the page waits for the slowest count and not for their sum.
+    let found = join_all(
+        lines
+            .iter()
+            .map(|line| count(line, &counts, state, session)),
+    )
+    .await;
+    lines
+        .iter()
+        .zip(found)
+        .filter_map(|(line, found)| {
+            let (count, href) = found.filter(|(count, _)| *count > 0)?;
+            Some(HubLink {
                 href: Some(href.unwrap_or_else(|| line.route.to_owned())),
                 text: t.get_numbers(line.text_key, &[("count", count)]),
                 keys: None,
-            });
-        }
+            })
+        })
+        .collect()
+}
+
+/// The hubs whose work lists are the desk's, for the assistant's counters.
+const DESK: [&str; 2] = ["circulation", "patrons"];
+
+/// The desk's work lists this operator may open, each with its size, zero too
+/// (docs/specs/interface/assistant.md, section 5.8).
+pub(crate) async fn desk_counts(state: &AppState, session: &ActiveSession) -> DeskCounts {
+    let t = &state.inner.i18n;
+    let desk = || PENDING.iter().filter(|line| DESK.contains(&line.hub));
+    let lines: Vec<&PendingEntry> = desk()
+        .filter(|line| (line.allowed)(state, session) && answers(line.count, state, session))
+        .collect();
+    if lines.is_empty() {
+        let needs = crate::refusal::opened_by(session, |session| {
+            desk().any(|line| (line.allowed)(state, session))
+        });
+        return DeskCounts {
+            needs: needs
+                .into_iter()
+                .map(|one| t.get(&format!("staff-permission-{}", one.as_str())))
+                .collect(),
+            ..DeskCounts::default()
+        };
     }
-    shown
+    let branch = crate::active_branch::active(state, session).await;
+    let counts = Counts::read(&lines, state, branch).await;
+    let named = crate::active_branch::branches(state, session)
+        .await
+        .into_iter()
+        .find(|one| branch.is_some_and(|branch| one.id == branch.0))
+        .map(|one| one.name);
+    let mut work = DeskCounts {
+        branch: named,
+        ..DeskCounts::default()
+    };
+    for line in lines {
+        let Some((count, href)) = count(line, &counts, state, session).await else {
+            work.incomplete = true;
+            continue;
+        };
+        let name = |key: Option<&str>| key.map(|key| t.get(key)).unwrap_or_default();
+        let screen = SCREENS.iter().find(|screen| screen.route == line.route);
+        let hub = HUBS.iter().find(|hub| hub.key == line.hub);
+        work.counts.push(DeskCount {
+            text: t.get_numbers(line.text_key, &[("count", count)]),
+            count,
+            list: Place {
+                name: name(screen.map(|screen| screen.name_key)),
+                area: name(hub.map(|hub| hub.name_key)),
+                href: href.unwrap_or_else(|| line.route.to_owned()),
+            },
+        });
+    }
+    work
 }
 
 /// The letter of the bar's scope that leads to `screen`, for an operator who may use it.
@@ -304,14 +414,29 @@ mod tests {
     fn every_count_has_one_line_and_the_line_takes_its_lists_hub() {
         for count in [
             Count::HoldsToPull,
+            Count::OverdueLoans,
             Count::WaitingHolds,
             Count::NoticesToPrint,
             Count::SelfRegistrations,
             Count::DetailRequests,
+            Count::ErasureRequests,
+            Count::EnrolmentsEnding,
+            Count::GrownPatrons,
             Count::PendingSuggestions,
             Count::LateOrderLines,
             Count::ExpiringSubscriptions,
+            Count::SharedIdentifiers,
+            Count::UnrecordedHeadings,
+            Count::HeadingsToLink,
             Count::UnusedAuthorities,
+            Count::IncompleteRecords,
+            Count::TitlesToCatalog,
+            Count::DeskRecords,
+            Count::SharedIdentifiers,
+            Count::PastBin,
+            Count::LateTasks,
+            Count::HealthTroubles,
+            Count::DuplicateRecords,
             Count::StagedBatches,
             Count::AuthorityImports,
             Count::PatronImports,

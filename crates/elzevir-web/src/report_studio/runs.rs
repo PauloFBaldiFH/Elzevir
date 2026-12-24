@@ -8,48 +8,33 @@ use elzevir_app::reports::studio::{
 use elzevir_app::staff::StaffId;
 use elzevir_web_templates::StudioRun;
 
-use super::{Action, AppState, Input};
-use crate::inventory_snapshot::Format;
+use super::{AppState, Input};
 
-fn file(format: Format) -> Download {
-    match format {
-        Format::Csv(_) => Download::Csv,
-        Format::Tsv => Download::Tsv,
-        Format::Json => Download::Json,
-    }
+/// What the history of runs calls a sample on the screen or in a file.
+pub(super) fn sample(format: &str) -> Option<(Operation, Option<Download>)> {
+    let download = match format {
+        "html" => None,
+        "csv" => Some(Download::Csv),
+        "tsv" => Some(Download::Tsv),
+        "json" => Some(Download::Json),
+        "ods" => Some(Download::Ods),
+        "xlsx" => Some(Download::Xlsx),
+        _ => return None,
+    };
+    Some((Operation::Preview, download))
 }
 
-fn operation(full: Option<Action>, format: &str) -> Option<(Operation, Option<Download>)> {
-    Some(match full {
-        Some(Action::Summary(output)) => (Operation::Summary, output.map(file)),
-        Some(Action::Count) => (Operation::Count, None),
-        Some(Action::Download(output)) => (Operation::Full, Some(file(output))),
-        None => match format {
-            "browse" => (Operation::Browse, None),
-            "html" => (Operation::Preview, None),
-            "csv" => (Operation::Preview, Some(Download::Csv)),
-            "tsv" => (Operation::Preview, Some(Download::Tsv)),
-            "json" => (Operation::Preview, Some(Download::Json)),
-            "ods" => (Operation::Preview, Some(Download::Ods)),
-            "xlsx" => (Operation::Preview, Some(Download::Xlsx)),
-            _ => return None,
-        },
-    })
-}
-
+/// Notes what ran, then lets the response go.
 pub(super) async fn release(
     state: &AppState,
     operator: StaffId,
     input: &Input,
-    full: Option<Action>,
+    (operation, download): (Operation, Option<Download>),
     response: Response,
 ) -> Response {
     if !response.status().is_success() {
         return response;
     }
-    let Some((operation, download)) = operation(full, &input.format) else {
-        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-    };
     let Some(reader) = state.reports.clone() else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
@@ -77,6 +62,9 @@ pub(super) async fn release(
                 operation,
                 download,
                 saved,
+                unsaved: false,
+                // The form of the editor has no source with a patron.
+                patron_fields: Vec::new(),
             },
         )
     })

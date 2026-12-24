@@ -1,0 +1,234 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! What a check-in found, said in one line that ends with what to do with the Item
+//! (docs/specs/circulation/check-in.md, items 28 to 32). The check-in desk and the header's
+//! result strip show the same line, and neither names the patron.
+
+use std::sync::Arc;
+
+use elzevir_app::item_status::StatusKind;
+use elzevir_app::loans::{CheckedIn, CheckinRefusal};
+use elzevir_domain::catalog::BranchId;
+use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome};
+use elzevir_domain::hold::{Found, HoldMatch};
+use elzevir_web_templates::{DeskOption, I18n, Notice};
+use jiff::tz::TimeZone;
+
+use crate::AppState;
+use crate::circulation::{fined, found_notices, ok, refused};
+use crate::item_status::generic_key;
+use crate::patrons::{clock, shown};
+
+/// What the line says about the Item itself, read after the check-in.
+#[derive(Default)]
+pub(crate) struct ItemRead {
+    /// The Instance's title.
+    pub(crate) title: Option<String>,
+    /// The status that asks for a look before the Item goes back on the shelf.
+    pub(crate) marked: Option<StatusKind>,
+}
+
+impl ItemRead {
+    /// Reads the Item with this barcode. The check-in is already done, so a reading that
+    /// fails leaves the line without a title instead of turning the answer into an error.
+    pub(crate) async fn of(state: &AppState, barcode: &str) -> Self {
+        let Some(statuses) = state.item_statuses.clone() else {
+            return Self::default();
+        };
+        let (statuses, barcode) = (Arc::clone(&statuses), barcode.to_owned());
+        let read = tokio::task::spawn_blocking(move || statuses.item_at_the_desk(&barcode)).await;
+        let Ok(Ok(Some(item))) = read else {
+            return Self::default();
+        };
+        let marked = |kind: StatusKind| {
+            item.statuses
+                .iter()
+                .any(|status| status.kind == kind && status.number != 0)
+        };
+        Self {
+            marked: [StatusKind::Withdrawn, StatusKind::Damaged]
+                .into_iter()
+                .find(|kind| marked(*kind)),
+            title: Some(item.title),
+        }
+    }
+}
+
+/// The step that ends the line.
+pub(crate) struct NextStep {
+    /// What to do with the Item.
+    pub(crate) text: String,
+    /// Whether the Item does something other than go back on this branch's shelf.
+    pub(crate) attention: bool,
+}
+
+fn branch_name(branches: &[DeskOption], id: BranchId) -> String {
+    branches
+        .iter()
+        .find(|branch| branch.id == id.0)
+        .map(|branch| branch.name.clone())
+        .unwrap_or_default()
+}
+
+/// What the patron wrote about the loan that ended, told while the Item is in hand
+/// (docs/specs/circulation/loan-notes.md, item 7).
+fn patron_note(t: &I18n, done: &CheckedIn, zone: &TimeZone) -> Option<Notice> {
+    let note = done.note.as_ref()?;
+    let day = crate::loan_notes::day(t, note.at, zone);
+    Some(refused(t.get_texts(
+        "checkin-patron-note",
+        &[("date", &day), ("note", &note.text)],
+    )))
+}
+
+/// Everything the check-in found, the return first.
+pub(crate) fn facts(
+    t: &I18n,
+    barcode: &str,
+    done: &CheckedIn,
+    branches: &[DeskOption],
+    zone: &TimeZone,
+) -> Vec<Notice> {
+    let mut notices = vec![match (done.loan, done.repeats) {
+        (LoanOutcome::NotOnLoan, Some(at)) => ok(t.get_texts(
+            "checkin-already-done",
+            &[("barcode", barcode), ("time", &clock(t, at.time()))],
+        )),
+        (LoanOutcome::NotOnLoan, None) => ok(t.get_with("checkin-not-on-loan", "barcode", barcode)),
+        (LoanOutcome::Ended { .. }, _) => ok(t.get_with("checkin-done", "barcode", barcode)),
+        (LoanOutcome::KeptLost, _) => {
+            refused(t.get_with("checkin-not-returned", "barcode", barcode))
+        }
+    }];
+    if done.withdrawn {
+        notices.push(refused(t.get("checkin-withdrawn")));
+    }
+    if done.local_use {
+        notices.push(ok(t.get("checkin-local-use")));
+    }
+    if done.loan == (LoanOutcome::Ended { overdue: true }) {
+        notices.push(refused(t.get("checkin-overdue")));
+    }
+    notices.extend(patron_note(t, done, zone));
+    notices.extend(fined(t, done.fine));
+    if let Some(until) = done.suspended_until {
+        notices.push(refused(t.get_with(
+            "checkin-suspended",
+            "date",
+            &shown(t, until),
+        )));
+    }
+    match done.lost {
+        LostOutcome::Found => notices.push(ok(t.get("checkin-found"))),
+        LostOutcome::StaysLost => notices.push(refused(t.get("checkin-kept-lost"))),
+        LostOutcome::NotLost => {}
+    }
+    notices.extend(found_notices(t, &done.found));
+    if done.cancelled_on_request.is_some() {
+        notices.push(ok(t.get("checkin-hold-cancelled-on-request")));
+    }
+    if let Destination::Arrived { from } = done.destination {
+        notices.push(ok(t.get_with(
+            "checkin-arrived",
+            "branch",
+            &branch_name(branches, from),
+        )));
+    }
+    if let Some(hold) = done.hold {
+        let pickup = branch_name(branches, hold.pickup);
+        notices.push(refused(match hold.found {
+            HoldMatch::Reserved(_) => t.get_with("checkin-hold-reserved", "branch", &pickup),
+            HoldMatch::InTransit(_) => t.get_with("checkin-hold-in-transit", "branch", &pickup),
+            HoldMatch::Waiting(_) => t.get("checkin-hold-waiting"),
+        }));
+    }
+    if done.set_aside.is_some() {
+        notices.push(ok(t.get("hold-set-aside-done")));
+    }
+    notices
+}
+
+/// What to do with the Item at `desk`: one step, the one that comes first. An Item that
+/// stays lost goes nowhere, one on its way to another branch goes on, one that answers a
+/// hold is kept for it, and only then it goes back on the shelf.
+pub(crate) fn next_step(
+    t: &I18n,
+    done: &CheckedIn,
+    branches: &[DeskOption],
+    (desk, sets_aside, marked): (BranchId, bool, Option<StatusKind>),
+) -> NextStep {
+    let to = |key: &str, id: BranchId| t.get_with(key, "branch", &branch_name(branches, id));
+    let attention = |text: String| NextStep {
+        text,
+        attention: true,
+    };
+    if done.lost == LostOutcome::StaysLost {
+        return attention(t.get("checkin-next-stays-lost"));
+    }
+    if let Some(aside) = done.set_aside {
+        return attention(match aside.expires_on {
+            Some(until) if aside.found == Found::Waiting => {
+                t.get_with("hold-set-aside-waiting", "date", &shown(t, until))
+            }
+            _ => to("hold-set-aside-transit", aside.pickup),
+        });
+    }
+    match (done.destination, done.hold.map(|hold| hold.found)) {
+        (Destination::WrongBranch { to: branch }, _) => {
+            attention(to("checkin-wrong-branch", branch))
+        }
+        (_, Some(HoldMatch::Waiting(_))) => attention(t.get("checkin-next-hold-shelf")),
+        (_, Some(_)) => attention(t.get(if sets_aside {
+            "checkin-next-set-aside"
+        } else {
+            "checkin-next-keep-for-hold"
+        })),
+        (Destination::Sent { to: branch, .. }, None) => attention(to("checkin-send", branch)),
+        (Destination::Needs { to: branch, .. }, None) => attention(to("checkin-needs", branch)),
+        (Destination::Stays | Destination::Arrived { .. }, None) => match marked {
+            Some(kind) => {
+                attention(t.get_with("checkin-next-look", "status", &t.get(generic_key(kind))))
+            }
+            None => NextStep {
+                text: to("checkin-next-shelve", desk),
+                attention: false,
+            },
+        },
+    }
+}
+
+/// What to do after a refusal, when its own sentence does not say it.
+pub(crate) fn refused_next_step(
+    t: &I18n,
+    refusal: &CheckinRefusal,
+    branches: &[DeskOption],
+) -> Option<String> {
+    match refusal {
+        CheckinRefusal::UnknownBarcode => Some(t.get("checkin-next-unknown-barcode")),
+        CheckinRefusal::Withdrawn => Some(t.get("checkin-next-withdrawn")),
+        CheckinRefusal::TransferLimit(branch) => Some(t.get_with(
+            "checkin-next-return-at",
+            "branch",
+            &branch_name(branches, *branch),
+        )),
+        CheckinRefusal::ReturnedInFuture(_) | CheckinRefusal::ReturnedBeforeCheckout(_) => None,
+    }
+}
+
+/// The notices of a check-in on the patron's record: the same facts and, when the Item does
+/// not simply go back on the shelf, the step.
+pub(crate) fn card_notices(
+    state: &AppState,
+    barcode: &str,
+    done: &CheckedIn,
+    branches: &[DeskOption],
+) -> Vec<Notice> {
+    let t = &state.inner.i18n;
+    let zone = &state.inner.config.time_zone;
+    let mut notices = facts(t, barcode, done, branches, zone);
+    let desk = BranchId(0);
+    let step = next_step(t, done, branches, (desk, false, None));
+    if step.attention {
+        notices.push(refused(step.text));
+    }
+    notices
+}

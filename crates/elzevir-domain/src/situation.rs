@@ -34,7 +34,7 @@ pub struct SituationFacts {
     /// [`crate::checkout::patron_limit`].
     pub limit: Option<TooMany>,
     /// Whether any loan of the patron is overdue now.
-    pub any_overdue: bool,
+    pub overdue: usize,
     /// The patron's balance: debits less unused credits, as the renewal and the hold read
     /// it.
     pub balance: Money,
@@ -98,12 +98,14 @@ pub fn situation(facts: &SituationFacts, settings: &SituationSettings) -> Vec<Si
     let check = check_checkout(
         &CheckoutFacts {
             suspended: facts.suspended,
+            overdue: facts.overdue,
             expired_on: facts.expired_on,
             owed: facts.owed,
             family: facts.family,
             item: ItemFacts::default(),
             too_many: facts.limit.clone(),
             held_for_another: None,
+            title_on_loan: false,
         },
         &settings.checkout,
     );
@@ -114,9 +116,15 @@ pub fn situation(facts: &SituationFacts, settings: &SituationSettings) -> Vec<Si
         .chain(check.confirm.into_iter().map(CheckoutLine::Confirm))
         .chain(check.alerts.into_iter().map(CheckoutLine::Alert))
         .map(SituationLine::Checkout);
-    let renewal = patron_blocks(&settings.renewal, false, facts.any_overdue, facts.balance)
-        .err()
-        .map(SituationLine::Renewal);
+    let renewal = patron_blocks(
+        &settings.renewal,
+        facts.suspended.is_some(),
+        false,
+        facts.overdue > 0,
+        facts.balance,
+    )
+    .err()
+    .map(SituationLine::Renewal);
     let hold = check_patron(&facts.hold, facts.holds, &settings.hold)
         .err()
         .map(SituationLine::Hold);

@@ -6,7 +6,7 @@ use elzevir_web::CaptureApprovalError;
 struct PartialSource;
 
 impl DraftSource for PartialSource {
-    fn sources(&self) -> Vec<String> {
+    fn sources(&self) -> Vec<AskedServer> {
         Sources.sources()
     }
 
@@ -20,18 +20,21 @@ impl DraftSource for PartialSource {
                 origin: "sru:Exemplo".to_owned(),
                 summary: DraftSummary::of(&record).unwrap(),
                 record,
+                original: None,
             });
         }
         results
     }
 
-    fn search_one(&self, index: usize, query: &DraftQuery, page: u32) -> Option<SourceResult> {
-        self.search(query, page).into_iter().nth(index)
+    fn search_one(&self, server: ServerId, query: &DraftQuery, page: u32) -> Option<SourceResult> {
+        self.search(query, page)
+            .into_iter()
+            .nth(usize::try_from(server.0).ok()?)
     }
 }
 
 const PARTIAL: &str = r#"{"kind":"source","source":0,"position":1}"#;
-const PICKS: &str = r#"{"choose":{"title":"edition","contributions":"suggestion","isbns":{"replace":["0-306-40615-2"]}}}"#;
+const PICKS: &str = r#"{"choose":{"title":"edition","contributions":"suggestion","isbns":{"replace":["0-306-40615-2"]},"edition":"omit","place":"omit","publisher":"omit","date":"omit","extent":"omit","series":"omit","languages":"omit"}}"#;
 
 fn text_field(object: &Value, key: &str) -> String {
     object.get(key).and_then(Value::as_str).unwrap().to_owned()
@@ -273,7 +276,7 @@ async fn invalid_answers_abstention_and_outages_preserve_manual_review() {
     let key = s.compare(PARTIAL).await;
     let answer = json(s.post(&key, "sugerir", "").await).await;
     assert_eq!(answer, serde_json::json!({"title":[], "contributions":[]}));
-    let manual = r#"{"choose":{"title":"edition","contributions":"omit","isbns":"omit"}}"#;
+    let manual = r#"{"choose":{"title":"edition","contributions":"omit","isbns":"omit","edition":"omit","place":"omit","publisher":"omit","date":"omit","extent":"omit","series":"omit","languages":"omit"}}"#;
     let preview = json(s.post(&key, "previa", manual).await).await;
     assert!(preview["url"].is_string());
     assert_eq!(s.store.writes.load(Ordering::Relaxed), 0);
@@ -343,8 +346,7 @@ async fn audited_station(scope: [u8; 16]) -> Station {
     Station::start(app, store).await
 }
 
-const BOTH: &str =
-    r#"{"choose":{"title":"photograph","contributions":"suggestion","isbns":"omit"}}"#;
+const BOTH: &str = r#"{"choose":{"title":"photograph","contributions":"suggestion","isbns":"omit","edition":"omit","place":"omit","publisher":"omit","date":"omit","extent":"omit","series":"omit","languages":"omit"}}"#;
 
 #[tokio::test]
 async fn both_preview_paths_keep_exact_audit_links_private_until_approval() {
@@ -355,7 +357,7 @@ async fn both_preview_paths_keep_exact_audit_links_private_until_approval() {
         assert_eq!(response["contributions"][0], "Proposed author (person)");
         assert!(!response.to_string().contains(&GAP_RECEIPT.to_string()));
         let picks = if duplicate {
-            PICKS.replace("edition", "photograph")
+            PICKS.replace(r#""title":"edition""#, r#""title":"photograph""#)
         } else {
             BOTH.to_owned()
         };

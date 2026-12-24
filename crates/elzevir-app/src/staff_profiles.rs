@@ -81,6 +81,29 @@ pub struct StaffProfile {
     pub accounts: u32,
 }
 
+/// Where the permissions of a staff account hold (docs/specs/operations/staff-profiles.md,
+/// item 42).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Reach {
+    /// At every branch, the ones created later too: an account whose reach nobody narrowed.
+    #[default]
+    Everywhere,
+    /// Only at these branches. Empty when each of them was deleted since: the account then
+    /// operates nowhere until someone changes its reach, instead of everywhere by accident.
+    Only(BTreeSet<BranchId>),
+}
+
+impl Reach {
+    /// Whether an operation at `branch` is within the reach.
+    #[must_use]
+    pub fn covers(&self, branch: BranchId) -> bool {
+        match self {
+            Self::Everywhere => true,
+            Self::Only(branches) => branches.contains(&branch),
+        }
+    }
+}
+
 /// The permissions of a profile that no person chose yet (item 44).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UndecidedGrants {
@@ -151,6 +174,13 @@ pub enum ProfileCommand {
         /// Whether it may log in.
         active: bool,
     },
+    /// Sets the branches where an account's permissions hold (item 42a).
+    SetReach {
+        /// The account.
+        staff: StaffId,
+        /// Its new reach.
+        reach: Reach,
+    },
 }
 
 impl ProfileCommand {
@@ -164,6 +194,7 @@ impl ProfileCommand {
             Self::Open { .. } => "staff.open_account",
             Self::SetPassword { .. } => "staff.set_password",
             Self::SetActive { .. } => "staff.set_active",
+            Self::SetReach { .. } => "staff.set_reach",
         }
     }
 }
@@ -195,9 +226,19 @@ pub enum ProfileRefusal {
     /// An account may not grant a report branch to itself (item 34).
     #[error("an account does not grant report branches to itself")]
     OwnReportBranch,
+    /// An account may not change its own reach (item 42a).
+    #[error("an account does not change its own reach")]
+    OwnReach,
+    /// A reach limited to branches names at least one (item 42a).
+    #[error("a reach limited to branches names at least one")]
+    EmptyReach,
     /// The branch no longer exists (item 33).
     #[error("unknown branch")]
     UnknownBranch,
+    /// The library chose that only who has the system permission changes the accounts and
+    /// profiles that have it, or gives it (item 48a).
+    #[error("only an account with the system permission changes one that has it")]
+    SystemProtected,
 }
 
 impl ProfileRefusal {
@@ -212,7 +253,10 @@ impl ProfileRefusal {
             Self::LoginTaken(_) => "staff-account-login-taken",
             Self::LastAdministrator => "staff-profile-last-administrator",
             Self::OwnReportBranch => "staff-report-branch-own",
+            Self::OwnReach => "staff-reach-own",
+            Self::EmptyReach => "staff-reach-empty",
             Self::UnknownBranch => "staff-report-branch-gone",
+            Self::SystemProtected => "staff-system-protected",
         }
     }
 }
@@ -276,6 +320,12 @@ pub trait StaffProfiles: Send + Sync {
     /// # Errors
     /// [`ProfileError::Unavailable`] when storage fails.
     fn undecided(&self) -> Result<Vec<UndecidedGrants>, ProfileError>;
+
+    /// The branches where the permissions of `staff` hold (item 42).
+    ///
+    /// # Errors
+    /// [`ProfileError::Unavailable`] when storage fails.
+    fn reach(&self, staff: StaffId) -> Result<Reach, ProfileError>;
 
     /// Applies `command` as `actor`, waiting for the writer.
     ///

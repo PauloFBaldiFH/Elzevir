@@ -1219,6 +1219,63 @@ fn migration_226_adds_the_debt_rows_empty_and_runs_again() {
 }
 
 #[test]
+fn the_migration_of_the_opac_languages_keeps_what_was_chosen_when_it_runs_again() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    let (before, version) = (OPAC_LANGUAGES_VERSION - 1, OPAC_LANGUAGES_VERSION);
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, before, false).unwrap();
+    migrate_range(&mut connection, before, version, false).unwrap();
+    let kept = |connection: &Connection| -> (Option<String>, String) {
+        connection
+            .query_row(
+                "SELECT opac_languages, language_selector FROM appearance WHERE id = 1",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap()
+    };
+    assert_eq!(kept(&connection), (None, "both".to_owned()));
+    connection
+        .execute(
+            "UPDATE appearance SET opac_languages = 'pt-BR,en', language_selector = 'top'",
+            [],
+        )
+        .unwrap();
+    migrate_range(&mut connection, before, version, false).unwrap();
+    assert_eq!(
+        kept(&connection),
+        (Some("pt-BR,en".to_owned()), "top".to_owned())
+    );
+}
+
+#[test]
+fn the_migration_of_the_written_forms_keeps_what_was_chosen_when_it_runs_again() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    let (before, version) = (WRITTEN_FORMS_VERSION - 1, WRITTEN_FORMS_VERSION);
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, before, false).unwrap();
+    migrate_range(&mut connection, before, version, false).unwrap();
+    let kept = |connection: &Connection| -> [String; 3] {
+        connection
+            .query_row(
+                "SELECT date_form, time_form, amount_form FROM appearance WHERE id = 1",
+                [],
+                |row| Ok([row.get(0)?, row.get(1)?, row.get(2)?]),
+            )
+            .unwrap()
+    };
+    assert_eq!(kept(&connection), ["language", "24", "language"]);
+    connection
+        .execute(
+            "UPDATE appearance SET date_form = 'mdy', time_form = '12', amount_form = 'space_comma'",
+            [],
+        )
+        .unwrap();
+    migrate_range(&mut connection, before, version, false).unwrap();
+    assert_eq!(kept(&connection), ["mdy", "12", "space_comma"]);
+}
+
+#[test]
 fn migration_190_gives_the_order_permissions_to_administration_holders_and_runs_again() {
     let mut connection = Connection::open_in_memory().unwrap();
     migrate_range(&mut connection, 0, 60, true).unwrap();
@@ -1649,4 +1706,80 @@ fn migration_215_gives_oclc_numbers_their_own_kind() {
         .collect::<Result<_, _>>()
         .unwrap();
     assert_eq!(versions, [2, 1]);
+}
+
+#[test]
+fn migration_249_gives_the_privacy_policy_to_system_holders_and_runs_again() {
+    let before = PRIVACY_POLICY_VERSION - 1;
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, before, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'direcao', ''), (2, 'prazos', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'system'), (2, 'circulation_policy');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Direção'), (2, 'Prazos');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'system'), (2, 'circulation_policy');",
+        )
+        .unwrap();
+    for _ in 0..2 {
+        migrate_range(&mut connection, before, PRIVACY_POLICY_VERSION, false).unwrap();
+        for sql in [
+            "SELECT group_concat(staff_id) FROM staff_permissions
+              WHERE permission = 'privacy_policy'",
+            "SELECT group_concat(profile_id) FROM staff_profile_permissions
+              WHERE permission = 'privacy_policy'",
+        ] {
+            let holders: String = connection.query_row(sql, [], |row| row.get(0)).unwrap();
+            assert_eq!(holders, "1");
+        }
+        let saved: Option<String> = connection
+            .query_row(
+                "SELECT service_idle FROM circulation_settings WHERE id = 1",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(saved, None);
+    }
+    // The end of a service cannot be turned off, here either.
+    let save = |name: &str| {
+        connection.execute(
+            "UPDATE circulation_settings SET service_idle = ?1 WHERE id = 1",
+            [name],
+        )
+    };
+    assert!(save("minutes_0").is_err());
+    assert_eq!(save("minutes_60").unwrap(), 1);
+}
+
+/// A merge can put a new migration in the middle of the list without a conflict, which would
+/// give a number that libraries already ran to other SQL. Every entry from 229 on says its
+/// number, so the numbers written must follow one another up to the last entry.
+#[test]
+fn the_migrations_stand_in_the_order_of_their_numbers() {
+    const FIRST: usize = 229;
+    let (_, list) = include_str!("schema.rs")
+        .split_once("const MIGRATIONS: &[&str] = &[")
+        .unwrap();
+    let (list, _) = list.split_once("\n];").unwrap();
+    let written: Vec<usize> = list
+        .lines()
+        .filter_map(|line| {
+            line.strip_prefix("    // ")?
+                .split_once(':')?
+                .0
+                .parse()
+                .ok()
+        })
+        .skip_while(|number| *number < FIRST)
+        .collect();
+    let expected: Vec<usize> = (FIRST..=MIGRATIONS.len()).collect();
+    assert_eq!(
+        written, expected,
+        "a migration is out of its place in MIGRATIONS, or has no `// N:` comment"
+    );
 }

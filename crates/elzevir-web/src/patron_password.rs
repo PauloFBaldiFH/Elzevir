@@ -8,6 +8,7 @@ use axum::Form;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::account_messages::AccountMessage;
 use elzevir_app::patrons::{PasswordRefusal, PatronCommand, PatronDeskError, check_password};
 use elzevir_app::staff::hash_password;
 use elzevir_domain::patron::PatronId;
@@ -15,6 +16,7 @@ use elzevir_web_templates::PasswordSection;
 use serde::Deserialize;
 
 use crate::AppState;
+use crate::account_messages::tell;
 use crate::patron_form::{FormPage, form_page, manages, stored_values};
 use crate::patrons::{failed, open};
 use crate::security::tokens_match;
@@ -29,6 +31,7 @@ pub(crate) fn section(
     PasswordSection {
         action: format!("/equipe/leitores/{id}/senha"),
         has_password,
+        first_only: false,
         notice,
         error,
     }
@@ -99,7 +102,7 @@ pub(crate) async fn set_password(
                 Some(refusal_key(refusal)),
             )),
             anonymize: Some(crate::patron_privacy::section(&session, id, None)),
-            due_notices: Some(crate::due_notices::section(&stored, None, None)),
+            due_notices: Some(crate::due_notices::section(&state, &stored, None, None)),
         };
         return form_page(&state, &session, desk, page).await;
     }
@@ -126,6 +129,9 @@ pub(crate) async fn set_password(
     .await;
     match outcome {
         Ok(Ok(_)) => {
+            if !removing {
+                tell(&state, PatronId(id), AccountMessage::PasswordChange).await;
+            }
             let done = if removing { "0" } else { "1" };
             Redirect::to(&format!(
                 "/equipe/leitores/{id}/editar?senha={done}#password-title"

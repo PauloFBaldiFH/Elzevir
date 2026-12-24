@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Tables generated from the pinned Koha reference (circulation rule kinds, MARC frameworks, vocabularies)
 //! from the Library of Congress MARC-8 code tables, BIBFRAME ontology and controlled vocabularies,
-//! and from Elzevir's own registries (the policy choices).
+//! and from Elzevir's own registries (the policy choices and the glossary).
 //!
 //! The types in this file are written by hand. The tables live in `src/generated/`, which
 //! `cargo xtask codegen` writes from `koha-lock.json`, `data/koha-<series>/` and `data/loc/`; never edit
@@ -15,8 +15,23 @@ pub mod policy_choice;
 pub mod vocabulary;
 
 pub use generated::circulation_rule_kinds::RuleKind;
+pub use generated::glossary::TERMS;
 pub use generated::koha_sysprefs::KOHA_SYSPREFS;
 pub use generated::koha_version::KOHA_REFERENCE;
+
+/// A term of the interface (`data/elzevir/glossary.json`,
+/// docs/specs/interface/glossary.md).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Term {
+    /// The term in English.
+    pub en: &'static str,
+    /// The term in Brazilian Portuguese.
+    pub pt_br: &'static str,
+    /// What it means, in English.
+    pub definition: &'static str,
+    /// Words of both languages that the interface does not use for it.
+    pub avoided: &'static [&'static str],
+}
 
 /// The Koha release whose behaviour Elzevir reproduces, as pinned in `koha-lock.json`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -136,10 +151,10 @@ mod tests {
                 .windows(2)
                 .all(|pair| matches!(pair, [a, b] if a.name < b.name))
         );
-        let delay = koha_syspref("ExpireReservesMaxPickUpDelay").unwrap();
-        assert_eq!(delay.default, "0");
-        assert_eq!(delay.field, Some("[circulation.holds] expire_waiting"));
-        assert_eq!(koha_syspref("expirereservesmaxpickupdelay"), None);
+        let words = koha_syspref("QueryAutoTruncate").unwrap();
+        assert_eq!(words.default, "1");
+        assert_eq!(words.field, Some("[search] complete_words"));
+        assert_eq!(koha_syspref("queryautotruncate"), None);
         // The SQL escape `\n` of sysprefs.sql is a line break in the database.
         assert!(
             koha_syspref("1PageOrderPDFText")
@@ -172,8 +187,14 @@ mod tests {
     }
 
     #[test]
-    fn every_kind_is_scoped_by_branch() {
-        for kind in RuleKind::ALL {
+    fn every_kind_of_koha_is_scoped_by_branch() {
+        // The enrolment fee is of the patron category alone, where Koha keeps it.
+        let ours = [RuleKind::EnrolmentFee];
+        assert_eq!(
+            ours.map(|kind| kind.info().scope),
+            [[RuleScope::PatronCategory]]
+        );
+        for kind in RuleKind::ALL.iter().filter(|kind| !ours.contains(kind)) {
             assert!(kind.is_scoped_by(RuleScope::Branch), "{}", kind.koha_name());
         }
     }

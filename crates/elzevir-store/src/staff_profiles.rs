@@ -9,10 +9,11 @@ use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusa
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{
     MAX_PROFILES, ProfileCommand, ProfileError, ProfileId, ProfileName, ProfileOutput,
-    ProfileRefusal, ReportBranch, StaffMember, StaffProfile, StaffProfiles, UndecidedGrants,
+    ProfileRefusal, Reach, ReportBranch, StaffMember, StaffProfile, StaffProfiles, UndecidedGrants,
     keeps_an_administrator,
 };
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::staff_policy::StaffPolicy;
 use rusqlite::{Connection, ErrorCode, OptionalExtension, params};
 
 use crate::cached::CachedStatements;
@@ -38,11 +39,85 @@ pub(crate) fn check_actor(tx: &WriteTx<'_>, command: &WriteCommand) -> Result<()
         Standing::Disabled => Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(
             Permission::StaffInterface,
         ))),
-        Standing::Active(granted) if command.allowed(&granted) => Ok(()),
+        Standing::Active(granted) if command.allowed(&granted) => match command.branch() {
+            Some(branch) if !read_reach(tx.connection(), actor)?.covers(branch) => {
+                Err(CommandFailed::Rejected(WriteRefusal::OutOfReach {
+                    permission: command.permission(),
+                    branch,
+                }))
+            }
+            _ => Ok(()),
+        },
         Standing::Active(granted) => Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(
             command.lacking(&granted),
         ))),
     }
+}
+
+/// Where the permissions of staff ID `staff` hold (item 42a). The mark of a limited reach
+/// is a row of its own, so an account whose branches were all deleted stays limited.
+pub(crate) fn read_reach(connection: &Connection, staff: i64) -> Result<Reach, StoreError> {
+    let limited = connection
+        .query_row_cached(
+            "SELECT 1 FROM staff_reach WHERE staff_id = ?1",
+            params![staff],
+            |_| Ok(()),
+        )
+        .optional()?;
+    if limited.is_none() {
+        return Ok(Reach::Everywhere);
+    }
+    let mut statement = connection
+        .prepare_cached("SELECT branch_id FROM staff_reach_branches WHERE staff_id = ?1")?;
+    let branches = statement
+        .query_map(params![staff], |row| row.get(0).map(BranchId))?
+        .collect::<Result<_, _>>()?;
+    Ok(Reach::Only(branches))
+}
+
+/// Writes the reach of an account; the command is refused before this when it is the
+/// account's own (item 42a).
+fn set_reach(connection: &Connection, staff: StaffId, reach: &Reach) -> Result<(), Failed> {
+    let known = |sql: &str, id: i64| {
+        connection
+            .query_row_cached(sql, params![id], |_| Ok(()))
+            .optional()
+            .map(|found| found.is_some())
+            .map_err(StoreError::from)
+    };
+    if !known("SELECT 1 FROM staff_accounts WHERE id = ?1", staff.0)? {
+        return Err(refused(ProfileRefusal::UnknownAccount));
+    }
+    connection
+        .execute_cached(
+            "DELETE FROM staff_reach WHERE staff_id = ?1",
+            params![staff.0],
+        )
+        .map_err(StoreError::from)?;
+    let Reach::Only(branches) = reach else {
+        return Ok(());
+    };
+    if branches.is_empty() {
+        return Err(refused(ProfileRefusal::EmptyReach));
+    }
+    connection
+        .execute_cached(
+            "INSERT INTO staff_reach (staff_id) VALUES (?1)",
+            params![staff.0],
+        )
+        .map_err(StoreError::from)?;
+    for branch in branches {
+        if !known("SELECT 1 FROM branches WHERE id = ?1", branch.0)? {
+            return Err(refused(ProfileRefusal::UnknownBranch));
+        }
+        connection
+            .execute_cached(
+                "INSERT INTO staff_reach_branches (staff_id, branch_id) VALUES (?1, ?2)",
+                params![staff.0, branch.0],
+            )
+            .map_err(StoreError::from)?;
+    }
+    Ok(())
 }
 
 /// What a staff ID may send, as the writer reads it for every command
@@ -88,6 +163,7 @@ pub(crate) fn standing(connection: &Connection, actor: i64) -> Result<Standing, 
 /// Applies a profile command.
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<WriteOutput, Failed> {
     let connection = tx.connection();
+    guard_system(tx, command)?;
     let before = account_permissions(connection, false)?;
     let had_administrator = keeps_an_administrator(account_permissions(connection, true)?.values());
     let mut signed_out = Vec::new();
@@ -121,6 +197,12 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<WriteO
                 signed_out.push(*staff);
             }
         }
+        ProfileCommand::SetReach { staff, reach } => {
+            if tx.actor() == Some(staff.0) {
+                return Err(refused(ProfileRefusal::OwnReach));
+            }
+            set_reach(connection, *staff, reach)?;
+        }
     }
     // Item 6: a change may not take away the last administrator, but an institution that
     // has none yet (made by hand, or in tests) may still change its profiles.
@@ -137,6 +219,61 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<WriteO
         signed_out,
         created,
     }))
+}
+
+/// Refuses, when the library chose to protect them, a change by an account without the
+/// system permission to an account or a profile that has it, and one that would give it
+/// (item 48a). A command with no staff account behind it comes from the system.
+///
+/// Koha: `Koha::Patron::set_permissions`, which guards only the flag itself; whoever could
+/// change the password of such an account would hold its permissions all the same.
+fn guard_system(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<(), Failed> {
+    let connection = tx.connection();
+    let Some(actor) = tx.actor() else {
+        return Ok(());
+    };
+    match standing(connection, actor)? {
+        Standing::Active(granted) if !granted.contains(&Permission::System) => {}
+        Standing::Active(_) | Standing::NoAccount | Standing::Disabled => return Ok(()),
+    }
+    let held = |sql: &str, id: i64| {
+        connection
+            .query_row_cached(sql, params![id, Permission::System.as_str()], |_| Ok(()))
+            .optional()
+            .map(|found| found.is_some())
+            .map_err(StoreError::from)
+    };
+    let by_account = |staff: StaffId| {
+        held(
+            "SELECT 1 FROM staff_permissions WHERE staff_id = ?1 AND permission = ?2",
+            staff.0,
+        )
+    };
+    let by_profile = |profile: ProfileId| {
+        held(
+            "SELECT 1 FROM staff_profile_permissions WHERE profile_id = ?1 AND permission = ?2",
+            profile.0,
+        )
+    };
+    let reached = match command {
+        ProfileCommand::Save {
+            profile,
+            permissions,
+            ..
+        } => permissions.contains(&Permission::System) || profile.map_or(Ok(false), &by_profile)?,
+        ProfileCommand::Remove(profile) | ProfileCommand::Open { profile, .. } => {
+            by_profile(*profile)?
+        }
+        ProfileCommand::Give { staff, profile } => by_account(*staff)? || by_profile(*profile)?,
+        ProfileCommand::SetPassword { staff, .. }
+        | ProfileCommand::SetActive { staff, .. }
+        | ProfileCommand::SetReach { staff, .. } => by_account(*staff)?,
+    };
+    let row = crate::policy::staff_row(connection).map_err(StoreError::from)?;
+    if reached && StaffPolicy::resolve(&row).protect_system_accounts().value {
+        return Err(refused(ProfileRefusal::SystemProtected));
+    }
+    Ok(())
 }
 
 fn save(
@@ -433,6 +570,12 @@ impl StaffProfiles for ElzevirStore {
     fn members(&self) -> Result<Vec<StaffMember>, ProfileError> {
         self.readers()
             .read(read_members)
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn reach(&self, staff: StaffId) -> Result<Reach, ProfileError> {
+        self.readers()
+            .read(|connection| read_reach(connection, staff.0))
             .map_err(|error| unavailable(&error))
     }
 

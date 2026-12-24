@@ -10,11 +10,13 @@ use std::num::NonZeroUsize;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::Duration;
 
+use elzevir_domain::acquisitions::gift::ItemSource;
 use elzevir_domain::catalog::{AgentKind, HubId, IdentifierKind, InstanceId, WorkId};
 
 use crate::catalog::{CatalogReadError, CatalogReader, InstanceView, ItemView};
 use crate::field_search::FieldQuery;
 use crate::material::Material;
+use crate::opac_rules::OpacSight;
 use crate::parallelism::Parallelism;
 use crate::repository::{DepositState, DiscoveryReader, PublishedDeposit};
 
@@ -42,7 +44,7 @@ pub enum Effect {
     /// (docs/specs/serials/subscriptions.md, item 20.1); the catalog skips it.
     ReindexSubscription(crate::subscriptions::SubscriptionId),
     /// Rebuild (or remove) this agent's or subject's document in the authorities' index
-    /// (docs/specs/catalog/editing.md, item 63); the catalog skips it.
+    /// (docs/specs/catalog/editing.md, item 45a); the catalog skips it.
     ReindexAuthority(crate::authority_unlink::LinkedAuthority),
     /// Rebuild the pages' index from the stored pages
     /// (docs/specs/interface/page-builder.md, item 34); the catalog skips it.
@@ -75,6 +77,29 @@ pub trait EffectLog: Send + Sync {
 #[error("cannot read the effect outbox: {0}")]
 pub struct EffectLogError(pub String);
 
+/// Who finds a document (docs/specs/catalog/opac-visibility.md, items 7 and 12).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Finders {
+    /// The staff and the public.
+    Everyone,
+    /// The staff alone: the public does not see the Instance, or has its own document.
+    Staff,
+    /// The staff, and the patrons the rules do not hold for: a rule hides the Instance
+    /// from the public, or the public has its own document (item 27).
+    StaffAndExempt,
+    /// The public alone: the staff has a fuller document of the same Instance, with the
+    /// Items the public does not see.
+    Public,
+}
+
+impl Finders {
+    /// Who finds the one document of an Instance, `hidden` from the public or not.
+    #[must_use]
+    pub fn of(hidden: bool) -> Self {
+        if hidden { Self::Staff } else { Self::Everyone }
+    }
+}
+
 /// Everything the index knows about one Instance.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SearchDocument {
@@ -93,6 +118,9 @@ pub struct SearchDocument {
     pub title: String,
     /// The Work's preferred title.
     pub work_title: String,
+    /// Where the Work's title stands in a list, without its initial article
+    /// ([title order](../../../docs/specs/catalog/title-order.md)).
+    pub title_key: String,
     /// The other titles of the Work and of the Instance: variant, parallel, abbreviated.
     pub other_titles: Vec<String>,
     /// The first contributor (the main entry when the record has one).
@@ -117,10 +145,12 @@ pub struct SearchDocument {
     pub meetings: Vec<String>,
     /// Every subject heading, in order.
     pub subjects: Vec<String>,
-    /// The variant forms of the contributors' agents: searched as contributors, never
-    /// shown or faceted (docs/specs/catalog/authority-merge.md, item 9).
+    /// The variant forms and search-only terms of the contributors' agents: searched as
+    /// contributors, never shown or faceted (docs/specs/catalog/authority-merge.md, item 9;
+    /// authorities.md, item 57).
     pub contributor_variants: Vec<String>,
-    /// The variant forms of the subjects: searched as subjects, never faceted (item 9).
+    /// The variant forms and search-only terms of the subjects: searched as subjects, never
+    /// faceted (the same items).
     pub subject_variants: Vec<String>,
     /// Publisher.
     pub publisher: Option<String>,
@@ -169,13 +199,16 @@ pub struct SearchDocument {
     pub available: bool,
     /// Every status an Item has now, distinct, in [`ITEM_STATUSES`] order (item 45).
     pub item_statuses: Vec<&'static str>,
+    /// How the library came to have the Items, distinct (item 45a); an Item whose source is
+    /// not known has none.
+    pub item_sources: Vec<&'static str>,
     /// The Items' acquisition days that read as dates, as `yyyymmdd` numbers, distinct
     /// and in order (items 47 and 48).
     pub acquired: Vec<u32>,
     /// The year of publication, read from the date.
     pub year: Option<String>,
-    /// Hidden from the public catalogue: only the staff finds it.
-    pub opac_hidden: bool,
+    /// Who finds it.
+    pub finders: Finders,
     /// Where the cover it shows comes from, if it has one from a source
     /// (docs/specs/opac/cover-carousel.md, item 1).
     pub cover: Option<crate::carousel::CoverOrigin>,
@@ -234,10 +267,13 @@ pub const CODED_AUDIENCE: &str = "maudience:";
 
 /// Who searches: the public catalogue leaves out hidden Instances, the staff finds them
 /// all (docs/specs/catalog/opac-visibility.md).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SearchScope {
     /// The OPAC.
     Public,
+    /// The OPAC for a patron the rules do not hold for (item 26): the records and Items
+    /// that rules hide are found, a record hidden by its own flag is not.
+    Exempt,
     /// The staff screens.
     Staff,
 }
@@ -250,17 +286,44 @@ pub enum SearchScope {
 /// query also leaves out what this port names.
 pub trait OpacVisibility: Send + Sync {
     /// The Instances hidden from the OPAC among those with an outbox effect after
-    /// `cursor`, whose index document may still say they are public. With a long backlog
-    /// (a new or rebuilt index), every Instance hidden from the OPAC, which is cheaper to
-    /// read than the backlog.
+    /// `cursor`, whose index document may still say they are public, and those that had an
+    /// Item hidden, whose document may still name it. With a long backlog (a new or
+    /// rebuilt index), every Instance hidden from the OPAC or with a hidden Item, which is
+    /// cheaper to read than the backlog. For [`OpacSight::Exempt`], only those hidden by
+    /// their own flag.
     ///
     /// # Errors
     ///
     /// When the database cannot be read.
-    fn hidden_after(&self, cursor: i64) -> Result<Vec<InstanceId>, SearchError>;
+    fn hidden_after(&self, cursor: i64, sight: OpacSight) -> Result<Vec<InstanceId>, SearchError>;
 }
 
-/// Builds the document of one Instance. Pure.
+/// Builds the documents of one Instance (docs/specs/catalog/opac-visibility.md, item 12):
+/// one for everyone, or, when the public sees the Instance without some of its Items, the
+/// staff's, with every Item, and the public's, from the visible Items alone. Pure.
+#[must_use]
+pub fn documents_of(instance: &InstanceView, items: &[ItemView]) -> Vec<SearchDocument> {
+    let mut whole = document_of(instance, items);
+    if !instance.is_public() || !items.iter().any(|item| item.opac_hidden) {
+        return vec![whole];
+    }
+    whole.finders = Finders::StaffAndExempt;
+    let visible: Vec<ItemView> = items
+        .iter()
+        .filter(|item| !item.opac_hidden)
+        .cloned()
+        .collect();
+    let mut public = document_of(instance, &visible);
+    public.finders = Finders::Public;
+    vec![whole, public]
+}
+
+/// The headings of `linked`, without who they name.
+fn headings<Kind>(linked: &[(Kind, String)]) -> Vec<String> {
+    linked.iter().map(|(_, heading)| heading.clone()).collect()
+}
+
+/// Builds the document of one Instance with these Items. Pure.
 #[must_use]
 pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocument {
     SearchDocument {
@@ -271,6 +334,7 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
         hub: instance.hub,
         title: instance.title.clone(),
         work_title: instance.work_title.clone(),
+        title_key: instance.title_key.clone(),
         // The series is searched as a title, as in Koha's title index, so a search for
         // the series' name finds its volumes; so are the earlier and later titles of a
         // serial that changed its name.
@@ -298,17 +362,9 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
             .contributors
             .first()
             .map(|(_, heading)| heading.clone()),
-        contributors: instance
-            .contributors
-            .iter()
-            .map(|(_, heading)| heading.clone())
-            .collect(),
+        contributors: headings(&instance.contributors),
         contributor_variants: instance.contributor_variants.clone(),
-        subjects: instance
-            .subjects
-            .iter()
-            .map(|(_, heading)| heading.clone())
-            .collect(),
+        subjects: headings(&instance.subjects),
         subject_variants: instance.subject_variants.clone(),
         publisher: instance.publisher.clone(),
         place: instance.place.clone(),
@@ -349,6 +405,7 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
         available: items.iter().any(|item| item.state().is_available())
             || crate::description::has_online_access(&instance.electronic_locations),
         item_statuses: item_statuses(items),
+        item_sources: item_sources(items),
         acquired: acquired_days(items),
         collections: numbers(
             items
@@ -356,7 +413,11 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
                 .filter_map(|item| item.collection.map(|id| id.0)),
         ),
         year: instance.date.as_deref().and_then(year_of),
-        opac_hidden: instance.opac_hidden,
+        finders: if instance.hidden_by_rule {
+            Finders::StaffAndExempt
+        } else {
+            Finders::of(instance.opac_hidden)
+        },
         cover: instance.cover,
         // A copy on loan, on hold or in transit still counts: a reader can place a hold.
         usable: items
@@ -406,6 +467,15 @@ fn item_statuses(items: &[ItemView]) -> Vec<&'static str> {
     ITEM_STATUSES
         .into_iter()
         .filter(|status| had.contains(status))
+        .collect()
+}
+
+/// How the library came to have the Items, each source once, in [`ItemSource::ALL`] order.
+fn item_sources(items: &[ItemView]) -> Vec<&'static str> {
+    ItemSource::ALL
+        .into_iter()
+        .filter(|source| items.iter().any(|item| item.source == Some(*source)))
+        .map(ItemSource::as_str)
         .collect()
 }
 
@@ -498,7 +568,8 @@ fn distinct<'a>(values: impl Iterator<Item = &'a str>) -> Vec<String> {
 /// One change to the index, committed together with the outbox position it reaches.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IndexBatch {
-    /// Documents to add or replace (by Instance).
+    /// Documents to add; they replace every document of their Instances, which may have
+    /// two ([`documents_of`]).
     pub upserts: Vec<SearchDocument>,
     /// Instances whose documents go away.
     pub removals: Vec<InstanceId>,
@@ -551,6 +622,9 @@ pub enum Facet {
     /// A status an Item has now, one of [`ITEM_STATUSES`]: staff only, the OPAC never
     /// reads or counts it (docs/specs/catalog/advanced-search.md, item 45).
     ItemStatus,
+    /// How the library came to have an Item, one of [`ItemSource::ALL`]: staff only
+    /// (docs/specs/catalog/advanced-search.md, item 45a).
+    ItemSource,
 }
 
 impl Facet {
@@ -560,12 +634,13 @@ impl Facet {
 
     /// The facets counted only for the staff (docs/specs/catalog/advanced-search.md,
     /// item 45).
-    pub const STAFF: [Self; 1] = [Self::ItemStatus];
+    pub const STAFF: [Self; 2] = [Self::ItemStatus, Self::ItemSource];
 
     /// Every facet a filter may name: the listing's, the staff's, then the repository's.
-    pub const EVERY: [Self; 19] = [
+    pub const EVERY: [Self; 20] = [
         Self::Availability,
         Self::ItemStatus,
+        Self::ItemSource,
         Self::Branch,
         Self::Location,
         Self::Collection,
@@ -627,6 +702,7 @@ impl Facet {
             Self::DigitalCollection => "digital_collection",
             Self::FileFormat => "file_format",
             Self::ItemStatus => "item_status",
+            Self::ItemSource => "item_source",
         }
     }
 
@@ -908,6 +984,10 @@ pub struct SearchQuery<'a> {
     pub acquired: Option<DayRange>,
     /// The order asked for; `None` is relevance with words or rows and title without.
     pub sort: Option<Sort>,
+    /// The Instances kept, whatever else is asked, when the database says which: those that
+    /// miss what the library expects (docs/specs/catalog/quality-rules.md, items 19 and 20).
+    /// Staff only.
+    pub within: Option<&'a [InstanceId]>,
 }
 
 impl<'a> SearchQuery<'a> {
@@ -921,6 +1001,7 @@ impl<'a> SearchQuery<'a> {
             years: None,
             acquired: None,
             sort: None,
+            within: None,
         }
     }
 
@@ -949,6 +1030,7 @@ impl<'a> SearchQuery<'a> {
             && self.filters.is_empty()
             && self.years.is_none()
             && self.acquired.is_none()
+            && self.within.is_none()
     }
 }
 
@@ -1033,6 +1115,22 @@ pub trait SearchIndex: Send + Sync {
         offset: usize,
         limit: usize,
     ) -> Result<SearchResults, SearchError>;
+
+    /// Every Instance `query` finds, in no order
+    /// (docs/specs/catalog/items-as-a-list.md, item 3). An index that can name them
+    /// without reading each document does so.
+    ///
+    /// # Errors
+    ///
+    /// When the index cannot be read.
+    fn matching(
+        &self,
+        query: &SearchQuery<'_>,
+        scope: SearchScope,
+    ) -> Result<Vec<InstanceId>, SearchError> {
+        let found = self.search(query, scope, 0, usize::MAX)?;
+        Ok(found.hits.into_iter().map(|hit| hit.instance).collect())
+    }
 
     /// The Instances of `instances` that `scope` sees, skipping `offset` and returning at
     /// most `limit`, with how many it sees in all: in `sort`, or in the order of
@@ -1240,17 +1338,23 @@ where
         };
         for (instance, document) in built {
             match document? {
-                Some(mut document) => {
-                    document.deposit = states.remove(&instance);
-                    if !document.opac_hidden {
-                        document.repository = deposits.remove(&instance);
+                Some(mut documents) => {
+                    let deposit = states.remove(&instance);
+                    let repository = deposits.remove(&instance).filter(|_| {
+                        documents
+                            .iter()
+                            .any(|document| document.finders != Finders::Staff)
+                    });
+                    for document in &mut documents {
+                        document.deposit = deposit;
+                        document.repository.clone_from(&repository);
                     }
-                    batch.upserts.push(document);
+                    report.indexed = report.indexed.saturating_add(1);
+                    batch.upserts.append(&mut documents);
                 }
                 None => batch.removals.push(instance),
             }
         }
-        report.indexed = report.indexed.saturating_add(len(batch.upserts.len()));
         report.removed = report.removed.saturating_add(len(batch.removals.len()));
         index.apply(batch)?;
     }
@@ -1297,14 +1401,17 @@ where
     }
 }
 
-type Built = (InstanceId, Result<Option<SearchDocument>, CatalogReadError>);
+type Built = (
+    InstanceId,
+    Result<Option<Vec<SearchDocument>>, CatalogReadError>,
+);
 
 fn build<C: CatalogReader + ?Sized>(catalog: &C, instance: InstanceId) -> Built {
-    let document = catalog.instance(instance).and_then(|view| {
-        view.map(|view| Ok(document_of(&view, &catalog.items(instance)?)))
+    let documents = catalog.instance(instance).and_then(|view| {
+        view.map(|view| Ok(documents_of(&view, &catalog.items(instance)?)))
             .transpose()
     });
-    (instance, document)
+    (instance, documents)
 }
 
 fn len(n: usize) -> u64 {
@@ -1456,6 +1563,7 @@ mod tests {
                 work: WorkId(id.0),
                 work_version: 1,
                 work_title: format!("Work {}", id.0),
+                title_key: format!("work {}", id.0),
                 hub: None,
                 material: Material::default(),
                 relations: Vec::new(),
@@ -1464,6 +1572,8 @@ mod tests {
                 chain_titles: Vec::new(),
                 series: None,
                 series_titles: Vec::new(),
+                edition: None,
+                extent: None,
                 place: None,
                 typed_notes: Vec::new(),
                 publisher: None,
@@ -1485,15 +1595,24 @@ mod tests {
                 hosts: crate::host_view::IndexedHosts::default(),
                 electronic_locations: Vec::new(),
                 opac_hidden: false,
+                hidden_by_rule: false,
                 cover: None,
             }))
+        }
+
+        fn withdrawn(&self, _: InstanceId) -> Result<bool, CatalogReadError> {
+            Ok(false)
+        }
+
+        fn standing(&self, id: InstanceId) -> Result<InstanceId, CatalogReadError> {
+            Ok(id)
         }
 
         fn items(&self, _: InstanceId) -> Result<Vec<ItemView>, CatalogReadError> {
             Ok(Vec::new())
         }
 
-        fn record_version(&self, _: InstanceId) -> Result<Option<i64>, CatalogReadError> {
+        fn public_version(&self, _: InstanceId) -> Result<Option<i64>, CatalogReadError> {
             Ok(None)
         }
 
@@ -1504,6 +1623,7 @@ mod tests {
         fn item_statuses(
             &self,
             _: &[InstanceId],
+            _: OpacSight,
         ) -> Result<Vec<(InstanceId, crate::catalog::ItemState)>, CatalogReadError> {
             Ok(Vec::new())
         }
@@ -1544,6 +1664,39 @@ mod tests {
             &self,
             _: elzevir_domain::statement::EntityRef,
         ) -> Result<Option<crate::block_deletion::DeletionPreview>, CatalogReadError> {
+            Ok(None)
+        }
+
+        fn merge_preview(
+            &self,
+            _: elzevir_domain::statement::EntityRef,
+            _: elzevir_domain::statement::EntityRef,
+        ) -> Result<Option<crate::record_merge::MergePreview>, CatalogReadError> {
+            Ok(None)
+        }
+
+        fn deletions(
+            &self,
+            _: &crate::bin_listing::BinQuery,
+        ) -> Result<crate::bin_listing::BinPage, CatalogReadError> {
+            Ok(crate::bin_listing::BinPage::default())
+        }
+
+        fn past_deletions(&self, _: jiff::civil::Date) -> Result<Vec<i64>, CatalogReadError> {
+            Ok(Vec::new())
+        }
+
+        fn deletion(
+            &self,
+            _: i64,
+        ) -> Result<Option<crate::bin_listing::BinDeletion>, CatalogReadError> {
+            Ok(None)
+        }
+
+        fn described(
+            &self,
+            _: elzevir_domain::statement::EntityRef,
+        ) -> Result<Option<crate::bin_listing::DescribedBlock>, CatalogReadError> {
             Ok(None)
         }
 
@@ -1728,6 +1881,8 @@ mod tests {
             due: None,
             movement: Movement::Shelved,
             acquired_on: None,
+            source: None,
+            opac_hidden: false,
         };
         let on_loan = ItemView {
             due: jiff::civil::Date::new(2026, 12, 20).ok(),
@@ -1760,6 +1915,7 @@ mod tests {
         let lent_damaged = ItemView {
             due: on_loan.due,
             acquired_on: Some("2025-03-24".to_owned()),
+            opac_hidden: false,
             ..damaged.clone()
         };
         let lost = ItemView {
@@ -1769,6 +1925,7 @@ mod tests {
                 ..ItemStatus::default()
             },
             acquired_on: Some("comprado em 1999".to_owned()),
+            opac_hidden: false,
             ..waiting
         };
         assert_eq!(lent_damaged.statuses(), ["on_loan", "damaged"]);

@@ -10,7 +10,10 @@
 use elzevir_app::serials::{FrequencyId, PatternId, SerialCommand, SerialRow};
 use std::collections::BTreeSet;
 
-use elzevir_app::accounts::{AccountLineId, PaymentRequest, VoidRequest};
+use elzevir_app::accounts::{
+    AccountLineId, ManualEntry, PaymentRequest, ReduceCharge, SendId, VoidRequest,
+};
+use elzevir_app::assistant::audit::{TurnEvent, TurnOutcome};
 use elzevir_app::basket_groups::{GroupCommand, GroupId};
 use elzevir_app::baskets::{BasketCommand, BasketDeletion, BasketId};
 use elzevir_app::board::{Audience, BoardCommand, NoteContent, NoteKind, NoteText};
@@ -18,6 +21,7 @@ use elzevir_app::budgets::BudgetCommand;
 use elzevir_app::catalog::CatalogCommand;
 use elzevir_app::catalog_settings::CatalogSettingsCommand;
 use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
+use elzevir_app::circulation_settings::{Choice, ChoiceKey, CirculationSettingsCommand};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::contents::{ContentCommand, ContentId};
 use elzevir_app::currencies::CurrencyCommand;
@@ -31,12 +35,14 @@ use elzevir_app::purchase_suggestions::{SuggestionCommand, SuggestionId};
 use elzevir_app::record_bin::{Restore, RestoredItems};
 use elzevir_app::record_lists::{LibraryListChange, LibraryListCommand, ListId};
 use elzevir_app::serial_issues::IssueCommand;
+use elzevir_app::source_servers::{ServerCommand, ServerId};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{ProfileCommand, ProfileName};
 use elzevir_app::subscriptions::{SubscriptionCommand, SubscriptionDraft, SubscriptionId};
+use elzevir_app::tasks::{Task, TaskCommand};
 use elzevir_app::transfers::TransferId;
 use elzevir_app::vendors::{ContractId, VendorCommand, VendorId};
-use elzevir_domain::account::PaymentKind;
+use elzevir_domain::account::{ManualKind, PaymentKind, Reduction, RefundTo};
 use elzevir_domain::acquisitions::budget::BudgetId;
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::fund::FundId;
@@ -111,6 +117,8 @@ fn circulation_command(permission: Permission, at: jiff::Zoned) -> WriteCommand 
                 desk: BranchId(1),
                 at,
                 returned: None,
+                at_desk: false,
+                fill_hold: false,
             }))
         }
         Permission::CirculationBackOffice => {
@@ -131,6 +139,14 @@ fn circulation_command(permission: Permission, at: jiff::Zoned) -> WriteCommand 
                 reason: None,
             }))
         }
+        Permission::ReorderHolds => WriteCommand::Circulation(CirculationCommand::MoveHold(
+            elzevir_app::hold_queue::HoldMove {
+                hold: HoldId(1),
+                from: 2,
+                to: 1,
+                reason: "Prova amanhã".to_owned(),
+            },
+        )),
         Permission::ReceivePayments => {
             WriteCommand::Circulation(CirculationCommand::Pay(PaymentRequest {
                 patron: PatronId(1),
@@ -139,6 +155,36 @@ fn circulation_command(permission: Permission, at: jiff::Zoned) -> WriteCommand 
                 lines: Vec::new(),
                 desk: BranchId(1),
                 at,
+                method: None,
+                send: None,
+            }))
+        }
+        Permission::ManualCharges => {
+            WriteCommand::Circulation(CirculationCommand::PostManual(ManualEntry {
+                patron: PatronId(1),
+                kind: ManualKind::Charge,
+                amount: Money(100),
+                reason: "Chave perdida".to_owned(),
+                barcode: None,
+                desk: BranchId(1),
+                at,
+                send: SendId::parse(&"a".repeat(64)).unwrap(),
+            }))
+        }
+        Permission::Discount | Permission::Refund => {
+            WriteCommand::Circulation(CirculationCommand::ReduceCharge(ReduceCharge {
+                patron: PatronId(1),
+                line: AccountLineId(1),
+                reduction: if permission == Permission::Refund {
+                    Reduction::Refund(RefundTo::Patron)
+                } else {
+                    Reduction::Discount
+                },
+                amount: Money(100),
+                reason: "Acordo".to_owned(),
+                desk: BranchId(1),
+                at,
+                send: SendId::parse(&"b".repeat(64)).unwrap(),
             }))
         }
         Permission::WriteOff => {
@@ -187,6 +233,86 @@ fn rules(kinds: &[&str]) -> WriteCommand {
     }))
 }
 
+/// A minimal record with nothing in it, refused by the record itself
+/// (docs/specs/circulation/desk-record.md, item 5).
+fn desk_record_command(on: jiff::civil::Date) -> WriteCommand {
+    WriteCommand::Catalog(CatalogCommand::AddDeskRecord(Box::new(
+        elzevir_app::desk_record::DeskRecord {
+            title: String::new(),
+            author: String::new(),
+            isbn: String::new(),
+            barcode: String::new(),
+            policy: elzevir_domain::catalog::PolicyId(0),
+            branch: BranchId(1),
+            on,
+            confirmed: BTreeSet::new(),
+        },
+    )))
+}
+
+/// Refused as an end without its beginning, once the permission is there.
+fn assistant_command() -> WriteCommand {
+    let end = TurnEvent::Finished {
+        authorization: 0,
+        outcome: TurnOutcome::Answered,
+        tools: Vec::new(),
+        usage: None,
+    };
+    WriteCommand::AssistantTurn([0; 16], Box::new(end))
+}
+
+/// Refused as a server that is not there, once the permission is.
+fn servers_command() -> WriteCommand {
+    WriteCommand::SourceServers(ServerCommand::Remove {
+        id: ServerId(1),
+        row_version: 1,
+    })
+}
+
+/// The first choice of the privacy policy, back to its default.
+fn privacy_choice() -> WriteCommand {
+    WriteCommand::CirculationSettings(CirculationSettingsCommand::Reset {
+        choice: Choice(ChoiceKey::ServiceIdle),
+        row_version: 1,
+        reason: None,
+    })
+}
+
+/// A command that takes a record out of the catalog for good, or undoes a merge.
+fn hygiene_command(permission: Permission) -> WriteCommand {
+    WriteCommand::Catalog(match permission {
+        // A deletion that is not in the bin (record-bin.md, item 43).
+        Permission::PurgeBin => {
+            CatalogCommand::PurgeDeletion(elzevir_app::record_bin::PurgeDeletion { deletion: 1 })
+        }
+        // A merge that does not exist (record-merge.md, item 17).
+        Permission::MergeRecords => {
+            CatalogCommand::UndoMerge(elzevir_app::record_merge::UndoMerge {
+                batch: elzevir_domain::catalog::BatchId(1),
+            })
+        }
+        _ => panic!("{permission:?} is not a permission of the bin or of merging"),
+    })
+}
+
+/// A new profile, named after the account that makes it.
+fn profile_command(author: StaffId) -> WriteCommand {
+    WriteCommand::Staff(StaffCommand::Profile(ProfileCommand::Save {
+        profile: None,
+        name: ProfileName::new(&format!("Perfil {}", author.0)).unwrap(),
+        permissions: BTreeSet::new(),
+    }))
+}
+
+/// A task of every hour, asked for.
+fn task_command(at: &jiff::Zoned) -> WriteCommand {
+    WriteCommand::Tasks(TaskCommand::Ask {
+        task: Task::Fines,
+        day: at.date(),
+        at: at.timestamp(),
+    })
+}
+
 /// A command that needs `permission`, and nothing in the store to succeed or fail on.
 fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
     let at: jiff::Zoned = "2026-12-04T10:00:00-03:00[America/Sao_Paulo]"
@@ -194,30 +320,30 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         .unwrap();
     match permission {
         Permission::StaffInterface => note(Audience::Staff, author),
+        Permission::Assistant => assistant_command(),
         Permission::OpacAppearance => note(Audience::Public, author),
         Permission::CatalogPolicy => WriteCommand::CatalogSettings(CatalogSettingsCommand::Save {
             auto_barcode: AutoBarcode::Off,
             row_version: 1,
         }),
+        Permission::CatalogServers => servers_command(),
         Permission::System => WriteCommand::KohaSwitchReported(Box::default()),
+        Permission::Tasks => task_command(&at),
         Permission::CirculationPolicy => rules(&["issuelength"]),
         Permission::MoneyPolicy => rules(&["fine"]),
+        Permission::PrivacyPolicy => privacy_choice(),
         Permission::NoticesPolicy => {
             WriteCommand::Circulation(CirculationCommand::SetShortNoticeText {
                 kind: NoticeTextKind::Hold,
+                language: None,
                 text: None,
             })
         }
-        Permission::StaffAccounts => {
-            WriteCommand::Staff(StaffCommand::Profile(ProfileCommand::Save {
-                profile: None,
-                name: ProfileName::new(&format!("Perfil {}", author.0)).unwrap(),
-                permissions: BTreeSet::new(),
-            }))
-        }
+        Permission::StaffAccounts => profile_command(author),
         Permission::Cataloguing => WriteCommand::Catalog(CatalogCommand::CreateBranch {
             name: format!("Unidade {}", author.0),
         }),
+        Permission::FastCataloging => desk_record_command(at.date()),
         Permission::PublicLists => WriteCommand::LibraryLists(LibraryListCommand {
             change: LibraryListChange::Delete { list: ListId(1) },
             at: at.timestamp(),
@@ -227,8 +353,12 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::CirculationBackOffice
         | Permission::ManageRestrictions
         | Permission::Holds
+        | Permission::ReorderHolds
         | Permission::ReceivePayments
-        | Permission::WriteOff => circulation_command(permission, at),
+        | Permission::WriteOff
+        | Permission::ManualCharges
+        | Permission::Discount
+        | Permission::Refund => circulation_command(permission, at),
         Permission::EditPatrons
         | Permission::MergePatrons
         | Permission::AnonymizePatrons
@@ -270,19 +400,23 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::DeleteInvoices
         | Permission::ReceiveOrders
         | Permission::DeleteBaskets
-        | Permission::BasketGroups => acquisitions_command(permission),
+        | Permission::BasketGroups
+        | Permission::Gifts => acquisitions_command(permission),
         Permission::DeleteItems => delete_command(),
         Permission::DeleteRecords => restore_command(),
+        Permission::PurgeBin | Permission::MergeRecords => hygiene_command(permission),
         // The report permissions guard reads, tested with the report studio; checking
         // expiry guards the expiry worklist (renewal-and-expiry.md, item 14).
-        // The desk exception is checked with the checkout it allows (desk-exceptions.md).
+        // The desk exception and the chosen due date are checked with the checkout they allow
+        // (desk-exceptions.md; checkout.md, item 36).
         // Seeing patrons opens a record and a card batch, which operating the desk opens too
         // (staff-profiles.md, item 43b).
         Permission::SeePatrons
         | Permission::ReportSql
         | Permission::ReportExport
         | Permission::CheckExpiry
-        | Permission::DeskException => {
+        | Permission::DeskException
+        | Permission::ChooseDueDate => {
             panic!("{permission:?} guards no command")
         }
     }
@@ -414,6 +548,10 @@ fn acquisitions_command(permission: Permission) -> WriteCommand {
             id: GroupId(1),
             row_version: 1,
         }),
+        Permission::Gifts => WriteCommand::Donors(elzevir_app::donors::DonorCommand::Delete {
+            id: elzevir_app::donors::DonorId(1),
+            row_version: 1,
+        }),
         other => panic!("{} is not an acquisitions permission", other.as_str()),
     }
 }
@@ -514,11 +652,15 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
     let store = open(&dir);
     let commanded = [
         Permission::StaffInterface,
+        Permission::Assistant,
         Permission::System,
+        Permission::Tasks,
         Permission::CirculationPolicy,
         Permission::MoneyPolicy,
+        Permission::PrivacyPolicy,
         Permission::NoticesPolicy,
         Permission::CatalogPolicy,
+        Permission::CatalogServers,
         Permission::OpacAppearance,
         Permission::StaffAccounts,
         Permission::Cataloguing,
@@ -545,6 +687,7 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::Budgets,
         Permission::ReceiveOrders,
         Permission::BasketGroups,
+        Permission::Gifts,
         Permission::PublicLists,
         Permission::LabelsAndCards,
         Permission::DeleteItems,

@@ -126,7 +126,7 @@ async fn an_instance_moves_to_another_work_from_its_dialog() {
     )
     .await;
     assert!(dialog.contains(
-        r#"data-endpoint="/equipe/acervo/instancia/10/mover" data-version="1" data-to="2" data-family="/equipe/acervo?after="#
+        r#"data-endpoint="/equipe/acervo/instancia/10/mover" data-version="1" data-to="2" data-family="/equipe/acervo?at="#
     ));
     assert!(dialog.contains("#f-w2"));
     assert!(dialog.contains("Memórias póstumas de Brás Cubas"));

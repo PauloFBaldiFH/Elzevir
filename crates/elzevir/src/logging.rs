@@ -2,6 +2,8 @@
 //! Operational events contain no HTTP or dependency payloads.
 
 use std::path::Path;
+
+use elzevir_app::age_moves::AgeMovesDone;
 use tracing_subscriber::prelude::*;
 
 const TARGET: &str = "elzevir::ops";
@@ -12,6 +14,12 @@ pub(crate) enum Event {
     ServerStarted,
     ServerStopped,
     ServerFailed,
+    /// The library started or stopped answering on the internet, or a certificate came or
+    /// was refused; never the name (docs/specs/operations/publishing.md).
+    PublicationStarted,
+    PublicationStopped,
+    CertificateObtained,
+    CertificateFailed,
     /// The optional staff photo reader could not be initialized.
     CaptureUnavailable,
     IndexerCommitted {
@@ -55,6 +63,12 @@ pub(crate) enum Event {
         queued: u64,
     },
     ExpiryNoticesFailed,
+    /// Reminders of holds waiting for pickup were queued, and those no longer true taken
+    /// away (docs/specs/circulation/hold-reminder.md).
+    HoldReminders {
+        /// How many it queued and how many it took away; `None` when it failed.
+        done: Option<(u64, u64)>,
+    },
     /// The automatic renewals ran (docs/specs/circulation/automatic-renewal.md).
     AutoRenewed {
         renewed: u64,
@@ -71,19 +85,34 @@ pub(crate) enum Event {
         kept: u64,
         /// Purchase suggestions deleted (docs/specs/acquisitions/suggestions.md, item 28).
         suggestions: u64,
+        /// Donors whose data was erased (docs/specs/acquisitions/gifts.md, item 11).
+        donors: u64,
     },
     RetentionFailed,
     /// The late run of serial issues (docs/specs/serials/late-issues.md, item 7).
     LateIssues(LateEvent),
     /// Images of news and pages no text mentions, removed by the hourly run.
-    ImagesForgotten {
-        removed: u64,
-    },
-    ImagesForgetFailed,
+    ImagesForgotten(Option<u64>),
     /// The daily removal of staged import batches past their retention: batches removed,
     /// source sets being read and removals that failed, or `None` when it could not run
     /// (docs/specs/catalog/import-recipe.md, Keeping preserved cells and lineage, point 10).
     ImportBatchesExpired(Option<[u64; 3]>),
+    /// The daily purge of what is past the period of the bin: deletions that went for good
+    /// and that stayed because another needs them, or `None` when it failed
+    /// (docs/specs/catalog/record-bin.md, item 56).
+    BinPurged(Option<[u64; 3]>),
+    /// The claims of returned Items the run gave up at their term and the settled ones it
+    /// erased, or `None` when it failed (docs/specs/circulation/return-claims.md, items 12
+    /// and 16).
+    ReturnClaims(Option<(u64, u64)>),
+    /// The accounts the daily run closed after a refusal of the privacy policy or a request to
+    /// erase, or `None` when it failed (docs/specs/opac/privacy-policy-consent.md, item 15).
+    AccountsClosed(Option<u64>),
+    /// The history of the tasks could not be written for a run of this task, or for the runs
+    /// a stopped server left (docs/specs/operations/tasks.md).
+    TaskNotRecorded(Option<elzevir_app::tasks::Task>),
+    /// Patrons moved to the next category by their age; `None` when the run failed.
+    PatronsMovedByAge(Option<AgeMovesDone>),
     /// Notices sent and failed in one run, `by` e-mail or to the phone.
     NoticesSent {
         by: &'static str,
@@ -92,6 +121,11 @@ pub(crate) enum Event {
     },
     NoticesSendFailed {
         by: &'static str,
+    },
+    /// Hidden copies of notices that did not reach the library's mailbox; never the address
+    /// nor the patron (docs/specs/circulation/notices.md, item 18d).
+    NoticeCopiesFailed {
+        copies: u64,
     },
     /// The mail of a password recovery did not go; never the address or the link
     /// (docs/specs/opac/patron-account.md, item 31).
@@ -106,7 +140,7 @@ pub(crate) enum Event {
     /// addresses (docs/specs/acquisitions/orders.md, item 8).
     OrderMailFailed,
     /// One draft source answered the capture station (estacao-de-captura.md, item 15):
-    /// its position in `elzevir.toml`, never its name or the query.
+    /// its position among the draft sources in use, never its name or the query.
     DraftSourceAnswered {
         position: u64,
         outcome: &'static str,
@@ -137,6 +171,19 @@ pub(crate) fn oai_request(instance: &str, event: &elzevir_web::OaiEvent) {
     }
 }
 
+/// Records the rehearsal of a restore (docs/specs/operations/tasks.md, item 24): how many
+/// records the last backup has, or why it could not be restored.
+pub(crate) fn restore_rehearsed(instance: &str, rehearsed: &Result<u64, String>) {
+    match rehearsed {
+        Ok(records) => {
+            tracing::info!(target: TARGET, institution = "local", instance, event = "backup.rehearsed", records, "the last backup opens");
+        }
+        Err(problem) => {
+            tracing::error!(target: TARGET, institution = "local", instance, event = "backup.rehearsal_failed", problem, "the last backup could not be restored in the rehearsal");
+        }
+    }
+}
+
 /// Records a run of cover lookups (docs/specs/catalog/covers.md, item 23): how many
 /// Instances were looked up and covers kept, how it ended, and the sources that failed with
 /// their reasons; never an ISBN.
@@ -156,6 +203,19 @@ pub(crate) fn covers_looked(
 
 /// Records a known event with the identity generated for this execution.
 /// The server started, stopped or failed.
+fn publication(instance: &str, event: &Event) {
+    let (name, message) = match event {
+        Event::PublicationStarted => ("publication.started", "answering on the internet"),
+        Event::PublicationStopped => ("publication.stopped", "no longer on the internet"),
+        Event::CertificateObtained => ("publication.certificate", "certificate obtained"),
+        _ => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "publication.certificate_refused", "certificate not obtained");
+            return;
+        }
+    };
+    tracing::info!(target: TARGET, institution = "local", instance, event = name, "{message}");
+}
+
 fn server(instance: &str, event: Event) {
     match event {
         Event::ServerStarted => {
@@ -205,6 +265,37 @@ fn images_forgotten(instance: &str, removed: Option<u64>) {
     }
 }
 
+/// The daily purge of the bin: deletions that went, deletions that stayed because
+/// another needs them and batches of changes emptied, or `None` when it failed.
+fn bin_purged(instance: &str, counts: Option<[u64; 3]>) {
+    match counts {
+        Some([deletions, kept, batches]) => {
+            tracing::info!(target: TARGET, institution = "local", instance, event = "catalog.bin_purged", deletions, kept, batches, "deletions past the period of the bin deleted for good");
+        }
+        None => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "catalog.bin_purge_failed", "deleting for good what is past the period of the bin failed; retried next hour");
+        }
+    }
+}
+
+/// A run the history could not take.
+fn task_not_recorded(instance: &str, task: Option<elzevir_app::tasks::Task>) {
+    let task = task.map_or("all", elzevir_app::tasks::Task::as_str);
+    tracing::warn!(target: TARGET, institution = "local", instance, event = "tasks.not_recorded", task, "the history of the tasks could not be written; retried at the next run");
+}
+
+/// The accounts closed once the days to change one's mind were over.
+fn accounts_closed(instance: &str, closed: Option<u64>) {
+    match closed {
+        Some(closed) => {
+            tracing::info!(target: TARGET, institution = "local", instance, event = "patrons.accounts_closed", closed, "accounts closed after a refused privacy policy or a request to erase");
+        }
+        None => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "patrons.account_closing_failed", "closing accounts failed; retried next hour");
+        }
+    }
+}
+
 /// What the daily removal of import batches did: batches removed, source sets left
 /// because a review reads them, and removals that failed.
 fn import_batches_expired(instance: &str, counts: Option<[u64; 3]>) {
@@ -222,9 +313,9 @@ fn import_batches_expired(instance: &str, counts: Option<[u64; 3]>) {
 /// suggestions deleted.
 fn retention_applied(
     instance: &str,
-    [history, log_lines, anonymized, kept, suggestions]: [u64; 5],
+    [history, log_lines, anonymized, kept, suggestions, donors]: [u64; 6],
 ) {
-    tracing::info!(target: TARGET, institution = "local", instance, event = "patrons.retention_applied", history, log_lines, anonymized, kept, suggestions, "retention periods applied");
+    tracing::info!(target: TARGET, institution = "local", instance, event = "patrons.retention_applied", history, log_lines, anonymized, kept, suggestions, donors, "retention periods applied");
 }
 
 /// What the late run of serial issues did (docs/specs/serials/late-issues.md, item 7).
@@ -286,11 +377,87 @@ fn expiry_notices(instance: &str, queued: Option<u64>) {
     }
 }
 
+/// Who changed category by their age, and who stays for the staff; `None` when it failed.
+fn patrons_moved(instance: &str, done: Option<AgeMovesDone>) {
+    if let Some(AgeMovesDone { moved, staying }) = done {
+        tracing::info!(target: TARGET, institution = "local", instance, event = "patrons.moved_by_age", moved, staying, "patrons over the ages of their category moved to the next one");
+    } else {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "patrons.move_by_age_failed", "change of category by age failed; retried next hour");
+    }
+}
+
+/// Overdue notices queued by the daily run, or `None` when it failed.
+fn overdue_notices(instance: &str, queued: Option<u64>) {
+    if let Some(queued) = queued {
+        tracing::info!(target: TARGET, institution = "local", instance, event = "notices.overdue_queued", queued, "overdue notices queued");
+    } else {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.overdue_failed", "overdue notices run failed; retried next hour");
+    }
+}
+
+fn notices_send_failed(instance: &str, by: &'static str) {
+    tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.send_failed", by, "notices not sent; tried again in 15 minutes");
+}
+
+/// How many loans the automatic renewals renewed and refused; `None` when the run failed.
+fn auto_renewals(instance: &str, done: Option<(u64, u64)>) {
+    if let Some((renewed, refused)) = done {
+        tracing::info!(target: TARGET, institution = "local", instance, event = "loans.auto_renewed", renewed, refused, "automatic renewals ran");
+    } else {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "loans.auto_renew_failed", "automatic renewals run failed; retried next hour");
+    }
+}
+
+/// What the run of the hold reminders queued and took away; `None` when it failed.
+fn hold_reminders(instance: &str, done: Option<(u64, u64)>) {
+    if let Some((queued, dropped)) = done {
+        tracing::info!(target: TARGET, institution = "local", instance, event = "notices.hold_reminders_queued", queued, dropped, "hold reminders queued");
+    } else {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.hold_reminders_failed", "hold reminders run failed; retried next hour");
+    }
+}
+
+/// What the run of the claims of returned Items did; `None` when it failed.
+fn return_claims(instance: &str, done: Option<(u64, u64)>) {
+    if let Some((lost, erased)) = done {
+        tracing::info!(target: TARGET, institution = "local", instance, event = "return_claims.settled", lost, erased, "claims past their term given up and old ones erased");
+    } else {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "return_claims.failed", "return claims run failed; retried next hour");
+    }
+}
+
+/// What the run of the long overdue loans did; `None` when it failed.
+fn long_overdue(instance: &str, done: Option<(u64, u64)>) {
+    if let Some((lost, charged)) = done {
+        tracing::info!(target: TARGET, institution = "local", instance, event = "long_overdue.marked", lost, charged, "long overdue items declared lost");
+    } else {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "long_overdue.failed", "long overdue run failed; retried next hour");
+    }
+}
+
+/// The suspended holds whose day came and were resumed; `None` when the run failed.
+fn suspended_holds(instance: &str, resumed: Option<u64>) {
+    if let Some(resumed) = resumed {
+        tracing::info!(target: TARGET, institution = "local", instance, event = "holds.resumed", resumed, "suspended holds whose day came resumed");
+    } else {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "holds.resume_failed", "suspended holds run failed; retried next hour");
+    }
+}
+
+fn retention_failed(instance: &str) {
+    tracing::warn!(target: TARGET, institution = "local", instance, event = "patrons.retention_failed", "retention run failed; retried next hour");
+}
+
 pub(crate) fn emit(instance: &str, event: Event) {
     match event {
+        Event::ReturnClaims(done) => return_claims(instance, done),
         Event::ServerStarted | Event::ServerStopped | Event::ServerFailed => {
             server(instance, event);
         }
+        Event::PublicationStarted
+        | Event::PublicationStopped
+        | Event::CertificateObtained
+        | Event::CertificateFailed => publication(instance, &event),
         Event::CaptureUnavailable => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "catalog.capture_unavailable", "staff photo capture unavailable at startup");
         }
@@ -307,56 +474,47 @@ pub(crate) fn emit(instance: &str, event: Event) {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "fines.failed", "overdue fines run failed; retried next hour");
         }
         Event::LongOverdueMarked { lost, charged } => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "long_overdue.marked", lost, charged, "long overdue items declared lost");
+            long_overdue(instance, Some((lost, charged)));
         }
-        Event::LongOverdueFailed => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "long_overdue.failed", "long overdue run failed; retried next hour");
-        }
+        Event::LongOverdueFailed => long_overdue(instance, None),
         Event::HoldsExpired { cancelled } => {
             tracing::info!(target: TARGET, institution = "local", instance, event = "holds.expired", cancelled, "waiting holds past their pickup day cancelled");
         }
         Event::HoldsExpiryFailed => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "holds.expiry_failed", "expired holds run failed; retried next hour");
         }
-        Event::SuspendedHoldsResumed { resumed } => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "holds.resumed", resumed, "suspended holds whose day came resumed");
-        }
-        Event::SuspendedHoldsFailed => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "holds.resume_failed", "suspended holds run failed; retried next hour");
-        }
-        Event::OverdueNoticesQueued { queued } => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "notices.overdue_queued", queued, "overdue notices queued");
-        }
-        Event::OverdueNoticesFailed => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.overdue_failed", "overdue notices run failed; retried next hour");
-        }
+        Event::SuspendedHoldsResumed { resumed } => suspended_holds(instance, Some(resumed)),
+        Event::SuspendedHoldsFailed => suspended_holds(instance, None),
+        Event::OverdueNoticesQueued { queued } => overdue_notices(instance, Some(queued)),
+        Event::OverdueNoticesFailed => overdue_notices(instance, None),
         Event::DueNoticesQueued { queued } => due_notices(instance, Some(queued)),
         Event::DueNoticesFailed => due_notices(instance, None),
         Event::ExpiryNoticesQueued { queued } => expiry_notices(instance, Some(queued)),
         Event::ExpiryNoticesFailed => expiry_notices(instance, None),
+        Event::HoldReminders { done } => hold_reminders(instance, done),
         Event::AutoRenewed { renewed, refused } => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "loans.auto_renewed", renewed, refused, "automatic renewals ran");
+            auto_renewals(instance, Some((renewed, refused)));
         }
-        Event::AutoRenewFailed => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "loans.auto_renew_failed", "automatic renewals run failed; retried next hour");
-        }
+        Event::AutoRenewFailed => auto_renewals(instance, None),
         Event::RetentionApplied {
             history,
             log_lines,
             anonymized,
             kept,
             suggestions,
+            donors,
         } => retention_applied(
             instance,
-            [history, log_lines, anonymized, kept, suggestions],
+            [history, log_lines, anonymized, kept, suggestions, donors],
         ),
-        Event::RetentionFailed => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "patrons.retention_failed", "retention run failed; retried next hour");
-        }
+        Event::RetentionFailed => retention_failed(instance),
         Event::LateIssues(late) => late_issues(instance, late),
-        Event::ImagesForgotten { removed } => images_forgotten(instance, Some(removed)),
-        Event::ImagesForgetFailed => images_forgotten(instance, None),
+        Event::ImagesForgotten(removed) => images_forgotten(instance, removed),
         Event::ImportBatchesExpired(counts) => import_batches_expired(instance, counts),
+        Event::BinPurged(counts) => bin_purged(instance, counts),
+        Event::AccountsClosed(closed) => accounts_closed(instance, closed),
+        Event::TaskNotRecorded(task) => task_not_recorded(instance, task),
+        Event::PatronsMovedByAge(done) => patrons_moved(instance, done),
         Event::NoticesSent { by, sent, failed } => {
             tracing::info!(target: TARGET, institution = "local", instance, event = "notices.sent", by, sent, failed, "notices sent");
         }
@@ -374,8 +532,9 @@ pub(crate) fn emit(instance: &str, event: Event) {
         } => {
             tracing::info!(target: TARGET, institution = "local", instance, event = "authorities.answered", position, outcome, millis, "authority source answered");
         }
-        Event::NoticesSendFailed { by } => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.send_failed", by, "notices not sent; tried again in 15 minutes");
+        Event::NoticesSendFailed { by } => notices_send_failed(instance, by),
+        Event::NoticeCopiesFailed { copies } => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.copies_failed", copies, "notices were sent, their copies to the library were not");
         }
         Event::RecoveryMailFailed
         | Event::RegistrationMailFailed

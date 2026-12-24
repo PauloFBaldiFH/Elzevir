@@ -797,8 +797,11 @@ fn an_unedited_batch_keeps_the_i1_digest_and_the_original_iso_records() {
     let catalog = store(data);
     // The fifteen records with a uniform title (`130`, `240`) join their Hubs
     // (marc21-mapping.md, §1.2), which the digest counts. The digest also
-    // counts `audit_log.actor`, which names the CLI operator (1).
-    assert_eq!(catalog.digest().unwrap(), "a6784f20da4bacaf");
+    // counts `audit_log.actor`, which names the CLI operator (1), and where each title
+    // stands in the lists, without its article (title-order.md); the audited command says
+    // how many characters of the title do not count. Opening and ending the import are
+    // audited, and each record names its import (undoing-an-import.md, items 1 and 6).
+    assert_eq!(catalog.digest().unwrap(), "e7d4611818e971d3");
     catalog.shutdown().unwrap();
     assert!(
         export(data) == FIXTURE,

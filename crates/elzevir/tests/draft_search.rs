@@ -48,8 +48,9 @@ fn z3950() -> (std::net::SocketAddr, std::thread::JoinHandle<Vec<u8>>) {
             tags.push(*asked.first().unwrap());
             stream.write_all(answer).unwrap();
         }
-        let close = message(&mut stream);
-        tags.push(*close.first().unwrap());
+        // Asked for the rest of the page, it closes the connection.
+        let rest = message(&mut stream);
+        tags.push(*rest.first().unwrap());
         tags
     });
     (address, seen)
@@ -120,20 +121,21 @@ fn the_configured_servers_answer_from_the_command_line() {
     let data = dir.path().to_str().unwrap();
     let none = draft_search(data, &["--isbn", "9780000000002"]);
     assert!(!none.status.success());
-    assert!(text(&none.stderr).contains("no draft source is configured"));
+    assert!(text(&none.stderr).contains("no draft source is in use"));
 
     let (url, seen) = sru();
-    // A closed local port answers nothing.
+    // A closed local port answers nothing. Windows takes two seconds to say so, which its
+    // time has to allow.
     let closed = TcpListener::bind("127.0.0.1:0").unwrap();
     let closed_url = format!("http://{}/sru", closed.local_addr().unwrap());
     drop(closed);
     std::fs::write(
         dir.path().join("elzevir.toml"),
         format!(
-            "[[draft_sources]]\nname = \"Local\"\nkind = \"sru\"\nurl = \"{url}\"\n\
+            "[[draft_sources]]\nname = \"Local\"\nkind = \"sru\"\nurl = \"{url}\"\nown_network = true\n\
              [draft_sources.fields]\nisbn = \"bath.isbn\"\n\
-             [[draft_sources]]\nname = \"Fechada\"\nkind = \"sru\"\nurl = \"{closed_url}\"\n\
-             timeout_seconds = 2\n"
+             [[draft_sources]]\nname = \"Fechada\"\nkind = \"sru\"\nurl = \"{closed_url}\"\nown_network = true\n\
+             timeout_seconds = 20\n"
         ),
     )
     .unwrap();
@@ -148,16 +150,70 @@ fn the_configured_servers_answer_from_the_command_line() {
          O rio das águas claras : romance | Lemos, Teodora, 1950- | 2. ed | Curitiba · Editora Exemplo · 2020\n    \
          ISBN 9780000000002\n  \
          Contos do interior \"reunidos\"\n  \
-         not readable: 1\n\
-         Fechada: no response\n"
+         not readable: 1\n  \
+         not sent by the server: 17\n\
+         Fechada: no response: nothing answers on the port\n"
     );
     assert_eq!(
         seen.lock().unwrap().as_slice(),
         [
             "GET /sru?operation=searchRetrieve&version=1.2&query=bath.isbn%3D%229780000000002%22\
-          &startRecord=1&maximumRecords=20&recordSchema=marcxml&recordPacking=xml HTTP/1.1"
+          &startRecord=1&maximumRecords=20&recordSchema=marcxml&recordPacking=xml HTTP/1.1",
+            // The rest of the page, once: the stand-in repeats the same three records.
+            "GET /sru?operation=searchRetrieve&version=1.2&query=bath.isbn%3D%229780000000002%22\
+          &startRecord=4&maximumRecords=17&recordSchema=marcxml&recordPacking=xml HTTP/1.1"
         ]
     );
+}
+
+#[test]
+fn the_list_in_the_database_is_asked_in_place_of_the_file_while_elzevir_runs() {
+    use elzevir_app::source_servers::{
+        ServerAccess, ServerCommand, ServerEntry, ServerLogin, ServerRecords, ServerState,
+        SourceServers as _, SruAccess, SruVersion,
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path().to_str().unwrap();
+    let (url, _) = sru();
+    std::fs::write(
+        dir.path().join("elzevir.toml"),
+        "[[draft_sources]]\nname = \"Of the file\"\nkind = \"sru\"\nurl = \"http://127.0.0.1:1\"\n",
+    )
+    .unwrap();
+    let store = elzevir_store::ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &elzevir_store::StoreConfig::default(),
+        elzevir_store::ElzevirHandler,
+    )
+    .unwrap();
+    let server = |name: &str, state| ServerEntry {
+        name: name.to_owned(),
+        records: ServerRecords::Bibliographic,
+        access: ServerAccess::Sru(SruAccess {
+            url: url.clone(),
+            version: SruVersion::V1_2,
+            record_schema: "marcxml".to_owned(),
+            fields: std::collections::BTreeMap::new(),
+        }),
+        timeout_seconds: 5,
+        country: None,
+        state,
+        login: ServerLogin::default(),
+        own_network: true,
+    };
+    let listed = vec![
+        server("Of the list", ServerState::InUse),
+        server("Not asked", ServerState::Listed),
+    ];
+    store
+        .change_server(None, ServerCommand::EnterFromFile(listed))
+        .unwrap();
+    let found = draft_search(data, &["--isbn", "9780000000002"]);
+    assert!(found.status.success(), "{}", text(&found.stderr));
+    let stdout = text(&found.stdout);
+    assert!(stdout.starts_with("Of the list: 37 found"), "{stdout}");
+    assert!(!stdout.contains("Not asked"), "{stdout}");
+    assert!(!stdout.contains("Of the file"), "{stdout}");
 }
 
 #[test]
@@ -170,8 +226,8 @@ fn z3950_and_sru_servers_answer_together_in_the_configured_order() {
         dir.path().join("elzevir.toml"),
         format!(
             "[[draft_sources]]\nname = \"Z\"\nkind = \"z3950\"\nhost = \"{}\"\nport = {}\n\
-             database = \"catalogo\"\ntimeout_seconds = 5\n\
-             [[draft_sources]]\nname = \"Local\"\nkind = \"sru\"\nurl = \"{url}\"\n\
+             database = \"catalogo\"\ntimeout_seconds = 5\nown_network = true\n\
+             [[draft_sources]]\nname = \"Local\"\nkind = \"sru\"\nurl = \"{url}\"\nown_network = true\n\
              [draft_sources.fields]\nisbn = \"bath.isbn\"\n",
             address.ip(),
             address.port()
@@ -187,15 +243,15 @@ fn z3950_and_sru_servers_answer_together_in_the_configured_order() {
              O rio das águas claras : romance | Lemos, Teodora, 1950- | 2. ed | Curitiba · Editora Exemplo · 2020\n    \
              ISBN 9780000000002\n  \
              Contos do serta\u{303}o\n  \
-             not readable: 2\n\
+             not readable: 2\n  \
+             not sent by the server: 16\n\
              Local: 37 found\n"
         ),
         "{stdout}"
     );
-    // The CLI can exit before the stand-in has read Close from the socket.
-    // Init [20], Search [22], Present [24] and Close [48], as context-specific
-    // constructed tags in their long form (0xBF) or short form (0xB4 for 20).
-    assert_eq!(seen.join().unwrap(), [0xB4, 0xB6, 0xB8, 0xBF]);
+    // Init [20], Search [22], Present [24] and the Present of the rest, as context-specific
+    // constructed tags in their short form (0xB4 for 20).
+    assert_eq!(seen.join().unwrap(), [0xB4, 0xB6, 0xB8, 0xB8]);
 }
 
 #[test]
@@ -209,7 +265,7 @@ fn the_authority_servers_answer_from_the_command_line() {
         format!(
             "[[draft_sources]]\nname = \"Livros\"\nkind = \"sru\"\nurl = \"{books}\"\n\
              [[draft_sources]]\nname = \"Nomes\"\nkind = \"sru\"\nurl = \"{names}\"\n\
-             records = \"authority\"\n\
+             records = \"authority\"\nown_network = true\n\
              [draft_sources.fields]\npersonal_name = \"local.personalName\"\n"
         ),
     )

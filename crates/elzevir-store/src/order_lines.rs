@@ -178,6 +178,7 @@ fn edit(
     Ok(LineOutput::Saved {
         id,
         row_version: row_version + 1,
+        holds: Vec::new(),
     })
 }
 
@@ -192,7 +193,7 @@ fn remove(
     let connection = tx.connection();
     current(connection, id, row_version, manager)?;
     order_line_items::delete_with(tx, id)?;
-    order_line_suggestions::unorder(connection, tx.actor(), id, at)?;
+    order_line_suggestions::unorder(tx, id, at)?;
     connection
         .execute("DELETE FROM order_lines WHERE id = ?1", [id.0])
         .map_err(storage)?;
@@ -244,10 +245,15 @@ fn completed(
 ) -> Checked<LineOutput> {
     let quantity = priced.terms.quantity;
     order_line_items::make(tx, facts.items, id, instance, &order.items, quantity)?;
-    if let Some(from) = from {
-        order_line_suggestions::order(tx.connection(), tx.actor(), id, instance, from)?;
-    }
-    Ok(LineOutput::Saved { id, row_version: 1 })
+    let holds = match from {
+        Some(from) => order_line_suggestions::order(tx, id, instance, from)?,
+        None => Vec::new(),
+    };
+    Ok(LineOutput::Saved {
+        id,
+        row_version: 1,
+        holds,
+    })
 }
 
 /// What a line reads of its basket.
@@ -875,6 +881,21 @@ impl OrderLines for ElzevirStore {
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 
+    fn shown_on_the_way(
+        &self,
+        records: &[InstanceId],
+    ) -> Result<std::collections::BTreeMap<InstanceId, u64>, LinesError> {
+        self.readers()
+            .read(|connection| crate::on_the_way::shown(connection, records))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn titles_on_the_way(&self) -> Result<u64, LinesError> {
+        self.readers()
+            .read(crate::on_the_way::titles)
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
     fn subscription_order(
         &self,
         subscription: SubscriptionId,
@@ -966,6 +987,16 @@ impl OrderLines for ElzevirStore {
                     )
                     .optional()
             })
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn relations(
+        &self,
+        id: LineId,
+        shown: u32,
+    ) -> Result<Option<elzevir_app::order_relations::LineRelations>, LinesError> {
+        self.readers()
+            .read(|connection| crate::order_relations::read(connection, id, shown))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

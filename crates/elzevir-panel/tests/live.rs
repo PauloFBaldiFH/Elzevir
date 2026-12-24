@@ -826,7 +826,8 @@ fn long_backup_names_keep_their_end_through_selection_and_review() {
         file,
         created: "2026-12-14".into(),
         scope: BackupScope::Full,
-        schema: 1,
+        library: Some("Biblioteca Horizonte".into()),
+        cloud: true,
         managed: false,
     };
     if let Mode::Live(state) = &mut panel.mode {
@@ -886,7 +887,8 @@ fn assisted_restore_review_defaults_to_back_and_requires_a_choice() {
         file: "biblioteca.age".into(),
         created: "2026-11-20T22:30:00Z".into(),
         scope: BackupScope::Database,
-        schema: 1,
+        library: Some("Biblioteca Horizonte".into()),
+        cloud: true,
         managed: false,
     };
     for format in [
@@ -932,8 +934,8 @@ fn assisted_restore_review_defaults_to_back_and_requires_a_choice() {
     }
     for height in [18, 24] {
         for (lang, impact, choice) in [
-            ("en", "Database only", "Back"),
-            ("pt-BR", "Somente banco", "Voltar"),
+            ("en", "Only the data comes back", "Back"),
+            ("pt-BR", "Só os dados voltam", "Voltar"),
         ] {
             let shown = sized_screen(&panel, lang, 80, height);
             for label in ["biblioteca.age", impact, choice] {
@@ -1228,7 +1230,7 @@ fn cloud_workspace_exposes_mouse_actions_in_a_compact_terminal() {
         "Consultar provedores",
         "Nova conexão",
         "Agendamentos",
-        "Voltar à central",
+        "Voltar à Nuvem",
     ] {
         assert!(compact.contains(label), "{compact}");
     }
@@ -1314,6 +1316,16 @@ fn restore_source_offers_both_pickers_and_personal_review_cannot_launch_a_swap()
         key: String::new(),
     }));
     let view = sized_screen(&panel, "en", 80, 24);
+    assert!(view.contains("Browse archive"));
+    assert!(
+        !view.contains("Browse key"),
+        "a key is only for an old file: {view}"
+    );
+    panel.form = Some(Form::new(Operation::Restore {
+        input: "/copies/old.age".into(),
+        key: String::new(),
+    }));
+    let view = sized_screen(&panel, "en", 80, 24);
     assert!(view.contains("Browse archive") && view.contains("Browse key"));
     let review = RestoreReview {
         personal_offline: false,
@@ -1323,7 +1335,8 @@ fn restore_source_offers_both_pickers_and_personal_review_cannot_launch_a_swap()
         file: "chosen.elzevir.zst".into(),
         created: "2026-01-01".into(),
         scope: BackupScope::Full,
-        schema: 1,
+        library: Some("Biblioteca Horizonte".into()),
+        cloud: true,
         managed: true,
     };
     panel.form = Some(Form::new(Operation::ApplyRestore(review)));
@@ -1336,14 +1349,8 @@ fn restore_source_offers_both_pickers_and_personal_review_cannot_launch_a_swap()
                     .get("restore-reauthorize-cloud")
             )
         );
-        assert!(view.contains("elzevir backup restore --help"));
-        assert!(
-            view.contains(
-                &Messages::new(language)
-                    .unwrap()
-                    .get("restore-personal-reopen")
-            )
-        );
+        assert!(view.contains(&Messages::new(language).unwrap().get("restore-personal")));
+        assert!(!view.contains("elzevir backup"), "{view}");
     }
     panel.form.as_mut().unwrap().values[0] = "apply".into();
     panel.submit_form();
@@ -1364,7 +1371,8 @@ fn stopped_personal_restore_requires_a_fresh_matching_review_and_explicit_choice
         file: "saved.elzevir.zst".into(),
         created: "2026-12-14".into(),
         scope: BackupScope::Full,
-        schema: 1,
+        library: Some("Biblioteca Horizonte".into()),
+        cloud: true,
         managed: false,
     };
     let form = || Form::new(Operation::ApplyRestore(review.clone()));
@@ -1435,16 +1443,33 @@ fn restore_page_says_where_the_previous_copy_is_and_how_many_are_past_retention(
         operations.previous_copy = Some((folder.into(), "2027-01-19".into()));
         operations.expired_previous_copies = 2;
     }
-    for (language, kept, past) in [
-        ("en", "Previous copy:", "Past retention: 2."),
-        ("pt-BR", "Cópia anterior:", "Fora do prazo: 2."),
+    for (language, kept, past, delete) in [
+        (
+            "en",
+            "Previous copy, kept until 2027-01-19: ",
+            "Copies kept beyond their time: 2.",
+            "Delete old copies",
+        ),
+        (
+            "pt-BR",
+            "Cópia anterior, guardada até 2027-01-19: ",
+            "Cópias guardadas além do prazo: 2.",
+            "Apagar cópias antigas",
+        ),
     ] {
         let view = sized_screen(&panel, language, 140, 30);
         assert!(view.contains(kept) && view.contains(folder), "{view}");
         assert!(view.contains("2027-01-19"), "{view}");
         assert!(view.contains(past), "{view}");
-        assert!(view.contains("remove-previous-copy --expired"), "{view}");
+        assert!(view.contains(delete), "{view}");
+        assert!(!view.contains("remove-previous-copy"), "{view}");
     }
+    // In a small window the folder is shortened and the day stays.
+    let small = sized_screen(&panel, "en", 80, 24);
+    assert!(
+        small.contains("kept until 2027-01-19: ") && small.contains("..."),
+        "{small}"
+    );
     // Without copies, neither line is drawn.
     if let Mode::Live(state) = &mut panel.mode {
         let operations = &mut state.snapshot.as_mut().unwrap().operations;
@@ -1452,7 +1477,7 @@ fn restore_page_says_where_the_previous_copy_is_and_how_many_are_past_retention(
         operations.expired_previous_copies = 0;
     }
     let view = sized_screen(&panel, "en", 140, 30);
-    assert!(!view.contains("Previous copy:") && !view.contains("Past retention"));
+    assert!(!view.contains("Previous copy") && !view.contains("beyond their time"));
 }
 
 #[test]
@@ -1501,12 +1526,12 @@ fn check_downloaded_restore(suffix: &str) {
     };
     key(&mut panel, ']');
     key(&mut panel, ']');
-    assert!(screen(&panel, "en").contains("Validate downloaded copy"));
+    assert!(screen(&panel, "en").contains("Check downloaded backup"));
     key(&mut panel, 'O');
     let form = sized_screen(&panel, "en", 80, 24);
     assert_eq!(form.contains("Browse key"), suffix == "age", "{form}");
     assert_eq!(
-        form.contains("without a key"),
+        form.contains("checks the file first"),
         suffix == "elzevir.zst",
         "{form}"
     );
@@ -1531,7 +1556,7 @@ fn check_downloaded_restore(suffix: &str) {
             .unwrap()
             .folder = "another".into();
     }
-    assert!(!screen(&panel, "en").contains("Validate downloaded copy"));
+    assert!(!screen(&panel, "en").contains("Check downloaded backup"));
     key(&mut panel, 'O');
     assert!(panel.form.is_none() && panel.diagnostics.requested.is_none());
 }
@@ -1593,7 +1618,7 @@ fn webdav_retry_is_visible_after_interruption_even_with_an_older_receipt() {
     panel.section = elzevir_panel::Section::Dashboard;
     let dashboard = sized_screen(&panel, "en", 160, 45);
     assert!(
-        dashboard.contains("WebDAV") && dashboard.contains("Interrupted"),
+        dashboard.contains("Remote copy") && dashboard.contains("Interrupted"),
         "{dashboard}"
     );
     panel.section = elzevir_panel::Section::Backup;
@@ -1889,10 +1914,13 @@ fn compact_restore_shows_the_full_receipt_id_and_time() {
     }
     for lang in ["pt-BR", "en"] {
         let rendered = sized_screen(&panel, lang, 80, 24);
+        // The same date and zone as the other times of the panel.
+        let at = Messages::new(lang).unwrap().time(at);
+        assert!(at.ends_with("03:45"), "{at}");
         assert!(
             rendered
                 .lines()
-                .any(|line| line.contains(at) && line.contains(id)),
+                .any(|line| line.contains(&at) && line.contains(id)),
             "{rendered}"
         );
     }
@@ -2179,55 +2207,138 @@ fn compact_restore_explains_validation_errors_in_both_languages() {
     }
 }
 
+/// The empty destination as the launcher describes it.
+fn first_use_panel() -> Panel {
+    let mut panel = Panel::live(Institution::default());
+    panel.inspection = Some(elzevir_panel::Inspection {
+        issue: elzevir_panel::InstallationIssue::New,
+        location: "/library".into(),
+        running: false,
+        managed: false,
+        administrator: None,
+    });
+    panel
+}
+
 #[test]
-fn first_use_explains_restore_before_any_setup_or_operation() {
-    use elzevir_panel::{Inspection, InstallationIssue, Section};
+fn first_use_chooses_the_backup_without_creating_a_library_first() {
+    use elzevir_panel::{BackupPage, Operation, Section};
     use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
-    for (lang, link, prepare, warning) in [
+    for (lang, link, choose, accounts) in [
         (
             "en",
             "I have a backup",
-            "Prepare library",
-            "accounts from the backup",
+            "1. Choose",
+            "settings come from the backup",
         ),
         (
             "pt-BR",
             "Já tenho backup",
-            "Preparar biblioteca",
-            "contas da cópia",
+            "1. Escolha",
+            "ajustes vêm da cópia",
         ),
     ] {
         for (w, h) in [(80, 18), (80, 24), (160, 45)] {
-            let mut panel = Panel::live(Institution::default());
-            panel.inspection = Some(Inspection {
-                issue: InstallationIssue::New,
-                location: "/library".into(),
-                running: false,
-                managed: false,
-                administrator: None,
-            });
+            let mut panel = first_use_panel();
             let key = |code| Event::Key(KeyEvent::new(code, KeyModifiers::NONE));
             let welcome = sized_screen(&panel, lang, w, h);
             assert!(welcome.contains(link), "{welcome}");
             panel.handle(&key(KeyCode::Char('4')), w, h);
             let guide = sized_screen(&panel, lang, w, h);
             assert!(
-                guide.contains(prepare) && guide.contains(warning),
+                guide.contains(choose) && guide.contains(accounts),
                 "{guide}"
             );
-            assert!(panel.inspection_action.is_none() && panel.diagnostics.requested.is_none());
+            assert!(h < 24 || guide.contains("/library"), "{guide}");
+            // Without a checked file there is nothing to review, and no setup starts by itself.
+            panel.handle(&key(KeyCode::Char('r')), w, h);
+            panel.handle(&key(KeyCode::Char('c')), w, h);
+            assert!(!panel.quit && panel.form.is_none() && panel.inspection_action.is_none());
+            panel.handle(&key(KeyCode::Char('o')), w, h);
+            assert!(matches!(
+                panel.form.as_ref().map(|f| &f.operation),
+                Some(Operation::Restore { .. })
+            ));
+            assert!(panel.diagnostics.requested.is_none());
+            panel.handle(&key(KeyCode::Esc), w, h);
+            assert!(panel.form.is_none());
             panel.handle(&key(KeyCode::Esc), w, h);
             assert_eq!(panel.section, Section::Dashboard);
+            assert_eq!(panel.backups.page, BackupPage::Overview);
             assert!(!panel.quit && panel.inspection_action.is_none());
-            panel.handle(&key(KeyCode::Char('4')), w, h);
-            panel.handle(&key(KeyCode::Char('c')), w, h);
-            assert!(panel.quit);
-            assert_eq!(
-                panel.inspection_action,
-                Some(elzevir_panel::InspectionAction::PrepareRestore)
-            );
-            assert!(panel.form.is_none() && panel.diagnostics.requested.is_none());
         }
+    }
+}
+
+#[test]
+fn first_use_confirms_the_checked_backup_and_does_not_leave_while_it_restores() {
+    use elzevir_panel::{
+        BackupFormat, BackupScope, ObservationRequest, Operation, RestoreReview, Section,
+    };
+    use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
+    let review = |scope| RestoreReview {
+        format: BackupFormat::Zstandard,
+        personal_offline: true,
+        token: "token".into(),
+        id: "0190".into(),
+        created: "2026-12-20T12:00:00Z".into(),
+        scope,
+        library: Some("Biblioteca Horizonte".into()),
+        cloud: true,
+        managed: false,
+        file: "library.elzevir.zst".into(),
+    };
+    let key = |code| Event::Key(KeyEvent::new(code, KeyModifiers::NONE));
+    for (lang, scope, says) in [
+        ("en", BackupScope::Full, "data, accounts and settings"),
+        ("pt-BR", BackupScope::Full, "as contas e os ajustes"),
+        ("en", BackupScope::Database, "the data and accounts"),
+        ("pt-BR", BackupScope::Database, "os dados e as contas"),
+    ] {
+        let mut panel = first_use_panel();
+        panel.section = Section::Backup;
+        if let Mode::Live(state) = &mut panel.mode {
+            state.snapshot = Some(Snapshot {
+                status: ServerStatus::Stopped,
+                operations: elzevir_panel::Operations {
+                    review: Some(review(scope)),
+                    ..Default::default()
+                },
+                ..Default::default()
+            });
+        }
+        let guide = sized_screen(&panel, lang, 80, 24);
+        assert!(guide.contains("library.elzevir.zst"), "{guide}");
+        panel.handle(&key(KeyCode::Char('r')), 80, 24);
+        let confirm = sized_screen(&panel, lang, 80, 24);
+        assert!(
+            confirm.contains(says) && confirm.contains("/library"),
+            "{confirm}"
+        );
+        // The answer starts on Back, so Enter alone restores nothing.
+        panel.handle(&key(KeyCode::Enter), 80, 24);
+        assert!(panel.form.is_none() && panel.diagnostics.requested.is_none());
+        panel.handle(&key(KeyCode::Char('r')), 80, 24);
+        panel.handle(&key(KeyCode::Right), 80, 24);
+        panel.handle(&key(KeyCode::Enter), 80, 24);
+        assert_eq!(
+            panel.diagnostics.requested,
+            Some(ObservationRequest::Operate(Operation::ApplyRestore(
+                review(scope)
+            )))
+        );
+        for code in ['q', 'o', '1', 'c'].map(KeyCode::Char) {
+            panel.handle(&key(code), 80, 24);
+        }
+        panel.handle(&key(KeyCode::Esc), 80, 24);
+        assert!(!panel.quit && panel.form.is_none() && panel.inspection_action.is_none());
+        assert_eq!(panel.section, Section::Backup);
+        panel.handle(
+            &Event::Key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL)),
+            80,
+            24,
+        );
+        assert!(panel.quit);
     }
 }
 
@@ -2253,15 +2364,38 @@ fn first_use_restore_is_unavailable_for_managed_running_or_incomplete_installati
             administrator: None,
         });
         assert!(!sized_screen(&panel, "en", 80, 24).contains("I have a backup"));
-        for key in ['4', 'c'] {
+        for key in ['4', 'c', 'o', 'r'] {
             panel.handle(
                 &Event::Key(KeyEvent::new(KeyCode::Char(key), KeyModifiers::NONE)),
                 80,
                 24,
             );
         }
-        assert!(!sized_screen(&panel, "en", 80, 24).contains("Prepare library"));
+        assert!(!sized_screen(&panel, "en", 80, 24).contains("1. Choose"));
         assert!(!panel.quit && panel.inspection_action.is_none());
         assert!(panel.form.is_none() && panel.diagnostics.requested.is_none());
+    }
+}
+
+#[test]
+fn a_library_without_a_copy_is_not_asked_to_select_one() {
+    use elzevir_panel::{LocalBackup, Section};
+    for (lang, empty, select) in [
+        ("en", "first backup will appear here", "Select a copy"),
+        (
+            "pt-BR",
+            "primeiro backup vai aparecer aqui",
+            "Selecione uma cópia",
+        ),
+    ] {
+        let mut panel = connected();
+        panel.section = Section::Backup;
+        if let Mode::Live(state) = &mut panel.mode {
+            let ops = &mut state.snapshot.as_mut().unwrap().operations;
+            ops.local_backup = LocalBackup::Empty;
+            ops.artifacts.clear();
+        }
+        let shown = sized_screen(&panel, lang, 120, 40);
+        assert!(shown.contains(empty) && !shown.contains(select), "{shown}");
     }
 }

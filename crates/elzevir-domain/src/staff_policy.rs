@@ -1,0 +1,193 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! How the library guards its staff accounts, as it chose: the `staff` domain of the choice
+//! registry, resolved once for every reader (ADR 0021, items 1, 2 and 4;
+//! docs/specs/operations/policy-choices.md, item 42).
+
+use std::time::Duration;
+
+use elzevir_data::policy_choice::ChoiceKey;
+
+use crate::policy::{Resolved, Source, koha_boolean, koha_whole_number};
+
+/// The institution row of the domain, `staff_settings`: a column per choice, `None` where the
+/// library saved nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StaffRow {
+    /// `staff.accounts.protect_system_accounts` (Koha: `ProtectSuperlibrarianPrivileges`).
+    pub protect_system_accounts: Option<bool>,
+    /// `staff.accounts.record_sign_ins` (Koha: `AuthSuccessLog`).
+    pub record_sign_ins: Option<bool>,
+    /// `staff.accounts.wrong_passwords_before_wait` (Koha: `FailedLoginAttempts`).
+    pub wrong_passwords_before_wait: Option<u32>,
+    /// `staff.accounts.session_minutes` (Koha: `timeout`).
+    pub session_minutes: Option<u32>,
+    /// The version of the row, raised by each change.
+    pub row_version: i64,
+}
+
+impl StaffRow {
+    /// A row where the library saved nothing.
+    pub const EMPTY: Self = Self {
+        protect_system_accounts: None,
+        record_sign_ins: None,
+        wrong_passwords_before_wait: None,
+        session_minutes: None,
+        row_version: 0,
+    };
+
+    /// The value saved in `column`, with the row's version as its source, or `koha`.
+    const fn saved_or<T: Copy>(&self, column: Option<T>, koha: T) -> Resolved<T> {
+        match column {
+            Some(value) => Resolved {
+                value,
+                source: Source::Institution {
+                    row_version: self.row_version,
+                },
+            },
+            None => Resolved::koha_default(koha),
+        }
+    }
+}
+
+/// Wrong passwords in a row before a wait, where the library set no number
+/// (docs/specs/operations/staff-profiles.md, item 22; docs/specs/opac/patron-account.md, item 7).
+const USUAL_WRONG_PASSWORDS: u32 = 5;
+/// The shortest session a library can ask for with a number that says nothing, as Koha reads
+/// an empty `timeout`, in minutes.
+const LEAST_SESSION_MINUTES: u32 = 10;
+
+/// The policy of the staff accounts in force, each value with its source. `elzevir.toml` has
+/// no key for these choices.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StaffPolicy {
+    protect_system_accounts: Resolved<bool>,
+    record_sign_ins: Resolved<bool>,
+    wrong_passwords_before_wait: Resolved<u32>,
+    session_minutes: Resolved<u32>,
+}
+
+impl StaffPolicy {
+    /// The row's value, or Koha's default where the library saved nothing.
+    #[must_use]
+    pub const fn resolve(row: &StaffRow) -> Self {
+        Self {
+            protect_system_accounts: row.saved_or(
+                row.protect_system_accounts,
+                koha_boolean(ChoiceKey::ProtectSystemAccounts),
+            ),
+            record_sign_ins: row
+                .saved_or(row.record_sign_ins, koha_boolean(ChoiceKey::RecordSignIns)),
+            wrong_passwords_before_wait: row.saved_or(
+                row.wrong_passwords_before_wait,
+                koha_whole_number(ChoiceKey::WrongPasswordsBeforeWait),
+            ),
+            session_minutes: row.saved_or(
+                row.session_minutes,
+                koha_whole_number(ChoiceKey::SessionMinutes),
+            ),
+        }
+    }
+
+    /// Koha's defaults, with nothing saved.
+    #[must_use]
+    pub const fn koha_defaults() -> Self {
+        Self::resolve(&StaffRow::EMPTY)
+    }
+
+    /// Whether only who administers the system changes the accounts that administer it
+    /// (Koha: `ProtectSuperlibrarianPrivileges`, on).
+    #[must_use]
+    pub const fn protect_system_accounts(&self) -> Resolved<bool> {
+        self.protect_system_accounts
+    }
+
+    /// Whether a staff sign-in that works is recorded (Koha: `AuthSuccessLog`, off).
+    #[must_use]
+    pub const fn record_sign_ins(&self) -> Resolved<bool> {
+        self.record_sign_ins
+    }
+
+    /// The number of wrong passwords as the library saved it, zero being the usual five
+    /// (Koha: `FailedLoginAttempts`, empty).
+    #[must_use]
+    pub const fn wrong_passwords_before_wait(&self) -> Resolved<u32> {
+        self.wrong_passwords_before_wait
+    }
+
+    /// The minutes without use that end a staff session, as the library saved them
+    /// (Koha: `timeout`, one day).
+    #[must_use]
+    pub const fn session_minutes(&self) -> Resolved<u32> {
+        self.session_minutes
+    }
+
+    /// How many wrong passwords in a row start a wait. Where Koha counts nothing, the usual
+    /// number holds: a door that never slows a guess is not offered.
+    #[must_use]
+    pub const fn wrong_passwords(&self) -> u32 {
+        match self.wrong_passwords_before_wait.value {
+            0 => USUAL_WRONG_PASSWORDS,
+            number => number,
+        }
+    }
+
+    /// How long a staff session lasts without use.
+    ///
+    /// Koha: `C4::Auth::_timeout_syspref`, which reads an empty or zero value as ten minutes.
+    #[must_use]
+    pub const fn session_length(&self) -> Duration {
+        Duration::from_mins(match self.session_minutes.value {
+            0 => LEAST_SESSION_MINUTES as u64,
+            minutes => minutes as u64,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn koha_guards_who_administers_and_records_no_sign_in() {
+        let policy = StaffPolicy::koha_defaults();
+        assert_eq!(
+            policy.protect_system_accounts(),
+            Resolved::koha_default(true)
+        );
+        assert_eq!(policy.record_sign_ins(), Resolved::koha_default(false));
+    }
+
+    #[test]
+    fn a_number_that_says_nothing_still_guards_the_door() {
+        let koha = StaffPolicy::koha_defaults();
+        assert_eq!(
+            (koha.wrong_passwords(), koha.session_length()),
+            (5, Duration::from_hours(24))
+        );
+        let chosen = |wrong_passwords, minutes| {
+            let policy = StaffPolicy::resolve(&StaffRow {
+                wrong_passwords_before_wait: Some(wrong_passwords),
+                session_minutes: Some(minutes),
+                ..StaffRow::EMPTY
+            });
+            (policy.wrong_passwords(), policy.session_length())
+        };
+        assert_eq!(chosen(3, 45), (3, Duration::from_mins(45)));
+        assert_eq!(chosen(0, 0), (5, Duration::from_mins(10)));
+    }
+
+    #[test]
+    fn a_saved_value_wins_with_the_rows_version() {
+        let policy = StaffPolicy::resolve(&StaffRow {
+            protect_system_accounts: Some(false),
+            row_version: 3,
+            ..StaffRow::EMPTY
+        });
+        let held = policy.protect_system_accounts();
+        assert_eq!(
+            (held.value, held.source),
+            (false, Source::Institution { row_version: 3 })
+        );
+        assert_eq!(policy.record_sign_ins(), Resolved::koha_default(false));
+    }
+}

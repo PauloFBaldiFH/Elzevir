@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The stored records as the export reads them (docs/specs/catalog/command-line.md).
 
+use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
 
 use elzevir_app::catalog::{
     AuthorityLink, CatalogReadError, HubLink, ItemData, ItemNotes, NewContribution, NewIdentifier,
-    NewInstance, NewNote, NewRecord, NewSubject, NewWorkRelation,
+    NewInstance, NewNote, NewRecord, NewSubject, NewWorkRelation, TitleCounts,
 };
 use elzevir_app::export::{
     ExportedDeposit, ExportedFile, HoldingsSummary, InstanceLinks, RecordSource, StoredRecord,
@@ -74,6 +75,29 @@ impl RecordSource for ElzevirStore {
             .read(|c| preserved_cells(c, instance))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
+
+    fn hidden_items(&self, instance: InstanceId) -> Result<BTreeSet<usize>, CatalogReadError> {
+        self.readers()
+            .read(|c| hidden_items(c, instance))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+}
+
+/// The positions, in the order [`items`] reads them, of the Items the rules hide from the
+/// public (docs/specs/catalog/opac-visibility.md, item 11).
+fn hidden_items(c: &Connection, instance: InstanceId) -> rusqlite::Result<BTreeSet<usize>> {
+    let hidden = c
+        .prepare_cached(
+            "SELECT EXISTS (SELECT 1 FROM opac_hidden_items h WHERE h.id = items.id)
+             FROM items WHERE instance_id = ?1 ORDER BY id",
+        )?
+        .query_map([instance.0], |row| row.get::<_, bool>(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(hidden
+        .into_iter()
+        .enumerate()
+        .filter_map(|(position, hidden)| hidden.then_some(position))
+        .collect())
 }
 
 /// The stored records as one connection reads them: the writer's, inside its
@@ -257,8 +281,10 @@ fn held_items(c: &Connection, instance: i64) -> Result<Vec<HeldItem>, ReadFailur
     let mut statement = c.prepare_cached(
         "SELECT items.id, barcode, inventory_number, home.id, home.name, policy.name,
                 call_number, location.name, collection.name, copy_number, acquired_on,
-                not_for_loan, damaged, lost, withdrawn, restricted, issue.enumeration, issue.chronology, issue.statement
+                not_for_loan, damaged, lost, withdrawn, restricted, issue.enumeration, issue.chronology, issue.statement,
+                origin.source
          FROM items LEFT JOIN item_issues AS issue ON issue.item_id=items.id
+         LEFT JOIN item_sources AS origin ON origin.item_id = items.id
          JOIN branches AS home ON home.id = items.home_branch
          JOIN circulation_policies AS policy ON policy.id = items.policy_id
          LEFT JOIN sublocations AS location ON location.id = items.sublocation_id
@@ -282,6 +308,7 @@ fn held_items(c: &Connection, instance: i64) -> Result<Vec<HeldItem>, ReadFailur
                 enumeration: row.get(16)?,
                 chronology: row.get(17)?,
                 acquired_on: row.get(10)?,
+                source: crate::gifts::source_at(row, 19)?,
                 status: status_at(row, 11)?,
                 description: Description::default(),
             })
@@ -313,6 +340,7 @@ struct Head {
     summary: Option<String>,
     audience: Option<String>,
     opac_hidden: bool,
+    nonsort: TitleCounts,
 }
 
 impl Head {
@@ -334,6 +362,12 @@ impl Head {
             summary: row.get(13)?,
             audience: row.get(14)?,
             opac_hidden: row.get(15)?,
+            // A stored Hub is named by its identifier: its title is not exported.
+            nonsort: TitleCounts {
+                work: row.get(16)?,
+                hub: None,
+                instance: row.get(17)?,
+            },
         })
     }
 }
@@ -346,7 +380,7 @@ pub(crate) fn records_after(
     let mut statement = c.prepare_cached(
         "SELECT instances.id, works.id, instances.title, edition, place, publisher, date,
                 extent, series, works.title, works.hub_id, works.classification, terms.code, works.summary, works.audience,
-                instances.opac_hidden
+                instances.opac_hidden, works.nonsort, instances.nonsort
          FROM instances
          JOIN works ON works.id = instances.work_id
          LEFT JOIN terms ON terms.id = works.classification_scheme
@@ -389,6 +423,7 @@ fn stored(c: &Connection, head: Head) -> Result<StoredRecord, ReadFailure> {
                 [head.instance], |r|r.get(0),
             )?,
             reviewed: None,
+            import: None,
             original: c.query_row(
                 "SELECT original,declared,decoded,family,serialization FROM original_records WHERE instance_id=?1",
                 [head.instance], |r| Ok(elzevir_app::catalog::OriginalRecord {
@@ -397,6 +432,7 @@ fn stored(c: &Connection, head: Head) -> Result<StoredRecord, ReadFailure> {
                 }),
             ).optional()?,
             title: head.title,
+            nonsort: head.nonsort,
             description: read_description(c, subject(EntityKind::Instance, head.instance))?,
             edition: head.edition,
             place: head.place,

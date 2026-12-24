@@ -9,7 +9,8 @@
 use elzevir_panel::{
     AddressBook, BackupPage, CheckResult, Component, Details, DiagnosticAction, Diagnostics,
     Institution, Job, LocalBackup, LogEntry, LogEvent, LogFeed, LogState, Messages, Mode,
-    Operation, Operations, Panel, Section, ServerStatus, Snapshot, Storage, draw,
+    ObservationRequest, Operation, Operations, Panel, ProgramState, Section, ServerStatus,
+    Snapshot, Storage, UpdateStep, draw,
 };
 use jiff::tz::TimeZone;
 use ratatui::{
@@ -162,7 +163,7 @@ fn the_commands_of_a_section_stay_visible_at_every_size() {
                 for (section, keys) in [
                     (Section::Diagnostics, &["[v]", "[e]"][..]),
                     (Section::Addresses, &["[v]"]),
-                    (Section::Updates, &["[c]", "[i]", "[r]", "[l]"]),
+                    (Section::Updates, &["[c]", "[i]", "[l]"]),
                     (
                         Section::Restart,
                         if managed {
@@ -171,7 +172,7 @@ fn the_commands_of_a_section_stay_visible_at_every_size() {
                             &["[p]", "[t]", "[m]"]
                         },
                     ),
-                    (Section::Settings, &["[c]", "[n]"]),
+                    (Section::Settings, &["[c]", "[z]", "[n]"]),
                 ] {
                     let mut panel = library(managed);
                     panel.section = section;
@@ -277,7 +278,8 @@ fn escape_goes_one_step_back_until_the_start() {
         (BackupPage::Result, BackupPage::Overview),
         (BackupPage::Restore, BackupPage::Overview),
         (BackupPage::Schedules, BackupPage::Overview),
-        (BackupPage::Connections, BackupPage::Overview),
+        (BackupPage::Cloud, BackupPage::Overview),
+        (BackupPage::Connections, BackupPage::Cloud),
         (BackupPage::PlanConnection, BackupPage::Connections),
     ] {
         panel.section = Section::Backup;
@@ -338,30 +340,134 @@ fn a_new_schedule_starts_in_the_time_zone_of_the_library() {
     );
 }
 
+fn with_program(managed: bool, state: ProgramState) -> Panel {
+    let mut panel = library(managed);
+    panel.section = Section::Updates;
+    let Mode::Live(live) = &mut panel.mode else {
+        unreachable!()
+    };
+    live.snapshot.as_mut().unwrap().operations.program = state;
+    panel
+}
+
 #[test]
-fn a_personal_library_installs_a_version_without_naming_a_service() {
-    for (managed, asked) in [(false, false), (true, true)] {
+fn installing_a_version_asks_only_for_the_confirmation() {
+    for managed in [false, true] {
         for lang in ["en", "pt-BR"] {
             let m = messages(lang);
-            let service = m.values("op-service", &[("value", String::new())]);
-            let service = service.trim_end().trim_end_matches(':');
-            let mut panel = library(managed);
-            panel.section = Section::Updates;
+            let mut panel = with_program(managed, ProgramState::Settled);
             press(&mut panel, KeyCode::Char('i'));
+            assert!(panel.form.as_ref().unwrap().confirming());
             let shown = screen(&panel, lang, (80, 24)).join("\n");
-            assert_eq!(shown.contains(service), asked, "{shown}");
-            assert!(shown.contains(&m.get("version-install")), "{shown}");
-            panel.submit_form();
+            let version = m.values("op-version", &[("value", "0.2.0".to_owned())]);
+            assert!(shown.contains(&version), "{shown}");
+            assert!(panel.diagnostics.requested.is_none());
+            press(&mut panel, KeyCode::Char('y'));
             assert_eq!(
                 panel.diagnostics.requested,
-                Some(elzevir_panel::ObservationRequest::Operate(
-                    Operation::Update {
-                        version: "latest".into(),
-                        name: "elzevir".into(),
-                    }
-                ))
+                Some(ObservationRequest::Operate(Operation::Update {
+                    version: "v0.2.0".into(),
+                }))
             );
         }
+    }
+}
+
+#[test]
+fn an_update_shows_its_step_and_lets_nothing_else_touch_the_server() {
+    for lang in ["en", "pt-BR"] {
+        let m = messages(lang);
+        for (step, key) in [
+            (UpdateStep::Downloading, "version-downloading"),
+            (UpdateStep::Copying, "version-copying"),
+            (UpdateStep::Exchanging, "version-exchanging"),
+            (UpdateStep::Starting, "version-starting"),
+            (UpdateStep::Returning, "version-returning"),
+        ] {
+            let mut panel = with_program(false, ProgramState::Updating(step));
+            let shown = screen(&panel, lang, (80, 24)).join("\n");
+            assert!(shown.contains(&m.get(key)), "{key}\n{shown}");
+            press(&mut panel, KeyCode::Char('i'));
+            assert!(panel.form.is_none(), "a second update");
+            panel.section = Section::Restart;
+            for key in ['p', 't', 'm'] {
+                press(&mut panel, KeyCode::Char(key));
+                assert!(panel.form.is_none(), "{key} during an update");
+            }
+        }
+    }
+}
+
+#[test]
+fn after_an_update_the_panel_offers_only_to_reopen() {
+    for lang in ["en", "pt-BR"] {
+        let mut panel = with_program(false, ProgramState::Replaced);
+        for size in SIZES {
+            let shown = screen(&panel, lang, size).join("\n");
+            assert!(shown.contains("[a]"), "{shown}");
+            for gone in ["[c]", "[i]", "[r]", "[l]"] {
+                assert!(!shown.contains(gone), "{gone}\n{shown}");
+            }
+        }
+        panel.section = Section::Dashboard;
+        let shown = screen(&panel, lang, (160, 50)).join("\n");
+        assert!(
+            shown.contains(&messages(lang).get("desk-reopen")),
+            "{shown}"
+        );
+        panel.section = Section::Updates;
+        press(&mut panel, KeyCode::Char('a'));
+        assert_eq!(
+            panel.diagnostics.requested,
+            Some(ObservationRequest::Operate(Operation::Reopen))
+        );
+    }
+}
+
+#[test]
+fn a_failed_installation_says_why_next_to_the_versions() {
+    for lang in ["en", "pt-BR"] {
+        let m = messages(lang);
+        for state in ["op-undone", "op-unreachable", "op-unfinished", "op-denied"] {
+            let mut panel = with_program(false, ProgramState::Settled);
+            let Mode::Live(live) = &mut panel.mode else {
+                unreachable!()
+            };
+            live.snapshot.as_mut().unwrap().operations.jobs[0].state = state;
+            let shown = screen(&panel, lang, (80, 24)).join("\n");
+            let said = format!("{} {}", m.get("version-last"), m.get(state));
+            assert!(shown.contains(&said), "{said}\n{shown}");
+        }
+    }
+}
+
+#[test]
+fn recovery_is_offered_only_for_an_update_that_stopped_halfway() {
+    let mut panel = with_program(false, ProgramState::Settled);
+    press(&mut panel, KeyCode::Char('r'));
+    assert!(panel.form.is_none());
+    let mut panel = with_program(false, ProgramState::Unfinished);
+    let shown = screen(&panel, "pt-BR", (80, 24)).join("\n");
+    assert!(shown.contains("[r]") && !shown.contains("[i]"), "{shown}");
+    press(&mut panel, KeyCode::Char('r'));
+    assert!(panel.form.as_ref().unwrap().confirming());
+    assert!(panel.diagnostics.requested.is_none());
+    press(&mut panel, KeyCode::Char('y'));
+    assert_eq!(
+        panel.diagnostics.requested,
+        Some(ObservationRequest::Operate(Operation::RecoverUpdate))
+    );
+}
+
+#[test]
+fn a_program_updated_elsewhere_says_where_and_offers_no_installation() {
+    for lang in ["en", "pt-BR"] {
+        let mut panel = with_program(false, ProgramState::Elsewhere);
+        let shown = screen(&panel, lang, (160, 50)).join("\n");
+        assert!(shown.contains("WinGet") && shown.contains("[c]"), "{shown}");
+        assert!(!shown.contains("[i]"), "{shown}");
+        press(&mut panel, KeyCode::Char('i'));
+        assert!(panel.form.is_none());
     }
 }
 
@@ -376,6 +482,7 @@ fn confirmations_name_the_action_its_effect_and_the_sessions_only_when_they_end(
         (Section::Updates, 'c', "op-update-check", false),
         (Section::Updates, 'l', "op-install-rclone", false),
         (Section::Settings, 'c', "op-settings", false),
+        (Section::Settings, 'z', "zone-title", false),
     ] {
         let mut panel = library(false);
         panel.section = section;
@@ -441,6 +548,17 @@ fn health_counts_what_failed_and_never_calls_an_unread_server_healthy() {
     assert!(!shown.contains(&m.get("health-good")) && !shown.contains(&text));
 }
 
+/// The screen with the library's clock stopped, which Settings shows beside its zone.
+fn still(panel: &Panel, lang: &str) -> String {
+    let shown = screen(panel, lang, (120, 34)).join("\n");
+    let Some((before, after)) = shown.split_once("America/Bahia · ") else {
+        return shown;
+    };
+    let (time, rest) = after.split_at(5);
+    assert!(jiff::civil::Time::strptime("%H:%M", time).is_ok(), "{time}");
+    format!("{before}America/Bahia · 14:32{rest}")
+}
+
 #[test]
 fn sections_read_the_same_in_both_languages_at_a_common_size() {
     for lang in ["en", "pt-BR"] {
@@ -453,10 +571,7 @@ fn sections_read_the_same_in_both_languages_at_a_common_size() {
             Section::Settings,
         ] {
             panel.section = section;
-            insta::assert_snapshot!(
-                format!("{}_{lang}", section.key()),
-                screen(&panel, lang, (120, 34)).join("\n")
-            );
+            insta::assert_snapshot!(format!("{}_{lang}", section.key()), still(&panel, lang));
         }
     }
 }
@@ -566,4 +681,39 @@ fn a_cloud_plan_form_keeps_its_buttons_and_the_field_in_use_at_every_size() {
             );
         }
     }
+}
+
+#[test]
+fn a_failed_automatic_backup_says_why_and_when_the_next_attempt_is() {
+    let mut panel = scheduled(&["monday", "friday"]);
+    let fail = |panel: &mut Panel, full_disk, retry: Option<&str>| {
+        if let Mode::Live(state) = &mut panel.mode {
+            let ops = &mut state.snapshot.as_mut().unwrap().operations;
+            ops.failed_backup = Some(elzevir_panel::FailedBackup {
+                full_disk,
+                retry: retry.map(Into::into),
+            });
+        }
+    };
+    fail(&mut panel, true, Some("2026-12-22 01:40 UTC"));
+    let center = screen(&panel, "pt-BR", (80, 24)).join("\n");
+    assert!(center.contains("Backup falhou"), "{center}");
+    panel.backups.page = BackupPage::Schedules;
+    for size in SIZES {
+        let page = screen(&panel, "pt-BR", size).join("\n");
+        assert!(page.contains("Repete · 21/12/2026 22:40"), "{page}");
+    }
+    panel.section = Section::Dashboard;
+    let home = screen(&panel, "pt-BR", (160, 50)).join("\n");
+    for text in [
+        "Backup falhou",
+        "Backup automático falhou: falta espaço no disco",
+        "Nova tentativa: 21/12/2026 22:40",
+    ] {
+        assert!(home.contains(text), "{text}\n{home}");
+    }
+    fail(&mut panel, false, None);
+    let home = screen(&panel, "pt-BR", (160, 50)).join("\n");
+    assert!(home.contains("Sem novas tentativas. Crie um backup agora."));
+    assert!(!home.contains("falta espaço"));
 }

@@ -9,7 +9,7 @@ use elzevir_app::advanced_search::{Mode, Operator, Row, RowField, Rows};
 use elzevir_app::catalog::{CodeLists, Place};
 use elzevir_app::material::{CarrierKind, ContentKind};
 use elzevir_app::repository::{DigitalCollectionId, DiscoveryReader, RepositoryError};
-use elzevir_app::search::{DayRange, Facet, FacetCounts, Filter, Sort, YearRange};
+use elzevir_app::search::{DayRange, Facet, FacetCounts, FacetValue, Filter, Sort, YearRange};
 use elzevir_app::worklist::{SavedList, WorkList};
 use elzevir_data::vocabulary;
 use elzevir_domain::catalog::{BranchId, CollectionId, SublocationId};
@@ -19,7 +19,9 @@ use elzevir_web_templates::{
 };
 
 use crate::advanced_panel;
+use crate::concepts;
 use crate::icons::{carrier_badge, content_badge};
+use crate::incomplete::Missing;
 
 /// The query parameter of a filter, written `facet:value`.
 pub(crate) const FILTER_PARAM: &str = "f";
@@ -174,6 +176,8 @@ fn written_years(years: Option<YearRange>) -> Vec<(&'static str, String)> {
 
 /// The staff catalog listing, where the staff's searches go.
 pub(crate) const STAFF_LISTING: &str = "/equipe/acervo";
+/// The address of the same search as a list of Items.
+pub(crate) const STAFF_ITEMS: &str = "/equipe/acervo/exemplares";
 
 /// The OPAC's search (docs/specs/catalog/advanced-search.md, item 35).
 pub(crate) const OPAC_SEARCH: &str = "/search";
@@ -201,6 +205,9 @@ pub(crate) struct Asked<'a> {
     pub(crate) acquired: Option<DayRange>,
     /// The order asked for.
     pub(crate) sort: Option<Sort>,
+    /// The expected property the records kept miss (quality-rules.md, item 19); always
+    /// `None` in the OPAC.
+    pub(crate) incomplete: Option<&'a Missing>,
 }
 
 impl Asked<'_> {
@@ -219,6 +226,10 @@ impl Asked<'_> {
                     .into_iter()
                     .chain(written_days(self.acquired))
                     .map(|(name, value)| (name.to_owned(), value)),
+            )
+            .chain(
+                self.incomplete
+                    .map(|missing| (crate::incomplete::PARAM.to_owned(), missing.written())),
             )
             .chain(
                 self.sort
@@ -298,6 +309,7 @@ pub(crate) const fn title_key(facet: Facet) -> &'static str {
         Facet::DigitalCollection => "facet-digital-collection",
         Facet::FileFormat => "facet-file-format",
         Facet::ItemStatus => "facet-item-status",
+        Facet::ItemSource => "facet-item-source",
     }
 }
 
@@ -323,9 +335,7 @@ pub(crate) fn label(facet: Facet, value: &str, t: &I18n, codes: &CodeLists) -> S
             .parse()
             .ok()
             .and_then(|id| place_label(&codes.collections, &CollectionId(id), codes)),
-        Facet::Language | Facet::OriginalLanguage => vocabulary::scheme("languages")
-            .and_then(|scheme| scheme.concept(value))
-            .map(|concept| concept.label.to_owned()),
+        Facet::Language | Facet::OriginalLanguage => concepts::name(t, "languages", value),
         Facet::Deposit => match value {
             "draft" => Some(t.get("desk-draft")),
             "published" => Some(t.get("desk-published")),
@@ -350,12 +360,19 @@ pub(crate) fn label(facet: Facet, value: &str, t: &I18n, codes: &CodeLists) -> S
             .cloned(),
         Facet::Genre | Facet::Subject | Facet::Author | Facet::Series | Facet::Year => None,
         Facet::FileFormat => Some(t.get(crate::icons::file_format_badge(value).label_key)),
-        Facet::ItemStatus => {
-            let key = format!("facet-item-status-{}", value.replace('_', "-"));
+        Facet::ItemStatus => item_status(t, value),
+        Facet::ItemSource => {
+            let key = format!("{}-{}", title_key(facet), value.replace('_', "-"));
             t.has(&key).then(|| t.get(&key))
         }
     };
     named.unwrap_or_else(|| value.to_owned())
+}
+
+/// The name of an Item status as the facet and the desk write it, if it has one.
+pub(crate) fn item_status(t: &I18n, value: &str) -> Option<String> {
+    let key = format!("facet-item-status-{}", value.replace('_', "-"));
+    t.has(&key).then(|| t.get(&key))
 }
 
 /// The names of the digital collections that `counts` counts and `filters` choose, read
@@ -418,6 +435,95 @@ fn concept_label(t: &I18n, prefix: &str, scheme: &str, code: &str) -> String {
         .map_or_else(|| code.to_owned(), |concept| concept.label.to_owned())
 }
 
+/// The menu of one facet: each value adds itself to the filters, unless it is already one
+/// of them or they are full.
+fn menu(
+    asked: Asked<'_>,
+    facet: Facet,
+    values: Vec<FacetValue>,
+    t: &I18n,
+    codes: &CodeLists,
+) -> FacetMenu {
+    let filters = asked.filters;
+    let full = filters.len() >= elzevir_app::search::MAX_FILTERS;
+    let options = values
+        .into_iter()
+        .map(|value| {
+            let filter = Filter {
+                facet,
+                value: value.value,
+            };
+            let add_url = (!full && !filters.contains(&filter)).then(|| {
+                let mut more = filters.to_vec();
+                more.push(filter.clone());
+                Asked {
+                    filters: &more,
+                    ..asked
+                }
+                .url()
+            });
+            FacetOption {
+                label: label(facet, &filter.value, t, codes),
+                families: value.families,
+                add_url,
+            }
+        })
+        .collect();
+    FacetMenu {
+        name: facet.name(),
+        title_key: title_key(facet),
+        options,
+    }
+}
+
+/// The facets that say something of the Item, which the list of Items puts first
+/// (docs/specs/catalog/items-as-a-list.md, item 5).
+const ITEM_FACETS: [Facet; 6] = [
+    Facet::Availability,
+    Facet::ItemStatus,
+    Facet::Branch,
+    Facet::Location,
+    Facet::Collection,
+    Facet::ItemSource,
+];
+
+/// The strip of the list of Items: the menus and the chips, without the saved lists and
+/// the advanced panel, which belong to the list of titles.
+pub(crate) fn item_strip(
+    asked: Asked<'_>,
+    counts: FacetCounts,
+    t: &I18n,
+    codes: &CodeLists,
+) -> FacetStrip {
+    let mut found: Vec<(Facet, Vec<FacetValue>)> = counts
+        .facets
+        .into_iter()
+        .filter(|(facet, _)| Facet::ALL.contains(facet) || Facet::STAFF.contains(facet))
+        .collect();
+    let place = |facet: &Facet| ITEM_FACETS.iter().position(|first| first == facet);
+    found.sort_by_key(|(facet, _)| place(facet).unwrap_or(ITEM_FACETS.len()));
+    let cleared = Asked {
+        filters: &[],
+        years: None,
+        acquired: None,
+        incomplete: None,
+        ..asked
+    };
+    FacetStrip {
+        active: chips(asked, asked.filters, t, codes),
+        clear_url: (!asked.filters.is_empty()
+            || asked.years.is_some()
+            || asked.acquired.is_some()
+            || asked.incomplete.is_some())
+        .then(|| cleared.url()),
+        menus: found
+            .into_iter()
+            .map(|(facet, values)| menu(asked, facet, values, t, codes))
+            .collect(),
+        ..FacetStrip::default()
+    }
+}
+
 /// The strip for `counts` of what was `asked`, with the advanced search panel, shown when
 /// `open`.
 pub(crate) fn strip(
@@ -436,44 +542,18 @@ pub(crate) fn strip(
         .cloned()
         .partition(|filter| filter.facet == Facet::Deposit);
     let active = chips(asked, &others, t, codes);
-    let full = filters.len() >= elzevir_app::search::MAX_FILTERS;
     let menus = counts
         .facets
         .into_iter()
         // The repository's menus come with its scope on this screen (task 9.11, part f).
         .filter(|(facet, _)| Facet::ALL.contains(facet))
-        .map(|(facet, values)| FacetMenu {
-            name: facet.name(),
-            title_key: title_key(facet),
-            options: values
-                .into_iter()
-                .map(|value| {
-                    let filter = Filter {
-                        facet,
-                        value: value.value,
-                    };
-                    let add_url = (!full && !filters.contains(&filter)).then(|| {
-                        let mut more = filters.to_vec();
-                        more.push(filter.clone());
-                        Asked {
-                            filters: &more,
-                            ..asked
-                        }
-                        .url()
-                    });
-                    FacetOption {
-                        label: label(facet, &filter.value, t, codes),
-                        families: value.families,
-                        add_url,
-                    }
-                })
-                .collect(),
-        })
+        .map(|(facet, values)| menu(asked, facet, values, t, codes))
         .collect();
     let cleared = Asked {
         filters: &deposit,
         years: None,
         acquired: None,
+        incomplete: None,
         ..asked
     };
     let deposits = deposit_segments(asked, &deposit, &others, t, codes);
@@ -483,8 +563,11 @@ pub(crate) fn strip(
         families: Some(counts.families),
         active,
         kept: asked.kept(),
-        clear_url: (!others.is_empty() || asked.years.is_some() || asked.acquired.is_some())
-            .then(|| cleared.url()),
+        clear_url: (!others.is_empty()
+            || asked.years.is_some()
+            || asked.acquired.is_some()
+            || asked.incomplete.is_some())
+        .then(|| cleared.url()),
         menus,
         panel: Some(panel),
         deposits,
@@ -540,6 +623,7 @@ pub(crate) fn chips(
             .url(),
         });
     }
+    active.extend(crate::incomplete::chip(asked, t));
     active
 }
 
@@ -680,7 +764,6 @@ pub(crate) const fn field_key(field: RowField) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use elzevir_app::search::FacetValue;
 
     use super::*;
 
@@ -698,6 +781,7 @@ mod tests {
             years,
             sort: None,
             acquired: None,
+            incomplete: None,
         }
     }
 

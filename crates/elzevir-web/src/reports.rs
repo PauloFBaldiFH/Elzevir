@@ -7,18 +7,24 @@ use std::sync::Arc;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::reports::catalog::{BRANCH_CIRCULATION_MEASURES, CountMeasure, PATRON_MEASURES};
-use elzevir_app::reports::{
-    CirculationLine, CollectionLine, PatronGroup, PatronsLine, Period, ReportError, ReportReader,
+use elzevir_app::reports::catalog::{
+    BRANCH_CIRCULATION_MEASURES, CountMeasure, GIFT_MEASURES, PATRON_MEASURES,
 };
+use elzevir_app::reports::{
+    CirculationLine, CollectionLine, GiftLine, MoneyLine, OPEN_LOANS_PER_PAGE, PatronGroup,
+    PatronsLine, PaymentsLine, Period, ReportError, ReportReader,
+};
+use elzevir_domain::catalog::Money;
 use elzevir_web_templates::{I18n, ReportChart, ReportTable, StaffReports};
 use jiff::ToSpan;
 use jiff::civil::Date;
 use serde::Deserialize;
 
+use crate::circulation::money;
 use crate::icons::content_badge;
 use crate::inventory::cell;
-use crate::patrons::today;
+use crate::patrons::{shown, today};
+use crate::return_when::moment;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
@@ -46,6 +52,8 @@ enum Asked {
     Circulation(Period),
     Collection,
     Patrons(Date),
+    Payments(Period),
+    Gifts(Period),
 }
 
 pub(super) async fn staff_access(
@@ -81,6 +89,7 @@ pub(crate) async fn page(
     };
     let circulation = account.permissions.contains(&Permission::OperateDesk);
     let studio = account.permissions.contains(&Permission::ReportStudio);
+    let payments = account.permissions.contains(&Permission::ReceivePayments);
     let Some(reader) = state.reports.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
@@ -90,10 +99,18 @@ pub(crate) async fn page(
     let since = or_default(&params.desde, today.saturating_sub(1.year()));
     let t = &state.inner.i18n;
     let asked = match asked(&params) {
+        Ok(Some(Asked::Payments(_))) if !payments => {
+            Err((StatusCode::FORBIDDEN, Some("reports-payments-refused")))
+        }
+        Ok(asked) => Ok(asked),
+        Err(refused) => Err((StatusCode::UNPROCESSABLE_ENTITY, refused)),
+    };
+    let asked = match asked {
         Ok(asked) => asked,
-        Err(refused) => {
+        Err((status, refused)) => {
             let page = StaffReports {
                 circulation,
+                payments,
                 studio,
                 t,
                 report: &params.relatorio,
@@ -104,7 +121,7 @@ pub(crate) async fn page(
                 table: None,
                 csv_url: None,
             };
-            return (StatusCode::UNPROCESSABLE_ENTITY, render(&page)).into_response();
+            return (status, render(&page)).into_response();
         }
     };
     let table = match asked {
@@ -123,6 +140,7 @@ pub(crate) async fn page(
     let csv_url = table.as_ref().map(|_| csv_url(&params));
     render(&StaffReports {
         circulation,
+        payments,
         studio,
         t,
         report: &params.relatorio,
@@ -135,44 +153,66 @@ pub(crate) async fn page(
     })
 }
 
+/// Query string of the open loans.
 #[derive(Default, Deserialize)]
-pub(crate) struct LoanCursor {
+pub(crate) struct OpenLoansQuery {
     #[serde(default)]
-    after: i64,
+    pagina: String,
     due_before: Option<Date>,
 }
 
+/// The address of `page` of the open loans, with the same cutoff.
+fn open_loans_url(due_before: Option<Date>, page: usize) -> String {
+    let cutoff = due_before.map_or_else(String::new, |day| format!("&due_before={day}"));
+    format!("/equipe/relatorios/emprestimos?pagina={page}{cutoff}")
+}
+
+/// `GET /equipe/relatorios/emprestimos`: the open loans at the account's report branches
+/// (reports.md, "Report branches").
 pub(crate) async fn open_loans(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Query(cursor): Query<LoanCursor>,
+    Query(query): Query<OpenLoansQuery>,
 ) -> Response {
     let (operator, reader) = match circulation_access(&state, &headers).await {
         Ok(pair) => pair,
         Err(response) => return *response,
     };
-    let Ok(Ok(mut loans)) = tokio::task::spawn_blocking(move || {
-        reader.open_loans(operator, cursor.after, cursor.due_before)
-    })
-    .await
+    let due_before = query.due_before;
+    let page: usize = query.pagina.trim().parse().unwrap_or(1).clamp(1, 100_000);
+    let Ok(Ok(read)) =
+        tokio::task::spawn_blocking(move || reader.open_loans(operator, page, due_before)).await
     else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    let next = next_page(&mut loans, |row| row.id);
+    let last = usize::try_from(read.total)
+        .unwrap_or(usize::MAX)
+        .div_ceil(OPEN_LOANS_PER_PAGE)
+        .max(1);
+    if page > last {
+        return Redirect::to(&open_loans_url(due_before, last)).into_response();
+    }
     let scope = scope(&state, operator).await;
+    let t = &state.inner.i18n;
+    let shown = (read.rows.len(), read.total);
     let page = elzevir_web_templates::OpenLoans {
-        t: &state.inner.i18n,
+        t,
         scope,
-        due_before: cursor
-            .due_before
-            .unwrap_or_else(|| today(&state))
-            .to_string(),
-        filtered: cursor.due_before.is_some(),
-        rows: loans
+        due_before: due_before.unwrap_or_else(|| today(&state)).to_string(),
+        filtered: due_before.is_some(),
+        range: (shown.0 > 0)
+            .then(|| crate::overdue_loans::range(t, page, OPEN_LOANS_PER_PAGE, shown)),
+        previous_url: (page > 1).then(|| open_loans_url(due_before, page - 1)),
+        next_url: (page < last).then(|| open_loans_url(due_before, page + 1)),
+        rows: read
+            .rows
             .into_iter()
-            .map(|l| (l.branch, l.item, l.due, l.days_overdue))
+            .map(|loan| {
+                let barcode = loan.barcode.unwrap_or_else(|| t.get("loans-no-barcode"));
+                let due = moment(t, loan.due);
+                ([loan.branch, barcode, loan.title, due], loan.days_overdue)
+            })
             .collect(),
-        next,
     };
     ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
 }
@@ -248,14 +288,25 @@ pub(crate) async fn daily_returns(
     };
     let next = next_page(&mut rows, |row| row.id);
     let scope = scope(&state, operator).await;
+    let t = &state.inner.i18n;
     let page = elzevir_web_templates::DailyReturns {
-        t: &state.inner.i18n,
+        t,
         scope,
         day: day.to_string(),
         next,
         rows: rows
             .into_iter()
-            .map(|row| (row.branch, row.item, row.returned_at))
+            .map(|row| {
+                // A deleted Item leaves its returns behind, without its barcode.
+                let (barcode, title) = match row.title {
+                    Some(title) => (
+                        row.barcode.unwrap_or_else(|| t.get("loans-no-barcode")),
+                        title,
+                    ),
+                    None => (String::new(), t.get("reports-item-gone")),
+                };
+                [row.branch, barcode, title, moment(t, row.returned_at)]
+            })
             .collect(),
     };
     ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
@@ -273,11 +324,13 @@ fn or_default(typed: &str, day: Date) -> String {
 /// The report asked for, `None` for none, or the key of why it is refused.
 fn asked(params: &ReportParams) -> Result<Option<Asked>, Option<&'static str>> {
     let day = |text: &str| text.parse::<Date>().map_err(|_| Some("reports-bad-day"));
+    let period =
+        || Period::new(day(&params.de)?, day(&params.ate)?).ok_or(Some("reports-bad-period"));
     Ok(Some(match params.relatorio.as_str() {
         "" => return Ok(None),
-        "circulacao" => Asked::Circulation(
-            Period::new(day(&params.de)?, day(&params.ate)?).ok_or(Some("reports-bad-period"))?,
-        ),
+        "circulacao" => Asked::Circulation(period()?),
+        "recebido" => Asked::Payments(period()?),
+        "entradas" => Asked::Gifts(period()?),
         "acervo" => Asked::Collection,
         "leitores" => Asked::Patrons(day(&params.desde)?),
         _ => return Err(Some("reports-unknown")),
@@ -289,6 +342,8 @@ enum Lines {
     Circulation(Vec<CirculationLine>),
     Collection(Vec<CollectionLine>),
     Patrons(Vec<PatronsLine>),
+    Payments(Vec<PaymentsLine>),
+    Gifts(Vec<GiftLine>),
 }
 
 async fn read(reader: Arc<dyn ReportReader>, asked: Asked) -> Result<Lines, ReportError> {
@@ -296,6 +351,8 @@ async fn read(reader: Arc<dyn ReportReader>, asked: Asked) -> Result<Lines, Repo
         Asked::Circulation(period) => reader.circulation(period).map(Lines::Circulation),
         Asked::Collection => reader.collection().map(Lines::Collection),
         Asked::Patrons(since) => reader.patrons(since).map(Lines::Patrons),
+        Asked::Payments(period) => reader.payments(period).map(Lines::Payments),
+        Asked::Gifts(period) => reader.gifts(period).map(Lines::Gifts),
     })
     .await
     .map_err(|error| ReportError(error.to_string()))?
@@ -339,6 +396,8 @@ fn table(t: &I18n, lines: &Lines) -> ReportTable {
         Lines::Circulation(lines) => circulation_table(t, lines),
         Lines::Collection(lines) => collection_table(t, lines),
         Lines::Patrons(lines) => patrons_table(t, lines),
+        Lines::Payments(lines) => payments_table(t, lines),
+        Lines::Gifts(lines) => gifts_table(t, lines),
     }
 }
 
@@ -399,6 +458,54 @@ fn collection_table(t: &I18n, lines: &[CollectionLine]) -> ReportTable {
     }
 }
 
+/// Item 9b: what was received and what was handed back stand in columns of their own, so
+/// that neither is written with a sign a spreadsheet would misread.
+fn payments_table(t: &I18n, lines: &[PaymentsLine]) -> ReportTable {
+    let total = |handed: bool| {
+        lines
+            .iter()
+            .filter(|line| (line.what == MoneyLine::HandedBack) == handed)
+            .map(|line| line.amount.0)
+            .sum()
+    };
+    let mut rows: Vec<Vec<String>> = lines
+        .iter()
+        .map(|line| {
+            let amount = money(t, line.amount);
+            let (method, received, handed) = match &line.what {
+                MoneyLine::Received(method) => (method.clone(), amount, String::new()),
+                MoneyLine::NotStated => (t.get("reports-method-none"), amount, String::new()),
+                MoneyLine::HandedBack => (t.get("reports-refunds"), String::new(), amount),
+            };
+            let branch = line.branch.clone();
+            let branch = branch.unwrap_or_else(|| t.get("reports-no-branch"));
+            vec![branch, method, line.entries.to_string(), received, handed]
+        })
+        .collect();
+    let entries: u64 = lines.iter().map(|line| line.entries).sum();
+    rows.push(vec![
+        t.get("reports-total"),
+        String::new(),
+        entries.to_string(),
+        money(t, Money(total(false))),
+        money(t, Money(total(true))),
+    ]);
+    ReportTable {
+        charts: Vec::new(),
+        headers: headers(
+            t,
+            &[
+                "reports-branch",
+                "reports-method",
+                "reports-entries",
+                "reports-received",
+                "reports-handed-back",
+            ],
+        ),
+        rows,
+    }
+}
+
 pub(super) fn patrons_table(t: &I18n, lines: &[PatronsLine]) -> ReportTable {
     let dimensions = if lines
         .first()
@@ -416,6 +523,24 @@ pub(super) fn patrons_table(t: &I18n, lines: &[PatronsLine]) -> ReportTable {
         |line| match &line.group {
             PatronGroup::Category(category) => vec![line.branch.clone(), category.clone()],
             PatronGroup::Home(_) => vec![line.branch.clone()],
+        },
+        None,
+    )
+}
+
+/// Items 9e to 9g: an entry a line, called as on its own page, and never its donor.
+fn gifts_table(t: &I18n, lines: &[GiftLine]) -> ReportTable {
+    grouped_counts(
+        t,
+        lines,
+        &GIFT_MEASURES,
+        &["gift-entry", "gift-received-on", "reports-branch"],
+        |line| {
+            vec![
+                crate::gifts::entry_name(t, line.entry, line.kind),
+                shown(t, line.received_on),
+                line.branch.clone(),
+            ]
         },
         None,
     )
@@ -444,6 +569,7 @@ pub(super) fn grouped_counts<Row>(
     let mut total = vec![t.get("reports-total")];
     if dimensions.len() > 1 {
         total.push(total_detail.unwrap_or_default());
+        total.resize(dimensions.len(), String::new());
     }
     for measure in measures {
         table.headers.push(t.get(measure.label));
@@ -498,6 +624,8 @@ pub(super) fn csv(report: &str, table: &ReportTable) -> Response {
         "circulacao-unidades" => "circulacao-unidades",
         "circulacao-categorias" => "circulacao-categorias",
         "acervo" => "acervo",
+        "recebido" => "recebido",
+        "entradas" => "entradas",
         "pedidos-por-fundo" => "pedidos-por-fundo",
         "leitores-unidades" => "leitores-unidades",
         _ => "leitores",

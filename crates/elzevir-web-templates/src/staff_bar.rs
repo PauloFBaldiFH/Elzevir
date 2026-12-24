@@ -5,6 +5,17 @@ use askama::Template;
 
 use crate::I18n;
 
+/// What the AI button of the bar opens.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub enum AiButton {
+    /// The help kept on this server.
+    #[default]
+    LocalHelp,
+    /// The conversation with the assistant, with the screen it may go with: its route in
+    /// the registry, which has nothing of what is open, and its name.
+    Conversation(Option<(&'static str, String)>),
+}
+
 /// The staff header, drawn into every staff screen (interface §22 item 15).
 #[derive(Template)]
 #[template(path = "staff_bar.html")]
@@ -17,11 +28,20 @@ pub struct StaffBar<'a> {
     pub csrf: &'a str,
     /// The search scopes this operator may use, in registry order.
     pub scopes: Vec<BarScope>,
-    /// What the "New" menu may create, in registry order; the menu is left out when empty.
+    /// What the "New" menu creates in the hub of the current screen, listed first
+    /// (interface §22 item 4).
+    pub new_here: Vec<BarLink>,
+    /// What else it may create, in registry order; the menu is left out when both are empty.
     pub new_entries: Vec<BarLink>,
     /// The hubs this operator may open, for the menu, which lists them and not their
     /// screens (interface §22 item 18).
     pub modules: Vec<BarLink>,
+    /// The screens the account pinned, for the menu, above the hubs
+    /// (docs/specs/interface/personal-navigation.md, item 5).
+    pub pins: Vec<BarPin>,
+    /// The pages where the account changes its navigation and its preferences, each with
+    /// the key of its name, where accounts keep them.
+    pub customize: Option<[(&'static str, &'static str); 2]>,
     /// The search the bar holds on the catalog; empty elsewhere.
     pub search: BarSearch,
     /// Whether the page's initial focus is the bar's field, because the page has no field
@@ -29,6 +49,11 @@ pub struct StaffBar<'a> {
     pub focused: bool,
     /// Whether this operator keeps the library's lists, and so gets the Lists button.
     pub lists: bool,
+    /// What the AI button opens.
+    pub ai_button: AiButton,
+    /// The way back to the service in progress, when the session has one: the same address
+    /// whoever the patron is (interface §24.4, item 5).
+    pub service: Option<&'static str>,
     /// The keyboard help: the keys this operator may use, scopes first (§22 item 6).
     pub keys: Vec<BarKey>,
     /// The keys of the screen the header is drawn on, under the header's own (§13).
@@ -44,6 +69,9 @@ pub struct StaffBar<'a> {
     /// The return date the Check-in scope works with; absent without that scope or without
     /// a branch to return at.
     pub returns: Option<ReturnWhen>,
+    /// The most codes a list pasted into the field may have
+    /// (docs/specs/catalog/barcode-scan.md, items 22 and 27).
+    pub code_limit: usize,
 }
 
 /// How a check-in desk dates its readings (docs/specs/circulation/check-in.md, item 22).
@@ -132,12 +160,8 @@ pub struct StaffBarLine<'a> {
     pub t: &'a I18n,
     /// Anti-forgery token for the line's own action.
     pub csrf: &'a str,
-    /// The code as read.
-    pub code: &'a str,
-    /// What happened, the first line saying whether the operation was done.
-    pub notices: Vec<crate::Notice>,
-    /// The button that sets a returned Item aside for the hold it answers.
-    pub aside: Option<crate::AsideForm>,
+    /// The reading and what it did.
+    pub line: ReadingLine,
     /// Where to look the Item up, when the reading found nothing to do.
     pub look_up: Option<String>,
     /// The control for a new day, when the reading was refused because the return date mode
@@ -145,8 +169,39 @@ pub struct StaffBarLine<'a> {
     pub returns: Option<ReturnWhen>,
 }
 
-impl StaffBarLine<'_> {
-    /// Whether the reading was refused: its first line says so.
+/// What one reading did, said in one line: the Item, what the operation found, and what to
+/// do next (docs/specs/circulation/check-in.md, items 28 to 32). The header's result strip
+/// and the check-in desk draw the same one.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ReadingLine {
+    /// The code as read.
+    pub code: String,
+    /// The Item's title, when an Item has the code.
+    pub title: Option<String>,
+    /// What happened, the first one saying whether the operation was done.
+    pub notices: Vec<crate::Notice>,
+    /// What to do with the Item.
+    pub next: Option<String>,
+    /// The button that sets a returned Item aside for the hold it answers.
+    pub aside: Option<crate::AsideForm>,
+    /// The slip to print, once the Item is set aside (docs/specs/circulation/holds.md,
+    /// item 50).
+    pub slip: Option<String>,
+}
+
+impl ReadingLine {
+    /// The line of a code with these notices only.
+    #[must_use]
+    pub fn of(code: &str, notices: Vec<crate::Notice>) -> Self {
+        Self {
+            code: code.to_owned(),
+            notices,
+            ..Self::default()
+        }
+    }
+
+    /// Whether the reading was refused: its first notice says so. What was done and still
+    /// asks for attention (a fine, a hold) is not a refusal.
     #[must_use]
     pub fn refused(&self) -> bool {
         self.notices.first().is_some_and(|notice| notice.refused)
@@ -252,6 +307,18 @@ impl StaffBar<'_> {
         self.t.get_with("bar-strip-failed", "code", "{code}")
     }
 
+    /// The line for a pasted list with too many codes, with `{count}` for how many.
+    #[must_use]
+    pub fn strip_over(&self) -> String {
+        self.t.get_texts(
+            "bar-strip-over",
+            &[
+                ("count", "{count}"),
+                ("limit", &self.code_limit.to_string()),
+            ],
+        )
+    }
+
     /// The branch the session is at.
     #[must_use]
     pub fn active_branch(&self) -> Option<&BarBranch> {
@@ -340,6 +407,24 @@ pub struct BarLink {
     pub tone: &'static str,
     /// Where it goes.
     pub href: &'static str,
+}
+
+/// A screen the account pinned (docs/specs/interface/personal-navigation.md).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BarPin {
+    /// The screen.
+    pub link: BarLink,
+    /// The letter that opens it with `Alt`, lower case.
+    pub letter: Option<char>,
+}
+
+impl BarPin {
+    /// The keys that open it, as the interface writes them.
+    #[must_use]
+    pub fn keys(&self) -> Option<String> {
+        self.letter
+            .map(|letter| format!("Alt+{}", letter.to_ascii_uppercase()))
+    }
 }
 
 /// What a scope does, which decides its tone and the divider before it.

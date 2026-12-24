@@ -16,8 +16,9 @@
    ([rules](../circulation/rules.md)).
 2. The registry is the data file `data/elzevir/policy-choices.json`. It lists
    every choice. `cargo xtask codegen` validates it and writes
-   `crates/elzevir-data/src/generated/policy_choices.rs`: the enumeration
-   `ChoiceKey`, one variant per choice, `ChoiceKey::ALL` sorted by key,
+   `crates/elzevir-data/src/generated/policy_choices.rs`: one enumeration
+   per domain (`ChoiceKey` for circulation, `CatalogChoiceKey` for the
+   catalog, item 28), one variant per choice, `ChoiceKey::ALL` sorted by key,
    `ChoiceKey::info` and `ChoiceKey::from_key`. `cargo xtask codegen --check`
    fails when the generated file is stale. The types it fills are written by
    hand in `crates/elzevir-data/src/policy_choice.rs`.
@@ -28,13 +29,16 @@
    | `key` | The stable key `domain.group.column`, in `snake_case`. The domain names the settings row (`circulation` → `circulation_settings`), the last part is its column, unique across the registry. Audit entries and the switch from Koha use the key. |
    | `type`, `koha_default` | The type of the value and the value a new Koha installation has: `boolean` (Koha's `YesNo`, stored as `0` and `1`), `money_limit` (an amount or no limit, with Koha's default as Koha writes it, item 23), `options` (item 24), `whole_number` or `option_set` (item 26); a later group adds its types to `ChoiceType` first. |
    | `exceptions` | The levels (branch, patron category) allowed an exception. It stays empty until roadmap card `R-03` turns exceptions on (decision F-03). |
-   | `koha_origin` | The Koha preferences the choice comes from, at least one. |
+   | `koha_origin` | The Koha preferences the choice comes from, at least one; none when one of the next two fields is given. |
+   | `koha_empty` | The option that Koha's empty value stands for, when it has no name of its own there, such as "disabled". |
+   | `koha_job` | The option of a Koha scheduled job that decides it there, when it is no preference (item 28). The page says so in place of the preference's name. |
+   | `no_koha_origin` | Fluent ID of the reason why Koha has nothing for it, neither preference nor job (item 32). |
    | `effect` | `decides`, `annotation`, `{"stored_without_effect": item}` or `{"hidden": item}`, where `item` is the roadmap card that gives the value an effect or brings its module. |
    | `moment` | When a saved value applies. Today only `next_operations`: the next operations, while what was recorded does not change. |
    | `group`, `question`, `search_words` | Fluent IDs of the screen's group, the question the choice answers and the words of the task search, in both languages. |
-   | `permission` | The staff permission that changes it: `circulation_policy` or `money_policy` ([staff profiles](staff-profiles.md), item 43d). |
+   | `permission` | The staff permission that changes it: `circulation_policy`, `money_policy`, `privacy_policy` or `system` ([staff profiles](staff-profiles.md), items 43d, 43g and 48a). |
    | `sensitivity` | `ordinary`, `money` or `patron_block`; the last two require a reason and an impact preview when the value changes. |
-   | `consumers` | The channels whose operations it decides: `desk`, `opac`, `api`, `sip2`, `periodic_run`. |
+   | `consumers` | The channels whose operations it decides: `desk`, `opac`, `api`, `sip2`, `periodic_run`, `catalog` (the staff screens of the catalog). |
 
 4. Circulation rules and choices share one vocabulary of declared effects,
    `DeclaredEffect` in `elzevir-data`. A rule's effect stays the function
@@ -96,7 +100,8 @@
     yes-or-no choice). An empty column means the file or Koha's default
     applies. A new installation and an upgraded one start with every column
     empty, so nothing changes until the library saves a choice. A test ties
-    every circulation choice of the registry to a column of the row.
+    every circulation choice of the registry to a column of the row. The
+    domain `opac` has its own row (item 36).
 13. **Changing a choice.** Only the writer thread writes the row, through
     `circulation_settings` commands, each one entry in `audit_log` and in the
     History of the row (entity `Settings`, id 3):
@@ -305,7 +310,12 @@
     saves the value only when Koha's text is exactly one of the words. Its
     preview counts the open loans whose renewal the overdues refuse now and
     with the value previewed. Its effect and proof are in desk exceptions,
-    items 16 to 18.
+    items 16 to 18. Item `W2-25` adds one more choice about blocking a
+    patron, `circulation.desk_blocks.restrict_failed_notices` (Koha:
+    `RestrictPatronsWithFailedNotices`, default no), whether a notice that
+    fails for want of a good address restricts its patron. Its preview
+    counts the patrons who asked for notices and have no address for one of
+    them ([notices](../circulation/notices.md), items 17a to 17e).
 25. **The group "Closed days"** (evolution roadmap item `W1-8d`). Its
     choices decide how closed days count in fines, suspensions and notice
     deadlines; all change what patrons pay or how long they are blocked, so
@@ -347,7 +357,27 @@
     which differs from "Use the default". The History logs a set as the list
     of its words. Migration 231 adds the five columns. These choices have no
     impact preview: which loans a change shortens depends on the holds at
-    each future checkout.
+    each future checkout. Item `W2-26` adds a set of its own to the group,
+    `circulation.holds.patron_changes_pickup` (Koha:
+    `OPACAllowUserToChangeBranch`, default none): the states in which a
+    patron moves their own hold to another pickup branch, on the OPAC and
+    through the API ([patron account](../opac/patron-account.md), item 25b).
+    Its preview counts the holds there are now that their patrons may move,
+    with the value in force and with the one previewed. Its migration adds
+    its column. The same item adds `circulation.loans.patron_loan_notes`
+    (Koha: `AllowCheckoutNotes`, default no): whether patrons write notes
+    about their loans, on the OPAC and through the API
+    ([notes about loans](../circulation/loan-notes.md), item 1). It has no
+    preview, since what patrons will write is not known; turning it off
+    leaves the notes already written to the staff. Its migration adds its
+    column.
+
+26b. **A second choice in the group "Loans and due dates"** (item `W2-26`):
+    `circulation.loans.loan_count_fields` (Koha: `StatisticsFields`), the
+    fields that split the loan counts of the patron record
+    ([loan counts](../circulation/loan-counts.md), items 5 and 6). Koha joins
+    the names by bars, and an empty preference is its default. It has no
+    impact preview: it changes how a page counts.
 
 27. **The group "Enrolment"** (evolution roadmap item `W2-24`, PR 1;
     [the notice that an enrolment is about to end](../circulation/expiry-notices.md),
@@ -356,6 +386,451 @@
     notice. Its impact preview counts the patrons whose enrolment ends that
     many days from today, and how many of them the run would tell; a preview
     is asked with the moment the screen was opened, never the store's clock.
+    `notify_borrower_departure`, from `NotifyBorrowerDeparture` (30 by
+    default), is how many days before the end the record, the patron's
+    account and the terminal warn about it (the same document, items 11 to
+    15); its preview counts who has the warning now and would have it.
+    `cardnumber_shortest` and `cardnumber_longest` both come from
+    `CardnumberLength` ([patrons](../circulation/patrons.md), items 53 to
+    57) and have no preview: no number on file changes.
+    `dependent_prefill_fields`, from `PrefillGuaranteeField`, names the
+    fields a dependent's form copies from the guarantor
+    ([guarantors](../circulation/guarantors.md), items 16 to 20). Koha lists the parts of an address as columns:
+    the entry keeps `address` as the option and the others under
+    `koha_always`. It has no preview: it fills in a form and writes nothing.
+    `update_expiry_date_on_category_change` and
+    `update_messaging_prefs_on_category_change` say what a patron who changes
+    category takes from the new one ([patrons](../circulation/patrons.md),
+    items 58 to 62). They have no preview:
+    a change writes on no patron.
+    `patron_age_restriction` and `patron_self_registration_age_restriction`
+    are the greatest age at which someone is registered, at the desk and on
+    the portal ([patrons](../circulation/patrons.md), items 63 to 67). They have no preview: no patron on file changes.
+    `show_patron_first_name` says whether a patron search also shows the first
+    name of who uses a preferred name ([patrons](../circulation/patrons.md),
+    item 71). It has no preview: it changes
+    what a list says, not a record.
+    `category_change_by_age` says whether who grew past the ages of their
+    category goes to the next one by itself ([ages of a
+    category](../circulation/category-ages.md), items 16 to 21), in the column
+    of migration 306. Koha has a scheduled job in its place. Its preview counts
+    the patrons the next run would change.
+    `fee_on_category_change`, from `FeeOnChangePatronCategory`, says whether a
+    patron who changes category pays the enrolment fee of the new one ([the
+    enrolment fee](../circulation/enrolment-fee.md), item 6). It has no
+    preview: it posts nothing on an account by itself.
+    `patron_folded_fields` says which fields the desk form keeps folded
+    ([patron form](../circulation/patron-form.md), items 11 to 14), from Koha's
+    `CollapseFieldsPatronAddForm` and `PatronQuickAddFields`. It has no preview: it changes how a form is drawn.
+    `notice_email` says which of a patron's two addresses the notices go to,
+    from Koha's three preferences on the same question
+    ([patrons](../circulation/patrons.md), items 75 to 81). It has no preview: it changes the next notices, not a
+    record.
+    PR 4 adds [the library's patron form](../circulation/patron-form.md): two
+    sets of patron fields, `patron_required_fields` and
+    `patron_hidden_fields`, from `BorrowerMandatoryField` and
+    `BorrowerUnwantedField`. Koha joins those by bars and by default names the
+    surname and the card number, which Elzevir always requires: the entry
+    lists them under `koha_always`, and they are no option. Migration 252 adds
+    the columns. They have no impact preview: a change writes on no patron.
+28. **The domain "catalog"** (evolution roadmap item `W3-02`). Its row is
+    `catalog_settings`, which already holds the barcode format. Its choices
+    have an enumeration of their own, so the exhaustive matches of
+    circulation do not answer for them, nor the other way round. Its first
+    choice is `catalog.bin.bin_days`: how long the bin keeps a deletion
+    before listing it for review
+    ([the bin](../catalog/record-bin.md), items 47 to 51). In Koha it is no
+    preference, but the option `--deleted-catalog` of the job
+    `cleanup_database.pl`, which a new installation does not schedule: the
+    default is 0, for ever. The switch from Koha brings nothing for it,
+    because the dump does not say how the server's jobs are scheduled.
+    Its second is `catalog.bin.bin_auto_purge`: whether what is past that
+    period is deleted for good by itself, once a day, off by default
+    (the same specification, items 55 and 56).
+    Its third is `catalog.portal.opac_on_order` (item `W3-22`): whether the
+    OPAC says how many copies of a title are on the way
+    ([orders](../acquisitions/orders.md), item 24a), from Koha's
+    `OPACAcquisitionDetails`, off by default. The switch saves the value
+    Koha had.
+29. **Its command and its screen.** `catalog_settings.choose` saves one
+    choice, or empties it, over the version of the row the person read, and
+    refuses a stale one like item 13. The screen is
+    `/equipe/admin/lixeira`, apart from the circulation choices, with the
+    same parts: the value in force with its source, the preview, the last
+    change with its undo. The copies on the way have a form of their own on
+    `/equipe/admin/visibilidade`, where the library says what the public
+    sees; in place of a preview it says how many titles it is about now.
+30. **Its History** is the catalog settings' (entity `Settings`, id 1), with
+    the lines of item 21.
+
+31. **The group "Messages about the account"** (evolution roadmap item
+    `W2-25`, PR 2; [messages about the account](../circulation/account-messages.md),
+    item 1). Its three yes-or-no choices come from `AutoEmailNewUser`,
+    `NotifyPasswordChange` and `AutomaticEmailReceipts`. They have no
+    impact preview: which patrons are told depends on what happens to
+    their accounts from then on.
+
+32. **The group "Privacy", and a choice Koha does not have** (evolution
+    roadmap item `W2-05`, PR 4; interaction specification, §24.4, item 5).
+    `service_idle` is how long a service in progress at the desk lasts
+    without a request of its session: 5, 10, **15** (the default), 30 or 60
+    minutes. It is a closed list on purpose. The service points at a patron
+    from a screen that may be unattended, so the library picks how long that
+    may last and cannot turn the end off.
+
+    Koha keeps no service in progress, so it has no preference to tie the
+    choice to, and no scheduled job either. The registry accepts a choice
+    with neither `koha_origin` nor `koha_job` only with `no_koha_origin`,
+    the reason, which the screen shows where it names the origin of the
+    others. In that case `koha_default` holds Elzevir's own
+    default, and the screen calls it so, never Koha's. The switch from Koha
+    brings nothing for it.
+
+    A saved value applies from the next record opened at the desk; a service
+    already in progress keeps the time it began with, and the preview says
+    this in place of a count, because each service lives only in the memory
+    of its session. When the choices cannot be read, the default stands: the
+    service always ends. The choice needs the permission **privacy policy**
+    and no reason. The migration that adds the column gives that permission
+    to whoever holds the system.
+
+    Item `W2-26` adds `circulation.privacy.policy_consent` to the group
+    (Koha: `PrivacyPolicyConsent`, default no): whether patrons are asked
+    to accept the library's privacy policy, and whether the account closes
+    until they do ([privacy policy](../opac/privacy-policy-consent.md),
+    item 2). It needs the same permission. Its preview counts the patrons
+    who can sign in and have not accepted.
+
+33. **The group "Notices of renewals and new holds"** (evolution roadmap
+    item `W2-25`, PR 4; [its specification](../circulation/renewal-and-hold-placed-notices.md),
+    item 1). Its three yes-or-no choices come from `RenewalSendNotice`,
+    `EmailPatronWhenHoldIsPlaced` and `emailLibrarianWhenHoldIsPlaced`.
+    The last one has an impact preview: how many branches have no e-mail
+    address, and so would receive nothing.
+
+34. **The group "Printed notices"** (evolution roadmap item `W2-25`,
+    PR 5; [notices](../circulation/notices.md), items 33a to 33f). From
+    `PrintNoticesMaxLines`, a whole number: the most items a printed
+    overdue notice lists, zero for all of them. Its impact preview says
+    how many overdue notices wait to be printed and how many would be
+    cut. From `EmailOverduesNoEmail`, yes or no: whether the library is
+    told of the overdue notices that wait on paper for want of an e-mail
+    address. Its preview says how many branches have no address.
+
+35. **The group "Search at the desk"** (evolution roadmap item `W2-10`, PR 3;
+    [from the barcode box to the catalog](../circulation/desk-search.md)).
+    Its choice, `item_barcode_fallback_search`, comes from
+    `itemBarcodeFallbackSearch`: whether a code no Item has is looked for in
+    the catalog at the checkout. Migration 262 adds the column. It has no
+    impact preview, because it changes no loan and no record.
+36. **The group "Returns the patron claims"** (evolution roadmap item
+    `W3-19`, part 2; [return claims](../circulation/return-claims.md), items
+    3, 5 and 19). `claim_returned_charge_fee`, from
+    `ClaimReturnedChargeFee`, is one of `ask` (the default), `charge` and
+    `no_charge`: whether the patron is charged for the loss when the claim
+    is made. Saving it asks for a reason, as every choice about money does.
+    `claim_returned_lost_value`, from `ClaimReturnedLostValue`, is
+    the lost status a claimed Item gets; zero, the default, uses
+    number 1, Lost. Neither has a preview: what patrons will claim is not known,
+    and no open claim changes. Its migration adds the two columns.
+    Part 4 adds three: `claim_returned_term_days`, with no Koha origin, the
+    days an open claim waits before the Item is given up as lost;
+    `claim_returned_warning_threshold`, from
+    `ClaimReturnedWarningThreshold`, above which the patron record warns;
+    and `clean_up_return_claims_days`, from `CleanUpDatabaseReturnClaims`,
+    the days a settled claim is kept. Zero is the default of each: no term,
+    a warning at the first claim, and claims kept always. The first and the
+    last have a preview of the claims the next run gives up or erases.
+    Saving the term asks for a reason, because giving an Item up may charge
+    for it.
+37. **The group "Lost items"** (evolution roadmap item `W3-19`;
+    [lost items](../circulation/lost-items.md), item 21).
+    `update_item_lost_status_when_paid`, from
+    `UpdateItemLostStatusWhenPaid`, and
+    `update_item_lost_status_when_writeoff`, from
+    `UpdateItemLostStatusWhenWriteoff`, are the lost status an Item gets
+    once its loss is paid in full, or written off. Zero, the default, leaves
+    the one it has. Neither has a preview: they change nothing until a
+    payment. Their migration adds the two columns.
+38. **An Item not on the shelf** (evolution roadmap item `W3-19`;
+    [holds to pull](../circulation/holds-to-pull.md), item 10), in the group
+    "Holds and loan period". `can_mark_holds_to_pull_as_lost`, from
+    `CanMarkHoldsToPullAsLost`, is one of `do_not_allow` (the default),
+    `allow` and `allow_and_notify`. `update_item_when_lost_from_hold_list`,
+    from `UpdateItemWhenLostFromHoldList`, is the lost status the Item gets;
+    zero, the default, uses number 1. The switch reads the number
+    from the line `itemlost` of Koha's list. Neither has a preview: which
+    Items will not be found is not known. Their migration adds the two
+    columns.
+
+28. **`require_payment_method`** (evolution roadmap item `W2-13`;
+    [the patron's account](../circulation/account.md), item 54), in the group
+    "Debt and fines", comes from `RequirePaymentType`: yes or no, no by
+    default. Saving it asks for a reason, as every choice about money does.
+    It has no impact preview: it changes no loan, hold or debt, only
+    what the desk must say from then on.
+29. **The loan and enrolment choices the file could already set** (evolution
+    roadmap item `W2-28`, first group). Seven keys of `[circulation]` in
+    `elzevir.toml` become choices: `renewal_base`, `automatic_renewal_base`,
+    `automatic_renewal_notices`, `patrons_control_automatic_renewal`,
+    `on_site_checkouts` and `record_local_use` in the group "Loans and due
+    dates", and `enrolment_renewal_base` in the group "Enrolment". Migration
+    247 adds one column each, empty at first, so updating Elzevir changes
+    no value in force: the file keeps deciding until someone saves here. The
+    order is the saved value, then the file, then Koha's default (ADR 0021,
+    item 4). The values are Koha's words: `date_due` or `now`; `now`,
+    `dateexpiry` or `combination`; and for `AutoRenewalNotices`,
+    `preferences` (each patron's choice) or `never`. The switch from Koha
+    saves them in the row and no longer writes them to the file; `cron`
+    is saved as `never`, because it sends a notice only when the daily run
+    is given `--send-notices`, which Koha's packaged run is not. They change
+    no debt and block no one, so saving asks for no reason, and they have no
+    impact preview: nothing recorded changes. The desk, the patron's account
+    and the enrolment renewal read the policy at each request, so a saved
+    choice applies without a restart; the periodic run reads it when it runs.
+30. **What the server's file says.** For a choice that the file sets and
+    the library has not saved, the source line names the key (item 17). When
+    the library's saved value differs from the file's, the screen says which
+    value the file has and that it is not in use. A group with
+    values of the file still in force has the button "Bring from the
+    server's file", with the choices and values it will save: one
+    `circulation_settings.take_file` command, over the version read, that
+    saves them all or none, in the History like any change, each undone on
+    its own. It brings only what the account may change and never replaces a
+    saved value. The writer refuses values changed with different
+    permissions (`OtherPermission`), and one that needs a reason
+    (`ReasonRequired`), since the file gives none. A group with nothing to
+    bring answers 422 and says so.
+31. **The group "Holds"** (evolution roadmap item `W2-28`, second group).
+    Migration 290 adds three columns, empty at first:
+    - `circulation.holds.patrons_suspend_holds` (Koha: `SuspendHoldsOpac`,
+      yes): whether patrons suspend and resume their own holds in the OPAC
+      and the API ([patron account](../opac/patron-account.md), item 25a).
+      The file's `patrons_suspend` decides while nothing is saved.
+    - `circulation.holds.expire_waiting_holds` (Koha:
+      `ExpireReservesMaxPickUpDelay`, no): whether the hourly run cancels a
+      hold whose last day to pick up has passed
+      ([holds](../circulation/holds.md), item 18). The file's
+      `expire_waiting` decides while nothing is saved. The run reads the
+      choice each hour, so it applies without a restart.
+    - `circulation.holds.total_holds_limit` (Koha: `maxreserves`, 50): the
+      most holds a patron has at one time, at the desk, in the OPAC and in the
+      API ([holds](../circulation/holds.md), item 3). Zero, and Koha's empty
+      value, are no limit. It has no key in the file. The limits by category
+      and policy stay rules ([rules](../circulation/rules.md)) and apply on
+      top of it.
+
+    None asks for a reason. Item 30 applies to the two the file sets. The
+    switch from Koha saves the three and no longer writes the first two to
+    the file. Proof against the oracle for the total:
+    `tools/koha-parity/total_holds.pl` runs `Koha::Patron::can_place_holds`
+    with `maxreserves` empty, `0`, `1`, `2` and `50` for a fictional patron
+    with 0 to 3 holds; the domain test replays each line through
+    `CirculationPolicy::resolve` with the value the switch saves.
+32. **The checkout rows of the group "Desk blocks"** (evolution roadmap item
+    `W2-28`, third group). Migration 292 adds three columns, empty at first:
+    `circulation.desk_blocks.allow_too_many_override` (Koha:
+    `AllowTooManyOverride`, yes),
+    `circulation.desk_blocks.allow_not_for_loan_override` (Koha:
+    `AllowNotForLoanOverride`, no) and
+    `circulation.desk_blocks.lost_item_checkout` (Koha: `IssueLostItem`,
+    `confirm`, `alert` or `nothing`; `alert`). They have no key in the file,
+    a change needs its reason, and the switch from Koha saves them. Their
+    effect and their proof against the oracle are in
+    [desk exceptions](../circulation/desk-exceptions.md), items 21 to 24.
+33. **The check-in rows of the group "Desk blocks"** (evolution roadmap item
+    `W2-28`, fourth group). Migration 292 adds two columns, empty at first:
+    `circulation.desk_blocks.block_withdrawn_returns` (Koha:
+    `BlockReturnOfWithdrawnItems`, yes) and
+    `circulation.desk_blocks.block_lost_returns` (Koha:
+    `BlockReturnOfLostItems`, no). They have no key in the file, a change
+    needs its reason, and the switch from Koha saves them. Their effect at
+    the desk and over SIP2 and their proof are in
+    [desk exceptions](../circulation/desk-exceptions.md), items 25 to 27.
+34. **The patron rows of the group "Desk blocks"** (evolution roadmap item
+    `W2-28`, fifth group). Migration 292 adds two columns, empty at first:
+    `circulation.desk_blocks.overdues_block_checkout` (Koha:
+    `OverduesBlockCirc`, `noblock`, `confirmation` or `block`; `noblock`) and
+    `circulation.desk_blocks.restriction_blocks_renewing` (Koha:
+    `RestrictionBlockRenewing`, no). They have no key in the file, a change
+    needs its reason, and the switch from Koha saves them. Their effect and
+    their proof are in
+    [desk exceptions](../circulation/desk-exceptions.md), items 28 to 30.
+35. **The row of an Item on loan to another patron** (evolution roadmap item
+    `W2-28`, sixth group). Migration 292 adds one column, empty at first:
+    `circulation.desk_blocks.auto_return_checked_out` (Koha:
+    `AutoReturnCheckedOutItems`, no). It has no key in the file, a change
+    needs its reason, and the switch from Koha saves it. Its effect and its
+    proof are in [desk exceptions](../circulation/desk-exceptions.md), items
+    31 and 32.
+36. **The patron's account in the OPAC, a second row** (evolution roadmap
+    item `W2-28`, seventh group). The domain `opac` has its own row,
+    `opac_account_settings` (migration 303), with one column per choice, empty at
+    first:
+    - `opac.account.patron_details` (Koha: `OPACPatronDetails`, yes):
+      whether patrons ask to change their details;
+    - `opac.account.approve_details` (Koha:
+      `AutoApprovePatronProfileSettings`, no): whether those changes apply
+      without the staff;
+    - `opac.account.password_change` (Koha: `OpacPasswordChange`, yes):
+      whether signed-in patrons change their own password.
+
+    They were keys of `[opac]` in `elzevir.toml`, which still give the value
+    while nothing is saved, as in item 29; "Bring what the file says" (item
+    30) saves them. No value in force changes when Elzevir is updated. The
+    account's pages read the policy at each request, so a change applies
+    without a restart. The permission is "circulation policy": these choices
+    move no money and block no patron.
+    - **One version per row.** Each form and each "bring" button carries the
+      version of the row that keeps its choice, so saving a choice about the
+      account does not make a circulation form stale. Values of two rows are
+      never taken together (`OtherRow`).
+    - **One History.** Both rows are changed by the same commands and show in
+      the History of the choices page.
+    - The other switches of `[opac]` (password recovery, self-registration,
+      list sharing) stay in the file: each needs an address, a mail server or
+      names of registries that the server checks when it starts.
+37. **The money of a lost Item, in the group "Debt and fines"** (evolution
+    roadmap item `W2-28`, eighth group). Migration 304 adds four columns,
+    empty at first: `circulation.debt.charge_lost_items` (Koha:
+    `WhenLostChargeReplacementFee`, yes),
+    `circulation.debt.forgive_lost_item_fine` (Koha: `WhenLostForgiveFine`,
+    no), `circulation.debt.lost_refund_days` (Koha:
+    `NoRefundOnLostReturnedItemsAge`, no term) and
+    `circulation.debt.paid_lost_refund_days` (Koha:
+    `NoRefundOnLostFinesPaidAge`, no term). None has a key in the file, a
+    change needs its reason, and the switch from Koha saves them. Their
+    effect and their proof are in
+    [lost Items](../circulation/lost-items.md), items 4, 12, 16 and 20.
+38. **Credits that pay by themselves** (evolution roadmap item `W2-28`,
+    ninth group). Migration 304 adds one column, empty at first:
+    `circulation.debt.auto_use_credits` (Koha: `AccountAutoReconcile`, no),
+    in the group "Debt and fines". It has no key in the file, a change needs
+    its reason, and the switch from Koha saves it. Its effect is in
+    [account](../circulation/account.md), item 40.
+39. **The row of a title already on loan to the patron** (evolution roadmap
+    item `W2-28`, tenth group). Migration 310 adds one column, empty at
+    first: `circulation.desk_blocks.allow_several_copies` (Koha:
+    `AllowMultipleIssuesOnABiblio`, yes). It has no key in the file, a change
+    needs its reason, and the switch from Koha saves it. Its effect and its
+    proof are in [desk exceptions](../circulation/desk-exceptions.md), items
+    33 and 34.
+40. **Holds filled at check-in** (evolution roadmap item `W2-28`, eleventh
+    group). Migration 310 adds one column, empty at first:
+    `circulation.holds.fill_holds_at_checkin` (Koha: `HoldsAutoFill`, no). It
+    has no key in the file, and the switch from Koha saves it. Its effect is
+    in [holds](../circulation/holds.md), item 14a.
+41. **What may be held** (evolution roadmap item `W2-28`, twelfth group).
+    Migration 310 adds two columns, empty at first:
+    `circulation.holds.holds_on_damaged_items` (Koha:
+    `AllowHoldsOnDamagedItems`, yes) and
+    `circulation.holds.holds_on_own_loans` (Koha:
+    `AllowHoldsOnPatronsPossessions`, yes). They have no key in the file, and
+    the switch from Koha saves them. Their effect is in
+    [holds](../circulation/holds.md), item 6a, proved by
+    `tools/koha-parity/hold_subjects.pl`, recorded on Koha 26.05.06 on
+    2026-12-22, and `crates/elzevir-domain/src/policy_hold_subjects_oracle.rs`.
+42. **Staff and access, a third row** (evolution roadmap item `W2-28`,
+    thirteenth group). The domain `staff` has its own row, `staff_settings`
+    (migration 311), as item 36 gave the domain `opac` one, with two columns,
+    empty at first:
+    - `staff.accounts.protect_system_accounts` (Koha:
+      `ProtectSuperlibrarianPrivileges`, yes);
+    - `staff.accounts.record_sign_ins` (Koha: `AuthSuccessLog`, no).
+
+    They have no key in the file, and the switch from Koha saves them. The
+    permission is **system**, a third one a choice may name, so an account
+    that has only it also opens the choices page. Their effect is in
+    [staff profiles](staff-profiles.md), items 25a and 48a. They decide in
+    the staff interface alone: the OPAC, the API and SIP2 change no staff
+    account and sign no staff member in by password.
+43. **Closed days in the pickup of a hold, in the group "Closed days"**
+    (evolution roadmap item `W2-28`, fourteenth group). Migration 317 adds two
+    columns, empty at first:
+    `circulation.closed_days.pickup_skips_closed_days` (Koha:
+    `ExcludeHolidaysFromMaxPickUpDelay`, no) and
+    `circulation.closed_days.expire_holds_on_closed_days` (Koha:
+    `ExpireReservesOnHolidays`, yes). They have no key in the file, and the
+    switch from Koha saves them. Their effect is in
+    [holds](../circulation/holds.md), items 12a and 18a, proved by
+    `tools/koha-parity/hold_closed_days.pl` and
+    `crates/elzevir-domain/src/policy_hold_closed_days_oracle.rs`.
+44. **The end of an overdue suspension and the automatic renewal of who owes**
+    (evolution roadmap item `W2-28`, fifteenth group). Migration 317 adds two
+    columns, empty at first:
+    `circulation.desk_blocks.overdue_restriction_end` (Koha:
+    `AutoRemoveOverduesRestrictions`, `no`), in the group "Desk blocks and
+    exceptions", and `circulation.debt.debt_blocks_automatic_renewal` (Koha:
+    `FineNoRenewalsBlockAutoRenew`, no), in the group "Debt and fines". Both
+    need the money permission and a reason, have no key in the file, and are
+    saved by the switch from Koha. Their effect is in
+    [notices](../circulation/notices.md), item 17a, and
+    [automatic renewal](../circulation/automatic-renewal.md), item 5a, proved
+    by `tools/koha-parity/overdue_restrictions.pl` and
+    `crates/elzevir-domain/src/policy_overdue_ends_oracle.rs`.
+45. **Renewal when other copies fill the holds, in the group "Holds"**
+    (evolution roadmap item `W2-28`, sixteenth group). Migration 317 adds one
+    column, empty at first: `circulation.holds.renew_when_copies_fill_holds`
+    (Koha: `AllowRenewalIfOtherItemsAvailable`, no). It has no key in the file
+    and is saved by the switch from Koha. Its effect is in
+    [renewal](../circulation/renewal.md), item 2a, proved by
+    `tools/koha-parity/renewal_other_copies.pl` and
+    `crates/elzevir-domain/src/policy_other_copies_oracle.rs`.
+46. **What keeps an Item from being withdrawn, in the group "Desk blocks and
+    exceptions"** (evolution roadmap item `W2-28`, seventeenth group).
+    Migration 317 adds one column, empty at first:
+    `circulation.desk_blocks.block_withdrawing_when` (Koha:
+    `PreventWithdrawingItemsStatus`, nothing), a set of `checkedout` and
+    `intransit`. It has no key in the file and is saved by the switch from
+    Koha. The block matrix shows it in two rows, one for each situation. Its
+    effect is in [lost items](../circulation/lost-items.md), item 6, proved
+    by `tools/koha-parity/withdrawal_blocks.pl`.
+47. **Lending an Item held for another patron, in the group "Desk blocks and
+    exceptions"** (evolution roadmap item `W2-28`, eighteenth group).
+    Migration 325 adds one column, empty at first:
+    `circulation.desk_blocks.allow_held_item_checkout` (Koha:
+    `AllowHoldCheckoutOverride`, yes). It needs the money permission and a
+    reason, has no key in the file, and is saved by the switch from Koha.
+    Its effect is in [desk exceptions](../circulation/desk-exceptions.md),
+    item 36.
+48. **Wrong passwords and the length of a staff session, in the group "Staff and
+    access"** (evolution roadmap item `W2-28`, nineteenth group). Migration 325
+    adds two columns to `staff_settings`:
+    - `staff.accounts.wrong_passwords_before_wait` (Koha:
+      `FailedLoginAttempts`, empty), empty at first. Koha counts nothing
+      without a number; here zero, which is what empty means, is the usual
+      five, because a door that never slows a guess is not offered. It
+      decides for the staff sign-in ([staff profiles](staff-profiles.md),
+      item 22) and for the patron's, in the OPAC and in the API
+      ([patron account](../opac/patron-account.md), item 7).
+    - `staff.accounts.session_minutes` (Koha: `timeout`, one day), in minutes.
+      The registry entry has `"unit": "minutes"`, and Koha's text is read as
+      Koha reads it: `1d`, `8h`, or seconds, rounded up to the minute. Its
+      effect is in [staff profiles](staff-profiles.md), item 26a. The
+      migration saves the eight hours that every session had, as the
+      library's own value: Koha's one day would leave a shared desk open
+      overnight. "Use Koha's value" goes to one day, and the switch from Koha
+      saves the time a library changed there.
+
+    Both need the system permission and have no key in the file. The counts
+    and the sessions are in memory, so the web layer is given the two values
+    when it starts, after each change on the choices page, and at each staff
+    sign-in that works, which also brings what another process saved. Open
+    sessions follow the new time at once.
+49. **What is done to a scanned barcode, in the group "Loans and due dates"**
+    (evolution roadmap item `W2-28`, twenty-first group). Migration 325 adds one
+    column, empty at first: `circulation.loans.barcode_filter` (Koha:
+    `itemBarcodeInputFilter`, nothing). Koha leaves the preference empty until
+    someone chooses, and its list calls that `OFF`, so the registry reads an
+    empty default as `OFF` where a list has it. It has no key in the file and
+    is saved by the switch from Koha. Its effect is in
+    [checkout](../circulation/checkout.md), item 12a.
+50. **The pickup branch a hold starts with, in the group "Holds"** (evolution
+    roadmap item `W2-28`, twenty-fourth group). Migration 334 adds one column,
+    empty at first: `circulation.holds.default_pickup` (Koha:
+    `DefaultHoldPickupLocation`, the branch of the staff member). It has no key
+    in the file and is saved by the switch from Koha. Its effect is in
+    [holds](../circulation/holds.md), item 3a.
 
 ## 2. Koha origins
 
@@ -393,7 +868,8 @@ both values by the recording of item 22
 - two choices with the same last part, which would be two columns of one
   name;
 - a Koha origin that is not a preference of the pinned inventory
-  (`data/koha-<series>/sysprefs.json`), or no origin at all;
+  (`data/koha-<series>/sysprefs.json`), or neither an origin nor a
+  `koha_job`, or both;
 - a `koha_default` that differs from the default Koha installs for an origin;
 - a type it does not know;
 - a `whole_number` default that is neither empty nor digits;

@@ -73,8 +73,6 @@ pub struct SetupDestination {
     pub fixed_profile: Option<SetupProfile>,
     /// The loan rule of each profile, in the order of [`SetupProfile`].
     pub loan_rules: [SetupLoanRule; 4],
-    /// Creation leads to backup selection with the service stopped.
-    pub for_restore: bool,
 }
 
 /// Input for the first administrator and institution.
@@ -246,6 +244,15 @@ fn dialog<'a>(
     }
 }
 
+/// How the library came to exist on this computer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SetupOutcome {
+    /// Empty, with its first administrator.
+    Created,
+    /// From a backup, with the accounts it holds.
+    Restored,
+}
+
 /// Offers the dashboard and, on personal installations, an explicit service start.
 ///
 /// # Errors
@@ -253,9 +260,14 @@ fn dialog<'a>(
 pub fn setup_complete(
     language: &str,
     name: &str,
+    outcome: SetupOutcome,
     personal: bool,
     ascii: bool,
 ) -> Result<bool, PanelError> {
+    let (title, help) = match outcome {
+        SetupOutcome::Created => ("setup-created", "setup-created-help"),
+        SetupOutcome::Restored => ("setup-restored", "setup-restored-help"),
+    };
     let messages = runtime::prepare(language)?;
     runtime::with_terminal(|mut terminal| {
         let mut scene = Scene::for_terminal();
@@ -273,15 +285,12 @@ pub fn setup_complete(
                         return;
                     }
                     let area = screen.centered(Constraint::Length(82), Constraint::Length(13));
-                    frame.render_widget(
-                        crate::view::block(messages.get("setup-created"), ascii),
-                        area,
-                    );
+                    frame.render_widget(crate::view::block(messages.get(title), ascii), area);
                     let inner = area.inner(ratatui::layout::Margin::new(2, 1));
                     let text = vec![
                         ratatui::text::Line::from(crate::dashboard::text(name))
                             .style(theme::surface().fg(theme::ACCENT)),
-                        ratatui::text::Line::from(messages.get("setup-created-help")),
+                        ratatui::text::Line::from(messages.get(help)),
                     ];
                     frame.render_widget(Paragraph::new(text).wrap(Wrap { trim: true }), inner);
                     let mut choices = Vec::new();
@@ -571,7 +580,6 @@ impl Wizard {
             Step::Name => "setup-name-help",
             Step::Login => "setup-login-help",
             Step::Password | Step::Confirm => "setup-password-help",
-            Step::Profile if self.for_restore() => "setup-restore-profile",
             Step::Profile => "setup-profile-help",
         };
         frame.render_widget(
@@ -585,7 +593,7 @@ impl Wizard {
                 [("en", "language-en", '1'), ("pt-BR", "language-pt-BR", '2')].map(
                     |(lang, label, key)| {
                         (
-                            messages.get(label),
+                            marked(self.language == lang, &messages.get(label)),
                             Action::Key(KeyCode::Char(key)),
                             self.language == lang,
                         )
@@ -617,10 +625,6 @@ impl Wizard {
         }
         self.profile_choices(frame, scene, area, messages);
         self.controls(frame, messages, scene, area);
-    }
-
-    fn for_restore(&self) -> bool {
-        self.destination.as_ref().is_some_and(|d| d.for_restore)
     }
 
     fn controls(&self, frame: &mut Frame, m: &Messages, scene: &mut Scene, area: Rect) {
@@ -665,9 +669,7 @@ impl Wizard {
             ),
         ];
         if let Some(d) = &self.destination {
-            if let Some(rule) = d.loan_rules.get(self.profile)
-                && !d.for_restore
-            {
+            if let Some(rule) = d.loan_rules.get(self.profile) {
                 rows.push(rule.line(m).into());
             }
             rows.extend([
@@ -689,14 +691,7 @@ impl Wizard {
                 ),
             ]);
         }
-        rows.push(
-            m.get(if self.for_restore() {
-                "setup-restore-review"
-            } else {
-                "setup-review-help"
-            })
-            .into(),
-        );
+        rows.push(m.get("setup-review-help").into());
         let body = Rect::new(area.x + 2, area.y + 1, area.width - 4, area.height - 5);
         let para = Paragraph::new(rows).wrap(Wrap { trim: false });
         let limit = u16::try_from(para.line_count(body.width))
@@ -721,37 +716,51 @@ impl Wizard {
         area: Rect,
         messages: &Messages,
     ) {
-        if matches!(self.step, Step::Profile) && area.height >= 8 {
-            let choices = PROFILES;
-            scene.buttons(
-                frame,
-                Rect::new(
-                    area.x + 1,
-                    area.bottom() - 4,
-                    area.width.saturating_sub(2),
-                    1,
-                ),
-                choices
-                    .into_iter()
-                    .zip('0'..='3')
-                    .enumerate()
-                    .filter(|(index, _)| {
-                        self.destination
-                            .as_ref()
-                            .and_then(|d| d.fixed_profile)
-                            .is_none()
-                            || self.profile == *index
-                    })
-                    .map(|(index, (label, key))| {
-                        (
-                            messages.get(label),
-                            Action::Key(KeyCode::Char(key)),
-                            self.profile == index,
-                        )
-                    }),
-            );
+        if !matches!(self.step, Step::Profile) || area.height < 8 {
+            return;
+        }
+        let fixed = self.destination.as_ref().and_then(|d| d.fixed_profile);
+        let choices: Vec<_> = PROFILES
+            .into_iter()
+            .zip('0'..='3')
+            .enumerate()
+            .filter(|(index, _)| fixed.is_none() || self.profile == *index)
+            .map(|(index, (label, key))| {
+                let chosen = self.profile == index;
+                (
+                    marked(chosen, &messages.get(label)),
+                    Action::Key(KeyCode::Char(key)),
+                    chosen,
+                )
+            })
+            .collect();
+        let beside = Rect::new(
+            area.x + 1,
+            area.bottom() - 4,
+            area.width.saturating_sub(2),
+            1,
+        );
+        let rows = u16::try_from(choices.len()).unwrap_or(4);
+        if area.height < 8 + rows {
+            // A very short window has no room for a list.
+            scene.buttons(frame, beside, choices);
+            return;
+        }
+        // Same width for all, so that the marks line up in the centered buttons.
+        let width = |label: &str| ratatui::text::Line::from(label).width();
+        let widest = choices.iter().map(|(label, ..)| width(label)).max();
+        for (y, (label, action, chosen)) in (area.y + 5..).zip(choices) {
+            let rest = widest.unwrap_or(0).saturating_sub(width(&label));
+            let choice = (label + &" ".repeat(rest), action, chosen);
+            let line = Rect::new(area.x + 2, y, 36.min(area.width.saturating_sub(4)), 1);
+            scene.buttons(frame, line, [choice]);
         }
     }
+}
+
+/// The mark that tells the chosen option apart without color.
+fn marked(chosen: bool, label: &str) -> String {
+    format!("{} {label}", if chosen { "(*)" } else { "( )" })
 }
 
 const PROFILES: [&str; 4] = [
@@ -801,7 +810,7 @@ mod tests {
             holds: loans,
         };
         let messages = Messages::new("en").unwrap();
-        let review = |profile, for_restore| {
+        let review = |profile| {
             let mut wizard = Wizard {
                 step: Step::Review,
                 profile,
@@ -812,7 +821,6 @@ mod tests {
                     available: None,
                     fixed_profile: None,
                     loan_rules: [rule(5), rule(5), rule(3), rule(5)],
-                    for_restore,
                 }),
                 ..Wizard::default()
             };
@@ -828,8 +836,41 @@ mod tests {
                 .map(ratatui::buffer::Cell::symbol)
                 .collect::<String>()
         };
-        assert!(review(0, false).contains("up to 5 loans of 14 days"));
-        assert!(review(2, false).contains("up to 3 loans of 14 days"));
-        assert!(!review(0, true).contains("Loan rule"));
+        assert!(review(0).contains("up to 5 loans of 14 days"));
+        assert!(review(2).contains("up to 3 loans of 14 days"));
+    }
+
+    /// Every profile is readable whole and the chosen one is marked without color.
+    #[test]
+    fn the_profiles_are_listed_whole_and_the_chosen_one_is_marked() {
+        for (language, last) in [
+            ("en", "University library"),
+            ("pt-BR", "Biblioteca universitária"),
+        ] {
+            let messages = Messages::new(language).unwrap();
+            for (width, height) in [(80, 18), (80, 24), (160, 50)] {
+                let mut wizard = Wizard {
+                    step: Step::Profile,
+                    profile: 3,
+                    ..Wizard::default()
+                };
+                let backend = ratatui::backend::TestBackend::new(width, height);
+                let mut terminal = ratatui::Terminal::new(backend).unwrap();
+                terminal
+                    .draw(|frame| {
+                        wizard.draw(frame, &messages, &mut Scene::for_terminal(), true);
+                    })
+                    .unwrap();
+                let shown: String = terminal
+                    .backend()
+                    .buffer()
+                    .content()
+                    .iter()
+                    .map(ratatui::buffer::Cell::symbol)
+                    .collect();
+                assert!(shown.contains(&format!("(*) {last}")), "{width}x{height}");
+                assert_eq!(shown.matches("( )").count(), 3);
+            }
+        }
     }
 }

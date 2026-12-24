@@ -13,6 +13,7 @@ use elzevir_app::order_line_items::{
 use elzevir_app::order_lines::{LineChangeRefusal, LineId};
 use elzevir_app::serial_items::{ItemsProblem, copy_barcodes};
 use elzevir_domain::acquisitions::basket::ItemsMade;
+use elzevir_domain::acquisitions::gift::ItemSource;
 use elzevir_domain::barcode_format::AutomaticRefusal;
 use elzevir_domain::catalog::{InstanceId, ItemId, Money};
 use jiff::civil::Date;
@@ -21,7 +22,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use crate::automatic_barcodes::AutomaticRun;
 use crate::catalog::{Places, insert_item, record_changed};
 use crate::items::check_places;
-use crate::registries::barcode_prefix;
+use crate::registries::{barcode_prefix, with_first_place};
 use crate::{CommandFailed, StoreError, WriteTx};
 
 mod file_copies;
@@ -85,7 +86,11 @@ pub(crate) fn make(
         OrderItems::Checked {
             copies: Some(copies),
             ..
-        } => make_alike(connection, (line, instance), copies, needed, ON_ORDER)?,
+        } => link_all(
+            connection,
+            &make_copies(connection, instance, copies, (needed, ON_ORDER))?,
+            line,
+        )?,
         OrderItems::File { copies, .. } => {
             file_copies::make(connection, line, instance, copies, needed)?;
         }
@@ -110,18 +115,26 @@ pub(crate) fn make_received(
     copies: &LineCopies,
     needed: u16,
 ) -> Checked<()> {
-    make_alike(connection, (line, instance), copies, needed, 0)
+    let items = make_copies(connection, instance, copies, (needed, 0))?;
+    link_all(connection, &items, line)
+}
+
+/// Links each of `items` to line `line`.
+fn link_all(connection: &Connection, items: &[ItemId], line: LineId) -> Checked<()> {
+    items
+        .iter()
+        .try_for_each(|item| link(connection, *item, line))
 }
 
 /// Makes `needed` copies that all take `copies`' fields and the not-for-loan number
-/// `status`.
-fn make_alike(
+/// `status`: those of a line, and those of a title accepted without a purchase
+/// (gifts.md, item 22).
+pub(crate) fn make_copies(
     connection: &Connection,
-    (line, instance): (LineId, InstanceId),
+    instance: InstanceId,
     copies: &LineCopies,
-    needed: u16,
-    status: i64,
-) -> Checked<()> {
+    (needed, status): (u16, i64),
+) -> Checked<Vec<ItemId>> {
     let rule = CopiesFormat {
         format: copies.auto_barcode,
         today: copies.acquired_on,
@@ -134,19 +147,19 @@ fn make_alike(
     if let Some(problem) = problems.first() {
         return Err(refused(ItemsRefusal::Copies(*problem)));
     }
+    let mut items = Vec::with_capacity(usize::from(needed));
     for barcode in barcodes(connection, copies, needed, &rule)? {
         if let Some(code) = barcode.as_deref()
             && taken(connection, code).map_err(storage)?
         {
             return Err(refused(ItemsRefusal::BarcodeTaken));
         }
-        let item = make_copy(connection, instance, copies, barcode, status)?;
-        link(connection, item, line)?;
+        items.push(make_copy(connection, instance, copies, barcode, status)?);
     }
-    Ok(())
+    Ok(items)
 }
 
-/// Links Item `item` to line `line`.
+/// Links Item `item` to line `line`, and says that it was bought (gifts.md, item 24).
 fn link(connection: &Connection, item: ItemId, line: LineId) -> Checked<()> {
     connection
         .execute(
@@ -154,6 +167,7 @@ fn link(connection: &Connection, item: ItemId, line: LineId) -> Checked<()> {
             params![item.0, line.0],
         )
         .map_err(storage)?;
+    crate::gifts::set_source(connection, item, ItemSource::Purchase, None).map_err(storage)?;
     Ok(())
 }
 
@@ -200,13 +214,17 @@ fn make_copy(
     status: i64,
 ) -> Checked<ItemId> {
     let fields = &copies.fields;
-    let places = Places {
-        home: fields.home_branch.0,
-        holding: fields.holding_branch.0,
-        policy: fields.policy.0,
-        location: fields.location.map(|id| id.0),
-        collection: fields.collection.map(|id| id.0),
-    };
+    let places = with_first_place(
+        connection,
+        Places {
+            home: fields.home_branch.0,
+            holding: fields.holding_branch.0,
+            policy: fields.policy.0,
+            location: fields.location.map(|id| id.0),
+            collection: fields.collection.map(|id| id.0),
+        },
+    )
+    .map_err(storage)?;
     let item = item_data(OnOrder {
         barcode,
         inventory_number: fields.inventory_number.clone(),
@@ -360,6 +378,7 @@ pub(crate) fn copy_unnumbered(
         .map_err(storage)?;
     let mut copied: u16 = 0;
     for (places, copy) in sources {
+        let places = with_first_place(connection, places).map_err(storage)?;
         let item = insert_item(connection, instance, &item_data(copy), &places)?;
         link(connection, item, to)?;
         copied = copied.saturating_add(1);

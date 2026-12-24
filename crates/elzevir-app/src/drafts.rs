@@ -5,9 +5,14 @@
 
 use elzevir_domain::catalog::IdentifierKind;
 use elzevir_marc::{Field, Record, WriteError};
+use jiff::Timestamp;
 
-use crate::catalog::{NewRecord, RecordItems};
+use crate::catalog::{NewRecord, OriginalRecord, RecordItems};
 use crate::marc_mapping::{MappingError, marc_to_bibframe};
+use crate::source_search::{AskedServer, Listener, NoAnswer, Stop, gathered, one_by_one};
+use crate::source_servers::ServerId;
+
+pub use crate::received_record::{ReceivedRecord, is_unimarc};
 
 /// Most characters of one query value.
 pub const MAX_QUERY_VALUE_CHARS: usize = 256;
@@ -108,7 +113,9 @@ impl DraftQuery {
 }
 
 /// One field of a draft or authority query.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub enum DraftField {
     /// Any field (Koha `srchany`).
     Any,
@@ -135,6 +142,21 @@ pub enum DraftField {
 }
 
 impl DraftField {
+    /// Every field.
+    pub const ALL: [Self; 11] = [
+        Self::Any,
+        Self::Author,
+        Self::Isbn,
+        Self::Issn,
+        Self::Title,
+        Self::PersonalName,
+        Self::CorporateName,
+        Self::MeetingName,
+        Self::Name,
+        Self::Subject,
+        Self::UniformTitle,
+    ];
+
     /// The field's name in the configuration.
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -151,6 +173,12 @@ impl DraftField {
             Self::Subject => "subject",
             Self::UniformTitle => "uniform_title",
         }
+    }
+
+    /// The field with this name.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|field| field.name() == name)
     }
 
     /// Whether the field belongs to authority searches rather than bibliographic ones.
@@ -226,8 +254,10 @@ impl DraftSummary {
 pub struct Draft {
     /// `sru:<server name>`, kept as the source record's origin on approval.
     pub origin: String,
-    /// The record, in UTF-8.
+    /// The record, in MARC21 and UTF-8.
     pub record: Record,
+    /// The UNIMARC record `record` is the projection of, when the source sent one.
+    pub original: Option<OriginalRecord>,
     /// What the list shows.
     pub summary: DraftSummary,
 }
@@ -235,8 +265,7 @@ pub struct Draft {
 /// What one server answered: bibliographic [`Draft`]s, or authority drafts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SourceOutcome<D = Draft> {
-    /// The server's total and the drafts of the page; `skipped` counts records that were
-    /// not valid MARC21.
+    /// The server's total and the drafts of the page, with what is not among them.
     Found {
         /// Records the server says it has.
         total: u64,
@@ -244,9 +273,14 @@ pub enum SourceOutcome<D = Draft> {
         drafts: Vec<D>,
         /// Records of the page left out because they could not be read.
         skipped: u32,
+        /// Records of the page the server announced and did not send.
+        missing: u32,
+        /// When the server sent it, for an answer kept from an earlier search
+        /// (docs/specs/catalog/copy-cataloging.md, item 16).
+        kept: Option<Timestamp>,
     },
     /// No answer within the time limit, or the connection failed.
-    NoResponse,
+    NoResponse(NoAnswer),
     /// The server answered with a refusal: its diagnostic or the HTTP status.
     Refused(String),
 }
@@ -254,25 +288,46 @@ pub enum SourceOutcome<D = Draft> {
 /// One server's answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SourceResult<D = Draft> {
-    /// The server's configured name.
+    /// The server's name in the library's list.
     pub source: String,
     /// What it answered.
     pub outcome: SourceOutcome<D>,
 }
 
-/// The sources configured for the institution, asked together.
+/// The servers a search asks, from the library's list.
 pub trait DraftSource: Send + Sync {
-    /// Asks every enabled server for page `page` (from 1) of `query`, in parallel, and
-    /// answers in the configured order once each one answered or ran out of time.
-    fn search(&self, query: &DraftQuery, page: u32) -> Vec<SourceResult>;
+    /// The servers in use, in the order of the list.
+    fn sources(&self) -> Vec<AskedServer>;
 
-    /// The enabled servers' names, in the configured order.
-    fn sources(&self) -> Vec<String>;
+    /// Asks one server for page `page` (from 1) of `query`. `None` when it is not among
+    /// those in use.
+    fn search_one(&self, server: ServerId, query: &DraftQuery, page: u32) -> Option<SourceResult>;
 
-    /// Asks server `index` (from 0, in the configured order) alone, so that a screen can
-    /// show each answer as it arrives (estacao-de-captura.md, item 4). `None` when there
-    /// is no such server.
-    fn search_one(&self, index: usize, query: &DraftQuery, page: u32) -> Option<SourceResult>;
+    /// As [`Self::search_one`], from the server itself even when its answer is kept. A source
+    /// that keeps none has nothing else to do.
+    fn search_again(
+        &self,
+        server: ServerId,
+        query: &DraftQuery,
+        page: u32,
+    ) -> Option<SourceResult> {
+        self.search_one(server, query, page)
+    }
+
+    /// Asks every server in use for page `page` of `query`, and tells `hear` each answer as
+    /// it comes, until the last one or `stop` (docs/specs/catalog/copy-cataloging.md, items
+    /// 13 to 15). One by one, unless the source knows better.
+    fn search_each(&self, query: &DraftQuery, page: u32, stop: &Stop, hear: &Listener<'_>) {
+        one_by_one(self.sources(), stop, hear, |server| {
+            self.search_one(server, query, page)
+        });
+    }
+
+    /// Asks every server in use, and answers in the order of the list once each one
+    /// answered or will not.
+    fn search(&self, query: &DraftQuery, page: u32) -> Vec<SourceResult> {
+        gathered(|hear| self.search_each(query, page, &Stop::default(), hear))
+    }
 }
 
 /// Why an approved draft cannot become a new record.
@@ -289,7 +344,7 @@ pub enum ApprovalError {
 /// The new family an approved draft starts (estacao-de-captura.md, items 11 and 13): the
 /// record's mapping without the source library's local `9XX` fields and without Items,
 /// with the record, also without `9XX`, as its source and the draft's origin as the
-/// Instance's.
+/// Instance's. A UNIMARC record is kept beside its projection, as in the import.
 ///
 /// # Errors
 ///
@@ -301,13 +356,14 @@ pub fn approved(draft: &Draft) -> Result<NewRecord, ApprovalError> {
     let mut new = marc_to_bibframe(&record, Some(source))?;
     new.items = RecordItems::default();
     new.instance.origin = Some(draft.origin.clone());
+    new.instance.original.clone_from(&draft.original);
     Ok(new)
 }
 
 /// `record` without its `9XX` fields: the holdings, types and record number of the
 /// library the draft came from, which describe its collection rather than the book (and
 /// whose incomplete `952` would make the mapping refuse the record).
-fn without_local_fields(record: &Record) -> Record {
+pub(crate) fn without_local_fields(record: &Record) -> Record {
     let mut record = record.clone();
     record
         .fields
@@ -351,6 +407,7 @@ mod tests {
         let draft = Draft {
             origin: "sru:Exemplo".to_owned(),
             record,
+            original: None,
             summary,
         };
         let new = approved(&draft).unwrap();

@@ -10,6 +10,7 @@ use crate::checkout::perl_whole;
 use crate::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
 use crate::due_date::{DaysMode, LengthUnit, due_day};
 use crate::fine::{FinesCalendar, overdue_units};
+use crate::notice::NoticeLevel;
 
 /// When a patron's suspension ends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -22,12 +23,17 @@ pub enum SuspensionEnd {
 
 /// Why a patron is restricted (Koha: `borrower_debarments.type`). A patron has at most one
 /// restriction of each kind.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub enum RestrictionKind {
     /// A late return (`SUSPENSION`).
     Suspension,
     /// An overdue notice whose level restricts (`OVERDUES`).
     Overdues,
+    /// A notice that failed because of the patron's own address
+    /// (`NOTICE_FAILURE_SUSPENSION`).
+    FailedNotice,
 }
 
 impl RestrictionKind {
@@ -37,6 +43,7 @@ impl RestrictionKind {
         match self {
             Self::Suspension => "SUSPENSION",
             Self::Overdues => "OVERDUES",
+            Self::FailedNotice => "NOTICE_FAILURE_SUSPENSION",
         }
     }
 
@@ -46,9 +53,69 @@ impl RestrictionKind {
         match name {
             "SUSPENSION" => Some(Self::Suspension),
             "OVERDUES" => Some(Self::Overdues),
+            "NOTICE_FAILURE_SUSPENSION" => Some(Self::FailedNotice),
             _ => None,
         }
     }
+}
+
+/// Why a rule restricted a patron, with the values it had then
+/// (docs/specs/circulation/suspension.md, items 25 and 27).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RestrictionOrigin {
+    /// A late check-in.
+    LateReturn(LateSuspension),
+    /// An overdue notice whose level restricts.
+    OverdueNotice(RestrictingNotice),
+    /// A notice that failed because of the patron's own address, by the library's choice.
+    FailedNotice,
+    /// Brought from Koha, which keeps no more than the type.
+    Koha,
+    /// Read from a patron spreadsheet.
+    Spreadsheet,
+}
+
+/// The overdue notice that restricted a patron.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct RestrictingNotice {
+    /// Its level.
+    pub level: NoticeLevel,
+    /// Where the overdue rule was set: a branch or any, and a category.
+    pub rule: RuleScopeKey,
+}
+
+/// How a late check-in came to the end of its suspension.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct LateSuspension {
+    /// The day the patron may borrow again.
+    pub until: Date,
+    /// The day the loan was due.
+    pub due: Date,
+    /// The day it came back.
+    pub returned: Date,
+    /// The day the patron claimed they had already returned it, when the days late stop
+    /// there (DEV-0025).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub claimed: Option<Date>,
+    /// The days late, as fines count them.
+    pub days_late: i64,
+    /// The days late that suspend nothing (`firstremind`).
+    pub grace: i64,
+    /// Days of suspension (`finedays`) for each `period` late.
+    pub days: i64,
+    /// How many days late `days` stands for (`suspension_chargeperiod`), at least 1.
+    pub period: i64,
+    /// The longest suspension (`maxsuspensiondays`), when it cut this one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limited_to: Option<i64>,
+    /// The end of the suspension this one was added to (`CumulativeRestrictionPeriods`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub added_to: Option<Date>,
+    /// Whether the closed days were left out of the suspension (`SuspensionsCalendar`).
+    pub open_days_only: bool,
+    /// Where the `finedays` rule was set.
+    pub rule: RuleScopeKey,
 }
 
 /// Until when a patron with these restrictions, all still holding, may not borrow: until
@@ -127,15 +194,19 @@ pub struct LateReturn<'a> {
     pub at: RuleScopeKey,
     /// When the loan was due.
     pub due: &'a Zoned,
-    /// When it was returned.
+    /// When it was returned, from which the suspension runs.
     pub returned: &'a Zoned,
+    /// When it stopped being late: the return, or before it the day the patron claimed they
+    /// had already returned the Item (DEV-0025).
+    pub late_until: &'a Zoned,
     /// The calendar of the control branch.
     pub calendar: &'a Calendar,
     /// The end of the patron's current suspension, while it lasts.
     pub suspended_until: Option<Date>,
 }
 
-/// The day a suspension for `late` ends, if the rules suspend at all.
+/// The suspension `late` brings, with what it was calculated from, if the rules suspend at
+/// all.
 ///
 /// The suspension is `finedays` for each day late past the grace (`firstremind`), the
 /// grace days themselves not counted, divided by `suspension_chargeperiod` when it is
@@ -148,19 +219,23 @@ pub struct LateReturn<'a> {
 ///
 /// Koha: `C4::Circulation::_calculate_new_debar_dt`.
 #[must_use]
-pub fn suspension_until(late: &LateReturn<'_>, settings: &SuspensionSettings) -> Option<Date> {
+pub fn late_suspension(
+    late: &LateReturn<'_>,
+    settings: &SuspensionSettings,
+) -> Option<LateSuspension> {
     let value = |kind| effective_rule(late.rules, kind, &late.at).map(|rule| rule.value.as_str());
     if value(RuleKind::Lengthunit) == Some("hours") {
         return None;
     }
-    let fine_days = i64::from(perl_whole(value(RuleKind::Finedays)?));
+    let rule = effective_rule(late.rules, RuleKind::Finedays, &late.at)?;
+    let fine_days = i64::from(perl_whole(&rule.value));
     if fine_days == 0 {
         return None;
     }
     let units = overdue_units(
         LengthUnit::Days,
         late.due,
-        late.returned,
+        late.late_until,
         late.calendar,
         settings.fines_calendar,
     );
@@ -172,27 +247,40 @@ pub fn suspension_until(late: &LateReturn<'_>, settings: &SuspensionSettings) ->
     // testing it, so the days past the grace are what it multiplies; its own test expects
     // `(5 - 1) * 2` (t/db_dependent/Circulation.t, "Suspesion expiration set").
     let mut days = (units - grace).saturating_mul(fine_days);
-    if let Some(period) = value(RuleKind::SuspensionChargeperiod).map(perl_whole)
-        && period > 1
-    {
-        days /= i64::from(period);
-    }
-    if let Some(max) = value(RuleKind::Maxsuspensiondays).filter(|max| !max.is_empty()) {
-        days = days.min(i64::from(perl_whole(max)));
-    }
-    let start = match late.suspended_until {
-        Some(until) if settings.cumulative => until,
-        _ => late.returned.date(),
-    };
+    let period = value(RuleKind::SuspensionChargeperiod)
+        .map_or(1, |period| i64::from(perl_whole(period)))
+        .max(1);
+    days /= period;
+    let limited_to = value(RuleKind::Maxsuspensiondays)
+        .filter(|max| !max.is_empty())
+        .map(|max| i64::from(perl_whole(max)))
+        .filter(|max| *max < days);
+    days = limited_to.unwrap_or(days);
+    let added_to = late.suspended_until.filter(|_| settings.cumulative);
+    let start = added_to.unwrap_or_else(|| late.returned.date());
     let days = u32::try_from(days).ok()?;
-    match settings.calendar {
+    let until = match settings.calendar {
         SuspensionsCalendar::NoSuspensionsWhenClosed => {
             due_day(start, days, DaysMode::Calendar, late.calendar).ok()
         }
         SuspensionsCalendar::Ignore => start
             .checked_add(jiff::Span::new().try_days(i64::from(days)).ok()?)
             .ok(),
-    }
+    }?;
+    Some(LateSuspension {
+        until,
+        due: late.due.date(),
+        returned: late.returned.date(),
+        claimed: Some(late.late_until.date()).filter(|claimed| *claimed < late.returned.date()),
+        days_late: units,
+        grace,
+        days: fine_days,
+        period,
+        limited_to,
+        added_to,
+        open_days_only: settings.calendar == SuspensionsCalendar::NoSuspensionsWhenClosed,
+        rule: rule.scope,
+    })
 }
 
 #[cfg(test)]
@@ -233,17 +321,75 @@ mod tests {
         settings: SuspensionSettings,
     ) -> Option<Date> {
         let (due, returned) = (on(11, 2), on(11, 6));
-        suspension_until(
+        late_suspension(
             &LateReturn {
                 rules,
                 at: RuleScopeKey::default(),
                 due: &due,
                 returned: &returned,
+                late_until: &returned,
                 calendar,
                 suspended_until: Some(date(2026, 11, 30)),
             },
             &settings,
         )
+        .map(|made| made.until)
+    }
+
+    #[test]
+    fn the_suspension_says_what_it_was_calculated_from() {
+        let (due, returned) = (on(11, 2), on(11, 6));
+        let open = Calendar::always_open();
+        let made = |rules: &[CirculationRule], cumulative| {
+            late_suspension(
+                &LateReturn {
+                    rules,
+                    at: RuleScopeKey::default(),
+                    due: &due,
+                    returned: &returned,
+                    late_until: &returned,
+                    calendar: &open,
+                    suspended_until: Some(date(2026, 11, 30)),
+                },
+                &SuspensionSettings {
+                    cumulative,
+                    ..SuspensionSettings::default()
+                },
+            )
+            .unwrap()
+        };
+        let mut rules = vec![
+            rule(RuleKind::Finedays, "2"),
+            rule(RuleKind::Firstremind, "1"),
+            rule(RuleKind::Maxsuspensiondays, "6"),
+        ];
+        let plain = LateSuspension {
+            until: date(2026, 11, 12),
+            due: date(2026, 11, 2),
+            returned: date(2026, 11, 6),
+            claimed: None,
+            days_late: 4,
+            grace: 1,
+            days: 2,
+            period: 1,
+            limited_to: None,
+            added_to: None,
+            open_days_only: true,
+            rule: RuleScopeKey::default(),
+        };
+        // Three days past the grace, two each: six days, which the maximum of six does not cut.
+        assert_eq!(made(&rules, false), plain);
+        rules.pop();
+        rules.push(rule(RuleKind::Maxsuspensiondays, "5"));
+        assert_eq!(
+            made(&rules, true),
+            LateSuspension {
+                until: date(2026, 12, 5),
+                limited_to: Some(5),
+                added_to: Some(date(2026, 11, 30)),
+                ..plain
+            }
+        );
     }
 
     #[test]

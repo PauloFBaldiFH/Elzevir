@@ -16,6 +16,7 @@ use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::description::printed_book;
 use elzevir_app::material::{CarrierKind, ContentKind, Material};
+use elzevir_app::opac_rules::OpacSight;
 use elzevir_domain::catalog::{
     AgentKind, HubId, IdentifierKind, InstanceId, Money, SubjectKind, WorkId, WorkRelationKind,
 };
@@ -276,6 +277,8 @@ fn items_are_added_and_listed_in_creation_order() {
         due: None,
         movement: elzevir_app::catalog::Movement::Shelved,
         acquired_on: None,
+        source: None,
+        opac_hidden: false,
     };
     assert_eq!(items, [expected(first, "0001"), expected(second, "0002")]);
     assert!(store.items(InstanceId(instance.0 + 1)).unwrap().is_empty());
@@ -288,7 +291,7 @@ fn adding_an_item_moves_the_record_version_and_statuses_come_per_page() {
     setup(&store);
     let (_, first) = add_record(&store, "Dom Casmurro");
     let (_, second) = add_record(&store, "Quincas Borba");
-    let before = store.record_version(first).unwrap().unwrap();
+    let before = store.public_version(first).unwrap().unwrap();
     run(
         &store,
         CatalogCommand::AddItem(Box::new(item(first, "0001"))),
@@ -296,13 +299,15 @@ fn adding_an_item_moves_the_record_version_and_statuses_come_per_page() {
     .unwrap();
     let lost = changed(first, "0002", |data| data.status.lost = 1);
     run(&store, CatalogCommand::AddItem(Box::new(lost))).unwrap();
-    assert!(store.record_version(first).unwrap().unwrap() > before);
+    assert!(store.public_version(first).unwrap().unwrap() > before);
     assert_eq!(
-        store.record_version(InstanceId(second.0 + 1)).unwrap(),
+        store.public_version(InstanceId(second.0 + 1)).unwrap(),
         None
     );
 
-    let mut statuses = store.item_statuses(&[first, second]).unwrap();
+    let mut statuses = store
+        .item_statuses(&[first, second], OpacSight::Public)
+        .unwrap();
     statuses.sort_by_key(|(_, state)| state.status.lost);
     assert_eq!(
         statuses,
@@ -320,7 +325,12 @@ fn adding_an_item_moves_the_record_version_and_statuses_come_per_page() {
             ),
         ]
     );
-    assert!(store.item_statuses(&[]).unwrap().is_empty());
+    assert!(
+        store
+            .item_statuses(&[], OpacSight::Public)
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[test]

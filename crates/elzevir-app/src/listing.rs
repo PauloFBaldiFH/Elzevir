@@ -11,12 +11,14 @@ use elzevir_domain::catalog::{
     AgentId, AgentKind, BranchId, HubId, InstanceId, ItemId, SubjectId, SubjectKind, SublocationId,
     WorkId, isbn13,
 };
+use elzevir_domain::initial_articles;
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
 use crate::catalog::{CatalogReadError, ItemView, ShelfSignal};
 use crate::material::Material;
 use crate::opac::MAX_QUERY_CHARS;
+use crate::opac_rules::{Hiding, OpacSight};
 use crate::search::{SearchError, SearchIndex, SearchQuery, SearchScope};
 
 /// Families per page.
@@ -50,6 +52,39 @@ pub fn sort_key(title: &str) -> String {
         }
     }
     key
+}
+
+/// The key a title is put in order by: [`sort_key`] of the title without its initial
+/// article (docs/specs/catalog/title-order.md). `nonsort` is how many characters somebody
+/// said to ignore; without it the articles of the first of `languages` with a list decide.
+#[must_use]
+pub fn filing_key<L: AsRef<str>>(title: &str, nonsort: Option<u8>, languages: &[L]) -> String {
+    sort_key(initial_articles::filed(title, nonsort, languages))
+}
+
+/// The count a Hub keeps for its `title` (title-order.md, item 8): the one its uniform
+/// title brought, else the article of the first of `languages`, those of the Work that
+/// makes the Hub, when that Work has the same title. The language of a translation says
+/// nothing of the original.
+#[must_use]
+pub fn hub_nonsort<L: AsRef<str>>(
+    title: &str,
+    uniform: Option<u8>,
+    work_title: &str,
+    languages: &[L],
+) -> Option<u8> {
+    let same = begins_with(work_title, title);
+    initial_articles::skipped(title, uniform, if same { languages } else { &[] })
+}
+
+/// Whether `whole` is `start`, alone or followed by other words, as [`sort_key`] reads both.
+#[must_use]
+pub fn begins_with(whole: &str, start: &str) -> bool {
+    let start = sort_key(start);
+    !start.is_empty()
+        && sort_key(whole)
+            .strip_prefix(&start)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
 }
 
 /// What a family is built around.
@@ -94,7 +129,7 @@ impl FamilyHead {
 /// family.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct FamilyCursor {
-    /// [`sort_key`] of the Hub's or the Work's title.
+    /// [`filing_key`] of the Hub's or the Work's title.
     pub sort_key: String,
     /// The family.
     pub head: FamilyHead,
@@ -238,8 +273,19 @@ pub struct FamilyInstance {
     pub material: Material,
     /// Its Items, in creation order.
     pub items: Vec<ItemView>,
-    /// Hidden from the public catalogue: the OPAC canvas leaves it out.
+    /// Hidden from the public catalogue by its own flag.
     pub opac_hidden: bool,
+    /// Hidden from the public catalogue because the rules hide every Item it has.
+    pub hidden_by_rule: bool,
+}
+
+impl FamilyInstance {
+    /// Whether the OPAC canvas shows it to `sight` (docs/specs/catalog/
+    /// opac-visibility.md, item 26).
+    #[must_use]
+    pub const fn is_seen(&self, sight: OpacSight) -> bool {
+        sight.sees_instance(Hiding::of(self.opac_hidden, self.hidden_by_rule))
+    }
 }
 
 /// Port: reading families for the listing. The store implements it.
@@ -264,16 +310,17 @@ pub trait CatalogListing: Send + Sync {
     /// When storage fails or holds a value this build does not understand.
     fn families(&self, heads: &[FamilyHead]) -> Result<Vec<Family>, CatalogReadError>;
 
-    /// The Works of `hub`, in listing order, each with its Instances shown in the OPAC
-    /// (not `opac_hidden`). Lighter than [`CatalogListing::families`]: the OPAC canvas
+    /// The Works of `hub`, in listing order, each with the Instances that `sight` sees in
+    /// the OPAC. Lighter than [`CatalogListing::families`]: the OPAC canvas
     /// reads it to choose which Works of a large Hub to draw.
     ///
     /// # Errors
     ///
     /// When storage fails or holds a value this build does not understand.
-    fn public_members(
+    fn members_seen(
         &self,
         hub: HubId,
+        sight: OpacSight,
     ) -> Result<Vec<(WorkId, Vec<InstanceId>)>, CatalogReadError> {
         let families = self.families(&[FamilyHead::Hub(hub)])?;
         Ok(families
@@ -283,7 +330,7 @@ pub trait CatalogListing: Send + Sync {
                 let shown = work
                     .instances
                     .iter()
-                    .filter(|instance| !instance.opac_hidden)
+                    .filter(|instance| instance.is_seen(sight))
                     .map(|instance| instance.id)
                     .collect();
                 (work.id, shown)
@@ -601,6 +648,29 @@ pub fn browse<L: CatalogListing + ?Sized>(
     })
 }
 
+/// One page of the listing that starts at the family of `head`, which is where its title
+/// puts it; the first page when there is no such family any more.
+///
+/// # Errors
+///
+/// When the catalog fails.
+pub fn browse_at<L: CatalogListing + ?Sized>(
+    listing: &L,
+    head: FamilyHead,
+) -> Result<ListingPage, CatalogReadError> {
+    let family = listing.families(&[head])?.into_iter().next();
+    // Families of one key are ordered by head, so the page after the head before this one
+    // starts here.
+    let before = family.map(|family| FamilyCursor {
+        sort_key: family.cursor.sort_key,
+        head: match head {
+            FamilyHead::Hub(hub) => FamilyHead::Hub(HubId(hub.0 - 1)),
+            FamilyHead::Work(work) => FamilyHead::Work(WorkId(work.0 - 1)),
+        },
+    });
+    browse(listing, before.as_ref())
+}
+
 /// Search hits read per page; they make at most [`PAGE_SIZE`] families.
 pub const HITS_PER_PAGE: usize = 60;
 
@@ -912,6 +982,7 @@ mod tests {
         ];
         let instance = FamilyInstance {
             opac_hidden: false,
+            hidden_by_rule: false,
             id: InstanceId(1),
             version: 1,
             title: "T".to_owned(),
@@ -961,6 +1032,8 @@ mod tests {
             due: None,
             movement: crate::catalog::Movement::Shelved,
             acquired_on: None,
+            source: None,
+            opac_hidden: false,
         }
     }
 
@@ -973,6 +1046,7 @@ mod tests {
         let ok = ItemStatus::default();
         let instance = FamilyInstance {
             opac_hidden: false,
+            hidden_by_rule: false,
             id: InstanceId(1),
             version: 1,
             title: "T".to_owned(),
@@ -1004,6 +1078,7 @@ mod tests {
     fn pills_stop_at_the_canvas_limit_and_count_the_rest() {
         let instance = FamilyInstance {
             opac_hidden: false,
+            hidden_by_rule: false,
             id: InstanceId(1),
             version: 1,
             title: "T".to_owned(),
@@ -1272,6 +1347,7 @@ mod tests {
                     .iter()
                     .map(|id| FamilyInstance {
                         opac_hidden: false,
+                        hidden_by_rule: false,
                         id: InstanceId(*id),
                         version: 1,
                         title: String::new(),
@@ -1305,6 +1381,7 @@ mod tests {
                 years: None,
                 sort: None,
                 acquired: None,
+                within: None,
             },
             0,
         )
@@ -1342,6 +1419,7 @@ mod tests {
                     years: None,
                     sort: None,
                     acquired: None,
+                    within: None,
                 },
                 0
             )
@@ -1360,6 +1438,7 @@ mod tests {
                 years: None,
                 sort: None,
                 acquired: None,
+                within: None,
             },
             0,
         )
@@ -1382,6 +1461,7 @@ mod tests {
                 years: None,
                 sort: None,
                 acquired: None,
+                within: None,
             },
             0,
         )
@@ -1398,6 +1478,7 @@ mod tests {
                 years: None,
                 sort: None,
                 acquired: None,
+                within: None,
             },
             30,
         )

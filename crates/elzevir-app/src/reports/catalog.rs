@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Typed analytical vocabulary for reporting. Each source declares its row key.
 
-use elzevir_domain::catalog::Vocabulary;
 use serde::{Deserialize, Serialize};
 
 use super::studio::Predicate;
@@ -113,6 +112,33 @@ pub const PATRON_MEASURES: [CountMeasure<super::PatronsLine>; 2] = [
     CountMeasure {
         label: Field::Active.dictionary_entry().1,
         value: |line| line.active,
+    },
+];
+
+/// Copies of an entry without a purchase: all that came, then by what became of them
+/// (reports.md, item 9f).
+pub const GIFT_MEASURES: [CountMeasure<super::GiftLine>; 4] = [
+    CountMeasure {
+        label: "reports-gift-copies",
+        value: |line| {
+            let copies = &line.copies;
+            [copies.waiting, copies.accepted, copies.refused]
+                .into_iter()
+                .map(u64::from)
+                .sum()
+        },
+    },
+    CountMeasure {
+        label: "gift-copies-accepted",
+        value: |line| line.copies.accepted.into(),
+    },
+    CountMeasure {
+        label: "gift-copies-refused",
+        value: |line| line.copies.refused.into(),
+    },
+    CountMeasure {
+        label: "gift-copies-waiting",
+        value: |line| line.copies.waiting.into(),
     },
 ];
 
@@ -1104,68 +1130,6 @@ impl Membership {
             Self::InstanceWithIdentifierKind => Predicate::HasInstanceWithIdentifierKind(list),
             Self::IdentifierKind => Predicate::HasAnyIdentifierKind(list),
             Self::RelationKind => Predicate::HasAnyRelationKind(list),
-        })
-    }
-}
-
-/// Fixed catalog reads for the Work subject and contribution filters.
-pub enum HeadingLookup {
-    /// Continue after the last displayed entry in heading and ID order.
-    Prefix {
-        /// Literal start of a catalog heading.
-        prefix: String,
-        /// Local ID of the last result, absent on the first page.
-        after: Option<i64>,
-    },
-    /// Resolve only the literal IDs in an existing filter.
-    Selected(Vec<MembershipOperand>),
-}
-
-/// A local authority heading for display in the block editor only.
-#[derive(Debug, Serialize)]
-pub struct HeadingChoice {
-    /// Decimal text preserves the full SQLite ID in the browser.
-    pub id: String,
-    /// Bounded catalog heading, which need not be unique.
-    pub heading: String,
-}
-
-/// A bounded group of heading choices.
-pub struct HeadingPage {
-    /// Matches for the requested prefix or saved IDs.
-    pub choices: Vec<HeadingChoice>,
-    /// Another matching heading follows the last result.
-    pub more: bool,
-}
-
-/// Public vocabulary data for choosing a local term in the editor.
-#[derive(Debug, Serialize)]
-pub struct TermChoice {
-    /// Decimal text preserves the full SQLite ID in the browser.
-    pub id: String,
-    /// Three-letter language or relator code.
-    pub code: &'static str,
-    /// Library of Congress name for display and search.
-    pub label: &'static str,
-}
-
-impl TermChoice {
-    /// Only current, recognized codes are offered. Other IDs remain editable by hand.
-    #[must_use]
-    pub fn from_term(vocabulary: Vocabulary, id: i64, code: &str) -> Option<Self> {
-        if id <= 0 {
-            return None;
-        }
-        let scheme = match vocabulary {
-            Vocabulary::Language if crate::editing::is_language_code(code) => "languages",
-            Vocabulary::Relator => "relators",
-            _ => return None,
-        };
-        let concept = elzevir_data::vocabulary::scheme(scheme)?.concept(code)?;
-        (!concept.deprecated).then(|| Self {
-            id: id.to_string(),
-            code: concept.code,
-            label: concept.label,
         })
     }
 }

@@ -263,6 +263,8 @@ fn recent_records_come_from_the_accounts_own_commands() {
                 .parse()
                 .unwrap(),
             returned: None,
+            at_desk: false,
+            fill_hold: false,
         })),
     ] {
         store.submit_as(adm, command).unwrap().wait().unwrap();

@@ -2,21 +2,26 @@
 //! `account_lines` and `account_offsets`: what a patron owes (docs/specs/circulation/account.md).
 
 use elzevir_app::accounts::{
-    AccountLine, AccountLineId, LineKind, MAX_LINES_PER_PAYMENT, MAX_VOID_NOTE_CHARS, Paid,
-    PayRefusal, PaymentRequest, VoidRefusal, VoidRequest, Voided,
+    AccountLine, AccountLineId, AlreadyRecorded, CreditsUsed, LineKind, MAX_LINES_PER_PAYMENT,
+    MAX_VOID_NOTE_CHARS, ManualEntry, ManualEntryRefusal, ManualPosted, Paid, PayRefusal,
+    PaymentRequest, SendId, UseCredits, UseCreditsRefusal, VoidRefusal, VoidRequest, Voided,
 };
+use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_domain::account::{
-    CreditType, DebitType, FineUpdate, OverdueStatus, adjusted_outstanding, apply_credit,
-    check_payment, update_fine,
+    CreditType, DebitType, FineUpdate, ManualKind, OverdueStatus, PaymentKind,
+    adjusted_outstanding, apply_credit, check_payment, update_fine,
 };
-use elzevir_domain::catalog::{BranchId, Money};
+use elzevir_domain::catalog::{BranchId, ItemId, Money};
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::CirculationPolicy;
+use jiff::Zoned;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::catalog::exists;
+use crate::loss_settled::loss_settled;
 use crate::{CommandFailed, StoreError};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -112,6 +117,39 @@ pub(crate) fn add_debit(
         amount.0,
         at,
     )
+}
+
+/// A fee about no loan.
+pub(crate) struct Fee {
+    /// Who pays.
+    pub(crate) patron: PatronId,
+    /// Its type.
+    pub(crate) kind: DebitType,
+    /// How much.
+    pub(crate) amount: Money,
+    /// The branch it belongs to.
+    pub(crate) branch: Option<BranchId>,
+}
+
+/// Adds the fee, with its `CREATE` movement, and gives its `account_lines.id`.
+///
+/// Koha: `Koha::Account::add_debit`.
+pub(crate) fn add_fee(connection: &Connection, fee: &Fee, at: &str) -> rusqlite::Result<i64> {
+    connection.execute(
+        "INSERT INTO account_lines (patron_id, debit_type, amount, outstanding, branch_id,
+                                    created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?5)",
+        params![
+            fee.patron.0,
+            fee.kind.code(),
+            fee.amount.0,
+            fee.branch.map(|branch| branch.0),
+            at
+        ],
+    )?;
+    let line = connection.last_insert_rowid();
+    offset(connection, line, "CREATE", fee.amount.0, at)?;
+    Ok(line)
 }
 
 /// The loan a debit is about.
@@ -257,14 +295,139 @@ fn owing(
     Ok((chosen.len() == distinct.len()).then_some(chosen))
 }
 
+/// Migration 249: the name of the form a credit came from, kept once (account.md, item 37).
+/// Running it again changes nothing.
+pub(crate) fn add_send_id(connection: &Connection) -> rusqlite::Result<()> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('account_lines') WHERE name = 'send_id')",
+        [],
+        |row| row.get(0),
+    )?;
+    if !present {
+        connection.execute_batch("ALTER TABLE account_lines ADD COLUMN send_id TEXT")?;
+    }
+    connection.execute_batch(
+        "CREATE UNIQUE INDEX IF NOT EXISTS account_lines_by_send
+             ON account_lines (send_id) WHERE send_id IS NOT NULL",
+    )
+}
+
+/// What an earlier sending of the same form left on the account, if anything (account.md,
+/// item 37): `kind` is the code of the line the form asks for now.
+pub(crate) fn recorded(
+    connection: &Connection,
+    send: &SendId,
+    (patron, kind, amount): (PatronId, &str, Money),
+) -> rusqlite::Result<Option<AlreadyRecorded>> {
+    connection
+        .query_row(
+            "SELECT id, patron_id, coalesce(credit_type, debit_type), abs(amount), created_at
+             FROM account_lines WHERE send_id = ?1",
+            [send.as_str()],
+            |row| {
+                let (whose, what): (i64, String) = (row.get(1)?, row.get(2)?);
+                let kept = Money(row.get(3)?);
+                let at: String = row.get(4)?;
+                Ok(AlreadyRecorded {
+                    line: AccountLineId(row.get(0)?),
+                    amount: kept,
+                    at: at.parse().map_err(|error| {
+                        rusqlite::Error::FromSqlConversionFailure(4, Type::Text, Box::new(error))
+                    })?,
+                    same: whose == patron.0 && what == kind && kept == amount,
+                })
+            },
+        )
+        .optional()
+}
+
+/// What a credit settled.
+pub(crate) struct Settled {
+    /// The debits it paid, with what each took.
+    pub(crate) applied: Vec<(i64, Money)>,
+    /// What is left of it.
+    pub(crate) left: Money,
+    /// The Items whose loss it settled whole.
+    pub(crate) items: Vec<ItemId>,
+}
+
+/// Applies `credit`, of an amount, to `debits`, in their order, with one `APPLY` movement
+/// each.
+///
+/// Koha: `Koha::Account::Line::apply`.
+pub(crate) fn settle(
+    connection: &Connection,
+    (credit, amount): (i64, Money),
+    debits: &[(i64, Money)],
+    (now, policy): (&Zoned, &CirculationPolicy),
+) -> rusqlite::Result<Settled> {
+    let at = now.to_string();
+    let (applied, left) = apply_credit(amount, debits);
+    let mut items = Vec::new();
+    for (debit, Money(cancelled)) in &applied {
+        connection.execute(
+            "UPDATE account_lines SET outstanding = outstanding - ?2, updated_at = ?3
+             WHERE id = ?1",
+            params![debit, cancelled, at],
+        )?;
+        connection.execute(
+            "INSERT INTO account_offsets (credit_id, debit_id, kind, amount, created_at)
+             VALUES (?1, ?2, 'APPLY', ?3, ?4)",
+            params![credit, debit, -cancelled, at],
+        )?;
+        items.extend(loss_settled(connection, (credit, *debit), (now, policy))?);
+    }
+    Ok(Settled {
+        applied,
+        left,
+        items,
+    })
+}
+
+/// A payment refused.
+const fn refused_payment(refusal: PayRefusal) -> CommandFailed<WriteRefusal> {
+    CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Pay(refusal)))
+}
+
+/// The name of the method the money was received in, which `policy` may require (account.md,
+/// item 54).
+fn method_stated(
+    connection: &Connection,
+    request: &PaymentRequest,
+    policy: &CirculationPolicy,
+) -> Result<Option<String>, CommandFailed<WriteRefusal>> {
+    let refused = refused_payment;
+    let required = policy.require_payment_method();
+    let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
+    Ok(match request.method {
+        None if required.value && request.kind == PaymentKind::Payment => {
+            return Err(refused(PayRefusal::MethodRequired {
+                origin: required.source,
+                none_to_state: !crate::patron_payment_methods::any(connection).map_err(storage)?,
+            }));
+        }
+        None => None,
+        Some(_) if request.kind != PaymentKind::Payment => {
+            return Err(refused(PayRefusal::NothingReceived));
+        }
+        Some(method) => Some(
+            crate::patron_payment_methods::name(connection, method)
+                .map_err(storage)?
+                .ok_or_else(|| refused(PayRefusal::UnknownMethod))?,
+        ),
+    })
+}
+
 /// Applies `circ.pay`: a credit for the amount, applied to the debits chosen and then to
 /// any other debit, oldest first, while it lasts.
 ///
 /// Koha: `Koha::Account::pay`, `Koha::Account::add_credit`, `Koha::Account::Line::apply`.
-pub(crate) fn pay(connection: &Connection, request: &PaymentRequest) -> Applied {
-    let refused = |refusal: PayRefusal| {
-        CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Pay(refusal)))
-    };
+pub(crate) fn pay(
+    connection: &Connection,
+    request: &PaymentRequest,
+    policy: &CirculationPolicy,
+) -> Applied {
+    let refused = refused_payment;
     let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
     if !exists(
         connection,
@@ -273,26 +436,40 @@ pub(crate) fn pay(connection: &Connection, request: &PaymentRequest) -> Applied 
     )? {
         return Err(refused(PayRefusal::UnknownPatron));
     }
+    if let Some(send) = &request.send
+        && let Some(recorded) = recorded(
+            connection,
+            send,
+            (request.patron, request.kind.credit().code(), request.amount),
+        )
+        .map_err(storage)?
+    {
+        return Err(refused(PayRefusal::AlreadyRecorded(Box::new(recorded))));
+    }
     if request.lines.len() > MAX_LINES_PER_PAYMENT {
         return Err(refused(PayRefusal::UnknownLine));
     }
+    let method = method_stated(connection, request, policy)?;
     let chosen = owing(connection, request.patron, &request.lines)
         .map_err(storage)?
         .ok_or_else(|| refused(PayRefusal::UnknownLine))?;
     let due = Money(chosen.iter().map(|(_, owed)| owed.0).sum());
     check_payment(request.amount, due).map_err(|error| refused(error.into()))?;
     let at = request.at.to_string();
+    let terms = (&request.at, policy);
     connection
         .execute(
             "INSERT INTO account_lines (patron_id, credit_type, amount, outstanding, branch_id,
-                                        created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?5)",
+                                        created_at, updated_at, send_id, payment_method)
+             VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?5, ?6, ?7)",
             params![
                 request.patron.0,
                 request.kind.credit().code(),
                 -request.amount.0,
                 request.desk.0,
-                at
+                at,
+                request.send.as_ref().map(SendId::as_str),
+                method
             ],
         )
         .map_err(storage)?;
@@ -304,7 +481,11 @@ pub(crate) fn pay(connection: &Connection, request: &PaymentRequest) -> Applied 
             params![credit, -request.amount.0, at],
         )
         .map_err(storage)?;
-    let (mut applied, left) = apply_credit(request.amount, &chosen);
+    let Settled {
+        applied,
+        mut left,
+        mut items,
+    } = settle(connection, (credit, request.amount), &chosen, terms).map_err(storage)?;
     // Koha's `pay` goes on to every other debit with what is left.
     if left.0 > 0 {
         let others = owing(connection, request.patron, &[])
@@ -313,35 +494,198 @@ pub(crate) fn pay(connection: &Connection, request: &PaymentRequest) -> Applied 
             .into_iter()
             .filter(|(id, _)| !applied.iter().any(|(done, _)| done == id))
             .collect::<Vec<_>>();
-        applied.extend(apply_credit(left, &others).0);
-    }
-    let used: i64 = applied.iter().map(|(_, cancelled)| cancelled.0).sum();
-    for (debit, Money(cancelled)) in &applied {
-        connection
-            .execute(
-                "UPDATE account_lines SET outstanding = outstanding - ?2, updated_at = ?3
-                 WHERE id = ?1",
-                params![debit, cancelled, at],
-            )
-            .map_err(storage)?;
-        connection
-            .execute(
-                "INSERT INTO account_offsets (credit_id, debit_id, kind, amount, created_at)
-                 VALUES (?1, ?2, 'APPLY', ?3, ?4)",
-                params![credit, debit, -cancelled, at],
-            )
-            .map_err(storage)?;
+        let rest = settle(connection, (credit, left), &others, terms).map_err(storage)?;
+        left = rest.left;
+        items.extend(rest.items);
     }
     connection
         .execute(
             "UPDATE account_lines SET outstanding = ?2 WHERE id = ?1",
-            params![credit, used - request.amount.0],
+            params![credit, -left.0],
         )
+        .map_err(storage)?;
+    crate::account_messages::queue_receipt(connection, request, &applied, policy)
         .map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::Paid(Paid {
         credit: AccountLineId(credit),
         owed: owed(connection, request.patron).map_err(storage)?,
+        items,
     })))
+}
+
+/// Applies `circ.manual_charge` and `circ.manual_credit`: one entry the staff post by hand,
+/// whole and with its `CREATE` movement (account.md, items 38 and 40). When the library
+/// chose so, the credits waiting pay what the patron owes right after.
+///
+/// Koha: `Koha::Account::add_debit` with `MANUAL`, `Koha::Account::add_credit` with `CREDIT`.
+pub(crate) fn post_manual(
+    connection: &Connection,
+    entry: &ManualEntry,
+    policy: &CirculationPolicy,
+) -> Applied {
+    let refused = |refusal: ManualEntryRefusal| {
+        CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Manual(
+            refusal,
+        )))
+    };
+    let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
+    let entry = entry.checked().map_err(refused)?;
+    if !exists(
+        connection,
+        "SELECT 1 FROM patrons WHERE id = ?1",
+        entry.patron.0,
+    )? {
+        return Err(refused(ManualEntryRefusal::UnknownPatron));
+    }
+    let (debit, credit, amount) = match entry.kind {
+        ManualKind::Charge => (Some(DebitType::Manual.code()), None, entry.amount.0),
+        ManualKind::Credit => (None, Some(CreditType::Credit.code()), -entry.amount.0),
+    };
+    let kind = debit.or(credit).unwrap_or_default();
+    if let Some(recorded) =
+        recorded(connection, &entry.send, (entry.patron, kind, entry.amount)).map_err(storage)?
+    {
+        return Err(refused(ManualEntryRefusal::AlreadyRecorded(Box::new(
+            recorded,
+        ))));
+    }
+    let item: Option<i64> = match &entry.barcode {
+        None => None,
+        Some(barcode) => Some(
+            connection
+                .query_row(
+                    "SELECT id FROM items WHERE barcode = ?1",
+                    [crate::policy::scanned_barcode(connection, barcode).map_err(storage)?],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(storage)?
+                .ok_or_else(|| refused(ManualEntryRefusal::UnknownItem))?,
+        ),
+    };
+    let at = entry.at.to_string();
+    connection
+        .execute(
+            "INSERT INTO account_lines (patron_id, debit_type, credit_type, amount, outstanding,
+                                        item_id, branch_id, note, created_at, updated_at,
+                                        send_id)
+             VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7, ?8, ?8, ?9)",
+            params![
+                entry.patron.0,
+                debit,
+                credit,
+                amount,
+                item,
+                entry.desk.0,
+                entry.reason,
+                at,
+                entry.send.as_str()
+            ],
+        )
+        .map_err(storage)?;
+    let line = connection.last_insert_rowid();
+    connection
+        .execute(
+            "INSERT INTO account_offsets (debit_id, credit_id, kind, amount, created_at)
+             VALUES (?1, ?2, 'CREATE', ?3, ?4)",
+            params![debit.map(|_| line), credit.map(|_| line), amount, at],
+        )
+        .map_err(storage)?;
+    // Koha: `mancredit.pl` and `maninvoice.pl` with `AccountAutoReconcile`.
+    let credits = if policy.auto_use_credits().value {
+        reconcile(connection, entry.patron, (&entry.at, policy)).map_err(storage)?
+    } else {
+        None
+    };
+    Ok(WriteOutput::Circulation(CirculationOutput::ManualPosted(
+        ManualPosted {
+            line: AccountLineId(line),
+            owed: owed(connection, entry.patron).map_err(storage)?,
+            credits,
+        },
+    )))
+}
+
+/// Applies `circ.use_credits`: the credits waiting pay the debts, both oldest first
+/// (account.md, item 40).
+///
+/// Koha: `Koha::Account::reconcile_balance`.
+pub(crate) fn use_credits(
+    connection: &Connection,
+    request: &UseCredits,
+    policy: &CirculationPolicy,
+) -> Applied {
+    let refused = |refusal: UseCreditsRefusal| {
+        CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::UseCredits(
+            refusal,
+        )))
+    };
+    let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
+    if !exists(
+        connection,
+        "SELECT 1 FROM patrons WHERE id = ?1",
+        request.patron.0,
+    )? {
+        return Err(refused(UseCreditsRefusal::UnknownPatron));
+    }
+    let used = reconcile(connection, request.patron, (&request.at, policy))
+        .map_err(storage)?
+        .ok_or_else(|| refused(UseCreditsRefusal::NothingToUse))?;
+    Ok(WriteOutput::Circulation(CirculationOutput::CreditsUsed(
+        used,
+    )))
+}
+
+/// Pays the patron's debts with the credits waiting, both oldest first; `None` when there is
+/// no credit or no debt.
+///
+/// Koha: `Koha::Account::reconcile_balance`.
+pub(crate) fn reconcile(
+    connection: &Connection,
+    patron: PatronId,
+    terms: (&Zoned, &CirculationPolicy),
+) -> rusqlite::Result<Option<CreditsUsed>> {
+    let at = terms.0.to_string();
+    let credits: Vec<(i64, Money)> = connection
+        .prepare_cached(
+            "SELECT id, -outstanding FROM account_lines
+             WHERE patron_id = ?1 AND credit_type IS NOT NULL AND outstanding < 0
+             ORDER BY created_at, id",
+        )?
+        .query_map([patron.0], |row| Ok((row.get(0)?, Money(row.get(1)?))))?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut used = 0;
+    let (mut lines, mut items) = (Vec::new(), Vec::new());
+    for (credit, waiting) in credits {
+        let debts = owing(connection, patron, &[])?.unwrap_or_default();
+        if debts.is_empty() {
+            break;
+        }
+        let Settled {
+            applied,
+            left,
+            items: settled,
+        } = settle(connection, (credit, waiting), &debts, terms)?;
+        items.extend(settled);
+        connection.execute(
+            "UPDATE account_lines SET outstanding = ?2, updated_at = ?3 WHERE id = ?1",
+            params![credit, -left.0, at],
+        )?;
+        used += waiting.0 - left.0;
+        lines.push(AccountLineId(credit));
+        lines.extend(applied.iter().map(|(debit, _)| AccountLineId(*debit)));
+    }
+    if used == 0 {
+        return Ok(None);
+    }
+    lines.sort_unstable();
+    lines.dedup();
+    Ok(Some(CreditsUsed {
+        used: Money(used),
+        lines,
+        owed: owed(connection, patron)?,
+        items,
+    }))
 }
 
 /// The amount of the credit `request` may void, or why it may not (items 28 and 31).
@@ -394,76 +738,100 @@ fn voidable(
 pub(crate) fn void(connection: &Connection, request: &VoidRequest) -> Applied {
     let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
     let credit_amount = voidable(connection, request)?;
-    let credit = request.line.0;
+    let void = void_credit(
+        connection,
+        (request.line.0, request.patron.0, credit_amount),
+        (Some(request.desk), request.note.as_deref()),
+        &request.at.to_string(),
+    )
+    .map_err(storage)?;
+    Ok(WriteOutput::Circulation(CirculationOutput::Voided(
+        Voided {
+            void: AccountLineId(void),
+            amount: Money(-credit_amount),
+            owed: owed(connection, request.patron).map_err(storage)?,
+        },
+    )))
+}
+
+/// Voids the credit `credit` of `patron`, whose line holds `credit_amount` (below zero), and
+/// returns the `VOID` debit.
+///
+/// Koha: `Koha::Account::Line::void`.
+pub(crate) fn void_credit(
+    connection: &Connection,
+    (credit, patron, credit_amount): (i64, i64, i64),
+    (desk, note): (Option<BranchId>, Option<&str>),
+    at: &str,
+) -> rusqlite::Result<i64> {
     // What the credit paid, read before the void adds its own movements.
     let paid: Vec<(i64, i64)> = connection
         .prepare(
             "SELECT o.debit_id, o.amount FROM account_offsets o
              JOIN account_lines d ON d.id = o.debit_id
              WHERE o.credit_id = ?1 AND o.amount < 0 ORDER BY o.id",
-        )
-        .and_then(|mut statement| {
-            statement
-                .query_map([credit], |row| Ok((row.get(0)?, row.get(1)?)))?
-                .collect::<rusqlite::Result<_>>()
-        })
-        .map_err(storage)?;
-    let at = request.at.to_string();
+        )?
+        .query_map([credit], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
     let amount = -credit_amount;
-    connection
-        .execute(
-            "INSERT INTO account_lines (patron_id, debit_type, amount, outstanding, branch_id,
-                                        note, created_at, updated_at)
-             VALUES (?1, ?2, ?3, 0, ?4, ?5, ?6, ?6)",
-            params![
-                request.patron.0,
-                DebitType::Void.code(),
-                amount,
-                request.desk.0,
-                request.note,
-                at
-            ],
-        )
-        .map_err(storage)?;
+    connection.execute(
+        "INSERT INTO account_lines (patron_id, debit_type, amount, outstanding, branch_id,
+                                    note, created_at, updated_at)
+         VALUES (?1, ?2, ?3, 0, ?4, ?5, ?6, ?6)",
+        params![
+            patron,
+            DebitType::Void.code(),
+            amount,
+            desk.map(|branch| branch.0),
+            note,
+            at
+        ],
+    )?;
     let void = connection.last_insert_rowid();
-    offset(connection, void, "CREATE", amount, &at).map_err(storage)?;
-    connection
-        .execute(
-            "UPDATE account_lines SET status = 'VOID', outstanding = 0, updated_at = ?2
-             WHERE id = ?1",
-            params![credit, at],
-        )
-        .map_err(storage)?;
-    connection
-        .execute(
-            "INSERT INTO account_offsets (credit_id, debit_id, kind, amount, created_at)
-             VALUES (?1, ?2, 'APPLY', ?3, ?4)",
-            params![credit, void, -amount, at],
-        )
-        .map_err(storage)?;
+    offset(connection, void, "CREATE", amount, at)?;
+    connection.execute(
+        "UPDATE account_lines SET status = 'VOID', outstanding = 0, updated_at = ?2
+         WHERE id = ?1",
+        params![credit, at],
+    )?;
+    connection.execute(
+        "INSERT INTO account_offsets (credit_id, debit_id, kind, amount, created_at)
+         VALUES (?1, ?2, 'APPLY', ?3, ?4)",
+        params![credit, void, -amount, at],
+    )?;
     for (debit, applied) in paid {
-        connection
-            .execute(
-                "UPDATE account_lines SET outstanding = outstanding + ?2, updated_at = ?3
-                 WHERE id = ?1",
-                params![debit, -applied, at],
-            )
-            .map_err(storage)?;
-        connection
-            .execute(
-                "INSERT INTO account_offsets (credit_id, debit_id, kind, amount, created_at)
-                 VALUES (?1, ?2, 'VOID', ?3, ?4)",
-                params![credit, debit, -applied, at],
-            )
-            .map_err(storage)?;
+        connection.execute(
+            "UPDATE account_lines SET outstanding = outstanding + ?2, updated_at = ?3
+             WHERE id = ?1",
+            params![debit, -applied, at],
+        )?;
+        connection.execute(
+            "INSERT INTO account_offsets (credit_id, debit_id, kind, amount, created_at)
+             VALUES (?1, ?2, 'VOID', ?3, ?4)",
+            params![credit, debit, -applied, at],
+        )?;
     }
-    Ok(WriteOutput::Circulation(CirculationOutput::Voided(
-        Voided {
-            void: AccountLineId(void),
-            amount: Money(amount),
-            owed: owed(connection, request.patron).map_err(storage)?,
-        },
-    )))
+    Ok(void)
+}
+
+/// Anonymizing the patron takes the reasons of manual entries and the notes of voids out of
+/// the audit log: these commands name the patron by id and carry no card number
+/// (account.md, item 44).
+pub(crate) fn scrub_history(connection: &Connection, patron: PatronId) -> rusqlite::Result<()> {
+    connection.execute(
+        "UPDATE audit_log SET command = CASE kind
+             WHEN 'circ.void' THEN json_remove(command, '$.Circulation.VoidCredit.note')
+             WHEN 'circ.discount' THEN json_set(command, '$.Circulation.ReduceCharge.reason', '')
+             WHEN 'circ.refund' THEN json_set(command, '$.Circulation.ReduceCharge.reason', '')
+             ELSE json_set(command, '$.Circulation.PostManual.reason', '')
+             END
+         WHERE kind IN ('circ.void', 'circ.manual_charge', 'circ.manual_credit', 'circ.discount',
+                        'circ.refund')
+           AND seq IN (SELECT audit_seq FROM audit_entities
+                       WHERE entity_kind = ?2 AND entity_id = ?1)",
+        params![patron.0, AuditEntity::Patron.number()],
+    )?;
+    Ok(())
 }
 
 /// The patron's account, newest first.
@@ -473,7 +841,10 @@ pub(crate) fn lines(
 ) -> rusqlite::Result<Vec<AccountLine>> {
     let mut statement = connection.prepare_cached(
         "SELECT a.id, a.debit_type, a.credit_type, a.created_at, a.amount, a.outstanding,
-                i.barcode, a.status = 'VOID'
+                i.barcode, a.status = 'VOID',
+                CASE WHEN a.debit_type IN ('MANUAL', 'PAYOUT', 'PROCESSING')
+                       OR a.credit_type IN ('CREDIT', 'DISCOUNT', 'REFUND') THEN a.note END,
+                a.payment_method
          FROM account_lines a LEFT JOIN items i ON i.id = a.item_id
          WHERE a.patron_id = ?1
          ORDER BY a.created_at DESC, a.id DESC",
@@ -488,13 +859,14 @@ pub(crate) fn lines(
             credit,
             created,
             (row.get::<_, i64>(4)?, row.get::<_, i64>(5)?),
-            row.get::<_, Option<String>>(6)?,
+            (row.get::<_, Option<String>>(6)?, row.get(8)?, row.get(9)?),
             row.get::<_, Option<bool>>(7)?.unwrap_or(false),
         ))
     })?;
     let mut lines = Vec::new();
     for row in rows {
-        let (id, debit, credit, created, (amount, outstanding), barcode, void) = row?;
+        let (id, debit, credit, created, (amount, outstanding), (barcode, reason, method), void) =
+            row?;
         let kind = match (debit.as_deref(), credit.as_deref()) {
             (Some(code), _) => DebitType::from_code(code).map(LineKind::Debit),
             (None, Some(code)) => CreditType::from_code(code).map(LineKind::Credit),
@@ -503,7 +875,7 @@ pub(crate) fn lines(
         // A line of a type this version does not know is left out rather than misnamed.
         let Some(kind) = kind else { continue };
         let day = created
-            .parse::<jiff::Zoned>()
+            .parse::<Zoned>()
             .map_err(|error| {
                 rusqlite::Error::FromSqlConversionFailure(3, Type::Text, error.into())
             })?
@@ -515,8 +887,12 @@ pub(crate) fn lines(
             amount: Money(amount),
             outstanding: Money(outstanding),
             barcode,
+            reason,
+            method,
+            refundable: Money(0),
             void,
         });
     }
+    crate::account_reductions::mark_refundable(connection, patron, &mut lines)?;
     Ok(lines)
 }

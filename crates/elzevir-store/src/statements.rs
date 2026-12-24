@@ -181,7 +181,8 @@ pub(crate) fn replace_property(
 }
 
 /// Keeps the index of parts and hosts in step with an Instance's statements just written
-/// (docs/specs/catalog/parts-and-host.md, item 11).
+/// (docs/specs/catalog/parts-and-host.md, item 11), and that of the linking entries with
+/// those of a Work or an Instance (docs/specs/catalog/linking-entries.md, item 13).
 fn indexed(
     connection: &Connection,
     subject: EntityRef,
@@ -190,6 +191,7 @@ fn indexed(
     if subject.entity == EntityKind::Instance {
         crate::host_links::refresh(connection, subject.id, statements)?;
     }
+    crate::links::refresh(connection, subject, statements)?;
     Ok(())
 }
 
@@ -316,7 +318,7 @@ pub(crate) fn read_description(
 }
 
 /// Raises the subject's version and refreshes what shows it, as the edits do.
-fn changed(tx: &WriteTx<'_>, subject: EntityRef) -> Result<i64, StoreError> {
+pub(crate) fn changed(tx: &WriteTx<'_>, subject: EntityRef) -> Result<i64, StoreError> {
     let connection = tx.connection();
     let id = subject.id;
     match subject.entity {

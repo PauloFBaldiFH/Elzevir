@@ -1,9 +1,24 @@
-<form class="record-form" data-endpoint="{{ endpoint }}" data-version="{{ version }}"
+<form class="record-form" data-endpoint="{{ endpoint }}" data-version="{{ version }}"{% if let Some(note) = authority %} data-works="{{ note.works }}"{% endif %}
       data-stale="{{ t.get("edit-stale") }}" data-failed="{{ t.get("edit-failed") }}" data-new-entity="{{ t.get("edit-new-entity") }}" novalidate>
   <p class="form-alert" role="alert" hidden></p>
+  <template class="form-missing">{% if let Some(mark) = missing %}{% include "staff_missing_mark.html" %}{% endif %}</template>
   {% if let Some(note) = authority %}<p class="form-reach" role="note">{{ note.reach }}</p>
+  {% let impact = &note.impact %}{% include "staff_authority_impact.html" %}
+  {% if let Some(endpoint) = &note.in_work %}<p><button type="button" class="quiet" data-action="name-in-work" data-in-work="{{ endpoint }}">{{ t.get("in-work-button") }}</button></p>{% endif %}
   {% if !note.identifiers.is_empty() %}<p class="form-identifiers"><span class="field-label">{{ t.get("authority-identifiers") }}</span>{% for chip in note.identifiers %}{% if let Some(href) = chip.href %}<a class="chip chip-identifier" href="{{ href }}" target="_blank" rel="noopener noreferrer" title="{{ chip.value }}">{{ chip.label }}</a>{% else %}<span class="chip chip-identifier" title="{{ chip.value }}">{{ chip.label }}</span>{% endif %}{% endfor %}</p>{% endif %}
   <p class="form-history-link"><a href="{{ note.history }}">{{ t.get("trail-item-link") }}</a></p>{% endif %}
+  <div class="form-frame">
+  <div class="form-body{% if self.indexed() %} form-indexed{% endif %}">
+  {% if self.indexed() %}
+  <nav class="form-index" aria-label="{{ t.get("form-index") }}">
+    {% include "staff_form_find.html" %}
+    <div class="form-index-list">
+    {% include "staff_form_index.html" %}
+    </div>
+    <p class="form-index-keys"><kbd>Alt+PgDn</kbd> <kbd>Alt+PgUp</kbd> {{ t.get("form-index-keys") }}</p>
+  </nav>
+  {% endif %}
+  <div class="form-parts">
   {% for section in sections %}
   <section class="form-section">
     {% if let Some(heading_key) = section.heading_key %}<h3 class="form-section-heading">{{ t.get(heading_key) }}</h3>{% endif %}
@@ -18,9 +33,12 @@
     <button type="button" data-action="keep">{{ t.get("edit-keep") }}</button>
   </div>
   <div class="form-actions">
-    <button type="submit">{{ t.get("edit-done") }}</button>
+    <button type="submit">{% if let Some(note) = authority %}{{ note.submit }}{% else %}{{ t.get("edit-done") }}{% endif %}</button>
     <span class="form-hint">{{ t.get("edit-done-hint") }}</span>
     <span class="form-saved" role="status" hidden>{{ t.get("edit-saved") }}</span>
   </div>
   {% if let Some(history) = history %}<section class="history-box" data-history="{{ history }}"><button type="button" class="history-toggle" aria-expanded="false">{{ t.get("history-heading") }}</button><div class="history-body" hidden></div></section>{% endif %}
+  </div>
+  </div>
+  </div>
 </form>

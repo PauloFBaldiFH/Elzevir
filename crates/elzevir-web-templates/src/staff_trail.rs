@@ -44,10 +44,18 @@ pub struct TrailLine {
     pub when: String,
     /// Who: the staff login, or the words for no account.
     pub who: String,
+    /// The branch the operation was made at, when the log says it.
+    pub desk: Option<String>,
     /// What, in the words of the screen.
     pub what: String,
     /// For a change of a record, each part with what it was and became.
     pub changes: Vec<TrailChange>,
+    /// Where to undo it, for the last change of a block of the catalog or of an
+    /// authority's name (undo.md, item 25).
+    pub undo: Option<String>,
+    /// The merges of authorities the entry made and that can be undone: the words and the
+    /// address (authority-merge.md, item 61).
+    pub unmerge: Vec<(String, String)>,
 }
 
 /// A part a change touched.

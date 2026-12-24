@@ -6,6 +6,8 @@ use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::loans::{RenewRefusal, RenewRequest, Renewed, checked_barcode};
 use elzevir_app::patrons::{PatronOutput, PatronRefusal};
 use elzevir_app::staff::Permission;
+use elzevir_app::tasks::Task;
+use elzevir_domain::account::OverdueStatus;
 use elzevir_domain::auto_renewal::{AutoRenewal, RunResult, auto_renewal};
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkout::loan_rule;
@@ -15,15 +17,19 @@ use elzevir_domain::hold::HoldItem;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::renewal::{RenewalFacts, RenewalRefusal, can_renew};
+use elzevir_domain::suspension::RestrictionKind;
 use jiff::Zoned;
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::accounts::close_overdue;
 use crate::calendar::read_calendar;
 use crate::circulation_rules::read_rules;
-use crate::holds::hold_for_checkout;
+use crate::desk_notices::{DeskItem, DeskNotice, queue_desk_notice};
+use crate::holds::{hold_for_checkout, other_copies_fill_queue};
 use crate::loans::{USE_DAYS_MODE, find_patron};
 use crate::notices::first_run_today;
-use crate::restrictions::restricted;
+use crate::overdue_fines::{FineMoment, LateLoan, update_overdue_fine};
+use crate::restrictions::{lift, restricted};
 use crate::{CommandFailed, StoreError};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -47,6 +53,8 @@ pub(crate) fn zoned(text: &str, column: usize) -> rusqlite::Result<Zoned> {
 struct Loan {
     id: i64,
     issued_at: Zoned,
+    /// The Item's replacement price, in cents.
+    replacement_price: Option<i64>,
     patron: PatronId,
     due: Zoned,
     renewals: u32,
@@ -56,7 +64,6 @@ struct Loan {
     item: ItemId,
     home: BranchId,
     instance: i64,
-    item_status: i64,
 }
 
 /// The loan of the Item with `barcode`, or why there is none.
@@ -67,7 +74,7 @@ fn find_loan(
     let Some(item) = connection
         .query_row(
             "SELECT id FROM items WHERE barcode = ?1",
-            [barcode],
+            [crate::policy::scanned_barcode(connection, barcode)?],
             |row| row.get::<_, i64>(0),
         )
         .optional()?
@@ -82,7 +89,8 @@ fn loan_of_item(connection: &Connection, item: i64) -> rusqlite::Result<Option<L
     connection
         .query_row(
             "SELECT l.id, l.patron_id, l.due, l.renewals, l.on_site, i.holding_branch, i.policy_id,
-                    i.id, i.home_branch, i.instance_id, i.not_for_loan, l.issued_at
+                    i.id, i.home_branch, i.instance_id, l.issued_at,
+                    i.replacement_price_cents
              FROM loans l JOIN items i ON i.id = l.item_id WHERE l.item_id = ?1",
             [item],
             |row| {
@@ -97,8 +105,8 @@ fn loan_of_item(connection: &Connection, item: i64) -> rusqlite::Result<Option<L
                     item: ItemId(row.get(7)?),
                     home: BranchId(row.get(8)?),
                     instance: row.get(9)?,
-                    item_status: row.get(10)?,
-                    issued_at: zoned(&row.get::<_, String>(11)?, 11)?,
+                    issued_at: zoned(&row.get::<_, String>(10)?, 10)?,
+                    replacement_price: row.get(11)?,
                 })
             },
         )
@@ -136,12 +144,13 @@ pub(crate) fn balance(connection: &Connection, patron: PatronId) -> rusqlite::Re
 /// A suspended hold does not count (Koha: `current_holds` asks for `suspend = 0`).
 ///
 /// Koha: `Koha::Item::current_holds` and `C4::Reserves::CheckReserves` in
-/// `CanBookBeRenewed`; `AllowRenewalIfOtherItemsAvailable` and `FutureHoldsBlockRenewals`
-/// are off.
+/// `CanBookBeRenewed`, with `AllowRenewalIfOtherItemsAvailable` as resolved;
+/// `FutureHoldsBlockRenewals` is off.
 fn on_hold(
     connection: &Connection,
     rules: &[CirculationRule],
     loan: &Loan,
+    (now, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<bool> {
     let on_item: bool = connection.query_row(
         "SELECT EXISTS (SELECT 1 FROM holds
@@ -158,7 +167,34 @@ fn on_hold(
         holding: loan.branch,
         policy: loan.policy,
     };
-    Ok(hold_for_checkout(connection, rules, &item, loan.instance, loan.item_status)?.is_some())
+    if hold_for_checkout(connection, rules, &item, loan.instance, policy)?.is_none() {
+        return Ok(false);
+    }
+    Ok(!(policy.renew_when_copies_fill_holds().value
+        && other_copies_fill_queue(connection, rules, (loan.item, loan.instance), (now, policy))?))
+}
+
+/// The patron's loans that a hold of someone else stops from being renewed at `now`, by the check
+/// of the renewal itself. An on-site loan is never renewed, so no hold is read for it.
+pub(crate) fn held_by_others(
+    connection: &Connection,
+    rules: &[CirculationRule],
+    patron: PatronId,
+    (now, policy): (&Zoned, &CirculationPolicy),
+) -> rusqlite::Result<Vec<ItemId>> {
+    let items = connection
+        .prepare_cached("SELECT item_id FROM loans WHERE patron_id = ?1 AND on_site = 0")?
+        .query_map([patron.0], |row| row.get::<_, i64>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut held = Vec::new();
+    for item in items {
+        if let Some(loan) = loan_of_item(connection, item)?
+            && on_hold(connection, rules, &loan, (now, policy))?
+        {
+            held.push(ItemId(item));
+        }
+    }
+    Ok(held)
 }
 
 /// What the renewal check reads of the loan at `now`, by the rules at `at`.
@@ -167,7 +203,7 @@ fn facts<'a>(
     rules: &'a [CirculationRule],
     loan: &Loan,
     at: RuleScopeKey,
-    now: &Zoned,
+    (now, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<RenewalFacts<'a>> {
     Ok(RenewalFacts {
         rules,
@@ -175,9 +211,10 @@ fn facts<'a>(
         due: loan.due.clone(),
         renewals: loan.renewals,
         on_site: loan.on_site,
+        restricted: restricted(connection, loan.patron, now.date())?.is_some(),
         other_overdue: other_overdue(connection, loan, now)?,
         balance: balance(connection, loan.patron)?,
-        on_hold: on_hold(connection, rules, loan)?,
+        on_hold: on_hold(connection, rules, loan, (now, policy))?,
         now: now.clone(),
     })
 }
@@ -192,7 +229,7 @@ fn check(
     (override_limit, policy): (bool, &CirculationPolicy),
 ) -> rusqlite::Result<Result<(), RenewalRefusal>> {
     Ok(can_renew(
-        &facts(connection, rules, loan, at, now)?,
+        &facts(connection, rules, loan, at, (now, policy))?,
         &policy.renewal(),
         override_limit,
     ))
@@ -268,6 +305,10 @@ pub(crate) fn renew(
     let loan = find_loan(connection, barcode)
         .map_err(storage)?
         .map_err(refused)?;
+    let shown = request.as_shown.as_ref();
+    if shown.is_some_and(|shown| shown.loan != loan.id || shown.before != loan.due) {
+        return Err(refused(RenewRefusal::Changed));
+    }
     if let Some(patron) = request.by_patron {
         // Someone else's loan is answered as no loan, so the OPAC tells nothing about it.
         if loan.patron != patron {
@@ -302,13 +343,13 @@ pub(crate) fn renew(
     // not block, so every other reason still refuses (desk-exceptions.md, item 17).
     if request.exception.is_some() && matches!(decided, Err(RenewalRefusal::Overdue { .. })) {
         decided = can_renew(
-            &facts(connection, &rules, &loan, at, &request.at).map_err(storage)?,
+            &facts(connection, &rules, &loan, at, (&request.at, policy)).map_err(storage)?,
             &policy.renewal().overdues_passed(),
             false,
         );
     }
     decided.map_err(|refusal| refused(RenewRefusal::Refused(refusal)))?;
-    let (due, renewals) = apply(
+    let applied = apply(
         connection,
         &rules,
         &loan,
@@ -318,18 +359,63 @@ pub(crate) fn renew(
     )
     .map_err(storage)?
     .ok_or_else(|| refused(RenewRefusal::NoDueDate))?;
+    // The writer takes a refused command back, this renewal with it.
+    if shown.is_some_and(|shown| shown.after != applied.due.date() || shown.fine != applied.fine) {
+        return Err(refused(RenewRefusal::Changed));
+    }
+    let from = request.desk.unwrap_or(loan.branch);
+    tell(connection, (&loan, from), &applied.due, &request.at, policy).map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::Renewed(
         Renewed {
             patron: loan.patron,
-            due,
-            renewals,
+            due: applied.due,
+            renewals: applied.renewals,
+            fine: applied.fine,
         },
     )))
 }
 
+/// Queues the notice of a renewal, from the branch it was made at, when the library sends it
+/// (docs/specs/circulation/renewal-and-hold-placed-notices.md, item 2).
+///
+/// Koha: `C4::Circulation::AddRenewal` with `RenewalSendNotice`.
+fn tell(
+    connection: &Connection,
+    (loan, from): (&Loan, BranchId),
+    due: &Zoned,
+    at: &Zoned,
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<()> {
+    if !policy.renewal_notice().value {
+        return Ok(());
+    }
+    let due = due.to_string();
+    let renewed = DeskItem {
+        item: loan.item.0,
+        due: Some(&due),
+    };
+    queue_desk_notice(
+        connection,
+        DeskNotice::Renewal,
+        loan.patron,
+        from,
+        &renewed,
+        at,
+    )
+}
+
+/// What a renewal gave the loan.
+struct NewPeriod {
+    due: Zoned,
+    renewals: u32,
+    /// The fine of the period that ended, when it was late.
+    fine: Option<Money>,
+}
+
 /// Renews the loan at `now`: the new due date by the rules and calendar at `at` and the
 /// policy, from `base`, the count plus one and the moment; `None`, writing nothing, when the rules give
-/// no due date (Koha: `AddRenewal`).
+/// no due date. The fine of a late loan is charged up to `now` and stops growing first
+/// (Koha: `AddRenewal`).
 fn apply(
     connection: &Connection,
     rules: &[CirculationRule],
@@ -337,7 +423,7 @@ fn apply(
     (at, expires): (RuleScopeKey, jiff::civil::Date),
     now: &Zoned,
     (base, policy): (RenewalBase, &CirculationPolicy),
-) -> rusqlite::Result<Option<(Zoned, u32)>> {
+) -> rusqlite::Result<Option<NewPeriod>> {
     let calendar = read_calendar(connection, loan.branch.0)?;
     let rule = loan_rule(rules, &at, USE_DAYS_MODE);
     let Ok(due) = renewal_due(
@@ -348,12 +434,73 @@ fn apply(
     ) else {
         return Ok(None);
     };
+    let fine = settle_fine(connection, rules, loan, (now, policy))?;
     let renewals = loan.renewals.saturating_add(1);
     connection.execute(
         "UPDATE loans SET due = ?2, renewals = ?3, renewed_at = ?4 WHERE id = ?1",
         params![loan.id, due.to_string(), renewals, now.to_string()],
     )?;
-    Ok(Some((due, renewals)))
+    lift_overdue_restriction(connection, loan.patron, now)?;
+    Ok(Some(NewPeriod {
+        due,
+        renewals,
+        fine,
+    }))
+}
+
+/// Charges the loan's fine up to `now` and stops it growing, so that a loan late again grows
+/// a fine of its own, and returns it when there is one (docs/specs/circulation/renewal.md,
+/// item 6a).
+///
+/// Koha: `C4::Circulation::_CalculateAndUpdateFine` and `_FixOverduesOnReturn` with
+/// `RENEWED`, in `AddRenewal`.
+fn settle_fine(
+    connection: &Connection,
+    rules: &[CirculationRule],
+    loan: &Loan,
+    (now, policy): (&Zoned, &CirculationPolicy),
+) -> rusqlite::Result<Option<Money>> {
+    let mut fine = None;
+    if policy.fine().on_return {
+        let late = LateLoan {
+            loan: loan.id,
+            patron: loan.patron,
+            item: loan.item.0,
+            holding: loan.branch,
+            policy: loan.policy,
+            replacement_price: loan.replacement_price,
+            due: loan.due.clone(),
+        };
+        fine = update_overdue_fine(connection, rules, &late, now, (FineMoment::Return, policy))?
+            .filter(|fine| fine.0 > 0);
+    }
+    close_overdue(
+        connection,
+        loan.patron,
+        loan.item.0,
+        OverdueStatus::Renewed,
+        &now.to_string(),
+    )?;
+    Ok(fine)
+}
+
+/// Lifts the restriction an overdue notice made, when the renewal left the patron with no
+/// overdue loan (docs/specs/circulation/renewal.md, item 6b).
+///
+/// Koha: the `OVERDUES` restriction in `C4::Circulation::AddRenewal`.
+fn lift_overdue_restriction(
+    connection: &Connection,
+    patron: PatronId,
+    now: &Zoned,
+) -> rusqlite::Result<()> {
+    let dues = connection
+        .prepare_cached("SELECT due FROM loans WHERE patron_id = ?1")?
+        .query_map([patron.0], |row| zoned(&row.get::<_, String>(0)?, 0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    if dues.iter().all(|due| due >= now) {
+        lift(connection, patron, RestrictionKind::Overdues)?;
+    }
+    Ok(())
 }
 
 /// Applies `patrons.set_auto_renew`: the patron's loans are renewed automatically or not
@@ -389,7 +536,7 @@ pub(crate) fn auto_renew(
     policy: &CirculationPolicy,
 ) -> Applied {
     let (mut renewed, mut refused) = (0, 0);
-    if first_run_today(connection, "auto_renewals", now.date()).map_err(storage)? {
+    if first_run_today(connection, Task::AutoRenewals.as_str(), now.date()).map_err(storage)? {
         let rules = read_rules(connection).map_err(storage)?;
         let items: Vec<i64> = connection
             .prepare(
@@ -445,11 +592,11 @@ fn auto_renew_loan(
         category: Some(category),
         policy: Some(loan.policy),
     };
-    let facts = facts(connection, rules, &loan, at, now)?;
+    let facts = facts(connection, rules, &loan, at, (now, policy))?;
     let decided = auto_renewal(&facts, &policy.renewal(), &loan.issued_at);
     // Rules that give no due date leave the loan as it is, as the desk refuses it.
-    if let AutoRenewal::Renewed { .. } = decided
-        && apply(
+    if let AutoRenewal::Renewed { .. } = decided {
+        let Some(applied) = apply(
             connection,
             rules,
             &loan,
@@ -457,9 +604,10 @@ fn auto_renew_loan(
             now,
             (policy.automatic_renewal_base().value, policy),
         )?
-        .is_none()
-    {
-        return Ok(None);
+        else {
+            return Ok(None);
+        };
+        tell(connection, (&loan, loan.branch), &applied.due, now, policy)?;
     }
     let previous: Option<String> = connection.query_row(
         "SELECT auto_renew_result FROM loans WHERE id = ?1",

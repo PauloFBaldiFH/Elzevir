@@ -13,9 +13,12 @@ use elzevir_app::staff::{Permission, hash_password};
 use super::{library, open, request, start, stock, submit};
 
 mod authorities;
+mod context;
 mod hubs;
 mod map;
 mod permissions;
+mod personal;
+mod preferences;
 mod split;
 
 /// Signs in; the header lines are those of a browser opening a page.

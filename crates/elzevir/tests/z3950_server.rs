@@ -9,28 +9,33 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+#[path = "common/bin.rs"]
+mod bin;
 mod common;
 
 use std::io::{Read, Write};
-use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::net::{SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
 use std::num::NonZeroUsize;
 use std::process::{Child, Command};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use elzevir_app::bin_listing::BinQuery;
 use elzevir_app::catalog::{CatalogCommand, CatalogReader, InstanceChange, InstanceUpdate};
 use elzevir_app::commands::WriteCommand;
 use elzevir_app::drafts::{DraftQuery, DraftSource, SourceOutcome, TypedQuery};
+use elzevir_app::opac_rules::{ItemRule, OpacRulesCommand};
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::search::{IndexOptions, SearchIndex, SearchQuery, SearchScope, index_pending};
+use elzevir_app::source_servers::{QuerySettings, ServerId};
 use elzevir_domain::catalog::InstanceId;
 use elzevir_search::TantivyIndex;
 use elzevir_sources::ber::{self, context, context_integer, context_of, sequence};
 use elzevir_sources::z3950::{self, Pdu, PresentRecord, USMARC, init_request};
 use elzevir_sources::z3950_server::{MARCXML, Z3950Catalog, Z3950Event, serve};
 use elzevir_sources::{
-    Dialer, DraftServer, DraftSources, HttpAnswer, RecordCharset, Transport, TransportError,
-    Z3950Server,
+    Credentials, Dialer, DraftServer, DraftSources, HttpAnswer, RecordCharset, RecordSyntax,
+    Transport, TransportError, Z3950Server,
 };
 use elzevir_store::ElzevirStore;
 
@@ -127,7 +132,7 @@ impl Client {
             .set_read_timeout(Some(Duration::from_secs(10)))
             .unwrap();
         let mut client = Self(stream);
-        let (answer, _) = client.ask(&init_request("test"));
+        let (answer, _) = client.ask(&init_request("test", &Credentials::default()));
         assert_eq!(answer, Pdu::InitResponse { accepted: true });
         client
     }
@@ -231,7 +236,13 @@ fn contains(bytes: &[u8], wanted: &[u8]) -> bool {
 struct NoTransport;
 
 impl Transport for NoTransport {
-    fn get(&self, _: &str, _: Duration) -> Result<HttpAnswer, TransportError> {
+    fn get(
+        &self,
+        _: &str,
+        _: Option<&str>,
+        _: bool,
+        _: Duration,
+    ) -> Result<HttpAnswer, TransportError> {
         Err(TransportError::NoResponse)
     }
 }
@@ -241,8 +252,17 @@ struct Local;
 impl Dialer for Local {
     type Stream = TcpStream;
 
-    fn dial(&self, host: &str, port: u16, _: Instant) -> std::io::Result<TcpStream> {
-        let stream = TcpStream::connect((host, port))?;
+    fn resolve(&self, host: &str, port: u16, _: Instant) -> std::io::Result<Vec<SocketAddr>> {
+        Ok((host, port).to_socket_addrs()?.collect())
+    }
+
+    fn connect(
+        &self,
+        addresses: &[SocketAddr],
+        _: Instant,
+        _: Instant,
+    ) -> std::io::Result<TcpStream> {
+        let stream = TcpStream::connect(addresses)?;
         stream.set_read_timeout(Some(Duration::from_secs(10)))?;
         Ok(stream)
     }
@@ -258,12 +278,19 @@ fn elzevirs_own_client_finds_the_records() {
             host: address.ip().to_string(),
             port: address.port(),
             databases: vec![database.to_owned()],
+            syntax: RecordSyntax::Usmarc,
             charset: RecordCharset::Auto,
+            query: QuerySettings::default(),
+            own_network: true,
+            credentials: Credentials::default(),
             timeout: Duration::from_secs(10),
         })
     };
     let sources = DraftSources::new(
-        vec![server("biblios"), server("authorities")],
+        vec![
+            (ServerId(1), server("biblios")),
+            (ServerId(2), server("authorities")),
+        ],
         NoTransport,
         Local,
     );
@@ -278,11 +305,13 @@ fn elzevirs_own_client_finds_the_records() {
         total,
         drafts,
         skipped,
+        missing,
+        ..
     } = &results[0].outcome
     else {
         panic!("{:?}", results[0].outcome);
     };
-    assert_eq!((*total, *skipped), (1, 0));
+    assert_eq!((*total, *skipped, *missing), (1, 0, 0));
     assert_eq!(drafts[0].summary.title, "Perfil - Anuário Estatístico");
     let SourceOutcome::Refused(refusal) = &results[1].outcome else {
         panic!("{:?}", results[1].outcome);
@@ -365,6 +394,65 @@ fn bad_requests_get_their_diagnostics() {
     assert_eq!(condition(&answer), 239);
 }
 
+/// A deleted record is not sent, even before the index knows, and is again once restored
+/// (record-bin.md, item 60).
+#[test]
+fn a_deleted_instance_is_absent_until_it_is_restored() {
+    let catalog = Catalog::new();
+    let (address, events) = catalog.listen(100);
+    let mut client = Client::new(address);
+    let instance = bin::delete_one(&catalog.store);
+    let title = {
+        let deletion = &catalog.store.deletions(&BinQuery::default()).unwrap().rows[0];
+        deletion.title.clone()
+    };
+    let before = total(&client.search("biblios", 4, &title));
+    client.ask(&present_request(
+        1,
+        before.try_into().unwrap(),
+        &USMARC,
+        "F",
+    ));
+    assert_eq!(
+        events.lock().unwrap().last().unwrap().unavailable,
+        [instance.0]
+    );
+
+    catalog.reindex();
+    assert_eq!(total(&client.search("biblios", 4, &title)), before - 1);
+    bin::restore_all(&catalog.store);
+    catalog.reindex();
+    assert_eq!(total(&client.search("biblios", 4, &title)), before);
+}
+
+/// Of two records merged, only the one that stayed is sent, also for what the other was
+/// found by (record-merge.md, item 43).
+#[test]
+fn of_two_records_merged_only_the_one_that_stayed_is_sent() {
+    let catalog = Catalog::new();
+    let (address, _) = catalog.listen(100);
+    let mut client = Client::new(address);
+    let absorbed = catalog.first("anuario estatistico");
+    let kept = catalog.first("9788560342013");
+    let title = catalog.store.instance(kept).unwrap().unwrap().title;
+    let titled = total(&client.search("biblios", 4, &title));
+    let other = total(&client.search("biblios", 4, "anuario estatistico"));
+    let batch = bin::merge(&catalog.store, absorbed, kept);
+    catalog.reindex();
+    // By the barcode of an Item that was the other's.
+    assert_eq!(total(&client.search("biblios", 1028, "1511")), 1);
+    let (_, bytes) = client.ask(&present_request(1, 1, &USMARC, "F"));
+    assert!(contains(&bytes, b"9788560342013"));
+    assert_eq!(total(&client.search("biblios", 4, &title)), titled);
+    let left = total(&client.search("biblios", 4, "anuario estatistico"));
+    assert_eq!(left, other - 1);
+
+    bin::unmerge(&catalog.store, batch);
+    catalog.reindex();
+    let back = total(&client.search("biblios", 4, "anuario estatistico"));
+    assert_eq!(back, other);
+}
+
 #[test]
 fn a_hidden_instance_is_never_sent() {
     let catalog = Catalog::new();
@@ -426,6 +514,35 @@ impl Drop for Process {
         drop(self.0.kill());
         drop(self.0.wait());
     }
+}
+
+#[test]
+fn a_copy_a_rule_hides_is_left_out_of_the_record_sent() {
+    let catalog = Catalog::new();
+    let perfil = catalog.first("anuario estatistico");
+    let policy = catalog.store.items(perfil).unwrap()[0].policy;
+    let (address, _) = catalog.listen(100);
+    let mut client = Client::new(address);
+    assert_eq!(total(&client.search("biblios", 1028, "1511")), 1);
+    let (_, bytes) = client.ask(&present_request(1, 1, &USMARC, "F"));
+    assert!(contains(&bytes, b"1511"));
+    // The record stays, without its copies (docs/specs/catalog/opac-visibility.md,
+    // items 10 and 11).
+    catalog
+        .store
+        .submit(WriteCommand::OpacRules(OpacRulesCommand::Save {
+            rules: vec![ItemRule::Policy(policy)],
+            hide_emptied_records: Some(false),
+            exempt_categories: Vec::new(),
+            row_version: 1,
+        }))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let (_, bytes) = client.ask(&present_request(1, 1, &USMARC, "F"));
+    assert!(contains(&bytes, b"Anu") && !contains(&bytes, b"1511"));
+    catalog.reindex();
+    assert_eq!(total(&client.search("biblios", 1028, "1511")), 0);
 }
 
 #[test]

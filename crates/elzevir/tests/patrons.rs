@@ -7,6 +7,8 @@
     reason = "integration helpers fail the test on error"
 )]
 
+mod after_post;
+
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
@@ -21,7 +23,7 @@ use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::loans::{CheckinRequest, CheckoutRequest};
 use elzevir_app::patrons::{
-    CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
+    CategoryChange, PatronCommand, PatronDesk, PatronFields, PatronOutput, ReadingHistory,
 };
 use elzevir_app::staff::{Permission, hash_password, with_split_out};
 use elzevir_domain::catalog::BranchId;
@@ -31,21 +33,37 @@ use elzevir_domain::patron::{Cpf, Enrolment, PatronCategoryId, PatronId};
 use jiff::civil::date;
 use store_access::{open, submit};
 
+mod charge_reduction_page;
 mod circulation_reports;
 #[path = "../../elzevir-web/tests/contract/mod.rs"]
 mod contract;
 mod cords;
+mod desk_statuses_page;
+mod desk_without_search;
 mod entity_history;
 mod entries;
 mod hold_cancellation_requests;
+mod hold_default_pickup;
+mod hold_pickup_change;
+mod holds_filled_at_checkin;
 mod item_history;
+mod manual_entry_page;
 mod opac_item_holds;
 mod operate_by_code;
+mod overdue_list;
 mod part_history;
+mod patron_deletion;
 mod patron_history;
+mod patron_restrictions_page;
+mod payment_methods_page;
+mod payment_sent_again;
 mod refusal_pages;
 mod report_favorites;
+mod report_questions;
+mod return_claims_page;
+mod shelf_sessions;
 mod store_access;
+mod title_history;
 
 struct Server(Child);
 
@@ -84,7 +102,19 @@ fn start(data: &Path) -> (Server, SocketAddr) {
     }
 }
 
+/// Sends the request and reads the answer, going on to the page of an operation done.
 fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
+    let response = send(address, method, path, headers, body);
+    if method != "POST" {
+        return response;
+    }
+    after_post::shown(path, response, |page| {
+        send(address, "GET", page, headers, "")
+    })
+}
+
+/// Sends one request and reads its answer.
+fn send(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
     let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap();
     stream
         .set_read_timeout(Some(Duration::from_secs(10)))
@@ -141,6 +171,9 @@ fn library(data: &Path) -> i64 {
             cardnumber: "000123".to_owned(),
             surname: "Silva".to_owned(),
             first_name: Some("Ana".to_owned()),
+            preferred_name: None,
+            second_email: None,
+            external_id: None,
             cpf: Some(Cpf::parse("529.982.247-25").unwrap()),
             date_of_birth: None,
             email: Some("ana@example.org".to_owned()),
@@ -150,7 +183,8 @@ fn library(data: &Path) -> i64 {
             branch,
             category,
             enrolled: date(2026, 1, 31),
-            expires: None,
+            // Never past, whatever the day the test runs on.
+            expires: Some(date(2099, 12, 31)),
             staff_note: None,
             reading_history: ReadingHistory::NotKept,
             extra: Vec::new(),
@@ -741,7 +775,8 @@ fn an_item_is_lent_renewed_and_returned_from_the_patrons_side_of_the_wall() {
     assert_status(&renewed, 422);
     assert!(renewed.contains("renewed 0 times; the rule allows 0. Source: no circulation rule"));
     let again = post("lend", "0001");
-    assert_status(&again, 422);
+    assert_status(&again, 200);
+    assert!(again.contains("had already been lent to this patron at "));
     // The Item belongs at the annex, so the desk sends it there.
     let back = post("return%3A0001", "");
     assert_status(&back, 200);
@@ -893,6 +928,8 @@ fn late_return(data: &Path, ana: i64) {
             desk: BranchId(1),
             at: at("2026-11-19T10:00:00-03:00"),
             returned: None,
+            at_desk: false,
+            fill_hold: false,
         })),
     );
     store.shutdown().unwrap();
@@ -918,13 +955,9 @@ fn the_account_shows_the_fine_and_takes_payments_write_offs_and_settlements() {
     let form = format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n");
     let action = format!("{record}/conta");
     let post = |body: &str| {
-        request(
-            address,
-            "POST",
-            &action,
-            &form,
-            &format!("csrf={token}&desk={desk}&{body}"),
-        )
+        let send = value_of(&request(address, "GET", &record, &cir, ""), "send");
+        let body = format!("csrf={token}&desk={desk}&send={send}&{body}");
+        request(address, "POST", &action, &form, &body)
     };
     assert_status(&post("op=pay&amount=abc"), 422);
     let over = post(&format!("op=pay&amount=6&line={line}"));
@@ -1051,6 +1084,7 @@ fn a_restriction_for_overdues_is_shown_and_lifted_on_the_record() {
     assert_status(&page, 200);
     assert!(
         page.contains("Restricted for overdue items until the staff lift it.")
+            && page.contains("Overdue notice 1 restricted the patron, by the overdue rule set for")
             && page.contains("name=\"lift\" value=\"OVERDUES\""),
         "{page}"
     );
@@ -1536,6 +1570,7 @@ fn the_patron_sees_their_loans_restriction_and_fines_on_the_opac() {
         "<code>0001</code>",
         "overdue",
         "blocked because of overdue items",
+        "Overdue notice 1 was sent to you.",
         // The open loan keeps accruing on the real clock, so only the returned one is exact.
         "You owe ",
         "Overdue fine · 0001</td><td class=\"account-money\">5.00</td>",
@@ -1609,6 +1644,7 @@ fn the_patron_renews_a_loan_on_the_opac_while_renewals_are_left() {
             confirmed: true,
             exception: None,
             keep_loan_period: false,
+            chosen_due: None,
             at: "2026-11-19T10:00:00-03:00[America/Sao_Paulo]"
                 .parse()
                 .unwrap(),
@@ -1920,6 +1956,7 @@ fn the_patron_reads_the_account_and_renews_a_loan_through_the_api() {
             confirmed: true,
             exception: None,
             keep_loan_period: false,
+            chosen_due: None,
             at: jiff::Zoned::now()
                 .with_time_zone(jiff::tz::TimeZone::get("America/Sao_Paulo").unwrap()),
         })),
@@ -1942,7 +1979,7 @@ fn the_patron_reads_the_account_and_renews_a_loan_through_the_api() {
     assert!(head.contains("cache-control: no-store"));
     assert_eq!(
         (&body["name"], &body["card"], &body["expires"]),
-        (&"Ana Silva".into(), &"000123".into(), &"2027-01-31".into())
+        (&"Ana Silva".into(), &"000123".into(), &"2099-12-31".into())
     );
     assert!(!body.to_string().contains("529"), "no CPF: {body}");
     let debts = "/api/v1/patron/debts";
@@ -2216,91 +2253,6 @@ fn patron_cards_are_printed_from_the_search_and_the_record() {
 }
 
 #[test]
-fn individual_loan_reports_use_the_assigned_lending_branches_on_every_page() {
-    let data = tempfile::tempdir().unwrap();
-    let patron = library(data.path());
-    stock(data.path());
-    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
-    db.execute_batch(
-        "WITH RECURSIVE seq(n) AS (VALUES(2) UNION ALL SELECT n+1 FROM seq WHERE n<52)
-        INSERT INTO items(id,instance_id,home_branch,holding_branch,policy_id)
-        SELECT n,instance_id,home_branch,holding_branch,policy_id FROM seq,items WHERE id=1",
-    )
-    .unwrap();
-    db.execute(
-        "INSERT INTO loans(id,item_id,patron_id,branch_id,issued_at,due,on_site)
-        SELECT id,id,?1,CASE WHEN id=1 THEN 2 ELSE 1 END,'2026-03-02','2026-03-09',0 FROM items",
-        [patron],
-    )
-    .unwrap();
-
-    let assign = |login: &str, branch: &str, revoke: bool| {
-        let mut cli = Command::new(env!("CARGO_BIN_EXE_elzevir"));
-        cli.args(["staff", "report-branch", "--data-dir"])
-            .arg(data.path())
-            .args(["--login", login, "--branch", branch]);
-        if revoke {
-            cli.arg("--revoke");
-        }
-        cli.output().unwrap().status.success()
-    };
-    assert!(!assign("missing", "1", false));
-    assert!(!assign("cir", "99", false));
-    assert!(assign("cir", "1", false));
-    assert!(assign("cir", "1", false));
-    assert!(assign("cir", "2", false));
-    assert!(assign("cir", "2", true));
-    assert!(assign("cat", "2", false));
-    let (_server, address) = start(data.path());
-    let cir = sign_in(address, "cir");
-    let path = "/equipe/relatorios/emprestimos";
-    let page =
-        |cookie: &str, query: &str| request(address, "GET", &format!("{path}{query}"), cookie, "");
-    assert_status(&page("", ""), 303);
-    assert_status(&page(&sign_in(address, "cat"), ""), 403);
-    let first = page(&cir, "?branch=2");
-    assert_status(&first, 200);
-    assert!(first.contains("cache-control: no-store"));
-    assert_eq!(first.matches("<td>Biblioteca Central</td>").count(), 50);
-    assert!(!first.contains("<td>Anexo</td>"));
-    assert!(first.contains("href=\"?after=51\""));
-    let last = page(&cir, "?after=51");
-    assert!(last.contains("<td>Biblioteca Central</td><td>52</td>"));
-    assert_eq!(last.matches("<td>Biblioteca Central</td>").count(), 1);
-    let overdue = page(&cir, "?due_before=2026-03-10");
-    assert_status(&overdue, 200);
-    assert!(overdue.contains("href=\"?after=51&amp;due_before=2026-03-10\""));
-    assert!(!overdue.contains("<td>Anexo</td>"));
-    let last_overdue = page(&cir, "?after=51&due_before=2026-03-10");
-    assert!(last_overdue.contains("<td>52</td><td>2026-03-09</td><td>1</td>"));
-    db.execute(
-        "UPDATE loans SET due='2026-03-08T23:59:00-03:00[America/Sao_Paulo]' WHERE id=52",
-        [],
-    )
-    .unwrap();
-    let boundary = page(&cir, "?due_before=2026-03-09");
-    assert_eq!(boundary.matches("<td>Biblioteca Central</td>").count(), 1);
-    assert!(boundary.contains("<td>52</td>") && boundary.contains("<td>1</td>"));
-    assert_status(&page(&cir, "?due_before=invalid"), 400);
-    circulation_reports::check_daily_returns(&db, address, &cir);
-    db.execute("DELETE FROM report_branch_grants WHERE branch_id=1", [])
-        .unwrap();
-    let revoked = page(&cir, "?after=51");
-    assert_status(&revoked, 200);
-    assert!(revoked.contains("No open loans on this page"));
-    assert!(!revoked.contains("<td>"));
-    let revoked_returns = request(
-        address,
-        "GET",
-        "/equipe/relatorios/devolucoes?day=2026-03-09&after=51",
-        &cir,
-        "",
-    );
-    assert_status(&revoked_returns, 200);
-    assert!(!revoked_returns.contains("<td>"));
-}
-
-#[test]
 fn the_reports_are_shown_and_downloaded_as_csv() {
     let data = tempfile::tempdir().unwrap();
     library(data.path());
@@ -2462,6 +2414,10 @@ fn the_desk_marks_an_item_lost_and_names_the_statuses() {
     drop(server);
 }
 
+/// A query over a source of format version 1, as the form it keeps sends it.
+const BY_BRANCH: &str = "mode=sql&sql=SELECT+home_branch_id,+count(*)+FROM+inventory_v1+\
+    WHERE+withdrawn+=+:value+GROUP+BY+home_branch_id+ORDER+BY+home_branch_id";
+
 #[test]
 fn inventory_studio_checks_each_route_and_reopens_private_revisions() {
     let data = tempfile::tempdir().unwrap();
@@ -2499,39 +2455,51 @@ fn inventory_studio_checks_each_route_and_reopens_private_revisions() {
     let form = format!("{design}Content-Type: application/x-www-form-urlencoded\r\n");
     let post = |body: &str| request(addr, "POST", path, &form, &format!("csrf={token}&{body}"));
     assert_status(&post("mode=sql"), 403);
-    assert_status(&post("mode=blocks&format=json"), 403);
-    assert_status(&post("mode=blocks&format=full_csv"), 403);
-    let count = post("mode=blocks&format=count");
-    assert_status(&count, 200);
-    assert!(count.contains("Matching items: <strong>1</strong>"));
-    assert_status(&post("format=count&definition=%7B%7D"), 422);
-    let full = post("mode=blocks&format=browse");
-    assert_status(&full, 200);
-    assert!(full.contains("End of inventory.") && full.contains("<td>1</td>"));
-    assert_status(&post("mode=sql&format=browse"), 403);
-    assert_status(&post("format=browse&definition=%7B%7D"), 422);
-    assert_status(&post("mode=blocks&definition=%7B%7D"), 422);
+    let query = format!("{path}/sql");
+    assert_status(&request(addr, "GET", &query, &design, ""), 403);
+    // A report of the catalog has no form here: its blocks have a page of their own.
+    assert!(!page.contains("id=\"report-editor\"") && !page.contains("/estudio/sql"));
+    for blocks in ["", "&definition={\"version\":1,\"columns\":[\"item_id\"]}"] {
+        for format in ["html", "count", "save"] {
+            assert_status(&post(&format!("mode=blocks&format={format}{blocks}")), 400);
+        }
+    }
     assert_status(&request(addr, "POST", path, &form, "csrf=x"), 403);
-    let saved = post("format=save&name=Current");
+    let keep = |args: &str| report_favorites::keep(addr, &design, token, args);
+    let saved = keep("name=Current");
     assert_status(&saved, 303);
+    // A report of the catalog opens by running; its blocks are one link away.
     let opened = request(addr, "GET", &format!("{path}?id=1"), &design, "");
+    assert_status(&opened, 303);
+    assert!(opened.contains(&format!("location: {path}/1/rodar")));
+    let opened = request(addr, "GET", &format!("{path}/1/montar"), &design, "");
     assert_status(&opened, 200);
     assert!(opened.contains("name=\"revision\" value=\"1\""));
-    assert_status(&post("format=save&name=Updated&id=1&revision=1"), 303);
-    assert_status(&post("format=save&name=Stale&id=1&revision=1"), 409);
+    assert_status(&keep("name=Updated&id=1&revision=1"), 303);
+    assert_status(&keep("name=Stale&id=1&revision=1"), 409);
     let other = sign_in(addr, "analyst");
     assert_status(
         &request(addr, "GET", &format!("{path}?id=1"), &other, ""),
         404,
     );
     let page = request(addr, "GET", path, &other, "");
+    assert!(page.contains("/estudio/sql\">New query in SQL</a>"));
+    let empty = request(addr, "GET", &query, &other, "");
+    assert_status(&empty, 200);
+    assert!(empty.contains("id=\"studio-sql\"") && !empty.contains("data-blocks"));
+    // Every relation of the catalog a query can read is described beside it, and none it cannot.
+    for relation in ["work", "instance", "item", "agent", "subject", "branch"] {
+        let described = format!("<summary><code>{relation}</code> · ");
+        assert!(empty.contains(&described), "{relation}: {empty}");
+    }
+    assert!(!empty.contains("<summary><code>loan</code>"), "{empty}");
     let form = format!("{other}Content-Type: application/x-www-form-urlencoded\r\n");
     let export = request(
         addr,
         "POST",
         path,
         &form,
-        &format!("csrf={}&mode=sql&format=json", csrf(&page)),
+        &format!("csrf={}&{BY_BRANCH}&format=json", csrf(&page)),
     );
     assert_status(&export, 200);
     assert!(export.contains("\"rows\":[[2,1]]"), "{export}");
@@ -2550,8 +2518,7 @@ fn inventory_studio_checks_each_route_and_reopens_private_revisions() {
     assert_status(&library("method=unknown", &other), 400);
     check_portable_reports(addr, path, &other, csrf(&page), &design, token);
     check_inventory_templates(addr, path, &design, &other, &cat);
-    check_library_pagination(post, |query| library(query, &design), data.path());
-    check_full_inventory_exports(addr, path, &form, csrf(&page), data.path());
+    check_library_pagination(keep, |query| library(query, &design), data.path());
     check_revoked_report_grants(addr, path, &other, &form, csrf(&page), data.path());
 }
 
@@ -2578,12 +2545,11 @@ fn check_inventory_templates(
     let relations = get("template=work_relations", designer);
     assert_status(&relations, 200);
     assert!(
-        relations.contains("Relationships between Works")
-            && relations.contains("relation_property")
+        relations.contains("Relationships between Works") && relations.contains("work_relation")
     );
     let subjects = get("template=subjects", designer);
     assert_status(&subjects, 200);
-    assert!(subjects.contains("Catalog subjects") && subjects.contains("has_assignments"));
+    assert!(subjects.contains("Catalog subjects") && subjects.contains("report-board"));
     let holding = get("template=holding_branch&branch=2", designer);
     assert_status(&holding, 200);
     assert!(holding.contains("Items by holding branch"));
@@ -2591,7 +2557,10 @@ fn check_inventory_templates(
     let branch = get("template=owning_branch&branch=2", designer);
     assert_status(&branch, 200);
     assert!(branch.contains("Items by owning branch"));
-    assert!(branch.contains(r#"name="value" value="2""#));
+    assert!(
+        branch.contains("{&#34;equal&#34;:{&#34;number&#34;:2}}"),
+        "{branch}"
+    );
     assert!(branch.contains(r#"name="revision" value="0""#));
     assert_status(&get("template=owning_branch&branch=0", designer), 400);
     assert_status(&get("template=owning_branch", designer), 400);
@@ -2601,16 +2570,16 @@ fn check_inventory_templates(
     let withdrawn = get("template=withdrawn", analyst);
     assert_status(&withdrawn, 200);
     assert!(withdrawn.contains("WHERE withdrawn = 1 ORDER BY item_id"));
-    assert!(withdrawn.contains(r#"<option value="sql" selected>"#));
+    assert!(withdrawn.contains(r#"name="mode" value="sql""#));
 }
 
 fn check_library_pagination(
-    post: impl Fn(&str) -> String,
+    keep: impl Fn(&str) -> String,
     library: impl Fn(&str) -> String,
     data: &Path,
 ) {
     for i in 0..11 {
-        assert_status(&post(&format!("format=save&name=Shelf-{i:02}")), 303);
+        assert_status(&keep(&format!("name=Shelf-{i:02}")), 303);
     }
     let second = library("q=Shelf-&page_size=10&page=2");
     assert_status(&second, 200);
@@ -2649,8 +2618,13 @@ fn check_revoked_report_grants(
     token: &str,
     data: &Path,
 ) {
-    // Revoke the synthetic operator's SQL grant while the original session is active.
+    // Revoke the synthetic operator's grants while the original session is active.
     let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    db.execute("DELETE FROM staff_permissions WHERE permission='report_export' AND staff_id=(SELECT id FROM staff_accounts WHERE login='analyst')",[]).unwrap();
+    for (format, status) in [("csv", 403), ("tsv", 403), ("json", 403), ("html", 200)] {
+        let sent = format!("csrf={token}&{BY_BRANCH}&format={format}");
+        assert_status(&request(addr, "POST", path, form, &sent), status);
+    }
     db.execute("DELETE FROM staff_permissions WHERE permission='report_sql' AND staff_id=(SELECT id FROM staff_accounts WHERE login='analyst')",[]).unwrap();
     let history = |suffix: &str| request(addr, "GET", &format!("{path}/{suffix}"), cookie, "");
     report_favorites::check_revoked_sql(addr, path, form, token);
@@ -2661,7 +2635,9 @@ fn check_revoked_report_grants(
     assert_status(&history("2/definicao?revision=1"), 403);
     assert_status(&history("2/historico?revision=2"), 404);
     assert_status(&history("3/historico?revision=1"), 404);
-    assert_status(&history("2/historico?revision=1&edit=true"), 200);
+    assert_status(&history("2/historico?revision=1&edit=true"), 303);
+    assert_status(&history("2/montar?revision=1"), 200);
+    assert_status(&history("2/montar?revision=2"), 404);
     assert_status(&history("2/historico?revision=2&edit=true"), 404);
     assert_status(&history("3/historico?revision=1&edit=true"), 404);
     let copy = |id, rev| {
@@ -2682,7 +2658,7 @@ fn check_revoked_report_grants(
             "POST",
             path,
             form,
-            &format!("csrf={token}&mode=sql&format=json"),
+            &format!("csrf={token}&{BY_BRANCH}&format=json"),
         ),
         403,
     );
@@ -2706,15 +2682,16 @@ fn check_report_history(
         )
     };
     let query = "SELECT+item_id+FROM+inventory_v1+ORDER+BY+item_id";
-    assert_status(&save("name=History"), 303);
+    let keep = |args: &str| report_favorites::keep(addr, form, token, args);
+    assert_status(&keep("name=History"), 303);
     assert_status(
         &save(&format!(
             "name=History&id=2&revision=1&mode=sql&sql={query}"
         )),
         303,
     );
-    assert_status(&save("name=Renamed&id=2&revision=2&mode=blocks"), 303);
-    assert_status(&save("name=SQL-head"), 303);
+    assert_status(&keep("name=Renamed&id=2&revision=2"), 303);
+    assert_status(&keep("name=SQL-head"), 303);
     assert_status(
         &save(&format!(
             "name=SQL-head&id=3&revision=1&mode=sql&sql={query}"
@@ -2753,7 +2730,7 @@ fn check_report_history(
     assert_status(&copy, 200);
     assert!(copy.contains("name=\"id\" value=\"0\""));
     assert!(copy.contains("name=\"revision\" value=\"0\""));
-    assert!(copy.contains("<option value=\"sql\" selected>"));
+    assert!(copy.contains("name=\"mode\" value=\"sql\""));
     assert!(copy.contains("SELECT item_id FROM inventory_v1 ORDER BY item_id</textarea>"));
     assert_status(
         &request(
@@ -2769,7 +2746,7 @@ fn check_report_history(
         &request(addr, "GET", &format!("{path}?id=4"), form, ""),
         404,
     );
-    assert_status(&save("id=0&revision=0&name=Renamed"), 409);
+    assert_status(&keep("name=Renamed"), 409);
     assert_status(
         &request(
             addr,
@@ -2850,7 +2827,7 @@ fn check_portable_reports(
     );
     for invalid in [
         body.replacen("\"version\":1", "\"version\":9", 1),
-        body.replace("instance_id", "item_id"),
+        body.replace("instance.id", "id"),
         body.replacen("\"name\":", "\"id\":2,\"name\":", 1),
         r#"{"version":1,"name":"X","definition":{"sql":"SELECT missing FROM inventory_v1"}}"#
             .into(),
@@ -2864,130 +2841,18 @@ fn check_portable_reports(
 }
 
 fn check_preview_csv_options(addr: SocketAddr, path: &str, form: &str, token: &str) {
-    for (options, header) in [
-        ("", "item_id,instance_id,home_branch_id"),
-        ("&csv_semicolon=true", "item_id;instance_id;home_branch_id"),
-        (
-            "&csv_bom=true",
-            "\u{feff}item_id,instance_id,home_branch_id",
-        ),
+    let names = ["item_id", "instance_id"];
+    let query = "SELECT+item_id,instance_id+FROM+inventory_v1+ORDER+BY+item_id";
+    for (options, mark, separator) in [
+        ("", "", ","),
+        ("&csv_semicolon=true", "", ";"),
+        ("&csv_bom=true", "\u{feff}", ","),
     ] {
-        let response = request(
-            addr,
-            "POST",
-            path,
-            form,
-            &format!("csrf={token}&format=csv{options}"),
-        );
+        let sent = format!("csrf={token}&mode=sql&sql={query}&format=csv{options}");
+        let response = request(addr, "POST", path, form, &sent);
         assert_status(&response, 200);
         let (_, body) = response.split_once("\r\n\r\n").unwrap();
-        assert_eq!(body.lines().next(), Some(header));
-    }
-}
-
-fn check_full_inventory_exports(
-    addr: SocketAddr,
-    path: &str,
-    form: &str,
-    token: &str,
-    data: &Path,
-) {
-    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
-    db.execute_batch("UPDATE items SET withdrawn=1;
-        WITH RECURSIVE seq(n) AS (VALUES(2) UNION ALL SELECT n+1 FROM seq WHERE n<1250)
-        INSERT INTO items(id,instance_id,home_branch,holding_branch,policy_id,withdrawn)
-        SELECT n,instance_id,home_branch,holding_branch,policy_id,n<=1000 FROM seq,items WHERE id=1").unwrap();
-    let post = |format: &str, extras: &str| {
-        let body = format!("csrf={token}&format={format}&{extras}");
-        request(addr, "POST", path, form, &body)
-    };
-    let count = |extras: &str| post("count", extras);
-    let all = r#"definition={"version":1,"columns":["instance_id"],"filter":null}"#;
-    let browse = post("browse", all);
-    assert_status(&browse, 200);
-    let (_, next) = browse.split_once(r#"name="after" value="100""#).unwrap();
-    assert!(next.contains(r#"name="id" value="0""#));
-    for (extras, retained, withdrawn) in [
-        ("after=1200", 250, 0),
-        ("value=1", 0, 1000),
-        ("value=42", 0, 0),
-        (all, 250, 1000),
-    ] {
-        let response = count(extras);
-        assert_status(&response, 200);
-        let total = retained + withdrawn;
-        assert!(response.contains(&format!("Matching items: <strong>{total}</strong>")));
-        for (label, value) in [("Not withdrawn", retained), ("Withdrawn", withdrawn)] {
-            assert!(response.contains(&format!(
-                r#"<meter aria-label="{label}" min="0" max="{}" value="{value}">"#,
-                total.max(1)
-            )));
-        }
-    }
-    assert_status(&count(r#"definition={"version":1,"columns":[]}"#), 422);
-    assert_status(&count("mode=sql"), 400);
-    let run = |format: &str, extras: &str| post(&format!("full_{format}"), extras);
-    for (format, separator, options, prefix) in [
-        ("csv", ',', "", ""),
-        ("csv", ';', "&csv_semicolon=true&csv_bom=true", "\u{feff}"),
-        ("tsv", '\t', "&csv_semicolon=true&csv_bom=true", ""),
-    ] {
-        let response = run(format, &format!("after=1200{options}"));
-        assert_status(&response, 200);
-        let (headers, body) = response.split_once("\r\n\r\n").unwrap();
-        assert!(headers.contains(&format!("inventory-full.{format}")));
-        let mut lines = body.split_terminator("\r\n");
-        let headings = ["item_id", "instance_id", "home_branch_id"].join(&separator.to_string());
-        assert_eq!(lines.next().unwrap(), format!("{prefix}{headings}"));
-        for id in 1001..=1250 {
-            assert_eq!(
-                lines.next().unwrap(),
-                format!("{id}{separator}1{separator}2")
-            );
-        }
-        assert_eq!(lines.next(), None);
-        let empty = run(format, &format!("value=42{options}"));
-        assert_status(&empty, 200);
-        assert!(empty.ends_with(&format!("\r\n\r\n{prefix}{headings}\r\n")));
-    }
-    for (params, expected) in [
-        (
-            "after=1200",
-            (1001..=1250).map(|id| [id, 1, 2]).collect::<Vec<_>>(),
-        ),
-        ("value=42", vec![]),
-    ] {
-        let response = run("json", params);
-        assert_status(&response, 200);
-        let (headers, body) = response.split_once("\r\n\r\n").unwrap();
-        assert!(headers.contains("inventory-full.json") && headers.contains("application/json"));
-        assert_eq!(
-            serde_json::from_str::<serde_json::Value>(body).unwrap(),
-            serde_json::json!({
-                "version":1,"scope":"full_inventory","columns":["item_id","instance_id","home_branch_id"],"rows":expected
-            })
-        );
-    }
-    for format in ["csv", "tsv", "json"] {
-        assert_status(&run(format, "mode=sql"), 400);
-    }
-    let reports = [
-        (9, "subject_id", "full_subjects"),
-        (10, "language_code", "full_work_languages"),
-        (11, "relation_property", "full_work_relations"),
-    ]
-    .map(|(version, field, scope)| {
-        let definition = format!(r#"definition={{"version":{version},"columns":["{field}"]}}"#);
-        let response = run("json", &definition);
-        assert_status(&response, 200);
-        assert!(response.contains(&format!(r#""scope":"{scope}""#)));
-        definition
-    });
-    db.execute("DELETE FROM staff_permissions WHERE permission='report_export' AND staff_id=(SELECT id FROM staff_accounts WHERE login='analyst')",[]).unwrap();
-    for format in ["csv", "tsv", "json"] {
-        assert_status(&run(format, ""), 403);
-        for definition in &reports {
-            assert_status(&run(format, definition), 403);
-        }
+        let header = format!("{mark}{}", names.join(separator));
+        assert_eq!(body.lines().next(), Some(header.as_str()));
     }
 }

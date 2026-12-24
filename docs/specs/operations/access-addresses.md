@@ -48,7 +48,8 @@ The screens follow [panel-screens.md](panel-screens.md), which wins over any des
 8. Local URLs come from confirmed listeners. Wildcards use loopback and
    specific binds use the bound IP. In hostname mode, URLs use configured
    names and the observed HTTP port without claiming DNS works. Generated
-   URLs are direct HTTP. HTTPS, proxy, and tunnel support follow later.
+   URLs are direct HTTP. The public address is the one in
+   [publishing.md](publishing.md).
 9. Network alternatives use only interfaces observed by the OS, with up to
    eight eligible IPs per listener in the bind's address family. They exclude
    loopback, unspecified, multicast, and unscoped link-local addresses.
@@ -70,7 +71,7 @@ The screens follow [panel-screens.md](panel-screens.md), which wins over any des
 12. Changes to identity, listener, or mode, or loss of the server, invalidate
     old tests. Stale observations follow P2 and hide old URLs. Testing on
     this machine does not verify access from other computers, DNS, firewall,
-    TLS, or internet access. Internet and tunnel remain unconfigured.
+    TLS, or internet access.
 13. `elzevir addresses --config ARQUIVO` (or `--data-dir`) prints
     JSON with the same fields. `--test` runs probes. Without it, the
     command makes only lightweight observations. It creates no institution,
@@ -106,9 +107,12 @@ None, because there is no parity area.
 
 ## 6. Out of scope
 
-TUI editing and installation, applying changes without restart, built-in TLS,
-trusted proxy for recovering the original IP, DNS, firewall, browser and
-clipboard actions, QR, and publishing and tunneling (P5–P7). Hostnames
+Editing names, lists of allowed computers or a staff address of its own in the
+TUI, applying changes without restart, trusted proxy
+for recovering the original IP, DNS, firewall, QR, and tunneling. These
+addresses speak HTTP; the server's own HTTPS is another listener, in
+[publishing.md](publishing.md) or, through a tunnel, in
+[tunnel.md](tunnel.md). Hostnames
 separate routing and still require authentication. Ports on the same host
 share the browser cookie scope.
 
@@ -117,10 +121,36 @@ share the browser cookie scope.
 The section shows the catalog and staff addresses in use, with copy and open
 actions for each, the result of the last local test and who can open the
 current address: only this computer, or also the local network. A loopback
-address explains that other computers cannot reach it and points to
-Settings. The test never claims anything about DNS, TLS or the internet.
+address explains that other computers cannot reach it and points to Local
+network. The test never claims anything about DNS, TLS or the internet.
 
-The panel has no registration of free addresses and no tunnel. Publishing on
-the internet follows the order in the
-[roadmap](../../operations-panel-roadmap.md) and each step gets its own
-specification before code.
+**Local network** asks what other computers of the library's network open:
+nothing, only the catalog, or the catalog and the staff area. The form opens on
+what the configuration says now, and nothing changes before Save.
+
+- Nothing listens on `127.0.0.1`. The other answers listen on `0.0.0.0`, on the
+  same port. An address already chosen for one network interface stays.
+- With only the catalog, the staff area gets an address of its own on this
+  computer (`mode = "separate_listener"` on `127.0.0.1`, on the next free port),
+  so the open address does not have it.
+- The staff area on the network travels over HTTP. The form says so when that
+  answer is chosen. An installation with `insecure_cookies = false` refuses it,
+  because staff could not sign in there, and the panel never changes that key.
+- Hostnames, a list of allowed computers and a staff address of its own on the
+  network were chosen by hand. The button stays disabled for them and the
+  configuration is not touched.
+- While the staff area is published on the internet, the answer that would move
+  it is refused.
+- The panel never changes the firewall. It says that the firewall can be the
+  reason when another computer cannot open the address.
+
+The server applies the choice when it restarts. Until then the section offers
+Restart now in the place of the test. After it, a card shows the address to type
+on the other computers, with Copy. The address on a common home or office
+network comes first, and the ones that containers and virtual machines use come
+last; the others are listed beside it.
+
+The Internet card follows [publishing.md](publishing.md) and [tunnel.md](tunnel.md):
+it publishes under a name of the library, directly or through the library's own
+tunnel, says who can open it, and explains and corrects what goes wrong. The
+panel has no registration of free addresses.

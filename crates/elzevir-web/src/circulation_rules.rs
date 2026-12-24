@@ -14,6 +14,7 @@ use elzevir_app::catalog::Named;
 use elzevir_app::circulation_rules::{
     CirculationDeskError, CirculationRefusal, RuleBook, RuleChange, RuleKind,
 };
+use elzevir_app::loss_charges::{LossCharge, LossChargeChange, LossChargeRefusal};
 use elzevir_app::staff::Permission;
 use elzevir_data::RuleScope;
 use elzevir_domain::catalog::{BranchId, PolicyId};
@@ -22,7 +23,7 @@ use elzevir_domain::circulation_rules::{
 };
 use elzevir_domain::patron::PatronCategoryId;
 use elzevir_web_templates::{
-    Choice, I18n, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
+    Choice, I18n, LossPart, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
 };
 use serde::Deserialize;
 
@@ -42,8 +43,13 @@ const OVERVIEW: [&str; 5] = [
     "reservesallowed",
 ];
 
+/// The page with the rules of a patron category, for any branch and item type.
+pub(crate) fn address_of_category(id: PatronCategoryId) -> String {
+    format!("{PATH}?category={}", id.0)
+}
+
 /// The groups of the screen, each with its rules by name; every kind is in one group.
-const GROUPS: [(&str, &[&str]); 8] = [
+const GROUPS: [(&str, &[&str]); 9] = [
     (
         "rules-group-loans",
         &[
@@ -88,6 +94,7 @@ const GROUPS: [(&str, &[&str]); 8] = [
             "suspension_chargeperiod",
         ],
     ),
+    ("rules-group-fees", &["enrolment_fee"]),
     (
         "rules-group-holds",
         &[
@@ -213,6 +220,7 @@ pub(crate) async fn rules(
             let shown = Shown {
                 scope: params.scope(),
                 typed: None,
+                loss: None,
                 saved: params.saved.is_some(),
                 refused: None,
             };
@@ -351,6 +359,7 @@ pub(crate) async fn set_rules(
             let shown = Shown {
                 scope,
                 typed: Some(typed),
+                loss: None,
                 saved: false,
                 refused: Some(message),
             };
@@ -391,6 +400,8 @@ struct Shown {
     scope: RuleScopeKey,
     /// The fields as typed, after a refusal.
     typed: Option<Typed>,
+    /// The price and the note of the lost Items as typed, after a refusal.
+    loss: Option<(String, String)>,
     saved: bool,
     refused: Option<String>,
 }
@@ -422,7 +433,7 @@ impl Names {
         )
     }
 
-    fn policy(&self, t: &I18n, id: Option<PolicyId>) -> String {
+    pub(crate) fn policy(&self, t: &I18n, id: Option<PolicyId>) -> String {
         name_of(
             t,
             id,
@@ -501,7 +512,12 @@ async fn page(
     shown: Shown,
     status: StatusCode,
 ) -> Response {
-    let Ok(Ok(stored)) = tokio::task::spawn_blocking(move || book.rules()).await else {
+    let policy = shown.scope.policy;
+    let read = move || {
+        let charge = policy.map(|policy| book.loss_charge(policy)).transpose()?;
+        Ok::<_, CirculationDeskError>((book.rules()?, charge))
+    };
+    let Ok(Ok((stored, charge))) = tokio::task::spawn_blocking(read).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let Some(names) = names(state).await else {
@@ -542,11 +558,108 @@ async fn page(
             scope.policy,
         ),
         groups: groups(t, session, &names, &stored, &scope, shown.typed.as_ref()),
+        loss: charge
+            .and_then(|charge| loss_part(t, session, &names, (policy?, charge), shown.loss)),
         saved: shown.saved,
         refused: shown.refused,
     });
     *response.status_mut() = status;
     response
+}
+
+/// What the chosen policy says of its lost Items (docs/specs/circulation/lost-items.md,
+/// item 4a), as typed after a refusal.
+fn loss_part(
+    t: &I18n,
+    session: &ActiveSession,
+    names: &Names,
+    (policy, charge): (PolicyId, LossCharge),
+    typed: Option<(String, String)>,
+) -> Option<LossPart> {
+    let name = &names.policies.iter().find(|row| row.id == policy)?.name;
+    let refused = typed.is_some();
+    let (price, note) = typed.unwrap_or_else(|| {
+        (
+            charge
+                .default_price
+                .map(|price| crate::circulation::money(t, price))
+                .unwrap_or_default(),
+            charge.fee_note.unwrap_or_default(),
+        )
+    });
+    Some(LossPart {
+        policy: policy.0,
+        title: t.get_with("loss-charge-title", "policy", name),
+        refused,
+        price,
+        note,
+        locked: crate::staff_bar::locked(t, session, Permission::MoneyPolicy),
+    })
+}
+
+/// The form of a policy's lost Items.
+#[derive(Deserialize)]
+pub(crate) struct LossForm {
+    csrf: String,
+    policy: i64,
+    #[serde(default)]
+    price: String,
+    #[serde(default)]
+    note: String,
+}
+
+/// `POST /equipe/admin/regras/perda`: what a policy says of its lost Items.
+pub(crate) async fn set_loss_charge(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(form): Form<LossForm>,
+) -> Response {
+    let (session, book) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    if !tokens_match(&session.csrf, &form.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    if !session.identity.can(Permission::MoneyPolicy) {
+        return crate::refusal::lacks(&[Permission::MoneyPolicy]);
+    }
+    let scope = RuleScopeKey {
+        policy: Some(PolicyId(form.policy)),
+        ..RuleScopeKey::default()
+    };
+    let typed = form.price.trim();
+    let refused = match (typed.is_empty(), crate::patron_account::typed_amount(typed)) {
+        (false, None) => LossChargeRefusal::BadPrice.into(),
+        (_, default_price) => {
+            let change = LossChargeChange {
+                policy: PolicyId(form.policy),
+                charge: LossCharge {
+                    default_price,
+                    fee_note: Some(form.note.clone()),
+                },
+            };
+            let (actor, writer) = (session.identity.id, Arc::clone(&book));
+            match tokio::task::spawn_blocking(move || writer.set_loss_charge(actor, change)).await {
+                Ok(Ok(_)) => {
+                    let url = format!("{}&saved=1#loss-charge", url_of(&scope));
+                    return Redirect::to(&url).into_response();
+                }
+                Ok(Err(CirculationDeskError::Refused(refusal))) => refusal,
+                Ok(Err(CirculationDeskError::Busy | CirculationDeskError::Unavailable(_)))
+                | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+            }
+        }
+    };
+    let shown = Shown {
+        scope,
+        typed: None,
+        saved: false,
+        refused: Some(refusal_text(&state.inner.i18n, &refused)),
+        loss: Some((form.price, form.note)),
+    };
+    let status = StatusCode::UNPROCESSABLE_ENTITY;
+    page(&state, &session, book, shown, status).await
 }
 
 /// One line per scope with rules, "any" before a named one (spec, item 9).
@@ -761,6 +874,7 @@ mod tests {
             CirculationRefusal::UnknownPolicy,
             CirculationRefusal::BadHolidayTitle,
             CirculationRefusal::BadWeekday,
+            CirculationRefusal::BadHours { weekday: 1 },
             CirculationRefusal::BadDates,
         ] {
             assert!(t.has(refusal.message_key()), "{refusal:?}");

@@ -14,19 +14,28 @@ A hold placed on an Instance whose Item stands on the shelf waits until someone 
    4. is not the Item of a hold waiting for pickup;
    5. has a policy whose `holdallowed` rule for any branch and any patron category is not "not allowed". As in Koha, only the rule set for every branch and category counts here: a rule for one branch does not take the Item out of the list.
 
-   A damaged Item counts (`AllowHoldsOnDamagedItems` on, Koha's default). An Item counts once even when several holds can use it.
+   A damaged Item counts, unless the library takes no hold on damaged Items ([holds](holds.md), item 6a). An Item counts once even when several holds can use it.
 3. **One row per Instance.** For each Instance with at least one Item from item 2:
    - **patrons with holds**: the number of distinct patrons with a hold on the Instance that is neither set aside nor suspended, whatever its date (Koha counts these without the dates of item 1);
    - **Items available**: the number of Items from item 2;
    - **to pull**: the smaller of the two. An Instance with nothing to pull has no row;
    - **the first hold**: among the counted holds of the Instance, the one with the lowest queue position. The row shows its patron, the day it was placed and its pickup branch. When it asks for one Item, the row says that only that Item fills it.
 4. **The Items of a row.** Each Item from item 2 shows its barcode, branch, shelving location, collection, call number and copy number, sorted by branch, location and call number, so the person pulling walks the shelves in order.
-5. **Order of the rows.** Rows follow the first Item of each row (item 4), then the title. Koha sorts the table in the browser; the set of rows and their numbers are the parity.
+5. **Order of the rows.** Rows follow the first Item of each row (item 4), then the title. The person can also ask for the order by title, then by shelf. Koha sorts the table in the browser; the set of rows and their numbers are the parity.
 6. **Branch.** The page lists every branch, as Koha does without `IndependentBranches`. The staff can choose one branch: the list then keeps only the Items at that branch (item 4), and "Items available" and "to pull" count only those, so each branch prints what is on its own shelves. Rows without Items at that branch leave the list.
 7. **Screen.** The page is at `/equipe/circulacao/separar`, with the circulation permission, and listed on the Circulation hub page (interface §22 item 19). The patron's name links to the patron's record, which logs its opening ([patrons](patrons.md)). The page does not log the list, which shows only the first patron of each row, like the check-in screen shows the hold's patron to the staff.
 8. **Printing.** The page prints the filter, the date, the rows and their Items, without the bar, the filter form or the links' colours, with each row kept on one page when it fits.
+8a. **Pages.** The page shows 50 titles at a time and says which ("Titles 51 to 100 of 120"), also on paper, so a printed page is never taken for the whole list; the titles and Items to pull at the top are always those of the whole list. The filter, the order and the page are in the address, and a page past the end shows the last one, because pulling shortens the list. A list that fits on one page says nothing of pages.
+8b. **The whole list.** "Show the whole list, to print" puts every title on one page (`pagina=todas`), because the person who walks the shelves takes one print and not one per page of the screen. It appears only when the list has more than one page.
 
 9. **The other list.** Holds already set aside and waiting at their pickup branch are on a list of their own ([holds](holds.md), items 26 to 31), which the home's count of waiting holds opens. This list looks only at holds still in the queue.
+
+10. **Not on the shelf** (evolution roadmap item W3-19; Koha: `cud-mark_as_lost` and `cud-mark_as_lost_and_notify` of `circ/pendingreserves.pl`). When the library's choice allows it (`circulation.holds.can_mark_holds_to_pull_as_lost`, from `CanMarkHoldsToPullAsLost`; no by default), each Item of the list may be said not to be on the shelf. A panel says first what it will do, and a button does it:
+    1. The Item gets the lost status of `circulation.holds.update_item_when_lost_from_hold_list` (Koha: `UpdateItemWhenLostFromHoldList`), or 1, and leaves the list. Its open transfer, if any, is cancelled, as for any lost Item ([lost items](lost-items.md), item 4).
+    2. When the first hold of the row asks for **any Item**, it stays in the queue, for another one. Koha offers nothing there.
+    3. When it asks for **this Item only**, it is cancelled, as in Koha, because nothing else can fill it. With `allow_and_notify` the patron is told by the notice of a cancelled hold ([holds](holds.md), item 24), whose reason is that the Item was not found on the shelf. The page says whether the patron is told, and when not, that somebody has to.
+    4. Other holds on the same Item only are left as they are, as in Koha: they stay on the [queues](holds.md), where the staff cancel them or wait for the Item to turn up.
+    5. It is refused when the Item was lent, lost or withdrawn, or the hold set aside or ended, since the page was read. It needs the permission of the list, and shows in the History of the Item and, when a hold ends, of the hold and of the patron.
 
 ## 2. Edge cases
 
@@ -39,6 +48,7 @@ A hold placed on an Instance whose Item stands on the shelf waits until someone 
 7. A hold set aside (waiting or in transit): not counted, and its Item does not count (items 2.3 and 2.4).
 8. A first day after the last day: the list is empty and says that the dates are swapped.
 9. An Item whose policy refuses holds for every branch (`holdallowed` "not allowed" without branch or category): not counted. A default "not allowed" with "allowed" for one policy keeps only that policy's Items.
+10. An Item said not to be on the shelf turns up later, at a check-in or in an inventory: it is found as any lost Item, and nobody was charged. A hold cancelled for it is not brought back.
 
 ## 3. Origin in Koha
 
@@ -75,6 +85,7 @@ Open transfers were left out of the proof: the switch does not bring `branchtran
 
 - **Columns.** Koha shows 17 columns, each a list of values (libraries, barcodes, call numbers, copy numbers, enumerations, item types, locations, collections). The Elzevir shows each Item on its own line with its branch, location, call number and barcode, which is what the person at the shelf reads together. Item types are not shown: in the Elzevir they are circulation policies, which do not help find an Item.
 - **Branch filter.** Koha filters a column in the browser and keeps every value of the row. The Elzevir filters on the server and counts only the chosen branch's Items (item 6).
+- **An Item not on the shelf** (item 10). Koha changes any field of the Item that `UpdateItemWhenLostFromHoldList` names; here only the lost status changes, and the switch brings nothing of a list that names other fields, which its report says. With an empty list Koha cancels the hold and leaves the Item as it was, so it comes back to the list at the next hold; here it gets status 1. Koha also sends a transfer home to an Item it has just marked lost; here there is none.
 - **Hold notes and hold groups** are not shown: the Elzevir has neither.
 - **Item types not for loan** (Koha: `itemtypes.notforloan`) do not exist in the Elzevir: an Item is not for loan by its own status.
 

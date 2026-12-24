@@ -6,38 +6,37 @@ use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::patron_account::PatronAccountError;
 use elzevir_app::patron_details::{
     DetailChanges, DetailRequest, DetailRequests, DetailsCommand, DetailsOutput, OPAC_FIELDS,
-    OwnDetails, applied, field_name, shown,
+    OwnDetails, applied, check_required, field_name, shown,
 };
 use elzevir_app::patrons::{
     PatronCommand, PatronFields, PatronOutput, PatronRefusal, PatronUpdate, checked_patron,
 };
 use elzevir_domain::patron::PatronId;
 use jiff::Timestamp;
+use jiff::tz::TimeZone;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::patron_desk::{PATRON, patron_of};
 use crate::patrons::refused;
-use crate::{CommandFailed, ElzevirStore, StoreError};
+use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
 
 type Failed = CommandFailed<WriteRefusal>;
 
 /// Runs the command inside the writer's transaction.
-pub(crate) fn apply(
-    connection: &Connection,
-    command: &DetailsCommand,
-) -> Result<PatronOutput, Failed> {
+pub(crate) fn apply(tx: &WriteTx<'_>, command: &DetailsCommand) -> Result<PatronOutput, Failed> {
+    let connection = tx.connection();
     let output = match command {
         DetailsCommand::Ask {
             patron,
             changes,
             at,
             approve,
-        } => ask(connection, *patron, changes, *at, *approve)?,
+        } => ask(tx, *patron, changes, *at, *approve)?,
         DetailsCommand::Approve(patron) => {
             let Some(changes) = waiting(connection, *patron)? else {
                 return Err(refused(PatronRefusal::NoDetailRequest));
             };
-            apply_changes(connection, *patron, &changes)?;
+            apply_changes(tx, *patron, &changes)?;
             DetailsOutput::Applied(*patron)
         }
         DetailsCommand::Deny(patron) => {
@@ -55,17 +54,32 @@ pub(crate) fn apply(
 ///
 /// Koha: `Koha::Patron::request_modification`.
 fn ask(
-    connection: &Connection,
+    tx: &WriteTx<'_>,
     patron: PatronId,
     changes: &DetailChanges,
     at: Timestamp,
     approve: bool,
 ) -> Result<DetailsOutput, Failed> {
+    let connection = tx.connection();
     let (_, fields) = record(connection, patron)?;
-    checked_patron(applied(fields, changes).map_err(refused)?).map_err(refused)?;
+    let before = fields.date_of_birth;
+    let asked = checked_patron(applied(fields, changes).map_err(refused)?).map_err(refused)?;
+    let (_, limit) = crate::policy::age_limits(connection)?;
+    if asked.date_of_birth != before
+        && asked
+            .date_of_birth
+            .is_some_and(|born| limit.refuses(born, asked.enrolled))
+    {
+        return Err(refused(PatronRefusal::AbovePortalAgeLimit));
+    }
+    // The day in UTC: the command has no time zone, and the staff see the request too.
+    let today = at.to_zoned(TimeZone::UTC).date();
+    crate::category_ages::check_change(connection, patron, &asked, today)
+        .map_err(crate::category_ages::on_portal)?;
+    check_required(changes, crate::policy::patron_form(connection)?).map_err(refused)?;
     forget(connection, patron)?;
     if approve {
-        apply_changes(connection, patron, changes)?;
+        apply_changes(tx, patron, changes)?;
         return Ok(DetailsOutput::Applied(patron));
     }
     let typed = serde_json::to_string(changes).map_err(StoreError::from)?;
@@ -84,17 +98,21 @@ fn ask(
 ///
 /// Koha: `Koha::Patron::Modification::approve`.
 fn apply_changes(
-    connection: &Connection,
+    tx: &WriteTx<'_>,
     patron: PatronId,
     changes: &DetailChanges,
 ) -> Result<(), Failed> {
+    let connection = tx.connection();
+    check_required(changes, crate::policy::patron_form(connection)?).map_err(refused)?;
     let (row_version, fields) = record(connection, patron)?;
     let update = PatronUpdate {
         patron,
         row_version,
+        category_notices: false,
+        checked_on: None,
         fields: applied(fields, changes).map_err(refused)?,
     };
-    crate::patrons::update_patron(connection, &update)?;
+    crate::patrons::update_patron(tx, &update)?;
     forget(connection, patron)?;
     Ok(())
 }
@@ -146,8 +164,10 @@ pub(crate) fn requests(
     patron: Option<PatronId>,
 ) -> rusqlite::Result<Vec<DetailRequest>> {
     let mut statement = connection.prepare_cached(
+        // From the requests, which are few: with none, SQLite has no statistics of them and
+        // would read every patron first.
         "SELECT r.patron_id, r.changes, r.asked_at FROM patron_detail_requests r
-         JOIN patrons p ON p.id = r.patron_id
+         CROSS JOIN patrons p ON p.id = r.patron_id
          WHERE p.anonymized_at IS NULL AND (?1 IS NULL OR r.patron_id = ?1)
          ORDER BY r.asked_at, r.patron_id",
     )?;
@@ -174,7 +194,7 @@ pub(crate) fn requests(
         let fields = &record.fields;
         found.push(DetailRequest {
             patron,
-            name: [fields.first_name.as_deref(), Some(fields.surname.as_str())]
+            name: [fields.called(), Some(fields.surname.as_str())]
                 .into_iter()
                 .flatten()
                 .collect::<Vec<_>>()

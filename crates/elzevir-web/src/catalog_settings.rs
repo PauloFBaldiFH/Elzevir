@@ -8,7 +8,7 @@ use axum::Form;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::call_number::{Frequency, Mark, Method, Profile};
+use elzevir_app::call_number::{Frequency, Mark, Method, Profile, Starter};
 use elzevir_app::catalog_settings::{
     CatalogSettings, CatalogSettingsCommand, CatalogSettingsError, CatalogSettingsRefusal,
     CatalogSettingsStore, NextBarcode,
@@ -17,7 +17,7 @@ use elzevir_app::staff::Permission;
 use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::barcode_format::AutomaticRefusal;
 use elzevir_web_templates::ProfileForm;
-use elzevir_web_templates::{BarcodeFormatChoice, I18n, StaffCatalogSettings};
+use elzevir_web_templates::{BarcodeFormatChoice, I18n, StaffCatalogSettings, StarterChoice};
 use serde::Deserialize;
 
 use crate::security::tokens_match;
@@ -220,6 +220,8 @@ fn page(
             &t.get(label_key(file)),
         )
     });
+    let starter = params.start.as_deref().and_then(Starter::from_code);
+    let new = starter.map_or_else(Profile::starting, Starter::profile);
     let status = refused
         .as_ref()
         .map_or(StatusCode::OK, |(status, _)| *status);
@@ -229,14 +231,15 @@ fn page(
         scopes,
         profiles: profiles
             .iter()
-            .map(|(name, p)| profile_form(name, p))
-            .chain(std::iter::once(profile_form("", &Profile::default())))
+            .map(|(name, p)| profile_form(t, name, p))
+            .chain(std::iter::once(profile_form(t, "", &new)))
             .collect(),
         inspection: tables
             .available()
             .then(|| inspection::inspect(tables, versions, params, profiles, t)),
         table_names: tables.names().into_iter().map(str::to_owned).collect(),
         table_available: tables.available(),
+        starters: starters(t, starter),
         formats,
         row_version: settings.row_version,
         from_file,
@@ -254,6 +257,9 @@ pub(crate) struct PageParams {
     table_page: Option<usize>,
     #[serde(default)]
     feito: Option<String>,
+    /// The kind of library a new profile starts from.
+    #[serde(default, rename = "modelo")]
+    start: Option<String>,
 }
 
 /// `GET /equipe/admin/catalogo`: the form (item 17).
@@ -374,8 +380,37 @@ pub(crate) async fn save(
     }
 }
 
-fn profile_form(name: &str, p: &Profile) -> ProfileForm {
-    use elzevir_app::call_number::{Corporate, Personal, ShelfArea, TableDigits};
+/// The kinds of library a new profile can start from, each with an example of what it
+/// gives (call-number.md, section 37).
+fn starters(t: &I18n, chosen: Option<Starter>) -> Vec<StarterChoice> {
+    Starter::ALL
+        .into_iter()
+        .map(|kind| StarterChoice {
+            code: kind.code(),
+            label: t.get(match kind {
+                Starter::School => "call-starter-school",
+                Starter::Public => "call-starter-public",
+                Starter::Academic => "call-starter-academic",
+                Starter::Special => "call-starter-special",
+                Starter::Congress => "call-starter-congress",
+                Starter::Personal => "call-starter-personal",
+            }),
+            // Every starter gives two examples; a test in the app layer proves it.
+            example: kind
+                .profile()
+                .examples()
+                .map(|[_, second]| second)
+                .unwrap_or_default(),
+            selected: chosen == Some(kind),
+        })
+        .collect()
+}
+
+fn profile_form(t: &I18n, name: &str, p: &Profile) -> ProfileForm {
+    use elzevir_app::call_number::{
+        BiographyRule, CompiledRule, Corporate, CriticismRule, EventRule, LanguageMark, Personal,
+        ShelfArea, TableDigits, TitleRule, TranslatorMark,
+    };
     let frequency = |f| match f {
         Frequency::All => "all",
         Frequency::Later => "later",
@@ -399,6 +434,43 @@ fn profile_form(name: &str, p: &Profile) -> ProfileForm {
             Corporate::Base => "base",
             Corporate::Full => "full",
         },
+        title: match p.title {
+            TitleRule::Instance => "instance",
+            TitleRule::Preferred => "preferred",
+        },
+        translation: match p.translation {
+            LanguageMark::None => "none",
+            LanguageMark::Joined => "joined",
+            LanguageMark::Point => "point",
+            LanguageMark::Colon => "colon",
+        },
+        biography: match p.biography {
+            BiographyRule::Writer => "writer",
+            BiographyRule::Subject => "subject",
+        },
+        criticism: match p.criticism {
+            CriticismRule::Critic => "critic",
+            CriticismRule::Author => "author",
+        },
+        compiled: match p.compiled {
+            CompiledRule::Organizer => "organizer",
+            CompiledRule::Title => "title",
+        },
+        event: match p.event {
+            EventRule::Usual => "usual",
+            EventRule::Year => "year",
+        },
+        translator: match p.translator {
+            TranslatorMark::Never => "never",
+            TranslatorMark::Always => "always",
+        },
+        // A list to start from. Once saved it belongs to the profile, so the language of
+        // the interface never changes a call number.
+        language_letters: if p.language_letters.is_empty() {
+            t.get("call-language-letters-start")
+        } else {
+            p.language_letters.clone()
+        },
         shelf: match p.shelf {
             ShelfArea::Library => "library",
             ShelfArea::Branch => "branch",
@@ -413,6 +485,7 @@ fn profile_form(name: &str, p: &Profile) -> ProfileForm {
             Method::Table => "table",
             Method::Title => "title",
             Method::Letters => "letters",
+            Method::Lc => "lc",
             Method::None => "none",
         },
         mark: match p.mark {
@@ -432,15 +505,50 @@ pub(crate) struct ProfileFields {
     row_version: i64,
     name: String,
     action: String,
+    /// The barcode of a book to try the profile with, which is never saved.
+    #[serde(default)]
+    trial: String,
     #[serde(flatten)]
     profile: Profile,
+}
+
+/// The number the profile in the form gives one book of the library. Nothing is saved.
+async fn trial(
+    state: AppState,
+    store: Arc<dyn CatalogSettingsStore>,
+    profile: Profile,
+    barcode: String,
+) -> Response {
+    let read = tokio::task::spawn_blocking(move || {
+        let tables = store
+            .author_tables(state.inner.config.author_table.clone())
+            .map_err(drop)?;
+        let from = crate::items::Tried {
+            t: &state.inner.i18n,
+            records: &*state.inner.staff_ports.records,
+            items: &*state.inner.staff_ports.items,
+            tables: &tables,
+        };
+        let answer = crate::items::tried(&from, &profile, &barcode)?;
+        Ok::<_, ()>(answer.map(|answer| {
+            let label = answer
+                .proposed
+                .map(|(item, number)| crate::items::label_with(&state, item, &number));
+            serde_json::json!({"said": answer.said, "label": label})
+        }))
+    });
+    match read.await {
+        Ok(Ok(Ok(answer))) => axum::Json(answer).into_response(),
+        Ok(Ok(Err(why))) => (StatusCode::UNPROCESSABLE_ENTITY, why).into_response(),
+        _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
 }
 
 /// A separate form leaves the barcode setting and existing Items intact.
 pub(crate) async fn profile(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Form(fields): Form<ProfileFields>,
+    Form(mut fields): Form<ProfileFields>,
 ) -> Response {
     let (session, store) = match open(&state, &headers) {
         Ok(pair) => pair,
@@ -464,6 +572,20 @@ pub(crate) async fn profile(
         };
     }
     let name = fields.name.trim().to_owned();
+    if fields.profile.translation == elzevir_app::call_number::LanguageMark::None {
+        // The form always shows a list to start from; without the rule it is not a choice.
+        fields.profile.language_letters.clear();
+        fields.profile.translator = elzevir_app::call_number::TranslatorMark::Never;
+    } else if !fields.profile.valid_languages() && fields.action != "remove" {
+        let message = t.get("call-language-letters-invalid");
+        return (StatusCode::UNPROCESSABLE_ENTITY, message).into_response();
+    }
+    if fields.action == "trial" {
+        if !fields.profile.valid() || fields.trial.len() > 256 {
+            return invalid();
+        }
+        return trial(state.clone(), store, fields.profile, fields.trial).await;
+    }
     if fields.action == "create" {
         let check = Arc::clone(&store);
         let candidate = name.clone();

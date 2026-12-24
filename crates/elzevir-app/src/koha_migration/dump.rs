@@ -78,6 +78,7 @@ const ACCOUNT_LINES: &[&str] = &[
     "credit_type_code",
     "debit_type_code",
     "status",
+    "payment_type",
     "amountoutstanding",
     "timestamp",
     "branchcode",
@@ -119,6 +120,9 @@ const SPECIAL_HOLIDAYS: &[&str] = &[
     "title",
     "description",
 ];
+
+/// The columns kept of `library_hours`.
+const LIBRARY_HOURS: &[&str] = &["library_id", "day", "open_time", "close_time"];
 
 /// The columns kept of `borrower_attribute_types`.
 const ATTRIBUTE_TYPES: &[&str] = &[
@@ -269,6 +273,11 @@ pub(super) enum Table {
     Categories,
     Borrowers,
     Debarments,
+    Messages,
+    /// `restriction_types`, for the names of the restrictions (koha-patrons.md, item 14a).
+    RestrictionTypes,
+    /// `patron_consent` (privacy-policy-consent.md, item 13).
+    PolicyAnswers,
     Items,
     Issues,
     Reserves,
@@ -287,6 +296,8 @@ pub(super) enum Table {
     RepeatableHolidays,
     /// `special_holidays` (troca-do-koha.md, item 7b).
     SpecialHolidays,
+    /// `library_hours` (koha-cutover.md, item 7b.1).
+    LibraryHours,
     /// `borrower_attribute_types` (patron-attributes.md, item 16).
     AttributeTypes,
     /// `borrower_attribute_types_branches`, only counted.
@@ -306,6 +317,8 @@ pub(super) enum Table {
     MessageTransports,
     /// `branch_transfer_limits` (transfers.md, item 14).
     TransferLimits,
+    /// `itemtypes`, for the default replacement cost (lost-items.md, item 4a).
+    ItemTypes,
     /// `overduerules` (koha-cutover.md, item 7d).
     OverdueRules,
     /// `overduerules_transport_types`, how each level goes out.
@@ -318,6 +331,8 @@ pub(super) enum Table {
     ClassSplitRules,
     /// `branchtransfers`, only the open ones (transfers.md, item 17).
     Transfers,
+    /// `return_claims`, only the open ones (return-claims.md, item 30).
+    ReturnClaims,
     /// `user_permissions`, the staff's sub-permissions (staff-profiles.md, item 16).
     UserPermissions,
     /// `borrower_relationships`, the links of guarantees to guarantors (guarantors.md,
@@ -353,6 +368,10 @@ pub(super) enum Table {
     Suggestions,
     /// `search_filters`, the saved search filters (advanced-search.md, item 57).
     SearchFilters,
+    /// `z3950servers` (copy-cataloging.md, item 9).
+    RecordServers,
+    /// `z3950servers_branches`, only for whether a server has rows there.
+    RecordServerBranches,
     /// `aqbudgetperiods`, the budgets (budgets.md, item 22).
     Budgets,
     /// `aqbudgets`, the funds.
@@ -727,6 +746,29 @@ const SERIAL_PATTERNS: &[&str] = &[
     "numbering3",
 ];
 
+/// The columns of `z3950servers` read, which are all of them. `userid` and `password` only
+/// say that the server needs them (copy-cataloging.md, item 9g).
+pub(super) const RECORD_SERVERS: &[&str] = &[
+    "id",
+    "host",
+    "port",
+    "db",
+    "userid",
+    "password",
+    "servername",
+    "checked",
+    "rank",
+    "syntax",
+    "timeout",
+    "servertype",
+    "encoding",
+    "recordtype",
+    "sru_options",
+    "sru_fields",
+    "add_xslt",
+    "attributes",
+];
+
 /// The columns of `branchtransfers` kept (transfers.md, item 17).
 const TRANSFERS: &[&str] = &[
     "branchtransfer_id",
@@ -741,7 +783,8 @@ const TRANSFERS: &[&str] = &[
 ];
 
 /// The preferences the switch reads from `systempreferences`; the others are
-/// `import-koha-prefs`' (transfers.md, item 14; guarantors.md, item 15).
+/// `import-koha-prefs`' (transfers.md, item 14; guarantors.md, item 15;
+/// staff-profiles.md, item 41).
 pub(super) const READ_PREFERENCES: &[&str] = &[
     "UseBranchTransferLimits",
     "BranchTransferLimitsType",
@@ -752,15 +795,22 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "LocalCoverImages",
     "OPACLocalCoverImages",
     "DefaultClassificationSource",
+    "SpecifyDueDate",
     "finesMode",
     "useDaysMode",
     "ReservesMaxPickUpDelay",
+    "DefaultLongOverduePatronCategories",
+    "DefaultLongOverdueSkipPatronCategories",
+    "useDefaultReplacementCost",
+    "ProcessingFeeNote",
+    "UpdateNotForLoanStatusOnCheckin",
+    "UpdateNotForLoanStatusOnCheckout",
 ];
 
 impl Table {
     /// The columns kept, lowercase as the grammar reads them.
     #[expect(clippy::too_many_lines, reason = "one arm for each Koha table read")]
-    const fn columns(self) -> &'static [&'static str] {
+    pub(super) const fn columns(self) -> &'static [&'static str] {
         match self {
             Self::Branches => BRANCHES,
             Self::Categories => &[
@@ -768,15 +818,36 @@ impl Table {
                 "description",
                 "enrolmentperiod",
                 "enrolmentperioddate",
+                "enrolmentfee",
                 "category_type",
                 "can_be_guarantee",
                 "overduenoticerequired",
                 "noissueschargeguarantees",
                 "noissueschargeguarantorswithguarantees",
                 "enforce_expiry_notice",
+                "dateofbirthrequired",
+                "upperagelimit",
+                "self_renewal_enabled",
+                "self_renewal_availability_start",
+                "self_renewal_if_expired",
+                "self_renewal_fines_block",
+                "self_renewal_information_message",
+                "self_renewal_failure_message",
+                "password_expiry_days",
             ],
             Self::Borrowers => BORROWER_COLUMNS,
-            Self::Debarments => &["borrowernumber", "type", "expiration", "created"],
+            Self::Debarments => &["borrowernumber", "type", "expiration", "created", "comment"],
+            Self::RestrictionTypes => &["code", "display_text", "is_system"],
+            Self::PolicyAnswers => &["borrowernumber", "type", "given_on", "refused_on"],
+            Self::Messages => &[
+                "borrowernumber",
+                "branchcode",
+                "message_type",
+                "message",
+                "message_date",
+                "manager_id",
+                "patron_read_date",
+            ],
             Self::Items => &[
                 "itemnumber",
                 "barcode",
@@ -817,6 +888,7 @@ impl Table {
                 "rule_value",
             ],
             Self::RepeatableHolidays => REPEATABLE_HOLIDAYS,
+            Self::LibraryHours => LIBRARY_HOURS,
             Self::AttributeTypes => ATTRIBUTE_TYPES,
             Self::AttributeTypeBranches => &["bat_code"],
             Self::Attributes => &["id", "borrowernumber", "code", "attribute"],
@@ -829,6 +901,7 @@ impl Table {
             }
             Self::SpecialHolidays => SPECIAL_HOLIDAYS,
             Self::TransferLimits => &["limitid", "tobranch", "frombranch", "itemtype", "ccode"],
+            Self::ItemTypes => &["itemtype", "defaultreplacecost"],
             Self::OverdueRules => &[
                 "overduerules_id",
                 "branchcode",
@@ -848,6 +921,15 @@ impl Table {
             }
             Self::Preferences => &["variable", "value"],
             Self::Transfers => TRANSFERS,
+            Self::ReturnClaims => &[
+                "id",
+                "itemnumber",
+                "issue_id",
+                "borrowernumber",
+                "notes",
+                "created_on",
+                "resolution",
+            ],
             Self::UserPermissions => &["borrowernumber", "module_bit", "code"],
             Self::Relationships => &["id", "guarantor_id", "guarantee_id", "relationship"],
             Self::Contents => &[
@@ -873,6 +955,8 @@ impl Table {
             Self::RoutingLists => &["routingid", "borrowernumber", "ranking", "subscriptionid"],
             Self::Suggestions => SUGGESTIONS,
             Self::SearchFilters => SEARCH_FILTERS,
+            Self::RecordServers => RECORD_SERVERS,
+            Self::RecordServerBranches => &["server_id"],
             Self::Budgets => BUDGETS,
             Self::Funds => FUNDS,
             Self::FundUsers => &["budget_id", "borrowernumber"],
@@ -963,10 +1047,12 @@ impl Table {
                 | Self::OverdueRules
                 | Self::OverdueTransports
                 | Self::RepeatableHolidays
+                | Self::LibraryHours
                 | Self::AttributeTypes
                 | Self::AttributeTypeBranches
                 | Self::AuthorisedValues
                 | Self::Currencies
+                | Self::ItemTypes
                 | Self::MessageAttributes
                 | Self::Preferences
                 | Self::Contents
@@ -977,6 +1063,8 @@ impl Table {
                 | Self::SerialPatterns
                 | Self::Subscriptions
                 | Self::SearchFilters
+                | Self::RecordServers
+                | Self::RecordServerBranches
                 | Self::Budgets
                 | Self::Funds
                 | Self::Vendors
@@ -999,18 +1087,23 @@ impl Table {
         match self {
             Self::Branches => "branchcode",
             Self::Categories => "categorycode",
-            Self::Borrowers | Self::Debarments | Self::UserPermissions => "borrowernumber",
+            Self::Borrowers
+            | Self::Debarments
+            | Self::Messages
+            | Self::PolicyAnswers
+            | Self::UserPermissions => "borrowernumber",
             Self::Items | Self::SerialItems => "itemnumber",
             Self::Issues | Self::OldIssues => "issue_id",
             Self::Reserves | Self::OldReserves => "reserve_id",
             Self::HoldCancellationRequests => "hold_id",
             Self::Statistics => "type",
             Self::TransferLimits => "limitid",
+            Self::ItemTypes => "itemtype",
             Self::OverdueRules | Self::OverdueTransports => "overduerules_id",
             Self::Preferences => "variable",
             Self::Transfers => "branchtransfer_id",
             Self::AccountLines => "accountlines_id",
-            Self::AttributeTypes => "code",
+            Self::AttributeTypes | Self::RestrictionTypes => "code",
             Self::AttributeTypeBranches => "bat_code",
             Self::Currencies => "currency",
             Self::MessageAttributes => "message_attribute_id",
@@ -1021,7 +1114,10 @@ impl Table {
             Self::SerialAlerts => "alertid",
             Self::RoutingLists => "routingid",
             Self::SearchFilters => "search_filter_id",
+            Self::RecordServers => "servername",
+            Self::RecordServerBranches => "server_id",
             Self::Budgets => "budget_period_id",
+            Self::LibraryHours => "library_id",
             Self::Funds | Self::FundUsers => "budget_id",
             Self::FundPlanning => "plan_id",
             Self::VendorAliases => "vendor_alias_id",
@@ -1056,6 +1152,7 @@ impl Table {
             | Self::VendorContacts
             | Self::BasketGroups
             | Self::ListShares
+            | Self::ReturnClaims
             | Self::Letters => "id",
         }
     }
@@ -1067,6 +1164,7 @@ const BORROWER_COLUMNS: &[&str] = &[
     "cardnumber",
     "surname",
     "firstname",
+    "preferred_name",
     "dateofbirth",
     "email",
     "emailpro",
@@ -1090,6 +1188,7 @@ const BORROWER_COLUMNS: &[&str] = &[
     "privacy",
     "flags",
     "password",
+    "password_expiration_date",
     "autorenew_checkouts",
     "contactname",
     "contactfirstname",
@@ -1105,7 +1204,6 @@ pub const LEFT_OUT_COLUMNS: &[&str] = &[
     "othernames",
     "initials",
     "pronouns",
-    "preferred_name",
     "middle_name",
     "fax",
     "b_streetnumber",
@@ -1168,6 +1266,9 @@ impl Target for KohaTables {
             "categories" => Some(Table::Categories),
             "borrowers" => Some(Table::Borrowers),
             "borrower_debarments" => Some(Table::Debarments),
+            "messages" => Some(Table::Messages),
+            "restriction_types" => Some(Table::RestrictionTypes),
+            "patron_consent" => Some(Table::PolicyAnswers),
             "items" => Some(Table::Items),
             "issues" => Some(Table::Issues),
             "reserves" => Some(Table::Reserves),
@@ -1178,10 +1279,12 @@ impl Target for KohaTables {
             "old_reserves" => Some(Table::OldReserves),
             "statistics" => Some(Table::Statistics),
             "branch_transfer_limits" => Some(Table::TransferLimits),
+            "itemtypes" => Some(Table::ItemTypes),
             "overduerules" => Some(Table::OverdueRules),
             "overduerules_transport_types" => Some(Table::OverdueTransports),
             "systempreferences" => Some(Table::Preferences),
             "branchtransfers" => Some(Table::Transfers),
+            "return_claims" => Some(Table::ReturnClaims),
             "user_permissions" => Some(Table::UserPermissions),
             "borrower_relationships" => Some(Table::Relationships),
             "additional_contents" => Some(Table::Contents),
@@ -1198,6 +1301,8 @@ impl Target for KohaTables {
             "subscriptionroutinglist" => Some(Table::RoutingLists),
             "suggestions" => Some(Table::Suggestions),
             "search_filters" => Some(Table::SearchFilters),
+            "z3950servers" => Some(Table::RecordServers),
+            "z3950servers_branches" => Some(Table::RecordServerBranches),
             "aqbudgetperiods" => Some(Table::Budgets),
             "aqbudgets" => Some(Table::Funds),
             "aqbudgetborrowers" => Some(Table::FundUsers),
@@ -1229,6 +1334,7 @@ impl Target for KohaTables {
             "circulation_rules" => Some(Table::Rules),
             "repeatable_holidays" => Some(Table::RepeatableHolidays),
             "special_holidays" => Some(Table::SpecialHolidays),
+            "library_hours" => Some(Table::LibraryHours),
             "borrower_attribute_types" => Some(Table::AttributeTypes),
             "borrower_attribute_types_branches" => Some(Table::AttributeTypeBranches),
             "borrower_attributes" => Some(Table::Attributes),
@@ -1289,19 +1395,33 @@ impl Target for KohaTables {
         {
             return Ok(());
         }
-        // Of `letter` only the acquisitions modules' come: the other notices are not switched.
-        if table == Table::Letters
-            && !cells.iter().any(|(column, value)| {
-                *column == "module" && value.as_deref().is_some_and(super::letters::is_read)
-            })
-        {
-            return Ok(());
+        // Of `letter` only the acquisitions modules' and that of a cancelled hold come: the
+        // other notices are not switched.
+        if table == Table::Letters {
+            let field = |name: &str| {
+                cells
+                    .iter()
+                    .find(|(column, _)| *column == name)
+                    .and_then(|(_, value)| value.as_deref())
+                    .unwrap_or_default()
+            };
+            if !super::letters::is_read(field("module"), field("code")) {
+                return Ok(());
+            }
         }
         // Of `branchtransfers` only the open ones come: the others are history the Elzevir
         // does not keep.
         if table == Table::Transfers
             && cells.iter().any(|(column, value)| {
                 matches!(*column, "datearrived" | "datecancelled") && value.is_some()
+            })
+        {
+            return Ok(());
+        }
+        // A settled return claim stays in Koha.
+        if table == Table::ReturnClaims
+            && cells.iter().any(|(column, value)| {
+                *column == "resolution" && value.as_ref().is_some_and(|code| !code.is_empty())
             })
         {
             return Ok(());

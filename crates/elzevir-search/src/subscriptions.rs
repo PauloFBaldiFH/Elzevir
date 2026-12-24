@@ -8,13 +8,13 @@ use std::ops::Bound;
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
-use elzevir_app::listing::sort_key;
 use elzevir_app::search::{SearchError, normalized_identifier};
 use elzevir_app::subscription_search::{
     MAX_WORDS_CHARS, SubscriptionBatch, SubscriptionDocument, SubscriptionIndex, SubscriptionQuery,
     SubscriptionResults, SubscriptionState, day_number,
 };
 use elzevir_app::subscriptions::SubscriptionId;
+use elzevir_app::system_health::IndexedDocuments;
 use elzevir_domain::catalog::IdentifierKind;
 use tantivy::collector::sort_key::{SortByStaticFastValue, SortByString};
 use tantivy::collector::{Count, TopDocs};
@@ -39,7 +39,7 @@ const WRITER_MEMORY: usize = 15 * 1024 * 1024;
 const NO_END: i64 = i64::MAX;
 
 const ID: &str = "subscription";
-const TITLE_SORT: &str = "title_sort";
+const TITLE_SORT: &str = "title_order";
 
 struct Fields {
     id: Field,
@@ -147,7 +147,7 @@ impl TantivySubscriptions {
         if let Some(call_number) = &subscription.call_number {
             document.add_text(fields.words, call_number);
         }
-        document.add_text(fields.title_sort, sort_key(&subscription.title));
+        document.add_text(fields.title_sort, &subscription.title_key);
         document.add_u64(fields.branch, id(subscription.branch.0));
         if let Some(vendor) = subscription.vendor {
             document.add_u64(fields.vendor, id(vendor.0));
@@ -227,6 +227,16 @@ impl TantivySubscriptions {
             return Ok(Box::new(AllQuery));
         }
         Ok(Box::new(BooleanQuery::new(clauses)))
+    }
+}
+
+impl IndexedDocuments for TantivySubscriptions {
+    fn last_change(&self) -> Result<i64, SearchError> {
+        self.cursor()
+    }
+
+    fn documents(&self) -> Result<u64, SearchError> {
+        Ok(self.reader.searcher().num_docs())
     }
 }
 

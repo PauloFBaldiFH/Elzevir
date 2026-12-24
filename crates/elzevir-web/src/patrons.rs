@@ -17,7 +17,9 @@ use elzevir_domain::catalog::Money;
 use elzevir_domain::guarantor::{GuaranteeLimits, GuaranteeRule};
 use elzevir_domain::patron::{Enrolment, PatronCategoryId};
 use elzevir_web_templates::{CategoryLine, I18n, StaffPatronCategories, StaffPatrons};
-use jiff::civil::Date;
+use jiff::Timestamp;
+use jiff::civil::{Date, DateTime, Time};
+use jiff::tz::TimeZone;
 use serde::Deserialize;
 
 use crate::patron_account::typed_amount;
@@ -71,18 +73,37 @@ pub(crate) fn failed(error: &PatronDeskError) -> Response {
     }
 }
 
-/// A date as the language writes it.
+/// A date as the library writes it, or the language when it has not chosen
+/// (docs/specs/opac/written-forms.md, item 1).
 pub(crate) fn shown(t: &I18n, day: Date) -> String {
-    if t.lang().starts_with("pt") {
-        day.strftime("%d/%m/%Y").to_string()
-    } else {
-        day.to_string()
-    }
+    t.forms().date.write(t.language(), day)
+}
+
+/// The day and the time of `at`, both as the library writes them.
+pub(crate) fn moment_text(t: &I18n, at: DateTime) -> String {
+    t.forms().moment(t.language(), at)
+}
+
+/// A moment of the audit log, which is in UTC and says so: `2026-11-16T15:32:22Z` reads
+/// `2026-11-16 15:32 UTC` (docs/specs/catalog/history.md, item 5).
+pub(crate) fn logged_text(t: &I18n, at: &str) -> String {
+    at.parse::<Timestamp>().map_or_else(
+        |_| at.to_owned(),
+        |moment| {
+            let moment = moment.to_zoned(TimeZone::UTC).datetime();
+            format!("{} UTC", moment_text(t, moment))
+        },
+    )
+}
+
+/// A time of the day as the library writes it (docs/specs/opac/written-forms.md, item 1).
+pub(crate) fn clock(t: &I18n, time: Time) -> String {
+    t.forms().time.write(time)
 }
 
 /// Today in the library's time zone.
 pub(crate) fn today(state: &AppState) -> Date {
-    jiff::Timestamp::now()
+    Timestamp::now()
         .to_zoned(state.inner.config.time_zone.clone())
         .date()
 }
@@ -101,11 +122,27 @@ pub(crate) struct SearchParams {
     q: String,
     /// `1` after a patron was anonymized.
     anonimizado: Option<String>,
+    /// `1` after a record made by mistake was deleted.
+    apagado: Option<String>,
+    /// `encerrado` after a service ended, `nenhum` when there was none to go back to
+    /// (interface §24.4, item 5).
+    atendimento: Option<String>,
     /// The page asked for, from 1 (docs/specs/circulation/patrons.md, item 10).
     pagina: Option<String>,
 }
 
 impl SearchParams {
+    /// The message about the record that just left, anonymized or deleted.
+    fn done(&self) -> Option<&'static str> {
+        if self.anonimizado.as_deref() == Some("1") {
+            Some("patron-anonymized")
+        } else if self.apagado.as_deref() == Some("1") {
+            Some("patron-deleted")
+        } else {
+            None
+        }
+    }
+
     /// The page asked for: 1 when absent or unreadable, at most [`MAX_PAGE`].
     fn page(&self) -> usize {
         self.pagina
@@ -177,6 +214,10 @@ pub(crate) async fn search(
         },
         None => 0,
     };
+    let erasure_requests = match crate::patron_erasure::waiting(&state, &session).await {
+        Ok(waiting) => waiting.map_or(0, |waiting| waiting.len() as u64),
+        Err(status) => return status.into_response(),
+    };
     let registrations = if can_manage {
         crate::waiting_registrations::opening_count(&state)
             .await
@@ -189,8 +230,9 @@ pub(crate) async fn search(
     let card_batch_url = keeps.then(|| crate::card_batch_ways::choose_url(ids()));
     let card_print_url = keeps.then(|| crate::card_print::listed_url(ids()));
     let t = &state.inner.i18n;
-    let now = jiff::Timestamp::now().to_zoned(state.inner.config.time_zone.clone());
+    let now = Timestamp::now().to_zoned(state.inner.config.time_zone.clone());
     let typed = params.q.trim();
+    let shows_first_name = crate::patron_form_rules::shows_first_name(&state).await;
     render(&StaffPatrons {
         t,
         query: &params.q,
@@ -201,13 +243,19 @@ pub(crate) async fn search(
         next_url: (page < pages(total)).then(|| search_url(typed, page + 1)),
         rows: rows
             .into_iter()
-            .map(|row| patron_line(t, row, &now))
+            .map(|row| patron_line(t, row, &now, shows_first_name))
             .collect(),
-        zoom: zoom(&headers, ZoomScreen::PatronList),
+        zoom: zoom(&headers, &session, ZoomScreen::PatronList),
         can_manage,
-        anonymized: params.anonimizado.as_deref() == Some("1"),
+        done: params.done(),
+        service_key: match params.atendimento.as_deref() {
+            Some("encerrado") => Some("service-ended"),
+            Some("nenhum") => Some("service-none"),
+            _ => None,
+        },
         detail_requests,
         registrations,
+        erasure_requests,
         card_batch_url,
         card_print_url,
     })
@@ -264,6 +312,10 @@ pub(crate) struct CategoryForm {
     /// (docs/specs/circulation/expiry-notices.md, item 3).
     #[serde(default)]
     expiry_notice: Option<String>,
+    /// Ticked when the long overdue run leaves the category alone
+    /// (docs/specs/circulation/account.md, item 25a).
+    #[serde(default)]
+    long_overdue_spared: Option<String>,
     /// The list of relationships, one per line (item 1).
     #[serde(default)]
     relationships: String,
@@ -286,7 +338,7 @@ fn typed_limit(text: &str) -> Result<Option<Money>, PatronRefusal> {
 }
 
 /// A limit as its input shows it: empty for none.
-fn shown_limit(limit: Option<Money>) -> String {
+pub(crate) fn shown_limit(limit: Option<Money>) -> String {
     limit.map_or_else(String::new, |Money(cents)| {
         format!("{},{:02}", cents / 100, cents % 100)
     })
@@ -330,6 +382,12 @@ fn category_commands(form: &CategoryForm) -> Result<Vec<PatronCommand>, PatronRe
             CategoryChange::SetExpiryNotice {
                 category: PatronCategoryId(id),
                 always: form.expiry_notice.is_some(),
+            },
+        ));
+        commands.push(PatronCommand::ChangeCategory(
+            CategoryChange::SetLongOverdue {
+                category: PatronCategoryId(id),
+                spared: form.long_overdue_spared.is_some(),
             },
         ));
     }
@@ -443,6 +501,9 @@ async fn categories_page(
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
     let t = &state.inner.i18n;
+    let changes_rules = crate::staff_bar::POLICIES
+        .iter()
+        .any(|needed| session.identity.can(*needed));
     render(&StaffPatronCategories {
         t,
         csrf: &session.csrf,
@@ -467,8 +528,18 @@ async fn categories_page(
                     },
                     may_guarantee: category.may_guarantee,
                     expiry_notice: category.expiry_notice,
+                    long_overdue_spared: category.long_overdue_spared,
                     guarantees_limit: shown_limit(category.limits.guarantees),
                     family_limit: shown_limit(category.limits.family),
+                    fee: category.fee.map(|fee| {
+                        t.get_with(
+                            "enrolment-fee-of",
+                            "amount",
+                            &crate::circulation::money(t, fee),
+                        )
+                    }),
+                    rules: changes_rules
+                        .then(|| crate::circulation_rules::address_of_category(category.id)),
                 }
             })
             .collect(),

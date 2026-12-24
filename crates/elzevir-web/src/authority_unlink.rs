@@ -20,7 +20,7 @@ use serde::Deserialize;
 use crate::editing::{apply, authorize};
 use crate::icons::{agent_icon, subject_icon};
 use crate::new_record::refused;
-use crate::{AppState, I18n, render};
+use crate::{AppState, I18n, concepts, render};
 
 /// The family's Works, as the screen sends them: `?obras=1,2,3`.
 #[derive(Debug, Deserialize)]
@@ -141,7 +141,7 @@ async fn dialog(
 
 /// How the Work names the authority: "subject", or its roles as catalogued, with "main
 /// entry" first when it is (item 18).
-fn view(t: &I18n, subject: bool, work: UnlinkingWork) -> UnlinkWorkView {
+pub(crate) fn view(t: &I18n, subject: bool, work: UnlinkingWork) -> UnlinkWorkView {
     UnlinkWorkView {
         how: how(t, subject, &work),
         id: work.work.0,
@@ -164,7 +164,7 @@ pub(crate) fn how(t: &I18n, subject: bool, work: &UnlinkingWork) -> String {
     if work.roles.is_empty() && !work.main {
         parts.push(t.get("unlink-as-contributor"));
     }
-    parts.extend(work.roles.iter().cloned());
+    parts.extend(work.roles.iter().map(|role| concepts::relator(t, role)));
     parts.join(", ")
 }
 

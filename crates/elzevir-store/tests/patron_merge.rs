@@ -129,6 +129,9 @@ impl Library {
                 cardnumber: card.to_owned(),
                 surname: "Ávila".to_owned(),
                 first_name: Some("Ana".to_owned()),
+                preferred_name: None,
+                second_email: None,
+                external_id: None,
                 cpf: cpf.map(|cpf| Cpf::parse(cpf).unwrap()),
                 date_of_birth: None,
                 email: None,
@@ -185,6 +188,7 @@ impl Library {
                 confirmed: false,
                 exception: None,
                 keep_loan_period: false,
+                chosen_due: None,
                 at: AT.parse().unwrap(),
             })),
         ) else {
@@ -242,15 +246,15 @@ fn fixtures(library: &Library, keeper: PatronId, merged: PatronId, child: Patron
         )
         .unwrap();
     }
-    for (patron, kind, expires) in [
-        (keeper, "SUSPENSION", Some("2027-01-10")),
-        (merged, "SUSPENSION", Some("2027-03-10")),
-        (merged, "OVERDUES", None),
+    for (patron, kind, expires, origin) in [
+        (keeper, "SUSPENSION", Some("2027-01-10"), None),
+        (merged, "SUSPENSION", Some("2027-03-10"), Some("\"koha\"")),
+        (merged, "OVERDUES", None, None),
     ] {
         db.execute(
-            "INSERT INTO patron_restrictions (patron_id, kind, expires, created_at)
-             VALUES (?1, ?2, ?3, ?4)",
-            params![patron.0, kind, expires, AT],
+            "INSERT INTO patron_restrictions (patron_id, kind, expires, created_at, origin)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![patron.0, kind, expires, AT, origin],
         )
         .unwrap();
     }
@@ -336,11 +340,12 @@ fn a_merge_moves_what_the_duplicate_holds_and_deletes_it() {
         of("SELECT count(*) FROM patron_field_values WHERE text = 'Escola B' AND ?1 > 0"),
         0
     );
-    // One suspension, until the later end, and the restriction without an end.
+    // One suspension, until the later end and with its origin, and the restriction without
+    // an end.
     assert_eq!(
         of(
             "SELECT count(*) FROM patron_restrictions WHERE patron_id = ?1
-            AND ((kind = 'SUSPENSION' AND expires = '2027-03-10')
+            AND ((kind = 'SUSPENSION' AND expires = '2027-03-10' AND origin = '\"koha\"')
                  OR (kind = 'OVERDUES' AND expires IS NULL))"
         ),
         2

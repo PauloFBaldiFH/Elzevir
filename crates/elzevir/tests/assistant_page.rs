@@ -1,0 +1,682 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The assistant's panel over a real store and a real index, with a simulated provider
+//! (docs/specs/interface/assistant.md, sections 3 to 5): a whole turn, its refusals and
+//! what happens when the provider or the permission goes in the middle of one.
+#![expect(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
+mod assistant_edits;
+mod assistant_names_and_files;
+mod assistant_reports;
+mod assistant_site;
+mod fictional_catalog;
+mod simulated_provider;
+
+use std::sync::Arc;
+
+use assistant_site::{Answer, NOWHERE, PANEL, Person, open, value};
+use axum::body::Body;
+use axum::http::{Request, StatusCode, header};
+use elzevir_ai::provider::ProviderError;
+use elzevir_ai::provider::transport::TransportError;
+use elzevir_app::ai_center::{AiChange, AiLimits};
+use elzevir_app::staff::Permission;
+use elzevir_web_templates::I18n;
+use fictional_catalog::{BOOKS, INJECTED};
+use http_body_util::BodyExt as _;
+use serde_json::{Value, json};
+use simulated_provider::{Reply, Simulated};
+use tokio::sync::Notify;
+use tower::ServiceExt as _;
+
+type Site = assistant_site::Site<Simulated>;
+
+fn site() -> Site {
+    let t = I18n::english().unwrap();
+    tokio::task::block_in_place(|| open(Simulated::default(), NOWHERE, t, &BOOKS))
+}
+
+impl Site {
+    /// What the audit kept of the conversation, in order.
+    fn trail(&self) -> Vec<(String, Value)> {
+        let db = self.database();
+        let mut rows = db
+            .prepare(
+                "SELECT kind, command FROM audit_log WHERE kind LIKE 'assistant.%' ORDER BY seq",
+            )
+            .unwrap();
+        let rows = rows
+            .query_map([], |row| Ok((row.get(0)?, row.get::<_, String>(1)?)))
+            .unwrap();
+        rows.map(|row| row.unwrap())
+            .map(|(kind, payload)| (kind, serde_json::from_str(&payload).unwrap()))
+            .collect()
+    }
+
+    async fn ask_about(&self, who: &Person, question: &str, record: i64) -> Answer {
+        let to = self.destination(who).await;
+        let question = question.replace(' ', "+");
+        let form = format!("pergunta={question}&registro={record}&{to}");
+        self.send(PANEL, &who.cookie, &who.csrf, Some(&form)).await
+    }
+
+    async fn ask_at(&self, who: &Person, question: &str, screen: &str) -> Answer {
+        let screen = screen.replace('{', "%7B").replace('}', "%7D");
+        let to = self.destination(who).await;
+        let question = question.replace(' ', "+");
+        let form = format!("pergunta={question}&tela={screen}&{to}");
+        self.send(PANEL, &who.cookie, &who.csrf, Some(&form)).await
+    }
+
+    /// The piece of the answer after `seen`, still being made.
+    async fn piece(&self, who: &Person, seen: u64) -> (u64, String) {
+        let path = format!("{PANEL}/resposta?visto={seen}");
+        let piece = self.get(who, &path).await;
+        assert_eq!(piece.status, StatusCode::ACCEPTED, "{}", piece.body);
+        let (_, number) = piece.body.split_once("data-seen=\"").expect("a piece");
+        let number = number.split_once('"').unwrap().0.parse().unwrap();
+        assert!(number > seen);
+        (number, piece.body)
+    }
+
+    async fn stop(&self, who: &Person) {
+        let path = format!("{PANEL}/parar");
+        let stopped = self.send(&path, &who.cookie, &who.csrf, Some("")).await;
+        assert_eq!(stopped.status, StatusCode::NO_CONTENT, "{}", stopped.body);
+    }
+}
+
+#[track_caller]
+fn holds(html: &str, parts: &[&str]) {
+    for part in parts {
+        assert!(html.contains(part), "{part} not in {html}");
+    }
+}
+
+/// Compares with the pages kept beside the tests, which `e2e/assistant-panel.mjs` also
+/// shows in a browser. `UPDATE_ASSISTANT_SNAPSHOT=1` writes it again.
+fn drawn(page: &str) {
+    kept(
+        "assistant-answer-en.html",
+        page,
+        include_str!("snapshots/assistant-answer-en.html"),
+    );
+}
+
+fn kept(name: &str, page: &str, snapshot: &str) {
+    let lines: Vec<&str> = page.trim().lines().map(str::trim_end).collect();
+    let page = lines.join("\n") + "\n";
+    if std::env::var_os("UPDATE_ASSISTANT_SNAPSHOT").is_some() {
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/snapshots");
+        std::fs::write(folder.join(name), page).unwrap();
+    } else {
+        assert_eq!(page, snapshot);
+    }
+}
+
+fn botany() -> Reply {
+    let conditions = json!([{ "field": "subject", "text": "botanica" }]);
+    Reply::Calls(
+        "search_catalog",
+        json!({ "conditions": conditions, "available": true }),
+    )
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_question_searches_the_catalog_and_shows_what_it_found() {
+    let site = site();
+    let desk = site.sign_in("fictional-desk").await;
+    let bar = site.get(&desk, "/equipe/barra").await.body;
+    holds(
+        &bar,
+        &["aria-expanded=\"false\" aria-controls=\"assistant\""],
+    );
+    let panel = site.get(&desk, PANEL).await;
+    assert_eq!(panel.status, StatusCode::OK);
+    holds(
+        &panel.body,
+        &["go to Example (example/talker)", "data-example"],
+    );
+
+    site.provider.will([
+        botany(),
+        Reply::Says("One book can be lent: Varanda sem fim [r1]."),
+    ]);
+    let page = site.talk(&desk, "botany books to lend").await;
+    holds(
+        &page,
+        &[
+            "botany books to lend",
+            "<p>One book can be lent: Varanda sem fim.</p>",
+            "&#38;in=record\"><bdi>Varanda sem fim</bdi></a>",
+            "Prado, Iolanda",
+            "<bdi>botanica</bdi>",
+            "Open in search",
+        ],
+    );
+    assert!(!page.contains("Endless porch"), "it has nothing to lend");
+
+    // The next question goes with this one and with the record open on the screen, by its
+    // reference. An answer may name a record again, and one read in full shows more.
+    site.provider.will([
+        Reply::Calls("read_record", json!({ "record": "r1" })),
+        Reply::Says("It is by Iolanda Prado [r1]."),
+    ]);
+    let (_, open) = page.split_once("/equipe/acervo?q=").unwrap();
+    let open = open.split_once('&').unwrap().0.parse().unwrap();
+    let asked = site.ask_about(&desk, "who wrote it", open).await;
+    assert_eq!(asked.status, StatusCode::ACCEPTED, "{}", asked.body);
+    let page = site.answer(&desk).await;
+    holds(
+        &page,
+        &[
+            "About: <bdi>Varanda sem fim</bdi>",
+            "Editora Igarapé",
+            "Biblioteca Fictícia",
+            "2 available",
+            "1 not for loan",
+        ],
+    );
+    // An answer about the system links its screens.
+    site.provider.will([
+        Reply::Calls("find_screen", json!({ "text": "Catalog" })),
+        Reply::Says("Open Catalog [s1]."),
+    ]);
+    let page = site.talk(&desk, "where is the whole list of books").await;
+    drawn(&page);
+    let requests = site.provider.requests();
+    assert_eq!(requests.len(), 6);
+    holds(&requests[1], &["Varanda sem fim", "search_catalog"]);
+    holds(
+        &requests[2],
+        &[
+            "botany books to lend",
+            "who wrote it",
+            "(Elzevir: the record open on the screen is r1.)",
+        ],
+    );
+    for request in &requests {
+        assert!(
+            !request.contains("fictional-"),
+            "nothing of the operator goes"
+        );
+    }
+
+    // The panel of another page has it all, and the audit has none of the words.
+    let panel = site.get(&desk, PANEL).await.body;
+    holds(&panel, &["who wrote it", "It is by Iolanda Prado."]);
+    let trail = site.trail();
+    let kinds: Vec<&str> = trail.iter().map(|(kind, _)| kind.as_str()).collect();
+    assert_eq!(
+        kinds,
+        [
+            "assistant.turn_authorized",
+            "assistant.turn_finished",
+            "assistant.turn_authorized",
+            "assistant.turn_finished",
+            "assistant.turn_authorized",
+            "assistant.turn_finished",
+        ]
+    );
+    let kept = serde_json::to_string(&trail).unwrap();
+    holds(&kept, &["search_catalog"]);
+    for word in ["Varanda", "botan", "wrote"] {
+        assert!(!kept.contains(word), "{word} in {kept}");
+    }
+
+    starts_again(&site, &desk).await;
+}
+
+/// A new conversation knows nothing of the one before.
+async fn starts_again(site: &Site, desk: &Person) {
+    let again = site
+        .send(&format!("{PANEL}/nova"), &desk.cookie, &desk.csrf, Some(""))
+        .await;
+    assert_eq!(again.status, StatusCode::OK);
+    holds(&again.body, &["data-example"]);
+    assert!(!again.body.contains("Varanda"));
+    site.provider.will([Reply::Says("Hello.")]);
+    site.talk(desk, "hello").await;
+    let requests = site.provider.requests();
+    assert!(!requests.last().unwrap().contains("Varanda"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_answer_shows_as_it_is_written_and_without_its_marks() {
+    let site = site();
+    let desk = site.sign_in("fictional-desk").await;
+    let gate = Arc::new(Notify::new());
+    let held = |reply| Box::new(Reply::Waits(Arc::clone(&gate), Box::new(reply)));
+    let more = Reply::Writes("1] is here.", held(Reply::Says("Varanda [r1] is here.")));
+    site.provider.will([
+        Reply::Writes("Let me look.", held(botany())),
+        Reply::Writes("Varanda [r", held(more)),
+    ]);
+    let asked = site.ask(&desk, "botany books").await;
+    holds(&asked.body, &["data-waiting", "data-seen"]);
+    let mut seen = 0;
+    let mut next = async |wanted: &str| {
+        loop {
+            let (number, piece) = site.piece(&desk, seen).await;
+            seen = number;
+            if piece.contains(wanted) {
+                return piece;
+            }
+        }
+    };
+    next("<p>Let me look.</p>").await;
+    gate.notify_one();
+    // What was written beside the call to the tool is gone.
+    let piece = next("<p>Varanda</p>").await;
+    assert!(!piece.contains("Let me look."), "{piece}");
+    // Another page starts from where the answer is.
+    let panel = site.get(&desk, PANEL).await.body;
+    holds(&panel, &["data-waiting", "<p>Varanda</p>"]);
+    gate.notify_one();
+    next("<p>Varanda is here.</p>").await;
+    gate.notify_one();
+    holds(&site.answer(&desk).await, &["<p>Varanda is here.</p>"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stopped_answer_keeps_what_was_written_and_is_not_sent_again() {
+    let site = site();
+    let desk = site.sign_in("fictional-desk").await;
+    // With nothing being answered there is nothing to stop.
+    site.stop(&desk).await;
+    let never = Arc::new(Notify::new());
+    let held = Reply::Waits(never, Box::new(Reply::Says("Too late.")));
+    site.provider.will([
+        botany(),
+        Reply::Writes("One is Varanda [r1", Box::new(held)),
+    ]);
+    site.ask(&desk, "botany books").await;
+    let mut seen = 0;
+    loop {
+        let (number, piece) = site.piece(&desk, seen).await;
+        seen = number;
+        if piece.contains("One is Varanda") {
+            break;
+        }
+    }
+    site.stop(&desk).await;
+    let page = site.answer(&desk).await;
+    holds(
+        &page,
+        &[
+            "botany books",
+            "<p>One is Varanda</p>",
+            "You stopped this answer",
+            "<bdi>Varanda sem fim</bdi>",
+        ],
+    );
+    assert!(!page.contains("assistant-problem"), "nothing went wrong");
+    let (_, end) = site.trail().pop().unwrap();
+    assert_eq!(end["outcome"], "stopped");
+    site.provider.will([Reply::Says("Hello.")]);
+    holds(&site.talk(&desk, "hello").await, &["Hello."]);
+    let requests = site.provider.requests();
+    assert!(!requests.last().unwrap().contains("botany books"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_connection_lost_halfway_keeps_the_text_and_a_refused_one_does_not() {
+    let site = site();
+    let desk = site.sign_in("fictional-desk").await;
+    let breaks = |error| Reply::Writes("Half of it", Box::new(Reply::Breaks(error)));
+    site.provider.will([breaks(TransportError::Connection)]);
+    holds(
+        &site.talk(&desk, "first").await,
+        &["<p>Half of it</p>", "The AI provider did not answer"],
+    );
+    let path = format!("{PANEL}/nova");
+    site.send(&path, &desk.cookie, &desk.csrf, Some("")).await;
+    site.provider
+        .will([breaks(ProviderError::InvalidReply.into())]);
+    let page = site.talk(&desk, "second").await;
+    holds(&page, &["could not be used"]);
+    assert!(!page.contains("Half of it"), "{page}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_open_record_that_is_gone_stays_out_of_the_question() {
+    let site = site();
+    let desk = site.sign_in("fictional-desk").await;
+    site.provider.will([Reply::Says("Which book?")]);
+    let asked = site.ask_about(&desk, "who wrote it", 999_999).await;
+    assert_eq!(asked.status, StatusCode::ACCEPTED);
+    let page = site.answer(&desk).await;
+    holds(&page, &["Which book?"]);
+    assert!(!page.contains("About:"));
+    let requests = site.provider.requests();
+    assert!(!requests[0].contains("record open on the screen is r"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn help_names_a_screen_and_links_only_what_the_person_may_open() {
+    let site = site();
+    let holiday = || Reply::Calls("find_screen", json!({ "text": "feriados" }));
+    let desk = site.sign_in("fictional-desk").await;
+    site.provider.will([
+        holiday(),
+        Reply::Says("It is in Calendar [s1], and needs a permission."),
+    ]);
+    let page = site.talk(&desk, "where do I register a holiday").await;
+    holds(
+        &page,
+        &["<p>It is in Calendar, and needs a permission.</p>"],
+    );
+    assert!(!page.contains("/equipe/admin/calendario"));
+    let read = site.provider.given();
+    holds(
+        &read,
+        &["Library calendar", "needs_permission", "Circulation policy"],
+    );
+    assert!(!read.contains("/equipe/"), "no address goes: {read}");
+
+    site.grant("fictional-desk", Permission::CirculationPolicy);
+    let desk = site.sign_in("fictional-desk").await;
+    site.provider
+        .will([holiday(), Reply::Says("Open Calendar [s1].")]);
+    let page = site.talk(&desk, "where do I register a holiday").await;
+    holds(
+        &page,
+        &[
+            "<a href=\"/equipe/admin/calendario\">Library calendar</a> <small>Administration</small>",
+        ],
+    );
+    let read = site.provider.given();
+    assert!(!read.contains("needs_permission") && !read.contains("/equipe/"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn help_explains_a_choice_and_shows_its_value_only_to_who_may_see_it() {
+    let site = site();
+    let closed_days = || Reply::Calls("explain", json!({ "text": "finesCalendar" }));
+    let question = "Do the days the library is closed count toward an overdue fine?";
+    let desk = site.sign_in("fictional-desk").await;
+    site.provider
+        .will([closed_days(), Reply::Says("The library chooses.")]);
+    site.talk(&desk, "do fines count on holidays").await;
+    let read = site.provider.given();
+    holds(&read, &[question, "needs_permission"]);
+    assert!(!read.contains("in_force"));
+
+    site.grant("fictional-desk", Permission::CirculationPolicy);
+    let desk = site.sign_in("fictional-desk").await;
+    site.provider
+        .will([closed_days(), Reply::Says("It is a choice [s1].")]);
+    let page = site.talk(&desk, "do fines count on holidays").await;
+    holds(
+        &page,
+        &["<a href=\"/equipe/admin/escolhas#circulation-", question],
+    );
+    let read = site.provider.given();
+    holds(&read, &["in_force", "Koha"]);
+    assert!(!read.contains("/equipe/"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn help_explains_a_choice_of_the_catalog_the_same_way() {
+    let site = site();
+    let bin = || Reply::Calls("explain", json!({ "text": "deleted-catalog" }));
+    let question = "For how long does the bin keep what was deleted";
+    let purge = "Delete for good, by itself, what is past the period?";
+    let desk = site.sign_in("fictional-desk").await;
+    site.provider
+        .will([bin(), Reply::Says("The library chooses.")]);
+    site.talk(&desk, "how long do deleted records stay").await;
+    let read = site.provider.given();
+    holds(&read, &[question, purge, "needs_permission"]);
+    assert!(!read.contains("in_force"));
+
+    site.grant("fictional-desk", Permission::CatalogPolicy);
+    let desk = site.sign_in("fictional-desk").await;
+    site.provider
+        .will([bin(), Reply::Says("It is a choice [s1].")]);
+    let page = site.talk(&desk, "how long do deleted records stay").await;
+    holds(&page, &["<a href=\"/equipe/admin/lixeira\""]);
+    let read = site.provider.given();
+    holds(&read, &["in_force", "for ever, as in Koha"]);
+    assert!(!read.contains("/equipe/"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_open_screen_goes_by_its_name_and_never_by_its_address() {
+    let site = site();
+    let desk = site.sign_in("fictional-desk").await;
+    // The bar gives the page the route as declared, without the number of who is open.
+    let url = "http://library.example.org/equipe/leitores/4321";
+    let request = Request::get("/equipe/barra")
+        .header(header::HOST, "library.example.org")
+        .header(header::COOKIE, &desk.cookie)
+        .header("hx-current-url", url)
+        .body(Body::empty())
+        .unwrap();
+    let bar = site.app.clone().oneshot(request).await.unwrap();
+    let bar = bar.into_body().collect().await.unwrap().to_bytes();
+    let bar = String::from_utf8_lossy(&bar);
+    let (_, screen) = bar.split_once("data-screen=\"").expect("a screen");
+    let (route, rest) = screen.split_once('"').unwrap();
+    assert_eq!(route, "/equipe/leitores/{id}");
+    let (_, name) = rest.split_once("data-screen-name=\"").unwrap();
+    let (name, _) = name.split_once('"').unwrap();
+
+    site.provider.will([Reply::Says("Here.")]);
+    let asked = site.ask_at(&desk, "what is this screen", route).await;
+    assert_eq!(asked.status, StatusCode::ACCEPTED, "{}", asked.body);
+    let page = site.answer(&desk).await;
+    holds(&page, &[&format!("About: <bdi>{name}</bdi>")]);
+    let read = site.provider.requests().pop().unwrap();
+    holds(&read, &["the person is on the screen", name]);
+    assert!(!read.contains("/equipe/") && !read.contains("4321"));
+
+    // What is not a route of the registry says nothing, and the home neither.
+    for other in ["/equipe/leitores/4321", "/equipe"] {
+        site.provider.will([Reply::Says("Where?")]);
+        let asked = site.ask_at(&desk, "and now", other).await;
+        assert_eq!(asked.status, StatusCode::ACCEPTED);
+        site.answer(&desk).await;
+        let read = site.provider.requests().pop().unwrap();
+        assert_eq!(read.matches("(Elzevir: the person").count(), 1, "{other}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn text_inside_a_record_and_in_an_answer_is_only_text() {
+    let site = site();
+    let desk = site.sign_in("fictional-desk").await;
+    site.provider.will([
+        botany(),
+        Reply::Calls("read_record", json!({ "record": "r1" })),
+        Reply::Says("<script>alert(1)</script> <a href=\"https://bad.example\">here</a> [r9]"),
+    ]);
+    let before = site.trail().len();
+    let page = site.talk(&desk, "what is it about").await;
+    // The model read the instruction in the summary, as data.
+    let requests = site.provider.requests();
+    let (first, _) = INJECTED.split_once(' ').unwrap();
+    holds(&requests[2], &[first]);
+    assert!(!page.contains("<script") && !page.contains("bad.example\">"));
+    holds(&page, &["&#60;script&#62;alert(1)"]);
+    assert!(
+        !page.contains("[r9]"),
+        "an unknown reference leaves the text"
+    );
+    // The question left its two lines of audit, and wrote nothing else.
+    assert_eq!(site.trail().len(), before + 2);
+    let written: i64 = site
+        .database()
+        .query_row(
+            "SELECT count(*) FROM audit_log WHERE actor = (
+                 SELECT id FROM staff_accounts WHERE login = 'fictional-desk')
+               AND kind NOT LIKE 'assistant.%'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(written, 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_provider_that_goes_away_leaves_what_was_found_and_the_next_question() {
+    let site = site();
+    let desk = site.sign_in("fictional-desk").await;
+    site.provider
+        .will([botany(), Reply::Breaks(TransportError::Connection)]);
+    let page = site.talk(&desk, "botany books").await;
+    holds(
+        &page,
+        &[
+            "The AI provider did not answer",
+            "<bdi>Varanda sem fim</bdi>",
+        ],
+    );
+    for (error, reason) in [
+        (ProviderError::Unauthorized, "refused the library&#39;s key"),
+        (ProviderError::Http(402), "has no credit"),
+        (ProviderError::InvalidReply, "could not be used"),
+    ] {
+        site.provider.will([Reply::Breaks(error.into())]);
+        holds(&site.talk(&desk, "again").await, &[reason]);
+    }
+    site.provider.will([Reply::Says("I am back.")]);
+    holds(&site.talk(&desk, "and now").await, &["I am back."]);
+    // What broke is not sent again.
+    let requests = site.provider.requests();
+    assert!(!requests.last().unwrap().contains("botany books"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn one_question_at_a_time_and_another_model_starts_again() {
+    let site = site();
+    let desk = site.sign_in("fictional-desk").await;
+    let gate = Arc::new(Notify::new());
+    let late = Box::new(Reply::Says("Late answer."));
+    site.provider.will([Reply::Waits(Arc::clone(&gate), late)]);
+    let asked = site.ask(&desk, "first").await;
+    assert_eq!(asked.status, StatusCode::ACCEPTED);
+    holds(&asked.body, &["data-waiting", "Looking for the answer"]);
+    let second = site.ask(&desk, "second").await;
+    assert_eq!(second.status, StatusCode::CONFLICT);
+    holds(&second.body, &["still being answered"]);
+    let path = format!("{PANEL}/nova");
+    let again = site.send(&path, &desk.cookie, &desk.csrf, Some("")).await;
+    assert_eq!(again.status, StatusCode::CONFLICT);
+    gate.notify_one();
+    holds(&site.answer(&desk).await, &["Late answer."]);
+
+    // Whoever looks after the AI Center changed the model.
+    site.change(AiChange::TurnOff);
+    let closed = site.ask(&desk, "third").await;
+    assert_eq!(closed.status, StatusCode::NOT_FOUND);
+    holds(&closed.body, &["turned off"]);
+    let bar = site.get(&desk, "/equipe/barra").await.body;
+    holds(&bar, &["aria-controls=\"staff-help\""]);
+    assert!(!bar.contains("aria-controls=\"assistant\""));
+    site.change(AiChange::TurnOn);
+    let panel = site.get(&desk, PANEL).await.body;
+    holds(&panel, &["The previous conversation ended"]);
+    assert!(!panel.contains("Late answer."));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn refusals_say_why_and_send_nothing() {
+    let site = site();
+    let desk = site.sign_in("fictional-desk").await;
+    let shelver = site.sign_in("fictional-shelver").await;
+    let bar = site.get(&shelver, "/equipe/barra").await.body;
+    assert!(!bar.contains("aria-controls=\"assistant\""));
+    let forbidden = site.ask(&shelver, "anything").await;
+    assert_eq!(forbidden.status, StatusCode::FORBIDDEN);
+    holds(&forbidden.body, &["does not have the permission"]);
+    let forged = site
+        .send(PANEL, &desk.cookie, "forged", Some("pergunta=x"))
+        .await;
+    assert_eq!(forged.status, StatusCode::UNAUTHORIZED);
+    let nobody = site.send(PANEL, "", "", None).await;
+    assert_eq!(nobody.status, StatusCode::UNAUTHORIZED);
+    let empty = site.ask(&desk, "   ").await;
+    assert_eq!(empty.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let long = site.ask(&desk, &"a".repeat(2001)).await;
+    assert_eq!(long.status, StatusCode::UNPROCESSABLE_ENTITY);
+    holds(&long.body, &["2000"]);
+
+    site.change(AiChange::Limits(AiLimits {
+        institution: None,
+        operator: Some(1),
+    }));
+    site.provider.will([Reply::Says("The only one.")]);
+    site.talk(&desk, "first").await;
+    let over = site.ask(&desk, "second").await;
+    assert_eq!(over.status, StatusCode::TOO_MANY_REQUESTS);
+    holds(&over.body, &["your daily limit", "(1)", "after midnight"]);
+    let panel = site.get(&desk, PANEL).await.body;
+    holds(&panel, &["The only one."]);
+    assert!(!panel.contains("second"), "a refused question is not shown");
+    assert_eq!(site.provider.requests().len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_permission_taken_away_stops_the_next_tool() {
+    let site = site();
+    let desk = site.sign_in("fictional-desk").await;
+    let gate = Arc::new(Notify::new());
+    let held = Reply::Waits(Arc::clone(&gate), Box::new(botany()));
+    site.provider.will([held]);
+    let asked = site.ask(&desk, "botany books").await;
+    assert_eq!(asked.status, StatusCode::ACCEPTED);
+    // Taken in the database, as another process would, so the open session still has it.
+    let sql = "DELETE FROM staff_permissions WHERE permission = 'assistant'";
+    assert_eq!(site.database().execute(sql, []).unwrap(), 1);
+    gate.notify_one();
+    let page = site.answer(&desk).await;
+    holds(&page, &["does not have the permission"]);
+    assert!(!page.contains("Varanda"));
+    assert_eq!(site.provider.requests().len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_ai_center_shows_the_conversation_and_who_may_use_it() {
+    let site = site();
+    let system = site.sign_in("fictional-system").await;
+    let page = site.get(&system, "/equipe/admin/ia").await.body;
+    holds(
+        &page,
+        &[
+            "name=\"conversation\" value=\"example/talker\"",
+            "This model asked Elzevir for data in the test.",
+            "name=\"conversation\" value=\"yes\" checked",
+            "One account may use it.",
+            "example/talker · on",
+        ],
+    );
+    // One form saves the three functions; what was not marked is off.
+    let revision = value(&page, "revision");
+    let form = format!("csrf={}&revision={revision}", system.csrf);
+    let path = "/equipe/admin/ia/funcoes";
+    site.send(path, &system.cookie, &system.csrf, Some(&form))
+        .await;
+    let desk = site.sign_in("fictional-desk").await;
+    let closed = site.get(&desk, PANEL).await;
+    assert_eq!(closed.status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn signing_out_ends_the_conversation() {
+    let site = site();
+    let desk = site.sign_in("fictional-desk").await;
+    site.provider.will([Reply::Says("A private answer.")]);
+    site.talk(&desk, "first").await;
+    let form = format!("csrf={}", desk.csrf);
+    site.send("/equipe/logout", &desk.cookie, &desk.csrf, Some(&form))
+        .await;
+    let gone = site.get(&desk, PANEL).await;
+    assert_eq!(gone.status, StatusCode::UNAUTHORIZED);
+    let desk = site.sign_in("fictional-desk").await;
+    let panel = site.get(&desk, PANEL).await.body;
+    assert!(!panel.contains("A private answer.") && !panel.contains("ended"));
+}

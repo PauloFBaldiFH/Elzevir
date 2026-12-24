@@ -116,14 +116,14 @@ impl PatronCard {
     #[must_use]
     pub fn new(patron: &Patron, expires: Option<String>) -> Self {
         let fields = &patron.fields;
-        let name = match &fields.first_name {
-            Some(first) => format!("{first} {}", fields.surname),
+        let name = match fields.called() {
+            Some(called) => format!("{called} {}", fields.surname),
             None => fields.surname.clone(),
         };
         Self {
             name,
             surname: fields.surname.clone(),
-            first_name: fields.first_name.clone(),
+            first_name: fields.called().map(str::to_owned),
             cardnumber: fields.cardnumber.clone(),
             category: patron.category_name.clone(),
             branch: patron.branch_name.clone(),
@@ -185,6 +185,8 @@ pub struct Receipt {
     pub patron: String,
     /// The patron's card number.
     pub cardnumber: String,
+    /// The method the payment was received in, with its label, when it was said.
+    pub method: Option<String>,
     /// Whether the credit was voided.
     pub void: bool,
     /// The debits it paid.
@@ -346,6 +348,68 @@ pub struct GroupOrder {
     pub texts: GroupOrderTexts,
 }
 
+/// One title on a gift's paper, every value already written out.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct GiftPaperRow {
+    /// The title.
+    pub title: String,
+    /// The author, empty when nobody wrote it down.
+    pub author: String,
+    /// The ISBN, likewise.
+    pub isbn: String,
+    /// How many copies.
+    pub copies: String,
+    /// Where it went, for a title that the library did not keep; empty for the others.
+    pub destination: String,
+}
+
+/// The words a gift's paper prints around the data, in the interface's language.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct GiftPaperTexts {
+    /// The column of titles.
+    pub title: String,
+    /// The column of ISBNs.
+    pub isbn: String,
+    /// The column of copies.
+    pub copies: String,
+    /// Above the titles.
+    pub rows: String,
+    /// Above the titles that the library did not keep.
+    pub refused: String,
+    /// The column of where those went.
+    pub destination: String,
+    /// Before the line for an identity document, written by hand.
+    pub document: String,
+    /// Before the line for the day of the signature, written by hand.
+    pub signed_on: String,
+}
+
+/// The agreement of a gift or exchange, or its letter of thanks, every value already
+/// written out (docs/specs/acquisitions/gifts.md, items 32 to 35).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct GiftPaper {
+    /// The heading.
+    pub title: String,
+    /// The branch that received the material.
+    pub branch: String,
+    /// The day: of the material in an agreement, of the printing in a letter.
+    pub day: String,
+    /// The donor's name.
+    pub donor: String,
+    /// The lines of the donor's address; none when it is not on file.
+    pub address: Vec<String>,
+    /// The paragraphs before the titles.
+    pub opening: Vec<String>,
+    /// The titles: those given in an agreement, those accepted in a letter.
+    pub rows: Vec<GiftPaperRow>,
+    /// The titles that the library did not keep; none in a letter.
+    pub refused: Vec<GiftPaperRow>,
+    /// The paragraphs after the titles.
+    pub closing: Vec<String>,
+    /// The words around the data.
+    pub texts: GiftPaperTexts,
+}
+
 /// Port: typesetting printed documents as PDF. The print crate implements it.
 pub trait Printer: Send + Sync {
     /// A PDF with `labels`, in order, on the sheets of the spine label template.
@@ -397,6 +461,22 @@ pub trait Printer: Send + Sync {
     ///
     /// When the order has too many lines or the template fails.
     fn basket_group_order(&self, order: &GroupOrder) -> Result<Vec<u8>, PrintError>;
+
+    /// A PDF with the `agreement` of a gift or exchange, on the library's template
+    /// (docs/specs/acquisitions/gifts.md, item 33).
+    ///
+    /// # Errors
+    ///
+    /// When the template fails.
+    fn gift_agreement(&self, agreement: &GiftPaper) -> Result<Vec<u8>, PrintError>;
+
+    /// A PDF with the `letter` that thanks for a gift or exchange, on the library's
+    /// template (docs/specs/acquisitions/gifts.md, item 34).
+    ///
+    /// # Errors
+    ///
+    /// When the template fails.
+    fn gift_thanks(&self, letter: &GiftPaper) -> Result<Vec<u8>, PrintError>;
 }
 
 #[cfg(test)]
@@ -422,6 +502,8 @@ mod tests {
             due: None,
             movement: Movement::default(),
             acquired_on: None,
+            source: None,
+            opac_hidden: false,
         }
     }
 
@@ -451,6 +533,7 @@ mod tests {
                 subjects: Vec::new(),
                 instances: vec![FamilyInstance {
                     opac_hidden: false,
+                    hidden_by_rule: false,
                     id: InstanceId(1),
                     version: 1,
                     title: "Dom Casmurro".to_owned(),
@@ -496,12 +579,16 @@ mod tests {
         use crate::patrons::{PatronFields, ReadingHistory};
 
         let patron = Patron {
+            notice_language: None,
             id: elzevir_domain::patron::PatronId(1),
             row_version: 1,
             fields: PatronFields {
                 cardnumber: "000123".to_owned(),
                 surname: "Silva".to_owned(),
                 first_name: Some("Ana".to_owned()),
+                preferred_name: None,
+                second_email: None,
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: None,
@@ -520,6 +607,7 @@ mod tests {
             category_name: "Adulto".to_owned(),
             has_password: false,
             extra_lines: Vec::new(),
+            notice_email: None,
             guarantors: crate::guarantors::Guarantors::default(),
             due_notices: elzevir_domain::due_notice::DueNotices::default(),
             auto_renew: true,

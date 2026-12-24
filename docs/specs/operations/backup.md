@@ -49,6 +49,15 @@ To manage the account or DNS after recovery, the operator signs in to
 Cloudflare again. The manifest rejects the reserved filename, including
 case variants.
 
+The key of the AI provider (`ai-key.json`) and the keys of each person
+(`ai-keys/`) never enter a package, not even one with secrets or one whose
+configuration calls one of them the author table. After a restore an
+administrator, and each person who had one, types it again
+([assistant.md](../interface/assistant.md), items 2.3 and 2.11). The same holds
+for the passwords of the servers records are copied from (`server-passwords/`):
+after a restore the list says which servers need theirs
+([copy cataloging](../catalog/copy-cataloging.md), item 10c).
+
 File staging uses a private process temporary directory outside the
 service-writable directory. Auxiliary files are opened using capabilities
 relative to the institution. Links cannot escape that directory. Move an
@@ -61,7 +70,9 @@ operator can select a larger private volume for restore through `TMPDIR`
 
 The local artifact catalog is separate from the history of 64 jobs. This
 allows retention of up to 365 copies to retain ownership of older files when
-the history screen is truncated. Unregistered files are left alone. Cloud
+the history screen is truncated. `elzevir backup now` registers its copy in
+it also when the server is stopped, so the panel lists that copy and the
+retention counts it. Unregistered files are left alone. Cloud
 plans and their remote ownership catalog travel inside the backup.
 After restore, cloud schedules remain disabled until explicitly reviewed.
 
@@ -109,8 +120,12 @@ audit, finding J3-02).
 4. **Listing.** `elzevir backup previous-copies --data-dir DIR` lists every
    previous copy of the institution, oldest first, with its folder,
    creation time, end of retention, whether it has expired, and size. The
-   panel shows how many copies are past retention and the command that
-   removes them. A folder without a restore journal, such as an update's
+   panel's Restore page shows how many copies are past retention, with
+   "Delete old copies". It asks first, says that the library and its
+   backups stay, and then does what `remove-previous-copy --expired
+   --confirm-removal` does, with the same refusals and the same record.
+   Without administrator rights where they are needed, nothing is deleted
+   and the panel says to reopen it as administrator. A folder without a restore journal, such as an update's
    cold backup, is not a previous copy and is neither listed nor removed.
 5. **Removal is explicit and recorded.** `elzevir backup
    remove-previous-copy --data-dir DIR --id ID --confirm-removal` removes one
@@ -180,6 +195,98 @@ audit, finding J3-02).
      their size and no patron data. The database is opened before the
      first folder goes, so an institution that cannot record refuses with
      nothing removed.
+
+## Opening a backup from the file manager
+
+`elzevir open <FILE>` opens the panel with the file already in the restore
+form. It does not check the file, restore it, or start or stop the server: the
+operator still asks for the check, reads the review and confirms. On a computer
+without a library, the same form leads to the restore on a new installation. It
+uses the default library of the account, like `elzevir start`.
+
+The ending is `.elzevir.zst`, and `.zst` alone belongs to other programs, so
+Elzevir never becomes the program of `.zst`.
+
+- **Linux:** `elzevir desktop install` declares the file type
+  `application/x-elzevir-backup` for the whole ending, with its own icon, and a
+  hidden launcher that opens it. A double click opens the backup in Elzevir.
+  Other `.zst` files keep their type, icon and program.
+  The desktop learns of the launcher from `update-desktop-database` (package
+  `desktop-file-utils`, present on common desktops); without it the type and the
+  icon appear, and the operator chooses the program.
+- **Windows:** the system knows a file only by its last extension, so an icon
+  or a double click for `.elzevir.zst` alone is not possible without taking
+  `.zst` from other programs. `elzevir desktop install`, which `install.ps1`
+  runs, adds the command "Open in Elzevir" to the right-click menu, for this
+  account only, under `SystemFileAssociations\.zst`. The condition
+  `System.FileName:~>".elzevir.zst"` in `AppliesTo` hides it on every other
+  file. On Windows 11 the command is under "Show more options".
+
+`elzevir desktop remove` deletes only what the installation added. The command
+points to the executable that registered it, so an Elzevir moved to another
+folder needs `elzevir desktop install` again.
+
+## Choosing the backup in the panel
+
+**Choose backup** opens the list of folders at once. When the operator picks a
+`.elzevir.zst` file there, Elzevir checks it without another question, because
+the check only reads. A `.age` file of an earlier version still asks for its
+key. Leaving the list without a file closes the form. A file that arrives by
+another way (the file manager, a finished download) waits in the form for the
+button Check backup.
+
+The review names what the person can recognize: the library in the backup, when
+the backup was made and the file. The name comes from the settings inside the
+archive, so a backup of the data alone has none. It speaks of cloud
+schedules only when the archive holds cloud connections or schedules. The review also says whether
+the file is in this library's list of backups, what goes back to that day, and
+that the library is offline meanwhile. A damaged file and an altered file are
+refused in plain words, with the advice to try another.
+
+The restore of a personal library needs the server stopped. When it runs, the
+review offers **Stop the server** and stays on the same page: the stop keeps its
+own confirmation, the same backup is checked again by itself, and the review
+returns with the choice between Back and Restore. Nothing is restored by the
+stop. When the restore ends, the page offers **Start the server**. A stop that
+is canceled or that fails, or one asked in Service, checks nothing.
+
+## Restore on a new installation
+
+A computer without a library can start from a backup. The panel offers it on
+the first screen and in the Backup tab, for a personal destination that is
+absent or empty. The command line keeps its own path: `elzevir init` and then
+`elzevir backup restore`.
+
+1. The operator chooses the file. The picker shows the computer's folders. It
+   does not offer the library's backup folder or the cloud, which do not exist
+   yet. For a backup in the cloud, the screen says to create a library and
+   connect the remote folder first
+   ([cloud.md](cloud.md#backups-of-another-computer)).
+2. Elzevir checks the whole archive, as every restore does, and shows the
+   library in it, its date, the file and its scope. Choosing a file never starts a restore: the answer
+   starts on Back, and the operator has to choose Restore and confirm.
+3. After the confirmation the archive is checked again. A file that changed
+   since the review is refused.
+4. The library is prepared in a private staging folder beside the
+   destination. The destination receives its name in one step at the end, and
+   only an absent or empty folder is replaced. A refusal, a full disk or an
+   interruption leaves no half library, and the operator can try again.
+5. The panel says that the library was restored and offers to start the service.
+   People sign in with the accounts and passwords of the backup.
+
+What the new library uses:
+
+| | Full backup | Database only |
+| --- | --- | --- |
+| Data and accounts | From the backup | From the backup |
+| Name and settings | From the backup | Name "Restored library" and the default settings |
+| Data folder | The one of this computer | The one of this computer |
+| Address | From the backup. When it belongs to another computer, the default address of this one with the same port | The default |
+
+While the restore runs, Q, Esc and the other commands wait. Ctrl+C still leaves.
+A staging folder that an interruption leaves behind holds a copy of the
+library's data. Elzevir does not delete it by itself: once the library exists,
+`elzevir backup remove-leftovers` lists it and removes it on request.
 
 ## Restore through the managed service
 
@@ -272,7 +379,8 @@ requires full scope before the service stops.
 
 In the panel, N opens scope and compression options. Full institution and
 level 3 are the defaults. Levels 1 and 7 favor speed and compression,
-respectively. Database-only includes the manifest and SQLite image.
+respectively. [Measured](../../performance/backup-compression.md) sizes, times
+and memory support these three levels and a single thread. Database-only includes the manifest and SQLite image.
 The service verifies the copy before publication. History
 identifies the file and execution phase. The work estimate uses observed
 database and WAL sizes. Actual usage also depends on the size of digital
@@ -280,12 +388,10 @@ objects and auxiliary files, and the volume chosen for temporary data.
 Manifest limits and object recovery are in the
 [repository specification](../repository/deposit.md#portable-full-backup-stage-3).
 
-In Create or Export, F2 opens the folder picker on the operator host.
-F3 opens the personal folder and F4 opens the managed folder. Use Tab to
-move between the list, path, and action. Confirming export creates the
-specified folder when necessary. The service writes to the managed folder.
-Export to the chosen destination uses the operator's identity and never
-overwrites an existing file.
+Create and Export open the explorer described in
+[operations-panel.md](operations-panel.md), "Choosing a folder or a file". The
+service writes to the managed folder. Export to the chosen destination uses the
+operator's identity and never overwrites an existing file.
 
 ### Taking the copy to your computer
 

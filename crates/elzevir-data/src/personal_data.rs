@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The types of the declaration of personal data (docs/specs/circulation/lgpd.md, items 22
-//! to 27; evolution roadmap item W2-09).
+//! to 27 and 42; evolution roadmap items W2-09 and W2-27).
 //!
 //! `data/elzevir/personal-data.json` names every table that keeps data about a patron, marks
 //! its personal columns, and says what the patron's data export and the anonymization do with
@@ -26,6 +26,38 @@ pub enum Anonymized {
     Custom,
 }
 
+/// What the library or the person did with a record, which stops its deletion
+/// (docs/specs/circulation/lgpd.md, item 41).
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
+pub enum Movement {
+    /// A loan, open or returned.
+    Loans,
+    /// A hold, active or ended.
+    Holds,
+    /// A line of the account.
+    Account,
+    /// A suspension or block.
+    Restrictions,
+    /// A notice generated.
+    Notices,
+    /// A message on the record.
+    Messages,
+    /// Something the patron asked for.
+    Requests,
+    /// A replaced card, or a card to print.
+    Cards,
+    /// An OPAC list or a routing list.
+    Lists,
+    /// Another patron has this one as guarantor.
+    Guarantor,
+    /// The patron is a donor of the library.
+    Donor,
+    /// A circulation command in the audit log.
+    Desk,
+}
+
 /// One table that keeps data about a patron.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PersonalTable {
@@ -44,6 +76,9 @@ pub struct PersonalTable {
     pub export: &'static [&'static str],
     /// What anonymizing the patron does to its rows.
     pub anonymized: Anonymized,
+    /// The links whose rows stop the deletion of the record, each with what it is; the rows
+    /// of the other links go with the record (item 42).
+    pub movement: &'static [(&'static str, Movement)],
     /// Why the rows are kept, refused or handled by hand.
     pub why: Option<&'static str>,
     /// The statement that anonymizes the rows of patron `?1`, for the treatments the

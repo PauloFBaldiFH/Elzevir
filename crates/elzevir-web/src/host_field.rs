@@ -67,7 +67,9 @@ fn hosts_field(rows: Vec<Vec<FormCell>>) -> FormField {
         input: FormInput::Rows { rows, blank },
         property: "",
         ontology_label: "",
+        term: "",
         inherited: None,
+        expected: false,
     }
 }
 

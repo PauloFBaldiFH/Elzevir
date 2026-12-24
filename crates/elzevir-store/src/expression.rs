@@ -19,20 +19,20 @@ pub(crate) fn add_expression(
     new: &NewWorkBeside,
 ) -> Result<CatalogOutput, CommandFailed<WriteRefusal>> {
     let connection = tx.connection();
-    let stored: Option<(String, Option<i64>)> = connection
+    let stored: Option<Option<i64>> = connection
         .query_row(
-            "SELECT title, hub_id FROM works WHERE id = ?1",
+            "SELECT hub_id FROM works WHERE id = ?1",
             params![new.of.0],
-            |row| Ok((row.get(0)?, row.get(1)?)),
+            |row| row.get(0),
         )
         .optional()
         .map_err(StoreError::from)?;
-    let Some((title, hub)) = stored else {
+    let Some(hub) = stored else {
         return Err(refused(CatalogRefusal::UnknownWork(new.of)));
     };
     let hub = match hub {
         Some(hub) => HubId(hub),
-        None => join_new_hub(tx, new, &title)?,
+        None => join_new_hub(tx, new)?,
     };
     let hub_title: String = connection
         .query_row(
@@ -84,14 +84,13 @@ pub(crate) fn add_related_work(
     })
 }
 
-/// Creates a Hub titled `title` and puts the stored Work in it.
+/// Creates a Hub titled as the stored Work and puts the Work in it.
 fn join_new_hub(
     tx: &WriteTx<'_>,
     new: &NewWorkBeside,
-    title: &str,
 ) -> Result<HubId, CommandFailed<WriteRefusal>> {
     let connection = tx.connection();
-    let hub = crate::catalog::new_hub(connection, title)?;
+    let hub = crate::title_order::hub_beside(connection, new.of)?;
     connection
         .execute(
             "UPDATE works SET hub_id = ?2, row_version = row_version + 1 WHERE id = ?1",

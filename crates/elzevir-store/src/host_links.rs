@@ -16,7 +16,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::StoreError;
 use crate::cached::CachedStatements;
-use crate::schema::PARTS_VERSION;
+use crate::schema::{MERGES_VERSION, PARTS_VERSION};
 use crate::statements::read_statements;
 use crate::writer::WriteTx;
 
@@ -176,14 +176,7 @@ pub(crate) fn refresh(
         }
         owners.remove(&instance);
         for owner in owners {
-            let moved = relink(connection, side, owner)?;
-            if moved.changed {
-                connection.execute_cached(
-                    "UPDATE instances SET row_version = row_version + 1 WHERE id = ?1",
-                    params![owner],
-                )?;
-            }
-            queue_reindex(connection, &side.reindexed(owner, &moved))?;
+            relink_other(connection, side, owner)?;
         }
     }
     Ok(())
@@ -365,25 +358,92 @@ fn entry_keys(
     Ok(keys)
 }
 
-/// At most two Instances with `number` and, when given, `agency`.
-fn find(
+/// At most two Instances with `number` and, when given, `agency`. A record that was merged
+/// answers with the one that stayed (record-merge.md, item 5).
+pub(crate) fn find(
     connection: &Connection,
     number: &str,
     agency: Option<&str>,
 ) -> Result<Vec<i64>, StoreError> {
-    let found = match agency {
-        Some(agency) => connection
-            .prepare_cached(
-                "SELECT instance_id FROM control_numbers WHERE number = ?1 AND agency = ?2 LIMIT 2",
-            )?
-            .query_map(params![number, agency], |row| row.get(0))?
-            .collect::<Result<_, _>>()?,
-        None => connection
-            .prepare_cached("SELECT instance_id FROM control_numbers WHERE number = ?1 LIMIT 2")?
-            .query_map(params![number], |row| row.get(0))?
-            .collect::<Result<_, _>>()?,
+    let version: i64 = connection.query_row_cached("PRAGMA user_version", [], |row| row.get(0))?;
+    // Older migrations resolve entries too, before there were merges.
+    let sql = if version < MERGES_VERSION {
+        "SELECT instance_id FROM control_numbers
+         WHERE number = ?1 AND (?2 IS NULL OR agency = ?2) LIMIT 2"
+    } else {
+        "WITH RECURSIVE up (id) AS (
+             SELECT instance_id FROM control_numbers
+             WHERE number = ?1 AND (?2 IS NULL OR agency = ?2)
+             UNION
+             SELECT kept_id FROM record_merges
+             WHERE number = ?1 AND (?2 IS NULL OR agency = ?2) AND active = 1 AND entity_kind = 3
+             UNION
+             SELECT m.kept_id FROM record_merges m JOIN up ON m.absorbed_id = up.id
+             WHERE m.active = 1 AND m.entity_kind = 3)
+         SELECT id FROM up WHERE EXISTS (SELECT 1 FROM instances i WHERE i.id = up.id) LIMIT 2"
     };
-    Ok(found)
+    Ok(connection
+        .prepare_cached(sql)?
+        .query_map(params![number, agency], |row| row.get(0))?
+        .collect::<Result<_, _>>()?)
+}
+
+/// Every Instance with an entry that leads to `instance`, or that names `number`, by side.
+pub(crate) struct Owners([BTreeSet<i64>; 2]);
+
+/// The Instances whose entries may lead elsewhere once `instance`, of control number
+/// `number`, is merged or is back.
+pub(crate) fn owners(
+    connection: &Connection,
+    instance: i64,
+    number: Option<&ControlNumber>,
+) -> Result<Owners, StoreError> {
+    let of = |side: Side| -> Result<BTreeSet<i64>, StoreError> {
+        let mut owners = select_ids(connection, side.owners_linking(), instance)?;
+        if let Some(number) = number {
+            owners.extend(owners_naming(connection, side, &number.number)?);
+        }
+        Ok(owners)
+    };
+    Ok(Owners([of(Side::Hosts)?, of(Side::Parts)?]))
+}
+
+/// Drops every link to `instance`, which is about to leave the catalog.
+pub(crate) fn unlink(connection: &Connection, instance: i64) -> Result<(), StoreError> {
+    for sql in [
+        "DELETE FROM instance_hosts WHERE host_id = ?1",
+        "DELETE FROM instance_parts WHERE part_id = ?1",
+    ] {
+        connection.execute_cached(sql, params![instance])?;
+    }
+    Ok(())
+}
+
+/// Resolves every entry of `owners` again. One whose links change gets a new version (item
+/// 11).
+pub(crate) fn link_again(connection: &Connection, owners: &Owners) -> Result<(), StoreError> {
+    for (side, owners) in Side::BOTH.into_iter().zip(&owners.0) {
+        for &owner in owners {
+            relink_other(connection, side, owner)?;
+        }
+    }
+    Ok(())
+}
+
+fn relink_other(connection: &Connection, side: Side, owner: i64) -> Result<(), StoreError> {
+    let moved = relink(connection, side, owner)?;
+    if moved.changed {
+        connection.execute_cached(
+            "UPDATE instances SET row_version = row_version + 1 WHERE id = ?1",
+            params![owner],
+        )?;
+    }
+    queue_reindex(connection, &side.reindexed(owner, &moved))
+}
+
+/// Whether one of the two is among the hosts of the other, at any distance.
+pub(crate) fn related(connection: &Connection, one: i64, other: i64) -> Result<bool, StoreError> {
+    Ok(reaches(connection, one, other)? || reaches(connection, other, one)?)
 }
 
 /// Whether linking `part` to `host` would make an Instance part of itself (item 4).
@@ -424,7 +484,7 @@ fn links(connection: &Connection, side: Side, owner: i64) -> Result<Vec<(i64, i6
         .collect::<Result<_, _>>()?)
 }
 
-fn stored_number(
+pub(crate) fn stored_number(
     connection: &Connection,
     instance: i64,
 ) -> Result<Option<ControlNumber>, StoreError> {

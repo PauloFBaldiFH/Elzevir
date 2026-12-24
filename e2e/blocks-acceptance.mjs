@@ -10,9 +10,8 @@
 // before and after.
 //
 // What the design also asks and other items deliver, each adding its steps here: undoing
-// the correction instead of typing the old form (W3-03), the preview by role and the old
-// form kept as a variant (W3-08), and cataloguing in series (W3-10). The keys the help
-// lists are proved one by one in catalog-block-keys.mjs.
+// the correction instead of typing the old form (W3-03), and cataloguing in series (W3-10).
+// The keys the help lists are proved one by one in catalog-block-keys.mjs.
 //
 // Usage: node blocks-acceptance.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -29,7 +28,11 @@ assert.ok(binary, "usage: node blocks-acceptance.mjs <elzevir binary> [browser .
 const browsers = names.length > 0 ? names : ["chromium", "firefox"];
 const password = "synthetic-admin-password";
 const NAME = "Andrade, Lucia Ferraz";
+/** What the block says of the 19 Works before the correction. */
+const IMPACT = /19 as author/;
 const NEW_NAME = "Andrade, Lucia Ferraz, 1951-";
+/** The author of the one Work that was not hers. */
+const ONE_NAME = "Andrade, Lucia, 1880-1940";
 const PATRON = { card: "E2E-4471", surname: "Sigilosa" };
 
 /** A MARC21 record from `[tag, data]` fields, data fields with indicators and subfields. */
@@ -260,7 +263,7 @@ async function check(name, browser, base, dir) {
   await typed.fill("Caminho azul, revisto");
 
   // 3 and 5. The name is corrected: the form says how much changes, and that is what does.
-  const rename = async (from, to, what) => {
+  const rename = async (from, to, what, forget = false) => {
     await row.focus();
     await press("ArrowRight");
     assert.equal(await onBlock("autoridade-", `${what}: the author`), authorities[0]);
@@ -269,9 +272,16 @@ async function check(name, browser, base, dir) {
     const field = card.locator(".record-form input[type=text]").first();
     await until(page, async () => (await field.inputValue()) === from, `${name}: ${what}: the form of the name`);
     assert.match(await card.locator(".form-reach").textContent(), /19 Works and 19 records/, `${name}: ${what}: how much changes`);
+    assert.match(await card.locator(".authority-impact").textContent(), IMPACT, `${name}: ${what}: in which roles`);
+    assert.match(await card.locator(".record-form button[type=submit]").textContent(), /Correct in 19 Works/, `${name}: ${what}: the button says the reach`);
     const known = versions(dir);
     await field.focus();
     await field.fill(to);
+    if (forget) {
+      await press("Tab");
+      assert.equal(await page.evaluate(() => document.activeElement?.type), "checkbox", `${name}: ${what}: Tab reaches "Forget the old form"`);
+      await press("Space");
+    }
     await press("Control+Enter");
     await until(page, () => card.locator(".form-saved").isVisible(), `${name}: ${what}: saved`);
     const changed = [...versions(dir)].filter(([own, version]) => known.get(own) !== version);
@@ -280,10 +290,11 @@ async function check(name, browser, base, dir) {
   };
   await rename(NAME, NEW_NAME, "the correction");
   await found("1951", 19, "the public catalog finds the new form");
+  await found(NAME, 19, "the public catalog still finds them by the old form");
   assert.notEqual(await exportOf(id), before, `${name}: the exported record has the new form`);
 
   // 6. The old form is put back: the same record, and the edit not sent is still there.
-  await rename(NEW_NAME, NAME, "the old form back");
+  await rename(NEW_NAME, NAME, "the old form back", true);
   await found("1951", 0, "the public catalog no longer has the corrected form");
   await found(NAME, 19, "the public catalog has the old form in the 19 Works");
   assert.equal(await exportOf(id), before, `${name}: the exported BIBFRAME is the one from before`);
@@ -318,6 +329,35 @@ async function check(name, browser, base, dir) {
   await until(page, async () => /Someone else changed this record/.test(await pending.locator(".form-alert").textContent()), `${name}: the form says that the record changed`);
   assert.equal(await typed.inputValue(), "Caminho azul, revisto", `${name}: and keeps what was typed`);
   await namesNoPatron("the page at the end");
+
+  // 7. The name was wrong in one Work only: that one goes to another author, and no other
+  // Work changes. On a page of its own, since the edit above is still not sent.
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await other.locator(`.family-focus[open] [data-block="${authorities[0]}"]`).focus();
+  await other.keyboard.press("F2");
+  const block = other.locator(`.family-focus[open] [data-block="${authorities[0]}"]`);
+  await block.locator(".record-form input[type=text]").first().fill(ONE_NAME);
+  await block.locator('[data-action="name-in-work"]').focus();
+  await other.keyboard.press("Enter");
+  const one = other.locator("form.in-work-form");
+  const own = one.locator("[name=heading]");
+  await until(other, () => own.evaluate((input) => input === document.activeElement), `${name}: one Work: the name has the focus`);
+  assert.equal(await own.inputValue(), ONE_NAME, `${name}: one Work: the name typed in the block`);
+  const known = versions(dir);
+  // The authority's own name is refused in words, and another one can be sent right after.
+  await own.fill(NAME);
+  await other.keyboard.press("Enter");
+  await until(other, async () => /already the authority's name/.test(await one.locator("[role=alert]").textContent()), `${name}: one Work: the same name is refused`);
+  await own.fill(ONE_NAME);
+  await other.keyboard.press("Enter");
+  await until(other, async () => (await one.count()) === 0, `${name}: one Work: corrected`);
+  // The page is read again, and still offers to undo it (undo.md, item 24).
+  await until(other, () => other.locator(".undo-notice [data-action=undo-save]").isVisible(), `${name}: one Work: offers Undo`);
+  const moved = [...versions(dir)].filter(([record, version]) => known.get(record) !== version);
+  assert.equal(moved.length, 1, `${name}: one Work: no other changes`);
+  await found("1880", 1, "the public catalog finds the one Work by its author");
+  await found(NAME, 18, "and the other 18 by theirs");
 
   await context.close();
   return work;

@@ -26,6 +26,9 @@ use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::Zoned;
 use jiff::civil::date;
 
+mod event_notices;
+mod notice_languages;
+
 fn submit(
     store: &ElzevirStore,
     command: WriteCommand,
@@ -50,6 +53,7 @@ const BOTH: DueNotices = DueNotices {
     suggestion: None,
     serial: None,
     expiry: None,
+    hold_reminder: None,
 };
 
 struct Library {
@@ -171,6 +175,9 @@ impl Library {
                 cardnumber: cardnumber.to_owned(),
                 surname: "Silva".to_owned(),
                 first_name: Some("Ana".to_owned()),
+                preferred_name: None,
+                second_email: None,
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: email.map(str::to_owned),
@@ -237,6 +244,7 @@ impl Library {
                 confirmed: false,
                 exception: None,
                 keep_loan_period: false,
+                chosen_due: None,
                 at: at(day),
             })),
         );
@@ -257,6 +265,8 @@ impl Library {
                 desk,
                 at: at(day),
                 returned: None,
+                at_desk: false,
+                fill_hold: false,
             })),
         );
         assert!(
@@ -328,7 +338,7 @@ fn a_visit_gives_one_notice_of_each_kind_until_the_sender_runs() {
     // with the new due date.
     library.take_back("0001", library.annex, "2026-12-02");
     library.lend("0001", ana, "2026-12-02");
-    // A renewal at the desk sends nothing (item 12).
+    // A renewal sends nothing until the library turns its notice on (item 12).
     let renewed = submit(
         &library.store,
         WriteCommand::Circulation(CirculationCommand::Renew(RenewRequest {
@@ -338,6 +348,7 @@ fn a_visit_gives_one_notice_of_each_kind_until_the_sender_runs() {
             desk: None,
             at: at("2026-12-02"),
             by_patron: None,
+            as_shown: None,
         })),
     );
     assert!(renewed.is_ok(), "{renewed:?}");
@@ -414,6 +425,28 @@ fn migration_132_keeps_the_notices_and_their_items() {
     assert_eq!(pending.len(), 1);
     assert_eq!(pending[0].about, NoticeAbout::Checkout);
     assert_eq!(pending[0].items.len(), before.len());
+}
+
+/// docs/specs/circulation/patrons.md, item 77: the notices of the desk, as the holds, the
+/// suggestions and the serial alerts, ask the same place for the address.
+#[test]
+fn the_notice_of_a_checkout_goes_to_the_address_of_the_choice() {
+    let library = library();
+    let ana = library.patron("1", Some("ana@home.example"), BOTH);
+    library.item("0001");
+    rusqlite::Connection::open(library.dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "UPDATE patrons SET second_email = 'ana@work.example';
+             UPDATE circulation_settings SET notice_email = 'both';",
+        )
+        .unwrap();
+    library.lend("0001", ana, "2026-12-01");
+    let sent = library.store.pending_emails(10).unwrap().remove(0);
+    assert_eq!(
+        sent.to.as_deref(),
+        Some("ana@home.example, ana@work.example")
+    );
 }
 
 #[test]
@@ -536,6 +569,7 @@ fn each_transport_has_its_own_notice_and_the_number_gets_the_mobile_one() {
         &library.store,
         WriteCommand::Circulation(CirculationCommand::SetShortNoticeText {
             kind: elzevir_domain::notice_text::NoticeTextKind::Checkout,
+            language: None,
             text: Some(" {library}: {items} ".to_owned()),
         }),
     )

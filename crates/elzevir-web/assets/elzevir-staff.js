@@ -13,6 +13,8 @@
     if (focused?.closest(".search-row")) return "search";
     const station = document.querySelector(".photo-station:not([hidden])");
     if (station) return station.hasAttribute("data-daily-exhausted") ? "daily" : "photos";
+    const grid = focused?.closest("elz-item-grid");
+    if (grid) return grid.querySelector(".call-tools") ? "call-generate" : "other";
     if (panel) return "advanced";
     const desk = document.querySelector("main .deposit-desk");
     if (desk) {
@@ -28,15 +30,20 @@
       return document.querySelector("main #circulation-explanation") ? "report-preview" : "report-editor";
     }
     if (location.pathname === "/equipe/admin/ia") return "settings";
+    if (focused?.closest("#author-table, #table-preview")) return "call-tables";
+    if (focused?.closest("#call-profiles")) return "call-profiles";
+    if (location.pathname.startsWith("/equipe/acervo/exemplares/numeros")) return "call-batch";
+    if (/^\/equipe\/acervo\/exemplares\/(lote\/)?conferencia$/.test(location.pathname)) return "call-check";
+    if (location.pathname === "/equipe/etiquetas/trocar") return "call-labels";
     if (["/equipe", "/equipe/acervo"].includes(location.pathname)) return "search";
     return "other";
   };
-  const showCandidates = (form, status, input, { candidates, question }, add) => {
+  const showCandidates = (form, status, input, { candidates, question }) => {
     if (!candidates.length) {
       status.textContent = form.dataset.empty;
       return;
     }
-    const list = document.createElement(add ? "ol" : "ul");
+    const list = document.createElement("ul");
     for (const match of candidates) {
       if (!/^\/record\/[0-9]+$/.test(match.href)) throw new Error();
       const item = document.createElement("li");
@@ -67,7 +74,7 @@
         button.addEventListener("click", () => {
           if (!button.isConnected) return;
           const end = input.value.length;
-          input.setRangeText((add && !end ? add : "") + " " + word, end, end, "end");
+          input.setRangeText(" " + word, end, end, "end");
           input.dispatchEvent(new Event("input", { bubbles: true }));
           input.focus();
         });
@@ -77,158 +84,7 @@
     }
     status.replaceChildren(form.dataset.results, list, question || "");
   };
-  // Context lives only while this dialog is open. Never read the staff search or
-  // an unsent guided request, even when the operator switches between modes.
-  const offerChat = (dialog, guided, clearGuided, csrf, signal, deny, waiting, t) => {
-    const node = (tag, text = "") => {
-      const element = document.createElement(tag);
-      element.textContent = text;
-      return element;
-    };
-    const button = (text, name) => {
-      const control = node("button", text);
-      control.className = "tool-btn " + name;
-      control.type = "button";
-      return control;
-    };
-    const toggle = button(t.open, "chat-toggle");
-    const form = node("form");
-    form.className = "catalog-chat";
-    form.autocomplete = "off";
-    form.hidden = true;
-    const hint = node("small", t.hint);
-    hint.id = "chat-hint";
-    const turns = node("div");
-    turns.className = "chat-turns";
-    const context = node("strong");
-    const answer = node("div");
-    answer.setAttribute("role", "status");
-    const input = node("textarea");
-    input.rows = 2;
-    input.placeholder = t.label;
-    input.required = true;
-    input.spellcheck = false;
-    input.setAttribute("aria-label", t.label);
-    input.setAttribute("aria-describedby", hint.id);
-    const actions = node("div");
-    actions.className = "chat-actions";
-    const send = button(t.send, "chat-send");
-    send.type = "submit";
-    const clear = button(t.clear, "chat-clear");
-    const stop = button(waiting.stop, "chat-stop");
-    actions.append(send, clear);
-    form.append(hint, turns, context, answer, input, actions);
-    guided.before(toggle, form);
-
-    let state, pending, timer;
-    const finish = () => {
-      pending = null;
-      send.disabled = false;
-      if (document.activeElement === stop) input.focus();
-      stop.remove();
-    };
-    const reset = () => {
-      clearTimeout(timer);
-      pending?.abort();
-      finish();
-      state = { context: "", previous: [] };
-      turns.replaceChildren();
-      context.textContent = "";
-      answer.replaceChildren();
-      input.value = "";
-    };
-    const activity = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        reset();
-        answer.textContent = t.expired;
-      }, 300000);
-    };
-    signal.addEventListener("abort", () => {
-      reset();
-      toggle.remove();
-      form.remove();
-    }, { once: true });
-    toggle.onclick = () => {
-      clearGuided();
-      reset();
-      form.hidden = !form.hidden;
-      guided.hidden = !form.hidden;
-      toggle.textContent = form.hidden ? t.open : t.back;
-      if (form.hidden) guided.querySelector("textarea").focus();
-      else input.focus();
-    };
-    clear.onclick = () => { reset(); input.focus(); };
-    stop.onclick = () => {
-      pending?.abort();
-      finish();
-      answer.textContent = waiting.stopped;
-      input.focus();
-    };
-    input.oninput = () => {
-      activity();
-      if (pending) stop.click();
-    };
-    input.onkeydown = event => {
-      if (event.key === "Enter" && !event.isComposing) {
-        event.preventDefault();
-        form.requestSubmit();
-      }
-    };
-    form.onsubmit = async event => {
-      event.preventDefault();
-      if (pending || signal.aborted || form.hidden) return;
-      input.focus();
-      activity();
-      const message = input.value;
-      const body = JSON.stringify({ message, ...state });
-      state.previous = [];
-      if (message.length > 512 || [...message].length > 256) {
-        answer.textContent = guided.dataset.invalid;
-        return;
-      }
-      const request = new AbortController();
-      pending = request;
-      send.disabled = true;
-      send.after(stop);
-      answer.textContent = waiting.clues;
-      try {
-        const response = await fetch("/equipe/ia/conversa", {
-          method: "POST", body,
-          headers: { "content-type": "application/json", "x-elzevir-csrf": csrf },
-          mode: "same-origin", cache: "no-store", redirect: "error",
-          referrerPolicy: "no-referrer", signal: request.signal,
-        });
-        if (request.signal.aborted) return;
-        if (response.status === 401 || response.status === 403) return deny();
-        if (response.status === 409) {
-          reset();
-          answer.textContent = t.changed;
-          return;
-        }
-        if (response.status === 422) { answer.textContent = t.invalid; return; }
-        if (!response.ok) throw new Error();
-        const result = await response.json();
-        if (request.signal.aborted) return;
-        const count = result.candidates.length;
-        if (!count) { answer.textContent = guided.dataset.empty; return; }
-        result.question = count > 1 ? t.choose : t.narrow;
-        showCandidates(guided, answer, input, result, t.add);
-        state = { context: result.context, previous: result.previous };
-        const turn = node("div");
-        turn.append(t.you + " · ", node("bdi", message));
-        turns.append(turn);
-        if (turns.childElementCount > 6) turns.firstChild.remove();
-        context.textContent = t.active + " · " + state.context;
-        input.value = "";
-      } catch {
-        if (!request.signal.aborted) answer.textContent = guided.dataset.unavailable;
-      } finally {
-        if (pending === request) finish();
-      }
-    };
-  };
-  const offerSearch = (dialog, csrf, signal, deny, waiting, chat) => {
+  const offerSearch = (dialog, csrf, signal, deny, waiting) => {
     const template = document.getElementById("guided-search");
     if (!template) return;
     const form = template.content.querySelector("form").cloneNode(true);
@@ -346,7 +202,6 @@
       }
     });
     dialog.append(form);
-    if (chat) offerChat(dialog, form, clear, csrf, signal, deny, waiting, chat);
   };
   let pending;
   const clearHelp = dialog => {
@@ -404,12 +259,14 @@
       link.href = href;
       link.hidden = false;
       if (topic === "search" || topic === "advanced") {
-        offerSearch(dialog, csrf.value, request.signal, deny, result.waiting, result.chat);
+        offerSearch(dialog, csrf.value, request.signal, deny, result.waiting);
       }
     } catch {
       deny();
     }
   };
+  // The assistant falls back on this help when its conversation cannot open.
+  document.addEventListener("elzevir:help", openHelp);
   const query = () => document.getElementById("bar-query");
   const typing = (element) =>
     element instanceof HTMLElement &&
@@ -478,7 +335,10 @@
       const letter = event.code.slice(3).toLowerCase();
       if (letter === "i" && document.getElementById("staff-help")) {
         event.preventDefault();
-        openHelp();
+        // The AI button opens the conversation for whoever may use it.
+        const talk = document.querySelector('.ai-btn[aria-controls="assistant"]');
+        if (talk) talk.click();
+        else openHelp();
         return;
       }
       if (letter === "k") {
@@ -493,8 +353,9 @@
         if (menu.open) menu.querySelector("a")?.focus();
         return;
       }
-      // A screen of the header's first row with a letter of its own (Lists).
-      const tool = document.querySelector(`.top-tools a[data-shortcut="${letter}"]`);
+      // A screen with a letter of its own: Lists, or one the account pinned to its menu
+      // (personal-navigation.md, item 3).
+      const tool = document.querySelector(`.top-tools a[data-shortcut="${letter}"], .drawer-pins a[data-shortcut="${letter}"]`);
       if (tool instanceof HTMLAnchorElement) {
         event.preventDefault();
         tool.click();
@@ -537,11 +398,22 @@
     }
     const open = document.querySelector("details.menu[open]");
     if (event.key === "Escape" && open) {
+      event.preventDefault();
       open.open = false;
       open.querySelector("summary")?.focus();
     }
   });
 })();
+
+// The codes of a pasted text of several lines, one per line; null for one code or none
+// (docs/specs/catalog/barcode-scan.md, item 21).
+window.elzevirPastedList = (event) => {
+  const codes = (event.clipboardData?.getData("text/plain") ?? "")
+    .split(/[\r\n]+/)
+    .map((code) => code.trim())
+    .filter(Boolean);
+  return codes.length > 1 ? codes : null;
+};
 
 // The header operates in place (interface §22 item 2; barcode-scan.md, item 20): in an
 // operation scope each reading is sent on its own, in the order read, and its answer is
@@ -553,6 +425,8 @@
   const strip = () => document.getElementById("bar-strip");
   const pending = [];
   let sending = false;
+  // What stands between the codes of a pasted list in the one-line field.
+  const BETWEEN = " · ";
 
   const inOperation = (form) =>
     Boolean(form.querySelector('input[name="escopo"]:checked')?.closest(".scope-btn.operation"));
@@ -576,25 +450,29 @@
     count();
     return shown;
   };
-  const show = (line) => {
+  // The newest reading is on top; the codes of one list keep the list's order.
+  const show = (line, list) => {
     const box = strip();
-    box?.querySelector(".strip-lines")?.prepend(line);
+    if (list?.last?.isConnected) list.last.after(line);
+    else box?.querySelector(".strip-lines")?.prepend(line);
+    if (list) list.last = line;
     if (box) box.hidden = false;
     count();
   };
-  const failed = (code) => {
+  const refusal = (text) => {
     const line = document.createElement("li");
     line.className = "strip-line strip-refused";
     line.dataset.outcome = "refused";
-    line.textContent = (strip()?.dataset.failed ?? "").replace("{code}", code);
+    line.textContent = text;
     return line;
   };
+  const failed = (code) => refusal((strip()?.dataset.failed ?? "").replace("{code}", code));
 
   const send = async (action) => {
     if (sending) return;
     sending = true;
     while (pending.length > 0) {
-      const { body, code } = pending.shift();
+      const { body, code, list } = pending.shift();
       try {
         const response = await fetch(action, {
           method: "POST",
@@ -604,15 +482,16 @@
         });
         const elsewhere = response.headers.get("HX-Redirect");
         if (elsewhere) {
+          pending.length = 0;
           window.location.assign(elsewhere);
           return;
         }
         const holder = document.createElement("template");
         holder.innerHTML = (await response.text()).trim();
         const line = holder.content.firstElementChild;
-        show(line?.matches("li.strip-line") ? line : failed(code));
+        show(line?.matches("li.strip-line") ? line : failed(code), list);
       } catch {
-        show(failed(code));
+        show(failed(code), list);
       }
     }
     sending = false;
@@ -623,15 +502,44 @@
     if (!(form instanceof HTMLFormElement) || !form.matches("form.search-row")) return;
     const input = form.querySelector("#bar-query");
     if (!(input instanceof HTMLInputElement) || !inOperation(form)) return;
-    const code = input.value.trim();
+    const codes = input.value
+      .split(BETWEEN)
+      .map((code) => code.trim())
+      .filter(Boolean);
     // An empty field opens the desk, as without the script.
-    if (!code) return;
+    if (codes.length === 0) return;
     event.preventDefault();
-    const body = new URLSearchParams(new FormData(form));
+    const { over = "", limit = "0" } = strip()?.dataset ?? {};
+    if (codes.length > Number(limit)) {
+      show(refusal(over.replace("{count}", String(codes.length))));
+      return;
+    }
+    const list = codes.length > 1 ? { last: null } : null;
+    for (const code of codes) {
+      const body = new URLSearchParams(new FormData(form));
+      body.set(input.name, code);
+      pending.push({ body, code, list });
+    }
     input.value = "";
     input.focus();
-    pending.push({ body, code });
     send(form.action);
+  });
+  // A list pasted into the field (barcode-scan.md, item 27): the browser would join its
+  // lines into one code. It waits in the field for Enter.
+  document.addEventListener("paste", (event) => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || input.id !== "bar-query") return;
+    if (!input.form || !inOperation(input.form)) return;
+    const codes = window.elzevirPastedList(event);
+    if (!codes) return;
+    event.preventDefault();
+    // The length limit is for one code; past it the browser would refuse the submit.
+    input.removeAttribute("maxlength");
+    input.value = [input.value.trim(), ...codes].filter(Boolean).join(BETWEEN);
+  });
+  // Codes of a list still waiting would be lost with the page.
+  window.addEventListener("beforeunload", (event) => {
+    if (pending.some((reading) => reading.list)) event.preventDefault();
   });
   // Another scope starts another sequence.
   document.addEventListener("change", (event) => {
@@ -779,9 +687,19 @@
       const path = document.createElementNS(SVG, "path");
       path.setAttribute("d", `M${x} ${y} C${middle} ${y} ${middle} ${ty} ${tx} ${ty}`);
       const loan = port.closest(".loan");
-      if (loan?.classList.contains("urgency-late")) path.classList.add("late");
+      // The cord says what the card says in words (§24.3, item 5).
+      for (const [state, look] of [["urgency-late", "late"], ["urgency-soon", "soon"], ["loan-held", "held"], ["loan-on-site", "on-site"]]) {
+        if (loan?.classList.contains(state)) path.classList.add(look);
+      }
       if (firstDraw && loan?.classList.contains("loan-new")) path.classList.add("drawn-new");
       svg.append(path);
+      if (loan?.classList.contains("loan-auto")) {
+        const knot = document.createElementNS(SVG, "circle");
+        knot.setAttribute("cx", String(middle));
+        knot.setAttribute("cy", String((y + ty) / 2));
+        knot.setAttribute("r", "4");
+        svg.append(knot);
+      }
     }
     firstDraw = false;
   };
@@ -926,6 +844,66 @@
     }
     return true;
   };
+  // Esc twice ends the service (§24.4, item 5): the first says so, and any other key or a
+  // click takes it back. Something typed and not saved is never dropped: it gets the focus.
+  const serviceEnd = () => document.querySelector(".service-end");
+  const sayEnd = (text) => {
+    const status = serviceEnd()?.querySelector("[role=status]");
+    if (status && status.textContent !== text) status.textContent = text;
+  };
+  let ending = false;
+  const typedField = () =>
+    [...document.querySelectorAll(".patron-page input, .patron-page textarea")].find(
+      (field) =>
+        field.offsetParent && !["hidden", "checkbox", "radio", "submit", "button"].includes(field.type) && field.value !== field.defaultValue,
+    );
+  const keepsTyped = () => {
+    const field = typedField();
+    if (!field) return false;
+    ending = false;
+    sayEnd(serviceEnd().dataset.saidTyped);
+    field.focus();
+    return true;
+  };
+  document.addEventListener("submit", (event) => {
+    if (event.target === serviceEnd() && keepsTyped()) event.preventDefault();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (!serviceEnd() || event.defaultPrevented || document.querySelector("dialog[open]")) return;
+    if (event.key !== "Escape") {
+      if (ending) sayEnd("");
+      ending = false;
+      return;
+    }
+    if (event.repeat || keepsTyped()) return;
+    if (ending) serviceEnd().requestSubmit();
+    else {
+      ending = true;
+      sayEnd(serviceEnd().dataset.saidAgain);
+    }
+  });
+  document.addEventListener("pointerdown", () => {
+    if (ending) sayEnd("");
+    ending = false;
+  });
+  // The due date chosen at the desk (checkout.md, items 33 to 35): the strip says while it is
+  // in force, and closing it goes back to the loan period.
+  const chosenDue = () => document.getElementById("chosen-due");
+  const dueDay = () => document.getElementById("chosen-due-day");
+  const sayDue = () => chosenDue()?.toggleAttribute("data-in-force", dueDay().value !== "");
+  document.addEventListener("input", (event) => {
+    if (event.target === dueDay()) sayDue();
+  });
+  document.addEventListener(
+    "toggle",
+    (event) => {
+      if (event.target !== chosenDue() || chosenDue().open) return;
+      dueDay().value = "";
+      chosenDue().querySelector("[name=keep_due]").checked = false;
+      sayDue();
+    },
+    true,
+  );
   // The record's keys. A barcode reader sends none of them, and none types into a field;
   // Ctrl with an arrow moves by word where there is text, so it needs an empty field.
   document.addEventListener("keydown", (event) => {
@@ -962,6 +940,14 @@
     else if (event.key === "F8") press(document.querySelector(".patron-tools [data-record-slip]"));
     else if (event.key === "F4") {
       if (event.repeat || renewLoans()) event.preventDefault();
+    } else if (event.key === "F7" && chosenDue()) {
+      event.preventDefault();
+      chosenDue().open = true;
+      dueDay().focus();
+    } else if (event.key === "Enter" && field === dueDay()) {
+      // The date is not a reading: Enter goes back to the checkout field.
+      event.preventDefault();
+      document.getElementById("checkout-barcode").focus();
     } else if (event.key === "F9" && document.getElementById("account-amount")) {
       event.preventDefault();
       openSection("conta", "account-amount");
@@ -1481,7 +1467,7 @@ document.addEventListener("keydown", (event) => {
     }
   };
   const keep = (form, change) => {
-    const saved = read() ?? { codes: [], partial: "" };
+    const saved = read() ?? { codes: [], partial: "", list: "" };
     change(saved);
     write({ ...saved, path: pathOf(form), at: Date.now() });
   };
@@ -1507,6 +1493,12 @@ document.addEventListener("keydown", (event) => {
       event.preventDefault();
       const code = input.value.trim();
       input.value = "";
+      if (event.submitter?.matches("[data-lend-list]")) {
+        const list = form.querySelector("#code-list")?.value ?? "";
+        keep(form, (saved) => {
+          saved.list = list;
+        });
+      }
       if (code) keep(form, (saved) => saved.codes.push(code));
       return;
     }
@@ -1544,6 +1536,12 @@ document.addEventListener("keydown", (event) => {
     const code = saved.codes.shift();
     if (code === undefined) {
       write(null);
+      const list = form.querySelector("#code-list");
+      if (saved.list && list) {
+        list.value = saved.list;
+        form.requestSubmit(form.querySelector("[data-lend-list]"));
+        return;
+      }
       input.value = `${saved.partial ?? ""}${input.value}`;
       settle();
       return;
@@ -1553,6 +1551,20 @@ document.addEventListener("keydown", (event) => {
     // The button Enter would press, so the form says which operation it is.
     form.requestSubmit(form.querySelector('button[type="submit"]'));
   };
+
+  // A list pasted into the record's field goes to the list, and waits there for its button
+  // (barcode-scan.md, item 23).
+  document.addEventListener("paste", (event) => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || !input.matches("[data-scan]")) return;
+    const list = input.form?.querySelector("#code-list");
+    const codes = list && window.elzevirPastedList(event);
+    if (!codes) return;
+    event.preventDefault();
+    list.value = [list.value.trim(), ...codes].filter(Boolean).join("\n");
+    list.closest("details").open = true;
+    input.form.querySelector("[data-lend-list]").focus();
+  });
 
   window.addEventListener("pageshow", (event) => {
     if (event.persisted) sent = null;
@@ -1591,8 +1603,208 @@ document.addEventListener("click", async (event) => {
 });
 document.addEventListener("input", (event) => {
   const form = event.target.closest?.(".call-profile");
-  if (form) form.querySelector("output").textContent = "";
+  if (form && !event.target.closest(".call-trial")) form.querySelector("output").textContent = "";
 });
+
+// The library's label with a proposed number, drawn by the server: the trial of a profile
+// and the item grid send it to their figure (call-number.md, sections 39 and 40).
+document.addEventListener("elz:number-label", (event) => {
+  const [figure, label] = [event.target, event.detail];
+  figure.hidden = !label;
+  figure.querySelector("figcaption").textContent = label?.title ?? "";
+  const drawing = figure.querySelector("div");
+  drawing.innerHTML = label?.svg ?? "";
+  drawing.hidden = !label?.svg;
+  drawing.setAttribute("aria-label", label?.alt ?? "");
+  figure.querySelector("p").textContent = label?.note ?? "";
+});
+
+// The parts of a call number layout as rows (docs/specs/catalog/call-number.md, section 36).
+// The written layout stays the only value sent: opening a profile never rewrites it, and a
+// change in the rows writes it again.
+(() => {
+  /** The parts of a layout, or null when the server would not read it either. */
+  function parts(layout) {
+    const found = [];
+    for (const piece of layout.split(";")) {
+      const match = /^([^{}]*)\{(\w+)\}([^{}]*)$/.exec(piece.trim());
+      if (!match || found.some((part) => part.key === match[2])) return null;
+      found.push({ before: match[1], key: match[2], after: match[3] });
+    }
+    return found;
+  }
+
+  const rows = (builder) => [...builder.querySelectorAll("li")];
+  const used = (row) => row.querySelector('input[type="checkbox"]');
+
+  /** The parts in use stand first, and only they move or have text. */
+  function settle(builder) {
+    const all = rows(builder);
+    const last = all.filter((row) => used(row).checked).length - 1;
+    all.forEach((row, index) => {
+      const on = used(row).checked;
+      row.querySelector('[data-move="up"]').disabled = !on || index === 0;
+      row.querySelector('[data-move="down"]').disabled = !on || index === last;
+      for (const text of row.querySelectorAll('input:not([type="checkbox"])')) text.disabled = !on;
+    });
+  }
+
+  /** Puts a part just marked where shelves usually have it, and one just left out last. */
+  function place(builder, row) {
+    const usual = [...document.getElementById("call-builder").content.querySelectorAll("li")].map((part) => part.dataset.part);
+    const rank = usual.indexOf(row.dataset.part);
+    const others = rows(builder).filter((other) => other !== row && used(other).checked);
+    const before = used(row).checked ? others.findLast((other) => usual.indexOf(other.dataset.part) < rank) : others.at(-1);
+    if (before) before.after(row);
+    else builder.querySelector("ol").prepend(row);
+    used(row).focus();
+  }
+
+  /** Shows the written layout in the rows: its parts in order, then the ones left out. */
+  function read(builder, layout) {
+    const found = parts(layout.value);
+    const byKey = new Map(rows(builder).map((row) => [row.dataset.part, row]));
+    const known = found?.every((part) => byKey.has(part.key)) ?? false;
+    builder.querySelector('[role="alert"]').hidden = known || !layout.value.trim();
+    if (!known) return;
+    const list = builder.querySelector("ol");
+    for (const row of byKey.values()) used(row).checked = false;
+    for (const part of [...found].reverse()) {
+      const row = byKey.get(part.key);
+      used(row).checked = true;
+      row.querySelector(".call-part-before").value = part.before;
+      row.querySelector(".call-part-after").value = part.after;
+      list.prepend(row);
+    }
+    settle(builder);
+  }
+
+  /** Writes the layout from the rows and asks for the examples again. */
+  function write(builder, layout) {
+    settle(builder);
+    const texts = [...builder.querySelectorAll('input:not([type="checkbox"])')];
+    for (const text of texts) text.setCustomValidity(!text.disabled && /[{};]/.test(text.value) ? builder.dataset.refused : "");
+    const wrong = texts.find((text) => !text.validity.valid);
+    if (wrong) {
+      wrong.reportValidity();
+      return;
+    }
+    layout.value = rows(builder)
+      .filter((row) => used(row).checked)
+      .map((row) => `${row.querySelector(".call-part-before").value}{${row.dataset.part}}${row.querySelector(".call-part-after").value}`)
+      .join(";");
+    builder.querySelector('[role="alert"]').hidden = true;
+    layout.form.querySelector("output").textContent = "";
+    clearTimeout(builder.examples);
+    const example = layout.form.querySelector(".call-example");
+    const show = () => {
+      // The last request may still be on its way.
+      if (example.disabled) builder.examples = setTimeout(show, 200);
+      else if (layout.value) example.click();
+    };
+    builder.examples = setTimeout(show, 300);
+  }
+
+  function open() {
+    const template = document.getElementById("call-builder");
+    if (!template) return;
+    for (const form of document.querySelectorAll(".call-profile")) {
+      if (form.querySelector(".call-builder")) continue;
+      form.querySelector(".call-layout").before(template.content.cloneNode(true));
+      read(form.querySelector(".call-builder"), form.elements.layout);
+    }
+  }
+
+  document.addEventListener("input", (event) => {
+    const form = event.target.closest?.(".call-profile");
+    const builder = form?.querySelector(".call-builder");
+    if (!builder) return;
+    if (event.target === form.elements.layout) read(builder, form.elements.layout);
+    else if (builder.contains(event.target)) {
+      if (event.target.type === "checkbox") place(builder, event.target.closest("li"));
+      write(builder, form.elements.layout);
+    }
+  });
+
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest?.(".call-builder [data-move]");
+    if (!button) return;
+    const row = button.closest("li");
+    if (button.dataset.move === "up") row.previousElementSibling?.before(row);
+    else row.nextElementSibling?.after(row);
+    const builder = button.closest(".call-builder");
+    write(builder, builder.closest("form").elements.layout);
+    // At either end this button has nothing left to do.
+    if (button.disabled) row.querySelector("[data-move]:not(:disabled)").focus();
+    else button.focus();
+  });
+
+  document.addEventListener("elzevir:navigate", open);
+  open();
+})();
+
+// The number a profile would give a book of the library, while the profile is edited
+// (call-number.md, section 38). The last book read stays, so a change shows its new number.
+(() => {
+  async function tryBook(box) {
+    const form = box.closest("form");
+    const output = box.querySelector("output");
+    const body = new URLSearchParams(new FormData(form));
+    body.set("action", "trial");
+    body.set("trial", box.dataset.book);
+    // Only the answer to the last question is shown.
+    const asked = (box.asked = (box.asked ?? 0) + 1);
+    let answer = { said: box.dataset.error };
+    try {
+      const response = await fetch(form.getAttribute("action"), { method: "POST", body });
+      if (response.ok && !response.redirected) answer = await response.json();
+      else if (!response.redirected) answer.said = (await response.text()) || answer.said;
+    } catch {
+      // The message of a failed request is already in the answer.
+    }
+    if (asked !== box.asked) return;
+    output.textContent = answer.said;
+    const shown = new CustomEvent("elz:number-label", { bubbles: true, detail: answer.label });
+    box.querySelector(".number-label").dispatchEvent(shown);
+  }
+
+  function scan(box) {
+    const field = box.querySelector("input");
+    box.dataset.book = field.value;
+    field.value = "";
+    field.focus();
+    clearTimeout(box.again);
+    tryBook(box);
+  }
+
+  /** The profile changed, so the number of the same book is read again. */
+  function again(form) {
+    const box = form?.querySelector(".call-trial");
+    if (!box?.dataset.book) return;
+    clearTimeout(box.again);
+    box.again = setTimeout(() => tryBook(box), 400);
+  }
+
+  document.addEventListener("keydown", (event) => {
+    const box = event.target.closest?.(".call-trial");
+    // A reader ends each barcode with Enter, which would save the profile.
+    if (!box || event.key !== "Enter" || event.target.tagName !== "INPUT") return;
+    event.preventDefault();
+    scan(box);
+  });
+  document.addEventListener("click", (event) => {
+    const box = event.target.closest?.(".call-trial button")?.closest(".call-trial");
+    if (box) scan(box);
+    else if (event.target.closest?.("[data-move]")) again(event.target.closest(".call-profile"));
+  });
+  document.addEventListener("input", (event) => {
+    if (!event.target.closest?.(".call-trial")) again(event.target.closest?.(".call-profile"));
+  });
+
+  const open = () => document.querySelectorAll(".call-trial").forEach((box) => { box.hidden = false; });
+  document.addEventListener("elzevir:navigate", open);
+  open();
+})();
 
 // Other settings on the page can have unsaved edits.
 document.addEventListener("submit", async (event) => {
@@ -1854,21 +2066,141 @@ document.addEventListener("submit", async (event) => {
   });
 })();
 
-// Leaving a page with a notice's text typed or previewed but not saved asks first
-// (docs/specs/circulation/notices.md, item 51). The form being sent keeps its text; the
+// Leaving a page with a notice's text typed or previewed but not saved, with a patron message
+// not kept, or with one's own navigation changed, asks first
+// (docs/specs/circulation/notices.md, item 51; docs/specs/circulation/patron-messages.md,
+// item 2; docs/specs/interface/personal-navigation.md). The form being sent keeps its text; the
 // others would lose theirs.
 (() => {
   const forms = [...document.querySelectorAll("form[data-unsaved]")];
   if (forms.length === 0) return;
   let sent = null;
-  const changed = form => form.dataset.unsaved === "true" ||
-    [...form.elements].some(field => field.matches("input, textarea") && field.value !== field.defaultValue);
-  for (const form of forms) {
-    form.addEventListener("submit", () => { sent = form; });
-  }
+  const touched = field => {
+    if (!field.matches("select")) return field.matches("input, textarea") &&
+      (field.value !== field.defaultValue || field.checked !== field.defaultChecked);
+    // Without a marked option, the browser starts at the first.
+    return field.selectedIndex !== Math.max(0, [...field.options].findIndex(option => option.defaultSelected));
+  };
+  const changed = form => form.dataset.unsaved === "true" || [...form.elements].some(touched);
+  // On the window, after the page itself had its chance to keep the form from being sent.
+  window.addEventListener("submit", event => {
+    if (!event.defaultPrevented && forms.includes(event.target)) sent = event.target;
+  });
   window.addEventListener("beforeunload", event => {
     const leaving = sent;
     sent = null;
     if (forms.some(form => form !== leaving && changed(form))) event.preventDefault();
+  });
+})();
+
+// Enter in a field that belongs to a button other than the first of its form presses that
+// button (docs/specs/catalog/copy-cataloging.md, item 5a).
+document.addEventListener("keydown", event => {
+  if (event.key !== "Enter" || event.isComposing || !event.target.matches?.("input[data-enter]")) return;
+  event.preventDefault();
+  document.getElementById(event.target.dataset.enter)?.click();
+});
+
+// The hold queue of a title (docs/specs/circulation/holds.md, item 60): Alt+Up and Alt+Down
+// take the hold chosen one row up or down and fill in the new position. Nothing is saved
+// until the reason is written and the form sent; choosing another hold puts the rows back.
+(() => {
+  "use strict";
+  const form = document.querySelector("form[data-hold-queue]");
+  const body = form?.querySelector("tbody");
+  const field = form?.elements.namedItem("posicao");
+  const said = form?.querySelector("[data-queue-said]");
+  if (!body || !field || !said) return;
+  const radioOf = row => row.querySelector("input[name=reserva]");
+  const saved = [...body.rows];
+  const positions = saved.map(row => radioOf(row).dataset.position);
+  let preview = "";
+  const number = () => [...body.rows].forEach((row, at) => { row.cells[1].textContent = positions[at]; });
+
+  form.addEventListener("change", event => {
+    if (event.target.name !== "reserva" || !preview) return;
+    body.append(...saved);
+    number();
+    if (field.value === preview) field.value = "";
+    preview = "";
+    said.textContent = "";
+    event.target.focus();
+  });
+
+  form.addEventListener("keydown", event => {
+    if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    const radio = event.target;
+    if (radio.name !== "reserva") return;
+    event.preventDefault();
+    radio.checked = true;
+    const row = radio.closest("tr");
+    const other = event.key === "ArrowUp" ? row.previousElementSibling : row.nextElementSibling;
+    if (!other) return;
+    if (event.key === "ArrowUp") other.before(row);
+    else other.after(row);
+    number();
+    radio.focus();
+    const to = positions[[...body.rows].indexOf(row)];
+    preview = to === radio.dataset.position ? "" : to;
+    field.value = preview;
+    said.textContent = preview && said.dataset.text.replace("{position}", to);
+  });
+})();
+
+// A field the browser refuses inside a folded part opens it, or the form would not send and
+// nothing would say why (docs/specs/circulation/patron-form.md, item 13).
+document.addEventListener("invalid", (event) => {
+  const part = event.target.closest("details:not([open])");
+  if (part) part.open = true;
+}, true);
+
+// A form marked data-warn-unsaved asks before the page is left with what was typed in it
+// (interaction patterns, "form with unsaved changes"). The value "typed" says the server gave
+// back a form it refused, whose fields hold what was typed already.
+(() => {
+  "use strict";
+  let sending = null;
+  const changed = field => {
+    if (field instanceof HTMLSelectElement) {
+      return [...field.options].some(option => option.selected && !option.defaultSelected && option.index > 0);
+    }
+    if (field.type === "checkbox" || field.type === "radio") return field.checked !== field.defaultChecked;
+    return field.type !== "hidden" && "defaultValue" in field && field.value !== field.defaultValue;
+  };
+  document.addEventListener("submit", (event) => { sending = event.target; });
+  window.addEventListener("pageshow", () => { sending = null; });
+  window.addEventListener("beforeunload", (event) => {
+    const lost = [...document.querySelectorAll("form[data-warn-unsaved]")].some(form =>
+      form !== sending && (form.dataset.warnUnsaved === "typed" || [...form.elements].some(changed)));
+    if (!lost) return;
+    event.preventDefault();
+    // Older browsers show the prompt only when a value is returned.
+    event.returnValue = "";
+  });
+})();
+
+// A part of the page that the server did not finish (503): htmx would leave the screen as it
+// was, and nobody would know (docs/specs/operations/system-health.md, item 16). The focus
+// stays where it is, so that the next barcode is not lost; the alert is read aloud.
+(() => {
+  "use strict";
+  const clear = () => document.querySelector("[data-server-busy]")?.remove();
+  document.addEventListener("htmx:responseError", (event) => {
+    const { status, responseText } = event.detail.xhr;
+    if (status !== 503) return;
+    const said = new DOMParser().parseFromString(responseText, "text/html").querySelector("[role=alert]");
+    if (!said) return;
+    clear();
+    const notice = document.createElement("p");
+    notice.className = said.className;
+    notice.dataset.serverBusy = "";
+    notice.setAttribute("role", "alert");
+    notice.textContent = said.textContent;
+    (document.querySelector("dialog[open]") ?? document.querySelector("main"))?.prepend(notice);
+    notice.scrollIntoView({ block: "nearest" });
+  });
+  document.addEventListener("htmx:afterOnLoad", (event) => {
+    if (event.detail.xhr.status < 400) clear();
   });
 })();

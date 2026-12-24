@@ -3,21 +3,28 @@
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal, RuleKind};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
-use elzevir_app::loans::{CheckedOut, CheckoutRefusal, CheckoutRequest, LoanId, checked_barcode};
+use elzevir_app::desk_statuses::DeskMoment;
+use elzevir_app::loans::{
+    CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanId, RecentLoan,
+    checked_barcode,
+};
 use elzevir_app::staff::Permission;
+use elzevir_app::undo_checkout::BeforeCheckout;
 use elzevir_domain::calendar::Calendar;
-use elzevir_domain::catalog::{BranchId, ItemId, PolicyId};
+use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkout::{
     Alert, CheckoutCheck, CheckoutFacts, Confirm, CurrentLoan, HeldFor, ItemFacts, LimitQuery,
     LoanHolder, check_checkout, loan_rule, too_many,
 };
-use elzevir_domain::circulation::{checkout_due, on_site_due};
+use elzevir_domain::circulation::{checkout_due, chosen_due, on_site_due};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
 use elzevir_domain::due_date::DaysMode;
 use elzevir_domain::high_holds::{HighHolds, HighHoldsFacts, high_holds};
 use elzevir_domain::hold::{HoldItem, HoldMatch};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::policy::CirculationPolicy;
+use elzevir_domain::repeated_reading::repeats;
+use elzevir_domain::suspension::SuspensionEnd;
 use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -47,22 +54,22 @@ fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
     StoreError::from(error).into()
 }
 
-struct Item {
+pub(crate) struct Item {
     id: i64,
     home_branch: BranchId,
-    holding_branch: BranchId,
-    policy: PolicyId,
+    pub(crate) holding_branch: BranchId,
+    pub(crate) policy: PolicyId,
     instance: i64,
     facts: ItemFacts,
 }
 
-fn find_item(connection: &Connection, barcode: &str) -> rusqlite::Result<Option<Item>> {
+pub(crate) fn find_item(connection: &Connection, barcode: &str) -> rusqlite::Result<Option<Item>> {
     connection
         .query_row(
             "SELECT id, holding_branch, policy_id, not_for_loan, withdrawn, restricted, lost,
                     home_branch, instance_id
              FROM items WHERE barcode = ?1",
-            [barcode],
+            [crate::policy::scanned_barcode(connection, barcode)?],
             |row| {
                 Ok(Item {
                     id: row.get(0)?,
@@ -104,6 +111,34 @@ pub(crate) fn find_patron(
             },
         )
         .optional()
+}
+
+/// The patron's loan of the Item with `barcode`, when a reading at `now` repeats the
+/// checkout that made it (docs/specs/catalog/barcode-scan.md, item 30).
+pub(crate) fn lent_moments_ago(
+    connection: &Connection,
+    (patron, barcode): (PatronId, &str),
+    now: &Zoned,
+) -> rusqlite::Result<Option<RecentLoan>> {
+    let Some(barcode) = checked_barcode(barcode) else {
+        return Ok(None);
+    };
+    let Some(item) = find_item(connection, barcode)? else {
+        return Ok(None);
+    };
+    let loan = connection
+        .query_row(
+            "SELECT issued_at, due FROM loans WHERE item_id = ?1 AND patron_id = ?2",
+            params![item.id, patron.0],
+            |row| {
+                Ok(RecentLoan {
+                    issued: crate::returns::moment(row, 0)?,
+                    due: crate::returns::moment(row, 1)?,
+                })
+            },
+        )
+        .optional()?;
+    Ok(loan.filter(|loan| repeats(&loan.issued, now)))
 }
 
 /// The patron's loans as the limits count them: each at its Item's holding branch (Koha's
@@ -148,10 +183,25 @@ fn holder(
     }))
 }
 
+/// Whether the patron has another Item of the Item's Instance on loan. An Instance the
+/// library subscribes to never counts: each issue is an Item of it.
+///
+/// Koha: `C4::Circulation::CanBookBeIssued` (`BIBLIO_ALREADY_ISSUED`) and
+/// `C4::Serials::CountSubscriptionFromBiblionumber`.
+fn title_on_loan(connection: &Connection, item: &Item, patron: PatronId) -> rusqlite::Result<bool> {
+    connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM loans l JOIN items i ON i.id = l.item_id
+                         WHERE l.patron_id = ?1 AND i.instance_id = ?2 AND i.id <> ?3)
+                AND NOT EXISTS (SELECT 1 FROM subscriptions WHERE instance_id = ?2)",
+        params![patron.0, item.instance, item.id],
+        |row| row.get(0),
+    )
+}
+
 /// The Item as the holds see it, and the hold it answers where it is now.
 fn item_hold(
     connection: &Connection,
-    rules: &[CirculationRule],
+    (rules, policy): (&[CirculationRule], &CirculationPolicy),
     item: &Item,
 ) -> rusqlite::Result<(HoldItem, Option<ItemHold>)> {
     let hold_item = HoldItem {
@@ -160,13 +210,7 @@ fn item_hold(
         holding: item.holding_branch,
         policy: item.policy,
     };
-    let answered = hold_for_checkout(
-        connection,
-        rules,
-        &hold_item,
-        item.instance,
-        item.facts.not_for_loan,
-    )?;
+    let answered = hold_for_checkout(connection, rules, &hold_item, item.instance, policy)?;
     Ok((hold_item, answered))
 }
 
@@ -183,14 +227,16 @@ fn held_for_another(answered: Option<ItemHold>, patron: PatronId) -> Option<Held
 
 /// Stores the loan, queues the checkout notice from `rules_branch`, the branch whose rules
 /// the loan follows (Koha's `CircControl`), and moves the Item to the desk's branch and
-/// finds it if it was lost (Koha: `AddIssue` and `SendCirculationAlert`).
+/// finds it if it was lost (Koha: `AddIssue` and `SendCirculationAlert`). Returns with the
+/// loan what it found, to undo it.
 fn record_loan(
     connection: &Connection,
     (item, rules_branch): (i64, BranchId),
     request: &CheckoutRequest,
     due: &impl std::fmt::Display,
     (auto_renew, policy): (bool, &CirculationPolicy),
-) -> rusqlite::Result<LoanId> {
+) -> rusqlite::Result<(LoanId, BeforeCheckout)> {
+    let mut before = crate::undo_checkout::before(connection, item, request.patron)?;
     connection.execute(
         "INSERT INTO loans (item_id, patron_id, branch_id, issued_at, due, on_site, auto_renew)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
@@ -219,26 +265,53 @@ fn record_loan(
         &request.at,
     )?;
     crate::returns::note_checkout(connection, request.patron.0, &request.at.to_string())?;
-    let was_lost: bool =
-        connection.query_row("SELECT lost <> 0 FROM items WHERE id = ?1", [item], |row| {
-            row.get(0)
-        })?;
+    let lost_on = crate::lost_found::lost_on(connection, item, &request.at)?;
     connection.execute(
         "UPDATE items SET holding_branch = ?2, lost = 0, lost_on = NULL,
                           row_version = row_version + 1
          WHERE id = ?1",
         params![item, request.desk.0],
     )?;
-    if was_lost {
+    if before.lost != 0 {
         // Koha: `AddIssue` sets `itemlost` to 0, and `Koha::Item::store` runs the finding.
-        let place = crate::lost_found::FoundAt {
-            desk: Some(request.desk),
-            checkin: false,
-        };
+        let place = crate::lost_found::FoundAt::desk(request.desk, lost_on);
         let rules = read_rules(connection)?;
-        crate::lost_found::found(connection, &rules, item, place, (&request.at, policy))?;
+        let found =
+            crate::lost_found::found(connection, &rules, item, place, (&request.at, policy))?;
+        before.settled = crate::undo_checkout::settled(&found);
     }
-    Ok(loan)
+    crate::desk_statuses::pass(connection, DeskMoment::CheckOut, item)?;
+    Ok((loan, before))
+}
+
+/// Returns an Item on loan to another patron before it is lent, and says who had it. An
+/// Item the patron already has is not lent again: the desk renews it.
+///
+/// Koha: `C4::Circulation::AddIssue`, which calls `AddReturn` at the desk's branch.
+fn return_first(
+    connection: &Connection,
+    request: &CheckoutRequest,
+    holder: Option<LoanHolder>,
+    policy: &CirculationPolicy,
+) -> Result<Option<PatronId>, CommandFailed<WriteRefusal>> {
+    match holder {
+        None => return Ok(None),
+        Some(LoanHolder::ThisPatron) => return Err(refused(CheckoutRefusal::OnLoan)),
+        Some(LoanHolder::AnotherPatron) => {}
+    }
+    let checkin = CheckinRequest {
+        barcode: request.barcode.clone(),
+        desk: request.desk,
+        at: request.at.clone(),
+        returned: None,
+        at_desk: false,
+        fill_hold: false,
+    };
+    let settings = policy.checkin().at_checkout();
+    match crate::returns::checkin_with(connection, &checkin, (policy, settings))? {
+        WriteOutput::Circulation(CirculationOutput::CheckedIn(back)) => Ok(back.patron),
+        _ => Err(refused(CheckoutRefusal::OnLoan)),
+    }
 }
 
 /// Refuses a confirmed checkout that the block matrix sends to a desk exception, unless it
@@ -268,6 +341,50 @@ fn check_exception(
         .map_err(|refusal| refused(CheckoutRefusal::ExceptionReason(refusal)))
 }
 
+/// The due date the desk chose, from an account that may choose it. An on-site loan ends
+/// today whatever the form says (docs/specs/circulation/checkout.md, items 20 and 33).
+fn chosen_date(
+    connection: &Connection,
+    (request, actor): (&CheckoutRequest, Option<i64>),
+) -> Result<Option<Zoned>, CommandFailed<WriteRefusal>> {
+    let Some(day) = request.chosen_due.filter(|_| !request.on_site) else {
+        return Ok(None);
+    };
+    if let Some(actor) = actor
+        && let crate::staff_profiles::Standing::Active(granted) =
+            crate::staff_profiles::standing(connection, actor)?
+        && !granted.contains(&Permission::ChooseDueDate)
+    {
+        return Err(refused(CheckoutRefusal::DueDateNotPermitted));
+    }
+    chosen_due(day, &request.at)
+        .map(Some)
+        .map_err(|_| refused(CheckoutRefusal::NoDueDate))
+}
+
+/// A chosen date before the day of the checkout asks to be confirmed, as in Koha.
+fn ask_past_due(check: &mut CheckoutCheck, chosen: Option<&Zoned>, at: &Zoned) {
+    if let Some(chosen) = chosen.filter(|chosen| chosen.date() < at.date()) {
+        check.confirm.push(Confirm::DuePast(chosen.clone()));
+    }
+}
+
+/// A chosen date after the one the loan period gives asks for a desk exception.
+fn ask_beyond_the_period(
+    check: &mut CheckoutCheck,
+    chosen: Option<&Zoned>,
+    period: Option<&Zoned>,
+) {
+    if let (Some(chosen), Some(period)) = (chosen, period)
+        && chosen > period
+    {
+        check.confirm.push(Confirm::DueBeyond {
+            chosen: chosen.clone(),
+            period: period.clone(),
+        });
+    }
+}
+
 /// The shorter loan the waiting holds call for, if the library turned the check on.
 ///
 /// Koha: `C4::Circulation::checkHighHolds`, called by `CanBookBeIssued` when
@@ -285,7 +402,7 @@ fn shortened_loan(
     };
     let (other_holds, items) = high_holds_record(
         connection,
-        rules,
+        (rules, policy),
         (request.patron, instance),
         request.at.date(),
     )
@@ -365,6 +482,33 @@ fn shorten(
     due
 }
 
+/// Refuses a desk at a branch that does not exist.
+fn known_branch(
+    connection: &Connection,
+    desk: BranchId,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    if exists(connection, "SELECT 1 FROM branches WHERE id = ?1", desk.0)? {
+        Ok(())
+    } else {
+        Err(CommandFailed::Rejected(WriteRefusal::Circulation(
+            CirculationRefusal::UnknownBranch,
+        )))
+    }
+}
+
+/// What the patron owes, the suspension that holds and how many loans are overdue, when the
+/// checkout is asked for.
+fn standing(
+    connection: &Connection,
+    request: &CheckoutRequest,
+) -> rusqlite::Result<(Money, Option<SuspensionEnd>, usize)> {
+    Ok((
+        owed(connection, request.patron)?,
+        restricted(connection, request.patron, request.at.date())?,
+        crate::situation::overdue_loans(connection, request.patron, &request.at)?,
+    ))
+}
+
 /// Applies `circ.checkout` inside the writer's transaction.
 ///
 /// The rules that apply are those of the Item's holding branch before the loan, the
@@ -384,21 +528,12 @@ pub(crate) fn checkout(
     let (category, expires) = find_patron(connection, request.patron)
         .map_err(storage)?
         .ok_or_else(|| refused(CheckoutRefusal::UnknownPatron))?;
-    if !exists(
-        connection,
-        "SELECT 1 FROM branches WHERE id = ?1",
-        request.desk.0,
-    )? {
-        return Err(CommandFailed::Rejected(WriteRefusal::Circulation(
-            CirculationRefusal::UnknownBranch,
-        )));
-    }
+    known_branch(connection, request.desk)?;
     item.facts.on_loan = holder(connection, item.id, request.patron).map_err(storage)?;
     let rules = read_rules(connection).map_err(storage)?;
     let loans = current_loans(connection, request.patron).map_err(storage)?;
-    let owed = owed(connection, request.patron).map_err(storage)?;
-    let suspended = restricted(connection, request.patron, request.at.date()).map_err(storage)?;
-    let (hold_item, answered) = item_hold(connection, &rules, &item).map_err(storage)?;
+    let (owed, suspended, overdue) = standing(connection, request).map_err(storage)?;
+    let (hold_item, answered) = item_hold(connection, (&rules, policy), &item).map_err(storage)?;
     let query = LimitQuery {
         branch: item.holding_branch,
         category,
@@ -410,12 +545,14 @@ pub(crate) fn checkout(
     let mut check = check_checkout(
         &CheckoutFacts {
             suspended,
+            overdue,
             expired_on: (expires < request.at.date()).then_some(expires),
             owed,
             family: family_debt(connection, request.patron).map_err(storage)?,
             item: item.facts,
             too_many: too_many(&rules, &query, &loans),
             held_for_another: held_for_another(answered, request.patron),
+            title_on_loan: title_on_loan(connection, &item, request.patron).map_err(storage)?,
         },
         &policy.checkout(),
     );
@@ -435,26 +572,31 @@ pub(crate) fn checkout(
         &request.at,
         &policy.due_date(&rule, &calendar, Some(expires)),
     );
+    let chosen = chosen_date(connection, (request, actor))?;
     let shortened = shortened_loan(
         connection,
         (&rules, &scope, policy),
         (request, item.instance),
         (regular_due.as_ref().ok(), rule.days_mode, &calendar),
-    )?;
+    )?
+    // A date chosen sooner than the shorter loan already frees the Item in time.
+    .filter(|shortened| chosen.as_ref().is_none_or(|chosen| *chosen > shortened.due));
     ask_for_shorter_loan(&mut check, shortened.as_ref(), request, policy);
-    let mut check = confirmed(connection, (request, actor), check)?;
-    if item.facts.on_loan.is_some() {
-        return Err(refused(CheckoutRefusal::OnLoan));
+    if shortened.is_none() || request.keep_loan_period {
+        ask_beyond_the_period(&mut check, chosen.as_ref(), regular_due.as_ref().ok());
     }
+    ask_past_due(&mut check, chosen.as_ref(), &request.at);
+    let mut check = confirmed(connection, (request, actor), check)?;
+    let returned_from = return_first(connection, request, item.facts.on_loan, policy)?;
     let due = if request.on_site {
         on_site_due(&request.at)
     } else {
         regular_due
     }
     .map_err(|_| refused(CheckoutRefusal::NoDueDate))?;
-    let due = shorten(due, shortened, request, &mut check.alerts);
+    let due = shorten(chosen.unwrap_or(due), shortened, request, &mut check.alerts);
     let auto_renew = elzevir_domain::auto_renewal::marks_loan(&rules, &scope);
-    let loan = record_loan(
+    let (loan, mut before) = record_loan(
         connection,
         (item.id, item.holding_branch),
         request,
@@ -462,7 +604,7 @@ pub(crate) fn checkout(
         (auto_renew, policy),
     )
     .map_err(storage)?;
-    fill_at_checkout(
+    before.hold = fill_at_checkout(
         connection,
         &rules,
         (&hold_item, item.instance),
@@ -476,6 +618,8 @@ pub(crate) fn checkout(
             loan,
             due,
             alerts: check.alerts,
+            before,
+            returned_from,
         },
     )))
 }

@@ -1,4 +1,5 @@
-<div class="due-notice">
+{% if !due.languages.is_empty() %}<p class="due-notice-language"><label>{{ t.get("due-notices-language") }} <select name="idioma_avisos">{% for language in due.languages %}<option value="{{ language.value }}" lang="{{ language.tag }}"{% if language.chosen %} selected{% endif %}>{{ language.name }}</option>{% endfor %}</select></label></p>
+{% endif %}<div class="due-notice">
   <label class="due-notice-main"><input type="checkbox" name="antes{{ due.suffix }}" value="1"{% if due.advance.chosen %} checked{% endif %}> {{ t.get("due-notices-advance") }}</label>
   {% if due.mobile %}<label class="due-notice-main"><input type="checkbox" name="antes_celular{{ due.suffix }}" value="1"{% if due.advance.mobile %} checked{% endif %}> {{ t.get("due-notices-mobile") }}</label>{% endif %}
   <div class="due-notice-options">
@@ -28,7 +29,7 @@
   </div>
 </div>
 <div class="due-notice">
-  <label class="due-notice-main"><input type="checkbox" name="emprestimo{{ due.suffix }}" value="1"{% if due.checkout.chosen %} checked{% endif %}> {{ t.get("due-notices-checkout") }}</label>
+  <label class="due-notice-main"><input type="checkbox" name="emprestimo{{ due.suffix }}" value="1"{% if due.checkout.chosen %} checked{% endif %}> {% if due.renewals %}{{ t.get("due-notices-checkout-renewal") }}{% else %}{{ t.get("due-notices-checkout") }}{% endif %}</label>
   {% if due.mobile %}<label class="due-notice-main"><input type="checkbox" name="emprestimo_celular{{ due.suffix }}" value="1"{% if due.checkout.mobile %} checked{% endif %}> {{ t.get("due-notices-mobile") }}</label>{% endif %}
 </div>
 <div class="due-notice">
@@ -48,5 +49,10 @@
 {% if due.expiries %}<div class="due-notice">
   <label class="due-notice-main"><input type="checkbox" name="inscricao{{ due.suffix }}" value="1"{% if due.expiry.chosen %} checked{% endif %}> {{ t.get("due-notices-expiry") }}</label>
   {% if due.mobile %}<label class="due-notice-main"><input type="checkbox" name="inscricao_celular{{ due.suffix }}" value="1"{% if due.expiry.mobile %} checked{% endif %}> {{ t.get("due-notices-mobile") }}</label>{% endif %}
+</div>
+{% endif %}
+{% if due.hold_reminders %}<div class="due-notice">
+  <label class="due-notice-main"><input type="checkbox" name="lembrete{{ due.suffix }}" value="1"{% if due.hold_reminder.chosen %} checked{% endif %}> {{ t.get("due-notices-hold-reminder") }}</label>
+  {% if due.mobile %}<label class="due-notice-main"><input type="checkbox" name="lembrete_celular{{ due.suffix }}" value="1"{% if due.hold_reminder.mobile %} checked{% endif %}> {{ t.get("due-notices-mobile") }}</label>{% endif %}
 </div>
 {% endif %}

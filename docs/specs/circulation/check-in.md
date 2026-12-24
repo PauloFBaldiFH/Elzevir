@@ -5,7 +5,7 @@
 ## 1. Behavior
 
 1. The `circ.checkin` command requires circulation permission and receives the barcode, desk branch, and time in the library's time zone. Trim spaces from the barcode. At the staff desks the desk branch is the session's active branch ([staff profiles](../operations/staff-profiles.md), items 50 to 55), which the desk names and does not ask for (item `W2-02`); SIP2 sends its own.
-2. Rejections with no writes: unknown barcode (Koha: `BadBarcode`) and withdrawn item (`withdrawn` differs from 0 with `BlockReturnOfWithdrawnItems` enabled, the default).
+2. Rejections with no writes: unknown barcode (Koha: `BadBarcode`) and withdrawn item (`withdrawn` differs from 0 with `BlockReturnOfWithdrawnItems` enabled, the default). The library chooses it, and the lost Item of item 5, under Administration > Policy choices ([desk exceptions](desk-exceptions.md), items 25 and 26).
 3. If there is a loan, it ends and moves to closed loans with the check-in date and desk branch. The patron remains recorded only when their reading history is retained ([patrons](patrons.md), §5). The response identifies who had the item and whether it was overdue (due date before check-in, Koha: `is_overdue`). Overdue check-in can suspend the patron ([suspension](suspension.md)).
 4. Check-in still happens without a loan (Koha: `NotIssued`). The item goes to the desk branch and follows the transfer rules.
 5. A lost item is found (lost returns to 0, Koha: `WasLost`). With `BlockReturnOfLostItems` enabled (off by default), it remains lost, the loan continues, and there is no transfer.
@@ -24,9 +24,9 @@
 
 ### In-house use (task 7.8)
 
-10. A check-in of an Item that is not on loan records an **in-house use** when `[circulation] record_local_use = true` in `elzevir.toml` (Koha: `RecordLocalUseOnReturn`, off by default). `import-koha-prefs` writes the setting when Koha has it on. The setting applies at the staff desk, at the patron record, and to SIP2 terminals (Koha's SIP check-in calls `AddReturn` too).
+10. A check-in of an Item that is not on loan records an **in-house use** when the library chose it under Administration > Policy choices ([policy choices](../operations/policy-choices.md), item 29), or, with nothing saved there, `[circulation] record_local_use = true` in `elzevir.toml` (Koha: `RecordLocalUseOnReturn`, off by default). `switch-from-koha` saves the value Koha had. The choice applies at the staff desk, at the patron record, and to SIP2 terminals (Koha's SIP check-in calls `AddReturn` too).
 11. The use is an event without a patron: the Item, the desk branch, and the time (migration 88, `local_uses`; Koha: a `statistics` row of type `localuse` and `items.localuse` plus one). Nothing else of the check-in changes: the Item still moves to the desk branch, follows the transfer rules, is found when lost, and answers a hold.
-12. The desk says "Recorded as in-house use." with the check-in. A check-in that ends a loan, or that keeps a lost Item's loan, records no use. A refused check-in (unknown barcode, withdrawn Item that may not be returned) records none.
+12. The desk says "Recorded as in-house use." with the check-in. A check-in that ends a loan, or that keeps a lost Item's loan, records no use. A refused check-in (unknown barcode, withdrawn Item that may not be returned) records none. Neither does a reading at the staff's desk that repeats a return made in the last 5 minutes ([operating by code](../catalog/barcode-scan.md), item 21; [DEV-0015](../../known-deviations.md)).
 13. The [circulation report](../operations/reports.md), item 4a, counts the uses. Out of scope: a statistical patron category (Koha `category_type` `X`, whose checkouts are recorded as local use), the count on the Item's page, and the count on Koha's Items without a dated row. The Koha migration of past uses is in [Koha circulation](../migration/koha-circulation.md), items 22 and 23.
 
 ### Where a check-in is sent from (evolution roadmap `W2-01`)
@@ -48,6 +48,21 @@
 25. **The result says both dates** when the loan ended on another date than the reading's: "Returned: 0001, on 2026-12-18 (read on 2026-12-21)."
 26. **The mode is always in sight and always ends.** Off "Now" the control is a band in a color of its own with the date in use, in the form it belongs to and, on the desk's screen, also in the header, which stays on the screen (on a phone, only in the desk's form, beside its field). The mode is only in the page's form, never in the session: another tab does not get it, and it goes back to "Now" when the operator leaves the screen or, in the header, changes the scope. It also ends at midnight: the form says the day the mode was chosen, and a reading on another day is refused with nothing written, because either date could be the wrong one; the control is then back at "Now". The audit entry keeps the date and whether the box, the operator or a terminal gave it, with the account that did, and the line of the check-in in the History of the patron and of the Item says both when the date is another minute than the reading's: "Returned 0001 with the return box's date, 2026-12-18 10:00."
 27. **Keyboard.** `F6` goes to the next mode and `Shift+F6` to the previous one, in the Check-in scope and at the desk; "Date given" takes the focus to the date, and the other modes to the barcode. `Enter` in the date or the time goes to the barcode and sends nothing. Without scripts the control works as any form's, and the header's reading opens the desk in the same mode.
+
+### What the check-in found, in one line (evolution roadmap `W2-15`)
+
+28. **One line for each reading.** The check-in desk and the header's result strip answer a reading with the same line: the code, the Item's title, everything the check-in found, and the next step. The facts come in this order: returned (with both dates when they differ, item 25) or not on loan; recorded as in-house use; overdue; the note the patron wrote about the loan ([notes about loans](loan-notes.md), item 7); the fine charged; the suspension; a lost Item found or still lost; what the finding did to its charges, with the amounts given back or charged ([lost items](lost-items.md), item 15); a waiting hold cancelled because its patron had asked ([holds](holds.md), item 44); a transfer that arrived; the hold it answers, with the pickup branch.
+29. **The next step ends the line, and there is only one**, the one that comes first:
+    1. an Item that stays lost (`BlockReturnOfLostItems`): keep it at the desk until the loss is settled;
+    2. an Item in transit to another branch: send it there;
+    3. an Item already waiting for its hold: the hold shelf;
+    4. an Item that answers a hold: set it aside, with the button that does it, or keep it apart when the account does not set Items aside ([staff profiles](../operations/staff-profiles.md), item 41);
+    5. an Item sent to another branch, or that belongs at another: send it there;
+    6. a withdrawn or damaged Item that stays: look at it before it goes back on the shelf, with the status;
+    7. any other: back on the shelf, at the desk's branch.
+30. **A refusal has its step too:** an unknown barcode is read again, a withdrawn Item stays at the desk, a transfer limit names the branch that takes the Item back, and a refused return date says how to correct it (item 24). Setting an Item aside answers with a line as well: set aside, where it goes, and the link to its slip ([holds](holds.md), item 50).
+31. **No patron in the line.** It does not name who returned the Item or who placed the hold, on the desk as on the strip: their names are on the patron's record and on the hold slip. The title is the Item's, read after the check-in; when that reading fails, the line goes without a title and the check-in stands.
+32. The patron record's Return says the same facts, and the step when the Item does not simply go back on the shelf. A line counts as refused in the strip only when nothing was done: a fine or a hold asks for attention, and the return is done.
 
 ## 2. Origin in Koha
 
@@ -71,3 +86,5 @@
 ## 5. Deviations
 
 [DEV-0009](../../known-deviations.md): a return date after the check-in or before the loan began is refused (item 20).
+
+[DEV-0015](../../known-deviations.md): the same Item read twice at the desk counts no in-house use (item 12).

@@ -1,0 +1,30 @@
+{% extends "staff_base.html" %}
+{% block scope %}acervo{% endblock %}
+{% block title %}{{ t.get("unrecorded-headings-title") }}{% endblock %}
+{% block head %}<script type="module" src="/static/elzevir-catalog.js"></script><script type="module" src="/static/elzevir-undo.js"></script>{% endblock %}
+{% block content %}
+<div class="patrons authority-unrecorded" data-csrf="{{ csrf }}">
+<h1>{{ t.get("unrecorded-headings-title") }}</h1>
+{% include "staff_undo_notice.html" %}
+{% if !has_records %}
+<p class="muted">{{ t.get("unrecorded-headings-no-records") }}</p>
+{% else %}
+<p class="form-hint">{{ t.get("unrecorded-headings-hint") }} <a href="/equipe/acervo/autoridades/ligar">{{ t.get("unrecorded-headings-link") }}</a></p>
+{% if rows.is_empty() %}
+<p class="muted">{{ t.get("unrecorded-headings-none") }}</p>
+{% else %}
+<p class="muted">{{ self.total_text() }}</p>
+<ul class="unused-authorities">
+  {% for row in rows %}
+  <li class="unused-authority">
+    <span class="unused-name"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ row.icon }}"></use></svg> <span class="move-title">{{ row.heading }}</span> <span class="muted">· {{ row.detail }}</span></span>
+    <span class="duplicate-actions"><button type="button" class="quiet" data-action="authority-works" data-works="{{ row.works }}" title="{{ t.get("works-dialog-label") }}">{{ t.get("works-dialog") }}</button><button type="button" data-action="merge-authority" data-merge="{{ row.merge }}">{{ t.get("authority-duplicates-merge") }}</button></span>
+  </li>
+  {% endfor %}
+</ul>
+<nav class="duplicate-pages" aria-label="{{ t.get("unrecorded-headings-pages") }}">{% if page > 1 %}<a href="/equipe/acervo/autoridades/sem-registro?pagina={{ page - 1 }}">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if page < pages %}<a href="/equipe/acervo/autoridades/sem-registro?pagina={{ page + 1 }}">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>
+{% endif %}
+{% endif %}
+<dialog class="move-dialog" aria-labelledby="move-title"></dialog>
+</div>
+{% endblock %}

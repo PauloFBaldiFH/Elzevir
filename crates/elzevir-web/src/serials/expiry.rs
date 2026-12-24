@@ -1,24 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The expiry worklist: open subscriptions that end before a date, renewed one by one or
-//! several at once (docs/specs/serials/renewal-and-expiry.md, items 9 and 18).
+//! several at once (docs/specs/serials/renewal-and-expiry.md, items 9 and 18; the renewal of
+//! several is a batch, docs/specs/serials/subscription-batches.md).
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use axum::Form;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::catalog::CatalogReader;
-use elzevir_app::staff::{Permission, StaffId};
-use elzevir_app::subscription_expiry::renewal_of_several;
+use elzevir_app::staff::Permission;
+use elzevir_app::subscription_panel::ending_before;
 use elzevir_app::subscription_search::{Ending, MAX_WORDS_CHARS, SubscriptionQuery};
-use elzevir_app::subscriptions::{
-    SubscriptionCommand, SubscriptionId, SubscriptionLine, SubscriptionRefusal, SubscriptionsError,
-};
-use elzevir_app::suggestion_catalog::renewal_suggestion;
+use elzevir_app::subscriptions::SubscriptionLine;
 use elzevir_domain::catalog::BranchId;
-use elzevir_domain::serial::frequency::FrequencyRule;
 use elzevir_web_templates::{ContentChoice, ExpiryRow, I18n, PendingChip, StaffExpiryWorklist};
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -27,7 +22,6 @@ use super::patterns::today;
 use super::renewal::renew_url;
 use super::subscriptions::{LIST, Ports, ports};
 use crate::patrons::shown;
-use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
@@ -37,9 +31,6 @@ pub(crate) const WORKLIST: &str = "/equipe/periodicos/vencimentos";
 
 /// The most subscriptions the worklist shows at once.
 const MAX_ROWS: usize = 500;
-
-/// The most subscriptions renewed by one "Renew selected".
-const MAX_TICKS: usize = MAX_ROWS;
 
 /// Whether the staff member may open the worklist (items 14 and 18).
 pub(crate) fn checks_expiry(state: &AppState, session: &ActiveSession) -> bool {
@@ -54,9 +45,6 @@ pub(crate) struct WorklistParams {
     biblioteca: Option<String>,
     vencidas: Option<String>,
 }
-
-/// How far ahead the staff home counts subscriptions about to end (item 19).
-const HOME_DAYS: i64 = 30;
 
 /// The count of open subscriptions whose end date is in the next 30 days or already
 /// past, on the Serials card of the staff home, for holders of "check expiry"; none when
@@ -83,10 +71,7 @@ pub(crate) async fn home_chip(state: &AppState, session: &ActiveSession) -> Opti
 pub(crate) async fn expiring(state: &AppState) -> Option<(u64, String)> {
     let index = state.subscription_index.clone()?;
     let today = today(state);
-    // "Before" the day after the last one counted.
-    let before = today
-        .checked_add(jiff::Span::new().days(HOME_DAYS + 1))
-        .ok()?;
+    let before = ending_before(today)?;
     let count = tokio::task::spawn_blocking(move || {
         let query = SubscriptionQuery {
             words: "",
@@ -194,14 +179,6 @@ async fn find(state: &AppState, ports: Ports, asked: Asked, today: Date) -> Opti
     read.await.ok().flatten()
 }
 
-/// What "Renew selected" did.
-#[derive(Debug, Default)]
-struct Outcome {
-    renewed: u64,
-    /// The title and the Fluent key of why, for each subscription left alone.
-    skipped: Vec<(String, &'static str)>,
-}
-
 fn row(t: &I18n, names: &HashMap<BranchId, String>, line: SubscriptionLine) -> ExpiryRow {
     let subscription = &line.subscription;
     let terms = &subscription.draft.terms;
@@ -225,38 +202,19 @@ fn row(t: &I18n, names: &HashMap<BranchId, String>, line: SubscriptionLine) -> E
     }
 }
 
-/// The worklist page, with what "Renew selected" did when it was used.
-async fn page(
-    state: &AppState,
-    session: &ActiveSession,
-    ports: Ports,
-    asked: Asked,
-    outcome: Option<Outcome>,
-) -> Response {
+/// The worklist page.
+async fn page(state: &AppState, session: &ActiveSession, ports: Ports, asked: Asked) -> Response {
     let Some(found) = find(state, ports, asked.clone(), today(state)).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
     let names: HashMap<BranchId, String> = found.branches.iter().cloned().collect();
     let shown_rows = found.lines.len();
-    let (done, skipped) = outcome.map_or((None, Vec::new()), |outcome| {
-        let skipped = outcome
-            .skipped
-            .into_iter()
-            .map(|(title, key)| {
-                t.get_texts(
-                    "expiry-skipped-line",
-                    &[("title", &title), ("reason", &t.get(key))],
-                )
-            })
-            .collect();
-        let done = t.get_numbers("expiry-renewed", &[("count", outcome.renewed)]);
-        (Some(done), skipped)
-    });
     render(&StaffExpiryWorklist {
         t,
         csrf: &session.csrf,
         action: WORKLIST,
+        renew_action: super::batches::RENEW,
         before_error: (!asked.typed.is_empty() && asked.before.is_none())
             .then(|| t.get("expiry-before-error")),
         before: asked.typed,
@@ -288,8 +246,6 @@ async fn page(
             )
         }),
         renews: session.identity.can(Permission::RenewSubscriptions),
-        done,
-        skipped,
     })
     .into_response()
 }
@@ -319,136 +275,7 @@ pub(crate) async fn worklist(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    page(&state, &session, ports, Asked::read(&params), None).await
-}
-
-/// A ticked subscription and the version the page read: `id:version`.
-fn tick_of(value: &str) -> Option<(SubscriptionId, i64)> {
-    let (id, version) = value.trim().split_once(':')?;
-    Some((SubscriptionId(id.parse().ok()?), version.parse().ok()?))
-}
-
-/// What "Renew selected" needs besides the ticks.
-struct Renewing {
-    actor: StaffId,
-    today: Date,
-    adds_suggestion: bool,
-}
-
-/// Renews each ticked subscription with its own command, so one refusal does not stop the
-/// others (item 9); `None` when the subscriptions cannot be read.
-///
-/// Koha: `serials/subscription-renew.pl` (`cud-multi_renew`)
-fn renew_several(
-    ports: &Ports,
-    catalog: &dyn CatalogReader,
-    ticks: &[(SubscriptionId, i64)],
-    renewing: &Renewing,
-) -> Option<Outcome> {
-    let mut outcome = Outcome::default();
-    let ids: Vec<SubscriptionId> = ticks.iter().map(|(id, _)| *id).collect();
-    let lines = ports.subscriptions.lines(&ids).ok()?;
-    let frequencies = ports.settings.frequencies().ok()?;
-    let rules: HashMap<_, FrequencyRule> = frequencies
-        .into_iter()
-        .map(|frequency| (frequency.id, frequency.rule))
-        .collect();
-    let versions: HashMap<SubscriptionId, i64> = ticks.iter().copied().collect();
-    // A subscription deleted meanwhile is left out, as in Koha.
-    for line in lines {
-        let subscription = &line.subscription;
-        let rule = rules
-            .get(&subscription.draft.frequency)
-            .copied()
-            .unwrap_or(FrequencyRule::Irregular);
-        let form = match renewal_of_several(subscription, rule) {
-            Ok(form) => form,
-            Err(skipped) => {
-                outcome.skipped.push((line.title, skipped.message_key()));
-                continue;
-            }
-        };
-        let suggestion = if renewing.adds_suggestion {
-            let Ok(Some(view)) = catalog.instance(subscription.draft.instance) else {
-                outcome.skipped.push((line.title, "expiry-skipped-failed"));
-                continue;
-            };
-            // No note, and the subscription's branch (item 10).
-            Some(Box::new(renewal_suggestion(
-                &view,
-                Some(subscription.draft.branch),
-                None,
-            )))
-        } else {
-            None
-        };
-        let command = SubscriptionCommand::Renew {
-            id: subscription.id,
-            row_version: versions.get(&subscription.id).copied().unwrap_or_default(),
-            form,
-            today: renewing.today,
-            suggestion,
-        };
-        match ports.subscriptions.change(renewing.actor, command) {
-            Ok(_) => outcome.renewed += 1,
-            Err(SubscriptionsError::Refused(SubscriptionRefusal::Unknown)) => {}
-            Err(SubscriptionsError::Refused(refusal)) => {
-                outcome.skipped.push((line.title, refusal.message_key()));
-            }
-            Err(_) => outcome.skipped.push((line.title, "expiry-skipped-failed")),
-        }
-    }
-    Some(outcome)
-}
-
-/// `POST /equipe/periodicos/vencimentos`: renews the ticked subscriptions, then shows the
-/// worklist again with how many were renewed and those left alone (item 9).
-pub(crate) async fn renew(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Form(pairs): Form<Vec<(String, String)>>,
-) -> Response {
-    let (session, ports) = match opened(&state, &headers) {
-        Ok(opened) => opened,
-        Err(response) => return *response,
-    };
-    let value = |name: &str| {
-        pairs
-            .iter()
-            .find(|(key, _)| key == name)
-            .map(|(_, value)| value.clone())
-    };
-    if !session.identity.can(Permission::RenewSubscriptions)
-        || !tokens_match(&session.csrf, &value("csrf").unwrap_or_default())
-    {
-        return StatusCode::FORBIDDEN.into_response();
-    }
-    let params = WorklistParams {
-        ate: value("ate"),
-        busca: value("busca"),
-        biblioteca: value("biblioteca"),
-        vencidas: value("vencidas"),
-    };
-    let ticks: Vec<(SubscriptionId, i64)> = pairs
-        .iter()
-        .filter(|(key, _)| key == "assinatura")
-        .filter_map(|(_, value)| tick_of(value))
-        .take(MAX_TICKS)
-        .collect();
-    let renewing = Renewing {
-        actor: session.identity.id,
-        today: today(&state),
-        adds_suggestion: state.inner.config.renewal_adds_suggestion,
-    };
-    let catalog = Arc::clone(&state.inner.opac.catalog);
-    let outcome = tokio::task::spawn_blocking(move || {
-        renew_several(&ports, catalog.as_ref(), &ticks, &renewing).map(|outcome| (ports, outcome))
-    })
-    .await;
-    let Ok(Some((ports, outcome))) = outcome else {
-        return StatusCode::SERVICE_UNAVAILABLE.into_response();
-    };
-    page(&state, &session, ports, Asked::read(&params), Some(outcome)).await
+    page(&state, &session, ports, Asked::read(&params)).await
 }
 
 #[cfg(test)]
@@ -478,12 +305,5 @@ mod tests {
             .before,
             None
         );
-    }
-
-    #[test]
-    fn a_tick_names_the_subscription_and_the_version_read() {
-        assert_eq!(tick_of("12:3"), Some((SubscriptionId(12), 3)));
-        assert_eq!(tick_of("12"), None);
-        assert_eq!(tick_of("x:3"), None);
     }
 }

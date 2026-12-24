@@ -17,13 +17,16 @@ use elzevir_app::circulation_rules::{
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::holds::{HoldAside, HoldId, HoldLevel, HoldRequest};
-use elzevir_app::holds_to_pull::{PullFilter, PullListRow};
+use elzevir_app::holds_to_pull::{
+    NotOnShelf, NotOnShelfDone, NotOnShelfRefusal, PullFilter, PullListRow, PullOrder, PullPart,
+};
 use elzevir_app::loans::{CheckoutRequest, LoanDesk};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
 use elzevir_app::pending::CirculationPending;
-use elzevir_domain::catalog::{BranchId, InstanceId};
+use elzevir_app::record_use::{RecordUse, RecordUseReader};
+use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
@@ -168,6 +171,9 @@ impl Library {
                 cardnumber: cardnumber.to_owned(),
                 surname: surname.to_owned(),
                 first_name: Some("Ana".to_owned()),
+                preferred_name: None,
+                second_email: None,
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: None,
@@ -216,6 +222,7 @@ impl Library {
                 confirmed: true,
                 exception: None,
                 keep_loan_period: false,
+                chosen_due: None,
                 at: AT.parse().unwrap(),
             })),
         ) {
@@ -229,12 +236,17 @@ impl Library {
 
     fn list(&self, first: (i16, i8, i8), branch: Option<BranchId>) -> Vec<PullListRow> {
         self.store
-            .holds_to_pull(PullFilter {
-                first: date(first.0, first.1, first.2),
-                last: date(2026, 11, 20),
-                branch,
-            })
+            .holds_to_pull(
+                PullFilter {
+                    first: date(first.0, first.1, first.2),
+                    last: date(2026, 11, 20),
+                    branch,
+                },
+                PullOrder::Shelf,
+                PullPart::Whole,
+            )
             .unwrap()
+            .rows
     }
 }
 
@@ -291,7 +303,12 @@ fn the_list_counts_shelf_items_patrons_and_the_first_hold() {
     let work = |day: (i16, i8, i8)| {
         library
             .store
-            .circulation_work(date(day.0, day.1, day.2), None)
+            .circulation_work(
+                &date(day.0, day.1, day.2)
+                    .to_zoned(jiff::tz::TimeZone::UTC)
+                    .unwrap(),
+                None,
+            )
             .unwrap()
     };
     assert_eq!(work((2026, 11, 20)).holds_to_pull, 1);
@@ -319,6 +336,45 @@ fn the_list_counts_shelf_items_patrons_and_the_first_hold() {
     assert_eq!(library.store.waiting_holds(None).unwrap().len(), 1);
 }
 
+/// The Instance block's counts (docs/specs/catalog/listing.md, item 45m).
+#[test]
+fn a_record_counts_its_loans_and_holds_and_an_idle_one_is_left_out() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let used = |instances: &[InstanceId]| library.store.use_of(instances).unwrap();
+    let record = library.instance;
+    library.item("0001", "B1", "869 A1", ItemStatus::default());
+    library.item("0002", "B2", "869 A1", ItemStatus::default());
+    library.item("0003", "B1", "869 A1", ItemStatus::default());
+    assert!(used(&[record, InstanceId(999)]).is_empty());
+    let silva = library.patron("1", "Silva");
+    let souza = library.patron("2", "Souza");
+    let lima = library.patron("3", "Lima");
+    library.lend(lima, "0002");
+    library.lend(lima, "0003");
+    let first = library.hold(silva, "0001", HoldLevel::Record);
+    library.hold(souza, "0003", HoldLevel::Item);
+    let counted = RecordUse { loans: 2, holds: 2 };
+    assert_eq!(
+        used(&[InstanceId(999), record])
+            .into_iter()
+            .collect::<Vec<_>>(),
+        vec![(record, counted)]
+    );
+    // A hold waiting at the desk still counts: the record is spoken for.
+    submit(
+        &library.store,
+        WriteCommand::Circulation(CirculationCommand::SetHoldAside(HoldAside {
+            hold: first,
+            barcode: "0001".to_owned(),
+            desk: library.central,
+            at: AT.parse().unwrap(),
+        })),
+    )
+    .unwrap();
+    assert_eq!(used(&[record]).get(&record), Some(&counted));
+}
+
 #[test]
 fn a_hold_for_one_item_on_the_shelf_names_that_item() {
     let dir = tempfile::tempdir().unwrap();
@@ -330,4 +386,72 @@ fn a_hold_for_one_item_on_the_shelf_names_that_item() {
     let list = library.list((2026, 11, 18), None);
     assert_eq!(barcodes(&list[0]), vec![("0002", "Central")]);
     assert_eq!(list[0].first_hold.only_item.as_deref(), Some("0002"));
+}
+
+#[test]
+fn an_item_not_on_the_shelf_ends_only_a_hold_nothing_else_can_fill() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    library.item("0001", "B1", "869 A1", ItemStatus::default());
+    library.item("0002", "B1", "869 A1", ItemStatus::default());
+    let silva = library.patron("1", "Silva");
+    let souza = library.patron("2", "Souza");
+    library.hold(silva, "0001", HoldLevel::Record);
+    let only = library.hold(souza, "0002", HoldLevel::Item);
+    let db = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let choose = |value: &str| {
+        db.execute(
+            "UPDATE circulation_settings SET can_mark_holds_to_pull_as_lost = ?1",
+            [value],
+        )
+        .unwrap();
+    };
+    let item = |barcode: &str| -> (ItemId, i64) {
+        db.query_row(
+            "SELECT id, lost FROM items WHERE barcode = ?1",
+            [barcode],
+            |row| Ok((ItemId(row.get(0)?), row.get(1)?)),
+        )
+        .unwrap()
+    };
+    let say = |barcode: &str, hold: HoldId| match submit(
+        &library.store,
+        WriteCommand::Circulation(CirculationCommand::NotOnShelf(NotOnShelf {
+            item: item(barcode).0,
+            hold,
+            reason: "Not found".to_owned(),
+            at: AT.parse().unwrap(),
+        })),
+    ) {
+        Ok(WriteOutput::Circulation(CirculationOutput::NotOnShelf(done))) => Ok(done),
+        Err(CommandFailed::Rejected(WriteRefusal::Circulation(
+            CirculationRefusal::NotOnShelf(refusal),
+        ))) => Err(refusal),
+        other => panic!("{other:?}"),
+    };
+    let first = || library.list((2026, 11, 18), None)[0].first_hold.hold;
+
+    // As in a new Koha, the library did not choose it.
+    let any = first();
+    assert_eq!(say("0001", any), Err(NotOnShelfRefusal::NotAllowed));
+    assert_eq!(item("0001").1, 0);
+
+    // A hold for any Item waits for the other one, and the Item gets number 1.
+    choose("allow");
+    assert_eq!(say("0001", any), Ok(NotOnShelfDone::default()));
+    assert_eq!(item("0001").1, 1);
+    assert_eq!(first(), any);
+    assert_eq!(say("0001", any), Err(NotOnShelfRefusal::Stale));
+
+    // One for this Item alone ends, and nobody is told unless the library chose it.
+    let done = say("0002", only).unwrap();
+    assert_eq!((done.ended, done.told), (Some((only, souza)), false));
+    assert!(library.list((2026, 11, 18), None).is_empty());
+    let count = |table: &str| -> i64 {
+        db.query_row(&format!("SELECT count(*) FROM {table}"), [], |row| {
+            row.get(0)
+        })
+        .unwrap()
+    };
+    assert_eq!((count("holds"), count("notices")), (1, 0));
 }

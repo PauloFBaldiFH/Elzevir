@@ -11,8 +11,9 @@ use elzevir_app::circulation_rules::CirculationRefusal;
 use elzevir_app::loans::{CheckoutRefusal, RenewRefusal};
 use elzevir_app::staff::Permission;
 use elzevir_data::RuleKind;
+use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_domain::catalog::Money;
-use elzevir_domain::checkout::{Confirm, HeldFor, Impossible, Owed, Passed, TooMany};
+use elzevir_domain::checkout::{Confirm, HeldFor, Impossible, OverdueLoans, Owed, Passed, TooMany};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::policy::Source;
 use elzevir_domain::renewal::RenewalRefusal;
@@ -158,6 +159,9 @@ pub(crate) fn impossible(t: &I18n, reason: &Impossible, sources: &Sources<'_>) -
             t.get("loan-source-restriction"),
             t.get("loan-next-lift"),
         ),
+        Impossible::Overdue(overdue) => {
+            overdue_loans(t, overdue, "loan-next-return-overdue", sources)
+        }
         Impossible::PatronExpired(day) => line(
             t.get_with("checkout-impossible-expired", "date", &shown(t, *day)),
             t.get("loan-source-patron-record"),
@@ -176,7 +180,7 @@ pub(crate) fn impossible(t: &I18n, reason: &Impossible, sources: &Sources<'_>) -
         Impossible::Debt(owed) => line(
             owed_text(t, "checkout-impossible-debt", owed),
             debt_source(t, owed, None),
-            next_for_setting(t, "loan-next-pay", owed_origin(owed), sources),
+            next_for_debt(t, "loan-next-pay", owed, sources),
         ),
         Impossible::TooMany(too_many) => line(
             limit_text(t, "checkout-impossible-too-many", too_many),
@@ -186,6 +190,24 @@ pub(crate) fn impossible(t: &I18n, reason: &Impossible, sources: &Sources<'_>) -
         Impossible::NotForLoan(_) => item_line(t, "checkout-impossible-not-for-loan"),
         Impossible::Withdrawn => item_line(t, "checkout-impossible-withdrawn"),
         Impossible::Restricted => item_line(t, "checkout-impossible-restricted"),
+        Impossible::Held { held, origin } => line(
+            t.get(held_key(*held)),
+            setting_source(
+                t,
+                Setting::Choice(ChoiceKey::AllowHeldItemCheckout),
+                *origin,
+            ),
+            next_for_choice(t, "loan-next-leave-for-hold", sources),
+        ),
+    }
+}
+
+/// How the Item answers another patron's hold.
+const fn held_key(held: HeldFor) -> &'static str {
+    match held {
+        HeldFor::Waiting => "checkout-confirm-held-waiting",
+        HeldFor::InTransit => "checkout-confirm-held-in-transit",
+        HeldFor::Reserved => "checkout-confirm-held",
     }
 }
 
@@ -200,8 +222,11 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
         Confirm::IssuedToAnother => line(
             t.get("checkout-confirm-issued-to-another"),
             t.get("loan-source-loan"),
-            t.get("loan-next-confirm-or-check-in"),
+            t.get("loan-next-check-in-first"),
         ),
+        Confirm::Overdue(overdue) => {
+            overdue_loans(t, overdue, "loan-next-return-overdue-or-confirm", sources)
+        }
         Confirm::GuaranteesDebt(owed) => debt_to_confirm(
             t,
             "checkout-confirm-guarantees-debt",
@@ -225,32 +250,92 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
         Confirm::TooMany(too_many) => line(
             limit_text(t, "checkout-confirm-too-many", too_many),
             limit_source(t, too_many, sources),
-            next_for_rule(t, "loan-next-confirm-limit", sources),
+            next_for_rule(
+                t,
+                by_exception(
+                    sources,
+                    "loan-next-open-exception-or-return",
+                    "loan-next-ask-exception-or-return",
+                ),
+                sources,
+            ),
         ),
         Confirm::NotForLoan(_) => line(
             t.get("checkout-confirm-not-for-loan"),
             t.get("loan-source-item"),
-            t.get("loan-next-confirm-or-status"),
+            t.get(by_exception(
+                sources,
+                "loan-next-open-exception-or-status",
+                "loan-next-ask-exception-or-status",
+            )),
         ),
         Confirm::Lost { origin, .. } => line(
             t.get("checkout-confirm-lost"),
-            setting_source(t, "IssueLostItem", *origin),
-            next_for_setting(t, "loan-next-confirm-found", Some(*origin), sources),
+            setting_source(t, Setting::Choice(ChoiceKey::LostItemCheckout), *origin),
+            next_for_choice(t, "loan-next-confirm-found", sources),
+        ),
+        Confirm::TitleOnLoan { origin } => line(
+            t.get("checkout-confirm-title-on-loan"),
+            setting_source(t, Setting::Choice(ChoiceKey::AllowSeveralCopies), *origin),
+            next_for_choice(t, "loan-next-confirm-another-copy", sources),
         ),
         Confirm::HighHolds { shortened, origin } => line(
             crate::circulation::shortened_text(t, "checkout-confirm-high-holds", shortened),
-            setting_source(t, "decreaseLoanHighHolds", *origin),
-            t.get("loan-next-confirm-shortened"),
+            setting_source(
+                t,
+                Setting::Choice(ChoiceKey::DecreaseLoanHighHolds),
+                *origin,
+            ),
+            next_for_choice(t, "loan-next-confirm-shortened", sources),
         ),
+        Confirm::DuePast(chosen) => line(
+            t.get_with("checkout-confirm-due-past", "chosen", &due_text(t, chosen)),
+            t.get("loan-source-chosen-date"),
+            t.get("loan-next-confirm-past-date"),
+        ),
+        Confirm::DueBeyond { chosen, period } => due_beyond(t, (chosen, period), sources),
         Confirm::Held(held) => line(
-            t.get(match held {
-                HeldFor::Waiting => "checkout-confirm-held-waiting",
-                HeldFor::InTransit => "checkout-confirm-held-in-transit",
-                HeldFor::Reserved => "checkout-confirm-held",
-            }),
+            t.get(held_key(*held)),
             t.get("loan-source-hold"),
             t.get("loan-next-confirm-or-leave"),
         ),
+    }
+}
+
+/// A due date the desk chose after the loan period.
+fn due_beyond(
+    t: &I18n,
+    (chosen, period): (&jiff::Zoned, &jiff::Zoned),
+    sources: &Sources<'_>,
+) -> Explained {
+    line(
+        t.get_texts(
+            "checkout-confirm-due-beyond",
+            &[
+                ("chosen", &due_text(t, chosen)),
+                ("period", &due_text(t, period)),
+            ],
+        ),
+        t.get("loan-source-loan-period"),
+        t.get(by_exception(
+            sources,
+            "loan-next-open-exception-or-sooner",
+            "loan-next-ask-exception-or-sooner",
+        )),
+    )
+}
+
+/// The next step of what only a desk exception passes: `open` for who may open one, and
+/// `ask` for who has to ask.
+const fn by_exception(
+    sources: &Sources<'_>,
+    open: &'static str,
+    ask: &'static str,
+) -> &'static str {
+    if sources.may_open_exception {
+        open
+    } else {
+        ask
     }
 }
 
@@ -276,18 +361,30 @@ pub(crate) fn renewal(t: &I18n, reason: &RenewalRefusal, sources: &Sources<'_>) 
             },
             next_for_rule(t, "loan-next-return-and-lend", sources),
         ),
+        RenewalRefusal::Restricted { origin } => line(
+            t.get("renew-error-suspended"),
+            setting_source(
+                t,
+                Setting::Choice(ChoiceKey::RestrictionBlocksRenewing),
+                *origin,
+            ),
+            next_for_choice(t, "loan-next-lift", sources),
+        ),
         RenewalRefusal::Overdue { origin } => line(
             t.get("renew-error-overdue"),
-            setting_source(t, "OverduesBlockRenewing", *origin),
+            setting_source(
+                t,
+                Setting::Choice(ChoiceKey::OverduesBlockRenewing),
+                *origin,
+            ),
             // The overdue row passes through a desk exception (desk-exceptions.md, item 17).
-            next_for_setting(
+            next_for_choice(
                 t,
                 if sources.may_open_exception {
                     "loan-next-return-overdue-or-exception"
                 } else {
                     "loan-next-return-overdue-or-ask"
                 },
-                Some(*origin),
                 sources,
             ),
         ),
@@ -297,8 +394,8 @@ pub(crate) fn renewal(t: &I18n, reason: &RenewalRefusal, sources: &Sources<'_>) 
             origin,
         } => line(
             amounts(t, "renew-why-too-much-owing", *owed, *limit),
-            setting_source(t, "FineNoRenewals", *origin),
-            next_for_setting(t, "loan-next-pay", Some(*origin), sources),
+            setting_source(t, Setting::Choice(ChoiceKey::RenewalDebtLimit), *origin),
+            next_for_choice(t, "loan-next-pay", sources),
         ),
         RenewalRefusal::OnHold => line(
             t.get("renew-error-on-hold"),
@@ -314,6 +411,19 @@ pub(crate) fn renewal(t: &I18n, reason: &RenewalRefusal, sources: &Sources<'_>) 
             )
         }
     }
+}
+
+/// The patron's overdue loans, with the choice that makes them stop or ask.
+fn overdue_loans(t: &I18n, overdue: &OverdueLoans, next: &str, sources: &Sources<'_>) -> Explained {
+    line(
+        t.get_with("checkout-why-overdue", "count", &overdue.count.to_string()),
+        setting_source(
+            t,
+            Setting::Choice(ChoiceKey::OverduesBlockCheckout),
+            overdue.origin,
+        ),
+        next_for_choice(t, next, sources),
+    )
 }
 
 fn item_line(t: &I18n, fact: &str) -> Explained {
@@ -341,7 +451,7 @@ fn debt_to_confirm(
     line(
         owed_text(t, fact, owed),
         debt_source(t, owed, category),
-        next_for_setting(t, own, owed_origin(owed), sources),
+        next_for_debt(t, own, owed, sources),
     )
 }
 
@@ -350,7 +460,7 @@ pub(crate) fn debt_warning(t: &I18n, owed: &Owed, sources: &Sources<'_>) -> Expl
     line(
         t.get_with("situation-debt-warning", "amount", &money(t, owed.owed)),
         debt_source(t, owed, None),
-        next_for_setting(t, "loan-next-pay", owed_origin(owed), sources),
+        next_for_debt(t, "loan-next-pay", owed, sources),
     )
 }
 
@@ -359,18 +469,23 @@ pub(crate) fn debt_warning(t: &I18n, owed: &Owed, sources: &Sources<'_>) -> Expl
 /// that any debt asks to confirm.
 fn debt_source(t: &I18n, owed: &Owed, category: Option<&str>) -> String {
     match owed.passed {
-        Passed::Library { origin, .. } => setting_source(t, "noissuescharge", origin),
-        Passed::AnyDebt(origin) => setting_source(t, "AllFinesNeedOverride", origin),
+        Passed::Library { origin, .. } => {
+            setting_source(t, Setting::Choice(ChoiceKey::CheckoutDebtLimit), origin)
+        }
+        Passed::AnyDebt(origin) => {
+            setting_source(t, Setting::Choice(ChoiceKey::AllFinesNeedOverride), origin)
+        }
         // Only the guarantees' and the family debt pass a category's limit, and they name it.
         Passed::Category { .. } => category.map_or_else(String::new, |key| t.get(key)),
     }
 }
 
-/// The source of the library-wide value a debt passed, if one decided.
-const fn owed_origin(owed: &Owed) -> Option<Source> {
+/// The step that resolves a debt: a library-wide value is a choice, and a patron category's
+/// limit is not.
+fn next_for_debt(t: &I18n, own: &str, owed: &Owed, sources: &Sources<'_>) -> String {
     match owed.passed {
-        Passed::Library { origin, .. } | Passed::AnyDebt(origin) => Some(origin),
-        Passed::Category { .. } => None,
+        Passed::Library { .. } | Passed::AnyDebt(_) => next_for_choice(t, own, sources),
+        Passed::Category { .. } => t.get(own),
     }
 }
 
@@ -436,35 +551,55 @@ fn rule_label(t: &I18n, kind: RuleKind) -> String {
     t.get(&format!("rule-kind-{}", kind.koha_name()))
 }
 
+/// A library-wide value a refusal names.
+#[derive(Clone, Copy)]
+pub(crate) enum Setting {
+    /// A choice of the choice registry, named by the question its screen asks.
+    Choice(ChoiceKey),
+}
+
+impl Setting {
+    /// Its name as the interface gives it, never Koha's (checkout, item 26): the desk looks
+    /// for these words on the screen of the choices.
+    fn name(self, t: &I18n) -> String {
+        match self {
+            Self::Choice(choice) => {
+                let text = t.get(choice.info().question);
+                // The text of a choice may go on to explain it after the question.
+                let question = text.split_inclusive('?').next().unwrap_or_default();
+                t.get_with("loan-setting-choice", "question", question)
+            }
+        }
+    }
+}
+
 /// Where a library-wide value comes from, as the policy resolution gave it to the operation
-/// (checkout, item 26): Koha's default, named by the preference, the `elzevir.toml` key, or
-/// the library's saved choice at its version.
-fn setting_source(t: &I18n, setting: &str, origin: Source) -> String {
+/// (checkout, item 26): Koha's default, the `elzevir.toml` key, or the library's saved
+/// choice at its version.
+pub(crate) fn setting_source(t: &I18n, setting: Setting, origin: Source) -> String {
+    let setting = setting.name(t);
     match origin {
-        Source::KohaDefault => t.get_with("loan-source-koha-default", "setting", setting),
-        Source::File(key) => t.get_texts("loan-source-file", &[("setting", setting), ("key", key)]),
+        Source::KohaDefault => t.get_with("loan-source-koha-default", "setting", &setting),
+        Source::File(key) => {
+            t.get_texts("loan-source-file", &[("setting", &setting), ("key", key)])
+        }
         Source::Institution { row_version } => t.get_texts(
             "loan-source-institution",
-            &[("setting", setting), ("version", &row_version.to_string())],
+            &[("setting", &setting), ("version", &row_version.to_string())],
         ),
     }
 }
 
-/// The step that resolves a library-wide value: the operator's own step, then, when the
-/// library saved the value, who changes the choice (checkout, item 28). Koha's default and
-/// a file key add nothing: the desk cannot change either.
-fn next_for_setting(t: &I18n, own: &str, origin: Option<Source>, sources: &Sources<'_>) -> String {
-    match origin {
-        Some(Source::Institution { .. }) => {
-            let choice = if sources.may_change_choices {
-                t.get("loan-next-change-choice")
-            } else {
-                t.get("loan-next-ask-choice")
-            };
-            format!("{} {choice}", t.get(own))
-        }
-        Some(Source::KohaDefault | Source::File(_)) | None => t.get(own),
-    }
+/// The step that resolves the value of a choice: the operator's own step, then who changes
+/// the choice (checkout, item 28). A saved choice wins over the file and over Koha's
+/// default, so the step holds whatever the value came from.
+fn next_for_choice(t: &I18n, own: &str, sources: &Sources<'_>) -> String {
+    let choice = if sources.may_change_choices {
+        t.get("loan-next-change-choice")
+    } else {
+        t.get("loan-next-ask-choice")
+    };
+    format!("{} {choice}", t.get(own))
 }
 
 /// The step that resolves a rule value: the operator's own step, then who changes the

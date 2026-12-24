@@ -9,12 +9,12 @@ use elzevir_app::host_view::{
     EntryText, HostEntry, HostParts, HostReader, InstanceHosts, LinkedInstance, MAX_SHOWN_PARTS,
     PartEntry, ShownHost, host_entries, part_entries,
 };
-use elzevir_app::listing::sort_key;
 use elzevir_domain::catalog::{HubId, InstanceId, WorkId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::statements::read_statements;
+use crate::title_order::instance_key;
 use crate::{ElzevirStore, StoreError};
 
 impl HostReader for ElzevirStore {
@@ -132,11 +132,11 @@ fn parts(c: &Connection, host: InstanceId) -> Result<Option<HostParts>, StoreErr
     let mut titled: Vec<(String, i64)> = Vec::with_capacity(places.len());
     let mut hidden = 0;
     for &part in places.keys() {
-        let (title, opac_hidden): (String, bool) = c
-            .prepare_cached("SELECT title, opac_hidden FROM instances WHERE id = ?1")?
-            .query_row(params![part], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        let opac_hidden: bool = c
+            .prepare_cached("SELECT EXISTS (SELECT 1 FROM opac_hidden_instances WHERE id = ?1)")?
+            .query_row(params![part], |row| row.get(0))?;
         hidden += usize::from(opac_hidden);
-        titled.push((sort_key(&title), part));
+        titled.push((instance_key(c, InstanceId(part))?, part));
     }
     titled.sort_unstable();
     let total = titled.len();
@@ -165,10 +165,7 @@ pub(crate) fn parts_by_title(
 ) -> Result<Vec<InstanceId>, StoreError> {
     let mut titled: Vec<(String, i64)> = Vec::new();
     for part in part_ids(c, host)? {
-        let title: String = c
-            .prepare_cached("SELECT title FROM instances WHERE id = ?1")?
-            .query_row(params![part], |row| row.get(0))?;
-        titled.push((sort_key(&title), part));
+        titled.push((instance_key(c, InstanceId(part))?, part));
     }
     titled.sort_unstable();
     Ok(titled
@@ -256,24 +253,24 @@ fn pairs(c: &Connection, sql: &str, id: InstanceId) -> Result<Vec<(i64, i64)>, S
 }
 
 /// `instance` with its Work and Hub; `None` when there is no such Instance.
-fn linked(c: &Connection, instance: InstanceId) -> Result<Option<LinkedInstance>, StoreError> {
+pub(crate) fn linked(
+    c: &Connection,
+    instance: InstanceId,
+) -> Result<Option<LinkedInstance>, StoreError> {
     Ok(c.prepare_cached(
-        "SELECT i.title, w.id, w.title, h.id, h.title, i.opac_hidden FROM instances i
-             JOIN works w ON w.id = i.work_id LEFT JOIN hubs h ON h.id = w.hub_id
+        "SELECT i.title, w.id, w.hub_id,
+                EXISTS (SELECT 1 FROM opac_hidden_instances o WHERE o.id = i.id)
+             FROM instances i
+             JOIN works w ON w.id = i.work_id
              WHERE i.id = ?1",
     )?
     .query_row(params![instance.0], |row| {
-        let hub: Option<i64> = row.get(3)?;
         Ok(LinkedInstance {
             instance,
             title: row.get(0)?,
             work: WorkId(row.get(1)?),
-            work_title: row.get(2)?,
-            hub: match hub {
-                Some(hub) => Some((HubId(hub), row.get(4)?)),
-                None => None,
-            },
-            opac_hidden: row.get(5)?,
+            hub: row.get::<_, Option<i64>>(2)?.map(HubId),
+            opac_hidden: row.get(3)?,
         })
     })
     .optional()?)

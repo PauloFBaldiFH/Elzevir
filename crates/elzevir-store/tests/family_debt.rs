@@ -159,6 +159,9 @@ impl Library {
                 cardnumber: card.to_owned(),
                 surname: "Silva".to_owned(),
                 first_name: Some(card.to_owned()),
+                preferred_name: None,
+                second_email: None,
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: None,
@@ -246,6 +249,7 @@ impl Library {
                 confirmed: false,
                 exception: None,
                 keep_loan_period: false,
+                chosen_due: None,
                 at: AT.parse().unwrap(),
             })),
         ) {

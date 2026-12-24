@@ -140,6 +140,9 @@ fn library(data: &Path) -> i64 {
             cardnumber: "000123".to_owned(),
             surname: "Silva".to_owned(),
             first_name: Some("Ana".to_owned()),
+            preferred_name: None,
+            second_email: None,
+            external_id: None,
             cpf: Some(Cpf::parse("529.982.247-25").unwrap()),
             date_of_birth: None,
             email: Some("ana@example.org".to_owned()),
@@ -351,7 +354,8 @@ fn the_patron_signs_in_sees_the_account_and_signs_out() {
         "000123",
         "Biblioteca Central",
         "Estudante",
-        "31/01/2027",
+        // As every date of a page in English (docs/specs/opac/written-forms.md, item 1).
+        "2027-01-31",
     ] {
         assert!(account.contains(fact), "{fact}: {account}");
     }

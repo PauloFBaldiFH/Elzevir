@@ -7,6 +7,8 @@
     reason = "integration helpers fail the test on error"
 )]
 
+mod after_post;
+
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
@@ -60,7 +62,19 @@ fn start(data: &Path) -> (Server, SocketAddr) {
     }
 }
 
+/// Sends the request and reads the answer, going on to the page of an operation done.
 fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
+    let response = send(address, method, path, headers, body);
+    if method != "POST" {
+        return response;
+    }
+    after_post::shown(path, response, |page| {
+        send(address, "GET", page, headers, "")
+    })
+}
+
+/// Sends one request and reads its answer.
+fn send(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
     let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap();
     stream
         .set_read_timeout(Some(Duration::from_secs(10)))
@@ -135,6 +149,9 @@ fn library(data: &Path) -> i64 {
                 cardnumber: cardnumber.to_owned(),
                 surname: "Silva".to_owned(),
                 first_name: Some("Ana".to_owned()),
+                preferred_name: None,
+                second_email: None,
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: None,
@@ -354,7 +371,7 @@ fn the_record_reads_in_three_zones_with_the_situation_first() {
         .split("<button type=\"submit\"")
         .skip(1)
         .filter_map(|rest| rest.split_once('>').map(|(attributes, _)| attributes))
-        .find(|button| !button.contains("form=\"patron-situation-actions\""))
+        .find(|button| !button.contains(" form=\""))
         .unwrap();
     assert!(first.contains("value=\"lend\""), "{first}");
     // Circulation alone: the line stays, without the renewal.
@@ -418,19 +435,18 @@ fn a_section_of_the_record_opens_by_its_address_and_after_its_action() {
     let record = get("");
     assert_eq!(open(&record), "cadastro");
     assert!(record.contains("data-zoom=\"compact\""), "{record}");
-    // No debts, alerts or routing lists: neither section is there, empty.
-    for absent in ["conta", "avisos"] {
-        let section = format!("data-section=\"{absent}\"");
-        assert!(!record.contains(&section), "{record}");
-        assert!(!record.contains(&format!("?secao={absent}\"")), "{record}");
-    }
+    // No alerts or routing lists: their section is not there, empty. The account is, even
+    // with no debts, because a charge or a credit is posted from it (account.md, W2-11).
+    assert!(!record.contains("data-section=\"avisos\""), "{record}");
+    assert!(!record.contains("?secao=avisos\""), "{record}");
+    assert_eq!(open(&get("?secao=conta")), "conta");
     // A section asked for opens in the full view, the only one that shows it.
     let history = get("?secao=historico");
     assert_eq!(open(&history), "historico");
     assert!(history.contains("data-zoom=\"full\""), "{history}");
     assert!(history.contains("did not agree to keep a reading history"));
     // One the record lacks, or no section at all, leaves the record as it opens alone.
-    for other in ["?secao=conta", "?secao=outra", "?secao="] {
+    for other in ["?secao=avisos", "?secao=outra", "?secao="] {
         let record = get(other);
         assert_eq!(open(&record), "cadastro");
         assert!(record.contains("data-zoom=\"compact\""), "{record}");

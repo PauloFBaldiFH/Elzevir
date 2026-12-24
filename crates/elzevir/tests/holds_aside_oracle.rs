@@ -20,6 +20,9 @@ use elzevir_app::catalog::{
     CatalogCommand, CatalogOutput, ItemStatus, NewInstance, NewRecord, RecordItems,
 };
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, CirculationRefusal};
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore,
+};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::holds::{HoldAside, HoldLevel, HoldRefused, HoldRequest};
 use elzevir_app::loans::{CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanDesk};
@@ -130,6 +133,19 @@ fn codes(recording: &Recording) -> BTreeSet<(bool, String)> {
 
 #[test]
 fn a_returned_item_is_set_aside_as_the_oracle_did() {
+    set_aside_as_the_oracle_did(false);
+}
+
+/// Koha's check-in page calls the same `ModReserveAffect` when `HoldsAutoFill` is on as when
+/// the desk confirms, so the recording answers for both (holds.md, item 14a).
+#[test]
+fn a_hold_the_checkin_fills_by_itself_ends_as_the_oracle_did() {
+    set_aside_as_the_oracle_did(true);
+}
+
+/// Replays the recording, with the hold set aside by the desk or, `by_itself`, by the
+/// check-in.
+fn set_aside_as_the_oracle_did(by_itself: bool) {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../scenarios/circulacao/reservas-devolucao.koha.json");
     let recording: Recording =
@@ -143,24 +159,17 @@ fn a_returned_item_is_set_aside_as_the_oracle_did() {
         &recording.patron.category,
     );
     let pickup = library.branches[&recording.pickup];
+    if by_itself {
+        choose_to_fill(&library);
+    }
     for (number, (item, step)) in recording.items.iter().zip(&recording.steps).enumerate() {
         let branches = (item.home_library.as_str(), item.holding_library.as_str());
+        let status = ItemStatus::default();
         if number == 0 {
-            library.add_item(
-                &item.barcode,
-                branches,
-                &item.item_type,
-                ItemStatus::default(),
-            );
+            library.add_item(&item.barcode, branches, &item.item_type, status);
         } else {
             let instance = add_instance(&library);
-            library.add_item_to(
-                instance,
-                &item.barcode,
-                branches,
-                &item.item_type,
-                ItemStatus::default(),
-            );
+            library.add_item_to(instance, &item.barcode, branches, &item.item_type, status);
         }
         library.set_rules(&step.rules).unwrap();
         let at = local(&step.at);
@@ -184,6 +193,8 @@ fn a_returned_item_is_set_aside_as_the_oracle_did() {
                 desk: pickup,
                 at: at.clone(),
                 returned: None,
+                at_desk: false,
+                fill_hold: by_itself,
             })),
         ) else {
             panic!("step {number}: no checkin");
@@ -193,16 +204,19 @@ fn a_returned_item_is_set_aside_as_the_oracle_did() {
             step.found,
             "step {number}"
         );
-        submit(
-            &library.store,
-            WriteCommand::Circulation(CirculationCommand::SetHoldAside(HoldAside {
-                hold: placed.hold,
-                barcode: item.barcode.clone(),
-                desk: pickup,
-                at,
-            })),
-        )
-        .unwrap();
+        assert_eq!(back.set_aside.is_some(), by_itself, "step {number}");
+        if !by_itself {
+            submit(
+                &library.store,
+                WriteCommand::Circulation(CirculationCommand::SetHoldAside(HoldAside {
+                    hold: placed.hold,
+                    barcode: item.barcode.clone(),
+                    desk: pickup,
+                    at,
+                })),
+            )
+            .unwrap();
+        }
         let holds = library.store.holds(library.patron).unwrap();
         let hold = holds.iter().find(|hold| hold.id == placed.hold).unwrap();
         assert_eq!(
@@ -228,6 +242,20 @@ fn a_returned_item_is_set_aside_as_the_oracle_did() {
     }
 }
 
+/// Saves `HoldsAutoFill` on.
+fn choose_to_fill(library: &Library) {
+    submit(
+        &library.store,
+        WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
+            choice: Choice(ChoiceKey::FillHoldsAtCheckin),
+            value: ChoiceValue::Boolean(true),
+            row_version: library.store.circulation_row().unwrap().row_version,
+            reason: None,
+        }),
+    )
+    .unwrap();
+}
+
 /// Lends the Item to the holder, confirming what needs it, and says whether a hold was to
 /// confirm and whether the patron's hold is gone.
 fn borrow(library: &Library, barcode: &str, desk: BranchId, at: &str) -> Borrowed {
@@ -242,6 +270,7 @@ fn borrow(library: &Library, barcode: &str, desk: BranchId, at: &str) -> Borrowe
                 confirmed,
                 exception: None,
                 keep_loan_period: false,
+                chosen_due: None,
                 at: local(at),
             })),
         )
@@ -300,6 +329,9 @@ fn add_holder(library: &Library, branch: BranchId) -> PatronId {
             cardnumber: "000002".to_owned(),
             surname: "Ficticio".to_owned(),
             first_name: None,
+            preferred_name: None,
+            second_email: None,
+            external_id: None,
             cpf: None,
             date_of_birth: None,
             email: None,
@@ -371,6 +403,8 @@ fn a_hold_is_not_set_aside_for_an_item_lent_meanwhile_as_the_oracle_refused() {
             desk: pickup,
             at: at.clone(),
             returned: None,
+            at_desk: false,
+            fill_hold: false,
         })),
     ) else {
         panic!("no checkin");
@@ -381,13 +415,8 @@ fn a_hold_is_not_set_aside_for_an_item_lent_meanwhile_as_the_oracle_refused() {
     );
     // Another desk lends the Item before the hold is confirmed.
     let lent = borrow(&library, &item.barcode, pickup, &recording.at);
-    assert_eq!(
-        lent.held_confirm,
-        recording
-            .lent_confirms
-            .iter()
-            .any(|code| code == "RESERVED")
-    );
+    let asked = recording.lent_confirms.contains(&"RESERVED".to_owned());
+    assert_eq!(lent.held_confirm, asked);
     let aside = submit(
         &library.store,
         WriteCommand::Circulation(CirculationCommand::SetHoldAside(HoldAside {

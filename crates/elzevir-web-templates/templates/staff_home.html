@@ -6,24 +6,29 @@
 {% block content %}
 <div class="wide staff-home">
 <h1 class="visually-hidden">{{ t.get("staff-home-title") }}</h1>
+{% if let Some(reason) = instead %}<p class="codes-alert home-instead" role="status">{{ reason }} <a href="/equipe/preferencias">{{ t.get("prefs-title") }}</a></p>{% endif %}
 {% if !wide.is_empty() %}<div class="home-wide">{% for html in wide %}<div class="content-body site-block home-wide-block">{{ html|safe }}</div>{% endfor %}</div>{% endif %}
 <aside class="mural" aria-labelledby="mural-title">
   <div class="heading-line">
     <h2 class="eyebrow" id="mural-title">{{ t.get("home-mural") }}</h2>
     {% if board %}<a class="sub-action" href="/equipe/mural/nova">{{ t.get("home-new-note") }}</a>{% endif %}
   </div>
-  {% if notes.is_empty() && news.is_empty() %}<article class="postit note-blue">
+  {% if notes.is_empty() && news.is_empty() && arrivals.is_none() %}<article class="postit note-blue">
     <p class="note-top">{{ t.get("home-welcome-kind") }}</p>
     <p class="note-text">{{ t.get("home-welcome-text") }}</p>
     <p class="postit-meta"><span>{{ t.get("home-welcome-author") }}</span><span>{{ t.get("home-welcome-when") }}</span></p>
-  </article>{% else %}<div class="note-stack">{% include "board_news.html" %}{% include "board_notes.html" %}</div>{% endif %}
+  </article>{% else %}<div class="note-stack">{% if let Some(card) = arrivals %}{% include "board_arrivals.html" %}{% endif %}{% include "board_news.html" %}{% include "board_notes.html" %}</div>{% endif %}
   {% include "home_blocks.html" %}
   {% include "home_pages.html" %}
 </aside>
 <section class="modules-area" aria-labelledby="modules-title">
+  {% if !pins.is_empty() %}<nav class="home-pins" aria-labelledby="pins-title">
+    <h2 class="eyebrow" id="pins-title">{{ t.get("nav-pins") }}</h2>
+    <ul>{% for pin in pins %}<li><a class="tone-{{ pin.link.tone }}" href="{{ pin.link.href }}"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ pin.link.icon }}"></use></svg><span>{{ t.get(pin.link.label_key) }}</span>{% if let Some(keys) = pin.keys() %} <kbd>{{ keys }}</kbd>{% endif %}</a></li>{% endfor %}</ul>
+  </nav>{% endif %}
   <div class="heading-line">
     <h2 class="eyebrow" id="modules-title">{{ t.get("home-modules") }}</h2>
-    <a class="sub-action" href="/equipe/mapa">{{ t.get("home-show-all") }}</a>
+    <span>{% if let Some(page) = customize %}<a class="sub-action" href="{{ page }}">{{ t.get("home-customize") }}</a> {% endif %}<a class="sub-action" href="/equipe/mapa">{{ t.get("home-show-all") }}</a></span>
   </div>
   <div class="module-grid">{% for module in modules %}
     {% if self.links_on(module.label_key) %}<div class="module-card tone-{{ module.tone }} has-links"><span class="module-icon"><svg class="ico ico-lg" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ module.icon }}"></use></svg></span><span class="module-name"><a class="module-link" href="{{ module.href }}">{{ t.get(module.label_key) }}</a>{% for chip in pending %}{% if chip.module == module.label_key %}{% if let Some(link) = chip.href %}<a class="pending-chip" href="{{ link }}">{{ chip.text }}</a>{% else %}<small class="pending-chip">{{ chip.text }}</small>{% endif %}{% endif %}{% endfor %}</span></div>

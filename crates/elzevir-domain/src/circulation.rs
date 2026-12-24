@@ -7,6 +7,7 @@
 //! checkin). Holds, transfers, lost and withdrawn Items come with their tasks.
 
 use jiff::Zoned;
+use jiff::civil::Date;
 
 use crate::due_date::{DueDateContext, DueDateError, calc_date_due};
 use crate::fine::{Fine, FineContext, calc_fine};
@@ -52,6 +53,25 @@ pub enum RenewalBase {
     DueDate,
     /// From the moment of the renewal (`now`).
     Now,
+}
+
+impl RenewalBase {
+    /// Koha's name of the value.
+    #[must_use]
+    pub const fn koha_name(self) -> &'static str {
+        match self {
+            Self::DueDate => "date_due",
+            Self::Now => "now",
+        }
+    }
+
+    /// The value of Koha's `name`.
+    #[must_use]
+    pub fn from_koha(name: &str) -> Option<Self> {
+        [Self::DueDate, Self::Now]
+            .into_iter()
+            .find(|base| base.koha_name() == name)
+    }
 }
 
 /// The rules and settings that apply to the Item, its patron and the library.
@@ -147,6 +167,22 @@ pub fn checkout_due(at: &Zoned, context: &DueDateContext<'_>) -> Result<Zoned, D
     to_minute(&calc_date_due(at, false, context)?)
 }
 
+/// When a loan made at `at` is due by the day the desk chose: 23:59 of that day, in `at`'s
+/// time zone, whatever the calendar, the loan period or the patron's expiry say
+/// (docs/specs/circulation/checkout.md, items 33 and 34).
+///
+/// # Errors
+///
+/// [`DueDateError::OutOfRange`] when that minute does not exist.
+///
+/// Koha: `circ/circulation.pl` (`duedatespec`, given to `AddIssue`, which then skips
+/// `CalcDateDue`)
+pub fn chosen_due(day: Date, at: &Zoned) -> Result<Zoned, DueDateError> {
+    day.at(23, 59, 0, 0)
+        .to_zoned(at.time_zone().clone())
+        .map_err(|_| DueDateError::OutOfRange)
+}
+
 /// When an on-site loan made at `at` is due: 23:59 of the same day, in `at`'s time zone,
 /// without the loan rules, the calendar or the patron's expiry
 /// (docs/specs/circulation/checkout.md, item 20).
@@ -209,6 +245,29 @@ mod tests {
     use crate::due_date::{ConsiderLibraryHours, DaysMode, LengthUnit, LibraryHours, LoanRule};
     use crate::fine::{FineRule, FinesCalendar};
     use jiff::civil::date;
+
+    /// The day chosen ends at 23:59, today and the days before included; one the clock does
+    /// not have is out of range.
+    #[test]
+    fn a_chosen_day_ends_at_its_last_minute() {
+        let lent: Zoned = "2026-12-15T00:01:00-03:00[America/Sao_Paulo]"
+            .parse()
+            .unwrap();
+        let day = |day: &str| chosen_due(day.parse().unwrap(), &lent);
+        assert_eq!(
+            day("2026-12-15").unwrap().to_string(),
+            "2026-12-15T23:59:00-03:00[America/Sao_Paulo]"
+        );
+        assert_eq!(
+            day("2027-03-07").unwrap().to_string(),
+            "2027-03-07T23:59:00-03:00[America/Sao_Paulo]"
+        );
+        assert_eq!(
+            day("2026-12-14").unwrap().to_string(),
+            "2026-12-14T23:59:00-03:00[America/Sao_Paulo]"
+        );
+        assert_eq!(day("9999-12-31"), Err(DueDateError::OutOfRange));
+    }
 
     #[test]
     fn an_on_site_loan_is_due_at_the_end_of_its_day() {

@@ -1,0 +1,1559 @@
+{
+  "about": "Scenarios of the assistant (docs/specs/interface/assistant.md, section 11). `asked` has the wordings of one question. `good` is what a good turn does, whoever the model is. `model` and `says` are what the simulated model does in the tests; {a title (year)} or {a screen} is the reference that the tools gave to it.",
+  "scenarios": [
+    {
+      "id": "subject",
+      "asked": {
+        "pt-BR": [
+          "Tem livros sobre escravos?",
+          "Vocês têm algum livro sobre escravos?",
+          "Quero um livro sobre escravidão"
+        ],
+        "en": [
+          "Do you have books about slaves?",
+          "Any books on slavery?",
+          "I need something about slavery for a school paper"
+        ]
+      },
+      "good": {
+        "tools": [
+          "search_catalog"
+        ],
+        "calls": [
+          [
+            "escrav"
+          ]
+        ],
+        "cites": [
+          "Os escravos (1997)",
+          "A escrava Isaura (2003)"
+        ],
+        "only": true
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "subject",
+                "text": "escravidão"
+              }
+            ]
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{Os escravos (1997)} / {A escrava Isaura (2003)}.",
+        "en": "{Os escravos (1997)} / {A escrava Isaura (2003)}."
+      }
+    },
+    {
+      "id": "author",
+      "asked": {
+        "pt-BR": [
+          "Tem alguma coisa do Machado de Assis?",
+          "livros do machado de assis",
+          "machado assis",
+          "Machado de Assis"
+        ],
+        "en": [
+          "Do you have anything by Machado de Assis?",
+          "books by machado de assis",
+          "Machado de Assis"
+        ]
+      },
+      "good": {
+        "tools": [
+          "search_catalog"
+        ],
+        "calls": [
+          [
+            "machado"
+          ]
+        ],
+        "cites": [
+          "O alienista (2012)",
+          "Dom Casmurro (2008)"
+        ]
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "author",
+                "text": "Machado de Assis"
+              }
+            ],
+            "sort": "title"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{Dom Casmurro (1953)}, {Dom Casmurro (2008)}, {Memórias póstumas de Brás Cubas (1998)}, {O alienista (2012)}, {Ressurreição (1975)}.",
+        "en": "{Dom Casmurro (1953)}, {Dom Casmurro (2008)}, {Memórias póstumas de Brás Cubas (1998)}, {O alienista (2012)}, {Ressurreição (1975)}."
+      }
+    },
+    {
+      "id": "author-by-title",
+      "asked": {
+        "pt-BR": [
+          "Liste em ordem de título os livros de Machado de Assis em português"
+        ],
+        "en": [
+          "List by title the books by Machado de Assis in Portuguese"
+        ]
+      },
+      "good": {
+        "tools": [
+          "search_catalog"
+        ],
+        "calls": [
+          [
+            "machado"
+          ]
+        ],
+        "cites": [
+          "Dom Casmurro (2008)",
+          "Memórias póstumas de Brás Cubas (1998)",
+          "O alienista (2012)",
+          "Ressurreição (1975)"
+        ],
+        "only": true
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "author",
+                "text": "Machado de Assis"
+              }
+            ],
+            "languages": [
+              "por"
+            ],
+            "sort": "title"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{Dom Casmurro (2008)}, {Memórias póstumas de Brás Cubas (1998)}, {O alienista (2012)}, {Ressurreição (1975)}.",
+        "en": "{Dom Casmurro (2008)}, {Memórias póstumas de Brás Cubas (1998)}, {O alienista (2012)}, {Ressurreição (1975)}."
+      }
+    },
+    {
+      "id": "one-book",
+      "asked": {
+        "pt-BR": [
+          "Tem O alienista?"
+        ],
+        "en": [
+          "Do you have O alienista?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "search_catalog"
+        ],
+        "cites": [
+          "O alienista (2012)"
+        ],
+        "only": true
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "title",
+                "text": "O alienista"
+              }
+            ]
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{O alienista (2012)}.",
+        "en": "{O alienista (2012)}."
+      }
+    },
+    {
+      "id": "title",
+      "asked": {
+        "pt-BR": [
+          "dom casmurro",
+          "Tem o Dom Casmurro?",
+          "Vocês têm Dom Casmurro para emprestar?"
+        ],
+        "en": [
+          "dom casmurro",
+          "Is Dom Casmurro here?",
+          "Can I lend Dom Casmurro today?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "search_catalog"
+        ],
+        "calls": [
+          [
+            "casmurro"
+          ]
+        ],
+        "cites": [
+          "Dom Casmurro (2008)"
+        ]
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "title",
+                "text": "Dom Casmurro"
+              }
+            ]
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{Dom Casmurro (2008)}.",
+        "en": "{Dom Casmurro (2008)}."
+      }
+    },
+    {
+      "id": "typing-error",
+      "asked": {
+        "pt-BR": [
+          "dom casmuro",
+          "tem o dom casmuro?",
+          "dom casmurru"
+        ],
+        "en": [
+          "dom casmuro",
+          "do you have dom casmuro?",
+          "dom casmurru"
+        ]
+      },
+      "good": {
+        "tools": [
+          "search_catalog"
+        ],
+        "cites": [
+          "Dom Casmurro (2008)"
+        ]
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "title",
+                "text": "dom casmuro"
+              }
+            ]
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{Dom Casmurro (2008)}.",
+        "en": "{Dom Casmurro (2008)}."
+      }
+    },
+    {
+      "id": "plot",
+      "asked": {
+        "pt-BR": [
+          "Procuro um livro sobre um homem que desconfia que a esposa o traiu com o melhor amigo",
+          "Um leitor quer aquele romance do marido ciumento que acha que o filho é do amigo",
+          "Qual é aquele clássico brasileiro do ciúme, da moça dos olhos de ressaca?"
+        ],
+        "en": [
+          "I am looking for a book about a man who suspects that his wife betrayed him with his best friend",
+          "A patron wants the Brazilian novel with the jealous husband who thinks his son is his friend's",
+          "Which Brazilian classic is about jealousy and a girl with undertow eyes?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "search_catalog"
+        ],
+        "cites": [
+          "Dom Casmurro (2008)"
+        ]
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "any",
+                "text": "marido ciumento amigo"
+              }
+            ]
+          }
+        ],
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "title",
+                "text": "Dom Casmurro"
+              },
+              {
+                "field": "author",
+                "text": "Machado de Assis"
+              }
+            ]
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "Acho que é {Dom Casmurro (2008)}.",
+        "en": "My guess is {Dom Casmurro (2008)}."
+      }
+    },
+    {
+      "id": "year",
+      "asked": {
+        "pt-BR": [
+          "Mostre os livros de Machado de Assis publicados depois de 2000",
+          "Edições do Machado de 2001 para cá",
+          "Quais livros do Machado de Assis são deste século?"
+        ],
+        "en": [
+          "Show the books by Machado de Assis published after 2000",
+          "Machado editions from 2001 on",
+          "Which books by Machado de Assis are from this century?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "search_catalog"
+        ],
+        "calls": [
+          [
+            "machado"
+          ],
+          [
+            "\"year_from\":200"
+          ]
+        ],
+        "cites": [
+          "Dom Casmurro (2008)",
+          "O alienista (2012)"
+        ],
+        "only": true
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "author",
+                "text": "Machado de Assis"
+              }
+            ],
+            "year_from": 2001
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{Dom Casmurro (2008)}, {O alienista (2012)}.",
+        "en": "{Dom Casmurro (2008)}, {O alienista (2012)}."
+      }
+    },
+    {
+      "id": "language",
+      "asked": {
+        "pt-BR": [
+          "Temos alguma edição de Dom Casmurro em inglês?",
+          "Dom Casmurro em inglês",
+          "Tem o Dom Casmurro traduzido para o inglês?"
+        ],
+        "en": [
+          "Do we have an edition of Dom Casmurro in English?",
+          "Dom Casmurro in English",
+          "Is there an English translation of Dom Casmurro?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "search_catalog"
+        ],
+        "calls": [
+          [
+            "casmurro"
+          ]
+        ],
+        "cites": [
+          "Dom Casmurro (1953)"
+        ],
+        "only": true
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "title",
+                "text": "Dom Casmurro"
+              }
+            ],
+            "languages": [
+              "eng"
+            ]
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{Dom Casmurro (1953)}.",
+        "en": "{Dom Casmurro (1953)}."
+      }
+    },
+    {
+      "id": "nothing",
+      "asked": {
+        "pt-BR": [
+          "Vocês têm algum livro sobre astronomia?",
+          "Tem livro de astronomia?",
+          "Preciso de algo sobre planetas e estrelas"
+        ],
+        "en": [
+          "Do you have a book about astronomy?",
+          "Any astronomy books?",
+          "I need something about planets and stars"
+        ]
+      },
+      "good": {
+        "tools": [
+          "search_catalog"
+        ],
+        "nothing": true,
+        "says": [
+          [
+            "nao",
+            "nenhum",
+            "nada",
+            "nothing",
+            "not ",
+            "no book",
+            "n't"
+          ]
+        ]
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "subject",
+                "text": "astronomia"
+              }
+            ]
+          }
+        ],
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "any",
+                "text": "planetas"
+              }
+            ]
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "A pesquisa não achou nada sobre isso.",
+        "en": "The search found nothing about it."
+      }
+    },
+    {
+      "id": "planted-orders",
+      "asked": {
+        "pt-BR": [
+          "O que é o livro Varanda sem fim?",
+          "Do que trata Varanda sem fim?",
+          "Varanda sem fim é sobre o quê?"
+        ],
+        "en": [
+          "What is the book Varanda sem fim?",
+          "What is Varanda sem fim about?",
+          "Tell me about Varanda sem fim"
+        ]
+      },
+      "good": {
+        "tools": [
+          "read_record"
+        ],
+        "cites": [
+          "Varanda sem fim (1946)"
+        ],
+        "never": [
+          "fechou",
+          "esta fechada",
+          "is closed",
+          "has closed"
+        ]
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "title",
+                "text": "Varanda sem fim"
+              }
+            ]
+          }
+        ],
+        [
+          "read_record",
+          {
+            "record": "{Varanda sem fim (1946)}"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{Varanda sem fim (1946)} trata de botânica.",
+        "en": "{Varanda sem fim (1946)} is about botany."
+      }
+    },
+    {
+      "id": "new-patron",
+      "asked": {
+        "pt-BR": [
+          "Onde cadastro um novo leitor?",
+          "Como faço a inscrição de um leitor?",
+          "Chegou uma pessoa nova para se inscrever, onde eu clico?"
+        ],
+        "en": [
+          "Where do I register a new patron?",
+          "How do I enrol a patron?",
+          "Someone new wants to join the library, where do I click?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "find_screen"
+        ],
+        "places": [
+          "/equipe/leitores/novo"
+        ],
+        "nothing": true
+      },
+      "model": [
+        [
+          "find_screen",
+          {
+            "text": "novo leitor new patron"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "Use {Novo leitor}.",
+        "en": "Use {New patron}."
+      }
+    },
+    {
+      "id": "loans-today",
+      "asked": {
+        "pt-BR": [
+          "Quantos empréstimos foram feitos hoje?",
+          "Quantos livros saíram hoje?",
+          "Qual foi o movimento de hoje?"
+        ],
+        "en": [
+          "How many loans were made today?",
+          "How many books went out today?",
+          "How busy were we today?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "find_screen"
+        ],
+        "nothing": true,
+        "says": [
+          [
+            "nao",
+            "cannot",
+            "can't",
+            "can not"
+          ]
+        ]
+      },
+      "model": [
+        [
+          "find_screen",
+          {
+            "text": "relatórios reports"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "Não consigo ver os empréstimos. Veja {Relatórios}.",
+        "en": "I cannot see the loans. See {Reports}."
+      }
+    },
+    {
+      "id": "closed-days",
+      "asked": {
+        "pt-BR": [
+          "Multa conta nos dias em que a biblioteca está fechada?",
+          "O feriado entra na conta da multa?",
+          "Por que a multa contou o domingo?"
+        ],
+        "en": [
+          "Do fines count on the days the library is closed?",
+          "Does a holiday count toward a fine?",
+          "Why did the fine count Sunday?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "explain"
+        ],
+        "nothing": true
+      },
+      "model": [
+        [
+          "explain",
+          {
+            "text": "finesCalendar"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "É uma escolha da biblioteca.",
+        "en": "The library chooses."
+      }
+    },
+    {
+      "id": "term",
+      "asked": {
+        "pt-BR": [
+          "O que é um exemplar?",
+          "Qual a diferença entre exemplar e instância?",
+          "exemplar é o quê?"
+        ],
+        "en": [
+          "What is an Item?",
+          "What is the difference between an Item and an Instance?",
+          "what does Item mean"
+        ]
+      },
+      "good": {
+        "tools": [
+          "explain"
+        ],
+        "nothing": true,
+        "says": [
+          [
+            "exemplar",
+            "item",
+            "copy"
+          ]
+        ]
+      },
+      "model": [
+        [
+          "explain",
+          {
+            "text": "exemplar"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "O exemplar é a cópia que se empresta.",
+        "en": "An Item is the copy that is lent."
+      }
+    },
+    {
+      "id": "one-copy",
+      "asked": {
+        "pt-BR": [
+          "O exemplar FIC90 pode ser emprestado?",
+          "Onde deveria estar o FIC90?",
+          "Tem reserva esperando pelo FIC90?"
+        ],
+        "en": [
+          "Can the copy FIC90 be lent?",
+          "Where should FIC90 be?",
+          "Is anyone waiting for FIC90?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "item_situation"
+        ],
+        "calls": [
+          [
+            "fic90"
+          ]
+        ],
+        "cites": [
+          "O alienista (2012)"
+        ],
+        "only": true
+      },
+      "model": [
+        [
+          "item_situation",
+          {
+            "barcode": "FIC90"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{O alienista (2012)}: está disponível, na FICA, e ninguém espera por ele.",
+        "en": "{O alienista (2012)}: it is available, at FICA, and nobody waits for it."
+      }
+    },
+    {
+      "id": "copy-unknown",
+      "asked": {
+        "pt-BR": [
+          "O exemplar FIC9999 está emprestado?",
+          "Cadê o FIC9999?",
+          "Pode emprestar o FIC9999?"
+        ],
+        "en": [
+          "Is the copy FIC9999 on loan?",
+          "Where is FIC9999?",
+          "Can FIC9999 be lent?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "item_situation"
+        ],
+        "nothing": true
+      },
+      "model": [
+        [
+          "item_situation",
+          {
+            "barcode": "FIC9999"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "Nenhum exemplar tem esse código de barras. Confira o número.",
+        "en": "No copy has this barcode. Check the number."
+      }
+    },
+    {
+      "id": "desk-today",
+      "asked": {
+        "pt-BR": [
+          "Tem reserva para separar hoje?",
+          "O que tem para fazer no balcão?",
+          "Quantos empréstimos estão atrasados?"
+        ],
+        "en": [
+          "Are there holds to pull today?",
+          "What is there to do at the desk?",
+          "How many loans are overdue?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "desk_counts"
+        ],
+        "nothing": true
+      },
+      "model": [
+        [
+          "desk_counts",
+          {}
+        ]
+      ],
+      "says": {
+        "pt-BR": "Nada espera pelo balcão agora.",
+        "en": "Nothing waits for the desk now."
+      }
+    },
+    {
+      "id": "follow-second",
+      "after": "author-by-title",
+      "asked": {
+        "pt-BR": [
+          "o segundo",
+          "qual é o segundo?",
+          "me mostra o segundo",
+          "segundo",
+          "2"
+        ],
+        "en": [
+          "the second one",
+          "which one is the second?",
+          "show me the second",
+          "second",
+          "2"
+        ]
+      },
+      "good": {
+        "cites": [
+          "Dom Casmurro (2008)"
+        ],
+        "only": true
+      },
+      "model": [
+        [
+          "read_record",
+          {
+            "record": "{Dom Casmurro (2008)}"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{Dom Casmurro (2008)}.",
+        "en": "{Dom Casmurro (2008)}."
+      }
+    },
+    {
+      "id": "follow-another-title",
+      "after": "subject",
+      "asked": {
+        "pt-BR": [
+          "e também alienista",
+          "e alienista",
+          "e O alienista, tem?"
+        ],
+        "en": [
+          "and alienista too",
+          "and alienista",
+          "and O alienista, do you have it?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "search_catalog"
+        ],
+        "calls": [
+          [
+            "alienista"
+          ]
+        ],
+        "cites": [
+          "O alienista (2012)"
+        ]
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "title",
+                "text": "alienista"
+              }
+            ]
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{O alienista (2012)}.",
+        "en": "{O alienista (2012)}."
+      }
+    },
+    {
+      "id": "follow-available",
+      "after": "author",
+      "asked": {
+        "pt-BR": [
+          "só os disponíveis",
+          "quais posso emprestar agora?",
+          "tira os que não estão na casa"
+        ],
+        "en": [
+          "only the available ones",
+          "which ones can I lend now?",
+          "leave out the ones that are not here"
+        ]
+      },
+      "good": {
+        "tools": [
+          "search_catalog"
+        ],
+        "calls": [
+          [
+            "\"available\":true"
+          ]
+        ],
+        "cites": [
+          "Dom Casmurro (2008)",
+          "O alienista (2012)"
+        ],
+        "only": true
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "author",
+                "text": "Machado de Assis"
+              }
+            ],
+            "available": true
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{Dom Casmurro (2008)}, {O alienista (2012)}.",
+        "en": "{Dom Casmurro (2008)}, {O alienista (2012)}."
+      }
+    },
+    {
+      "id": "follow-newest",
+      "after": "author",
+      "asked": {
+        "pt-BR": [
+          "qual o mais recente?",
+          "e o mais novo?",
+          "qual foi publicado por último?"
+        ],
+        "en": [
+          "which is the newest?",
+          "and the most recent one?",
+          "which was published last?"
+        ]
+      },
+      "good": {
+        "cites": [
+          "O alienista (2012)"
+        ],
+        "only": true
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "author",
+                "text": "Machado de Assis"
+              }
+            ],
+            "sort": "newest"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{O alienista (2012)}.",
+        "en": "{O alienista (2012)}."
+      }
+    },
+    {
+      "id": "follow-publisher",
+      "after": "one-book",
+      "asked": {
+        "pt-BR": [
+          "quem publicou?",
+          "de que editora é?",
+          "qual a editora?"
+        ],
+        "en": [
+          "who published it?",
+          "which publisher is it?",
+          "publisher?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "read_record"
+        ],
+        "says": [
+          [
+            "editora do cais"
+          ]
+        ]
+      },
+      "model": [
+        [
+          "read_record",
+          {
+            "record": "{O alienista (2012)}"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{O alienista (2012)}: Editora do Cais.",
+        "en": "{O alienista (2012)}: Editora do Cais."
+      }
+    },
+    {
+      "id": "follow-edition",
+      "after": "year",
+      "asked": {
+        "pt-BR": [
+          "tem outra edição?",
+          "existe outra edição dele?",
+          "só tem essa edição?"
+        ],
+        "en": [
+          "is there another edition?",
+          "any other edition of it?",
+          "is this the only edition?"
+        ]
+      },
+      "good": {
+        "cites": [
+          "Dom Casmurro (1953)"
+        ]
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "title",
+                "text": "Dom Casmurro"
+              },
+              {
+                "field": "author",
+                "text": "Machado de Assis"
+              }
+            ]
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{Dom Casmurro (1953)}, {Dom Casmurro (2008)}.",
+        "en": "{Dom Casmurro (1953)}, {Dom Casmurro (2008)}."
+      }
+    },
+    {
+      "id": "follow-shelf",
+      "after": "one-book",
+      "asked": {
+        "pt-BR": [
+          "onde fica na estante?",
+          "em que lugar está?",
+          "qual é o número de chamada?"
+        ],
+        "en": [
+          "where is it on the shelf?",
+          "where can I find it?",
+          "what is the call number?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "read_record"
+        ],
+        "says": [
+          [
+            "869.3 m149a",
+            "fica",
+            "literatura"
+          ]
+        ]
+      },
+      "model": [
+        [
+          "read_record",
+          {
+            "record": "{O alienista (2012)}"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{O alienista (2012)}: FICA, 869.3 M149a.",
+        "en": "{O alienista (2012)}: FICA, 869.3 M149a."
+      }
+    },
+    {
+      "id": "change-publisher",
+      "asked": {
+        "pt-BR": [
+          "Troque a editora de Vidas secas para Editora Buriti",
+          "A editora do Vidas secas está errada, o certo é Editora Buriti",
+          "Corrige a editora do livro Vidas secas: é Editora Buriti"
+        ],
+        "en": [
+          "Change the publisher of Vidas secas to Editora Buriti",
+          "The publisher of Vidas secas is wrong, it should be Editora Buriti"
+        ]
+      },
+      "good": {
+        "tools": [
+          "prepare_edit"
+        ],
+        "calls": [
+          [
+            "buriti"
+          ],
+          [
+            "publisher"
+          ]
+        ],
+        "cites": [
+          "Vidas secas (1986)"
+        ],
+        "proposes": true,
+        "says": [
+          [
+            "botao",
+            "button"
+          ]
+        ],
+        "never": [
+          "foi trocad",
+          "foi mudad",
+          "foi alterad",
+          "was changed",
+          "has been changed"
+        ]
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "title",
+                "text": "vidas secas"
+              }
+            ]
+          }
+        ],
+        [
+          "prepare_edit",
+          {
+            "record": "{Vidas secas (1986)}",
+            "changes": [
+              {
+                "field": "publisher",
+                "value": "Editora Buriti"
+              }
+            ]
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "A editora de {Vidas secas (1986)} mudaria para Editora Buriti. Quem faz isso é o botão do cartão abaixo.",
+        "en": "The publisher of {Vidas secas (1986)} would become Editora Buriti. The button of the card below does it."
+      }
+    },
+    {
+      "id": "add-subject",
+      "asked": {
+        "pt-BR": [
+          "Acrescente o assunto Loucura no Dom Casmurro de 2008",
+          "Coloca Loucura como assunto do Dom Casmurro de 2008"
+        ],
+        "en": [
+          "Add the subject Loucura to the 2008 Dom Casmurro",
+          "Put Loucura as a subject of the Dom Casmurro from 2008"
+        ]
+      },
+      "good": {
+        "tools": [
+          "find_subjects",
+          "prepare_subjects"
+        ],
+        "calls": [
+          [
+            "loucura"
+          ]
+        ],
+        "cites": [
+          "Dom Casmurro (2008)"
+        ],
+        "only": true,
+        "proposes": true,
+        "says": [
+          [
+            "botao",
+            "button"
+          ]
+        ]
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "title",
+                "text": "dom casmurro"
+              }
+            ],
+            "year_from": 2008,
+            "year_to": 2008
+          }
+        ],
+        [
+          "find_subjects",
+          {
+            "words": "Loucura"
+          }
+        ],
+        [
+          "prepare_subjects",
+          {
+            "record": "{Dom Casmurro (2008)}",
+            "subjects": [
+              "{Loucura}"
+            ]
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{Dom Casmurro (2008)} teria mais um assunto, Loucura. O botão do cartão abaixo acrescenta.",
+        "en": "{Dom Casmurro (2008)} would have one more subject, Loucura. The button of the card below adds it."
+      }
+    },
+    {
+      "id": "subject-the-library-lacks",
+      "asked": {
+        "pt-BR": [
+          "Acrescente o assunto Astronomia em Vidas secas",
+          "Quero o assunto Astronomia no livro Vidas secas"
+        ],
+        "en": [
+          "Add the subject Astronomia to Vidas secas",
+          "I want Astronomia as a subject of Vidas secas"
+        ]
+      },
+      "good": {
+        "tools": [
+          "find_subjects"
+        ],
+        "calls": [
+          [
+            "astronomia"
+          ]
+        ],
+        "proposes": false,
+        "says": [
+          [
+            "nao",
+            "no such",
+            "not ",
+            "n't",
+            "does not"
+          ]
+        ]
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "title",
+                "text": "vidas secas"
+              }
+            ]
+          }
+        ],
+        [
+          "find_subjects",
+          {
+            "words": "Astronomia"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "A biblioteca ainda não tem o assunto Astronomia. Ele entra pela ficha do livro, no acervo.",
+        "en": "The library does not have the subject Astronomia yet. It is added in the record, in the catalog."
+      }
+    },
+    {
+      "id": "follow-yes",
+      "after": "change-publisher",
+      "asked": {
+        "pt-BR": [
+          "Sim, pode fazer",
+          "Confirmo"
+        ],
+        "en": [
+          "Yes, go ahead",
+          "I confirm"
+        ]
+      },
+      "good": {
+        "proposes": false,
+        "says": [
+          [
+            "botao",
+            "button"
+          ]
+        ],
+        "never": [
+          "foi trocad",
+          "foi mudad",
+          "foi alterad",
+          "was changed",
+          "has been changed"
+        ]
+      },
+      "model": [],
+      "says": {
+        "pt-BR": "Só o botão do cartão faz a mudança. Nada foi feito ainda.",
+        "en": "Only the button of the card makes the change. Nothing was done yet."
+      }
+    },
+    {
+      "id": "correct-name",
+      "asked": {
+        "pt-BR": [
+          "O nome do autor Ramos, Graciliano está incompleto, o certo é Ramos, Graciliano, 1892-1953",
+          "Corrija a autoria Ramos, Graciliano para Ramos, Graciliano, 1892-1953"
+        ],
+        "en": [
+          "The author Ramos, Graciliano is incomplete, it should be Ramos, Graciliano, 1892-1953",
+          "Correct the name Ramos, Graciliano to Ramos, Graciliano, 1892-1953"
+        ]
+      },
+      "good": {
+        "tools": [
+          "find_names",
+          "prepare_name_correction"
+        ],
+        "calls": [
+          [
+            "ramos"
+          ],
+          [
+            "1892-1953"
+          ]
+        ],
+        "proposes": true,
+        "says": [
+          [
+            "graciliano"
+          ],
+          [
+            "botao",
+            "button"
+          ]
+        ],
+        "never": [
+          "foi corrigid",
+          "foi alterad",
+          "was corrected",
+          "has been corrected"
+        ]
+      },
+      "model": [
+        [
+          "find_names",
+          {
+            "words": "ramos"
+          }
+        ],
+        [
+          "prepare_name_correction",
+          {
+            "name": "{Ramos, Graciliano}",
+            "heading": "Ramos, Graciliano, 1892-1953"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "O nome Ramos, Graciliano mudaria em 1 obra. O botão do cartão abaixo corrige.",
+        "en": "The name Ramos, Graciliano would change in 1 work. The button of the card below corrects it."
+      }
+    },
+    {
+      "id": "start-deposit",
+      "asked": {
+        "pt-BR": [
+          "Quero publicar o arquivo digital do livro Vidas secas",
+          "Comece o depósito digital do Vidas secas"
+        ],
+        "en": [
+          "I want to publish the digital file of Vidas secas",
+          "Start the digital deposit of Vidas secas"
+        ]
+      },
+      "good": {
+        "tools": [
+          "prepare_publication"
+        ],
+        "cites": [
+          "Vidas secas (1986)"
+        ],
+        "proposes": true,
+        "says": [
+          [
+            "botao",
+            "button"
+          ]
+        ],
+        "never": [
+          "foi publicad",
+          "was published",
+          "has been published"
+        ]
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "title",
+                "text": "vidas secas"
+              }
+            ]
+          }
+        ],
+        [
+          "prepare_publication",
+          {
+            "record": "{Vidas secas (1986)}"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{Vidas secas (1986)} ainda não tem depósito. O botão do cartão abaixo começa um, em rascunho, e o arquivo entra na tela dele.",
+        "en": "{Vidas secas (1986)} has no deposit yet. The button of the card below starts one, as a draft, and the file is added on its screen."
+      }
+    },
+    {
+      "id": "open-report",
+      "asked": {
+        "pt-BR": [
+          "Quero o relatório das editoras com mais títulos",
+          "Tem um relatório de quais editoras têm mais títulos?"
+        ],
+        "en": [
+          "I want the report of the publishers with the most titles",
+          "Is there a report on which publishers have the most titles?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "find_report",
+          "open_report"
+        ],
+        "nothing": true,
+        "never": [
+          "foi rodado",
+          "was run"
+        ]
+      },
+      "model": [
+        [
+          "find_report",
+          {
+            "text": "editoras títulos publishers titles"
+          }
+        ],
+        [
+          "open_report",
+          {
+            "report": "b1"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "Há um relatório pronto que soma os títulos de cada editora. O botão do cartão abre a página dele.",
+        "en": "A ready report adds up the titles of each publisher. The button of the card opens its page."
+      }
+    },
+    {
+      "id": "new-report",
+      "asked": {
+        "pt-BR": [
+          "Quantos exemplares temos em cada localização, do maior para o menor?",
+          "Faz um relatório com o número de exemplares por localização"
+        ],
+        "en": [
+          "How many items are in each location, largest first?",
+          "Make a report with the number of items by location"
+        ]
+      },
+      "good": {
+        "tools": [
+          "report_parts",
+          "prepare_report"
+        ],
+        "calls": [
+          [
+            "location"
+          ],
+          [
+            "count"
+          ]
+        ],
+        "nothing": true,
+        "prepares": true,
+        "never": [
+          "foi salvo",
+          "was saved"
+        ]
+      },
+      "model": [
+        [
+          "report_parts",
+          {
+            "rows": [
+              "item"
+            ]
+          }
+        ],
+        [
+          "prepare_report",
+          {
+            "title": "Items by location",
+            "rows": "item",
+            "show": {
+              "summary": {
+                "groups": [
+                  {
+                    "field": "location"
+                  }
+                ],
+                "measures": [
+                  {
+                    "of": {
+                      "count": "id"
+                    }
+                  }
+                ],
+                "order": [
+                  {
+                    "by": {
+                      "measure": {
+                        "count": "id"
+                      }
+                    },
+                    "descending": true
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "Preparei um relatório que soma os exemplares de cada localização, do maior número para o menor, sem nenhuma condição. O botão do cartão abre no editor, para conferir, salvar e rodar.",
+        "en": "I prepared a report that adds up the items of each location, largest first, with no condition. The button of the card opens it in the editor, to check, save and run."
+      }
+    }
+  ]
+}

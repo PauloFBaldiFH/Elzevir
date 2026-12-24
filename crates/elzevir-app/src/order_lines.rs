@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::baskets::BasketId;
 use crate::catalog::NewRecord;
+use crate::holds::HoldId;
 use crate::order_line_items::{ItemsRefusal, OrderItems};
 use crate::purchase_suggestions::{Suggestion, SuggestionId};
 use crate::staff::StaffId;
@@ -225,6 +226,9 @@ pub enum LineOutput {
         id: LineId,
         /// Its version now.
         row_version: i64,
+        /// The hold placed for the reader who suggested the purchase, by the library's
+        /// choice (suggestions.md, item 24a).
+        holds: Vec<HoldId>,
     },
     /// The line is gone.
     Removed(LineId),
@@ -507,6 +511,9 @@ pub struct PaidLine {
     pub line: StoredLine,
     /// Its basket's name.
     pub basket_name: String,
+    /// The invoice it was received on, with its number; `None` before that, or for a
+    /// line brought from Koha without one (receiving.md, item 21).
+    pub invoice: Option<(crate::invoices::InvoiceId, String)>,
 }
 
 /// What a new line for a subscription starts from (item 25; Koha: `neworderempty.pl` with
@@ -574,6 +581,24 @@ pub trait OrderLines: Send + Sync {
     /// # Errors
     /// [`LinesError::Unavailable`] when storage fails.
     fn record_lines(&self, record: InstanceId) -> Result<Vec<FoundLine>, LinesError>;
+
+    /// How many copies of each of `records` the OPAC says are on the way (orders.md, item
+    /// 24a): none while the library does not show them, and only the records with some.
+    ///
+    /// # Errors
+    ///
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn shown_on_the_way(
+        &self,
+        records: &[InstanceId],
+    ) -> Result<std::collections::BTreeMap<InstanceId, u64>, LinesError>;
+
+    /// How many titles of the OPAC have copies on the way now, shown or not.
+    ///
+    /// # Errors
+    ///
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn titles_on_the_way(&self) -> Result<u64, LinesError>;
 
     /// What a new line for `subscription` starts from (item 25), or `None` when there is
     /// no such subscription.
@@ -653,6 +678,18 @@ pub trait OrderLines: Send + Sync {
     /// # Errors
     /// [`LinesError::Unavailable`] when storage fails.
     fn transfers(&self, id: LineId) -> Result<crate::order_transfers::LineTransfers, LinesError>;
+
+    /// What line `id` is related to, with at most `shown` of its parts and of its Items
+    /// (docs/specs/interface/relation-map.md, items 15 to 19); `None` when there is no
+    /// such line.
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn relations(
+        &self,
+        id: LineId,
+        shown: u32,
+    ) -> Result<Option<crate::order_relations::LineRelations>, LinesError>;
 
     /// Applies `command` as `actor`, waiting for the writer.
     ///

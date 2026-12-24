@@ -835,6 +835,16 @@ fn a_line_ordered_makes_its_items_on_order() {
         line_items(&library, line),
         [on_order(Some("A100")), on_order(Some("A101"))]
     );
+    // They say they were bought (gifts.md, item 24).
+    let bought: i64 = library
+        .connection()
+        .query_row(
+            "SELECT count(*) FROM item_sources WHERE source = 'purchase' AND title_id IS NULL",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(bought, 2);
     // A barcode another Item has refuses the whole line.
     assert_eq!(
         refusal(add(
@@ -1058,6 +1068,60 @@ fn copies_from_a_file_take_their_own_codes_and_barcodes() {
         .query_row("SELECT count(*) FROM items", [], |row| row.get(0))
         .unwrap();
     assert_eq!(count, 2);
+}
+
+#[test]
+fn copies_without_a_location_start_at_their_branch_s_place() {
+    let library = library_with_places();
+    library
+        .connection()
+        .execute_batch(
+            "INSERT INTO koha_codes (kind, code, local_id) VALUES (1, 'CEN', 1), (4, 'LIVRO', 1);
+             INSERT INTO sublocations (id, branch_id, name) VALUES (7, 1, 'Em processamento');
+             INSERT INTO branch_new_item_places (branch_id, sublocation_id) VALUES (1, 7);",
+        )
+        .unwrap();
+    let places = |line: LineId| -> Vec<Option<i64>> {
+        library
+            .connection()
+            .prepare(
+                "SELECT i.sublocation_id FROM order_line_items o JOIN items i ON i.id = o.item_id
+                 WHERE o.line_id = ?1 ORDER BY i.id",
+            )
+            .unwrap()
+            .query_map([line.0], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    // Typed for the line, and copied with it (items.md, item 45).
+    let typed = saved(add(
+        &library,
+        library.buyer,
+        with_items(2, ItemsMade::Ordering, Some(copies(None))),
+    ));
+    assert_eq!(places(typed), [Some(7), Some(7)]);
+    library
+        .connection()
+        .execute("UPDATE items SET sublocation_id = NULL", [])
+        .unwrap();
+    let other = other_vendor(&library, "Distribuidora Fictícia");
+    let done = duplicate(&library, library.buyer, &[typed], other, None);
+    let Ok(LineOutput::Duplicated(lines)) = done else {
+        panic!("expected copies, got {done:?}")
+    };
+    assert_eq!(places(lines[0]), [Some(7), Some(7)]);
+    // From the vendor's file: the one that names a location keeps it.
+    let mut silent = file_copy(None);
+    silent.location = None;
+    let filed = saved(add(
+        &library,
+        library.buyer,
+        from_file(2, ItemsMade::Ordering, vec![silent, file_copy(None)]),
+    ));
+    let filed = places(filed);
+    assert_eq!(filed[0], Some(7));
+    assert!(filed[1].is_some_and(|place| place != 7));
 }
 
 #[test]
@@ -2216,6 +2280,8 @@ fn a_subscription_lists_its_lines_newest_first() {
             .collect::<Vec<_>>(),
         [(second, "Livros 2027"), (first, "Livros 2027")]
     );
+    // Neither was received on an invoice.
+    assert!(paid.iter().all(|paid| paid.invoice.is_none()));
     assert!(
         library
             .store

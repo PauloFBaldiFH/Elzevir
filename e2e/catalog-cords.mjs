@@ -268,7 +268,7 @@ async function check(name, browser, base) {
   await press("ArrowDown");
   await line("main entry of Diario 51", "a Work outside the page");
   await press("Enter");
-  await page.waitForURL(/after=/);
+  await page.waitForURL(/at=w\d+/);
   const other = await onBlock("obra-", "the focus on the Work of the other page");
   assert.notEqual(other, work);
   const title = await page.locator(`[data-block="${other}"] .title-main`).textContent();
@@ -342,12 +342,12 @@ async function checkRoles(name, browser, base) {
   assert.equal(await role.inputValue(), "x".repeat(101), `${name}: what was typed is kept`);
   await role.fill("trl");
   await press("Enter");
-  await until(page, async () => (await focusedLine(page))?.startsWith("contribution Quadros, Davi · trl"), `${name}: the line says the role`);
+  await until(page, async () => (await focusedLine(page))?.startsWith("contribution Quadros, Davi · translator"), `${name}: the line says the role`);
   assert.match(await dialog.textContent(), /The role was saved\./, `${name}: and the list that it was saved`);
 
   // Closing the list reads the canvas again, on the block it was opened from.
   await press("Escape");
-  await until(page, async () => (await broken()) === 0 && (await drawn()).includes("trl"), `${name}: the cord says the role`);
+  await until(page, async () => (await broken()) === 0 && (await drawn()).includes("translator"), `${name}: the cord says the role`);
   assert.equal(await until(page, () => focusedBlock(page), `${name}: the focus after`), work, `${name}: the focus is on the Work`);
 
   // The public record keeps the kinds of link on one label, and no cord is drawn apart.
@@ -359,7 +359,7 @@ async function checkRoles(name, browser, base) {
   const open = await drawn();
   const said = await page.locator(".card-work").first().getAttribute("data-cord-label");
   assert.equal(said, "written by|contribution|contribution|about", `${name}: the kinds of link of the public record`);
-  assert.ok(!open.includes("trl") && !open.includes("no role"), `${name}: no role on the public record: ${open}`);
+  assert.ok(!open.includes("translator") && !open.includes("no role"), `${name}: no role on the public record: ${open}`);
   assert.equal(await page.locator("svg.cords :is(.missing, .dotted)").count(), 0, `${name}: the public cords as they were`);
   await context.close();
 }

@@ -17,8 +17,9 @@ use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 
-/// Koha's `letter` with fictitious texts: two that translate, and one row for each reason
-/// a letter stays behind. The circulation row is not read at all.
+/// Koha's `letter` with fictitious texts: three that translate, and one row for each reason
+/// a letter stays behind. The circulation row and the other row of the holds are not read
+/// at all.
 const LETTERS: &str = "\
 CREATE TABLE `letter` (`id` int(11) NOT NULL AUTO_INCREMENT, `module` varchar(20) NOT NULL DEFAULT '', `code` varchar(20) NOT NULL DEFAULT '', `branchcode` varchar(10) NOT NULL DEFAULT '', `name` varchar(100) NOT NULL DEFAULT '', `is_html` tinyint(1) DEFAULT 0, `title` mediumtext NOT NULL, `content` mediumtext DEFAULT NULL, `message_transport_type` varchar(20) NOT NULL DEFAULT 'email', `lang` varchar(25) NOT NULL DEFAULT 'default', `updated_on` timestamp NOT NULL DEFAULT current_timestamp(), `style` mediumtext DEFAULT NULL, PRIMARY KEY (`id`));
 INSERT INTO `letter` VALUES \
@@ -29,7 +30,9 @@ INSERT INTO `letter` VALUES \
 (5,'suggestions','REJECTED','B1','Recusada',0,'Recusada','Recusada.','email','default','2026-01-02 10:00:00',NULL),\
 (6,'suggestions','ORDERED','','Pedida',0,'Pedida','Pedida.','sms','default','2026-01-02 10:00:00',NULL),\
 (7,'suggestions','AVAILABLE','','Disponível',0,'Chegou','Escreva para [% branch.branchemail %].','email','default','2026-01-02 10:00:00',NULL),\
-(8,'circulation','ODUE','','Atraso',0,'Atraso','Devolva.','email','default','2026-01-02 10:00:00',NULL);
+(8,'circulation','ODUE','','Atraso',0,'Atraso','Devolva.','email','default','2026-01-02 10:00:00',NULL),\
+(9,'reserves','HOLD_CANCELLATION','','Reserva cancelada',0,'Reserva cancelada na <<branches.branchname>>','<<borrowers.firstname>> <<borrowers.surname>>,\\n[% biblio.title %]: [% hold.cancellation_reason %]','email','default','2026-01-02 10:00:00',NULL),\
+(10,'reserves','HOLD','','Reserva',0,'Reserva','Venha buscar.','email','default','2026-01-02 10:00:00',NULL);
 ";
 
 const PATRONS: &str = include_str!("../../elzevir-app/tests/data/koha-patrons.sql");
@@ -114,6 +117,7 @@ fn the_letters_that_translate_become_texts_and_the_library_s_own_stay() {
         .submit(WriteCommand::Circulation(
             CirculationCommand::SetNoticeText {
                 kind: NoticeTextKind::Order,
+                language: None,
                 text: Some(own.clone()),
             },
         ))
@@ -123,19 +127,32 @@ fn the_letters_that_translate_become_texts_and_the_library_s_own_stay() {
 
     assert_eq!(
         switch(&store, &plan),
-        (vec![ACCEPTED], vec![NoticeTextKind::Order])
+        (
+            vec![ACCEPTED, NoticeTextKind::HoldCancelled],
+            vec![NoticeTextKind::Order]
+        )
     );
     let accepted = text(
         "Sugestão aceita: {title}",
         "Olá {name},\n\n{title} será comprado.\n\n{library}",
     );
-    let mut expected = vec![(ACCEPTED, accepted), (NoticeTextKind::Order, own)];
+    // The library's letter comes, so the notice of a cancelled hold goes from the switch on
+    // (holds.md, item 24).
+    let cancelled = text(
+        "Reserva cancelada na {library}",
+        "{name},\n{title}: {reason}",
+    );
+    let mut expected = vec![
+        (ACCEPTED, accepted),
+        (NoticeTextKind::Order, own),
+        (NoticeTextKind::HoldCancelled, cancelled),
+    ];
     expected.sort_by_key(|(kind, _)| *kind);
     assert_eq!(texts(&store), expected);
     // koha-verification.md, item 31: the order's text is the library's own, the rest are
     // explained by why they stayed behind.
     let check = notice_texts(&plan, &store.koha_footprint().unwrap());
-    assert_eq!((check.in_dump, check.arrived), (7, 1));
+    assert_eq!((check.in_dump, check.arrived), (8, 2));
     assert!(check.unexplained.is_empty(), "{check:?}");
     assert_eq!(check.explained[&Cause::NoticeKept], ["2"]);
     assert_eq!(check.left_out(), 6);
@@ -143,7 +160,14 @@ fn the_letters_that_translate_become_texts_and_the_library_s_own_stay() {
     // Again: every text is the library's now, and nothing changes.
     assert_eq!(
         switch(&store, &plan),
-        (vec![], vec![ACCEPTED, NoticeTextKind::Order])
+        (
+            vec![],
+            vec![
+                ACCEPTED,
+                NoticeTextKind::Order,
+                NoticeTextKind::HoldCancelled
+            ]
+        )
     );
     assert_eq!(texts(&store), expected);
 }
@@ -160,7 +184,14 @@ fn an_order_letter_brings_its_lines_block_when_the_library_has_no_text() {
     .unwrap();
     assert_eq!(
         switch(&store, &plan),
-        (vec![ACCEPTED, NoticeTextKind::Order], vec![])
+        (
+            vec![
+                ACCEPTED,
+                NoticeTextKind::Order,
+                NoticeTextKind::HoldCancelled
+            ],
+            vec![]
+        )
     );
     assert!(texts(&store).contains(&(
         NoticeTextKind::Order,
@@ -170,7 +201,7 @@ fn an_order_letter_brings_its_lines_block_when_the_library_has_no_text() {
         ),
     )));
     let check = notice_texts(&plan, &store.koha_footprint().unwrap());
-    assert_eq!((check.in_dump, check.arrived), (7, 2));
+    assert_eq!((check.in_dump, check.arrived), (8, 3));
     assert!(check.unexplained.is_empty(), "{check:?}");
 
     // A text the switch should have written and did not is a difference; library text
@@ -179,6 +210,7 @@ fn an_order_letter_brings_its_lines_block_when_the_library_has_no_text() {
         .submit(WriteCommand::Circulation(
             CirculationCommand::SetNoticeText {
                 kind: NoticeTextKind::Order,
+                language: None,
                 text: None,
             },
         ))
@@ -191,6 +223,7 @@ fn an_order_letter_brings_its_lines_block_when_the_library_has_no_text() {
             .submit(WriteCommand::Circulation(
                 CirculationCommand::SetNoticeText {
                     kind,
+                    language: None,
                     text: Some(text("Escrito depois", "Pelo pessoal.")),
                 },
             ))

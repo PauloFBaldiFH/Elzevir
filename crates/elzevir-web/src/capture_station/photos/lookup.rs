@@ -31,14 +31,17 @@ pub(super) async fn check(
     // A disconnected browser cannot cancel blocking source I/O or free its slot early.
     let result = tokio::task::spawn_blocking(move || {
         let _permit = permit;
-        let sources = state.drafts.as_ref().map(|drafts| drafts.port());
+        let sources = state
+            .drafts
+            .as_ref()
+            .map(|drafts| drafts.of(active.identity.id));
         let page = Arc::new(inner.sessions.lookup_reading(
             &session,
             &active.csrf,
             institution,
             id,
             position,
-            (catalog.as_ref(), sources),
+            (catalog.as_ref(), sources.as_deref()),
         )?);
         if !fits_session(page.candidates()) {
             return Err(super::CaptureApprovalError::Unavailable);
@@ -71,7 +74,7 @@ fn fits_session(page: &CaptureLookup) -> bool {
     for source in &page.sources {
         bytes += size_of_val(source) + source.source.capacity();
         match &source.outcome {
-            SourceOutcome::NoResponse => (),
+            SourceOutcome::NoResponse(_) => (),
             SourceOutcome::Refused(message) => bytes += message.capacity(),
             SourceOutcome::Found { drafts, .. } => {
                 for draft in drafts {
@@ -118,7 +121,9 @@ fn summary(t: &I18n, key: [u8; 16], page: &CaptureLookup) -> Value {
 fn source(t: &I18n, result: &SourceResult<SourceCandidate>) -> Value {
     let name = &result.source;
     match &result.outcome {
-        SourceOutcome::NoResponse => json!({"name": name, "status": t.get("draft-no-response")}),
+        SourceOutcome::NoResponse(why) => {
+            json!({"name": name, "status": crate::draft_station::silence(t, *why)})
+        }
         SourceOutcome::Refused(_) => {
             json!({"name": name, "status": t.get("capture-source-refused")})
         }
@@ -126,6 +131,8 @@ fn source(t: &I18n, result: &SourceResult<SourceCandidate>) -> Value {
             total,
             drafts,
             skipped,
+            missing,
+            ..
         } => {
             let records: Vec<_> = drafts
                 .iter()
@@ -142,7 +149,7 @@ fn source(t: &I18n, result: &SourceResult<SourceCandidate>) -> Value {
                 })
                 .collect();
             json!({"name":name, "status":t.get_numbers("draft-found", &[("total", *total)]),
-                "skipped":skipped, "records":records})
+                "skipped":skipped, "missing":missing, "records":records})
         }
     }
 }
@@ -194,13 +201,16 @@ mod tests {
             &SourceResult {
                 source: "North".into(),
                 outcome: SourceOutcome::Found {
+                    kept: None,
                     total: 24,
                     skipped: 2,
+                    missing: 3,
                     drafts,
                 },
             },
         );
         assert_eq!(page["skipped"], 2);
+        assert_eq!(page["missing"], 3);
         assert_eq!(page["records"][0]["isbns"][0], "0-306-40615-2");
         assert_eq!(page["records"][0]["evidence"], "Matching ISBN");
         assert_eq!(page["records"][1]["evidence"], "Different ISBN");

@@ -9,20 +9,27 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::accounts::{
-    AccountLine, AccountLineId, LineKind, MAX_LINES_PER_PAYMENT, PaymentRequest, VoidRequest,
+    AccountLine, AccountLineId, AlreadyRecorded, LineKind, MAX_LINES_PER_PAYMENT,
+    ManualEntryRefusal, PayRefusal, PaymentRequest, ReduceRefusal, SendId, UseCredits, VoidRequest,
 };
-use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
+use elzevir_app::circulation_rules::{
+    CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
+};
 use elzevir_app::loans::LoanDesk;
+use elzevir_app::patron_payment_methods::PaymentMethodId;
 use elzevir_app::staff::{Permission, StaffId};
-use elzevir_domain::account::PaymentKind;
+use elzevir_data::policy_choice::ChoiceKey;
+use elzevir_domain::account::{DebitType, PaymentKind};
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{AccountRow, I18n, Notice, PatronSection};
 
 use crate::AppState;
-use crate::circulation::{Outcome, money, now, ok, open, page, refusal_notices, refused};
-use crate::patrons::shown;
+use crate::circulation::{Outcome, answer, money, now, ok, open, refusal_notices, refused};
+use crate::loan_refusals::{Setting, setting_source};
+use crate::patrons::{clock, shown};
 use crate::security::tokens_match;
+use crate::session::ActiveSession;
 
 /// Most characters of an amount typed at the desk.
 const MAX_AMOUNT_LENGTH: usize = 12;
@@ -49,13 +56,21 @@ pub(crate) fn account_rows(t: &I18n, lines: &[AccountLine]) -> Vec<AccountRow> {
             AccountRow {
                 id: line.id.0,
                 day: shown(t, line.day),
-                description: match &line.barcode {
-                    Some(barcode) => format!("{what} · {barcode}"),
-                    None => what,
-                },
+                description: [Some(&what), line.barcode.as_ref(), line.method.as_ref()]
+                    .into_iter()
+                    .flatten()
+                    .map(String::as_str)
+                    .collect::<Vec<_>>()
+                    .join(" · "),
+                reason: line.reason.clone(),
                 amount: money(t, line.amount),
                 outstanding: money(t, line.outstanding),
                 payable: matches!(line.kind, LineKind::Debit(_)) && line.outstanding.0 > 0,
+                discountable: matches!(
+                    line.kind,
+                    LineKind::Debit(kind) if !matches!(kind, DebitType::Payout | DebitType::Void)
+                ) && line.outstanding.0 > 0,
+                refundable: line.refundable.0 > 0,
                 voidable: matches!(line.kind, LineKind::Credit(_)) && !line.void,
                 receipt: matches!(line.kind, LineKind::Credit(_)),
             }
@@ -63,17 +78,39 @@ pub(crate) fn account_rows(t: &I18n, lines: &[AccountLine]) -> Vec<AccountRow> {
         .collect()
 }
 
-/// An amount typed at the desk (`2`, `2,5`, `2.50`), in cents; `None` when it is not one.
+/// The digits of `whole`, whose thousands may be grouped in one of the ways an amount is
+/// written, but never by the `decimal` mark after it (docs/specs/opac/written-forms.md, item
+/// 5); `None` when it is not written like that.
+fn ungrouped(whole: &str, decimal: Option<char>) -> Option<String> {
+    let digits = |part: &str| part.bytes().all(|b| b.is_ascii_digit());
+    let Some(grouping) = whole.chars().find(|c| !c.is_ascii_digit()) else {
+        return Some(whole.to_owned());
+    };
+    if !matches!(grouping, '.' | ',' | ' ' | '\u{a0}' | '\'') || Some(grouping) == decimal {
+        return None;
+    }
+    let mut groups = whole.split(grouping);
+    let first = groups.next()?;
+    let well_grouped = (1..=3).contains(&first.len())
+        && digits(first)
+        && groups.all(|group| group.len() == 3 && digits(group));
+    well_grouped.then(|| whole.replace(grouping, ""))
+}
+
+/// An amount typed at the desk (`2`, `2,5`, `2.50`, `1.234,56`), in cents, with either
+/// decimal mark; `None` when it is not one.
 pub(crate) fn typed_amount(text: &str) -> Option<Money> {
     let text = text.trim();
     if text.is_empty() || text.len() > MAX_AMOUNT_LENGTH {
         return None;
     }
-    let (whole, cents) = text.split_once([',', '.']).unwrap_or((text, ""));
+    let (whole, cents) = text.rsplit_once([',', '.']).unwrap_or((text, ""));
     let digits = |part: &str| part.bytes().all(|b| b.is_ascii_digit());
-    if whole.is_empty() || !digits(whole) || !digits(cents) || cents.len() > 2 {
+    if whole.is_empty() || !digits(cents) || cents.len() > 2 {
         return None;
     }
+    let mark = text.get(whole.len()..).and_then(|rest| rest.chars().next());
+    let whole = ungrouped(whole, mark)?;
     let whole: i64 = whole.parse().ok()?;
     let cents: i64 = match cents.len() {
         0 => 0,
@@ -88,21 +125,29 @@ struct PayForm {
     csrf: String,
     kind: Option<PaymentKind>,
     void: Option<AccountLineId>,
+    use_credits: bool,
     note: String,
     amount: String,
+    method: Option<PaymentMethodId>,
     desk: Option<i64>,
     lines: Vec<AccountLineId>,
+    send: Option<SendId>,
 }
 
 impl PayForm {
-    /// The refusal when the account lacks what the form asks: writing off and voiding a credit have their own
-    /// (docs/specs/operations/staff-profiles.md, item 41), as the writer checks too.
-    fn refused(&self, session: &crate::session::ActiveSession) -> Option<Response> {
-        let needed = if self.void.is_some() || self.kind == Some(PaymentKind::Writeoff) {
+    /// The permission that what the form asks needs.
+    fn permission(&self) -> Permission {
+        if self.void.is_some() || self.kind == Some(PaymentKind::Writeoff) {
             Permission::WriteOff
         } else {
             Permission::ReceivePayments
-        };
+        }
+    }
+
+    /// The refusal when the account lacks what the form asks: writing off and voiding a credit have their own
+    /// (docs/specs/operations/staff-profiles.md, item 41), as the writer checks too.
+    fn refused(&self, session: &ActiveSession) -> Option<Response> {
+        let needed = self.permission();
         (!session.identity.can(needed)).then(|| crate::refusal::lacks(&[needed]))
     }
 }
@@ -112,10 +157,13 @@ fn read_form(fields: Vec<(String, String)>) -> Option<PayForm> {
         csrf: String::new(),
         kind: None,
         void: None,
+        use_credits: false,
         note: String::new(),
         amount: String::new(),
+        method: None,
         desk: None,
         lines: Vec::new(),
+        send: None,
     };
     for (name, value) in fields {
         match name.as_str() {
@@ -124,10 +172,15 @@ fn read_form(fields: Vec<(String, String)>) -> Option<PayForm> {
             "op" if value == "writeoff" => form.kind = Some(PaymentKind::Writeoff),
             "op" if value == "replacement" => form.kind = Some(PaymentKind::Replacement),
             "op" if value == "compensation" => form.kind = Some(PaymentKind::Compensation),
+            "op" if value == "credits" => form.use_credits = true,
             "amount" => form.amount = value,
+            // The first option says that the method was not stated.
+            "method" if value.is_empty() => {}
+            "method" => form.method = Some(PaymentMethodId(value.parse().ok()?)),
             "void" => form.void = Some(AccountLineId(value.parse().ok()?)),
             "note" => form.note = value,
             "desk" => form.desk = value.parse().ok(),
+            "send" => form.send = Some(SendId::parse(&value)?),
             "line" if form.lines.len() < MAX_LINES_PER_PAYMENT => {
                 form.lines.push(AccountLineId(value.parse().ok()?));
             }
@@ -137,19 +190,81 @@ fn read_form(fields: Vec<(String, String)>) -> Option<PayForm> {
     Some(form)
 }
 
-/// Runs `command` at the writer: its output, the notices of its refusal, or the response
-/// when the writer cannot answer.
-async fn circulate(
+/// Why the writer did not do what was asked.
+pub(crate) struct NotDone {
+    /// What to say.
+    pub(crate) notices: Vec<Notice>,
+    /// The line the same form had already recorded.
+    pub(crate) recorded: Option<AccountLineId>,
+}
+
+impl From<Vec<Notice>> for NotDone {
+    fn from(notices: Vec<Notice>) -> Self {
+        Self {
+            notices,
+            recorded: None,
+        }
+    }
+}
+
+/// The answer to a form sent again: a neutral line when it asked for the same thing, or
+/// what was recorded from it when it asks for something else (account.md, item 37).
+fn already_recorded(t: &I18n, recorded: &AlreadyRecorded) -> NotDone {
+    let texts = [
+        ("amount", money(t, recorded.amount)),
+        ("day", shown(t, recorded.at.date())),
+        ("time", clock(t, recorded.at.time())),
+    ];
+    let texts: Vec<(&str, &str)> = texts.iter().map(|(name, text)| (*name, &**text)).collect();
+    NotDone {
+        notices: vec![if recorded.same {
+            ok(t.get_texts("account-already-recorded", &texts))
+        } else {
+            refused(t.get_texts("account-form-used", &texts))
+        }],
+        recorded: Some(recorded.line),
+    }
+}
+
+/// Why a payment without a method was refused, from where that was decided, and the next step
+/// (account.md, item 54).
+fn method_required(t: &I18n, refusal: &PayRefusal) -> String {
+    let key = refusal.message_key();
+    match refusal {
+        PayRefusal::MethodRequired { origin, .. } => {
+            let source =
+                setting_source(t, Setting::Choice(ChoiceKey::RequirePaymentMethod), *origin);
+            t.get_texts(key, &[("source", &source)])
+        }
+        _ => t.get(key),
+    }
+}
+
+/// Runs `command` at the writer: its output, why it was not done, or the response when the
+/// writer cannot answer.
+pub(crate) async fn circulate(
     loans: &Arc<dyn LoanDesk>,
     actor: StaffId,
     command: CirculationCommand,
     t: &I18n,
-) -> Result<Result<CirculationOutput, Vec<Notice>>, Response> {
+) -> Result<Result<CirculationOutput, NotDone>, Response> {
     let writer = Arc::clone(loans);
     match tokio::task::spawn_blocking(move || writer.circulate(actor, command)).await {
         Ok(Ok(output)) => Ok(Ok(output)),
-        Ok(Err(CirculationDeskError::Refused(refusal))) => Ok(Err(refusal_notices(t, &refusal))),
-        Ok(Err(CirculationDeskError::Busy)) => Ok(Err(vec![refused(t.get("circulation-busy"))])),
+        Ok(Err(CirculationDeskError::Refused(
+            CirculationRefusal::Pay(PayRefusal::AlreadyRecorded(recorded))
+            | CirculationRefusal::Manual(ManualEntryRefusal::AlreadyRecorded(recorded))
+            | CirculationRefusal::Reduce(ReduceRefusal::AlreadyRecorded(recorded)),
+        ))) => Ok(Err(already_recorded(t, &recorded))),
+        Ok(Err(CirculationDeskError::Refused(CirculationRefusal::Pay(
+            required @ PayRefusal::MethodRequired { .. },
+        )))) => Ok(Err(vec![refused(method_required(t, &required))].into())),
+        Ok(Err(CirculationDeskError::Refused(refusal))) => {
+            Ok(Err(refusal_notices(t, &refusal).into()))
+        }
+        Ok(Err(CirculationDeskError::Busy)) => {
+            Ok(Err(vec![refused(t.get("circulation-busy"))].into()))
+        }
         Ok(Err(CirculationDeskError::Unavailable(_))) | Err(_) => {
             Err(StatusCode::SERVICE_UNAVAILABLE.into_response())
         }
@@ -172,8 +287,35 @@ async fn void_notices(
             ],
         ))],
         Ok(_) => Vec::new(),
-        Err(notices) => notices,
+        Err(not_done) => not_done.notices,
     })
+}
+
+/// The notices of using the credits waiting (account.md, item 40).
+async fn credit_notices(
+    loans: &Arc<dyn LoanDesk>,
+    actor: StaffId,
+    command: CirculationCommand,
+    t: &I18n,
+) -> Result<Vec<Notice>, Response> {
+    Ok(match circulate(loans, actor, command, t).await? {
+        Ok(CirculationOutput::CreditsUsed(done)) => vec![ok(t.get_texts(
+            "account-credits-used",
+            &[
+                ("amount", &money(t, done.used)),
+                ("owed", &money(t, done.owed)),
+            ],
+        ))],
+        Ok(_) => Vec::new(),
+        Err(not_done) => not_done.notices,
+    })
+}
+
+/// Whether credits wait on an account that owes, so that using them does something
+/// (account.md, item 40).
+pub(crate) fn credits_wait(lines: &[AccountLine]) -> bool {
+    lines.iter().any(|line| line.outstanding.0 < 0)
+        && lines.iter().any(|line| line.outstanding.0 > 0)
 }
 
 /// `POST /equipe/leitores/{id}/conta`: pays or writes off, and shows the record again.
@@ -199,9 +341,38 @@ pub(crate) async fn pay(
     let Some(desk) = form.desk else {
         return (StatusCode::BAD_REQUEST, "unknown action").into_response();
     };
-    let t = &state.inner.i18n;
     let patron = PatronId(id);
     let desk = BranchId(desk);
+    if let Err(refusal) =
+        crate::active_branch::within_reach(&state, &session, desk, form.permission()).await
+    {
+        return refusal;
+    }
+    let outcome = match recorded(&state, &session, &loans, form, (patron, desk)).await {
+        Ok(outcome) => outcome,
+        Err(response) => return response,
+    };
+    answer(
+        &state,
+        &session,
+        &headers,
+        (patrons, loans),
+        patron,
+        outcome,
+    )
+    .await
+}
+
+/// Does what the account form asks at `desk`, and what the page says of it.
+async fn recorded(
+    state: &AppState,
+    session: &ActiveSession,
+    loans: &Arc<dyn LoanDesk>,
+    form: PayForm,
+    (patron, desk): (PatronId, BranchId),
+) -> Result<Outcome, Response> {
+    let t = &state.inner.i18n;
+    let actor = session.identity.id;
     let mut outcome = Outcome::of(PatronSection::Account, Some(desk));
     if let Some(line) = form.void {
         let note = form.note.trim();
@@ -210,47 +381,37 @@ pub(crate) async fn pay(
             line,
             note: (!note.is_empty()).then(|| note.to_owned()),
             desk,
-            at: now(&state),
+            at: now(state),
         });
-        match void_notices(&loans, session.identity.id, command, t).await {
-            Ok(notices) => outcome.notices = notices,
-            Err(response) => return response,
-        }
-        return page(
-            &state,
-            &session,
-            &headers,
-            (patrons, loans),
-            patron,
-            outcome,
-        )
-        .await;
+        outcome.notices = void_notices(loans, actor, command, t).await?;
+        return Ok(outcome);
     }
-    let Some(kind) = form.kind else {
-        return (StatusCode::BAD_REQUEST, "unknown action").into_response();
+    if form.use_credits {
+        let at = now(state);
+        let command = CirculationCommand::UseCredits(UseCredits { patron, desk, at });
+        outcome.notices = credit_notices(loans, actor, command, t).await?;
+        return Ok(outcome);
+    }
+    let (Some(kind), Some(send)) = (form.kind, form.send) else {
+        return Err((StatusCode::BAD_REQUEST, "unknown action").into_response());
     };
     let Some(amount) = typed_amount(&form.amount) else {
         outcome.notices.push(refused(t.get("account-error-amount")));
-        return page(
-            &state,
-            &session,
-            &headers,
-            (patrons, loans),
-            patron,
-            outcome,
-        )
-        .await;
+        return Ok(outcome);
     };
     let command = CirculationCommand::Pay(PaymentRequest {
         patron,
         kind,
         amount,
         lines: form.lines,
+        // The field is beside every button; only a payment receives money.
+        method: form.method.filter(|_| kind == PaymentKind::Payment),
         desk,
-        at: now(&state),
+        at: now(state),
+        send: Some(send),
     });
-    match circulate(&loans, session.identity.id, command, t).await {
-        Ok(Ok(CirculationOutput::Paid(paid))) => {
+    match circulate(loans, actor, command, t).await? {
+        Ok(CirculationOutput::Paid(paid)) => {
             let key = match kind {
                 PaymentKind::Payment => "account-paid",
                 PaymentKind::Writeoff => "account-written-off",
@@ -264,26 +425,21 @@ pub(crate) async fn pay(
                     ("owed", &money(t, paid.owed)),
                 ],
             )));
+            outcome.receipt = Some(paid.credit.0);
         }
-        Ok(Ok(_)) => {}
-        Ok(Err(notices)) => outcome.notices = notices,
-        Err(response) => return response,
+        Ok(_) => {}
+        Err(not_done) => {
+            outcome.notices = not_done.notices;
+            outcome.receipt = not_done.recorded.map(|credit| credit.0);
+        }
     }
-    page(
-        &state,
-        &session,
-        &headers,
-        (patrons, loans),
-        patron,
-        outcome,
-    )
-    .await
+    Ok(outcome)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use elzevir_domain::account::{CreditType, DebitType};
+    use elzevir_domain::account::CreditType;
 
     #[test]
     fn every_type_of_line_has_a_name_in_both_languages() {
@@ -308,15 +464,20 @@ mod tests {
         assert_eq!(typed_amount(" 2,5 "), Some(Money(250)));
         assert_eq!(typed_amount("2.50"), Some(Money(250)));
         assert_eq!(typed_amount("0,05"), Some(Money(5)));
-        for wrong in [
-            "",
-            "-1",
-            "2,505",
-            "1.000,00",
-            "abc",
-            ",50",
-            "99999999999999",
+        // As each form of the library writes it.
+        for shown in [
+            "1.234,56",
+            "1,234.56",
+            "1 234,56",
+            "1\u{a0}234,56",
+            "1'234.56",
         ] {
+            assert_eq!(typed_amount(shown), Some(Money(123_456)), "{shown}");
+        }
+        for wrong in ["1.234", "1,234,56", "12.34,56", "1.234 567,8", ".5.5"] {
+            assert_eq!(typed_amount(wrong), None, "{wrong}");
+        }
+        for wrong in ["", "-1", "2,505", "abc", ",50", "99999999999999"] {
             assert_eq!(typed_amount(wrong), None, "{wrong}");
         }
     }

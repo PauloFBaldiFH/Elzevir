@@ -3,21 +3,23 @@
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal, RuleKind};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
-use elzevir_app::holds::CheckinHold;
+use elzevir_app::desk_statuses::DeskMoment;
+use elzevir_app::holds::{CheckinHold, HoldAside, SetAside};
 use elzevir_app::item_status::LostFound;
 use elzevir_app::loans::{CheckedIn, CheckinRefusal, CheckinRequest, ReturnDate, checked_barcode};
 use elzevir_domain::account::OverdueStatus;
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkin::{
-    CheckinFacts, CheckinRefusal as DomainRefusal, Destination, LoanOutcome, LostOutcome,
-    OpenTransfer, ReturnPolicy, TransferReason, checkin as decide, return_branch,
+    CheckinFacts, CheckinRefusal as DomainRefusal, CheckinSettings, Destination, LoanOutcome,
+    LostOutcome, OpenTransfer, ReturnPolicy, TransferReason, checkin as decide, return_branch,
 };
 use elzevir_domain::circulation_rules::CirculationRule;
 use elzevir_domain::circulation_rules::{RuleScopeKey, effective_rule};
-use elzevir_domain::hold::HoldItem;
+use elzevir_domain::hold::{HoldItem, HoldMatch};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
-use elzevir_domain::suspension::{LateReturn, suspension_until};
+use elzevir_domain::repeated_reading::repeats;
+use elzevir_domain::suspension::{LateReturn, late_suspension};
 use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -29,6 +31,7 @@ use crate::desk_notices::{DeskItem, DeskNotice, queue_desk_notice};
 use crate::holds::{CheckinItem, hold_at_checkin, revert_waiting};
 use crate::loans::find_patron;
 use crate::lost_found::FoundAt;
+use crate::notices::end_overdue_restriction;
 use crate::overdue_fines::{FineMoment, LateLoan, update_overdue_fine};
 use crate::restrictions::{suspend, suspension};
 use crate::{CommandFailed, StoreError};
@@ -54,7 +57,6 @@ pub(crate) struct Item {
     pub(crate) lost: i64,
     replacement_price: Option<i64>,
     pub(crate) instance: i64,
-    not_for_loan: i64,
 }
 
 struct Loan {
@@ -68,9 +70,9 @@ pub(crate) fn find_item(connection: &Connection, barcode: &str) -> rusqlite::Res
     connection
         .query_row(
             "SELECT id, home_branch, holding_branch, policy_id, withdrawn, lost,
-                    replacement_price_cents, instance_id, not_for_loan
+                    replacement_price_cents, instance_id
              FROM items WHERE barcode = ?1",
-            [barcode],
+            [crate::policy::scanned_barcode(connection, barcode)?],
             |row| {
                 Ok(Item {
                     id: row.get(0)?,
@@ -81,7 +83,6 @@ pub(crate) fn find_item(connection: &Connection, barcode: &str) -> rusqlite::Res
                     lost: row.get(5)?,
                     replacement_price: row.get(6)?,
                     instance: row.get(7)?,
-                    not_for_loan: row.get(8)?,
                 })
             },
         )
@@ -105,11 +106,36 @@ fn find_loan(connection: &Connection, item: i64) -> rusqlite::Result<Option<Loan
         .optional()
 }
 
-fn moment(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<Zoned> {
+pub(crate) fn moment(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<Zoned> {
     let text: String = row.get(column)?;
     text.parse().map_err(|error: jiff::Error| {
         rusqlite::Error::FromSqlConversionFailure(column, rusqlite::types::Type::Text, error.into())
     })
+}
+
+/// When the Item had come back to `request`'s desk, when this reading of an Item not on
+/// loan only repeats that check-in (docs/specs/catalog/barcode-scan.md, item 30).
+/// `returned` is the moment this reading gives, so one from the return box repeats the
+/// one before it.
+fn repeated(
+    connection: &Connection,
+    item: i64,
+    (returned, request): (&Zoned, &CheckinRequest),
+) -> rusqlite::Result<Option<Zoned>> {
+    if !request.at_desk {
+        return Ok(None);
+    }
+    let last = connection
+        .query_row(
+            "SELECT returned_at, return_branch_id FROM returned_loans
+             WHERE item_id = ?1 ORDER BY id DESC LIMIT 1",
+            [item],
+            |row| Ok((moment(row, 0)?, BranchId(row.get(1)?))),
+        )
+        .optional()?;
+    Ok(last
+        .filter(|(done, desk)| *desk == request.desk && repeats(done, returned))
+        .map(|(done, _)| done))
 }
 
 /// When the loan ends: the return date given with the check-in, or the time of the
@@ -172,7 +198,7 @@ pub(crate) fn hold_answered(
     connection: &Connection,
     rules: &[CirculationRule],
     item: &Item,
-    at: BranchId,
+    (at, policy): (BranchId, &CirculationPolicy),
 ) -> rusqlite::Result<Option<CheckinHold>> {
     if item.withdrawn != 0 {
         return Ok(None);
@@ -185,9 +211,8 @@ pub(crate) fn hold_answered(
             policy: item.policy,
         },
         instance: item.instance,
-        not_for_loan: item.not_for_loan,
     };
-    hold_at_checkin(connection, rules, &there)
+    hold_at_checkin(connection, rules, &there, policy)
 }
 
 /// The `returnbranch` rule of the Item's home branch and policy.
@@ -206,7 +231,8 @@ fn return_policy(rules: &[CirculationRule], item: &Item) -> ReturnPolicy {
 
 /// Suspends the patron of a late return, and returns when their suspension ends.
 ///
-/// The control branch is the desk's: the Item is already there when Koha suspends.
+/// The control branch is the desk's: the Item is already there when Koha suspends. The days
+/// after a claim that the Item was already returned do not count (DEV-0025).
 ///
 /// Koha: `C4::Circulation::_debar_user_on_return`.
 fn suspend_late(
@@ -225,6 +251,8 @@ fn suspend_late(
     let current = suspension(connection, loan.patron)?
         .filter(|current| current.holds_on(today))
         .and_then(|current| current.expires);
+    let claimed =
+        crate::return_claims::claim_of_loan(connection, elzevir_app::loans::LoanId(loan.id))?;
     let late = LateReturn {
         rules,
         at: RuleScopeKey {
@@ -234,13 +262,16 @@ fn suspend_late(
         },
         due: &loan.due,
         returned,
+        late_until: claimed
+            .as_ref()
+            .filter(|made| *made < returned)
+            .unwrap_or(returned),
         calendar: &calendar,
         suspended_until: current,
     };
-    match suspension_until(&late, &policy.suspension()) {
-        Some(until) => suspend(connection, loan.patron, until, &request.at.to_string()).map(Some),
-        None => Ok(None),
-    }
+    late_suspension(&late, &policy.suspension())
+        .map(|made| suspend(connection, loan.patron, made, &request.at))
+        .transpose()
 }
 
 /// Charges the fine of a late return and stops it growing, and returns the fine. A lost
@@ -293,9 +324,15 @@ fn end_loan(
     connection: &Connection,
     loan: &Loan,
     item: i64,
-    (returned, request): (&Zoned, &CheckinRequest),
+    (returned, request, policy): (&Zoned, &CheckinRequest, &CirculationPolicy),
 ) -> rusqlite::Result<()> {
-    close_loan(connection, loan.id, &returned.to_string(), request.desk)?;
+    let end = LoanEnd {
+        returned,
+        now: &request.at,
+        branch: request.desk,
+        policy,
+    };
+    close_loan(connection, loan.id, &end)?;
     let returned = DeskItem { item, due: None };
     queue_desk_notice(
         connection,
@@ -307,16 +344,34 @@ fn end_loan(
     )
 }
 
-/// Moves a loan to the returned loans, returned at `at` in `branch`, without its patron
-/// unless the patron keeps a reading history.
+/// How a loan ends.
+pub(crate) struct LoanEnd<'a> {
+    /// When the Item came back, which a return box or the desk may date back.
+    pub returned: &'a Zoned,
+    /// The moment of the operation, which the patron's other loans are compared with.
+    pub now: &'a Zoned,
+    /// Where it came back.
+    pub branch: BranchId,
+    /// The choices in force.
+    pub policy: &'a CirculationPolicy,
+}
+
+/// Moves a loan to the returned loans, without its patron unless the patron keeps a reading
+/// history, and ends the restriction an overdue notice made when the library's choice says
+/// so.
 ///
 /// Koha: `C4::Circulation::MarkIssueReturned` (`privacy` 2 anonymizes at once).
 pub(crate) fn close_loan(
     connection: &Connection,
     loan: i64,
-    at: &str,
-    branch: BranchId,
+    end: &LoanEnd<'_>,
 ) -> rusqlite::Result<()> {
+    let ended: (i64, i64, i64) = connection.query_row(
+        "SELECT l.patron_id, p.category_id, l.branch_id
+         FROM loans l JOIN patrons p ON p.id = l.patron_id WHERE l.id = ?1",
+        [loan],
+        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+    )?;
     connection.execute(
         "INSERT INTO returned_loans (item_id, patron_id, branch_id, issued_at, due, on_site,
                                      returned_at, return_branch_id, renewals, category_id,
@@ -327,10 +382,11 @@ pub(crate) fn close_loan(
                 l.id, l.renewed_at
          FROM loans l JOIN patrons p ON p.id = l.patron_id
          WHERE l.id = ?1",
-        params![loan, at, branch.0],
+        params![loan, end.returned.to_string(), end.branch.0],
     )?;
+    crate::loan_notes::close(connection, loan)?;
     connection.execute("DELETE FROM loans WHERE id = ?1", [loan])?;
-    Ok(())
+    end_overdue_restriction(connection, ended, end.now, end.policy)
 }
 
 fn reason_name(reason: TransferReason) -> &'static str {
@@ -347,6 +403,34 @@ fn domain_refused(refusal: DomainRefusal) -> CommandFailed<WriteRefusal> {
     })
 }
 
+/// The Item is at the desk's branch and, when it was lost, `found` there, with what finding
+/// it does to the account.
+fn received(
+    connection: &Connection,
+    rules: &[CirculationRule],
+    (item, found): (i64, bool),
+    request: &CheckinRequest,
+    circulation: &CirculationPolicy,
+) -> rusqlite::Result<LostFound> {
+    let lost_on = crate::lost_found::lost_on(connection, item, &request.at)?;
+    connection.execute(
+        "UPDATE items SET holding_branch = ?2, lost = CASE WHEN ?3 THEN 0 ELSE lost END,
+                          lost_on = CASE WHEN ?3 THEN NULL ELSE lost_on END,
+                          row_version = row_version + 1
+         WHERE id = ?1",
+        params![item, request.desk.0, found],
+    )?;
+    if !found {
+        return Ok(LostFound::default());
+    }
+    let place = FoundAt {
+        desk: Some(request.desk),
+        checkin: true,
+        lost_on,
+    };
+    crate::lost_found::found(connection, rules, item, place, (&request.at, circulation))
+}
+
 /// Applies `circ.checkin` inside the writer's transaction.
 ///
 /// Koha: `C4::Circulation::AddReturn`.
@@ -354,6 +438,15 @@ pub(crate) fn checkin(
     connection: &Connection,
     request: &CheckinRequest,
     circulation: &CirculationPolicy,
+) -> Applied {
+    checkin_with(connection, request, (circulation, circulation.checkin()))
+}
+
+/// [`checkin`] with the desk's `settings`, for a return another operation makes.
+pub(crate) fn checkin_with(
+    connection: &Connection,
+    request: &CheckinRequest,
+    (circulation, settings): (&CirculationPolicy, CheckinSettings),
 ) -> Applied {
     let barcode =
         checked_barcode(&request.barcode).ok_or_else(|| refused(CheckinRefusal::UnknownBarcode))?;
@@ -367,8 +460,12 @@ pub(crate) fn checkin(
     let cancelled_on_request =
         crate::hold_cancellation_requests::cancel_at_checkin(connection, item.id, &request.at)
             .map_err(storage)?;
+    // Koha changes the status before it looks for the hold, which the Item may now fill.
+    let status =
+        crate::desk_statuses::pass(connection, DeskMoment::CheckIn, item.id).map_err(storage)?;
     // Koha looks for the hold once the Item is at the desk's branch.
-    let hold = hold_answered(connection, &rules, &item, request.desk).map_err(storage)?;
+    let hold =
+        hold_answered(connection, &rules, &item, (request.desk, circulation)).map_err(storage)?;
     let policy = return_policy(&rules, &item);
     let return_to = return_branch(policy, request.desk, item.home, item.holding);
     let return_blocked =
@@ -387,12 +484,14 @@ pub(crate) fn checkin(
         return_blocked,
         at: returned.clone(),
     };
-    let done = decide(&facts, &circulation.checkin()).map_err(domain_refused)?;
+    let done = decide(&facts, &settings).map_err(domain_refused)?;
     let mut patron = None;
     let mut suspended_until = None;
     let mut fine = None;
+    let mut note = None;
     if let (LoanOutcome::Ended { overdue }, Some(loan)) = (done.loan, &loan) {
-        end_loan(connection, loan, item.id, (returned, request)).map_err(storage)?;
+        note = crate::loan_notes::of_loan(connection, loan.id).map_err(storage)?;
+        end_loan(connection, loan, item.id, (returned, request, circulation)).map_err(storage)?;
         patron = Some(loan.patron);
         let late = (returned, request, circulation);
         fine = fine_late(connection, &rules, &item, loan, late).map_err(storage)?;
@@ -402,24 +501,16 @@ pub(crate) fn checkin(
         }
     }
     let found = done.lost == LostOutcome::Found;
-    connection
-        .execute(
-            "UPDATE items SET holding_branch = ?2, lost = CASE WHEN ?3 THEN 0 ELSE lost END,
-                              lost_on = CASE WHEN ?3 THEN NULL ELSE lost_on END,
-                              row_version = row_version + 1
-             WHERE id = ?1",
-            params![item.id, request.desk.0, found],
-        )
-        .map_err(storage)?;
-    let lost_found = if found {
-        let place = FoundAt::checkin(request.desk);
-        let moment = (&request.at, circulation);
-        crate::lost_found::found(connection, &rules, item.id, place, moment).map_err(storage)?
-    } else {
-        LostFound::default()
-    };
+    let lost_found =
+        received(connection, &rules, (item.id, found), request, circulation).map_err(storage)?;
     record_transfer(connection, done.destination, transfer, item.id, request).map_err(storage)?;
-    let local_use = done.loan == LoanOutcome::NotOnLoan && circulation.record_local_use().value;
+    let not_on_loan = done.loan == LoanOutcome::NotOnLoan;
+    let repeats = if not_on_loan {
+        repeated(connection, item.id, (returned, request)).map_err(storage)?
+    } else {
+        None
+    };
+    let local_use = not_on_loan && repeats.is_none() && circulation.record_local_use().value;
     if local_use {
         note_local_use(connection, item.id, request).map_err(storage)?;
     }
@@ -427,6 +518,7 @@ pub(crate) fn checkin(
         .map(|found| revert_waiting(connection, found, request.desk, item.instance))
         .transpose()
         .map_err(storage)?;
+    let set_aside = fill_hold(connection, hold, request, circulation)?;
     Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(
         CheckedIn {
             patron,
@@ -440,10 +532,39 @@ pub(crate) fn checkin(
             suspended_until,
             fine,
             hold,
+            set_aside,
+            withdrawn: item.withdrawn != 0,
             cancelled_on_request,
             local_use,
+            note,
+            repeats: repeats.map(|done| done.datetime()),
+            status,
         },
     )))
+}
+
+/// Sets the Item aside for the hold it answers, when the desk asks and the library chose so;
+/// a hold already waiting here needs nothing more.
+///
+/// Koha: `circ/returns.pl`, `HoldsAutoFill`.
+fn fill_hold(
+    connection: &Connection,
+    hold: Option<CheckinHold>,
+    request: &CheckinRequest,
+    circulation: &CirculationPolicy,
+) -> Result<Option<SetAside>, CommandFailed<WriteRefusal>> {
+    let asked = request.fill_hold && circulation.fill_holds_at_checkin().value;
+    hold.filter(|hold| asked && !matches!(hold.found, HoldMatch::Waiting(_)))
+        .map(|hold| {
+            let aside = HoldAside {
+                hold: hold.found.hold(),
+                barcode: request.barcode.clone(),
+                desk: request.desk,
+                at: request.at.clone(),
+            };
+            crate::holds::set_aside(connection, &aside, circulation)
+        })
+        .transpose()
 }
 
 /// Counts a use in the library, of an Item read at the desk without a loan.

@@ -12,6 +12,39 @@ use crate::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
 use crate::hold::{HoldId, QueueState};
 use crate::patron::PatronId;
 
+/// Whether the staff may say, on the list, that an Item is not on the shelf
+/// (`CanMarkHoldsToPullAsLost`; holds-to-pull.md, item 10).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PullLoss {
+    /// `do_not_allow`, Koha's default.
+    #[default]
+    DoNotAllow,
+    /// `allow`.
+    Allow,
+    /// `allow_and_notify`: and the patron whose hold ends is told.
+    AllowAndNotify,
+}
+
+impl PullLoss {
+    /// Koha's name of the value.
+    #[must_use]
+    pub const fn koha_name(self) -> &'static str {
+        match self {
+            Self::DoNotAllow => "do_not_allow",
+            Self::Allow => "allow",
+            Self::AllowAndNotify => "allow_and_notify",
+        }
+    }
+
+    /// The value of Koha's name; `None` for a value Koha does not read.
+    #[must_use]
+    pub fn from_koha(name: &str) -> Option<Self> {
+        [Self::DoNotAllow, Self::Allow, Self::AllowAndNotify]
+            .into_iter()
+            .find(|value| value.koha_name() == name)
+    }
+}
+
 /// A hold not yet filled, as the list reads it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PullHold {
@@ -163,16 +196,20 @@ pub fn holds_to_pull(
             .or_default()
             .insert(hold.patron);
     }
+    let mut first_holds: BTreeMap<InstanceId, (u32, HoldId)> = BTreeMap::new();
+    for hold in &counted {
+        let place = (hold.priority, hold.id);
+        first_holds
+            .entry(hold.instance)
+            .and_modify(|first| *first = place.min(*first))
+            .or_insert(place);
+    }
     available
         .into_iter()
         .filter_map(|(instance, mut items)| {
             items.sort_unstable();
             items.dedup();
-            let first_hold = counted
-                .iter()
-                .filter(|hold| hold.instance == instance)
-                .min_by_key(|hold| (hold.priority, hold.id))?
-                .id;
+            let (_, first_hold) = *first_holds.get(&instance)?;
             let patrons = patrons
                 .get(&instance)
                 .map_or(0, |set| u32::try_from(set.len()).unwrap_or(u32::MAX));

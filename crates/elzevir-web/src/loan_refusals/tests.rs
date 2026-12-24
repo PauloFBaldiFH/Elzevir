@@ -81,6 +81,14 @@ fn impossible_reasons() -> Vec<Impossible> {
         Impossible::NotForLoan(1),
         Impossible::Withdrawn,
         Impossible::Restricted,
+        Impossible::Held {
+            held: HeldFor::Waiting,
+            origin: Source::Institution { row_version: 3 },
+        },
+        Impossible::Overdue(OverdueLoans {
+            count: 1,
+            origin: Source::KohaDefault,
+        }),
     ]
 }
 
@@ -88,6 +96,10 @@ fn confirm_reasons() -> Vec<Confirm> {
     vec![
         Confirm::Renew,
         Confirm::IssuedToAnother,
+        Confirm::Overdue(OverdueLoans {
+            count: 2,
+            origin: Source::Institution { row_version: 3 },
+        }),
         Confirm::GuaranteesDebt(owed(300, None)),
         Confirm::FamilyDebt(owed(300, None)),
         Confirm::Debt(owed(250, None)),
@@ -101,6 +113,9 @@ fn confirm_reasons() -> Vec<Confirm> {
         Confirm::Held(HeldFor::Waiting),
         Confirm::Held(HeldFor::InTransit),
         Confirm::Held(HeldFor::Reserved),
+        Confirm::TitleOnLoan {
+            origin: Source::Institution { row_version: 3 },
+        },
     ]
 }
 
@@ -118,6 +133,9 @@ fn renewal_reasons() -> Vec<RenewalRefusal> {
         RenewalRefusal::TooMany {
             renewals: 0,
             rule: None,
+        },
+        RenewalRefusal::Restricted {
+            origin: Source::Institution { row_version: 3 },
         },
         RenewalRefusal::Overdue {
             origin: Source::KohaDefault,
@@ -248,14 +266,17 @@ fn each_refusal_carries_its_value_and_limit() {
         };
         assert!(limit_line.contains(count), "{limit_line}");
         assert!(limit_line.contains(&rule_label(&t, RuleKind::Maxissueqty)));
-        let too_soon = renewal_texts(&t, renewal_reasons().remove(6)).concat();
+        let too_soon = renewal_texts(&t, renewal_reasons().remove(7)).concat();
         assert!(too_soon.contains(&due_text(&t, &soonest())), "{too_soon}");
         assert!(too_soon.contains(&rule_label(&t, RuleKind::Norenewalbefore)));
-        let owing = renewal_texts(&t, renewal_reasons().remove(4)).concat();
-        let separator = t.get("money-decimal-separator");
+        let owing = renewal_texts(&t, renewal_reasons().remove(5)).concat();
+        let separator = t.decimal_separator();
         assert!(owing.contains(&format!("100{separator}50")), "{owing}");
         assert!(owing.contains(&format!("100{separator}00")), "{owing}");
-        assert!(owing.contains("FineNoRenewals"), "{owing}");
+        assert!(
+            owing.contains(&t.get("choice-renewal-debt-limit")),
+            "{owing}"
+        );
     }
 }
 
@@ -308,7 +329,8 @@ fn the_source_names_the_rule_that_decided() {
     );
 }
 
-/// A value nothing else set says it is Koha's default, by the preference's name.
+/// A value nothing else set says it is Koha's default, by the question of its choice, and
+/// where the choice is changed.
 #[test]
 fn a_value_at_kohas_default_is_named_as_such() {
     let t = I18n::english().unwrap();
@@ -323,8 +345,10 @@ fn a_value_at_kohas_default_is_named_as_such() {
         .concat();
     assert_eq!(
         lines,
-        "The patron owes 7.50; the limit is 5.00. Source: Koha's default for noissuescharge; \
-         the library set no other value. Next: receive a payment in the patron's account."
+        "The patron owes 7.50; the limit is 5.00. Source: the policy choice “Above what debt can \
+         a patron not borrow?”, at Koha's default; the library saved no other value. Next: \
+         receive a payment in the patron's account. The choice is changed under Administration \
+         › Policy choices."
     );
     let any_debt = texts(
         &t,
@@ -335,7 +359,10 @@ fn a_value_at_kohas_default_is_named_as_such() {
     )
     .concat();
     assert!(
-        any_debt.contains("Koha's default for AllFinesNeedOverride"),
+        any_debt.contains(
+            "the policy choice “Below the checkout debt limit, must the desk confirm before \
+             lending to a patron who owes anything?”, at Koha's default"
+        ),
         "{any_debt}"
     );
 }
@@ -377,8 +404,8 @@ fn the_rule_step_depends_on_the_account() {
         )]));
     let admin = texts(&t, &refusal, true).concat();
     assert!(admin.ends_with(
-        "Next: confirm to lend past the limit, or return a loan first. The rule is changed \
-         under Administration › Circulation rules."
+        "Next: return a loan first, or ask someone with the Desk exceptions permission to \
+         open an exception. The rule is changed under Administration › Circulation rules."
     ));
     let desk = texts(&t, &refusal, false).concat();
     assert!(
@@ -444,9 +471,10 @@ fn the_source_is_the_one_the_operation_was_given() {
     let t = I18n::english().unwrap();
     assert_eq!(
         texts(&t, &refusal, true).concat(),
-        "The patron owes 7.50; the limit is 5.00. Source: noissuescharge, the library's choice \
-         (version 4 of the choices). Next: receive a payment in the patron's account. The \
-         choice is changed under Administration › Policy choices."
+        "The patron owes 7.50; the limit is 5.00. Source: the policy choice “Above what debt can \
+         a patron not borrow?”, with the value the library saved (version 4 of the choices). \
+         Next: receive a payment in the patron's account. The choice is changed under \
+         Administration › Policy choices."
     );
     let desk = texts(&t, &refusal, false).concat();
     assert!(
@@ -467,12 +495,13 @@ fn the_source_is_the_one_the_operation_was_given() {
     .concat();
     assert!(
         filed.contains(
-            "Source: FineNoRenewals, set in elzevir.toml by [circulation] fine_no_renewals. \
-             Next: receive a payment in the patron's account."
+            "Source: the policy choice “Above what balance can a patron not renew?”, with the \
+             value elzevir.toml gives in [circulation] fine_no_renewals. Next: receive a payment \
+             in the patron's account. Only an account with the Money and patron blocks permission \
+             changes this choice."
         ),
         "{filed}"
     );
-    assert!(!filed.contains("Administration"), "{filed}");
     let portuguese = I18n::portuguese().unwrap();
     let lost = texts(
         &portuguese,
@@ -484,7 +513,11 @@ fn the_source_is_the_one_the_operation_was_given() {
     )
     .concat();
     assert!(
-        lost.contains("Origem: IssueLostItem, escolha da biblioteca (versão 4 das escolhas)."),
+        lost.contains(
+            "Origem: a escolha de política “O que o balcão faz ao emprestar um exemplar \
+             marcado como perdido?”, com o valor que a biblioteca salvou (versão 4 das \
+             escolhas)."
+        ) && !lost.contains("Administração"),
         "{lost}"
     );
     let overdue = renewal_texts(
@@ -495,7 +528,105 @@ fn the_source_is_the_one_the_operation_was_given() {
     )
     .concat();
     assert!(
-        overdue.contains("Origem: o padrão do Koha para OverduesBlockRenewing"),
+        overdue.contains(
+            "Origem: a escolha de política “Quando um leitor tem empréstimos em atraso, quais \
+             renovações são recusadas?”, no padrão do Koha"
+        ),
         "{overdue}"
     );
+}
+
+/// The names a Koha installation gives its preferences, as whole words; the ones that are
+/// also ordinary words say nothing about where they come from.
+fn koha_names(text: &str) -> Vec<&str> {
+    text.split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '-'))
+        .filter(|word| {
+            elzevir_data::KOHA_SYSPREFS
+                .iter()
+                .any(|pref| pref.name == *word)
+                && !ORDINARY_WORDS.contains(word)
+        })
+        .collect()
+}
+
+/// Preference names that are ordinary English words.
+const ORDINARY_WORDS: [&str; 2] = ["suggestion", "template"];
+
+/// No refusal names a Koha preference, whatever its value came from: a library that never
+/// used Koha does not know those names, and the screen of the choices does not ask by them
+/// (checkout, item 26).
+#[test]
+fn no_refusal_names_a_koha_preference() {
+    let origins = [
+        Source::KohaDefault,
+        Source::File("[circulation] renewal_base"),
+        Source::Institution { row_version: 4 },
+    ];
+    for (t, _, _) in languages() {
+        for may_change_rules in [false, true] {
+            let mut lines = Vec::new();
+            for origin in origins {
+                let any_debt = Owed {
+                    owed: Money(250),
+                    passed: Passed::AnyDebt(origin),
+                };
+                let mut impossible = impossible_reasons();
+                impossible.push(Impossible::Debt(own(750, 500, origin)));
+                let mut asked = confirm_reasons();
+                asked.push(Confirm::Debt(own(750, 500, origin)));
+                asked.push(Confirm::Debt(any_debt));
+                asked.push(Confirm::Lost { lost: 1, origin });
+                let mut refusals = vec![
+                    CirculationRefusal::Checkout(CheckoutRefusal::Impossible(impossible)),
+                    CirculationRefusal::Checkout(CheckoutRefusal::NeedsConfirmation(asked)),
+                ];
+                let mut renewals = renewal_reasons();
+                renewals.push(RenewalRefusal::Overdue { origin });
+                renewals.push(RenewalRefusal::TooMuchOwing {
+                    owed: Money(10_050),
+                    limit: Money(10_000),
+                    origin,
+                });
+                refusals.extend(
+                    renewals
+                        .into_iter()
+                        .map(|reason| CirculationRefusal::Renew(RenewRefusal::Refused(reason))),
+                );
+                for refusal in &refusals {
+                    lines.extend(texts(&t, refusal, may_change_rules));
+                }
+            }
+            for line in &lines {
+                assert_eq!(koha_names(line), Vec::<&str>::new(), "{line}");
+            }
+        }
+    }
+}
+
+/// No interface text names a Koha preference, except the words by which the screen of the
+/// choices is searched and the report of the switch from Koha, which is about Koha's own
+/// settings.
+#[test]
+fn no_message_names_a_koha_preference() {
+    for language in ["en", "pt-BR"] {
+        let path = format!(
+            "{}/../elzevir-web-templates/locales/{language}/main.ftl",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let file = std::fs::read_to_string(path).unwrap();
+        let mut key = "";
+        for line in file.lines().filter(|line| !line.starts_with('#')) {
+            let text = if line.starts_with(|c: char| c.is_ascii_alphabetic()) {
+                let (own, text) = line.split_once(" =").unwrap();
+                key = own;
+                text
+            } else {
+                line
+            };
+            let about_koha = ["koha-switch-", "koha-left-"];
+            if !key.ends_with("-search") && !about_koha.iter().any(|start| key.starts_with(start)) {
+                assert_eq!(koha_names(text), Vec::<&str>::new(), "{language}: {key}");
+            }
+        }
+    }
 }

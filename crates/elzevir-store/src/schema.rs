@@ -1104,7 +1104,296 @@ const MIGRATIONS: &[&str] = &[
     // (docs/specs/catalog/linking-entries.md, item 11); data only, filled by
     // `linking_entries::backfill`.
     "SELECT 1;",
-    // 241: the declared notation system of an author table version (call-number.md,
+    // 241: what the notice of a cancelled hold says until it goes (holds.md, item 24).
+    include_str!("hold_cancellation_notice.sql"),
+    // 242: the messages about and to a patron (patron-messages.md).
+    include_str!("patron_messages.sql"),
+    // 243: how many characters of a title do not count in order (title-order.md), columns
+    // added by `title_order::migrate` when missing, and every title put in order again.
+    "SELECT 1;",
+    // 244: the reach of a staff account (staff-profiles.md, item 42a).
+    include_str!("staff_reach.sql"),
+    // 245: the index of the numbers that linking entries give (linking-entries.md, item
+    // 13), filled by `links::backfill`.
+    include_str!("links.sql"),
+    // 246: patrons' requests to erase their data (patron-account.md, items 80 to 83).
+    include_str!("erasure_requests.sql"),
+    // 247: the reminder of a hold waiting for pickup (hold-reminder.md), one column added by
+    // `circulation_settings::add_hold_reminder_column` when missing.
+    "SELECT 1;",
+    // 248: the messages about a patron's account (account-messages.md), with the columns
+    // `circulation_settings::add_account_message_columns` adds when missing.
+    include_str!("account_messages.sql"),
+    // 249: the name of the form a payment came from (account.md, item 37); the column and
+    // its index are added by `accounts::add_send_id`.
+    "",
+    // 250: the AI Center (assistant.md, item 2.10).
+    include_str!("ai_center.sql"),
+    // 251: the rules that hide copies from the public, and the views that decide
+    // (docs/specs/catalog/opac-visibility.md, items 8 to 17).
+    include_str!("opac_rules.sql"),
+    // 252: the patron form of the library (patron-form.md), two columns added by
+    // `circulation_settings::add_patron_form_columns` when missing.
+    "SELECT 1;",
+    // 253: the last save of each block, to undo it (undo.md).
+    include_str!("last_saves.sql"),
+    // 254: the privacy policy (policy-choices.md, item 32); its column is added by
+    // `circulation_settings::add_service_columns` when missing.
+    include_str!("privacy_policy.sql"),
+    // 255: the search-only terms of authorities (authorities.md, items 56 to 64).
+    include_str!("authority_search_terms.sql"),
+    // 256: each staff account's own navigation (personal-navigation.md, item 8).
+    include_str!("staff_navigation.sql"),
+    // 257: the AI key of each person (assistant.md, item 2.11).
+    include_str!("ai_own_keys.sql"),
+    // 258: the opening hours of each branch by weekday (calendar.md, item 15).
+    include_str!("opening_hours.sql"),
+    // 259: the patron's external identifier (patrons.md, item 47); its column and index are
+    // added by `patrons::add_external_id` when missing.
+    include_str!("external_id.sql"),
+    // 260: the notices of a renewal and of a hold placed (renewal-and-hold-placed-notices.md),
+    // with the columns `circulation_settings::add_event_notice_columns` adds when missing:
+    // theirs, and those of the printed overdue notices (notices.md, items 33a and 33d).
+    include_str!("hold_placed_notices.sql"),
+    // 261: the words staff find a patron by (patrons.md, item 52).
+    include_str!("patron_names.sql"),
+    // 262: the choice of searching the catalog from the barcode box (desk-search.md), a
+    // column added by `circulation_settings::add_desk_search_column` when missing.
+    "SELECT 1;",
+    // 263: where the new Items of a branch start (items.md, item 44).
+    include_str!("branch_new_item_places.sql"),
+    // 264: the permission to choose the due date of a loan (staff-profiles.md, item 41).
+    include_str!("choose_due_date.sql"),
+    // 265: the identifiers a library gives or takes from an authority (authorities.md,
+    // items 65 to 73).
+    include_str!("authority_own_identifiers.sql"),
+    // 266: restrictions placed by the staff (suspension.md, items 14 to 21).
+    include_str!("manual_restrictions.sql"),
+    // 267: the list of servers records are copied from (copy-cataloging.md, section 1).
+    include_str!("source_servers.sql"),
+    // 268: the register of batches and the merges of records (record-merge.md).
+    include_str!("record_merges.sql"),
+    // 269: how many days before its end an enrolment is marked (expiry-notices.md, item 11)
+    // and the length of the card numbers (patrons.md, item 53), three columns added by
+    // `circulation_settings::add_departure_columns` when missing.
+    "SELECT 1;",
+    // 270: the guarantor's fields copied into a dependent's form (guarantors.md, item 17),
+    // one column added by `circulation_settings::add_dependent_column` when missing.
+    "SELECT 1;",
+    // 271: what a change of category gives the patron (patrons.md, item 58), two columns
+    // added by `circulation_settings::add_category_move_columns` when missing.
+    "SELECT 1;",
+    // 272: the restriction of a patron whose notice failed (notices.md, items 17a to 17e) and
+    // the notes patrons write about their loans (loan-notes.md), with the columns
+    // `circulation_settings::add_patron_choice_columns` adds when missing: theirs, and in which
+    // states a patron moves their hold to another pickup branch (patron-account.md, item 25b).
+    concat!(
+        include_str!("failed_notice_restrictions.sql"),
+        include_str!("loan_notes.sql")
+    ),
+    // 273: questions about patrons to the assistant (assistant.md, item 2.12).
+    include_str!("ai_patrons.sql"),
+    // 274: what the library expects of a record, and the records that miss it
+    // (docs/specs/catalog/quality-rules.md).
+    include_str!("quality_rules.sql"),
+    // 275: the inventory sessions at the shelf (inventory.md, section 6).
+    include_str!("shelf_inventory.sql"),
+    // 276: the age limits of a registration (patrons.md, item 63), two columns added by
+    // `circulation_settings::add_age_columns` when missing.
+    "SELECT 1;",
+    // 277: the name a patron uses in place of the first name (patrons.md, item 68), a column
+    // added by `patrons::add_preferred_name`, and whether a search shows both, one added by
+    // `circulation_settings::add_first_name_column`, each when missing.
+    "SELECT 1;",
+    // 278: a patron's second e-mail address (patrons.md, item 75), a column added by
+    // `patrons::add_second_email`, and which of the two the notices go to, one added by
+    // `circulation_settings::add_notice_email_column`, each when missing.
+    "SELECT 1;",
+    // 279: what patrons answered to the library's privacy policy, and closing the account of
+    // who refused it or asked to be erased and did not change their mind
+    // (privacy-policy-consent.md), with the columns `account_closing::add_columns` adds when
+    // missing.
+    include_str!("policy_answers.sql"),
+    // 280: the permission to post manual charges and credits (account.md, item 38).
+    include_str!("manual_charges.sql"),
+    // 281: the permissions to discount and to refund a charge (account.md, items 45 and 46).
+    include_str!("charge_reductions.sql"),
+    // 282: whose password the staff set, and whether such a patron has to choose another one
+    // (patron-account.md, items 84 to 90): the two columns
+    // `staff_set_passwords::add_columns` adds when missing.
+    "",
+    // 283: the fields the desk form folds (patron-form.md, item 11), a column added by
+    // `circulation_settings::add_folded_column` when missing.
+    "SELECT 1;",
+    // 284: the methods payments are received in (account.md, items 50 to 53); the column of
+    // the account lines is added by `patron_payment_methods::add_column`.
+    include_str!("patron_payment_methods.sql"),
+    // 285: the choice to require a payment method (account.md, item 54), a column added by
+    // `circulation_settings::add_payment_method_column`.
+    "",
+    // 286: why a rule restricted a patron (suspension.md, items 25 to 27), a column added by
+    // `restrictions::add_origin` when missing.
+    "",
+    // 287: the loans by the day they were made, for reports of a period (reports.md, "Loans in
+    // a report", item 7).
+    "CREATE INDEX IF NOT EXISTS loans_by_issue_day ON loans (substr(issued_at, 1, 10));
+     CREATE INDEX IF NOT EXISTS returned_loans_by_issue_day ON returned_loans (substr(issued_at, 1, 10));",
+    // 288: what each batch changed in the patrons (patron-batches.md).
+    include_str!("patron_batches.sql"),
+    // 289: the fields that split the loan counts of the patron record (loan-counts.md, item
+    // 5), the column `circulation_settings::add_loan_counts_column` adds when missing.
+    "",
+    // 290: the loan, enrolment and hold choices that `elzevir.toml` could already set
+    // (policy-choices.md, items 29 and 31), columns added by
+    // `circulation_settings::add_loan_columns`, `circulation_settings::add_hold_columns`.
+    "",
+    // 291: whether the OPAC says how many copies of a title are on the way (orders.md, item
+    // 24a), a column added by `on_the_way::add_choice` when missing.
+    "SELECT 1;",
+    // 292: the rows of the block matrix (desk-exceptions.md, items 21 to 31), columns added by
+    // `circulation_settings::add_checkout_block_columns`,
+    // `circulation_settings::add_checkin_block_columns`,
+    // `circulation_settings::add_patron_block_columns`,
+    // `circulation_settings::add_auto_return_column`.
+    "",
+    // 293: the hold of who suggested a purchase (suggestions.md, item 24a): the choice's
+    // column and what the notice says of it, both added when missing by
+    // `circulation_settings::add_suggester_hold_column` and
+    // `suggestion_decisions::add_hold_column`.
+    "SELECT 1;",
+    // 294: what arrived of what a staff member ordered (noticeboard.md, item 10).
+    include_str!("order_arrivals.sql"),
+    // 295: how the patrons of a category renew their own enrolment (self-renewal.md, item
+    // 1), columns added by `self_renewal::add_columns` when missing.
+    "SELECT 1;",
+    // 296: records with a number in common that are not one (record-merge.md, item 46).
+    include_str!("records_apart.sql"),
+    // 297: the batches that change one property in many records (record-batches.md).
+    include_str!("record_batches.sql"),
+    // 298: what patrons say they already returned (return-claims.md), and its two choices,
+    // columns added by `circulation_settings::add_return_claim_columns` when missing.
+    include_str!("return_claims.sql"),
+    // 299: the login of the servers records are copied from (copy-cataloging.md, item 10).
+    include_str!("source_server_logins.sql"),
+    // 300: what undoes a merge of authorities (authority-merge.md, item 56).
+    include_str!("authority_merge_undo.sql"),
+    // 301: the donors (gifts.md, items 1 to 14).
+    include_str!("donors.sql"),
+    // 302: the ages of the patron categories (category-ages.md, item 1), columns and index
+    // added by `category_ages::add_columns` when missing.
+    "SELECT 1;",
+    // 303: the choices about the patron's account in the OPAC (policy-choices.md, item 36).
+    include_str!("opac_account_settings.sql"),
+    // 304: the choices about the money of a lost Item and about credits (lost-items.md, items 4
+    // and 16; account.md, item 40), columns added by
+    // `circulation_settings::add_lost_item_columns`,
+    // `circulation_settings::add_auto_credits_column`.
+    "",
+    // 305: the channel each hold was placed through (holds.md, item 7), two columns and an
+    // index that `hold_channel::migrate` adds when missing.
+    "SELECT 1;",
+    // 306: whether who grew past the ages of their category goes to the next one by itself
+    // (category-ages.md, item 16), a column added by
+    // `circulation_settings::add_age_move_column` when missing.
+    "SELECT 1;",
+    // 307: what enters without a purchase, and how the library came to have an Item
+    // (gifts.md, items 17 to 26).
+    include_str!("gifts.sql"),
+    // 308: the history of the tasks the server runs by itself (tasks.md, items 5 to 12).
+    include_str!("task_runs.sql"),
+    // 309: the lost Items, few among many, so the count of overdue loans takes theirs off
+    // without looking up the Item of each loan (docs/performance/t-med-05-volume.md).
+    "CREATE INDEX IF NOT EXISTS items_lost ON items (id) WHERE lost <> 0;",
+    // 310: the second copy of a title, holds filled at check-in and what may be held
+    // (desk-exceptions.md, item 33; holds.md, items 6a and 14a), columns added by
+    // `circulation_settings::add_several_copies_column`,
+    // `circulation_settings::add_fill_holds_column`,
+    // `circulation_settings::add_hold_subject_columns`.
+    "",
+    // 311: the choices about staff accounts (policy-choices.md, item 42).
+    include_str!("staff_settings.sql"),
+    // 312: the message to who renewed their own enrolment (self-renewal.md, item 13).
+    include_str!("enrolment_renewed_notice.sql"),
+    // 313: the languages of the OPAC and where it shows the choice (language.md, item 15),
+    // columns added by `appearance::add_language_columns` when missing.
+    "SELECT 1;",
+    // 314: the permission of the tasks (tasks.md, item 20), to who has the installation's.
+    include_str!("task_permission.sql"),
+    // 315: the term, the warning and the keeping of claims (return-claims.md), columns added
+    // by `circulation_settings::add_return_claim_days_columns` when missing.
+    "SELECT 1;",
+    // 316: the batches that apply call numbers to many Items (call-number.md, section 43).
+    include_str!("call_batches.sql"),
+    // 317: the choices about closed days, overdue restrictions, renewals and withdrawing
+    // (policy-choices.md, items 43 to 46), columns added by
+    // `circulation_settings::add_hold_closed_days_columns`,
+    // `circulation_settings::add_overdue_ends_columns`,
+    // `circulation_settings::add_renew_with_copies_columns`,
+    // `circulation_settings::add_block_withdrawing_columns`.
+    "",
+    // 318: how the servers records are copied from have been answering (copy-cataloging.md,
+    // items 17 to 21).
+    include_str!("source_server_health.sql"),
+    // 319: what the contents say in other languages (language.md, item 16).
+    include_str!("content_translations.sql"),
+    // 320: templates of changes, and batches whose images can go (record-batches.md, items 42
+    // to 50); `record_batches.emptied_at` is added by `change_templates::add_column`.
+    include_str!("change_templates.sql"),
+    // 321: the call numbers the library keeps as they are (call-number.md, section 44).
+    include_str!("kept_numbers.sql"),
+    // 322: the enrolment fee (enrolment-fee.md, items 6 and 9): whether a change of category
+    // charges it, and the debit a change of many patrons posted, columns added by
+    // `circulation_settings::add_enrolment_fee_column` and `patron_batches::add_fee_column`
+    // when missing.
+    "SELECT 1;",
+    // 323: the lost status of an Item whose loss is paid or written off (lost-items.md),
+    // columns added by `circulation_settings::add_settled_loss_columns` when missing.
+    "SELECT 1;",
+    // 324: the subscriptions changed at once, and their domain in the register of batches
+    // (subscription-batches.md, item 11).
+    include_str!("subscription_batches.sql"),
+    // 325: the choices about held Items, sign-ins, long overdues and scanned barcodes
+    // (policy-choices.md, items 47 to 49; account.md, item 25a), columns added by
+    // `circulation_settings::add_held_items_columns`,
+    // `circulation_settings::add_sign_in_columns`,
+    // `circulation_settings::add_long_overdue_column`,
+    // `circulation_settings::add_barcode_filter_column`.
+    "",
+    // 326: the changes refused by a full write queue, by day (system-health.md, item 14).
+    include_str!("write_refusals.sql"),
+    // 327: the language of each patron's notices, a column that
+    // `notice_languages::add_patron_column` adds when missing, and the library's texts of the
+    // notices in other languages (notice-language.md, item 6).
+    include_str!("notice_languages.sql"),
+    // 328: the number of each import of records, and what it did to the catalog
+    // (undoing-an-import.md, items 1 to 13).
+    include_str!("import_register.sql"),
+    // 329: an Item not found when its hold is pulled (holds-to-pull.md), columns added by
+    // `circulation_settings::add_pull_loss_columns` when missing.
+    "SELECT 1;",
+    // 330: which of them may be on the library's own network (copy-cataloging.md, item 22).
+    include_str!("source_server_own_network.sql"),
+    // 331: the spine labels to replace after a batch (call-number.md, section 46).
+    include_str!("spine_labels.sql"),
+    // 332: what a circulation policy says of its lost Items (lost-items.md, item 4a).
+    "CREATE TABLE IF NOT EXISTS policy_loss_charges (
+         policy_id           INTEGER PRIMARY KEY
+             REFERENCES circulation_policies (id) ON DELETE CASCADE,
+         default_price_cents INTEGER CHECK (default_price_cents > 0),
+         fee_note            TEXT CHECK (length(fee_note) BETWEEN 1 AND 255),
+         CHECK (default_price_cents IS NOT NULL OR fee_note IS NOT NULL)
+     ) STRICT;",
+    // 333: the "not for loan" status an Item gets at the desk (lost-items.md, item 2a).
+    include_str!("desk_status_rules.sql"),
+    // 334: the pickup branch a hold starts with (policy-choices.md, item 50), added by
+    // `circulation_settings::add_default_pickup_column`.
+    "",
+    // 335: how dates, times and amounts are written (written-forms.md, item 6), columns that
+    // `appearance::add_form_columns` adds when missing.
+    "SELECT 1;",
+    // 336: how each staff account likes its interface (account-preferences.md, item 3).
+    include_str!("staff_preferences.sql"),
+    // 337: the declared notation system of an author table version (call-number.md,
     // section 20), a column added by `author_tables::add_system_column` when missing.
     "SELECT 1;",
 ];
@@ -1208,6 +1497,9 @@ const BLOCK_CHOICES_VERSION: i64 = 226;
 /// The overdue-renewal row of the block matrix of the circulation choices (W1-8c).
 const OVERDUE_CHOICE_VERSION: i64 = 229;
 
+/// The migration that gives the register of batches the domain of the subscriptions.
+const SUBSCRIPTION_BATCHES_VERSION: i64 = 324;
+
 /// The migration that adds the columns of the group "Closed days" to `circulation_settings`.
 const CLOSED_DAYS_VERSION: i64 = 230;
 /// The migration that adds the columns of the group "Holds and loan period" (W2-20).
@@ -1220,10 +1512,114 @@ const BACKGROUND_VERSION: i64 = 235;
 const ENROLMENT_NOTICE_VERSION: i64 = 236;
 /// The migration that reads the linking entries of the stored source records (W3-11).
 const LINKING_ENTRIES_VERSION: i64 = 240;
+/// The migration that orders titles without their initial article (W3-14).
+const TITLE_ORDER_VERSION: i64 = 243;
+/// The migration that indexes the numbers of the linking entries (W3-11).
+pub(crate) const LINK_KEYS_VERSION: i64 = 245;
+/// The migration that adds the days of the hold reminder (W2-25).
+const HOLD_REMINDER_VERSION: i64 = 247;
+/// The migration of the messages about a patron's account (W2-25).
+const ACCOUNT_MESSAGES_VERSION: i64 = 248;
+/// The migration that adds the name of the form a payment came from (W2-07).
+const PAYMENT_SEND_VERSION: i64 = 249;
+/// The migration that keeps the channel of a hold (RS4-04).
+const HOLD_CHANNEL_VERSION: i64 = 305;
+/// The migration of the library's patron form (W2-24).
+const PATRON_FORM_VERSION: i64 = 252;
+/// The migration of the privacy policy (W2-05).
+const PRIVACY_POLICY_VERSION: i64 = 254;
+/// The migration that lets a library accept the AI keys of its people.
+const OWN_KEYS_VERSION: i64 = 257;
+/// The migration that adds the patron's external identifier.
+const EXTERNAL_ID_VERSION: i64 = 259;
+/// The migration of the notices of a renewal and of a hold placed, and of the choices about
+/// printed overdue notices (W2-25).
+const EVENT_NOTICES_VERSION: i64 = 260;
+/// The migration that adds the column of the group "Search at the desk" (W2-10).
+const DESK_SEARCH_VERSION: i64 = 262;
+/// Migration that adds the days of the warning that an enrolment is about to end and the
+/// length of the card numbers.
+const DEPARTURE_VERSION: i64 = 269;
+/// Migration that adds the choice of the dependents' form.
+const DEPENDENT_VERSION: i64 = 270;
+/// Migration that adds the choices of a change of category.
+const CATEGORY_MOVE_VERSION: i64 = 271;
+/// The migration of the failed notices that restrict, of the patron's change of pickup branch
+/// and of the notes about loans (W2-25 and W2-26).
+const PATRON_CHOICES_VERSION: i64 = 272;
+/// Migration that adds the choice of accepting questions about patrons.
+const AI_PATRONS_VERSION: i64 = 273;
+/// Migration that adds the age limits of a registration.
+const AGE_LIMIT_VERSION: i64 = 276;
+/// The migration that adds the preferred name of a patron.
+const PREFERRED_NAME_VERSION: i64 = 277;
+/// The migration that adds the second e-mail address of a patron.
+const SECOND_EMAIL_VERSION: i64 = 278;
+/// The migration of the patrons' answers to the privacy policy and of the accounts closed
+/// after a refusal (W2-26).
+const POLICY_ANSWERS_VERSION: i64 = 279;
+/// The migration of the passwords the staff set (W2-26).
+const STAFF_PASSWORDS_VERSION: i64 = 282;
+/// The migration that adds the fields the desk form folds.
+const FOLDED_VERSION: i64 = 283;
+/// The migration that adds the method a payment was received in (W2-13).
+const PAYMENT_METHOD_VERSION: i64 = 284;
+/// The migration that adds the choice to require it (W2-13).
+const REQUIRE_PAYMENT_METHOD_VERSION: i64 = 285;
+/// The migration that adds why a rule restricted a patron (W2-32).
+const RESTRICTION_ORIGIN_VERSION: i64 = 286;
+/// The migration of the loan counts of the patron record (W2-26).
+const LOAN_COUNTS_VERSION: i64 = 289;
+/// The migration that adds the loan, enrolment and hold choices that `elzevir.toml` could already set.
+const LIBRARY_CHOICES_VERSION: i64 = 290;
+/// The migration that adds the choice of showing the copies on the way.
+const ON_THE_WAY_VERSION: i64 = 291;
+/// The migration that adds the rows of the block matrix.
+const BLOCK_ROWS_VERSION: i64 = 292;
+/// The migration of the hold for who suggested a purchase (W3-24).
+const SUGGESTER_HOLD_VERSION: i64 = 293;
+/// The version that adds how a category's patrons renew their own enrolment.
+const SELF_RENEWAL_VERSION: i64 = 295;
+/// The migration of the claims of returned Items and of their choices (W3-19).
+const RETURN_CLAIMS_VERSION: i64 = 298;
+/// The version that adds the ages of the patron categories.
+const CATEGORY_AGES_VERSION: i64 = 302;
+/// The migration that adds the choices about the money of a lost Item and about credits.
+const MONEY_CHOICES_VERSION: i64 = 304;
+/// The version that adds the choice of changing the category by age.
+const AGE_MOVE_VERSION: i64 = 306;
+/// The migration that adds the second copy of a title, holds filled at check-in and what may be held.
+const HOLD_SUBJECTS_VERSION: i64 = 310;
+/// The version that lets notices tell of an enrolment the patron renewed.
+const RENEWED_NOTICE_VERSION: i64 = 312;
+/// The migration of the languages of the OPAC (W4-10).
+const OPAC_LANGUAGES_VERSION: i64 = 313;
+/// The migration of the term, the warning and the keeping of those claims (W3-19).
+const RETURN_CLAIM_DAYS_VERSION: i64 = 315;
+/// The migration that adds the choices about closed days, overdue restrictions, renewals and withdrawing.
+const LOAN_ENDS_VERSION: i64 = 317;
+/// Migration that adds when a batch of records was emptied, a column added when missing.
+const CHANGE_TEMPLATES_VERSION: i64 = 320;
+/// The migration of the enrolment fee.
+const ENROLMENT_FEE_VERSION: i64 = 322;
+/// The migration of the lost status of a loss paid or written off (W3-19).
+const SETTLED_LOSS_VERSION: i64 = 323;
+/// The migration that adds the choices about held Items, sign-ins, long overdues and scanned barcodes.
+const DESK_CHOICES_VERSION: i64 = 325;
+/// The migration of the language of the notices (W4-10).
+const NOTICE_LANGUAGES_VERSION: i64 = 327;
+/// The migration of an Item not found when its hold is pulled (W3-19).
+const PULL_LOSS_VERSION: i64 = 329;
+/// The migration that adds the pickup branch a hold starts with.
+const DEFAULT_PICKUP_VERSION: i64 = 334;
+/// The migration of how dates, times and amounts are written (W4-10).
+const WRITTEN_FORMS_VERSION: i64 = 335;
 /// The migration that adds the declared system of author table versions (CN-05).
-pub(crate) const TABLE_SYSTEM_VERSION: i64 = 241;
+pub(crate) const TABLE_SYSTEM_VERSION: i64 = 337;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
+/// Migration that creates the register of batches and of merges.
+pub(crate) const MERGES_VERSION: i64 = 268;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
 const CLASSES_VERSION: i64 = 12;
 
@@ -1309,8 +1705,18 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
 }
 
 /// The migrations that rebuild `notices`: for the decisions on purchase suggestions, for
-/// the alerts of new serial issues, and for the end of an enrolment.
-const NOTICE_REBUILDS: [i64; 3] = [132, 177, ENROLMENT_NOTICE_VERSION];
+/// the alerts of new serial issues, for the end of an enrolment and for its renewal by the
+/// patron. The last rebuilds the register of batches, which the merges of records and the
+/// batches of patrons and of records point at.
+const NOTICE_REBUILDS: [i64; 7] = [
+    132,
+    177,
+    ENROLMENT_NOTICE_VERSION,
+    EVENT_NOTICES_VERSION,
+    PATRON_CHOICES_VERSION,
+    RENEWED_NOTICE_VERSION,
+    SUBSCRIPTION_BATCHES_VERSION,
+];
 
 fn migrate_range(
     connection: &mut Connection,
@@ -1447,6 +1853,122 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         BACKGROUND_VERSION => crate::appearance::add_background_columns(connection)?,
         ENROLMENT_NOTICE_VERSION => crate::circulation_settings::add_enrolment_columns(connection)?,
         LINKING_ENTRIES_VERSION => crate::linking_entries::backfill(connection)?,
+        TITLE_ORDER_VERSION => crate::title_order::migrate(connection)?,
+        LINK_KEYS_VERSION => crate::links::backfill(connection)?,
+        HOLD_REMINDER_VERSION => {
+            crate::circulation_settings::add_hold_reminder_column(connection)?;
+        }
+        ACCOUNT_MESSAGES_VERSION => {
+            crate::circulation_settings::add_account_message_columns(connection)?;
+        }
+        PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
+        HOLD_CHANNEL_VERSION => crate::hold_channel::migrate(connection)?,
+        PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
+        PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
+        OWN_KEYS_VERSION => crate::ai_center::add_choice(connection, "own_keys")?,
+        EXTERNAL_ID_VERSION => crate::patrons::add_external_id(connection)?,
+        EVENT_NOTICES_VERSION => {
+            crate::circulation_settings::add_event_notice_columns(connection)?;
+        }
+        RETURN_CLAIMS_VERSION => {
+            crate::circulation_settings::add_return_claim_columns(connection)?;
+        }
+        RETURN_CLAIM_DAYS_VERSION => {
+            crate::circulation_settings::add_return_claim_days_columns(connection)?;
+        }
+        SETTLED_LOSS_VERSION => {
+            crate::circulation_settings::add_settled_loss_columns(connection)?;
+        }
+        PULL_LOSS_VERSION => {
+            crate::circulation_settings::add_pull_loss_columns(connection)?;
+        }
+        DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
+        DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,
+        DEPENDENT_VERSION => crate::circulation_settings::add_dependent_column(connection)?,
+        CATEGORY_MOVE_VERSION => {
+            crate::circulation_settings::add_category_move_columns(connection)?;
+        }
+        PATRON_CHOICES_VERSION => {
+            crate::circulation_settings::add_patron_choice_columns(connection)?;
+        }
+        AI_PATRONS_VERSION => crate::ai_center::add_choice(connection, "patrons")?,
+        AGE_LIMIT_VERSION => crate::circulation_settings::add_age_columns(connection)?,
+        PREFERRED_NAME_VERSION => {
+            crate::patrons::add_preferred_name(connection)?;
+            crate::circulation_settings::add_first_name_column(connection)?;
+        }
+        FOLDED_VERSION => crate::circulation_settings::add_folded_column(connection)?,
+        SECOND_EMAIL_VERSION => {
+            crate::patrons::add_second_email(connection)?;
+            crate::circulation_settings::add_notice_email_column(connection)?;
+        }
+        POLICY_ANSWERS_VERSION => crate::account_closing::add_columns(connection)?,
+        STAFF_PASSWORDS_VERSION => crate::staff_set_passwords::add_columns(connection)?,
+        PAYMENT_METHOD_VERSION => crate::patron_payment_methods::add_column(connection)?,
+        REQUIRE_PAYMENT_METHOD_VERSION => {
+            crate::circulation_settings::add_payment_method_column(connection)?;
+        }
+        RESTRICTION_ORIGIN_VERSION => crate::restrictions::add_origin(connection)?,
+        LOAN_COUNTS_VERSION => crate::circulation_settings::add_loan_counts_column(connection)?,
+        _ => add_choice_columns(connection, version)?,
+    }
+    Ok(())
+}
+
+/// The columns of the library's choices of circulation (policy-choices.md), one arm for each
+/// migration, in order.
+fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
+    match version {
+        LIBRARY_CHOICES_VERSION => {
+            crate::circulation_settings::add_loan_columns(connection)?;
+            crate::circulation_settings::add_hold_columns(connection)?;
+        }
+        ON_THE_WAY_VERSION => crate::on_the_way::add_choice(connection)?,
+        BLOCK_ROWS_VERSION => {
+            crate::circulation_settings::add_checkout_block_columns(connection)?;
+            crate::circulation_settings::add_checkin_block_columns(connection)?;
+            crate::circulation_settings::add_patron_block_columns(connection)?;
+            crate::circulation_settings::add_auto_return_column(connection)?;
+        }
+        SUGGESTER_HOLD_VERSION => {
+            crate::circulation_settings::add_suggester_hold_column(connection)?;
+            crate::suggestion_decisions::add_hold_column(connection)?;
+        }
+        SELF_RENEWAL_VERSION => crate::self_renewal::add_columns(connection)?,
+        CATEGORY_AGES_VERSION => crate::category_ages::add_columns(connection)?,
+        MONEY_CHOICES_VERSION => {
+            crate::circulation_settings::add_lost_item_columns(connection)?;
+            crate::circulation_settings::add_auto_credits_column(connection)?;
+        }
+        AGE_MOVE_VERSION => crate::circulation_settings::add_age_move_column(connection)?,
+        HOLD_SUBJECTS_VERSION => {
+            crate::circulation_settings::add_several_copies_column(connection)?;
+            crate::circulation_settings::add_fill_holds_column(connection)?;
+            crate::circulation_settings::add_hold_subject_columns(connection)?;
+        }
+        ENROLMENT_FEE_VERSION => {
+            crate::circulation_settings::add_enrolment_fee_column(connection)?;
+            crate::patron_batches::add_fee_column(connection)?;
+        }
+        OPAC_LANGUAGES_VERSION => crate::appearance::add_language_columns(connection)?,
+        LOAN_ENDS_VERSION => {
+            crate::circulation_settings::add_hold_closed_days_columns(connection)?;
+            crate::circulation_settings::add_overdue_ends_columns(connection)?;
+            crate::circulation_settings::add_renew_with_copies_columns(connection)?;
+            crate::circulation_settings::add_block_withdrawing_columns(connection)?;
+        }
+        CHANGE_TEMPLATES_VERSION => crate::change_templates::add_column(connection)?,
+        DESK_CHOICES_VERSION => {
+            crate::circulation_settings::add_held_items_columns(connection)?;
+            crate::circulation_settings::add_sign_in_columns(connection)?;
+            crate::circulation_settings::add_long_overdue_column(connection)?;
+            crate::circulation_settings::add_barcode_filter_column(connection)?;
+        }
+        NOTICE_LANGUAGES_VERSION => crate::notice_languages::add_patron_column(connection)?,
+        DEFAULT_PICKUP_VERSION => {
+            crate::circulation_settings::add_default_pickup_column(connection)?;
+        }
+        WRITTEN_FORMS_VERSION => crate::appearance::add_form_columns(connection)?,
         TABLE_SYSTEM_VERSION => crate::author_tables::add_system_column(connection)?,
         _ => {}
     }

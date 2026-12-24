@@ -851,5 +851,33 @@ fn preview_table_checks_access_and_preserves_the_loaded_section() {
 
 #[path = "catalog_settings_page/activation.rs"]
 mod activation;
+#[path = "catalog_settings_page/audit.rs"]
+mod audit;
+#[path = "catalog_settings_page/audit_whole.rs"]
+mod audit_whole;
+#[path = "catalog_settings_page/biography.rs"]
+mod biography;
+#[path = "catalog_settings_page/help.rs"]
+mod help;
+#[path = "catalog_settings_page/labels.rs"]
+mod labels;
+#[path = "catalog_settings_page/lc.rs"]
+mod lc;
 #[path = "catalog_settings_page/managed_tables.rs"]
 mod managed_tables;
+#[path = "catalog_settings_page/neighbors.rs"]
+mod neighbors;
+#[path = "catalog_settings_page/preferred_title.rs"]
+mod preferred_title;
+#[path = "catalog_settings_page/review.rs"]
+mod review;
+#[path = "catalog_settings_page/spine.rs"]
+mod spine;
+#[path = "catalog_settings_page/starters.rs"]
+mod starters;
+#[path = "catalog_settings_page/translation.rs"]
+mod translation;
+#[path = "catalog_settings_page/trial.rs"]
+mod trial;
+#[path = "catalog_settings_page/volumes.rs"]
+mod volumes;

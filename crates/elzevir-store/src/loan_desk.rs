@@ -6,8 +6,11 @@ use elzevir_app::accounts::{AccountLine, AccountLineId, CreditReceipt};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::hold_reasons::CancellationReason;
-use elzevir_app::holds::{HoldHistory, PatronHold};
-use elzevir_app::loans::{LoanDesk, PatronLoan, RenewRequest, Renewed, ScheduledRenewal};
+use elzevir_app::holds::{HoldHistory, PatronHold, PickupChoices};
+use elzevir_app::loans::{
+    DuePreview, LoanDesk, PatronLoan, RecentLoan, RenewRequest, Renewed, ScheduledRenewal,
+};
+use elzevir_app::restrictions::{HeldRestriction, RestrictionType};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::auto_renewal::AutoRenewal;
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money, PolicyId};
@@ -15,10 +18,10 @@ use elzevir_domain::checkout::loan_rule;
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::due_date::return_box_day;
 use elzevir_domain::hold::HoldChoices;
+use elzevir_domain::loan_counts::{LoanCounts, count_loans};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
-use elzevir_domain::renewal::renewals_allowed;
+use elzevir_domain::renewal::{renewable_from, renewals_allowed};
 use elzevir_domain::situation::SituationLine;
-use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
 use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::OptionalExtension;
@@ -53,10 +56,37 @@ fn scheduled(on: bool, stored: Option<String>) -> rusqlite::Result<Option<Schedu
 }
 
 impl LoanDesk for ElzevirStore {
+    fn loans_held_by_others(
+        &self,
+        patron: PatronId,
+        now: &Zoned,
+    ) -> Result<Vec<ItemId>, CirculationDeskError> {
+        self.readers()
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::renewals::held_by_others(c, &read_rules(c)?, patron, (now, &policy))
+            })
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn lent_moments_ago(
+        &self,
+        patron: PatronId,
+        barcode: &str,
+        now: &Zoned,
+    ) -> Result<Option<RecentLoan>, CirculationDeskError> {
+        self.readers()
+            .read(|c| crate::loans::lent_moments_ago(c, (patron, barcode), now))
+            .map_err(|error| unavailable(&error))
+    }
+
     fn loans(&self, patron: PatronId) -> Result<Vec<PatronLoan>, CirculationDeskError> {
         self.readers()
             .read(|c| {
                 let rules = read_rules(c)?;
+                let precision = crate::policy::circulation_policy(c, &self.circulation)?
+                    .renewal()
+                    .precision;
                 let mut statement = c.prepare_cached(
                     "SELECT coalesce(i.barcode, ''), n.title, l.due, l.renewals, l.on_site,
                             l.issued_at, l.renewed_at, i.holding_branch, p.category_id,
@@ -88,13 +118,15 @@ impl LoanDesk for ElzevirStore {
                         policy: Some(PolicyId(row.get(9)?)),
                     };
                     let allowed = renewals_allowed(&rules, &at);
+                    let due = moment(2, row.get(2)?)?;
                     Ok(PatronLoan {
                         item: ItemId(row.get(10)?),
                         barcode: row.get(0)?,
                         call_number: row.get(11)?,
                         branch_name: row.get(12)?,
                         title: row.get(1)?,
-                        due: moment(2, row.get(2)?)?,
+                        renewable_from: renewable_from(&rules, &at, &due, precision),
+                        due,
                         issued: moment(5, row.get(5)?)?,
                         renewed: row
                             .get::<_, Option<String>>(6)?
@@ -134,13 +166,42 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn due_preview(
+        &self,
+        patron: PatronId,
+        branch: BranchId,
+        barcode: Option<&str>,
+        now: &Zoned,
+    ) -> Result<Option<DuePreview>, CirculationDeskError> {
+        self.readers()
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::due_preview::read(c, (patron, branch), barcode, (now, &policy))
+            })
+            .map_err(|error| unavailable(&error))
+    }
+
     fn restrictions(
         &self,
         patron: PatronId,
         today: Date,
-    ) -> Result<Vec<(RestrictionKind, SuspensionEnd)>, CirculationDeskError> {
+    ) -> Result<Vec<HeldRestriction>, CirculationDeskError> {
         self.readers()
             .read(|c| crate::restrictions::restrictions(c, patron, today))
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn restriction_types(&self) -> Result<Vec<RestrictionType>, CirculationDeskError> {
+        self.readers()
+            .read(crate::manual_restrictions::types)
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn payment_methods(
+        &self,
+    ) -> Result<Vec<elzevir_app::patron_payment_methods::PaymentMethod>, CirculationDeskError> {
+        self.readers()
+            .read(crate::patron_payment_methods::methods)
             .map_err(|error| unavailable(&error))
     }
 
@@ -210,7 +271,27 @@ impl LoanDesk for ElzevirStore {
 
     fn holds(&self, patron: PatronId) -> Result<Vec<PatronHold>, CirculationDeskError> {
         self.readers()
-            .read(|c| crate::holds::patron_holds(c, patron))
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::holds::patron_holds(c, patron, &policy)
+            })
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn pickup_choices(
+        &self,
+        patron: PatronId,
+        hold: elzevir_app::holds::HoldId,
+        today: Date,
+    ) -> Result<
+        Option<Result<PickupChoices, elzevir_app::holds::PickupChangeRefusal>>,
+        CirculationDeskError,
+    > {
+        self.readers()
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::hold_pickup::choices(c, (patron, hold), today, &policy)
+            })
             .map_err(|error| unavailable(&error))
     }
 
@@ -221,7 +302,10 @@ impl LoanDesk for ElzevirStore {
         today: Date,
     ) -> Result<Option<HoldChoices>, CirculationDeskError> {
         self.readers()
-            .read(|c| crate::holds::hold_choices(c, patron, instance, today))
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::holds::hold_choices(c, patron, instance, (today, &policy))
+            })
             .map_err(|error| unavailable(&error))
     }
 
@@ -231,12 +315,40 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn loan_counts(
+        &self,
+        patron: PatronId,
+        today: Date,
+    ) -> Result<LoanCounts, CirculationDeskError> {
+        self.readers()
+            .read(|c| {
+                let fields = crate::policy::circulation_policy(c, &self.circulation)?
+                    .loan_count_fields()
+                    .value;
+                let loans = crate::loan_counts::counted_loans(c, patron, today)?;
+                Ok::<_, rusqlite::Error>(count_loans(&loans, fields, today))
+            })
+            .map_err(|error| unavailable(&error))
+    }
+
     fn holds_to_pull(
         &self,
         filter: elzevir_app::holds_to_pull::PullFilter,
-    ) -> Result<Vec<elzevir_app::holds_to_pull::PullListRow>, CirculationDeskError> {
+        order: elzevir_app::holds_to_pull::PullOrder,
+        part: elzevir_app::holds_to_pull::PullPart,
+    ) -> Result<elzevir_app::holds_to_pull::PullPage, CirculationDeskError> {
         self.readers()
-            .read(|c| crate::holds_to_pull::pull_list(c, filter))
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::holds_to_pull::pull_list(c, filter, &policy, order, part)
+            })
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn pull_loss(&self) -> Result<elzevir_app::holds_to_pull::PullLoss, CirculationDeskError> {
+        self.readers()
+            .read(|c| crate::policy::circulation_policy(c, &self.circulation))
+            .map(|policy| policy.can_mark_holds_to_pull_as_lost().value)
             .map_err(|error| unavailable(&error))
     }
 
@@ -246,6 +358,26 @@ impl LoanDesk for ElzevirStore {
     ) -> Result<Vec<elzevir_app::waiting_holds::WaitingHold>, CirculationDeskError> {
         self.readers()
             .read(|c| crate::waiting_holds::waiting_holds(c, branch))
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn queued_titles(
+        &self,
+    ) -> Result<Vec<elzevir_app::hold_queue::QueuedTitle>, CirculationDeskError> {
+        self.readers()
+            .read(crate::hold_queue::queued_titles)
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn title_queue(
+        &self,
+        instance: InstanceId,
+    ) -> Result<Option<elzevir_app::hold_queue::TitleQueue>, CirculationDeskError> {
+        self.readers()
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::hold_queue::title_queue(c, instance, &policy)
+            })
             .map_err(|error| unavailable(&error))
     }
 
@@ -335,7 +467,8 @@ impl LoanDesk for ElzevirStore {
             CirculationCommand::PlaceHold(_)
             | CirculationCommand::CancelHold(_)
             | CirculationCommand::RequestHoldCancellation(_)
-            | CirculationCommand::SuspendHold(_) => self.patron_command(command),
+            | CirculationCommand::SuspendHold(_)
+            | CirculationCommand::ChangeHoldPickup(_) => self.patron_command(command),
             _ => Err(unavailable(&"not a hold command")),
         }
     }
@@ -350,7 +483,7 @@ impl ElzevirStore {
     }
 }
 
-fn wait(
+pub(crate) fn wait(
     pending: Result<crate::Pending<crate::ElzevirHandler>, SubmitError>,
 ) -> Result<CirculationOutput, CirculationDeskError> {
     let pending = pending.map_err(|error| match error {

@@ -14,6 +14,7 @@ use elzevir_app::desk_day::{
     checkout_answer, compare, hold_placed_answer, may_answer, renew_answer, transfer_answer,
     where_answer,
 };
+use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::holds::{CheckinHold, HoldLevel, HoldRequest};
 use elzevir_app::item_status::{ItemStatusChange, ItemStatusDesk, StatusKind};
 use elzevir_app::koha_parity::{ReturnHold, hold_answer};
@@ -56,7 +57,7 @@ pub(crate) fn run(args: &DeskDayArgs) -> Result<(), String> {
     }
     let koha = read_day(&args.day)?;
     let loaded = crate::config::load(&args.data_dir)?;
-    let data = open_store_with(&args.data_dir, loaded.circulation)?;
+    let data = open_store_with(&args.data_dir, loaded.choices())?;
     let zone = loaded.time_zone;
     let mut answers = Vec::with_capacity(koha.steps.len());
     for step in &koha.steps {
@@ -234,8 +235,14 @@ fn checkout(
             desk: item.holding,
             on_site,
             confirmed: confirm,
-            exception: None,
+            // What Koha's desk confirmed that day may need an exception here (the loan
+            // limit, a debt over it), so the replay states one.
+            exception: confirm.then(|| DeskException {
+                reason: None,
+                note: "confirmed on the day recorded from Koha".to_owned(),
+            }),
             keep_loan_period: false,
+            chosen_due: None,
             at,
         }),
     )?;
@@ -277,6 +284,8 @@ fn checkin(
             desk,
             at,
             returned: None,
+            at_desk: false,
+            fill_hold: false,
         }),
     )?;
     let answer = match done {
@@ -420,6 +429,7 @@ fn renew(store: &ElzevirStore, itemnumber: u64, at: Zoned) -> Replayed {
             desk: None,
             at,
             by_patron: None,
+            as_shown: None,
         }),
     )?;
     let answer = match done {
@@ -472,6 +482,16 @@ fn pay(
         Ok(patron) => patron,
         Err(gap) => return Ok(Err(gap)),
     };
+    // The day's record does not name the method; where the library requires one, the first
+    // of the register stands for it (account.md, item 54).
+    let method = match kind {
+        PaymentKind::Payment => store
+            .payment_methods()
+            .map_err(|error| error.to_string())?
+            .first()
+            .map(|method| method.id),
+        _ => None,
+    };
     let done = submit(
         store,
         CirculationCommand::Pay(PaymentRequest {
@@ -481,6 +501,8 @@ fn pay(
             lines: Vec::new(),
             desk: branch,
             at,
+            method,
+            send: None,
         }),
     )?;
     let answer = match done {

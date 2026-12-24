@@ -8,6 +8,9 @@
     reason = "each test binary that declares this module uses only part of it"
 )]
 
+#[path = "../after_post/mod.rs"]
+mod after_post;
+
 use std::collections::BTreeSet;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
@@ -27,6 +30,11 @@ impl Drop for Server {
 
 /// Starts `elzevir serve` on `data` and waits for its address.
 pub(crate) fn start(data: &Path) -> (Server, SocketAddr) {
+    start_with(data, &[])
+}
+
+/// Starts `elzevir serve` on `data` with more arguments, and waits for its address.
+pub(crate) fn start_with(data: &Path, more: &[&str]) -> (Server, SocketAddr) {
     let path = data.join("output.log");
     let output = std::fs::File::create(&path).unwrap();
     let mut server = Server(
@@ -34,6 +42,7 @@ pub(crate) fn start(data: &Path) -> (Server, SocketAddr) {
             .args(["serve", "--data-dir"])
             .arg(data)
             .args(["--listen", "127.0.0.1:0"])
+            .args(more)
             .stdout(output.try_clone().unwrap())
             .stderr(output)
             .spawn()
@@ -54,7 +63,8 @@ pub(crate) fn start(data: &Path) -> (Server, SocketAddr) {
     }
 }
 
-/// One HTTP/1.0 request; the whole answer, headers included.
+/// One HTTP/1.0 request; the whole answer, headers included. An operation that was done
+/// goes on to its page, as a browser does.
 pub(crate) fn request(
     address: SocketAddr,
     method: &str,
@@ -62,6 +72,17 @@ pub(crate) fn request(
     headers: &str,
     body: &str,
 ) -> String {
+    let response = send(address, method, path, headers, body);
+    if method != "POST" {
+        return response;
+    }
+    after_post::shown(path, response, |page| {
+        send(address, "GET", page, headers, "")
+    })
+}
+
+/// Sends one request and reads its answer.
+fn send(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
     let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap();
     stream
         .set_read_timeout(Some(Duration::from_secs(20)))

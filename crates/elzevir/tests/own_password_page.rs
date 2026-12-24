@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A signed-in patron changing their own password, through the running server
-//! (docs/specs/opac/patron-account.md, items 59 to 63).
+//! (docs/specs/opac/patron-account.md, items 59 to 63), also when the staff set it (items 84 to
+//! 90).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -13,6 +14,9 @@ use std::net::SocketAddr;
 use std::path::Path;
 
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore,
+};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
@@ -64,9 +68,12 @@ fn library(data: &Path, config: &str) {
             cardnumber: "00012345".to_owned(),
             surname: "Silva".to_owned(),
             first_name: Some("Ana".to_owned()),
+            preferred_name: None,
+            second_email: None,
+            external_id: None,
             cpf: Some(Cpf::parse("529.982.247-25").unwrap()),
             date_of_birth: None,
-            email: None,
+            email: Some("ana@example.org".to_owned()),
             phone: None,
             mobile_number: None,
             address: None,
@@ -199,6 +206,15 @@ fn a_signed_in_patron_changes_their_password_and_other_sessions_end() {
     assert_eq!(status(&done), 200, "{done}");
     assert!(done.contains("Your password changed."), "{done}");
 
+    // The refusals told nobody; the change told Ana once (account-messages.md, item 4).
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    let told: String = db
+        .query_row("SELECT group_concat(kind) FROM notices", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(told, "PASSWORD_CHANGE");
+
     // This session goes on; the other one ended (item 63).
     assert_eq!(status(&request(address, "GET", "/conta", &here, "")), 200);
     let ended = request(address, "GET", "/conta", &elsewhere, "");
@@ -207,7 +223,6 @@ fn a_signed_in_patron_changes_their_password_and_other_sessions_end() {
     assert!(sign_in(address, NEW).is_some());
 
     // The log keeps the patron, not the hash (item 62).
-    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
     let (actor, logged): (Option<i64>, String) = db
         .query_row(
             "SELECT actor, command FROM audit_log WHERE kind = 'patrons.change_own_password'",
@@ -264,4 +279,102 @@ fn off_there_is_no_link_and_no_page() {
     let account = request(address, "GET", "/conta", &session, "");
     assert!(!account.contains(PAGE), "{account}");
     assert_eq!(status(&request(address, "GET", PAGE, &session, "")), 404);
+}
+
+/// The staff set Ana's password and the library asks for another one (item 84).
+fn asks_for_another(data: &Path) {
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "UPDATE patrons SET password_set_by_staff = 1;
+             UPDATE circulation_settings SET change_staff_password = 1;",
+        )
+        .unwrap();
+}
+
+/// Items 85 to 87: every page of the account leads to the change, which refuses the password
+/// the staff set, and the account opens after it, also in a library where patrons do not
+/// change their passwords.
+#[test]
+fn a_password_the_staff_set_opens_only_the_change() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path(), "[opac]\npassword_change = false\n");
+    asks_for_another(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, OLD).unwrap();
+    for closed in ["/conta", "/conta/privacidade", "/conta/historico"] {
+        let led = request(address, "GET", closed, &session, "");
+        assert_eq!(header(&led, "location"), Some(PAGE), "{closed}: {led}");
+        assert_eq!(header(&led, "cache-control"), Some("no-store"), "{led}");
+    }
+    let page = request(address, "GET", PAGE, &session, "");
+    assert!(page.contains("The library set this password"), "{page}");
+
+    let same = change(address, &session, OLD, OLD, OLD);
+    assert_eq!(status(&same), 422, "{same}");
+    assert!(same.contains("The new password is the one you"), "{same}");
+    assert!(same.contains("The library set this password"), "{same}");
+
+    let done = change(address, &session, OLD, NEW, NEW);
+    assert_eq!(status(&done), 200, "{done}");
+    assert_eq!(
+        status(&request(address, "GET", "/conta", &session, "")),
+        200
+    );
+    // From here on the library's own choice holds again (item 59).
+    assert_eq!(status(&request(address, "GET", PAGE, &session, "")), 404);
+}
+
+/// Item 88: the API says what is missing, and still answers who the patron is.
+#[test]
+fn the_api_waits_for_the_change_too() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path(), "");
+    asks_for_another(data.path());
+    let (_server, address) = start(data.path());
+    let issued = request(
+        address,
+        "POST",
+        "/api/v1/patron/tokens",
+        "Content-Type: application/json\r\n",
+        &format!("{{\"card\":\"00012345\",\"password\":\"{OLD}\"}}"),
+    );
+    assert_eq!(status(&issued), 201, "{issued}");
+    let token = running_server::between(&issued, "\"token\":\"", '"');
+    let bearer = format!("Authorization: Bearer {token}\r\n");
+    let loans = request(address, "GET", "/api/v1/patron/loans", &bearer, "");
+    assert_eq!(status(&loans), 403, "{loans}");
+    assert!(loans.contains("password_change_required"), "{loans}");
+    let own = request(address, "GET", "/api/v1/patron/account", &bearer, "");
+    assert_eq!(status(&own), 200, "{own}");
+}
+
+/// What the library saves wins over its file, at the next request
+/// (docs/specs/operations/policy-choices.md, item 36).
+#[test]
+fn a_saved_choice_wins_over_the_file() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path(), "[opac]\npassword_change = false\n");
+    let store = ElzevirStore::open(
+        &data.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let choice = ChoiceKey::PasswordChange;
+    let row_version = store.rows().unwrap().version(choice);
+    submit(
+        &store,
+        WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
+            choice: Choice(choice),
+            value: ChoiceValue::Boolean(true),
+            row_version,
+            reason: None,
+        }),
+    );
+    store.shutdown().unwrap();
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, OLD).unwrap();
+    assert!(request(address, "GET", "/conta", &session, "").contains(PAGE));
+    assert_eq!(status(&request(address, "GET", PAGE, &session, "")), 200);
 }

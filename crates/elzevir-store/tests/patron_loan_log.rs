@@ -13,10 +13,15 @@ use elzevir_app::catalog::{
     CatalogCommand, CatalogOutput, ItemData, NewInstance, NewItem, NewRecord, RecordItems,
 };
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange};
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, OptionSet,
+};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::holds::{
-    HoldAside, HoldCancellation, HoldCancellationRequest, HoldId, HoldLevel, HoldRequest,
+    HoldAside, HoldCancellation, HoldCancellationRequest, HoldId, HoldLevel, HoldPickupChange,
+    HoldRequest,
 };
 use elzevir_app::loans::{CheckinRequest, CheckoutRequest, RenewRequest};
 use elzevir_app::patron_account::PatronAccounts;
@@ -25,6 +30,7 @@ use elzevir_app::patrons::{
     Retention, RetentionApplied,
 };
 use elzevir_app::trail::{TrailReader, What, describe};
+use elzevir_app::undo_checkout::UndoCheckout;
 use elzevir_app::waiting_holds::CollectWaitingHold;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::circulation_rules::RuleScopeKey;
@@ -111,6 +117,9 @@ fn library() -> Library {
                 cardnumber: cardnumber.to_owned(),
                 surname: "Silva".to_owned(),
                 first_name: Some(name.to_owned()),
+                preferred_name: None,
+                second_email: None,
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: None,
@@ -192,6 +201,10 @@ impl Library {
     }
 
     fn lend(&self, patron: PatronId, barcode: &str, on: u8) {
+        self.lent(patron, barcode, on);
+    }
+
+    fn lent(&self, patron: PatronId, barcode: &str, on: u8) -> CirculationOutput {
         self.circulate(CirculationCommand::Checkout(CheckoutRequest {
             patron,
             barcode: barcode.to_owned(),
@@ -199,9 +212,10 @@ impl Library {
             on_site: false,
             confirmed: true,
             exception: None,
+            chosen_due: None,
             keep_loan_period: false,
             at: day(on),
-        }));
+        }))
     }
 
     fn renew(&self, barcode: &str, by_patron: Option<PatronId>, on: u8) {
@@ -212,6 +226,7 @@ impl Library {
             desk: None,
             at: day(on),
             by_patron,
+            as_shown: None,
         }));
     }
 
@@ -221,6 +236,8 @@ impl Library {
             desk: DESK,
             at: day(on),
             returned: None,
+            at_desk: false,
+            fill_hold: false,
         }));
     }
 
@@ -323,10 +340,12 @@ impl Library {
             .query_row(
                 "SELECT count(*) FROM audit_log WHERE coalesce(
                      json_extract(command, '$.Circulation.Checkout.patron'),
+                     json_extract(command, '$.Circulation.UndoCheckout.patron'),
                      json_extract(command, '$.Circulation.Renew.by_patron'),
                      json_extract(command, '$.Circulation.PlaceHold.patron'),
                      json_extract(command, '$.Circulation.CancelHold.patron'),
-                     json_extract(command, '$.Circulation.RequestHoldCancellation.patron')) IS NOT NULL",
+                     json_extract(command, '$.Circulation.RequestHoldCancellation.patron'),
+                     json_extract(command, '$.Circulation.ChangeHoldPickup.patron')) IS NOT NULL",
                 [],
                 |row| row.get(0),
             )
@@ -396,6 +415,64 @@ fn the_next_day_ended_loans_and_holds_lose_the_patron_who_keeps_no_history() {
     );
 }
 
+/// A checkout undone the same minute is a loan that ended: neither line keeps the patron,
+/// and the Item's History keeps both, with the reason of the undo.
+#[test]
+fn an_undone_checkout_loses_the_patron_with_its_undo() {
+    let library = library();
+    let CirculationOutput::CheckedOut(lent) = library.lent(library.ana, "0001", 2) else {
+        panic!("not lent");
+    };
+    library.circulate(CirculationCommand::UndoCheckout(Box::new(UndoCheckout {
+        patron: library.ana,
+        desk: DESK,
+        barcode: "0001".to_owned(),
+        loan: lent.loan,
+        before: lent.before,
+        reason: DeskException {
+            reason: None,
+            note: "Wrong book".to_owned(),
+        },
+        at: day(2),
+    })));
+    assert_eq!(library.naming(), 2);
+    assert_eq!(library.retain(date(2026, 3, 3), None).log_lines, 2);
+    assert_eq!(library.naming(), 0);
+    assert_eq!(library.kinds(library.ana), ["patrons.add"]);
+    let item: i64 = library
+        .database()
+        .query_row("SELECT id FROM items WHERE barcode = '0001'", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    let line = |kind: &str| (kind.to_owned(), Some("0001".to_owned()), None);
+    assert_eq!(
+        library.said(AuditEntity::Item, item)[1..],
+        [line("circ.checkout"), line("circ.undo_checkout")]
+    );
+}
+
+/// A checkout that returned the Item from another patron (desk-exceptions.md, item 31) is a
+/// line of both: forgetting who gave it back leaves the borrower's loan as it was.
+#[test]
+fn whoever_gave_the_item_back_at_a_checkout_is_forgotten_and_the_borrower_is_not() {
+    let library = library();
+    library.lend(library.ana, "0001", 2);
+    library.lend(library.bruno, "0001", 3);
+    assert_eq!(
+        library.kinds(library.ana),
+        ["patrons.add", "circ.checkout", "circ.checkout"]
+    );
+    assert_eq!(library.retain(date(2026, 3, 4), None).log_lines, 2);
+    assert_eq!(library.kinds(library.ana), ["patrons.add"]);
+    let bruno = Some(library.bruno.0);
+    assert_eq!(
+        library.said(AuditEntity::Patron, library.bruno.0).last(),
+        Some(&("circ.checkout".to_owned(), Some("0001".to_owned()), bruno))
+    );
+    assert_eq!(library.naming(), 1);
+}
+
 #[test]
 fn a_hold_its_patron_asked_to_cancel_ends_without_them_in_the_log() {
     let library = library();
@@ -439,6 +516,35 @@ fn a_hold_its_patron_asked_to_cancel_ends_without_them_in_the_log() {
         )
         .unwrap();
     assert_eq!(left, 1);
+}
+
+/// Moving a hold to another pickup branch is one more line of the hold: it goes with it.
+#[test]
+fn a_hold_its_patron_moved_ends_without_them_in_the_log() {
+    let library = library();
+    submit(
+        &library.store,
+        WriteCommand::CirculationSettings(CirculationSettingsCommand::MigrateKoha {
+            values: vec![(
+                Choice(ChoiceKey::PatronChangesPickup),
+                ChoiceValue::OptionSet(OptionSet::from_text("pending").unwrap()),
+            )],
+        }),
+    );
+    let hold = library.hold(library.ana, "0001", 2);
+    library.circulate(CirculationCommand::ChangeHoldPickup(HoldPickupChange {
+        patron: library.ana,
+        hold,
+        pickup: DESK,
+        at: day(2),
+    }));
+    let lines = ["patrons.add", "circ.place_hold", "circ.change_hold_pickup"];
+    assert_eq!(library.retain(date(2026, 3, 3), None).log_lines, 0);
+    assert_eq!(library.kinds(library.ana), lines);
+    library.cancel(library.ana, hold, 3);
+    assert_eq!(library.retain(date(2026, 3, 4), None).log_lines, 3);
+    assert_eq!(library.kinds(library.ana), lines[..1]);
+    assert_eq!(library.naming(), 0);
 }
 
 #[test]

@@ -37,6 +37,10 @@ use elzevir_domain::serial::prediction::Length;
 use elzevir_domain::serial::subscription::Terms;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
+mod order_line_from_source;
+mod order_on_the_way;
+mod sru_stand_in;
+
 struct Server(Child);
 
 impl Drop for Server {
@@ -54,6 +58,9 @@ fn start(data: &Path) -> (Server, SocketAddr) {
             .args(["serve", "--data-dir"])
             .arg(data)
             .args(["--listen", "127.0.0.1:0"])
+            // A stand-in source is local: no proxy between the two.
+            .env("NO_PROXY", "127.0.0.1")
+            .env("no_proxy", "127.0.0.1")
             .stdout(output.try_clone().unwrap())
             .stderr(output)
             .spawn()
@@ -974,7 +981,8 @@ fn studio_edits_order_amounts_without_saving_budget_or_grants() {
     assert_status(&get(address, &sign_in(address, "cat"), &template), 403);
     let page = get(address, &user, &template);
     assert_status(&page, 200);
-    assert!(page.contains("fund_orders_v1") && !page.contains("data-sql"));
+    // It opens in blocks, over the funds and asking the budget (RS4-07).
+    assert_funds_in_blocks(&page);
     let token = csrf(&page);
     let blocks = r#"{"version":103,"columns":["ordered_amount","fund_code"],"filter":{"greater":"ordered_amount"}}"#;
     let run = |fmt: &str, body: &str, amount: &str| {
@@ -1011,11 +1019,10 @@ fn studio_edits_order_amounts_without_saving_budget_or_grants() {
     ] {
         assert_status(&run("html", &invalid, "0"), 422);
     }
-    assert_status(&run("count", blocks, "0"), 422);
-    assert_status(&run("to_sql", blocks, "0"), 403);
+    assert_status(&run("count", blocks, "0"), 400);
+    assert_status(&run("to_sql", blocks, "0"), 400);
     let saved = location(&run("save", blocks, "189.000001"));
-    let reopened = get(address, &user, &saved);
-    assert!(reopened.contains("fund_orders_v1") && !reopened.contains("189.000001"));
+    let runs = saved_funds_run(address, &user, &saved, &token);
     check_fund_revision(address, &user, editor, &token);
     db.execute("UPDATE funds SET access='owner_users' WHERE id=1", [])
         .unwrap();
@@ -1033,7 +1040,45 @@ fn studio_edits_order_amounts_without_saving_budget_or_grants() {
     .unwrap();
     assert_status(&run("html", blocks, "0"), 403);
     assert_status(&get(address, &user, &saved), 404);
+    assert_status(&run_funds(address, &user, &runs, &token), 404);
     assert!(!get(address, &user, editor).contains(&saved));
+    assert!(!get(address, &user, editor).contains(&runs));
+}
+
+/// A saved report runs where the reports run, which asks for the budget; gives that address.
+fn saved_funds_run(address: SocketAddr, user: &str, saved: &str, token: &str) -> String {
+    let reopened = get(address, user, saved);
+    assert_status(&reopened, 303);
+    let runs = location(&reopened);
+    let asks = get(address, user, &runs);
+    assert_status(&asks, 200);
+    assert!(
+        asks.contains("q.budget") && !asks.contains("189.000001"),
+        "{asks}"
+    );
+    let blocks = runs.replace("/rodar", "/montar");
+    assert_funds_in_blocks(&get(address, user, &blocks));
+    let found = run_funds(address, user, &runs, token);
+    assert_status(&found, 200);
+    assert!(found.contains("LIV"), "{found}");
+    runs
+}
+
+fn run_funds(address: SocketAddr, user: &str, runs: &str, token: &str) -> String {
+    let answers = [("csrf", token), ("q.budget", "1"), ("q.value", "0")];
+    post(address, user, runs, &answers)
+}
+
+/// The page is the block editor, with a report on the funds of the budget it asks.
+fn assert_funds_in_blocks(page: &str) {
+    assert!(page.contains("/static/elzevir-report-page.js"), "{page}");
+    for part in [
+        "&#34;entity&#34;:&#34;fund&#34;",
+        "&#34;questions&#34;:[{&#34;name&#34;:&#34;budget&#34;",
+    ] {
+        assert!(page.contains(part), "{part}: {page}");
+    }
+    assert!(!page.contains("fund_orders_v1"));
 }
 
 fn check_fund_revision(address: SocketAddr, user: &str, editor: &str, token: &str) {
@@ -1050,7 +1095,7 @@ fn check_fund_revision(address: SocketAddr, user: &str, editor: &str, token: &st
             ("definition", r#"{"version":1,"columns":["item_id"]}"#),
         ],
     );
-    assert_status(&cross_scope, 409);
+    assert_status(&cross_scope, 400);
     let transfer = format!("{editor}/1/definicao");
     let file = get(address, user, &transfer);
     assert!(
@@ -1999,6 +2044,7 @@ fn subscriptions(data: &Path, instance: InstanceId) -> [i64; 2] {
     )
     .unwrap();
     let keeper = account(&store, "assinaturas", Permission::CreateSubscriptions);
+    account(&store, "periodicos", Permission::ReceiveIssues);
     rusqlite::Connection::open(data.join("elzevir.db"))
         .unwrap()
         .execute_batch(
@@ -2149,10 +2195,14 @@ fn a_line_pays_for_a_subscription() {
     let id: i64 = line.rsplit('/').next().unwrap().parse().unwrap();
     rusqlite::Connection::open(data.path().join("elzevir.db"))
         .unwrap()
-        .execute(
-            "UPDATE order_lines SET received = quantity, status = 'complete' WHERE id = ?1",
-            [id],
-        )
+        .execute_batch(&format!(
+            "UPDATE order_lines SET received = quantity, status = 'complete' WHERE id = {id};
+             INSERT INTO invoices (id, vendor_id, number, number_key)
+                 SELECT 77, b.vendor_id, 'NF 77', 'nf 77' FROM order_lines l
+                     JOIN baskets b ON b.id = l.basket_id WHERE l.id = {id};
+             INSERT INTO order_line_receipts (line_id, received_on, invoice_id)
+                 VALUES ({id}, '2026-11-03', 77);"
+        ))
         .unwrap();
     let next = get(address, &buyer, &format!("{new_line}?assinatura={ours}"));
     assert_status(&next, 200);
@@ -2189,6 +2239,7 @@ fn subscription_page_lists(
         &format!("href=\"{line}\""),
         &format!("href=\"/equipe/aquisicao/cestas/{}\"", basket.0),
         "<td>LIV</td>",
+        "href=\"/equipe/aquisicao/notas-fiscais/77\"",
         "<td>1 / 1</td>",
     ] {
         assert!(page.contains(fact), "{fact}: {page}");
@@ -2198,5 +2249,27 @@ fn subscription_page_lists(
         &keeper,
         &format!("/equipe/periodicos/assinaturas/{theirs}"),
     );
-    assert!(!body(&other).contains("Order lines"), "{other}");
+    assert!(
+        body(&other).contains("No order line pays for this subscription."),
+        "{other}"
+    );
+
+    // Who does not work with baskets sees the cost without the links.
+    let reader = sign_in(address, "periodicos");
+    let shown = get(
+        address,
+        &reader,
+        &format!("/equipe/periodicos/assinaturas/{ours}"),
+    );
+    assert_status(&shown, 200);
+    let page = body(&shown);
+    for fact in [
+        "<td>LIV</td>",
+        "<td>1 / 1</td>",
+        "<td>NF 77</td>",
+        "Cost by year",
+    ] {
+        assert!(page.contains(fact), "{fact}: {page}");
+    }
+    assert!(!page.contains("href=\"/equipe/aquisicao"), "{page}");
 }

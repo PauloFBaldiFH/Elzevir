@@ -8,7 +8,7 @@
 )]
 
 use elzevir_app::accounts::{
-    AccountLineId, Paid, PayRefusal, PaymentRequest, VoidRefusal, VoidRequest, Voided,
+    AccountLineId, Paid, PayRefusal, PaymentRequest, SendId, VoidRefusal, VoidRequest, Voided,
 };
 use elzevir_app::calendar::{CalendarAction, CalendarChange, HolidayText};
 use elzevir_app::catalog::{
@@ -34,6 +34,7 @@ use elzevir_app::loans::{
     CheckedIn, CheckedOut, CheckinRefusal, CheckinRequest, CheckoutRefusal, CheckoutRequest,
     LoanDesk, RenewRefusal, RenewRequest, Renewed,
 };
+use elzevir_app::opac_rules::OpacSight;
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
@@ -46,7 +47,7 @@ use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::hold::{Found, HoldMatch, HoldRefusal};
 use elzevir_domain::long_overdue::{DEFAULT_MAX_DAYS, LongOverdueSettings};
-use elzevir_domain::patron::{Enrolment, PatronId};
+use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
 use elzevir_domain::policy::CirculationFile;
 use elzevir_domain::policy::{CirculationPolicy, Source};
 use elzevir_domain::renewal::RenewalRefusal;
@@ -72,6 +73,37 @@ struct Library {
 
 fn library(dir: &tempfile::TempDir) -> Library {
     library_with(dir, CirculationFile::default())
+}
+
+/// The library's patron, of the branch `central`.
+fn add_patron(store: &ElzevirStore, central: BranchId, category: PatronCategoryId) -> PatronId {
+    let Ok(WriteOutput::Patrons(PatronOutput::Added(patron))) = submit(
+        store,
+        WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
+            cardnumber: "000123".to_owned(),
+            surname: "Silva".to_owned(),
+            first_name: Some("Ana".to_owned()),
+            preferred_name: None,
+            second_email: None,
+            external_id: None,
+            cpf: None,
+            date_of_birth: None,
+            email: None,
+            phone: None,
+            mobile_number: None,
+            address: None,
+            branch: central,
+            category,
+            enrolled: date(2026, 1, 31),
+            expires: None,
+            staff_note: None,
+            reading_history: ReadingHistory::NotKept,
+            extra: Vec::new(),
+        }))),
+    ) else {
+        panic!("no patron");
+    };
+    patron
 }
 
 /// A library whose `elzevir.toml` sets `circulation`.
@@ -119,29 +151,7 @@ fn library_with(dir: &tempfile::TempDir, circulation: CirculationFile) -> Librar
     ) else {
         panic!("no category");
     };
-    let Ok(WriteOutput::Patrons(PatronOutput::Added(patron))) = submit(
-        &store,
-        WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
-            cardnumber: "000123".to_owned(),
-            surname: "Silva".to_owned(),
-            first_name: Some("Ana".to_owned()),
-            cpf: None,
-            date_of_birth: None,
-            email: None,
-            phone: None,
-            mobile_number: None,
-            address: None,
-            branch: central,
-            category,
-            enrolled: date(2026, 1, 31),
-            expires: None,
-            staff_note: None,
-            reading_history: ReadingHistory::NotKept,
-            extra: Vec::new(),
-        }))),
-    ) else {
-        panic!("no patron");
-    };
+    let patron = add_patron(&store, central, category);
     let Ok(WriteOutput::Catalog(CatalogOutput::Record { instance, .. })) = submit(
         &store,
         WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(NewRecord {
@@ -241,6 +251,7 @@ impl Library {
                 confirmed,
                 exception: None,
                 keep_loan_period: false,
+                chosen_due: None,
                 at,
             })),
         ) {
@@ -266,6 +277,8 @@ impl Library {
                 desk,
                 at,
                 returned: None,
+                at_desk: false,
+                fill_hold: false,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => Ok(done),
@@ -292,6 +305,7 @@ impl Library {
                 desk: None,
                 at,
                 by_patron: None,
+                as_shown: None,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::Renewed(done))) => Ok(done),
@@ -311,6 +325,9 @@ impl Library {
                 cardnumber: cardnumber.to_owned(),
                 surname: "Souza".to_owned(),
                 first_name: None,
+                preferred_name: None,
+                second_email: None,
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: None,
@@ -318,7 +335,7 @@ impl Library {
                 mobile_number: Some("+5544998765432".to_owned().try_into().unwrap()),
                 address: None,
                 branch,
-                category: elzevir_domain::patron::PatronCategoryId(category),
+                category: PatronCategoryId(category),
                 enrolled: date(2026, 1, 31),
                 expires: None,
                 staff_note: None,
@@ -460,7 +477,7 @@ fn a_lent_item_asks_to_renew_and_is_not_lent_again() {
 }
 
 #[test]
-fn the_loan_limit_asks_for_confirmation() {
+fn the_loan_limit_asks_for_an_exception() {
     let dir = tempfile::tempdir().unwrap();
     let library = library(&dir);
     library.item("0001", ItemStatus::default());
@@ -478,7 +495,11 @@ fn the_loan_limit_asks_for_confirmation() {
     };
     assert_eq!(too_many.reason, TooManyReason::Checkouts);
     assert_eq!((too_many.count, too_many.max_allowed.as_str()), (1, "1"));
-    assert!(library.lend("0002", at, true).is_ok());
+    // A confirmation alone does not pass the limit (desk-exceptions.md, item 21).
+    assert_eq!(
+        library.lend("0002", at, true),
+        Err(CheckoutRefusal::NeedsException(confirm))
+    );
 }
 
 #[test]
@@ -569,6 +590,7 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
     assert_eq!(
         back,
         CheckedIn {
+            note: None,
             patron: Some(library.patron),
             loan: LoanOutcome::Ended { overdue: false },
             returned: None,
@@ -580,9 +602,13 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
             suspended_until: None,
             fine: None,
             hold: None,
+            set_aside: None,
+            withdrawn: false,
             cancelled_on_request: None,
             found: LostFound::default(),
             local_use: false,
+            repeats: None,
+            status: None,
         }
     );
     assert_eq!(library.read::<i64>("SELECT count(*) FROM loans"), 0);
@@ -732,6 +758,7 @@ fn a_loan_is_renewed_within_its_count_and_not_too_soon() {
             patron: library.patron,
             due: due("2026-12-03T23:59:00-03:00"),
             renewals: 1,
+            fine: None,
         }
     );
     let many = library.renew("0001", "2026-12-01T10:00:00-03:00", false);
@@ -882,6 +909,16 @@ fn pay(
     amount: i64,
     lines: &[i64],
 ) -> Result<Paid, PayRefusal> {
+    pay_from(library, kind, amount, lines, None)
+}
+
+fn pay_from(
+    library: &Library,
+    kind: PaymentKind,
+    amount: i64,
+    lines: &[i64],
+    send: Option<&str>,
+) -> Result<Paid, PayRefusal> {
     let at: Zoned = "2026-12-22T10:00:00-03:00[America/Sao_Paulo]"
         .parse()
         .unwrap();
@@ -894,6 +931,8 @@ fn pay(
             lines: lines.iter().copied().map(AccountLineId).collect(),
             desk: library.central,
             at,
+            method: None,
+            send: send.map(|name| SendId::parse(name).unwrap()),
         })),
     ) {
         Ok(WriteOutput::Circulation(CirculationOutput::Paid(done))) => Ok(done),
@@ -1070,7 +1109,13 @@ fn void(library: &Library, line: i64, note: Option<&str>) -> Result<Voided, Void
 }
 
 /// docs/specs/circulation/account.md, items 28 to 31 and edge cases 8 to 10.
+mod checkout_manual_entries;
+mod checkout_payment_methods;
+mod checkout_payments;
+mod checkout_payments_report;
 mod checkout_policy_choices;
+mod checkout_reductions;
+mod checkout_restrictions;
 mod checkout_voids;
 
 fn charge_overdues(library: &Library, at: &str) -> OverduesCharged {
@@ -1203,14 +1248,15 @@ fn long_overdue_items_are_declared_lost_and_charged_once() {
         lost_status: 2,
         charge: false,
         mark_returned: false,
+        skip_lost_statuses: Vec::new(),
     };
     // Thirty days after midnight of the due day is not yet "more than" thirty days.
     assert_eq!(
-        mark_long_overdue(&library, "2026-12-26T10:00:00-03:00", flagged),
+        mark_long_overdue(&library, "2026-12-26T10:00:00-03:00", flagged.clone()),
         LongOverdueMarked::default()
     );
     assert_eq!(
-        mark_long_overdue(&library, "2026-12-27T10:00:00-03:00", flagged),
+        mark_long_overdue(&library, "2026-12-27T10:00:00-03:00", flagged.clone()),
         LongOverdueMarked {
             lost: 2,
             charged: 0
@@ -1241,7 +1287,7 @@ fn long_overdue_items_are_declared_lost_and_charged_once() {
         ..flagged
     };
     assert_eq!(
-        mark_long_overdue(&library, "2026-12-28T10:00:00-03:00", charged),
+        mark_long_overdue(&library, "2026-12-28T10:00:00-03:00", charged.clone()),
         LongOverdueMarked {
             lost: 2,
             charged: 2
@@ -1963,7 +2009,7 @@ fn the_public_catalog_sees_loans_transfers_and_the_hold_shelf() {
     let states = || {
         library
             .store
-            .item_statuses(&[library.instance])
+            .item_statuses(&[library.instance], OpacSight::Public)
             .unwrap()
             .into_iter()
             .map(|(_, state)| (state.on_loan, state.movement, state.is_available()))
@@ -2178,6 +2224,7 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
                 desk: None,
                 at: format!("{at}[America/Sao_Paulo]").parse().unwrap(),
                 by_patron: None,
+                as_shown: None,
             },
         )
     };
@@ -2189,7 +2236,14 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
     // Someone else's loan is no loan at all.
     let bruno = library.another_patron("000200", library.central);
     assert_eq!(refusal(own(bruno)), RenewRefusal::NotOnLoan);
-    // A hold Bruno waits on blocks even the staff overriding the limits.
+    // A hold Bruno waits on blocks even the staff overriding the limits, and the record
+    // knows it before anyone tries.
+    let now = format!("{at}[America/Sao_Paulo]").parse().unwrap();
+    let held = || {
+        let read = library.store.loans_held_by_others(library.patron, &now);
+        read.unwrap()
+    };
+    assert_eq!(held(), []);
     library
         .hold(bruno, "0001", HoldLevel::Record, library.central)
         .unwrap();
@@ -2197,6 +2251,8 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
         library.renew("0001", at, true),
         Err(RenewRefusal::Refused(RenewalRefusal::OnHold))
     );
+    let loans = library.store.loans(library.patron).unwrap();
+    assert_eq!(held(), [loans[0].item]);
     // The patron is not logged as a staff member.
     assert_eq!(
         library.read::<Option<i64>>(
@@ -2359,6 +2415,8 @@ fn circulation_keeps_the_category_at_return_after_patron_changes() {
     change(PatronCommand::Update(Box::new(PatronUpdate {
         patron: library.patron,
         row_version: stored.row_version,
+        category_notices: false,
+        checked_on: None,
         fields: PatronFields {
             category: new_category,
             reading_history: ReadingHistory::Kept,
@@ -2606,6 +2664,8 @@ fn a_lost_item_found_at_the_checkin_gives_back_what_was_owed_and_paid_but_not_wr
             processing_refunded: Some(Money(300)),
             restored: false,
             charged: None,
+            no_refund: None,
+            credits_used: None,
         }
     );
     assert_eq!(
@@ -2694,6 +2754,8 @@ fn the_lostreturn_rule_chooses_what_finding_the_item_gives_back() {
             processing_refunded: Some(Money(300)),
             restored: true,
             charged: None,
+            no_refund: None,
+            credits_used: None,
         }
     );
     assert_eq!(
@@ -2730,6 +2792,8 @@ fn the_charge_rule_charges_the_fine_of_the_last_loan_up_to_the_checkin() {
             processing_refunded: Some(Money(300)),
             restored: false,
             charged: Some(Money(500)),
+            no_refund: None,
+            credits_used: None,
         }
     );
     assert_eq!(

@@ -8,9 +8,9 @@ use elzevir_domain::statement::{Description, EntityKind, check_description};
 
 use crate::batch::ItemsChange;
 use crate::catalog::{
-    AgentUpdate, AuthorityLink, CatalogOutput, CatalogRefusal, ClassChoice, InstanceChange,
-    InstanceUpdate, NewIdentifier, NewInstanceOfWork, NewRecord, NewSubject, PropertyEdit,
-    SubjectUpdate, WorkAuthority, WorkChange, WorkUpdate,
+    AgentUpdate, AuthorityLink, CatalogCommand, CatalogOutput, CatalogRefusal, ClassChoice,
+    InstanceChange, InstanceUpdate, NewIdentifier, NewInstanceOfWork, NewRecord, NewSubject,
+    PropertyEdit, SubjectUpdate, WorkAuthority, WorkChange, WorkUpdate,
 };
 use crate::items::ItemsUpdate;
 use crate::registries::RegistryChange;
@@ -56,10 +56,50 @@ pub enum Edit {
     DeleteItems(crate::item_deletion::ItemDeletion),
     /// Deletes a block with everything under it (docs/specs/catalog/record-bin.md, item 23).
     DeleteBlock(crate::block_deletion::BlockDeletion),
+    /// Brings a block back from the bin (docs/specs/catalog/record-bin.md, item 11).
+    Restore(crate::record_bin::Restore),
+    /// Brings everything of a deletion back (docs/specs/catalog/record-bin.md, item 36).
+    RestoreDeletion(crate::record_bin::RestoreDeletion),
+    /// Says a title received is cataloged (docs/specs/catalog/quality-rules.md, item 26).
+    FinishCataloging(elzevir_domain::catalog::InstanceId),
+    /// Creates a minimal record at the desk (docs/specs/circulation/desk-record.md, item 2).
+    AddDeskRecord(Box<crate::desk_record::DeskRecord>),
+    /// Reviews a minimal record of the desk (item 15 of the same).
+    ReviewDeskRecord(crate::desk_record::DeskRecordReview),
+    /// Deletes for good what a deletion has in the bin (docs/specs/catalog/record-bin.md,
+    /// item 42).
+    PurgeDeletion(crate::record_bin::PurgeDeletion),
+    /// Writes back what a save changed (docs/specs/catalog/undo.md, item 7).
+    UndoSave(crate::undo::UndoSave),
+    /// Undoes a merge of records.
+    UndoMerge(crate::record_merge::UndoMerge),
+    /// Tells Instances with a number in common apart, or takes that back
+    /// (docs/specs/catalog/record-merge.md, items 46 and 47).
+    TellApart(crate::record_duplicates::TellApart),
+    /// Merges an Instance into another (docs/specs/catalog/record-merge.md, item 1).
+    MergeInstances(crate::record_merge::InstanceMerge),
+    /// Merges a Work into another (docs/specs/catalog/record-merge.md, item 20).
+    MergeWorks(crate::record_merge::WorkMerge),
+    /// Merges a Hub into another (docs/specs/catalog/record-merge.md, item 23).
+    MergeHubs(crate::record_merge::HubMerge),
+    /// A batch that changes one property in many records
+    /// (docs/specs/catalog/record-batches.md).
+    Batch(Box<crate::record_batches::RecordBatchCommand>),
+    /// A batch of reviewed call numbers (docs/specs/catalog/call-number.md, section 43).
+    CallNumbers(Box<crate::call_batches::CallBatchCommand>),
+    /// Call numbers the library keeps as they are, or no longer
+    /// (docs/specs/catalog/call-number.md, section 44).
+    KeepNumbers(crate::kept_numbers::KeepNumbers),
+    /// What a person says of the spine labels to replace
+    /// (docs/specs/catalog/call-number.md, section 46).
+    TellLabels(crate::spine_labels::TellLabels),
     /// A saved list of families (docs/specs/catalog/batch.md, part c).
     SavedList(crate::worklist::SavedListChange),
     /// A saved search (docs/specs/catalog/advanced-search.md, item 56).
     SavedSearch(crate::saved_searches::SavedSearchChange),
+    /// A template of a change of many records (docs/specs/catalog/record-batches.md, items 42
+    /// to 46).
+    Template(Box<crate::record_batches::TemplateEdit>),
     /// A change to the registries (docs/specs/catalog/complete-bibframe.md, item 23d).
     Registry(RegistryChange),
     /// The statements of some properties of a Hub or an Item (bibframe-completo.md,
@@ -72,6 +112,9 @@ pub enum Edit {
     /// An authority unlinked from Works (docs/specs/catalog/authorities.md, items 17 to
     /// 27).
     Unlink(Box<crate::authority_unlink::AuthorityUnlink>),
+    /// A name corrected in one Work only (docs/specs/catalog/authorities.md, items 49 to
+    /// 54).
+    NameInWork(Box<crate::authority_in_work::NameInWork>),
     /// Two authorities merged into one (docs/specs/catalog/authority-merge.md, items 1
     /// to 16).
     Merge(Box<crate::authority_merge::AuthorityMerge>),
@@ -83,12 +126,71 @@ pub enum Edit {
     /// Headings linked to authority records (docs/specs/catalog/authority-merge.md, item
     /// 32).
     LinkToRecords(Box<crate::authority_linking::RecordLinking>),
+    /// Undoes the merge of two authorities (docs/specs/catalog/authority-merge.md, item 57).
+    UndoAuthorityMerge(crate::authority_unmerge::UndoAuthorityMerge),
     /// A Hub turned into a series (docs/specs/catalog/series.md).
     HubToSeries(Box<crate::hub_series::HubToSeries>),
     /// A subject, and so every record that names it (docs/specs/catalog/authorities.md).
     Subject(Box<SubjectUpdate>),
     /// A reading of the shelf (docs/specs/catalog/inventory.md).
     Inventory(Box<crate::inventory::InventoryScan>),
+}
+
+impl From<Edit> for CatalogCommand {
+    /// The command an edit is.
+    fn from(edit: Edit) -> Self {
+        match edit {
+            Edit::Work(update) => Self::UpdateWork(Box::new(update)),
+            Edit::ConfirmIdentifiers(changes) => Self::ConfirmIdentifiers(changes),
+            Edit::ConfirmIdentifier(change) => Self::ConfirmIdentifier(change),
+            Edit::Instance(update) => Self::UpdateInstance(Box::new(update)),
+            Edit::NewRecord(record) => Self::AddRecord(record),
+            Edit::NewPart(part) => Self::AddPart(part),
+            Edit::NewInstance(new) => Self::AddInstance(new),
+            Edit::NewExpression(new) => Self::AddExpression(new),
+            Edit::NewRelatedWork(new) => Self::AddRelatedWork(new),
+            Edit::Items(update) => Self::SaveItems(update),
+            Edit::MoveItem(movement) => Self::MoveItem(movement),
+            Edit::MoveInstance(movement) => Self::MoveInstance(movement),
+            Edit::BatchItems(change) => Self::ChangeItems(change),
+            Edit::ItemList(change) => Self::ChangeItemList(change),
+            Edit::DeleteItems(deletion) => Self::DeleteItems(deletion),
+            Edit::DeleteBlock(deletion) => Self::DeleteBlock(deletion),
+            Edit::Restore(restore) => Self::Restore(restore),
+            Edit::RestoreDeletion(restore) => Self::RestoreDeletion(restore),
+            Edit::FinishCataloging(instance) => Self::FinishCataloging(instance),
+            Edit::AddDeskRecord(record) => Self::AddDeskRecord(record),
+            Edit::ReviewDeskRecord(review) => Self::ReviewDeskRecord(review),
+            Edit::PurgeDeletion(purge) => Self::PurgeDeletion(purge),
+            Edit::UndoSave(undo) => Self::UndoSave(undo),
+            Edit::UndoMerge(undo) => Self::UndoMerge(undo),
+            Edit::TellApart(told) => Self::TellApart(told),
+            Edit::MergeInstances(merge) => Self::MergeInstances(merge),
+            Edit::MergeWorks(merge) => Self::MergeWorks(merge),
+            Edit::MergeHubs(merge) => Self::MergeHubs(merge),
+            Edit::Batch(command) => Self::Batch(command),
+            Edit::CallNumbers(command) => Self::CallNumbers(command),
+            Edit::KeepNumbers(command) => Self::KeepNumbers(command),
+            Edit::TellLabels(command) => Self::TellLabels(command),
+            Edit::SavedList(change) => Self::ChangeSavedList(change),
+            Edit::SavedSearch(change) => Self::ChangeSavedSearch(change),
+            Edit::Template(edit) => Self::ChangeTemplate(edit),
+            Edit::Registry(change) => Self::ChangeRegistry(change),
+            Edit::Statements(edit) => Self::EditStatements(edit),
+            Edit::Agent(update) => Self::UpdateAgent(update),
+            Edit::Link(link) => Self::LinkAuthority(link),
+            Edit::Unlink(unlink) => Self::UnlinkAuthority(unlink),
+            Edit::NameInWork(change) => Self::NameInWork(change),
+            Edit::Merge(merge) => Self::MergeAuthorities(merge),
+            Edit::Distinct(marked) => Self::MarkDistinct(marked),
+            Edit::DeleteUnused(deletion) => Self::DeleteAuthorities(deletion),
+            Edit::LinkToRecords(linking) => Self::LinkToRecords(linking),
+            Edit::UndoAuthorityMerge(undo) => Self::UndoAuthorityMerge(undo),
+            Edit::HubToSeries(change) => Self::HubToSeries(change),
+            Edit::Subject(update) => Self::UpdateSubject(update),
+            Edit::Inventory(scan) => Self::Inventory(scan),
+        }
+    }
 }
 
 /// Why an edit was not stored.
@@ -200,7 +302,9 @@ pub fn validate_work_changes(changes: &mut [WorkChange]) -> Result<(), Vec<Field
             }
             // The form's rows were read and checked by `statement_rows`; the store checks
             // the whole description again.
-            WorkChange::Relations(_) | WorkChange::Statements { .. } => {}
+            WorkChange::TitleOrder(_)
+            | WorkChange::Relations(_)
+            | WorkChange::Statements { .. } => {}
         }
     }
     if errors.is_empty() {

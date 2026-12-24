@@ -3,6 +3,7 @@
 //! of selected rows (docs/specs/acquisitions/suggestions.md, items 15 to 17 and 20).
 
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_app::holds::HoldId;
 use elzevir_app::purchase_suggestions::{SuggestionId, SuggestionOutput, SuggestionRefusal};
 use elzevir_app::suggestion_cost::FundChoice;
 use elzevir_app::suggestion_worklist::{
@@ -19,6 +20,8 @@ use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::suggestion_decisions::queue_decision_notice;
+use crate::suggestion_holds::settle;
 use crate::{CommandFailed, StoreError, WriteTx};
 
 fn refused(refusal: SuggestionRefusal) -> CommandFailed<WriteRefusal> {
@@ -56,45 +59,52 @@ fn statuses(
 
 /// Sets a status on the rows not already in it, recording the day and account as managed,
 /// and as accepted or rejected for those two; the reason and note go on every row given
-/// one (item 17). A row that changes to a decision queues the reader's notice, with the
-/// new reason (item 24).
+/// one (item 17). A row that changes to a decision settles the reader's hold (item 24a)
+/// and queues their notice, with the new reason (item 24). Answers the holds it placed.
 ///
 /// Koha: `suggestion/suggestion.pl`, `cud-update_status`, which records the days again on
 /// a row already in the status; the Elzevir keeps them (item 17).
 pub(crate) fn set_status(
-    connection: &Connection,
-    actor: Option<i64>,
+    tx: &WriteTx<'_>,
     rows: &[(SuggestionId, SuggestionStatus)],
     change: (SuggestionStatus, Option<&str>, Option<&str>),
     at: &Zoned,
-) -> rusqlite::Result<()> {
+) -> Result<Vec<HoldId>, CommandFailed<WriteRefusal>> {
+    let (connection, actor) = (tx.connection(), tx.actor());
+    let mut placed = Vec::new();
     let (status, reason, note) = change;
     let day = at.date().to_string();
     let accepted = status == SuggestionStatus::Accepted;
     let rejected = status == SuggestionStatus::Rejected;
     for (id, current) in rows {
         if *current != status {
-            connection.execute(
-                "UPDATE suggestions SET status = ?2, managed_on = ?3, managed_by = ?4,
+            connection
+                .execute(
+                    "UPDATE suggestions SET status = ?2, managed_on = ?3, managed_by = ?4,
                      accepted_on = CASE WHEN ?5 THEN ?3 ELSE accepted_on END,
                      accepted_by = CASE WHEN ?5 THEN ?4 ELSE accepted_by END,
                      rejected_on = CASE WHEN ?6 THEN ?3 ELSE rejected_on END,
                      rejected_by = CASE WHEN ?6 THEN ?4 ELSE rejected_by END
                  WHERE id = ?1",
-                params![id.0, status.as_str(), day, actor, accepted, rejected],
-            )?;
+                    params![id.0, status.as_str(), day, actor, accepted, rejected],
+                )
+                .map_err(storage)?;
         }
-        connection.execute(
-            "UPDATE suggestions SET staff_reason = coalesce(?2, staff_reason),
+        connection
+            .execute(
+                "UPDATE suggestions SET staff_reason = coalesce(?2, staff_reason),
                  staff_note = coalesce(?3, staff_note)
              WHERE id = ?1",
-            params![id.0, reason, note],
-        )?;
+                params![id.0, reason, note],
+            )
+            .map_err(storage)?;
         if let Some(decision) = notice_for(*current, status) {
-            crate::suggestion_decisions::queue_decision_notice(connection, *id, decision, at)?;
+            let hold = settle(tx, *id, decision, at)?;
+            placed.extend(hold.placed);
+            queue_decision_notice(connection, *id, (decision, hold.told), at).map_err(storage)?;
         }
     }
-    Ok(())
+    Ok(placed)
 }
 
 /// Applies a change of selected rows (items 17, 19 and 20).
@@ -117,7 +127,7 @@ pub(crate) fn apply_batch(
                 return Err(refused(SuggestionRefusal::NotSetByStaff));
             }
             let change = (*status, reason.as_deref(), note.as_deref());
-            set_status(connection, tx.actor(), &rows, change, &batch.at).map_err(storage)?;
+            set_status(tx, &rows, change, &batch.at)?;
         }
         StaffChange::Archive(archived) => {
             for (id, _) in &rows {
@@ -220,7 +230,7 @@ pub(crate) fn worklist(
         .collect();
     let mut statement = connection.prepare_cached(&format!(
         "SELECT s.id, s.title, s.author, s.isbn, s.format, p.id, p.surname,
-                p.first_name, p.cardnumber, b.name, s.suggested_on, a.login, s.staff_reason,
+                coalesce(p.preferred_name, p.first_name), p.cardnumber, b.name, s.suggested_on, a.login, s.staff_reason,
                 s.archived, f.code, f.name, c.total
          FROM suggestions s
          LEFT JOIN patrons p ON p.id = s.patron_id

@@ -36,6 +36,8 @@ pub(crate) struct HubEntry {
     pub(crate) route: &'static str,
     pub(crate) name_key: &'static str,
     pub(crate) tone: &'static str,
+    /// The search scope the bar starts with on its screens (§22 item 7).
+    pub(crate) scope: Option<&'static str>,
 }
 
 /// One search scope: what the operator types and the screen that answers.
@@ -53,6 +55,8 @@ pub(crate) struct ScopeEntry {
     pub(crate) target: (&'static str, &'static str),
     /// Whether it acts on an Item instead of searching (the draft's "operations").
     pub(crate) operation: bool,
+    /// The only hub on whose screens the bar offers it (§22 item 7).
+    pub(crate) only_in: Option<&'static str>,
     pub(crate) allowed: Allowed,
 }
 
@@ -63,6 +67,9 @@ pub(crate) struct LinkEntry {
     pub(crate) tone: &'static str,
     /// Where it goes: a list entry always has a screen (§22 item 13).
     pub(crate) href: &'static str,
+    /// The hub whose work it is; the "New" menu puts the current hub's entries first
+    /// (§22 item 4).
+    pub(crate) hub: &'static str,
     pub(crate) allowed: Allowed,
 }
 
@@ -90,14 +97,26 @@ pub(crate) struct ScreenKeyEntry {
 pub(crate) enum Count {
     /// Circulation: rows of the list of holds to pull.
     HoldsToPull,
+    /// Circulation: loans overdue at the active branch.
+    OverdueLoans,
     /// Circulation: holds waiting for pickup.
     WaitingHolds,
     /// Circulation: notices to print.
     NoticesToPrint,
+    /// Circulation: patrons' notes on loans nobody has seen.
+    LoanNotes,
+    /// Circulation: Items patrons say they returned, to be looked for at the active branch.
+    ClaimedItems,
     /// Patrons: registrations made on the OPAC that wait for the staff.
     SelfRegistrations,
     /// Patrons: requests to change details.
     DetailRequests,
+    /// Patrons: requests to erase data.
+    ErasureRequests,
+    /// Patrons: enrolments of the active branch about to end.
+    EnrolmentsEnding,
+    /// Patrons: those of the active branch over the ages of a category that has a next one.
+    GrownPatrons,
     /// Acquisitions: purchase suggestions waiting on the pending tab.
     PendingSuggestions,
     /// Acquisitions: late order lines.
@@ -105,8 +124,30 @@ pub(crate) enum Count {
     /// Serials: open subscriptions ending in the next 30 days or already past; the line
     /// opens the worklist with that period filled in.
     ExpiringSubscriptions,
+    /// Groups of authorities with the same identifier (`authority_duplicates`).
+    SharedIdentifiers,
+    /// Authorities: headings the Works use that no authority record names.
+    UnrecordedHeadings,
+    /// Headings that repeat a form of one authority record and wait to be linked to it.
+    HeadingsToLink,
     /// Authorities: agents and subjects no Work uses.
     UnusedAuthorities,
+    /// Catalog: records that miss something the library expects.
+    IncompleteRecords,
+    /// Catalog: titles received on an order that wait for cataloging.
+    TitlesToCatalog,
+    /// Catalog: minimal records of the desk that wait for a review.
+    DeskRecords,
+    /// Catalog: deletions past the period the bin keeps them; the line opens the bin with
+    /// only them.
+    PastBin,
+    /// The tasks of the server that need attention (docs/specs/operations/tasks.md, item 19).
+    LateTasks,
+    /// The parts of the system that need attention (docs/specs/operations/system-health.md,
+    /// item 18).
+    HealthTroubles,
+    /// Catalog: groups of records that share a number.
+    DuplicateRecords,
     /// Catalog: every operator's staged import batches.
     StagedBatches,
     /// Authorities: the operator's own authority import batches.

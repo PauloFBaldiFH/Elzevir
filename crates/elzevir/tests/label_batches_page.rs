@@ -291,8 +291,8 @@ fn batches_need_cataloguing_and_the_other_tabs_keep_their_permission() {
     assert_status(&list, 200);
     assert_eq!(
         tab_links(&list),
-        [LIST],
-        "cataloguing alone sees only Batches"
+        [LIST, "/equipe/etiquetas/trocar"],
+        "cataloguing alone sees the batches and the labels to replace"
     );
     assert!(list.contains("The library has no label batch yet."));
     assert_status(
@@ -794,7 +794,7 @@ fn the_item_grid_can_offer_new_items_to_a_label_batch() {
     let cataloguer = request(address, "GET", grid, &sign_in(address, "cataloguer"), "");
     assert_status(&cataloguer, 200);
     assert!(
-        cataloguer.contains("<p class=\"grid-label-batch\" hidden><a href=\"/equipe/etiquetas/lotes/adicionar\">Add the new Items to a label batch</a></p>"),
+        cataloguer.contains("<p class=\"grid-label-batch\" hidden><a href=\"/equipe/etiquetas/impressao\" data-labels=\"/equipe/etiquetas/impressao\">Print the labels of the new Items</a> <a href=\"/equipe/etiquetas/lotes/adicionar\" data-labels=\"/equipe/etiquetas/lotes/adicionar\">Add the new Items to a label batch</a></p>"),
         "{cataloguer}"
     );
 }

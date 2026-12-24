@@ -6,22 +6,48 @@ use elzevir_domain::call_number::{AuthorTable, MainEntry, NotationError};
 use elzevir_domain::catalog::AgentKind;
 
 use crate::catalog::NewRecord;
+mod alternatives;
+mod audit;
+mod biography;
+mod compiled;
+mod criticism;
+mod event;
 mod filing;
+mod lc;
+#[cfg(test)]
+mod matrix;
 pub mod preview;
 pub mod versions;
-pub use filing::{Adjustment, Corporate, Personal};
+pub use alternatives::{Alternative, Request, Way, first_free, in_order};
+pub use audit::{Checked, Classed, Standing, check};
+pub use biography::{BiographyRule, BiographyUsed, subject_people};
+pub use compiled::CompiledRule;
+pub use criticism::{CriticismRule, CriticismUsed};
+pub use event::{EventRule, EventUsed};
+pub use filing::{Adjustment, Corporate, Personal, TitleRule};
+pub use lc::{ClassEntry, LcOrder, Recorded};
 mod profile;
 mod reason;
 mod scope;
 mod shelf;
+mod starters;
 mod system;
 mod tables;
-pub use profile::{Frequency, Issue, Mark, Method, Prepared, Profile, TableDigits};
-pub use reason::{Article, EntryIssue, EntrySource, Form, Reasons};
+mod translation;
+mod volume;
+pub use profile::{Frequency, Issue, LeftOut, Mark, Method, Prepared, Profile, TableDigits};
+pub use reason::{Article, EntryIssue, EntrySource, Form, Reasons, TitleUsed};
 pub use scope::{Scope, automatic_profile};
-pub use shelf::{ShelfArea, ShelfKind, ShelfMatch, ShelfProbe};
+pub use shelf::{
+    Neighbors, ShelfArea, ShelfItem, ShelfKind, ShelfMatch, ShelfPlace, ShelfProbe, ShelfQuery,
+};
+pub use starters::Starter;
 pub use system::System;
 pub use tables::{Managed, Origin, Tables, Unverified};
+pub use translation::{
+    LanguageChoice, LanguageMark, LanguageUsed, TranslationIssue, TranslatorMark, TranslatorUsed,
+};
+pub use volume::{ItemParts, SavedVolume, count_volumes};
 
 /// A suggested call number.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -98,7 +124,7 @@ mod tests {
     use crate::catalog::{NewContribution, NewInstance};
     use elzevir_domain::statement::Description;
 
-    fn record(contributions: Vec<NewContribution>, edition: Option<&str>) -> NewRecord {
+    pub(super) fn record(contributions: Vec<NewContribution>, edition: Option<&str>) -> NewRecord {
         NewRecord {
             work_title: "Dom Casmurro".to_owned(),
             classification: Some("869.3".to_owned()),
@@ -121,7 +147,7 @@ mod tests {
         }
     }
 
-    fn agent(kind: AgentKind, heading: &str, primary: bool) -> NewContribution {
+    pub(super) fn agent(kind: AgentKind, heading: &str, primary: bool) -> NewContribution {
         NewContribution {
             kind,
             heading: heading.to_owned(),
@@ -132,6 +158,58 @@ mod tests {
             identifiers: Vec::new(),
             authority: None,
         }
+    }
+
+    #[test]
+    fn a_part_that_does_not_show_says_whether_the_data_or_a_rule_left_it_out() {
+        use LeftOut::{NoData, Rule};
+        let every = "{class};{notation};{edition}. ed.;{year};v. {volume};ex. {copy}";
+        let mut profile = Profile {
+            method: Method::None,
+            layout: every.into(),
+            ..Profile::default()
+        };
+        let left = |profile: &Profile, edition, item: &ItemParts<'_>| {
+            let base = profile.adjusted(&record(vec![], edition), None, "", &Adjustment::default());
+            let base = base.unwrap();
+            base.left_out(item)
+                .into_iter()
+                .map(|(part, why)| (part.to_owned(), why))
+                .collect::<Vec<_>>()
+        };
+        let named = |list: &[(&str, LeftOut)]| -> Vec<(String, LeftOut)> {
+            list.iter().map(|(p, w)| ((*p).to_owned(), *w)).collect()
+        };
+        let first = ItemParts {
+            copy: "1",
+            ..ItemParts::default()
+        };
+        assert_eq!(
+            left(&profile, Some("1. ed."), &first),
+            named(&[
+                ("notation", Rule),
+                ("edition", Rule),
+                ("year", NoData),
+                ("volume", NoData),
+                ("copy", Rule),
+            ])
+        );
+        let whole = ItemParts {
+            copy: "2",
+            volume: "3",
+            ..ItemParts::default()
+        };
+        // An edition without a number is data the record does not have.
+        assert_eq!(
+            left(&profile, Some("Edição revista"), &whole),
+            named(&[("notation", Rule), ("edition", NoData), ("year", NoData)])
+        );
+        profile.edition = Frequency::Never;
+        profile.layout = "{class};{edition}. ed.;ex. {copy}".into();
+        assert_eq!(
+            left(&profile, Some("2. ed."), &ItemParts::default()),
+            named(&[("edition", Rule), ("copy", NoData)])
+        );
     }
 
     #[test]
@@ -158,7 +236,7 @@ mod tests {
             let adjustment = Adjustment {
                 source: source.into(),
                 local: "Assis".into(),
-                mark: None,
+                ..Adjustment::default()
             };
             p.adjusted(book, Some(&table()), "", &adjustment)
                 .unwrap()
@@ -229,7 +307,7 @@ mod tests {
             let adjustment = Adjustment {
                 source: if local.is_empty() { "" } else { "local" }.into(),
                 local: local.into(),
-                mark: None,
+                ..Adjustment::default()
             };
             match p.adjusted(&book, Some(&table()), "", &adjustment) {
                 Err(Issue::Entry(issue)) => Some(issue),
@@ -245,6 +323,8 @@ mod tests {
             (Method::Title, "1984", "", no_letter("1984")),
             (Method::Table, "1984", "", no_mark("1984")),
             (Method::Table, "Война и мир", "", no_mark("Война и мир")),
+            // The first word is what files, not the letters after it.
+            (Method::Table, "Война e paz", "", no_mark("Война e paz")),
             (Method::Table, "Dom", "Толстой", no_letter("Толстой")),
             (Method::Letters, "Dom", "Толстой", no_letter("Толстой")),
             // The sample table has no entry in Q.
@@ -484,6 +564,139 @@ mod tests {
             book.contributions.first().unwrap().heading,
             "Banco Central. Arquivo"
         );
+    }
+
+    #[test]
+    fn the_preferred_title_files_only_when_asked_for() {
+        use crate::catalog::HubLink;
+        use elzevir_domain::catalog::HubId;
+        let mut book = record(vec![agent(AgentKind::Person, "Assis, Ana", true)], None);
+        book.languages = vec!["por".into()];
+        book.instance.title = "O primo".into();
+        book.work_title = "O barco".into();
+        let table = table();
+        let run = |book: &NewRecord, title, adjustment: &Adjustment| {
+            let profile = Profile {
+                title,
+                ..Profile::default()
+            };
+            let made = profile.adjusted(book, Some(&table), "", adjustment)?;
+            let reasons = made.reasons.clone().unwrap();
+            Ok::<_, Issue>((made.compose("", "", "")?, reasons.title, reasons.article))
+        };
+        let (plain, once) = (
+            Adjustment::default(),
+            Adjustment {
+                title: Some(TitleRule::Preferred),
+                ..Adjustment::default()
+            },
+        );
+        let skipped = Some(Article::Skipped("O".into()));
+        // The Instance's title stays the default, whatever the Work and its Hub say.
+        assert_eq!(
+            run(&book, TitleRule::Instance, &plain).unwrap(),
+            ("869.3 A848p".into(), None, skipped.clone())
+        );
+        // Without a Hub, the Work's own title, in the Work's language.
+        let work = (
+            "869.3 A848b".to_owned(),
+            Some(TitleUsed::Work("O barco".into())),
+            skipped,
+        );
+        assert_eq!(run(&book, TitleRule::Preferred, &plain).unwrap(), work);
+        assert_eq!(run(&book, TitleRule::Instance, &once).unwrap(), work);
+        // A uniform title is not in the translation's language: “A” stays, with a doubt.
+        book.hub = Some(HubLink::Titled("A cat".into()));
+        assert_eq!(
+            run(&book, TitleRule::Preferred, &plain).unwrap(),
+            (
+                "869.3 A848a".into(),
+                Some(TitleUsed::Uniform("A cat".into())),
+                Some(Article::Unsure("A".into()))
+            )
+        );
+        // The preview may also go back to the Instance's title.
+        let back = Adjustment {
+            title: Some(TitleRule::Instance),
+            ..Adjustment::default()
+        };
+        assert_eq!(
+            run(&book, TitleRule::Preferred, &back).unwrap().0,
+            "869.3 A848p"
+        );
+        // A title that took no part is not mentioned.
+        let unmarked = Adjustment {
+            mark: Some(Mark::None),
+            ..Adjustment::default()
+        };
+        assert_eq!(
+            run(&book, TitleRule::Preferred, &unmarked).unwrap(),
+            ("869.3 A848".into(), None, None)
+        );
+        // A Hub whose title was not read is refused, never replaced by another title.
+        book.hub = Some(HubLink::Stored(HubId(1)));
+        assert_eq!(
+            run(&book, TitleRule::Preferred, &plain),
+            Err(Issue::Entry(EntryIssue::Uniform))
+        );
+        assert!(run(&book, TitleRule::Instance, &plain).is_ok());
+    }
+
+    #[test]
+    fn a_typed_title_files_a_number_as_it_is_read() {
+        let mut book = record(vec![agent(AgentKind::Person, "Assis, Ana", true)], None);
+        book.instance.title = "1984".into();
+        book.languages = vec!["por".into()];
+        let table = table();
+        let run = |book: &NewRecord, text: Option<&str>| {
+            let adjustment = Adjustment {
+                typed_title: text.map(str::to_owned),
+                ..Adjustment::default()
+            };
+            let profile = Profile::default();
+            let made = profile.adjusted(book, Some(&table), "", &adjustment)?;
+            let reasons = made.reasons.clone().unwrap();
+            Ok::<_, Issue>((made.compose("", "", "")?, reasons.title, reasons.article))
+        };
+        // The number stays a person's decision until someone types how it is read.
+        assert_eq!(
+            run(&book, None),
+            Err(Issue::Entry(EntryIssue::NoMark("1984".into())))
+        );
+        let typed = |text: &str| Some(TitleUsed::Typed(text.into()));
+        assert_eq!(
+            run(&book, Some(" Mil novecentos ")).unwrap(),
+            ("869.3 A848m".into(), typed("Mil novecentos"), None)
+        );
+        // “Um” is the number here, never the article.
+        assert_eq!(
+            run(&book, Some("Um dois três")).unwrap(),
+            ("869.3 A848u".into(), typed("Um dois três"), None)
+        );
+        for text in ["", "  ", "a\nb", &"a".repeat(257)] {
+            assert_eq!(
+                run(&book, Some(text)),
+                Err(Issue::Entry(EntryIssue::TypedTitle)),
+                "{text:?}"
+            );
+        }
+        // Without an author the typed title is the entry, with no second mark.
+        book.contributions.clear();
+        let (value, title, _) = run(&book, Some("Dom")).unwrap();
+        assert_eq!((value.as_str(), title), ("869.3 D72", typed("Dom")));
+    }
+
+    #[test]
+    fn a_profile_with_the_default_title_is_saved_as_before() {
+        let saved = serde_json::to_string(&Profile::default()).unwrap();
+        assert!(!saved.contains("\"title\""), "{saved}");
+        let preferred = Profile {
+            title: TitleRule::Preferred,
+            ..Profile::default()
+        };
+        let saved = serde_json::to_string(&preferred).unwrap();
+        assert!(saved.contains("\"title\":\"preferred\""), "{saved}");
+        assert_eq!(serde_json::from_str::<Profile>(&saved).unwrap(), preferred);
     }
 
     #[test]

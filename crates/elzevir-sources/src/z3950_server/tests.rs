@@ -14,11 +14,15 @@ use elzevir_app::material::Material;
 use elzevir_app::oai::{Datestamp, OaiHeader, OaiUnavailable};
 use elzevir_app::rdf::HeldItem;
 use elzevir_app::search::{SearchError, SearchHit, SearchResults};
+use elzevir_app::source_servers::QuerySettings;
 use elzevir_domain::catalog::WorkId;
 
 use super::*;
+use crate::Credentials;
 use crate::ber::{context, context_integer, context_of};
-use crate::z3950::{self, Pdu, PresentRecord, close_request, init_request, present_request};
+use crate::z3950::{
+    self, Pdu, PresentRecord, RecordSyntax, close_request, init_request, present_request,
+};
 
 struct Found(usize);
 
@@ -176,7 +180,11 @@ fn exchange(
 }
 
 fn search(database: &str) -> Vec<u8> {
-    z3950::search_request_of(&[database.to_owned()], &[(DraftField::Title, "rio")])
+    z3950::search_request_of(
+        &[database.to_owned()],
+        &[(DraftField::Title, "rio")],
+        &QuerySettings::default(),
+    )
 }
 
 fn present(start: i64, count: i64, syntax: &[u32]) -> Vec<u8> {
@@ -205,9 +213,9 @@ fn a_session_searches_presents_and_closes() {
     let (answers, events) = exchange(
         12,
         vec![
-            init_request("1.0"),
+            init_request("1.0", &Credentials::default()),
             search("Biblios"),
-            present_request(1, 12).unwrap(),
+            present_request(1, 12, RecordSyntax::Usmarc),
             close_request(),
         ],
         None,
@@ -249,7 +257,7 @@ fn each_refusal_has_its_diagnostic() {
     let (answers, _) = exchange(
         3,
         vec![
-            init_request("1.0"),
+            init_request("1.0", &Credentials::default()),
             search("other"),
             present(1, 1, &USMARC),
             search("biblios"),
@@ -280,8 +288,13 @@ fn many_databases_are_refused() {
     let request = z3950::search_request_of(
         &["biblios".to_owned(), "authorities".to_owned()],
         &[(DraftField::Title, "rio")],
+        &QuerySettings::default(),
     );
-    let (answers, _) = exchange(1, vec![init_request("1.0"), request], None);
+    let (answers, _) = exchange(
+        1,
+        vec![init_request("1.0", &Credentials::default()), request],
+        None,
+    );
     assert_eq!(diagnostic(&answers[1]), Some(111));
 }
 
@@ -294,7 +307,14 @@ fn a_request_before_the_init_or_garbage_closes_with_protocol_error() {
             reason: PROTOCOL_ERROR
         }]
     );
-    let (answers, _) = exchange(1, vec![init_request("1.0"), vec![0x30, 0x03, 1]], None);
+    let (answers, _) = exchange(
+        1,
+        vec![
+            init_request("1.0", &Credentials::default()),
+            vec![0x30, 0x03, 1],
+        ],
+        None,
+    );
     assert_eq!(
         answers[1],
         Pdu::Close {
@@ -314,7 +334,11 @@ fn a_request_before_the_init_or_garbage_closes_with_protocol_error() {
 
 #[test]
 fn idleness_and_shutdown_close_with_their_reasons() {
-    let (answers, _) = exchange(1, vec![init_request("1.0")], Some(ErrorKind::TimedOut));
+    let (answers, _) = exchange(
+        1,
+        vec![init_request("1.0", &Credentials::default())],
+        Some(ErrorKind::TimedOut),
+    );
     assert_eq!(
         answers[1],
         Pdu::Close {

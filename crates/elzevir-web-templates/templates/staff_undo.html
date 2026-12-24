@@ -1,0 +1,26 @@
+{% extends "staff_base.html" %}
+{% block scope %}acervo{% endblock %}
+{% block title %}{{ t.get("undo-title") }}{% endblock %}
+{% block content %}
+<div class="registries undo-page">
+<h1>{{ t.get("undo-title") }}</h1>
+<p>{{ about }}</p>
+{% if kept.is_empty() %}
+<p role="status">{{ t.get("undo-nothing") }}</p>
+<p><a href="/equipe/acervo" autofocus>{{ t.get("trail-catalog-back") }}</a></p>
+{% else %}
+<h2>{{ t.get("undo-kept") }}</h2>
+<ul class="undo-kept">
+  {% for line in kept %}<li>{{ line }}</li>
+  {% endfor %}
+  {% if let Some(more) = more %}<li class="muted">{{ more }}</li>{% endif %}
+</ul>
+<p class="form-hint">{{ hint }}</p>
+<form method="post" action="{{ endpoint }}" class="form-actions">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button type="submit" autofocus>{{ t.get("undo-confirm") }}</button>
+  <a class="button-link" href="/equipe/acervo">{{ t.get("trail-catalog-back") }}</a>
+</form>
+{% endif %}
+</div>
+{% endblock %}

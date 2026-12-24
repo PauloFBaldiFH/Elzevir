@@ -19,11 +19,7 @@ fn row(t: &I18n, hold: EndedHold) -> HoldHistoryRow {
         barcode: hold.barcode,
         pickup: hold.pickup,
         placed: shown(t, hold.placed_on),
-        ended: format!(
-            "{} {}",
-            shown(t, hold.ended_at.date()),
-            hold.ended_at.strftime("%H:%M")
-        ),
+        ended: crate::patrons::moment_text(t, hold.ended_at.datetime()),
         ending_key: match hold.ending {
             HoldEnding::Filled => "hold-history-filled",
             HoldEnding::Cancelled => "hold-history-cancelled",
@@ -67,7 +63,7 @@ pub(crate) async fn history(
     let shown_rows = history.holds.len();
     render(&StaffHoldHistory {
         t,
-        name: full_name(&patron.fields.surname, patron.fields.first_name.as_deref()),
+        name: full_name(&patron.fields.surname, patron.fields.called()),
         cardnumber: patron.fields.cardnumber.clone(),
         record: format!("/equipe/leitores/{}", id.0),
         rows: history.holds.into_iter().map(|hold| row(t, hold)).collect(),

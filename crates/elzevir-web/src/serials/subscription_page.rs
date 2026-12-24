@@ -24,8 +24,8 @@ use elzevir_web_templates::{I18n, StaffSubscription, SubscriptionFact, Subscript
 
 use super::frequencies::{frequency_name, rule_text};
 use super::patterns::{pattern_name, today};
-use super::subscriptions::{DELETED, LIST, Ports, expected_issue, number_of, open, state_chip};
-use super::{history, issues, renewal};
+use super::subscriptions::{DELETED, LIST, Ports, number_of, open, state_chip};
+use super::{history, issues, panel, relations, renewal, titles};
 use crate::patrons::shown;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -42,7 +42,7 @@ pub(super) struct Read {
     pub(super) frequency: Option<Frequency>,
     pub(super) pattern: Option<Pattern>,
     /// The vendor the subscription names, when the registry is there to read it.
-    vendor: Option<StoredVendor>,
+    pub(super) vendor: Option<StoredVendor>,
 }
 
 /// The subscription `id` with the names it needs; `Ok(None)` when it does not exist.
@@ -197,7 +197,7 @@ pub(super) fn length_text(t: &I18n, length: Option<Length>) -> String {
     }
 }
 
-fn end_text(t: &I18n, subscription: &Subscription) -> String {
+pub(super) fn end_text(t: &I18n, subscription: &Subscription) -> String {
     match (subscription.end_date, subscription.draft.terms.typed_end) {
         (None, _) => t.get("subscriptions-no-end"),
         (Some(end), Some(_)) => shown(t, end),
@@ -396,6 +396,12 @@ pub(super) async fn refused_page(
     shown_page(state, session, ports, id, (Some(message), None)).await
 }
 
+/// How many issues the page calls its latest: the subscription's `own` count, else
+/// `[serials] staff_issue_count` (receiving.md, item 27; history-and-alerts.md, item 5).
+fn latest_count(state: &AppState, own: Option<u8>) -> usize {
+    usize::from(state.inner.config.issue_counts.staff.or_own(own).get())
+}
+
 /// The page of subscription `id`, with why a change was refused and what the last one
 /// did, if anything.
 async fn shown_page(
@@ -420,20 +426,16 @@ async fn shown_page(
     };
     let t = &state.inner.i18n;
     let settings = found.line.subscription.draft.history;
-    // The subscription's own count, else `[serials] staff_issue_count` (receiving.md,
-    // item 27; history-and-alerts.md, item 5).
-    let latest_count = usize::from(
-        state
-            .inner
-            .config
-            .issue_counts
-            .staff
-            .or_own(settings.staff_count)
-            .get(),
-    );
+    let latest_count = latest_count(state, settings.staff_count);
     let latest = all_issues.get(..latest_count).unwrap_or(&all_issues);
     let issue_count = u64::try_from(all_issues.len()).unwrap_or(u64::MAX);
     let subscription = &found.line.subscription;
+    let titles = titles::read(state, session, subscription).await;
+    let shown = (all_issues.as_slice(), latest_count);
+    let Ok(relations) = relations::drawn(state, &issues_port, &found, shown, today(state)).await
+    else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
     let status = SubscriptionState::of(subscription.closed, subscription.end_date, today(state));
     let passed = all_issues
         .iter()
@@ -442,9 +444,8 @@ async fn shown_page(
     let (issues, more) = preview(t, &found, passed);
     let alerts = super::staff_alerts::subscription_block(state, session, subscription).await;
     let routing = super::routing::subscription_link(state, session, id).await;
-    let orders = crate::subscription_order_lines::rows(state, session, id).await;
-    let rule = found.frequency.as_ref().map(|frequency| frequency.rule);
-    let expiry = renewal::warning(t, session, subscription, rule, &all_issues);
+    let cost = crate::subscription_order_lines::cost(state, session, id).await;
+    let panel = panel::drawn(state, session, &found, &all_issues, today(state));
     let code = if refused.is_some() {
         StatusCode::UNPROCESSABLE_ENTITY
     } else {
@@ -470,11 +471,11 @@ async fn shown_page(
             .then(|| format!("{LIST}/{}/editar", subscription.id.0)),
         title: found.line.title.clone(),
         issn: found.line.issns.join(", "),
+        successor: titles.successor,
+        title_history: titles.history,
         state: t.get(&format!("subscriptions-state-{}", status.name())),
         state_class: state_chip(status),
-        expected: subscription
-            .expected
-            .map(|issue| expected_issue(t, found.pattern.as_ref(), &subscription.draft, issue)),
+        panel,
         delivery: delivery(t, &found, session.identity.can(Permission::Vendors)),
         prediction: prediction(t, &found),
         notes: notes(t, &subscription.draft.terms),
@@ -482,6 +483,7 @@ async fn shown_page(
         more,
         latest: issues::rows(t, &found, latest),
         issues_url: issues::issues_url(id),
+        relations,
         receive_url: issues::receive_link(session, &found, id),
         all_issues: t.get_numbers("subscription-page-all-issues", &count(issue_count)),
         history: history::facts(t, &history, settings.manual),
@@ -491,11 +493,10 @@ async fn shown_page(
             .then(|| history::history_url(id)),
         alerts,
         done,
-        expiry,
         renew_url: renewal::renew_link(session, subscription),
         close: renewal::close_button(session, subscription),
         routing,
-        orders,
+        cost,
     });
     (code, body).into_response()
 }

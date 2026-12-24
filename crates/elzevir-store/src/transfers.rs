@@ -36,25 +36,23 @@ struct Item {
     home: BranchId,
     policy: PolicyId,
     instance: i64,
-    not_for_loan: i64,
     on_loan: bool,
 }
 
 fn find_item(connection: &Connection, barcode: &str) -> rusqlite::Result<Option<Item>> {
     connection
         .query_row(
-            "SELECT i.id, i.home_branch, i.policy_id, i.instance_id, i.not_for_loan,
+            "SELECT i.id, i.home_branch, i.policy_id, i.instance_id,
                     EXISTS (SELECT 1 FROM loans l WHERE l.item_id = i.id)
              FROM items i WHERE i.barcode = ?1",
-            [barcode],
+            [crate::policy::scanned_barcode(connection, barcode)?],
             |row| {
                 Ok(Item {
                     id: row.get(0)?,
                     home: BranchId(row.get(1)?),
                     policy: PolicyId(row.get(2)?),
                     instance: row.get(3)?,
-                    not_for_loan: row.get(4)?,
-                    on_loan: row.get(5)?,
+                    on_loan: row.get(4)?,
                 })
             },
         )
@@ -101,6 +99,8 @@ pub(crate) fn transfer(
             desk: request.from,
             at: request.at.clone(),
             returned: None,
+            at_desk: false,
+            fill_hold: false,
         };
         match crate::returns::checkin(connection, &checkin, policy) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(back))) => back.patron,
@@ -122,9 +122,8 @@ pub(crate) fn transfer(
             policy: item.policy,
         },
         instance: item.instance,
-        not_for_loan: item.not_for_loan,
     };
-    let hold = hold_at_checkin(connection, &rules, &at_desk).map_err(storage)?;
+    let hold = hold_at_checkin(connection, &rules, &at_desk, policy).map_err(storage)?;
     let outcome = match hold {
         Some(found) if !request.ignore_hold => TransferOutcome::HoldFound(found),
         ignored => {

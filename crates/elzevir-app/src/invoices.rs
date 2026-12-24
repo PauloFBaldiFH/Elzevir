@@ -136,7 +136,7 @@ impl InvoiceCommand {
 }
 
 /// What an invoice write did.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum InvoiceOutput {
     /// The invoice is saved, at this version.
     Saved {
@@ -571,6 +571,15 @@ pub trait Invoices: Send + Sync {
         &self,
         line: LineId,
     ) -> Result<Vec<crate::order_receipts::OrderedItem>, InvoicesError>;
+
+    /// The Items of the lines received on `invoice`, by Item (receiving items 25 and 26).
+    ///
+    /// # Errors
+    /// [`InvoicesError::Unavailable`] when storage fails.
+    fn received_items(
+        &self,
+        invoice: InvoiceId,
+    ) -> Result<Vec<crate::order_receipts::ReceivedItem>, InvoicesError>;
 
     /// The suggestion line `line` was ordered for, or the line it was split from, if any
     /// (receiving item 18).

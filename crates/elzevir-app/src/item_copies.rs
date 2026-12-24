@@ -149,8 +149,9 @@ mod tests {
     use super::*;
     use crate::item_list::{ItemList, ListLine};
     use crate::items::GridItem;
-    use elzevir_domain::catalog::InstanceId;
+    use elzevir_domain::catalog::{InstanceId, ItemId};
     use jiff::civil::date;
+    use std::collections::{HashMap, HashSet};
 
     /// A catalog that holds `barcodes`.
     struct Stored(&'static [&'static str]);
@@ -164,8 +165,50 @@ mod tests {
             Ok(vec![Vec::new(); probes.len()])
         }
 
+        fn shelf_place(
+            &self,
+            _: &crate::call_number::ShelfQuery,
+        ) -> Result<crate::call_number::ShelfPlace, CatalogReadError> {
+            Ok(crate::call_number::ShelfPlace::Unknown)
+        }
+
+        fn author_numbers(
+            &self,
+            _: InstanceId,
+            _: &crate::call_number::ShelfProbe,
+        ) -> Result<Vec<String>, CatalogReadError> {
+            Ok(Vec::new())
+        }
+
+        fn class_entries(
+            &self,
+            _: InstanceId,
+            _: &crate::call_number::ShelfProbe,
+            _: &str,
+        ) -> Result<Vec<crate::call_number::ClassEntry>, CatalogReadError> {
+            Ok(Vec::new())
+        }
+
+        fn hub_title(
+            &self,
+            _: elzevir_domain::catalog::HubId,
+        ) -> Result<Option<String>, CatalogReadError> {
+            Ok(None)
+        }
+
+        fn kept_numbers(&self, _: InstanceId) -> Result<HashSet<ItemId>, CatalogReadError> {
+            Ok(HashSet::new())
+        }
+
         fn grid_items(&self, _: InstanceId) -> Result<Vec<GridItem>, CatalogReadError> {
             Ok(Vec::new())
+        }
+
+        fn volumes(
+            &self,
+            _: InstanceId,
+        ) -> Result<HashMap<ItemId, crate::call_number::SavedVolume>, CatalogReadError> {
+            Ok(HashMap::new())
         }
 
         fn listed_items(&self, _: &ItemList) -> Result<Vec<ListLine>, CatalogReadError> {

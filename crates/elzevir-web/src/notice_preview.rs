@@ -5,13 +5,17 @@
 //! Koha's `svc/letters/preview` fills the text with a real loan or hold. Here every value
 //! is invented, so the screen of the texts never shows a patron.
 
+use elzevir_app::account_messages::{PaymentAbout, PaymentLine};
 use elzevir_app::notices::{
-    NoticeAbout, NoticeId, NoticeItem, PendingNotice, PhoneChannel, PhoneReach, SerialIssueAbout,
-    SuggestionAbout,
+    CancelledHoldAbout, LoanNoteAbout, NoticeAbout, NoticeId, NoticeItem, PendingNotice,
+    PhoneChannel, PhoneReach, PlacedHoldAbout, SerialIssueAbout, SuggestionAbout, SuggestionHold,
 };
+use elzevir_domain::account::{DebitType, PaymentKind};
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::auto_renewal::{AutoRenewal, AutoRenewalRefusal};
+use elzevir_domain::catalog::Money;
 use elzevir_domain::notice_text::{NoticeText, NoticeTextKind, fill, uses};
+use elzevir_domain::suggestion::SuggestionDecision;
 use elzevir_web_templates::{I18n, NoticePreview, NoticePreviewCase, NoticePreviewMessage};
 use jiff::{ToSpan, Zoned};
 
@@ -31,8 +35,10 @@ pub(crate) enum Previewed {
 
 /// What the fictional notices are written with.
 pub(crate) struct Sample<'a> {
-    /// The language.
+    /// The language the notices are in.
     pub(crate) t: &'a I18n,
+    /// The language of the screen, for what it says about them.
+    pub(crate) screen: &'a I18n,
     /// Now, in the library's time zone; the dates are around it.
     pub(crate) now: Zoned,
     /// The branch's name, which counts in the length of a text.
@@ -88,9 +94,9 @@ impl Sample<'_> {
         };
         if said.is_empty() {
             let key = "notices-preview-missing-empty";
-            return self.t.get_with(key, "placeholder", &placeholder);
+            return self.screen.get_with(key, "placeholder", &placeholder);
         }
-        self.t.get_texts(
+        self.screen.get_texts(
             "notices-preview-missing-said",
             &[("placeholder", &placeholder), ("text", &said)],
         )
@@ -119,7 +125,7 @@ impl Sample<'_> {
             "notices-preview-email"
         };
         NoticePreviewMessage {
-            channel: self.t.get(channel),
+            channel: self.screen.get(channel),
             subject: Some(subject),
             text: body,
             length: None,
@@ -127,7 +133,8 @@ impl Sample<'_> {
         }
     }
 
-    /// The short text by each channel, cut where the sender cuts it (item 52).
+    /// The short text by each channel, cut where the sender cuts it (item 52); nothing for a
+    /// notice that never goes to a phone.
     fn short(
         &self,
         kind: NoticeTextKind,
@@ -135,7 +142,7 @@ impl Sample<'_> {
         complete: bool,
         channels: &[PhoneReach],
     ) -> Vec<NoticePreviewMessage> {
-        let Some(about) = self.about(kind, complete) else {
+        let Some(about) = self.about(kind, complete).filter(|_| kind.has_short_text()) else {
             return Vec::new();
         };
         let text = NoticeText {
@@ -150,15 +157,16 @@ impl Sample<'_> {
                 let text = cut_to(&whole, reach.max_chars);
                 let cut = text != whole;
                 let length = if cut {
-                    self.t.get_texts(
+                    self.screen.get_texts(
                         "notices-preview-cut",
                         &[("count", &count), ("most", &reach.max_chars.to_string())],
                     )
                 } else {
-                    self.t.get_with("notices-preview-length", "count", &count)
+                    self.screen
+                        .get_with("notices-preview-length", "count", &count)
                 };
                 NoticePreviewMessage {
-                    channel: self.t.get(match reach.channel {
+                    channel: self.screen.get(match reach.channel {
                         PhoneChannel::WhatsApp => "notices-preview-whatsapp",
                         PhoneChannel::Sms => "notices-preview-sms",
                         PhoneChannel::Telegram => "notices-preview-telegram",
@@ -188,8 +196,11 @@ impl Sample<'_> {
             reply_to: None,
             about,
             items,
+            left_out: 0,
             chat: None,
             text: Some(text),
+            language: None,
+            translation: None,
         }
     }
 
@@ -207,8 +218,8 @@ impl Sample<'_> {
             NoticeAbout::Overdue(_) => two(Some(-5)),
             NoticeAbout::Advance => two(Some(2)),
             NoticeAbout::Due => two(Some(0)),
-            NoticeAbout::Checkout => two(Some(14)),
-            NoticeAbout::Checkin => two(None),
+            NoticeAbout::Checkout | NoticeAbout::Renewed => two(Some(14)),
+            NoticeAbout::Checkin | NoticeAbout::HoldReminder(_) => two(None),
             NoticeAbout::HoldWaiting(_) => vec![item(1, None, None)],
             NoticeAbout::AutoRenewal => vec![
                 item(1, Some(14), Some(AutoRenewal::Renewed { last: false })),
@@ -220,7 +231,14 @@ impl Sample<'_> {
             ],
             NoticeAbout::Suggestion(_)
             | NoticeAbout::SerialIssue(_)
-            | NoticeAbout::EnrolmentEnding(_) => Vec::new(),
+            | NoticeAbout::EnrolmentEnding(_)
+            | NoticeAbout::EnrolmentRenewed(_)
+            | NoticeAbout::HoldCancelled(_)
+            | NoticeAbout::HoldPlaced(_)
+            | NoticeAbout::LoanNote(_)
+            | NoticeAbout::Welcome(_)
+            | NoticeAbout::PasswordChange
+            | NoticeAbout::Payment(_) => Vec::new(),
         }
     }
 
@@ -233,19 +251,49 @@ impl Sample<'_> {
             NoticeTextKind::Hold => {
                 NoticeAbout::HoldWaiting(self.now.saturating_add(7.days()).date())
             }
+            NoticeTextKind::HoldReminder => {
+                NoticeAbout::HoldReminder(self.now.saturating_add(2.days()).date())
+            }
             NoticeTextKind::EnrolmentEnding => {
                 NoticeAbout::EnrolmentEnding(self.now.saturating_add(30.days()).date())
             }
+            NoticeTextKind::EnrolmentRenewed => {
+                NoticeAbout::EnrolmentRenewed(self.now.saturating_add(365.days()).date())
+            }
+            NoticeTextKind::Welcome => {
+                NoticeAbout::Welcome(self.t.get("card-sample-1-card-number"))
+            }
+            NoticeTextKind::PasswordChange => NoticeAbout::PasswordChange,
+            NoticeTextKind::Payment => NoticeAbout::Payment(self.payment(PaymentKind::Payment)),
+            NoticeTextKind::Writeoff => NoticeAbout::Payment(self.payment(PaymentKind::Writeoff)),
             NoticeTextKind::Advance => NoticeAbout::Advance,
             NoticeTextKind::Due => NoticeAbout::Due,
             NoticeTextKind::AutoRenewal => NoticeAbout::AutoRenewal,
             NoticeTextKind::Checkout => NoticeAbout::Checkout,
             NoticeTextKind::Checkin => NoticeAbout::Checkin,
+            NoticeTextKind::Renewed => NoticeAbout::Renewed,
+            NoticeTextKind::HoldPlaced | NoticeTextKind::HoldPlacedToLibrary => {
+                NoticeAbout::HoldPlaced(PlacedHoldAbout {
+                    to_library: kind == NoticeTextKind::HoldPlacedToLibrary,
+                    title: self.t.get("notices-sample-title-1"),
+                    pickup: self.library.clone(),
+                    card: self.t.get("card-sample-1-card-number"),
+                })
+            }
+            NoticeTextKind::LoanNote => NoticeAbout::LoanNote(LoanNoteAbout {
+                title: self.t.get("notices-sample-title-1"),
+                barcode: "0001".to_owned(),
+                note: self.t.get("notices-sample-note"),
+            }),
             NoticeTextKind::Suggestion(decision) => NoticeAbout::Suggestion(SuggestionAbout {
                 decision,
                 title: self.t.get("notices-sample-title-1"),
                 author: given("notices-sample-author"),
                 reason: given("notices-sample-reason"),
+                hold: complete.then_some(match decision {
+                    SuggestionDecision::Ordered => SuggestionHold::Placed,
+                    _ => SuggestionHold::Offered,
+                }),
             }),
             NoticeTextKind::SerialAlert => NoticeAbout::SerialIssue(SerialIssueAbout {
                 title: self.t.get("notices-sample-periodical"),
@@ -253,10 +301,33 @@ impl Sample<'_> {
                 published: complete.then(|| self.now.date()),
                 branch: self.library.clone(),
             }),
+            NoticeTextKind::HoldCancelled => NoticeAbout::HoldCancelled(CancelledHoldAbout {
+                title: self.t.get("notices-sample-title-1"),
+                reason: self.t.get("notices-sample-hold-reason"),
+            }),
             NoticeTextKind::Claim | NoticeTextKind::Order | NoticeTextKind::OrderClaim => {
                 return None;
             }
         })
+    }
+
+    /// A payment of two debits, the second paid in part, so that a text shows both amounts of
+    /// a line.
+    fn payment(&self, kind: PaymentKind) -> PaymentAbout {
+        let line = |debit, number: Option<u8>, paid, remaining| PaymentLine {
+            debit,
+            title: number.map(|number| self.t.get(&format!("notices-sample-title-{number}"))),
+            paid: Money(paid),
+            remaining: Money(remaining),
+        };
+        PaymentAbout {
+            kind,
+            amount: Money(12_50),
+            lines: vec![
+                line(DebitType::Overdue, Some(1), 4_50, 0),
+                line(DebitType::NewCard, None, 8_00, 2_00),
+            ],
+        }
     }
 
     /// The values of an e-mail to a fictional vendor, its lines written with the messages
@@ -317,6 +388,7 @@ mod tests {
     fn sample(t: &I18n) -> Sample<'_> {
         Sample {
             t,
+            screen: t,
             now: "2026-12-10T10:00:00-03:00[America/Sao_Paulo]"
                 .parse()
                 .unwrap(),
@@ -344,8 +416,10 @@ mod tests {
         for t in [I18n::english().unwrap(), I18n::portuguese().unwrap()] {
             for kind in NoticeTextKind::ALL {
                 let mail = Previewed::Mail(built_in_text(&t, kind));
-                let short = Previewed::Short(built_in_short_text(&t, kind));
-                for text in [mail, short] {
+                let short = built_in_short_text(&t, kind);
+                assert_eq!(kind.has_short_text(), !short.is_empty(), "{kind:?}");
+                let short = kind.has_short_text().then_some(Previewed::Short(short));
+                for text in std::iter::once(mail).chain(short) {
                     let preview = sample(&t).preview(kind, &text, &EVERY);
                     for message in preview.cases.iter().flat_map(|case| &case.messages) {
                         let all = format!("{:?} {}", message.subject, message.text);

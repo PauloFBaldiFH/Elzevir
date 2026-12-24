@@ -54,12 +54,49 @@ pub enum NoticeTextKind {
     /// The patron's enrolment is about to end (Koha: `MEMBERSHIP_EXPIRY` of the `members`
     /// module; docs/specs/circulation/expiry-notices.md, item 7).
     EnrolmentEnding,
+    /// The patron renewed their own enrolment (Koha: `MEMBERSHIP_RENEWED` of the `members`
+    /// module; docs/specs/circulation/self-renewal.md, item 13).
+    EnrolmentRenewed,
+    /// The library cancelled the patron's hold and gave a reason (Koha: `HOLD_CANCELLATION`
+    /// of the `reserves` module; docs/specs/circulation/holds.md, item 24).
+    HoldCancelled,
+    /// A hold still waits for pickup and its last day comes (Koha: `HOLD_REMINDER` of the
+    /// `reserves` module; docs/specs/circulation/hold-reminder.md, item 7).
+    HoldReminder,
+    /// A new patron's account exists (Koha: `WELCOME` of the `members` module;
+    /// docs/specs/circulation/account-messages.md, item 3).
+    Welcome,
+    /// The password of a patron's account changed (Koha: `PASSWORD_CHANGE` of the
+    /// `members` module; account-messages.md, item 4).
+    PasswordChange,
+    /// A payment was recorded (Koha: `ACCOUNT_PAYMENT` of the `circulation` module;
+    /// account-messages.md, item 5).
+    Payment,
+    /// A write-off was recorded (Koha: `ACCOUNT_WRITEOFF` of the `circulation` module;
+    /// account-messages.md, item 5).
+    Writeoff,
+    /// A loan was renewed (Koha: `RENEWAL` of the `circulation` module;
+    /// docs/specs/circulation/renewal-and-hold-placed-notices.md, item 2). `RENEWAL` is
+    /// here the result of the automatic renewals, Koha's `AUTO_RENEWALS`.
+    Renewed,
+    /// A hold was placed, to its patron (Koha: `HOLDPLACED_PATRON` of the `reserves`
+    /// module; renewal-and-hold-placed-notices.md, item 4).
+    HoldPlaced,
+    /// A hold was placed, to the patron's branch (Koha: `HOLDPLACED` of the `reserves`
+    /// module; renewal-and-hold-placed-notices.md, item 5).
+    HoldPlacedToLibrary,
+    /// A patron wrote a note about a loan, to the branch it was made at (Koha:
+    /// `CHECKOUT_NOTE` of the `circulation` module;
+    /// docs/specs/circulation/loan-notes.md, item 9).
+    LoanNote,
 }
 
 impl NoticeTextKind {
     /// Every kind, in the order the screen shows them.
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 29] = [
         Self::Checkout,
+        Self::Renewed,
+        Self::LoanNote,
         Self::Checkin,
         Self::Advance,
         Self::Due,
@@ -68,7 +105,16 @@ impl NoticeTextKind {
         Self::Overdue(NoticeLevel::Second),
         Self::Overdue(NoticeLevel::Third),
         Self::Hold,
+        Self::HoldPlaced,
+        Self::HoldPlacedToLibrary,
+        Self::HoldCancelled,
+        Self::HoldReminder,
         Self::EnrolmentEnding,
+        Self::EnrolmentRenewed,
+        Self::Welcome,
+        Self::PasswordChange,
+        Self::Payment,
+        Self::Writeoff,
         Self::Suggestion(SuggestionDecision::Accepted),
         Self::Suggestion(SuggestionDecision::Rejected),
         Self::Suggestion(SuggestionDecision::Ordered),
@@ -78,6 +124,42 @@ impl NoticeTextKind {
         Self::Order,
         Self::OrderClaim,
     ];
+
+    /// What a report in SQL has for it, whatever the language.
+    #[must_use]
+    pub const fn term(self) -> &'static str {
+        match self {
+            Self::Overdue(NoticeLevel::First) => "overdue-1",
+            Self::Overdue(NoticeLevel::Second) => "overdue-2",
+            Self::Overdue(NoticeLevel::Third) => "overdue-3",
+            Self::Hold => "hold-ready",
+            Self::Advance => "due-soon",
+            Self::Due => "due-today",
+            Self::AutoRenewal => "automatic-renewal",
+            Self::Checkout => "checkout",
+            Self::Checkin => "return",
+            Self::Suggestion(SuggestionDecision::Accepted) => "suggestion-accepted",
+            Self::Suggestion(SuggestionDecision::Rejected) => "suggestion-rejected",
+            Self::Suggestion(SuggestionDecision::Ordered) => "suggestion-ordered",
+            Self::Suggestion(SuggestionDecision::Available) => "suggestion-available",
+            Self::Claim => "issue-claim",
+            Self::SerialAlert => "issue-arrived",
+            Self::Order => "order",
+            Self::OrderClaim => "order-claim",
+            Self::EnrolmentEnding => "enrolment-ending",
+            Self::EnrolmentRenewed => "enrolment-renewed",
+            Self::HoldCancelled => "hold-cancelled",
+            Self::HoldReminder => "hold-reminder",
+            Self::Welcome => "welcome",
+            Self::PasswordChange => "password-change",
+            Self::Payment => "payment",
+            Self::Writeoff => "write-off",
+            Self::Renewed => "renewal",
+            Self::HoldPlaced => "hold-placed",
+            Self::HoldPlacedToLibrary => "hold-placed-library",
+            Self::LoanNote => "loan-note",
+        }
+    }
 
     /// The name stored and sent by forms.
     #[must_use]
@@ -101,7 +183,60 @@ impl NoticeTextKind {
             Self::Order => "ORDER",
             Self::OrderClaim => "ORDER_CLAIM",
             Self::EnrolmentEnding => "MEMBERSHIP_EXPIRY",
+            Self::EnrolmentRenewed => "MEMBERSHIP_RENEWED",
+            Self::HoldCancelled => "HOLD_CANCELLATION",
+            Self::HoldReminder => "HOLD_REMINDER",
+            Self::Welcome => "WELCOME",
+            Self::PasswordChange => "PASSWORD_CHANGE",
+            Self::Payment => "ACCOUNT_PAYMENT",
+            Self::Writeoff => "ACCOUNT_WRITEOFF",
+            Self::Renewed => "RENEWED",
+            Self::HoldPlaced => "HOLDPLACED_PATRON",
+            Self::HoldPlacedToLibrary => "HOLDPLACED",
+            Self::LoanNote => "CHECKOUT_NOTE",
         }
+    }
+
+    /// The number a report has for it, which a new kind never takes from another.
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::Checkout => 1,
+            Self::Renewed => 2,
+            Self::LoanNote => 3,
+            Self::Checkin => 4,
+            Self::Advance => 5,
+            Self::Due => 6,
+            Self::AutoRenewal => 7,
+            Self::Overdue(NoticeLevel::First) => 8,
+            Self::Overdue(NoticeLevel::Second) => 9,
+            Self::Overdue(NoticeLevel::Third) => 10,
+            Self::Hold => 11,
+            Self::HoldPlaced => 12,
+            Self::HoldPlacedToLibrary => 13,
+            Self::HoldCancelled => 14,
+            Self::HoldReminder => 15,
+            Self::EnrolmentEnding => 16,
+            Self::Welcome => 17,
+            Self::PasswordChange => 18,
+            Self::Payment => 19,
+            Self::Writeoff => 20,
+            Self::Suggestion(SuggestionDecision::Accepted) => 21,
+            Self::Suggestion(SuggestionDecision::Rejected) => 22,
+            Self::Suggestion(SuggestionDecision::Ordered) => 23,
+            Self::Suggestion(SuggestionDecision::Available) => 24,
+            Self::Claim => 25,
+            Self::SerialAlert => 26,
+            Self::Order => 27,
+            Self::OrderClaim => 28,
+            Self::EnrolmentRenewed => 29,
+        }
+    }
+
+    /// Whether the message goes to a vendor, and so is no notice of a patron.
+    #[must_use]
+    pub const fn to_vendor(self) -> bool {
+        matches!(self, Self::Claim | Self::Order | Self::OrderClaim)
     }
 
     /// The kind with this name, if any.
@@ -119,15 +254,41 @@ impl NoticeTextKind {
             | Self::Due
             | Self::AutoRenewal
             | Self::Checkout
+            | Self::Renewed
             | Self::Checkin => &["name", "library", "items"],
-            Self::Hold => &["name", "library", "items", "date"],
+            Self::Hold | Self::HoldReminder => &["name", "library", "items", "date"],
+            Self::Suggestion(SuggestionDecision::Ordered | SuggestionDecision::Available) => {
+                &["name", "library", "title", "author", "reason", "hold"]
+            }
             Self::Suggestion(_) => &["name", "library", "title", "author", "reason"],
             Self::Claim => &["vendor", "contact", "issues"],
             Self::SerialAlert => &["name", "library", "title", "issue", "published", "branch"],
             Self::Order => &["vendor", "contact", "basket", "lines"],
             Self::OrderClaim => &["vendor", "contact", "lines"],
-            Self::EnrolmentEnding => &["name", "library", "date"],
+            Self::EnrolmentEnding | Self::EnrolmentRenewed => &["name", "library", "date"],
+            Self::HoldCancelled => &["name", "library", "title", "reason"],
+            Self::Welcome => &["name", "library", "card"],
+            Self::PasswordChange => &["name", "library"],
+            Self::Payment | Self::Writeoff => &["name", "library", "amount", "lines"],
+            Self::HoldPlaced => &["name", "library", "title"],
+            Self::HoldPlacedToLibrary => &["name", "library", "title", "pickup", "card"],
+            Self::LoanNote => &["name", "library", "title", "barcode", "note"],
         }
+    }
+
+    /// Whether the message goes to a branch of the library and not to the patron: a failure
+    /// says nothing about the patron's own address.
+    #[must_use]
+    pub const fn to_library(self) -> bool {
+        matches!(self, Self::HoldPlacedToLibrary | Self::LoanNote)
+    }
+
+    /// Whether the message goes to a patron, who may read another language than the
+    /// library's (docs/specs/circulation/notice-language.md, item 2), and not to a branch
+    /// nor to a vendor.
+    #[must_use]
+    pub const fn to_patron(self) -> bool {
+        !self.to_library() && !matches!(self, Self::Claim | Self::Order | Self::OrderClaim)
     }
 
     /// The placeholders of [`Self::placeholders`] that a notice of this kind may have no
@@ -136,34 +297,77 @@ impl NoticeTextKind {
     #[must_use]
     pub const fn may_be_missing(self) -> &'static [&'static str] {
         match self {
+            Self::Suggestion(SuggestionDecision::Ordered | SuggestionDecision::Available) => {
+                &["author", "reason", "hold"]
+            }
             Self::Suggestion(_) => &["author", "reason"],
             Self::SerialAlert => &["published"],
             Self::Claim | Self::Order | Self::OrderClaim => &["contact"],
             Self::Overdue(_)
             | Self::Hold
+            | Self::HoldReminder
             | Self::EnrolmentEnding
+            | Self::EnrolmentRenewed
+            | Self::Welcome
+            | Self::PasswordChange
+            | Self::Payment
+            | Self::Writeoff
             | Self::Advance
             | Self::Due
             | Self::AutoRenewal
             | Self::Checkout
-            | Self::Checkin => &[],
+            | Self::Checkin
+            | Self::Renewed
+            | Self::HoldPlaced
+            | Self::HoldPlacedToLibrary
+            | Self::LoanNote
+            | Self::HoldCancelled => &[],
         }
     }
 
     /// Whether the notice may also be printed, for a patron without an e-mail address or a
     /// level that asks for paper (docs/specs/circulation/notices.md, items 18 and 24;
-    /// expiry-notices.md, item 6).
+    /// hold-reminder.md, item 6; expiry-notices.md, item 6; self-renewal.md, item 14).
     #[must_use]
     pub const fn may_be_printed(self) -> bool {
-        matches!(self, Self::Overdue(_) | Self::Hold | Self::EnrolmentEnding)
+        matches!(
+            self,
+            Self::Overdue(_)
+                | Self::Hold
+                | Self::HoldReminder
+                | Self::EnrolmentEnding
+                | Self::EnrolmentRenewed
+        )
     }
 
     /// Whether the notice also goes to patrons' phones, so it has a short text
     /// (docs/specs/circulation/message-preferences.md, item 23): claims and orders go to a
-    /// vendor's e-mail only.
+    /// vendor's e-mail only, as do a cancelled hold, a hold placed, as in Koha, and the
+    /// messages about the account (account-messages.md, item 2).
     #[must_use]
     pub const fn has_short_text(self) -> bool {
-        !matches!(self, Self::Claim | Self::Order | Self::OrderClaim)
+        !matches!(
+            self,
+            Self::Claim
+                | Self::Order
+                | Self::OrderClaim
+                | Self::Welcome
+                | Self::PasswordChange
+                | Self::Payment
+                | Self::Writeoff
+                | Self::HoldPlaced
+                | Self::HoldPlacedToLibrary
+                | Self::LoanNote
+                | Self::HoldCancelled
+        )
+    }
+
+    /// Whether the notice goes only once the library has saved its text, even one equal to
+    /// the text offered: Koha ships no letter for a cancelled hold, and sends nothing until
+    /// the library writes one (docs/specs/circulation/holds.md, item 24b).
+    #[must_use]
+    pub const fn waits_for_library_text(self) -> bool {
+        matches!(self, Self::HoldCancelled)
     }
 }
 

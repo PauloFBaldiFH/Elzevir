@@ -157,9 +157,9 @@ async fn suggest(
     create: Option<(&'static str, &'static str)>,
     lookup: Lookup,
 ) -> Response {
-    if current_session(state, headers).is_none() {
+    let Some(session) = current_session(state, headers) else {
         return StatusCode::UNAUTHORIZED.into_response();
-    }
+    };
     let Some(prefix) = lookup_prefix(&typed).map(str::to_owned) else {
         return Json(Vec::<Suggestion>::new()).into_response();
     };
@@ -172,7 +172,7 @@ async fn suggest(
     let sources = state
         .authority_sources
         .as_ref()
-        .is_some_and(|sources| !sources.authority_sources().is_empty());
+        .is_some_and(|sources| !sources(session.identity.id).authority_sources().is_empty());
     if let (true, Some((kind, _))) = (sources, create) {
         list.push(Suggestion {
             id: None,
@@ -262,7 +262,10 @@ pub(crate) async fn relators(State(state): State<AppState>, headers: HeaderMap) 
                 .filter(|concept| !concept.deprecated)
                 .map(|concept| FormOption {
                     value: concept.code.to_owned(),
-                    label: concept.label.to_owned(),
+                    label: state
+                        .inner
+                        .i18n
+                        .concept("relators", concept.code, concept.label),
                     icon: None,
                 })
                 .collect()

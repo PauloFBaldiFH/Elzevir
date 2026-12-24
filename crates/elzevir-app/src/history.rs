@@ -3,18 +3,31 @@
 //! read from the `audit_log`: each command names the entities it touched, and its JSON
 //! says which parts it changed.
 
-use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::catalog::{BatchId, InstanceId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use serde_json::Value as Json;
 
 use crate::authority_unlink::LinkedAuthority;
+use crate::authority_unmerge::{KeptAuthorityMerge, UndoAuthorityMerge};
+use crate::call_batches::CallBatchCommand;
 use crate::catalog::{
     AuthorityRole, CatalogCommand, CatalogOutput, CatalogReadError, ImportOutcome,
 };
 use crate::commands::WriteCommand;
+use crate::record_batches::RecordBatchCommand;
+use crate::record_duplicates::TellApart;
 
 /// Most entries a history shows; older ones are left out.
 pub const HISTORY_LIMIT: usize = 100;
+
+/// `blocks`, and the records of the Items among them.
+fn with_records(blocks: &[EntityRef], records: &[InstanceId]) -> Vec<EntityRef> {
+    let records = records.iter().map(|record| EntityRef {
+        entity: EntityKind::Instance,
+        id: record.0,
+    });
+    blocks.iter().copied().chain(records).collect()
+}
 
 /// The entities a catalog command touched, given what it returned: the ones whose
 /// history it belongs to.
@@ -38,6 +51,8 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
             | ImportOutcome::Replaced { instance: i, .. },
         )
         | CatalogOutput::Replaced(i)
+        | CatalogOutput::CatalogingFinished(i)
+        | CatalogOutput::DeskRecordReviewed(i)
         | CatalogOutput::InstanceUpdated { instance: i, .. }
         | CatalogOutput::ItemsSaved { instance: i, .. } => vec![instance(i.0)],
         CatalogOutput::WorkUpdated { work: w, .. } => vec![work(w.0)],
@@ -49,14 +64,7 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
             instance: i,
             ..
         } => {
-            let mut entities = vec![
-                EntityRef {
-                    entity: EntityKind::Hub,
-                    id: hub.0,
-                },
-                work(w.0),
-                instance(i.0),
-            ];
+            let mut entities = vec![one(EntityKind::Hub, hub.0), work(w.0), instance(i.0)];
             if let CatalogCommand::AddExpression(new) = command {
                 entities.push(work(new.of.0));
             }
@@ -82,8 +90,21 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         CatalogOutput::Restored(restored) => restored
             .entities()
             .into_iter()
-            .chain(restored.record.map(|i| instance(i.0)))
+            .chain(restored.records.iter().map(|i| instance(i.0)))
             .collect(),
+        // Everything that went for good, and the records its Items had (record-bin.md, item
+        // 46).
+        CatalogOutput::Purged(purged) => with_records(&purged.blocks, &purged.records),
+        // Every block that went back, and the records of the Items (undo.md, item 23).
+        CatalogOutput::Undone(undone) => with_records(&undone.blocks, &undone.records),
+        // Both records, the Work the absorbed one was of, and each entity that names the
+        // other of the two now (record-merge.md, item 19).
+        CatalogOutput::Merged(merged) => merged.entities(),
+        CatalogOutput::Unmerged(unmerged) => unmerged.entities(),
+        CatalogOutput::Batch(slice) => slice.changed.clone(),
+        CatalogOutput::CallNumbers(_)
+        | CatalogOutput::NumbersKept(_)
+        | CatalogOutput::LabelsTold(_) => each_numbered(output),
         // Everything that went, and the block above that stayed (record-bin.md, item 31).
         CatalogOutput::BlockDeleted(deleted) => deleted
             .entities()
@@ -107,6 +128,7 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         CatalogOutput::AuthorityUnlinked { works }
         | CatalogOutput::AuthoritiesMerged { works, .. }
         | CatalogOutput::HeadingsLinked { works, .. } => works.iter().map(|w| work(w.0)).collect(),
+        CatalogOutput::AuthoritiesApart(apart) => apart.works.iter().map(|w| work(w.0)).collect(),
         CatalogOutput::HubTurnedSeries { hub, works } => {
             let mut entities = vec![one(EntityKind::Hub, hub.0)];
             entities.extend(works.iter().map(|w| work(w.0)));
@@ -118,6 +140,12 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         },
         _ => Vec::new(),
     }
+}
+
+/// The records of the Items whose call number, its mark or its label changed.
+fn each_numbered(output: &CatalogOutput) -> Vec<EntityRef> {
+    let items = crate::call_batches::items_of(output);
+    each_instance(items.iter().map(|(_, record)| *record))
 }
 
 /// Each of `instances` once, in number order.
@@ -136,6 +164,8 @@ fn each_instance(instances: impl Iterator<Item = InstanceId>) -> Vec<EntityRef> 
 /// One entry of the `audit_log` that touched an entity, as the store reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LoggedCommand {
+    /// Its place in the log.
+    pub seq: i64,
     /// When it was applied, `YYYY-MM-DDTHH:MM:SSZ` in UTC; `None` before the log kept it.
     pub at: Option<String>,
     /// The login of the staff account it came from; `None` for imports and the command
@@ -178,6 +208,51 @@ pub trait HistoryReader: Send + Sync {
         let _ = (instance, limit);
         Ok(Vec::new())
     }
+
+    /// The newest save that is still the last one of any of `saved`: the one to offer to
+    /// undo (docs/specs/catalog/undo.md, items 24 and 25).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn last_save(&self, saved: &[crate::undo::Saved]) -> Result<Option<i64>, CatalogReadError>;
+
+    /// The entry `seq` of the log, with what it changed that can go back; `None` when the
+    /// log has no such entry.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn save(&self, seq: i64) -> Result<Option<crate::undo::KeptSave>, CatalogReadError>;
+
+    /// The entries of the log that merged `block` with another and that can still be undone
+    /// (docs/specs/catalog/record-merge.md, item 35).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn merges_of(&self, block: EntityRef) -> Result<Vec<i64>, CatalogReadError>;
+
+    /// The merge of two authorities `undo` names, when it stands and kept what undoes it
+    /// (docs/specs/catalog/authority-merge.md, item 61).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn authority_merge(
+        &self,
+        undo: UndoAuthorityMerge,
+    ) -> Result<Option<KeptAuthorityMerge>, CatalogReadError>;
+
+    /// The merges into `kept` that can still be undone, newest first.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn authority_merges(
+        &self,
+        kept: LinkedAuthority,
+    ) -> Result<Vec<KeptAuthorityMerge>, CatalogReadError>;
 }
 
 /// Most source rows the "Import origin" panel shows for one Instance.
@@ -244,10 +319,58 @@ pub enum Change {
     /// It brought an Item back from the bin, alone: shown in the Item's history and its
     /// record's.
     ItemRestored,
+    /// It brought back everything one command had deleted, the entity or Items of it
+    /// (docs/specs/catalog/record-bin.md, item 36).
+    DeletionRestored,
+    /// These Items of it, by barcode, else accession number, else number, went for good from
+    /// the bin (docs/specs/catalog/record-bin.md, item 46).
+    ItemsPurged(Vec<String>),
+    /// The change another entry of the log made was undone (undo.md, item 23).
+    Undone,
+    /// It merged one record into another, the entity being one of them or one that named the
+    /// absorbed one (docs/specs/catalog/record-merge.md, item 19).
+    Merged {
+        /// The record that went.
+        absorbed: EntityRef,
+        /// The record that stayed.
+        kept: EntityRef,
+    },
+    /// It undid a merge (docs/specs/catalog/record-merge.md, item 19).
+    MergeUndone,
+    /// It changed one property of it, in this batch of many records
+    /// (docs/specs/catalog/record-batches.md, item 23).
+    InBatch(BatchId),
+    /// It undid this batch, which had changed it: of many records (record-batches.md, item
+    /// 39) or of call numbers (call-number.md, section 43). One register numbers both.
+    BatchUndone(BatchId),
+    /// It marked the call number of an Item as chosen by the library, or took the mark away
+    /// (docs/specs/catalog/call-number.md, section 44).
+    NumberKept(bool),
+    /// It says how the spine label of an Item stands
+    /// (docs/specs/catalog/call-number.md, section 46).
+    LabelTold(crate::spine_labels::LabelNews),
+    /// It undid a merge of authorities (docs/specs/catalog/authority-merge.md, item 62).
+    AuthorityMergeUndone,
+    /// It said that records with a number in common are not one
+    /// (docs/specs/catalog/record-merge.md, item 46).
+    ToldApart,
+    /// It took that back (docs/specs/catalog/record-merge.md, item 47).
+    ListedAgain,
     /// It moved an Item from one Instance to another (docs/specs/catalog/moving.md).
     ItemMoved,
     /// It moved an Instance from one Work to another (docs/specs/catalog/moving.md, §4).
     InstanceMoved,
+    /// It said the title, received on an order, is cataloged
+    /// (docs/specs/catalog/quality-rules.md, item 26).
+    CatalogingFinished,
+    /// It created the record at the desk (docs/specs/circulation/desk-record.md, item 2).
+    CreatedAtDesk,
+    /// It said the record of the desk was reviewed, and whether the public sees it (item
+    /// 15 of the same).
+    DeskRecordReviewed {
+        /// Whether the public sees it from then on.
+        shown: bool,
+    },
     /// Something this build does not describe.
     Other,
 }
@@ -271,6 +394,9 @@ pub fn entry(logged: LoggedCommand) -> HistoryEntry {
             match command {
                 WriteCommand::Catalog(CatalogCommand::DeleteItems(_)) => {
                     Change::ItemsDeleted(logged.deleted_items.clone())
+                }
+                WriteCommand::Catalog(CatalogCommand::PurgeDeletion(_)) => {
+                    Change::ItemsPurged(logged.deleted_items.clone())
                 }
                 command => change_of(&command),
             }
@@ -325,20 +451,9 @@ fn change_of(command: &WriteCommand) -> Change {
             }
             .to_owned(),
         )]),
-        CatalogCommand::UnlinkAuthority(unlink) => Change::Edited(vec![Part::Field(
-            match unlink.authority {
-                LinkedAuthority::Agent(_) => "Contributions",
-                LinkedAuthority::Subject(_) => "Subjects",
-            }
-            .to_owned(),
-        )]),
-        CatalogCommand::MergeAuthorities(merge) => Change::Edited(vec![Part::Field(
-            match merge.pair.from() {
-                LinkedAuthority::Agent(_) => "Contributions",
-                LinkedAuthority::Subject(_) => "Subjects",
-            }
-            .to_owned(),
-        )]),
+        CatalogCommand::UnlinkAuthority(unlink) => authority_edited(unlink.authority),
+        CatalogCommand::NameInWork(change) => authority_edited(change.authority),
+        CatalogCommand::MergeAuthorities(merge) => authority_edited(merge.pair.from()),
         CatalogCommand::LinkToRecords(linking) => Change::Edited(
             ["Contributions", "Subjects"]
                 .into_iter()
@@ -361,15 +476,74 @@ fn change_of(command: &WriteCommand) -> Change {
             EntityKind::Item => Change::ItemRestored,
             EntityKind::Hub | EntityKind::Work | EntityKind::Instance => Change::Restored,
         },
+        CatalogCommand::RestoreDeletion(_) => Change::DeletionRestored,
+        CatalogCommand::PurgeDeletion(_) => Change::ItemsPurged(Vec::new()),
+        CatalogCommand::UndoSave(_) => Change::Undone,
+        CatalogCommand::MergeInstances(merge) => Change::Merged {
+            absorbed: merge.absorbed.entity(),
+            kept: merge.kept.entity(),
+        },
+        CatalogCommand::MergeWorks(merge) => Change::Merged {
+            absorbed: merge.absorbed.entity(),
+            kept: merge.kept.entity(),
+        },
+        CatalogCommand::MergeHubs(merge) => Change::Merged {
+            absorbed: merge.absorbed.entity(),
+            kept: merge.kept.entity(),
+        },
+        CatalogCommand::UndoMerge(_) => Change::MergeUndone,
+        CatalogCommand::Batch(command) => batched(command),
+        CatalogCommand::CallNumbers(command) => numbered(command),
+        CatalogCommand::KeepNumbers(command) => Change::NumberKept(command.keep),
+        CatalogCommand::TellLabels(command) => Change::LabelTold(command.news),
+        CatalogCommand::UndoAuthorityMerge(_) => Change::AuthorityMergeUndone,
+        CatalogCommand::TellApart(told) => match told {
+            TellApart::From { .. } => Change::ToldApart,
+            TellApart::Join(_) => Change::ListedAgain,
+        },
         CatalogCommand::MoveItem(_) => Change::ItemMoved,
+        CatalogCommand::FinishCataloging(_) => Change::CatalogingFinished,
+        CatalogCommand::AddDeskRecord(_) => Change::CreatedAtDesk,
+        CatalogCommand::ReviewDeskRecord(review) => {
+            Change::DeskRecordReviewed { shown: review.show }
+        }
         CatalogCommand::MoveInstance(_) => Change::InstanceMoved,
         _ => Change::Other,
+    }
+}
+
+/// What a command of a batch of records did.
+const fn batched(command: &RecordBatchCommand) -> Change {
+    match command {
+        RecordBatchCommand::Open { .. } | RecordBatchCommand::Empty { .. } => Change::Other,
+        RecordBatchCommand::Change { batch, .. } => Change::InBatch(*batch),
+        RecordBatchCommand::Undo { batch, .. } => Change::BatchUndone(*batch),
+    }
+}
+
+/// What a command of a batch of call numbers did.
+const fn numbered(command: &CallBatchCommand) -> Change {
+    match command.batch() {
+        None => Change::Other,
+        Some((batch, false)) => Change::InBatch(batch),
+        Some((batch, true)) => Change::BatchUndone(batch),
     }
 }
 
 /// The part a Work or Instance change names: its variant, or its property for the
 /// statements of one property. Read from the change's own JSON, so a new variant needs
 /// no line here.
+/// The field of a Work where an authority of this kind stands.
+fn authority_edited(authority: LinkedAuthority) -> Change {
+    Change::Edited(vec![Part::Field(
+        match authority {
+            LinkedAuthority::Agent(_) => "Contributions",
+            LinkedAuthority::Subject(_) => "Subjects",
+        }
+        .to_owned(),
+    )])
+}
+
 fn part(change: &impl serde::Serialize) -> Part {
     match serde_json::to_value(change) {
         Ok(Json::String(name)) => Part::Field(name),
@@ -398,6 +572,7 @@ mod tests {
 
     fn logged(command: &WriteCommand) -> LoggedCommand {
         LoggedCommand {
+            seq: 1,
             at: Some("2026-11-16T15:00:00Z".to_owned()),
             actor: Some("ana".to_owned()),
             command: serde_json::to_string(command).unwrap(),

@@ -3,16 +3,20 @@
 //! opens in (interface §24).
 
 use axum::http::HeaderMap;
+use axum::response::Response;
 use elzevir_app::loans::{LoanUrgency, PatronLoan};
 use elzevir_app::patrons::{Patron, PatronRow, ReadingHistory};
-use elzevir_domain::catalog::Money;
+use elzevir_app::staff_preferences::OpeningView;
+use elzevir_domain::catalog::{ItemId, Money};
 use elzevir_domain::patron::is_expired;
 use elzevir_web_templates::{GuarantorRow, I18n, LoanLine, PatronHeader, PatronLine, StatusChip};
 use jiff::Zoned;
+use jiff::civil::Date;
 
 use crate::circulation::{due_text, money};
 use crate::patrons::{full_name, shown};
-use crate::staff::cookie;
+use crate::session::ActiveSession;
+use crate::staff::{cookie, set_cookie};
 use crate::staff_bar::query_value;
 
 /// The screens that remember their zoom, each in its own cookie.
@@ -27,6 +31,8 @@ pub(crate) enum ZoomScreen {
 }
 
 impl ZoomScreen {
+    const ALL: [Self; 3] = [Self::PatronRecord, Self::PatronList, Self::Catalog];
+
     const fn cookie(self) -> &'static str {
         match self {
             Self::PatronRecord => "elzevir_zoom_patron",
@@ -43,12 +49,35 @@ impl ZoomScreen {
     }
 }
 
-/// The zoom `screen` opens in: what this browser chose last, else the screen's own.
-pub(crate) fn zoom(headers: &HeaderMap, screen: ZoomScreen) -> &'static str {
+/// The zoom `screen` opens in: what this browser chose last, else the view the account
+/// prefers (docs/specs/interface/account-preferences.md, items 11 and 12), else the
+/// screen's own.
+pub(crate) fn zoom(
+    headers: &HeaderMap,
+    session: &ActiveSession,
+    screen: ZoomScreen,
+) -> &'static str {
     match cookie(headers, screen.cookie()).as_deref() {
         Some("full") => "full",
         Some("compact") => "compact",
-        _ => screen.default(),
+        _ => session
+            .preferences
+            .opening_view
+            .map_or(screen.default(), OpeningView::as_str),
+    }
+}
+
+/// Makes the browser forget the zoom of every screen, so that the account's preference
+/// counts again.
+pub(crate) fn forget_zooms(response: &mut Response) {
+    for screen in ZoomScreen::ALL {
+        set_cookie(
+            response,
+            &format!(
+                "{}=; Path=/equipe; SameSite=Lax; Max-Age=0",
+                screen.cookie()
+            ),
+        );
     }
 }
 
@@ -116,19 +145,20 @@ pub(crate) fn header(
     patron: &Patron,
     loans: &[PatronLoan],
     now: &Zoned,
-    (owed, expired, reveal_cpf): (Money, bool, bool),
+    (owed, today, reveal_cpf): (Money, Date, bool),
 ) -> PatronHeader {
     let fields = &patron.fields;
+    let expired = fields.expires.is_some_and(|day| is_expired(day, today));
     let overdue = loans
         .iter()
         .filter(|loan| loan.urgency(now) == LoanUrgency::Overdue)
         .count();
-    let display_name = match &fields.first_name {
+    let display_name = match fields.called() {
         Some(first) => format!("{first} {}", fields.surname),
         None => fields.surname.clone(),
     };
     PatronHeader {
-        initials: initials(&fields.surname, fields.first_name.as_deref()),
+        initials: initials(&fields.surname, fields.called()),
         display_name,
         cardnumber: fields.cardnumber.clone(),
         category: patron.category_name.clone(),
@@ -137,6 +167,7 @@ pub(crate) fn header(
         status: status(t, overdue, owed, expired),
         contact: present([
             ("patron-email", fields.email.clone()),
+            ("patron-second-email", fields.second_email.clone()),
             ("patron-phone", fields.phone.clone()),
             ("patron-address", fields.address.clone()),
             (
@@ -158,6 +189,14 @@ pub(crate) fn header(
         cpf_hidden: fields.cpf.is_some() && !reveal_cpf,
         identity: present([
             ("patron-cardnumber", Some(fields.cardnumber.clone())),
+            // Only when the page calls the person by another name (patrons.md, item 70).
+            (
+                "patron-first-name",
+                fields
+                    .preferred_name
+                    .as_ref()
+                    .and(fields.first_name.clone()),
+            ),
             (
                 "patron-cpf",
                 fields.cpf.as_ref().map(|cpf| {
@@ -168,6 +207,7 @@ pub(crate) fn header(
                     }
                 }),
             ),
+            ("patron-external-id", fields.external_id.clone()),
             ("patron-staff-note", fields.staff_note.clone()),
         ]),
         extra: patron
@@ -178,6 +218,7 @@ pub(crate) fn header(
         guarantors: family(&patron.guarantors.guarantors),
         guarantees: family(&patron.guarantors.guarantees),
         guarantor_missing: patron.guarantors.missing,
+        may_have_dependents: patron.guarantors.may_have_dependents,
     }
 }
 
@@ -195,7 +236,12 @@ fn family(lines: &[elzevir_app::guarantors::GuarantorLine]) -> Vec<GuarantorRow>
 
 /// One patron of the search: a line in the compact view, a card in the full one. Nothing
 /// personal beyond the name and card number, and no titles (interface §24.6).
-pub(crate) fn patron_line(t: &I18n, row: PatronRow, now: &Zoned) -> PatronLine {
+pub(crate) fn patron_line(
+    t: &I18n,
+    row: PatronRow,
+    now: &Zoned,
+    shows_first_name: bool,
+) -> PatronLine {
     let overdue = row
         .loans_due
         .iter()
@@ -208,6 +254,10 @@ pub(crate) fn patron_line(t: &I18n, row: PatronRow, now: &Zoned) -> PatronLine {
         id: row.id.0,
         initials: initials(&row.surname, row.first_name.as_deref()),
         name: full_name(&row.surname, row.first_name.as_deref()),
+        registered_name: row
+            .other_first_name
+            .filter(|_| shows_first_name)
+            .map(|name| t.get_texts("patron-registered-name", &[("name", &name)])),
         status: status(t, overdue, row.owed, expired),
         loans,
         loans_text: count(
@@ -236,11 +286,49 @@ pub(crate) fn patron_line(t: &I18n, row: PatronRow, now: &Zoned) -> PatronLine {
     }
 }
 
+/// How many renewals a loan has left and, while it is too soon, from when it renews: the
+/// same words on the patron record and on the OPAC
+/// (docs/specs/circulation/renewal.md, item 20).
+pub(crate) fn renewals_left(t: &I18n, loan: &PatronLoan, now: &Zoned) -> String {
+    let left = t.get_numbers(
+        "opac-renewals-left",
+        &[("count", u64::from(loan.renewals_left))],
+    );
+    match loan.opens_for_renewal(now) {
+        Some(from) => format!(
+            "{left}, {}",
+            t.get_with("loan-renews-from", "date", &due_text(t, from))
+        ),
+        None => left,
+    }
+}
+
+/// The loan cards; `marks` has the barcode this answer has just lent and the
+/// Items other patrons wait for.
+pub(crate) fn loan_lines(
+    t: &I18n,
+    loans: &[PatronLoan],
+    now: &Zoned,
+    marks: (Option<&str>, &[ItemId]),
+) -> Vec<LoanLine> {
+    let line = |loan| loan_line(t, loan, now, marks);
+    loans.iter().map(line).collect()
+}
+
 /// One loan card.
-pub(crate) fn loan_line(t: &I18n, loan: &PatronLoan, now: &Zoned, lent: Option<&str>) -> LoanLine {
+fn loan_line(
+    t: &I18n,
+    loan: &PatronLoan,
+    now: &Zoned,
+    (lent, held): (Option<&str>, &[ItemId]),
+) -> LoanLine {
     let date = due_text(t, &loan.due);
+    let today = now.with_time_zone(loan.due.time_zone().clone()).date();
+    let days = (loan.due.date() - today).get_days();
     let (urgency, key) = match loan.urgency(now) {
         LoanUrgency::Overdue => ("late", "loan-due-late"),
+        LoanUrgency::DueSoon if days == 0 => ("soon", "loan-due-today"),
+        LoanUrgency::DueSoon if days == 1 => ("soon", "loan-due-tomorrow"),
         LoanUrgency::DueSoon => ("soon", "loan-due-soon"),
         LoanUrgency::OnTime => ("ok", "loan-due-ok"),
     };
@@ -261,15 +349,21 @@ pub(crate) fn loan_line(t: &I18n, loan: &PatronLoan, now: &Zoned, lent: Option<&
         renewals_left: if loan.on_site {
             t.get("loan-on-site")
         } else {
-            t.get_numbers(
-                "opac-renewals-left",
-                &[("count", u64::from(loan.renewals_left))],
-            )
+            renewals_left(t, loan, now)
         },
         auto_renewal: loan
             .auto_renewal
             .map(|scheduled| crate::print_notices::scheduled_text(t, scheduled)),
+        late_days: (urgency == "late" && days < 0).then(|| {
+            t.get_numbers(
+                "loan-late-days",
+                &[("count", u64::from(days.unsigned_abs()))],
+            )
+        }),
+        held: held.contains(&loan.item),
+        on_site: loan.on_site,
         new: lent == Some(loan.barcode.as_str()),
+        claimed: false,
     }
 }
 

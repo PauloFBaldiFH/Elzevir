@@ -2,6 +2,8 @@
 //! The patron's own account page on the OPAC: who they are, their loans, restrictions
 //! and debts, and renewing a loan (docs/specs/opac/patron-account.md, items 12 to 20).
 
+use std::sync::Arc;
+
 use axum::Form;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -10,33 +12,42 @@ use elzevir_app::accounts::AccountLine;
 use elzevir_app::circulation_rules::{CirculationDeskError, CirculationRefusal};
 use elzevir_app::guarantors::SharedGuarantee;
 use elzevir_app::holds::PatronHold;
+use elzevir_app::loan_notes::{LoanNote, LoanNotes};
 use elzevir_app::loans::{LoanDesk, PatronLoan, RenewRefusal, RenewRequest};
+use elzevir_app::patron_account::{PatronAccount, PatronAccounts};
+use elzevir_app::patron_messages::{PatronMessage, PatronMessages};
 use elzevir_app::patrons::ReadingHistory;
-use elzevir_domain::catalog::Money;
+use elzevir_app::purchase_suggestions::{PurchaseSuggestions, ReaderStanding};
+use elzevir_app::restrictions::{HeldRestriction, RestrictionCause};
+use elzevir_domain::catalog::{ItemId, Money};
 use elzevir_domain::guarantor::GuarantorView;
-use elzevir_domain::patron::PatronId;
+use elzevir_domain::patron::{PatronId, is_expired};
 use elzevir_domain::renewal::RenewalRefusal;
-use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
+use elzevir_domain::suspension::RestrictionKind;
 use elzevir_web_templates::{
-    I18n, OpacAccount, OpacGuarantorView, OpacLoan, OpacNotice, OpacRelative,
+    DueNoticesForm, I18n, OpacAccount, OpacGuarantorView, OpacLoan, OpacNote, OpacNotice,
+    OpacRelative, OwnRenewalOffer,
 };
 use jiff::Zoned;
 use jiff::civil::Date;
 use serde::Deserialize;
 
 use crate::circulation::{due_text, money, now, suspension_text};
+use crate::opac_holds::hold_rows;
 use crate::patron_account::account_rows;
 use crate::patron_login::{current_patron, no_store};
 use crate::security::tokens_match;
-use crate::{AppState, render};
+use crate::{AppState, render, suspension_reason};
 
 /// What the circulation desk knows about the patron.
 struct Circulation {
     loans: Vec<PatronLoan>,
-    restrictions: Vec<(RestrictionKind, SuspensionEnd)>,
+    restrictions: Vec<HeldRestriction>,
     owed: Money,
     lines: Vec<AccountLine>,
     holds: Vec<PatronHold>,
+    /// The notes of the loans, by Item; `None` while the library takes none.
+    notes: Option<Vec<(ItemId, LoanNote)>>,
 }
 
 /// A guarantee's loans and debts the patron may see (docs/specs/circulation/guarantors.md,
@@ -78,6 +89,7 @@ fn relatives(
 
 fn circulation(
     desk: Option<&dyn LoanDesk>,
+    notes: Option<&dyn LoanNotes>,
     patron: PatronId,
     today: Date,
 ) -> Result<Circulation, CirculationDeskError> {
@@ -88,15 +100,71 @@ fn circulation(
             owed: Money(0),
             lines: Vec::new(),
             holds: Vec::new(),
+            notes: None,
         });
     };
+    let notes = match notes {
+        Some(port) if port.taken()? => Some(port.of_patron(patron)?),
+        _ => None,
+    };
     Ok(Circulation {
+        notes,
         loans: desk.loans(patron)?,
         restrictions: desk.restrictions(patron, today)?,
         owed: desk.owed(patron)?,
         lines: desk.account(patron)?,
         holds: desk.holds(patron)?,
     })
+}
+
+/// The desk's own ports: the loans, and the notes about them.
+type DeskPorts = (Option<Arc<dyn LoanDesk>>, Option<Arc<dyn LoanNotes>>);
+
+/// What the account page reads: the accounts, the desk, the suggestions and the messages.
+type Ports = (
+    Arc<dyn PatronAccounts>,
+    DeskPorts,
+    Option<Arc<dyn PurchaseSuggestions>>,
+    Option<Arc<dyn PatronMessages>>,
+);
+
+/// The patron's own data, read through the ports.
+type OwnRead = (
+    PatronAccount,
+    Circulation,
+    Vec<Relative>,
+    Option<ReaderStanding>,
+    Vec<PatronMessage>,
+);
+
+/// Reads the account page of `patron`; `None` for a patron removed while signed in.
+fn read_own(
+    (accounts, (desk, notes), suggestions, messages): &Ports,
+    patron: PatronId,
+    today: Date,
+) -> Result<Option<OwnRead>, String> {
+    let Some(account) = accounts
+        .account(patron)
+        .map_err(|error| error.to_string())?
+    else {
+        return Ok(None);
+    };
+    let circulation = circulation(desk.as_deref(), notes.as_deref(), patron, today)
+        .map_err(|error| error.to_string())?;
+    let relatives =
+        relatives(desk.as_deref(), &account.shared).map_err(|error| error.to_string())?;
+    // The link waits on the patron's category (suggestions.md, item 5).
+    let standing = match suggestions {
+        Some(port) => port.standing(patron).map_err(|error| error.to_string())?,
+        None => None,
+    };
+    let messages = match messages {
+        Some(port) => port
+            .open_messages(patron)
+            .map_err(|error| error.to_string())?,
+        None => Vec::new(),
+    };
+    Ok(Some((account, circulation, relatives, standing, messages)))
 }
 
 /// Query string of `/conta` after a renewal.
@@ -108,6 +176,39 @@ pub(crate) struct AccountParams {
     recusa: Option<String>,
     /// What a hold or history form did, as one of the codes of [`done_key`].
     aviso: Option<String>,
+}
+
+/// What the account says of an enrolment that ended or is about to end
+/// (docs/specs/circulation/expiry-notices.md, item 13).
+async fn enrolment(
+    state: &AppState,
+    expires: Date,
+    today: Date,
+    renewable: bool,
+) -> Option<String> {
+    let t = &state.inner.i18n;
+    let (ended_key, ending_key) = if renewable {
+        (
+            "opac-enrolment-ended-renewable",
+            "opac-enrolment-ending-renewable",
+        )
+    } else {
+        ("opac-enrolment-ended", "opac-enrolment-ending")
+    };
+    if is_expired(expires, today) {
+        let ended = crate::patrons::shown(t, expires);
+        return Some(t.get_with(ended_key, "date", &ended));
+    }
+    let ending = crate::enrolment_ending::warning(state, expires, today).await?;
+    Some(ending.text(t, ending_key))
+}
+
+/// The patron's automatic renewal, on or off, when the library lets patrons change it.
+fn own_auto_renewal(policy: &elzevir_domain::policy::CirculationPolicy, on: bool) -> Option<bool> {
+    policy
+        .patrons_control_automatic_renewal()
+        .value
+        .then_some(on)
 }
 
 /// `GET /conta`: the patron's own account (spec, items 12 to 16).
@@ -123,82 +224,79 @@ pub(crate) async fn account(
         return Redirect::to("/conta/entrar").into_response();
     };
     let patron = session.identity.id;
-    let desk = state.loans.clone();
+    let desk = (state.loans.clone(), state.loan_words.notes.clone());
     let suggestions = state.suggestions.clone();
+    let messages = state.messages.clone();
     let moment = now(&state);
     let today = moment.date();
-    let read = tokio::task::spawn_blocking(move || {
-        let Some(account) = accounts
-            .account(patron)
-            .map_err(|error| error.to_string())?
-        else {
-            return Ok(None);
-        };
-        let circulation =
-            circulation(desk.as_deref(), patron, today).map_err(|error| error.to_string())?;
-        let relatives =
-            relatives(desk.as_deref(), &account.shared).map_err(|error| error.to_string())?;
-        // The link waits on the patron's category (suggestions.md, item 5).
-        let standing = match suggestions {
-            Some(port) => port.standing(patron).map_err(|error| error.to_string())?,
-            None => None,
-        };
-        Ok::<_, String>(Some((account, circulation, relatives, standing)))
-    })
-    .await;
-    let (account, circulation, relatives, standing) = match read {
+    let ports = (accounts, desk, suggestions, messages);
+    let read = tokio::task::spawn_blocking(move || read_own(&ports, patron, today)).await;
+    let (account, circulation, relatives, standing, messages) = match read {
         Ok(Ok(Some(read))) => read,
         // The patron was removed while signed in.
         Ok(Ok(None)) => return Redirect::to("/conta/entrar").into_response(),
         Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
+    let (Ok(policy), Ok(offers)) = tokio::join!(
+        crate::policy_in_force::read(&state),
+        crate::policy_in_force::read_opac(&state)
+    ) else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
     let routing_lists = crate::serials::routing_patron::account_link(&state, patron).await;
+    let privacy = crate::policy_consent::on_account(&state, patron).await;
     let t = &state.inner.i18n;
+    let own_renewal = crate::opac_self_renewal::offer(&state, patron).await;
+    let renewable = matches!(own_renewal, Some(OwnRenewalOffer::Open(_)));
+    let enrolment = enrolment(&state, account.expires, today, renewable).await;
     no_store(render(&OpacAccount {
         t,
+        policy: privacy.link,
+        policy_reminder: privacy.link.filter(|_| privacy.reminds),
         csrf: &session.csrf,
         name: account.name,
         cardnumber: account.cardnumber,
         branch_name: account.branch_name,
         category_name: account.category_name,
-        expires: account.expires.strftime("%d/%m/%Y").to_string(),
+        expires: crate::patrons::shown(t, account.expires),
         extra: account
             .extra_lines
             .iter()
             .map(|line| (line.name.clone(), line.value.clone()))
             .collect(),
+        enrolment,
+        own_renewal,
+        messages: crate::patron_messages::own_rows(&state, &messages),
         restrictions: circulation
             .restrictions
             .iter()
-            .map(|(kind, end)| restriction_text(t, *kind, *end))
+            .map(|held| restriction_text(t, held))
             .collect(),
         owed: (circulation.owed.0 > 0)
             .then(|| t.get_with("opac-owes", "amount", &money(t, circulation.owed))),
-        notice: notice(t, &params, &circulation.loans),
+        notice: notice(t, &params, &circulation.loans, account.expires),
         can_renew: circulation.restrictions.is_empty(),
         loans: circulation
             .loans
             .iter()
-            .map(|loan| loan_line(t, loan, &moment))
+            .map(|loan| OpacLoan {
+                note: own_note(loan, circulation.notes.as_deref()),
+                ..loan_line(t, loan, &moment)
+            })
             .collect(),
         account: account_rows(t, &circulation.lines),
-        holds: crate::opac_holds::hold_rows(
-            t,
-            &circulation.holds,
-            state.inner.config.patrons_suspend_holds,
-        ),
+        holds: hold_rows(t, &circulation.holds, policy.patrons_suspend_holds().value),
         keeps_history: account.reading_history == ReadingHistory::Kept,
-        due: crate::due_notices::form_of(
-            account.due_notices,
-            String::new(),
-            crate::due_notices::Boxes::of(&state).await,
-        ),
+        due: DueNoticesForm {
+            languages: crate::due_notices::languages(&state, account.notice_language),
+            ..crate::due_notices::form_of(
+                account.due_notices,
+                String::new(),
+                crate::due_notices::Boxes::of(&state).await,
+            )
+        },
         has_email: account.has_email,
-        auto_renew: state
-            .inner
-            .config
-            .patrons_control_auto_renewal
-            .then_some(account.auto_renew),
+        auto_renew: own_auto_renewal(&policy, account.auto_renew),
         guarantor_view: account.guarantor_view.map(|view| OpacGuarantorView {
             checkouts: view.checkouts,
             fines: view.fines,
@@ -207,9 +305,10 @@ pub(crate) async fn account(
             .iter()
             .map(|relative| relative_line(t, relative, &moment))
             .collect(),
-        details: (state.details.is_some() && state.inner.config.patron_details.is_some())
+        details: (state.details.is_some() && offers.patron_details().value)
             .then_some("/conta/dados"),
-        password: crate::opac_password_change::offered(&state).then_some("/conta/senha/trocar"),
+        password: (state.own_passwords.is_some() && offers.password_change().value)
+            .then_some("/conta/senha/trocar"),
         suggestions: crate::opac_suggestions::offers(&state, standing)
             .then_some("/conta/sugestoes"),
         lists: state.patron_lists.is_some().then_some("/conta/listas"),
@@ -290,13 +389,37 @@ pub(crate) fn view_fields(fields: &[(String, String)]) -> (&str, GuarantorView) 
     )
 }
 
-/// A restriction told to the patron, who cannot lift it.
-fn restriction_text(t: &I18n, kind: RestrictionKind, end: SuspensionEnd) -> String {
-    match kind {
-        RestrictionKind::Suspension => {
-            suspension_text(t, end, "opac-suspended", "opac-suspended-lifted")
+/// The note of the patron's own loan, while the library takes notes and the Item leaves the
+/// building (loan-notes.md, items 2 and 3).
+fn own_note(loan: &PatronLoan, notes: Option<&[(ItemId, LoanNote)]>) -> Option<OpacNote> {
+    let notes = notes.filter(|_| !loan.on_site)?;
+    Some(OpacNote {
+        url: crate::opac_loan_note::address(loan.item),
+        text: notes
+            .iter()
+            .find(|(item, _)| *item == loan.item)
+            .map(|(_, note)| note.text.clone()),
+    })
+}
+
+/// A restriction told to the patron, who cannot lift it. Of one the staff placed they read
+/// what the staff wrote for them, and never the staff's own reason; of one a rule made,
+/// why and since when (docs/specs/circulation/suspension.md, items 17 and 29).
+fn restriction_text(t: &I18n, held: &HeldRestriction) -> String {
+    let suspended = || suspension_text(t, held.end, "opac-suspended", "opac-suspended-lifted");
+    match &held.cause {
+        RestrictionCause::Rule(made) => {
+            let stopped = match made.kind {
+                RestrictionKind::Overdues => t.get("opac-restricted-overdues"),
+                RestrictionKind::FailedNotice => t.get("opac-restricted-failed-notice"),
+                RestrictionKind::Suspension => suspended(),
+            };
+            format!("{stopped} {}", suspension_reason::for_patron(t, made))
         }
-        RestrictionKind::Overdues => t.get("opac-restricted-overdues"),
+        RestrictionCause::Staff(placed) => match &placed.patron_text {
+            Some(text) => format!("{} {text}", suspended()),
+            None => suspended(),
+        },
     }
 }
 
@@ -306,19 +429,23 @@ fn loan_line(t: &I18n, loan: &PatronLoan, now: &Zoned) -> OpacLoan {
         title: loan.title.clone(),
         due: due_text(t, &loan.due),
         overdue: loan.due.timestamp() < now.timestamp(),
-        renewals_left: t.get_numbers(
-            "opac-renewals-left",
-            &[("count", u64::from(loan.renewals_left))],
-        ),
+        renewals_left: crate::patron_card::renewals_left(t, loan, now),
         renewable: !loan.on_site && loan.renewals_left > 0,
         auto_renewal: loan
             .auto_renewal
             .map(|scheduled| crate::print_notices::scheduled_text(t, scheduled)),
+        // A guarantor does not read it (loan-notes.md, item 13).
+        note: None,
     }
 }
 
 /// What the page says after a renewal; an unknown code or barcode says nothing.
-fn notice(t: &I18n, params: &AccountParams, loans: &[PatronLoan]) -> Option<OpacNotice> {
+fn notice(
+    t: &I18n,
+    params: &AccountParams,
+    loans: &[PatronLoan],
+    expires: Date,
+) -> Option<OpacNotice> {
     if let Some(barcode) = &params.renovado {
         let text = match loans.iter().find(|loan| &loan.barcode == barcode) {
             Some(loan) => t.get_texts(
@@ -330,6 +457,16 @@ fn notice(t: &I18n, params: &AccountParams, loans: &[PatronLoan]) -> Option<Opac
         return Some(OpacNotice {
             refused: false,
             text,
+        });
+    }
+    if params.aviso.as_deref() == Some("inscricao") {
+        return Some(OpacNotice {
+            refused: false,
+            text: t.get_with(
+                "opac-self-renewal-done",
+                "date",
+                &crate::patrons::shown(t, expires),
+            ),
         });
     }
     if let Some((refused, key)) = params.aviso.as_deref().and_then(done_key) {
@@ -356,12 +493,21 @@ fn done_key(code: &str) -> Option<(bool, &'static str)> {
         "reserva_na_fila" => (true, "opac-hold-back-in-queue"),
         "reserva_suspensa" => (false, "opac-hold-suspended"),
         "reserva_retomada" => (false, "opac-hold-resumed"),
+        "retirada" => (false, "opac-hold-pickup-changed"),
+        "retirada_separada" => (true, "opac-hold-pickup-waiting"),
+        "retirada_fixa" => (true, "opac-hold-pickup-off"),
+        "nota" => (false, "opac-loan-note-saved"),
+        "politica" => (false, "opac-policy-saved"),
+        "nota_tirada" => (false, "opac-loan-note-removed"),
+        "nota_desligada" => (true, "loan-note-error-off"),
         "suspensao_separada" => (true, "opac-hold-suspend-set-aside"),
         "historico_sim" => (false, "opac-history-started"),
         "historico_nao" => (false, "opac-history-stopped"),
         "avisos" => (false, "due-notices-saved"),
         "avisos_dias" => (true, "due-notices-error-days"),
         "fiadores" => (false, "guarantor-view-saved"),
+        "mensagem_lida" => (false, "opac-message-was-read"),
+        "mensagem_encerrada" => (true, "opac-message-gone"),
         _ => return None,
     })
 }
@@ -378,10 +524,13 @@ pub(crate) const fn refusal_code(refusal: &RenewRefusal) -> &'static str {
         RenewRefusal::Refused(RenewalRefusal::TooSoon { .. }) => "too_soon",
         RenewRefusal::NoDueDate => "no_due_date",
         // The OPAC never sends an override or an exception (desk-exceptions.md, item 3),
-        // so the last two do not come; if they did, the patron is sent to the desk.
-        RenewRefusal::Restricted
+        // so the next three do not come, nor does a renewal confirmed as it was shown; if
+        // they did, the patron is sent to the desk.
+        RenewRefusal::Refused(RenewalRefusal::Restricted { .. })
+        | RenewRefusal::Restricted
         | RenewRefusal::ExceptionNotPermitted
-        | RenewRefusal::ExceptionReason(_) => "restricted",
+        | RenewRefusal::ExceptionReason(_)
+        | RenewRefusal::Changed => "restricted",
     }
 }
 
@@ -431,6 +580,7 @@ pub(crate) async fn renew(
         desk: None,
         at: now(&state),
         by_patron: Some(patron),
+        as_shown: None,
     };
     let done = tokio::task::spawn_blocking(move || desk.renew_own(patron, request)).await;
     match done {

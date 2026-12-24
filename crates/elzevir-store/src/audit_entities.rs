@@ -36,7 +36,10 @@ fn resolve(tx: &WriteTx<'_>, touch: &Touch) -> Result<Option<i64>, StoreError> {
         EntityKey::Id(id) => Some(*id),
         EntityKey::Barcode(barcode) => connection
             .prepare_cached("SELECT id FROM items WHERE barcode = ?1")?
-            .query_row([barcode], |row| row.get(0))
+            .query_row(
+                [crate::policy::scanned_barcode(connection, barcode)?],
+                |row| row.get(0),
+            )
             .optional()?,
         EntityKey::Login(login) => connection
             .prepare_cached("SELECT id FROM staff_accounts WHERE login = ?1")?
@@ -135,6 +138,16 @@ const PAST: &[(&str, E, Found)] = &[
         Id("$.Circulation.SetTransferLimits.policy"),
     ),
     (
+        "circ.set_loss_charge",
+        E::CirculationPolicy,
+        Id("$.Circulation.SetLossCharge.policy"),
+    ),
+    (
+        "circ.change_desk_status",
+        E::CirculationPolicy,
+        Id("$.Circulation.ChangeDeskStatus.Set.policy"),
+    ),
+    (
         "circ.place_hold",
         E::Patron,
         Id("$.Circulation.PlaceHold.patron"),
@@ -173,6 +186,16 @@ const PAST: &[(&str, E, Found)] = &[
         "circ.suspend_hold",
         E::Hold,
         Id("$.Circulation.SuspendHold.hold"),
+    ),
+    (
+        "circ.change_hold_pickup",
+        E::Patron,
+        Id("$.Circulation.ChangeHoldPickup.patron"),
+    ),
+    (
+        "circ.change_hold_pickup",
+        E::Hold,
+        Id("$.Circulation.ChangeHoldPickup.hold"),
     ),
     (
         "circ.lift_restriction",
@@ -222,6 +245,11 @@ const PAST: &[(&str, E, Found)] = &[
         Id("$.Patrons.SetAutoRenew.patron"),
     ),
     (
+        "patrons.set_notice_language",
+        E::Patron,
+        Id("$.Patrons.SetNoticeLanguage.patron"),
+    ),
+    (
         "patrons.set_guarantor_view",
         E::Patron,
         Id("$.Patrons.SetGuarantorView.patron"),
@@ -247,14 +275,42 @@ const PAST: &[(&str, E, Found)] = &[
         E::PatronCategory,
         Id("$.Patrons.ChangeCategory.SetExpiryNotice.category"),
     ),
+    (
+        "patrons.set_category_self_renewal",
+        E::PatronCategory,
+        Id("$.Patrons.ChangeCategory.SetSelfRenewal.category"),
+    ),
+    (
+        "patrons.set_category_ages",
+        E::PatronCategory,
+        Id("$.Patrons.ChangeCategory.SetAges.category"),
+    ),
+    (
+        "patrons.set_category_long_overdue",
+        E::PatronCategory,
+        Id("$.Patrons.ChangeCategory.SetLongOverdue.category"),
+    ),
     ("patrons.start_password_recovery", E::Patron, Id("$.patron")),
     ("patrons.ask_details", E::Patron, Id("$.patron")),
     ("patrons.approve_details", E::Patron, Id("$.patron")),
     ("patrons.deny_details", E::Patron, Id("$.patron")),
+    ("patrons.write_message", E::Patron, Id("$.patron")),
+    ("patrons.close_message", E::Patron, Id("$.patron")),
+    ("patrons.read_message", E::Patron, Id("$.patron")),
+    ("patrons.answer_policy", E::Patron, Id("$.patron")),
+    ("patrons.ask_erasure", E::Patron, Id("$.patron")),
+    ("patrons.withdraw_erasure", E::Patron, Id("$.patron")),
+    ("patrons.approve_erasure", E::Patron, Id("$.patron")),
+    ("patrons.decline_erasure", E::Patron, Id("$.patron")),
     (
         "patrons.renew_enrolment",
         E::Patron,
         Id("$.Patrons.Enrolment.Renew.patron"),
+    ),
+    (
+        "patrons.renew_own_enrolment",
+        E::Patron,
+        Id("$.Patrons.Enrolment.RenewOwn.patron"),
     ),
     (
         "patrons.replace_card",
@@ -323,6 +379,11 @@ const PAST: &[(&str, E, Found)] = &[
         E::Branch,
         Id("$.Staff.ActiveBranch.to"),
     ),
+    (
+        "staff.navigation",
+        E::StaffAccount,
+        Id("$.Staff.Navigation.staff"),
+    ),
     ("appearance.save", E::Settings, Fixed(APPEARANCE)),
     ("appearance.logo", E::Settings, Fixed(APPEARANCE)),
     ("appearance.remove_logo", E::Settings, Fixed(APPEARANCE)),
@@ -340,6 +401,8 @@ const PAST: &[(&str, E, Found)] = &[
     ("appearance.icon", E::Settings, Fixed(APPEARANCE)),
     ("appearance.remove_icon", E::Settings, Fixed(APPEARANCE)),
     ("appearance.carousel", E::Settings, Fixed(APPEARANCE)),
+    ("appearance.languages", E::Settings, Fixed(APPEARANCE)),
+    ("appearance.forms", E::Settings, Fixed(APPEARANCE)),
     ("appearance.migrate_koha", E::Settings, Fixed(APPEARANCE)),
     (
         "catalog_settings.save",

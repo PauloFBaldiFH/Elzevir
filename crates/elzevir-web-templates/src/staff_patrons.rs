@@ -31,13 +31,18 @@ pub struct StaffPatrons<'a> {
     pub zoom: &'static str,
     /// Whether the person may manage categories.
     pub can_manage: bool,
-    /// Whether a patron was just anonymized.
-    pub anonymized: bool,
+    /// The Fluent key of what became of the service in progress, when the page follows its
+    /// end (interface §24.4, item 5).
+    pub service_key: Option<&'static str>,
+    /// Message key of what was just done with a record, which has no page any more.
+    pub done: Option<&'static str>,
     /// How many patrons asked to change their details (docs/specs/opac/patron-account.md,
     /// item 51).
     pub detail_requests: u64,
     /// Registrations made on the OPAC that wait, for those who accept them.
     pub registrations: u64,
+    /// Requests to erase data that wait, for those who answer them (item 82 there).
+    pub erasure_requests: u64,
     /// The way into a card batch with every patron found, for staff who keep card
     /// batches (docs/specs/circulation/patron-cards.md, item 35).
     pub card_batch_url: Option<String>,
@@ -53,8 +58,10 @@ pub struct PatronLine {
     pub id: i64,
     /// Library card number.
     pub cardnumber: String,
-    /// "Surname, First name".
+    /// "Surname, First name", with the preferred name when there is one.
     pub name: String,
+    /// "Registered as ...", when the library shows the first name of who uses another.
+    pub registered_name: Option<String>,
     /// Category name.
     pub category: String,
     /// Expiry date as shown.
@@ -120,6 +127,13 @@ pub struct StaffPatron<'a> {
     /// each line with its reason and its action (docs/specs/circulation/patrons.md, items
     /// 37 to 46); empty when the patron is in good standing.
     pub situation: Vec<SituationRow>,
+    /// What the record warns of without stopping anything.
+    pub warnings: PatronWarnings,
+    /// The length of the library's card numbers, said beside the new card's field.
+    pub card_length: Option<String>,
+    /// The messages about and to the patron (docs/specs/circulation/patron-messages.md);
+    /// `None` without a store for them.
+    pub messages: Option<crate::MessagesPanel>,
     /// The sections of the third zone, in order (interface §24.2, item 8).
     pub sections: Vec<PatronSection>,
     /// The section that is open.
@@ -130,12 +144,26 @@ pub struct StaffPatron<'a> {
     pub owed: Option<String>,
     /// The lines of the account, newest first.
     pub account: Vec<AccountRow>,
+    /// The methods a payment may be received in, by id and name (account.md, item 51); none
+    /// when the library keeps no register or nothing is owed.
+    pub payment_methods: Vec<(i64, String)>,
+    /// Whether credits wait while the patron owes (account.md, item 40).
+    pub credits_wait: bool,
+    /// Whether the staff member may discount a charge (account.md, item 45).
+    pub may_discount: bool,
+    /// Whether the staff member may refund a charge (account.md, item 46).
+    pub may_refund: bool,
+    /// Whether the staff member may post manual charges and credits (account.md, item 38).
+    pub may_charge: bool,
     /// The patron's holds, oldest first.
     pub holds: Vec<HoldRow>,
     /// The reasons a cancellation may give, by id and name (holds.md, item 21).
     pub cancel_reasons: Vec<(i64, String)>,
     /// Whether the staff member may place and cancel holds (the holds permission).
     pub may_hold: bool,
+    /// The entry of the pickup list the library's choice starts with, by value and name,
+    /// when the branch comes from the Item (holds.md, item 3a).
+    pub pickup_of_item: Option<(&'static str, String)>,
     /// Whether the staff member may receive payments and settle debts by replacement or
     /// compensation (docs/specs/operations/staff-profiles.md, item 41).
     pub may_pay: bool,
@@ -144,6 +172,8 @@ pub struct StaffPatron<'a> {
     /// Whether the merge box shows: only to whom may merge patrons
     /// (docs/specs/operations/staff-profiles.md, item 43b).
     pub may_merge: bool,
+    /// Whether the operator restricts patrons (docs/specs/circulation/suspension.md, item 23).
+    pub may_restrict: bool,
     /// The patron's alert requests, for staff with the patrons permission
     /// (docs/specs/serials/history-and-alerts.md, item 22).
     pub serial_alerts: Vec<crate::PatronAlertRow>,
@@ -152,14 +182,36 @@ pub struct StaffPatron<'a> {
     /// The routing lists that name the patron, for staff with the patrons permission
     /// (docs/specs/serials/routing-lists.md, item 18).
     pub routing_lists: Vec<crate::PatronRoutingRow>,
+    /// The holds ready for pickup, one line for each pickup branch
+    /// (docs/specs/circulation/patrons.md, item 47).
+    pub ready: Vec<String>,
     /// The patron's loans, the first due first.
     pub loans: Vec<LoanLine>,
+    /// What the patron says they already returned
+    /// (docs/specs/circulation/return-claims.md, items 15 and 25).
+    pub claims: PatronClaims,
     /// The branches the desk may be at, and the one it is at.
     pub desks: Vec<DeskOption>,
+    /// The due date of the policy lent most lately, before any reading (checkout.md,
+    /// item 30).
+    pub due_preview: Option<String>,
+    /// The due date of the Item that waits for confirmation (checkout.md, item 31).
+    pub due_awaiting: Option<String>,
+    /// The "Return by" field, for who may choose the due date (checkout.md, item 33).
+    pub chosen_due: Option<ChosenDueField>,
+    /// What was lent in the service in progress, the latest first (checkout.md, item 44).
+    pub lent_now: Vec<LentNowRow>,
     /// The barcode to keep in the box, when a checkout asks for confirmation.
     pub barcode: String,
     /// What the last circulation action did.
     pub notices: Vec<Notice>,
+    /// The credit the last payment made, or had made already, whose receipt is offered
+    /// beside the notice (docs/specs/circulation/account.md, item 37).
+    pub receipt: Option<i64>,
+    /// The name of this page's account form, sent back with a payment (item 37).
+    pub send: String,
+    /// The list of codes to lend, and what each code of the last one did.
+    pub codes: CodeList,
     /// Whether the last checkout waits for the staff's confirmation.
     pub confirm: bool,
     /// Whether that confirmation may keep the loan period although many patrons wait
@@ -169,11 +221,143 @@ pub struct StaffPatron<'a> {
     /// the last checkout needs an exception and the account may open one
     /// (docs/specs/circulation/desk-exceptions.md, item 10).
     pub exception: Option<Vec<(i64, String)>>,
-    /// The operation the exception form posts: `except` lends, `renew-except` renews.
+    /// The operation the exception form posts: `except` lends, `renew-except` renews and
+    /// `undo` undoes a checkout.
     pub exception_op: &'static str,
+    /// The minimal record offered when nothing has the code read
+    /// (docs/specs/circulation/desk-record.md, item 18).
+    pub desk_record: Option<crate::DeskRecordOffer>,
+    /// The note already typed in that form, when it comes back for its reason.
+    pub exception_note: String,
+    /// Whether the focus goes to the exception's reason; the barcode field keeps it when
+    /// the refusal stops one reading of a sequence.
+    pub exception_focus: bool,
     /// The on-site box and whether it is ticked; `None` when the library does not lend on
     /// site (docs/specs/circulation/checkout.md, item 19).
     pub on_site: Option<bool>,
+    /// Whether the box takes words too, because the library looks in the catalog for a code
+    /// no Item has (docs/specs/circulation/desk-search.md, item 7).
+    pub takes_words: bool,
+    /// What the catalog has for the code of the last checkout, which no Item has.
+    pub found: Option<DeskFound>,
+}
+
+/// What the catalog has for a text typed in the barcode box
+/// (docs/specs/circulation/desk-search.md).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DeskFound {
+    /// What was found, or that nothing was.
+    pub title: String,
+    /// How much of what matches the list shows, when it is not all.
+    pub cut: Option<String>,
+    /// The catalog with the same words, when it has more than the list.
+    pub catalog: Option<String>,
+    /// The Items to lend.
+    pub items: Vec<DeskFoundItem>,
+}
+
+/// An Item of that list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeskFoundItem {
+    /// The record's title.
+    pub title: String,
+    /// The record's first contributor.
+    pub author: Option<String>,
+    /// Its barcode.
+    pub barcode: String,
+    /// Call number, inventory number and branch, as one line.
+    pub facts: String,
+    /// What keeps it from being on the shelf.
+    pub state: Option<String>,
+    /// The button's whole name, for who does not see the line.
+    pub lend: String,
+}
+
+/// A checkout of the service in progress.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LentNowRow {
+    /// The title of the Item's Instance.
+    pub title: String,
+    /// Its barcode.
+    pub barcode: String,
+    /// When it is due.
+    pub due: String,
+    /// Whether the checkout may still be undone.
+    pub undo: bool,
+}
+
+/// Loans shown as cards with a cord; the Loans section lists the rest (interface §24.3,
+/// item 6).
+const LOAN_CARDS: usize = 12;
+
+/// The loans shown as cards: the most urgent, and the one just lent wherever it falls,
+/// since its cord is drawn.
+fn loan_cards(loans: &[LoanLine]) -> Vec<&LoanLine> {
+    loans
+        .iter()
+        .enumerate()
+        .filter(|(at, loan)| *at < LOAN_CARDS || loan.new)
+        .map(|(_, loan)| loan)
+        .collect()
+}
+
+impl StaffPatron<'_> {
+    fn cards(&self) -> Vec<&LoanLine> {
+        loan_cards(&self.loans)
+    }
+
+    /// Whether the focus starts in the barcode box: not when another field waits for a
+    /// correction or a reason.
+    fn starts_at_barcode(&self) -> bool {
+        (self.exception.is_none() || !self.exception_focus)
+            && !self.message_refused()
+            && !self.desk_record.as_ref().is_some_and(|offer| offer.open)
+    }
+
+    /// Whether a message was refused, so the focus goes to its text and not to the barcode.
+    fn message_refused(&self) -> bool {
+        self.messages
+            .as_ref()
+            .is_some_and(|messages| messages.draft.open)
+    }
+}
+
+/// The list of codes of the patron's record (docs/specs/catalog/barcode-scan.md, items 21
+/// to 26).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct CodeList {
+    /// What each code did, in the list's order.
+    pub listed: Vec<ListedCode>,
+    /// The list as kept in its field.
+    pub text: String,
+    /// The most codes a list may have.
+    pub limit: usize,
+}
+
+impl CodeList {
+    /// A list that was not lent, kept in its field.
+    #[must_use]
+    pub fn kept(text: String) -> Self {
+        Self {
+            text,
+            ..Self::default()
+        }
+    }
+
+    /// The limit as the texts take it.
+    fn limit(&self) -> u64 {
+        u64::try_from(self.limit).unwrap_or(u64::MAX)
+    }
+}
+
+/// One code of a list, with what happened to it and the action its refusal waits for
+/// (docs/specs/catalog/barcode-scan.md, item 24).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListedCode {
+    /// What the reading did.
+    pub line: crate::ReadingLine,
+    /// The Fluent key of the button that lends this code alone.
+    pub action: Option<&'static str>,
 }
 
 /// The top of the patron's card: who they are and how they stand (interface §24.2).
@@ -210,6 +394,8 @@ pub struct PatronHeader {
     pub guarantees: Vec<GuarantorRow>,
     /// Whether the category requires a guarantor and there is none (item 5).
     pub guarantor_missing: bool,
+    /// Whether a new patron may be registered with this one as guarantor.
+    pub may_have_dependents: bool,
 }
 
 /// One guarantor or guarantee on the patron's page.
@@ -234,8 +420,21 @@ pub struct StatusChip {
     pub text: String,
 }
 
+/// What the record says of the books the patron says they already returned.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PatronClaims {
+    /// How many claims, when any.
+    pub total: Option<String>,
+    /// The warning of a patron with more claims than the library's number.
+    pub warning: Option<String>,
+}
+
 /// One loan on the patron's side of the wall.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is a mark of its own on the loan's card, read by the template"
+)]
 pub struct LoanLine {
     /// The Item's barcode.
     pub barcode: String,
@@ -257,12 +456,25 @@ pub struct LoanLine {
     pub renewals_left: String,
     /// The automatic renewal, as shown, while it is on.
     pub auto_renewal: Option<String>,
+    /// How many days it is overdue, as shown, from the first whole day.
+    pub late_days: Option<String>,
+    /// Whether another patron's hold stops its renewal, so its cord is dashed.
+    pub held: bool,
+    /// Whether it is an on-site loan, so its cord is dotted.
+    pub on_site: bool,
     /// Whether it was just lent, so its cord is drawn.
     pub new: bool,
+    /// Whether the patron says it was already returned, and the claim is open
+    /// (docs/specs/circulation/return-claims.md, item 25).
+    pub claimed: bool,
 }
 
 /// A line of the patron's account as shown.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an action the line takes or not, read by the template on its own"
+)]
 pub struct AccountRow {
     /// The line's id, for the payment form.
     pub id: i64,
@@ -270,12 +482,18 @@ pub struct AccountRow {
     pub day: String,
     /// What it is, with the Item's barcode.
     pub description: String,
+    /// Why the staff posted it by hand, when they did (account.md, item 39).
+    pub reason: Option<String>,
     /// The amount, negative for a credit.
     pub amount: String,
     /// What is left of it.
     pub outstanding: String,
     /// Whether it still owes, so it can be chosen for a payment.
     pub payable: bool,
+    /// Whether it is a charge that may be discounted (account.md, item 45).
+    pub discountable: bool,
+    /// Whether it is a charge with something to give back (account.md, item 47).
+    pub refundable: bool,
     /// Whether it is a credit that may be voided (account.md, item 32).
     pub voidable: bool,
     /// Whether it is a credit, which has a receipt (receipts.md, item 6).
@@ -299,6 +517,28 @@ pub struct SituationRow {
     pub action: SituationAction,
 }
 
+/// The warnings of a record that stop nothing.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PatronWarnings {
+    /// The text of the button that renews the enrolment, with its fee
+    /// (docs/specs/circulation/enrolment-fee.md, item 11).
+    pub renew: String,
+    /// The enrolment is about to end (docs/specs/circulation/expiry-notices.md, item 12).
+    pub ending: Option<EnrolmentEnding>,
+    /// The age is not one of the category's (docs/specs/circulation/category-ages.md, item 9).
+    pub ages: Option<crate::OutsideAgesLine>,
+}
+
+/// The warning that the enrolment is about to end
+/// (docs/specs/circulation/expiry-notices.md, item 12).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EnrolmentEnding {
+    /// The last day, and what it does to new loans.
+    pub text: String,
+    /// Whether the operator may renew the enrolment.
+    pub renew: bool,
+}
+
 /// The action a line of the situation offers on the record.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SituationAction {
@@ -312,13 +552,197 @@ pub enum SituationAction {
     Pay,
 }
 
-/// One restriction of the patron, with its lift button.
+/// The due date chosen at the desk, in its field.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ChosenDueField {
+    /// The date in force, as the field posts it; empty for the loan period.
+    pub day: String,
+    /// Whether it stays for the next readings of the service.
+    pub keep: bool,
+}
+
+/// One restriction of the patron, with the way to lift it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RestrictionRow {
-    /// The kind as posted by the lift button.
-    pub kind: &'static str,
-    /// What it says.
+    /// How it is lifted.
+    pub lift: RestrictionLift,
+    /// Until when it holds.
     pub text: String,
+    /// The type, the reason, who placed it and when, of one the staff placed; since when,
+    /// why and by which rule, of one a rule made.
+    pub detail: Option<String>,
+}
+
+/// How a restriction is lifted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RestrictionLift {
+    /// One a rule made: at once, by its kind (docs/specs/circulation/suspension.md, item 12).
+    Kind(&'static str),
+    /// One the staff placed: with a reason, on the page of the restrictions (item 22).
+    Placed(i64),
+}
+
+/// The restrictions of a patron: the ones that hold, and the form that places one
+/// (docs/specs/circulation/suspension.md, item 22).
+#[derive(Template)]
+#[template(path = "staff_patron_restrictions.html")]
+pub struct StaffPatronRestrictions<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The patron's id.
+    pub id: i64,
+    /// The patron's name.
+    pub name: String,
+    /// What the last change did.
+    pub notices: Vec<Notice>,
+    /// The restrictions that hold today.
+    pub restrictions: Vec<RestrictionRow>,
+    /// The restriction whose lifting was refused, with the reason typed for it.
+    pub lifting: Option<(i64, String)>,
+    /// The library's types: id and name.
+    pub types: Vec<(i64, String)>,
+    /// Whether the operator keeps the register of types.
+    pub keeps_types: bool,
+    /// What was typed in a form that was refused.
+    pub typed: RestrictionTyped,
+    /// The first day a restriction may end: tomorrow.
+    pub first_end: String,
+}
+
+/// The form of a new restriction, as typed.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RestrictionTyped {
+    /// The chosen type.
+    pub kind: Option<i64>,
+    /// The reason, for the staff.
+    pub reason: String,
+    /// The day it ends, as the browser sends it.
+    pub until: String,
+    /// The text for the patron.
+    pub patron_text: String,
+}
+
+/// The form of a manual charge or a manual credit (docs/specs/circulation/account.md, items
+/// 38 to 42).
+#[derive(Template)]
+#[template(path = "staff_manual_entry.html")]
+pub struct StaffManualEntry<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The name of this sending of the form (account.md, item 37).
+    pub send: String,
+    /// The patron's id.
+    pub id: i64,
+    /// The patron's name.
+    pub name: String,
+    /// Whether it is a credit; otherwise a charge.
+    pub credit: bool,
+    /// Why the last sending was refused.
+    pub notices: Vec<Notice>,
+    /// The branches; the selected one is where the entry is posted.
+    pub desks: Vec<DeskOption>,
+    /// What was typed in a form that was refused.
+    pub typed: EntryTyped,
+}
+
+/// The form of a discount on a charge or of a refund of it (docs/specs/circulation/account.md,
+/// items 45 to 49).
+#[derive(Template)]
+#[template(path = "staff_charge_reduction.html")]
+pub struct StaffChargeReduction<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The name of this sending of the form (account.md, item 37).
+    pub send: String,
+    /// The patron's id.
+    pub id: i64,
+    /// The charge.
+    pub line: i64,
+    /// The patron's name.
+    pub name: String,
+    /// Whether it is a refund; otherwise a discount.
+    pub refund: bool,
+    /// The charge as the account shows it: one row.
+    pub charge: Vec<AccountRow>,
+    /// The most it may be; `None` when there is nothing to discount or give back.
+    pub most: Option<String>,
+    /// Why the last sending was refused.
+    pub notices: Vec<Notice>,
+    /// The branches; the selected one is where it is posted.
+    pub desks: Vec<DeskOption>,
+    /// What the fields start with.
+    pub typed: ReductionTyped,
+    /// Whether the form came back refused, so leaving it asks first.
+    pub warns: bool,
+}
+
+/// The form of a discount or a refund, as typed.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ReductionTyped {
+    /// The amount.
+    pub amount: String,
+    /// The reason.
+    pub reason: String,
+    /// Whether a refund stays as credit; otherwise the patron takes it away.
+    pub credit: bool,
+}
+
+/// The form of a manual charge or credit, as typed.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct EntryTyped {
+    /// The amount.
+    pub amount: String,
+    /// The reason.
+    pub reason: String,
+    /// The barcode of the Item it is about.
+    pub barcode: String,
+}
+
+impl EntryTyped {
+    /// Whether nothing was typed.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.amount.is_empty() && self.reason.is_empty() && self.barcode.is_empty()
+    }
+}
+
+/// The register of restriction types (docs/specs/circulation/suspension.md, item 24).
+#[derive(Template)]
+#[template(path = "staff_restriction_types.html")]
+pub struct StaffRestrictionTypes<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// What the last change did.
+    pub notices: Vec<Notice>,
+    /// How many types there are, in words.
+    pub total: String,
+    /// The types: id and name.
+    pub types: Vec<(i64, String)>,
+}
+
+/// The register of the methods payments are received in (docs/specs/circulation/account.md,
+/// item 50).
+#[derive(Template)]
+#[template(path = "staff_patron_payment_methods.html")]
+pub struct StaffPatronPaymentMethods<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// What the last change did.
+    pub notices: Vec<Notice>,
+    /// How many methods there are, in words.
+    pub total: String,
+    /// The methods: id and name.
+    pub methods: Vec<(i64, String)>,
 }
 
 /// One of the patron's holds.
@@ -339,6 +763,8 @@ pub struct HoldRow {
     /// The slip to print, for a hold with an Item set aside (docs/specs/circulation/
     /// holds.md, item 50).
     pub slip: Option<String>,
+    /// The queue of the title, for a hold in it (docs/specs/circulation/holds.md, item 60).
+    pub queue: Option<String>,
     /// What the desk may do with its suspension.
     pub suspension: HoldSuspensionAction,
 }
@@ -397,13 +823,8 @@ pub struct StaffCheckin<'a> {
     pub csrf: &'a str,
     /// The branches the desk may be at, and the one it is at.
     pub desks: Vec<DeskOption>,
-    /// What the last checkin did.
-    pub notices: Vec<Notice>,
-    /// Setting the Item aside, when it answers a hold.
-    pub aside: Option<AsideForm>,
-    /// The slip to print, when an Item was just set aside (docs/specs/circulation/holds.md,
-    /// item 50).
-    pub slip: Option<String>,
+    /// What the last reading did.
+    pub line: Option<crate::ReadingLine>,
     /// Barcode to prefill, when the staff header sent one (interface §22 item 2).
     pub barcode: &'a str,
     /// Whether the links to the Item status and transfer pages show: they are the back
@@ -466,10 +887,16 @@ pub struct CategoryLine {
     pub may_guarantee: bool,
     /// Whether every patron is told that the enrolment is about to end.
     pub expiry_notice: bool,
+    /// Whether the long overdue run leaves its patrons alone.
+    pub long_overdue_spared: bool,
     /// What its patrons' guarantees may owe (`12,50`), empty for no limit.
     pub guarantees_limit: String,
     /// What its patrons' families may owe (`12,50`), empty for no limit.
     pub family_limit: String,
+    /// The enrolment fee, when it has one (docs/specs/circulation/enrolment-fee.md, item 14).
+    pub fee: Option<String>,
+    /// The address of its circulation rules, for who may change them.
+    pub rules: Option<String>,
 }
 
 /// The additional patron fields (docs/specs/circulation/patron-attributes.md, item 3).
@@ -541,6 +968,13 @@ pub struct StaffPatronForm<'a> {
     pub row_version: i64,
     /// The values in the fields.
     pub values: PatronFormValues,
+    /// The fields the library requires, folds and leaves out.
+    pub rules: PatronFormRules,
+    /// The length of the library's card numbers, said beside the field when it chose one.
+    pub card_length: Option<String>,
+    /// The greatest age the library registers, said beside the date of birth when it chose
+    /// one.
+    pub age_limit: Option<String>,
     /// Branches to choose from: id and name.
     pub branches: Vec<(i64, String)>,
     /// Categories to choose from: id and name.
@@ -565,6 +999,122 @@ pub struct StaffPatronForm<'a> {
     pub first_category: Option<FirstCategoryView>,
     /// The patrons on file who may be the person typed (patrons.md, item 18c).
     pub duplicates: Option<DuplicatesView>,
+    /// The guarantor the new patron comes with (guarantors.md, items 16 to 18).
+    pub dependent: Option<DependentView>,
+    /// What a change of category asks before saving (patrons.md, item 59).
+    pub category_move: Option<CategoryMoveView>,
+}
+
+/// The questions a change of category leaves.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CategoryMoveView {
+    /// The new category, which the answer names.
+    pub category: i64,
+    /// Its name.
+    pub name: String,
+    /// Whether the box of the end of the enrolment is ticked, and its text with the date.
+    pub expiry: Option<(bool, String)>,
+    /// Whether the box of the notices is ticked.
+    pub notices: Option<bool>,
+}
+
+/// Who answers for the new patron of the form.
+pub struct DependentView {
+    /// The guarantor.
+    pub guarantor: i64,
+    /// First name and surname.
+    pub name: String,
+    /// Where their name leads.
+    pub url: String,
+    /// The library's relationships; none hides the choice.
+    pub relationships: Vec<String>,
+    /// The one chosen.
+    pub relationship: String,
+}
+
+/// How the library's patron form takes a field (docs/specs/circulation/patron-form.md).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum FieldRule {
+    /// Shown, and may stay empty.
+    #[default]
+    Optional,
+    /// Shown, and must be filled in.
+    Required,
+    /// Shown under "More fields", and may stay empty.
+    Folded,
+    /// Left out.
+    Hidden,
+}
+
+impl FieldRule {
+    /// Whether the form shows the field.
+    #[must_use]
+    pub const fn shown(&self) -> bool {
+        !matches!(self, Self::Hidden)
+    }
+
+    /// Whether the field must be filled in.
+    #[must_use]
+    pub const fn required(&self) -> bool {
+        matches!(self, Self::Required)
+    }
+
+    /// Whether the desk form keeps the field under "More fields".
+    #[must_use]
+    pub const fn folded(&self) -> bool {
+        matches!(self, Self::Folded)
+    }
+}
+
+/// How the library's patron form takes each field it may require or leave out.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PatronFormRules {
+    /// First name.
+    pub first_name: FieldRule,
+    /// The name the person uses in place of the first name.
+    pub preferred_name: FieldRule,
+    /// The ID number (CPF).
+    pub cpf: FieldRule,
+    /// The number another institution gave the person.
+    pub external_id: FieldRule,
+    /// Date of birth.
+    pub date_of_birth: FieldRule,
+    /// E-mail address.
+    pub email: FieldRule,
+    /// The second e-mail address.
+    pub second_email: FieldRule,
+    /// Phone number.
+    pub phone: FieldRule,
+    /// Postal address.
+    pub address: FieldRule,
+    /// Note only the staff sees.
+    pub staff_note: FieldRule,
+}
+
+impl PatronFormRules {
+    /// How many folded fields hold something, for the heading of "More fields"; `None` when
+    /// no field is folded (docs/specs/circulation/patron-form.md, item 12).
+    fn folded(&self, values: &PatronFormValues) -> Option<u64> {
+        let fields = [
+            (self.first_name, &values.first_name),
+            (self.preferred_name, &values.preferred_name),
+            (self.cpf, &values.cpf),
+            (self.external_id, &values.external_id),
+            (self.date_of_birth, &values.date_of_birth),
+            (self.email, &values.email),
+            (self.second_email, &values.second_email),
+            (self.phone, &values.phone),
+            (self.address, &values.address),
+            (self.staff_note, &values.staff_note),
+        ];
+        let mut folded = fields.iter().filter(|(rule, _)| rule.folded()).peekable();
+        folded.peek()?;
+        Some(
+            folded
+                .map(|(_, value)| u64::from(!value.trim().is_empty()))
+                .sum(),
+        )
+    }
 }
 
 /// The first patron category as typed on the new patron's form (patrons.md, item 18b).
@@ -605,6 +1155,9 @@ pub struct PasswordSection {
     pub action: String,
     /// Whether the patron has a password.
     pub has_password: bool,
+    /// Whether the patron has to choose another one at the first sign-in (item 90); the form
+    /// fills it from the choice in force.
+    pub first_only: bool,
     /// Message key of what the last change did.
     pub notice: Option<&'static str>,
     /// Message key of why the last password was refused.
@@ -622,6 +1175,19 @@ pub struct AnonymizeSection {
     pub action: Option<String>,
     /// Message key of why the last anonymization was refused.
     pub refused: Option<&'static str>,
+    /// The deletion of a record made by mistake; none without the permission to anonymize.
+    pub delete: Option<DeleteSection>,
+}
+
+/// Deleting a record made by mistake (docs/specs/circulation/lgpd.md, item 46).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeleteSection {
+    /// The patron's number.
+    pub patron: i64,
+    /// Message keys of each kind of movement the record has; with one there is no button.
+    pub movement: Vec<&'static str>,
+    /// Message key of why the last deletion was refused.
+    pub refused: Option<&'static str>,
 }
 
 /// The texts of the patron form, as typed or as stored.
@@ -633,12 +1199,18 @@ pub struct PatronFormValues {
     pub surname: String,
     /// First name.
     pub first_name: String,
+    /// The name the person uses in place of the first name.
+    pub preferred_name: String,
     /// CPF, whole: only this form shows it.
     pub cpf: String,
+    /// The number another institution gave the person.
+    pub external_id: String,
     /// Date of birth, `YYYY-MM-DD`.
     pub date_of_birth: String,
     /// E-mail address.
     pub email: String,
+    /// The second e-mail address.
+    pub second_email: String,
     /// Phone number.
     pub phone: String,
     /// Mobile number, as typed or stored with `+`.
@@ -721,6 +1293,44 @@ pub struct HoldHistoryRow {
     pub ending_key: &'static str,
     /// The cancellation reason, as it was.
     pub reason: Option<String>,
+}
+
+/// The day's loan counts of a patron (docs/specs/circulation/loan-counts.md).
+#[derive(Template)]
+#[template(path = "staff_loan_counts.html")]
+pub struct StaffLoanCounts<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The patron's name.
+    pub name: String,
+    /// The patron's card number.
+    pub cardnumber: String,
+    /// The History section of the patron's record, to go back.
+    pub record: String,
+    /// Whether the patron keeps a reading history, without which the loans already returned
+    /// today are in no count.
+    pub keeps_history: bool,
+    /// The names of the fields that split the counts.
+    pub columns: Vec<String>,
+    /// One line for each combination of them.
+    pub lines: Vec<LoanCountLine>,
+    /// All of them together: before today, lent, returned and on loan now.
+    pub total: [u64; 4],
+}
+
+impl StaffLoanCounts<'_> {
+    /// Whether no loan was counted.
+    fn is_empty(&self) -> bool {
+        self.total.iter().all(|count| *count == 0)
+    }
+}
+
+/// A line of the loan counts, as shown.
+pub struct LoanCountLine {
+    /// What the Items are, one name for each column.
+    pub names: Vec<String>,
+    /// How many loans: before today, lent, returned and on loan now.
+    pub day: [u64; 4],
 }
 
 /// The checkout slip of a patron, to print (docs/specs/circulation/notices.md, items 38 to
@@ -873,4 +1483,43 @@ pub struct SheetLineView {
     pub key: &'static str,
     /// The column it names.
     pub column: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn loan(item: i64, new: bool) -> LoanLine {
+        LoanLine {
+            barcode: item.to_string(),
+            title: String::new(),
+            item,
+            catalog_url: String::new(),
+            due: String::new(),
+            urgency: "ok",
+            place: String::new(),
+            renewals: None,
+            renewals_left: String::new(),
+            auto_renewal: None,
+            late_days: None,
+            held: false,
+            on_site: false,
+            new,
+            claimed: false,
+        }
+    }
+
+    #[test]
+    fn twelve_loans_have_cards_and_so_does_the_one_just_lent() {
+        let items = |loans: &[LoanLine]| -> Vec<i64> {
+            loan_cards(loans).iter().map(|loan| loan.item).collect()
+        };
+        let few: Vec<LoanLine> = (1..=12).map(|item| loan(item, false)).collect();
+        assert_eq!(items(&few).len(), 12);
+        let many: Vec<LoanLine> = (1..=300).map(|item| loan(item, item == 200)).collect();
+        let shown: Vec<i64> = (1..=12).chain([200]).collect();
+        assert_eq!(items(&many), shown);
+        let known: Vec<LoanLine> = (1..=13).map(|item| loan(item, item == 3)).collect();
+        assert_eq!(items(&known), (1..=12).collect::<Vec<i64>>());
+    }
 }

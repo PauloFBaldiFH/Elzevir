@@ -3,14 +3,19 @@
 //! the links of the authority removed move, in place, to the one kept, which takes its
 //! heading as a variant form.
 
-use elzevir_app::authority_duplicates::{AuthorityRow, DistinctAuthorities, DuplicateInput};
+use std::collections::BTreeSet;
+
+use elzevir_app::authority_duplicates::{
+    AuthorityRow, DistinctAuthorities, DuplicateInput, shared,
+};
 use elzevir_app::authority_merge::{AuthorityMerge, MergedPair};
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
 use elzevir_app::commands::WriteRefusal;
-use elzevir_domain::catalog::{AgentId, InstanceId, SubjectId, WorkId};
+use elzevir_domain::catalog::{AgentId, BatchId, InstanceId, SubjectId, WorkId};
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::authority_unmerge::{Keeping, open_batch};
 use crate::catalog::{record_changed, refused};
 use crate::{CommandFailed, StoreError, WriteTx};
 
@@ -75,6 +80,17 @@ pub(crate) fn merge_authorities(
     tx: &WriteTx<'_>,
     merge: &AuthorityMerge,
 ) -> Result<CatalogOutput, CommandFailed<WriteRefusal>> {
+    let change = serde_json::json!({ "merge_authorities": merge.pair });
+    let batch = open_batch(tx, &change, 1)?;
+    merge_in_batch(tx, merge, batch)
+}
+
+/// [`merge_authorities`] as part of `batch`.
+pub(crate) fn merge_in_batch(
+    tx: &WriteTx<'_>,
+    merge: &AuthorityMerge,
+    batch: BatchId,
+) -> Result<CatalogOutput, CommandFailed<WriteRefusal>> {
     let connection = tx.connection();
     let (class, from, into) = match merge.pair {
         MergedPair::Agents { from, into } => (&AGENT, from.0, into.0),
@@ -111,13 +127,20 @@ pub(crate) fn merge_authorities(
     }
     let changed = works(connection, class, from)?;
     let touched = works(connection, class, into)?;
+    let keeping = Keeping::start(tx, merge.pair, batch)?;
     for work in &changed {
+        let before = keeping.links(connection, *work)?;
         match merge.pair {
             MergedPair::Agents { .. } => merge_contributions(connection, *work, from, into)?,
             MergedPair::Subjects { .. } => merge_subjects(connection, *work, from, into)?,
         }
+        keeping.work(connection, *work, &before)?;
     }
     add_variants(connection, class, from, into, &removed, &kept)?;
+    crate::authority_search_terms::merge(connection, merge.pair.from(), merge.pair.into())?;
+    let identifiers =
+        crate::authority_own_identifiers::of_both(connection, merge.pair.into(), merge.pair.from())
+            .map_err(StoreError::from)?;
     let version: i64 = connection
         .query_row(class.bump, params![into], |row| row.get(0))
         .map_err(StoreError::from)?;
@@ -126,6 +149,10 @@ pub(crate) fn merge_authorities(
             .execute(class.move_record, params![from, into, version])
             .map_err(StoreError::from)?;
     }
+    // After the record moved, which is where the identifiers of an authority with one are.
+    crate::authority_own_identifiers::write(connection, merge.pair.into(), &identifiers)
+        .map_err(StoreError::from)?;
+    keeping.finish(connection)?;
     // Earlier merges into the removed authority now lead to the one kept (edge case 4).
     connection
         .execute(
@@ -152,21 +179,28 @@ pub(crate) fn merge_authorities(
         .map_err(StoreError::from)?;
     let mut all = changed.clone();
     all.extend(touched.into_iter().filter(|work| !changed.contains(work)));
-    for work in all {
-        connection
-            .execute(
-                "UPDATE works SET row_version = row_version + 1 WHERE id = ?1",
-                params![work.0],
-            )
-            .map_err(StoreError::from)?;
-        for instance in instances(connection, work)? {
+    works_changed(tx, &all)?;
+    Ok(CatalogOutput::AuthoritiesMerged {
+        kept: merge.pair.into(),
+        entry: tx.audit_seq(),
+        removed: merge.pair.from(),
+        works: changed,
+    })
+}
+
+/// Gives `works` and their Instances new versions, and tells the index (item 8).
+pub(crate) fn works_changed(tx: &WriteTx<'_>, works: &[WorkId]) -> Result<(), StoreError> {
+    let connection = tx.connection();
+    for work in works {
+        connection.execute(
+            "UPDATE works SET row_version = row_version + 1 WHERE id = ?1",
+            params![work.0],
+        )?;
+        for instance in instances(connection, *work)? {
             record_changed(tx, instance)?;
         }
     }
-    Ok(CatalogOutput::AuthoritiesMerged {
-        kept: merge.pair.into(),
-        works: changed,
-    })
+    Ok(())
 }
 
 fn row(connection: &Connection, class: &Class, id: i64) -> Result<Option<Row>, StoreError> {
@@ -227,7 +261,7 @@ fn stay_and_gone(one: &Link, other: &Link) -> (Link, Link) {
 
 /// The contributions of `work` naming `from` name `into`, in place; one that doubles a
 /// contribution of `into` in the same role goes (items 3 and 4).
-fn merge_contributions(
+pub(crate) fn merge_contributions(
     connection: &Connection,
     work: WorkId,
     from: i64,
@@ -310,7 +344,7 @@ fn merge_contributions(
 
 /// The subject entries of `work` naming `from` name `into`, in place; one that doubles an
 /// entry of `into` goes (items 3 and 4).
-fn merge_subjects(
+pub(crate) fn merge_subjects(
     connection: &Connection,
     work: WorkId,
     from: i64,
@@ -540,20 +574,99 @@ pub(crate) fn duplicate_input(connection: &Connection) -> Result<DuplicateInput,
             rows.push(row?);
         }
     }
+    Ok(DuplicateInput {
+        rows,
+        identifiers: identifiers(connection)?,
+        distinct: marked_distinct(connection)?,
+    })
+}
+
+/// The last command that may have changed an authority or its links: any but those of the
+/// circulation desk, which come all day long.
+pub(crate) fn last_change(connection: &Connection) -> Result<i64, rusqlite::Error> {
+    connection
+        .prepare_cached(
+            "SELECT seq FROM audit_log WHERE kind NOT GLOB 'circ.*' ORDER BY seq DESC LIMIT 1",
+        )?
+        .query_row([], |row| row.get(0))
+        .optional()
+        .map(Option::unwrap_or_default)
+}
+
+/// The authorities that carry an identifier another one carries, with those identifiers
+/// (item 47).
+pub(crate) fn shared_identifiers(
+    connection: &Connection,
+) -> Result<DuplicateInput, rusqlite::Error> {
+    let all = identifiers(connection)?;
+    let kept: Vec<(String, LinkedAuthority)> = shared(&all)
+        .into_iter()
+        .flat_map(|(value, carriers)| carriers.into_iter().map(move |a| (value.to_string(), a)))
+        .collect();
+    let carriers: BTreeSet<(bool, i64)> = kept
+        .iter()
+        .map(|(_, authority)| match authority {
+            LinkedAuthority::Agent(id) => (true, id.0),
+            LinkedAuthority::Subject(id) => (false, id.0),
+        })
+        .collect();
+    let mut agents = connection.prepare(
+        "SELECT a.kind, a.heading,
+                (SELECT count(DISTINCT work_id) FROM contributions WHERE agent_id = a.id),
+                (SELECT min(i.value) FROM contributions c JOIN contribution_identifiers i
+                   ON i.work_id = c.work_id AND i.contribution = c.position
+                 WHERE c.agent_id = a.id)
+         FROM agents a WHERE a.id = ?1",
+    )?;
+    let mut subjects = connection.prepare(
+        "SELECT s.kind, s.heading,
+                (SELECT count(DISTINCT work_id) FROM work_subjects WHERE subject_id = s.id),
+                (SELECT code FROM terms WHERE id = s.thesaurus)
+         FROM subjects s WHERE s.id = ?1",
+    )?;
+    let mut rows = Vec::new();
+    for (agent, id) in &carriers {
+        let statement = if *agent { &mut agents } else { &mut subjects };
+        rows.push(statement.query_row([id], |row| {
+            Ok(AuthorityRow {
+                authority: linked(*agent, *id),
+                kind: row.get(0)?,
+                heading: row.get(1)?,
+                source: row.get(3)?,
+                works: u64::try_from(row.get::<_, i64>(2)?).unwrap_or_default(),
+            })
+        })?);
+    }
+    Ok(DuplicateInput {
+        rows,
+        identifiers: kept,
+        distinct: marked_distinct(connection)?,
+    })
+}
+
+/// Every external identifier and the authority that carries it: those of its links, those
+/// of its record, and the record's own key.
+fn identifiers(connection: &Connection) -> Result<Vec<(String, LinkedAuthority)>, rusqlite::Error> {
     let mut identifiers = Vec::new();
     for (sql, agent) in [
         (
             "SELECT DISTINCT i.value, c.agent_id FROM contribution_identifiers i
              JOIN contributions c ON c.work_id = i.work_id AND c.position = i.contribution
              UNION SELECT i.value, n.agent_id FROM authority_identifiers i
-             JOIN authority_nodes n ON n.id = i.node_id WHERE n.agent_id IS NOT NULL",
+             JOIN authority_nodes n ON n.id = i.node_id WHERE n.agent_id IS NOT NULL
+             UNION SELECT '(' || agency || ')' || external_id, agent_id FROM authority_nodes
+             WHERE agent_id IS NOT NULL
+             UNION SELECT value, agent_id FROM agent_own_identifiers",
             true,
         ),
         (
             "SELECT DISTINCT i.value, w.subject_id FROM subject_identifiers i
              JOIN work_subjects w ON w.work_id = i.work_id AND w.position = i.subject
              UNION SELECT i.value, n.subject_id FROM authority_identifiers i
-             JOIN authority_nodes n ON n.id = i.node_id WHERE n.agent_id IS NULL",
+             JOIN authority_nodes n ON n.id = i.node_id WHERE n.agent_id IS NULL
+             UNION SELECT '(' || agency || ')' || external_id, subject_id FROM authority_nodes
+             WHERE agent_id IS NULL
+             UNION SELECT value, subject_id FROM subject_own_identifiers",
             false,
         ),
     ] {
@@ -565,18 +678,20 @@ pub(crate) fn duplicate_input(connection: &Connection) -> Result<DuplicateInput,
             identifiers.push(pair?);
         }
     }
-    let mut statement = connection.prepare("SELECT class, low, high FROM authority_distinct")?;
-    let distinct = statement
+    Ok(identifiers)
+}
+
+/// The pairs marked "Not the same" (item 18).
+fn marked_distinct(
+    connection: &Connection,
+) -> Result<Vec<(LinkedAuthority, LinkedAuthority)>, rusqlite::Error> {
+    connection
+        .prepare("SELECT class, low, high FROM authority_distinct")?
         .query_map([], |row| {
             let agent = row.get::<_, String>(0)? == AGENT.name;
             Ok((linked(agent, row.get(1)?), linked(agent, row.get(2)?)))
         })?
-        .collect::<Result<_, _>>()?;
-    Ok(DuplicateInput {
-        rows,
-        identifiers,
-        distinct,
-    })
+        .collect()
 }
 
 const fn linked(agent: bool, id: i64) -> LinkedAuthority {
