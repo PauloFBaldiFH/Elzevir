@@ -79,32 +79,23 @@ pub fn storage(entity: EntityId, column: &str) -> Storage {
 /// The relations this account can read, each with the columns it may see.
 #[must_use]
 pub fn published(access: Access<'_>) -> Vec<Published> {
+    // What the account may read is the same on any day.
+    let readable = |entity, columns: &[_]| rows(entity, columns, &[], Date::MIN, access).is_ok();
     (EntityId::ALL.into_iter())
-        .filter(|&entity| refused(entity, &key(entity), access).is_none())
+        .filter(|&entity| readable(entity, &key(entity)))
         .map(|entity| Published {
             entity,
             columns: columns(entity)
-                .filter(|column| refused(entity, &[column], access).is_none())
+                .filter(|column| readable(entity, &[column]))
                 .collect(),
         })
         .collect()
 }
 
-/// What of these columns is not for this account, if anything is.
-#[must_use]
-pub fn refused(
-    entity: EntityId,
-    columns: &[&'static str],
-    access: Access<'_>,
-) -> Option<CompileError> {
-    // What is refused is the same on any day, and nothing is read.
-    rows(entity, columns, &[], Date::MIN, access).err()
-}
-
 /// Reads these columns of an entity, in no order, and of its rows those a block report could
 /// show to the account. `read` is every relation the statement reads, with its columns: what
 /// is part of a row, as the patron is of a loan, is there when the statement can reach it.
-/// `today` is the day of the library, which says what is overdue.
+/// `today` is the day of the library, which tells what is overdue.
 ///
 /// # Errors
 /// Returns the field or the entity that is not for this account.
