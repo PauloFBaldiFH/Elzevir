@@ -2092,6 +2092,7 @@ import-cancel-copy = Canceling deletes the original file and saved edits.
 import-confirm-cancel = Delete this batch
 import-acknowledge = I checked the catalog after the interrupted confirmation.
 import-result = Import result
+import-numbered = This is import { $number }. What it did to the catalog is kept under this number.
 import-removed = The original file and saved edits were deleted.
 import-download = Download report (JSON)
 import-more-refusals = Additional refusal locations are in the downloaded report.
@@ -13978,6 +13979,82 @@ call-kept-other = Changed or deleted since the page was opened, and left alone: 
 call-kept-empty = Without a call number to keep: { $count }.
 call-kept-none = Pick at least one item with a call number.
 call-kept-failed = The numbers could not be marked. Nothing changed. Try again.
+call-review-use = Use the numbers of the profile…
+call-review-use-hint = Pick the items that should get the number of the profile. The next page shows each change, and nothing is written before you confirm.
+call-review-title = Change call numbers
+call-review-intro = What each picked item would get from its profile. Nothing was changed yet. After the change, the labels of these books have to be printed again.
+call-review-back = Back to the comparison
+call-review-none = Pick at least one item.
+call-review-changes = { $count ->
+    [0] No item would change
+    [one] 1 item changes
+   *[other] { $count } items change
+}
+call-review-left = { $count ->
+    [one] 1 item stays as it is
+   *[other] { $count } items stay as they are
+}
+call-review-gone = { $count ->
+    [one] 1 picked item was deleted and is not here.
+   *[other] { $count } picked items were deleted and are not here.
+}
+call-review-hint = The change gets a number and can be undone as a whole. An item somebody edits meanwhile is left as it is.
+call-review-do = { $count ->
+    [one] Change 1 number
+   *[other] Change { $count } numbers
+}
+call-review-same = It already has this number.
+call-review-unwritable = The number of the profile is too long to be written. Look at the record and at the profile.
+call-review-twice = Another book of this list would get the same number. Change one of them by hand first.
+call-review-taken = Another book already has this number: “{ $title }”.
+call-review-moved = Nothing was changed. An item, a record, a profile or an author table changed after you saw the review. Look at the new review and confirm again.
+call-review-failed = Nothing was changed: the catalog did not answer. Try again.
+call-batches-title = Changes to call numbers
+call-batches-hint = Each change of many call numbers has a number. Open one to see each item, or to undo it as a whole.
+call-batches-found = { $count ->
+    [0] No change of many call numbers yet
+    [one] 1 batch
+   *[other] { $count } batches
+}
+call-batch-title = Batch { $batch } of call numbers
+call-batch-state-done = { $changed } of { $asked } items changed
+call-batch-state-stopped = Not finished: { $changed } of { $asked } items changed
+call-batch-state-undone = Undone; { $changed } of { $asked } items had changed
+call-batch-done = Done. The labels of the changed items have to be printed again.
+call-batch-undone-now = The batch was undone.
+call-batch-stopped = The change stopped before its end. The items below keep the new number. To go on, check the same list again; to go back, undo this batch.
+call-batch-already-undone = Somebody had already undone this batch.
+call-batch-undo-failed = The undoing stopped before its end. Choose “Undo” again to go on from there.
+call-batch-undone = Undone on { $about }
+call-batch-left = { $count ->
+    [one] 1 item was left as it was; it is first in the list, with the reason.
+   *[other] { $count } items were left as they were; they are first in the list, with the reason.
+}
+call-batch-stay = { $count ->
+    [one] 1 changed item does not get the old number back: somebody gave it another number, kept this one or deleted the item.
+   *[other] { $count } changed items do not get the old number back: somebody gave them another number, kept this one or deleted the items.
+}
+call-batch-undo-hint = { $count ->
+    [one] 1 item gets back the number it had before the batch.
+   *[other] { $count } items get back the number they had before the batch.
+}
+call-batch-undo-do = { $count ->
+    [one] Undo for 1 item
+   *[other] Undo for { $count } items
+}
+call-batch-nothing = This batch has no item to show: each one already had its number, or was deleted for good.
+call-batch-deleted = Deleted item
+call-fate-changed = Changed
+call-fate-kept-since = Changed, and kept by the library since
+call-fate-changed-since = Has another number now: { $number }
+call-fate-emptied-since = Has no number now
+call-fate-deleted-since = Changed, and deleted since
+call-fate-given-back = Got its old number back
+call-fate-left-at-undoing = Not undone: somebody changed, kept or deleted it since
+call-fate-gone = Left: it was deleted
+call-fate-kept = Left: the library keeps its number
+call-fate-changed-meanwhile = Left: the item or its record was edited after the review
+call-fate-taken = Left: another book has this number
 item-batches-change = Change these Items
 item-batches-change-hint = Each field starts at "No change". Choose a value, or Clear to empty it. Each Item is checked on its own: one that fails is reported and the others change.
 item-batches-keep = No change

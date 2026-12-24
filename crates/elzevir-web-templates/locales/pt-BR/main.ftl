@@ -361,6 +361,7 @@ import-cancel-copy = Cancelar apaga o arquivo original e as edições salvas.
 import-confirm-cancel = Apagar este lote
 import-acknowledge = Conferi o catálogo após a confirmação interrompida.
 import-result = Resultado da importação
+import-numbered = Esta é a importação { $number }. O que ela fez no acervo fica guardado com esse número.
 import-removed = O arquivo original e as edições salvas foram apagados.
 import-download = Baixar relatório (JSON)
 import-more-refusals = O relatório para baixar contém as demais posições de recusa.
@@ -13988,6 +13989,82 @@ call-kept-other = Alterados ou apagados depois que a página abriu, e deixados c
 call-kept-empty = Sem número de chamada para manter: { $count }.
 call-kept-none = Marque ao menos um exemplar com número de chamada.
 call-kept-failed = Não foi possível marcar os números. Nada mudou. Tente de novo.
+call-review-use = Usar os números do perfil…
+call-review-use-hint = Marque os exemplares que devem receber o número do perfil. A próxima página mostra cada alteração, e nada é gravado antes de você confirmar.
+call-review-title = Alterar números de chamada
+call-review-intro = O que cada exemplar marcado receberia do seu perfil. Nada foi alterado ainda. Depois da alteração, as etiquetas destes livros precisam ser impressas de novo.
+call-review-back = Voltar à comparação
+call-review-none = Marque ao menos um exemplar.
+call-review-changes = { $count ->
+    [0] Nenhum exemplar mudaria
+    [one] 1 exemplar muda
+   *[other] { $count } exemplares mudam
+}
+call-review-left = { $count ->
+    [one] 1 exemplar fica como está
+   *[other] { $count } exemplares ficam como estão
+}
+call-review-gone = { $count ->
+    [one] 1 exemplar marcado foi apagado e não está aqui.
+   *[other] { $count } exemplares marcados foram apagados e não estão aqui.
+}
+call-review-hint = A alteração recebe um número e pode ser desfeita por inteiro. Um exemplar que alguém editar nesse meio-tempo fica como está.
+call-review-do = { $count ->
+    [one] Alterar 1 número
+   *[other] Alterar { $count } números
+}
+call-review-same = Já tem este número.
+call-review-unwritable = O número do perfil é longo demais para ser gravado. Confira o registro e o perfil.
+call-review-twice = Outro livro desta lista receberia o mesmo número. Altere um deles à mão primeiro.
+call-review-taken = Outro livro já tem este número: “{ $title }”.
+call-review-moved = Nada foi alterado. Um exemplar, um registro, um perfil ou uma tabela de autor mudou depois que você viu a revisão. Veja a nova revisão e confirme de novo.
+call-review-failed = Nada foi alterado: o catálogo não respondeu. Tente de novo.
+call-batches-title = Alterações de números de chamada
+call-batches-hint = Cada alteração de muitos números de chamada tem um número. Abra uma para ver cada exemplar ou para desfazer tudo de uma vez.
+call-batches-found = { $count ->
+    [0] Nenhuma alteração de muitos números de chamada ainda
+    [one] 1 lote
+   *[other] { $count } lotes
+}
+call-batch-title = Lote { $batch } de números de chamada
+call-batch-state-done = { $changed } de { $asked } exemplares alterados
+call-batch-state-stopped = Não terminou: { $changed } de { $asked } exemplares alterados
+call-batch-state-undone = Desfeito; { $changed } de { $asked } exemplares tinham sido alterados
+call-batch-done = Pronto. As etiquetas dos exemplares alterados precisam ser impressas de novo.
+call-batch-undone-now = O lote foi desfeito.
+call-batch-stopped = A alteração parou antes do fim. Os exemplares abaixo ficaram com o número novo. Para continuar, confira a mesma lista de novo; para voltar atrás, desfaça este lote.
+call-batch-already-undone = Alguém já tinha desfeito este lote.
+call-batch-undo-failed = A operação de desfazer parou antes do fim. Escolha “Desfazer” de novo para continuar de onde parou.
+call-batch-undone = Desfeito em { $about }
+call-batch-left = { $count ->
+    [one] 1 exemplar ficou como estava; ele é o primeiro da lista, com o motivo.
+   *[other] { $count } exemplares ficaram como estavam; eles são os primeiros da lista, com o motivo.
+}
+call-batch-stay = { $count ->
+    [one] 1 exemplar alterado não recebe o número antigo de volta: alguém deu outro número a ele, manteve este ou apagou o exemplar.
+   *[other] { $count } exemplares alterados não recebem o número antigo de volta: alguém deu outro número a eles, manteve este ou apagou os exemplares.
+}
+call-batch-undo-hint = { $count ->
+    [one] 1 exemplar recebe de volta o número que tinha antes do lote.
+   *[other] { $count } exemplares recebem de volta o número que tinham antes do lote.
+}
+call-batch-undo-do = { $count ->
+    [one] Desfazer em 1 exemplar
+   *[other] Desfazer em { $count } exemplares
+}
+call-batch-nothing = Este lote não tem exemplar para mostrar: cada um já tinha o seu número ou foi apagado para sempre.
+call-batch-deleted = Exemplar apagado
+call-fate-changed = Alterado
+call-fate-kept-since = Alterado, e mantido pela biblioteca depois
+call-fate-changed-since = Tem outro número agora: { $number }
+call-fate-emptied-since = Está sem número agora
+call-fate-deleted-since = Alterado, e apagado depois
+call-fate-given-back = Recebeu o número antigo de volta
+call-fate-left-at-undoing = Não desfeito: alguém o alterou, manteve ou apagou depois
+call-fate-gone = Não alterado: foi apagado
+call-fate-kept = Não alterado: a biblioteca mantém o número dele
+call-fate-changed-meanwhile = Não alterado: o exemplar ou o registro foi editado depois da revisão
+call-fate-taken = Não alterado: outro livro tem este número
 item-batches-change = Alterar estes exemplares
 item-batches-change-hint = Cada campo começa em "Sem alteração". Escolha um valor, ou Limpar para esvaziá-lo. Cada exemplar é conferido sozinho: o que falhar é apontado e os outros mudam.
 item-batches-keep = Sem alteração
