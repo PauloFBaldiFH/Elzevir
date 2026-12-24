@@ -2,12 +2,13 @@
 //! The list of servers: its two tabs, its filters and its rows
 //! (docs/specs/catalog/copy-cataloging.md, items 6b to 6d).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::authority_duplicates::folded;
+use elzevir_app::source_search::NoAnswer;
 use elzevir_app::source_servers::{
     MAX_ASKED, ServerAccess, ServerEntry, ServerId, ServerRecords, ServerState, SourceServer,
 };
@@ -17,10 +18,14 @@ use elzevir_web_templates::{
 use serde::{Deserialize, Serialize};
 
 use super::form::syntax_label;
+use super::health::{Kept, note};
 use super::{LIST, open, page_of, servers};
 use crate::circulation::{ok, refused as refusing};
 use crate::session::ActiveSession;
 use crate::{AppState, render};
+
+/// The filter that shows only the servers no search asks now (item 21a).
+const ALONE: &str = "parados";
 
 /// Servers a page of the list shows.
 const PAGE_SIZE: usize = 50;
@@ -68,6 +73,11 @@ impl ListParams {
         ServerState::from_name(&self.situacao)
     }
 
+    /// Whether only the servers left alone now are shown.
+    fn only_alone(&self) -> bool {
+        self.situacao == ALONE
+    }
+
     fn by_name(&self) -> bool {
         self.ordem == "nome"
     }
@@ -75,6 +85,7 @@ impl ListParams {
     /// Whether the list is the whole order of the search, which moving a server changes.
     fn in_whole_order(&self) -> bool {
         self.state().is_none()
+            && !self.only_alone()
             && self.pais.is_empty()
             && self.nome.trim().is_empty()
             && !self.by_name()
@@ -134,13 +145,14 @@ impl ListParams {
         })
     }
 
-    fn takes(&self, server: &SourceServer, words: &str) -> bool {
+    fn takes(&self, server: &SourceServer, words: &str, alone: bool) -> bool {
         let entry = &server.entry;
         let state = match self.state() {
             Some(state) => entry.state == state,
             None => entry.state != ServerState::Hidden,
         };
         state
+            && (alone || !self.only_alone())
             && (self.pais.is_empty() || entry.country.as_deref() == Some(self.pais.as_str()))
             && (words.is_empty()
                 || folded(&entry.name).contains(words)
@@ -215,7 +227,7 @@ pub(crate) async fn list(
 pub(super) fn refused(
     state: &AppState,
     session: &ActiveSession,
-    servers: &[SourceServer],
+    servers: &Kept,
     params: &ListParams,
     text: String,
 ) -> Response {
@@ -230,11 +242,7 @@ pub(super) fn refused(
 }
 
 /// The list, for a server that is no longer in it.
-pub(super) fn gone(
-    state: &AppState,
-    session: &ActiveSession,
-    servers: &[SourceServer],
-) -> Response {
+pub(super) fn gone(state: &AppState, session: &ActiveSession, servers: &Kept) -> Response {
     let notice = refusing(state.inner.i18n.get("sources-gone"));
     let list = page(
         state,
@@ -284,6 +292,8 @@ struct Shown<'a> {
     order: Vec<ServerId>,
     /// Whether a server can be tested.
     can_test: bool,
+    /// Why no search asks some of them now.
+    alone: &'a BTreeMap<ServerId, NoAnswer>,
 }
 
 impl Shown<'_> {
@@ -346,6 +356,7 @@ impl Shown<'_> {
 
     fn row(&self, server: &SourceServer) -> ServerRow {
         let entry = &server.entry;
+        let alone = self.alone.get(&server.id);
         let place = self.asked.iter().position(|id| *id == server.id);
         let changed = server.id.to_string() == self.params.servidor && !self.moved(server);
         ServerRow {
@@ -355,6 +366,7 @@ impl Shown<'_> {
             left_out: place.is_some_and(|place| place >= MAX_ASKED),
             state: (entry.state.as_str(), self.t.get(state_key(entry.state))),
             needs_password: entry.needs_password(),
+            alone: alone.and_then(|why| note(self.t, *why)),
             address: address(&entry.access),
             format: format_of(&entry.access),
             country: entry.country.clone().unwrap_or_default(),
@@ -363,8 +375,15 @@ impl Shown<'_> {
                 &[("count", u64::from(entry.timeout_seconds))],
             ),
             test: self.can_test.then(|| {
-                self.t
-                    .get_with("sources-test-do-named", "name", &entry.name)
+                let (text, named) = if alone.is_some() {
+                    ("sources-try", "sources-try-named")
+                } else {
+                    ("sources-test-do", "sources-test-do-named")
+                };
+                (
+                    self.t.get(text),
+                    self.t.get_with(named, "name", &entry.name),
+                )
             }),
             row_version: server.row_version,
             actions: self.actions(server, changed),
@@ -408,6 +427,10 @@ fn filters(t: &I18n, params: &ListParams) -> Vec<ServerLink> {
         let url = params.with(|to| to.situacao.clear());
         link("sources-state", &t.get(state_key(state)), url);
     }
+    if params.only_alone() {
+        let url = params.with(|to| to.situacao.clear());
+        link("sources-state", &t.get("sources-state-alone"), url);
+    }
     if !params.pais.is_empty() {
         let url = params.with(|to| to.pais.clear());
         link("sources-country", &params.pais, url);
@@ -423,7 +446,12 @@ fn state_choices(t: &I18n, params: &ListParams) -> Vec<ServerChoice> {
     let any = ServerChoice {
         value: String::new(),
         label: t.get("sources-state-any"),
-        chosen: params.state().is_none(),
+        chosen: params.state().is_none() && !params.only_alone(),
+    };
+    let alone = ServerChoice {
+        value: ALONE.to_owned(),
+        label: t.get("sources-state-alone"),
+        chosen: params.only_alone(),
     };
     let states = [ServerState::InUse, ServerState::Listed, ServerState::Hidden];
     std::iter::once(any)
@@ -432,6 +460,7 @@ fn state_choices(t: &I18n, params: &ListParams) -> Vec<ServerChoice> {
             label: t.get(state_key(state)),
             chosen: params.state() == Some(state),
         }))
+        .chain([alone])
         .collect()
 }
 
@@ -473,6 +502,33 @@ fn order_choices(t: &I18n, params: &ListParams) -> Vec<ServerChoice> {
     .collect()
 }
 
+/// The warning of more servers in use than a search asks (item 6).
+fn too_many(t: &I18n, in_use: usize) -> Option<String> {
+    (in_use > MAX_ASKED).then(|| {
+        t.get_numbers(
+            "sources-too-many",
+            &[
+                ("count", number(in_use)),
+                ("limit", number(MAX_ASKED)),
+                ("next", number(MAX_ASKED + 1)),
+            ],
+        )
+    })
+}
+
+/// How many servers no search asks now, with the list of only them.
+fn alone_link(t: &I18n, params: &ListParams, shown: &Shown<'_>) -> Option<ServerLink> {
+    let count = shown
+        .order
+        .iter()
+        .filter(|id| shown.alone.contains_key(id))
+        .count();
+    (count > 0 && !params.only_alone()).then(|| ServerLink {
+        url: params.with(|to| ALONE.clone_into(&mut to.situacao)),
+        label: t.get_numbers("sources-alone-count", &[("count", number(count))]),
+    })
+}
+
 /// The page asked for, or, after a change, the one that holds the server.
 fn page_number(params: &ListParams, listed: &[&SourceServer]) -> usize {
     let last = listed.len().div_ceil(PAGE_SIZE).max(1);
@@ -492,7 +548,7 @@ fn page_number(params: &ListParams, listed: &[&SourceServer]) -> usize {
 fn page(
     state: &AppState,
     session: &ActiveSession,
-    servers: &[SourceServer],
+    servers: &Kept,
     params: &ListParams,
     notice: Option<Notice>,
 ) -> Response {
@@ -515,12 +571,13 @@ fn page(
         can_test: state.server_tester.is_some(),
         asked: within(|entry| entry.state == ServerState::InUse && entry.can_be_asked()),
         order: within(|entry| entry.state != ServerState::Hidden),
+        alone: &servers.alone,
     };
     let words = folded(params.nome.trim());
     let mut listed: Vec<&SourceServer> = of_kind
         .iter()
         .copied()
-        .filter(|server| params.takes(server, &words))
+        .filter(|server| params.takes(server, &words, servers.alone.contains_key(&server.id)))
         .collect();
     if params.by_name() {
         listed.sort_by_cached_key(|server| folded(&server.entry.name));
@@ -561,20 +618,14 @@ fn page(
                 ("asked", number(shown.asked.len())),
             ],
         ),
-        hidden: (hidden > 0 && params.state().is_none()).then(|| ServerLink {
-            url: params.with(|to| ServerState::Hidden.as_str().clone_into(&mut to.situacao)),
-            label: t.get_numbers("sources-hidden", &[("count", number(hidden))]),
+        hidden: (hidden > 0 && params.state().is_none() && !params.only_alone()).then(|| {
+            ServerLink {
+                url: params.with(|to| ServerState::Hidden.as_str().clone_into(&mut to.situacao)),
+                label: t.get_numbers("sources-hidden", &[("count", number(hidden))]),
+            }
         }),
-        warning: (shown.asked.len() > MAX_ASKED).then(|| {
-            t.get_numbers(
-                "sources-too-many",
-                &[
-                    ("count", number(shown.asked.len())),
-                    ("limit", number(MAX_ASKED)),
-                    ("next", number(MAX_ASKED + 1)),
-                ],
-            )
-        }),
+        alone: alone_link(t, params, &shown),
+        warning: too_many(t, shown.asked.len()),
         empty: rows.is_empty().then(|| {
             t.get(if of_kind.is_empty() {
                 "sources-empty"

@@ -8,9 +8,10 @@
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
+use std::time::Duration;
 
 use elzevir::ai_key::{KeyFile, Secrets};
-use elzevir_app::source_health::{Asked, DaySums, Health, Heard, Watch, counted};
+use elzevir_app::source_health::{Asked, DaySums, Health, Heard, Sign, Watch, counted};
 use elzevir_app::source_search::NoAnswer;
 use elzevir_app::source_servers::{
     MAX_ASKED, PasswordState, ServerCommand, ServerEntry, ServerError, ServerId, ServerOutput,
@@ -19,6 +20,7 @@ use elzevir_app::source_servers::{
 use elzevir_app::staff::StaffId;
 use elzevir_sources::DraftServer;
 use jiff::Timestamp;
+use jiff::civil::Date;
 use jiff::tz::TimeZone;
 
 /// The library's list, over the store that keeps it. Every change of the running program
@@ -168,6 +170,19 @@ impl Directory {
         self.health.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// The day of `now`, in the library.
+    fn day(&self, now: Timestamp) -> Date {
+        now.to_zoned(self.zone.clone()).date()
+    }
+
+    fn keep(&self, heard: Vec<Heard>) {
+        // Not kept, it is only counted again after a restart.
+        self.store
+            .change_server(None, ServerCommand::Heard(heard))
+            .map(drop)
+            .unwrap_or_default();
+    }
+
     /// A changed server is asked again (item 17b).
     fn forget(&self, server: Option<ServerId>) {
         if let Some(server) = server {
@@ -190,7 +205,7 @@ impl Watch for Directory {
 
     fn heard(&self, asked: Vec<Asked>) {
         let now = Timestamp::now();
-        let day = now.to_zoned(self.zone.clone()).date();
+        let day = self.day(now);
         // The nanoseconds of the clock are chance enough to spread libraries apart.
         let chance = u16::try_from(now.subsec_millisecond()).unwrap_or_default();
         let mut known = self.known();
@@ -209,11 +224,7 @@ impl Watch for Directory {
             .collect();
         // Written under the lock, so that of two searches the later one stays.
         if !heard.is_empty() {
-            // Not kept, it is only counted again after a restart.
-            self.store
-                .change_server(None, ServerCommand::Heard(heard))
-                .map(drop)
-                .unwrap_or_default();
+            self.keep(heard);
         }
     }
 }
@@ -221,6 +232,25 @@ impl Watch for Directory {
 impl SourceServers for Directory {
     fn health(&self) -> Result<BTreeMap<ServerId, Health>, ServerError> {
         Ok(self.known().clone())
+    }
+
+    fn days(&self, server: ServerId) -> Result<Vec<(Date, DaySums)>, ServerError> {
+        self.store.days(server)
+    }
+
+    fn passed(&self, server: ServerId) {
+        let now = Timestamp::now();
+        let mut known = self.known();
+        let Some(health) = known.get_mut(&server) else {
+            return;
+        };
+        health.note(Sign::Answered, Duration::ZERO, now, 0);
+        self.keep(vec![Heard {
+            server,
+            health: health.clone(),
+            day: self.day(now),
+            sums: DaySums::default(),
+        }]);
     }
 
     fn servers(&self) -> Result<Vec<SourceServer>, ServerError> {
@@ -314,9 +344,7 @@ impl SourceServers for Directory {
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
-
-    use elzevir_app::source_health::{PauseReason, Sign};
+    use elzevir_app::source_health::PauseReason;
     use elzevir_app::source_servers::{
         QuerySettings, RecordCharset, RecordSyntax, ServerAccess, ServerLogin, ServerState,
         Z3950Access,
@@ -557,6 +585,22 @@ mod tests {
         again.change_server(keeper, edit).unwrap();
         assert_eq!(again.leave_alone(id), None);
         assert_eq!(open().leave_alone(id), None);
+
+        // So does a test it passes, which is no search of the day.
+        let sums = |directory: &Directory| {
+            let days = directory.days(id).unwrap();
+            days.into_iter()
+                .fold(DaySums::default(), |sums, (_, day)| sums.and(day))
+        };
+        let searched = sums(&again).asked();
+        for _ in 0..3 {
+            again.heard(vec![silent(id)]);
+        }
+        assert!(paused(&open()));
+        again.passed(id);
+        assert_eq!(again.leave_alone(id), None);
+        assert_eq!(open().leave_alone(id), None);
+        assert_eq!(sums(&again).asked(), searched + 3);
     }
 
     #[test]

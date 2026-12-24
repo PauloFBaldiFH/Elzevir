@@ -138,6 +138,7 @@ pub(crate) async fn whole(
     kept.push(("q".to_owned(), titles.query.to_owned()));
     render(&StaffCallAuditWhole {
         t,
+        csrf: &session.csrf,
         kept,
         list_url: at(STAFF_ITEMS).url(),
         file_url: format!("{here}&{FORMAT_PARAM}=csv"),

@@ -1325,9 +1325,8 @@
       "nota": "The patron chooses e-mail, mobile or both for each notice, the answer to a suggestion included, so nothing falls back by itself to a number they did not choose (message-preferences.md, items 2 and 21)."
     },
     "FeeOnChangePatronCategory": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "Categories charge no enrolment fee (patrons.md, section 5). The enrolment cycle decides the fee, and charging it on a change of category goes with it."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.fee_on_category_change` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/enrolment-fee.md, item 6), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "FilterBeforeOverdueReport": {
       "destino": "interface",
@@ -3876,14 +3875,12 @@
       "nota": "Moving an item from \"processing\" or \"new books\" to its shelf when it passes the desk is done by hand today. The rule becomes a choice of the desk, written with the library's own locations."
     },
     "UpdateItemLostStatusWhenPaid": {
-      "destino": "planejada",
-      "item": "W3-19",
-      "nota": "Paying for a lost item leaves its status as it is. A status \"lost and paid\" of the library's comes with the full cycle of lost items."
+      "destino": "escolha",
+      "nota": "`circulation.lost_items.update_item_lost_status_when_paid` of data/elzevir/policy-choices.json, in the group \"Lost items\" (docs/specs/circulation/lost-items.md, item 21), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "UpdateItemLostStatusWhenWriteoff": {
-      "destino": "planejada",
-      "item": "W3-19",
-      "nota": "Paying for a lost item leaves its status as it is. A status \"lost and paid\" of the library's comes with the full cycle of lost items."
+      "destino": "escolha",
+      "nota": "`circulation.lost_items.update_item_lost_status_when_writeoff` of data/elzevir/policy-choices.json, in the group \"Lost items\" (docs/specs/circulation/lost-items.md, item 21), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "UpdateItemWhenLostFromHoldList": {
       "destino": "planejada",

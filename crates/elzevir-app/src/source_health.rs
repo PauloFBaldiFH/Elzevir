@@ -285,6 +285,39 @@ pub struct DaySums {
 }
 
 impl DaySums {
+    /// Times the server was asked.
+    #[must_use]
+    pub const fn asked(&self) -> u32 {
+        self.answered
+            .saturating_add(self.no_name)
+            .saturating_add(self.no_connection)
+            .saturating_add(self.no_answer)
+            .saturating_add(self.blocked)
+            .saturating_add(self.asked_for_less)
+    }
+
+    /// How long its answers took, one with another; `None` when it gave none.
+    #[must_use]
+    pub fn usual_time(&self) -> Option<Duration> {
+        self.answered_in
+            .checked_div(self.answered.into())
+            .map(Duration::from_millis)
+    }
+
+    /// These sums and `other` together.
+    #[must_use]
+    pub const fn and(self, other: Self) -> Self {
+        Self {
+            answered: self.answered.saturating_add(other.answered),
+            no_name: self.no_name.saturating_add(other.no_name),
+            no_connection: self.no_connection.saturating_add(other.no_connection),
+            no_answer: self.no_answer.saturating_add(other.no_answer),
+            blocked: self.blocked.saturating_add(other.blocked),
+            asked_for_less: self.asked_for_less.saturating_add(other.asked_for_less),
+            answered_in: self.answered_in.saturating_add(other.answered_in),
+        }
+    }
+
     /// The sums of being asked once.
     #[must_use]
     pub fn of(sign: Sign, took: Duration) -> Self {
@@ -318,7 +351,10 @@ impl DaySums {
     }
 }
 
-/// How a server is after a search asked it.
+/// Days the sums are kept (item 21).
+pub const KEPT_DAYS: i64 = 90;
+
+/// How a server is after a search asked it, or after it passed a test.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Heard {
     /// Which server.
@@ -327,7 +363,7 @@ pub struct Heard {
     pub health: Health,
     /// The day, in the library's time zone.
     pub day: Date,
-    /// What that day gains.
+    /// What that day gains; nothing after a test, which is no search.
     pub sums: DaySums,
 }
 
@@ -520,6 +556,12 @@ mod tests {
         let took = Duration::from_millis(1_200);
         let answered = DaySums::of(Sign::Answered, took);
         assert_eq!((answered.answered, answered.answered_in), (1, 1_200));
+        let slower = DaySums::of(Sign::Answered, Duration::from_millis(1_800));
+        let blocked = DaySums::of(Sign::Blocked, took);
+        let day = answered.and(slower).and(blocked);
+        assert_eq!(day.asked(), 3);
+        assert_eq!(day.usual_time(), Some(Duration::from_millis(1_500)));
+        assert_eq!(blocked.usual_time(), None);
         let late = |step| NoAnswer::TimedOut {
             step,
             limit: Duration::from_secs(3),

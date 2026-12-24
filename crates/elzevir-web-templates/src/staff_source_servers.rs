@@ -60,6 +60,8 @@ pub struct ServerRow {
     pub state: (&'static str, String),
     /// Whether no search asks it until somebody types its password.
     pub needs_password: bool,
+    /// Why no search asks it now, in a few words.
+    pub alone: Option<String>,
     /// Its address, with the databases.
     pub address: String,
     /// The protocol and the record format asked for.
@@ -68,14 +70,29 @@ pub struct ServerRow {
     pub country: String,
     /// Its time limit, in words.
     pub timeout: String,
-    /// The words of its **Test** button with its name; `None` when there is no test.
-    pub test: Option<String>,
+    /// The words of its **Test** or **Try now** button, alone and with its name; `None`
+    /// when there is no test.
+    pub test: Option<(String, String)>,
     /// The version a change of state starts from.
     pub row_version: i64,
     /// The changes of state it can go through.
     pub actions: Vec<ServerAction>,
     /// The moves it can make; none where the order is not the one of the search.
     pub moves: Vec<ServerAction>,
+}
+
+/// How a server has been answering (docs/specs/catalog/copy-cataloging.md, item 21a).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ServerHealth {
+    /// Whether a search asks it, in sentences.
+    pub standing: Vec<String>,
+    /// Whether it is left alone and can be tried now.
+    pub can_try: bool,
+    /// What the days say together.
+    pub summary: String,
+    /// Each day it was asked, the latest first, and then the total: the day, and the count
+    /// of each column.
+    pub days: Vec<(String, Vec<String>)>,
 }
 
 /// `GET /equipe/admin/servidores`.
@@ -110,6 +127,8 @@ pub struct SourceServersPage<'a> {
     pub hidden: Option<ServerLink>,
     /// More servers in use than a search asks.
     pub warning: Option<String>,
+    /// The ones left alone now: how many, and the list of only them.
+    pub alone: Option<ServerLink>,
     /// What to do when the list is empty.
     pub empty: Option<String>,
     /// The rows of this page.
@@ -265,6 +284,8 @@ pub struct SourceServerPage<'a> {
     pub history: Option<String>,
     /// Its state in words, when it is on the list.
     pub state: Option<String>,
+    /// How it has been answering, when it is on the list.
+    pub health: Option<ServerHealth>,
     /// Why the last save was refused.
     pub refused: Option<String>,
     /// What somebody else saved meanwhile.

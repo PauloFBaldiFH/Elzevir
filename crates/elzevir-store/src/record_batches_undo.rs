@@ -75,20 +75,24 @@ pub(crate) fn undo_slice(
 
 /// The change of a batch of records not undone yet.
 fn change_of(connection: &Connection, batch: BatchId) -> Result<RecordChange, Failed> {
-    let found: Option<(bool, String)> = connection
+    let found: Option<(bool, bool, String)> = connection
         .query_row_cached(
-            "SELECT b.undone_at IS NOT NULL, b.change
+            "SELECT b.undone_at IS NOT NULL, r.emptied_at IS NOT NULL, b.change
              FROM operation_batches b JOIN record_batches r ON r.batch_id = b.id
              WHERE b.id = ?1",
             params![batch.0],
-            |row| Ok((row.get(0)?, row.get(1)?)),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )
         .optional()
         .map_err(StoreError::from)?;
     match found {
         None => Err(refuse(RecordBatchRefusal::Unknown(batch))),
-        Some((true, _)) => Err(refuse(RecordBatchRefusal::Undone(batch))),
-        Some((false, change)) => Ok(serde_json::from_str(&change).map_err(StoreError::from)?),
+        Some((true, ..)) => Err(refuse(RecordBatchRefusal::Undone(batch))),
+        // What is left of one being emptied would undo only part of it.
+        Some((_, true, _)) => Err(refuse(RecordBatchRefusal::NothingKept(batch))),
+        Some((false, false, change)) => {
+            Ok(serde_json::from_str(&change).map_err(StoreError::from)?)
+        }
     }
 }
 
@@ -97,7 +101,8 @@ fn kept(connection: &Connection, batch: BatchId, limit: usize) -> Result<Vec<Kep
     let rows: Vec<(i64, String, String)> = connection
         .prepare_cached(
             "SELECT entity_id, before, after FROM record_batch_rows
-             WHERE batch_id = ?1 AND state = ?2 ORDER BY entity_id LIMIT ?3",
+             WHERE batch_id = ?1 AND state = ?2 AND before IS NOT NULL
+             ORDER BY entity_id LIMIT ?3",
         )?
         .query_map(
             params![batch.0, CHANGED, i64::try_from(limit).unwrap_or(i64::MAX)],
@@ -241,7 +246,7 @@ pub(crate) fn would_undo(
     let (mut back, mut left) = (0, Vec::new());
     let mut statement = connection.prepare_cached(
         "SELECT entity_id, before, after FROM record_batch_rows
-         WHERE batch_id = ?1 AND state = ?2 ORDER BY entity_id",
+         WHERE batch_id = ?1 AND state = ?2 AND before IS NOT NULL ORDER BY entity_id",
     )?;
     let mut rows = statement.query(params![batch.0, CHANGED])?;
     while let Some(row) = rows.next()? {
