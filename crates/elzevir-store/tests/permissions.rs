@@ -139,6 +139,15 @@ fn circulation_command(permission: Permission, at: jiff::Zoned) -> WriteCommand 
                 reason: None,
             }))
         }
+        Permission::IssueDischarges => WriteCommand::Circulation(CirculationCommand::Discharge(
+            elzevir_app::discharges::DischargeCommand::IssueOnDate(
+                elzevir_app::discharges::IssueDischarge {
+                    patron: PatronId(1),
+                    desk: BranchId(1),
+                    at,
+                },
+            ),
+        )),
         Permission::ReorderHolds => WriteCommand::Circulation(CirculationCommand::MoveHold(
             elzevir_app::hold_queue::HoldMove {
                 hold: HoldId(1),
@@ -354,6 +363,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::ManageRestrictions
         | Permission::Holds
         | Permission::ReorderHolds
+        | Permission::IssueDischarges
         | Permission::ReceivePayments
         | Permission::WriteOff
         | Permission::ManualCharges
