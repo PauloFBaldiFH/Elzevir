@@ -23,6 +23,7 @@ use elzevir_domain::calendar::Calendar;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::due_notice::Transports as MessageBy;
+use elzevir_domain::language::Language;
 use elzevir_domain::notice::{
     NoticeLevel, NoticeSettings, OverdueLevel, OverdueRestrictionEnd, RestrictionEndFacts,
     Transport, Transports, checked_levels, days_overdue, ends_overdue_restriction, sends_on,
@@ -35,7 +36,7 @@ use elzevir_domain::suspension::RestrictionKind;
 use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::types::Type;
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::account_messages::payment;
 use crate::calendar::read_calendar;
@@ -181,6 +182,8 @@ pub(crate) fn notice_rules(connection: &Connection) -> rusqlite::Result<NoticeRu
         overdue,
         texts,
         short_texts,
+        other_texts: crate::notice_languages::texts(connection)?,
+        other_short_texts: crate::notice_languages::short_texts(connection)?,
         due: crate::due_notices::of_categories(connection)?,
     })
 }
@@ -300,7 +303,7 @@ struct LoanOut {
 }
 
 /// The moment in column `index`.
-fn moment(row: &rusqlite::Row<'_>, index: usize) -> rusqlite::Result<Zoned> {
+fn moment(row: &Row<'_>, index: usize) -> rusqlite::Result<Zoned> {
     row.get::<_, String>(index)?
         .parse()
         .map_err(|error: jiff::Error| {
@@ -591,7 +594,8 @@ fn pending(
                 n.kind, t.kind IS NOT NULL OR s.kind IS NOT NULL, l.chat_id, g.title, g.author,
                 g.reason, a.title, a.issue, a.published, a.branch, n.expires,
                 c.title, c.reason, p.cardnumber, q.title, q.pickup, o.title, o.barcode, o.note,
-                coalesce(nullif(trim(p.email), ''), p.second_email), g.hold
+                coalesce(nullif(trim(p.email), ''), p.second_email), g.hold,
+                p.notice_language, coalesce(v.subject, ''), coalesce(v.body, w.body)
          FROM notices n
          JOIN patrons p ON p.id = n.patron_id
          JOIN branches b ON b.id = n.branch_id
@@ -608,6 +612,12 @@ fn pending(
          LEFT JOIN notice_short_texts s
              ON n.transport = 'mobile'
             AND s.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
+         LEFT JOIN notice_text_translations v
+             ON n.transport <> 'mobile' AND v.language = p.notice_language
+            AND v.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
+         LEFT JOIN notice_short_text_translations w
+             ON n.transport = 'mobile' AND w.language = p.notice_language
+            AND w.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
          WHERE n.status = 'pending' AND n.transport = ?2
            AND (n.transport = 'print' OR n.to_address IS NOT NULL)
            AND (n.kind <> 'HOLD_REMINDER' OR EXISTS (
@@ -616,33 +626,14 @@ fn pending(
          ORDER BY n.id LIMIT ?1"
     ))?;
     let limit = i64::try_from(limit).unwrap_or(i64::MAX);
+    let offered = crate::notice_languages::offered(connection)?;
     let notices = statement
         .query_map(params![limit, transport.as_str()], |row| {
             let first: Option<String> = row.get(2)?;
             let surname: String = row.get(3)?;
             let kind: String = row.get(11)?;
-            let kept = Kept {
-                suggestion: (row.get(14)?, row.get(15)?, row.get(16)?),
-                hold: row
-                    .get::<_, Option<String>>(31)?
-                    .as_deref()
-                    .and_then(SuggestionHold::from_name),
-                serial: serial_issue(row.get(17)?, row.get(18)?, row.get(19)?, row.get(20)?),
-                expires: row.get(21)?,
-                cancelled: (row.get(22)?, row.get(23)?),
-                card: row.get(24)?,
-                placed: (row.get(25)?, row.get(26)?),
-                loan_note: (row.get(27)?, row.get(28)?, row.get(29)?),
-                payment: match NoticeTextKind::from_name(&kind) {
-                    Some(NoticeTextKind::Payment) => {
-                        payment(connection, row.get(0)?, PaymentKind::Payment)?
-                    }
-                    Some(NoticeTextKind::Writeoff) => {
-                        payment(connection, row.get(0)?, PaymentKind::Writeoff)?
-                    }
-                    _ => None,
-                },
-            };
+            let kept = kept(connection, row, &kind)?;
+            let (language, translation) = in_the_patrons_language(row, &kind, &offered)?;
             let about = about(&kind, row.get(6)?, row.get(7)?, kept).ok_or_else(|| {
                 rusqlite::Error::FromSqlConversionFailure(6, Type::Integer, "no such notice".into())
             })?;
@@ -675,6 +666,8 @@ fn pending(
                 } else {
                     None
                 },
+                language,
+                translation,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -702,6 +695,58 @@ struct Kept {
     loan_note: (Option<String>, Option<String>, Option<String>),
     card: String,
     payment: Option<PaymentAbout>,
+}
+
+/// What the notice of `row` keeps, for [`pending`].
+fn kept(connection: &Connection, row: &Row<'_>, kind: &str) -> rusqlite::Result<Kept> {
+    Ok(Kept {
+        suggestion: (row.get(14)?, row.get(15)?, row.get(16)?),
+        hold: row
+            .get::<_, Option<String>>(31)?
+            .as_deref()
+            .and_then(SuggestionHold::from_name),
+        serial: serial_issue(row.get(17)?, row.get(18)?, row.get(19)?, row.get(20)?),
+        expires: row.get(21)?,
+        cancelled: (row.get(22)?, row.get(23)?),
+        card: row.get(24)?,
+        placed: (row.get(25)?, row.get(26)?),
+        loan_note: (row.get(27)?, row.get(28)?, row.get(29)?),
+        payment: match NoticeTextKind::from_name(kind) {
+            Some(NoticeTextKind::Payment) => {
+                payment(connection, row.get(0)?, PaymentKind::Payment)?
+            }
+            Some(NoticeTextKind::Writeoff) => {
+                payment(connection, row.get(0)?, PaymentKind::Writeoff)?
+            }
+            _ => None,
+        },
+    })
+}
+
+/// The language the patron of `row` reads their notices in, when the library still offers
+/// it, and the library's text of this notice in it (notice-language.md, items 2 and 3).
+fn in_the_patrons_language(
+    row: &Row<'_>,
+    kind: &str,
+    offered: &[Language],
+) -> rusqlite::Result<(Option<Language>, Option<NoticeText>)> {
+    // What goes to the library is in the library's language.
+    if NoticeTextKind::from_name(kind).is_some_and(NoticeTextKind::to_library) {
+        return Ok((None, None));
+    }
+    let language = row
+        .get::<_, Option<String>>(32)?
+        .and_then(|tag| Language::from_tag(&tag))
+        .filter(|language| offered.contains(language));
+    let translated: Option<String> = row.get(34)?;
+    let translation = match translated.filter(|_| language.is_some()) {
+        Some(body) => Some(NoticeText {
+            subject: row.get(33)?,
+            body,
+        }),
+        None => None,
+    };
+    Ok((language, translation))
 }
 
 /// The serial issue an alert keeps, when the notice has one.

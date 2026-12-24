@@ -1,13 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Whose turn it is in a search (docs/specs/catalog/copy-cataloging.md, items 13 and 13a):
 //! at most [`AT_ONCE`] servers at the same time, one of each host, and at most
-//! [`AT_ONCE_OF_A_PROVIDER`] of each provider.
+//! [`AT_ONCE_OF_A_PROVIDER`] of each provider; and a [`Pace`] for all the searches together
+//! (item 13b).
 
 use std::net::IpAddr;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::{Condvar, Mutex, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
-use elzevir_app::source_search::{AT_ONCE, AT_ONCE_OF_A_PROVIDER, Stop};
+use elzevir_app::source_search::{
+    AT_ONCE, AT_ONCE_OF_A_PROVIDER, Stop, TOGETHER_TO_A_HOST, TOGETHER_TO_A_PROVIDER,
+};
+
+/// What the searches of the whole program are asking now, so that several people searching
+/// at the same time are still courteous to each server (item 13b).
+#[derive(Default)]
+pub struct Pace {
+    asked: Mutex<Vec<Place>>,
+    ended: Condvar,
+}
+
+impl Pace {
+    fn asked(&self) -> MutexGuard<'_, Vec<Place>> {
+        // Each change is one step, so a panic leaves the list whole.
+        self.asked.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
 
 /// The places of a search, and the providers asked one server at a time.
 pub(crate) struct Places {
@@ -18,14 +36,11 @@ pub(crate) struct Places {
 }
 
 impl Places {
-    /// The most servers of the provider of `place` that may be asked at the same time.
-    fn at_once(&self, place: &Place) -> usize {
-        let slower = |other: &Place| other.provider == place.provider;
-        if self.slower.iter().any(slower) {
-            1
-        } else {
-            AT_ONCE_OF_A_PROVIDER
-        }
+    /// Whether the provider of `place` asked for less.
+    fn is_slower(&self, place: &Place) -> bool {
+        self.slower
+            .iter()
+            .any(|other| other.provider == place.provider)
     }
 }
 
@@ -93,15 +108,16 @@ impl<'a> Turns<'a> {
         }
     }
 
-    /// The first server in the order of the list that may start now.
-    fn next(&mut self) -> Turn {
+    /// The first server in the order of the list that may start now, while all the searches
+    /// ask `together`.
+    fn next(&mut self, together: &[Place]) -> Turn {
         if self.waiting.is_empty() {
             return Turn::Over;
         }
         let free = self
             .waiting
             .iter()
-            .position(|server| self.may_start(*server));
+            .position(|server| self.may_start(*server, together));
         match free {
             Some(place) => {
                 let server = self.waiting.remove(place);
@@ -112,47 +128,73 @@ impl<'a> Turns<'a> {
         }
     }
 
-    fn may_start(&self, server: usize) -> bool {
+    fn may_start(&self, server: usize, together: &[Place]) -> bool {
         let Some(place) = self.places.each.get(server) else {
             return true;
         };
-        let now = || {
-            self.asked
-                .iter()
-                .filter_map(|other| self.places.each.get(*other))
-        };
+        let own: Vec<&Place> = self
+            .asked
+            .iter()
+            .filter_map(|other| self.places.each.get(*other))
+            .collect();
+        let of_provider = |other: &&Place| other.provider == place.provider;
+        let provider = together.iter().filter(of_provider).count();
+        let host = together.iter().filter(|other| other.host == place.host);
         self.asked.len() < AT_ONCE
-            && now().all(|other| other.host != place.host)
-            && now()
-                .filter(|other| other.provider == place.provider)
-                .count()
-                < self.places.at_once(place)
+            && own.iter().all(|other| other.host != place.host)
+            && own.iter().copied().filter(of_provider).count() < AT_ONCE_OF_A_PROVIDER
+            && host.count() < TOGETHER_TO_A_HOST
+            && provider < TOGETHER_TO_A_PROVIDER
+            && (provider == 0 || !self.places.is_slower(place))
     }
 }
 
-/// Calls `ask` for each of `places`, by its position, when its turn comes, until the last
-/// one or `stop`. Returns when nothing is being asked any more.
-pub(crate) fn each_in_turn(places: &Places, stop: &Stop, ask: &(dyn Fn(usize) + Sync)) {
+/// Calls `ask` for each of `places`, by its position, when its turn comes at the `pace` of
+/// all the searches, until the last one or `stop`. Returns when nothing is being asked any
+/// more.
+pub(crate) fn each_in_turn(
+    places: &Places,
+    pace: &Arc<Pace>,
+    stop: &Stop,
+    ask: &(dyn Fn(usize) + Sync),
+) {
+    // Changed only by who holds the pace.
     let turns = Mutex::new(Turns::of(places));
-    let ended = Condvar::new();
+    let turns = || turns.lock().unwrap_or_else(PoisonError::into_inner);
+    let waiting = Arc::clone(pace);
+    // Those that wait for another search hear of the stop at once.
+    let _woken = stop.on_stop(move || {
+        drop(waiting.asked());
+        waiting.ended.notify_all();
+    });
     let work = || {
-        // Each change of the turns is one step, so a panic leaves them whole.
-        let mut held = turns.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut together = pace.asked();
         loop {
             if stop.is_stopped() {
                 return;
             }
-            match held.next() {
+            let turn = turns().next(&together);
+            match turn {
                 Turn::Over => return,
-                Turn::Wait => held = ended.wait(held).unwrap_or_else(PoisonError::into_inner),
+                Turn::Wait => {
+                    together = pace
+                        .ended
+                        .wait(together)
+                        .unwrap_or_else(PoisonError::into_inner);
+                }
                 Turn::Ask(server) => {
-                    drop(held);
+                    let host = places.each.get(server);
+                    together.extend(host.cloned());
+                    drop(together);
                     // A panic would be a bug, and must not hold the turn of the servers after
                     // this one.
                     catch_unwind(AssertUnwindSafe(|| ask(server))).unwrap_or_default();
-                    held = turns.lock().unwrap_or_else(PoisonError::into_inner);
-                    held.asked.retain(|other| *other != server);
-                    ended.notify_all();
+                    together = pace.asked();
+                    if let Some(ended) = together.iter().position(|other| Some(other) == host) {
+                        together.swap_remove(ended);
+                    }
+                    turns().asked.retain(|other| *other != server);
+                    pace.ended.notify_all();
                 }
             }
         }
@@ -187,12 +229,21 @@ mod tests {
 
     /// Everything that may start, in order, with `ended` taken out first.
     fn start(turns: &mut Turns<'_>, ended: &[usize]) -> Vec<usize> {
+        start_beside(turns, ended, &[])
+    }
+
+    /// As [`start`], while other searches ask `others`.
+    fn start_beside(turns: &mut Turns<'_>, ended: &[usize], others: &[Place]) -> Vec<usize> {
         turns.asked.retain(|server| !ended.contains(server));
         let mut started = Vec::new();
-        while let Turn::Ask(server) = turns.next() {
-            started.push(server);
+        loop {
+            let own = turns.asked.iter().map(|server| &turns.places.each[*server]);
+            let together: Vec<Place> = own.chain(others).cloned().collect();
+            match turns.next(&together) {
+                Turn::Ask(server) => started.push(server),
+                Turn::Wait | Turn::Over => return started,
+            }
         }
-        started
     }
 
     #[test]
@@ -221,11 +272,56 @@ mod tests {
         assert_eq!(start(&mut turns, &[4]), [8]);
         assert_eq!(start(&mut turns, &[0]), [1]);
         assert_eq!(start(&mut turns, &[1, 2]), [3]);
-        assert!(matches!(turns.next(), Turn::Over));
+        assert!(matches!(turns.next(&[]), Turn::Over));
 
         // Once one of its servers asked for less, a provider is asked one at a time (item 18).
         places.slower.push(Place::of("d.one.org"));
         assert_eq!(start(&mut Turns::of(&places), &[]), [0, 4, 5, 6, 7, 8]);
+    }
+
+    /// Item 13b.
+    #[test]
+    fn all_the_searches_together_keep_to_the_pace_of_each_server() {
+        let place = Place::of;
+        let mut places = Places {
+            each: ["a.one.org", "b.one.org", "z.two.org"].map(place).to_vec(),
+            slower: Vec::new(),
+        };
+        let beside = |places: &Places, others: &[&str]| {
+            let others: Vec<Place> = others.iter().map(|host| Place::of(host)).collect();
+            start_beside(&mut Turns::of(places), &[], &others)
+        };
+        assert_eq!(beside(&places, &["a.one.org"]), [0, 1, 2]);
+        assert_eq!(beside(&places, &["a.one.org", "a.one.org"]), [1, 2]);
+        let three = ["c.one.org", "d.one.org", "e.one.org"];
+        assert_eq!(beside(&places, &three), [0, 2]);
+        places.slower.push(place("a.one.org"));
+        assert_eq!(beside(&places, &["c.one.org"]), [2]);
+    }
+
+    #[test]
+    fn a_search_waits_for_another_one_and_a_stop_ends_the_wait() {
+        let one = |host: &str| Places {
+            each: vec![Place::of(host)],
+            slower: vec![Place::of(host)],
+        };
+        let (first, second) = (one("a.one.org"), one("b.one.org"));
+        let (pace, stop) = (Arc::new(Pace::default()), Stop::default());
+        let asked = Mutex::new(Vec::new());
+        each_in_turn(&first, &pace, &Stop::default(), &|_| {
+            std::thread::scope(|scope| {
+                let waiting = scope.spawn(|| {
+                    each_in_turn(&second, &pace, &stop, &|_| asked.lock().unwrap().push("b"));
+                });
+                stop.stop();
+                waiting.join().unwrap();
+            });
+        });
+        assert!(asked.lock().unwrap().is_empty());
+        // Nothing is left of either, so the next search starts.
+        let go = Stop::default();
+        each_in_turn(&second, &pace, &go, &|_| asked.lock().unwrap().push("b"));
+        assert_eq!(asked.into_inner().unwrap(), ["b"]);
     }
 
     #[test]
@@ -235,7 +331,7 @@ mod tests {
             slower: Vec::new(),
         };
         let asked = Mutex::new(Vec::new());
-        each_in_turn(&places, &Stop::default(), &|server| {
+        each_in_turn(&places, &Arc::default(), &Stop::default(), &|server| {
             asked.lock().unwrap().push(server);
             assert_ne!(server, 0, "the simulated bug");
         });

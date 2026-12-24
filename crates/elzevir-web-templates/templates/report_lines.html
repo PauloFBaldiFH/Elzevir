@@ -1,3 +1,17 @@
+{# The chart of a report. To a screen reader it is one image: the table has its numbers. #}
+{% macro strips(all, whole) %}<div class="chart-strips" role="img" aria-labelledby="report-chart report-chart-table">{% for one in all %}
+<div><span>{{ one.name }}</span><svg{% if whole %} class="chart-whole"{% endif %} width="100%" height="16"><rect x="{{ one.start }}" width="{{ one.length }}" height="16"/></svg><span>{{ one.value }}</span></div>{% endfor %}</div>{% endmacro %}
+{% macro drawn(chart, t) %}<figure class="report-chart"><figcaption><strong id="report-chart">{{ chart.name }}</strong>
+<span id="report-chart-table">{{ t.get("studio-chart-table") }}</span></figcaption>
+{% match chart.shape %}{% when ChartShape::Bars(all) %}{% call strips(all, false) %}{% endcall %}
+{%- when ChartShape::Shares(all) %}{% call strips(all, true) %}{% endcall %}
+{%- when ChartShape::Lines { points, joints, names, scale } %}<div class="chart-lines" role="img" aria-labelledby="report-chart report-chart-table"><svg width="96" height="216">{% for (y, text) in scale %}<text x="100%" y="{{ y }}" text-anchor="end" dominant-baseline="middle">{{ text }}</text>{% endfor %}</svg>
+<svg width="100%" height="216">{% if let Some((y, _)) = scale.first() %}<line class="chart-zero" x1="0" x2="100%" y1="{{ y }}" y2="{{ y }}"/>{% endif %}
+{% for one in joints %}<line x1="{{ one.from.0 }}" y1="{{ one.from.1 }}" x2="{{ one.to.0 }}" y2="{{ one.to.1 }}"/>
+{% endfor %}{% for one in points %}<circle cx="{{ one.x }}" cy="{{ one.y }}" r="4"><title>{{ one.name }}: {{ one.value }}</title></circle>
+{% endfor %}{% for one in names %}<text x="{{ one.x }}" y="240" text-anchor="{{ one.anchor }}">{{ one.text }}</text>{% endfor %}</svg></div>
+{%- when ChartShape::Nothing(why) %}<p>{{ why }}</p>{% endmatch %}
+{% if let Some(note) = chart.note %}<p>{{ note }}</p>{% endif %}</figure>{% endmacro %}
 {# A page of a report that ran, with its sizes, its order, and its files. #}
 {% macro lines(result, csrf, action, t) %}<section id="report-lines"><h2>{{ t.get("studio-run-result") }}</h2>
 <p role="status" tabindex="-1" autofocus>{{ result.count }}</p>
@@ -19,6 +33,7 @@
 <label><input type="checkbox" name="csv_semicolon" value="true"{% if csv.semicolon %} checked{% endif %}> {{ t.get("studio-csv-semicolon") }}</label>
 <label><input type="checkbox" name="csv_bom" value="true"{% if csv.bom %} checked{% endif %}> {{ t.get("studio-csv-bom") }}</label></fieldset>
 </details>{% endif %}
+{% if let Some(chart) = result.chart %}{% call drawn(chart, t) %}{% endcall %}{% endif %}
 <div class="report-table"><table class="report-lines">
 <thead><tr>{% for heading in result.headings %}<th scope="col"{% if let Some(sorted) = heading.sorted %} aria-sort="{{ sorted }}"{% endif %}>
 {%- if let Some(sorts) = heading.sorts %}<button name="sort" value="{{ sorts }}">{{ heading.text }}{% if let Some(sorted) = heading.sorted %} <span aria-hidden="true">{% if *sorted == "ascending" %}▲{% else %}▼{% endif %}</span>{% endif %}</button>{% else %}{{ heading.text }}{% endif -%}

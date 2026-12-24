@@ -26,8 +26,8 @@ use elzevir_domain::patron::{PatronId, is_expired};
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::RestrictionKind;
 use elzevir_web_templates::{
-    I18n, OpacAccount, OpacGuarantorView, OpacLoan, OpacNote, OpacNotice, OpacRelative,
-    OwnRenewalOffer,
+    DueNoticesForm, I18n, OpacAccount, OpacGuarantorView, OpacLoan, OpacNote, OpacNotice,
+    OpacRelative, OwnRenewalOffer,
 };
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -286,11 +286,14 @@ pub(crate) async fn account(
             ),
         ),
         keeps_history: account.reading_history == ReadingHistory::Kept,
-        due: crate::due_notices::form_of(
-            account.due_notices,
-            String::new(),
-            crate::due_notices::Boxes::of(&state).await,
-        ),
+        due: DueNoticesForm {
+            languages: crate::due_notices::languages(&state, account.notice_language),
+            ..crate::due_notices::form_of(
+                account.due_notices,
+                String::new(),
+                crate::due_notices::Boxes::of(&state).await,
+            )
+        },
         has_email: account.has_email,
         auto_renew: own_auto_renewal(&policy, account.auto_renew),
         guarantor_view: account.guarantor_view.map(|view| OpacGuarantorView {

@@ -4,9 +4,9 @@
 use elzevir_app::import::{
     evidence::keys::{self, Assessment, Column, Inventory, Pair, pass},
     recipe::{
-        ForeignKey, Reader, Recipe, RecipeError, Status,
+        Chosen, ForeignKey, KeyProblem, Reader, Recipe, RecipeError, Status,
         convert::Staged,
-        propose::{Left, PrimaryCandidate, WithOrphans, propose},
+        propose::{Choice, Left, PrimaryCandidate, WithOrphans, propose},
     },
     scratch::MemoryScratch,
 };
@@ -104,6 +104,7 @@ fn candidate_pairs_become_foreign_keys_and_every_decision_waits() {
             member: 1,
             key: vec![2],
             orphans: None,
+            chosen: None,
         }])
     );
     assert!(recipe.source.members[0].primary_key.is_none());
@@ -249,4 +250,137 @@ fn a_reference_with_orphans_is_listed_and_never_preselected() {
             first_orphan: Some(102),
         }]
     );
+}
+
+fn ambiguous(child: Column, parent: Column, weight: u64) -> Pair {
+    Pair {
+        weight: Some(weight),
+        competing: true,
+        assessment: Assessment::Ambiguous,
+        ..candidate(child, parent)
+    }
+}
+
+fn choice(member: usize, column: usize, parent: usize, key: usize) -> Choice {
+    Choice {
+        member,
+        columns: vec![column],
+        parent,
+        key: vec![key],
+    }
+}
+
+/// ADR 0036, 5a: small codes held by two parents stay ambiguous, are listed
+/// as alternatives, and the operator's choice becomes a foreign key marked
+/// as chosen by a person.
+#[test]
+fn competing_small_codes_become_alternatives_and_one_can_be_chosen() {
+    let branches = table("code,name\n1,north\n2,south\n3,east\n4,west");
+    let fines = table("id,amount\n1,x9\n2,y9\n3,z9\n4,w9");
+    let copies = table("branch\n1\n2\n2\n3\n4\n1\n4");
+    let tables = [branches.clone(), fines.clone(), copies.clone()];
+    let found = inventory(&tables, 3).unwrap();
+    let members = [staged(A, &branches), staged(B, &fines), staged(C, &copies)];
+    let mut proposal = propose(&members, &[found], 1).unwrap();
+    assert!(proposal.recipe.source.members[2].foreign_keys.is_none());
+    assert_eq!(proposal.alternatives.len(), 1);
+    let offered = &proposal.alternatives[0];
+    assert_eq!((offered.member, offered.columns.clone()), (3, vec![1]));
+    assert_eq!((offered.nonblank, offered.distinct), (7, 4));
+    let mut parents: Vec<_> = offered
+        .options
+        .iter()
+        .map(|o| (o.parent, o.key.clone()))
+        .collect();
+    parents.sort();
+    assert_eq!(parents, vec![(1, vec![1]), (2, vec![1])]);
+    assert!(
+        offered
+            .options
+            .iter()
+            .all(|o| o.matched == 7 && o.orphans == 0)
+    );
+
+    let before = proposal.recipe.clone();
+    let not_offered = proposal.choose(&choice(3, 1, 1, 2)).unwrap_err();
+    assert_eq!(
+        not_offered,
+        RecipeError::Key {
+            member: 3,
+            problem: KeyProblem::NotOffered
+        }
+    );
+    assert_eq!(proposal.recipe, before);
+
+    proposal.choose(&choice(3, 1, 1, 1)).unwrap();
+    assert_eq!(
+        proposal.recipe.source.members[2].foreign_keys,
+        Some(vec![ForeignKey {
+            columns: vec![1],
+            member: 1,
+            key: vec![1],
+            orphans: None,
+            chosen: Some(Chosen::Person),
+        }])
+    );
+    let second = proposal.choose(&choice(3, 1, 2, 1)).unwrap_err();
+    assert_eq!(
+        second,
+        RecipeError::Key {
+            member: 3,
+            problem: KeyProblem::AlreadyChosen
+        }
+    );
+    let canonical = proposal.recipe.canonical().unwrap();
+    assert!(String::from_utf8_lossy(&canonical).contains("\"chosen\": \"person\""));
+    assert_eq!(Recipe::parse(&canonical).unwrap(), proposal.recipe);
+    let robot = String::from_utf8_lossy(&canonical).replace("\"person\"", "\"robot\"");
+    assert!(Recipe::parse(robot.as_bytes()).is_err());
+    for value in ["north", "x9"] {
+        assert!(!String::from_utf8_lossy(&canonical).contains(value));
+    }
+}
+
+#[test]
+fn a_child_key_with_a_candidate_or_orphans_gets_no_alternatives() {
+    let header = table("a,b\nx,y");
+    let members = [staged(A, &header), staged(B, &header), staged(C, &header)];
+    let mut with_orphans = candidate(column(3, 2), column(1, 1));
+    with_orphans.assessment = Assessment::CandidateWithOrphans;
+    let pairs = vec![
+        candidate(column(3, 1), column(1, 1)),
+        ambiguous(column(3, 1), column(2, 1), 900),
+        with_orphans,
+        ambiguous(column(3, 2), column(2, 2), 900),
+    ];
+    let proposal = propose(&members, &[synthetic(pairs)], 1).unwrap();
+    assert!(proposal.alternatives.is_empty());
+}
+
+#[test]
+fn options_come_by_weight_and_a_choice_past_the_limit_is_refused() {
+    let header: Table = vec![(1..=65).map(|n| format!("c{n}")).collect()];
+    let parent = table("k,j\nx,y");
+    let members = [staged(A, &header), staged(B, &parent)];
+    let mut pairs: Vec<Pair> = (1..=64)
+        .map(|n| candidate(column(1, n), column(2, 1)))
+        .collect();
+    pairs.push(ambiguous(column(1, 65), column(2, 1), 10));
+    pairs.push(ambiguous(column(1, 65), column(2, 2), 500));
+    let mut proposal = propose(&members, &[synthetic(pairs)], 1).unwrap();
+    let weights: Vec<_> = proposal.alternatives[0]
+        .options
+        .iter()
+        .map(|o| o.weight)
+        .collect();
+    assert_eq!(weights, vec![Some(500), Some(10)]);
+    let before = proposal.recipe.clone();
+    assert_eq!(
+        proposal.choose(&choice(1, 65, 2, 2)).unwrap_err(),
+        RecipeError::Key {
+            member: 1,
+            problem: KeyProblem::ForeignKeys
+        }
+    );
+    assert_eq!(proposal.recipe, before);
 }

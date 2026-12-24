@@ -5,7 +5,10 @@ use std::path::{Path, PathBuf};
 
 use clap::{Args, Subcommand};
 use elzevir_app::import::batches::BatchPreview;
-use elzevir_app::import::batches::{BatchCommand, BatchReply, FormatChoice, SourceInput};
+use elzevir_app::import::batches::{
+    BatchCommand, BatchReply, FormatChoice, ProposeRequest, SourceInput,
+};
+use elzevir_app::import::recipe::propose::Choice;
 use elzevir_app::import_detection::ImportFormat;
 
 use crate::import_batches::{open_path, read_recipe};
@@ -94,6 +97,8 @@ enum Step {
     },
     /// Check and rehearse an import recipe (JSON) against a staged source set.
     Recipe(RecipeArgs),
+    /// Propose a catalog recipe from key discovery on every delimited member.
+    Propose(ProposeArgs),
     /// Inventory a textual `PostgreSQL` COPY dump locally and print aggregate counts as JSON.
     Inventory { file: PathBuf },
     /// Review source-local dependencies in a mixed text COPY dump.
@@ -258,6 +263,7 @@ fn run_step(step: Step) -> Result<(), String> {
             ),
         ),
         Step::Recipe(args) => args.command()?,
+        Step::Propose(args) => args.command()?,
         Step::Movements(m) => m.movements()?,
         Step::RegisterBoth(args) => args.command(true)?,
         Step::RegisterSelected(args) => args.command(false)?,
@@ -517,6 +523,66 @@ fn relation_selection(
     }
 }
 
+/// Arguments of `elzevir import propose`.
+#[derive(Args)]
+struct ProposeArgs {
+    #[command(flatten)]
+    owner: Owner,
+    id: String,
+    revision: u64,
+    /// One-based proposal member whose rows describe the catalog.
+    #[arg(long)]
+    subject: usize,
+    /// Choose an offered alternative, as `CHILD=PARENT` where each side is
+    /// `member:column[+column...]`, for example `3:2=1:1`.
+    #[arg(long = "choose")]
+    choose: Vec<String>,
+}
+
+impl ProposeArgs {
+    fn command(self) -> Result<(Owner, BatchCommand), String> {
+        let choices = self
+            .choose
+            .iter()
+            .map(|text| parse_choice(text))
+            .collect::<Result<_, _>>()?;
+        let request = ProposeRequest {
+            subject: self.subject,
+            choices,
+        };
+        Ok((
+            self.owner,
+            BatchCommand::Propose(self.id, self.revision, Box::new(request)),
+        ))
+    }
+}
+
+/// Reads `member:column[+column...]=member:column[+column...]`.
+fn parse_choice(text: &str) -> Result<Choice, String> {
+    let side = |side: &str| -> Option<(usize, Vec<usize>)> {
+        let (member, columns) = side.split_once(':')?;
+        let columns = columns
+            .split('+')
+            .map(|column| column.parse().ok())
+            .collect::<Option<Vec<usize>>>()?;
+        Some((member.parse().ok()?, columns))
+    };
+    let parsed = text
+        .split_once('=')
+        .and_then(|(child, parent)| Some((side(child)?, side(parent)?)));
+    let Some(((member, columns), (parent, key))) = parsed else {
+        return Err(format!(
+            "--choose takes CHILD=PARENT, each member:column[+column], not {text:?}"
+        ));
+    };
+    Ok(Choice {
+        member,
+        columns,
+        parent,
+        key,
+    })
+}
+
 fn print_reply(reply: BatchReply) -> Result<(), String> {
     match reply {
         BatchReply::Movements(review) => {
@@ -538,6 +604,9 @@ fn print_reply(reply: BatchReply) -> Result<(), String> {
             serde_json::to_writer(std::io::stdout().lock(), &review).map_err(|e| e.to_string())
         }
         BatchReply::PatronRecipe(review) => {
+            serde_json::to_writer(std::io::stdout().lock(), &review).map_err(|e| e.to_string())
+        }
+        BatchReply::Proposal(review) => {
             serde_json::to_writer(std::io::stdout().lock(), &review).map_err(|e| e.to_string())
         }
         BatchReply::PatronWrite(review) => {
@@ -591,6 +660,10 @@ fn print_reply(reply: BatchReply) -> Result<(), String> {
                     "{}",
                     serde_json::to_string(&receipt).map_err(|error| error.to_string())?
                 );
+            }
+            // Beside the receipt, which a program reads whole from the standard output.
+            if let Some(import) = completion.import {
+                eprintln!("elzevir: this is import {}", import.0);
             }
             completion.error.map_or(Ok(()), Err)
         }
@@ -710,5 +783,24 @@ impl CombinedRegistration {
             self.owner,
             BatchCommand::RegisterBoth(self.id, self.revision, Box::new(plans), self.confirm),
         ))
+    }
+}
+
+#[cfg(test)]
+mod propose_tests {
+    use super::parse_choice;
+
+    #[test]
+    fn a_choice_names_child_and_parent_columns() {
+        let single = parse_choice("3:2=1:1").unwrap();
+        assert_eq!(
+            (single.member, single.columns, single.parent, single.key),
+            (3, vec![2], 1, vec![1])
+        );
+        let composite = parse_choice("9:3+4=2:1+2").unwrap();
+        assert_eq!((composite.columns, composite.key), (vec![3, 4], vec![1, 2]));
+        for bad in ["", "3:2", "3=1:1", "3:x=1:1", "3:2=1:", "a:1=1:1"] {
+            assert!(parse_choice(bad).is_err(), "{bad}");
+        }
     }
 }
