@@ -29,6 +29,8 @@ const WORDS: &[(&str, &[&str])] = &[
     ("order", &[]),
     ("where", &[]),
     ("groups", &[]),
+    ("across", &[]),
+    ("value", &["field"]),
     ("measures", &[]),
     ("keep", &[]),
     ("totals", &[]),

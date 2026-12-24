@@ -6,7 +6,7 @@ use std::net::SocketAddr;
 
 use super::super::report_favorites::sharing_accounts;
 use super::super::{assert_status, csrf, request, sign_in, start};
-use super::{STUDIO, by_barcodes, import, run, stacks};
+use super::{STUDIO, by_barcodes, keep, run, stacks};
 
 const LIST: &str = "/equipe/relatorios/instituicao";
 
@@ -36,8 +36,8 @@ impl Who {
         request(self.addr, "POST", path, &headers, &body)
     }
 
-    pub(super) fn import(&self, name: &str) {
-        let answer = import(self.addr, &self.cookie, name, &by_barcodes());
+    pub(super) fn keep(&self, name: &str) {
+        let answer = keep(self.addr, &self.cookie, name, &by_barcodes());
         assert_status(&answer, 303);
     }
 
@@ -68,7 +68,7 @@ fn a_report_given_to_the_institution_is_opened_changed_and_deleted_by_everyone()
             .contains("The institution has no report yet")
     );
 
-    sender.import("Shelf count");
+    sender.keep("Shelf count");
     let history = sender.get(&format!("{STUDIO}/1/historico"));
     assert!(history.contains(&format!(r#"href="{STUDIO}/1/instituicao""#)));
     assert_status(&other.get(&format!("{STUDIO}/1/instituicao")), 404);
@@ -149,7 +149,7 @@ fn the_groups_of_the_reports_are_renamed_joined_and_deleted() {
         (2, "Two", "grupo=Shelves&subgrupo=Weekly"),
         (3, "Three", "grupo=&subgrupo="),
     ] {
-        sender.import(name);
+        sender.keep(name);
         assert_status(&sender.give(id, name, shelf), 303);
     }
     let page = sender.get(&format!("{LIST}/grupos"));
@@ -190,8 +190,8 @@ fn a_change_made_over_a_newer_revision_is_refused_with_who_saved_it() {
     let (_server, addr) = start(data.path());
     let sender = Who::new(addr, "sender");
     let other = Who::new(addr, "other");
-    sender.import("One");
-    sender.import("Two");
+    sender.keep("One");
+    sender.keep("Two");
     assert_status(&sender.give(1, "One", "grupo=&subgrupo="), 303);
     refuses(
         &sender.give(2, "One", "grupo=&subgrupo="),
@@ -255,7 +255,7 @@ fn the_reports_of_the_institution_need_the_studio_and_the_token_of_the_session()
     let data = sharing_accounts();
     let (_server, addr) = start(data.path());
     let sender = Who::new(addr, "sender");
-    sender.import("One");
+    sender.keep("One");
     let headers = format!(
         "{}Content-Type: application/x-www-form-urlencoded\r\n",
         sender.cookie
@@ -302,8 +302,8 @@ fn an_account_that_only_runs_reports_runs_those_of_the_institution_and_writes_no
     only_runs(&db, "recipient", &[]);
     let (_server, addr) = start(data.path());
     let sender = Who::new(addr, "sender");
-    sender.import("Mine");
-    sender.import("Shelf count");
+    sender.keep("Mine");
+    sender.keep("Shelf count");
     assert_status(
         &sender.give(2, "Shelf+count", "grupo=Stacks&subgrupo="),
         303,
@@ -409,7 +409,7 @@ fn a_report_with_patrons_asks_whoever_runs_it_for_the_permission() {
         "version": 2, "entity": "patron",
         "show": {"rows": {"columns": [{"field": "name"}]}}
     });
-    assert_status(&import(addr, &sender.cookie, "Names", &names), 303);
+    assert_status(&keep(addr, &sender.cookie, "Names", &names), 303);
     assert_status(&sender.give(1, "Names", "grupo=&subgrupo="), 303);
     let path = format!("{STUDIO}/1/rodar");
     let noted = || -> i64 {
