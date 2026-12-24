@@ -76,7 +76,9 @@ impl Class {
                             OR (l.kind = 'catalog.link_to_authority_records'
                                 AND EXISTS (SELECT 1 FROM json_each(l.command,
                                                 '$.Catalog.LinkToRecords.links') k
-                                            WHERE json_extract(k.value, '$.from.Agent') = ?1))))"
+                                            WHERE json_extract(k.value, '$.from.Agent') = ?1))))
+                 OR EXISTS (SELECT 1 FROM import_batch_made
+                            WHERE kind = 'agent' AND made_id = ?1 AND gone_seq > ?2)"
             }
             Self::Subject => {
                 "SELECT EXISTS (
@@ -92,7 +94,9 @@ impl Class {
                             OR (l.kind = 'catalog.link_to_authority_records'
                                 AND EXISTS (SELECT 1 FROM json_each(l.command,
                                                 '$.Catalog.LinkToRecords.links') k
-                                            WHERE json_extract(k.value, '$.from.Subject') = ?1))))"
+                                            WHERE json_extract(k.value, '$.from.Subject') = ?1))))
+                 OR EXISTS (SELECT 1 FROM import_batch_made
+                            WHERE kind = 'subject' AND made_id = ?1 AND gone_seq > ?2)"
             }
         }
     }
@@ -244,6 +248,16 @@ impl Registry {
         }
     }
 
+    /// What the undoing of an import calls it, of the ones an import creates.
+    const fn made(self) -> &'static str {
+        match self {
+            Self::Branch => "branch",
+            Self::Policy => "policy",
+            Self::Sublocation(_) => "sublocation",
+            Self::Collection(_) => "collection",
+        }
+    }
+
     /// The row numbered `?1`, of branch `?2` when the registry has one per branch.
     const fn by_number(self) -> &'static str {
         match self {
@@ -292,8 +306,10 @@ pub(super) fn place<Id>(
     let deleted: bool = connection.query_row_cached(
         "SELECT EXISTS (SELECT 1 FROM audit_log
                         WHERE kind = 'catalog.change_registry' AND seq > ?1
-                          AND json_extract(command, ?2) = ?3)",
-        params![since, registry.deleted(), id],
+                          AND json_extract(command, ?2) = ?3)
+             OR EXISTS (SELECT 1 FROM import_batch_made
+                        WHERE kind = ?4 AND made_id = ?3 AND gone_seq > ?1)",
+        params![since, registry.deleted(), id, registry.made()],
         |row| row.get(0),
     )?;
     if !deleted {

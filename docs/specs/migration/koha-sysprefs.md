@@ -15,7 +15,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `ElasticsearchIndexStatus_biblios` | `0` | Platform: It is about the servers Zebra and Elasticsearch. Elzevir has its own search engine inside the program (search.md). |
 | `OAI-PMH:AutoUpdateSets` | `0` | Planned choice (`W4-17`): The OAI-PMH server has no sets yet (oai-pmh.md, item 11). They come with this card, always up to date because they are read from the database. |
 | `OAI-PMH:AutoUpdateSetsEmbedItemData` | `0` | Planned choice (`W4-17`): The OAI-PMH server has no sets yet (oai-pmh.md, item 11). They come with this card, always up to date because they are read from the database. |
-| `OAI-PMH:ConfFile` | (empty) | Planned choice (`W4-17`): It is a file with more formats and with items in the records. The server offers `oai_dc`, `marc21` and `marcxml` (oai-pmh.md, item 10), and the card adds BIBFRAME. |
+| `OAI-PMH:ConfFile` | (empty) | Planned choice (`W4-17`): It is a file with more formats and with items in the records. The server offers `oai_dc`, `marc21`, `marcxml` and BIBFRAME (oai-pmh.md, item 10). Sending the items comes with the screen of the sets. |
 | `OAI-PMH:DeletedRecord` | `persistent` | Fixed behavior: Deleted records are announced for good, `persistent`, Koha's default (oai-pmh.md, item 8). A harvester that is not told would keep showing what left the collection. |
 | `OAI-PMH:HarvestEmailReport` | (empty) | Deferred: It is the report of Koha as a harvester. Elzevir serves its records and does not collect from other repositories. Resumes when a library in use harvests records from others by OAI-PMH. |
 | `OAI-PMH:MaxCount` | `50` | **`[oai] max_count`**. See docs/specs/opac/oai-pmh.md, item 2. |
@@ -56,7 +56,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `CalculateFundValuesIncludingTax` | `1` | **`[acquisitions] fund_values_include_tax`**. See docs/specs/acquisitions/budgets.md, item 19. |
 | `CancelOrdersInClosedBaskets` | `0` | Fixed behavior: Always allowed: a line is cancelled with a reason and the day, in an open or a closed basket (orders.md, item 19), and the audit log names who did it. Refusing it would force the library to reopen an order it already sent. |
 | `ClaimsBccCopy` | `0` | Deferred: A staff account has no e-mail address, so there is nobody to send the copy to (late-issues.md, item 21). The claim itself is kept with its text. Resumes when staff accounts have an e-mail address. |
-| `CurrencyFormat` | `US` | Planned choice (`W4-10`): Amounts are written in the way of the interface's language, and stored in cents. When the language is of each visitor, so is the form of the amount. |
+| `CurrencyFormat` | `US` | Interface: The form of the amounts is chosen on the page Appearance, or follows the language (written-forms.md). The switch brings it unless it is Koha's default (language.md, item 24). |
 | `EDIFACT` | `0` | Deferred: Electronic orders and invoices need a real vendor account to be tested against. Orders go by e-mail and PDF, and invoices are typed (orders.md and receiving.md). Resumes when a library in use has a vendor that exchanges EDIFACT messages. |
 | `EdifactInvoiceImport` | `automatic` | Deferred: Electronic orders and invoices need a real vendor account to be tested against. Orders go by e-mail and PDF, and invoices are typed (orders.md and receiving.md). Resumes when a library in use has a vendor that exchanges EDIFACT messages. |
 | `EdifactLSL` | `ccode` | Deferred: Electronic orders and invoices need a real vendor account to be tested against. Orders go by e-mail and PDF, and invoices are typed (orders.md and receiving.md). Resumes when a library in use has a vendor that exchanges EDIFACT messages. |
@@ -138,7 +138,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `DefaultAuthorityTab` | `0` | Interface: The page of an authority has its heading, forms and Works together, with no tabs by MARC field (authorities.md). |
 | `GenerateAuthorityField667` | `Machine generated authority record` | Platform: They are texts written in the MARC record of an authority made by itself. The History says who created it, when and from which Work (history.md). |
 | `GenerateAuthorityField670` | `Work cat.` | Platform: They are texts written in the MARC record of an authority made by itself. The History says who created it, when and from which Work (history.md). |
-| `LanguageToUseOnMerge` | (empty) | Planned choice (`W4-10`): An authority has one preferred heading, whatever the language. A heading for each language comes with the interface in the visitor's language. |
+| `LanguageToUseOnMerge` | (empty) | Fixed behavior: Koha copies the heading of the authority into each record on a merge, and in UNIMARC has to pick one among headings of several languages. Here the records point at the authority, which has one preferred heading and its other names as variants, so nothing is copied and there is no language to pick. |
 | `LinkerConsiderDiacritics` | `0` | Fixed behavior: Forms that differ only by accents are proposed as the same authority, and a person decides (authority-merge.md). Treating "José" and "Jose" as strangers would hide the most common duplicate in Portuguese. |
 | `LinkerConsiderThesaurus` | `0` | Fixed behavior: A subject is found or created by its name within its thesaurus (authorities.md, item 9), so the same word may be a different subject in another list. When looking for duplicates the thesaurus is not compared, because the same subject from two lists is what a person has to see (authority-merge.md, item 29). |
 | `LinkerKeepStale` | `0` | Platform: It is about links that Koha's nightly program could not find again. A link here is a key of the database and never points to nothing. |
@@ -552,13 +552,13 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `AddressFormat` | `us` | Planned choice (`R-05`): The address of a patron is one text (patrons.md), printed as it was typed. The address of each branch, with its parts in the order of the country, comes with the voice of each branch. |
 | `CalendarFirstDayOfWeek` | `0` | Planned choice (`W4-08`): The calendar starts on Sunday (calendar.md, item 11), the use in Brazil. Starting on Monday is a preference of each person. |
 | `FacetSortingLocale` | `default` | Interface: The values of a facet are in the order of how many families each one has (facets.md, item 3), and the mode "browse" ignores accents and capitals (advanced-search.md, item 58). |
-| `OPACLanguages` | `en` | Planned choice (`W4-10`): The OPAC has one language for everyone. The card gives each visitor their own, with a selector. |
+| `OPACLanguages` | `en` | Interface: The languages the OPAC offers are chosen on the page Appearance, and each visitor reads theirs (language.md, items 1 to 15). The switch brings those with an interface here, in Koha's order (item 23). |
 | `StaffInterfaceLanguages` | `en` | Planned choice (`W4-08`): The staff interface has one language for everyone. Each account keeps its own with this card. |
-| `TimeFormat` | `24hr` | Planned choice (`W4-10`): Dates and times are written in the way of the interface's language. When the language is of each visitor, so is the form of the date. |
-| `TranslateNotices` | `0` | Planned choice (`W4-10`): Each notice has one text (notices.md, item 35). A text for each language, sent in the one the patron chose, comes with the language of each person. |
+| `TimeFormat` | `24hr` | Interface: The form of the times is chosen on the page Appearance (written-forms.md). The switch brings it (language.md, item 24). |
+| `TranslateNotices` | `0` | Interface: Each patron chooses the language of the messages while the OPAC offers more than one, and the library writes a text for each (notice-language.md). The switch reads the preference to decide whether the patrons' languages and the letters of a language come (language.md, items 26 and 27). |
 | `alphabet` | `A B C D E F G H I J K L M N O P Q R S T U V W X Y Z` | Interface: The mode "browse" starts at any text typed (advanced-search.md, item 58), so there is no row of letters to define. |
-| `dateformat` | `us` | Planned choice (`W4-10`): Dates and times are written in the way of the interface's language. When the language is of each visitor, so is the form of the date. |
-| `opaclanguagesdisplay` | `0` | Planned choice (`W4-10`): The OPAC has one language for everyone. The card gives each visitor their own, with a selector. |
+| `dateformat` | `us` | Interface: The form of the dates is chosen on the page Appearance, or follows the language (written-forms.md). The switch brings it unless it is Koha's default (language.md, item 24). |
+| `opaclanguagesdisplay` | `0` | Interface: Where visitors change the language is chosen on the page Appearance, "nowhere" included (language.md, item 15). The switch brings it with the languages (item 23). |
 
 ## Interlibrary loans
 
@@ -706,7 +706,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OpacHighlightedWords` | `1` | Fixed behavior: The words searched are not marked. A record is also found by the stem of the word, by a variant form of a name and by a subject that shows only on its page, so marking the typed text alone would mislead about why it came. |
 | `OpacHoldNotes` | `0` | Planned choice (`W2-28`): A hold takes no note from the patron. It becomes a choice of the group "Holds", with who reads the note. |
 | `OpacKohaUrl` | `1` | Interface: The foot of the page has only what the library writes in the site areas (page-builder.md), and no text of the program to hide. |
-| `OpacLangSelectorMode` | `both` | Planned choice (`W4-10`): The OPAC has one language for everyone. The selector comes with the language of each visitor. |
+| `OpacLangSelectorMode` | `both` | Interface: Where visitors change the language is chosen on the page Appearance: in the bar, at the foot or both (language.md, item 15). The switch brings it with the languages (item 23). |
 | `OpacLocationBranchToDisplay` | `holding` | Planned choice (`R-05`): A copy shows its home branch. Showing where it is now matters to a network that moves its collection. |
 | `OpacLocationOnDetail` | `holding` | Planned choice (`R-05`): A copy shows its home branch. Showing where it is now matters to a network that moves its collection. |
 | `OpacMaintenance` | `0` | Planned choice (`W4-07`): While the program is updated the OPAC does not answer. A page that says so comes with the update that warns people first. |

@@ -254,6 +254,9 @@ pub struct PrefsReport {
     /// Koha's `OPACAcquisitionDetails` as the catalog's choice, when the dump has it
     /// (docs/specs/acquisitions/orders.md, item 24a).
     pub opac_on_order: Option<bool>,
+    /// The languages of Koha's OPAC and its forms of dates, times and amounts
+    /// (docs/specs/opac/language.md, items 22 to 24).
+    pub languages: crate::koha_languages::KohaLanguages,
     /// The style, script and icon preferences set in Koha, which are not carried over
     /// (appearance.md, item 9).
     pub appearance_review: Vec<&'static str>,
@@ -1026,6 +1029,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         auto_barcode: koha_auto_barcode(values.get("autoBarcode").trim()),
         new_item_place: new_item_place(&values),
         opac_on_order: opac_on_order(&values),
+        languages: crate::koha_languages::KohaLanguages::read(|name| values.get(name)),
         appearance_review: appearance_review(&values),
         read: preferences.len(),
         oai_to_review,
@@ -1496,7 +1500,10 @@ fn legacy(values: &Values, report: &mut PrefsReport) -> String {
         if syspref.is_none_or(|syspref| syspref.default != value) {
             report.lines.push(PreferenceLine {
                 name: name.to_owned(),
-                fate: PreferenceFate::left(syspref),
+                fate: crate::koha_languages::refused_by(name, value).map_or_else(
+                    || PreferenceFate::left(syspref),
+                    |field| PreferenceFate::FieldRefuses(field.to_owned()),
+                ),
             });
         }
         match syspref {

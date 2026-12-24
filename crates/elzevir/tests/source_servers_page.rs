@@ -285,7 +285,7 @@ fn the_attributes_of_a_server_are_kept_shown_and_in_its_history() {
     // Koha's way of writing them is read, and a field of the other records is not.
     ana.add(
         "Alfa",
-        "em_uso=1&atributos=@attr 4=1&atributos_title=1=4, 5=100&atributos_subject=1=21",
+        "em_uso=1&atributos=@attr 4=1&atributos_title=1=4, 5=100&atributos_name=1=1002",
     );
     let page = ana.get(&format!("{LIST}/1"));
     assert!(
@@ -298,7 +298,7 @@ fn the_attributes_of_a_server_are_kept_shown_and_in_its_history() {
         "{page}"
     );
     assert!(
-        page.contains("name=\"atributos_subject\" value=\"\""),
+        page.contains("name=\"atributos_name\" value=\"\""),
         "{page}"
     );
 
