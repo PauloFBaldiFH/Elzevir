@@ -1,10 +1,13 @@
 {
-    "version": 2, "entity": "item",
-    "show": {"summary": {
-        "groups": [{"field": "main_class"}],
-        "across": "instance.content",
-        "measures": [{"of": {"count": "id"}}],
-        "totals": true
-    }},
-    "filter": {"where": {"field": "withdrawn", "is": "no"}}
+  "version": 2,
+  "entity": "item",
+  "show": {
+    "summary": {
+      "groups": [{"field": "main_class"}],
+      "across": "instance.content",
+      "measures": [{"of": {"count": "id"}}],
+      "totals": true
+    }
+  },
+  "filter": {"where": {"field": "withdrawn", "is": "no"}}
 }

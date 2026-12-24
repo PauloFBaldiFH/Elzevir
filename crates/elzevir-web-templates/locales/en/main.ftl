@@ -2130,6 +2130,107 @@ import-confirm-cancel = Delete this batch
 import-acknowledge = I checked the catalog after the interrupted confirmation.
 import-result = Import result
 import-numbered = This is import { $number }. What it did to the catalog is kept under this number.
+past-imports-title = Imports of records
+past-imports-hint = Each import has a number, which also appears in the history of the records. Open one to see what it did, or to undo it.
+past-imports-koha = The switch from Koha is not here: it is undone by going back to the backup made before it. Neither are the imports made before imports had numbers.
+past-imports-found = { $count ->
+    [0] No import yet
+    [one] { $count } import
+   *[other] { $count } imports
+}
+past-imports-number = Import
+past-imports-from = Where from
+past-imports-made = Made
+past-imports-state = Result
+past-imports-open = See the imports already made, or undo one
+past-import-title = Import { $number }
+past-import-way-file = File
+past-import-way-prepared = File checked before importing
+past-import-way-recipe = Import recipe
+past-import-way-mixed = Set of files
+past-import-origin = { $what } (from { $origin })
+past-import-by-command = On { $when }, by a command on the server
+past-import-state-done = { $count ->
+    [one] { $count } record entered or changed
+   *[other] { $count } records entered or changed
+}
+past-import-state-open = { $count ->
+    [one] Not ended; { $count } record entered or changed
+   *[other] Not ended; { $count } records entered or changed
+}
+past-import-state-undoing = { $count ->
+    [one] Being undone; { $count } record had entered or changed
+   *[other] Being undone; { $count } records had entered or changed
+}
+past-import-state-undone = { $count ->
+    [one] Undone; { $count } record had entered or changed
+   *[other] Undone; { $count } records had entered or changed
+}
+past-import-created = { $count ->
+    [one] { $count } record created
+   *[other] { $count } records created
+}
+past-import-written-over = { $count ->
+    [one] { $count } record that was already in the catalog changed
+   *[other] { $count } records that were already in the catalog changed
+}
+past-import-read = { $count ->
+    [one] { $count } record in the file
+   *[other] { $count } records in the file
+}
+past-import-open = This import did not end: it stopped midway, or is still going on. Undoing it ends it.
+past-import-midway = { $count ->
+    [one] The undoing stopped midway: { $count } record is still to be looked at. Undo again to go on from there.
+   *[other] The undoing stopped midway: { $count } records are still to be looked at. Undo again to go on from there.
+}
+past-import-undoing = Undoing…
+past-import-refresh = See how far it is
+past-import-undo = Undo this import…
+past-import-undo-title = Undo import { $number }
+past-import-undone-who = Undone by { $who }, on { $when }
+past-import-back = { $count ->
+    [0] No record went back
+    [one] { $count } record was undone
+   *[other] { $count } records were undone
+}
+past-import-left-title = Records that stayed
+past-import-stay-title = Records that will stay as they are
+past-import-shown = The first { $shown } of { $count }:
+past-import-goes = { $count ->
+    [one] { $count } record goes to the bin, with its items
+   *[other] { $count } records go to the bin, with their items
+}
+past-import-restores = { $count ->
+    [one] { $count } record is again as it was before the import
+   *[other] { $count } records are again as they were before the import
+}
+past-import-undo-hint = What the import created and no other record uses goes too: authorities, terms, locations and collections.
+past-import-undo-do = { $count ->
+    [one] Undo { $count } record
+   *[other] Undo { $count } records
+}
+past-import-undo-none = No record of this import can be undone now.
+past-import-undo-cancel = Back to the import
+past-import-undo-stopped = The undoing stopped midway. The records already undone stay so. The button goes on with the others.
+past-import-why-gone = It is no longer in the catalog
+past-import-why-merged = It was merged into another record
+past-import-why-changed = Someone changed it after the import
+past-import-why-other-items = It has items the import did not bring
+past-import-why-on-hold = Patrons wait for it
+past-import-why-barcode-taken = Another item now has the barcode it had
+past-import-why-place-missing = The branch or the policy it had no longer exists
+past-import-why-partly = Undone, but something it named no longer exists
+past-import-why-item-on-loan = An item is on loan
+past-import-why-item-fills-hold = An item is set aside for a hold
+past-import-why-item-has-holds = An item has holds
+past-import-why-item-linked = Another description names an item of it
+past-import-why-item-last-item-for-hold = Patrons wait for its last item
+past-import-why-item-in-transit = An item is on its way to another branch
+past-import-why-kept-subscription = It has a subscription
+past-import-why-kept-host-or-part = Another record is part of it, or it is part of another record
+past-import-why-kept-deposit = It has a deposit of digital files
+past-import-why-kept-linked = Another description names it
+past-import-why-kept-order = It is on an order
 import-removed = The original file and saved edits were deleted.
 import-download = Download report (JSON)
 import-more-refusals = Additional refusal locations are in the downloaded report.
@@ -9123,6 +9224,38 @@ studio-ready-branches = Branches
 studio-ready-since = Active if they borrowed since
 studio-ready-registered = Registered patrons
 studio-ready-active = Active patrons
+studio-ready-group-catalog = Catalog
+studio-ready-group-items = Items
+studio-ready-group-loans = Loans
+studio-ready-group-loans-patrons = Loans, with the patron
+studio-ready-group-patrons = Patrons
+studio-ready-works-by-number = Works in a range of numbers
+studio-ready-publication-years = Publications between two years
+studio-ready-items = Every Item, newest accession first
+studio-ready-items-in-full = Every Item in full
+studio-ready-items-on-the-shelf = Items between two call numbers
+studio-ready-items-without-barcode = Items with no barcode
+studio-ready-items-not-seen = Items not seen since a day
+studio-ready-withdrawn-items = Withdrawn Items
+studio-ready-checkouts-by-day = Checkouts of each day, Monday to Friday
+studio-ready-titles-by-loans = Titles by returned loans
+studio-ready-titles-on-loan = The 20 titles most on loan now
+studio-ready-titles-on-loan-with-author = The 50 titles most on loan now, with the author
+studio-ready-open-loans = Open loans
+studio-ready-open-loans-with-field = Open loans, with an additional field of the patron
+studio-ready-overdue-loans = Overdue loans, longest first
+studio-ready-due-today = Loans due today
+studio-ready-lent-today = Checkouts made today
+studio-ready-lent-today-by-material = Checkouts made today, of one material
+studio-ready-returned-loans = Returned loans, latest first
+studio-ready-loan-history = Every loan, open and returned
+studio-ready-latest-renewals = The 200 latest renewals
+studio-ready-patrons-by-enrolment = Patrons by day of enrolment
+studio-ready-patrons-by-loans = The 10 patrons with the most returned loans
+studio-ready-patrons-who-owe = The 50 patrons who owe the most
+studio-ready-holds-from-patrons = Holds patrons placed themselves
+studio-ready-not-seen-since = Not seen since
+studio-ready-additional = Additional field
 studio-ready-not-saved = The report was not saved. My reports already has one with this title, which you can open there, or already has 100 reports, the most it holds.
 studio-templates = Report templates
 studio-patrons = Registered and active patrons
