@@ -46,6 +46,8 @@ pub(crate) struct Choosing {
     /// The source asked, and its page.
     fonte: Option<i64>,
     pagina: Option<u32>,
+    /// Whether the source itself is asked, not the answer kept.
+    denovo: Option<String>,
     /// The record chosen.
     registro: Option<i64>,
     /// The draft chosen.
@@ -121,6 +123,7 @@ pub(crate) async fn offer(
         let source = Asked {
             source: asked.fonte.map(ServerId),
             page: asked.pagina,
+            again: asked.denovo.is_some(),
             suggestion: None,
         };
         let waits = stored.decision == Decision::Waiting;

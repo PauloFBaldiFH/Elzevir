@@ -113,7 +113,7 @@ fn report_page(
         made: t.get_texts(
             "koha-before-made",
             &[
-                ("when", &when(recorded.at.as_deref())),
+                ("when", &when(t, recorded.at.as_deref())),
                 ("copy", recorded.preview.dump.short()),
             ],
         ),
@@ -163,7 +163,7 @@ pub(super) fn accepted_line(
     t.get_texts(
         key,
         &[
-            ("when", &when(acceptance.at.as_deref())),
+            ("when", &when(t, acceptance.at.as_deref())),
             ("who", &who),
             ("copy", copy.map_or("", DumpId::short)),
         ],

@@ -6,6 +6,7 @@
 {% block content %}
 <div class="wide staff-home">
 <h1 class="visually-hidden">{{ t.get("staff-home-title") }}</h1>
+{% if let Some(reason) = instead %}<p class="codes-alert home-instead" role="status">{{ reason }} <a href="/equipe/preferencias">{{ t.get("prefs-title") }}</a></p>{% endif %}
 {% if !wide.is_empty() %}<div class="home-wide">{% for html in wide %}<div class="content-body site-block home-wide-block">{{ html|safe }}</div>{% endfor %}</div>{% endif %}
 <aside class="mural" aria-labelledby="mural-title">
   <div class="heading-line">

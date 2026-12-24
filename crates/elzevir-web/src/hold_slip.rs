@@ -63,7 +63,7 @@ pub(crate) async fn slip(
     let set_aside = slip.is_some();
     let mut response = render(&StaffHoldSlip {
         t,
-        printed: format!("{} {}", shown(t, moment.date()), moment.strftime("%H:%M")),
+        printed: crate::patrons::moment_text(t, moment.datetime()),
         list_url: crate::waiting_holds::PATH,
         slip: slip.map(|slip| view(t, slip)),
     });
