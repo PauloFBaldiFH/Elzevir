@@ -1304,7 +1304,17 @@ const MIGRATIONS: &[&str] = &[
     // 309: the lost Items, few among many, so the count of overdue loans takes theirs off
     // without looking up the Item of each loan (docs/performance/t-med-05-volume.md).
     "CREATE INDEX IF NOT EXISTS items_lost ON items (id) WHERE lost <> 0;",
-    // 310: each renewal of a loan (renewal.md, item 6c), filled in by `loan_renewals::migrate`.
+    // 310: the second copy of a title, holds filled at check-in and what may be held
+    // (desk-exceptions.md, item 33; holds.md, items 6a and 14a), columns added by
+    // `circulation_settings::add_several_copies_column`,
+    // `circulation_settings::add_fill_holds_column`,
+    // `circulation_settings::add_hold_subject_columns`.
+    "",
+    // 311: the choices about staff accounts (policy-choices.md, item 42).
+    include_str!("staff_settings.sql"),
+    // 312: the message to who renewed their own enrolment (self-renewal.md, item 13).
+    include_str!("enrolment_renewed_notice.sql"),
+    // 313: each renewal of a loan (renewal.md, item 6c), filled in by `loan_renewals::migrate`.
     include_str!("loan_renewals.sql"),
 ];
 
@@ -1432,7 +1442,7 @@ const PAYMENT_SEND_VERSION: i64 = 249;
 /// The migration that keeps the channel of a hold (RS4-04).
 const HOLD_CHANNEL_VERSION: i64 = 305;
 /// The migration that keeps each renewal of a loan (RS4-06).
-const LOAN_RENEWALS_VERSION: i64 = 310;
+const LOAN_RENEWALS_VERSION: i64 = 313;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1497,6 +1507,10 @@ const CATEGORY_AGES_VERSION: i64 = 302;
 const MONEY_CHOICES_VERSION: i64 = 304;
 /// The version that adds the choice of changing the category by age.
 const AGE_MOVE_VERSION: i64 = 306;
+/// The migration that adds the second copy of a title, holds filled at check-in and what may be held.
+const HOLD_SUBJECTS_VERSION: i64 = 310;
+/// The version that lets notices tell of an enrolment the patron renewed.
+const RENEWED_NOTICE_VERSION: i64 = 312;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1586,13 +1600,15 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
 }
 
 /// The migrations that rebuild `notices`: for the decisions on purchase suggestions, for
-/// the alerts of new serial issues, and for the end of an enrolment.
-const NOTICE_REBUILDS: [i64; 5] = [
+/// the alerts of new serial issues, for the end of an enrolment and for its renewal by the
+/// patron.
+const NOTICE_REBUILDS: [i64; 6] = [
     132,
     177,
     ENROLMENT_NOTICE_VERSION,
     EVENT_NOTICES_VERSION,
     PATRON_CHOICES_VERSION,
+    RENEWED_NOTICE_VERSION,
 ];
 
 fn migrate_range(
@@ -1801,6 +1817,11 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_auto_credits_column(connection)?;
         }
         AGE_MOVE_VERSION => crate::circulation_settings::add_age_move_column(connection)?,
+        HOLD_SUBJECTS_VERSION => {
+            crate::circulation_settings::add_several_copies_column(connection)?;
+            crate::circulation_settings::add_fill_holds_column(connection)?;
+            crate::circulation_settings::add_hold_subject_columns(connection)?;
+        }
         _ => {}
     }
     Ok(())
