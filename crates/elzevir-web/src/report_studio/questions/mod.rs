@@ -129,7 +129,7 @@ struct Opened {
 }
 
 /// The key of what a report of version 1 calls something the names of its lists do not say.
-const fn word(named: Named) -> &'static str {
+pub(super) const fn word(named: Named) -> &'static str {
     match named {
         Named::Column(field) => field.dictionary_entry().1,
         Named::From => "studio-ready-from",
