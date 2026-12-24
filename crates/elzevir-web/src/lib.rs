@@ -109,6 +109,7 @@ mod due_notices;
 mod duplicates;
 mod editing;
 mod enrolment_ending;
+mod enrolment_fee;
 mod enrolments_ending;
 mod entity_trail;
 mod exception_reasons;
