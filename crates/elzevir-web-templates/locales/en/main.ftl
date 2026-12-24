@@ -906,6 +906,35 @@ record-batch-back = { $count ->
 record-batch-stay-title = Records that stay as they are
 record-batch-stayed-title = Records that stayed as they were
 record-batch-partly-title = Records that went back, but are worth a look
+record-batch-emptied = What was kept to undo it was deleted for good on { $when }, past the period of the bin.
+record-batch-kept = What is kept to undo it lasts as long as the bin: { $value }.
+record-batch-named-gone = The change names record { $number }, which is no longer in the catalog.
+record-batch-template = Use a template
+record-batch-template-none = None
+record-template-save = Save as a template…
+record-template-save-do = Save
+record-template-done = Template saved.
+record-template-replace = Replace it with this change
+record-template-taken = There is a template “{ $name }” already. { $change } { $who }
+record-template-taken-other = Another template has this name.
+record-template-bad-name = A name has between 1 and 100 characters.
+record-template-gone = This template is no longer there. Someone deleted it.
+record-template-moved = Someone changed this template after you opened the page. Nothing was saved, and the page shows what is there now.
+record-templates-title = Templates of changes
+record-templates-hint = A template keeps a change to use again with other records. The records are chosen each time, and the preview comes first.
+record-templates-found = { $count ->
+    [0] No template yet. Save one under the preview of a change.
+    [one] { $count } template
+   *[other] { $count } templates
+}
+record-templates-name = Name
+record-templates-saved = Saved
+record-templates-who = By { $who }, on { $when }
+record-templates-manage = Rename or delete
+record-templates-rename = Rename
+record-templates-delete = Delete…
+record-templates-delete-about = The changes already made with it stay as they are.
+record-templates-delete-confirm = Delete the template
 record-batches-title = Changes in many records
 record-batches-hint = Each batch has a number, which also shows in the History of the records. Open one to see what it did, or to undo it.
 record-batches-found = { $count ->
@@ -1467,6 +1496,8 @@ history-merged = Merged: { $absorbed } into { $kept }
 history-merge-undone = Undid a merge of records
 history-in-batch = Changed in batch { $batch }
 history-batch-undone = Undid batch { $batch }
+history-number-kept = Marked the call number as chosen by the library
+history-number-not-kept = Took away the mark of a call number chosen by the library
 history-told-apart = Marked as not the same record
 history-listed-again = Listed again as a possible duplicate
 history-items-purged = Items deleted for good from the bin: { $items }
@@ -2267,6 +2298,10 @@ patron-enrolled = Enrolled on
 patron-expired = expired
 patron-enrolment-title = Enrolment and card
 patron-enrolment-renew = Renew enrolment
+patron-enrolment-renew-fee = Renew enrolment (fee of { $amount })
+enrolment-fee-of = Enrolment fee: { $amount }
+enrolment-fee-beside = { $category }, enrolment fee { $amount }
+opac-enrolment-fee = The library charges { $amount } for the enrolment. The amount goes to your account, and you pay it at the library.
 patron-enrolment-ending = The enrolment ends on { $date }.
 enrolment-ending-loans = No loan is due after that day.
 ending-title = Enrolments about to end
@@ -2280,6 +2315,7 @@ ending-by-name = By name
 ending-last-day = Ends on
 ending-change-all = Change the end of all of them
 patron-enrolment-renewed = Enrolment renewed until { $date }.
+patron-enrolment-renewed-fee = Enrolment renewed until { $date }. The fee of { $amount } was added to the account.
 patron-card-new = New card number
 patron-card-next = Empty: the next number
 patron-card-replace = Replace card
@@ -2646,6 +2682,7 @@ rules-saved = Saved.
 rules-group-loans = Loans
 rules-group-renewals = Renewals
 rules-group-fines = Fines and suspensions
+rules-group-fees = Fees
 rules-group-holds = Holds
 rules-group-returns = Returns
 rules-group-recalls = Recalls
@@ -3229,6 +3266,8 @@ choice-patron-age-restriction = What is the greatest age at which the library re
 choice-patron-age-restriction-search = age, years, children, minors, birth, registration, limit, PatronAgeRestriction
 choice-patron-self-registration-age-restriction = What is the greatest age at which someone registers on the portal? Zero follows the limit of the desk.
 choice-patron-self-registration-age-restriction-search = age, years, children, minors, birth, portal, self-registration, limit, PatronSelfRegistrationAgeRestriction
+choice-fee-on-category-change = Does a patron who changes category pay the enrolment fee of the new one? How much comes from the circulation rules; without a rule there is no fee.
+choice-fee-on-category-change-search = fee, charge, enrolment, category, change, account, FeeOnChangePatronCategory
 choice-category-change-by-age = Does Elzevir change the category of who grew past its ages by itself?
 choice-category-change-by-age-search = age, category, birthday, grown, automatic, children, too old, update_patrons_category
 choice-show-patron-first-name = Does a patron search also show the first name of who uses a preferred name?
@@ -4051,6 +4090,7 @@ rule-kind-chargeperiod = Fine charging interval
 rule-kind-chargeperiod_charge_at = When to charge
 rule-kind-daysmode = Due date calculation (calendar)
 rule-kind-decreaseloanholds = Shorter loan with many holds (days)
+rule-kind-enrolment_fee = Enrolment fee
 rule-kind-expire_reserves_charge = Expired hold charge
 rule-kind-fill_other_biblio_holds_policy = Fill holds from other records
 rule-kind-fine = Fine amount
@@ -5606,6 +5646,10 @@ trail-catalog-open-batch = Opened a batch of records
 trail-catalog-change-batch = Changed in a batch
 trail-catalog-apply-call-batch = Call number changed in batch { $batch }
 trail-catalog-undo-call-batch = Batch { $batch } undone: the call number it had before is back
+trail-catalog-keep-call-numbers = { $state ->
+    [on] Marked the call number as chosen by the library
+   *[off] Took away the mark of a call number chosen by the library
+}
 trail-catalog-tell-records-apart = Marked as not the same record, or listed again
 trail-acquisitions-receive-order-line = Received from an order
 trail-hold-about = Hold number { $number } of { $patron }
@@ -7559,6 +7603,7 @@ patron-batch-error-many = The filter finds { $count } patrons, and a batch takes
 patron-batch-error-date = A date could not be read. Choose it again.
 patron-batch-error-no-date = The new end of the enrolment is missing. Choose the date.
 patron-batch-error-no-category = The new category is missing. Choose it, or mark another change.
+patron-batch-fee = Enrolment fee: { $amount } added to the account of each patron who changes.
 patron-batch-error-no-branch = The new branch is missing. Choose it, or mark another change.
 patron-batch-error-no-value = Give { $field } a value, or mark “Leave it empty” when it may be empty; one of the two, not both.
 patron-batch-error-form = What was chosen in a list could not be read. Choose it again.
@@ -8622,6 +8667,18 @@ contents-view = View
 contents-duplicate = Duplicate
 contents-copy-suffix = { $title } (copy)
 contents-duplicated = A draft copy was made. Change what you need and publish it.
+contents-languages = Languages of this text
+contents-language-own = main text
+contents-language-missing = not written
+contents-language-written = written
+contents-language-behind = to review
+contents-language-hint = The title and the text that people who read the OPAC in { $language } see. Dates, branch, address and the rest are those of the main text. While there is nothing written here, they see the main text.
+contents-language-behind-hint = The main text was saved after this one. Check that they still say the same.
+contents-language-original = Main text, to translate from
+contents-language-remove = Delete the text in { $language }…
+contents-language-remove-warning = People who read that language will see the main text again.
+contents-language-saved = Text saved.
+contents-language-removed = Text deleted. People who read that language see the main text again.
 contents-history = { $count ->
     [one] Earlier versions (1)
    *[other] Earlier versions ({ $count })
@@ -9540,6 +9597,10 @@ bin-period-past = { $count ->
     [one] 1 deletion is past the period.
    *[other] { $count } deletions are past the period.
 }
+bin-period-batches = { $count ->
+    [one] 1 change in many records is past it too.
+   *[other] { $count } changes in many records are past it too.
+}
 bin-period-change = Change the period
 bin-period-kept-then-purged = Kept in the bin, then deleted for good by itself: { $value }.
 choice-bin-auto-purge = Delete for good, by itself, what is past the period?
@@ -9561,6 +9622,14 @@ bin-past-slice = { $count } go each time, the oldest first.
 bin-past-description-only = { $count ->
     [one] 1 other line was deleted before the bin existed, has only a description and stays.
    *[other] { $count } other lines were deleted before the bin existed, have only a description and stay.
+}
+bin-past-batches = { $count ->
+    [one] 1 change in many records is past the period too. Afterwards it can no longer be undone; the records stay as they are.
+   *[other] { $count } changes in many records are past the period too. Afterwards they can no longer be undone; the records stay as they are.
+}
+bin-past-emptied = { $count ->
+    [one] 1 change in many records can no longer be undone.
+   *[other] { $count } changes in many records can no longer be undone.
 }
 bin-past-needed = { $count ->
     [one] 1 deletion stayed, because another one in the bin needs it. Open it from the list to see which.
@@ -11041,7 +11110,7 @@ appearance-languages-intro = Whoever visits the OPAC reads it in their own langu
 appearance-languages-first = Main language
 appearance-languages-first-hint = Shown to whoever asks for none of the languages offered, and to search engines.
 appearance-languages-offered = Languages offered
-appearance-languages-offered-hint = The main language is always offered. With two or more, each visitor starts in the language their browser prefers. What the library wrote itself, such as news, is shown as it was written.
+appearance-languages-offered-hint = The main language is always offered. With two or more, each visitor starts in the language their browser prefers. News, pages and site areas show their main text until somebody writes the text of the other language.
 appearance-languages-place = Where visitors change the language
 appearance-languages-place-hint = Shown only when there are two or more languages. The browser remembers the choice for a year.
 appearance-languages-place-both = In the bar and at the foot of the page
@@ -13675,6 +13744,20 @@ call-audit-failed = The reading did not answer. “Read all the rest” goes on 
 call-audit-changed = A profile or an author table changed during the reading, so these numbers mix two rules. Choose “Compare” to start again.
 call-audit-more = The page shows the first {"{"}max{"}"} items. The file has all of them.
 call-audit-download-whole = Download every item with this result (CSV)
+call-audit-kept = Kept by the library
+call-kept-keep = Keep these numbers
+call-kept-release = Stop keeping them
+call-kept-hint = Pick the items whose number the library chose, even if the profile gives another. A change of many items leaves a kept number as it is. The mark ends when somebody gives the item another number.
+call-kept-pick-all = Pick every item shown
+call-kept-open = Open the picked items as a list
+call-kept-open-hint = On the list you can mark the numbers the library keeps.
+call-kept-done = Numbers kept from now on: { $count }.
+call-kept-undone = Numbers no longer kept: { $count }.
+call-kept-already = Already so: { $count }.
+call-kept-other = Changed or deleted since the page was opened, and left alone: { $count }.
+call-kept-empty = Without a call number to keep: { $count }.
+call-kept-none = Pick at least one item with a call number.
+call-kept-failed = The numbers could not be marked. Nothing changed. Try again.
 item-batches-change = Change these Items
 item-batches-change-hint = Each field starts at "No change". Choose a value, or Clear to empty it. Each Item is checked on its own: one that fails is reported and the others change.
 item-batches-keep = No change

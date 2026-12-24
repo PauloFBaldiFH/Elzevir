@@ -904,6 +904,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::record_batches::changes,
     },
     Screen {
+        route: "/equipe/acervo/registros/modelos",
+        name_key: "record-templates-title",
+        hub: "catalog",
+        kind: "worklist",
+        from: None,
+        words: &["template", "batch", "bulk", "modelo", "lote"],
+        allowed: crate::record_batches::changes,
+    },
+    Screen {
         route: "/equipe/acervo/registros/lote/{number}/desfazer",
         name_key: "record-batch-undo",
         hub: "catalog",
@@ -1527,6 +1536,15 @@ pub(crate) static SCREENS: &[Screen] = &[
     },
     Screen {
         route: "/equipe/conteudo/{id}",
+        name_key: "contents-title",
+        hub: "portal",
+        kind: "operation",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::writes_contents,
+    },
+    Screen {
+        route: "/equipe/conteudo/{id}/idioma/{tag}",
         name_key: "contents-title",
         hub: "portal",
         kind: "operation",

@@ -1334,7 +1334,19 @@ const MIGRATIONS: &[&str] = &[
     // 318: how the servers records are copied from have been answering (copy-cataloging.md,
     // items 17 to 21).
     include_str!("source_server_health.sql"),
-    // 319: the changes refused by a full write queue, by day (system-health.md, item 14).
+    // 319: what the contents say in other languages (language.md, item 16).
+    include_str!("content_translations.sql"),
+    // 320: templates of changes, and batches whose images can go (record-batches.md, items 42
+    // to 50); `record_batches.emptied_at` is added by `change_templates::add_column`.
+    include_str!("change_templates.sql"),
+    // 321: the call numbers the library keeps as they are (call-number.md, section 44).
+    include_str!("kept_numbers.sql"),
+    // 322: the enrolment fee (enrolment-fee.md, items 6 and 9): whether a change of category
+    // charges it, and the debit a change of many patrons posted, columns added by
+    // `circulation_settings::add_enrolment_fee_column` and `patron_batches::add_fee_column`
+    // when missing.
+    "SELECT 1;",
+    // 323: the changes refused by a full write queue, by day (system-health.md, item 14).
     include_str!("write_refusals.sql"),
 ];
 
@@ -1535,6 +1547,10 @@ const OPAC_LANGUAGES_VERSION: i64 = 313;
 const RETURN_CLAIM_DAYS_VERSION: i64 = 315;
 /// The migration that adds the choices about closed days, overdue restrictions, renewals and withdrawing.
 const LOAN_ENDS_VERSION: i64 = 317;
+/// Migration that adds when a batch of records was emptied, a column added when missing.
+const CHANGE_TEMPLATES_VERSION: i64 = 320;
+/// The migration of the enrolment fee.
+const ENROLMENT_FEE_VERSION: i64 = 322;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1857,6 +1873,10 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
             crate::circulation_settings::add_fill_holds_column(connection)?;
             crate::circulation_settings::add_hold_subject_columns(connection)?;
         }
+        ENROLMENT_FEE_VERSION => {
+            crate::circulation_settings::add_enrolment_fee_column(connection)?;
+            crate::patron_batches::add_fee_column(connection)?;
+        }
         OPAC_LANGUAGES_VERSION => crate::appearance::add_language_columns(connection)?,
         LOAN_ENDS_VERSION => {
             crate::circulation_settings::add_hold_closed_days_columns(connection)?;
@@ -1864,6 +1884,7 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
             crate::circulation_settings::add_renew_with_copies_columns(connection)?;
             crate::circulation_settings::add_block_withdrawing_columns(connection)?;
         }
+        CHANGE_TEMPLATES_VERSION => crate::change_templates::add_column(connection)?,
         _ => {}
     }
     Ok(())

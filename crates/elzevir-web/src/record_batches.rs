@@ -15,9 +15,9 @@ use elzevir_app::catalog::CatalogRefusal;
 use elzevir_app::editing::EditFailed;
 use elzevir_app::listing::FamilyHead;
 use elzevir_app::record_batches::{
-    Action, BatchProperty, ChangeRefusal, MAX_RECORDS, Preview, PreviewFailed, PropertyValue,
-    RecordBatchReader, RecordBatchRefusal, RecordChange, SeenRecord, blocks_of, change_all,
-    form_change, of_instance, of_work, offered, preview,
+    Action, BatchProperty, ChangeRefusal, ChangeTemplate, MAX_RECORDS, Preview, PreviewFailed,
+    PropertyValue, RecordBatchReader, RecordBatchRefusal, RecordChange, SeenRecord, TemplateId,
+    blocks_of, change_all, form_change, of_instance, of_work, offered, preview,
 };
 use elzevir_app::search::SearchScope;
 use elzevir_app::staff::Permission;
@@ -48,7 +48,7 @@ const MAX_BODY: usize = 1024 * 1024;
 const SHOWN: &str = "instance.shown";
 
 /// The parameters of this page; every other one says which records.
-const OWN: [&str; 3] = ["what", "how", "which"];
+const OWN: [&str; 4] = ["what", "how", "which", "modelo"];
 
 /// The addresses of the batches of records.
 pub(crate) fn routes() -> Router<AppState> {
@@ -322,12 +322,18 @@ async fn form(
         found.map(|(_, value)| value.clone()).unwrap_or_default()
     };
     let (what, how) = (last("what"), last("how"));
+    let using = last("modelo").parse().ok().map(TemplateId);
     let which = Which::of(pairs);
     let Some((works, instances)) = counted(&state, &session, &which).await else {
         return unavailable();
     };
     let t = &state.inner.i18n;
-    let asked = What::parse(&what);
+    let Some(templates) = templates(&state).await else {
+        return unavailable();
+    };
+    // Of one deleted since the page was read, nothing is chosen.
+    let using = templates.iter().find(|kept| Some(kept.id) == using);
+    let asked = What::parse(&what).filter(|_| using.is_none());
     let how = asked.map(|asked| {
         let offered = asked.actions();
         offered
@@ -345,7 +351,23 @@ async fn form(
         empty,
         works: count("record-batch-works", works),
         instances: count("record-batch-instances", instances),
-        too_many: too_many(t, asked, works, instances),
+        too_many: too_many(
+            t,
+            asked
+                .map(What::entity)
+                .or(using.map(|kept| kept.change.entity())),
+            works,
+            instances,
+        ),
+        templates: templates
+            .iter()
+            .map(|kept| RecordBatchChoice {
+                value: kept.id.0.to_string(),
+                label: kept.name.clone(),
+                chosen: using.is_some_and(|using| using.id == kept.id),
+            })
+            .collect(),
+        using: using.map(|kept| (kept.id.0, said(t, &kept.change))),
         of_work: choices(t, EntityKind::Work, &what),
         of_instance: choices(t, EntityKind::Instance, &what),
         actions: asked.map_or_else(Vec::new, |asked| {
@@ -367,8 +389,8 @@ async fn form(
 
 /// The sentence that refuses more records than a batch takes, of the entity asked or, with
 /// none asked, of both.
-fn too_many(t: &I18n, asked: Option<What>, works: usize, instances: usize) -> Option<String> {
-    let count = match asked.map(What::entity) {
+fn too_many(t: &I18n, asked: Option<EntityKind>, works: usize, instances: usize) -> Option<String> {
+    let count = match asked {
         Some(EntityKind::Work) => works,
         Some(_) => instances,
         None => works.min(instances),
@@ -399,6 +421,15 @@ fn values(t: &I18n, asked: What, how: &str) -> RecordBatchValues {
     }
 }
 
+/// The templates; `None` when they cannot be read.
+async fn templates(state: &AppState) -> Option<Vec<ChangeTemplate>> {
+    let reader = Arc::clone(state.record_batches.as_ref()?);
+    tokio::task::spawn_blocking(move || reader.change_templates())
+        .await
+        .ok()?
+        .ok()
+}
+
 /// How many Works and Instances `which` names; `None` when the catalog cannot be read.
 async fn counted(
     state: &AppState,
@@ -423,9 +454,15 @@ type Side = Vec<serde_json::Value>;
 
 /// What the page asks, for the preview and for the change.
 #[derive(Debug, Deserialize)]
-struct Asked {
+pub(crate) struct Asked {
+    #[serde(default)]
     which: String,
+    /// The template used instead of a change typed (item 44).
+    #[serde(default)]
+    template: Option<TemplateId>,
+    #[serde(default)]
     what: String,
+    #[serde(default)]
     how: String,
     #[serde(default)]
     values: Side,
@@ -445,7 +482,7 @@ struct Asked {
 }
 
 /// Why what is asked is no change, as the key of its message.
-type Refused = &'static str;
+pub(crate) type Refused = &'static str;
 
 /// The values typed in the fields of `property`.
 fn typed(property: BatchProperty, side: &Side) -> Result<Vec<PropertyValue>, Refused> {
@@ -475,8 +512,8 @@ fn one(property: BatchProperty, side: &Side) -> Result<PropertyValue, Refused> {
 }
 
 impl Asked {
-    /// The change, checked (items 9 to 17).
-    fn change(&self) -> Result<RecordChange, Refused> {
+    /// The change typed, checked (items 9 to 17).
+    pub(crate) fn change(&self) -> Result<RecordChange, Refused> {
         let property = match What::parse(&self.what).ok_or("record-batch-error-what")? {
             What::Shown => return Ok(RecordChange::ShownToPublic(self.how == "show")),
             What::Property(property) => property,
@@ -503,7 +540,7 @@ impl Asked {
     }
 }
 
-fn refusal_key(refusal: &ChangeRefusal) -> Refused {
+pub(crate) fn refusal_key(refusal: &ChangeRefusal) -> Refused {
     match refusal {
         ChangeRefusal::Empty => "record-batch-error-empty",
         ChangeRefusal::NoChange => "record-batch-error-same",
@@ -540,7 +577,14 @@ async fn previewed(
     asked: &Asked,
 ) -> Result<(RecordChange, Preview), Response> {
     let t = &state.inner.i18n;
-    let change = asked.change().map_err(|key| refused(t, t.get(key)))?;
+    let change = if let Some(used) = asked.template {
+        let kept = templates(state).await.ok_or_else(unavailable)?;
+        let kept = kept.into_iter().find(|kept| kept.id == used);
+        kept.ok_or_else(|| refused(t, t.get("record-template-gone")))?
+            .change
+    } else {
+        asked.change().map_err(|key| refused(t, t.get(key)))?
+    };
     let reader = state.record_batches.clone().ok_or_else(unavailable)?;
     let which = Which::parse(&asked.which);
     let (reading, by, wanted) = (state.clone(), session.clone(), change.clone());
@@ -555,6 +599,10 @@ async fn previewed(
         }
         Ok(Some(Ok(preview))) => Ok((change, preview)),
         Ok(Some(Err(PreviewFailed::TooMany(many)))) => Err(refused(t, many_text(t, many.0))),
+        Ok(Some(Err(PreviewFailed::NamedGone(named)))) => Err(refused(
+            t,
+            t.get_with("record-batch-named-gone", "number", &named.id.to_string()),
+        )),
         _ => Err(unavailable()),
     }
 }
@@ -569,6 +617,7 @@ fn drawn<'a>(
     let count = |key: &str, number: usize| t.get_numbers(key, &[("count", number as u64)]);
     RecordBatchPreview {
         problem,
+        keeps: false,
         said: Some(said(t, change)),
         changing: (preview.changing > 0).then(|| count("record-batch-changing", preview.changing)),
         right: (preview.right > 0).then(|| count("record-batch-right", preview.right)),
@@ -615,7 +664,8 @@ async fn show_preview(
     };
     match previewed(&state, &session, &asked).await {
         Ok((change, preview)) => {
-            let page = drawn(&state.inner.i18n, &change, &preview, None);
+            let mut page = drawn(&state.inner.i18n, &change, &preview, None);
+            page.keeps = asked.template.is_none();
             fragment(StatusCode::OK, &page)
         }
         Err(answer) => answer,
