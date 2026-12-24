@@ -467,6 +467,7 @@ fn staff(command: &StaffCommand, output: &WriteOutput) -> Touched {
             .id(E::Branch, change.to)
             .or(Untouched::Run),
         StaffCommand::Navigation(saved) => one(E::StaffAccount, saved.staff.0),
+        StaffCommand::Preferences(saved) => one(E::StaffAccount, saved.staff.0),
     }
 }
 

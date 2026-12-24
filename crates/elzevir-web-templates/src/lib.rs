@@ -148,6 +148,7 @@ mod staff_order_lines;
 mod staff_outside_ages;
 mod staff_overdue_loans;
 mod staff_patrons;
+mod staff_preferences;
 mod staff_print_images;
 mod staff_print_settings;
 mod staff_profiles;
@@ -440,6 +441,7 @@ pub use staff_patrons::{
     StaffPatronPaymentMethods, StaffPatronRestrictions, StaffPatronSheet, StaffPatrons,
     StaffRenewal, StaffRestrictionTypes, StatusChip,
 };
+pub use staff_preferences::StaffPreferences;
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};
 pub use staff_print_settings::{
     AdjustmentForm, AdjustmentRow, LengthGroup, LengthInput, PrintChoice, PrintTab, SheetForm,
@@ -1662,6 +1664,9 @@ pub struct StaffHome<'a> {
     pub pins: Vec<BarPin>,
     /// The page where the account changes its navigation, where accounts keep one.
     pub customize: Option<&'static str>,
+    /// Why the home opened in place of the first screen the account chose
+    /// (docs/specs/interface/account-preferences.md, item 8).
+    pub instead: Option<String>,
     /// The notes of the board, newest first; with no news either, the welcome note.
     pub notes: Vec<BoardCard>,
     /// What arrived of what this operator ordered, before everything else on the board.

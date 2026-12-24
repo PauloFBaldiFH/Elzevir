@@ -224,7 +224,7 @@ pub(crate) async fn search(
             .into_iter()
             .map(|row| patron_line(t, row, &now, shows_first_name))
             .collect(),
-        zoom: zoom(&headers, ZoomScreen::PatronList),
+        zoom: zoom(&headers, &session, ZoomScreen::PatronList),
         can_manage,
         done: params.done(),
         service_key: match params.atendimento.as_deref() {

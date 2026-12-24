@@ -310,6 +310,7 @@ mod sru;
 mod staff;
 mod staff_account;
 mod staff_bar;
+mod staff_preferences;
 mod staff_profiles;
 mod staff_sign_in;
 mod subscription_order_lines;
@@ -1985,6 +1986,7 @@ fn staff_session_routes() -> Router<AppState> {
         .route("/equipe/logout", post(staff::log_out))
         .route("/equipe/unidade", post(active_branch::change))
         .merge(service::routes())
+        .merge(staff_preferences::routes())
         .route(
             personal_nav::PATH,
             get(personal_nav::page).post(personal_nav::save),

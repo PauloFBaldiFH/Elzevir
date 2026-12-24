@@ -1352,6 +1352,8 @@ const MIGRATIONS: &[&str] = &[
     // 324: the subscriptions changed at once, and their domain in the register of batches
     // (subscription-batches.md, item 11).
     include_str!("subscription_batches.sql"),
+    // 325: how each staff account likes its interface (account-preferences.md, item 3).
+    include_str!("staff_preferences.sql"),
 ];
 
 /// The migration that creates `match_keys`.

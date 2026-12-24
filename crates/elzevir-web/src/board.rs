@@ -485,6 +485,7 @@ const fn refusal_key(refusal: &BoardRefusal) -> &'static str {
 mod tests {
     use super::*;
     use elzevir_app::staff::{StaffId, StaffIdentity};
+    use elzevir_app::staff_preferences::Preferences;
     use elzevir_web_templates::I18n;
     use std::collections::BTreeSet;
 
@@ -497,6 +498,7 @@ mod tests {
             },
             csrf: String::new(),
             branch: None,
+            preferences: Preferences::default(),
             serving: None,
             kept_due: None,
         }

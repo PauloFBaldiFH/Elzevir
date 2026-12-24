@@ -224,6 +224,7 @@ pub mod spelling;
 pub mod sru;
 pub mod staff;
 pub mod staff_navigation;
+pub mod staff_preferences;
 pub mod staff_profiles;
 pub mod statement_rows;
 pub mod subject_matching;

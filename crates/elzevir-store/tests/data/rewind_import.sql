@@ -1,3 +1,5 @@
+-- Undo migration 325 (the interface preferences of the staff accounts).
+DROP TABLE staff_preferences;
 -- Undo migration 324 (`subscription_batch_rows`; the domain goes with `operation_batches`).
 DROP TABLE subscription_batch_rows;
 -- Undo migration 323 (its columns go with `circulation_settings` below).
