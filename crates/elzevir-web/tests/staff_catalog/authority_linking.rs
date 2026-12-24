@@ -109,4 +109,6 @@ async fn confirming_sends_the_plan_shown_and_a_changed_plan_is_shown_again() {
     assert!(after.contains("One heading linked."));
     let hub = body(send(&app, get("/equipe/modulo/autoridades", Some(&ana), None)).await).await;
     assert!(hub.contains(&format!(r#"href="{PAGE}""#)));
+    // The hub counts what the list links as it opens, and not the ambiguous heading.
+    assert!(hub.contains("1 heading to link to its authority record"));
 }

@@ -42,7 +42,7 @@ const PATIENCE: Duration = Duration::from_secs(5);
 
 /// The tasks of the hourly round, in Koha's order of a night: the fines first, and the
 /// renewals before the notices.
-const ROUND: [Task; 13] = [
+const ROUND: [Task; 14] = [
     Task::Fines,
     Task::ExpiredHolds,
     Task::SuspendedHolds,
@@ -52,6 +52,7 @@ const ROUND: [Task; 13] = [
     Task::ExpiryNotices,
     Task::HoldReminders,
     Task::UnusedImages,
+    Task::ReturnClaims,
     Task::AccountClosing,
     Task::AgeMoves,
     Task::Retention,
@@ -242,6 +243,7 @@ impl Works {
                 Some(rule) => overdue_run::long_overdue(store, at, rule, instance).await,
                 None => TaskEnd::done(0),
             },
+            Task::ReturnClaims => overdue_run::settle_claims(store, at, instance).await,
             Task::AccountClosing => {
                 overdue_run::close_accounts(store, at, settings.policy_published, instance).await
             }
@@ -306,13 +308,18 @@ impl Works {
 fn switch(store: &ElzevirStore, set: Set, task: Task, now: Timestamp) -> TaskSwitch {
     let on = |on: bool| if on { TaskSwitch::On } else { TaskSwitch::Off };
     match task {
-        Task::ExpiredHolds | Task::ExpiryNotices | Task::HoldReminders | Task::AgeMoves => {
+        Task::ExpiredHolds
+        | Task::ExpiryNotices
+        | Task::HoldReminders
+        | Task::ReturnClaims
+        | Task::AgeMoves => {
             let Ok(policy) = store.policy_in_force() else {
                 return TaskSwitch::Unread;
             };
             on(match task {
                 Task::ExpiredHolds => policy.expire_waiting_holds().value,
                 Task::AgeMoves => policy.category_change_by_age().value,
+                Task::ReturnClaims => policy.settles_claims_by_itself(),
                 Task::ExpiryNotices => policy.membership_expiry_days_notice().value > 0,
                 _ => policy.hold_reminder_days().value > 0,
             })

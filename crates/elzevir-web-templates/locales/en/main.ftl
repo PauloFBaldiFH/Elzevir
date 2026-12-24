@@ -244,6 +244,10 @@ hub-pending-unrecorded-headings = { $count ->
     [one] 1 heading without an authority record
    *[other] { $count } headings without an authority record
 }
+hub-pending-headings-to-link = { $count ->
+    [one] 1 heading to link to its authority record
+   *[other] { $count } headings to link to their authority records
+}
 hub-pending-unused-authorities = { $count ->
     [one] 1 authority no Work names
    *[other] { $count } authorities no Work names
@@ -3052,6 +3056,23 @@ choice-claim-returned-charge-fee-charge = Always
 choice-claim-returned-charge-fee-no_charge = Never while the book is looked for
 choice-claim-returned-lost-value = Which lost status number does an item get when a patron says it was already returned? Zero uses number 1.
 choice-claim-returned-lost-value-search = claim, returned, already returned, lost, status, number, ClaimReturnedLostValue
+choice-claim-returned-term-days = After how many days is a book still being looked for given up as lost, when a patron says it was returned? Zero waits for the staff.
+choice-claim-returned-term-days-search = claim, returned, already returned, lost, days, term, deadline, give up
+choice-claim-returned-term-days-no-origin = Koha has no preference for this: a claim stays open there until somebody resolves it.
+choice-claim-returned-warning-threshold = Above how many claims of returned books does the patron record warn? Zero warns at the first.
+choice-claim-returned-warning-threshold-search = claim, returned, already returned, warning, many, threshold, ClaimReturnedWarningThreshold
+choice-clean-up-return-claims-days = For how many days is a settled claim of a returned book kept? Zero keeps it always.
+choice-clean-up-return-claims-days-search = claim, returned, already returned, erase, days, keep, cleanup, CleanUpDatabaseReturnClaims
+choice-preview-claims-to-give-up = { $claims ->
+        [0] No open claim is given up at the next run.
+        [one] 1 open claim is given up at the next run: its loan ends and the patron is charged for the loss.
+       *[other] { $claims } open claims are given up at the next run: their loans end and the patrons are charged for the loss.
+    }
+choice-preview-claims-to-forget = { $claims ->
+        [0] No settled claim is erased at the next run.
+        [one] 1 settled claim is erased at the next run, for good.
+       *[other] { $claims } settled claims are erased at the next run, for good.
+    }
 choice-preview-prints-shortened = { $waiting ->
     [0] No overdue notice waits to be printed now.
    *[other] Of { $waiting } overdue notices waiting to be printed now, { $shortened } would list part of their items.
@@ -3772,6 +3793,7 @@ task-behind-failed-restore-rehearsal = The last backup did not open in the rehea
 task-behind-since = Not done since { $date }. Next step: use “Run now”; if it does not work, show this to whoever looks after the server.
 task-off = Off in this library.
 task-off-age-moves = Off in this library: who grew past the ages of their category waits for the staff to change it. The choice is in Administration, Policy choices.
+task-off-return-claims = Off in this library: an open claim waits until the staff settles it, and settled claims are kept. The choices are in Administration, Policy choices.
 task-off-long-overdue = Off in this library: a very late loan stays open. Whoever looks after the server turns it on with days in the section [circulation.long_overdue] of elzevir.toml.
 task-off-bin-purge = Off: nothing in the bin is deleted for good by itself. Turned on, or with the period changed, it waits a day before it starts. The choice is in Administration, Bin period.
 task-off-covers = Off in this library: no outside source of covers is asked. Whoever looks after the server chooses the sources in the section [covers] of elzevir.toml.
@@ -3945,6 +3967,8 @@ task-name-hold-reminders = Reminders of holds still waiting
 task-about-hold-reminders = Reminds patrons of a hold that waits to be picked up.
 task-name-long-overdue = Long overdue loans
 task-about-long-overdue = Marks as lost the items that are very late.
+task-name-return-claims = Claims of returned items
+task-about-return-claims = Gives up as lost the items whose return claim passed the term, and erases the settled claims past the days they are kept.
 task-name-account-closing = Accounts to close
 task-about-account-closing = Closes the accounts of patrons who refused the privacy policy, once their days to change their mind are over.
 task-name-age-moves = Category by age
@@ -6964,6 +6988,15 @@ return-claims-total = { $count ->
         [one] 1 claim
        *[other] { $count } claims
     }, { $open } open
+return-claims-warning = { $count ->
+        [one] This patron said once that a book was already returned.
+       *[other] This patron said { $count } times that a book was already returned.
+    }
+return-claims-see = See the claims
+return-claims-term = { $days ->
+        [one] A claim still open after 1 day is given up as lost by itself.
+       *[other] A claim still open after { $days } days is given up as lost by itself.
+    }
 return-claims-new = The patron says they already returned a book
 return-claims-no-loans = No loan of this patron can be claimed: there is none, or each one already has its claim.
 return-claims-hint = The loan stays open and its fine stops growing while the book is looked for. When the book turns up at a desk or in an inventory, the claim settles by itself in the patron's favor.
@@ -7751,6 +7784,20 @@ studio-hold-by-patron = The patron, on the OPAC or by the API
 studio-hold-by-routing-list = Routing list
 studio-hold-imported = Brought from another system
 studio-hold-by-suggestion = A purchase suggestion
+studio-entity-account-line = Account line
+studio-many-account-lines = Account lines
+studio-field-line-id = Line number
+studio-field-line-debit = Is a debit
+studio-field-line-kind = Type of account line
+studio-field-line-void = Voided
+studio-field-line-amount = Amount
+studio-field-line-outstanding = Outstanding
+studio-field-line-owed = Owed
+studio-field-line-created-on = Posted on
+studio-field-line-created-at = Posted at
+studio-field-line-changed-on = Last changed on
+studio-field-line-payment-method = Payment method
+studio-relation-line-branch = Branch of the account line
 studio-export = Download preview
 studio-rerun = Each download runs the current draft again. It includes up to 100 result rows from the current sample.
 studio-sampled = Source rows in sample
@@ -10148,6 +10195,7 @@ assistant-lost-patrons = The patrons could not be read. Try again in a moment.
 assistant-patrons-off = The library does not accept questions about patrons to the assistant. Whoever looks after the AI Center can change that.
 assistant-failed-patrons = The assistant answers about patrons only to people whose account may operate the circulation desk. Whoever manages the staff profiles can give this permission.
 assistant-failed-cataloguing = The assistant prepares changes to records only for people whose account may catalog. Whoever manages the staff profiles can give this permission.
+assistant-failed-reports = The assistant finds reports only for people whose account may use the Report Studio. Whoever manages the staff profiles can give this permission.
 assistant-patron-loans = { $loans ->
     [0] No loans
     [one] 1 loan
@@ -10304,6 +10352,13 @@ assistant-found = { $count ->
 }
 assistant-approximate = Only words with a similar spelling were found.
 assistant-open-search = Open in search
+assistant-report = Report found by the assistant
+assistant-report-own = From your reports
+assistant-report-received = Shared with you
+assistant-report-ready = Ready report: take your copy on the page that opens
+assistant-report-blank = you answer it on the page
+assistant-report-open = Open the report
+assistant-report-not-run = Nothing was run. Check the answers and run it on its page.
 assistant-empty = Write a question.
 assistant-too-long = The question is too long. It can have up to { $limit } characters.
 assistant-busy = The previous question is still being answered. Wait for it to finish.
@@ -10442,7 +10497,7 @@ ai-center-key-removed = The library's key was deleted and its AI is off.
 ai-use-conversation = Conversation
 ai-use-photos = Reading photographs
 ai-use-suggestions = Cataloging suggestions
-ai-sends-conversation = Sends what the staff member asks, the catalog records, names and subjects found for it, how many digital files a record has and how many tasks wait at the desk when they ask about that. When asked, it prepares the change of a field, more subjects for a record, the correction of a name or the publication of digital files, which only the button of someone who may catalog makes. The conversation is not saved.
+ai-sends-conversation = Sends what the staff member asks, the catalog records, names and subjects found for it, how many digital files a record has and how many tasks wait at the desk when they ask about that. When they ask for a report, sends the names of the reports they may open and of what each one shows and asks, with short lists to choose from, such as the branches, and never a line of a report. When asked, it prepares the change of a field, more subjects for a record, the correction of a name or the publication of digital files, which only the button of someone who may catalog makes. The conversation is not saved.
 ai-sends-photos = Sends the images of the book that the cataloger chooses, of its pages or covers.
 ai-sends-suggestions = Sends the ISBN and the names of the missing fields, when the cataloger asks while reviewing a photograph.
 ai-proof-no-model = Without a model, this use stays off.
@@ -13491,6 +13546,25 @@ call-audit-empty = No item has this result.
 call-audit-download = Download these items (CSV)
 call-audit-file = call-numbers.csv
 call-audit-pin = Mark of the profiles and author tables used: { $mark }. It changes when one of them changes.
+call-audit-back-list = Back to the list of items
+call-audit-scheme = Classification of the record
+call-audit-scheme-any = Any
+call-audit-scheme-ddc = Dewey (DDC)
+call-audit-scheme-udc = Universal Decimal (UDC)
+call-audit-scheme-lcc = Library of Congress (LCC)
+call-audit-scheme-other = Another scheme, or none named
+call-audit-scheme-none = No classification
+call-audit-read = Items read: {"{"}read{"}"}. Still to read: {"{"}left{"}"}.
+call-audit-next = Read the next part
+call-audit-part = These numbers are of this part only.
+call-audit-go = Read all the rest
+call-audit-stop = Stop
+call-audit-done = All the items were read.
+call-audit-stopped = Stopped. “Read all the rest” goes on from here.
+call-audit-failed = The reading did not answer. “Read all the rest” goes on from here.
+call-audit-changed = A profile or an author table changed during the reading, so these numbers mix two rules. Choose “Compare” to start again.
+call-audit-more = The page shows the first {"{"}max{"}"} items. The file has all of them.
+call-audit-download-whole = Download every item with this result (CSV)
 item-batches-change = Change these Items
 item-batches-change-hint = Each field starts at "No change". Choose a value, or Clear to empty it. Each Item is checked on its own: one that fails is reported and the others change.
 item-batches-keep = No change

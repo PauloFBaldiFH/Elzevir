@@ -1614,6 +1614,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::ChargeOverdues { .. }
         | CirculationCommand::MarkLongOverdue { .. }
         | CirculationCommand::ExpireHolds { .. }
+        | CirculationCommand::ForgetReturnClaims { .. }
         | CirculationCommand::AutoRenew { .. } => Permission::CirculationPolicy,
         // Koha: `parameters.manage_auth_values`, where `PAYMENT_TYPE` is.
         CirculationCommand::ChangePaymentMethod(_) => Permission::MoneyPolicy,

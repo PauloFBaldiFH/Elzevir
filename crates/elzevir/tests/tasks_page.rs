@@ -414,7 +414,7 @@ fn a_failed_task_is_pending_until_it_runs_well() {
     let pending = "1 automatic task needs attention";
     says(&ana.get("/equipe/admin"), &[pending, PAGE]);
     let page = ana.get(PAGE);
-    says(&page, &["21 tasks.", "1 needs attention."]);
+    says(&page, &["22 tasks.", "1 needs attention."]);
     says(
         row(&page, IMPORT_BATCHES),
         &["The last try failed.", "Run now"],

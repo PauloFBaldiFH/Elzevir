@@ -8,7 +8,7 @@ const AUDIT: &str = "/equipe/acervo/exemplares/lote/conferencia";
 
 /// The books of the trial, with copies of the first whose numbers were written by hand, and
 /// one of the last that repeats a number of the first.
-fn shelf(data: &Path) {
+pub(super) fn shelf(data: &Path) {
     books(data);
     let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
     for (title, barcode, number) in [
@@ -57,14 +57,14 @@ fn row(page: &str, barcode: &str) -> String {
 }
 
 /// The chief's session, its token and the server's address.
-struct Desk {
-    address: SocketAddr,
-    chief: String,
+pub(super) struct Desk {
+    pub(super) address: SocketAddr,
+    pub(super) chief: String,
     token: String,
 }
 
 impl Desk {
-    fn open(address: SocketAddr) -> Self {
+    pub(super) fn open(address: SocketAddr) -> Self {
         let chief = sign_in(address, "chief");
         let token = csrf(&request(address, "GET", PAGE, &chief, ""));
         Self {
@@ -87,7 +87,7 @@ impl Desk {
     }
 
     /// `Main`, which every Item takes, and `Free`, which lets books share a number.
-    fn create_profiles(&self) {
+    pub(super) fn create_profiles(&self) {
         for (version, name, scope, shelf) in
             [("1", "Main", "*", "library"), ("2", "Free", "", "off")]
         {
@@ -113,7 +113,7 @@ impl Desk {
 }
 
 /// The audited commands and the call number of every Item.
-fn written(data: &Path) -> (i64, String) {
+pub(super) fn written(data: &Path) -> (i64, String) {
     let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
     db.query_row(
         "SELECT (SELECT count(*) FROM audit_log WHERE kind NOT LIKE 'staff%'),
