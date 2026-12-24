@@ -3778,6 +3778,15 @@ trail-gifts-add-donor = Doador cadastrado
 trail-gifts-edit-donor = Doador alterado
 trail-gifts-erase-donor = Dados do doador apagados
 trail-gifts-delete-donor = Doador apagado
+trail-gifts-create = Doação ou permuta registrada
+trail-gifts-edit = Doação ou permuta alterada
+trail-gifts-delete = Doação ou permuta apagada
+trail-gifts-add-title = Título incluído
+trail-gifts-edit-title = Título alterado
+trail-gifts-remove-title = Título retirado
+trail-gifts-refuse = Título recusado
+trail-gifts-accept = Título aceito
+trail-gifts-reopen = Título de volta à espera
 trail-acquisitions-add-vendor = Fornecedor cadastrado
 trail-acquisitions-edit-vendor = Fornecedor alterado:
 trail-acquisitions-edit-vendor-whole = Fornecedor alterado (sem registro anterior no Histórico para comparar)
@@ -8884,6 +8893,7 @@ undo-merge-named = { $block } aponta para o bloco que ficou e mudou depois. Desf
 undo-merge-subscription = A assinatura { $id } está com outro registro agora.
 undo-merge-order-line = A linha de pedido { $id } está com outro registro agora.
 undo-merge-suggestion = A sugestão de compra { $id } está com outro registro agora.
+undo-merge-gift-title = O título { $id } de uma doação ou permuta está com outro registro agora.
 undo-merge-deposit = O depósito no repositório digital está com outro registro agora.
 undo-merge-hold = A reserva { $id } espera retirada, ou está em trânsito, com um exemplar do outro registro. Espere a retirada ou cancele a reserva.
 undo-authority-link = Desfazer a fusão de “{ $heading }”…
@@ -8988,6 +8998,7 @@ bin-unfit-label-batch = Não voltou a um lote de etiquetas que não existe mais.
 bin-unfit-suggestion = Não responde mais a uma sugestão de compra que mudou.
 bin-unfit-issue = Um exemplar não pertence mais a um fascículo que mudou.
 bin-unfit-order-line = Um exemplar não voltou à linha de pedido dele, que mudou ou já tem todos os exemplares.
+bin-unfit-gift-title = Um exemplar não voltou à doação ou permuta em que veio, que mudou desde então. A origem dele foi mantida.
 bin-unfit-external-number = O número dele no sistema de onde veio é de outro registro agora.
 bin-purge-link = Apagar para sempre…
 bin-purge-title = Apagar para sempre
@@ -11912,6 +11923,10 @@ donor-error-same-name = O doador número { $number } já tem esse nome. Se este 
 donor-error-stale = Outra pessoa alterou o doador enquanto esta página estava aberta. Abra o doador de novo e refaça a alteração.
 donor-error-erased = Os dados deste doador foram apagados, então ele não pode ser alterado.
 donor-error-unknown = Este doador foi apagado.
+donor-error-has-entries = { $count ->
+    [one] Uma doação ou permuta tem este doador
+   *[other] { $count } doações ou permutas têm este doador
+}, por isso ele fica. Para tirar os dados da pessoa, use "Apagar os dados".
 
 vendors-title = Fornecedores
 vendors-add = Novo fornecedor
