@@ -1,24 +1,37 @@
--- Undo migration 315 (the reports on a schedule).
+-- Undo migration 320 (the reports on a schedule).
 DROP TABLE report_scheduled_results;
 DROP TABLE report_schedules;
--- Undo migration 314 (the reports that answer by address).
+-- Undo migration 319 (the reports that answer by address).
 DROP TABLE report_answers;
 DROP TABLE report_keys;
 DROP TABLE report_addresses;
--- Undo migration 313 (the results of reports that are kept).
+-- Undo migration 318 (the results of reports that are kept).
 DROP TABLE report_result_patrons;
 DROP TABLE report_result_lines;
 DROP TABLE report_results;
 ALTER TABLE circulation_settings DROP COLUMN kept_patron_reports;
 ALTER TABLE circulation_settings DROP COLUMN kept_reports;
--- Undo migration 312 (the groups of the reports of the institution; its columns go with
+-- Undo migration 317 (the groups of the reports of the institution; its columns go with
 -- the reports below).
 DROP TABLE report_groups;
--- Undo migration 311 (the desk exceptions and the sign-ins to the OPAC).
+-- Undo migration 316 (the desk exceptions and the sign-ins to the OPAC).
 DROP TABLE opac_sign_ins;
 DROP TABLE desk_exceptions;
--- Undo migration 310 (each renewal of a loan).
+-- Undo migration 315 (each renewal of a loan).
 DROP TABLE loan_renewals;
+-- Undo migration 314 (the permission of the tasks).
+DELETE FROM staff_permissions WHERE permission = 'tasks';
+DELETE FROM staff_profile_permissions WHERE permission = 'tasks';
+-- Undo migration 313 (the languages of the OPAC, whose columns go with `appearance` below).
+-- Undo migration 312 (the message of a renewed enrolment). The rebuilt tables stay: run again,
+-- it gives the same ones.
+-- Undo migration 311 (the choices about staff accounts).
+DROP TABLE staff_settings;
+-- Undo migration 310 (the second copy of a title, holds filled at check-in and what may be held).
+ALTER TABLE circulation_settings DROP COLUMN holds_on_damaged_items;
+ALTER TABLE circulation_settings DROP COLUMN holds_on_own_loans;
+ALTER TABLE circulation_settings DROP COLUMN fill_holds_at_checkin;
+ALTER TABLE circulation_settings DROP COLUMN allow_several_copies;
 -- Undo migration 309 (the lost Items).
 DROP INDEX IF EXISTS items_lost;
 -- Undo migration 308 (the history of the server's tasks).

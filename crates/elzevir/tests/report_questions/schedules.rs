@@ -220,4 +220,52 @@ fn the_server_runs_what_was_missed_while_it_was_off() {
         .query_row("SELECT count(*) FROM report_results", [], |row| row.get(0))
         .unwrap();
     assert_eq!(results, 1);
+    among_the_tasks(&db, &sender, &Who::new(addr, "recipient"));
+}
+
+/// The page of the tasks shows the round and the schedules, and a report only to who opens it
+/// (docs/specs/operations/tasks.md, items 24 and 25).
+fn among_the_tasks(db: &rusqlite::Connection, sender: &Who, recipient: &Who) {
+    assert_status(&recipient.get("/equipe/admin/tarefas"), 403);
+    db.execute_batch(
+        "INSERT INTO staff_permissions (staff_id, permission)
+            SELECT id, 'tasks' FROM staff_accounts WHERE login IN ('sender', 'recipient');",
+    )
+    .unwrap();
+    let schedules = |who: &Who| {
+        let page = who.get("/equipe/admin/tarefas");
+        assert_status(&page, 200);
+        assert!(!page.contains("name=\"tarefa\" value=\"21\""), "{page}");
+        page.split("id=\"reports\"").nth(1).unwrap().to_owned()
+    };
+    let mine = schedules(sender);
+    assert!(
+        mine.contains("/agendas/1\">Shelf</a>") && mine.contains("Good"),
+        "{mine}"
+    );
+    assert!(mine.contains("3 lines"), "{mine}");
+    let theirs = schedules(recipient);
+    assert_eq!(
+        theirs
+            .matches("A report your account does not open")
+            .count(),
+        3
+    );
+    assert!(theirs.contains("sender"), "{theirs}");
+    assert!(
+        !theirs.contains("Shelf") && !theirs.contains("Good"),
+        "{theirs}"
+    );
+    // One round ran one report and left another; the looks that found nothing are not there.
+    let runs: Vec<(String, i64, i64)> = db
+        .prepare(
+            "SELECT outcome, handled, left_out FROM task_runs WHERE task = 'scheduled_reports'",
+        )
+        .unwrap()
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(runs, [("done".to_owned(), 1, 1)]);
+    assert_status(&sender.get("/equipe/admin/tarefas/21"), 200);
 }

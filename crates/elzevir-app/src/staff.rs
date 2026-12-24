@@ -38,6 +38,11 @@ pub enum Permission {
     // Commands logged before the split name the broad permission, which it covered.
     #[serde(alias = "administration")]
     System,
+    /// May see what the server does by itself and run a task now
+    /// (docs/specs/operations/tasks.md, item 20).
+    ///
+    /// Koha: the `parameters.manage_background_jobs` permission.
+    Tasks,
     /// May change the library's circulation policy: the rules that move no money, the
     /// calendar, the transfer limits and the choices of the loan and holds groups
     /// (item 41).
@@ -348,10 +353,11 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 67] = [
+    pub const ALL: [Self; 68] = [
         Self::StaffInterface,
         Self::Assistant,
         Self::System,
+        Self::Tasks,
         Self::CirculationPolicy,
         Self::MoneyPolicy,
         Self::PrivacyPolicy,
@@ -435,6 +441,7 @@ impl Permission {
             Self::StaffInterface => "staff_interface",
             Self::Assistant => "assistant",
             Self::System => "system",
+            Self::Tasks => "tasks",
             Self::CirculationPolicy => "circulation_policy",
             Self::MoneyPolicy => "money_policy",
             Self::PrivacyPolicy => "privacy_policy",
@@ -509,6 +516,7 @@ impl Permission {
             "staff_interface" => Some(Self::StaffInterface),
             "assistant" => Some(Self::Assistant),
             "system" => Some(Self::System),
+            "tasks" => Some(Self::Tasks),
             "circulation_policy" => Some(Self::CirculationPolicy),
             "money_policy" => Some(Self::MoneyPolicy),
             "privacy_policy" => Some(Self::PrivacyPolicy),
@@ -618,6 +626,7 @@ impl Permission {
                 Self::DeleteRecords,
             ],
             Self::System => &[
+                Self::Tasks,
                 Self::Assistant,
                 Self::CirculationPolicy,
                 Self::MoneyPolicy,
@@ -749,7 +758,17 @@ pub struct SignInRefused {
     pub unchecked: u32,
 }
 
-/// Port: where refused staff sign-ins are recorded.
+/// A staff sign-in that worked, as the audit log keeps it when the library chose to record
+/// them (docs/specs/operations/staff-profiles.md, item 25a).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct SignedIn {
+    /// The account.
+    pub staff: StaffId,
+    /// The address the connection came from, when the listener knows it.
+    pub origin: Option<std::net::IpAddr>,
+}
+
+/// Port: where staff sign-ins are recorded.
 pub trait SignInJournal: Send + Sync {
     /// Records one refusal.
     ///
@@ -757,6 +776,13 @@ pub trait SignInJournal: Send + Sync {
     ///
     /// Storage failures.
     fn refused(&self, refusal: SignInRefused) -> Result<(), StaffDirectoryError>;
+
+    /// Records a sign-in that worked, when the library chose to record them.
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    fn accepted(&self, signed_in: SignedIn) -> Result<(), StaffDirectoryError>;
 }
 
 /// A staff member changed the active branch of their session (interface §22 item 2;

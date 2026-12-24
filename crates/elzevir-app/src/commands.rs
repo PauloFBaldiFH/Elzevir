@@ -38,6 +38,7 @@ use crate::source_servers::ServerCommand;
 use crate::staff::{Permission, StaffId};
 use crate::staff_profiles::{ProfileCommand, ProfileOutput, ProfileRefusal};
 use crate::subscriptions::{SubscriptionCommand, SubscriptionOutput, SubscriptionRefusal};
+use crate::tasks::TaskCommand;
 
 /// Every write the application can make.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -266,7 +267,7 @@ pub enum WriteCommand {
     /// Adds, edits or deletes a budget or a fund (docs/specs/acquisitions/budgets.md).
     Budgets(crate::budgets::BudgetCommand),
     /// Records a run of a task of the server (docs/specs/operations/tasks.md, item 7).
-    Tasks(crate::tasks::TaskCommand),
+    Tasks(TaskCommand),
 }
 
 /// Staff account commands.
@@ -298,6 +299,9 @@ pub enum StaffCommand {
     /// Records a refused sign-in; it changes nothing else
     /// (docs/specs/operations/staff-profiles.md, item 25).
     SignInRefused(crate::staff::SignInRefused),
+    /// Records a sign-in that worked; it changes nothing else
+    /// (docs/specs/operations/staff-profiles.md, item 25a).
+    SignedIn(crate::staff::SignedIn),
     /// Records a change of a session's active branch; it changes nothing else
     /// (docs/specs/operations/staff-profiles.md, item 52).
     ActiveBranch(crate::staff::ActiveBranchChanged),
@@ -539,7 +543,7 @@ pub enum WriteOutput {
     /// A report branch assignment was applied.
     ReportBranchUpdated,
     /// A refused staff sign-in is in the audit log.
-    SignInRefusalRecorded,
+    SignInRecorded,
     /// A change of a session's active branch is in the audit log.
     ActiveBranchRecorded,
     /// An account's own navigation was stored.
@@ -961,6 +965,7 @@ const fn staff_kind(command: &StaffCommand) -> &'static str {
         StaffCommand::Create { .. } => "staff.create",
         StaffCommand::MigrateKoha(_) => "staff.migrate_koha",
         StaffCommand::SignInRefused(_) => "staff.sign_in_refused",
+        StaffCommand::SignedIn(_) => "staff.signed_in",
         StaffCommand::ActiveBranch(_) => "staff.active_branch",
         StaffCommand::Navigation(_) => "staff.navigation",
         StaffCommand::Profile(command) => command.kind(),
@@ -1405,9 +1410,11 @@ impl WriteCommand {
             // Koha: any staff member changes the library of their own session
             // (`changelibrary`); the account sends it for itself.
             // An account's own navigation is its own too (personal-navigation.md, item 1).
-            Self::Staff(StaffCommand::ActiveBranch(_) | StaffCommand::Navigation(_)) => {
-                Permission::StaffInterface
-            }
+            Self::Staff(
+                StaffCommand::ActiveBranch(_)
+                | StaffCommand::SignedIn(_)
+                | StaffCommand::Navigation(_),
+            ) => Permission::StaffInterface,
             // Koha: `permissions` and `staffaccess`.
             Self::Staff(_) => Permission::StaffAccounts,
             // Koha: `manage_sysprefs` and `manage_classifications` for the settings of
@@ -1425,6 +1432,8 @@ impl WriteCommand {
             // their own searches, below (copy-cataloging.md, item 4).
             Self::SourceServers(command) if !command.is_mark() => Permission::CatalogServers,
             Self::OwnAi(command) => command.change.permission(),
+            // Koha: `parameters.manage_background_jobs` (tasks.md, item 20).
+            Self::Tasks(_) => Permission::Tasks,
             // Koha: `parameters_remaining_permissions`. The installation's own work comes
             // with no staff member.
             Self::KohaSwitchReported(_)
@@ -1433,7 +1442,6 @@ impl WriteCommand {
             | Self::PreviousCopyRemoved(_)
             | Self::PreviousCopyPutBack(_)
             | Self::RestoreLeftoversRemoved(_)
-            | Self::Tasks(_)
             | Self::SelectCapture(_)
             | Self::AiCenter(_) => Permission::System,
             // Koha: `tools.upload_local_cover_images`; here editing the record is enough
@@ -1497,8 +1505,12 @@ impl WriteCommand {
             // Only the patron reads a message meant for them (patron-messages.md, item 4).
             Self::PatronLists(_)
             | Self::MigrateKohaList(_)
-            // Only the server records its own runs (tasks.md, item 7).
-            | Self::Tasks(_)
+            // Only the server records its own runs (tasks.md, items 7 and 17).
+            | Self::Tasks(
+                TaskCommand::Begin { .. }
+                | TaskCommand::Finish { .. }
+                | TaskCommand::Interrupted { .. },
+            )
             | Self::Patrons(PatronCommand::Message(MessageCommand::Read { .. }))
             // Nor does the staff write a note of theirs (loan-notes.md, item 2).
             | Self::Circulation(CirculationCommand::LoanNote(LoanNoteCommand::Write { .. })) => {
