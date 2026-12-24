@@ -526,7 +526,7 @@ pub fn valid_category(name: &str) -> bool {
     !name.chars().any(char::is_control) && name.trim().chars().count() <= 60
 }
 
-/// One saved definition of a private library: ID, title, current revision, authoring mode, UTC save time, favorite status, category and whether the editor opens it, which it does not for blocks of format version 2.
+/// One saved definition of a private library: ID, title, current revision, authoring mode, UTC save time, favorite status, category and whether the form opens it, which it does for SQL and for rows the report model does not have.
 pub type SavedReport = (i64, String, i64, String, String, bool, String, bool);
 
 /// A private library, up to 100 definitions.

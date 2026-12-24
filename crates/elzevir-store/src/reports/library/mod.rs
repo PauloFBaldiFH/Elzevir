@@ -111,8 +111,8 @@ fn listed(
                 continue;
             }
         }
-        // Blocks of format version 2 open where they run.
-        let edited_here = mode != "blocks" || definition::Definition::read(&body).is_err();
+        // Blocks over the catalog, of either version, open where they run.
+        let edited_here = mode != "blocks" || definition::open(&body).is_err();
         let subgroup = r.get(9)?;
         library.push(InstitutionReport {
             saved: (
