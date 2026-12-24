@@ -26,6 +26,13 @@
       <table><caption>{{ t.get("import-recipe-columns") }}</caption><thead><tr><th scope="col">#</th><th scope="col">{{ t.get("import-columns-target") }}</th></tr></thead>
         <tbody>{% for (position, target) in part.decisions %}<tr><th scope="row"><label for="patron-target-{{ position }}">{{ position }}</label></th>
           <td><input id="patron-target-{{ position }}" name="{{ field }}-{{ position }}" list="patron-targets" value="{{ target }}" required></td></tr>{% endfor %}</tbody></table>{% endmacro %}
+{% macro column_diagnosis(columns) %}{% if !columns.is_empty() %}<section class="import-recipe-diagnosis"><h2 id="recipe-diagnosis">{{ t.get("import-recipe-diagnosis") }}</h2>
+      <p>{{ t.get("import-recipe-diagnosis-help") }}</p>
+      <table aria-labelledby="recipe-diagnosis"><thead><tr><th scope="col">{{ t.get("import-source-position") }}</th><th scope="col">#</th><th scope="col">{{ t.get("import-recipe-header") }}</th><th scope="col">{{ t.get("import-columns-target") }}</th><th scope="col">{{ t.get("import-recipe-column-values") }}</th><th scope="col">{{ t.get("import-recipe-column-findings") }}</th><th scope="col">{{ t.get("import-recipe-column-step") }}</th></tr></thead>
+        <tbody>{% for column in columns.iter() %}<tr><td>{{ column.member }}</td><th scope="row"><label for="clean-{{ column.member }}-{{ column.position }}">{{ column.position }}</label></th>
+          <td>{% if let Some(header) = column.header %}{{ header }}{% endif %}</td><td>{% if let Some(target) = column.target %}{{ target }}{% else %}{{ t.get("import-recipe-column-key") }}{% endif %}</td><td>{{ column.values }}</td>
+          <td>{% if !column.findings.is_empty() %}<ul>{% for (key, count, first) in column.findings %}<li>{{ t.get(key) }}: {{ count }} ({{ t.get("import-recipe-column-first") }} {{ first }})</li>{% endfor %}</ul>{% endif %}</td>
+          <td><select id="clean-{{ column.member }}-{{ column.position }}" name="clean-{{ column.member }}-{{ column.position }}">{% for step in column.steps %}<option value="{{ step.name }}"{% if step.declared %} selected{% endif %}>{{ t.get(step.label) }}{% if let Some(left) = step.left %} · {{ t.get("import-recipe-step-left") }} {{ left }}{% endif %}</option>{% endfor %}</select></td></tr>{% endfor %}</tbody></table></section>{% endif %}{% endmacro %}
 {% block title %}{{ t.get("import-title") }}{% endblock %}
 {% block head %}<script src="/static/elzevir-import.js" defer></script>{% endblock %}
 {% block content %}
@@ -276,6 +283,7 @@
       {% if let Some(part) = recipe.patrons %}<section class="import-recipe-patrons"><h2>{{ t.get("import-recipe-patrons") }}</h2>
       {% call patron_summary(part) %}{% endcall %}
       {% call patron_decisions(part, "patron-target") %}{% endcall %}</section>{% endif %}
+      {% call column_diagnosis(recipe.diagnosis) %}{% endcall %}
       <button type="submit">{{ t.get("import-recipe-apply") }}</button>
     </form>
     {% if recipe.offerable %}<form method="post" action="/equipe/acervo/importar/{{ recipe.batch }}/receita/gravar">
@@ -368,10 +376,11 @@
       <thead><tr><th scope="col">{{ t.get("import-recipe-patrons-proposed-column") }}</th><th scope="col">{{ t.get("import-columns-target") }}</th><th scope="col">{{ t.get("import-recipe-patrons-proposed-from") }}</th></tr></thead>
       <tbody>{% for (position, target, evidence) in proposal.proposed %}<tr><th scope="row">{{ position }}</th><td>{{ target }}</td><td>{{ t.get(evidence) }}</td></tr>{% endfor %}</tbody></table>
     {% if !proposal.other_keys.is_empty() %}<p>{{ t.get("import-recipe-patrons-other-keys") }} {% for position in proposal.other_keys %}{% if !loop.first %}, {% endif %}{{ position }}{% endfor %}</p>{% endif %}{% endif %}
-    <form method="post" action="{{ recipe.root }}/{{ recipe.batch }}/receita">
+    <form method="post" action="{{ recipe.root }}/{{ recipe.batch }}/receita" class="import-columns">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ recipe.revision }}">
       <input type="hidden" name="recipe" value="{{ recipe.canonical }}">
       {% call patron_decisions(recipe.part, "target") %}{% endcall %}
+      {% call column_diagnosis(recipe.diagnosis) %}{% endcall %}
       <button type="submit">{{ t.get("import-recipe-apply") }}</button>
     </form>
     {% if recipe.offerable %}<form method="post" action="{{ recipe.root }}/{{ recipe.batch }}/receita/gravar">
