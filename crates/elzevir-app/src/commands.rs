@@ -93,16 +93,10 @@ pub enum WriteCommand {
     /// results"). Prepared in process only.
     #[serde(skip)]
     KeepReportResult(StaffId, Box<crate::reports::kept::Keep>),
-    /// `reports.delete_result`: one result that was kept.
+    /// `reports.delete_result`: one result that was kept: who asks, the report it is of and
+    /// which one.
     #[serde(skip)]
-    DeleteReportResult {
-        /// Who asks.
-        by: StaffId,
-        /// The report it is of.
-        report_id: i64,
-        /// Which one.
-        result: crate::reports::kept::ResultId,
-    },
+    DeleteReportResult(StaffId, i64, crate::reports::kept::ResultId),
     /// `reports.bring_groups`: the groups of reports the switch from Koha found, by name. One
     /// already here stays as it is (reports.md, "Reports of the institution", item 8).
     #[serde(skip)]
@@ -1100,9 +1094,7 @@ impl WriteCommand {
                 lines: keep.whole.lines.len(),
                 patron_fields: &keep.whole.personal,
             },
-            Self::DeleteReportResult {
-                report_id, result, ..
-            } => AuditPayload::ReportResultDeleted {
+            Self::DeleteReportResult(_, report_id, result) => AuditPayload::ReportResultDeleted {
                 report_id: *report_id,
                 result: result.0,
             },
@@ -1232,7 +1224,7 @@ impl WriteCommand {
             Self::ChangeReportLibrary { change, .. } => change.kind(),
             Self::ChangeReportGroup { .. } => "reports.group",
             Self::KeepReportResult(..) => "reports.keep",
-            Self::DeleteReportResult { .. } => "reports.delete_result",
+            Self::DeleteReportResult(..) => "reports.delete_result",
             Self::ImportMovements(_) => "movements.import",
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportRecipe(_) => "recipe.import",
@@ -1328,7 +1320,7 @@ impl WriteCommand {
             Self::Board(command) if !command.is_public() => Permission::StaffInterface,
             Self::RecordReportRun(_, _)
             | Self::KeepReportResult(..)
-            | Self::DeleteReportResult { .. } => Permission::RunReports,
+            | Self::DeleteReportResult(..) => Permission::RunReports,
             Self::SaveReport(_, _)
             | Self::ChangeReportLibrary { .. }
             | Self::ChangeReportGroup { .. } => Permission::ReportStudio,
@@ -1586,7 +1578,7 @@ impl WriteCommand {
             // is of the institution (reports.md, "Running apart from creating").
             Self::RecordReportRun(_, _)
             | Self::KeepReportResult(..)
-            | Self::DeleteReportResult { .. }
+            | Self::DeleteReportResult(..)
             | Self::ChangeReportLibrary {
                 change: LibraryChange::Favorite(_),
                 ..

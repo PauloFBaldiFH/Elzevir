@@ -171,11 +171,9 @@ fn dispatch(
         WriteCommand::KeepReportResult(operator, keep) => {
             crate::reports::library::kept::keep(tx, *operator, keep)
         }
-        WriteCommand::DeleteReportResult {
-            by,
-            report_id,
-            result,
-        } => crate::reports::library::kept::delete(tx, *by, *report_id, *result),
+        WriteCommand::DeleteReportResult(by, report_id, result) => {
+            crate::reports::library::kept::delete(tx, *by, *report_id, *result)
+        }
         WriteCommand::SaveReport(owner, draft) => crate::reports::library::save(tx, *owner, draft),
         WriteCommand::ImportMovements(cmd) => crate::movement_import::apply(tx, cmd),
         WriteCommand::ImportRecipe(page) => crate::recipe_catalog::write(tx, page),
