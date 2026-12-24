@@ -1,30 +1,34 @@
--- Undo migration 320 (who gets the results of a schedule).
+-- Undo migration 322 (who gets the results of a schedule).
 DROP TABLE report_deliveries;
 DROP TABLE report_sent_empty;
 DROP TABLE report_recipients;
 DROP TABLE report_account_mail;
 DROP TABLE report_destinations;
--- Undo migration 319 (the reports on a schedule).
+-- Undo migration 321 (the reports on a schedule).
 DROP TABLE report_scheduled_results;
 DROP TABLE report_schedules;
--- Undo migration 318 (the reports that answer by address).
+-- Undo migration 320 (the reports that answer by address).
 DROP TABLE report_answers;
 DROP TABLE report_keys;
 DROP TABLE report_addresses;
--- Undo migration 317 (the results of reports that are kept).
+-- Undo migration 319 (the results of reports that are kept).
 DROP TABLE report_result_patrons;
 DROP TABLE report_result_lines;
 DROP TABLE report_results;
 ALTER TABLE circulation_settings DROP COLUMN kept_patron_reports;
 ALTER TABLE circulation_settings DROP COLUMN kept_reports;
--- Undo migration 316 (the groups of the reports of the institution; its columns go with
+-- Undo migration 318 (the groups of the reports of the institution; its columns go with
 -- the reports below).
 DROP TABLE report_groups;
--- Undo migration 315 (the desk exceptions and the sign-ins to the OPAC).
+-- Undo migration 317 (the desk exceptions and the sign-ins to the OPAC).
 DROP TABLE opac_sign_ins;
 DROP TABLE desk_exceptions;
--- Undo migration 314 (each renewal of a loan).
+-- Undo migration 316 (each renewal of a loan).
 DROP TABLE loan_renewals;
+-- Undo migration 315 (its columns go with `circulation_settings` below).
+-- Undo migration 314 (the permission of the tasks).
+DELETE FROM staff_permissions WHERE permission = 'tasks';
+DELETE FROM staff_profile_permissions WHERE permission = 'tasks';
 -- Undo migration 313 (the languages of the OPAC, whose columns go with `appearance` below).
 -- Undo migration 312 (the message of a renewed enrolment). The rebuilt tables stay: run again,
 -- it gives the same ones.

@@ -2,6 +2,7 @@
 //! Staff-only preview of bounded analytical projections.
 
 mod address;
+mod assisted;
 mod circulation;
 pub(crate) mod delivery;
 mod editor;
@@ -14,8 +15,8 @@ mod lines;
 mod model_tests;
 mod questions;
 pub(crate) use questions::address::report as by_address;
-pub use questions::scheduled::{ScheduledRound, run_scheduled_reports};
-pub(crate) use questions::schedules::outcome;
+pub use questions::scheduled::{ScheduledRound, run_scheduled_reports, scheduled_reports_due};
+pub(crate) use questions::schedules;
 mod runs;
 #[cfg(test)]
 mod samples;
@@ -23,6 +24,8 @@ mod sharing;
 mod templates;
 mod transfer;
 mod vocabulary;
+
+pub(crate) use assisted::{Shelf, card as assistant_card};
 
 use std::sync::Arc;
 
@@ -1037,7 +1040,7 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .merge(delivery::routes())
         .merge(institution::routes())
         .merge(questions::kept::routes())
-        .merge(questions::schedules::routes())
+        .merge(schedules::routes())
         .route(
             "/equipe/relatorios/estudio/{id}/definicao",
             get(transfer::download),

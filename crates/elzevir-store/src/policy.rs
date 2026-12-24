@@ -186,6 +186,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     forgive_lost_item_fine, lost_refund_days, paid_lost_refund_days,
                     auto_use_credits, category_change_by_age, allow_several_copies,
                     fill_holds_at_checkin, holds_on_damaged_items, holds_on_own_loans,
+                    claim_returned_term_days, claim_returned_warning_threshold,
+                    clean_up_return_claims_days,
                     kept_patron_reports, kept_reports
                FROM circulation_settings WHERE id = 1",
             [],
@@ -283,8 +285,11 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     fill_holds_at_checkin: flag(row, 81)?,
                     holds_on_damaged_items: flag(row, 82)?,
                     holds_on_own_loans: flag(row, 83)?,
-                    kept_patron_reports: text(row, 84)?.as_deref().and_then(KeptFor::from_name),
-                    kept_reports: text(row, 85)?.as_deref().and_then(KeptFor::from_name),
+                    claim_returned_term_days: whole(row, 84)?,
+                    claim_returned_warning_threshold: whole(row, 85)?,
+                    clean_up_return_claims_days: whole(row, 86)?,
+                    kept_patron_reports: text(row, 87)?.as_deref().and_then(KeptFor::from_name),
+                    kept_reports: text(row, 88)?.as_deref().and_then(KeptFor::from_name),
                 })
             },
         )

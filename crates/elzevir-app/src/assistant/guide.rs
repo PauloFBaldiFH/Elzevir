@@ -15,7 +15,7 @@ use super::{References, Shown};
 use crate::authority_duplicates::folded;
 
 /// Longest text a call may look for, in characters.
-const MAX_TEXT: usize = 100;
+pub(super) const MAX_TEXT: usize = 100;
 /// Shortest word that is looked for. Shorter ones join words and are in every name.
 const SHORTEST: usize = 3;
 /// Screens a call returns.
@@ -59,7 +59,7 @@ pub(super) struct Nothing {}
 #[serde(deny_unknown_fields)]
 pub(super) struct Wanted {
     #[serde(default)]
-    text: String,
+    pub(super) text: String,
 }
 
 #[derive(Deserialize)]
@@ -208,7 +208,7 @@ type Rank = Reverse<(bool, usize, usize)>;
 /// The best of `entries` for `text`, up to `most`: those with that very name, then those
 /// with more of the words, in the name before elsewhere. One with less than half the words
 /// of the best says little and stays out.
-fn best<T>(
+pub(super) fn best<T>(
     text: &str,
     entries: Vec<T>,
     most: usize,
@@ -272,7 +272,7 @@ fn opening(entry: &mut Map<String, Value>, opening: Opening, references: &mut Re
     }
 }
 
-fn checked(text: &str) -> Result<&str, Stopped> {
+pub(super) fn checked(text: &str) -> Result<&str, Stopped> {
     if text.chars().count() > MAX_TEXT {
         return Err(Refused::because("the text is too long").into());
     }

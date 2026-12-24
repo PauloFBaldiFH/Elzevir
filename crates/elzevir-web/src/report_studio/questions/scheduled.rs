@@ -35,6 +35,30 @@ pub struct ScheduledRound {
     pub refused: u64,
 }
 
+/// Whether a result waits for its delivery and its turn came, or the day and time of a report
+/// came and there is room to run it: the last place is for a person.
+///
+/// # Errors
+/// When the schedules could not be read.
+pub async fn scheduled_reports_due(state: &AppState) -> Result<bool, ReportError> {
+    let Some(reader) = state.reports.clone() else {
+        return Ok(false);
+    };
+    let now = Timestamp::now().to_zoned(state.inner.config.time_zone.clone());
+    let from = Arc::clone(&reader);
+    let pending = away(move || from.pending_deliveries()).await?;
+    if pending.iter().any(|one| one.due(now.timestamp())) {
+        return Ok(true);
+    }
+    if state.inner.report_slots.available_permits() < 2 {
+        return Ok(false);
+    }
+    let schedules = away(move || reader.running_schedules()).await?;
+    Ok(schedules
+        .iter()
+        .any(|schedule| schedule.due(&now).is_some()))
+}
+
 /// Runs the reports whose day and time came, one after the other, while people leave room for
 /// them, and delivers their results. What finds no room waits for the next round.
 ///

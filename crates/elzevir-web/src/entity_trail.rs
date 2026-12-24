@@ -325,6 +325,19 @@ const REPORT_DESTINATION: Kept = Kept {
     back: "trail-report-destination-back",
 };
 
+/// A task of the server, whose name is the interface's and not the store's.
+const TASK: Kept = Kept {
+    entity: AuditEntity::Task,
+    access: crate::tasks::offered,
+    scope: "",
+    page: crate::tasks::page_of,
+    address: |id| format!("{}/historico", crate::tasks::page_of(id)),
+    about: "trail-task-about",
+    gone: "trail-task-about",
+    list: crate::tasks::PATH,
+    back: "trail-task-back",
+};
+
 /// The default values of a new record, one entity.
 const RECORD_DEFAULTS: Kept = Kept {
     entity: AuditEntity::Settings,
@@ -439,6 +452,7 @@ const RECENT: &[(&str, &Kept, Option<i64>)] = &[
     ("administration", &POLICY, None),
     ("administration", &SOURCE_SERVER, None),
     ("reports", &REPORT_DESTINATION, None),
+    ("administration", &TASK, None),
     (
         "administration",
         &RULES,
@@ -523,6 +537,7 @@ pub(crate) fn routes() -> Router<AppState> {
             "/equipe/admin/servidores/{id}/historico",
             get(source_server),
         )
+        .route("/equipe/admin/tarefas/{id}/historico", get(task))
         .route(
             "/equipe/periodicos/assinaturas/{id}/alteracoes",
             get(subscription),
@@ -606,6 +621,11 @@ page!(
     /// `GET /equipe/relatorios/destinos/{id}/historico`: a destination's History.
     report_destination,
     REPORT_DESTINATION
+);
+page!(
+    /// `GET /equipe/admin/tarefas/{id}/historico`: who asked for a task to run.
+    task,
+    TASK
 );
 page!(
     /// `GET /equipe/aquisicao/doadores/{id}/historico`: a donor's History.
@@ -802,23 +822,7 @@ async fn history(
             .zip(&earlier)
             .map(|(entry, earlier)| describe(entry, earlier.as_ref()))
             .collect();
-        let mut branches = desks(trail.as_ref(), &read.entries)?;
-        for what in &whats {
-            let named: &[i64] = match what {
-                What::Reports { branch, .. } | What::ActiveBranch { branch } => {
-                    std::slice::from_ref(branch)
-                }
-                What::Reach {
-                    branches: Some(branches),
-                } => branches,
-                _ => &[],
-            };
-            for branch in named {
-                if let Some(name) = trail.name(AuditEntity::Branch, *branch)? {
-                    branches.insert(*branch, name);
-                }
-            }
-        }
+        let branches = branches_named(trail.as_ref(), &read.entries, &whats)?;
         Ok::<_, CatalogReadError>(Read {
             name: trail.name(entity, id)?,
             whats,
@@ -855,7 +859,12 @@ async fn history(
             ..words.line(entry, what)
         })
         .collect();
-    let (about, back) = match read.name {
+    let name = match elzevir_app::tasks::Task::from_number(id) {
+        Some(task) if entity == AuditEntity::Task => Some(crate::tasks::name(t, task)),
+        None if entity == AuditEntity::Task => return StatusCode::NOT_FOUND.into_response(),
+        _ => read.name,
+    };
+    let (about, back) = match name {
         Some(name) => (
             t.get_texts(kept.about, &[("name", &name), ("number", &id.to_string())]),
             (kept.page)(id),
@@ -877,6 +886,33 @@ async fn history(
         pages: u64::try_from(pages).unwrap_or(u64::MAX),
         address: (kept.address)(id),
     })
+}
+
+/// The names of the branches the lines speak of: where each act happened, and those the act
+/// itself is about.
+fn branches_named(
+    trail: &dyn TrailReader,
+    entries: &[TrailEntry],
+    whats: &[What],
+) -> Result<BTreeMap<i64, String>, CatalogReadError> {
+    let mut branches = desks(trail, entries)?;
+    for what in whats {
+        let named: &[i64] = match what {
+            What::Reports { branch, .. } | What::ActiveBranch { branch } => {
+                std::slice::from_ref(branch)
+            }
+            What::Reach {
+                branches: Some(branches),
+            } => branches,
+            _ => &[],
+        };
+        for branch in named {
+            if let Some(name) = trail.name(AuditEntity::Branch, *branch)? {
+                branches.insert(*branch, name);
+            }
+        }
+    }
+    Ok(branches)
 }
 
 /// "Undo the merge of …", and where.

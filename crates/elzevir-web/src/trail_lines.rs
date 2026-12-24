@@ -360,7 +360,7 @@ impl<'a> Words<'a> {
 
 /// The result of a report that was sent to somebody, or was not.
 fn delivered(t: &I18n, to: &str, outcome: Outcome, fields: &[String]) -> String {
-    let how = crate::report_studio::outcome(t, outcome);
+    let how = crate::report_studio::schedules::outcome(t, outcome);
     let texts = [
         ("to", to),
         ("how", &*how),

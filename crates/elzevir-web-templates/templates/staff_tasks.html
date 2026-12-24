@@ -1,0 +1,44 @@
+{# What the server does by itself (docs/specs/operations/tasks.md, items 14 to 19). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("tasks-title") }}{% endblock %}
+{% block content %}
+<div class="registries notice-center">
+<h1>{{ t.get("tasks-title") }}</h1>
+<p class="form-hint">{{ t.get("tasks-intro") }}</p>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% else %} codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}" tabindex="-1" autofocus>{{ notice.text }}</p>{% endif %}
+<p class="muted">{{ t.get_numbers("tasks-total", [("count", total)]) }}{% if behind > 0 %} <strong class="notice-run-late">{{ t.get_numbers("tasks-behind", [("count", behind)]) }}</strong>{% endif %}</p>
+<form method="post" action="/equipe/admin/tarefas">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<table class="notice-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("tasks-task") }}</th>
+    <th scope="col">{{ t.get("tasks-last") }}</th>
+    <th scope="col">{{ t.get("tasks-next") }}</th>
+    <th scope="col"><span class="visually-hidden">{{ t.get("tasks-run-now") }}</span></th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr><th scope="row"><a href="{{ row.url }}">{{ row.name }}</a><br><span class="form-hint">{{ row.about }}</span></th><td>{{ row.last }}{% if let Some(behind) = row.behind %}<br><strong class="notice-run-late">{{ behind }}</strong>{% endif %}</td><td>{{ row.next }}{% if let Some(cadence) = row.cadence %}<br><span class="form-hint">{{ cadence }}</span>{% endif %}</td><td>{% if row.can_run %}<button type="submit" name="tarefa" value="{{ row.number }}">{{ t.get("tasks-run-now") }}<span class="visually-hidden"> ({{ row.name }})</span></button>{% else if row.done_today %}<span class="muted">{{ t.get("task-done-today") }}</span>{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</form>
+<h2 id="reports">{{ t.get("tasks-reports") }}</h2>
+{% if schedules.is_empty() %}<p>{{ t.get("tasks-reports-none") }}</p>
+{% else %}<p class="form-hint">{{ t.get("tasks-reports-about") }}</p>
+<table class="notice-table" aria-labelledby="reports">
+  <thead><tr>
+    <th scope="col">{{ t.get("tasks-report") }}</th>
+    <th scope="col">{{ t.get("report-schedule-when") }}</th>
+    <th scope="col">{{ t.get("report-schedule-last") }}</th>
+    <th scope="col">{{ t.get("report-schedule-next") }}</th>
+    <th scope="col">{{ t.get("report-schedule-account") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for (report, row) in schedules %}
+    <tr><th scope="row">{% if let Some(report) = report %}{% if row.mine %}<a href="{{ row.address }}">{{ report }}</a>{% else %}{{ report }}{% endif %}<br><span class="form-hint">{{ row.name }}</span>{% else %}{{ t.get("tasks-report-closed") }}{% endif %}</th><td>{{ row.when }}</td><td>{% if let Some((at, ended, _)) = row.last %}{{ at }} · {{ ended }}{% else %}{{ t.get("report-schedule-never") }}{% endif %}</td><td>{% if row.paused %}{{ t.get("report-schedule-is-paused") }}{% else if let Some(next) = row.next %}{{ next }}{% endif %}</td><td>{{ row.login }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>{% endif %}
+</div>
+{% endblock %}

@@ -10,7 +10,8 @@ use elzevir_app::assistant::guide::{DeskCounts, Place};
 use elzevir_app::assistant::tools::{Tool, Toolbox};
 use elzevir_app::assistant::{
     Call, ItemSide, NoAnswer, OnScreen, PatronSide, Progress, Ran, RecordLine, RecordShown,
-    References, RunTools, SearchShown, Shown, TURNS_SENT, ToolsFailure, Turn, about, answer, cited,
+    References, ReportShown, ReportSide, RunTools, SearchShown, Shown, TURNS_SENT, ToolsFailure,
+    Turn, about, answer, cited,
 };
 use elzevir_app::catalog::CodeLists;
 use elzevir_app::staff::{Permission, StaffIdentity};
@@ -30,6 +31,7 @@ use crate::catalog::count_key;
 use crate::circulation::{desk_at, now};
 use crate::hub_pages::desk_counts;
 use crate::patrons::shown as shown_day;
+use crate::report_studio::{Shelf, assistant_card};
 use crate::session::ActiveSession;
 use crate::staff_bar::waits_holds;
 use crate::{AppState, facets};
@@ -142,6 +144,11 @@ impl RunTools for Tools {
                     }),
                     _ => None,
                 };
+                let studio = state.reports.as_deref().map(|reader| Shelf {
+                    t: &state.inner.i18n,
+                    reader,
+                    identity: &session.identity,
+                });
                 let mut references = lock(&references);
                 Toolbox {
                     index: &*state.inner.opac.index,
@@ -159,6 +166,10 @@ impl RunTools for Tools {
                     }),
                     editing: edit::side(&state.inner.staff_ports),
                     deposits: deposit::side(&state, &session.identity),
+                    reports: studio.as_ref().map(|shelf| ReportSide {
+                        shelf,
+                        today: now.date(),
+                    }),
                 }
                 .run(&mut references, calls)
             })
@@ -377,11 +388,13 @@ fn draw(
         | Shown::Renewal(_)
         | Shown::Edit(_)
         | Shown::Name(_)
-        | Shown::Deposit(_) => Vec::new(),
+        | Shown::Deposit(_)
+        | Shown::Report(_) => Vec::new(),
     });
     let mut records = talk.remember(lines, &cited.records);
     // An answer about the system is not about what a search found on the way.
-    if records.is_empty() && cited.places.is_empty() {
+    let reports = opened(&turn.shown);
+    if records.is_empty() && cited.places.is_empty() && reports.is_empty() {
         records = turn.shown.iter().rev().find_map(found).unwrap_or_default();
     }
     // Without the names a filter shows its number, so better no list of filters at all.
@@ -398,10 +411,27 @@ fn draw(
             .iter()
             .map(|line| record(line, read(turn, line).as_ref(), t))
             .collect(),
-        places: cited.places.into_iter().map(place).collect(),
+        // The card of a report already leads to it.
+        places: (cited.places.into_iter())
+            .filter(|place| !reports.iter().any(|one| one.place == *place))
+            .map(place)
+            .collect(),
+        reports: reports.iter().map(|one| assistant_card(t, one)).collect(),
         searches: searches.collect(),
         ..blank
     }
+}
+
+/// The reports a turn left to open, each as it was last asked for.
+fn opened(shown: &[Shown]) -> Vec<ReportShown> {
+    let mut reports: Vec<ReportShown> = Vec::new();
+    for one in shown {
+        if let Shown::Report(report) = one {
+            reports.retain(|other| other.id != report.id);
+            reports.push((**report).clone());
+        }
+    }
+    reports
 }
 
 fn place(place: Place) -> AssistantPlace {
@@ -421,7 +451,8 @@ fn found(shown: &Shown) -> Option<Vec<RecordLine>> {
         | Shown::Renewal(_)
         | Shown::Edit(_)
         | Shown::Name(_)
-        | Shown::Deposit(_) => None,
+        | Shown::Deposit(_)
+        | Shown::Report(_) => None,
     }
 }
 
