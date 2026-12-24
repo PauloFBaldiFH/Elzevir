@@ -11,7 +11,7 @@ use elzevir_app::patron_batches::{
 use elzevir_app::patron_fields::{ExtraValue, FieldKind, PatronFieldLine};
 use elzevir_app::patrons::{PatronCategory, PatronDesk, PatronDeskError, PatronRefusal};
 use elzevir_app::trail::{Part, PartChange, PatronPart};
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::category_ages::AgeSide;
 use elzevir_domain::category_move::{CategoryMove, Decision, Questions, Taken};
 use elzevir_domain::patron::{PatronCategoryId, PatronFieldId, PatronFieldOptionId, PatronId};
@@ -55,6 +55,12 @@ impl Names {
     pub(crate) fn category(&self, t: &I18n, id: PatronCategoryId) -> String {
         let found = self.categories.iter().find(|category| category.id == id);
         found.map_or_else(|| gone(t, id.0), |category| category.name.clone())
+    }
+
+    /// What the change to a category charges each patron.
+    pub(crate) fn fee(&self, id: PatronCategoryId) -> Option<Money> {
+        let found = self.categories.iter().find(|category| category.id == id);
+        found.and_then(|category| category.fee)
     }
 
     fn branch(&self, t: &I18n, id: i64) -> String {
