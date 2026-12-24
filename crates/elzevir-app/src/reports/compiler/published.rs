@@ -150,7 +150,7 @@ pub fn rows(
         from.sql(),
         within.unwrap_or_default()
     );
-    builder.finish(sql)
+    builder.finish(&sql)
 }
 
 /// The keys of the rows of this entity that are part of rows of another the statement reads.
