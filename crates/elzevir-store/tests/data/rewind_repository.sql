@@ -1,10 +1,12 @@
--- Undo migration 309 (the choices about staff accounts).
+-- Undo migration 310 (the choices about staff accounts).
 DROP TABLE staff_settings;
--- Undo migration 308 (the second copy of a title, holds filled at check-in and what may be held).
+-- Undo migration 309 (the second copy of a title, holds filled at check-in and what may be held).
 ALTER TABLE circulation_settings DROP COLUMN holds_on_damaged_items;
 ALTER TABLE circulation_settings DROP COLUMN holds_on_own_loans;
 ALTER TABLE circulation_settings DROP COLUMN fill_holds_at_checkin;
 ALTER TABLE circulation_settings DROP COLUMN allow_several_copies;
+-- Undo migration 308 (the history of the server's tasks).
+DROP TABLE task_runs;
 -- Undo migration 307 (what enters without a purchase).
 DROP TRIGGER gift_notes_erased;
 DROP TABLE item_sources;
