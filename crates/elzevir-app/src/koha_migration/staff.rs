@@ -107,6 +107,7 @@ pub fn koha_permissions(
     let sub = |bit: u32, code: &str| module(bit) || granted.contains(&(bit, code.to_owned()));
     // Koha: `members/boraccount.pl`, `members/pay.pl` and `members/maninvoice.pl`.
     let account = |code: &str| sub(UPDATE_CHARGES, code) && sub(BORROWERS, "edit_borrowers");
+    let patrons = |code: &str| sub(BORROWERS, code);
     Permission::ALL
         .into_iter()
         .filter(|permission| match permission {
@@ -203,18 +204,14 @@ pub fn koha_permissions(
             // The account page asks its own two permissions besides the action's.
             Permission::Discount => account("discount") && account("remaining_permissions"),
             Permission::Refund => account("refund") && account("remaining_permissions"),
-            Permission::SeePatrons => {
-                sub(BORROWERS, "list_borrowers") || sub(BORROWERS, "edit_borrowers")
-            }
-            Permission::EditPatrons | Permission::IssueDischarges => {
-                sub(BORROWERS, "edit_borrowers")
-            }
-            Permission::MergePatrons => sub(BORROWERS, "merge_borrowers"),
+            Permission::SeePatrons => patrons("list_borrowers") || patrons("edit_borrowers"),
+            Permission::EditPatrons | Permission::IssueDischarges => patrons("edit_borrowers"),
+            Permission::MergePatrons => patrons("merge_borrowers"),
             Permission::AnonymizePatrons => {
-                sub(BORROWERS, "delete_borrowers") && sub(TOOLS, "delete_anonymize_patrons")
+                patrons("delete_borrowers") && sub(TOOLS, "delete_anonymize_patrons")
             }
             Permission::PatronPrivacy => {
-                sub(BORROWERS, "view_checkout_history") && sub(BORROWERS, "view_holds_history")
+                patrons("view_checkout_history") && patrons("view_holds_history")
             }
             Permission::ReportStudio | Permission::ReportSql => sub(REPORTS, "create_reports"),
             Permission::ReportExport => sub(REPORTS, "execute_reports"),
