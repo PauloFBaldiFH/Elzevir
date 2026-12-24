@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use elzevir_app::batch::MAX_SELECTION;
 use elzevir_app::item_list::MAX_LIST;
 use elzevir_app::patron_batches::MAX_PATRONS;
 use elzevir_app::record_batches::MAX_RECORDS;
@@ -55,7 +56,7 @@ pub(super) struct Destination {
 }
 
 /// Every tool, in the order they are offered.
-static DESTINATIONS: [Destination; 6] = [
+static DESTINATIONS: [Destination; 7] = [
     Destination {
         name: "item-batch",
         of: &[EntityId::Item],
@@ -95,15 +96,19 @@ static DESTINATIONS: [Destination; 6] = [
         action: crate::record_batches::CHOSEN,
         posts: Some("application/x-www-form-urlencoded"),
         most: MAX_RECORDS,
-        fields: |of, records| {
-            let numbers: Vec<_> = records.iter().map(i64::to_string).collect();
-            let name = if of == EntityId::Work {
-                crate::record_batches::WORKS
-            } else {
-                crate::record_batches::INSTANCES
-            };
-            vec![(name, numbers.join(" "))]
-        },
+        fields: records_of,
+    },
+    Destination {
+        name: "record-deletion",
+        of: &[EntityId::Instance, EntityId::Work],
+        label: "studio-send-record-deletion",
+        permissions: &[Permission::DeleteRecords],
+        is_here: |_| true,
+        action: crate::record_deletion::CHOSEN,
+        posts: Some("application/x-www-form-urlencoded"),
+        // As many as the selection of the catalog, because each is a deletion of its own.
+        most: MAX_SELECTION,
+        fields: records_of,
     },
     Destination {
         name: "library-list",
@@ -114,10 +119,7 @@ static DESTINATIONS: [Destination; 6] = [
         action: crate::library_list_adding::CHOSEN,
         posts: Some("application/x-www-form-urlencoded"),
         most: MAX_ENTRIES,
-        fields: |_, records| {
-            let numbers: Vec<_> = records.iter().map(i64::to_string).collect();
-            vec![("instances", numbers.join(" "))]
-        },
+        fields: records_of,
     },
     Destination {
         name: "patron-batch",
@@ -153,6 +155,17 @@ static DESTINATIONS: [Destination; 6] = [
         },
     },
 ];
+
+/// The numbers of Works or of Instances, in the field that says which.
+fn records_of(of: EntityId, records: &[i64]) -> Fields {
+    let numbers: Vec<_> = records.iter().map(i64::to_string).collect();
+    let name = if of == EntityId::Work {
+        crate::record_batches::WORKS
+    } else {
+        crate::record_batches::INSTANCES
+    };
+    vec![(name, numbers.join(" "))]
+}
 
 /// The Fluent message of a tool, by the name the History keeps.
 pub(crate) fn tool_label(name: &str) -> Option<&'static str> {

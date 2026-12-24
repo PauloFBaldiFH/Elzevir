@@ -687,7 +687,7 @@ In a summary, each number opens the rows it is made of: a cell, a value across, 
 
 ## From a result to a tool
 
-> Status: `RS5-03`, Items, patrons, the change of records in batch, and library lists. The deletion of records comes next.
+> Status: `RS5-03`, Items, patrons, the change and the deletion of records in batch, and library lists.
 
 A list of Items, of patrons, or of records goes from a report to the tools that work on many of them, without a file or a pasted list.
 
@@ -699,6 +699,7 @@ A list of Items, of patrons, or of records goes from a report to the tools that 
    | change or delete in batch ([item batches](../catalog/item-batches.md)) | 1,000 Items | cataloguing, or deleting Items |
    | add to a label batch ([labels](../catalog/labels.md), item 56) | 1,000 Items | cataloguing |
    | change records in batch ([record batches](../catalog/record-batches.md), items 26 and 27) | 5,000 Works or Instances | cataloguing |
+   | delete records in batch ([record bin](../catalog/record-bin.md), item 34a) | 500 Works or Instances | deleting records |
    | add to a library list ([lists](../opac/lists.md), item 10) | 5,000 Instances, all a list holds | library lists |
    | change patrons in batch ([patron batches](../circulation/patron-batches.md), item 5) | 20,000 patrons | registering and editing patrons |
    | add to a card batch ([patron cards](../circulation/patron-cards.md), item 35) | 1,000 patrons | seeing patrons, or the desk |
@@ -710,7 +711,7 @@ A list of Items, of patrons, or of records goes from a report to the tools that 
 5. **Patrons.** Only an account that sees patrons has the report ("Patrons in a report"). Each sending writes a line in the History of the staff account before anything leaves: which report, which tool, and which personal fields were read, the number of the record always among them, also when no column is personal.
 6. **Nothing is written here.** The tool gets the numbers as if they were typed in it. Its own reading, preview, refusals, confirmation, and History are the ones of any use of it, and its permission is asked again. Without a permission the button is not there, and a request that names the tool is answered on the page of the report, with which permission is missing and who gives it.
 7. **A registry.** The tools are a list in one place (`questions/sending.rs`): what each takes, its permission, its limit, and the fields of its form. Removing a line removes one destination and nothing else.
-8. **From Koha.** Koha offers its batch tools when a column of an SQL report is called `itemnumber` or `borrowernumber` (`reports/guided_reports.pl`, the template's "Batch operations with visible records"), with the lines on the page unless the page is made larger. Here what the report lists decides it, and the whole result goes.
+8. **From Koha.** Koha offers its batch tools when a column of an SQL report is called `itemnumber`, `biblionumber`, `borrowernumber`, or `cardnumber` (`reports/guided_reports.pl`, the template's "Batch operations with visible records"), with the lines on the page unless the page is made larger. Here what the report lists decides it, and the whole result goes.
 9. **Proof.** Tests compare what the tool reads with the lines of the report, with an order over a column that reads a list, with first lines kept, and with 2,300 Items in three parts. A browser script sends a report to both tools with the keyboard, from a saved report and from the blocks.
 
 ## Report files
