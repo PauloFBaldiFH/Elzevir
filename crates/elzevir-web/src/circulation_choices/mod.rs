@@ -425,6 +425,7 @@ async fn read(
 }
 
 /// Whether the library saved a value for `choice` in the row.
+#[expect(clippy::too_many_lines, reason = "one match arm per choice")]
 const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
     let row = &rows.circulation;
     match choice {
