@@ -314,7 +314,7 @@ pub(crate) async fn account(
 }
 
 /// The patron's loans, each with the note the patron may write.
-fn own_loans(t: &I18n, circulation: &CIRC, now: &Zoned) -> Vec<OpacLoan> {
+fn own_loans(t: &I18n, circulation: &Circulation, now: &Zoned) -> Vec<OpacLoan> {
     circulation
         .loans
         .iter()
