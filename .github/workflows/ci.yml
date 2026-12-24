@@ -141,6 +141,12 @@ jobs:
       - name: Check that a subscription's page says its situation, actions and cost in Chromium and Firefox
         working-directory: e2e
         run: npm run subscription-panel -- ../target/debug/elzevir chromium firefox
+      - name: Check that a gift of twenty books becomes Items, papers and one report line in Chromium and Firefox
+        working-directory: e2e
+        run: npm run gift-of-twenty -- ../target/debug/elzevir chromium firefox
+      - name: Check that 40 subscriptions change vendor in one batch and are given back in Chromium and Firefox
+        working-directory: e2e
+        run: npm run subscription-batch -- ../target/debug/elzevir chromium firefox
       - name: Check that the catalog's blocks are walked by keyboard in Chromium and Firefox
         working-directory: e2e
         run: npm run catalog-block-keys -- ../target/debug/elzevir chromium firefox

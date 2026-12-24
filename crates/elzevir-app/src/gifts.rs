@@ -378,6 +378,43 @@ pub struct StoredEntry {
     pub titles: Vec<StoredTitle>,
 }
 
+/// Why an entry has no agreement and no letter of thanks (item 32).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoPapers {
+    /// Nobody was named, so there is nobody to sign or to thank.
+    Anonymous,
+    /// The donor's data was erased.
+    DonorErased,
+    /// Every title went back to who brought it, or none was written down.
+    NothingGiven,
+}
+
+impl StoredEntry {
+    /// Whether the entry's agreement and letter of thanks can be printed (item 32).
+    ///
+    /// # Errors
+    /// [`NoPapers`], why not.
+    pub fn papers(&self) -> Result<DonorId, NoPapers> {
+        let donor = self.entry.donor.ok_or(NoPapers::Anonymous)?;
+        if self.donor == Some(DonorName::Erased) {
+            return Err(NoPapers::DonorErased);
+        }
+        let returned = |title: &StoredTitle| {
+            matches!(
+                title.decision,
+                Decision::Refused {
+                    destination: Destination::Returned,
+                    ..
+                }
+            )
+        };
+        if self.titles.iter().all(returned) {
+            return Err(NoPapers::NothingGiven);
+        }
+        Ok(donor)
+    }
+}
+
 /// How many copies of an entry, or of several, are in each situation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct CopyCounts {
@@ -496,5 +533,58 @@ mod tests {
         assert!(!logged.contains("Ana"), "{logged}");
         assert_eq!(command.entry(), None);
         assert_eq!(command.kind(), "gifts.create");
+    }
+
+    #[test]
+    fn papers_need_someone_to_sign_and_something_given() {
+        let title = |decision| StoredTitle {
+            id: GiftTitleId(1),
+            row_version: 1,
+            title: GiftTitle::default(),
+            decision,
+        };
+        let refused = |destination| {
+            title(Decision::Refused {
+                destination,
+                on: date(2027, 3, 10),
+            })
+        };
+        let entry = |donor: Option<DonorName>, titles| StoredEntry {
+            id: GiftEntryId(1),
+            row_version: 1,
+            entry: GiftEntry {
+                kind: GiftKind::Gift,
+                donor: donor.as_ref().map(|_| DonorId(7)),
+                branch: BranchId(1),
+                received_on: date(2027, 3, 10),
+                note: String::new(),
+            },
+            donor,
+            titles,
+        };
+        let ana = || Some(DonorName::Known("Ana Fictícia".to_owned()));
+        let waiting = || vec![title(Decision::Waiting)];
+        assert_eq!(entry(ana(), waiting()).papers(), Ok(DonorId(7)));
+        assert_eq!(
+            entry(Some(DonorName::Patron), waiting()).papers(),
+            Ok(DonorId(7))
+        );
+        assert_eq!(entry(None, waiting()).papers(), Err(NoPapers::Anonymous));
+        assert_eq!(
+            entry(Some(DonorName::Erased), waiting()).papers(),
+            Err(NoPapers::DonorErased)
+        );
+        assert_eq!(
+            entry(ana(), Vec::new()).papers(),
+            Err(NoPapers::NothingGiven)
+        );
+        // What went back was not given; what the library passed on or discarded was.
+        let returned = refused(Destination::Returned);
+        assert_eq!(
+            entry(ana(), vec![returned.clone()]).papers(),
+            Err(NoPapers::NothingGiven)
+        );
+        let passed_on = refused(Destination::PassedOn);
+        assert!(entry(ana(), vec![returned, passed_on]).papers().is_ok());
     }
 }

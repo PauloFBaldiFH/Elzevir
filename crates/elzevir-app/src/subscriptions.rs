@@ -11,6 +11,7 @@ use elzevir_domain::serial::subscription::Terms;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
+use crate::patron_batches::BatchId;
 use crate::purchase_suggestions::{SuggestionFields, SuggestionRefusal};
 use crate::serials::{FrequencyId, PatternId};
 use crate::vendors::VendorId;
@@ -233,6 +234,19 @@ pub enum SubscriptionCommand {
         /// The version the person read.
         row_version: i64,
     },
+    /// Many subscriptions change or are renewed at once
+    /// (docs/specs/serials/subscription-batches.md).
+    ChangeSeveral(crate::subscription_batches::NewSubscriptionBatch),
+    /// A batch of subscriptions is undone (subscription-batches.md, items 13 to 15).
+    UndoSeveral {
+        /// The batch.
+        batch: BatchId,
+        /// Whether the batch renewed, which asks for the permission to renew; refused when
+        /// it did not.
+        renewal: bool,
+        /// When.
+        at: jiff::Timestamp,
+    },
     /// A Koha subscription from the switch, without an expected issue (item 25).
     MigrateKoha {
         /// What it becomes, with Koha's numbers and codes.
@@ -257,6 +271,9 @@ impl SubscriptionCommand {
             Self::Renew { .. } => "subscriptions.renew",
             Self::Close { .. } => "subscriptions.close",
             Self::Reopen { .. } => "subscriptions.reopen",
+            Self::ChangeSeveral(batch) if batch.change.renews() => "subscriptions.renew_batch",
+            Self::ChangeSeveral(_) => "subscriptions.change_batch",
+            Self::UndoSeveral { .. } => "subscriptions.undo_batch",
         }
     }
 }
@@ -275,6 +292,8 @@ pub enum SubscriptionOutput {
     Deleted,
     /// The history was saved.
     HistorySaved,
+    /// What a batch or its undoing did (subscription-batches.md).
+    Batch(crate::subscription_batches::SubscriptionBatchDone),
     /// The Koha subscription is here (item 25).
     Switched {
         /// Which subscription.
@@ -408,6 +427,18 @@ pub enum SubscriptionRefusal {
     /// item 10).
     #[error("the renewal's suggestion is refused: {0}")]
     Suggestion(SuggestionRefusal),
+    /// A batch of no subscription, or of more than it takes (subscription-batches.md, item 3).
+    #[error("a batch has from 1 to 500 subscriptions")]
+    BatchSize,
+    /// No subscription of the batch would change (subscription-batches.md, item 8).
+    #[error("no subscription of the batch changes")]
+    BatchChangesNothing,
+    /// No such batch of subscriptions, or not of the kind asked.
+    #[error("no such batch of subscriptions")]
+    UnknownBatch,
+    /// The batch was undone before (subscription-batches.md, item 13).
+    #[error("the batch was already undone")]
+    BatchUndone,
 }
 
 impl SubscriptionRefusal {
@@ -436,6 +467,10 @@ impl SubscriptionRefusal {
             Self::Closed => "subscription-closed",
             Self::Renewal(refusal) => refusal.message_key(),
             Self::Suggestion(refusal) => refusal.message_key(),
+            Self::BatchSize => "subscription-batch-size",
+            Self::BatchChangesNothing => "subscription-batch-nothing",
+            Self::UnknownBatch => "subscription-batch-unknown",
+            Self::BatchUndone => "subscription-batch-undone-before",
         }
     }
 }
