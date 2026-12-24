@@ -1455,3 +1455,19 @@ batch says how many labels it left and opens them.
 
 Parity: `livre`; Koha has no such screen. Evidence (N2, awaiting N4):
 `crates/elzevir/tests/catalog_settings_page/labels.rs`, `e2e/items-as-a-list.mjs`.
+
+## 48. Instructions (CN-19 part 3)
+
+1. The [staff guide](../../call-numbers.md) tells the administrator how to make a profile and
+   install a table, and the cataloger how to give, check, change and undo numbers and replace
+   labels. It says what nobody tried yet.
+2. The help of the screens ([contextual help](../interface/contextual-help.md)) has a procedure,
+   in both languages, for the profiles, the author tables, the tools of the item grid, the check,
+   the changes of many numbers, and the labels to replace. The assistant reads the same texts.
+3. Each asks for the permission of its screen: the settings of the catalog for the first two, and
+   cataloging for the others. It answers "not found" where the function is not in use.
+4. The help is chosen by the page and by where the focus is, and reads no field. `Alt+I` works
+   inside the item grid too, which used to keep the key to itself.
+
+Parity: `livre`. Evidence (N2, awaiting N4): `crates/elzevir-app/src/contextual_help.rs`,
+`crates/elzevir/tests/catalog_settings_page/help.rs`, `e2e/items-as-a-list.mjs`.
