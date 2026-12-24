@@ -98,6 +98,7 @@ mod staff_desk_record;
 mod staff_detail_lines;
 mod staff_donors;
 mod staff_duplicates;
+mod staff_gifts;
 mod staff_holds_to_pull;
 mod staff_host_parts;
 mod staff_koha_switch;
@@ -289,7 +290,9 @@ pub use staff_budget_funds::{
 pub use staff_budget_move::{MoveTarget, MovedFundRow, StaffBudgetMove};
 pub use staff_budgets::{BudgetForm, BudgetRow, StaffBudgets};
 pub use staff_calendar::{DayCell, EntryLine, HoursLine, StaffCalendar};
-pub use staff_call_audit::{CallAuditCount, CallAuditRow, StaffCallAudit};
+pub use staff_call_audit::{
+    CallAuditCount, CallAuditRow, CallAuditScheme, StaffCallAudit, StaffCallAuditWhole,
+};
 pub use staff_card_batches::{
     CardBatchEntryRow, StaffCardBatch, StaffCardBatchChoose, StaffCardBatchNew, StaffCardBatches,
 };
@@ -328,6 +331,10 @@ pub use staff_donors::{DonorFields, DonorPatron, DonorRow, DonorState, StaffDono
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
 pub use staff_enrolments_ending::{EndingRow, StaffEnrolmentsEnding};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
+pub use staff_gifts::{
+    GiftDonorChoice, GiftEntryFields, GiftEntryRow, GiftTitleFields, GiftTitleRow, GiftTitleState,
+    GiftTitles, GiftView, StaffGiftEntries, StaffGiftEntry, StaffGiftTitle,
+};
 pub use staff_hold_queue::{
     MoveForm, QueuePurchase, QueueRowView, QueueSuggestion, QueuedTitleView, StaffHoldQueue,
     StaffHoldQueues,
@@ -449,8 +456,8 @@ pub use staff_refusal::{StaffBranchRefused, StaffNotFound, StaffRefusal};
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
     CsvOptions, DailyReturns, FundParameters, GuidedReport, OpenLoans, ReportChart, ReportHistory,
-    ReportStudio, ReportTable, ReportTemplates, SourceCounts, StaffReports, StudioCirculation,
-    StudioCodeList, StudioFundOrders, StudioResult, StudioRun, StudioSaved,
+    ReportStudio, ReportTable, ReportTemplates, StaffReports, StudioCirculation, StudioDictionary,
+    StudioForm, StudioFundOrders, StudioResult, StudioRun, StudioSaved,
 };
 pub use staff_routing_list::{RoutingRow, SlipIssue, StaffRoutingList, StaffRoutingSlip};
 pub use staff_serial_alerts::{AlertPatronRow, PatronAlertRow, SubscriptionAlerts};
@@ -1746,6 +1753,8 @@ mod tests {
             include_str!("../templates/facet_menus.html"),
             include_str!("../templates/shelf_line.html"),
             include_str!("../templates/staff_call_audit.html"),
+            include_str!("../templates/staff_call_audit_whole.html"),
+            include_str!("../templates/call_audit_table.html"),
             include_str!("../templates/staff_item_batches.html"),
             include_str!("../templates/staff_reports.html"),
             include_str!("../templates/report_templates.html"),
