@@ -191,6 +191,7 @@ fn lend(setup: &Setup, patron: PatronId, barcode: &str, step: &[&str]) {
                 from: None,
                 until: None,
                 note: None,
+                exception: None,
             }),
         ),
         "" | "onsite" | "soon" => {}
