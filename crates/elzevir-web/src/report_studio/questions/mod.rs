@@ -172,9 +172,7 @@ pub(super) enum Runs {
 
 impl Runs {
     fn questions(&self) -> impl Iterator<Item = (&Question, Asked)> {
-        (self.blocks())
-            .into_iter()
-            .flat_map(|report| report.questions())
+        (self.blocks()).into_iter().flat_map(Checked::questions)
     }
 
     /// The blocks, of a report written in them.
