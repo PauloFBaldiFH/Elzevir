@@ -110,6 +110,7 @@ mod staff_card_designs;
 mod staff_card_print;
 mod staff_enrolments_ending;
 mod staff_expiry_worklist;
+mod staff_health;
 mod staff_hold_queue;
 mod staff_hold_slip;
 mod staff_hub_series;
@@ -321,6 +322,7 @@ pub use staff_donors::{DonorFields, DonorPatron, DonorRow, DonorState, StaffDono
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
 pub use staff_enrolments_ending::{EndingRow, StaffEnrolmentsEnding};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
+pub use staff_health::{HealthPart, StaffHealth};
 pub use staff_hold_queue::{
     MoveForm, QueuePurchase, QueueRowView, QueueSuggestion, QueuedTitleView, StaffHoldQueue,
     StaffHoldQueues,

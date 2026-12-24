@@ -299,6 +299,7 @@ mod suggestion_cost;
 mod suggestion_page;
 mod suggestion_worklist;
 mod suspension_reason;
+mod system_health;
 mod system_map;
 mod tasks;
 mod titles_to_catalog;
@@ -500,6 +501,7 @@ pub struct AppState {
     calendar: Option<Arc<dyn elzevir_app::calendar::CalendarBook>>,
     notices: Option<Arc<dyn elzevir_app::notices::NoticeQueue>>,
     tasks: Option<tasks::Ports>,
+    health: Option<system_health::Port>,
     phone: Option<Arc<dyn elzevir_app::notices::PhoneTest>>,
     recovery: Option<Arc<patron_recovery::Recovery>>,
     registration: Option<Arc<patron_registration::Registration>>,
@@ -778,6 +780,7 @@ impl AppState {
             calendar: None,
             notices: None,
             tasks: None,
+            health: None,
             phone: None,
             recovery: None,
             registration: None,
@@ -964,6 +967,17 @@ impl AppState {
         runner: Arc<dyn elzevir_app::tasks::TaskRunner>,
     ) -> Self {
         self.tasks = Some(tasks::Ports { history, runner });
+        self
+    }
+
+    /// Connects how the server is (docs/specs/operations/system-health.md). Without it its
+    /// page answers 404.
+    #[must_use]
+    pub fn with_health(
+        mut self,
+        health: Arc<dyn elzevir_app::system_health::HealthReader>,
+    ) -> Self {
+        self.health = Some(health);
         self
     }
 
@@ -2781,6 +2795,7 @@ fn admin_routes() -> Router<AppState> {
         .merge(ai_center::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
         .merge(own_key::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
         .merge(tasks::routes())
+        .merge(system_health::routes())
         .merge(serial_routes())
         .merge(serials::cover::routes())
         .route("/equipe/admin", get(hub_pages::administration))
