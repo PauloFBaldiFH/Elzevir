@@ -3089,7 +3089,7 @@
     },
     "RenewAccruingItemWhenPaid": {
       "destino": "escolha",
-      "nota": "`circulation.loans.renew_when_fine_is_paid` of data/elzevir/policy-choices.json (docs/specs/circulation/renewal.md, item 6c), set under Administration."
+      "nota": "`circulation.loans.renew_when_fine_is_paid` of data/elzevir/policy-choices.json (docs/specs/circulation/renewal.md, item 6d), set under Administration."
     },
     "RenewalLog": {
       "destino": "fixo",
