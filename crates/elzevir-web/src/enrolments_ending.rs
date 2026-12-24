@@ -136,7 +136,7 @@ pub(crate) async fn list(
             current: one == order,
         })
         .collect(),
-        change_url: (read.total > 0 && state.patron_batches.is_some()).then(|| {
+        change_url: (read.total > 0 && state.batches.patrons.is_some()).then(|| {
             crate::patron_batches::Filled {
                 branch: filter.branch,
                 ends: Some((filter.from, filter.to)),

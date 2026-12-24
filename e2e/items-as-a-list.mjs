@@ -3,7 +3,8 @@
 // item W3-17): reached from the search of titles by keyboard, picked over two pages, sent to
 // the item batches and to the labels, a whole search sent as a batch, and the file. Then the
 // call numbers of a collection longer than one part (docs/specs/catalog/call-number.md,
-// section 42): stopped, gone on with, read whole, and one result of it.
+// section 42): stopped, gone on with, read whole, and one result of it. At last the change of
+// the numbers by a profile (section 45): reviewed, confirmed, undone, all by keyboard.
 //
 // Usage: node items-as-a-list.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -25,6 +26,8 @@ const barcode = (n) => `C${String(n).padStart(3, "0")}`;
 
 function marcRecord(n) {
   const fields = [["001", `copy${n}\x1e`], ["245", `10\x1faSynthetic listed book ${n}\x1e`]];
+  // The first book has what a call number needs.
+  if (n === 1) fields.splice(1, 0, ["082", "04\x1fa340\x1f223\x1e"], ["100", "1 \x1faFictitious, Author\x1e"]);
   let directory = "";
   let body = "";
   for (const [tag, data] of fields) {
@@ -72,6 +75,16 @@ async function serve(dir) {
 
 const count = (page) => page.locator(".items-found-count").textContent();
 const box = (page, n) => page.getByLabel(`Pick ${barcode(n)}`, { exact: true });
+
+/** The profile every Item takes: the class and the letters of the author. */
+async function profile(page, base) {
+  const to = `${base}/equipe/admin/catalogo/chamada`;
+  await page.goto(`${base}/equipe/admin/catalogo`);
+  const csrf = await page.locator('input[name="csrf"]').first().getAttribute("value");
+  const form = { csrf, row_version: "1", name: "Main", action: "create", scope: "*", scheme: "ddc", method: "letters", mark: "none", shelf: "library", edition: "never", copy: "never", layout: "{class};{notation}", separator: " " };
+  const made = await page.request.post(to, { form, headers: { origin: base }, maxRedirects: 0 });
+  assert.equal(made.status(), 303, await made.text());
+}
 
 /** 2,300 more copies of the first book, the last 200 without a call number. */
 function grow(dir) {
@@ -124,6 +137,7 @@ async function checkCallNumbers(page, base, name) {
   assert.equal(readFileSync(await download.path(), "utf8").trim().split("\r\n").length, 261, name);
 
   // The Items of the collection picked here open as a list, where their numbers are kept.
+  await profile(page, base);
   await page.goto(`${base}/equipe/acervo/exemplares/conferencia`);
   const every = page.locator(".call-audit-page");
   await every.focus();
@@ -139,6 +153,31 @@ async function checkCallNumbers(page, base, name) {
   await page.getByRole("button", { name: "Keep these numbers" }).press("Enter");
   await page.getByRole("status").filter({ hasText: "Numbers kept from now on: 1." }).waitFor();
   assert.equal(await page.locator(".call-audit-kept").count(), 1, name);
+
+  // The change of the numbers, by keyboard: the review, the batch and its undoing.
+  const number = async (box) => (await page.getByLabel(box, { exact: true }).getAttribute("value")).split(" ").slice(1).join(" ");
+  const old = await number("Pick D2");
+  for (const item of ["Pick D1", "Pick D2"]) {
+    await page.getByLabel(item, { exact: true }).focus();
+    await page.keyboard.press("Space");
+  }
+  await page.getByRole("button", { name: "Use the numbers of the profile…" }).press("Enter");
+  await page.waitForURL(/numeros\/revisao/);
+  await page.getByRole("heading", { name: "1 item stays as it is" }).waitFor();
+  await page.setViewportSize({ width: 390, height: 800 });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: the review fits a phone`);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("button", { name: "Change 1 number" }).press("Enter");
+  await page.waitForURL(/numeros\/\d+\?feito=1/);
+  await page.getByRole("status").filter({ hasText: "Done." }).waitFor();
+  assert.equal(await page.locator("tbody tr").count(), 1, name);
+  await page.locator("details summary", { hasText: "Undo this batch" }).press("Enter");
+  await page.getByRole("button", { name: "Undo for 1 item" }).press("Enter");
+  await page.waitForURL(/feito=2/);
+  assert.match(await page.locator("tbody tr").first().textContent(), new RegExp(`${old}[^]*Got its old number back`), name);
+  await page.getByRole("link", { name: "Changes to call numbers" }).press("Enter");
+  await page.waitForURL(/numeros$/);
+  assert.match(await page.locator("tbody tr").first().textContent(), /Undone; 1 of 1 items had changed/, name);
 
   await page.setViewportSize({ width: 390, height: 800 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: fits a phone`);
