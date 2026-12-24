@@ -9,6 +9,7 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::drafts::DraftField;
+use crate::source_health::{Health, Heard};
 use crate::staff::StaffId;
 
 mod list_file;
@@ -573,6 +574,8 @@ pub enum ServerCommand {
     MigrateKoha(Vec<ServerEntry>),
     /// The servers chosen from a file (item 7), after those listed. None enters in use.
     Import(Vec<ServerEntry>),
+    /// How the servers of one search are after it (item 21).
+    Heard(Vec<Heard>),
 }
 
 impl ServerCommand {
@@ -595,6 +598,7 @@ impl ServerCommand {
             Self::EnterFromFile(_) => "sources.enter_servers_of_file",
             Self::MigrateKoha(_) => "sources.migrate_koha_servers",
             Self::Import(_) => "sources.import_servers",
+            Self::Heard(_) => "sources.heard_servers",
         }
     }
 }
@@ -615,6 +619,8 @@ pub enum ServerOutput {
     Removed,
     /// The mark was kept.
     Marked,
+    /// How the servers are is kept.
+    Heard,
     /// The servers of the file that entered. None when they had entered before.
     Entered(Vec<ServerId>),
     /// The servers of another list that entered, and what became of the rest.
@@ -688,6 +694,15 @@ pub trait SourceServers: Send + Sync {
     ///
     /// [`ServerError::Unavailable`].
     fn marks(&self, staff: StaffId) -> Result<BTreeMap<ServerId, bool>, ServerError>;
+
+    /// How the servers that are not simply asked and well have been answering.
+    ///
+    /// # Errors
+    ///
+    /// [`ServerError::Unavailable`].
+    fn health(&self) -> Result<BTreeMap<ServerId, Health>, ServerError> {
+        Ok(BTreeMap::new())
+    }
 
     /// Applies `command` on behalf of `staff`, or of the installation itself.
     ///
