@@ -54,13 +54,7 @@ impl DraftSource for Sources {
     fn search(&self, query: &DraftQuery, page: u32) -> Vec<SourceResult> {
         self.0.fetch_add(1, Ordering::Relaxed);
         assert_eq!(page, 1);
-        assert_eq!(
-            query,
-            &DraftQuery {
-                isbn: Some("9780306406157".into()),
-                ..Default::default()
-            }
-        );
+        assert_eq!(query, &DraftQuery::of_isbn("9780306406157"));
         let mut drafts: Vec<_> = [
             vec!["9788560342013", "0-306-40615-2"],
             vec!["9788560342013"],

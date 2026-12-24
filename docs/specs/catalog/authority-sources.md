@@ -15,7 +15,7 @@ The task has two parts, each in its own PR:
 
 1. An authority server is a server of the library's list ([copy cataloging](copy-cataloging.md), section 1) that holds authority records. In `elzevir.toml`, whose servers enter the list once, it is a `[[draft_sources]]` entry with `records = "authority"`. Without the key or with `records = "bibliographic"`, the server is bibliographic, as before. This applies to `kind = "sru"` and `kind = "z3950"` with the same keys.
 2. Authority servers do not appear in the capture station or in `elzevir draft-search`. Bibliographic servers do not appear in authority search. Each search follows the order of the library's list.
-3. For SRU, an authority server's `fields` map uses keys `personal_name`, `corporate_name`, `meeting_name`, `name`, `subject`, `uniform_title`, and `any`. Bibliographic keys (`isbn`, `issn`, `title`, `author`) are errors on authority servers, and authority keys are errors on a bibliographic server.
+3. For SRU, an authority server's `fields` map uses keys `personal_name`, `corporate_name`, `meeting_name`, `name`, `subject`, `uniform_title`, and `any`. `any` and `subject` serve both kinds. The other bibliographic keys (`isbn`, `title` and so on) are errors on authority servers, and the other authority keys are errors on a bibliographic server.
 4. An authority draft's origin is `sru:<name>` or `z3950:<name>`, as with bibliographic search.
 
 ### Query (4.4a)
