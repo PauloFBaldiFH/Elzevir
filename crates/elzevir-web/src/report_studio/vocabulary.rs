@@ -9,7 +9,7 @@ use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::response::Response;
 use elzevir_app::reports::definition::{Answer, Choice};
-use elzevir_app::reports::model::{EntityId, Exposure, Field, Kind};
+use elzevir_app::reports::model::{DayPart, EntityId, Exposure, Field, Kind};
 use elzevir_app::reports::{ReportError, ReportReader};
 use elzevir_app::staff::Permission;
 use elzevir_web_templates::I18n;
@@ -29,7 +29,13 @@ const WORDS: &[(&str, &[&str])] = &[
     ("order", &[]),
     ("where", &[]),
     ("groups", &[]),
+    ("across", &[]),
+    ("value", &["field"]),
     ("measures", &[]),
+    ("keep", &[]),
+    ("totals", &[]),
+    ("total", &["column"]),
+    ("last-line", &["totals"]),
     ("limit", &["limit"]),
     ("gap-in", &["gap", "block"]),
     ("gap-report", &[]),
@@ -40,6 +46,10 @@ const WORDS: &[(&str, &[&str])] = &[
     ("gap-measure", &[]),
     ("gap-field", &[]),
     ("gap-shown", &[]),
+    ("gap-listed", &[]),
+    ("gap-again", &[]),
+    ("gap-total", &[]),
+    ("gap-joined", &[]),
     ("gap-instead", &[]),
     ("gap-list", &[]),
     ("gap-test", &[]),
@@ -49,16 +59,21 @@ const WORDS: &[(&str, &[&str])] = &[
     ("gap-condition", &[]),
     ("gap-limit", &[]),
     ("column", &["field", "title"]),
+    ("listed", &["many", "read", "field", "title"]),
+    ("joined", &[]),
     ("sort", &["field", "direction"]),
     ("ascending", &[]),
     ("descending", &[]),
     ("measure", &["measure", "field", "title"]),
     ("measure-count", &[]),
+    ("measure-count-share", &[]),
     ("measure-distinct", &[]),
     ("measure-sum", &[]),
+    ("measure-sum-share", &[]),
     ("measure-average", &[]),
     ("measure-least", &[]),
     ("measure-greatest", &[]),
+    ("kept", &["measure", "field"]),
     ("question", &["title"]),
     ("test-equal", &[]),
     ("test-not-equal", &[]),
@@ -156,11 +171,25 @@ fn write(
     permissions: &BTreeSet<Permission>,
 ) -> Result<Value, ReportError> {
     let mut offered = Vec::new();
-    let order = EntityId::ALL.map(|id| id.entity().name);
-    let entities: Map<_, _> = (EntityId::ALL.into_iter())
+    let open: Vec<_> = (EntityId::ALL.into_iter())
+        .filter(|id| opens(*id, permissions))
+        .collect();
+    let order: Vec<_> = open.iter().map(|id| id.entity().name).collect();
+    let entities: Map<_, _> = (open.into_iter())
         .map(|id| {
             let entity = entity(t, id, permissions, &mut offered);
             (id.entity().name.to_owned(), entity)
+        })
+        .collect();
+    let parts: Vec<_> = (DayPart::ALL.into_iter())
+        .map(|part| {
+            json!({
+                "name": part.name(),
+                "label": numbered(t, lines::part(part), &["field"]),
+                "kind": group(part.kind()),
+                "joins": part.kind().joins(),
+                "list": Choice::of(EntityId::Item, part.kind()).map(|list| place(&mut offered, list)),
+            })
         })
         .collect();
     let kinds: Map<_, _> = (KINDS.into_iter().chain([NAMED]))
@@ -179,6 +208,7 @@ fn write(
         "words": words(t),
         "library": library(t),
         "kinds": kinds,
+        "parts": parts,
         "order": order,
         "entities": entities,
         "lists": lists(t, reader, &offered)?,
@@ -216,6 +246,21 @@ fn numbered(t: &I18n, key: &str, places: &[&str]) -> String {
     t.get_texts(key, &places)
 }
 
+/// Whether the account can read rows of this entity. One that is closed to it is not offered,
+/// nor what leads there.
+fn opens(id: EntityId, permissions: &BTreeSet<Permission>) -> bool {
+    (id.entity().needs).is_none_or(|needed| permissions.contains(&needed))
+}
+
+/// The place of a list among the ones offered, where it goes once.
+fn place(offered: &mut Vec<Choice>, choice: Choice) -> usize {
+    let known = offered.iter().position(|other| *other == choice);
+    known.unwrap_or_else(|| {
+        offered.push(choice);
+        offered.len() - 1
+    })
+}
+
 /// `offered` gathers the lists the fields pick their values from.
 fn entity(
     t: &I18n,
@@ -228,13 +273,6 @@ fn entity(
         Exposure::Open => true,
         Exposure::Restricted(needed) | Exposure::Personal(needed) => permissions.contains(&needed),
     };
-    let mut place = |choice: Choice| {
-        let known = offered.iter().position(|other| *other == choice);
-        known.unwrap_or_else(|| {
-            offered.push(choice);
-            offered.len() - 1
-        })
-    };
     let fields: Vec<_> = (entity.fields.iter().filter(shown))
         .map(|field| {
             json!({
@@ -242,11 +280,14 @@ fn entity(
                 "label": t.get(field.label),
                 "kind": group(field.kind),
                 "optional": field.optional,
-                "list": Choice::of(id, field.kind).map(&mut place),
+                "joins": field.kind.joins(),
+                "parts": field.kind == Kind::Date,
+                "list": Choice::of(id, field.kind).map(|list| place(offered, list)),
             })
         })
         .collect();
     let relations: Vec<_> = (entity.relations.iter())
+        .filter(|relation| opens(relation.target, permissions))
         .map(|relation| {
             json!({
                 "name": relation.name,
@@ -257,6 +298,7 @@ fn entity(
         })
         .collect();
     let many: Vec<_> = (entity.many.iter())
+        .filter(|many| opens(many.target, permissions))
         .map(|many| json!({"name": many.name, "label": t.get(many.label), "target": many.target}))
         .collect();
     json!({

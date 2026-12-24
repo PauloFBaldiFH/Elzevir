@@ -142,7 +142,7 @@
 ## 13. Out of scope
 
 - Merging records of different levels, and more than two at a time: a second merge into the same record does it.
-- The undoing of an authority merge: the next slice of `W3-04`.
+- The undoing of an authority merge, which keeps what it needs under the same register of batches: [authority-merge.md](authority-merge.md), items 55 to 64.
 - Possible duplicates by title and author, which only the creation of a record looks for ([record-creation.md](record-creation.md), item 31): two editions of a work share both.
 - Possible duplicates among Works and Hubs. Merging the Instances says what happens to the Work left empty (item 4), and `M` merges the rest.
 

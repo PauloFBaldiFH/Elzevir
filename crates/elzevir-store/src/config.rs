@@ -4,6 +4,7 @@
 
 use std::num::NonZeroUsize;
 
+use elzevir_domain::opac_policy::OpacFile;
 use elzevir_domain::policy::CirculationFile;
 
 /// Limits for one institution's store, and the file values its policy starts from.
@@ -18,6 +19,9 @@ pub struct StoreConfig {
     /// The `[circulation]` values of `elzevir.toml`, handed over once when the store opens
     /// (ADR 0021, item 1); none when absent.
     pub circulation: CirculationFile,
+    /// The `[opac]` values of `elzevir.toml` that the library may save instead; none when
+    /// absent.
+    pub opac: OpacFile,
 }
 
 impl Default for StoreConfig {
@@ -27,6 +31,7 @@ impl Default for StoreConfig {
             max_batch: NonZeroUsize::new(256).unwrap_or(NonZeroUsize::MIN),
             readers: NonZeroUsize::new(4).unwrap_or(NonZeroUsize::MIN),
             circulation: CirculationFile::default(),
+            opac: OpacFile::default(),
         }
     }
 }

@@ -184,7 +184,7 @@
 <div class="call-trial-field"><label>{{ t.get("call-trial-barcode") }}<input name="trial" maxlength="256" autocomplete="off" spellcheck="false"></label>
 <button type="button">{{ t.get("call-trial-see") }}</button></div>
 <output aria-live="polite"></output>
-</fieldset>
+{% include "number_label.html" %}</fieldset>
 </form>
 </details>
 {% endfor %}

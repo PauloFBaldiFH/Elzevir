@@ -285,6 +285,8 @@ Part f adds what the first parts left for later on labels: printing barcodes for
     3. the class, the first line, is never joined, and what is written without a space (`v.3`) is already one line.
 
     The stored call number does not change. Nothing changes in a design already saved, nor in the factory design: a library chooses the method in its design. The Koha switch keeps the methods of item 77.
+81. **One label before its number is saved.** The trial of a call number profile ([call-number.md](call-number.md), section 39) and the preview of the item grid (section 40) draw the label of one Item with the number proposed in place of the saved one. It is the first label of the plan of item 47, through the defaults of item 66, moved to a page of its own size, whose edge takes the place of the outline of item 32.7. Nothing is printed or saved.
+82. **A line wider than its label is reported.** A piece of a split call number is not wrapped (item 33.4), so a long one can pass the sides of the label. It now counts as text that does not fit, in the preview and in the print report (item 62), as lines below the bottom already did. The print itself does not change.
 
 ### Proof
 
