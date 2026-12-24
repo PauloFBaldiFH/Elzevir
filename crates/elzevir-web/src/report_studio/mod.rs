@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Staff-only preview of bounded analytical projections.
 
+mod assisted;
 #[expect(
     clippy::float_arithmetic,
     reason = "a chart is lengths on the screen, and means and percentages are real numbers already; \
@@ -24,6 +25,8 @@ mod statement;
 mod templates;
 mod transfer;
 mod vocabulary;
+
+pub(crate) use assisted::{Shelf, card as assistant_card};
 
 use std::sync::Arc;
 

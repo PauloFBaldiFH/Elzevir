@@ -1,3 +1,7 @@
+-- Undo migration 315 (its columns go with `circulation_settings` below).
+-- Undo migration 314 (the permission of the tasks).
+DELETE FROM staff_permissions WHERE permission = 'tasks';
+DELETE FROM staff_profile_permissions WHERE permission = 'tasks';
 -- Undo migration 313 (the languages of the OPAC, whose columns go with `appearance` below).
 -- Undo migration 312 (the message of a renewed enrolment). The rebuilt tables stay: run again,
 -- it gives the same ones.
