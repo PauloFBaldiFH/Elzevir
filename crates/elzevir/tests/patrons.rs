@@ -40,6 +40,7 @@ mod contract;
 mod cords;
 mod desk_statuses_page;
 mod desk_without_search;
+mod discharges_page;
 mod entity_history;
 mod entries;
 mod hold_cancellation_requests;

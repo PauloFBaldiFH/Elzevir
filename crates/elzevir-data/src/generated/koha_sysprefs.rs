@@ -1286,7 +1286,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "US",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Interface,
     },
     KohaSyspref {
         name: "CustomCoverImages",
@@ -2560,7 +2560,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Fixed,
     },
     KohaSyspref {
         name: "LibraryName",
@@ -3232,7 +3232,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "en",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Interface,
     },
     KohaSyspref {
         name: "OPACLocalCoverImages",
@@ -3757,7 +3757,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "both",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Interface,
     },
     KohaSyspref {
         name: "OpacLocationBranchToDisplay",
@@ -5437,7 +5437,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "24hr",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Interface,
     },
     KohaSyspref {
         name: "TitleHoldFeeStrategy",
@@ -5507,7 +5507,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Interface,
     },
     KohaSyspref {
         name: "TrapHoldsOnOrder",
@@ -5969,7 +5969,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "us",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Interface,
     },
     KohaSyspref {
         name: "decreaseLoanHighHolds",
@@ -6235,7 +6235,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Interface,
     },
     KohaSyspref {
         name: "opaclayoutstylesheet",
@@ -6368,7 +6368,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "viewISBD",

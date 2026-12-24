@@ -127,6 +127,12 @@ help-deposit = Start a draft for the selected Instance. Before publishing, make 
 help-deposit-file = Enter a label, choose the role and access, then add the logical file. Upload its first version on the file card. A deposit can have one primary file. Keep administrative documents staff only.
 help-deposit-version = Upload a new version on this card to replace the current one. Withdrawing a version never restores an older one. Withdrawing the current public primary version of a published deposit also requires withdrawing the deposit.
 help-deposit-collection = Find the collection by name or create it first. Select it and choose “Associate collection”. Creating a collection does not associate it. Membership helps people find the deposit and keeps file access unchanged.
+help-call-profiles = A profile says how a call number is made. Under “Start from a ready profile”, choose the one closest to your library, read a book’s barcode under “Try with a book of the library” and look at the number before you save. Then say which collection or home branch uses the profile, or make it the library default. A new profile changes no saved item.
+help-call-tables = To install a table, open “Check an author table file”, preview it, correct the lines it points out, then review and publish it. Publishing changes the next numbers and no saved item, and an earlier version can be selected again. Then open “Inspect author tables”, which shows the line a name takes, and compare a few names with your printed table.
+help-call-generate = Choose the profile and press Alt+G for the active row. Read why the number came out so, its neighbors on the shelf and whether another book has it. “Adjust entry and title mark” corrects this one book. “Apply to draft” fills the row, and nothing is saved until you save the grid.
+help-call-check = Nothing changes here. Compare the numbers, open a result and look at the book before you decide: a different number may be right. Pick the items the library numbered on purpose and choose “Keep these numbers”. For the others, “Use the numbers of the profile…” shows each change before you confirm.
+help-call-batch = To change many numbers, start from “Check call numbers” in a list of items and review each change. Each change of many items gets a number and stays in this list. Open it to see what became of each item or to undo it whole. An item that someone edited since then stays as it is. Afterwards, replace the labels.
+help-call-labels = The number of these items changed and the book still has the old label. Pick the items, print the labels and stick each one on its book. Only then choose “The new label is on the book”. If the print fails, print again: nothing was marked. The list follows the old numbers, which is where the books are.
 help-other = There is no documented procedure for this screen yet.
 bar-lists = Lists
 bar-user-menu = Open operator menu
@@ -2771,6 +2777,8 @@ koha-switch-step-covers = Read by the switch for the covers.
 koha-switch-step-label-templates = Read by the switch for the label templates.
 koha-switch-step-authority-records = Read by the switch for the authority records.
 koha-switch-step-appearance = Read by the switch for the library's name.
+koha-switch-step-languages = Read by the switch for the languages of the OPAC and the way dates, times and amounts are written.
+koha-switch-step-notice-languages = Read by the switch for the language of the notices of each patron.
 koha-switch-step-new-items = Read by the switch for the location where the new items of each branch start.
 koha-switch-step-fine-values = Read by the switch: fine values come only when Koha charges fines (production).
 koha-switch-step-general-rule = Read by the switch: it became the circulation rule for any branch, category and circulation policy, where no rule had a value.
@@ -3227,6 +3235,9 @@ choice-lost-status-when-paid = Which lost status number does an item get once it
 choice-lost-status-when-paid-search = lost, paid, payment, replacement, status, number, UpdateItemLostStatusWhenPaid
 choice-lost-status-when-writeoff = Which lost status number does an item get once its loss is written off? Zero leaves the one it has.
 choice-lost-status-when-writeoff-search = lost, written off, write-off, status, number, UpdateItemLostStatusWhenWriteoff
+choice-group-discharges = Discharge
+choice-use-discharge = Does the library issue the statement that a patron owes nothing?
+choice-use-discharge-search = discharge, clearance, statement, owes nothing, certificate, leaving, useDischarge
 choice-group-return-claims = Returns the patron claims
 choice-claim-returned-charge-fee = When a patron says a book on loan was already returned, is the loss of the book charged at once?
 choice-claim-returned-charge-fee-search = claim, returned, already returned, lost, charge, fee, replacement, ClaimReturnedChargeFee
@@ -6509,6 +6520,7 @@ opac-privacy-kept-ended-holds = Ended holds linked to you
 opac-privacy-kept-account-lines = Debts and payments
 opac-privacy-kept-account-offsets = Payments applied to debts
 opac-privacy-kept-return-claims = Books you said you had already returned
+opac-privacy-kept-discharges = Statements that you owed nothing
 opac-privacy-kept-restrictions = Suspensions and blocks
 opac-privacy-kept-notices = Notices sent to you
 opac-privacy-kept-notice-items = Items named in your notices
@@ -6761,6 +6773,7 @@ trail-circ-claim-returned = The patron said the item was already returned
 trail-circ-settle-return-claim-lost = Return the patron claimed: the item was given up as lost
 trail-circ-settle-return-claim-withdrawn = Return the patron claimed: recorded by mistake and withdrawn
 trail-circ-settle-return-claim-brought = Return the patron claimed: the patron brought the item
+trail-circ-issue-discharge = Discharge issued, on the date
 trail-circ-mark-loan-notes = { $state ->
     [on] Patron’s note about the loan marked as seen
    *[off] Patron’s note about the loan marked as not seen
@@ -7228,6 +7241,48 @@ return-claims-opened = Claim recorded. Look for the book on the shelf.
 return-claims-given-up = The book was given up as lost.
 return-claims-withdrawn = Claim withdrawn. The loan goes on as before.
 return-claims-brought = Recorded that the patron brought the book.
+discharges-title = Discharge
+discharges-record-link = Issue the discharge, the statement that this patron owes nothing
+discharges-on-date-title = Statement on the date
+discharges-on-date-hint = It says that today the patron has no loans and owes nothing. Nothing else changes: they go on borrowing.
+discharges-warnings = None of this stops the statement, but check it first:
+discharges-warn-credit = The patron has { $amount } of unused credit.
+discharges-warn-guarantees = The patrons they are the guarantor of owe { $amount }.
+discharges-warn-holds = { $count ->
+    [one] The patron has 1 hold.
+   *[other] The patron has { $count } holds.
+}
+discharges-warn-restrictions = { $count ->
+    [one] The patron has 1 restriction in force.
+   *[other] The patron has { $count } restrictions in force.
+}
+discharges-issue = Issue the statement on the date
+discharges-stopped = The library issues the statement only to a patron with no loans and no debt. What stops it now:
+discharges-stopped-loans = { $count ->
+    [one] 1 item on loan
+   *[other] { $count } items on loan
+}
+discharges-stopped-debt = { $amount } owed
+discharges-credit-may-pay = There is { $amount } of unused credit. Apply it to the debt in the account.
+discharges-see-loans = Go to the loans
+discharges-see-account = Go to the account
+discharges-issued = Statement issued. Print it below.
+discharges-refused = The statement was not issued: the patron has a loan or a debt. See below what stops it.
+discharges-not-offered = This library does not issue discharges. Whoever keeps the circulation policy turns them on in Administration, Policy choices, Discharge.
+discharges-unknown-patron = This patron record no longer exists. Search for the patron again.
+discharges-issued-title = Statements issued
+discharges-none = No statement was issued to this patron.
+discharges-kind-on-date = On the date
+discharges-kind-closing = Closing
+discharges-issued-on = Issued on { $date }
+discharges-code = Code: { $code }
+discharges-no-code = It came from the previous system and has no code.
+discharges-print = Print the statement
+discharge-paper-title = Discharge statement
+discharge-paper-on-date = We state that { $name } had, on { $date }, no loans and no debts with this library.
+discharge-paper-closing = We state that { $name } had, on { $date }, no loans and no debts with this library, and that their enrolment was closed on that day.
+discharge-paper-issued = Issued on { $date }.
+discharge-paper-id-number = ID number: { $number }
 claims-list-title = Books to look for that patrons say they returned
 claims-list-intro = Books on loan that a patron says are already back. They are in the order of the shelves, and no patron is named.
 claims-list-intro-branch = Books on loan that a patron says are already back, and that should be at { $branch }. They are in the order of the shelves, and no patron is named. To see another branch, change it in the header.
@@ -9209,6 +9264,7 @@ staff-permission-report_sql = Report SQL
 staff-permission-report_export = Report export
 staff-permission-holds = Holds for patrons
 staff-permission-reorder_holds = Reorder a hold queue
+staff-permission-issue_discharges = Issue the discharge of a patron
 staff-permission-receive_payments = Receive payments and settle debts
 staff-permission-write_off = Write off debts and void credits
 staff-permission-manual_charges = Manual charges and credits: post one on a patron's account, with a reason
@@ -9276,6 +9332,7 @@ staff-permission-about-report_sql = In Report Studio, writes the query of a repo
 staff-permission-about-report_export = In Report Studio, downloads the rows of a report as a file. Goes together with the studio.
 staff-permission-about-holds = Opens Holds waiting for pickup and Hold queues by title, and places, cancels and suspends holds on the patron's record.
 staff-permission-about-reorder_holds = On the hold queue of a title, moves a hold to another position, with a reason that stays in the History. Goes together with Holds for patrons, which opens the queue.
+staff-permission-about-issue_discharges = On the patron record, issues and prints the statement that the patron has no loans and owes nothing. Goes together with Operate the desk, which opens the record.
 staff-permission-about-receive_payments = On the patron's account, records a payment, or settles a debt by replacement or compensation. It does not forgive debts.
 staff-permission-about-write_off = On the patron's account, forgives a debt or voids a credit. Risk: the library gives up money it was owed.
 staff-permission-about-manual_charges = On the patron's record, puts a debt or an amount in the patron's favour on the account. Goes together with the desk.

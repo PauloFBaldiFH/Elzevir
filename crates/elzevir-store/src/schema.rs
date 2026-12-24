@@ -1393,6 +1393,9 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 336: how each staff account likes its interface (account-preferences.md, item 3).
     include_str!("staff_preferences.sql"),
+    // 337: the statements that a patron owes nothing (discharge.md), and the columns of
+    // their choices, added by `circulation_settings::add_discharge_columns` when missing.
+    include_str!("discharges.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1611,6 +1614,8 @@ const PULL_LOSS_VERSION: i64 = 329;
 const DEFAULT_PICKUP_VERSION: i64 = 334;
 /// The migration of how dates, times and amounts are written (W4-10).
 const WRITTEN_FORMS_VERSION: i64 = 335;
+/// The migration of the statements that a patron owes nothing (Q-01).
+const DISCHARGE_VERSION: i64 = 337;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1877,6 +1882,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         PULL_LOSS_VERSION => {
             crate::circulation_settings::add_pull_loss_columns(connection)?;
         }
+        DISCHARGE_VERSION => crate::circulation_settings::add_discharge_columns(connection)?,
         DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
         DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,
         DEPENDENT_VERSION => crate::circulation_settings::add_dependent_column(connection)?,
