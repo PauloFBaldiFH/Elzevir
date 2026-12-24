@@ -747,6 +747,138 @@ identifier-review-row = Instance { $instance } · Revision { $version } · Ident
 identifier-review-link = Open family in a new tab
 batch-items-open = Change items
 batch-items-open-list = Open as a batch
+record-batch-title = Change a property in many records
+record-batch-all = Change a property in all
+record-batch-selected = Change a property
+record-batch-choose = No record was chosen. In the catalog, select the titles, or search for them or open a saved list, and use “Change a property”.
+record-batch-to-catalog = Go to the catalog
+record-batch-records = What was chosen has
+record-batch-works = { $count ->
+    [one] { $count } Work
+   *[other] { $count } Works
+}
+record-batch-instances = { $count ->
+    [one] { $count } Instance
+   *[other] { $count } Instances
+}
+record-batch-too-many = There are { $count } records, and one batch changes at most { $max }. Choose fewer, for example with one more filter in the search.
+record-batch-what = Property to change
+record-batch-pick = Choose…
+record-batch-of-instance = Of the Instance
+record-batch-of-work = Of the Work
+record-batch-type = Kind of material
+record-batch-shown = Shown to the public
+record-batch-how = What to do
+record-batch-how-add = Add a value
+record-batch-how-remove = Remove a value
+record-batch-how-swap = Swap one value for another
+record-batch-how-set = Leave only these values
+record-batch-how-replace = Correct a text
+record-batch-how-show = Show to the public
+record-batch-how-hide = Hide from the public
+record-batch-continue = Continue
+record-batch-set-hint = Whatever the property says today goes away. With nothing filled in, the property becomes empty.
+record-batch-from = The value to take out
+record-batch-to = The value to put in its place
+record-batch-find = Text to look for
+record-batch-with = Text to put in its place
+record-batch-with-hint = Leave it empty to take the text out.
+record-batch-whole = Only when it is the whole text
+record-batch-see = See what changes
+record-batch-working = Working…
+record-batch-failed = There was no answer. Nothing may have changed: see what changes again before you repeat it.
+record-batch-preview = What will change
+record-batch-changing = { $count ->
+    [one] { $count } record will change
+   *[other] { $count } records will change
+}
+record-batch-no-change = No record will change
+record-batch-right = { $count ->
+    [one] { $count } is already right
+   *[other] { $count } are already right
+}
+record-batch-left-changed-meanwhile = { $count ->
+    [one] { $count } is left out: someone changed it in the meantime
+   *[other] { $count } are left out: someone changed them in the meantime
+}
+record-batch-left-gone = { $count ->
+    [one] { $count } is left out: it is no longer in the catalog
+   *[other] { $count } are left out: they are no longer in the catalog
+}
+record-batch-left-has-another = { $count ->
+    [one] { $count } is left out: it already has another value, and this property takes only one
+   *[other] { $count } are left out: they already have another value, and this property takes only one
+}
+record-batch-left-no-title = { $count ->
+    [one] { $count } is left out: it would have no title
+   *[other] { $count } are left out: they would have no title
+}
+record-batch-left-does-not-fit = { $count ->
+    [one] { $count } is left out: the value does not fit the rest of its description
+   *[other] { $count } are left out: the value does not fit the rest of their description
+}
+record-batch-left-itself = { $count ->
+    [one] { $count } is left out: the Work would be related to itself
+   *[other] { $count } are left out: the Work would be related to itself
+}
+record-batch-do = { $count ->
+    [one] Change { $count } record
+   *[other] Change { $count } records
+}
+record-batch-first = The first { $shown } of the { $count } that will change:
+record-batch-record = Record
+record-batch-before = Now
+record-batch-after = After
+record-batch-nothing = (nothing)
+record-batch-linked = (linked record)
+record-batch-number = Record { $number }
+record-batch-public = Shown to the public
+record-batch-hidden = Hidden from the public
+record-batch-said-add = Add to “{ $property }”: { $value }
+record-batch-said-remove = Remove from “{ $property }”: { $value }
+record-batch-said-swap = In “{ $property }”, swap “{ $from }” for “{ $to }”
+record-batch-said-set = Leave in “{ $property }” only: { $value }
+record-batch-said-clear = Empty “{ $property }”
+record-batch-said-replace = In “{ $property }”, change the text “{ $from }” to “{ $to }”
+record-batch-said-replace-whole = In “{ $property }”, change the text “{ $from }” to “{ $to }” where it is the whole text
+record-batch-moved = Nothing was changed: some of these records changed after you saw what would happen. This is the new count. Check it before you confirm.
+record-batch-stopped = The change stopped midway. The records already changed stay changed. See what changes again: they count as already right, and the button changes the ones that are missing.
+record-batch-none = No record was chosen, or the ones chosen have none of this kind.
+record-batch-error-what = Choose the property and what to do with it.
+record-batch-error-value = This property does not take the value as it was filled in. Check the field.
+record-batch-error-empty = Fill in the value first.
+record-batch-error-one = Fill in one value only.
+record-batch-error-same = The two values are the same, so nothing would change.
+record-batch-error-title = Of the title, only the text can be corrected.
+record-batch-error-no-text = The text of this property is not corrected here. Swap one value for another instead.
+record-batch-error-long = The text is longer than 1,000 characters.
+record-batch-result = Batch { $number }
+record-batch-who = By { $who }, on { $when }
+record-batch-asked = { $count ->
+    [one] The batch was for { $count } record
+   *[other] The batch was for { $count } records
+}
+record-batch-changed = { $count ->
+    [0] No record changed
+    [one] { $count } record changed
+   *[other] { $count } records changed
+}
+record-batch-was-right = { $count ->
+    [one] { $count } was already right
+   *[other] { $count } were already right
+}
+record-batch-midway = { $count ->
+    [one] This batch stopped midway or is still going on. { $count } record was already right or was not reached.
+   *[other] This batch stopped midway or is still going on. { $count } records were already right or were not reached.
+}
+record-batch-left-title = Records left out
+record-batch-why = Why
+record-batch-why-changed-meanwhile = Someone changed it in the meantime
+record-batch-why-gone = It was no longer in the catalog
+record-batch-why-has-another = It already had another value, and this property takes only one
+record-batch-why-no-title = It would have no title
+record-batch-why-does-not-fit = The value did not fit the rest of its description
+record-batch-why-itself = The Work would be related to itself
 batch-items-title = Change the items of the selected families
 batch-items-hint = Every item of every record of the selected families changes at once, or none does.
 batch-items-keep = Do not change
@@ -2777,6 +2909,12 @@ choice-approve-details-search = patron, account, details, approve, automatic, st
 choice-password-change = May signed-in patrons change their own password in the OPAC?
 choice-password-change-search = patron, account, password, change, opac, OpacPasswordChange
 
+choice-group-staff-access = Staff and access
+choice-protect-system-accounts = May only who has the system permission change the accounts and profiles that have it?
+choice-protect-system-accounts-search = staff, account, profile, permission, password, administrator, system, superlibrarian, ProtectSuperlibrarianPrivileges
+choice-record-sign-ins = Is each staff sign-in recorded in the history of the account?
+choice-record-sign-ins-search = staff, account, sign-in, login, record, history, AuthSuccessLog
+
 choice-group-desk-blocks = Desk blocks and exceptions
 choice-allow-fine-override = Above the checkout debt limit, may someone with the desk exception permission lend anyway, giving a reason?
 choice-allow-fine-override-search = debt, limit, exception, override, block, desk, confirm, matrix, AllowFineOverride
@@ -2805,6 +2943,8 @@ choice-lost-item-checkout-alert = Lends and warns
 choice-lost-item-checkout-nothing = Lends and says nothing
 choice-auto-return-checked-out = When an item still on loan to someone else is lent, does the desk return it and lend it without asking? With "No", the desk asks to confirm first.
 choice-auto-return-checked-out-search = on loan, another, return, lend, checkout, item, confirm, desk, matrix, AutoReturnCheckedOutItems
+choice-allow-several-copies = May a patron take a second copy of a title they already have on loan? With "No", the desk asks to confirm. Issues of a subscription never count.
+choice-allow-several-copies-search = copy, title, several, multiple, two, loan, textbook, confirm, desk, matrix, AllowMultipleIssuesOnABiblio
 choice-overdues-block-checkout = What does the desk do when the patron has an overdue loan and borrows again? A suspended patron is refused before this question.
 choice-overdues-block-checkout-search = overdue, late, borrow, loan, checkout, patron, block, confirm, desk, matrix, OverduesBlockCirc
 choice-overdues-block-checkout-noblock = Lends
@@ -2920,6 +3060,12 @@ choice-expire-waiting-holds = Is a hold cancelled when its last day to pick up h
 choice-expire-waiting-holds-search = hold, waiting, pickup, expired, cancel, last day, ExpireReservesMaxPickUpDelay
 choice-total-holds-limit = How many holds may a patron have at one time? Zero is no limit.
 choice-total-holds-limit-search = hold, limit, maximum, total, how many, maxreserves
+choice-fill-holds-at-checkin = Does the desk set an item aside for its hold as soon as it is returned? With "No", the desk shows a button to press.
+choice-fill-holds-at-checkin-search = hold, return, aside, automatic, fill, shelf, pickup, HoldsAutoFill
+choice-holds-on-damaged-items = May a damaged item be held and fill a hold? With "No", it is passed over until its status changes.
+choice-holds-on-damaged-items-search = hold, damaged, broken, repair, status, item, AllowHoldsOnDamagedItems
+choice-holds-on-own-loans = May a patron hold a title they already have on loan? With "No", they return it first.
+choice-holds-on-own-loans-search = hold, loan, same, title, again, queue, AllowHoldsOnPatronsPossessions
 choice-group-enrolment = Enrolment
 choice-membership-expiry-days-notice = How many days before an enrolment ends does its notice go to the patron? Zero sends no notice.
 choice-membership-expiry-days-notice-search = enrolment, membership, expiry, end, notice, days, renew, MembershipExpiryDaysNotice
@@ -3158,6 +3304,7 @@ block-matrix-not-for-loan = The item is not for loan
 block-matrix-lost-item = Lending an item marked as lost
 block-matrix-overdue-renewal = Renewing while the patron has overdue loans
 block-matrix-on-loan-to-another = Lending an item still on loan to someone else
+block-matrix-title-on-loan = Lending a second copy of a title the patron already has
 block-matrix-overdue-checkout = Lending to a patron with overdue loans
 block-matrix-restricted-renewal = Renewing for a suspended patron
 block-matrix-withdrawn-return = Returning an item withdrawn from the collection
@@ -3207,6 +3354,7 @@ notices-text-password-change = Warning that the password changed
 notices-text-account-payment = Receipt of a payment
 notices-text-account-writeoff = Receipt of a write-off
 notices-text-membership-expiry = Notice that an enrolment is about to end
+notices-text-membership-renewed = Confirmation to who renewed their own enrolment
 notices-text-checkout = Checkout notice
 notices-text-renewed = Renewal notice
 notices-text-checkin = Return notice
@@ -4724,6 +4872,7 @@ checkout-confirm-family-debt-over = The patron's family owes { $amount }, over t
 checkout-confirm-too-many = The loan limit is reached: { $count } of { $max }.
 checkout-confirm-not-for-loan = The item is not for loan.
 checkout-confirm-lost = The item is lost.
+checkout-confirm-title-on-loan = The patron already has another copy of this title on loan.
 checkout-confirm-held-waiting = The item is waiting for another patron's hold.
 checkout-confirm-held-in-transit = The item is in transit for another patron's hold.
 checkout-confirm-held = The item can fill another patron's hold.
@@ -4782,6 +4931,7 @@ loan-next-confirm-past-date = Next: confirm to lend until that date, such as for
 loan-next-confirm-found = Next: confirm to lend it; the loan marks it found.
 loan-next-confirm-shortened = Next: confirm to lend for the shorter period, or tick “Keep the loan period” before confirming.
 loan-next-confirm-or-leave = Next: confirm to lend it anyway, or leave it for the hold.
+loan-next-confirm-another-copy = Next: confirm to lend it anyway, or lend another title.
 loan-next-return-today = Next: return it by the end of the day.
 loan-next-return-and-lend = Next: return the item and lend it again, if no hold waits for it.
 loan-next-return-overdue-or-exception = Next: return the overdue loans first, or open a desk exception with its reason to renew anyway.
@@ -5433,6 +5583,7 @@ trail-policy-about = Circulation policy { $name }
 trail-policy-gone = Circulation policy number { $number }, deleted
 trail-staff-create = Account created
 trail-staff-sign-in-refused = Sign-in refused
+trail-staff-signed-in = Signed in
 trail-staff-save-profile = Profile saved
 trail-staff-remove-profile = Profile deleted
 trail-staff-give-profile = Profile given to an account
@@ -5532,6 +5683,7 @@ trail-appearance-remove-background-image = OPAC background image deleted
 trail-appearance-icon = Browser icon replaced
 trail-appearance-remove-icon = Browser icon deleted
 trail-appearance-carousel = Carousel changed
+trail-appearance-languages = OPAC languages changed
 trail-subscriptions-create = Subscription created
 trail-subscriptions-edit = Subscription changed
 trail-subscriptions-edit-history = Subscription history changed
@@ -5621,6 +5773,8 @@ hold-error-not-reservable = This item cannot be held.
 hold-error-other-branch = Only patrons of the item's branch may hold it.
 hold-error-transfer-limit = The item may not travel to that pickup library.
 hold-error-out-of-circulation = This item is lost, withdrawn or not for loan, so it cannot be held. Choose another item, or any item of the record.
+hold-error-damaged = This item is damaged, and the library takes no hold on damaged items (Administration, Holds). Choose another item, or change its status when it is repaired.
+hold-error-already-lent = The patron already has this title on loan, and the library takes no hold on it then (Administration, Holds). Renew the loan, or place the hold after the return.
 hold-error-on-shelf = This item is on the shelf, and the rule “Holds on items on the shelf” here is “If any unavailable” (0, also its value when no rule is set): only an item on loan or set aside can be held. Lend the item now, or change the rule under Administration, Circulation rules.
 hold-error-other-on-shelf = An item of this record is on the shelf, and the rule “Holds on items on the shelf” here is “If all unavailable” (2): holds wait until every item is out. Lend the item on the shelf now, or change the rule under Administration, Circulation rules.
 hold-error-item-choice-not-allowed = The rule “Item-level holds in the OPAC” here is “N”: the patron holds the next item available only. Hold the record, or change the rule under Administration, Circulation rules.
@@ -5754,6 +5908,15 @@ notice-expiry-body =
     Come to the library to renew it and keep borrowing.
 
     { $library }
+notice-enrolment-renewed-subject = Your enrolment at { $library } was renewed
+notice-enrolment-renewed-body =
+    Dear { $name },
+
+    You renewed your enrolment at { $library }. It is now valid until { $date }.
+
+    If you did not ask for this, please contact the library.
+
+    { $library }
 notice-advance-subject = Items due soon at { $library }
 notice-advance-body =
     Dear { $name },
@@ -5835,6 +5998,7 @@ notice-mobile-overdue = { $library }: overdue items: { $items }.
 notice-mobile-hold = { $library }: your hold { $items } is waiting for you until { $date }.
 notice-mobile-hold-reminder = { $library }: your hold { $items } still waits for you, until { $date }.
 notice-mobile-expiry = { $library }: your enrolment ends on { $date }. Renew it to keep borrowing.
+notice-mobile-enrolment-renewed = { $library }: your enrolment was renewed. It is valid until { $date }.
 notice-mobile-advance = { $library }: due soon: { $items }.
 notice-mobile-due = { $library }: due today: { $items }.
 notice-mobile-renewal = { $library }: automatic renewal: { $items }.
@@ -6326,6 +6490,7 @@ opac-hold-unknown = This hold was not found on your account.
 opac-hold-restricted = While a restriction holds, holds are placed at the library desk.
 opac-hold-debt = You owe more than the limit for placing holds; please pay at the library desk.
 opac-hold-already = You already have a hold on this record.
+opac-hold-already-lent = You already have this title on loan; you can hold it again after you return it.
 opac-hold-too-many = You have as many holds as allowed.
 opac-hold-not-allowed = This record cannot be held under the library's rules.
 opac-hold-on-shelf = A copy is on the shelf at the library, so the library’s rules take no hold now: borrow it at the desk.
@@ -6724,6 +6889,46 @@ item-status-charged = The patron was charged { $amount }.
 item-status-forgiven = The overdue fine still owed was forgiven: { $amount }.
 item-status-loan-ended = The loan ended.
 item-status-transfer-cancelled = Its transfer was cancelled.
+return-claims-title = Returns the patron claims
+return-claims-link = Says they returned it
+return-claims-claimed = Claimed returned
+return-claims-record-link = Returns the patron claims: { $total }
+return-claims-total = { $count ->
+        [one] 1 claim
+       *[other] { $count } claims
+    }, { $open } open
+return-claims-new = The patron says they already returned a book
+return-claims-no-loans = No loan of this patron can be claimed: there is none, or each one already has its claim.
+return-claims-hint = The loan stays open and its fine stops growing while the book is looked for. When the book turns up at a desk or in an inventory, the claim settles by itself in the patron's favor.
+return-claims-book = Book on loan
+return-claims-note = What the patron said
+return-claims-note-hint = Optional: when and where it was returned, and to whom. Only the staff read it.
+return-claims-charge = Charge the patron now for the loss
+return-claims-always-charges = The library chose to charge for the loss at each claim. The charge is given back if the book turns up.
+return-claims-never-charges = The library chose not to charge for lost items, so the claim charges nothing.
+return-claims-give-back = Give back what was already charged for the loss of this book
+return-claims-open = Record the claim
+return-claims-made-title = Claims
+return-claims-none = This patron never said a book was already returned.
+return-claims-made = Claimed on { $date }.
+return-claims-charged = The patron was charged for the loss.
+return-claims-paid = The charge for the loss was settled, so the loan ended. The book is still looked for.
+return-claims-outcome-found = Found on { $date }.
+return-claims-outcome-brought = Brought by the patron on { $date }.
+return-claims-outcome-lost = Given up as lost on { $date }.
+return-claims-outcome-withdrawn = Recorded by mistake and withdrawn on { $date }.
+return-claims-found-later = The book turned up on { $date }.
+return-claims-note-shown = Note: { $note }
+return-claims-book-deleted = An item that was deleted since
+return-claims-open-hint = If the book is in hand, check it in: that settles the claim. Giving it up ends the loan and charges the loss as for any lost item. Withdrawing undoes a claim recorded by mistake.
+return-claims-lost-status = Status it gets
+return-claims-give-up = Give up as lost
+return-claims-withdraw = Recorded by mistake
+return-claims-was-brought = The patron brought it
+return-claims-opened = Claim recorded. Look for the book on the shelf.
+return-claims-given-up = The book was given up as lost.
+return-claims-withdrawn = Claim withdrawn. The loan goes on as before.
+return-claims-brought = Recorded that the patron brought the book.
 return-claim-error-loan = This patron no longer has this loan. Open the record again to see it as it is now.
 return-claim-error-claimed = This loan already has a claim that the item was returned.
 return-claim-error-note = A note has at most 1,000 characters.
@@ -7719,6 +7924,7 @@ studio-try-answer = This report asks something. Answer and run it.
 studio-try-refused = The server did not accept this report, so it did not run. Look for a block that says something another one does not allow.
 studio-try-failed = The report did not run. Check the connection and that you are still signed in, and try again. Your blocks have not changed.
 studio-editor-source = These are the blocks of revision { $revision }. Saving makes them the latest one.
+studio-editor-copied = These are the blocks of “{ $name }”, revision { $revision }. Give the copy a name of its own and save it.
 studio-editor-refused-name = Not saved: the report needs a name of up to { $limit } characters.
 studio-editor-refused-long = Not saved: the report is too long. Written out it takes { $size } characters, and the limit is { $limit }. Take out columns, conditions, or values.
 studio-editor-refused-invalid = Not saved: the server did not accept this report. Look for a block that says something another one does not allow.
@@ -7734,6 +7940,8 @@ studio-block-columns = showing
 studio-block-order = sorted by
 studio-block-where = only where
 studio-block-groups = one line for each
+studio-block-across = and a column for each
+studio-block-value = value of { $field }
 studio-block-measures = measuring
 studio-block-totals = adding up
 studio-block-total = the column { $column }
@@ -8104,7 +8312,6 @@ studio-template-owning = Items by owning branch
 studio-template-withdrawn = Withdrawn items
 studio-open-draft = Open as draft
 studio-import-invalid = Choose a valid report definition, up to 32 KiB.
-studio-import-not-saved = This definition was not saved. A report with the same title may already be in your library, or the library may be full (100 reports). Change the title in the file and import it again.
 import-mixed-review = Review source dependencies
 import-mixed-plan = Mixed SQL mapping (JSON)
 import-mixed-catalog = Catalog
@@ -8313,6 +8520,8 @@ contents-reach-home = It is listed under the board of the home page.
 contents-reach-footer = It is linked at the foot of every OPAC page.
 contents-reach-standalone = No list shows it: share its address to bring patrons to it.
 contents-error-footer = Only an OPAC page for every branch can go in the footer links.
+# The choice of the OPAC's language, in the bar and at the foot (docs/specs/opac/language.md, item 13).
+language-choice = Language
 footer-links-label = Library pages
 contents-tabs = Kinds of content
 contents-filter = Filter by title
@@ -8613,7 +8822,7 @@ staff-permission-delete_baskets = Delete baskets they manage, cancelling their l
 staff-permission-basket_groups = Basket groups: group closed baskets, print, reopen and delete the groups
 staff-permission-about-staff_interface = Sign in and see the catalog, the reports of the whole institution and the internal noticeboard. Every account that works needs it.
 staff-permission-about-assistant = Opens the conversation beside the screens, once the library turns it on in the AI Center. What the person writes and what is found in the catalog go to the library's AI provider, and each question counts in the daily limits. Shows nothing the account could not already see, and no patron.
-staff-permission-about-system = Opens the report of the switch from Koha and the memory report. Changes no rule and shows no patron.
+staff-permission-about-system = Opens the report of the switch from Koha and the memory report, and changes the "Staff and access" choices, such as who may change the accounts that have this permission. Changes no other rule and shows no patron.
 staff-permission-about-tasks = Shows when fines, notices, renewals and the other tasks of the server ran, and lets the person run one now. A task already done today does not run twice.
 staff-permission-about-circulation_policy = Opens Circulation rules, Policy choices, Library calendar and Transfer limits. Risk: a change holds for every loan made from then on.
 staff-permission-about-money_policy = In Circulation rules and Policy choices, changes what is charged and what stops a patron; also the block matrix and the reasons for an exception. Risk: a wrong value charges or blocks patrons.
@@ -8724,6 +8933,7 @@ staff-reach-saved = Saved where this account works.
 staff-reach-now-everywhere = Works at every branch.
 staff-reach-holds-at = Works at: { $branches }.
 staff-reach-nowhere = Works at no branch: the ones it had were deleted.
+staff-system-protected = Nothing was saved: this account or profile has the "System" permission, or would get it, and yours does not have it. The library chose that only who has it makes this change ("Staff and access", under Administration, Policy choices). Ask someone whose account has it.
 staff-reach-own = This is your own account: another account that manages staff accounts changes where it works.
 staff-reach-empty = Tick at least one branch, or choose every branch. To stop an account from working anywhere, disable it.
 staff-reach-branch-gone = A branch on the form no longer exists; nothing was changed. Tick the branches again.
@@ -10718,6 +10928,22 @@ appearance-background-own = Your own background
 appearance-background-send = Send background
 appearance-background-hint = A PNG, JPEG, GIF or WebP picture up to 12 MiB, with at least 600 pixels on its shorter side. A photo from a phone works: it is made smaller by itself, and the place where it was taken is not published.
 appearance-background-remove = Delete background image
+appearance-languages = OPAC languages
+appearance-languages-intro = Whoever visits the OPAC reads it in their own language, among those you offer here. The staff pages stay in the language of this installation.
+appearance-languages-first = Main language
+appearance-languages-first-hint = Shown to whoever asks for none of the languages offered, and to search engines.
+appearance-languages-offered = Languages offered
+appearance-languages-offered-hint = The main language is always offered. With two or more, each visitor starts in the language their browser prefers. What the library wrote itself, such as news, is shown as it was written.
+appearance-languages-place = Where visitors change the language
+appearance-languages-place-hint = Shown only when there are two or more languages. The browser remembers the choice for a year.
+appearance-languages-place-both = In the bar and at the foot of the page
+appearance-languages-place-top = In the bar
+appearance-languages-place-footer = At the foot of the page
+appearance-languages-place-hidden = Nowhere: only the browser decides
+appearance-languages-save = Save languages
+appearance-languages-saved = OPAC languages saved.
+appearance-languages-error = Choose languages from the list.
+appearance-languages-error-place = Choose one of the places of the list.
 appearance-background-image-saved = Background image saved and in use.
 appearance-background-image-removed = Background image deleted. The drawing chosen before is in use.
 appearance-error-background = Choose a background from the list.

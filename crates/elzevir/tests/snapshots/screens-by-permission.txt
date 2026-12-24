@@ -17,6 +17,7 @@
 /equipe/acervo/lixeira/fora-do-prazo: purge_bin
 /equipe/acervo/nova: cataloguing
 /equipe/acervo/registros-minimos: cataloguing
+/equipe/acervo/registros/lote: cataloguing
 /equipe/admin: system tasks circulation_policy money_policy privacy_policy notices_policy catalog_policy catalog_servers staff_accounts purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive cataloguing circulation_back_office edit_patrons serial_settings
 /equipe/admin/aparencia: opac_appearance
 /equipe/admin/aparencia/historico: opac_appearance
@@ -25,9 +26,9 @@
 /equipe/admin/calendario: circulation_policy
 /equipe/admin/catalogo: catalog_policy
 /equipe/admin/catalogo/historico: catalog_policy
-/equipe/admin/escolhas: circulation_policy money_policy privacy_policy
-/equipe/admin/escolhas/historico: circulation_policy money_policy privacy_policy
-/equipe/admin/escolhas/matriz: circulation_policy money_policy privacy_policy
+/equipe/admin/escolhas: system circulation_policy money_policy privacy_policy
+/equipe/admin/escolhas/historico: system circulation_policy money_policy privacy_policy
+/equipe/admin/escolhas/matriz: system circulation_policy money_policy privacy_policy
 /equipe/admin/escolhas/motivos: money_policy
 /equipe/admin/ia: system
 /equipe/admin/ia/historico: system

@@ -38,7 +38,7 @@ The daily technical logs hold events and counts, never names, searches or addres
 
 The library uses this data to lend items, manage holds and fines, send notices and keep its catalog. Elzevir does not use it for advertising or profiling and does not sell it.
 
-**Cookies.** Elzevir uses only the cookies needed to sign in and to protect forms. The browser also remembers display choices, such as the light or dark theme. There are no tracking cookies.
+**Cookies.** Elzevir uses only the cookies needed to sign in and to protect forms. The browser also remembers display choices, such as the light or dark theme and, for a year, the language chosen in the online catalog; the server does not keep that choice. There are no tracking cookies.
 
 ## What leaves the library's computer
 
