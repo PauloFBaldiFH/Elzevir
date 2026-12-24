@@ -19,11 +19,7 @@ fn row(t: &I18n, hold: EndedHold) -> HoldHistoryRow {
         barcode: hold.barcode,
         pickup: hold.pickup,
         placed: shown(t, hold.placed_on),
-        ended: format!(
-            "{} {}",
-            shown(t, hold.ended_at.date()),
-            hold.ended_at.strftime("%H:%M")
-        ),
+        ended: crate::patrons::moment_text(t, hold.ended_at.datetime()),
         ending_key: match hold.ending {
             HoldEnding::Filled => "hold-history-filled",
             HoldEnding::Cancelled => "hold-history-cancelled",
