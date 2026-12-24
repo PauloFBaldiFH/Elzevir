@@ -42,15 +42,22 @@ struct Message {
 struct ChatUsage {
     prompt_tokens: u64,
     completion_tokens: u64,
+    // Not every server has it, and nothing depends on its form.
+    prompt_tokens_details: Option<Value>,
 }
 
 impl From<Object<ChatUsage>> for Usage {
     fn from(Object(usage): Object<ChatUsage>) -> Self {
+        // Here the input includes what came from the cache. In Messages it does not.
+        let cached = usage
+            .prompt_tokens_details
+            .and_then(|details| details.get("cached_tokens")?.as_u64())
+            .filter(|&cached| cached <= usage.prompt_tokens);
         Self {
-            input_tokens: usage.prompt_tokens,
+            input_tokens: usage.prompt_tokens - cached.unwrap_or(0),
             output_tokens: usage.completion_tokens,
             cache_creation_input_tokens: None,
-            cache_read_input_tokens: None,
+            cache_read_input_tokens: cached,
         }
     }
 }

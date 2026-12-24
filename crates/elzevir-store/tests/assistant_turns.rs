@@ -273,7 +273,9 @@ fn questions_are_counted_apart_from_the_photographs() {
     let day = store.daily_usage(today()).unwrap().unwrap();
     assert_eq!((day.questions, day.photos, day.suggestions), (4, 0, 1));
     assert_eq!((day.finished, day.failed, day.not_sent), (4, 1, 1));
-    assert_eq!((day.input_tokens, day.output_tokens), (900, 100));
+    // Everything the model read, and how much of it came from the provider's cache.
+    assert_eq!((day.input_tokens, day.cached_tokens), (950, 50));
+    assert_eq!(day.output_tokens, 100);
     let people = store.usage_by_person(today()).unwrap();
     let told: Vec<_> = people
         .iter()

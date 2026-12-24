@@ -189,5 +189,7 @@ async fn the_block_of_a_removed_authority_leads_to_the_kept_one() {
         let answer = send(&app, get(removed, Some(&ana), None)).await;
         assert_eq!(answer.status(), StatusCode::MOVED_PERMANENTLY);
         assert_eq!(answer.headers()["location"], kept);
+        // The merge can be undone, and then the address is of its own block again.
+        assert_eq!(answer.headers()["cache-control"], "private, no-cache");
     }
 }
