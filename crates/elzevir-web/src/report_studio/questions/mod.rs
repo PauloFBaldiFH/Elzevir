@@ -259,7 +259,10 @@ async fn open(
             },
             _ => return Ok(Some((draft, None))),
         };
-        let lists = from.list_choices(lists_of(&report))?;
+        let lists = match &report {
+            Runs::Blocks(report) => from.list_choices(lists_of(report))?,
+            Runs::Sql(_) => Vec::new(),
+        };
         Ok::<_, ReportError>(Some((draft, Some((report, lists)))))
     })
     .await;
@@ -279,7 +282,10 @@ async fn open(
         });
     };
     let t = &state.inner.i18n;
-    let offered = offers(t, &report, lists);
+    let offered = match &report {
+        Runs::Blocks(report) => offers(t, report, lists),
+        Runs::Sql(_) => Vec::new(),
+    };
     Ok(Opened {
         session,
         running: Running {
