@@ -460,6 +460,8 @@ fn hold(
                 StepLevel::Item => HoldLevel::Item,
             },
             pickup: branch,
+            from: None,
+            until: None,
             at,
             by_patron: false,
         }),
