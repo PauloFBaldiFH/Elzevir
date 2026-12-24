@@ -63,6 +63,18 @@ impl Kind {
             | Self::YesNo => &["count", "distinct"],
         }
     }
+
+    /// Whether the values of a list are joined in one text. The others are written by the page,
+    /// in the words and signs of its language.
+    #[must_use]
+    pub const fn joins(self) -> bool {
+        match self {
+            Self::Text | Self::CallNumber | Self::Coded(_) | Self::Number | Self::Identifier => {
+                true
+            }
+            Self::Date | Self::Moment | Self::Money | Self::YesNo | Self::Fixed(_) => false,
+        }
+    }
 }
 
 #[cfg(test)]

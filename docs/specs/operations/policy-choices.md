@@ -36,7 +36,7 @@
    | `effect` | `decides`, `annotation`, `{"stored_without_effect": item}` or `{"hidden": item}`, where `item` is the roadmap card that gives the value an effect or brings its module. |
    | `moment` | When a saved value applies. Today only `next_operations`: the next operations, while what was recorded does not change. |
    | `group`, `question`, `search_words` | Fluent IDs of the screen's group, the question the choice answers and the words of the task search, in both languages. |
-   | `permission` | The staff permission that changes it: `circulation_policy`, `money_policy` or `privacy_policy` ([staff profiles](staff-profiles.md), items 43d and 43g). |
+   | `permission` | The staff permission that changes it: `circulation_policy`, `money_policy`, `privacy_policy` or `system` ([staff profiles](staff-profiles.md), items 43d, 43g and 48a). |
    | `sensitivity` | `ordinary`, `money` or `patron_block`; the last two require a reason and an impact preview when the value changes. |
    | `consumers` | The channels whose operations it decides: `desk`, `opac`, `api`, `sip2`, `periodic_run`, `catalog` (the staff screens of the catalog). |
 
@@ -410,6 +410,11 @@
     name of who uses a preferred name ([patrons](../circulation/patrons.md),
     item 71). It has no preview: it changes
     what a list says, not a record.
+    `category_change_by_age` says whether who grew past the ages of their
+    category goes to the next one by itself ([ages of a
+    category](../circulation/category-ages.md), items 16 to 21), in the column
+    of migration 306. Koha has a scheduled job in its place. Its preview counts
+    the patrons the next run would change.
     `patron_folded_fields` says which fields the desk form keeps folded
     ([patron form](../circulation/patron-form.md), items 11 to 14), from Koha's
     `CollapseFieldsPatronAddForm` and `PatronQuickAddFields`. It has no preview: it changes how a form is drawn.
@@ -680,6 +685,42 @@
     in the group "Debt and fines". It has no key in the file, a change needs
     its reason, and the switch from Koha saves it. Its effect is in
     [account](../circulation/account.md), item 40.
+39. **The row of a title already on loan to the patron** (evolution roadmap
+    item `W2-28`, tenth group). Migration 310 adds one column, empty at
+    first: `circulation.desk_blocks.allow_several_copies` (Koha:
+    `AllowMultipleIssuesOnABiblio`, yes). It has no key in the file, a change
+    needs its reason, and the switch from Koha saves it. Its effect and its
+    proof are in [desk exceptions](../circulation/desk-exceptions.md), items
+    33 and 34.
+40. **Holds filled at check-in** (evolution roadmap item `W2-28`, eleventh
+    group). Migration 310 adds one column, empty at first:
+    `circulation.holds.fill_holds_at_checkin` (Koha: `HoldsAutoFill`, no). It
+    has no key in the file, and the switch from Koha saves it. Its effect is
+    in [holds](../circulation/holds.md), item 14a.
+41. **What may be held** (evolution roadmap item `W2-28`, twelfth group).
+    Migration 310 adds two columns, empty at first:
+    `circulation.holds.holds_on_damaged_items` (Koha:
+    `AllowHoldsOnDamagedItems`, yes) and
+    `circulation.holds.holds_on_own_loans` (Koha:
+    `AllowHoldsOnPatronsPossessions`, yes). They have no key in the file, and
+    the switch from Koha saves them. Their effect is in
+    [holds](../circulation/holds.md), item 6a, proved by
+    `tools/koha-parity/hold_subjects.pl`, recorded on Koha 26.05.06 on
+    2026-12-22, and `crates/elzevir-domain/src/policy_hold_subjects_oracle.rs`.
+42. **Staff and access, a third row** (evolution roadmap item `W2-28`,
+    thirteenth group). The domain `staff` has its own row, `staff_settings`
+    (migration 311), as item 36 gave the domain `opac` one, with two columns,
+    empty at first:
+    - `staff.accounts.protect_system_accounts` (Koha:
+      `ProtectSuperlibrarianPrivileges`, yes);
+    - `staff.accounts.record_sign_ins` (Koha: `AuthSuccessLog`, no).
+
+    They have no key in the file, and the switch from Koha saves them. The
+    permission is **system**, a third one a choice may name, so an account
+    that has only it also opens the choices page. Their effect is in
+    [staff profiles](staff-profiles.md), items 25a and 48a. They decide in
+    the staff interface alone: the OPAC, the API and SIP2 change no staff
+    account and sign no staff member in by password.
 
 ## 2. Koha origins
 

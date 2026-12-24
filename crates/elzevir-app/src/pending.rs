@@ -6,6 +6,7 @@ use elzevir_domain::catalog::BranchId;
 use jiff::Timestamp;
 
 use crate::enrolments_ending::EndingReader;
+use crate::outside_ages::OutsideAgesReader;
 use crate::overdue_loans::OverdueReader;
 
 /// The desk's pending work. Only counts: no patron is named.
@@ -102,11 +103,21 @@ pub trait PatronsPending: Send + Sync {
 /// Every reading port of pending work the staff pages use: the home's counts and each
 /// hub's. One implementation serves them all.
 pub trait HubPending:
-    PendingReader + OverdueReader + CirculationPending + PatronsPending + EndingReader
+    PendingReader
+    + OverdueReader
+    + CirculationPending
+    + PatronsPending
+    + EndingReader
+    + OutsideAgesReader
 {
 }
 
-impl<T: PendingReader + OverdueReader + CirculationPending + PatronsPending + EndingReader>
-    HubPending for T
+impl<T> HubPending for T where
+    T: PendingReader
+        + OverdueReader
+        + CirculationPending
+        + PatronsPending
+        + EndingReader
+        + OutsideAgesReader
 {
 }

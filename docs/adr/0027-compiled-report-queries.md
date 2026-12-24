@@ -240,7 +240,7 @@ The study put four more questions to Paulo. He answered them on
 2. **SQL mode stays, as the advanced tier.** It reads the relations the
    model publishes, inside the isolated database of ADR 0009, and comes
    after the blocks (phase R7). The `ReportSql` permission keeps guarding
-   it.
+   it. [ADR 0035](0035-sql-mode-over-the-report-model.md) says how.
 3. **Reports may show patron fields** (name, card number, phone, e-mail),
    only to an account with the patron permission and a granted branch,
    and opening such a report is written to History

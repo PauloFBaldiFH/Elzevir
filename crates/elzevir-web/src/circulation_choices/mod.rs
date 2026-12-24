@@ -273,6 +273,9 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
         Impact::StaffPasswords { patrons } => {
             return t.get_numbers("choice-preview-staff-passwords", &[("patrons", patrons)]);
         }
+        Impact::PatronsToMove { patrons } => {
+            return t.get_numbers("choice-preview-patrons-to-move", &[("patrons", patrons)]);
+        }
         Impact::AccountsToClose { accounts: n } => {
             return t.get_numbers("choice-preview-accounts-to-close", &[("accounts", n)]);
         }
@@ -428,12 +431,15 @@ async fn read(
 }
 
 /// Whether the library saved a value for `choice` in the row.
+#[expect(clippy::too_many_lines, reason = "one match arm per choice")]
 const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
     let row = &rows.circulation;
     match choice {
         ChoiceKey::PatronDetails => rows.opac.patron_details.is_some(),
         ChoiceKey::ApproveDetails => rows.opac.approve_details.is_some(),
         ChoiceKey::PasswordChange => rows.opac.password_change.is_some(),
+        ChoiceKey::ProtectSystemAccounts => rows.staff.protect_system_accounts.is_some(),
+        ChoiceKey::RecordSignIns => rows.staff.record_sign_ins.is_some(),
         ChoiceKey::ReturnBeforeExpiry => row.return_before_expiry.is_some(),
         ChoiceKey::CheckoutDebtLimit => row.checkout_debt_limit.is_some(),
         ChoiceKey::RenewalDebtLimit => row.renewal_debt_limit.is_some(),
@@ -450,6 +456,10 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::ForgiveLostItemFine => row.forgive_lost_item_fine.is_some(),
         ChoiceKey::LostRefundDays => row.lost_refund_days.is_some(),
         ChoiceKey::PaidLostRefundDays => row.paid_lost_refund_days.is_some(),
+        ChoiceKey::AllowSeveralCopies => row.allow_several_copies.is_some(),
+        ChoiceKey::FillHoldsAtCheckin => row.fill_holds_at_checkin.is_some(),
+        ChoiceKey::HoldsOnDamagedItems => row.holds_on_damaged_items.is_some(),
+        ChoiceKey::HoldsOnOwnLoans => row.holds_on_own_loans.is_some(),
         ChoiceKey::AutoUseCredits => row.auto_use_credits.is_some(),
         ChoiceKey::OverduesBlockCheckout => row.overdues_block_checkout.is_some(),
         ChoiceKey::RestrictionBlocksRenewing => row.restriction_blocks_renewing.is_some(),
@@ -482,6 +492,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         }
         ChoiceKey::ShowPatronFirstName => row.show_patron_first_name.is_some(),
         ChoiceKey::NoticeEmail => row.notice_email.is_some(),
+        ChoiceKey::CategoryChangeByAge => row.category_change_by_age.is_some(),
         ChoiceKey::PatronRequiredFields => row.patron_required_fields.is_some(),
         ChoiceKey::PatronHiddenFields => row.patron_hidden_fields.is_some(),
         ChoiceKey::ServiceIdle => row.service_idle.is_some(),

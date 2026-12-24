@@ -187,6 +187,15 @@ pub struct CirculationRow {
     /// `circulation.debt.paid_lost_refund_days` (Koha:
     /// `NoRefundOnLostFinesPaidAge`).
     pub paid_lost_refund_days: Option<u32>,
+    /// `circulation.desk_blocks.allow_several_copies` (Koha:
+    /// `AllowMultipleIssuesOnABiblio`).
+    pub allow_several_copies: Option<bool>,
+    /// `circulation.holds.fill_holds_at_checkin` (Koha: `HoldsAutoFill`).
+    pub fill_holds_at_checkin: Option<bool>,
+    /// `circulation.holds.holds_on_damaged_items` (Koha: `AllowHoldsOnDamagedItems`).
+    pub holds_on_damaged_items: Option<bool>,
+    /// `circulation.holds.holds_on_own_loans` (Koha: `AllowHoldsOnPatronsPossessions`).
+    pub holds_on_own_loans: Option<bool>,
     /// `circulation.debt.auto_use_credits` (Koha: `AccountAutoReconcile`).
     pub auto_use_credits: Option<bool>,
     /// `circulation.desk_blocks.overdues_block_checkout` (Koha: `OverduesBlockCirc`).
@@ -302,6 +311,9 @@ pub struct CirculationRow {
     /// `circulation.enrolment.notice_email` (Koha: `EmailFieldPrimary`,
     /// `EmailFieldPrecedence` and `EmailFieldSelection`).
     pub notice_email: Option<NoticeEmail>,
+    /// `circulation.enrolment.category_change_by_age` (Koha: the job
+    /// `misc/cronjobs/update_patrons_category.pl`).
+    pub category_change_by_age: Option<bool>,
     /// `circulation.privacy.policy_consent` (Koha: `PrivacyPolicyConsent`).
     pub policy_consent: Option<PolicyConsent>,
     /// `circulation.privacy.unsubscribe_reflection_days` (Koha:
@@ -376,6 +388,10 @@ impl CirculationRow {
         forgive_lost_item_fine: None,
         lost_refund_days: None,
         paid_lost_refund_days: None,
+        allow_several_copies: None,
+        fill_holds_at_checkin: None,
+        holds_on_damaged_items: None,
+        holds_on_own_loans: None,
         auto_use_credits: None,
         overdues_block_checkout: None,
         restriction_blocks_renewing: None,
@@ -422,6 +438,7 @@ impl CirculationRow {
         patron_self_registration_age_restriction: None,
         show_patron_first_name: None,
         notice_email: None,
+        category_change_by_age: None,
         policy_consent: None,
         unsubscribe_reflection_days: None,
         change_staff_password: None,
@@ -512,6 +529,10 @@ pub struct CirculationPolicy {
     auto_return_checked_out: Resolved<bool>,
     lost_items: LostItemChoices,
     auto_use_credits: Resolved<bool>,
+    allow_several_copies: Resolved<bool>,
+    fill_holds_at_checkin: Resolved<bool>,
+    holds_on_damaged_items: Resolved<bool>,
+    holds_on_own_loans: Resolved<bool>,
     overdues_block_checkout: Resolved<OverduesBlockCheckout>,
     restriction_blocks_renewing: Resolved<bool>,
     block_withdrawn_returns: Resolved<bool>,
@@ -549,6 +570,7 @@ pub struct CirculationPolicy {
     patron_self_registration_age_restriction: Resolved<u32>,
     show_patron_first_name: Resolved<bool>,
     notice_email: Resolved<NoticeEmail>,
+    category_change_by_age: Resolved<bool>,
     policy_consent: Resolved<PolicyConsent>,
     unsubscribe_reflection_days: Resolved<u32>,
     change_staff_password: Resolved<bool>,
@@ -1047,6 +1069,22 @@ impl CirculationPolicy {
             ),
             high_holds: HighHoldsChoices::resolve(row),
             lost_items: LostItemChoices::resolve(row),
+            allow_several_copies: saved_or_koha(
+                row.saved(row.allow_several_copies),
+                koha_boolean(ChoiceKey::AllowSeveralCopies),
+            ),
+            fill_holds_at_checkin: saved_or_koha(
+                row.saved(row.fill_holds_at_checkin),
+                koha_boolean(ChoiceKey::FillHoldsAtCheckin),
+            ),
+            holds_on_damaged_items: saved_or_koha(
+                row.saved(row.holds_on_damaged_items),
+                koha_boolean(ChoiceKey::HoldsOnDamagedItems),
+            ),
+            holds_on_own_loans: saved_or_koha(
+                row.saved(row.holds_on_own_loans),
+                koha_boolean(ChoiceKey::HoldsOnOwnLoans),
+            ),
             auto_use_credits: saved_or_koha(
                 row.saved(row.auto_use_credits),
                 koha_boolean(ChoiceKey::AutoUseCredits),
@@ -1155,6 +1193,10 @@ impl CirculationPolicy {
                 koha_boolean(ChoiceKey::ShowPatronFirstName),
             ),
             notice_email: saved_or_koha(row.saved(row.notice_email), NoticeEmail::FirstThenSecond),
+            category_change_by_age: saved_or_koha(
+                row.saved(row.category_change_by_age),
+                koha_boolean(ChoiceKey::CategoryChangeByAge),
+            ),
             renewal_base: saved_or_file(
                 row.saved(row.renewal_base),
                 file.renewal_base,
@@ -1549,6 +1591,13 @@ impl CirculationPolicy {
         self.notice_email
     }
 
+    /// Whether who grew past the ages of their category goes to the next one by itself
+    /// (Koha: the job `misc/cronjobs/update_patrons_category.pl`).
+    #[must_use]
+    pub const fn category_change_by_age(&self) -> Resolved<bool> {
+        self.category_change_by_age
+    }
+
     /// The age limit of a registration at the desk.
     #[must_use]
     pub const fn age_limit(&self) -> AgeLimit {
@@ -1708,6 +1757,13 @@ impl CirculationPolicy {
         self.return_claims.clean_up_days
     }
 
+    /// Whether the hourly run has claims to settle or erase by itself: the library chose a
+    /// term or a number of days to keep them.
+    #[must_use]
+    pub const fn settles_claims_by_itself(&self) -> bool {
+        self.return_claims.term_days.value > 0 || self.return_claims.clean_up_days.value > 0
+    }
+
     /// The lost status a claimed Item gets: the number chosen, else 1. Koha offers no claims
     /// until a number is chosen.
     #[must_use]
@@ -1804,6 +1860,33 @@ impl CirculationPolicy {
         self.lost_items.paid_lost_refund_days
     }
 
+    /// Whether a patron takes a second copy of a title already on loan to them without the
+    /// desk being asked (Koha: `AllowMultipleIssuesOnABiblio`, on).
+    #[must_use]
+    pub const fn allow_several_copies(&self) -> Resolved<bool> {
+        self.allow_several_copies
+    }
+
+    /// Whether the check-in desk sets the Item aside for the hold it answers without being
+    /// asked (Koha: `HoldsAutoFill`, off).
+    #[must_use]
+    pub const fn fill_holds_at_checkin(&self) -> Resolved<bool> {
+        self.fill_holds_at_checkin
+    }
+
+    /// Whether a damaged Item takes and fills holds (Koha: `AllowHoldsOnDamagedItems`, on).
+    #[must_use]
+    pub const fn holds_on_damaged_items(&self) -> Resolved<bool> {
+        self.holds_on_damaged_items
+    }
+
+    /// Whether a patron may hold a title already on loan to them (Koha:
+    /// `AllowHoldsOnPatronsPossessions`, on).
+    #[must_use]
+    pub const fn holds_on_own_loans(&self) -> Resolved<bool> {
+        self.holds_on_own_loans
+    }
+
     /// Whether credits waiting pay what the patron owes by themselves (Koha:
     /// `AccountAutoReconcile`, off).
     #[must_use]
@@ -1855,6 +1938,7 @@ impl CirculationPolicy {
             lost_item: self.lost_item_checkout,
             overdues: self.overdues_block_checkout,
             auto_return_checked_out: self.auto_return_checked_out.value,
+            several_copies: self.allow_several_copies,
             debt: self.debt(),
         }
     }
@@ -2309,6 +2393,14 @@ mod checkin_blocks_oracle;
 #[cfg(test)]
 #[path = "policy_auto_return_oracle.rs"]
 mod auto_return_oracle;
+
+#[cfg(test)]
+#[path = "policy_several_copies_oracle.rs"]
+mod several_copies_oracle;
+
+#[cfg(test)]
+#[path = "policy_hold_subjects_oracle.rs"]
+mod hold_subjects_oracle;
 
 #[cfg(test)]
 #[path = "policy_patron_blocks_oracle.rs"]

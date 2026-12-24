@@ -10,6 +10,7 @@ publish.workspace = true
 
 [dependencies]
 askama.workspace = true
+elzevir-domain.workspace = true
 fluent-bundle.workspace = true
 pulldown-cmark.workspace = true
 thiserror.workspace = true

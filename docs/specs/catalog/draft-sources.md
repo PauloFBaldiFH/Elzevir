@@ -14,7 +14,7 @@ When cataloging a book the library does not have yet, the cataloger wants to sta
    - **refused**: the server returned a diagnostic (unsupported query, unknown index), with the text from the server.
 2. A draft is a MARC21 record, or the MARC21 projection of a UNIMARC one (items 14a and 14b), read by Elzevir's MARCXML reader (with its limits), along with its origin, `sru:<nome do servidor>`. This task does not save the draft anywhere. It exists only in the response.
 3. For the results list, each draft includes a summary extracted from MARC using the same mapping as import, without the originating library's local `9XX` fields (an incomplete `952` would cause the mapping to reject the record): title, responsibility, edition, publication (place, publisher, date), and ISBNs.
-4. The servers are queried **in parallel**, each with its own timeout. A slow server does not hold up the others. The port returns when all have responded or timed out.
+4. The servers are queried **in parallel**, at most 6 at a time ([copy cataloging](copy-cataloging.md), items 13 to 14), each with its own timeout. A slow server does not hold up the others. The port returns when all have responded or timed out.
 5. Results follow the order of the library's list of servers.
 
 ### Query

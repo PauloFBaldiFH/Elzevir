@@ -15,14 +15,14 @@ use super::corpus;
 use super::run::{page, visit};
 
 /// Sees patrons and operates the desk, with the first branch granted.
-const EAST: i64 = 7;
+pub(super) const EAST: i64 = 7;
 /// Operates the desk and does not see patrons.
-const DESK: i64 = 8;
+pub(super) const DESK: i64 = 8;
 
 /// Ada and Rui are registered at the first branch, Eva at the second. The first branch lent to
 /// Ada and to Eva. The record of number 4 was anonymized, and its columns still hold a text, as
 /// if the anonymization had missed them.
-fn library() -> (tempfile::TempDir, Connection) {
+pub(super) fn library() -> (tempfile::TempDir, Connection) {
     let dir = tempfile::tempdir().unwrap();
     let db = crate::schema::open_writer(&dir.path().join("elzevir.db")).unwrap();
     db.execute_batch(
@@ -61,7 +61,11 @@ fn library() -> (tempfile::TempDir, Connection) {
     (dir, db)
 }
 
-fn ask(dir: &tempfile::TempDir, operator: i64, body: &Value) -> Result<ReportPage, RunError> {
+pub(super) fn ask(
+    dir: &tempfile::TempDir,
+    operator: i64,
+    body: &Value,
+) -> Result<ReportPage, RunError> {
     ask_on(date(2024, 3, 15), dir, operator, body)
 }
 
@@ -109,7 +113,7 @@ fn ask_on(
 }
 
 /// Each line as its cells, `-` for one with no value.
-fn lines(page: ReportPage) -> Vec<String> {
+pub(super) fn lines(page: ReportPage) -> Vec<String> {
     page.lines
         .into_iter()
         .map(|line| {
@@ -121,7 +125,7 @@ fn lines(page: ReportPage) -> Vec<String> {
         .collect()
 }
 
-fn rows(entity: &str, columns: &[&str]) -> Value {
+pub(super) fn rows(entity: &str, columns: &[&str]) -> Value {
     let columns: Vec<_> = (columns.iter())
         .map(|field| json!({ "field": field }))
         .collect();
