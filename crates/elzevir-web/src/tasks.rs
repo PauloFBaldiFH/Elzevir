@@ -230,7 +230,7 @@ pub(crate) async fn late_count(state: &AppState) -> Option<u64> {
     Some(all.behind(&now(state)))
 }
 
-/// One of the two copies, for the page of the system's health.
+/// One of the copies, for the page of the system's health.
 pub(crate) struct CopyHealth {
     /// When it was last made, and with what result.
     pub last: String,
@@ -253,6 +253,8 @@ pub(crate) struct TasksHealth {
     pub backup: CopyHealth,
     /// The copy that leaves the computer.
     pub remote: CopyHealth,
+    /// The backup opened aside to prove that it can be restored.
+    pub rehearsal: CopyHealth,
 }
 
 /// How the tasks are; `None` when their history could not be read.
@@ -273,12 +275,18 @@ pub(crate) async fn health(state: &AppState, now: &Zoned) -> Option<TasksHealth>
         })
     };
     let (backup, remote) = (copy(Task::Backup)?, copy(Task::RemoteCopy)?);
-    let own = || all.tasks.iter().filter(|known| known.task.has_runs());
+    let rehearsal = copy(Task::RestoreRehearsal)?;
+    // What is of the backup is told in its own row.
+    let own = || {
+        let own = |known: &&Known| known.task.has_runs() && known.task != Task::RestoreRehearsal;
+        all.tasks.iter().filter(own)
+    };
     Some(TasksHealth {
         total: number(own().count()),
         behind: number(own().filter(|known| known.behind(now).is_some()).count()),
         backup,
         remote,
+        rehearsal,
     })
 }
 
@@ -496,6 +504,7 @@ fn off_text(t: &I18n, task: Task) -> String {
         Task::Covers => "task-off-covers",
         Task::Backup => "task-off-backup",
         Task::RemoteCopy => "task-off-remote-copy",
+        Task::RestoreRehearsal => "task-off-restore-rehearsal",
         _ => "task-off",
     })
 }
@@ -530,6 +539,7 @@ fn row(t: &I18n, known: &Known, now: &Zoned) -> TaskRow {
         Behind::Failed => t.get(match known.task {
             Task::Backup => "task-behind-failed-backup",
             Task::RemoteCopy => "task-behind-failed-remote-copy",
+            Task::RestoreRehearsal => "task-behind-failed-restore-rehearsal",
             _ => "task-behind-failed",
         }),
         Behind::Since(day) => t.get_with("task-behind-since", "date", &shown(t, day)),
@@ -557,6 +567,7 @@ fn row(t: &I18n, known: &Known, now: &Zoned) -> TaskRow {
                 Cadence::Hourly => "task-hourly",
                 Cadence::Daily => "task-daily",
                 Cadence::Scheduled => "task-scheduled",
+                Cadence::Monthly => "task-monthly",
             })
         }),
         // No button that could only be refused.

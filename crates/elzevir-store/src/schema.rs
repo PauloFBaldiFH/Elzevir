@@ -1375,7 +1375,20 @@ const MIGRATIONS: &[&str] = &[
     include_str!("source_server_own_network.sql"),
     // 331: the spine labels to replace after a batch (call-number.md, section 46).
     include_str!("spine_labels.sql"),
-    // 332: the Works with no Instance, in an index of their own (moving.md, item 28).
+    // 332: what a circulation policy says of its lost Items (lost-items.md, item 4a).
+    "CREATE TABLE IF NOT EXISTS policy_loss_charges (
+         policy_id           INTEGER PRIMARY KEY
+             REFERENCES circulation_policies (id) ON DELETE CASCADE,
+         default_price_cents INTEGER CHECK (default_price_cents > 0),
+         fee_note            TEXT CHECK (length(fee_note) BETWEEN 1 AND 255),
+         CHECK (default_price_cents IS NOT NULL OR fee_note IS NOT NULL)
+     ) STRICT;",
+    // 333: the "not for loan" status an Item gets at the desk (lost-items.md, item 2a).
+    include_str!("desk_status_rules.sql"),
+    // 334: the pickup branch a hold starts with (policy-choices.md, item 50), added by
+    // `circulation_settings::add_default_pickup_column`.
+    "",
+    // 335: the Works with no Instance, in an index of their own (moving.md, item 28).
     include_str!("lone_works.sql"),
 ];
 
@@ -1591,6 +1604,8 @@ const DESK_CHOICES_VERSION: i64 = 325;
 const NOTICE_LANGUAGES_VERSION: i64 = 327;
 /// The migration of an Item not found when its hold is pulled (W3-19).
 const PULL_LOSS_VERSION: i64 = 329;
+/// The migration that adds the pickup branch a hold starts with.
+const DEFAULT_PICKUP_VERSION: i64 = 334;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1940,6 +1955,9 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
             crate::circulation_settings::add_barcode_filter_column(connection)?;
         }
         NOTICE_LANGUAGES_VERSION => crate::notice_languages::add_patron_column(connection)?,
+        DEFAULT_PICKUP_VERSION => {
+            crate::circulation_settings::add_default_pickup_column(connection)?;
+        }
         _ => {}
     }
     Ok(())

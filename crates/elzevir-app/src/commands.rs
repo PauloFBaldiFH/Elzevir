@@ -928,9 +928,9 @@ impl WriteCommand {
                 Some(lines.len())
             }
             // Which patron had which Item stays out of the audit log (lgpd.md, item 38).
-            Self::Patrons(PatronCommand::MigrateKohaCirculation(batch)) => {
-                Some(batch.loans.len() + batch.holds.len() + batch.transfers.len())
-            }
+            Self::Patrons(PatronCommand::MigrateKohaCirculation(batch)) => Some(
+                batch.loans.len() + batch.holds.len() + batch.transfers.len() + batch.claims.len(),
+            ),
             // The values say something about their patrons (lgpd.md, item 5).
             Self::Patrons(PatronCommand::MigrateKohaAttributes(batch)) => Some(batch.values.len()),
             Self::Patrons(PatronCommand::MigrateKohaHistory(batch)) => {
@@ -1605,14 +1605,18 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         CirculationCommand::ChangeCalendar(_)
         | CirculationCommand::SetStartingRules { .. }
         | CirculationCommand::SetTransferLimits(_)
+        | CirculationCommand::ChangeDeskStatus(_)
         | CirculationCommand::ResumeSuspendedHolds { .. }
         | CirculationCommand::ChargeOverdues { .. }
         | CirculationCommand::MarkLongOverdue { .. }
         | CirculationCommand::ExpireHolds { .. }
         | CirculationCommand::ForgetReturnClaims { .. }
         | CirculationCommand::AutoRenew { .. } => Permission::CirculationPolicy,
-        // Koha: `parameters.manage_auth_values`, where `PAYMENT_TYPE` is.
-        CirculationCommand::ChangePaymentMethod(_) => Permission::MoneyPolicy,
+        // Koha: `parameters.manage_auth_values`, where `PAYMENT_TYPE` is, and
+        // `parameters.manage_itemtypes`, where the default replacement cost is.
+        CirculationCommand::ChangePaymentMethod(_) | CirculationCommand::SetLossCharge(_) => {
+            Permission::MoneyPolicy
+        }
         // Koha: `tools.edit_notices` and `edit_notice_status_triggers`.
         CirculationCommand::SetOverdueNoticeRule(_)
         | CirculationCommand::SetNoticeText { .. }
