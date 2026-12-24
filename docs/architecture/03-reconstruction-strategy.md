@@ -1187,7 +1187,7 @@ Reversal: each card reverts by reverting its pull requests, and a migration by i
 - `W4-13` keeps only the hold: the public record already draws the family. Koha has a neighbor of it, hold groups, so the shared part gains a recorded scenario. Its exit class becomes N2 with a recorded deviation, with N3 for that part.
 - `W4-16` shrinks by one message, and its terminals leave the server's file. It gains the charges in the answer `64`: Koha counts and lists them, and Elzevir always says 0, found while recording `W2-30`.
 - `W4-18`: its proof counted 66 keys and 29 options on 2026-12-19. `W2-28` is changing both, so the proof is every key and every choice of the day.
-- `W4-20`: its measure, `T-MED-04`, was not made yet and is the first pull request.
+- `W4-20`: its measure, [`T-MED-04`](../performance/t-med-04-suggestions.md), was made as its first pull request: suggestions at every keystroke fit the budget with 100,000 records.
 
 Done when: the 20 cards are on `main` at their exit class and session `T-N4-4` was held. This is the last scope condition of the stable version.
 

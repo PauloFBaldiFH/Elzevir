@@ -6851,6 +6851,20 @@ studio-number-name = Linhas de “{ $name }”
 studio-number-none = Este número não tem uma lista de linhas. Volte ao relatório e rode-o de novo.
 studio-number-no-day = Esta linha é de uma data que não existe no calendário, por isso não dá para pedir as linhas dela por dia. Abra o total do relatório e procure essa data na lista.
 studio-number-too-much = Não dá para listar as linhas deste número: para separá-las seriam precisos mais valores do que cabem num relatório. Abra uma linha em vez do total.
+studio-send-title = Mandar o resultado inteiro para uma ferramenta
+studio-send-note = Vão todos os exemplares do relatório, não só os desta página. A ferramenta abre em outra aba, e nada muda até você confirmar nela.
+studio-send-item-batch = Alterar ou apagar em lote
+studio-send-item-labels = Adicionar a um lote de etiquetas
+studio-send-none = Essa ferramenta não recebe o que este relatório lista. Rode o relatório de novo e escolha uma das ferramentas que ele oferece.
+studio-send-forbidden = “{ $tool }” pede uma permissão que esta conta não tem: { $permission }. Quem cuida das contas da equipe pode dá-la.
+studio-sent-items = { $count ->
+    [0] O relatório não tem nenhum exemplar agora. Volte a ele e rode-o de novo.
+    [one] { $count } exemplar do relatório está pronto para ir.
+   *[other] { $count } exemplares do relatório estão prontos para ir.
+}
+studio-sent-left = O relatório tem { $total } exemplares, e { $left } deles não estão aqui. Filtre o relatório para ter menos e mande o resto depois destes.
+studio-sent-parts = A ferramenta recebe até { $most } por vez, por isso eles estão em { $parts } partes. Cada uma abre em outra aba: termine uma, feche-a e abra a próxima daqui.
+studio-sent-part = Abrir com os exemplares { $first } a { $last }
 studio-chart-name = { $measure }, por { $groups }
 studio-chart-series = { $chart }, com uma série para cada { $field }
 studio-chart-first-series = O gráfico tem os primeiros { $count } valores de { $field }. A tabela tem os outros.
