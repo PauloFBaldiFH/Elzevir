@@ -283,6 +283,12 @@ async function thereAndBack(page, name) {
     drawn.setFieldValue("shares", "DRAW");
     offers.push(others());
     found.push(await read());
+    const count = drawn.getFieldValue("COLUMN");
+    drawn.setFieldValue("across", "SERIES");
+    drawn.setFieldValue(`column ${share.id}`, "COLUMN");
+    found.push(await read());
+    drawn.setFieldValue("single", "SERIES");
+    drawn.setFieldValue(count, "COLUMN");
     share.dispose(true);
     found.push(await read());
     drawn.setFieldValue("lines", "DRAW");
@@ -294,7 +300,7 @@ async function thereAndBack(page, name) {
   const bars = { draw: "bars", measure: 2 };
   assert.deepEqual(
     chart,
-    { found: [bars, { ...bars, measure: 1 }, ["chart"], ["chart-share"], { draw: "lines", measure: 1 }, ["chart-group"]], offers: [["count share"], ["count share"]] },
+    { found: [bars, { ...bars, measure: 1 }, ["chart"], ["chart-series"], ["chart-share"], { draw: "lines", measure: 1 }, ["chart-group"]], offers: [["count share"], ["count share"]] },
     name,
   );
   // The conditions of the lines a summary keeps are of measures, and those of its rows are of

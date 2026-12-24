@@ -46,13 +46,17 @@ fn one_pass(tables: &[Table], child: usize, scratch: &mut impl Scratch) -> Resul
 
 /// The pairs as every engine must report them alike: version 3 adds a
 /// frequency weight, which decides between `candidate` and `ambiguous`
-/// where earlier versions looked at integers alone.
+/// where earlier versions looked at integers alone, and the coverage
+/// tie-break of `keys-2`, which earlier versions leave competing.
 fn pairs(report: Result<Value, String>) -> Result<Value, String> {
     report.map(|r| {
         let mut pairs = r.get("pairs").cloned().unwrap_or(Value::Null);
         for pair in pairs.as_array_mut().into_iter().flatten() {
             if let Some(pair) = pair.as_object_mut() {
                 pair.remove("weight");
+                if pair.remove("share").is_some() {
+                    pair.insert("competing".into(), json!(true));
+                }
                 if pair.get("assessment") == Some(&json!("candidate")) {
                     pair.insert("assessment".into(), json!("ambiguous"));
                 }
