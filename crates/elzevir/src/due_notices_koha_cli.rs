@@ -35,13 +35,13 @@ pub(crate) fn run(args: &DueNoticesKohaArgs) -> Result<(), String> {
         .parse()
         .map_err(|e| format!("{}: `day` is not YYYY-MM-DD: {e}", args.list.display()))?;
     let loaded = crate::config::load(&args.data_dir)?;
-    let zone = loaded.time_zone;
+    let zone = loaded.time_zone.clone();
     // The run counts calendar days, so any moment of the day gives the same notices.
     let at = day
         .to_datetime(Time::midnight())
         .to_zoned(zone)
         .map_err(|e| e.to_string())?;
-    let data = open_store_with(&args.data_dir, loaded.circulation)?;
+    let data = open_store_with(&args.data_dir, loaded.choices())?;
     let ours = data
         .store
         .koha_due_notices(&at)

@@ -19,6 +19,7 @@ use elzevir_domain::statement::{EntityKind, EntityRef};
 
 use super::{assert_status, library, open, request, sign_in, start, stock, submit};
 
+mod authority_unmerge_pages;
 mod bin_described;
 mod bin_pages;
 mod bin_past;
@@ -26,6 +27,7 @@ mod bin_period;
 mod duplicate_pages;
 mod merge_pages;
 mod merged_addresses;
+mod record_batch_pages;
 mod undo_pages;
 mod withdrawn;
 

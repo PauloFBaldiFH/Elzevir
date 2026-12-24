@@ -9,6 +9,7 @@ use crate::budgets::{BudgetCommand, BudgetOutput};
 use crate::catalog::CatalogOutput;
 use crate::commands::WriteOutput;
 use crate::covers::CoverCommand;
+use crate::donors::DonorCommand;
 use crate::invoice_adjustments::AdjustmentChange;
 use crate::invoices::{InvoiceCommand, InvoiceOutput};
 use crate::late_orders::LateOrderCommand;
@@ -139,6 +140,14 @@ pub(super) fn source_server(command: &ServerCommand, output: &WriteOutput) -> To
         ServerCommand::Mark { .. } => Touched::Nothing(Untouched::NoHistory),
         ServerCommand::Heard(_) => Touched::Nothing(Untouched::Run),
     }
+}
+
+/// A donor; the number of a new one comes with the answer.
+pub(super) fn donor(command: &DonorCommand, output: &WriteOutput) -> Touched {
+    command
+        .donor()
+        .or_else(|| as_variant!(output, WriteOutput::Donors).map(|done| done.donor()))
+        .map_or(Touched::Nothing(Untouched::Run), |id| one(E::Donor, id.0))
 }
 
 /// A basket.
@@ -391,7 +400,8 @@ pub(super) fn category(change: &CategoryChange, output: &PatronOutput) -> Touche
         | CategoryChange::Delete(category)
         | CategoryChange::SetGuarantee { category, .. }
         | CategoryChange::SetExpiryNotice { category, .. }
-        | CategoryChange::SetSelfRenewal { category, .. } => one(E::PatronCategory, category.0),
+        | CategoryChange::SetSelfRenewal { category, .. }
+        | CategoryChange::SetAges { category, .. } => one(E::PatronCategory, category.0),
     }
 }
 

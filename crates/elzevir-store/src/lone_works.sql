@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 303: the Works with no Instance, in an index of their own (docs/specs/catalog/moving.md,
+-- 309: the Works with no Instance, in an index of their own (docs/specs/catalog/moving.md,
 -- item 28). Triggers note every Work that may have entered or left that state, or whose
 -- title or contributors' names changed while in it, whichever command makes the change;
 -- the command handler turns the notes into reindex effects before the command commits and

@@ -40,13 +40,18 @@ async function serve(dir) {
   return { server, base };
 }
 
-// The focused element's words, and whether nothing covers it.
-const focus = (page) => page.evaluate(() => {
-  const at = document.activeElement;
-  const { top, left } = at.getBoundingClientRect();
-  const over = document.elementFromPoint(left + 5, top + 5);
-  return { text: at.getAttribute("aria-label") ?? at.textContent.trim(), name: at.getAttribute("name"), seen: at === over || at.contains(over) };
-});
+// The focused element's words, and whether nothing covers it. The browser gives an
+// `autofocus` its focus with the first frame, which on a busy machine comes after the load
+// event: this waits for it, and fails when nothing takes the focus.
+async function focus(page) {
+  await page.waitForFunction(() => document.activeElement && document.activeElement !== document.body);
+  return page.evaluate(() => {
+    const at = document.activeElement;
+    const { top, left } = at.getBoundingClientRect();
+    const over = document.elementFromPoint(left + 5, top + 5);
+    return { text: at.getAttribute("aria-label") ?? at.textContent.trim(), name: at.getAttribute("name"), seen: at === over || at.contains(over) };
+  });
+}
 
 const rows = (page) => page.locator(".servers-table tbody th").allTextContents();
 

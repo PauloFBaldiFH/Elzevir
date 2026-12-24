@@ -488,6 +488,10 @@ const NAMING: &[(&str, &str)] = &[
         "capture_confirmations.work_id",
         "history, which keeps the number",
     ),
+    (
+        "authority_merge_works.work_id",
+        "what a merge of authorities changed in it; one that went stays as it is (authority-merge.md, item 58)",
+    ),
 ];
 
 #[test]

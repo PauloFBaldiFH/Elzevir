@@ -415,6 +415,14 @@ pub(crate) fn blank() -> NewRecord {
     }
 }
 
+/// A family that says nothing, for the fields of its form alone.
+pub(crate) fn blank_of_nothing() -> NewRecord {
+    let mut nothing = blank();
+    nothing.work_description = Description::default();
+    nothing.instance.description = Description::default();
+    nothing
+}
+
 /// The Instance properties a copy leaves out (item 22): its identifiers name that
 /// Instance alone, and its administrative metadata (control number, dates) describes the
 /// record it came from.
