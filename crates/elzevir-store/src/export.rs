@@ -423,6 +423,7 @@ fn stored(c: &Connection, head: Head) -> Result<StoredRecord, ReadFailure> {
                 [head.instance], |r|r.get(0),
             )?,
             reviewed: None,
+            import: None,
             original: c.query_row(
                 "SELECT original,declared,decoded,family,serialization FROM original_records WHERE instance_id=?1",
                 [head.instance], |r| Ok(elzevir_app::catalog::OriginalRecord {

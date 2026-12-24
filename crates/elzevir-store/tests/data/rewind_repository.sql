@@ -1,40 +1,40 @@
--- Undo migration 340 (the choices about the fees of loans).
+-- Undo migration 346 (the choices about the fees of loans).
 ALTER TABLE circulation_settings DROP COLUMN list_asks_debt_once;
 ALTER TABLE circulation_settings DROP COLUMN confirm_rental_fee;
 ALTER TABLE circulation_settings DROP COLUMN rental_skips_closed_days;
--- Undo migration 339 (the choices about the fees of holds).
+-- Undo migration 345 (the choices about the fees of holds).
 ALTER TABLE circulation_settings DROP COLUMN title_hold_fee;
 ALTER TABLE circulation_settings DROP COLUMN hold_fee_mode;
--- Undo migration 338 (the fields of an Item a limited account changes).
+-- Undo migration 344 (the fields of an Item a limited account changes).
 ALTER TABLE staff_settings DROP COLUMN limited_item_fields;
--- Undo migration 337 (holds on several titles or Items in one step).
+-- Undo migration 343 (holds on several titles or Items in one step).
 ALTER TABLE circulation_settings DROP COLUMN several_items;
 ALTER TABLE circulation_settings DROP COLUMN several_titles;
--- Undo migration 336 (the choices about holds at the desk).
+-- Undo migration 342 (the choices about holds at the desk).
 ALTER TABLE circulation_settings DROP COLUMN print_slip_when_set_aside;
 ALTER TABLE circulation_settings DROP COLUMN pass_expired_hold_on;
 ALTER TABLE holds DROP COLUMN passed_on;
 ALTER TABLE circulation_settings DROP COLUMN allow_hold_policy_override;
--- Undo migration 335 (what an Item has when its loan is not renewed).
+-- Undo migration 341 (what an Item has when its loan is not renewed).
 DROP TABLE items_without_renewal;
--- Undo migration 334 (whether a hold filled at a terminal waits for the staff).
+-- Undo migration 340 (whether a hold filled at a terminal waits for the staff).
 ALTER TABLE circulation_settings DROP COLUMN terminal_holds_wait;
--- Undo migration 333 (where an Item is kept once it passes the desk).
+-- Undo migration 339 (where an Item is kept once it passes the desk).
 DROP TABLE items_in_passing;
 DROP TABLE shelf_rules;
--- Undo migration 332 (the statuses whose Items fill no hold).
+-- Undo migration 338 (the statuses whose Items fill no hold).
 DROP TABLE statuses_without_holds;
--- Undo migration 331 (where a hold is picked up and its note).
+-- Undo migration 337 (where a hold is picked up and its note).
 ALTER TABLE circulation_settings DROP COLUMN patron_notes;
 ALTER TABLE holds DROP COLUMN note;
 ALTER TABLE patron_categories DROP COLUMN shelf_pickup_allowed;
 ALTER TABLE circulation_settings DROP COLUMN pickup_where_on_shelf;
--- Undo migration 330 (the choices about an ended enrolment and about renewals).
+-- Undo migration 336 (the choices about an ended enrolment and about renewals).
 ALTER TABLE circulation_settings DROP COLUMN renew_when_fine_is_paid;
 ALTER TABLE circulation_settings DROP COLUMN staff_set_automatic_renewal;
 ALTER TABLE circulation_settings DROP COLUMN expired_patron_may_not;
 ALTER TABLE circulation_settings DROP COLUMN credits_lower_renewal_debt;
--- Undo migration 329 (the days of a hold).
+-- Undo migration 335 (the days of a hold).
 ALTER TABLE circulation_settings DROP COLUMN later_day;
 ALTER TABLE circulation_settings DROP COLUMN patrons_choose_later_day;
 ALTER TABLE circulation_settings DROP COLUMN required_days;
@@ -45,12 +45,30 @@ ALTER TABLE circulation_settings DROP COLUMN default_end;
 ALTER TABLE circulation_settings DROP COLUMN default_end_after;
 ALTER TABLE circulation_settings DROP COLUMN default_end_unit;
 ALTER TABLE holds DROP COLUMN wanted_until;
--- Undo migration 328 (the pickup branch a hold starts with).
+-- Undo migration 334 (the pickup branch a hold starts with).
 ALTER TABLE circulation_settings DROP COLUMN default_pickup;
--- Undo migration 327 (the status an Item gets at the desk).
+-- Undo migration 333 (the status an Item gets at the desk).
 DROP TABLE desk_status_rules;
--- Undo migration 326 (what a circulation policy says of its lost Items).
+-- Undo migration 332 (what a circulation policy says of its lost Items).
 DROP TABLE policy_loss_charges;
+-- Undo migration 331 (the spine labels to replace).
+DROP TABLE spine_labels;
+-- Undo migration 330 (which servers records are copied from may be on the library's own network).
+DROP TABLE source_server_own_network;
+-- Undo migration 329 (its columns go with `circulation_settings` below).
+-- Undo migration 328 (the numbers of the imports).
+DROP TABLE import_batch_made;
+DROP TABLE import_batch_rows;
+DROP TABLE import_batches;
+DROP INDEX statements_of_named;
+DROP INDEX import_identities_by_instance;
+DROP INDEX item_origins_by_item;
+-- Undo migration 327 (the language of the notices).
+DROP TABLE notice_short_text_translations;
+DROP TABLE notice_text_translations;
+ALTER TABLE patrons DROP COLUMN notice_language;
+-- Undo migration 326 (the changes refused by a full write queue).
+DROP TABLE write_refusals;
 -- Undo migration 325 (the choices about held Items, sign-ins, long overdues and scanned barcodes).
 ALTER TABLE circulation_settings DROP COLUMN barcode_filter;
 ALTER TABLE patron_categories DROP COLUMN long_overdue_spared;

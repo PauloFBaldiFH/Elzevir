@@ -26,6 +26,7 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
             "address",
             "staff_note",
             "password_hash",
+            "notice_language",
         ],
         other: &[
             "branch_id",

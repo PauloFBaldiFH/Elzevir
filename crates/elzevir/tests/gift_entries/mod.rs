@@ -501,7 +501,7 @@ fn a_title_is_accepted_as_a_source_describes_it() {
     std::fs::write(
         data.path().join("elzevir.toml"),
         format!(
-            "[[draft_sources]]\nname = \"Local\"\nkind = \"sru\"\nurl = \"{}\"\n\
+            "[[draft_sources]]\nname = \"Local\"\nkind = \"sru\"\nurl = \"{}\"\nown_network = true\n\
              [draft_sources.fields]\nisbn = \"bath.isbn\"\n",
             sru()
         ),

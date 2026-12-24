@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The single writer thread (docs/architecture/05-implementation-decisions.md, §1).
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
 use std::thread::JoinHandle;
 
@@ -153,6 +155,62 @@ impl<H: CommandHandler> Pending<H> {
     }
 }
 
+/// How the queue has been: written by whoever submits and by the writer thread
+/// (docs/specs/operations/system-health.md, items 14 and 15).
+#[derive(Debug)]
+pub(crate) struct QueueWatch {
+    /// How many may wait.
+    capacity: u64,
+    /// The commands in the queue.
+    waiting: AtomicU64,
+    /// The most that waited at once since the store opened.
+    peak: AtomicU64,
+    /// The commands refused because the queue was full and not yet written down.
+    refused: AtomicU64,
+}
+
+impl QueueWatch {
+    fn of(capacity: usize) -> Self {
+        Self {
+            capacity: u64::try_from(capacity).unwrap_or(u64::MAX),
+            waiting: AtomicU64::new(0),
+            peak: AtomicU64::new(0),
+            refused: AtomicU64::new(0),
+        }
+    }
+
+    /// How many may wait.
+    pub(crate) const fn capacity(&self) -> u64 {
+        self.capacity
+    }
+
+    /// One more goes to the queue; what waits with it. Counted before it is sent, because
+    /// the writer may take it at once.
+    fn entering(&self) -> u64 {
+        self.waiting.fetch_add(1, Ordering::Relaxed) + 1
+    }
+
+    /// It entered, when `waiting` were there with it.
+    fn entered(&self, waiting: u64) {
+        self.peak.fetch_max(waiting, Ordering::Relaxed);
+    }
+
+    fn left(&self) {
+        self.waiting.fetch_sub(1, Ordering::Relaxed);
+    }
+
+    /// The most that waited at once. Whoever is refused, or waits for a place, counts for a
+    /// moment without being in the queue.
+    pub(crate) fn peak(&self) -> u64 {
+        self.peak.load(Ordering::Relaxed).min(self.capacity)
+    }
+
+    /// The refusals not yet written down.
+    pub(crate) fn unwritten(&self) -> u64 {
+        self.refused.load(Ordering::Relaxed)
+    }
+}
+
 struct Request<H: CommandHandler> {
     command: H::Command,
     /// The staff account the command comes from; `None` for imports and the command line.
@@ -164,6 +222,7 @@ struct Request<H: CommandHandler> {
 pub(crate) struct WriterHandle<H: CommandHandler> {
     queue: Option<SyncSender<Request<H>>>,
     thread: Option<JoinHandle<Result<(), StoreError>>>,
+    watch: Arc<QueueWatch>,
 }
 
 impl<H: CommandHandler> WriterHandle<H> {
@@ -192,14 +251,25 @@ impl<H: CommandHandler> WriterHandle<H> {
             circulation: config.circulation,
             time_zone: config.time_zone.clone(),
         };
+        let watch = Arc::new(QueueWatch::of(config.queue_capacity.get()));
+        let watched = Arc::clone(&watch);
         let thread = std::thread::Builder::new()
             .name("elzevir-writer".to_owned())
-            .spawn(move || run(connection, handler, &requests, (max_batch, &library)))
+            .spawn(move || {
+                let limits = (max_batch, &library);
+                run(connection, handler, &requests, limits, &watched)
+            })
             .map_err(|e| StoreError::Thread(e.to_string()))?;
         Ok(Self {
             queue: Some(queue),
             thread: Some(thread),
+            watch,
         })
+    }
+
+    /// How the queue has been.
+    pub(crate) fn watch(&self) -> &QueueWatch {
+        &self.watch
     }
 
     pub(crate) fn submit(
@@ -209,14 +279,27 @@ impl<H: CommandHandler> WriterHandle<H> {
     ) -> Result<Pending<H>, SubmitError> {
         let queue = self.queue.as_ref().ok_or(SubmitError::Closed)?;
         let (reply, receiver) = oneshot::channel();
-        match queue.try_send(Request {
+        let waiting = self.watch.entering();
+        let sent = queue.try_send(Request {
             command,
             actor,
             reply,
-        }) {
-            Ok(()) => Ok(Pending { reply: receiver }),
-            Err(TrySendError::Full(_)) => Err(SubmitError::Busy),
-            Err(TrySendError::Disconnected(_)) => Err(SubmitError::Closed),
+        });
+        match sent {
+            Ok(()) => {
+                self.watch.entered(waiting);
+                Ok(Pending { reply: receiver })
+            }
+            Err(refused) => {
+                self.watch.left();
+                Err(match refused {
+                    TrySendError::Full(_) => {
+                        self.watch.refused.fetch_add(1, Ordering::Relaxed);
+                        SubmitError::Busy
+                    }
+                    TrySendError::Disconnected(_) => SubmitError::Closed,
+                })
+            }
         }
     }
 }
@@ -229,13 +312,17 @@ impl<H: CommandHandler> WriterHandle<H> {
     ) -> Result<Pending<H>, SubmitError> {
         let queue = self.queue.as_ref().ok_or(SubmitError::Closed)?;
         let (reply, receiver) = oneshot::channel();
-        queue
-            .send(Request {
-                command,
-                actor,
-                reply,
-            })
-            .map_err(|_| SubmitError::Closed)?;
+        let waiting = self.watch.entering();
+        let request = Request {
+            command,
+            actor,
+            reply,
+        };
+        if queue.send(request).is_err() {
+            self.watch.left();
+            return Err(SubmitError::Closed);
+        }
+        self.watch.entered(waiting);
         Ok(Pending { reply: receiver })
     }
 }
@@ -268,17 +355,23 @@ fn run<H: CommandHandler>(
     mut handler: H,
     requests: &Receiver<Request<H>>,
     (max_batch, library): (usize, &Library),
+    watch: &QueueWatch,
 ) -> Result<(), StoreError> {
     while let Ok(first) = requests.recv() {
+        watch.left();
         let mut batch = Vec::with_capacity(max_batch);
         batch.push(first);
         while batch.len() < max_batch {
             match requests.try_recv() {
-                Ok(next) => batch.push(next),
+                Ok(next) => {
+                    watch.left();
+                    batch.push(next);
+                }
                 Err(_) => break,
             }
         }
         commit_batch(&mut connection, &mut handler, batch, library);
+        write_refusals(&connection, watch);
     }
     connection.execute_batch("PRAGMA optimize;")?;
     let busy = connection.query_row_cached("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| {
@@ -288,6 +381,15 @@ fn run<H: CommandHandler>(
         Ok(())
     } else {
         Err(StoreError::CheckpointBusy)
+    }
+}
+
+/// Writes down the commands refused since the last time. When it cannot, they stay to be
+/// written after the next batch: the count never says less than what was refused.
+fn write_refusals(connection: &Connection, watch: &QueueWatch) {
+    let refused = watch.refused.swap(0, Ordering::Relaxed);
+    if refused > 0 && crate::write_refusals::add(connection, refused).is_err() {
+        watch.refused.fetch_add(refused, Ordering::Relaxed);
     }
 }
 

@@ -2220,3 +2220,28 @@ document.addEventListener("invalid", (event) => {
     event.returnValue = "";
   });
 })();
+
+// A part of the page that the server did not finish (503): htmx would leave the screen as it
+// was, and nobody would know (docs/specs/operations/system-health.md, item 16). The focus
+// stays where it is, so that the next barcode is not lost; the alert is read aloud.
+(() => {
+  "use strict";
+  const clear = () => document.querySelector("[data-server-busy]")?.remove();
+  document.addEventListener("htmx:responseError", (event) => {
+    const { status, responseText } = event.detail.xhr;
+    if (status !== 503) return;
+    const said = new DOMParser().parseFromString(responseText, "text/html").querySelector("[role=alert]");
+    if (!said) return;
+    clear();
+    const notice = document.createElement("p");
+    notice.className = said.className;
+    notice.dataset.serverBusy = "";
+    notice.setAttribute("role", "alert");
+    notice.textContent = said.textContent;
+    (document.querySelector("dialog[open]") ?? document.querySelector("main"))?.prepend(notice);
+    notice.scrollIntoView({ block: "nearest" });
+  });
+  document.addEventListener("htmx:afterOnLoad", (event) => {
+    if (event.detail.xhr.status < 400) clear();
+  });
+})();

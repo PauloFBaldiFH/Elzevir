@@ -799,8 +799,9 @@ fn an_unedited_batch_keeps_the_i1_digest_and_the_original_iso_records() {
     // (marc21-mapping.md, §1.2), which the digest counts. The digest also
     // counts `audit_log.actor`, which names the CLI operator (1), and where each title
     // stands in the lists, without its article (title-order.md); the audited command says
-    // how many characters of the title do not count.
-    assert_eq!(catalog.digest().unwrap(), "7a824dd5df409362");
+    // how many characters of the title do not count. Opening and ending the import are
+    // audited, and each record names its import (undoing-an-import.md, items 1 and 6).
+    assert_eq!(catalog.digest().unwrap(), "e7d4611818e971d3");
     catalog.shutdown().unwrap();
     assert!(
         export(data) == FIXTURE,

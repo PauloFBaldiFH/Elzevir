@@ -865,6 +865,8 @@ mod managed_tables;
 mod neighbors;
 #[path = "catalog_settings_page/preferred_title.rs"]
 mod preferred_title;
+#[path = "catalog_settings_page/review.rs"]
+mod review;
 #[path = "catalog_settings_page/spine.rs"]
 mod spine;
 #[path = "catalog_settings_page/starters.rs"]
