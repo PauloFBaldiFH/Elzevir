@@ -5,7 +5,7 @@
 //! A policy choice is a value that changes the result of an operation and that the library,
 //! not the server operator, decides. The registry, `data/elzevir/policy-choices.json`,
 //! declares each one; `cargo xtask codegen` turns it into one enumeration per domain
-//! ([`ChoiceKey`] for circulation and the OPAC, [`CatalogChoiceKey`] for the catalog) and its
+//! ([`ChoiceKey`] for circulation, the OPAC and the staff, [`CatalogChoiceKey`] for the catalog) and its
 //! [`ChoiceInfo`]. These types are written by hand; the table is generated.
 
 use crate::RuleScope;
@@ -42,6 +42,8 @@ pub enum ChoiceDomain {
     Catalog,
     /// The OPAC and the patron's account in it: the row `opac_account_settings`.
     Opac,
+    /// The staff accounts: the row `staff_settings`.
+    Staff,
 }
 
 /// The type of a choice's value, with the value Koha installs.
@@ -149,6 +151,8 @@ pub enum ChoicePermission {
     PrivacyPolicy,
     /// The policy of the catalog.
     CatalogPolicy,
+    /// The administration of the system, for what guards the accounts that hold it.
+    System,
 }
 
 /// A channel through which an operation reaches the library's policy (ADR 0021, item 1).
