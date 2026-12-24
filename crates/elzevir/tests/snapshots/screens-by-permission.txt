@@ -26,9 +26,9 @@
 /equipe/admin/calendario: circulation_policy
 /equipe/admin/catalogo: catalog_policy
 /equipe/admin/catalogo/historico: catalog_policy
-/equipe/admin/escolhas: circulation_policy money_policy privacy_policy
-/equipe/admin/escolhas/historico: circulation_policy money_policy privacy_policy
-/equipe/admin/escolhas/matriz: circulation_policy money_policy privacy_policy
+/equipe/admin/escolhas: system circulation_policy money_policy privacy_policy
+/equipe/admin/escolhas/historico: system circulation_policy money_policy privacy_policy
+/equipe/admin/escolhas/matriz: system circulation_policy money_policy privacy_policy
 /equipe/admin/escolhas/motivos: money_policy
 /equipe/admin/ia: system
 /equipe/admin/ia/historico: system
@@ -48,6 +48,8 @@
 /equipe/admin/visibilidade: catalog_policy
 /equipe/admin/visibilidade/historico: catalog_policy
 /equipe/aquisicao/cestas: orders all_orders
+/equipe/aquisicao/doacoes: gifts
+/equipe/aquisicao/doacoes/nova: gifts
 /equipe/aquisicao/doadores: gifts
 /equipe/aquisicao/doadores/novo: gifts
 /equipe/aquisicao/formas-de-pagamento: vendors

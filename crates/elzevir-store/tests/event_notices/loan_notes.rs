@@ -292,6 +292,7 @@ fn an_unseen_note_outlives_the_return_and_a_seen_one_does_not() {
             at: at(day),
             returned: None,
             at_desk: false,
+            fill_hold: false,
         };
         match library.circulate(CirculationCommand::Checkin(request)) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => done.note,

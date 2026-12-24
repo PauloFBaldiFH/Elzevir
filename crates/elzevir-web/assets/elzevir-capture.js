@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A transcription stays separate from the new family's unsaved field values.
+import { fitPhotos } from "/static/elzevir-photos.js";
+
 export function closePhotos(form) {
   const station = form.querySelector(".photo-station:not([hidden])");
   if (!station) return;
@@ -78,7 +80,15 @@ export async function photoAction(form, action) {
   };
   if (action === "photo-read") {
     if (!file.reportValidity()) return;
-    const files = [...file.files];
+    // Keep Escape inside the form when the initiating control becomes disabled.
+    if ([read, file].includes(document.activeElement)) back.focus();
+    read.disabled = file.disabled = true;
+    status.textContent = station.dataset.wait;
+    const files = file.files.length > 3 ? [...file.files] : await fitPhotos([...file.files]);
+    read.disabled = file.disabled = false;
+    status.textContent = "";
+    // Back was pressed while the photographs were prepared: nothing goes.
+    if (station.hidden || !station.isConnected) return;
     const bytes = files.reduce((total, photo) => total + photo.size, 0);
     const limit = 2 * 1024 * 1024;
     if (files.length > 3 || files.some(photo => photo.size > limit) || bytes > 2 * limit) {

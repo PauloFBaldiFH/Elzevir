@@ -79,6 +79,20 @@ Two things cost the time, and both are gone from the first page:
 
 The whole list, which a person asks for by name to print it, still draws every title and was not timed apart.
 
+## Without the Items, and without the patrons
+
+The overdue count stopped looking up the Item of each loan, and the waiting requests of patrons stopped reading every patron ([T-MED-05](t-med-05-volume.md), "The overdue count, without the Items"). The same test on 2026-12-23, on `main` at `a8919de` and with the change, both on the same slower machine, so these rows compare with each other and not with the tables above:
+
+| Page | No open loan, before | After | 100,000 open loans, before | After |
+|---|---|---|---|---|
+| Staff home | 16.7 / 18.1 | 0.9 / 1.5 | 49.8 / **103.9** | 12.6 / **16.9** |
+| Circulation hub page | 0.8 / 1.0 | 0.7 / 0.9 | 100.0 / **192.0** | 31.0 / **41.7** |
+| Patrons hub page | 16.9 / 19.6 | 0.6 / 0.9 | 38.7 / **100.9** | 4.6 / 7.9 |
+| Overdue loans, first due first | 0.6 / 0.8 | 0.6 / 0.7 | 66.6 / 89.7 | 18.2 / 24.6 |
+| Overdue loans, by title | 0.6 / 0.8 | 0.6 / 0.7 | 123.2 / **228.0** | 53.3 / 69.8 |
+
+The Circulation hub page also counts the holds to pull, whose list was made faster in a change of its own; both changes were in the tree measured "after".
+
 ## What this decides for `W1-5b`
 
 | Pending count | Decision |

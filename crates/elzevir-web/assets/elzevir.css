@@ -1639,7 +1639,7 @@ a.card-works { text-decoration: none; }
 .record-defaults-values > div { display: grid; grid-template-columns: minmax(8rem, 14rem) 1fr; gap: 12px; padding: 4px 0; }
 .record-defaults-values dt { font-weight: 700; }
 .record-defaults-values dd { margin: 0; overflow-wrap: anywhere; }
-.draft-tools button, .draft-query button, .draft-source button { font: inherit; border: 1px solid var(--card-border); border-radius: 8px; padding: 5px 12px; background: transparent; color: var(--text-main); cursor: pointer; }
+.draft-tools button, .draft-query button, .draft-search-state button, .draft-source button { font: inherit; border: 1px solid var(--card-border); border-radius: 8px; padding: 5px 12px; background: transparent; color: var(--text-main); cursor: pointer; }
 .draft-query { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
 .draft-query label { display: flex; flex-direction: column; gap: 2px; font-size: 0.8rem; color: var(--text-muted); }
 .draft-query input { font: inherit; min-width: 0; width: 12rem; max-width: 100%; padding: 5px 8px; border: 1px solid var(--card-border); border-radius: 6px; background: var(--card-bg); color: var(--text-main); }
@@ -1650,6 +1650,8 @@ a.card-works { text-decoration: none; }
 .draft-choice-servers label { overflow-wrap: anywhere; }
 .draft-choice button { font: inherit; border: 1px solid var(--card-border); border-radius: 8px; padding: 5px 12px; background: transparent; color: var(--text-main); cursor: pointer; }
 .draft-choice-left-out, .draft-choice-said { color: var(--elzevir-color-error); }
+.draft-search-state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 8px; }
+.draft-search-state .draft-status { margin: 0; }
 .draft-sources { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; }
 .draft-source { border: 1px dashed var(--card-border); border-radius: 10px; padding: 10px 12px; }
 .draft-source-name { margin: 0 0 6px; font-size: 0.9rem; }
