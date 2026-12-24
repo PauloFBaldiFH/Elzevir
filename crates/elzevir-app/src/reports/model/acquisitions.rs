@@ -229,9 +229,13 @@ pub(in crate::reports) static BASKET: Entity = Entity {
         Field::new("closed", "studio-field-basket-closed", Kind::YesNo).set("closed_on"),
         Field::new("closed_on", "basket-closed", Kind::Date).optional(),
         Field::new("standing", "basket-standing", Kind::YesNo),
-        Field::new("group", "basket-group-record", named("basket_groups"))
-            .column("group_id")
-            .optional(),
+        Field::new(
+            "basket_group",
+            "basket-group-record",
+            named("basket_groups"),
+        )
+        .column("group_id")
+        .optional(),
         Field::new("contract", "basket-contract", named("vendor_contracts"))
             .column("contract_id")
             .optional(),

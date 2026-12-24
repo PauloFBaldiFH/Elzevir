@@ -257,6 +257,7 @@ Every write is a typed writer command (`WriteCommand::Catalog`) recorded in `aud
 | Merge Works | `catalog.merge_works` ([record merge](specs/catalog/record-merge.md)); two Hubs, `catalog.merge_hubs` | `instances.work_id`, `work_relations`, `work_languages`, `work_subjects`; the source's image goes to `deleted_works` | moved Instances export Work fields from the destination |
 | Merge Instances | `catalog.merge_instances` | `items.instance_id`, `instance_identifiers`. The source's `source_records` stay with its image | moved items' `952` appears in the destination record |
 | Delete a block | `catalog.delete_block { block, read, with_items, emptied }`, after its preview; Items alone, `catalog.delete_items` | the image goes to `deleted_hubs`, `deleted_works`, `deleted_instances` or `deleted_items`, and the row goes out | out of export and of the index while in the bin |
+| Change a property in many records | `catalog.open_batch` and `catalog.change_batch`, in slices, after the preview ([record batches](specs/catalog/record-batches.md)) | what the edit of that field writes, `record_batches`, `record_batch_rows` | that of the edit of the field, in each record |
 | Restore from the bin | `catalog.restore { entity, items }` | the row is written back from its image, with everything linked to it | eligible for export again, as it was |
 
 Integrity rules all run in the command:
@@ -567,7 +568,7 @@ Approved by Paulo on 2026-11-14, with draft `elzevir-rascunho-v10.html` as the v
 
 ### Review selected identifiers (IA9a)
 
-The selection bar lets cataloguers [check ISBNs and ISSNs](specs/catalog/batch.md#identifier-review-ia9a).
+The selection bar lets cataloguers [check ISBNs and ISSNs](specs/catalog/batch.md#identifier-review-ia9a). It also opens the [change of a property in the records selected](specs/catalog/record-batches.md#the-screen-pr-2), a page of its own.
 Open a keyboard-accessible dialog with counts, the edition, identifier position
 and evidence for each finding. Open a family in a separate tab to preserve
 selection and edits. Closing or pressing Escape discards the review without

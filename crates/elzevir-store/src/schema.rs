@@ -1296,13 +1296,18 @@ const MIGRATIONS: &[&str] = &[
     // (category-ages.md, item 16), a column added by
     // `circulation_settings::add_age_move_column` when missing.
     "SELECT 1;",
-    // 307: each renewal of a loan (renewal.md, item 6c), filled in by `loan_renewals::migrate`.
+    // 307: what enters without a purchase, and how the library came to have an Item
+    // (gifts.md, items 17 to 26).
+    include_str!("gifts.sql"),
+    // 308: the history of the tasks the server runs by itself (tasks.md, items 5 to 12).
+    include_str!("task_runs.sql"),
+    // 309: each renewal of a loan (renewal.md, item 6c), filled in by `loan_renewals::migrate`.
     include_str!("loan_renewals.sql"),
-    // 308: the desk exceptions and the sign-ins to the OPAC as rows (reports.md, "Desk
+    // 310: the desk exceptions and the sign-ins to the OPAC as rows (reports.md, "Desk
     // exceptions and OPAC sign-ins in a report"), the first filled in by
     // `desk_exceptions::migrate`.
     include_str!("desk_counts.sql"),
-    // 309: the reports of the institution and their groups (reports.md, "Reports of the
+    // 311: the reports of the institution and their groups (reports.md, "Reports of the
     // institution"), whose definitions `reports::library::institution::migrate` rebuilds.
     include_str!("report_groups.sql"),
 ];
@@ -1431,11 +1436,11 @@ const PAYMENT_SEND_VERSION: i64 = 249;
 /// The migration that keeps the channel of a hold (RS4-04).
 const HOLD_CHANNEL_VERSION: i64 = 305;
 /// The migration that keeps each renewal of a loan (RS4-06).
-const LOAN_RENEWALS_VERSION: i64 = 307;
+const LOAN_RENEWALS_VERSION: i64 = 309;
 /// The migration that keeps each desk exception (RS5-04).
-const DESK_COUNTS_VERSION: i64 = 308;
+const DESK_COUNTS_VERSION: i64 = 310;
 /// The migration that gives the institution its reports (RS6-01).
-const INSTITUTION_REPORTS_VERSION: i64 = 309;
+const INSTITUTION_REPORTS_VERSION: i64 = 311;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).

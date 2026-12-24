@@ -331,6 +331,18 @@ impl RenewalChannel {
             Self::Imported => 5,
         }
     }
+
+    /// What a report in SQL has for it, whatever the language.
+    #[must_use]
+    pub const fn term(self) -> &'static str {
+        match self {
+            Self::Staff => "staff",
+            Self::Patron => "patron",
+            Self::SelfCheck => "self-check",
+            Self::Automatic => "automatic",
+            Self::Imported => "imported",
+        }
+    }
 }
 
 /// What happened to an Item at a desk, as a report counts it
@@ -364,6 +376,17 @@ impl MovementKind {
             Self::Return => 2,
             Self::Renewal => 3,
             Self::InHouseUse => 4,
+        }
+    }
+
+    /// What a report in SQL has for it, whatever the language.
+    #[must_use]
+    pub const fn term(self) -> &'static str {
+        match self {
+            Self::Checkout => "checkout",
+            Self::Return => "return",
+            Self::Renewal => "renewal",
+            Self::InHouseUse => "in-house-use",
         }
     }
 }

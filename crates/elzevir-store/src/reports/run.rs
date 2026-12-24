@@ -151,6 +151,50 @@ pub(super) fn lend(db: &Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
+/// What the account that runs a report may read.
+pub(super) struct Account {
+    pub(super) permissions: BTreeSet<Permission>,
+    pub(super) branches: Vec<BranchId>,
+    /// The names of the branches, in their order.
+    pub(super) names: Vec<String>,
+    /// The funds it may use.
+    pub(super) funds: Vec<FundId>,
+}
+
+/// Why an account runs nothing.
+pub(super) enum Closed {
+    NotAllowed,
+    Unavailable(String),
+    Database(rusqlite::Error),
+}
+
+/// The account, enabled and with what `may` asks of its permissions.
+pub(super) fn account(
+    db: &Connection,
+    operator: StaffId,
+    may: impl Fn(&BTreeSet<Permission>) -> bool,
+) -> Result<Account, Closed> {
+    let standing =
+        standing(db, operator.0).map_err(|error| Closed::Unavailable(error.to_string()))?;
+    let Standing::Active(permissions) = standing else {
+        return Err(Closed::NotAllowed);
+    };
+    if !may(&permissions) {
+        return Err(Closed::NotAllowed);
+    }
+    let (branches, names) = super::circulation::assigned_to(db, operator)
+        .map_err(Closed::Database)?
+        .into_iter()
+        .unzip();
+    let funds = usable_funds(db, operator, &permissions).map_err(Closed::Database)?;
+    Ok(Account {
+        permissions,
+        branches,
+        names,
+        funds,
+    })
+}
+
 /// Reads a report as this account may, all of it at one instant, until the deadline. With
 /// `export` it leaves as a file.
 fn reading<T>(
@@ -183,22 +227,21 @@ fn reading<T>(
         .map_err(failed)?;
     // What the account may read and what it reads are of one instant.
     let tx = db.transaction().map_err(failed)?;
-    let standing =
-        standing(&tx, operator.0).map_err(|error| RunError::Unavailable(error.to_string()))?;
-    let Standing::Active(permissions) = standing else {
-        return Err(RunError::NotAllowed);
-    };
-    let may = permissions.contains(&Permission::StaffInterface)
-        && may_run(&permissions)
-        && (!export || permissions.contains(&Permission::ReportExport));
-    if !may {
-        return Err(RunError::NotAllowed);
-    }
-    let (branches, names): (Vec<BranchId>, _) = super::circulation::assigned_to(&tx, operator)
-        .map_err(failed)?
-        .into_iter()
-        .unzip();
-    let funds = usable_funds(&tx, operator, &permissions).map_err(failed)?;
+    let Account {
+        permissions,
+        branches,
+        names,
+        funds,
+    } = account(&tx, operator, |held| {
+        held.contains(&Permission::StaffInterface)
+            && may_run(held)
+            && (!export || held.contains(&Permission::ReportExport))
+    })
+    .map_err(|error| match error {
+        Closed::NotAllowed => RunError::NotAllowed,
+        Closed::Unavailable(error) => RunError::Unavailable(error),
+        Closed::Database(error) => failed(error),
+    })?;
     let access = Access {
         branches: &branches,
         permissions: &permissions,
@@ -304,7 +347,7 @@ fn cell(value: Value) -> rusqlite::Result<Option<Cell>> {
     }))
 }
 
-struct Parameter<'a>(&'a Bound);
+pub(super) struct Parameter<'a>(&'a Bound);
 
 impl ToSql for Parameter<'_> {
     fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
@@ -315,6 +358,6 @@ impl ToSql for Parameter<'_> {
     }
 }
 
-fn bound(statement: &Statement) -> impl Iterator<Item = Parameter<'_>> {
+pub(super) fn bound(statement: &Statement) -> impl Iterator<Item = Parameter<'_>> {
     statement.values.iter().map(Parameter)
 }
