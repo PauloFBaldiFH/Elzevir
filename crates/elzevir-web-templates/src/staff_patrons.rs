@@ -191,6 +191,9 @@ pub struct StaffPatron<'a> {
     pub ready: Vec<String>,
     /// The patron's loans, the first due first.
     pub loans: Vec<LoanLine>,
+    /// What the patron says they already returned
+    /// (docs/specs/circulation/return-claims.md, item 25).
+    pub claims: PatronClaims,
     /// The branches the desk may be at, and the one it is at.
     pub desks: Vec<DeskOption>,
     /// The due date of the policy lent most lately, before any reading (checkout.md,
@@ -435,8 +438,19 @@ pub struct StatusChip {
     pub text: String,
 }
 
+/// What the record says of the books the patron says they already returned.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PatronClaims {
+    /// How many claims, when any.
+    pub total: Option<String>,
+}
+
 /// One loan on the patron's side of the wall.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is a mark of its own on the loan's card, read by the template"
+)]
 pub struct LoanLine {
     /// The Item's barcode.
     pub barcode: String,
@@ -466,6 +480,9 @@ pub struct LoanLine {
     pub on_site: bool,
     /// Whether it was just lent, so its cord is drawn.
     pub new: bool,
+    /// Whether the patron says it was already returned, and the claim is open
+    /// (docs/specs/circulation/return-claims.md, item 25).
+    pub claimed: bool,
 }
 
 /// A line of the patron's account as shown.
@@ -1507,6 +1524,7 @@ mod tests {
             held: false,
             on_site: false,
             new,
+            claimed: false,
         }
     }
 
