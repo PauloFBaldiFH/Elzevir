@@ -237,7 +237,9 @@ the member and logical row.
   rows are left out, is the operator's explicit choice (see "References
   with orphans"). Child columns that are a
   candidate for more than one parent, and references past the limit of 64
-  per member, are listed by position and not written. An inventory from
+  per member, are listed by position and not written. Child keys whose
+  pairs are all `ambiguous` are listed as alternatives for the operator to
+  choose from (see "Choosing among alternatives"). An inventory from
   another key discovery version is refused. A set captured for patrons gets
   a patron draft instead ("Writing patrons", point 13).
 - **Editing.** The Staff review edits the mapping and the optional source
@@ -260,6 +262,66 @@ the member and logical row.
   needs its own review.
 - **Engine change.** A recipe refused only for its `engine` versions can be
   re-proposed with the same rule as reuse.
+
+## Choosing among alternatives
+
+Delivery 5a of [ADR 0036](../../adr/0036-import-step-5-review-and-binary-sources.md)
+(Paulo, 2026-12-24). Key discovery leaves a reference `ambiguous` when
+values alone cannot settle it: several parents hold the same small codes,
+orphans are spread over many values, or every child value is used once.
+The blind run of step 4p ended with six true references in that state,
+each with the right parent among one to four alternatives. The proposal
+puts those alternatives in front of the operator instead of leaving them
+in the evidence.
+
+1. **Which keys.** A child key (member and columns, in comparison order)
+   gets alternatives when it has at least one `ambiguous` pair and no
+   `candidate` or `candidate_with_orphans` pair. Its options are its
+   `ambiguous` pairs, one per parent key, ordered by weight, highest
+   first, then by parent member and key. Nothing is preselected and
+   nothing is written into the draft.
+2. **What each option shows.** The parent member and key, `matched`,
+   `orphans`, `orphan_values`, `weight`, `cardinality`, and whether parents
+   `competing`; the key shows the child's nonblank rows and distinct values
+   once. These are the inventory's own numbers; the proposal adds no score
+   of its own.
+3. **Choosing.** The operator may choose one option per child key. The
+   proposal then writes it as a foreign key with `"chosen": "person"`:
+
+   ```json
+   {"columns": [3], "member": 2, "key": [1], "chosen": "person"}
+   ```
+
+   `chosen` is optional and takes only `person`. At its default it is left
+   out of the canonical form, so a recipe without it keeps its bytes and
+   its `recipe_sha256`, like `orphans`. It records who decided and changes
+   nothing else: the rehearsal checks a chosen reference like any other,
+   and with orphans it is a key violation unless the operator also confirms
+   `"orphans": "leave_out"` within the review band ("References with
+   orphans").
+4. **Refusals.** Choosing a key or parent that was not offered, a second
+   parent for a key already chosen, or a reference past the member's limit
+   of foreign keys is refused, and the draft stays as it was. A draft that
+   the choice would make invalid is refused the same way.
+5. **CLI.** `elzevir import propose --data-dir DIR --operator N --subject K
+   [--choose CHILD=PARENT ...] ID REVISION` proposes a catalog draft for a
+   reviewable source set that is not captured for one class. Its members
+   are the delimited members that are not a copy of an earlier one, in
+   manifest order, each with the delimiter its first bytes show (as the
+   patron proposal; a table whose first bytes show no delimiter takes no
+   part). It runs key discovery for each of them against all the others,
+   proposes the draft with `K` as the subject, applies each `--choose` in
+   order and prints the source review with `positions` (the staged
+   position of each proposal member) and `proposal` (the draft,
+   `primary_candidates`, `unwritten`, `with_orphans` and `alternatives`).
+   Each side of a choice is `member:column[+column...]` in proposal
+   numbering, for example `--choose 3:2=1:1`. A refused choice refuses the
+   command. Nothing is stored or rehearsed: the operator edits the
+   decisions and runs `elzevir import recipe` next. It needs the same
+   permission as `import recipe`.
+6. **Scope.** Key discovery, its weights and ADR 0022's bands do not change.
+   The Staff surface of the catalog proposal is the next slice of 5a, with
+   the same contract.
 
 ## Earlier plans
 

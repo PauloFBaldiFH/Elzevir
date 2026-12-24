@@ -3,6 +3,20 @@
 //! and each category of the notices screen (docs/specs/circulation/due-notices.md, items 1
 //! to 3; docs/specs/circulation/message-preferences.md, item 6).
 
+/// A language the library's messages may come in
+/// (docs/specs/circulation/notice-language.md, item 1).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NoticeLanguageChoice {
+    /// The value the form sends: the language's tag, empty for the library's.
+    pub value: &'static str,
+    /// The tag, for `lang`.
+    pub tag: &'static str,
+    /// Its name in itself.
+    pub name: &'static str,
+    /// Whether it is the patron's.
+    pub chosen: bool,
+}
+
 /// Whether a message is wanted by e-mail, and as a digest.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct DueNoticeChoice {
@@ -63,6 +77,9 @@ pub struct DueNoticesForm {
     pub expiry: DueNoticeChoice,
     /// The reminder of a hold waiting for pickup; no digest.
     pub hold_reminder: DueNoticeChoice,
+    /// The languages the messages may come in, the library's first; none while the library
+    /// offers one language, and in the fields of a category.
+    pub languages: Vec<NoticeLanguageChoice>,
 }
 
 /// The part of a page that sets a patron's notices before and on the due date.
