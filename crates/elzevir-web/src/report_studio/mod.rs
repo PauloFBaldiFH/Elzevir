@@ -2,6 +2,12 @@
 //! Staff-only preview of bounded analytical projections.
 
 mod assisted;
+#[expect(
+    clippy::float_arithmetic,
+    reason = "a chart is lengths on the screen, and means and percentages are real numbers already; \
+              every amount is written from its cents by the table's own code"
+)]
+mod chart;
 mod circulation;
 mod editor;
 mod fund_orders;
