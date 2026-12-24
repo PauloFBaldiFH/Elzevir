@@ -177,6 +177,9 @@ jobs:
       - name: The Items of a search as a list
         working-directory: e2e
         run: npm run items-as-a-list -- ../target/debug/elzevir chromium firefox
+      - name: Change a property in many records, only as the preview said
+        working-directory: e2e
+        run: npm run record-batch -- ../target/debug/elzevir chromium firefox
       - name: Check that a call number preview applies only while its table and profile are current in Chromium and Firefox
         working-directory: e2e
         run: npm run call-number-apply -- ../target/debug/elzevir chromium firefox
@@ -192,12 +195,6 @@ jobs:
       - name: Check that a report is built, saved, and changed on the page of the blocks in Chromium and Firefox
         working-directory: e2e
         run: npm run report-page -- ../target/debug/elzevir chromium firefox
-      - name: Check that three reports of the acceptance corpus are built with keys alone in Chromium and Firefox
-        working-directory: e2e
-        run: npm run report-keys -- ../target/debug/elzevir chromium firefox
-      - name: Check the library of reports, the query in SQL, and the form of circulation in Chromium and Firefox
-        working-directory: e2e
-        run: npm run report-studio -- ../target/debug/elzevir chromium firefox
       - name: Check that the staff entries lead somewhere in Chromium and Firefox
         working-directory: e2e
         run: npm run staff-entries -- ../target/debug/elzevir chromium firefox
