@@ -48,13 +48,18 @@ pub struct Coverage {
 }
 
 /// Version of the frequency weight definition: constants
-/// [`MIN_WEIGHT`] and [`MAX_VALUE_WEIGHT`] and the formula in
-/// [`value_weight`]. Any change to them is a new version.
-pub const WEIGHTS: &str = "keys-1";
+/// [`MIN_WEIGHT`], [`MAX_VALUE_WEIGHT`] and [`TIE_BREAK_PERCENT`], the
+/// formula in [`value_weight`] and the coverage tie-break in
+/// [`Pair::tie_break`] (ADR 0037). Any change to them is a new version.
+pub const WEIGHTS: &str = "keys-2";
 /// Centibits a pair needs before its values can be more than a coincidence.
 pub const MIN_WEIGHT: u64 = 600;
 /// Most centibits one distinct value adds.
 pub const MAX_VALUE_WEIGHT: u64 = 2_000;
+/// Share of its parent's distinct values a competing many-to-one child must
+/// use to win the coverage tie-break, while every other competing parent
+/// has at most half of that share (ADR 0037, rule 1).
+pub const TIE_BREAK_PERCENT: u64 = 90;
 
 /// Version of the orphan band definition (ADR 0022, option C): constants
 /// [`ORPHAN_REVIEW_PERCENT`], [`ORPHAN_REFUSED_PERCENT`] and
@@ -202,12 +207,31 @@ pub struct Pair {
     pub weight: Option<u64>,
     /// Another column also contains every nonblank child value.
     pub competing: bool,
+    /// The coverage tie-break this pair won, which keeps it from competing
+    /// (definition `keys-2`, version 3 only).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub share: Option<Share>,
     /// Decision after considering the entire set.
     pub assessment: Assessment,
     /// A shorter tuple inside this one is outside the review band, so its
     /// orphans cannot make it a proposal (ADR 0022, composite keys).
     #[serde(skip)]
     pub shorter_outside_review: bool,
+}
+
+/// How a competing many-to-one pair won the coverage tie-break (ADR 0037):
+/// the parent's distinct values the child uses, beside those of the
+/// competing parent with the largest share.
+#[derive(Clone, Copy, Serialize)]
+pub struct Share {
+    /// Distinct parent values the child uses.
+    pub used: u64,
+    /// Distinct values of the parent key.
+    pub distinct: u64,
+    /// Distinct values of the runner-up parent the child uses.
+    pub runner_up_used: u64,
+    /// Distinct values of the runner-up parent key.
+    pub runner_up_distinct: u64,
 }
 
 /// Value-free failures invalidate the entire comparison.
@@ -347,6 +371,7 @@ impl Pair {
             cardinality: None,
             weight: None,
             competing: false,
+            share: None,
             assessment: Assessment::Unmapped,
             shorter_outside_review: false,
         };
@@ -415,11 +440,12 @@ impl Pair {
             return;
         }
         let band = self.band();
-        self.competing = match band {
-            Band::Clean => self.covers() && clean > 1,
-            Band::Review => self.rival_for_review() && rivals > 1,
-            Band::Wide | Band::Refused => false,
-        };
+        self.competing = self.share.is_none()
+            && match band {
+                Band::Clean => self.covers() && clean > 1,
+                Band::Review => self.rival_for_review() && rivals > 1,
+                Band::Wide | Band::Refused => false,
+            };
         if band == Band::Refused || self.parent.distinct != self.parent.rows {
             self.assessment = Assessment::Incompatible;
             return;
@@ -534,14 +560,92 @@ fn centibits(numerator: u64, denominator: u64) -> u64 {
 }
 
 fn assess(pairs: &mut [Pair]) {
+    assess_with(pairs, false);
+}
+
+/// Assess as version 3 does, with the coverage tie-break of `keys-2`.
+pub(super) fn assess_by_coverage(pairs: &mut [Pair]) {
+    assess_with(pairs, true);
+}
+
+fn assess_with(pairs: &mut [Pair], by_coverage: bool) {
     // A late alternative can veto the first pair, even on a different table.
     pairs.sort_by_key(|p| p.child.positions());
     for group in pairs.chunk_by_mut(|a, b| a.child.positions() == b.child.positions()) {
         let clean = group.iter().filter(|p| p.covers()).count();
         let rivals = group.iter().filter(|p| p.rival_for_review()).count();
+        if by_coverage {
+            let shares: Vec<_> = group
+                .iter()
+                .map(|pair| pair.tie_break(group, clean, rivals))
+                .collect();
+            for (pair, share) in group.iter_mut().zip(shares) {
+                pair.share = share;
+            }
+        }
         for pair in group {
             pair.assess(clean, rivals);
         }
+    }
+}
+
+impl Pair {
+    /// Distinct child values the parent holds.
+    fn used(&self) -> u64 {
+        self.child.distinct.saturating_sub(self.orphan_values)
+    }
+
+    /// The coverage tie-break (ADR 0037, rule 1): a single-column child
+    /// whose nonblank values repeat, competing for two parents or more,
+    /// wins when it uses at least [`TIE_BREAK_PERCENT`] of this parent's
+    /// distinct values and every rival parent's share is at most half of
+    /// it. Rivals are competing pairs with a unique parent key. Shares are
+    /// compared with integers. Values alone decide.
+    fn tie_break(&self, group: &[Pair], clean: usize, rivals: usize) -> Option<Share> {
+        let nonblank = self.child.rows.saturating_sub(self.child.blank);
+        if self.child.second.is_some() || nonblank <= self.child.distinct {
+            return None;
+        }
+        let rival: fn(&Pair) -> bool = match self.band() {
+            Band::Clean if self.covers() && clean > 1 => Pair::covers,
+            Band::Review if self.rival_for_review() && rivals > 1 => Pair::rival_for_review,
+            _ => return None,
+        };
+        let (used, distinct) = (u128::from(self.used()), u128::from(self.parent.distinct));
+        if distinct == 0 || used * 100 < distinct * u128::from(TIE_BREAK_PERCENT) {
+            return None;
+        }
+        // A column with repeated values cannot be referenced, so it is no
+        // parent to win against, whatever it covers.
+        let unique = |pair: &Pair| pair.parent.distinct == pair.parent.rows;
+        if !unique(self) {
+            return None;
+        }
+        let mut runner_up: Option<&Pair> = None;
+        for other in group
+            .iter()
+            .filter(|o| !std::ptr::eq(*o, self) && rival(o) && unique(o))
+        {
+            let (other_used, other_distinct) =
+                (u128::from(other.used()), u128::from(other.parent.distinct));
+            // Over half of this share: no margin, the pair keeps competing.
+            if other_used * 2 * distinct > used * other_distinct {
+                return None;
+            }
+            if runner_up.is_none_or(|best| {
+                other_used * u128::from(best.parent.distinct)
+                    > u128::from(best.used()) * other_distinct
+            }) {
+                runner_up = Some(other);
+            }
+        }
+        let runner_up = runner_up?;
+        Some(Share {
+            used: self.used(),
+            distinct: self.parent.distinct,
+            runner_up_used: runner_up.used(),
+            runner_up_distinct: runner_up.parent.distinct,
+        })
     }
 }
 

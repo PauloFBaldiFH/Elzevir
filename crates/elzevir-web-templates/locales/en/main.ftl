@@ -3963,6 +3963,7 @@ tasks-next = Next time
 tasks-run-now = Run now
 task-hourly = Every hour
 task-daily = Once a day
+task-monthly = Once every 30 days
 task-scheduled = On the days the library chose
 task-next-soon = In a few minutes
 task-next-remote-copy = After the next backup, or at the time chosen for it
@@ -3989,6 +3990,7 @@ task-done-today = Done today
 task-behind-failed = The last try failed. The server tries again every hour. Next step: use “Run now”; if it fails again, show this to whoever looks after the server.
 task-behind-failed-backup = The last backup failed. The server tries again by itself up to three times in the day. Next step: use “Run now”; if it fails again, show this to whoever looks after the server.
 task-behind-failed-remote-copy = The last copy did not leave this computer. The server tries again by itself when it can. Next step: if this is still here tomorrow, show it to whoever looks after the server.
+task-behind-failed-restore-rehearsal = The last backup did not open in the rehearsal, so it may not serve if it is needed. The server tries again tomorrow. Next step: make a new backup and use “Run now” here; if it fails again, show this to whoever looks after the server.
 task-behind-since = Not done since { $date }. Next step: use “Run now”; if it does not work, show this to whoever looks after the server.
 task-off = Off in this library.
 task-off-age-moves = Off in this library: who grew past the ages of their category waits for the staff to change it. The choice is in Administration, Policy choices.
@@ -3998,6 +4000,7 @@ task-off-bin-purge = Off: nothing in the bin is deleted for good by itself. Turn
 task-off-covers = Off in this library: no outside source of covers is asked. Whoever looks after the server chooses the sources in the section [covers] of elzevir.toml.
 task-off-backup = No days chosen: a backup is made only when somebody asks. Whoever looks after the server chooses the days in the server’s panel, Backup.
 task-off-remote-copy = Off: no copy leaves this computer by itself. If the computer breaks, the backups on it are lost too. Whoever looks after the server chooses the place in the server’s panel, Backup.
+task-off-restore-rehearsal = Waits for the first backup made on this server.
 task-ran = { $task }: done now. { $did }
 task-ran-copy = { $task }: done now.
 task-goes-on = { $task }: it started and is still running. Open this page again in a few minutes to see how it ended.
@@ -4026,6 +4029,10 @@ hub-pending-late-tasks = { $count ->
     [one] 1 automatic task needs attention
    *[other] { $count } automatic tasks need attention
 }
+hub-pending-health-troubles = { $count ->
+    [one] 1 part of the system needs attention
+   *[other] { $count } parts of the system need attention
+}
 
 ## The health of the system (docs/specs/operations/system-health.md)
 
@@ -4051,8 +4058,10 @@ health-backup = Backup
 health-backup-about = The copy of all the data, and the one that leaves this computer.
 health-backup-now = On the server: { $last }
 health-backup-remote = Outside the computer: { $last }
+health-backup-rehearsal = Restore rehearsal: { $last }
 health-backup-never = No backup was ever made. Whoever looks after the server chooses its days in the panel; one can be made now in Automatic tasks.
 health-backup-stays = No copy leaves this computer: if it breaks, the backup is lost with it. Whoever looks after the server chooses a place in the panel, under Cloud.
+health-backup-unrehearsed = Nobody knows yet whether the backup can be restored: it was never rehearsed. The server does it by itself; it can also be done now in Automatic tasks.
 health-search = Changes on their way to the search
 health-search-about = What was changed and the search does not have yet. The desk goes on working by barcode.
 health-search-now = { $count ->
@@ -4148,6 +4157,8 @@ task-name-backup = Backup
 task-about-backup = Saves a copy of all the library’s data on the server.
 task-name-remote-copy = Copy outside the computer
 task-about-remote-copy = Sends the backup to the place the library chose, so that it is not lost with the computer.
+task-name-restore-rehearsal = Restore rehearsal
+task-about-restore-rehearsal = Opens the last backup in a separate place, to prove that it can be restored, and then deletes what it opened. The library’s data is not touched.
 task-index-name = Search index
 task-index-about = Puts in the search what was cataloged or changed.
 task-index-next = Follows each change, within seconds
@@ -8360,6 +8371,8 @@ studio-run-no-value = No value
 studio-run-too-wide = The report has a column for each value of a field, and here it can have { $most }. There are more. Filter the report to fewer values, or group its lines by that field.
 studio-run-totals = Total of the report
 studio-chart-name = { $measure }, for each { $groups }
+studio-chart-series = { $chart }, with a series for each { $field }
+studio-chart-first-series = The chart has the first { $count } values of { $field }. The table has the others.
 studio-chart-table = The table below has the same numbers.
 studio-chart-first = The chart draws the first { $shown } lines of { $total }, in the order of the table. To see others in it, sort the report by a heading, or give it a filter.
 studio-chart-rest = The rest
@@ -8416,7 +8429,9 @@ studio-block-total = the column { $column }
 studio-block-last-line = last line with the totals: { $totals }
 studio-block-keep = only the lines where
 studio-block-chart = with the chart
-studio-block-drawing = { $drawing } of { $measure }
+studio-block-drawing = { $drawing } of { $measure }, { $series }
+studio-block-series-single = one for each line
+studio-block-series-of = with a series for each { $field }
 studio-block-chart-bars = bars
 studio-block-chart-lines = lines
 studio-block-chart-shares = parts of the whole
@@ -8435,6 +8450,7 @@ studio-block-gap-again = This is in the report already. Choose another, or delet
 studio-block-gap-total = Choose a column of numbers or amounts to add up.
 studio-block-gap-joined = These values cannot be joined in one text. Choose how to count or measure them.
 studio-block-gap-chart = Choose one of the measures of this summary to draw.
+studio-block-gap-chart-series = The series come from the last of two groups, or from the values that are columns. Add one of them, or choose “one for each line”.
 studio-block-gap-chart-group = A chart needs groups. Add one under “one line for each”.
 studio-block-gap-chart-share = Parts of the whole are of a measure shown as a percentage. Add one under “measuring” and choose it here.
 studio-block-gap-instead = Choose another field to read when the first one has no value.
