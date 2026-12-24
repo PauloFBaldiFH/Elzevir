@@ -16,9 +16,10 @@ use serde_json::Value;
 pub(crate) const JSON: &str = "data/elzevir/policy-choices.json";
 
 /// The domains that have a settings row (ADR 0021, item 4). Later groups add theirs.
-const DOMAINS: [(&str, &str); 3] = [
+const DOMAINS: [(&str, &str); 4] = [
     ("circulation", "Circulation"),
     ("opac", "Opac"),
+    ("staff", "Staff"),
     ("catalog", "Catalog"),
 ];
 
@@ -28,7 +29,7 @@ const DOMAINS: [(&str, &str); 3] = [
 ///
 /// [`ChoiceKey`]: elzevir_data::policy_choice::ChoiceKey
 const ENUMS: [(&str, &[&str]); 2] = [
-    ("ChoiceKey", &["Circulation", "Opac"]),
+    ("ChoiceKey", &["Circulation", "Opac", "Staff"]),
     ("CatalogChoiceKey", &["Catalog"]),
 ];
 
@@ -43,11 +44,12 @@ const SENSITIVITIES: [(&str, &str); 3] = [
 ];
 
 /// The staff permissions that may change a choice, by their registry name.
-const PERMISSIONS: [(&str, &str); 4] = [
+const PERMISSIONS: [(&str, &str); 5] = [
     ("circulation_policy", "CirculationPolicy"),
     ("money_policy", "MoneyPolicy"),
     ("privacy_policy", "PrivacyPolicy"),
     ("catalog_policy", "CatalogPolicy"),
+    ("system", "System"),
 ];
 
 /// Channels, by their registry name, in the order the generated lists keep.
@@ -788,7 +790,7 @@ mod tests {
         assert!(refusal(|v| v["effect"] = json!({ "hidden": "later" })).contains("roadmap item"));
         assert!(refusal(|v| v["consumers"] = json!(["desk", "desk"])).contains("once"));
         assert!(refusal(|v| v["consumers"] = json!([])).contains("once"));
-        assert!(refusal(|v| v["permission"] = json!("system")).contains("expected one of"));
+        assert!(refusal(|v| v["permission"] = json!("nobody")).contains("expected one of"));
         assert!(refusal(|v| v["moment"] = json!("now")).contains("expected one of"));
     }
 

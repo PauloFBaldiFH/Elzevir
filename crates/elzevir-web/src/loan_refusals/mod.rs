@@ -234,27 +234,32 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
             limit_source(t, too_many, sources),
             next_for_rule(
                 t,
-                if sources.may_open_exception {
-                    "loan-next-open-exception-or-return"
-                } else {
-                    "loan-next-ask-exception-or-return"
-                },
+                by_exception(
+                    sources,
+                    "loan-next-open-exception-or-return",
+                    "loan-next-ask-exception-or-return",
+                ),
                 sources,
             ),
         ),
         Confirm::NotForLoan(_) => line(
             t.get("checkout-confirm-not-for-loan"),
             t.get("loan-source-item"),
-            t.get(if sources.may_open_exception {
-                "loan-next-open-exception-or-status"
-            } else {
-                "loan-next-ask-exception-or-status"
-            }),
+            t.get(by_exception(
+                sources,
+                "loan-next-open-exception-or-status",
+                "loan-next-ask-exception-or-status",
+            )),
         ),
         Confirm::Lost { origin, .. } => line(
             t.get("checkout-confirm-lost"),
             setting_source(t, Setting::Choice(ChoiceKey::LostItemCheckout), *origin),
             next_for_choice(t, "loan-next-confirm-found", sources),
+        ),
+        Confirm::TitleOnLoan { origin } => line(
+            t.get("checkout-confirm-title-on-loan"),
+            setting_source(t, Setting::Choice(ChoiceKey::AllowSeveralCopies), *origin),
+            next_for_choice(t, "loan-next-confirm-another-copy", sources),
         ),
         Confirm::HighHolds { shortened, origin } => line(
             crate::circulation::shortened_text(t, "checkout-confirm-high-holds", shortened),
@@ -270,21 +275,7 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
             t.get("loan-source-chosen-date"),
             t.get("loan-next-confirm-past-date"),
         ),
-        Confirm::DueBeyond { chosen, period } => line(
-            t.get_texts(
-                "checkout-confirm-due-beyond",
-                &[
-                    ("chosen", &due_text(t, chosen)),
-                    ("period", &due_text(t, period)),
-                ],
-            ),
-            t.get("loan-source-loan-period"),
-            t.get(if sources.may_open_exception {
-                "loan-next-open-exception-or-sooner"
-            } else {
-                "loan-next-ask-exception-or-sooner"
-            }),
-        ),
+        Confirm::DueBeyond { chosen, period } => due_beyond(t, (chosen, period), sources),
         Confirm::Held(held) => line(
             t.get(match held {
                 HeldFor::Waiting => "checkout-confirm-held-waiting",
@@ -294,6 +285,43 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
             t.get("loan-source-hold"),
             t.get("loan-next-confirm-or-leave"),
         ),
+    }
+}
+
+/// A due date the desk chose after the loan period.
+fn due_beyond(
+    t: &I18n,
+    (chosen, period): (&jiff::Zoned, &jiff::Zoned),
+    sources: &Sources<'_>,
+) -> Explained {
+    line(
+        t.get_texts(
+            "checkout-confirm-due-beyond",
+            &[
+                ("chosen", &due_text(t, chosen)),
+                ("period", &due_text(t, period)),
+            ],
+        ),
+        t.get("loan-source-loan-period"),
+        t.get(by_exception(
+            sources,
+            "loan-next-open-exception-or-sooner",
+            "loan-next-ask-exception-or-sooner",
+        )),
+    )
+}
+
+/// The next step of what only a desk exception passes: `open` for who may open one, and
+/// `ask` for who has to ask.
+const fn by_exception(
+    sources: &Sources<'_>,
+    open: &'static str,
+    ask: &'static str,
+) -> &'static str {
+    if sources.may_open_exception {
+        open
+    } else {
+        ask
     }
 }
 

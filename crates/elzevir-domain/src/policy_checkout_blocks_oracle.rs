@@ -32,6 +32,7 @@ fn facts(reached: bool, item: ItemFacts) -> CheckoutFacts {
             kind: RuleKind::Maxissueqty,
         }),
         held_for_another: None,
+        title_on_loan: false,
     }
 }
 
