@@ -94,6 +94,10 @@ pub struct LateSuspension {
     pub due: Date,
     /// The day it came back.
     pub returned: Date,
+    /// The day the patron claimed they had already returned it, when the days late stop
+    /// there (DEV-0025).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub claimed: Option<Date>,
     /// The days late, as fines count them.
     pub days_late: i64,
     /// The days late that suspend nothing (`firstremind`).
@@ -190,8 +194,11 @@ pub struct LateReturn<'a> {
     pub at: RuleScopeKey,
     /// When the loan was due.
     pub due: &'a Zoned,
-    /// When it was returned.
+    /// When it was returned, from which the suspension runs.
     pub returned: &'a Zoned,
+    /// When it stopped being late: the return, or before it the day the patron claimed they
+    /// had already returned the Item (DEV-0025).
+    pub late_until: &'a Zoned,
     /// The calendar of the control branch.
     pub calendar: &'a Calendar,
     /// The end of the patron's current suspension, while it lasts.
@@ -228,7 +235,7 @@ pub fn late_suspension(
     let units = overdue_units(
         LengthUnit::Days,
         late.due,
-        late.returned,
+        late.late_until,
         late.calendar,
         settings.fines_calendar,
     );
@@ -264,6 +271,7 @@ pub fn late_suspension(
         until,
         due: late.due.date(),
         returned: late.returned.date(),
+        claimed: Some(late.late_until.date()).filter(|claimed| *claimed < late.returned.date()),
         days_late: units,
         grace,
         days: fine_days,
@@ -319,6 +327,7 @@ mod tests {
                 at: RuleScopeKey::default(),
                 due: &due,
                 returned: &returned,
+                late_until: &returned,
                 calendar,
                 suspended_until: Some(date(2026, 11, 30)),
             },
@@ -338,6 +347,7 @@ mod tests {
                     at: RuleScopeKey::default(),
                     due: &due,
                     returned: &returned,
+                    late_until: &returned,
                     calendar: &open,
                     suspended_until: Some(date(2026, 11, 30)),
                 },
@@ -357,6 +367,7 @@ mod tests {
             until: date(2026, 11, 12),
             due: date(2026, 11, 2),
             returned: date(2026, 11, 6),
+            claimed: None,
             days_late: 4,
             grace: 1,
             days: 2,

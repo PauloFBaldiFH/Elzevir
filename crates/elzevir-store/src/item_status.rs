@@ -14,13 +14,15 @@ use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
 use jiff::Zoned;
+use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::accounts::{OverdueLoan, close_overdue};
 use crate::circulation_rules::read_rules;
 use crate::long_overdue::charge_lost;
-use crate::lost_found::{FoundAt, found_by_rules};
+use crate::lost_credits::forgive_growing_fine;
+use crate::lost_found::{FoundAt, found_by_rules, lost_on};
 use crate::returns::close_loan;
 use crate::{CommandFailed, ElzevirStore, StoreError};
 
@@ -140,6 +142,7 @@ pub(crate) fn set_status(
     }
     let at = change.at.to_string();
     let (column, since) = columns(change.kind);
+    let lost_on = lost_on(connection, change.item.0, &change.at).map_err(storage)?;
     // The moment is kept when the status goes from 0 to a number and cleared at 0
     // (Koha: the `*_on` columns of `Koha::Item::store`).
     connection
@@ -154,13 +157,13 @@ pub(crate) fn set_status(
         )
         .map_err(storage)?;
     if change.kind == StatusKind::Lost {
-        lose(connection, change, &item, &at, &mut done).map_err(storage)?;
+        lose(connection, change, &item, (&at, policy), &mut done).map_err(storage)?;
         if change.to == 0 {
             // Found at the item page: the rules of the Item's home branch (item 10).
             done.found = found_by_rules(
                 connection,
                 change.item.0,
-                FoundAt::ELSEWHERE,
+                FoundAt::elsewhere(lost_on),
                 (&change.at, policy),
             )
             .map_err(storage)?;
@@ -179,8 +182,8 @@ pub(crate) fn set_status(
 pub(crate) fn lost_in_batch(
     connection: &Connection,
     item: ItemId,
-    from: i64,
-    to: i64,
+    (from, to): (i64, i64),
+    lost_on: Option<Date>,
     (at, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<ItemStatusChanged> {
     let mut done = ItemStatusChanged::default();
@@ -195,9 +198,20 @@ pub(crate) fn lost_in_batch(
             to,
             at: at.clone(),
         };
-        lose(connection, &change, &found, &at.to_string(), &mut done)?;
+        lose(
+            connection,
+            &change,
+            &found,
+            (&at.to_string(), policy),
+            &mut done,
+        )?;
     } else if from > 0 && to == 0 {
-        done.found = found_by_rules(connection, item.0, FoundAt::ELSEWHERE, (at, policy))?;
+        done.found = found_by_rules(
+            connection,
+            item.0,
+            FoundAt::elsewhere(lost_on),
+            (at, policy),
+        )?;
     }
     Ok(done)
 }
@@ -207,7 +221,7 @@ pub(crate) fn lost_in_batch(
 pub(crate) fn declare_lost(
     connection: &Connection,
     item: ItemId,
-    at: &Zoned,
+    (at, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<ItemStatusChanged> {
     let mut done = ItemStatusChanged::default();
     if let Some(found) = find_item(connection, item, StatusKind::Lost)? {
@@ -218,7 +232,13 @@ pub(crate) fn declare_lost(
             to: found.current,
             at: at.clone(),
         };
-        lose(connection, &change, &found, &at.to_string(), &mut done)?;
+        lose(
+            connection,
+            &change,
+            &found,
+            (&at.to_string(), policy),
+            &mut done,
+        )?;
     }
     Ok(done)
 }
@@ -230,7 +250,7 @@ fn lose(
     connection: &Connection,
     change: &ItemStatusChange,
     item: &Item,
-    at: &str,
+    (at, policy): (&str, &CirculationPolicy),
     done: &mut ItemStatusChanged,
 ) -> rusqlite::Result<()> {
     let loan: Option<(i64, PatronId)> = connection
@@ -247,16 +267,22 @@ fn lose(
             item: change.item.0,
             branch: item.holding,
         };
+        let choices = policy.lost_items();
+        if choices.forgives_fine {
+            done.forgiven = forgive_growing_fine(connection, &about, at)?;
+        }
         close_overdue(connection, patron, change.item.0, OverdueStatus::Lost, at)?;
-        let rules = read_rules(connection)?;
-        done.charged = charge_lost(
-            connection,
-            &rules,
-            &about,
-            item.policy,
-            item.replacement_price,
-            at,
-        )?;
+        if choices.charges {
+            let rules = read_rules(connection)?;
+            done.charged = charge_lost(
+                connection,
+                &rules,
+                &about,
+                item.policy,
+                item.replacement_price,
+                at,
+            )?;
+        }
         close_loan(connection, loan, at, item.holding)?;
         done.loan_ended = true;
     }

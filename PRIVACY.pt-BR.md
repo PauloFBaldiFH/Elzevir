@@ -28,6 +28,7 @@ Tudo o que está abaixo fica na pasta de dados da instalação, no computador em
 | Cadastro do leitor | Nome, número do cartão, CPF, data de nascimento, e-mail, telefone, celular, endereço, responsável, observação da equipe e os campos adicionais que a biblioteca criar. A maioria é opcional. |
 | Uso da biblioteca | Empréstimos e reservas atuais, multas e pagamentos, suspensões, sugestões de compra, listas, alertas e listas de circulação de periódicos. |
 | Histórico de leitura | Empréstimos devolvidos e reservas encerradas ligados ao leitor, **somente se o leitor escolheu manter o histórico**. Caso contrário, ficam sem o nome dele. |
+| Doadores | De quem doou livros à biblioteca: nome e, se a biblioteca preencher, endereço, e-mail, telefone e observações. O doador que é leitor fica como uma ligação com o cadastro de leitor, sem cópia de nada. |
 | Mensagens | Avisos enviados ao leitor, o endereço de cada um e, se o leitor fez a ligação, a conversa dele no Telegram. |
 | Equipe | O login de cada pessoa da equipe, as permissões e as alterações que ela fez. |
 | Registro de alterações | Quem mudou o quê e quando. Inclui cada vez que a equipe abriu o cadastro de um leitor, e os empréstimos e reservas dele enquanto estão em aberto. Quando um empréstimo ou reserva termina, suas linhas perdem o nome do leitor no dia seguinte, **a menos que ele tenha escolhido manter o histórico de leitura**. Também guarda o endereço de rede das tentativas de entrada da equipe que falharam. |
@@ -98,6 +99,7 @@ Parte da proteção depende da biblioteca:
 - **Empréstimos:** na devolução, o nome do leitor é retirado do empréstimo, a menos que ele mantenha o histórico de leitura. O registro de alterações perde o nome no dia seguinte, quando o servidor da biblioteca estiver ligado. Uma multa ou um aviso sobre o empréstimo ainda diz qual era o item.
 - **Histórico de leitura:** até o leitor apagá-lo, ou pelo número de dias que a biblioteca definir (`reading_history_days`). Os dois valem também para o registro de alterações: na hora, quando é o leitor que apaga.
 - **Cadastro do leitor:** até a biblioteca anonimizá-lo. Ela pode programar isso para alguns dias depois do vencimento do cadastro (`anonymize_expired_days`). Os dois prazos vêm desligados na instalação, então a biblioteca precisa defini-los.
+- **Doadores:** até a biblioteca apagar o nome e o contato, o que também pode ser programado para alguns dias depois do registro do doador (`donor_days`, desligado na instalação). A biblioteca guarda só o número que o doador tinha.
 - **Multas e pagamentos:** ficam como registro financeiro da biblioteca, sem o nome depois da anonimização.
 - **Registro de alterações:** fica junto do banco de dados, sem prazo. A equipe com permissão de circulação pode ver as linhas de um leitor no Histórico do cadastro, e cada consulta fica registrada. Os empréstimos e as reservas saem dali como descrito acima. Anonimizar o leitor retira do registro os dados pessoais dele e fecha esse Histórico.
 - **Backups:** um backup feito antes de os dados serem apagados ainda os contém, até que o próprio backup seja excluído.

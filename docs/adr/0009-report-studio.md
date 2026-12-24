@@ -2,7 +2,10 @@
 
 **Status** — implemented and on `main` since pull request #1194. The baseline
 of the decision is `34d8e654`. The scope of this decision is the institutional preview in
-`inventory_v1`.
+`inventory_v1`. [ADR 0027](0027-compiled-report-queries.md) moves block
+reports out of it, and [ADR 0035](0035-sql-mode-over-the-report-model.md)
+amends what is copied for a statement written by an operator, and for how
+long it may run. The trust boundary below stands.
 
 ## Trust boundary
 
