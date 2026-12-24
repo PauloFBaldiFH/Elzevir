@@ -115,6 +115,33 @@ pub const PATRON_MEASURES: [CountMeasure<super::PatronsLine>; 2] = [
     },
 ];
 
+/// Copies of an entry without a purchase: all that came, then by what became of them
+/// (reports.md, item 9f).
+pub const GIFT_MEASURES: [CountMeasure<super::GiftLine>; 4] = [
+    CountMeasure {
+        label: "reports-gift-copies",
+        value: |line| {
+            let copies = &line.copies;
+            [copies.waiting, copies.accepted, copies.refused]
+                .into_iter()
+                .map(u64::from)
+                .sum()
+        },
+    },
+    CountMeasure {
+        label: "gift-copies-accepted",
+        value: |line| line.copies.accepted.into(),
+    },
+    CountMeasure {
+        label: "gift-copies-refused",
+        value: |line| line.copies.refused.into(),
+    },
+    CountMeasure {
+        label: "gift-copies-waiting",
+        value: |line| line.copies.waiting.into(),
+    },
+];
+
 /// Public name of the isolated Item projection.
 pub const INVENTORY_SOURCE: &str = "inventory_v1";
 

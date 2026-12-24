@@ -3,6 +3,7 @@
 //! theirs (docs/specs/circulation/patrons.md, items 27 to 36), and accepting the
 //! registration a person made on the OPAC (docs/specs/opac/patron-account.md, item 40c).
 
+use elzevir_domain::catalog::Money;
 use elzevir_domain::patron::{EnrolmentRenewalBase, PatronCategoryId, PatronId};
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -90,6 +91,9 @@ pub enum EnrolmentOutput {
         patron: PatronId,
         /// The new last day of the enrolment.
         expires: Date,
+        /// The fee added to the account, when the category has one
+        /// (docs/specs/circulation/enrolment-fee.md, item 5).
+        fee: Option<Money>,
     },
     /// The patron's card now has `cardnumber`.
     CardReplaced {

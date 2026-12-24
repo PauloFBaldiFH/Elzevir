@@ -8,7 +8,9 @@ use elzevir_app::patron_batches::{
     PatronChange, PatronFilter, Preview, SAMPLE, SLICE, checked_new_value,
 };
 use elzevir_app::patrons::{PatronDeskError, PatronOutput, PatronRefusal};
+use elzevir_domain::catalog::BranchId;
 use elzevir_domain::category_ages::{AgeRange, AgeSide};
+use elzevir_domain::enrolment_fee::EnrolmentCharge;
 use elzevir_domain::patron::{PatronCategoryId, PatronFieldId, PatronId};
 use jiff::Timestamp;
 use jiff::civil::{Date, DateTime};
@@ -17,7 +19,7 @@ use rusqlite::{Connection, OptionalExtension, Row, ToSql, params};
 
 use crate::outside_ages::{OVER, UNDER, rest, year};
 use crate::patrons::refused;
-use crate::{CommandFailed, ElzevirStore, StoreError};
+use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
 
 type Failed = CommandFailed<WriteRefusal>;
 
@@ -129,10 +131,10 @@ impl Asked {
 
 /// Runs one slice inside the writer's transaction.
 pub(crate) fn apply(
-    connection: &Connection,
-    actor: Option<i64>,
+    tx: &WriteTx<'_>,
     command: &PatronBatchCommand,
 ) -> Result<PatronOutput, Failed> {
+    let (connection, actor) = (tx.connection(), tx.actor());
     let slice = match command {
         PatronBatchCommand::Open { asked, change, at } => BatchSlice {
             batch: open(connection, actor, *asked, change, *at)?,
@@ -151,7 +153,7 @@ pub(crate) fn apply(
             }
             let change = going_on(connection, *batch)?;
             check(connection, &change)?;
-            let changed = change_slice(connection, *batch, patrons, &change)?;
+            let changed = change_slice(tx, *batch, patrons, &change)?;
             ended(connection, *batch, changed.len(), last.then_some(*at))?;
             BatchSlice {
                 batch: *batch,
@@ -160,7 +162,7 @@ pub(crate) fn apply(
                 finished: *last,
             }
         }
-        PatronBatchCommand::Undo { batch, at } => undo_slice(connection, actor, *batch, *at)?,
+        PatronBatchCommand::Undo { batch, at } => undo_slice(tx, *batch, *at)?,
     };
     Ok(PatronOutput::Batch(slice))
 }
@@ -198,6 +200,10 @@ fn check(connection: &Connection, change: &PatronChange) -> Result<(), Failed> {
     }
 }
 
+/// Whether the patron paid any of the fee the batch posted, or had it reduced, for a row `r`:
+/// the undoing leaves them as they are (enrolment-fee.md, item 9).
+const PAID: &str = "EXISTS (SELECT 1 FROM account_lines l
+                             WHERE l.id = r.fee_id AND l.outstanding <> l.amount)";
 const CATEGORY_EXISTS: &str = "SELECT 1 FROM patron_categories WHERE id = ?1";
 const BRANCH_EXISTS: &str = "SELECT 1 FROM branches WHERE id = ?1";
 
@@ -244,19 +250,20 @@ fn going_on(connection: &Connection, batch: BatchId) -> Result<PatronChange, Fai
 /// Changes the patrons of one slice who do not have the value yet, keeping what was before.
 /// A patron gone or anonymized meanwhile is left out (edge case 3).
 fn change_slice(
-    connection: &Connection,
+    tx: &WriteTx<'_>,
     batch: BatchId,
     patrons: &[PatronId],
     change: &PatronChange,
 ) -> Result<Vec<PatronId>, StoreError> {
+    let connection = tx.connection();
     let asked = Asked::of(change);
     let mut read = connection.prepare_cached(&format!(
         "SELECT {CURRENT}, {OBSTACLE} FROM patrons p
          WHERE p.id = :patron AND p.anonymized_at IS NULL"
     ))?;
     let mut keep = connection.prepare_cached(
-        "INSERT INTO patron_batch_rows (batch_id, patron_id, before, after)
-         VALUES (?1, ?2, ?3, ?4)",
+        "INSERT INTO patron_batch_rows (batch_id, patron_id, before, after, fee_id)
+         VALUES (?1, ?2, ?3, ?4, ?5)",
     )?;
     let mut changed = Vec::with_capacity(patrons.len());
     for patron in patrons {
@@ -273,10 +280,45 @@ fn change_slice(
             asked.deciding(&[(":patron", &patron.0)]).as_slice(),
             |row| row.get(0),
         )?;
-        keep.execute(params![batch.0, patron.0, before, after])?;
+        let fee = category_fee(tx, *patron, change)?;
+        keep.execute(params![batch.0, patron.0, before, after, fee])?;
         changed.push(*patron);
     }
     Ok(changed)
+}
+
+/// Posts what the change to a category costs the patron, and gives the debit, which the
+/// undoing takes back (enrolment-fee.md, items 6 and 9).
+fn category_fee(
+    tx: &WriteTx<'_>,
+    patron: PatronId,
+    change: &PatronChange,
+) -> Result<Option<i64>, StoreError> {
+    let PatronChange::Category(new) = change else {
+        return Ok(None);
+    };
+    let branch: i64 = tx
+        .connection()
+        .prepare_cached("SELECT branch_id FROM patrons WHERE id = ?1")?
+        .query_row([patron.0], |row| row.get(0))?;
+    let of = (new.category, BranchId(branch));
+    let posted = crate::enrolment_fees::charge(tx, patron, of, EnrolmentCharge::CategoryChange)?;
+    Ok(posted.map(|fee| fee.line))
+}
+
+/// Migration 322: the debit each row of a change of category posted, when the column is
+/// missing.
+pub(crate) fn add_fee_column(connection: &Connection) -> rusqlite::Result<()> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('patron_batch_rows')
+                         WHERE name = 'fee_id')",
+        [],
+        |row| row.get(0),
+    )?;
+    if present {
+        return Ok(());
+    }
+    connection.execute_batch("ALTER TABLE patron_batch_rows ADD COLUMN fee_id INTEGER;")
 }
 
 /// What `change` does with a patron, from [`CURRENT`] in `column` and [`OBSTACLE`] after it.
@@ -507,12 +549,8 @@ fn ended(
 
 /// Items 18 to 20: the next rows not touched yet get their value back, unless the patron's
 /// value is no longer the batch's. When none is left, the batch is undone.
-fn undo_slice(
-    connection: &Connection,
-    actor: Option<i64>,
-    batch: BatchId,
-    at: Timestamp,
-) -> Result<BatchSlice, Failed> {
+fn undo_slice(tx: &WriteTx<'_>, batch: BatchId, at: Timestamp) -> Result<BatchSlice, Failed> {
+    let connection = tx.connection();
     let found: Option<(bool, PatronChange)> = connection
         .query_row(
             "SELECT undone_at IS NOT NULL, change FROM operation_batches
@@ -525,22 +563,22 @@ fn undo_slice(
     match found {
         None => Err(refused(PatronRefusal::UnknownBatch)),
         Some((true, _)) => Err(refused(PatronRefusal::BatchUndone)),
-        Some((false, change)) => Ok(give_back(connection, actor, batch, &change, at)?),
+        Some((false, change)) => Ok(give_back(tx, batch, &change, at)?),
     }
 }
 
 fn give_back(
-    connection: &Connection,
-    actor: Option<i64>,
+    tx: &WriteTx<'_>,
     batch: BatchId,
     change: &PatronChange,
     at: Timestamp,
 ) -> Result<BatchSlice, StoreError> {
+    let (connection, actor) = (tx.connection(), tx.actor());
     let asked = Asked::of(change);
     let limit = i64::try_from(SLICE).unwrap_or(i64::MAX);
-    let rows: Vec<(PatronId, String, bool)> = connection
+    let rows: Vec<(PatronId, String, bool, Option<i64>)> = connection
         .prepare_cached(&format!(
-            "SELECT r.patron_id, r.before, {CURRENT} = r.after
+            "SELECT r.patron_id, r.before, {CURRENT} = r.after AND NOT {PAID}, r.fee_id
              FROM patron_batch_rows r JOIN patrons p ON p.id = r.patron_id
              WHERE r.batch_id = :batch AND r.state = 0 ORDER BY r.patron_id LIMIT :limit"
         ))?
@@ -548,7 +586,7 @@ fn give_back(
             asked
                 .with(&[(":batch", &batch.0), (":limit", &limit)])
                 .as_slice(),
-            |row| Ok((PatronId(row.get(0)?), row.get(1)?, row.get(2)?)),
+            |row| Ok((PatronId(row.get(0)?), row.get(1)?, row.get(2)?, row.get(3)?)),
         )?
         .collect::<rusqlite::Result<_>>()?;
     let mut mark = connection.prepare_cached(
@@ -556,9 +594,12 @@ fn give_back(
     )?;
     let touched = rows.len();
     let mut changed = Vec::with_capacity(touched);
-    for (patron, before, holds) in rows {
+    for (patron, before, holds, fee) in rows {
         let given = holds && write_back(connection, patron, change, &before)?;
         if given {
+            if let Some(fee) = fee {
+                crate::enrolment_fees::cancel(tx, fee)?;
+            }
             changed.push(patron);
         }
         mark.execute(params![
@@ -818,9 +859,10 @@ fn one_batch(
     let asked = Asked::of(&batch.change);
     let (total, to_undo, changed_since): (i64, i64, i64) = connection.query_row(
         &format!(
-            "SELECT count(*), coalesce(sum(state = 0 AND held = after), 0),
-                    coalesce(sum(state = 2 OR (state = 0 AND held <> after)), 0)
-             FROM (SELECT r.state, r.after, iif(r.state = 0, {CURRENT}, NULL) AS held
+            "SELECT count(*), coalesce(sum(state = 0 AND held = after AND NOT paid), 0),
+                    coalesce(sum(state = 2 OR (state = 0 AND (held <> after OR paid))), 0)
+             FROM (SELECT r.state, r.after, iif(r.state = 0, {CURRENT}, NULL) AS held,
+                          {PAID} AS paid
                    FROM patron_batch_rows r JOIN patrons p ON p.id = r.patron_id
                    WHERE r.batch_id = :batch)"
         ),
@@ -832,7 +874,7 @@ fn one_batch(
     let patrons = connection
         .prepare_cached(&format!(
             "SELECT p.id, p.cardnumber, p.surname, coalesce(p.preferred_name, p.first_name),
-                    r.before, r.after, {CURRENT}, r.state
+                    r.before, r.after, {CURRENT}, r.state, {PAID}
              FROM patron_batch_rows r JOIN patrons p ON p.id = r.patron_id
              WHERE r.batch_id = :batch
              ORDER BY p.surname, coalesce(p.preferred_name, p.first_name), p.id
@@ -842,7 +884,8 @@ fn one_batch(
             let after: String = row.get(5)?;
             let held: String = row.get(6)?;
             let state: i64 = row.get(7)?;
-            let since = state == LEFT || (state == CHANGED && held != after);
+            let paid: bool = row.get(8)?;
+            let since = state == LEFT || (state == CHANGED && (held != after || paid));
             Ok(ChangedPatron {
                 patron: PatronId(row.get(0)?),
                 cardnumber: row.get(1)?,

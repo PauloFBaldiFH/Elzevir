@@ -76,8 +76,12 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::Pay(request) => accounts::pay(connection, request, &policy),
         CirculationCommand::VoidCredit(request) => accounts::void(connection, request),
         CirculationCommand::PostManual(entry) => accounts::post_manual(connection, entry, &policy),
-        CirculationCommand::ReduceCharge(change) => account_reductions::reduce(connection, change),
-        CirculationCommand::UseCredits(request) => accounts::use_credits(connection, request),
+        CirculationCommand::ReduceCharge(change) => {
+            account_reductions::reduce(connection, change, &policy)
+        }
+        CirculationCommand::UseCredits(request) => {
+            accounts::use_credits(connection, request, &policy)
+        }
         CirculationCommand::ChangePaymentMethod(change) => change_method(connection, change),
         CirculationCommand::SetItemStatus(change) => set_status(connection, change, &policy),
         CirculationCommand::ReturnClaim(command) => return_claims::apply(tx, command),
@@ -93,14 +97,16 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::ChangeCancellationReason(change) => {
             hold_reasons::change(connection, change)
         }
-        CirculationCommand::SetHoldAside(request) => holds::set_hold_aside(connection, request),
+        CirculationCommand::SetHoldAside(request) => {
+            holds::set_hold_aside(connection, request, &policy)
+        }
         CirculationCommand::ActOnWaitingHolds(change) => waiting_holds::act(connection, change),
         CirculationCommand::MoveHold(change) => crate::hold_queue::move_hold(connection, change),
         CirculationCommand::CollectWaitingHold(read) => {
             waiting_holds::collect(connection, read, &policy)
         }
         CirculationCommand::ChargeOverdues { at } => charge_overdues(connection, at, &policy),
-        CirculationCommand::ExpireHolds { at } => holds::expire_holds(connection, at),
+        CirculationCommand::ExpireHolds { at } => holds::expire_holds(connection, at, &policy),
         CirculationCommand::ForgetReturnClaims { at } => return_claims::forget(tx, at),
         CirculationCommand::SuspendHold(request) => suspend_hold(connection, request),
         CirculationCommand::ChangeHoldPickup(change) => {

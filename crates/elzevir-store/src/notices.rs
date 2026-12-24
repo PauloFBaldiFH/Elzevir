@@ -24,12 +24,14 @@ use elzevir_domain::catalog::BranchId;
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::due_notice::Transports as MessageBy;
 use elzevir_domain::notice::{
-    NoticeLevel, NoticeSettings, OverdueLevel, Transport, Transports, checked_levels, days_overdue,
-    sends_on, transports, triggered,
+    NoticeLevel, NoticeSettings, OverdueLevel, OverdueRestrictionEnd, RestrictionEndFacts,
+    Transport, Transports, checked_levels, days_overdue, ends_overdue_restriction, sends_on,
+    transports, triggered,
 };
 use elzevir_domain::notice_text::{NoticeText, NoticeTextKind, checked_short_text, checked_text};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::suspension::RestrictingNotice;
+use elzevir_domain::suspension::RestrictionKind;
 use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::types::Type;
@@ -40,7 +42,7 @@ use crate::calendar::read_calendar;
 use crate::circulation_rules::scope_exists;
 use crate::hold_reminders::STILL_WAITS;
 use crate::notice_destinations::destinations;
-use crate::restrictions::{restrict_for_failed_notice, restrict_for_overdues};
+use crate::restrictions::{lift, restrict_for_failed_notice, restrict_for_overdues};
 use crate::{CommandFailed, ElzevirStore, StoreError};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -297,6 +299,15 @@ struct LoanOut {
     due: Zoned,
 }
 
+/// The moment in column `index`.
+fn moment(row: &rusqlite::Row<'_>, index: usize) -> rusqlite::Result<Zoned> {
+    row.get::<_, String>(index)?
+        .parse()
+        .map_err(|error: jiff::Error| {
+            rusqlite::Error::FromSqlConversionFailure(index, Type::Text, error.into())
+        })
+}
+
 fn loans_out(connection: &Connection) -> rusqlite::Result<Vec<LoanOut>> {
     let choice = crate::notice_destinations::notice_email(connection)?;
     let mut statement = connection.prepare(
@@ -308,10 +319,7 @@ fn loans_out(connection: &Connection) -> rusqlite::Result<Vec<LoanOut>> {
     )?;
     statement
         .query_map([], |row| {
-            let due: String = row.get(5)?;
-            let due = due.parse().map_err(|error: jiff::Error| {
-                rusqlite::Error::FromSqlConversionFailure(5, Type::Text, error.into())
-            })?;
+            let due = moment(row, 5)?;
             let (first, second): (Option<String>, Option<String>) = (row.get(3)?, row.get(6)?);
             Ok(LoanOut {
                 patron: row.get(0)?,
@@ -442,6 +450,48 @@ pub(crate) fn queue_overdue_notices(
     Ok(WriteOutput::Circulation(
         CirculationOutput::OverdueNoticesQueued { queued },
     ))
+}
+
+/// Ends the restriction an overdue notice made when the library's choice says that the end
+/// of this loan, of `(patron, category, branch)`, ends it (docs/specs/circulation/notices.md,
+/// item 17a). The rule is the one of the loan's branch, or the general one.
+///
+/// Koha: `C4::Circulation::MarkIssueReturned` with `AutoRemoveOverduesRestrictions`.
+pub(crate) fn end_overdue_restriction(
+    connection: &Connection,
+    (patron, category, branch): (i64, i64, i64),
+    now: &Zoned,
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<()> {
+    let choice = policy.overdue_restriction_end().value;
+    let restricted: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM patron_restrictions
+                         WHERE patron_id = ?1 AND kind = 'OVERDUES')",
+        [patron],
+        |row| row.get(0),
+    )?;
+    if choice == OverdueRestrictionEnd::Staff || !restricted {
+        return Ok(());
+    }
+    let others = connection
+        .prepare_cached("SELECT due FROM loans WHERE patron_id = ?1")?
+        .query_map([patron], |row| moment(row, 0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let rules = read_rules(connection)?;
+    let calendar = read_calendar(connection, branch)?;
+    let facts = RestrictionEndFacts {
+        others: &others,
+        levels: rules
+            .get(&(Some(branch), category))
+            .or_else(|| rules.get(&(None, category)))
+            .map(Vec::as_slice),
+        calendar: &calendar,
+        now,
+    };
+    if ends_overdue_restriction(choice, &facts, policy.notice()) {
+        lift(connection, PatronId(patron), RestrictionKind::Overdues)?;
+    }
+    Ok(())
 }
 
 /// One notice to queue.

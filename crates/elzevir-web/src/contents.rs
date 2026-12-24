@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use axum::Form;
 use axum::body::Bytes;
@@ -12,6 +12,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::catalog::Named;
+use elzevir_app::content_translations::WrittenLanguage;
 use elzevir_app::contents::{
     BlockPlace, Content, ContentAudience, ContentBody, ContentCommand, ContentDates, ContentDraft,
     ContentError, ContentFieldError, ContentFormat, ContentId, ContentKind, ContentLibrary,
@@ -25,6 +26,7 @@ use elzevir_app::page_document::{
 use elzevir_app::page_history::PageVersion;
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::language::Language;
 use elzevir_web_templates::{
     ContentChoice, ContentPreview, ContentPreviewFrame, ContentRow, ContentTab, I18n,
     PageStateForm, StaffContentForm, StaffContents,
@@ -35,6 +37,7 @@ use serde::Deserialize;
 
 use crate::content_blocks::{self, Edit, PageChoice};
 use crate::content_history;
+use crate::content_translation;
 use crate::contents_shown::Drawn;
 use crate::patrons::{shown, today};
 use crate::security::tokens_match;
@@ -115,6 +118,7 @@ const fn refusal_key(refusal: ContentRefusal) -> &'static str {
         ContentRefusal::Full => "contents-error-full",
         ContentRefusal::Stale | ContentRefusal::NotFound => "contents-error-stale",
         ContentRefusal::UnknownBranch => "contents-error-branch",
+        ContentRefusal::BlocksNotHere => "contents-error-blocks-here",
         ContentRefusal::ImagesFull => "contents-error-images-full",
         ContentRefusal::SlugTaken => "contents-error-slug-taken",
         ContentRefusal::MissingImage { .. } => "contents-error-missing-image",
@@ -123,7 +127,7 @@ const fn refusal_key(refusal: ContentRefusal) -> &'static str {
 }
 
 /// Why the store refused a content, as shown; a missing image or branch names its block.
-fn refusal_text(t: &I18n, refusal: ContentRefusal) -> String {
+pub(crate) fn refusal_text(t: &I18n, refusal: ContentRefusal) -> String {
     match refusal {
         ContentRefusal::MissingImage { block } | ContentRefusal::MissingBranch { block } => {
             t.get_with(refusal_key(refusal), "number", &block.to_string())
@@ -188,6 +192,8 @@ struct RowContext<'a> {
     branches: &'a [Named<BranchId>],
     on: Date,
     zone: &'a TimeZone,
+    /// The other languages each content is written in.
+    written: &'a HashMap<ContentId, Vec<WrittenLanguage>>,
 }
 
 fn row(drawn: &RowContext<'_>, content: &Content) -> ContentRow {
@@ -196,6 +202,7 @@ fn row(drawn: &RowContext<'_>, content: &Content) -> ContentRow {
         branches,
         on,
         zone,
+        written,
     } = *drawn;
     let status = Some(status_key(content.draft.dates.status(on)));
     let (period, status) = match content.draft.dates {
@@ -246,6 +253,9 @@ fn row(drawn: &RowContext<'_>, content: &Content) -> ContentRow {
         changed: shown(t, content.updated_at.to_zoned(zone.clone()).date()),
         view,
         duplicate,
+        languages: written.get(&content.id).map_or_else(Vec::new, |written| {
+            content_translation::listed(content.id, written)
+        }),
     }
 }
 
@@ -345,7 +355,8 @@ pub(crate) async fn list(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let Some(stored) = read(move || contents.contents()).await else {
+    let everything = move || Ok((contents.contents()?, contents.written_languages()?));
+    let Some((stored, written)) = read(everything).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let branches = branches(&state).await;
@@ -363,6 +374,7 @@ pub(crate) async fn list(
         branches: &branches,
         on,
         zone: &state.inner.config.time_zone,
+        written: &written,
     };
     let in_tab: Vec<&Content> = stored
         .iter()
@@ -409,7 +421,7 @@ pub(crate) struct ContentFields {
     #[serde(default)]
     kind: String,
     #[serde(default)]
-    row_version: i64,
+    pub(crate) row_version: i64,
     #[serde(default)]
     title: String,
     #[serde(default)]
@@ -457,7 +469,7 @@ pub(crate) struct ContentFields {
 
 impl ContentFields {
     /// The fields with the editor opening `block`, when there is one to open.
-    fn opening(mut self, block: Option<usize>) -> Self {
+    pub(crate) fn opening(mut self, block: Option<usize>) -> Self {
         if block.is_some() {
             self.open = block;
         }
@@ -465,13 +477,51 @@ impl ContentFields {
     }
 
     /// Reads a posted form, with its blocks.
-    fn posted(body: &[u8]) -> Result<Self, StatusCode> {
+    pub(crate) fn posted(body: &[u8]) -> Result<Self, StatusCode> {
         let posted = content_blocks::posted::<Self>(body)?;
         Ok(Self {
             blocks: posted.blocks,
             adding: posted.adding,
             ..posted.fields
         })
+    }
+
+    /// The title typed.
+    pub(crate) fn title(&self) -> &str {
+        &self.title
+    }
+
+    /// The form's token.
+    pub(crate) fn csrf(&self) -> &str {
+        &self.csrf
+    }
+
+    /// The version the form was opened with.
+    pub(crate) const fn row_version(&self) -> i64 {
+        self.row_version
+    }
+
+    /// These fields, to be saved over `row_version`.
+    pub(crate) fn over_version(mut self, row_version: i64) -> Self {
+        self.row_version = row_version;
+        self
+    }
+
+    /// The title and the text typed, with everything else as in `content`: what a text in
+    /// another language may change.
+    pub(crate) fn over(self, content: Self) -> Self {
+        Self {
+            csrf: self.csrf,
+            row_version: self.row_version,
+            title: self.title,
+            text: self.text,
+            format: self.format,
+            op: self.op,
+            blocks: self.blocks,
+            adding: self.adding,
+            open: self.open,
+            ..content
+        }
     }
 
     /// Whether the form holds blocks.
@@ -482,7 +532,7 @@ impl ContentFields {
 
 /// Why the typed fields are no content: a field's rule, or a day that is no date.
 #[derive(Clone, Copy)]
-enum Typed {
+pub(crate) enum Typed {
     Field(ContentFieldError),
     Document(DocumentRefusal),
     Day,
@@ -490,7 +540,7 @@ enum Typed {
 }
 
 /// Why the typed fields were refused, as shown; `None` for a form no page sends.
-fn typed_refusal(t: &I18n, typed: Typed) -> Option<String> {
+pub(crate) fn typed_refusal(t: &I18n, typed: Typed) -> Option<String> {
     match typed {
         Typed::Field(error) => Some(t.get(field_key(error))),
         Typed::Document(refusal) => {
@@ -522,7 +572,7 @@ fn typed_slug(kind: ContentKind, fields: &ContentFields) -> Result<Option<PageSl
 }
 
 /// The text typed: Markdown, or a page's blocks.
-fn typed_body(fields: &ContentFields) -> Result<ContentBody, Typed> {
+pub(crate) fn typed_body(fields: &ContentFields) -> Result<ContentBody, Typed> {
     match ContentFormat::from_name(&fields.format).unwrap_or(ContentFormat::Markdown) {
         ContentFormat::Markdown => ContentText::new(&fields.text)
             .map(ContentBody::Markdown)
@@ -604,13 +654,51 @@ fn draft(
 /// What a content's form is about: its kind, its number once stored, and a page's
 /// stored state (a new page is a draft).
 #[derive(Clone, Copy)]
-struct Subject {
+pub(crate) struct Subject {
     kind: ContentKind,
-    id: Option<ContentId>,
+    pub(crate) id: Option<ContentId>,
     state: PageState,
+    /// The language the form writes in, when it is not the content's own text
+    /// (docs/specs/opac/language.md, item 16).
+    pub(crate) language: Option<Language>,
 }
 
 impl Subject {
+    /// The same content, with the form writing its text in `language`.
+    pub(crate) const fn written_in(mut self, language: Language) -> Self {
+        self.language = Some(language);
+        self
+    }
+
+    /// Where the form posts.
+    fn action(self) -> String {
+        match (self.id, self.language) {
+            (None, _) => "/equipe/conteudo".to_owned(),
+            (Some(id), None) => format!("/equipe/conteudo/{}", id.0),
+            (Some(id), Some(language)) => content_translation::address(id, language),
+        }
+    }
+
+    /// Where the remove button posts; `None` while there is nothing to remove.
+    fn remove(self, row_version: i64) -> Option<String> {
+        let nothing = self.id.is_none() || (self.language.is_some() && row_version == 0);
+        (!nothing).then(|| format!("{}/remover", self.action()))
+    }
+
+    /// What a page's form offers for its state; a text in another language follows the
+    /// page's.
+    fn page_state(self) -> Option<PageStateForm> {
+        if self.kind != ContentKind::Page || self.language.is_some() {
+            return None;
+        }
+        Some(match (self.state, self.id) {
+            (PageState::Published, Some(id)) => PageStateForm::Published {
+                unpublish: format!("/equipe/conteudo/{}/estado", id.0),
+            },
+            (PageState::Published | PageState::Draft, _) => PageStateForm::Draft,
+        })
+    }
+
     fn heading_key(self) -> &'static str {
         match (self.kind, self.id.is_some()) {
             (ContentKind::News, false) => "contents-new-news-title",
@@ -622,7 +710,7 @@ impl Subject {
         }
     }
 
-    fn of(content: &Content) -> Self {
+    pub(crate) fn of(content: &Content) -> Self {
         let state = match content.draft.dates {
             ContentDates::Page { state, .. } => state,
             ContentDates::News { .. } | ContentDates::Block(_) => PageState::Draft,
@@ -631,6 +719,7 @@ impl Subject {
             kind: content.draft.dates.kind(),
             id: Some(content.id),
             state,
+            language: None,
         }
     }
 
@@ -639,13 +728,14 @@ impl Subject {
             kind,
             id: None,
             state: PageState::Draft,
+            language: None,
         }
     }
 }
 
 /// How a page reaches readers, as the form's sentences (page-builder.md, item 9).
 fn reach(t: &I18n, subject: Subject, fields: &ContentFields, prefix: &str) -> Vec<String> {
-    if subject.kind != ContentKind::Page {
+    if subject.kind != ContentKind::Page || subject.language.is_some() {
         return Vec::new();
     }
     if subject.state == PageState::Draft {
@@ -672,7 +762,7 @@ fn reach(t: &I18n, subject: Subject, fields: &ContentFields, prefix: &str) -> Ve
 
 /// The form showing `fields` for `subject`.
 /// What the form says above its fields.
-enum Said {
+pub(crate) enum Said {
     Nothing,
     /// A calendar suggestion that has never been saved.
     Closure,
@@ -697,7 +787,7 @@ fn branch_choices(t: &I18n, branches: &[Named<BranchId>], chosen: &str) -> Vec<C
     choices
 }
 
-async fn form(
+pub(crate) async fn form(
     state: &AppState,
     session: &ActiveSession,
     subject: Subject,
@@ -736,7 +826,10 @@ async fn form_with_branches(
         Vec::new()
     };
     let offers = crate::content_showcase::offered(state, in_blocks, taken).await;
-    let (history, history_title) = content_history::of_form(state, kind, id).await;
+    // The history is the page's own text's.
+    let versions_of = id.filter(|_| subject.language.is_none());
+    let (history, history_title) = content_history::of_form(state, kind, versions_of).await;
+    let languages = content_translation::of_form(state, subject).await;
     let t = &state.inner.i18n;
     let branch_choices = branch_choices(t, branches, fields.branch.trim());
     let address_prefix = if fields.audience == ContentAudience::Staff.as_str() {
@@ -750,11 +843,9 @@ async fn form_with_branches(
         csrf: &session.csrf,
         kind: kind.as_str(),
         heading_key: subject.heading_key(),
-        action: id.map_or_else(
-            || "/equipe/conteudo".to_owned(),
-            |id| format!("/equipe/conteudo/{}", id.0),
-        ),
-        remove: id.map(|id| format!("/equipe/conteudo/{}/remover", id.0)),
+        action: subject.action(),
+        remove: subject.remove(fields.row_version),
+        languages,
         row_version: fields.row_version,
         audiences: ContentAudience::ALL
             .into_iter()
@@ -776,12 +867,7 @@ async fn form_with_branches(
             .collect(),
         branches: branch_choices,
         address_prefix,
-        page_state: (kind == ContentKind::Page).then(|| match (subject.state, id) {
-            (PageState::Published, Some(id)) => PageStateForm::Published {
-                unpublish: format!("/equipe/conteudo/{}/estado", id.0),
-            },
-            (PageState::Published | PageState::Draft, _) => PageStateForm::Draft,
-        }),
+        page_state: subject.page_state(),
         on_home: !fields.on_home.is_empty(),
         in_footer: !fields.in_footer.is_empty(),
         reach: reach(t, subject, &fields, address_prefix),
@@ -1010,7 +1096,7 @@ fn closure_text(t: &I18n, first: Date, last: Date) -> String {
 }
 
 /// The stored content as the form's fields.
-fn fields_of(content: &Content) -> ContentFields {
+pub(crate) fn fields_of(content: &Content) -> ContentFields {
     let day = |day: Option<Date>| day.map(|day| day.to_string()).unwrap_or_default();
     let (published, expires) = match content.draft.dates {
         ContentDates::News { published, expires } => (published.to_string(), day(expires)),
@@ -1134,7 +1220,7 @@ pub(crate) async fn edit_form(
     let t = &state.inner.i18n;
     let mut said = match params.feito.as_deref() {
         Some("duplicado") => Said::Done(t.get("contents-duplicated")),
-        _ => Said::Nothing,
+        done => content_translation::notice(t, done).map_or(Said::Nothing, Said::Done),
     };
     if let Some(number) = params.versao {
         if content.draft.dates.kind() != ContentKind::Page {
@@ -1189,7 +1275,7 @@ pub(crate) async fn update(
 /// Applies an editor button to the fields typed and answers with the form drawn again,
 /// saving nothing (page-builder.md, items 17 and 18); the fields come back unchanged when
 /// the form was sent to be saved.
-async fn edited(
+pub(crate) async fn edited(
     state: &AppState,
     session: &ActiveSession,
     subject: Subject,
@@ -1243,7 +1329,7 @@ async fn edited(
 }
 
 /// The block a typed refusal names, which the editor opens when it redraws the form.
-fn typed_block(typed: &Typed) -> Option<usize> {
+pub(crate) fn typed_block(typed: &Typed) -> Option<usize> {
     match typed {
         Typed::Document(DocumentRefusal {
             block: Some((number, _)),
@@ -1254,7 +1340,7 @@ fn typed_block(typed: &Typed) -> Option<usize> {
 }
 
 /// The block a store refusal names, which the editor opens when it redraws the form.
-fn refused_block(refusal: &ContentRefusal) -> Option<usize> {
+pub(crate) fn refused_block(refusal: &ContentRefusal) -> Option<usize> {
     match refusal {
         ContentRefusal::MissingImage { block } | ContentRefusal::MissingBranch { block } => {
             Some(*block)
@@ -1366,7 +1452,7 @@ async fn save(
     }
 }
 
-const UNPROCESSABLE: StatusCode = StatusCode::UNPROCESSABLE_ENTITY;
+pub(crate) const UNPROCESSABLE: StatusCode = StatusCode::UNPROCESSABLE_ENTITY;
 
 /// The list's tab for a content of `kind`, saying what was `done`.
 fn done(kind: ContentKind, done: &str) -> String {
@@ -1384,6 +1470,18 @@ pub(crate) struct RemoveFields {
     csrf: String,
     #[serde(default)]
     row_version: i64,
+}
+
+impl RemoveFields {
+    /// The form's token.
+    pub(crate) fn csrf(&self) -> &str {
+        &self.csrf
+    }
+
+    /// The version the person saw.
+    pub(crate) const fn row_version(&self) -> i64 {
+        self.row_version
+    }
 }
 
 /// `POST /equipe/conteudo/{id}/remover`: takes a content down.
@@ -1523,7 +1621,16 @@ pub(crate) async fn duplicate(
     };
     let library = Arc::clone(&contents);
     let actor = session.identity.id;
-    match tokio::task::spawn_blocking(move || library.change(actor, command)).await {
+    let (original, copied_from) = (content.id, state.clone());
+    let made = tokio::task::spawn_blocking(move || {
+        let made = library.change(actor, command)?;
+        if let ContentOutput::Created(copy) = made {
+            let at = jiff::Timestamp::now();
+            content_translation::copy(&copied_from, &*library, original, copy, actor, at)?;
+        }
+        Ok(made)
+    });
+    match made.await {
         Ok(Ok(ContentOutput::Created(copy))) => {
             Redirect::to(&format!("/equipe/conteudo/{}?feito=duplicado", copy.0)).into_response()
         }
@@ -1651,7 +1758,7 @@ pub(crate) async fn preview_frame(State(state): State<AppState>, headers: Header
     response
 }
 
-async fn apply(
+pub(crate) async fn apply(
     state: &AppState,
     contents: &Arc<dyn ContentLibrary>,
     session: &ActiveSession,

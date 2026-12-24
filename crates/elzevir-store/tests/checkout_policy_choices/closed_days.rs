@@ -37,14 +37,14 @@ fn lent(dir: &tempfile::TempDir) -> Library {
     library
 }
 
-fn closing(title: &str) -> HolidayText {
+pub(super) fn closing(title: &str) -> HolidayText {
     HolidayText {
         title: title.to_owned(),
         description: None,
     }
 }
 
-fn close(library: &Library, action: CalendarAction) {
+pub(super) fn close(library: &Library, action: CalendarAction) {
     submit(
         &library.store,
         WriteCommand::Circulation(CirculationCommand::ChangeCalendar(CalendarChange {

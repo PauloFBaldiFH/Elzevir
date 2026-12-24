@@ -477,18 +477,32 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             on: *on,
         },
         WriteCommand::Patrons(PatronCommand::Update(update)) => updated(update, earlier),
-        WriteCommand::Patrons(PatronCommand::Batch(batch)) => match batch.batch() {
-            Some((number, undone)) => What::Batch {
-                kind: entry.kind.clone(),
-                number: number.0,
-                undone,
-            },
-            None => done(None),
+        WriteCommand::Patrons(PatronCommand::Batch(batch)) => batch_line(
+            entry,
+            batch.batch().map(|(number, undone)| (number.0, undone)),
+        )
+        .unwrap_or_else(|| done(None)),
+        WriteCommand::Catalog(crate::catalog::CatalogCommand::CallNumbers(batch)) => batch_line(
+            entry,
+            batch.batch().map(|(number, undone)| (number.0, undone)),
+        )
+        .unwrap_or_else(|| done(None)),
+        WriteCommand::Subscriptions(crate::subscriptions::SubscriptionCommand::UndoSeveral {
+            batch,
+            ..
+        }) => What::Batch {
+            kind: entry.kind.clone(),
+            number: batch.0,
+            undone: true,
         },
         WriteCommand::Vendors(crate::vendors::VendorCommand::Edit { vendor, .. }) => {
             records::vendor(vendor, earlier.map(|earlier| earlier.command.as_str()))
         }
         WriteCommand::SourceServers(command) => servers::line(entry, command, earlier),
+        WriteCommand::Catalog(crate::catalog::CatalogCommand::KeepNumbers(marks)) => What::Turned {
+            kind: entry.kind.clone(),
+            on: marks.keep,
+        },
         WriteCommand::Catalog(crate::catalog::CatalogCommand::UpdateAgent(update)) => {
             records::heading(&update.changes, earlier.map(|e| e.command.as_str()))
                 .unwrap_or_else(|| done(None))
@@ -515,6 +529,15 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
         command => catalog_choice(command).unwrap_or_else(|| done(None)),
     }
+}
+
+/// The line of what a batch wrote or, when undone, gave back; `None` for its opening.
+fn batch_line(entry: &TrailEntry, batch: Option<(i64, bool)>) -> Option<What> {
+    batch.map(|(number, undone)| What::Batch {
+        kind: entry.kind.clone(),
+        number,
+        undone,
+    })
 }
 
 /// The line of what the library chose for its catalog; `None` for any other command.

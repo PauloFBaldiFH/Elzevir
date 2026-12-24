@@ -1322,9 +1322,39 @@ const MIGRATIONS: &[&str] = &[
     // 315: the term, the warning and the keeping of claims (return-claims.md), columns added
     // by `circulation_settings::add_return_claim_days_columns` when missing.
     "SELECT 1;",
-    // 316: the changes refused by a full write queue, by day (system-health.md, item 14).
+    // 316: the batches that apply call numbers to many Items (call-number.md, section 43).
+    include_str!("call_batches.sql"),
+    // 317: the choices about closed days, overdue restrictions, renewals and withdrawing
+    // (policy-choices.md, items 43 to 46), columns added by
+    // `circulation_settings::add_hold_closed_days_columns`,
+    // `circulation_settings::add_overdue_ends_columns`,
+    // `circulation_settings::add_renew_with_copies_columns`,
+    // `circulation_settings::add_block_withdrawing_columns`.
+    "",
+    // 318: how the servers records are copied from have been answering (copy-cataloging.md,
+    // items 17 to 21).
+    include_str!("source_server_health.sql"),
+    // 319: what the contents say in other languages (language.md, item 16).
+    include_str!("content_translations.sql"),
+    // 320: templates of changes, and batches whose images can go (record-batches.md, items 42
+    // to 50); `record_batches.emptied_at` is added by `change_templates::add_column`.
+    include_str!("change_templates.sql"),
+    // 321: the call numbers the library keeps as they are (call-number.md, section 44).
+    include_str!("kept_numbers.sql"),
+    // 322: the enrolment fee (enrolment-fee.md, items 6 and 9): whether a change of category
+    // charges it, and the debit a change of many patrons posted, columns added by
+    // `circulation_settings::add_enrolment_fee_column` and `patron_batches::add_fee_column`
+    // when missing.
+    "SELECT 1;",
+    // 323: the lost status of an Item whose loss is paid or written off (lost-items.md),
+    // columns added by `circulation_settings::add_settled_loss_columns` when missing.
+    "SELECT 1;",
+    // 324: the subscriptions changed at once, and their domain in the register of batches
+    // (subscription-batches.md, item 11).
+    include_str!("subscription_batches.sql"),
+    // 325: the changes refused by a full write queue, by day (system-health.md, item 14).
     include_str!("write_refusals.sql"),
-    // 317: what each version of this installation had (what-changed.md, items 1 to 5).
+    // 326: what each version of this installation had (what-changed.md, items 1 to 5).
     include_str!("what_changed.sql"),
 ];
 
@@ -1427,6 +1457,9 @@ const BLOCK_CHOICES_VERSION: i64 = 226;
 /// The overdue-renewal row of the block matrix of the circulation choices (W1-8c).
 const OVERDUE_CHOICE_VERSION: i64 = 229;
 
+/// The migration that gives the register of batches the domain of the subscriptions.
+const SUBSCRIPTION_BATCHES_VERSION: i64 = 324;
+
 /// The migration that adds the columns of the group "Closed days" to `circulation_settings`.
 const CLOSED_DAYS_VERSION: i64 = 230;
 /// The migration that adds the columns of the group "Holds and loan period" (W2-20).
@@ -1523,6 +1556,14 @@ const RENEWED_NOTICE_VERSION: i64 = 312;
 const OPAC_LANGUAGES_VERSION: i64 = 313;
 /// The migration of the term, the warning and the keeping of those claims (W3-19).
 const RETURN_CLAIM_DAYS_VERSION: i64 = 315;
+/// The migration that adds the choices about closed days, overdue restrictions, renewals and withdrawing.
+const LOAN_ENDS_VERSION: i64 = 317;
+/// Migration that adds when a batch of records was emptied, a column added when missing.
+const CHANGE_TEMPLATES_VERSION: i64 = 320;
+/// The migration of the enrolment fee.
+const ENROLMENT_FEE_VERSION: i64 = 322;
+/// The migration of the lost status of a loss paid or written off (W3-19).
+const SETTLED_LOSS_VERSION: i64 = 323;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1613,14 +1654,16 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
 
 /// The migrations that rebuild `notices`: for the decisions on purchase suggestions, for
 /// the alerts of new serial issues, for the end of an enrolment and for its renewal by the
-/// patron.
-const NOTICE_REBUILDS: [i64; 6] = [
+/// patron. The last rebuilds the register of batches, which the merges of records and the
+/// batches of patrons and of records point at.
+const NOTICE_REBUILDS: [i64; 7] = [
     132,
     177,
     ENROLMENT_NOTICE_VERSION,
     EVENT_NOTICES_VERSION,
     PATRON_CHOICES_VERSION,
     RENEWED_NOTICE_VERSION,
+    SUBSCRIPTION_BATCHES_VERSION,
 ];
 
 fn migrate_range(
@@ -1781,6 +1824,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         RETURN_CLAIM_DAYS_VERSION => {
             crate::circulation_settings::add_return_claim_days_columns(connection)?;
         }
+        SETTLED_LOSS_VERSION => {
+            crate::circulation_settings::add_settled_loss_columns(connection)?;
+        }
         DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
         DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,
         DEPENDENT_VERSION => crate::circulation_settings::add_dependent_column(connection)?,
@@ -1809,6 +1855,15 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         RESTRICTION_ORIGIN_VERSION => crate::restrictions::add_origin(connection)?,
         LOAN_COUNTS_VERSION => crate::circulation_settings::add_loan_counts_column(connection)?,
+        _ => add_choice_columns(connection, version)?,
+    }
+    Ok(())
+}
+
+/// The columns of the library's choices of circulation (policy-choices.md), one arm for each
+/// migration, in order.
+fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
+    match version {
         LIBRARY_CHOICES_VERSION => {
             crate::circulation_settings::add_loan_columns(connection)?;
             crate::circulation_settings::add_hold_columns(connection)?;
@@ -1836,7 +1891,18 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_fill_holds_column(connection)?;
             crate::circulation_settings::add_hold_subject_columns(connection)?;
         }
+        ENROLMENT_FEE_VERSION => {
+            crate::circulation_settings::add_enrolment_fee_column(connection)?;
+            crate::patron_batches::add_fee_column(connection)?;
+        }
         OPAC_LANGUAGES_VERSION => crate::appearance::add_language_columns(connection)?,
+        LOAN_ENDS_VERSION => {
+            crate::circulation_settings::add_hold_closed_days_columns(connection)?;
+            crate::circulation_settings::add_overdue_ends_columns(connection)?;
+            crate::circulation_settings::add_renew_with_copies_columns(connection)?;
+            crate::circulation_settings::add_block_withdrawing_columns(connection)?;
+        }
+        CHANGE_TEMPLATES_VERSION => crate::change_templates::add_column(connection)?,
         _ => {}
     }
     Ok(())

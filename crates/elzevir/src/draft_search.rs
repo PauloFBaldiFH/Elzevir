@@ -26,6 +26,7 @@ use elzevir_sources::{
 };
 
 use elzevir_web::AppState;
+use jiff::Timestamp;
 
 use crate::config;
 use crate::http_client::agent;
@@ -271,18 +272,36 @@ impl Transport for HttpTransport {
             .call()
             .map_err(|error| unanswered(&error))?;
         let status = response.status().as_u16();
+        let retry_after = response
+            .headers()
+            .get("retry-after")
+            .and_then(|value| retry_after(value.to_str().ok()?, Timestamp::now()));
         let body = response
             .body_mut()
             .with_config()
             .limit(u64::try_from(MAX_RESPONSE_BYTES).unwrap_or(u64::MAX))
             .read_to_vec()
             .map_err(|error| unanswered(&error))?;
-        Ok(HttpAnswer { status, body })
+        Ok(HttpAnswer {
+            status,
+            body,
+            retry_after,
+        })
     }
 
     fn direct(&self) -> bool {
         self.agent.config().proxy().is_none()
     }
+}
+
+/// The wait a `Retry-After` of `value` asks for at `now`: seconds, or the date it ends.
+fn retry_after(value: &str, now: Timestamp) -> Option<Duration> {
+    let value = value.trim();
+    if let Ok(seconds) = value.parse() {
+        return Some(Duration::from_secs(seconds));
+    }
+    let until = jiff::fmt::rfc2822::parse(value).ok()?.timestamp();
+    Some(Duration::try_from(until.duration_since(now)).unwrap_or(Duration::ZERO))
 }
 
 /// Why a request got nothing, in the port's terms.
@@ -499,7 +518,8 @@ impl LoggedSources {
     /// The servers the operator asks now.
     fn now(&self) -> DraftSources<&HttpTransport, TcpDialer> {
         let servers = self.list.asked(self.staff, self.records);
-        DraftSources::new(servers, &self.transport, TcpDialer::default())
+        DraftSources::new(servers, &*self.transport, TcpDialer::default())
+            .watched_by(Arc::clone(&self.list) as _)
     }
 
     /// The same servers for a search that `stop` may end, each connection its own.
@@ -507,6 +527,7 @@ impl LoggedSources {
         let servers = self.list.asked(self.staff, self.records);
         let dialer = TcpDialer { stop: stop.clone() };
         DraftSources::new(servers, self.transport.for_search(stop), dialer)
+            .watched_by(Arc::clone(&self.list) as _)
     }
 
     /// Tells `hear` what `search` says, each answer logged as `event` on its way.
@@ -610,6 +631,23 @@ impl AuthoritySource for LoggedSources {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// docs/specs/catalog/copy-cataloging.md, item 18.
+    #[test]
+    fn a_server_says_how_long_to_wait_in_seconds_or_by_a_date() {
+        let now: Timestamp = "2026-12-23T12:00:00Z".parse().unwrap();
+        for (value, expected) in [
+            ("120", Some(120)),
+            (" 0 ", Some(0)),
+            ("Wed, 23 Dec 2026 12:10:00 GMT", Some(600)),
+            ("Tue, 22 Dec 2026 12:10:00 GMT", Some(0)),
+            ("soon", None),
+            ("-5", None),
+        ] {
+            let wait = retry_after(value, now).map(|wait| wait.as_secs());
+            assert_eq!(wait, expected, "{value}");
+        }
+    }
 
     #[test]
     fn a_name_lookup_that_hangs_ends_at_the_deadline() {
