@@ -93,8 +93,6 @@ topics! {
         PatronChanges,
         /// Notices written and not sent yet.
         UnsentNotices,
-        /// Late or missing materials patrons say they returned, still open.
-        OpenReturnClaims,
     }
     SetUpAgain {
         /// The mail servers set on Koha's screens.
