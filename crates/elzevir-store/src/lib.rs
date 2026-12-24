@@ -220,6 +220,7 @@ mod lost_credits;
 mod lost_found;
 mod manual_restrictions;
 mod matching;
+mod missed_searches;
 mod movement_import;
 mod native_items;
 mod notice_center;
