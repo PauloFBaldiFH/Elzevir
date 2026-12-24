@@ -1,5 +1,6 @@
--- Undo migration 323 (the spine labels to replace).
+-- Undo migration 324 (the spine labels to replace).
 DROP TABLE spine_labels;
+-- Undo migration 323 (its columns go with `circulation_settings` below).
 -- Undo migration 322 (the enrolment fee; its choice goes with `circulation_settings` below).
 ALTER TABLE patron_batch_rows DROP COLUMN fee_id;
 -- Undo migration 321 (the call numbers the library keeps).
