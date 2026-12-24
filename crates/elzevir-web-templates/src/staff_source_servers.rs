@@ -27,6 +27,7 @@ pub struct ServerChoice {
 }
 
 /// A link with its words: a filter to remove, or another page of the list.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServerLink {
     /// Where it leads.
     pub url: String,
@@ -62,6 +63,8 @@ pub struct ServerRow {
     pub needs_password: bool,
     /// Why no search asks it now, in a few words.
     pub alone: Option<String>,
+    /// Whether it said it moved to another address for good.
+    pub moved: bool,
     /// Its address, with the databases.
     pub address: String,
     /// The protocol and the record format asked for.
@@ -88,6 +91,8 @@ pub struct ServerHealth {
     pub standing: Vec<String>,
     /// Whether it is left alone and can be tried now.
     pub can_try: bool,
+    /// The address it said it moved to for good, with the form that has it filled in.
+    pub moved: Option<ServerLink>,
     /// What the days say together.
     pub summary: String,
     /// Each day it was asked, the latest first, and then the total: the day, and the count
@@ -159,6 +164,10 @@ pub struct ServerIndex {
 
 /// The fields of the form, as typed.
 #[derive(Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is a box of the form, ticked on its own"
+)]
 pub struct ServerForm {
     /// Where it is sent.
     pub action: String,
@@ -202,6 +211,8 @@ pub struct ServerForm {
     pub password_again: bool,
     /// Whether the password kept is to be erased.
     pub no_password: bool,
+    /// Whether the server may be on the library's own network.
+    pub own_network: bool,
     /// The time limit.
     pub timeout: String,
     /// The country.

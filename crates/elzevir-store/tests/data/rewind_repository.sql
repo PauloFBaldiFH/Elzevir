@@ -1,4 +1,4 @@
--- Undo migration 329 (the days of a hold).
+-- Undo migration 335 (the days of a hold).
 ALTER TABLE circulation_settings DROP COLUMN later_day;
 ALTER TABLE circulation_settings DROP COLUMN patrons_choose_later_day;
 ALTER TABLE circulation_settings DROP COLUMN required_days;
@@ -9,12 +9,30 @@ ALTER TABLE circulation_settings DROP COLUMN default_end;
 ALTER TABLE circulation_settings DROP COLUMN default_end_after;
 ALTER TABLE circulation_settings DROP COLUMN default_end_unit;
 ALTER TABLE holds DROP COLUMN wanted_until;
--- Undo migration 328 (the pickup branch a hold starts with).
+-- Undo migration 334 (the pickup branch a hold starts with).
 ALTER TABLE circulation_settings DROP COLUMN default_pickup;
--- Undo migration 327 (the status an Item gets at the desk).
+-- Undo migration 333 (the status an Item gets at the desk).
 DROP TABLE desk_status_rules;
--- Undo migration 326 (what a circulation policy says of its lost Items).
+-- Undo migration 332 (what a circulation policy says of its lost Items).
 DROP TABLE policy_loss_charges;
+-- Undo migration 331 (the spine labels to replace).
+DROP TABLE spine_labels;
+-- Undo migration 330 (which servers records are copied from may be on the library's own network).
+DROP TABLE source_server_own_network;
+-- Undo migration 329 (its columns go with `circulation_settings` below).
+-- Undo migration 328 (the numbers of the imports).
+DROP TABLE import_batch_made;
+DROP TABLE import_batch_rows;
+DROP TABLE import_batches;
+DROP INDEX statements_of_named;
+DROP INDEX import_identities_by_instance;
+DROP INDEX item_origins_by_item;
+-- Undo migration 327 (the language of the notices).
+DROP TABLE notice_short_text_translations;
+DROP TABLE notice_text_translations;
+ALTER TABLE patrons DROP COLUMN notice_language;
+-- Undo migration 326 (the changes refused by a full write queue).
+DROP TABLE write_refusals;
 -- Undo migration 325 (the choices about held Items, sign-ins, long overdues and scanned barcodes).
 ALTER TABLE circulation_settings DROP COLUMN barcode_filter;
 ALTER TABLE patron_categories DROP COLUMN long_overdue_spared;

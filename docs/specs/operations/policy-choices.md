@@ -552,6 +552,16 @@
     once its loss is paid in full, or written off. Zero, the default, leaves
     the one it has. Neither has a preview: they change nothing until a
     payment. Their migration adds the two columns.
+38. **An Item not on the shelf** (evolution roadmap item `W3-19`;
+    [holds to pull](../circulation/holds-to-pull.md), item 10), in the group
+    "Holds and loan period". `can_mark_holds_to_pull_as_lost`, from
+    `CanMarkHoldsToPullAsLost`, is one of `do_not_allow` (the default),
+    `allow` and `allow_and_notify`. `update_item_when_lost_from_hold_list`,
+    from `UpdateItemWhenLostFromHoldList`, is the lost status the Item gets;
+    zero, the default, uses number 1. The switch reads the number
+    from the line `itemlost` of Koha's list. Neither has a preview: which
+    Items will not be found is not known. Their migration adds the two
+    columns.
 
 28. **`require_payment_method`** (evolution roadmap item `W2-13`;
     [the patron's account](../circulation/account.md), item 54), in the group
@@ -816,13 +826,13 @@
     is saved by the switch from Koha. Its effect is in
     [checkout](../circulation/checkout.md), item 12a.
 50. **The pickup branch a hold starts with, in the group "Holds"** (evolution
-    roadmap item `W2-28`, twenty-fourth group). Migration 328 adds one column,
+    roadmap item `W2-28`, twenty-fourth group). Migration 334 adds one column,
     empty at first: `circulation.holds.default_pickup` (Koha:
     `DefaultHoldPickupLocation`, the branch of the staff member). It has no key
     in the file and is saved by the switch from Koha. Its effect is in
     [holds](../circulation/holds.md), item 3a.
 51. **The day a hold ends by itself, in the group "Holds"** (evolution roadmap
-    item `W2-28`, twenty-fifth group). Migration 329 adds three columns, empty
+    item `W2-28`, twenty-fifth group). Migration 335 adds three columns, empty
     at first, and the last day asked for to each hold:
 
     1. `circulation.holds.default_end` (Koha: `DefaultHoldExpirationdate`, off):
@@ -838,7 +848,7 @@
     also brings the last day of each hold. Their effect is in
     [holds](../circulation/holds.md), item 9a.
 52. **Holds for a later day, in the group "Holds"** (evolution roadmap item
-    `W2-28`, twenty-sixth group). Migration 329 adds five columns, empty at
+    `W2-28`, twenty-sixth group). Migration 335 adds five columns, empty at
     first, and the first day asked for to each hold:
 
     1. `circulation.holds.later_day` (Koha: `AllowHoldDateInFuture`, off):

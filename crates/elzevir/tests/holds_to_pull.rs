@@ -402,6 +402,103 @@ fn the_list_shows_the_items_to_pull_to_the_circulation_staff() {
     drop(server);
 }
 
+#[test]
+fn an_item_not_on_the_shelf_is_lost_and_ends_only_the_hold_that_asked_for_it_alone() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    let database = data.path().join("elzevir.db");
+    let sql = |text: &str| {
+        let db = rusqlite::Connection::open(&database).unwrap();
+        db.busy_timeout(Duration::from_secs(10)).unwrap();
+        db.execute_batch(text).unwrap();
+    };
+    let list = "/equipe/circulacao/separar?de=2026-11-18&ate=2026-11-20";
+    {
+        // The library did not choose it: the list offers nothing.
+        let (_server, address) = start(data.path());
+        let cir = sign_in(address, "cir");
+        let page = request(address, "GET", list, &cir, "");
+        assert!(!page.contains("Not on the shelf"), "{page}");
+    }
+    sql(
+        "UPDATE circulation_settings SET can_mark_holds_to_pull_as_lost = 'allow_and_notify',
+                                         update_item_when_lost_from_hold_list = 4;
+         UPDATE patrons SET email = 'ana@example.org';
+         INSERT INTO notice_texts (kind, subject, body)
+         VALUES ('HOLD_CANCELLATION', 'Hold', '{title}: {reason}');",
+    );
+    let (server, address) = start(data.path());
+    let cir = sign_in(address, "cir");
+    let form = format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n");
+    let page = request(address, "GET", list, &cir, "");
+    let post = |page: &str, action: &str| {
+        let hold = after(page, "name=\"hold\" value=\"");
+        let body = format!(
+            "csrf={}&hold={hold}&de=2026-11-18&ate=2026-11-20&biblioteca=",
+            csrf(page)
+        );
+        send(address, "POST", action, &form, &body)
+    };
+    let action = |page: &str| {
+        after(page, "class=\"pull-lost\"><summary>Not on the shelf</summary>\n<form method=\"post\" action=\"")
+            .to_owned()
+    };
+
+    // The hold takes any Item: it goes on, for the other one.
+    assert!(page.contains("The hold stays in the queue, for another item of the title."));
+    let first = action(&page);
+    let done = post(&page, &first);
+    assert_status(&done, 303);
+    assert!(done.contains(&format!("location: {list}")), "{done}");
+    let page = request(address, "GET", list, &cir, "");
+    assert!(
+        page.contains("Item marked as lost. The hold stays in the queue"),
+        "{page}"
+    );
+    assert!(page.contains("1 patron waiting, 1 on the shelf"), "{page}");
+    // Sent again from a page read before: the Item is lost already.
+    let again = post(&page, &first);
+    assert_status(&again, 422);
+    assert!(
+        again.contains("is no longer as the list showed it"),
+        "{again}"
+    );
+
+    // The hold asks for the other Item alone: it ends, and Ana is told.
+    sql("UPDATE holds SET item_id = (SELECT id FROM items WHERE lost = 0)");
+    let page = request(address, "GET", list, &cir, "");
+    assert!(
+        page.contains("because it asks for this item only"),
+        "{page}"
+    );
+    let done = post(&page, &action(&page));
+    assert_status(&done, 303);
+    let page = request(address, "GET", list, &cir, "");
+    assert!(
+        page.contains("was cancelled. The patron is told by e-mail."),
+        "{page}"
+    );
+    assert!(
+        page.contains("No Item on the shelves fills a hold"),
+        "{page}"
+    );
+    let db = rusqlite::Connection::open(&database).unwrap();
+    let left: (i64, i64, i64, String) = db
+        .query_row(
+            "SELECT (SELECT count(*) FROM holds), (SELECT count(*) FROM items WHERE lost = 4),
+                    (SELECT count(*) FROM notices WHERE patron_id = ?1 AND kind = 'HOLD_CANCELLATION'),
+                    (SELECT reason FROM notice_cancelled_holds)",
+            [ana],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+        )
+        .unwrap();
+    assert_eq!(
+        left,
+        (0, 2, 1, "The item was not found on the shelf.".to_owned())
+    );
+    drop(server);
+}
+
 /// 119 more titles with a hold of `patron` each, beside "Dom Casmurro": the call numbers run
 /// against the titles, so the two orders differ.
 fn shelve_many(data: &Path, patron: i64) {

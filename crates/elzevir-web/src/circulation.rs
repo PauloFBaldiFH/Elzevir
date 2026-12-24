@@ -487,8 +487,12 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(crate::transfers::transfers).post(crate::transfers::change),
         )
         .route(
-            "/equipe/circulacao/separar",
+            crate::holds_to_pull::PATH,
             get(crate::holds_to_pull::holds_to_pull),
+        )
+        .route(
+            "/equipe/circulacao/separar/{item}/nao-encontrado",
+            post(crate::holds_to_pull::not_on_shelf),
         )
         .route(
             "/equipe/circulacao/atrasados",

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-use elzevir_app::system_health::{SearchHealth, WaitingChanges};
+use elzevir_app::system_health::{Refusals, SearchHealth, WaitingChanges};
 
 use super::*;
 use crate::tasks::CopyHealth;
@@ -64,6 +64,11 @@ fn well() -> ServerHealth {
             channel(Transport::Mobile, false),
             channel(Transport::Print, true),
         ]),
+        queue: Some(WriteQueue {
+            capacity: 1024,
+            peak: 12,
+            refusals: Refusals::default(),
+        }),
         disk: Some(DiskSpace {
             free: 50_000_000_000,
             database: 2_000_000,
@@ -84,11 +89,11 @@ fn troubled(tasks: Option<&TasksHealth>, server: &ServerHealth) -> (usize, Vec<S
 
 #[test]
 fn a_part_speaks_up_only_when_something_is_wrong() {
-    assert_eq!(troubled(Some(&tasks()), &well()), (7, Vec::new()));
+    assert_eq!(troubled(Some(&tasks()), &well()), (8, Vec::new()));
     let mut server = well();
     server.last_change = Some(at("2026-12-24T13:00:00Z"));
     let (parts, named) = troubled(Some(&tasks()), &server);
-    assert_eq!((parts, named), (8, vec!["The computer's clock".to_owned()]));
+    assert_eq!((parts, named), (9, vec!["The computer's clock".to_owned()]));
 }
 
 #[test]
@@ -101,12 +106,13 @@ fn a_part_that_could_not_be_read_says_so_and_the_others_still_show() {
             rows: Some(1),
         }],
         notices: None,
+        queue: None,
         disk: None,
         last_change: None,
         ..well()
     };
     let (parts, named) = troubled(None, &server);
-    assert_eq!((parts, named.len()), (7, 6), "every one but the version");
+    assert_eq!((parts, named.len()), (8, 7), "every one but the version");
 }
 
 #[test]
@@ -129,4 +135,28 @@ fn a_size_is_told_in_the_unit_that_fits() {
     assert_eq!(size(1_999_999), "1 MB");
     assert_eq!(size(9_999_999_999), "9999 MB");
     assert_eq!(size(52_900_000_000), "52 GB");
+}
+
+#[test]
+fn what_the_full_queue_refused_is_told_with_its_number() {
+    let t = I18n::english().unwrap();
+    let queue = |refused, last: Option<&str>| WriteQueue {
+        capacity: 1024,
+        peak: 1024,
+        refusals: Refusals {
+            refused,
+            last: last.map(at),
+        },
+    };
+    let row = writes(&t, queue(3, Some("2026-12-24T11:00:00Z")), &now());
+    let said = row.now.join(" ");
+    assert!(
+        said.contains("3 changes refused in the last 7 days."),
+        "{said}"
+    );
+    assert!(said.contains("1024, of 1024 places"), "{said}");
+    assert_eq!(row.troubles.len(), 1);
+    // Days later the number stays and nothing asks for attention.
+    let row = writes(&t, queue(3, Some("2026-12-20T11:00:00Z")), &now());
+    assert!(row.troubles.is_empty(), "{row:?}");
 }

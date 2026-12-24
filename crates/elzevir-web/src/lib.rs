@@ -57,6 +57,7 @@ mod calendar;
 mod capture_station;
 pub use assistant::AssistantStation;
 pub use capture_station::PhotoStation;
+mod call_batches;
 mod card_batch_entries;
 mod card_batch_ways;
 mod card_batches;
@@ -496,6 +497,13 @@ impl Default for WebConfig {
     }
 }
 
+/// The numbered batches a page lists and undoes, each `None` until its port is connected.
+#[derive(Clone, Default)]
+struct Batches {
+    patrons: Option<Arc<dyn elzevir_app::patron_batches::PatronBatches>>,
+    call_numbers: Option<Arc<dyn elzevir_app::call_batches::CallBatches>>,
+}
+
 /// Shared state of the web layer.
 #[derive(Clone)]
 pub struct AppState {
@@ -639,7 +647,7 @@ pub struct AppState {
     policy_answers: Option<Arc<dyn elzevir_app::policy_answers::PolicyAnswers>>,
     own_enrolments: Option<Arc<dyn elzevir_app::self_renewal::OwnEnrolments>>,
     erasures: Option<Arc<dyn elzevir_app::patron_erasure::ErasureRequests>>,
-    patron_batches: Option<Arc<dyn elzevir_app::patron_batches::PatronBatches>>,
+    batches: Batches,
     own_passwords: Option<Arc<dyn elzevir_app::own_password::OwnPasswords>>,
     account_messages: Option<Arc<dyn elzevir_app::account_messages::AccountMessages>>,
     drafts: Option<Arc<draft_station::Drafts>>,
@@ -868,7 +876,7 @@ impl AppState {
             loan_words: loan_ports::LoanPorts::default(),
             policy_answers: None,
             own_enrolments: None,
-            patron_batches: None,
+            batches: Batches::default(),
             own_passwords: None,
             account_messages: None,
             drafts: None,
@@ -1651,7 +1659,18 @@ impl AppState {
         mut self,
         batches: Arc<dyn elzevir_app::patron_batches::PatronBatches>,
     ) -> Self {
-        self.patron_batches = Some(batches);
+        self.batches.patrons = Some(batches);
+        self
+    }
+
+    /// Connects the batches that change many call numbers
+    /// (docs/specs/catalog/call-number.md, section 45). Without them their pages answer 404.
+    #[must_use]
+    pub fn with_call_batches(
+        mut self,
+        batches: Arc<dyn elzevir_app::call_batches::CallBatches>,
+    ) -> Self {
+        self.batches.call_numbers = Some(batches);
         self
     }
 
@@ -2011,6 +2030,7 @@ fn patron_routes() -> Router<AppState> {
             )),
         )
         .merge(patron_batches::routes())
+        .merge(call_batches::routes())
         .route("/idioma", post(opac_language::choose))
         .route("/conta", get(opac_account::account))
         .route("/conta/renovar", post(opac_account::renew))
