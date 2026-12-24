@@ -404,7 +404,6 @@ fn line(t: &I18n, run: &TaskRun, now: &Zoned) -> RunLine {
 /// Why a task is off, and who turns it on (item 11).
 fn off_text(t: &I18n, task: Task) -> String {
     t.get(match task {
-        Task::ExpiredHolds => "notice-center-run-off",
         Task::ExpiryNotices | Task::HoldReminders => "notice-center-run-off-choice",
         Task::AgeMoves => "task-off-age-moves",
         Task::LongOverdue => "task-off-long-overdue",
