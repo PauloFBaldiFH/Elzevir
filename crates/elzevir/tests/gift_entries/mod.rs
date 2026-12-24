@@ -8,7 +8,7 @@ use elzevir_app::order_record::ShortRecord;
 
 use super::{Desk, LIST as DONORS, assert_status, library};
 use crate::running_server::{header, start};
-use crate::sru_stand_in::{ISBN, draft_key, sru};
+use crate::sru_stand_in::{ANSWER, ISBN, draft_key, sru};
 
 const GIFTS: &str = "/equipe/aquisicao/doacoes";
 
@@ -503,7 +503,8 @@ fn a_title_is_accepted_as_a_source_describes_it() {
         format!(
             "[[draft_sources]]\nname = \"Local\"\nkind = \"sru\"\nurl = \"{}\"\nown_network = true\n\
              [draft_sources.fields]\nisbn = \"bath.isbn\"\n",
-            sru()
+            // Every record it has fits the page: a page that did not come whole is not kept.
+            sru(ANSWER.replace(">37<", ">3<"))
         ),
     )
     .unwrap();
@@ -515,7 +516,15 @@ fn a_title_is_accepted_as_a_source_describes_it() {
     let title = format!("{page}/titulos/1");
     // An ISBN the catalog does not have is asked of the source by the page itself.
     assert!(desk.get(&title).contains("hx-trigger=\"load\""));
-    let key = draft_key(&desk.get(&format!("{title}?busca={ISBN}&fonte=1")));
+    let search = format!("{title}?busca={ISBN}&fonte=1");
+    let key = draft_key(&desk.get(&search));
+    // The answer is kept, and the link beside it asks the source again (copy-cataloging.md,
+    // item 16).
+    let kept = desk.get(&search);
+    assert!(kept.contains("Kept answer"), "{kept}");
+    let again = desk.get(&format!("{search}&denovo=1"));
+    assert!(!again.contains("Kept answer"), "{again}");
+    assert!(again.contains("O rio das águas claras"), "{again}");
     let form = desk.get(&format!("{title}?rascunho={key}"));
     assert!(form.contains("Record described by Local"), "{form}");
     let accept = format!("{title}/aceitar");

@@ -12,8 +12,17 @@ use crate::reports::definition::{
 
 type Report = Definition<Reach, ReachMany>;
 
-/// The statement of the lines, whether the branches limit it, and the personal fields it reads.
-type Compiled = (Statement, bool, Vec<&'static str>);
+/// The statement of the lines, whether the branches limit it, the personal fields it reads, and
+/// where the values of the groups are.
+pub(super) struct Compiled {
+    pub(super) lines: Statement,
+    pub(super) limited: bool,
+    pub(super) personal: Vec<&'static str>,
+    /// The columns that are the report's own. What follows them is for its keys.
+    pub(super) width: usize,
+    /// The place of the stored value of each group, from 0.
+    pub(super) keys: Vec<usize>,
+}
 
 /// The rows of a report with their value of the field across.
 const ACROSS: &str = "across";
@@ -31,6 +40,8 @@ struct Lines {
     order: Vec<String>,
     /// The sum and the count each mean of a summary is made of, for its total.
     parts: Vec<String>,
+    /// The value of each group as it is stored, where it is not what the group shows.
+    stored: Vec<Option<String>>,
 }
 
 impl Lines {
@@ -63,12 +74,29 @@ impl Builder<'_> {
         heads: &[Option<Bound>],
     ) -> Result<Compiled, CompileError> {
         let mut from = self.from(report.entity);
-        let lines = match &report.show {
+        let mut lines = match &report.show {
             Show::Rows(rows) => self.of_rows(&mut from, rows, report),
             Show::Summary(summary) => self.of_summary(&mut from, summary, report, heads),
         };
+        let width = lines.columns.len();
+        let mut keys = Vec::new();
+        for (at, stored) in std::mem::take(&mut lines.stored).into_iter().enumerate() {
+            keys.push(match stored {
+                None => at,
+                Some(value) => {
+                    lines.columns.push(value);
+                    lines.columns.len() - 1
+                }
+            });
+        }
         let (limited, personal) = (self.limited(), self.personal());
-        Ok((self.finish(lines.sql())?, limited, personal))
+        Ok(Compiled {
+            lines: self.finish(lines.sql())?,
+            limited,
+            personal,
+            width,
+            keys,
+        })
     }
 
     /// The number of lines and what their columns come to. It reads the very lines of the
@@ -79,8 +107,17 @@ impl Builder<'_> {
         limit: Option<u32>,
         heads: &[Option<Bound>],
     ) -> Result<Statement, CompileError> {
+        // Only the first lines need an order. Any other is left out before it is compiled, so
+        // that no value is bound for it.
+        let mut show = report.show.clone();
+        if limit.is_none() {
+            match &mut show {
+                Show::Rows(rows) => rows.order.clear(),
+                Show::Summary(summary) => summary.order.clear(),
+            }
+        }
         let mut from = self.from(report.entity);
-        let (mut lines, totals) = match &report.show {
+        let (mut lines, totals) = match &show {
             Show::Rows(rows) => {
                 let lines = self.of_rows(&mut from, rows, report);
                 let totals = (1..=lines.columns.len())
@@ -211,6 +248,7 @@ impl Builder<'_> {
             rows: self.passing(from, report),
             order,
             parts: Vec::new(),
+            stored: Vec::new(),
         }
     }
 
@@ -319,6 +357,9 @@ impl Builder<'_> {
             rows: format!("{rows}{}{kept}", grouped(&keys)),
             order,
             parts,
+            stored: (groups.iter())
+                .map(|group| Some(group.held()).filter(|held| *held != group.shown()))
+                .collect(),
         }
     }
 

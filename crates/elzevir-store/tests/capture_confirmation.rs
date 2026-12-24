@@ -52,6 +52,7 @@ fn review() -> CaptureReview {
         sources: vec![SourceResult {
             source: "test".into(),
             outcome: SourceOutcome::Found {
+                kept: None,
                 total: 1,
                 skipped: 0,
                 missing: 0,
