@@ -292,6 +292,10 @@ hub-pending-enrolments-ending = { $count ->
     [one] 1 enrolment about to end
    *[other] { $count } enrolments about to end
 }
+hub-pending-grown-patrons = { $count ->
+    [one] 1 patron over the ages of their category
+   *[other] { $count } patrons over the ages of their category
+}
 hub-pending-erasure-requests = { $count ->
     [one] 1 request to erase data
    *[other] { $count } requests to erase data
@@ -1546,6 +1550,7 @@ call-trial-rule = Left out by the rules of this profile: { $parts }.
 call-trial-label = The label with this number, in the library's usual design
 call-trial-label-lines = Lines of the label: { $lines }
 call-trial-label-cut = Some text does not fit the label and is cut. Use fewer parts in the number, or a label design with smaller letters.
+call-label-cut = This number does not fit the spine label.
 call-trial-label-failed = The label could not be drawn now. The number above is right. Try again later.
 call-starters = Start from a ready profile
 call-starters-hint = Choose the one closest to your library. It fills the fields below, and nothing is saved until you save. The number beside each one is a fictional example.
@@ -1758,7 +1763,13 @@ draft-found = { $total ->
    *[other] { $total } found
 }
 draft-nothing = Nothing found.
-draft-no-response = No response.
+draft-no-address = No response: no computer on the network answers to the server’s name.
+draft-not-listening = No response: nothing answers on the server’s port.
+draft-insecure = No response: the server’s certificate is not valid.
+draft-broken = No response: the server closed the connection.
+draft-slow-name = No response: the server’s name was not found in { $limit } s.
+draft-slow-connection = No response: the connection did not open in { $limit } s.
+draft-slow-answer = No response: the answer did not come in { $limit } s.
 draft-refused = Refused:
 draft-unreadable = Unreadable records:
 draft-missing = Records the server did not send:
@@ -5257,6 +5268,9 @@ trail-part-vendor-active = Active
 trail-part-vendor-notes = Notes for staff
 trail-part-vendor-contacts = Contacts
 trail-part-vendor-purchasing = Address, ordering and invoicing details
+trail-donor-about = Donor { $name }
+trail-donor-gone = Donor number { $number }, deleted
+trail-donor-back = Back to the donor
 trail-gifts-add-donor = Donor registered
 trail-gifts-edit-donor = Donor changed
 trail-gifts-erase-donor = Data of the donor erased
@@ -7040,6 +7054,9 @@ patron-batch-by-filter = Everyone who matches what is filled below
 patron-batch-any = Any
 patron-batch-from = Enrolment ends from
 patron-batch-to = to
+patron-batch-ages = Age
+patron-batch-ages-over = Over the greatest age of their category
+patron-batch-ages-under = Under the least age of their category
 patron-batch-what = What to change
 patron-batch-expires = New end of the enrolment
 patron-batch-year = 12 months from today is { $day }.
@@ -7074,6 +7091,10 @@ patron-batch-left-waiting = { $count ->
 patron-batch-left-guarantor = { $count ->
     [one] 1 patron is left as they are: they have a guarantor, and the new category is not for who has one; change them on their record
    *[other] { $count } patrons are left as they are: they have a guarantor, and the new category is not for who has one; change them on their records
+}
+patron-batch-outside-ages = { $count ->
+    [one] 1 of them would be outside the ages of { $category }
+   *[other] { $count } of them would be outside the ages of { $category }
 }
 patron-batch-unknown = { $count } card numbers were not found; the first ones are below
 patron-batch-not-found = Card numbers not found:
@@ -8675,6 +8696,16 @@ guarantee-may-guarantee = May be guarantors
 guarantee-limit-guarantees = Guarantees' debt limit
 guarantee-limit-family = Family debt limit
 patron-category-expiry-notice = Always tell these patrons that their enrolment is about to end
+outside-ages-title = Outside the ages of the category
+outside-ages-intro = Patrons whose age today is not one of their category's. Nobody loses a loan because of it: change their category when it is time.
+outside-ages-intro-branch = Patrons of { $branch } whose age today is not one of their category's. Nobody loses a loan because of it: change their category when it is time. To see another branch, change it in the header.
+outside-ages-none = No category says its ages yet.
+outside-ages-categories = Choose them in the patron categories
+outside-ages-over = Over the greatest age
+outside-ages-under = Under the least age
+outside-ages-unknown = No date of birth
+outside-ages-change = Change them
+outside-ages-change-to = Change to { $category }
 category-ages-title = Ages
 category-ages-intro = From which age to which this category goes. Registering someone of another age in it is refused, and the record of who grew past it says so. Growing older never stops a loan or an edit.
 category-ages-field-from = From this age
@@ -8967,6 +8998,27 @@ undo-merge-order-line = Order line { $id } is with another record now.
 undo-merge-suggestion = Purchase suggestion { $id } is with another record now.
 undo-merge-deposit = The deposit in the digital repository is with another record now.
 undo-merge-hold = Hold { $id } waits for pickup, or is in transit, with an Item of the other record. Wait for the pickup or cancel the hold.
+undo-authority-link = Undo the merge of “{ $heading }”…
+undo-authority-hint = The authority comes back with its variant forms, and each Work names it again where it did. What was edited in a Work since stays.
+undo-authority-back = “{ $removed }” is an authority again, apart from “{ $kept }”
+undo-authority-works = { $count ->
+    [0] No Work named it
+    [one] { $count } Work that named it
+   *[other] { $count } Works that named it
+}
+undo-authority-done = Merge undone. “{ $heading }” is an authority again.
+undo-authority-named = { $count ->
+    [0] No Work names it.
+    [one] { $count } Work names it again.
+   *[other] { $count } Works name it again.
+}
+undo-authority-left = { $count ->
+    [one] { $count } Work stays as it is: it no longer names the other authority in its place, or is not in the catalog.
+   *[other] { $count } Works stay as they are: they no longer name the other authority in its place, or are not in the catalog.
+}
+undo-authority-nothing = There is nothing to undo here. This merge was already undone, or the authority that stayed was deleted.
+undo-authority-kept-merged = The authority that stayed was merged into “{ $heading }” since. Undo that merge first, from the History of “{ $heading }”.
+undo-authority-later = “{ $heading }” was merged into the same authority since, and a Work named both. Undo that merge first, from the same History.
 undo-merge-part-notes = notes
 undo-merge-part-relations = relations to other Works
 undo-merge-part-description = classes and other properties
@@ -9744,7 +9796,8 @@ sources-test-step-search = Search
 sources-test-step-record = Read a record
 sources-test-no-address = No computer on the network answers to the name “{ $address }”. Next step: check the address with what the other library publishes.
 sources-test-timed-out = The server did not answer within its time limit of { $limit } s. Next step: try again later, or give it a longer time limit.
-sources-test-timed-out-connection = The server did not answer within its time limit of { $limit } s. Next step: check the address and the port. If they are right, ask whoever looks after the network of your library whether it blocks this port.
+sources-test-timed-out-name = The address of the server’s name did not come in { $limit } s. Next step: try again. If it repeats, tell whoever looks after the network of your library.
+sources-test-timed-out-connection = The connection did not open in { $limit } s. Next step: check the address and the port. If they are right, ask whoever looks after the network of your library whether it blocks this port.
 sources-test-not-listening = The computer at “{ $address }” exists, and nothing answers on this port. Next step: check the port with what the other library publishes.
 sources-test-broken = The server closed the connection without answering. Next step: check that the protocol and the port are the ones the other library publishes, and try again later.
 sources-test-insecure = The certificate of “{ $address }” is not valid, so the connection was not used. Next step: tell the library that runs the server.
@@ -10042,6 +10095,7 @@ ai-usage-photos = Photo batches
 ai-usage-failed = Failures
 ai-usage-open = No recorded outcome
 ai-usage-input = Input tokens
+ai-usage-cached = { $count } from the provider’s cache
 ai-usage-output = Output tokens
 ai-usage-reported = Requests with token counts
 ai-usage-partial = Totals include only provider-reported counters. Usage for the remaining requests is unknown.
@@ -10225,7 +10279,7 @@ ai-use-person = Person
 ai-use-function = Function
 ai-use-requests = Requests
 ai-use-unknown = unknown
-ai-use-cost = Tokens are the measure that the company charges by. The price is in its own table and in your account there.
+ai-use-cost = Tokens are the measure that the company charges by. What it reads from its cache, a few minutes after reading it the first time, costs less. The price is in its own table and in your account there.
 ai-limits-heading = Daily limits
 ai-limits-hint = The count begins again at midnight. Leave a field empty for no limit. Zero stops every new request.
 ai-limits-institution = Requests a day in the whole library
@@ -11808,6 +11862,7 @@ suggestion-edit-changed = Last edited on { $day } by { $login }.
 ## Currencies (docs/specs/acquisitions/budgets.md)
 tool-currencies = Currencies
 tool-vendors = Vendors
+tool-donors = Donors
 tool-baskets = Baskets and orders
 tool-invoices = Invoices
 tool-late-orders = Late orders
@@ -11898,6 +11953,68 @@ vendor-error-has-invoices = { $count ->
 }
 vendor-error-in-contact = Contact { $number }: { $reason }
 vendor-error-in-other-name = Other name { $number }: { $reason }
+donors-title = Donors
+donors-add = New donor
+donors-hint = Who gives books and other material to the library, or exchanges them with it. A gift is not a purchase, so a donor is not a vendor.
+donors-empty = There are no donors yet. Register whoever gives material to the library, so that their gifts can be thanked and found later. A gift from someone who prefers not to be named needs no donor.
+donors-filter = Search by name or number
+donors-filter-apply = Search
+donors-count = { $total ->
+    [0] No donor found.
+    [one] 1 donor.
+   *[other] { $pages ->
+        [one] { $total } donors.
+       *[other] { $total } donors. Page { $page } of { $pages }.
+    }
+}
+donors-pages = Pages of donors
+donors-back = All donors
+donors-new = New donor
+donors-record = Donor
+donors-deleted = Donor number { $number } was deleted.
+donor-name = Name
+donor-kind = Person or institution
+donor-kind-person = Person
+donor-kind-institution = Institution
+donor-email = E-mail
+donor-phone = Phone
+donor-address = Address
+donor-notes = Notes for staff
+donor-notes-hint = Do not write the number of an identity document here. The library does not need it to keep a gift.
+donor-who = Who the donor is
+donor-patron-part = When the donor is a patron of the library
+donor-card = Card number
+donor-card-hint = With the card number, the name, address and contacts come from the patron's record, so leave them blank above. Otherwise, leave the card number blank.
+donor-is-patron = This donor is a patron:
+donor-called-patron = A patron of the library (donor { $number })
+donor-called-erased = Donor { $number }, data erased
+donor-registered = Donor number { $number }, registered on { $day }.
+donor-withheld-note = This donor is a patron, and your account may not see patrons' data. You can change the library's notes about the donor.
+donor-erased-note = The name, address, contacts and notes of this donor were erased. Only the number is left.
+donor-saved = The donor was saved.
+donor-erased = The donor's data was erased.
+donor-other-open = Open that donor
+donor-same-name-anyway = Register anyway
+donor-erase = Erase this donor's data
+donor-erase-warning = The name, address, contacts and notes will be erased, and so will the link to the patron's record, if there is one. The record of the patron does not change. The donor keeps only the number. Use this when the person asks for it, or when the library no longer needs the data.
+donor-erase-understood = I understand this cannot be undone
+donor-erase-confirm = Erase the data
+donor-erase-unconfirmed = Nothing was erased. Tick the box that says you understand it cannot be undone, and send again.
+donor-delete = Delete this donor
+donor-delete-warning = For a donor registered by mistake. The donor leaves the list, and this cannot be undone.
+donor-delete-confirm = Delete the donor
+donor-error-name = A donor needs a name. If the donor is a patron, type the card number instead.
+donor-error-too-long = { $field }: at most { $limit } characters. Shorten it and save again.
+donor-error-email = The e-mail address is not valid. Correct it, or leave it blank.
+donor-error-institution-card = An institution has no patron card. Choose "Person", or leave the card number blank.
+donor-error-besides-card = With a card number, the name, address and contacts come from the patron's record. Clear those fields, or clear the card number.
+donor-error-no-cardholder = No patron has this card number. Check the number, or leave it blank and type the name.
+donor-error-already = This patron is already donor number { $number }.
+donor-error-same-name = Donor number { $number } already has this name. If this is another one, choose "Register anyway".
+donor-error-stale = The donor was changed by someone else while this page was open. Open the donor again and redo the change.
+donor-error-erased = This donor's data was erased, so it cannot be changed.
+donor-error-unknown = This donor was deleted.
+
 vendors-title = Vendors
 vendors-add = New vendor
 vendors-hint = The agencies, bookshops and publishers the library subscribes through or buys from. Claims for late serial issues go by e-mail to the contacts marked to receive them.
@@ -11909,6 +12026,7 @@ vendors-count = { $total ->
     [one] { $shown } of { $total } vendor
    *[other] { $shown } of { $total } vendors
 }
+vendors-range = Vendors { $first } to { $last } of { $total }, by name
 vendors-name = Name
 vendors-state = State
 vendors-contacts = Contacts
