@@ -471,6 +471,7 @@ pub(super) fn shown(
         pages,
         sizes: SIZES.map(|size| (size, size == view.size)).to_vec(),
         file,
+        sends: Vec::new(),
     }
 }
 
