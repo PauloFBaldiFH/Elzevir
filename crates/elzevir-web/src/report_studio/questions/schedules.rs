@@ -10,11 +10,13 @@ use axum::extract::{DefaultBodyLimit, Form, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
+use elzevir_app::reports::ReportError;
 use elzevir_app::reports::schedule::{
     Days, Ended, LastRun, MOST_RESULTS, MOST_SCHEDULES, MonthDay, Place, Plan, SCHEDULE_NAME,
     Schedule, ScheduleChange, ScheduleId, Stopped, Weekdays, When,
 };
 use elzevir_app::reports::studio::PreviewError;
+use elzevir_app::staff::StaffId;
 use elzevir_web_templates::{
     I18n, Notice, ReportAnswer, ReportQuestion, ReportSchedules, ScheduleForm, ScheduleRow,
 };
@@ -95,6 +97,51 @@ fn moment(t: &I18n, at: &Zoned) -> String {
 /// Why a report gave no result, with what to do.
 fn why(t: &I18n, stopped: &Stopped) -> String {
     t.get(&format!("report-schedule-stopped-{}", stopped.code()))
+}
+
+/// One schedule in words, for the account that looks.
+fn row(t: &I18n, now: &Zoned, operator: StaffId, schedule: &Schedule) -> ScheduleRow {
+    let report = schedule.report_id;
+    let ended = |last: &LastRun| match &last.ended {
+        Ended::Kept { result, lines } => (
+            t.get_numbers("report-schedule-lines", &[("lines", *lines)]),
+            result.map(|result| format!("{}/{}", kept::list_of(report), result.0)),
+        ),
+        Ended::Stopped(stopped) => (why(t, stopped), None),
+        Ended::Unfinished => (t.get("report-schedule-unfinished"), None),
+    };
+    let zone = now.time_zone();
+    ScheduleRow {
+        address: format!("{}/{}", list_of(report), schedule.id.0),
+        name: schedule.plan.name.clone(),
+        when: when(t, schedule.plan.when),
+        login: schedule.login.clone(),
+        last: schedule.last.as_ref().map(|last| {
+            let (ended, address) = ended(last);
+            (moment(t, &last.at.to_zoned(zone.clone())), ended, address)
+        }),
+        next: schedule.next(now).map(|next| moment(t, &next)),
+        paused: schedule.paused,
+        mine: schedule.account == operator,
+    }
+}
+
+/// The schedules of every report, for the page of what the server does by itself
+/// (docs/specs/operations/tasks.md, item 24), each with the name of a report the account
+/// opens. It blocks.
+pub(crate) fn every(
+    state: &AppState,
+    operator: StaffId,
+    now: &Zoned,
+) -> Result<Vec<(Option<String>, ScheduleRow)>, ReportError> {
+    let Some(reader) = &state.reports else {
+        return Ok(Vec::new());
+    };
+    let t = &state.inner.i18n;
+    let every = reader.every_schedule(operator)?.into_iter();
+    Ok(every
+        .map(|listed| (listed.report, row(t, now, operator, &listed.schedule)))
+        .collect())
 }
 
 /// The fields of the form as they were typed.
@@ -247,32 +294,6 @@ impl Page {
         schedule.account == self.opened.running.operator
     }
 
-    fn row(&self, state: &AppState, now: &Zoned, schedule: &Schedule) -> ScheduleRow {
-        let t = &state.inner.i18n;
-        let ended = |last: &LastRun| match &last.ended {
-            Ended::Kept { result, lines } => (
-                t.get_numbers("report-schedule-lines", &[("lines", *lines)]),
-                result.map(|result| format!("{}/{}", kept::list_of(self.report), result.0)),
-            ),
-            Ended::Stopped(stopped) => (why(t, stopped), None),
-            Ended::Unfinished => (t.get("report-schedule-unfinished"), None),
-        };
-        let zone = now.time_zone();
-        ScheduleRow {
-            address: format!("{}/{}", list_of(self.report), schedule.id.0),
-            name: schedule.plan.name.clone(),
-            when: when(t, schedule.plan.when),
-            login: schedule.login.clone(),
-            last: schedule.last.as_ref().map(|last| {
-                let (ended, address) = ended(last);
-                (moment(t, &last.at.to_zoned(zone.clone())), ended, address)
-            }),
-            next: schedule.next(now).map(|next| moment(t, &next)),
-            paused: schedule.paused,
-            mine: self.mine(schedule),
-        }
-    }
-
     /// The questions, as a schedule answers them.
     fn questions(&self, t: &I18n, sent: &Sent) -> Vec<ReportQuestion> {
         let first_wrong = sent.mistakes.iter().position(Option::is_some);
@@ -358,8 +379,15 @@ impl Page {
                 Vec::new()
             } else {
                 let rows = self.schedules.iter();
-                rows.map(|schedule| self.row(state, &now, schedule))
-                    .collect()
+                rows.map(|schedule| {
+                    row(
+                        &state.inner.i18n,
+                        &now,
+                        self.opened.running.operator,
+                        schedule,
+                    )
+                })
+                .collect()
             },
             limits: t.get_numbers(
                 "report-schedule-about",

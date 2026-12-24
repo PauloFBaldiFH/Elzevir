@@ -296,3 +296,23 @@ fn the_schedules_go_with_their_report() {
         .unwrap();
     assert_eq!(library.store.running_schedules().unwrap(), []);
 }
+
+#[test]
+fn the_list_of_every_schedule_names_only_the_reports_the_account_opens() {
+    let library = library();
+    let report = library.save("Branches", &branches());
+    let id = library.make(report, "Every week");
+    let listed = |who| {
+        let every = library.store.every_schedule(StaffId(who)).unwrap();
+        (every.into_iter())
+            .map(|it| (it.schedule.id, it.schedule.login, it.report))
+            .collect::<Vec<_>>()
+    };
+    let login = library.schedules(EAST, report)[0].login.clone();
+    // Another account learns that the schedule exists and whose it is, and not of what.
+    assert_eq!(
+        listed(EAST),
+        [(id, login.clone(), Some("Branches".to_owned()))]
+    );
+    assert_eq!(listed(DESK), [(id, login, None)]);
+}
