@@ -24,12 +24,12 @@ serde_urlencoded.workspace = true
 tempfile.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+tower.workspace = true
 
 [dev-dependencies]
 http-body-util.workspace = true
 insta.workspace = true
 tokio = { workspace = true, features = ["rt", "macros"] }
-tower.workspace = true
 
 [lints]
 workspace = true

@@ -26,6 +26,7 @@ use elzevir_app::search::{
     Facet, FacetCounts, Filter, SearchIndex, SearchQuery, Sort, YearRange, file_format,
 };
 use elzevir_domain::catalog::{InstanceId, NoteKind, WorkId};
+use elzevir_domain::language::Language;
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
     ActiveFilter, AdvancedPanel, CoverLink, DigitalFile, FacetLink, FamilyLine, HeadingsView, I18n,
@@ -71,12 +72,16 @@ pub(crate) struct RenderedRecord {
     public: bool,
 }
 
-/// Rendered records, by Instance, with the record version they were rendered for. A body
-/// is valid until the version changes, so a hit costs one small query instead of reading
-/// and rendering the record again.
+/// An Instance's id and the language its record was rendered in.
+type RecordKey = (i64, Language);
+
+/// Rendered records, by Instance and language, with the record version they were rendered
+/// for. A body is valid until the version changes, so a hit costs one small query instead
+/// of reading and rendering the record again. The language is part of the key, so nobody
+/// gets the body rendered for a reader of another one (language.md, item 7).
 #[derive(Default)]
 pub(crate) struct RecordCache {
-    bodies: Mutex<HashMap<i64, (i64, Arc<RenderedRecord>)>>,
+    bodies: Mutex<HashMap<RecordKey, (i64, Arc<RenderedRecord>)>>,
 }
 
 impl RecordCache {
@@ -89,22 +94,33 @@ impl RecordCache {
             .clear();
     }
 
-    fn get(&self, instance: InstanceId, version: i64) -> Option<Arc<RenderedRecord>> {
+    fn get(
+        &self,
+        instance: InstanceId,
+        language: Language,
+        version: i64,
+    ) -> Option<Arc<RenderedRecord>> {
         let bodies = self.bodies.lock().unwrap_or_else(PoisonError::into_inner);
         bodies
-            .get(&instance.0)
+            .get(&(instance.0, language))
             .filter(|(cached, _)| *cached == version)
             .map(|(_, body)| Arc::clone(body))
     }
 
-    fn put(&self, instance: InstanceId, version: i64, body: Arc<RenderedRecord>) {
+    fn put(
+        &self,
+        instance: InstanceId,
+        language: Language,
+        version: i64,
+        body: Arc<RenderedRecord>,
+    ) {
         // A poisoned lock only means another request panicked while holding it; the map
         // itself is still whole.
         let mut bodies = self.bodies.lock().unwrap_or_else(PoisonError::into_inner);
-        if bodies.len() >= RECORD_CACHE_ENTRIES && !bodies.contains_key(&instance.0) {
+        if bodies.len() >= RECORD_CACHE_ENTRIES && !bodies.contains_key(&(instance.0, language)) {
             bodies.clear();
         }
-        bodies.insert(instance.0, (version, body));
+        bodies.insert((instance.0, language), (version, body));
     }
 }
 
@@ -928,7 +944,7 @@ fn rendered_record(
         let family = opac::family(listing, head, id, sight).map_err(drop)?;
         Ok(family.map(|family| (family_line(&family.row, &codes, t), family.more_works)))
     };
-    if let Some(record) = version.and_then(|version| cache.get(id, version)) {
+    if let Some(record) = version.and_then(|version| cache.get(id, t.language(), version)) {
         let items = opac::public_items(catalog, id).map_err(drop)?;
         let family = canvas(record.head)?;
         return Ok(Some((record, lines(&items), family)));
@@ -950,7 +966,7 @@ fn rendered_record(
         public: page.instance.is_public(),
     });
     if let Some(version) = version {
-        cache.put(id, version, Arc::clone(&record));
+        cache.put(id, t.language(), version, Arc::clone(&record));
     }
     let family = canvas(head)?;
     Ok(Some((record, lines(&page.items), family)))

@@ -7,6 +7,8 @@ use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 
 use elzevir_app::drafts::{DraftField, ReceivedRecord, SourceOutcome, is_unimarc};
+use elzevir_app::server_test::TestStep;
+use elzevir_app::source_search::{NoAnswer, limit_of};
 use elzevir_app::source_servers::{QuerySettings, RecordCharset, RecordSyntax};
 use elzevir_app::unimarc::UnimarcCharset;
 use elzevir_marc::{Field, Limits, Record, RecordRef, marc8_to_utf8};
@@ -53,22 +55,18 @@ pub trait Dialer: Send + Sync {
     /// When the name has no address or `deadline` passes.
     fn resolve(&self, host: &str, port: u16, deadline: Instant) -> io::Result<Vec<SocketAddr>>;
 
-    /// Connects to the first of `addresses` that answers. Every read and write of the
-    /// stream fails once `deadline` has passed.
+    /// Connects to the first of `addresses` that answers, no later than `by`. Every read and
+    /// write of the stream fails once `deadline` has passed.
     ///
     /// # Errors
     ///
     /// When every connection is refused or time runs out.
-    fn connect(&self, addresses: &[SocketAddr], deadline: Instant) -> io::Result<Self::Stream>;
-
-    /// Connects to `host` on `port`.
-    ///
-    /// # Errors
-    ///
-    /// As [`Self::resolve`] and [`Self::connect`].
-    fn dial(&self, host: &str, port: u16, deadline: Instant) -> io::Result<Self::Stream> {
-        self.connect(&self.resolve(host, port, deadline)?, deadline)
-    }
+    fn connect(
+        &self,
+        addresses: &[SocketAddr],
+        by: Instant,
+        deadline: Instant,
+    ) -> io::Result<Self::Stream>;
 }
 
 /// Why a conversation stopped before its answer.
@@ -102,8 +100,9 @@ pub(crate) fn ask<R>(
 ) -> SourceOutcome<R> {
     let started = Instant::now();
     let deadline = started.checked_add(server.timeout).unwrap_or(started);
-    let Ok(mut stream) = dialer.dial(&server.host, server.port, deadline) else {
-        return SourceOutcome::NoResponse;
+    let mut stream = match dial(dialer, server, deadline) {
+        Ok(stream) => stream,
+        Err(why) => return SourceOutcome::NoResponse(why),
     };
     let answer = converse(&mut stream, server, fields, page, read);
     if !matches!(answer, Err(Stop::Silent(_))) {
@@ -111,8 +110,48 @@ pub(crate) fn ask<R>(
     }
     match answer {
         Ok(outcome) => outcome,
-        Err(Stop::Silent(_)) => SourceOutcome::NoResponse,
+        Err(Stop::Silent(kind)) => {
+            SourceOutcome::NoResponse(silent(TestStep::Search, kind, server.timeout))
+        }
         Err(Stop::Refused(message)) => SourceOutcome::Refused(message),
+    }
+}
+
+/// The connection to `server`: its address and then the port, each in its own time
+/// (docs/specs/catalog/copy-cataloging.md, item 14).
+fn dial<D: Dialer>(
+    dialer: &D,
+    server: &Z3950Server,
+    deadline: Instant,
+) -> Result<D::Stream, NoAnswer> {
+    let failed = |step| move |error: io::Error| silent(step, error.kind(), server.timeout);
+    let addresses = dialer
+        .resolve(&server.host, server.port, by(TestStep::Name, deadline))
+        .map_err(failed(TestStep::Name))?;
+    dialer
+        .connect(&addresses, by(TestStep::Connection, deadline), deadline)
+        .map_err(failed(TestStep::Connection))
+}
+
+/// When `step`, starting now, has to end in a conversation that ends at `deadline`.
+pub(crate) fn by(step: TestStep, deadline: Instant) -> Instant {
+    let now = Instant::now();
+    let left = deadline.saturating_duration_since(now);
+    now.checked_add(limit_of(step, false, left))
+        .unwrap_or(deadline)
+}
+
+/// Why a server with the time limit `own` went silent at `step`.
+fn silent(step: TestStep, kind: io::ErrorKind, own: Duration) -> NoAnswer {
+    match (kind, step) {
+        // A socket whose time ran out says "would block" on Unix.
+        (io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock, _) => NoAnswer::TimedOut {
+            step,
+            limit: limit_of(step, false, own),
+        },
+        (_, TestStep::Name) => NoAnswer::NoAddress,
+        (io::ErrorKind::ConnectionRefused, _) => NoAnswer::NotListening,
+        _ => NoAnswer::Broken,
     }
 }
 
