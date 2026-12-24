@@ -116,9 +116,14 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     lists.start = start;
 
     let started = Instant::now();
+    let library = crate::koha_contents_cli::library(language);
+    let choices = read.plan.follow_the_library(library);
     let patrons = migrate_patrons(store, &read.plan).map_err(|e| format!("patrons: {e}"))?;
     report.push(step("branches, categories and patrons", started.elapsed()));
     report.push(patrons_report(&read.plan, &patrons));
+    report.push(crate::koha_migration_cli::notice_languages_report(
+        &read.plan, choices,
+    ));
     let staff = crate::koha_staff_cli::migrate(store, &read.plan)
         .map_err(|e| format!("staff accounts: {e}"))?;
     report.push(crate::koha_staff_cli::report(&read.plan, &staff));
@@ -323,8 +328,11 @@ fn migrate_files(
     report.push(crate::koha_order_claims_cli::report(plan, &claims));
     report.push(crate::koha_invoices_cli::run(store, plan).map_err(|e| format!("invoices: {e}"))?);
     // Last of acquisitions: the texts name what the steps above brought.
-    let letters =
-        crate::koha_letters_cli::migrate(store, plan).map_err(|e| format!("notice texts: {e}"))?;
+    let library = crate::koha_contents_cli::library(crate::koha_contents_cli::language(
+        args.lang.as_deref(),
+    )?);
+    let letters = crate::koha_letters_cli::migrate(store, plan, library)
+        .map_err(|e| format!("notice texts: {e}"))?;
     report.push(crate::koha_letters_cli::report(&letters));
 
     let searches = crate::koha_search_filters_cli::migrate(store, plan)

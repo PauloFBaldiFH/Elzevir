@@ -19,10 +19,10 @@ When cataloging a book the library does not have yet, the cataloger wants to sta
 
 ### Query
 
-6. The query has the fields `isbn`, `issn`, `title`, `author`, and `any` (any field). At least one field must be filled in. An empty or whitespace-only field does not count. Each value is at most 256 characters.
+6. The query has the fields `isbn`, `issn`, `title`, `author`, `any` (any field), `year`, `subject`, `lc_call_number`, `dewey`, `control_number`, and `standard_identifier` ([copy cataloging](copy-cataloging.md), item 16c). At least one field must be filled in. An empty or whitespace-only field does not count. Each value is at most 256 characters.
 7. ISBNs are normalized as in [barcode scanning](barcode-scan.md), with hyphens and spaces removed. An ISBN with an incorrect check digit is sent as typed because the source may have recorded it that way.
 8. The CQL query follows Koha's rule (`C4::Breeding::_build_query` and `_translate_query`):
-   1. filled-in fields, in alphabetical order by name, become `<índice>="<valor>"`, joined by ` and `;
+   1. filled-in fields, in alphabetical order by the name Koha gives them, become `<índice>="<valor>"`, joined by ` and `;
    2. each field's index comes from the server's `fields` map (for example, `isbn = "bath.isbn"`);
    3. a field with no index in the map uses the `any` index. With no `any` index, the field goes without an index (`"<valor>"`, a CQL search anywhere).
 9. Intentional difference: within a value, `"` and `\` are escaped (`\"` and `\\`) so typed text never changes the query's form. Koha does not escape them.
@@ -71,7 +71,7 @@ When cataloging a book the library does not have yet, the cataloger wants to sta
 
 ### Command-line diagnostics
 
-23. `elzevir draft-search --data-dir <dir> [--isbn] [--issn] [--title] [--author] [--any] [--page]` queries the servers in use in the library's list and prints, per server, the total and one line per draft (title, author, edition, publication, ISBNs), how many records were unreadable or not sent, "no response," or "refused" with the message. This lets the library check its servers before cataloging. It reads the list while the server runs, without changing it. Before the first start with the list, it reads the servers of `elzevir.toml`. If no server is in use, the command exits with an error and says so.
+23. `elzevir draft-search --data-dir <dir> [--isbn] [--issn] [--title] [--author] [--any] [--year] [--subject] [--lc-call-number] [--dewey] [--control-number] [--standard-identifier] [--page]` queries the servers in use in the library's list and prints, per server, the total and one line per draft (title, author, edition, publication, ISBNs), how many records were unreadable or not sent, "no response," or "refused" with the message. This lets the library check its servers before cataloging. It reads the list while the server runs, without changing it. Before the first start with the list, it reads the servers of `elzevir.toml`. If no server is in use, the command exits with an error and says so.
 24. The HTTP transport uses system certificates and accepts `http` only because the library configured it. It follows up to 3 redirects and reads at most 8 MiB.
 
 ### Places that use the port

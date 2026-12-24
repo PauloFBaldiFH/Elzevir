@@ -3,8 +3,8 @@
 // to 36; evolution roadmap item W3-23), from the box on the desk to the report, without the
 // pointer: the donor, the gift, the 20 titles, eight of them by their ISBN alone, and one
 // decision after another, each leading to the next title that waits. It ends with 15 Items
-// whose source is a gift, one agreement, nothing among the purchases and one line in the
-// report of entries. With scripts on and off.
+// whose source is a gift, one agreement, nothing among the purchases, the titles that stayed
+// before the cataloger and one line in the report of entries. With scripts on and off.
 //
 // Usage: node gift-of-twenty.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -213,6 +213,13 @@ async function check(name, browser, base, dir, javaScriptEnabled) {
     { entries: 1, given: KEPT, items: KEPT, records: KEPT, purchases: 0 },
     `${name}: what the store has`,
   );
+
+  // Every title that stayed waits for the cataloger, and none of the refused ones.
+  await page.goto(`${base}/equipe/acervo/a-catalogar`);
+  const waiting = await page.locator(".bin-table tbody tr td:first-child").allTextContents();
+  const stayed = Array.from({ length: KEPT }, (_, at) => title(at + 1));
+  assert.deepEqual(waiting.map((text) => text.trim()).sort(), stayed.sort(), `${name}: the titles to catalog`);
+  await page.goto(`${base}${GIFTS}/1`);
 
   for (const paper of ["termo", "agradecimento"]) {
     assert.equal(await page.locator(`a[href="${GIFTS}/1/${paper}"]`).count(), 1, `${name}: the link to ${paper}`);

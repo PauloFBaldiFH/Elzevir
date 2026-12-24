@@ -47,6 +47,11 @@ pub enum SwitchStep {
     AuthorityRecords,
     /// The library's name (appearance.md, item 8).
     Appearance,
+    /// The languages of the OPAC and the forms of dates, times and amounts
+    /// (docs/specs/opac/language.md, items 22 to 24).
+    Languages,
+    /// The language of the notices of each patron (language.md, items 26 and 27).
+    NoticeLanguages,
     /// Where the new Items of each branch start (items.md, item 47).
     NewItems,
     /// The fine values of the circulation rules (koha-cutover.md, item 7c).
@@ -73,6 +78,13 @@ const READ_BY_THE_SWITCH: &[(&str, SwitchStep)] = &[
     ("DefaultClassificationSource", SwitchStep::LabelTemplates),
     ("MARCOrgCode", SwitchStep::AuthorityRecords),
     ("LibraryName", SwitchStep::Appearance),
+    ("OPACLanguages", SwitchStep::Languages),
+    ("opaclanguagesdisplay", SwitchStep::Languages),
+    ("OpacLangSelectorMode", SwitchStep::Languages),
+    ("dateformat", SwitchStep::Languages),
+    ("TimeFormat", SwitchStep::Languages),
+    ("CurrencyFormat", SwitchStep::Languages),
+    ("TranslateNotices", SwitchStep::NoticeLanguages),
     ("NewItemsDefaultLocation", SwitchStep::NewItems),
     ("finesMode", SwitchStep::FineValues),
     ("useDaysMode", SwitchStep::GeneralRule),
@@ -265,7 +277,9 @@ impl SwitchReport {
     /// item 23).
     pub fn read_by_the_switch(&mut self, hiding: &KohaHiding) {
         for line in &mut self.preferences {
-            if line.fate.outcome() == Outcome::Applied {
+            let refused = matches!(&line.fate, PreferenceFate::FieldRefuses(field)
+                if crate::koha_languages::FIELDS.iter().any(|(_, known)| known == field));
+            if refused || line.fate.outcome() == Outcome::Applied {
                 continue;
             }
             if line.name.eq_ignore_ascii_case("OpacHiddenItems") {

@@ -1,9 +1,10 @@
 # ADR 0025: Version author tables by section
 
-Status: proposed for CN-03. The content contract, internal SQLite
-writer, reviewed takeover, archive verification and resolution at
-generation time with pinned previews are implemented. Live activation
-remains pending in CN-04.
+Status: proposed. The content contract, SQLite writer, reviewed takeover,
+archive verification, resolution at generation time with pinned previews,
+and activation with rollback from the catalog settings are implemented
+(CN-03 and CN-04). CN-05 adds the notation system a library declares for a
+version.
 
 ## Context
 

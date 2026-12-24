@@ -1492,6 +1492,9 @@ pub enum CatalogRefusal {
     /// No import going on has this number (docs/specs/catalog/undoing-an-import.md, item 5).
     #[error("no import going on has the number {}", .0.0)]
     NotImporting(elzevir_domain::catalog::BatchId),
+    /// An import was not undone (docs/specs/catalog/undoing-an-import.md, item 27).
+    #[error(transparent)]
+    ImportUndo(#[from] crate::import::register::ImportUndoRefusal),
     /// The merge of two authorities was not undone (docs/specs/catalog/authority-merge.md,
     /// item 60).
     #[error("undoing the merge refused: {0}")]
