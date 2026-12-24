@@ -47,6 +47,14 @@
 
 11. Requires circulation permission. Receives the patron, barcode, desk branch, whether the checkout is on-site, whether staff already confirmed, and time in the library time zone.
 12. Trim surrounding spaces from the barcode (Koha: `barcodedecode` without a filter). Unknown barcode, unknown patron, or unknown desk branch is rejected. A book of the library that is not in the collection gets a [minimal record](desk-record.md) first, without leaving the patron's record (its items 18 to 23).
+12a. **What is done to a scanned barcode (`W2-28`, twenty-first group).** `circulation.loans.barcode_filter` (Koha: `itemBarcodeInputFilter`, nothing) reads what a scanner or a person typed before the Item is looked for, always after the spaces around it are gone:
+    - `whitespace` takes every space out, inside the barcode too;
+    - `cuecat` decodes the third part of what a CueCat reader sends;
+    - `T-prefix` turns a `T`, a digit and a number into `T` and seven digits, without that first digit; `T0` and the rest stay, and a number alone gets the `T`;
+    - `EAN13` puts zeros before a shorter code whose check digit is right, such as a UPC-A, up to 13 digits.
+
+    The store reads the barcode in one place, so checkout, return, renewal, holds, transfers, self-checkout, the Item status page, Item lists, the inventory, the catalog's search by barcode and the account entries find the same Item from the desk, the OPAC, the API and SIP2. What was typed stays in the messages and in `audit_log`. A barcode typed or scanned into the grid of Items is read the same way when it is saved (Koha: `Koha::Item::store`), so the label is found at the desk. The Items saved before a filter was chosen keep their barcodes, and so do imported ones: a library that turns a filter on checks that its Items have the barcode the filter gives.
+    Text that is not in the form the filter reads stays as it is. Koha turns some of it into a barcode nobody has (`T-prefix` makes `T0000000` of any word); the answer is the same, "unknown barcode", with what was typed shown. Koha's `libsuite8` filter does not exist: it writes the branch's code into the barcode, and a branch has no code here.
 13. The controlling branch is the branch where the item is (Koha: `CircControl` = `ItemHomeLibrary` with `HomeOrHoldingBranch` = `holdingbranch`, the defaults). The patron's current loans count by each item's branch. The due date uses that branch's rules and calendar, without opening hours or `ReturnBeforeExpiry` (the defaults), and is truncated to the minute.
 14. Blockers reject with their list. Required confirmations reject with their list until staff confirm. Warnings are returned with checkout.
 15. An item the patron already has is rejected even with confirmation: the desk renews it ([renewal](renewal.md)). An item on loan to another patron is returned and lent in the same step, after confirmation or without it ([desk exceptions](desk-exceptions.md), item 31).

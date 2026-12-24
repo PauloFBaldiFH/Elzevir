@@ -45,7 +45,7 @@ fn find_item(connection: &Connection, barcode: &str) -> rusqlite::Result<Option<
             "SELECT i.id, i.home_branch, i.policy_id, i.instance_id,
                     EXISTS (SELECT 1 FROM loans l WHERE l.item_id = i.id)
              FROM items i WHERE i.barcode = ?1",
-            [barcode],
+            [crate::policy::scanned_barcode(connection, barcode)?],
             |row| {
                 Ok(Item {
                     id: row.get(0)?,
