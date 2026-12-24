@@ -21,8 +21,8 @@ use elzevir_app::source_search::NoAnswer;
 use elzevir_app::source_servers::{PasswordState, ServerId, ServerLogin, ServerPassword};
 use elzevir_domain::catalog::SubjectKind;
 use elzevir_sources::{
-    Credentials, DEFAULT_TIMEOUT, Dialer, DraftServer, DraftSources, HttpAnswer, SruServer,
-    SruVersion, Transport, TransportError,
+    Credentials, DEFAULT_TIMEOUT, Dialer, DraftServer, DraftSources, HttpAnswer, KeptAnswers,
+    SruServer, SruVersion, Transport, TransportError,
 };
 
 const TWO_RECORDS: &[u8] = include_bytes!("data/sru-1.2-two-records.xml");
@@ -251,6 +251,74 @@ fn a_search_leaves_a_paused_server_alone_and_says_how_the_others_went() {
     assert_eq!(*heard, [expected, vec![(4, Sign::Blocked)]]);
 }
 
+/// docs/specs/catalog/copy-cataloging.md, items 16 to 16b.
+#[test]
+fn a_repeated_search_sends_nothing_until_it_is_asked_again() {
+    let servers = || {
+        vec![
+            server("Quieta", "https://quieta.example.org/sru"),
+            server("Exemplo", "https://sru.example.org/cat"),
+            server("Vazia", "https://vazia.example.org/sru"),
+            server("Recusa", "https://recusa.example.org/sru"),
+        ]
+    };
+    // A page that is not whole is not kept, so here the server has just what it sends.
+    let whole = String::from_utf8_lossy(TWO_RECORDS).replace(">37<", ">3<");
+    let answers = || {
+        vec![
+            ("https://quieta.example.org/", ok(whole.as_bytes())),
+            ("https://sru.example.org/", ok(whole.as_bytes())),
+            ("https://vazia.example.org/", ok(EMPTY)),
+            ("https://recusa.example.org/", ok(DIAGNOSTIC)),
+        ]
+    };
+    let kept = Arc::new(KeptAnswers::default());
+    let first = sources(servers(), answers()).keeping(Arc::clone(&kept));
+    let query = isbn_and_title();
+    let when = |outcome: &SourceOutcome| match outcome {
+        SourceOutcome::Found { kept, .. } => *kept,
+        _ => None,
+    };
+    let sent = first.search(&query, 1);
+    assert!(sent.iter().all(|one| when(&one.outcome).is_none()));
+    assert_eq!(asked_urls(&first).len(), 4);
+
+    // Another search of the library, which leaves the first server alone.
+    let watch = Arc::new(Watched::default());
+    let second = sources(servers(), answers())
+        .keeping(Arc::clone(&kept))
+        .watched_by(Arc::clone(&watch) as _);
+    let again = second.search(&query, 1);
+    let urls: Vec<_> = asked_urls(&second)
+        .into_iter()
+        .map(|(url, _)| url)
+        .collect();
+    assert!(
+        matches!(&urls[..], [url] if url.starts_with("https://recusa.")),
+        "a refusal is not kept: {urls:?}"
+    );
+    assert_eq!(*watch.heard.lock().unwrap(), [[(3, Sign::Answered)]]);
+    for (before, mut after) in sent.iter().zip(again).take(3) {
+        assert!(when(&after.outcome).is_some(), "{after:?}");
+        if let SourceOutcome::Found { kept, .. } = &mut after.outcome {
+            *kept = None;
+        }
+        assert_eq!(before.outcome, after.outcome);
+    }
+
+    // Asked again, the server itself answers, unless it is left alone.
+    let alone = |server| second.search_one(ServerId(server), &query, 1).unwrap();
+    let anew = |server| second.search_again(ServerId(server), &query, 1).unwrap();
+    assert!(when(&alone(1).outcome).is_some());
+    assert_eq!(asked_urls(&second).len(), 1);
+    assert_eq!(anew(1).outcome, sent[1].outcome);
+    assert_eq!(asked_urls(&second).len(), 2);
+    assert_eq!(anew(0).outcome, SourceOutcome::NoResponse(PAUSED));
+    assert!(when(&alone(0).outcome).is_some(), "it is still kept");
+    // Another page is another question.
+    assert!(when(&second.search_one(ServerId(1), &query, 2).unwrap().outcome).is_none());
+}
+
 #[test]
 fn a_search_brings_each_servers_drafts_with_their_origin() {
     let mut slow = server("Lenta", "https://lenta.example.org/sru");
@@ -302,6 +370,7 @@ fn a_search_brings_each_servers_drafts_with_their_origin() {
         drafts,
         skipped,
         missing,
+        ..
     } = &results[0].outcome
     else {
         panic!("{:?}", results[0].outcome);
@@ -338,6 +407,7 @@ fn a_search_brings_each_servers_drafts_with_their_origin() {
     assert_eq!(
         results[4].outcome,
         SourceOutcome::Found {
+            kept: None,
             total: 0,
             drafts: Vec::new(),
             skipped: 0,
@@ -478,6 +548,7 @@ fn a_page_sent_in_parts_comes_whole_within_the_time_limit() {
             drafts,
             skipped: 0,
             missing: not_sent,
+            ..
         } = asked.search(&isbn_and_title(), 1).remove(0).outcome
         else {
             panic!("not found");
@@ -531,7 +602,8 @@ fn an_authority_search_uses_the_index_of_the_class_and_skips_other_records() {
     let asked = sources(
         vec![authorities],
         vec![("https://auth.example.org/", ok(AUTHORITIES))],
-    );
+    )
+    .keeping(Arc::default());
     let query = AuthorityQuery::new("Lemos", SubjectKind::Person).unwrap();
     let results = asked.search_authorities(&query, 1);
     assert_eq!(asked.authority_sources()[0].name, "Autoridades");
@@ -540,6 +612,7 @@ fn an_authority_search_uses_the_index_of_the_class_and_skips_other_records() {
         drafts,
         skipped,
         missing,
+        ..
     } = &results.first().unwrap().outcome
     else {
         panic!("{results:?}");
@@ -563,6 +636,12 @@ fn an_authority_search_uses_the_index_of_the_class_and_skips_other_records() {
         url.contains("query=local.personalName%3D%22Lemos%22&"),
         "{url}"
     );
+    // The same name again asks nobody, unless the server itself is wanted (item 16 of
+    // copy-cataloging.md).
+    asked.search_one_authority(ServerId(0), &query, 1);
+    assert_eq!(asked_urls(&asked).len(), 1);
+    asked.search_authority_again(ServerId(0), &query, 1);
+    assert_eq!(asked_urls(&asked).len(), 2);
     // A family has no index of its own here: `any` stands in.
     asked.search_one_authority(
         ServerId(0),

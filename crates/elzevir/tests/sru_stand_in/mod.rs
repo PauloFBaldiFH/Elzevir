@@ -6,13 +6,14 @@ use std::io::{BufRead, BufReader, Write as _};
 use std::net::TcpListener;
 
 /// Two fictional records; the first has [`ISBN`].
-const ANSWER: &str = include_str!("../../../elzevir-sources/tests/data/sru-1.2-two-records.xml");
+pub(crate) const ANSWER: &str =
+    include_str!("../../../elzevir-sources/tests/data/sru-1.2-two-records.xml");
 
 /// The ISBN of the first record, "O rio das águas claras".
 pub(crate) const ISBN: &str = "9780000000002";
 
-/// A stand-in that answers every request with [`ANSWER`]: its address.
-pub(crate) fn sru() -> String {
+/// A stand-in that answers every request with `answer`: its address.
+pub(crate) fn sru(answer: String) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}/sru", listener.local_addr().unwrap());
     std::thread::spawn(move || {
@@ -25,8 +26,8 @@ pub(crate) fn sru() -> String {
             write!(
                 stream,
                 "HTTP/1.1 200 OK\r\nContent-Type: text/xml\r\nContent-Length: {}\r\n\
-                 Connection: close\r\n\r\n{ANSWER}",
-                ANSWER.len()
+                 Connection: close\r\n\r\n{answer}",
+                answer.len()
             )
             .unwrap();
         }
