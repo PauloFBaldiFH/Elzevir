@@ -261,6 +261,11 @@ impl Refused {
                 "name",
                 Some(other),
             ),
+            DonorChangeRefusal::HasEntries { entries } => (
+                t.get_numbers(key, &[("count", u64::from(entries))]),
+                "",
+                None,
+            ),
             DonorChangeRefusal::Unknown(_)
             | DonorChangeRefusal::Stale
             | DonorChangeRefusal::Erased
