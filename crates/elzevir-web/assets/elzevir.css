@@ -1810,7 +1810,7 @@ main:has(.record-batch) { max-width: 64rem; }
 .record-batch-values { --card-bg: var(--elzevir-color-surface); --card-border: var(--elzevir-color-border-strong); --text-muted: var(--elzevir-color-muted); --text-main: var(--elzevir-color-text); --pill-text: var(--elzevir-tone-catalog); }
 .record-batch-values > fieldset { margin: 0 0 12px; }
 .record-batch-values input[type="text"][data-text] { max-width: 32rem; display: block; }
-.record-batch-what select { max-width: 100%; font: inherit; padding: 6px 9px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 8px; color: inherit; background: var(--elzevir-color-surface); }
+:is(.record-batch-what, .record-batch-template) select { max-width: 100%; font: inherit; padding: 6px 9px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 8px; color: inherit; background: var(--elzevir-color-surface); }
 .record-batch-what fieldset { margin: 0 0 12px; border: 1px solid var(--elzevir-color-border); border-radius: 8px; }
 .record-batch-what fieldset label { display: inline-block; margin-right: 14px; white-space: nowrap; }
 .record-batch table { width: 100%; border-collapse: collapse; font-size: 14px; }

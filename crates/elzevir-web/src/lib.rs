@@ -85,6 +85,7 @@ mod content_blocks;
 mod content_history;
 mod content_media;
 mod content_showcase;
+mod content_translation;
 mod contents;
 mod contents_shown;
 mod contextual_help;
@@ -273,6 +274,7 @@ mod record_fields;
 mod record_form;
 mod record_merging;
 mod record_order_lines;
+mod record_templates;
 mod record_unmerging;
 mod record_use;
 mod refusal;
@@ -2591,6 +2593,7 @@ fn content_routes() -> Router<AppState> {
             get(contents::edit_form).post(contents::update),
         )
         .route("/equipe/conteudo/{id}/remover", post(contents::remove))
+        .merge(content_translation::routes())
         .route("/equipe/conteudo/{id}/estado", post(contents::set_state))
         .route("/equipe/conteudo/{id}/duplicar", post(contents::duplicate))
         .route("/equipe/conteudo/{id}/ver", get(contents::view))
@@ -2644,6 +2647,7 @@ fn block_routes() -> Router<AppState> {
         .merge(record_merging::routes())
         .merge(record_batches::routes())
         .merge(record_batches_done::routes())
+        .merge(record_templates::routes())
         .merge(record_duplicates::routes())
         .merge(bin_pages::routes())
         .merge(titles_to_catalog::routes())
