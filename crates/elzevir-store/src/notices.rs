@@ -17,6 +17,7 @@ use elzevir_app::notices::{
     NoticeQueue, NoticeQueueError, OverdueReport, PendingNotice, PlacedHoldAbout, SerialIssueAbout,
     SuggestionAbout, SuggestionHold,
 };
+use elzevir_app::tasks::Task;
 use elzevir_domain::auto_renewal::AutoRenewal;
 use elzevir_domain::calendar::Calendar;
 use elzevir_domain::catalog::BranchId;
@@ -31,7 +32,6 @@ use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::suspension::RestrictingNotice;
 use jiff::Zoned;
 use jiff::civil::Date;
-use jiff::tz::TimeZone;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -95,7 +95,7 @@ pub(crate) fn set_rule(connection: &Connection, rule: &OverdueNoticeRule) -> App
 }
 
 /// The name of the overdue notices' run in `daily_runs`.
-pub(crate) const DAILY_RUN: &str = "overdue_notices";
+pub(crate) const DAILY_RUN: &str = Task::OverdueNotices.as_str();
 
 /// The levels of every rule, by branch (`None` for any branch) and patron category.
 pub(crate) type Rules = HashMap<(Option<i64>, i64), Vec<OverdueLevel>>;
@@ -863,9 +863,9 @@ impl NoticeQueue for ElzevirStore {
             .map_err(|error| NoticeQueueError(error.to_string()))
     }
 
-    fn runs(&self, zone: &TimeZone) -> Result<Vec<DailyRun>, NoticeQueueError> {
+    fn runs(&self) -> Result<Vec<DailyRun>, NoticeQueueError> {
         self.readers()
-            .read(|c| crate::notice_center::runs(c, zone))
+            .read(crate::notice_center::runs)
             .map_err(|error| NoticeQueueError(error.to_string()))
     }
 }
