@@ -22,7 +22,7 @@ use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::hold::{Found, HoldRefusal};
 use elzevir_domain::hold_days::{HoldDaysRefusal, HoldDaysRules};
 use elzevir_domain::patron::PatronId;
-use elzevir_domain::policy::HoldPlacer;
+use elzevir_domain::policy::{CirculationPolicy, HoldPlacer};
 use elzevir_web_templates::{
     HoldDayField, HoldGivingUp, HoldItemChoice, HoldSuspensionAction, I18n, OpacHoldForm,
     OpacHoldRow, PickupChoice,
@@ -246,13 +246,20 @@ pub(crate) fn suggested_record(
     holds: &[PatronHold],
     id: InstanceId,
 ) -> Result<Option<SuggestedRecord>, ()> {
-    let Some(record) = read_record(state, patron, id)? else {
+    let policy = match &state.circulation_settings {
+        Some(settings) => settings.policy_in_force().map_err(drop)?,
+        None => CirculationPolicy::koha_defaults(),
+    };
+    let days = policy.hold_days(HoldPlacer::Patron);
+    let Some(record) = read_record(state, patron, id, days)? else {
         return Ok(None);
     };
     if holds.iter().any(|hold| hold.instance == id) {
         return Ok(Some(SuggestedRecord::Waiting));
     }
-    let open = state.loans.is_some() && record.any_item && record.barcode.is_some();
+    // One press names no day, so a library that asks for one has the form instead.
+    let asks_day = days.start_required || days.end_required;
+    let open = state.loans.is_some() && record.any_item && record.barcode.is_some() && !asks_day;
     let own = record.pickups.into_iter().find(|pickup| pickup.selected);
     Ok(Some(match own.filter(|_| open) {
         Some(pickup) => SuggestedRecord::MayHold(pickup),
