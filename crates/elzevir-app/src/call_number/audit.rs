@@ -4,6 +4,7 @@
 //! the library, and nobody recorded who chose it, so a person reviews it.
 use super::{Adjustment, Issue, ItemParts, Profile, Tables};
 use crate::catalog::NewRecord;
+use crate::classification_rows::rows_of;
 
 /// How a saved number stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -103,6 +104,59 @@ pub fn check(
     }
 }
 
+/// Which records are compared, by the scheme of their classification numbers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Classed {
+    /// With a number of the scheme of this code.
+    By(&'static str),
+    /// With a number of a scheme that has no code here, or that says no scheme.
+    Otherwise,
+    /// Without any number.
+    Not,
+}
+
+impl Classed {
+    /// Every choice, as the page offers them.
+    pub const ALL: [Self; 5] = [
+        Self::By("ddc"),
+        Self::By("udc"),
+        Self::By("lcc"),
+        Self::Otherwise,
+        Self::Not,
+    ];
+
+    /// Its code in addresses and message keys.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::By(scheme) => scheme,
+            Self::Otherwise => "other",
+            Self::Not => "none",
+        }
+    }
+
+    /// The choice of `code`.
+    #[must_use]
+    pub fn from_code(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|choice| choice.code() == code)
+    }
+
+    /// Whether `record` is one of them.
+    #[must_use]
+    pub fn holds(self, record: &NewRecord) -> bool {
+        let rows = rows_of(record);
+        let mut schemes = rows
+            .iter()
+            .filter(|row| row.number.is_some())
+            .map(|row| row.scheme.as_deref().unwrap_or_default());
+        match self {
+            Self::By(scheme) => schemes.any(|found| found == scheme),
+            Self::Otherwise => schemes.any(|found| !["ddc", "udc", "lcc"].contains(&found)),
+            Self::Not => schemes.next().is_none(),
+        }
+    }
+}
+
 /// How `saved` stands beside `proposed`, whose classification number is `class`.
 fn standing(saved: &str, proposed: &str, class: &str) -> Standing {
     if saved == proposed {
@@ -198,6 +252,27 @@ mod tests {
         assert!(holds_class("QA76.73.C15 K47", "QA76.73"));
         assert!(!holds_class("QA76.73.C15 K47", "QA76.7"));
         assert!(!holds_class("340", " "));
+    }
+
+    #[test]
+    fn a_record_is_chosen_by_the_schemes_of_its_numbers() {
+        let of = |record: &NewRecord| -> Vec<&str> {
+            Classed::ALL
+                .into_iter()
+                .filter(|choice| choice.holds(record))
+                .map(Classed::code)
+                .collect()
+        };
+        let mut record = book();
+        assert_eq!(of(&record), ["ddc"]);
+        record.classification_scheme = Some("bbk".into());
+        assert_eq!(of(&record), ["other"]);
+        record.classification_scheme = None;
+        assert_eq!(of(&record), ["other"]);
+        record.classification = None;
+        assert_eq!(of(&record), ["none"]);
+        assert_eq!(Classed::from_code("udc"), Some(Classed::By("udc")));
+        assert_eq!(Classed::from_code("primary"), None);
     }
 
     #[test]

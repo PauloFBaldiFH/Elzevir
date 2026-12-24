@@ -248,6 +248,7 @@ fn desks(data: &Path) {
                                 at: at.clone(),
                                 returned: None,
                                 at_desk: false,
+                                fill_hold: false,
                             }))
                         });
                         busy.fetch_add(refused + refused_back, Ordering::Relaxed);
