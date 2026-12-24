@@ -3,6 +3,7 @@
 //! questions", item 9). The query already names the coded values of the library; what is left
 //! is the names of the product, amounts, and days.
 
+use elzevir_app::holds::{HoldChannel, HoldStanding};
 use elzevir_app::material::{CarrierKind, ContentKind};
 use elzevir_app::reports::definition::{
     Checked, Column, ListColumn, Measure, Measurement, Reach, ReachMany, Read, Show, Shown,
@@ -59,6 +60,25 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
         FixedList::CarrierKind => all(CarrierKind::all(), CarrierKind::code, |kind| {
             t.get(carrier_badge(kind).label_key)
         }),
+        FixedList::HoldStanding => all(HoldStanding::ALL, HoldStanding::code, |standing| {
+            t.get(match standing {
+                HoldStanding::Queued => "studio-hold-queued",
+                HoldStanding::Suspended => "studio-hold-suspended",
+                HoldStanding::InTransit => "studio-hold-in-transit",
+                HoldStanding::Waiting => "studio-hold-waiting",
+                HoldStanding::Filled => "hold-history-filled",
+                HoldStanding::Cancelled => "hold-history-cancelled",
+            })
+        }),
+        FixedList::HoldChannel => all(HoldChannel::ALL, HoldChannel::code, |channel| {
+            t.get(match channel {
+                HoldChannel::Staff => "studio-hold-by-staff",
+                HoldChannel::Patron => "studio-hold-by-patron",
+                HoldChannel::RoutingList => "studio-hold-by-routing-list",
+                HoldChannel::Imported => "studio-hold-imported",
+                HoldChannel::Suggestion => "studio-hold-by-suggestion",
+            })
+        }),
         FixedList::Weekday => (0..7)
             .map(|day| (day, t.get(&format!("calendar-weekday-{day}"))))
             .collect(),
@@ -76,6 +96,18 @@ pub(super) fn yes_or_no(t: &I18n) -> Vec<(i64, String)> {
     vec![(1, t.get("choice-yes")), (0, t.get("choice-no"))]
 }
 
+/// The text for what is read of a day.
+pub(super) const fn part(part: DayPart) -> &'static str {
+    match part {
+        DayPart::Year => "studio-part-year",
+        DayPart::Month => "studio-part-month",
+        DayPart::Week => "studio-part-week",
+        DayPart::MonthOfYear => "studio-part-month-of-year",
+        DayPart::DayOfMonth => "studio-part-day-of-month",
+        DayPart::Weekday => "studio-part-weekday",
+    }
+}
+
 /// The name of a field, after the relation that leads to it: an Item has two branches. Of a
 /// day, what is read of it follows.
 pub(super) fn heading(
@@ -86,15 +118,7 @@ pub(super) fn heading(
 ) -> String {
     let mut name = t.get(field.label);
     if let Some(part) = part {
-        let key = match part {
-            DayPart::Year => "studio-part-year",
-            DayPart::Month => "studio-part-month",
-            DayPart::Week => "studio-part-week",
-            DayPart::MonthOfYear => "studio-part-month-of-year",
-            DayPart::DayOfMonth => "studio-part-day-of-month",
-            DayPart::Weekday => "studio-part-weekday",
-        };
-        name = t.get_with(key, "field", &name);
+        name = t.get_with(self::part(part), "field", &name);
     }
     match through {
         Some(relation) => format!("{} · {name}", t.get(relation.label)),

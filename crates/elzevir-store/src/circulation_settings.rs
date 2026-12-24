@@ -19,6 +19,7 @@ use elzevir_domain::catalog::Money;
 use elzevir_domain::opac_policy::OpacPolicy;
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::renewal::OverduesBlockRenewing;
+use elzevir_domain::staff_policy::StaffPolicy;
 use rusqlite::{Connection, params};
 
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
@@ -193,7 +194,7 @@ pub(crate) fn add_return_claim_columns(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &RETURN_CLAIM_COLUMNS)
 }
 
-/// The rest of the group (migration 305; return-claims.md, items 12, 15 and 16): the term of
+/// The rest of the group (migration 312; return-claims.md, items 12, 15 and 16): the term of
 /// an open claim, the number that warns, and how long a settled one is kept.
 const RETURN_CLAIM_DAYS_COLUMNS: [(&str, &str); 3] = [
     (
@@ -213,7 +214,7 @@ const RETURN_CLAIM_DAYS_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
-/// What the list of holds to pull does with an Item not found (migration 307;
+/// What the list of holds to pull does with an Item not found (migration 314;
 /// holds-to-pull.md, item 10).
 const PULL_LOSS_COLUMNS: [(&str, &str); 2] = [
     (
@@ -229,13 +230,12 @@ const PULL_LOSS_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 307: adds the columns of an Item not found that the row lacks.
+/// Migration 314: adds the columns of an Item not found that the row lacks.
 pub(crate) fn add_pull_loss_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PULL_LOSS_COLUMNS)
 }
 
-/// The lost status an Item gets when its loss is settled (migration 300; lost-items.md, item
-/// The lost status an Item gets when its loss is settled (migration 306; lost-items.md, item
+/// The lost status an Item gets when its loss is settled (migration 313; lost-items.md, item
 /// 21).
 const SETTLED_LOSS_COLUMNS: [(&str, &str); 2] = [
     (
@@ -250,12 +250,12 @@ const SETTLED_LOSS_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 306: adds the columns of the status of a settled loss that the row lacks.
+/// Migration 313: adds the columns of the status of a settled loss that the row lacks.
 pub(crate) fn add_settled_loss_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &SETTLED_LOSS_COLUMNS)
 }
 
-/// Migration 305: adds the columns of the term, the warning and the keeping of claims that
+/// Migration 312: adds the columns of the term, the warning and the keeping of claims that
 /// the row lacks.
 pub(crate) fn add_return_claim_days_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &RETURN_CLAIM_DAYS_COLUMNS)
@@ -795,6 +795,51 @@ pub(crate) fn add_auto_credits_column(connection: &Connection) -> rusqlite::Resu
     add_missing(connection, &AUTO_CREDITS_COLUMN)
 }
 
+/// The row of a title already on loan to the patron (migration 310; policy-choices.md, item
+/// 39), empty at first.
+const SEVERAL_COPIES_COLUMN: [(&str, &str); 1] = [(
+    "allow_several_copies",
+    "ALTER TABLE circulation_settings ADD COLUMN allow_several_copies INTEGER
+         CHECK (allow_several_copies IN (0, 1))",
+)];
+
+/// Migration 310: adds the column of a title already on loan to the patron.
+pub(crate) fn add_several_copies_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &SEVERAL_COPIES_COLUMN)
+}
+
+/// Whether the check-in fills the hold by itself (migration 310; policy-choices.md, item
+/// 40), empty at first.
+const FILL_HOLDS_COLUMN: [(&str, &str); 1] = [(
+    "fill_holds_at_checkin",
+    "ALTER TABLE circulation_settings ADD COLUMN fill_holds_at_checkin INTEGER
+         CHECK (fill_holds_at_checkin IN (0, 1))",
+)];
+
+/// Migration 310: adds the column of holds filled at check-in.
+pub(crate) fn add_fill_holds_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &FILL_HOLDS_COLUMN)
+}
+
+/// What may be held (migration 310; policy-choices.md, item 41), empty at first.
+const HOLD_SUBJECT_COLUMNS: [(&str, &str); 2] = [
+    (
+        "holds_on_damaged_items",
+        "ALTER TABLE circulation_settings ADD COLUMN holds_on_damaged_items INTEGER
+             CHECK (holds_on_damaged_items IN (0, 1))",
+    ),
+    (
+        "holds_on_own_loans",
+        "ALTER TABLE circulation_settings ADD COLUMN holds_on_own_loans INTEGER
+             CHECK (holds_on_own_loans IN (0, 1))",
+    ),
+];
+
+/// Migration 310: adds the columns of what may be held.
+pub(crate) fn add_hold_subject_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &HOLD_SUBJECT_COLUMNS)
+}
+
 /// Migration 292: adds the column of the Items on loan to another patron.
 pub(crate) fn add_auto_return_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &AUTO_RETURN_COLUMN)
@@ -816,6 +861,19 @@ const SUGGESTER_HOLD_COLUMN: (&str, &str) = (
 /// Migration 293: adds the column of the hold for who suggested a purchase.
 pub(crate) fn add_suggester_hold_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &[SUGGESTER_HOLD_COLUMN])
+}
+
+/// Whether who grew past the ages of their category goes to the next one by itself
+/// (category-ages.md, item 16); empty means Koha's default, no.
+const AGE_MOVE_COLUMN: [(&str, &str); 1] = [(
+    "category_change_by_age",
+    "ALTER TABLE circulation_settings ADD COLUMN category_change_by_age INTEGER
+         CHECK (category_change_by_age IN (0, 1))",
+)];
+
+/// Migration 306: adds that column when the row lacks it.
+pub(crate) fn add_age_move_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &AGE_MOVE_COLUMN)
 }
 
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
@@ -869,6 +927,7 @@ const fn table(domain: ChoiceDomain) -> &'static str {
         ChoiceDomain::Circulation => "circulation_settings",
         ChoiceDomain::Opac => "opac_account_settings",
         ChoiceDomain::Catalog => "catalog_settings",
+        ChoiceDomain::Staff => "staff_settings",
     }
 }
 
@@ -892,9 +951,15 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::LostRefundDays => "lost_refund_days",
         ChoiceKey::PaidLostRefundDays => "paid_lost_refund_days",
         ChoiceKey::AutoUseCredits => "auto_use_credits",
+        ChoiceKey::AllowSeveralCopies => "allow_several_copies",
+        ChoiceKey::FillHoldsAtCheckin => "fill_holds_at_checkin",
+        ChoiceKey::HoldsOnDamagedItems => "holds_on_damaged_items",
+        ChoiceKey::HoldsOnOwnLoans => "holds_on_own_loans",
         ChoiceKey::PatronDetails => "patron_details",
         ChoiceKey::ApproveDetails => "approve_details",
         ChoiceKey::PasswordChange => "password_change",
+        ChoiceKey::ProtectSystemAccounts => "protect_system_accounts",
+        ChoiceKey::RecordSignIns => "record_sign_ins",
         ChoiceKey::OverduesBlockCheckout => "overdues_block_checkout",
         ChoiceKey::RestrictionBlocksRenewing => "restriction_blocks_renewing",
         ChoiceKey::BlockWithdrawnReturns => "block_withdrawn_returns",
@@ -926,6 +991,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         }
         ChoiceKey::ShowPatronFirstName => "show_patron_first_name",
         ChoiceKey::NoticeEmail => "notice_email",
+        ChoiceKey::CategoryChangeByAge => "category_change_by_age",
         ChoiceKey::PatronRequiredFields => "patron_required_fields",
         ChoiceKey::PatronHiddenFields => "patron_hidden_fields",
         ChoiceKey::ServiceIdle => "service_idle",
@@ -1238,6 +1304,10 @@ impl ElzevirStore {
             (ChoiceKey::CleanUpReturnClaimsDays, ChoiceValue::WholeNumber(days)) => {
                 crate::return_claims::keeping_impact(connection, days, at.date())
             }
+            (ChoiceKey::CategoryChangeByAge, ChoiceValue::Boolean(true)) => {
+                let patrons = crate::age_moves::to_move(connection, at)?;
+                Ok(Some(Impact::PatronsToMove { patrons }))
+            }
             (ChoiceKey::ChangeStaffPassword, ChoiceValue::Boolean(true)) => {
                 crate::staff_set_passwords::impact(connection).map(Some)
             }
@@ -1265,6 +1335,7 @@ impl CirculationSettingsStore for ElzevirStore {
                 Ok(PolicyRows {
                     circulation: crate::policy::circulation_row(connection)?,
                     opac: crate::policy::opac_row(connection)?,
+                    staff: crate::policy::staff_row(connection)?,
                 })
             })
             .map_err(|e| unavailable(&e))
@@ -1278,6 +1349,7 @@ impl CirculationSettingsStore for ElzevirStore {
         Policies {
             circulation: CirculationPolicy::resolve(&self.circulation, &rows.circulation),
             opac: OpacPolicy::resolve(&self.opac, &rows.opac),
+            staff: StaffPolicy::resolve(&rows.staff),
         }
     }
 

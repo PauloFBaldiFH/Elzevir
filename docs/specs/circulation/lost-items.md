@@ -18,7 +18,7 @@ An Item has three statuses that take it out of circulation: **lost**, **damaged*
    - an open transfer of the Item is cancelled (Koha: reason `ItemLost`). Koha calls `LostItem` on every change of the lost status at the item page, so the transfer is cancelled on any such change, and a hold in transit keeps its status, as in Koha.
 5. Marking lost an Item that is not on loan, or changing one lost number to another, changes only the status (and cancels the transfer, item 4): nobody is charged. The long overdue run (conta.md, item 20) also keeps the moment of the loss.
 6. **Withdrawn** is always allowed, on loan or in transit (`PreventWithdrawingItemsStatus` empty, Koha's default). A withdrawn Item cannot be lent (emprestimo.md, item 9), its return is refused (devolucao.md, item 2), it fills no hold (reservas.md, edge case 7) and the OPAC shows it unavailable.
-7. **Damaged** changes what the OPAC and SIP2 show (unavailable; SIP2 status `01`). As in Koha, it does not stop a checkout (`CanBookBeIssued` does not look at it), and a damaged Item can be held and fills holds (`AllowHoldsOnDamagedItems` on, Koha's default).
+7. **Damaged** changes what the OPAC and SIP2 show (unavailable; SIP2 status `01`). As in Koha, it does not stop a checkout (`CanBookBeIssued` does not look at it), and a damaged Item can be held and fills holds unless the library chose otherwise ([holds](holds.md), item 6a).
 8. Every change goes to the `audit_log` with who made it, the Item, the status and the old and new numbers.
 
 ### Finding a lost Item (part b)

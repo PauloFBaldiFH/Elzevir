@@ -22,6 +22,8 @@ pub struct ReportRun<'a> {
     pub part: bool,
     /// The report's own history, for its owner.
     pub history: Option<i64>,
+    /// Whether a colleague shared it, so that changing it starts a report of one's own.
+    pub received: bool,
     /// What is asked, in order.
     pub questions: Vec<ReportQuestion>,
     /// Why the report did not run, when no one question is to blame.

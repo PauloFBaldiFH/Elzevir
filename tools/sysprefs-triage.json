@@ -171,14 +171,12 @@
       "nota": "Staff follow the hold rules like everyone (holds.md, section 6). Going past them becomes a row of the block matrix, with the reason kept."
     },
     "AllowHoldsOnDamagedItems": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A damaged item takes and fills holds, as in Koha by default (lost-items.md, item 7). A library that keeps damaged items for repair needs the opposite, so it becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.holds_on_damaged_items` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 6a), set under Administration."
     },
     "AllowHoldsOnPatronsPossessions": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A patron may hold a title already on loan to them, as in Koha by default (holds.md, item 6). Refusing it, to keep one patron from holding a title in a chain, becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.holds_on_own_loans` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 6a), set under Administration."
     },
     "AllowItemsOnHoldCheckoutSCO": {
       "destino": "fora-v1",
@@ -200,9 +198,8 @@
       "nota": "An edition has up to 10 covers, and the first is the main one (covers.md, item 1)."
     },
     "AllowMultipleIssuesOnABiblio": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A patron may take two copies of the same title today, as in Koha by default. Limiting it to one, common where textbooks are few, becomes a choice of the group \"Loan and due date\"."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.allow_several_copies` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 33), set under Administration."
     },
     "AllowNotForLoanOverride": {
       "destino": "escolha",
@@ -415,9 +412,8 @@
       "nota": "The link of an author opens the search with its order at hand, and the title is the order when no words are typed (advanced-search.md, item 10)."
     },
     "AuthSuccessLog": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A sign-in that works is not recorded today; a refused one is (staff-profiles.md, item 25). Who entered and when is personal data of staff, so keeping it is a choice of the group \"Staff and access\"."
+      "destino": "escolha",
+      "nota": "`staff.accounts.record_sign_ins` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 25a), set under Administration > Policy choices; the switch saves the value Koha had. It covers staff sign-ins; a patron's sign-in in the OPAC is not recorded."
     },
     "AutoApprovePatronProfileSettings": {
       "destino": "escolha",
@@ -1490,9 +1486,8 @@
       "nota": "There is no report of holds per copy yet. The card builds the reports from the shared readings, and this is its starting number."
     },
     "HoldsAutoFill": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Staff confirm at check-in that the item is set aside for the hold (holds.md, item 14). A desk that always confirms loses a step for each item, so the group \"Holds\" lets the library set it aside at once."
+      "destino": "escolha",
+      "nota": "`circulation.holds.fill_holds_at_checkin` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 14a), set under Administration."
     },
     "HoldsAutoFillPrintSlip": {
       "destino": "planejada",
@@ -3029,9 +3024,8 @@
       "nota": "The processing fee is charged with its type and the title (lost-items.md, item 4), with no text of the library's. The text becomes a choice among those about money."
     },
     "ProtectSuperlibrarianPrivileges": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "An account that manages staff accounts may give any permission today, administration included (staff-profiles.md). Reserving it to those who already have it becomes a choice of the group \"Staff and access\"."
+      "destino": "escolha",
+      "nota": "`staff.accounts.protect_system_accounts` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 48a), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "Pseudonymization": {
       "destino": "interface",

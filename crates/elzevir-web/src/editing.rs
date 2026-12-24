@@ -655,7 +655,12 @@ pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit)
     })
     .await;
     match outcome {
-        Ok(Ok((output, save))) => crate::undoing::offering(accepted(output, new_family), save),
+        Ok(Ok((output, save))) => {
+            let undo = crate::authority_unmerging::made(&output)
+                .map(crate::authority_unmerging::address)
+                .or_else(|| save.map(crate::undoing::address));
+            crate::undoing::offering_at(accepted(output, new_family), undo)
+        }
         Ok(Err(EditFailed::Refused(CatalogRefusal::Stale { current, .. }))) => {
             (StatusCode::CONFLICT, Json(Conflict { current })).into_response()
         }

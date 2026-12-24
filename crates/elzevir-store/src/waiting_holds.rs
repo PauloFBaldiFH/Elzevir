@@ -14,6 +14,7 @@ use elzevir_app::waiting_holds::{
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::hold::HoldId;
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::CirculationPolicy;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::circulation_rules::read_rules;
@@ -165,7 +166,11 @@ pub(crate) fn act(connection: &Connection, change: &WaitingHoldsChange) -> Appli
 ///
 /// Koha: `circ/waitingreserves.pl`, `cancel` (`C4::Reserves::ModReserveCancelAll`, then
 /// `ModItemTransfer` with the reason `CancelReserve`)
-pub(crate) fn collect(connection: &Connection, request: &CollectWaitingHold) -> Applied {
+pub(crate) fn collect(
+    connection: &Connection,
+    request: &CollectWaitingHold,
+    policy: &CirculationPolicy,
+) -> Applied {
     let item = match checked_barcode(&request.barcode) {
         Some(barcode) => find_item(connection, barcode).map_err(storage)?,
         None => None,
@@ -197,7 +202,7 @@ pub(crate) fn collect(connection: &Connection, request: &CollectWaitingHold) -> 
     end_hold(connection, hold.0, &at, ("CANCELLED", None)).map_err(storage)?;
     fix_priority(connection, found.instance).map_err(storage)?;
     let rules = read_rules(connection).map_err(storage)?;
-    let next = hold_answered(connection, &rules, &item, item.holding).map_err(storage)?;
+    let next = hold_answered(connection, &rules, &item, (item.holding, policy)).map_err(storage)?;
     let destination = CollectedDestination::of(
         next.map(|next| next.pickup),
         item.holding,

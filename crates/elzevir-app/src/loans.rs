@@ -159,6 +159,12 @@ pub struct CheckinRequest {
     /// terminal and the runs do not ask, and keep Koha's answer.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub at_desk: bool,
+    /// The staff desk is there to put the Item on the hold shelf, so a hold it answers is
+    /// set aside at once when the library chose so (docs/specs/circulation/holds.md, item
+    /// 14a). A SIP2 terminal and the runs do not ask. Koha: only `circ/returns.pl` reads
+    /// `HoldsAutoFill`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fill_hold: bool,
 }
 
 /// A return date given with a check-in, and who gives it
@@ -210,6 +216,8 @@ pub struct CheckedIn {
     pub fine: Option<Money>,
     /// The hold the Item answers, if any (docs/specs/circulation/holds.md).
     pub hold: Option<CheckinHold>,
+    /// The hold was set aside with the check-in, as the library chose, and where to.
+    pub set_aside: Option<crate::holds::SetAside>,
     /// The Item is withdrawn and the library takes it back all the same (Koha:
     /// `BlockReturnOfWithdrawnItems` off), which the desk is told.
     pub withdrawn: bool,

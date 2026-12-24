@@ -50,6 +50,9 @@ pub struct PatronBatchForm {
     pub from: String,
     /// The enrolment ends on this day or earlier.
     pub to: String,
+    /// The sides of the ages of the category: what the form sends, the key of its text, and
+    /// whether it is the one chosen.
+    pub ages: Vec<(&'static str, &'static str, bool)>,
     /// The option marked: `expires`, `category`, `branch`, or `field-` and a number.
     pub what: String,
     /// The new end of the enrolment.

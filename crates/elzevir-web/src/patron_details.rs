@@ -37,6 +37,7 @@ pub(crate) fn staff_routes() -> Router<AppState> {
             crate::enrolments_ending::PATH,
             get(crate::enrolments_ending::list),
         )
+        .route(crate::outside_ages::PATH, get(crate::outside_ages::list))
         .route("/equipe/leitores/{id}/alteracoes", post(answer))
         .route(
             "/equipe/leitores/{id}/apagamento",

@@ -124,7 +124,8 @@ fn the_configured_servers_answer_from_the_command_line() {
     assert!(text(&none.stderr).contains("no draft source is in use"));
 
     let (url, seen) = sru();
-    // A closed local port answers nothing.
+    // A closed local port answers nothing. Windows takes two seconds to say so, which its
+    // time has to allow.
     let closed = TcpListener::bind("127.0.0.1:0").unwrap();
     let closed_url = format!("http://{}/sru", closed.local_addr().unwrap());
     drop(closed);
@@ -134,7 +135,7 @@ fn the_configured_servers_answer_from_the_command_line() {
             "[[draft_sources]]\nname = \"Local\"\nkind = \"sru\"\nurl = \"{url}\"\n\
              [draft_sources.fields]\nisbn = \"bath.isbn\"\n\
              [[draft_sources]]\nname = \"Fechada\"\nkind = \"sru\"\nurl = \"{closed_url}\"\n\
-             timeout_seconds = 2\n"
+             timeout_seconds = 20\n"
         ),
     )
     .unwrap();
@@ -151,7 +152,7 @@ fn the_configured_servers_answer_from_the_command_line() {
          Contos do interior \"reunidos\"\n  \
          not readable: 1\n  \
          not sent by the server: 17\n\
-         Fechada: no response\n"
+         Fechada: no response: nothing answers on the port\n"
     );
     assert_eq!(
         seen.lock().unwrap().as_slice(),

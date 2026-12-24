@@ -34,7 +34,8 @@ fn sru() -> String {
     url
 }
 
-/// The library of the other tests with two sources: one that answers and one that does not.
+/// The library of the other tests with two sources: one that answers and one that does not,
+/// with time for Windows, which takes two seconds to say that a port is closed.
 fn with_sources(data: &Path) -> BasketId {
     let (basket, _) = library(data);
     let closed = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -46,7 +47,7 @@ fn with_sources(data: &Path) -> BasketId {
             "[[draft_sources]]\nname = \"Local\"\nkind = \"sru\"\nurl = \"{}\"\n\
              [draft_sources.fields]\nisbn = \"bath.isbn\"\n\
              [[draft_sources]]\nname = \"Fechada\"\nkind = \"sru\"\nurl = \"{closed_url}\"\n\
-             timeout_seconds = 2\n",
+             timeout_seconds = 20\n",
             sru()
         ),
     )
@@ -95,14 +96,17 @@ fn an_isbn_the_catalog_does_not_have_is_ordered_as_a_source_describes_it() {
     let words = get(address, &buyer, &format!("{new_line}?busca=atlas"));
     assert!(!words.contains("hx-trigger=\"load\""), "{words}");
     assert!(
-        words.contains(&format!("href=\"{new_line}?busca=atlas&#38;fonte=0\"")),
+        words.contains(&format!("href=\"{new_line}?busca=atlas&#38;fonte=1\"")),
         "{words}"
     );
-    let silent = get(address, &buyer, &format!("{new_line}?busca={ISBN}&fonte=1"));
-    assert!(silent.contains("No response."), "{silent}");
-    let found = get(address, &buyer, &format!("{new_line}?busca={ISBN}&fonte=0"));
+    let silent = get(address, &buyer, &format!("{new_line}?busca={ISBN}&fonte=2"));
+    assert!(
+        silent.contains("No response: nothing answers on the server’s port."),
+        "{silent}"
+    );
+    let found = get(address, &buyer, &format!("{new_line}?busca={ISBN}&fonte=1"));
     assert!(found.contains("O rio das águas claras"), "{found}");
-    assert!(found.contains("fonte=0&#38;pagina=2"), "{found}");
+    assert!(found.contains("fonte=1&#38;pagina=2"), "{found}");
     let key = draft_key(&found);
 
     // The form shows the description and asks only for the line.
@@ -193,7 +197,7 @@ fn a_suggestion_without_a_record_takes_a_source_s_description() {
     let typed = get(address, &buyer, &format!("{new_line}?sugestao=6"));
     let search = format!("{new_line}?sugestao=6&busca={ISBN}");
     assert!(typed.contains(&search.replace('&', "&#38;")), "{typed}");
-    let found = get(address, &buyer, &format!("{search}&fonte=0"));
+    let found = get(address, &buyer, &format!("{search}&fonte=1"));
     assert!(
         found.contains(&format!("{new_line}?sugestao=6&#38;rascunho=")),
         "{found}"
@@ -245,11 +249,13 @@ fn the_search_of_a_line_asks_the_servers_this_operator_chose() {
     let chose = get(address, &sign_in(address, "compras"), &search);
     assert!(!chose.contains("Search Local"), "{chose}");
     assert!(chose.contains("Search Fechada"), "{chose}");
-    // Asked by its place in this operator's own list, not in the library's.
-    let first = get(
+    let silent = get(
         address,
         &sign_in(address, "compras"),
-        &format!("{search}&fonte=0"),
+        &format!("{search}&fonte=2"),
     );
-    assert!(first.contains("No response."), "{first}");
+    assert!(
+        silent.contains("No response: nothing answers on the server’s port."),
+        "{silent}"
+    );
 }

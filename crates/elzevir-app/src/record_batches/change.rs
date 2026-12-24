@@ -194,6 +194,18 @@ impl RecordChange {
             },
         }
     }
+
+    /// What the property says of `block` once changed, for a block the change changes;
+    /// `None` when it leaves the block out or is of no property.
+    #[must_use]
+    pub fn values_after(&self, block: &EntityImage) -> Option<Vec<PropertyValue>> {
+        match self {
+            Self::Property { property, action } => {
+                acted(*property, action, &values(*property, block)).ok()
+            }
+            Self::ShownToPublic(_) => None,
+        }
+    }
 }
 
 fn checked_action(property: BatchProperty, action: Action) -> Result<Action, ChangeRefusal> {
