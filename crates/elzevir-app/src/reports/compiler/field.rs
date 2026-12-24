@@ -491,6 +491,10 @@ fn terms(list: FixedList) -> Option<String> {
         | FixedList::HoldStanding
         | FixedList::HoldChannel
         | FixedList::AccountLineKind
+        | FixedList::TransferWhy
+        | FixedList::NoticeKind
+        | FixedList::NoticeChannel
+        | FixedList::NoticeState
         | FixedList::Weekday
         | FixedList::MonthOfYear
         | FixedList::MainClass => return None,

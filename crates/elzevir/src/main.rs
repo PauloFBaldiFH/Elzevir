@@ -134,6 +134,7 @@ mod stoppable;
 mod suggestions_config;
 mod support_archive;
 mod switch_cli;
+mod task_copies;
 mod task_runs;
 mod task_works;
 mod tools_cli;
@@ -1041,7 +1042,11 @@ fn web_app(
     (index, acquisitions, subscriptions, authorities, pages, lone): SharedIndexes<TantivyIndex>,
     data_dir: &Path,
     (config, kept, ai, instance): (WebConfig, KeptDays, &config::ai::Section, &str),
-    (language, extras, tasks): (&str, OpacExtras, task_works::Runner),
+    (language, extras, (history, tasks)): (
+        &str,
+        OpacExtras,
+        (task_copies::History, task_works::Runner),
+    ),
     (sources, oai, sru, printer, phone): (
         &Arc<source_directory::Directory>,
         Option<elzevir_web::OaiRepository>,
@@ -1096,7 +1101,7 @@ fn web_app(
     .with_switch_reports(Arc::clone(store) as _, Arc::clone(store) as _)
     .with_calendar(Arc::clone(store) as _)
     .with_notices(Arc::clone(store) as _)
-    .with_tasks(Arc::clone(store) as _, Arc::new(tasks))
+    .with_tasks(Arc::new(history), Arc::new(tasks))
     .with_board(Arc::clone(store) as _)
     .with_contents(Arc::clone(store) as _)
     .with_suggestions(Arc::clone(store) as _)
@@ -1288,6 +1293,7 @@ impl Background {
             carry_notes: self.carry_notes,
             data_dir: data_dir.to_owned(),
             import_retention: self.import_retention,
+            covers: self.covers.clone(),
         };
         Ok(Arc::new(task_works::Works::open(
             Arc::clone(store),
@@ -1307,12 +1313,6 @@ impl Background {
     ) -> Result<Vec<tokio::task::JoinHandle<()>>, String> {
         let t = Arc::new(language_bundle(language)?);
         let mut runs = works.spawn(runtime);
-        runs.push(runtime.spawn(cover_run::run(
-            Arc::clone(store),
-            self.covers,
-            instance.to_owned(),
-            control.receiver(),
-        )));
         if let Some(mail) = self.mail {
             runs.push(runtime.spawn(notice_mail::run(
                 Arc::clone(store),
@@ -1429,7 +1429,9 @@ fn serve_controlled(
         let runtime = server_runtime(settings.blocking_threads)?;
         let ran_by = (instance.as_str(), control);
         let works = background.works((data_dir, &store), &settings.lang, ran_by)?;
-        let tasks = task_works::Runner::new(&works, &runtime);
+        let worker = operations.client();
+        let copies = task_copies::Copies::of(data_dir, worker, &loaded.time_zone);
+        let tasks = task_ports((&works, &store), &runtime, copies, (&index, &probe));
         let app = web_app(
             Arc::clone(&lock),
             &store,
@@ -1473,13 +1475,24 @@ fn serve_controlled(
     })();
     logging::emit(
         &instance,
-        if result.is_ok() {
+        result.as_ref().map_or(logging::Event::ServerFailed, |()| {
             logging::Event::ServerStopped
-        } else {
-            logging::Event::ServerFailed
-        },
+        }),
     );
     result
+}
+
+/// The history of the tasks and who runs them, for the page of the tasks.
+fn task_ports(
+    (works, store): (&Arc<task_works::Works>, &Arc<ElzevirStore>),
+    runtime: &tokio::runtime::Runtime,
+    copies: task_copies::Copies,
+    (index, probe): (&Arc<TantivyIndex>, &Arc<health::Probe>),
+) -> (task_copies::History, task_works::Runner) {
+    let followed = (Arc::clone(index) as _, Arc::clone(probe));
+    let runner = task_works::Runner::new(works, runtime, copies.clone(), followed);
+    let store = Arc::clone(store);
+    (task_copies::History { store, copies }, runner)
 }
 
 /// Serves the staff area on its own address, when it has one.

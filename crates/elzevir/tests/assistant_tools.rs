@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The tools of the assistant over a real database and a real index, with a fictional
-//! catalog (docs/specs/interface/assistant.md, sections 5.2 to 5.8 and 5.10 to 5.17).
+//! catalog (docs/specs/interface/assistant.md, sections 5.2 to 5.8 and 5.10 to 5.19).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -15,6 +15,7 @@ mod assistant_report_tools;
 mod fictional_catalog;
 mod files_desk;
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use elzevir_app::advanced_search::Mode;
@@ -117,6 +118,8 @@ struct Library {
     keeps_files: bool,
     /// Whether the library has the Report Studio.
     has_studio: bool,
+    /// What the operator is permitted.
+    may: BTreeSet<Permission>,
 }
 
 const fn editing(store: &ElzevirStore) -> EditSide<'_> {
@@ -143,6 +146,12 @@ fn library() -> Library {
         sees_holds: true,
         keeps_files: true,
         has_studio: true,
+        may: [
+            Permission::ReportStudio,
+            Permission::OperateDesk,
+            Permission::SeePatrons,
+        ]
+        .into(),
     }
 }
 
@@ -183,6 +192,7 @@ impl Library {
             reports: self.has_studio.then_some(ReportSide {
                 shelf: &assistant_report_tools::Shelf,
                 today: jiff::civil::date(2026, 12, 24),
+                permissions: &self.may,
             }),
         };
         let call = Call {
