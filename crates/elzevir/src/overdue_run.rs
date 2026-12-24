@@ -363,7 +363,8 @@ async fn queue_notices(
 }
 
 /// Runs the overdue fines, resumes the suspended holds whose day came and queues the overdue
-/// notices, closes the accounts whose days to change one's mind are over, applies the
+/// notices, closes the accounts whose days to change one's mind are over, changes the
+/// category of who grew past its ages when the library chose it, applies the
 /// retention periods, and then the expired holds, when the library
 /// chose it, and the long overdue Items, when they are configured, now and then every hour,
 /// until `shutdown` turns true.
@@ -400,6 +401,16 @@ pub(crate) async fn run(
             .await;
         let closed = close_accounts(store, at, policy_published, instance);
         tasks.run(Task::AccountClosing, at, closed).await;
+        let waiting = retention.waiting.map(|waiting| waiting.category);
+        let moved = crate::age_run::run(store, at, waiting, instance);
+        match &policy {
+            Some(policy) if policy.category_change_by_age().value => {
+                tasks.run(Task::AgeMoves, at, moved).await;
+            }
+            Some(_) => {}
+            // The run reads the choice again, and says so when it cannot.
+            None => drop(moved.await),
+        }
         let retained = retain(store, at.date(), retention, instance);
         tasks.run(Task::Retention, at, retained).await;
         if let Some(settings) = overdue {
