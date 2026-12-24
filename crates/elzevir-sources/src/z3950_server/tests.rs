@@ -3,7 +3,7 @@
 //! catalog has no record, so every record goes out as the surrogate diagnostic 14.
 
 use std::cell::RefCell;
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::num::NonZeroUsize;
 
 use elzevir_app::catalog::CatalogReadError;
@@ -11,7 +11,7 @@ use elzevir_app::drafts::DraftField;
 use elzevir_app::export::{RecordSource, StoredRecord};
 use elzevir_app::field_search::{FieldTerm, SearchField, Truncation, WordMatch};
 use elzevir_app::material::Material;
-use elzevir_app::oai::{Datestamp, OaiHeader, OaiUnavailable};
+use elzevir_app::oai::{Datestamp, OaiHeader, OaiSet, OaiUnavailable};
 use elzevir_app::rdf::HeldItem;
 use elzevir_app::search::{SearchError, SearchHit, SearchResults};
 use elzevir_app::source_servers::QuerySettings;
@@ -103,9 +103,21 @@ impl OaiCatalog for Empty {
         _from_id: i64,
         _from: Option<&Datestamp>,
         _until: Option<&Datestamp>,
+        _set: Option<&str>,
         _limit: usize,
     ) -> Result<Vec<OaiHeader>, OaiUnavailable> {
         Ok(Vec::new())
+    }
+
+    fn oai_sets(&self) -> Result<Vec<OaiSet>, OaiUnavailable> {
+        Ok(Vec::new())
+    }
+
+    fn sets_of(
+        &self,
+        _instances: &[InstanceId],
+    ) -> Result<BTreeMap<InstanceId, Vec<String>>, OaiUnavailable> {
+        Ok(BTreeMap::new())
     }
 }
 

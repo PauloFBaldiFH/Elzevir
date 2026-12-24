@@ -1,6 +1,13 @@
--- Undo migration 341 (what each account saw of what changed).
+-- Undo migration 344 (what each account saw of what changed).
 DROP TRIGGER staff_account_starts_at_version;
 DROP TABLE staff_changes_seen;
+-- Undo migration 343 (what the public searched for and did not find).
+DROP TABLE missed_searches;
+-- Undo migration 342 (the sets offered for harvest).
+DROP TABLE oai_sets_read;
+DROP TABLE oai_set_records;
+DROP TABLE oai_sets;
+-- Undo migration 341 (one column: `author_table_versions` is dropped below).
 -- Undo migration 340 (what each version of the installation had).
 DROP TABLE release_entries;
 DROP TABLE release_photographs;
