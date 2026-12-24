@@ -1,0 +1,81 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("spine-labels-title") }}{% endblock %}
+{% block head %}<script type="module" src="/static/elzevir-items.js"></script>{% endblock %}
+{% block content %}
+<div class="print-settings call-audit spine-labels">
+<h1>{{ t.get("print-settings-title") }}</h1>
+<nav class="contents-tabs" aria-label="{{ t.get("print-settings-tabs") }}">{% for tab in tabs %}<a href="{{ tab.url }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}</nav>
+<h2 id="spine-labels-title">{{ t.get("spine-labels-title") }}</h2>
+<p class="form-hint">{{ t.get("spine-labels-hint") }}</p>
+{% if let Some(notice) = notice %}<p class="codes-alert {% if notice.refused %}codes-refused{% else %}codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if let Some(batch) = batch %}<p>{{ t.get_with("spine-labels-of-batch", "batch", &batch.to_string()) }} <a class="currency-link" href="/equipe/acervo/exemplares/numeros/{{ batch }}">{{ t.get("spine-labels-open-batch") }}</a> · <a class="currency-link" href="/equipe/etiquetas/trocar">{{ t.get("spine-labels-every-batch") }}</a></p>{% endif %}
+{% if !branches.is_empty() %}
+<form method="get" action="/equipe/etiquetas/trocar" class="label-batches-filter">
+  <input type="hidden" name="situacao" value="{{ standing }}">
+  {% if let Some(batch) = batch %}<input type="hidden" name="lote" value="{{ batch }}">{% endif %}
+  <label class="currency-field"><span>{{ t.get("item-batches-branch") }}</span>
+    <select name="filial">{% for choice in branches %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select>
+  </label>
+  <button type="submit">{{ t.get("label-batches-filter-apply") }}</button>
+</form>
+{% endif %}
+<nav class="call-audit-counts" aria-label="{{ t.get("spine-labels-views") }}">
+  {% for view in views %}<a href="{{ view.url }}"{% if view.chosen %} aria-current="true"{% endif %}>{{ view.label }}: {{ view.count }}</a>
+  {% endfor %}
+</nav>
+{% if standing == "came_back" %}<p class="form-hint">{{ t.get("spine-labels-came-back-hint") }}</p>{% endif %}
+{% if rows.is_empty() %}<p class="currency-empty">{{ t.get("spine-labels-empty") }}</p>{% else %}
+<form method="post" action="/equipe/etiquetas/trocar"{% if standing != "came_back" %} class="call-audit-picks"{% endif %}>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="situacao" value="{{ standing }}">
+  <input type="hidden" name="filial" value="{{ branch }}">
+  <input type="hidden" name="lote" value="{% if let Some(batch) = batch %}{{ batch }}{% endif %}">
+  <input type="hidden" name="pagina" value="{{ page }}">
+  <div class="item-batch-scroll">
+  <table class="currency-table item-batch-table" aria-labelledby="spine-labels-title">
+    <thead><tr>
+      {% if standing != "came_back" %}<th scope="col"><input type="checkbox" class="call-audit-page" aria-label="{{ t.get("call-kept-pick-all") }}" hidden></th>{% endif %}
+      <th scope="col">{{ t.get("item-batches-barcode") }}</th>
+      <th scope="col">{{ t.get("item-batches-item-title") }}</th>
+      <th scope="col">{{ t.get("item-batches-branch") }}</th>
+      <th scope="col">{{ t.get("spine-labels-on-book") }}</th>
+      <th scope="col">{{ t.get("spine-labels-number") }}</th>
+      <th scope="col">{{ t.get("spine-labels-batch") }}</th>
+      {% if told %}<th scope="col">{{ t.get("spine-labels-told") }}</th>{% endif %}
+    </tr></thead>
+    <tbody>
+    {% for row in rows %}
+    <tr>
+      {% if standing != "came_back" %}<td><input type="checkbox" name="item" value="{{ row.pick }}" aria-label="{{ t.get_with("items-found-pick", "item", &row.barcode) }}"></td>{% endif %}
+      <th scope="row"><span class="currency-code">{{ row.barcode }}</span></th>
+      <td>{{ row.title }}</td>
+      <td>{{ row.branch }}</td>
+      <td><span class="currency-code">{{ row.on_book }}</span></td>
+      <td class="call-new">{% if let Some(number) = row.number %}<span class="currency-code">{{ number }}</span>{% else %}{{ t.get("spine-labels-take-off") }}{% endif %}</td>
+      <td><a href="/equipe/acervo/exemplares/numeros/{{ row.batch }}">{{ t.get("spine-labels-batch") }} {{ row.batch }}</a></td>
+      {% if told %}<td>{% if let Some(line) = row.told %}{{ line }}{% endif %}</td>{% endif %}
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if standing == "replaced" %}
+  <p class="form-hint" id="spine-labels-again-hint">{{ t.get("spine-labels-again-hint") }}</p>
+  <div class="call-kept-buttons"><button type="submit" class="quiet" name="action" value="waits" aria-describedby="spine-labels-again-hint">{{ t.get("spine-labels-do-again") }}</button></div>
+  {% else if standing != "came_back" %}
+  <div class="call-kept-buttons">
+    <button type="submit" name="action" value="print">{{ t.get("spine-labels-do-print") }}</button>
+    <button type="submit" class="quiet" name="action" value="batch">{{ t.get("label-batch-add-to") }}</button>
+  </div>
+  <p class="form-hint" id="spine-labels-done-hint">{{ t.get("spine-labels-done-hint") }}</p>
+  <div class="call-kept-buttons">
+    <button type="submit" name="action" value="on_the_book" aria-describedby="spine-labels-done-hint">{{ t.get("spine-labels-do-replaced") }}</button>
+    {% if standing == "set_aside" %}<button type="submit" class="quiet" name="action" value="waits">{{ t.get("spine-labels-do-again") }}</button>{% else %}<button type="submit" class="quiet" name="action" value="set_aside">{{ t.get("spine-labels-do-set-aside") }}</button>{% endif %}
+  </div>
+  {% endif %}
+</form>
+{% include "patron_batch_pages.html" %}
+{% endif %}
+</div>
+{% endblock %}

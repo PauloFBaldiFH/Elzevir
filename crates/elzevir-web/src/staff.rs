@@ -5,15 +5,17 @@ use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 
 use axum::Form;
-use axum::extract::{ConnectInfo, State};
+use axum::extract::{ConnectInfo, Query, State};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::identity::{IdentityProvider, Proof};
 use elzevir_app::staff::{LoginRefused, Permission, SignInRefused, SignedIn, StaffIdentity};
+use elzevir_app::staff_preferences::Preferences;
 use elzevir_web_templates::{PendingChip, StaffHome, StaffLogin};
 use serde::Deserialize;
 
+use crate::patron_card::forget_zooms;
 use crate::security::{random_token, tokens_match};
 use crate::session::ActiveSession;
 use crate::staff_sign_in::Origin;
@@ -22,8 +24,19 @@ use crate::{AppState, render};
 pub(crate) const SESSION_COOKIE: &str = "elzevir_session";
 const LOGIN_CSRF_COOKIE: &str = "elzevir_login_csrf";
 
+/// What the address of the home says.
+#[derive(Deserialize)]
+pub(crate) struct HomeParams {
+    /// The home opened in place of the first screen the account chose.
+    inicial: Option<String>,
+}
+
 /// `GET /equipe`: the staff home, or a redirect to sign in.
-pub(crate) async fn home(State(state): State<AppState>, headers: HeaderMap) -> Response {
+pub(crate) async fn home(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(params): Query<HomeParams>,
+) -> Response {
     let Some(session) = current_session(&state, &headers) else {
         return Redirect::to("/equipe/login").into_response();
     };
@@ -39,6 +52,9 @@ pub(crate) async fn home(State(state): State<AppState>, headers: HeaderMap) -> R
     let personal = crate::personal_nav::of(&state, &session).await;
     render(&StaffHome {
         t: &state.inner.i18n,
+        instead: params
+            .inicial
+            .and_then(|_| crate::staff_preferences::why_home(&state, &session)),
         modules: crate::staff_bar::modules(&state, &session, &personal),
         pins: personal.pins,
         customize: crate::personal_nav::offered(&state, &session)
@@ -153,7 +169,8 @@ pub(crate) async fn log_in(
             };
             record_accepted(&state, signed_in).await;
             let branch = crate::active_branch::starting(&state, identity.id).await;
-            return start_session(&state, identity, branch);
+            let preferences = crate::staff_preferences::starting(&state, identity.id).await;
+            return start_session(&state, identity, branch, &preferences);
         }
         Err(refused) => refused,
     };
@@ -346,11 +363,29 @@ pub(crate) async fn log_out(
     }
 }
 
-fn start_session(state: &AppState, identity: StaffIdentity, branch: Option<i64>) -> Response {
+fn start_session(
+    state: &AppState,
+    identity: StaffIdentity,
+    branch: Option<i64>,
+    preferences: &Preferences,
+) -> Response {
+    let staff = identity.id;
     let Ok(id) = state.inner.sessions.start_at(identity, branch) else {
         return (StatusCode::INTERNAL_SERVER_ERROR, "internal error").into_response();
     };
-    let mut response = Redirect::to("/equipe").into_response();
+    state.inner.sessions.prefer(staff, preferences);
+    let first = state
+        .inner
+        .sessions
+        .touch(&id)
+        .map_or("/equipe", |session| {
+            crate::staff_preferences::first_page(state, &session)
+        });
+    let mut response = Redirect::to(first).into_response();
+    if preferences.opening_view.is_some() {
+        // What the browser remembers may be of who used it before.
+        forget_zooms(&mut response);
+    }
     set_cookie(
         &mut response,
         &session_cookie(SESSION_COOKIE, &id, state.inner.config.secure_cookies),

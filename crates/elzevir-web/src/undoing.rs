@@ -26,9 +26,10 @@ use elzevir_domain::statement::{EntityKind, EntityRef};
 use elzevir_web_templates::{I18n, UndoPage, UndonePage};
 use serde::{Deserialize, Serialize};
 
-use crate::bin_pages::{shown, unfit_text, who};
+use crate::bin_pages::{unfit_text, who};
 use crate::block_deletion::number_text;
 use crate::editing::CSRF_HEADER;
+use crate::patrons::logged_text;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
@@ -180,7 +181,7 @@ fn when(t: &I18n, entry: &KeptSave) -> String {
     entry
         .at
         .as_deref()
-        .map_or_else(|| t.get("history-unknown-time"), shown)
+        .map_or_else(|| t.get("history-unknown-time"), |at| logged_text(t, at))
 }
 
 fn more(t: &I18n, all: usize) -> Option<String> {

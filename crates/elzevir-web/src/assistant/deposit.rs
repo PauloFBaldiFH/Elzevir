@@ -60,7 +60,7 @@ pub(super) fn draw(t: &I18n, shown: &DepositShown, made: &Zoned) -> AssistantDep
         href: deposit_page(shown.instance),
         title: shown.title.clone(),
         step,
-        until: until(made),
+        until: until(t, made),
     }
 }
 

@@ -458,6 +458,8 @@ pub struct CirculationRow {
     /// `circulation.holds.update_item_when_lost_from_hold_list` (Koha: `itemlost` in
     /// `UpdateItemWhenLostFromHoldList`).
     pub update_item_when_lost_from_hold_list: Option<u32>,
+    /// `circulation.discharges.use_discharge` (Koha: `useDischarge`).
+    pub use_discharge: Option<bool>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -590,6 +592,7 @@ impl CirculationRow {
         update_item_lost_status_when_writeoff: None,
         can_mark_holds_to_pull_as_lost: None,
         update_item_when_lost_from_hold_list: None,
+        use_discharge: None,
         row_version: 0,
     };
 
@@ -745,6 +748,7 @@ pub struct CirculationPolicy {
     return_claims: ReturnClaimChoices,
     settled_loss: SettledLossChoices,
     pull_loss: PullLossChoices,
+    use_discharge: Resolved<bool>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -1593,6 +1597,10 @@ impl CirculationPolicy {
             return_claims: ReturnClaimChoices::resolve(row),
             settled_loss: SettledLossChoices::resolve(row),
             pull_loss: PullLossChoices::resolve(row),
+            use_discharge: saved_or_koha(
+                row.saved(row.use_discharge),
+                koha_boolean(ChoiceKey::UseDischarge),
+            ),
             print_notices_max_lines: saved_or_koha(
                 row.saved(row.print_notices_max_lines),
                 koha_whole_number(ChoiceKey::PrintNoticesMaxLines),
@@ -2282,6 +2290,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn update_item_when_lost_from_hold_list(&self) -> Resolved<u32> {
         self.pull_loss.status
+    }
+
+    /// Whether the library issues statements that a patron owes nothing (Koha:
+    /// `useDischarge`, no).
+    #[must_use]
+    pub const fn use_discharge(&self) -> Resolved<bool> {
+        self.use_discharge
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).

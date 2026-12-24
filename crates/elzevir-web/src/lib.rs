@@ -106,6 +106,7 @@ mod desk_registration;
 mod desk_search;
 mod desk_statuses;
 mod detail_lines;
+mod discharges;
 mod donors;
 mod draft_station;
 mod due_notices;
@@ -119,6 +120,7 @@ mod exception_reasons;
 mod facets;
 mod family_deletion;
 mod form_sections;
+mod form_settings;
 mod fund_form;
 mod fund_uses;
 mod funds;
@@ -314,10 +316,12 @@ mod shipments;
 mod short_notices;
 mod source_servers;
 mod source_stream;
+mod spine_labels;
 mod sru;
 mod staff;
 mod staff_account;
 mod staff_bar;
+mod staff_preferences;
 mod staff_profiles;
 mod staff_sign_in;
 mod subscription_order_lines;
@@ -1998,6 +2002,7 @@ fn staff_session_routes() -> Router<AppState> {
         .route("/equipe/logout", post(staff::log_out))
         .route("/equipe/unidade", post(active_branch::change))
         .merge(service::routes())
+        .merge(staff_preferences::routes())
         .route(
             personal_nav::PATH,
             get(personal_nav::page).post(personal_nav::save),
@@ -2038,6 +2043,7 @@ fn patron_routes() -> Router<AppState> {
         )
         .merge(patron_batches::routes())
         .merge(call_batches::routes())
+        .merge(spine_labels::routes())
         .route("/idioma", post(opac_language::choose))
         .route("/conta", get(opac_account::account))
         .route("/conta/renovar", post(opac_account::renew))
@@ -2046,6 +2052,7 @@ fn patron_routes() -> Router<AppState> {
         .merge(opac_loan_note::routes())
         .merge(loan_notes::routes())
         .merge(return_claims::routes())
+        .merge(discharges::routes())
         .route("/conta/historico", opac_reading_history::routes())
         .route("/conta/avisos", post(due_notices::set_own_due_notices))
         .route("/conta/renovacao", post(due_notices::set_own_auto_renew))
@@ -2219,10 +2226,8 @@ fn appearance_routes() -> Router<AppState> {
             "/equipe/admin/aparencia/icone/remover",
             post(appearance_images::remove_icon),
         )
-        .route(
-            "/equipe/admin/aparencia/idiomas",
-            post(language_settings::save),
-        )
+        .merge(language_settings::routes())
+        .merge(form_settings::routes())
         .route(
             "/equipe/admin/aparencia/carrossel",
             post(carousel_settings::save),

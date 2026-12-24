@@ -73,7 +73,7 @@ pub(super) fn draw(t: &I18n, shown: &EditShown, made: &Zoned) -> AssistantEditCa
         title: shown.title.clone(),
         edits,
         editions: shown.of_work().then_some(shown.editions),
-        until: until(made),
+        until: until(t, made),
     }
 }
 
