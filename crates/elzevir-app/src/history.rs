@@ -9,6 +9,7 @@ use serde_json::Value as Json;
 
 use crate::authority_unlink::LinkedAuthority;
 use crate::authority_unmerge::{KeptAuthorityMerge, UndoAuthorityMerge};
+use crate::call_batches::CallBatchCommand;
 use crate::catalog::{
     AuthorityRole, CatalogCommand, CatalogOutput, CatalogReadError, ImportOutcome,
 };
@@ -64,8 +65,7 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
             instance: i,
             ..
         } => {
-            let hub = one(EntityKind::Hub, hub.0);
-            let mut entities = vec![hub, work(w.0), instance(i.0)];
+            let mut entities = vec![one(EntityKind::Hub, hub.0), work(w.0), instance(i.0)];
             if let CatalogCommand::AddExpression(new) = command {
                 entities.push(work(new.of.0));
             }
@@ -103,6 +103,7 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         CatalogOutput::Merged(merged) => merged.entities(),
         CatalogOutput::Unmerged(unmerged) => unmerged.entities(),
         CatalogOutput::Batch(slice) => slice.changed.clone(),
+        CatalogOutput::CallNumbers(slice) => each_instance(slice.records()),
         // Everything that went, and the block above that stayed (record-bin.md, item 31).
         CatalogOutput::BlockDeleted(deleted) => deleted
             .entities()
@@ -335,6 +336,9 @@ pub enum Change {
     /// It changed one property of it, in this batch of many records
     /// (docs/specs/catalog/record-batches.md, item 23).
     InBatch(BatchId),
+    /// It gave back the call numbers a batch had changed
+    /// (docs/specs/catalog/call-number.md, section 43).
+    BatchUndone(BatchId),
     /// It undid a merge of authorities (docs/specs/catalog/authority-merge.md, item 62).
     AuthorityMergeUndone,
     /// It said that records with a number in common are not one
@@ -498,6 +502,7 @@ fn change_of(command: &WriteCommand) -> Change {
         },
         CatalogCommand::UndoMerge(_) => Change::MergeUndone,
         CatalogCommand::Batch(command) => command.batch().map_or(Change::Other, Change::InBatch),
+        CatalogCommand::CallNumbers(command) => numbered(command),
         CatalogCommand::UndoAuthorityMerge(_) => Change::AuthorityMergeUndone,
         CatalogCommand::TellApart(told) => match told {
             TellApart::From { .. } => Change::ToldApart,
@@ -511,6 +516,15 @@ fn change_of(command: &WriteCommand) -> Change {
         }
         CatalogCommand::MoveInstance(_) => Change::InstanceMoved,
         _ => Change::Other,
+    }
+}
+
+/// What a command of a batch of call numbers did.
+const fn numbered(command: &CallBatchCommand) -> Change {
+    match command.batch() {
+        None => Change::Other,
+        Some((batch, false)) => Change::InBatch(batch),
+        Some((batch, true)) => Change::BatchUndone(batch),
     }
 }
 

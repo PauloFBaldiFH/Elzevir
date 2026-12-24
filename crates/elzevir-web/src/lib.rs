@@ -118,6 +118,8 @@ mod fund_form;
 mod fund_uses;
 mod funds;
 mod generated;
+mod gift_titles;
+mod gifts;
 mod history;
 mod hold_history;
 mod hold_queue;
@@ -173,6 +175,7 @@ mod library_lists;
 mod link_lines;
 mod loan_counts;
 mod loan_notes;
+mod loan_ports;
 mod loan_refusals;
 mod lone_works;
 mod manual_entry;
@@ -287,6 +290,7 @@ mod security;
 mod see_references;
 mod self_renewal;
 mod serials;
+mod server_ports;
 mod service;
 mod session;
 mod shelf_inventory;
@@ -507,7 +511,7 @@ pub struct AppState {
     switch_previews: Option<koha_switch::preview::Previews>,
     calendar: Option<Arc<dyn elzevir_app::calendar::CalendarBook>>,
     notices: Option<Arc<dyn elzevir_app::notices::NoticeQueue>>,
-    tasks: Option<tasks::Ports>,
+    server: server_ports::ServerPorts,
     phone: Option<Arc<dyn elzevir_app::notices::PhoneTest>>,
     recovery: Option<Arc<patron_recovery::Recovery>>,
     registration: Option<Arc<patron_registration::Registration>>,
@@ -522,6 +526,8 @@ pub struct AppState {
     vendors: Option<Arc<dyn elzevir_app::vendors::Vendors>>,
     /// The donors of the library (docs/specs/acquisitions/gifts.md).
     donors: Option<Arc<dyn elzevir_app::donors::Donors>>,
+    /// What enters the library without a purchase (docs/specs/acquisitions/gifts.md, item 17).
+    gifts: Option<Arc<dyn elzevir_app::gifts::Gifts>>,
     /// The baskets of orders (docs/specs/acquisitions/orders.md).
     baskets: Option<Arc<dyn elzevir_app::baskets::Baskets>>,
     /// The basket groups (docs/specs/acquisitions/orders.md, item 9).
@@ -619,9 +625,8 @@ pub struct AppState {
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
     details: Option<Arc<dyn elzevir_app::patron_details::DetailRequests>>,
     messages: Option<Arc<dyn elzevir_app::patron_messages::PatronMessages>>,
-    loan_notes: Option<Arc<dyn elzevir_app::loan_notes::LoanNotes>>,
-    /// What patrons say they already returned (return-claims.md).
-    return_claims: Option<Arc<dyn elzevir_app::return_claims::ReturnClaimReader>>,
+    /// What patrons say about their loans.
+    loan_words: loan_ports::LoanPorts,
     /// The patrons' answers to the privacy policy (privacy-policy-consent.md).
     policy_answers: Option<Arc<dyn elzevir_app::policy_answers::PolicyAnswers>>,
     own_enrolments: Option<Arc<dyn elzevir_app::self_renewal::OwnEnrolments>>,
@@ -788,7 +793,7 @@ impl AppState {
             switch_previews: None,
             calendar: None,
             notices: None,
-            tasks: None,
+            server: server_ports::ServerPorts::default(),
             phone: None,
             recovery: None,
             registration: None,
@@ -799,6 +804,7 @@ impl AppState {
             budgets: None,
             vendors: None,
             donors: None,
+            gifts: None,
             baskets: None,
             basket_groups: None,
             order_lines: None,
@@ -852,8 +858,7 @@ impl AppState {
             details: None,
             messages: None,
             erasures: None,
-            loan_notes: None,
-            return_claims: None,
+            loan_words: loan_ports::LoanPorts::default(),
             policy_answers: None,
             own_enrolments: None,
             patron_batches: None,
@@ -966,18 +971,6 @@ impl AppState {
     #[must_use]
     pub fn with_notices(mut self, queue: Arc<dyn elzevir_app::notices::NoticeQueue>) -> Self {
         self.notices = Some(queue);
-        self
-    }
-
-    /// Connects what the server does by itself (docs/specs/operations/tasks.md). Without it
-    /// its pages answer 404.
-    #[must_use]
-    pub fn with_tasks(
-        mut self,
-        history: Arc<dyn elzevir_app::tasks::TaskHistory>,
-        runner: Arc<dyn elzevir_app::tasks::TaskRunner>,
-    ) -> Self {
-        self.tasks = Some(tasks::Ports { history, runner });
         self
     }
 
@@ -1179,6 +1172,14 @@ impl AppState {
     #[must_use]
     pub fn with_donors(mut self, donors: Arc<dyn elzevir_app::donors::Donors>) -> Self {
         self.donors = Some(donors);
+        self
+    }
+
+    /// Connects what enters the library without a purchase (docs/specs/acquisitions/gifts.md,
+    /// item 17). Without it, or without the donors, its pages answer 404.
+    #[must_use]
+    pub fn with_gifts(mut self, gifts: Arc<dyn elzevir_app::gifts::Gifts>) -> Self {
+        self.gifts = Some(gifts);
         self
     }
 
@@ -1627,26 +1628,6 @@ impl AppState {
         enrolments: Arc<dyn elzevir_app::self_renewal::OwnEnrolments>,
     ) -> Self {
         self.own_enrolments = Some(enrolments);
-        self
-    }
-
-    /// Connects the notes patrons write about their loans
-    /// (docs/specs/circulation/loan-notes.md). Without them the account offers none and the
-    /// staff list answers 404.
-    #[must_use]
-    pub fn with_loan_notes(mut self, notes: Arc<dyn elzevir_app::loan_notes::LoanNotes>) -> Self {
-        self.loan_notes = Some(notes);
-        self
-    }
-
-    /// Lets the staff hear what patrons say they already returned
-    /// (docs/specs/circulation/return-claims.md). Without them the pages answer 404.
-    #[must_use]
-    pub fn with_return_claims(
-        mut self,
-        claims: Arc<dyn elzevir_app::return_claims::ReturnClaimReader>,
-    ) -> Self {
-        self.return_claims = Some(claims);
         self
     }
 
@@ -2488,6 +2469,7 @@ fn suggestion_routes() -> Router<AppState> {
         )
         .route("/equipe/aquisicao/moedas/apagar", post(currencies::delete))
         .merge(donors::routes())
+        .merge(gifts::routes())
         .route("/equipe/aquisicao/fornecedores", get(vendors::list))
         .route(
             payment_methods::PAGE,

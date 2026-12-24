@@ -23,6 +23,8 @@ pub struct StaffItemsFound<'a> {
     pub titles_url: String,
     /// The file with every Item of the list.
     pub csv_url: String,
+    /// Where the call numbers of the whole list are checked.
+    pub audit_url: String,
     /// The item batches with every Item of the list, when it takes them all.
     pub batch_url: Option<String>,
     /// Whether the operator makes labels.

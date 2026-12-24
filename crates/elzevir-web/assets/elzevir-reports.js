@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Native form controls expose the same expression tree to pointer and keyboard.
+// The library of reports, the templates, the query in SQL, and the form of the reports whose rows
+// are not in the report model yet. Reports of the catalog are built in elzevir-report-page.js.
 (() => {
   "use strict";
   // Refresh just the saved list so changing a preference keeps the editor draft.
@@ -133,21 +134,14 @@
   const form = document.getElementById("report-editor");
   if (!form) return;
   const warning = document.getElementById("studio-outdated");
-  const continuation = document.getElementById("report-lines-form");
   const controls = form.elements;
-  // Only execution inputs affect the result. Keep the inactive draft independent.
   const parameters = ["value", "from", "to", "budget", "prefix", "amount"]
     .map(name => controls.namedItem(name)).filter(Boolean);
   const original = parameters.map(input => input.value);
-  const originalMode = controls.mode.value;
-  const originalDraft = activeDraft();
-  function activeDraft() {
-    return controls.mode.value === "sql" ? controls.sql.value : controls.definition.value;
-  }
-  // Protect both editors, including the hidden one. Execution parameters and
-  // search controls are independent of the report definition.
-  const drafts = ["name", "mode", "definition", "sql"]
-    .map(key => controls.namedItem(key)).filter(Boolean);
+  // Execution parameters and search controls are independent of the report definition.
+  const draft = controls.namedItem("sql") || controls.definition;
+  const originalDraft = draft.value;
+  const drafts = [controls.namedItem("name"), draft];
   let baseline;
   let submission;
   function warnBeforeLeaving(event) {
@@ -170,45 +164,23 @@
   form.addEventListener("change", guardDraft);
   window.addEventListener("pageshow", guardDraft);
   window.addEventListener("submit", event => {
-    submission = event.target === form || event.target === continuation ? event : null;
+    submission = event.target === form ? event : null;
   });
   // Some browsers keep downloads on the page without firing beforeunload.
   for (const type of ["pageshow", "pointerdown", "keydown", "input"]) {
     window.addEventListener(type, () => { submission = null; }, true);
   }
   function refreshOutput() {
-    if (!warning) return false;
-    const changed = controls.mode.value !== originalMode || activeDraft() !== originalDraft ||
+    const changed = draft.value !== originalDraft ||
       parameters.some((input, i) => input.value !== original[i] || input.validity.badInput);
     const message = changed ? warning.dataset.warning : "";
     if (warning.textContent !== message) warning.textContent = message;
-    if (continuation) {
-      // They would run the report as it was and lose what was changed since.
-      for (const control of continuation.querySelectorAll("button, select")) {
-        control.disabled = changed;
-        if (changed) control.setAttribute("aria-describedby", "studio-restart");
-        else control.removeAttribute("aria-describedby");
-      }
-      document.getElementById("studio-restart").hidden = !changed;
-    }
-    return changed;
   }
   if (warning) {
     form.addEventListener("input", refreshOutput);
     form.addEventListener("change", refreshOutput);
     window.addEventListener("pageshow", refreshOutput);
   }
-  continuation?.addEventListener("submit", event => {
-    if (refreshOutput()) {
-      event.preventDefault();
-      return;
-    }
-    // The name and the draft in SQL can change without changing what ran.
-    for (const key of ["name", "sql"]) {
-      const input = controls.namedItem(key);
-      if (input) continuation.elements.namedItem(key).value = input.value;
-    }
-  });
   const locationLink = document.querySelector("[data-sql-offset]");
   if (locationLink) {
     const editor = form.elements.sql;
@@ -216,25 +188,20 @@
     editor.addEventListener("input", () => { locationLink.hidden = editor.value !== original; });
     locationLink.addEventListener("click", event => {
       event.preventDefault();
-      form.elements.mode.value = "sql";
-      mode();
       editor.focus();
       const offset = Number(locationLink.dataset.sqlOffset);
       editor.setSelectionRange(offset, offset);
     });
   }
+  if (controls.mode.value === "sql") {
+    baseline = drafts.map(control => control.value);
+    return;
+  }
   const dictionary = Array.from(form.querySelectorAll("[data-field]"));
   const fieldMap = entries => new Map(entries.map(el => [el.dataset.field, el.textContent]));
   const fields = fieldMap(dictionary);
   const comparableFields = fieldMap(dictionary.filter(el => el.hasAttribute("data-comparable")));
-  const flagFields = fieldMap(dictionary.filter(el => el.hasAttribute("data-flag")));
-  const nullableFields = fieldMap(dictionary.filter(el => el.hasAttribute("data-nullable")));
   const ops = new Map(Array.from(form.querySelectorAll("[data-op]"), el => [el.dataset.op, el]));
-  const idsLabel = op => ops.get(op)?.dataset.idsLabel;
-  const idFields = op => ops.get(op).dataset.idField.split(",");
-  const isPresence = op => ops.get(op).hasAttribute("data-presence");
-  const isFlag = op => ops.get(op).hasAttribute("data-flag");
-  const fieldOptions = op => isFlag(op) ? flagFields : isPresence(op) ? nullableFields : comparableFields;
   const comparisons = new Map(Array.from(form.querySelectorAll("[data-symbol]"),
     el => [el.dataset.op, el.dataset.symbol]));
   const labels = document.querySelector("#studio-labels").content;
@@ -256,7 +223,7 @@
   function syncDefinition() {
     form.elements.definition.value = JSON.stringify(model);
     guardDraft();
-    refreshOutput();
+    if (warning) refreshOutput();
     document.getElementById("studio-undo").disabled = !past.length;
     document.getElementById("studio-redo").disabled = !future.length;
   }
@@ -264,15 +231,6 @@
     past.push(before);
     if (past.length > 40) past.shift();
     future.length = 0;
-  }
-  const output = document.getElementById("studio-output");
-  function groupKeys() {
-    if (model.group_by == null) return [];
-    return Array.isArray(model.group_by) ? model.group_by : [model.group_by];
-  }
-  function setGroups(keys) {
-    if (keys.length) model.group_by = keys.length === 1 ? keys[0] : keys;
-    else delete model.group_by;
   }
   function moveControls(row, items, at, name, focus, update) {
     for (const [offset, key] of [[-1,"up"],[1,"down"]]) {
@@ -287,91 +245,6 @@
       row.append(control);
     }
   }
-  function paintSelectors(container, grouping) {
-    container.replaceChildren();
-    const keys = grouping ? groupKeys() : pairs();
-    const choices = grouping ? fields : pairOptions;
-    const update = grouping ? setGroups : setPairs;
-    const limit = Number(output.dataset.limit) - (grouping ? model.columns.length : groupKeys().length);
-    const id = i => grouping ? (i ? "studio-group-by-" + i : "studio-group-by") : "studio-measure-" + i;
-    // One extra selector offers only the fields still available.
-    for (let i = 0; i <= keys.length && i < choices.size && i < limit; ++i) {
-      const current = keys[i];
-      const row = node("div");
-      row.className = "studio-column";
-      const caption = node("label", grouping
-        ? (i ? label("thenBy") + " " + (i + 1) : label("groupBy"))
-        : (current ? label("measure") + " " + (i + 1) : label("addMeasure")));
-      const select = node("select");
-      select.id = id(i);
-      select.setAttribute("aria-describedby", grouping ? "studio-group-hint" : "studio-output-hint");
-      if ((grouping && !i) || !current) select.add(new Option(label(grouping ? (i ? "addGroup" : "noGroup") : "addMeasure"), ""));
-      // filterColumns supplies the choices for the empty Add measure selector.
-      if (grouping || current) for (const [field, name] of choices) {
-        if (current === field || !keys.includes(field)) select.add(new Option(name, field));
-      }
-      select.value = current ?? "";
-      select.addEventListener("change", () => change(() => {
-        const next = keys.slice();
-        next[i] = select.value;
-        update(select.value ? next : []);
-      }, select.id));
-      caption.append(select);
-      row.append(caption);
-      if (current) {
-        const name = label(grouping ? "groupBy" : "measure") + " · " + choices.get(current);
-        moveControls(row, keys, i, name, id, update);
-        const remove = button(label("remove"), () => change(() => {
-          update(keys.filter(key => key !== current));
-        }, id(i)));
-        remove.disabled = !grouping && keys.length === 1;
-        remove.setAttribute("aria-label", label("remove") + " · " + name);
-        row.append(remove);
-      }
-      container.append(row);
-    }
-  }
-  const quantities = fieldMap(dictionary.filter(el => el.hasAttribute("data-quantity")));
-  const measures = new Set();
-  if (output) {
-    document.getElementById("studio-measure-hint").hidden = !quantities.size;
-    for (const option of output.querySelectorAll("[data-measure]")) {
-      if (quantities.size) measures.add(option.value);
-      else option.remove();
-    }
-  }
-  const pairOptions = new Map();
-  for (const option of output?.options ?? []) {
-    if (!option.value || option.value === "by_column") continue;
-    for (const [field, name] of measures.has(option.value) ? quantities : fields) {
-      pairOptions.set(option.value + "." + field, option.textContent + " · " + name);
-    }
-  }
-  function pairs() {
-    return model.columns.map((field, i) => model.count[i] + "." + field);
-  }
-  function setPairs(items) {
-    model.count = items.map(item => item.split(".")[0]);
-    model.columns = items.map(item => item.split(".")[1]);
-  }
-  output?.addEventListener("change", () => change(() => {
-    if (output.value === "by_column") {
-      model.count = model.columns.map(() => model.count || "present");
-      return;
-    }
-    model.columns = [...new Set(model.columns)];
-    if (output.value) {
-      model.count = output.value;
-      if (measures.has(model.count)) {
-        model.columns = model.columns.filter(field => quantities.has(field));
-        if (!model.columns.length) model.columns.push(quantities.keys().next().value);
-      }
-    }
-    else {
-      delete model.count;
-      delete model.group_by;
-    }
-  }, output.id));
   const columns = document.getElementById("studio-columns");
   const columnSearch = document.getElementById("studio-column-search");
   const columnStatus = document.getElementById("studio-column-status");
@@ -383,28 +256,13 @@
     };
     let first;
     let count = 0;
-    if (Array.isArray(model.count)) {
-      const keys = pairs();
-      const add = document.getElementById("studio-measure-" + keys.length);
-      if (add) {
-        add.options.length = 1;
-        for (const [key, name] of pairOptions) {
-          if (keys.includes(key) || !matches(key, name)) continue;
-          add.add(new Option(name, key));
-          count++;
-        }
-        add.disabled = !count;
-        if (count) first = add;
-      }
-    } else {
-      for (const input of columns.querySelectorAll("input:not(:checked)")) {
-        const field = input.id.slice("column-".length);
-        const row = input.closest(".studio-column");
-        row.hidden = !matches(field, fields.get(field));
-        if (!row.hidden && !input.disabled) {
-          first ??= input;
-          count++;
-        }
+    for (const input of columns.querySelectorAll("input:not(:checked)")) {
+      const field = input.id.slice("column-".length);
+      const row = input.closest(".studio-column");
+      row.hidden = !matches(field, fields.get(field));
+      if (!row.hidden) {
+        first ??= input;
+        count++;
       }
     }
     columnStatus.textContent = !words.length ? "" : count
@@ -424,22 +282,14 @@
     }
   });
   function paint(focus) {
-    if (output) {
-      output.value = Array.isArray(model.count) ? "by_column" : model.count ?? "";
-      if (model.count) paintSelectors(document.getElementById("studio-group-keys"), true);
-      document.getElementById("studio-group-controls").hidden = !model.count;
-      document.getElementById("studio-detail-actions").hidden = Boolean(model.count);
-    }
     syncDefinition();
-    if (Array.isArray(model.count)) paintSelectors(columns, false);
-    else paintColumns(columns);
+    paintColumns();
     filterColumns();
     paintTree(focus);
   }
-  function paintColumns(columns) {
+  function paintColumns() {
     columns.replaceChildren();
-    const available = measures.has(model.count) ? quantities : fields;
-    for (const field of [...model.columns, ...Array.from(available.keys()).filter(f => !model.columns.includes(f))]) {
+    for (const field of [...model.columns, ...Array.from(fields.keys()).filter(f => !model.columns.includes(f))]) {
       const row = node("div");
       row.className = "studio-column";
       const fieldLabel = node("label");
@@ -447,7 +297,7 @@
       input.type = "checkbox";
       const at = model.columns.indexOf(field);
       input.checked = at >= 0;
-      input.disabled = at >= 0 ? model.columns.length === 1 : Boolean(output && model.columns.length + groupKeys().length >= Number(output.dataset.limit));
+      input.disabled = at >= 0 && model.columns.length === 1;
       input.id = "column-" + field;
       input.addEventListener("change", () => change(() => {
         if (at < 0) model.columns.push(field);
@@ -464,19 +314,14 @@
     if (focus) {
       const target = document.getElementById(focus);
       if (target?.matches("[data-apply-operator]:disabled")) search.focus();
-      else if (target?.matches("#studio-columns select:disabled") || target?.closest(".studio-column[hidden]")) columnSearch.focus();
+      else if (target?.closest(".studio-column[hidden]")) columnSearch.focus();
       else target?.focus();
     }
   }
   function valid(tree, depth, count) {
     if (depth > 8 || ++count.n > 32 || !tree || typeof tree !== "object" || Object.keys(tree).length !== 1) return false;
     const [[op, arg]] = Object.entries(tree);
-    if (idsLabel(op)) {
-      const size = idFields(op).length;
-      return size === 1 ? typeof arg === "string"
-        : Array.isArray(arg) && arg.length === size && arg.every(id => typeof id === "string");
-    }
-    if (comparisons.has(op)) return fieldOptions(op).has(arg);
+    if (comparisons.has(op)) return comparableFields.has(arg);
     if (op === "not") return valid(arg, depth + 1, count);
     return (op === "and" || op === "or") && Array.isArray(arg) && arg.length === 2 && arg.every(p => valid(p, depth + 1, count));
   }
@@ -492,264 +337,6 @@
     if (JSON.stringify(model) !== before) remember(before);
     paint(focus);
   }
-  const termSources = {
-    language: {path:"idiomas", key:"languages"},
-    role: {path:"funcoes", key:"roles"}
-  };
-  async function loadTerms(kind) {
-    const {path, key} = termSources[kind];
-    const response = await fetch("/equipe/relatorios/estudio/" + path, {cache:"no-store"});
-    if (!response.ok) throw new Error();
-    const data = await response.json();
-    const locale = document.documentElement.lang || "en";
-    const names = kind === "language" && typeof Intl.DisplayNames === "function"
-      ? new Intl.DisplayNames(locale, {type:"language", fallback:"none"}) : null;
-    const choices = data[key].map(({id, code, label}) => {
-      const name = names?.of(code) || label;
-      const title = name + " (" + code + ")";
-      return {id, code, title, search:normalize(title + " " + label)};
-    });
-    const order = new Intl.Collator(locale);
-    choices.sort((a,b) => order.compare(a.title,b.title));
-    return {choices, limit:data.limit};
-  }
-  // Match padded codes without rewriting the operand or rounding large IDs.
-  const normalizedId = value => value.trim().replace(/^0+(?=\d+$)/, "");
-  function namedOperand(region, input, choices, update, single) {
-    // Keep the active control in place across keyboard changes.
-    function commit(value) {
-      remember(JSON.stringify(model));
-      input.value = value;
-      update(value);
-      syncDefinition();
-    }
-    if (single) {
-      const caption = choices.cloneNode(true);
-      const select = caption.querySelector("select");
-      const sync = () => {
-        select.value = normalizedId(input.value);
-        if (select.selectedIndex < 0) select.selectedIndex = 0;
-      };
-      sync();
-      input.addEventListener("input", sync);
-      select.addEventListener("change", () => commit(select.value));
-      region.append(caption);
-      return;
-    }
-    const group = node("fieldset"), names = node("div"), status = node("p");
-    names.className = "studio-palette";
-    status.setAttribute("role", "status");
-    group.append(node("legend", choices.dataset.listLabel), names, status);
-    const values = () => input.value.split(",").map(value => value.trim()).filter(Boolean);
-    const boxes = [];
-    function sync() {
-      const ids = values().map(normalizedId);
-      const full = ids.length >= Number(choices.dataset.limit);
-      for (const box of boxes) {
-        box.checked = ids.includes(box.value);
-        box.disabled = full && !box.checked;
-      }
-      status.textContent = full ? choices.dataset.limitText : "";
-    }
-    for (const option of choices.querySelectorAll("option:enabled")) {
-      const box = node("input");
-      box.type = "checkbox";
-      box.value = option.value;
-      boxes.push(box);
-      const caption = node("label");
-      caption.append(box, " " + option.textContent);
-      names.append(caption);
-      box.addEventListener("change", () => {
-        const ids = values();
-        const next = box.checked ? [...withoutPlaceholder(ids), box.value]
-          : ids.filter(id => normalizedId(id) !== box.value);
-        commit(next.join(", "));
-        sync();
-      });
-    }
-    sync();
-    input.addEventListener("input", sync);
-    region.append(group);
-  }
-  function withoutPlaceholder(ids) {
-    return ids.length === 1 && ids[0] === ":value" ? [] : ids;
-  }
-  function operandPicker(region, input, position, update, kind, single) {
-    const search = node("input");
-    search.type = "search";
-    search.autocomplete = "off";
-    search.maxLength = Object.hasOwn(termSources, kind) ? 80 : 128;
-    search.id = kind + "-" + position;
-    const name = kind[0].toUpperCase() + kind.slice(1);
-    const caption = node("label", label("find" + name) + " ");
-    caption.append(search);
-    const hint = node("p", label(kind + "Hint"));
-    hint.className = "form-hint";
-    hint.id = search.id + "-hint";
-    search.setAttribute("aria-describedby", hint.id);
-    const selected = node("div"), results = node("div"), status = node("p");
-    selected.className = results.className = "studio-palette";
-    results.id = search.id + "-results";
-    search.setAttribute("aria-controls", results.id);
-    status.setAttribute("role", "status");
-    region.append(selected, caption, hint, results, status);
-    // Keep SQLite IDs as decimal strings even beyond Number.MAX_SAFE_INTEGER.
-    const ids = () => input.value.split(",").map(normalizedId).filter(Boolean);
-    function commit(values, action, choice) {
-      change(() => update(values.join(", ") || (single ? "" : ":value")), search.id);
-      document.getElementById("studio-status").textContent = label(action + name) + " · " + choice.title;
-    }
-    function showSelected(choices) {
-      const values = ids();
-      selected.replaceChildren();
-      for (const choice of choices) {
-        if (!values.includes(choice.id)) continue;
-        const remove = button(choice.title + " ×", () =>
-          commit(ids().filter(id => id !== choice.id), "removed", choice));
-        remove.setAttribute("aria-label", label("remove" + name) + " " + choice.title);
-        selected.append(remove);
-      }
-    }
-    function showMatches(matches, limit) {
-      const values = ids();
-      results.replaceChildren();
-      if (!single && values.length >= limit) {
-        status.textContent = label(kind + "Limit");
-        return false;
-      }
-      const keep = single ? [] : withoutPlaceholder(values);
-      for (const choice of matches) {
-        results.append(button(choice.title, () => commit([...keep, choice.id], "added", choice)));
-      }
-      return true;
-    }
-    const picker = {search, results, status, ids, showSelected, showMatches};
-    if (Object.hasOwn(termSources, kind)) termPicker(region, input, picker, kind, name);
-    else headingPicker(region, input, picker, kind, name);
-  }
-  async function termPicker(region, input, {search, results, status, ids, showSelected, showMatches}, kind, name) {
-    search.addEventListener("keydown", event => {
-      if (event.key !== "Enter" || event.isComposing) return;
-      event.preventDefault();
-      results.querySelector("button")?.focus();
-    });
-    let data;
-    try {
-      termSources[kind].data ??= loadTerms(kind);
-      data = await termSources[kind].data;
-    } catch {
-      termSources[kind].data = undefined;
-      search.disabled = true;
-      status.textContent = label(kind + "Unavailable");
-      return;
-    }
-    if (!region.isConnected) return;
-    function refresh() {
-      const values = ids();
-      const term = normalize(search.value);
-      const matches = [];
-      showSelected(data.choices);
-      for (const choice of data.choices) {
-        if (values.includes(choice.id)) continue;
-        if (choice.code === term) matches.unshift(choice);
-        else if (choice.search.includes(term)) matches.push(choice);
-      }
-      if (!showMatches(matches.slice(0, 8), data.limit)) return;
-      status.textContent = matches.length > 8 ? label("more" + name + "s")
-        : !matches.length && (term || !data.choices.length) ? label("no" + name) : "";
-    }
-    search.addEventListener("input", refresh);
-    input.addEventListener("input", refresh);
-    refresh();
-  }
-  const headingSources = {
-    subject: {path:"assuntos", key:"subjects"},
-    agent: {path:"agentes", key:"agents"}
-  };
-  async function loadHeadings(kind, query) {
-    const {path, key} = headingSources[kind];
-    const response = await fetch("/equipe/relatorios/estudio/" + path, {
-      method:"POST", cache:"no-store",
-      body:new URLSearchParams({csrf:form.elements.csrf.value, ...query})
-    });
-    if (!response.ok) throw new Error();
-    const { [key]: headings, more, limit } = await response.json();
-    const choices = headings.map(({id, heading}) => ({id, title:heading + " (#" + id + ")"}));
-    return {choices, more, limit};
-  }
-  // A redraw builds every condition synchronously. Batch saved IDs by class:
-  // primary and other credits share Agents, but a subject can have the same ID.
-  const headingBatches = new Map();
-  function selectedHeadings(kind, ids) {
-    if (!headingBatches.has(kind)) {
-      const values = new Set();
-      const result = Promise.resolve().then(() => {
-        headingBatches.delete(kind);
-        return loadHeadings(kind, {ids:[...values].join(",")});
-      });
-      headingBatches.set(kind, {values, result});
-    }
-    const batch = headingBatches.get(kind);
-    for (const id of ids) batch.values.add(id);
-    return batch.result;
-  }
-  function headingPicker(region, input, {search, results, status, ids, showSelected, showMatches}, kind, name) {
-    let request = 0;
-    function clear() {
-      request++;
-      results.replaceChildren();
-      status.textContent = "";
-    }
-    async function resolveSelected() {
-      const value = input.value;
-      const literals = ids().filter(id => /^[1-9]\d{0,18}$/.test(id));
-      if (!literals.length) return;
-      try {
-        const data = await selectedHeadings(kind, literals);
-        if (region.isConnected && input.value === value) showSelected(data.choices);
-      } catch {
-        if (input.value === value && !status.textContent) status.textContent = label(kind + "Unavailable");
-      }
-    }
-    async function lookup(after) {
-      const prefix = search.value.trim();
-      if ([...prefix].length < 2) {
-        status.textContent = label(kind + "Hint");
-        search.focus();
-        return;
-      }
-      const current = ++request;
-      const origin = document.activeElement;
-      status.textContent = label("loading" + name + "s");
-      try {
-        const data = await loadHeadings(kind, after ? {prefix, after} : {prefix});
-        if (current !== request || !region.isConnected) return;
-        const focus = document.activeElement === origin;
-        const values = ids();
-        const matches = data.choices.filter(choice => !values.includes(choice.id));
-        if (showMatches(matches, data.limit)) {
-          if (data.more) {
-            const last = data.choices.at(-1).id;
-            results.append(button(label("next" + name + "s"), () => lookup(last)));
-          }
-          status.textContent = results.childElementCount ? "" : label("no" + name);
-        }
-        if (focus) (results.querySelector("button") || search).focus();
-      } catch {
-        if (current === request) status.textContent = label(kind + "Unavailable");
-      }
-    }
-    results.before(button(label("search" + name + "s"), () => lookup()));
-    search.addEventListener("keydown", event => {
-      if (event.key !== "Enter" || event.isComposing) return;
-      event.preventDefault();
-      lookup();
-    });
-    search.addEventListener("input", clear);
-    input.addEventListener("input", () => { clear(); showSelected([]); });
-    input.addEventListener("change", resolveSelected);
-    resolveSelected();
-  }
   function socket(tree, path, set, remove) {
     const region = node("div");
     region.className = "studio-condition";
@@ -764,17 +351,11 @@
     const focusId = "socket-" + position;
     const apply = operator => change(() => {
       const leaf = () => ({equal:form.dataset.defaultField});
-      if (idsLabel(operator)) {
-        const sameField = ops.get(op)?.dataset.idField === ops.get(operator).dataset.idField;
-        const targets = idFields(operator);
-        const initial = targets.length === 1 ? ":value" : targets.map(() => "");
-        set({[operator]:sameField ? arg : initial});
-      } else if (operator === "not") set({not:tree || leaf()});
+      if (operator === "not") set({not:tree || leaf()});
       else if (operator === "and" || operator === "or") set({[operator]:[tree || leaf(), leaf()]});
       else {
-        const options = fieldOptions(operator);
-        const fallback = options.has(form.dataset.defaultField) ? form.dataset.defaultField : options.keys().next().value;
-        set({[operator]:compareField.value || (options.has(arg) ? arg : fallback)});
+        const current = comparableFields.has(arg) ? arg : form.dataset.defaultField;
+        set({[operator]:compareField.value || current});
       }
     }, focusId);
     const insert = button(label("apply"), () => apply(selected));
@@ -789,49 +370,9 @@
       const select = node("select");
       select.setAttribute("aria-label", label("field") + " · " + name);
       select.id = "field-" + position;
-      for (const [f, title] of fieldOptions(op)) select.add(new Option(title, f, false, f === arg));
+      for (const [f, title] of comparableFields) select.add(new Option(title, f, false, f === arg));
       select.addEventListener("change", () => change(() => set({[op]:select.value}), select.id));
-      region.append(select, " " + comparisons.get(op) + (isPresence(op) || isFlag(op) ? "" : " :value"));
-    } else if (idsLabel(op)) {
-      const targets = idFields(op);
-      const single = targets.length > 1;
-      if (single) region.append(node("p", idsLabel(op)));
-      targets.forEach((field, index) => {
-        const kind = field.replace(/_id$/, "");
-        const input = node("input");
-        input.type = "text";
-        input.maxLength = single ? 19 : 384;
-        input.value = single ? arg[index] : arg;
-        const update = value => {
-          if (single) arg[index] = value;
-          else set({[op]:value});
-        };
-        if (Object.hasOwn(termSources, kind) || Object.hasOwn(headingSources, kind)) {
-          operandPicker(region, input, position, update, kind, single);
-        }
-        const caption = node("label", (single ? label(field) : idsLabel(op)) + " ");
-        caption.append(input);
-        region.append(caption);
-        const choices = labels.querySelector('[data-choices-for="' + field + '"]');
-        if (choices) namedOperand(region, input, choices, update, single);
-        // A first keystroke can evict the oldest undo step and clear pending redo.
-        // Keep both stacks until the field loses focus or the edit is reverted.
-        let session;
-        input.addEventListener("blur", () => {session = null;});
-        input.addEventListener("input", () => {
-          if (!session) {
-            session = {before:JSON.stringify(model), past:past.slice(), future:future.slice()};
-            remember(session.before);
-          }
-          update(input.value);
-          if (JSON.stringify(model) === session.before) {
-            past.splice(0, past.length, ...session.past);
-            future.splice(0, future.length, ...session.future);
-            session = null;
-          }
-          syncDefinition();
-        });
-      });
+      region.append(select, " " + comparisons.get(op) + " :value");
     } else if (op === "not") region.append(socket(arg, [...path, 0], v => {tree.not = v;}, remove));
     else if (op === "and" || op === "or") arg.forEach((p, i) => region.append(socket(p, [...path, i], v => {arg[i] = v;}, () => set(arg[1 - i]))));
     region.addEventListener("dragover", e => {e.preventDefault(); e.stopPropagation();});
@@ -855,16 +396,12 @@
   const search = document.getElementById("studio-operator-search");
   const searchStatus = document.getElementById("studio-search-status");
   const compareField = document.getElementById("studio-compare-field");
-  for (const [field, title] of fields) {
-    if (comparableFields.has(field) || nullableFields.has(field) || flagFields.has(field)) {
-      compareField.add(new Option(title, field));
-    }
-  }
+  for (const [field, title] of comparableFields) compareField.add(new Option(title, field));
   function filterOperators() {
     const term = normalize(search.value);
     const field = compareField.value;
     for (const [op, el] of ops) {
-      const eligible = !field || (comparisons.has(op) && fieldOptions(op).has(field));
+      const eligible = !field || comparisons.has(op);
       const matches = normalize(el.textContent).includes(term) || comparisons.get(op)?.toLowerCase() === term;
       el.hidden = !eligible || !matches;
     }
@@ -896,28 +433,10 @@
   }
   document.getElementById("studio-undo").onclick = () => restore(past, future);
   document.getElementById("studio-redo").onclick = () => restore(future, past);
-  function mode() {
-    form.querySelector("[data-blocks]").hidden = form.elements.mode.value !== "blocks";
-    const sql = form.querySelector("[data-sql]");
-    if (sql) sql.hidden = form.elements.mode.value !== "sql";
-  }
-  form.elements.mode.addEventListener("change", mode);
-  mode();
   try {
     model = JSON.parse(form.elements.definition.value);
     if (model.version !== Number(form.dataset.sourceVersion) || !Array.isArray(model.columns) || !model.columns.length ||
-        !model.columns.every(f => fields.has(f)) || (model.filter !== null && !valid(model.filter, 1, {n:0}))) throw new Error();
-    if (output && model.columns.length + groupKeys().length > Number(output.dataset.limit)) throw new Error();
-    if (Array.isArray(model.count)) {
-      if (model.count.length !== model.columns.length || !model.count.every(op => typeof op === "string") ||
-          new Set(pairs()).size !== model.columns.length || !pairs().every(pair => pairOptions.has(pair))) throw new Error();
-    } else {
-      if (new Set(model.columns).size !== model.columns.length) throw new Error();
-      if (model.count != null && !Array.from(output?.options ?? []).some(o => o.value && o.value !== "by_column" && o.value === model.count)) throw new Error();
-    }
-    const keys = groupKeys();
-    if (keys.length && (!model.count || new Set(keys).size !== keys.length || !keys.every(f => fields.has(f)))) throw new Error();
-    if (measures.has(model.count) && !model.columns.every(f => quantities.has(f))) throw new Error();
+        new Set(model.columns).size !== model.columns.length || !model.columns.every(f => fields.has(f)) || (model.filter !== null && !valid(model.filter, 1, {n:0}))) throw new Error();
     filterOperators(); choose(selected); paint();
     document.getElementById("studio-blocks").hidden = false;
   } catch {
