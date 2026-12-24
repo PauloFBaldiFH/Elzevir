@@ -5,7 +5,7 @@
 use elzevir_domain::account::DebitType;
 use elzevir_domain::catalog::{BranchId, ItemId, Money};
 use elzevir_domain::patron::PatronId;
-use elzevir_domain::return_claim::ClaimOutcome;
+use elzevir_domain::return_claim::{ClaimCharge, ClaimOutcome};
 use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -190,6 +190,44 @@ impl ReturnClaimRefusal {
     }
 }
 
+/// The book a claim or a loan is about, as the staff recognize it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClaimedBook {
+    /// The title of the Item's Instance.
+    pub title: String,
+    /// The Item's barcode, when it has one.
+    pub barcode: Option<String>,
+    /// The Item's call number, when it has one.
+    pub call_number: Option<String>,
+}
+
+/// A loan that may be claimed: open, and with no claim but a withdrawn one (item 1).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClaimableLoan {
+    /// Which.
+    pub loan: LoanId,
+    /// Its Item.
+    pub item: ItemId,
+    /// The book.
+    pub book: ClaimedBook,
+    /// When it is due.
+    pub due: Zoned,
+    /// Whether the patron was already charged for its loss, which the claim may give back
+    /// (item 7).
+    pub charged: bool,
+}
+
+/// What the library chose about claims (item 19).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ClaimChoices {
+    /// Whether a claim charges for the loss.
+    pub charge: ClaimCharge,
+    /// Whether the library charges for a lost Item at all (lost-items.md, item 4).
+    pub charges_losses: bool,
+    /// The lost status a claimed Item gets.
+    pub status: i64,
+}
+
 /// A claim, as the patron record and the shelf list show it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReturnClaim {
@@ -199,8 +237,14 @@ pub struct ReturnClaim {
     pub patron: PatronId,
     /// The Item.
     pub item: ItemId,
-    /// The loan, open or ended.
+    /// The book; `None` once the Item was deleted.
+    pub book: Option<ClaimedBook>,
+    /// The loan.
     pub loan: LoanId,
+    /// Whether the loan is still open.
+    pub on_loan: bool,
+    /// Whether the claim charged the patron for the loss.
+    pub charged: bool,
     /// When it was made.
     pub made: Zoned,
     /// What the staff wrote.
@@ -212,13 +256,28 @@ pub struct ReturnClaim {
 }
 
 /// Reads the claims.
-pub trait ReturnClaimReader {
+pub trait ReturnClaimReader: Send + Sync {
     /// The claims of a patron, newest first.
     ///
     /// # Errors
     ///
     /// When storage fails.
     fn return_claims(&self, patron: PatronId) -> Result<Vec<ReturnClaim>, CirculationDeskError>;
+
+    /// The patron's loans that may be claimed, the oldest first.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn claimable_loans(&self, patron: PatronId)
+    -> Result<Vec<ClaimableLoan>, CirculationDeskError>;
+
+    /// What the library chose about claims.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn claim_choices(&self) -> Result<ClaimChoices, CirculationDeskError>;
 }
 
 #[cfg(test)]

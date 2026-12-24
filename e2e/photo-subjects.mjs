@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Subjects from a photograph, by keyboard (docs/specs/catalog/ai-proposals.md, "Subjects
-// from a photograph"): from the card of an edition to the screen, a provider that does not
+// from a photograph" and "Photographs from a phone"): from the card of an edition to the screen, a provider that does not
 // answer, then a reading where nothing comes marked, one subject marked and added, and the
 // way to undo it. The page fits a phone, in both languages.
 //
@@ -111,9 +111,65 @@ async function tabTo(page, selector) {
 
 const send = `form[action="${screen}"] button`;
 
+/** A photograph as a phone takes it: twelve million pixels of noise, on its side by the
+ * camera's own mark (Exif orientation 6). */
+async function fromPhone(page) {
+  const encoded = await page.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [4000, 3000];
+    const context = canvas.getContext("2d");
+    const tile = new ImageData(500, 500);
+    let seed = 7;
+    for (let at = 0; at < tile.data.length; at++) {
+      seed = (seed * 16807) % 2147483647;
+      tile.data[at] = at % 4 === 3 ? 255 : 180 + seed % 60;
+    }
+    for (let x = 0; x < 4000; x += 500) for (let y = 0; y < 3000; y += 500) context.putImageData(tile, x, y);
+    const blob = await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.95));
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let text = "";
+    for (let at = 0; at < bytes.length; at += 32768) text += String.fromCharCode(...bytes.subarray(at, at + 32768));
+    return btoa(text);
+  });
+  const taken = Buffer.from(encoded, "base64");
+  const turned = Buffer.from("ffe1002245786966000049492a0008000000010012010300010000000600000000000000", "hex");
+  return { ...photo, buffer: Buffer.concat([taken.subarray(0, 2), turned, taken.subarray(2)]) };
+}
+
+/** What the browser would send in the place of these photographs. */
+async function fitted(page, photos) {
+  await page.locator("#photo-subjects-files").setInputFiles(photos);
+  return page.evaluate(async () => {
+    const files = [...document.querySelector("#photo-subjects-files").files];
+    const { fitPhotos } = await import("/static/elzevir-photos.js");
+    const all = [];
+    for (const [at, file] of (await fitPhotos(files)).entries()) {
+      const head = new TextDecoder("latin1").decode(await file.slice(0, 4096).arrayBuffer());
+      const size = await createImageBitmap(file).then(({ width, height }) => [width, height], () => null);
+      all.push({ same: file === files[at], bytes: file.size, exif: head.includes("Exif"), size });
+    }
+    return all;
+  });
+}
+
+async function phonePhotographs(page) {
+  const large = await fromPhone(page);
+  assert.ok(large.buffer.length > 2 * 1024 * 1024, "larger than the server takes");
+  const [alone] = await fitted(page, [large]);
+  assert.ok(alone.bytes <= 2 * 1024 * 1024 && alone.size[0] * alone.size[1] <= 4_000_000);
+  assert.ok(alone.size[0] * alone.size[1] > 3_900_000, "no smaller than it needs to be");
+  assert.ok(Math.abs(alone.size[1] / alone.size[0] - 4 / 3) < 0.01, `upright: ${alone.size}`);
+  assert.equal(alone.exif, false, "nothing of the camera goes along");
+  const three = await fitted(page, [large, large, large]);
+  assert.ok(three.reduce((sum, one) => sum + one.bytes, 0) <= 4 * 1024 * 1024, "three fit together");
+  const [broken] = await fitted(page, [photo]);
+  assert.ok(broken.same, "the server says what is wrong with what cannot be opened");
+  return large;
+}
+
 /** The answer of the server to the photographs, sent by keyboard. */
-async function submit(page) {
-  await page.locator("#photo-subjects-files").setInputFiles(photo);
+async function submit(page, sent = photo) {
+  await page.locator("#photo-subjects-files").setInputFiles(sent);
   await page.locator("#photo-subjects-files").focus();
   await tabTo(page, send);
   const answer = page.waitForResponse((one) => one.request().method() === "POST" && one.url().endsWith(screen));
@@ -147,6 +203,12 @@ async function check(name, browser, base, dir) {
   assert.equal(await submit(page), 503, "nobody answers at this address");
   assert.match(await page.innerText('main [role="alert"]'), /No suggestion came back/);
   await fits(page, `${name}, refused`);
+  // One from a phone reaches the provider too. As the phone took it, the server refuses it.
+  const large = await phonePhotographs(page);
+  assert.equal(await submit(page, large), 503);
+  await page.locator("#photo-subjects-files").setInputFiles(large);
+  await Promise.all([page.waitForEvent("load"), page.evaluate(() => document.querySelector("#photo-subjects-files").form.submit())]);
+  assert.match(await page.innerText('main [role="alert"]'), /Choose from 1 to 3 legible JPEG photographs/);
 
   const lacking = subjects(dir).find((one) => !one.present);
   assert.equal(lacking.heading, "Educação");

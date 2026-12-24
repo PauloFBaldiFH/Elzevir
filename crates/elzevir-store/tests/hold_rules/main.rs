@@ -271,6 +271,7 @@ impl Library {
                 at: AT.parse().unwrap(),
                 returned: None,
                 at_desk: false,
+                fill_hold: false,
             })),
         );
         assert!(returned.is_ok(), "{returned:?}");
