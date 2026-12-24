@@ -10,7 +10,9 @@
 
 mod running_server;
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
 use elzevir_app::circulation_rules::CirculationCommand;
@@ -312,4 +314,84 @@ fn who_does_not_work_the_desk_gets_the_refusal_page() {
     assert_eq!(logged(dir.path(), "circ.resend_notice", ana), 0);
     let signed_out = request(address, "GET", PAGE, "", "");
     assert_eq!(header(&signed_out, "location"), Some("/equipe/login"));
+}
+
+/// The runs of the history, by task: the day and how each ended.
+fn runs(data: &Path) -> BTreeMap<String, Vec<(String, Option<String>)>> {
+    let connection = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    let mut statement = connection
+        .prepare("SELECT task, day, outcome FROM task_runs ORDER BY id")
+        .unwrap();
+    let mut found: BTreeMap<String, Vec<(String, Option<String>)>> = BTreeMap::new();
+    for row in statement
+        .query_map([], |row| Ok((row.get(0)?, (row.get(1)?, row.get(2)?))))
+        .unwrap()
+    {
+        let (task, run) = row.unwrap();
+        found.entry(task).or_default().push(run);
+    }
+    found
+}
+
+/// The history of the tasks (docs/specs/operations/tasks.md, items 3, 7, 8, 10 and 11).
+#[test]
+fn a_started_server_records_each_task_and_a_restart_repeats_none_of_the_day() {
+    let dir = tempfile::tempdir().unwrap();
+    library(dir.path());
+    // A server that was turned off in the middle of the fines.
+    rusqlite::Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "INSERT INTO task_runs (task, day, started_at)
+             VALUES ('fines', '2026-12-01', '2026-12-01T11:00:00Z')",
+            [],
+        )
+        .unwrap();
+    for round in 1..=2 {
+        let (_server, _) = start(dir.path());
+        // The closing of accounts goes at the end of every round; only the retention, once a
+        // day, comes after it.
+        let deadline = Instant::now() + Duration::from_mins(1);
+        let found = loop {
+            let found = runs(dir.path());
+            let ended = |task: &str| {
+                found
+                    .get(task)
+                    .map_or(0, |runs| runs.iter().filter(|run| run.1.is_some()).count())
+            };
+            if ended("account_closing") == round && ended("patrons.retention") > 0 {
+                break found;
+            }
+            assert!(Instant::now() < deadline, "{found:?}");
+            std::thread::sleep(Duration::from_millis(50));
+        };
+        // The tasks this library did not turn on have no line.
+        assert_eq!(
+            found.keys().map(String::as_str).collect::<Vec<_>>(),
+            [
+                "account_closing",
+                "auto_renewals",
+                "due_notices",
+                "fines",
+                "overdue_notices",
+                "patrons.retention",
+                "suspended_holds",
+                "unused_images",
+            ]
+        );
+        assert_eq!(found["fines"].len(), round + 1);
+        assert_eq!(found["fines"][0].1.as_deref(), Some("interrupted"));
+        for (task, runs) in &found {
+            let ended = &runs[usize::from(task == "fines")..];
+            assert!(
+                ended.iter().all(|run| run.1.as_deref() == Some("done")),
+                "{task}: {runs:?}"
+            );
+        }
+        // One line a day, whatever the hour the test runs at.
+        for task in ["auto_renewals", "due_notices", "overdue_notices"] {
+            let days: BTreeSet<&String> = found[task].iter().map(|run| &run.0).collect();
+            assert_eq!(found[task].len(), days.len(), "{task}");
+        }
+    }
 }
