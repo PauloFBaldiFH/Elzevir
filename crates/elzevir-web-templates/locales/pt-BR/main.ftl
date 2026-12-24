@@ -8506,6 +8506,18 @@ contents-view = Ver
 contents-duplicate = Duplicar
 contents-copy-suffix = { $title } (cópia)
 contents-duplicated = Uma cópia em rascunho foi criada. Mude o que precisar e publique.
+contents-languages = Idiomas deste texto
+contents-language-own = texto principal
+contents-language-missing = não escrito
+contents-language-written = escrito
+contents-language-behind = a rever
+contents-language-hint = O título e o texto que veem as pessoas que leem o OPAC em { $language }. As datas, a biblioteca, o endereço e o resto são os do texto principal. Enquanto nada estiver escrito aqui, elas veem o texto principal.
+contents-language-behind-hint = O texto principal foi salvo depois deste. Confira se os dois ainda dizem o mesmo.
+contents-language-original = Texto principal, para traduzir
+contents-language-remove = Apagar o texto em { $language }…
+contents-language-remove-warning = As pessoas que leem esse idioma voltarão a ver o texto principal.
+contents-language-saved = Texto salvo.
+contents-language-removed = Texto apagado. As pessoas que leem esse idioma voltam a ver o texto principal.
 contents-history = { $count ->
     [one] Versões anteriores (1)
    *[other] Versões anteriores ({ $count })
@@ -10927,7 +10939,7 @@ appearance-languages-intro = Quem visita o OPAC lê no próprio idioma, entre os
 appearance-languages-first = Idioma principal
 appearance-languages-first-hint = Mostrado a quem não pede nenhum dos idiomas oferecidos, e aos buscadores da internet.
 appearance-languages-offered = Idiomas oferecidos
-appearance-languages-offered-hint = O idioma principal é sempre oferecido. Com dois ou mais, cada visitante começa no idioma que o navegador dele prefere. O que a própria biblioteca escreveu, como as notícias, aparece como foi escrito.
+appearance-languages-offered-hint = O idioma principal é sempre oferecido. Com dois ou mais, cada visitante começa no idioma que o navegador dele prefere. Notícias, páginas e áreas do site aparecem no texto principal até alguém escrever o texto do outro idioma.
 appearance-languages-place = Onde o visitante troca o idioma
 appearance-languages-place-hint = Aparece só quando há dois ou mais idiomas. O navegador lembra a escolha por um ano.
 appearance-languages-place-both = Na barra e no pé da página
