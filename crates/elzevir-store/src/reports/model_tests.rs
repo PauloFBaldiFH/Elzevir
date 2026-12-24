@@ -68,6 +68,11 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
         "the moment of `placed_on`, which an ended hold does not keep",
     ),
     (
+        "holds",
+        "note",
+        "what was written with the hold, in free words",
+    ),
+    (
         "loans",
         "auto_renew_result",
         "what the last automatic run answered, a code of the desk",
