@@ -45,6 +45,8 @@ pub enum Task {
     LongOverdue,
     /// The accounts closed after a refusal of the privacy policy.
     AccountClosing,
+    /// The change of category of who grew past its ages.
+    AgeMoves,
     /// The retention periods of patrons' data.
     Retention,
     /// The serial issues that did not come.
@@ -77,6 +79,7 @@ impl Task {
         Self::LongOverdue,
         Self::LateIssues,
         Self::AccountClosing,
+        Self::AgeMoves,
         Self::Retention,
         Self::BinPurge,
         Self::ImportBatches,
@@ -101,6 +104,7 @@ impl Task {
             Self::HoldReminders => "hold_reminders",
             Self::LongOverdue => "long_overdue",
             Self::AccountClosing => "account_closing",
+            Self::AgeMoves => "age_moves",
             Self::Retention => "patrons.retention",
             Self::LateIssues => "serials.late",
             Self::UnusedImages => "unused_images",
@@ -140,6 +144,7 @@ impl Task {
             Self::Backup => 16,
             Self::Covers => 17,
             Self::RemoteCopy => 18,
+            Self::AgeMoves => 19,
         }
     }
 
@@ -161,6 +166,7 @@ impl Task {
             | Self::SuspendedHolds
             | Self::LongOverdue
             | Self::AccountClosing
+            | Self::AgeMoves
             | Self::UnusedImages
             | Self::Covers => Cadence::Hourly,
             Self::AutoRenewals

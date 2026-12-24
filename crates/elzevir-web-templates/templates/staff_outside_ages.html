@@ -8,6 +8,7 @@
 <p role="status">{{ t.get("outside-ages-none") }} <a href="/equipe/leitores/categorias">{{ t.get("outside-ages-categories") }}</a></p>
 {% else %}
 <p class="form-hint">{{ intro }}</p>
+{% if by_itself %}<p class="form-hint">{{ t.get("outside-ages-by-itself") }}</p>{% endif %}
 <table class="waiting-table">
   <thead><tr>
     <th scope="col">{{ t.get("patron-category") }}</th>

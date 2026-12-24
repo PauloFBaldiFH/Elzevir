@@ -1549,6 +1549,8 @@ choice-patron-age-restriction = Até que idade a biblioteca cadastra alguém? Ze
 choice-patron-age-restriction-search = idade, anos, criança, menor, nascimento, cadastro, limite, PatronAgeRestriction
 choice-patron-self-registration-age-restriction = Até que idade alguém se cadastra pelo portal? Zero segue o limite do balcão.
 choice-patron-self-registration-age-restriction-search = idade, anos, criança, menor, nascimento, portal, autocadastro, limite, PatronSelfRegistrationAgeRestriction
+choice-category-change-by-age = O Elzevir muda sozinho a categoria de quem passou da idade?
+choice-category-change-by-age-search = idade, categoria, aniversário, cresceu, automático, sozinho, crianças, update_patrons_category
 choice-show-patron-first-name = A busca de leitores mostra também o nome de registro de quem usa nome social?
 choice-show-patron-first-name-search = nome, nome social, nome de registro, busca, ShowPatronFirstnameIfDifferentThanPreferredname
 choice-notice-email = Para qual dos dois e-mails do leitor vão os avisos?
@@ -1618,6 +1620,11 @@ choice-preview-fine-cap =
     Leitores cujas multas por atraso já chegam ao teto: { $now } agora, { $after } com { $value }; as multas deles param de crescer. Multas já lançadas não mudam.
 choice-preview-not-renewing =
     Empréstimos abertos cuja renovação os atrasos recusam: { $now } agora, { $after } com "{ $value }". Contados neste momento; só as próximas renovações mudam.
+choice-preview-patrons-to-move = { $patrons ->
+    [0] Nenhum leitor passou da idade de uma categoria que diz qual vem depois, por isso hoje ninguém mudaria.
+    [one] 1 leitor vai para a categoria seguinte na próxima hora, num lote que pode ser desfeito.
+   *[other] { $patrons } leitores vão para a categoria seguinte na próxima hora, em lotes que podem ser desfeitos.
+}
 choice-preview-ending-soon =
     Leitores com o aviso de que a inscrição está perto do fim: { $now } agora, { $after } com "{ $value }". Contados neste momento.
 choice-preview-expiry-notice =
@@ -2173,6 +2180,7 @@ task-behind-failed-backup = A última cópia de segurança falhou. O servidor te
 task-behind-failed-remote-copy = A última cópia não saiu deste computador. O servidor tenta de novo sozinho quando pode. Próximo passo: se isto continuar aqui amanhã, mostre a quem cuida do servidor.
 task-behind-since = Não é feita desde { $date }. Próximo passo: use “Executar agora”; se não der certo, mostre isto a quem cuida do servidor.
 task-off = Desligada nesta biblioteca.
+task-off-age-moves = Desligada nesta biblioteca: quem passou da idade da categoria espera a equipe mudar. A escolha fica em Administração, Escolhas de política.
 task-off-long-overdue = Desligada nesta biblioteca: o empréstimo muito atrasado continua aberto. Quem cuida do servidor liga com days na seção [circulation.long_overdue] do elzevir.toml.
 task-off-bin-purge = Desligada: nada da lixeira é apagado para sempre sozinho. Depois de ligada, ou de mudar o prazo, espera um dia para começar. A escolha fica em Administração, Prazo da lixeira.
 task-off-covers = Desligada nesta biblioteca: nenhuma fonte externa de capas é consultada. Quem cuida do servidor escolhe as fontes na seção [covers] do elzevir.toml.
@@ -2226,6 +2234,8 @@ task-name-long-overdue = Atraso muito longo
 task-about-long-overdue = Marca como perdidos os exemplares com atraso muito longo.
 task-name-account-closing = Contas a encerrar
 task-about-account-closing = Encerra as contas de quem recusou a política de privacidade, depois do prazo para mudar de ideia.
+task-name-age-moves = Categoria pela idade
+task-about-age-moves = Passa para a categoria seguinte os leitores que cresceram além da idade da sua.
 task-name-patrons-retention = Guarda de dados dos leitores
 task-about-patrons-retention = Retira os dados de leitores que passaram do prazo de guarda da biblioteca.
 task-name-serials-late = Fascículos atrasados
@@ -8677,6 +8687,7 @@ patron-category-expiry-notice = Sempre avisar estes leitores de que a inscriçã
 outside-ages-title = Fora da idade da categoria
 outside-ages-intro = Leitores cuja idade hoje não é a da categoria. Ninguém perde um empréstimo por isso: mude a categoria quando for a hora.
 outside-ages-intro-branch = Leitores de { $branch } cuja idade hoje não é a da categoria. Ninguém perde um empréstimo por isso: mude a categoria quando for a hora. Para ver outra unidade, troque-a no cabeçalho.
+outside-ages-by-itself = A biblioteca escolheu que o Elzevir mude a categoria sozinho todos os dias. Quem está acima da idade aqui ficou para você: tem um responsável que a categoria seguinte não aceita, também não caberia nas idades dela, ou voltou de um lote que alguém desfez.
 outside-ages-none = Nenhuma categoria diz as suas idades ainda.
 outside-ages-categories = Escolha nas categorias de leitores
 outside-ages-over = Acima da maior idade

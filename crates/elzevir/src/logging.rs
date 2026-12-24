@@ -2,6 +2,8 @@
 //! Operational events contain no HTTP or dependency payloads.
 
 use std::path::Path;
+
+use elzevir_app::age_moves::AgeMovesDone;
 use tracing_subscriber::prelude::*;
 
 const TARGET: &str = "elzevir::ops";
@@ -105,6 +107,8 @@ pub(crate) enum Event {
     /// The history of the tasks could not be written for a run of this task, or for the runs
     /// a stopped server left (docs/specs/operations/tasks.md).
     TaskNotRecorded(Option<elzevir_app::tasks::Task>),
+    /// Patrons moved to the next category by their age; `None` when the run failed.
+    PatronsMovedByAge(Option<AgeMovesDone>),
     /// Notices sent and failed in one run, `by` e-mail or to the phone.
     NoticesSent {
         by: &'static str,
@@ -356,6 +360,15 @@ fn expiry_notices(instance: &str, queued: Option<u64>) {
     }
 }
 
+/// Who changed category by their age, and who stays for the staff; `None` when it failed.
+fn patrons_moved(instance: &str, done: Option<AgeMovesDone>) {
+    if let Some(AgeMovesDone { moved, staying }) = done {
+        tracing::info!(target: TARGET, institution = "local", instance, event = "patrons.moved_by_age", moved, staying, "patrons over the ages of their category moved to the next one");
+    } else {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "patrons.move_by_age_failed", "change of category by age failed; retried next hour");
+    }
+}
+
 /// Overdue notices queued by the daily run, or `None` when it failed.
 fn overdue_notices(instance: &str, queued: Option<u64>) {
     if let Some(queued) = queued {
@@ -394,6 +407,10 @@ fn suspended_holds(instance: &str, resumed: Option<u64>) {
     } else {
         tracing::warn!(target: TARGET, institution = "local", instance, event = "holds.resume_failed", "suspended holds run failed; retried next hour");
     }
+}
+
+fn retention_failed(instance: &str) {
+    tracing::warn!(target: TARGET, institution = "local", instance, event = "patrons.retention_failed", "retention run failed; retried next hour");
 }
 
 pub(crate) fn emit(instance: &str, event: Event) {
@@ -456,15 +473,14 @@ pub(crate) fn emit(instance: &str, event: Event) {
             instance,
             [history, log_lines, anonymized, kept, suggestions, donors],
         ),
-        Event::RetentionFailed => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "patrons.retention_failed", "retention run failed; retried next hour");
-        }
+        Event::RetentionFailed => retention_failed(instance),
         Event::LateIssues(late) => late_issues(instance, late),
         Event::ImagesForgotten(removed) => images_forgotten(instance, removed),
         Event::ImportBatchesExpired(counts) => import_batches_expired(instance, counts),
         Event::BinPurged(counts) => bin_purged(instance, counts),
         Event::AccountsClosed(closed) => accounts_closed(instance, closed),
         Event::TaskNotRecorded(task) => task_not_recorded(instance, task),
+        Event::PatronsMovedByAge(done) => patrons_moved(instance, done),
         Event::NoticesSent { by, sent, failed } => {
             tracing::info!(target: TARGET, institution = "local", instance, event = "notices.sent", by, sent, failed, "notices sent");
         }
