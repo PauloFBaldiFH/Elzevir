@@ -26,6 +26,9 @@ pub enum AutoRenewalRefusal {
     OnSite,
     /// Past `no_auto_renewal_after` or its hard limit (Koha: `auto_too_late`).
     TooLate,
+    /// The balance is over the renewal limit, looked at before anything else where the
+    /// library chose it (Koha: `auto_too_much_owing`).
+    DebtFirst,
     /// Before the soonest moment (Koha: `auto_too_soon`).
     TooSoon,
     /// No renewals left (Koha: `too_many`).
@@ -42,9 +45,10 @@ pub enum AutoRenewalRefusal {
 
 impl AutoRenewalRefusal {
     /// Every refusal.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::OnSite,
         Self::TooLate,
+        Self::DebtFirst,
         Self::TooSoon,
         Self::TooMany,
         Self::Restricted,
@@ -63,6 +67,7 @@ impl AutoRenewalRefusal {
             Self::TooMany => "too_many",
             Self::Restricted => "restriction",
             Self::Overdue => "overdue",
+            Self::DebtFirst => "auto_too_much_owing",
             Self::TooMuchOwing => "too_much_owing",
             Self::OnHold => "on_reserve",
         }
@@ -135,6 +140,7 @@ impl AutoRenewal {
                         | AutoRenewalRefusal::Restricted
                         | AutoRenewalRefusal::Overdue
                         | AutoRenewalRefusal::TooLate
+                        | AutoRenewalRefusal::DebtFirst
                 )
         )
     }
@@ -212,8 +218,9 @@ fn soonest_automatic(facts: &RenewalFacts<'_>, settings: RenewalSettings) -> Opt
 /// What the run does with the loan in `facts`, made at `made`.
 ///
 /// Koha: `C4::Circulation::CanBookBeRenewed` with `$cron`, `_CanBookBeAutoRenewed` and
-/// `GetSoonestRenewDate` with `$is_auto`, with `FineNoRenewalsBlockAutoRenew` off and
-/// `BlockExpiredPatronOpacActions` empty.
+/// `GetSoonestRenewDate` with `$is_auto`, with `BlockExpiredPatronOpacActions` empty. With
+/// `FineNoRenewalsBlockAutoRenew` on and no limit, any debt refuses, as Perl compares it
+/// with an empty string.
 #[must_use]
 pub fn auto_renewal(
     facts: &RenewalFacts<'_>,
@@ -226,6 +233,10 @@ pub fn auto_renewal(
     }
     if too_late(facts, made) {
         return AutoRenewal::Refused(Why::TooLate);
+    }
+    let limit = settings.fine_limit.value.map_or(0, |limit| limit.0.max(0));
+    if settings.debt_first_when_automatic && facts.balance.0 > limit {
+        return AutoRenewal::Refused(Why::DebtFirst);
     }
     if soonest_automatic(facts, *settings).is_some_and(|soonest| soonest > facts.now) {
         return AutoRenewal::Refused(Why::TooSoon);
