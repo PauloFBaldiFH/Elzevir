@@ -8,8 +8,6 @@
   <h1>{{ t.get("expiry-title") }}</h1>
 </header>
 <p class="muted">{{ t.get("expiry-intro") }}</p>
-{% if let Some(message) = done %}<p class="codes-alert codes-saved" role="status">{{ message }}</p>{% endif %}
-{% if !skipped.is_empty() %}<div class="codes-alert codes-refused" role="alert"><p>{{ t.get("expiry-skipped") }}</p><ul>{% for line in skipped %}<li>{{ line }}</li>{% endfor %}</ul></div>{% endif %}
 <form class="worklist-filter" method="get" action="{{ action }}" role="search">
   <label>{{ t.get("expiry-before") }}
     <input type="date" name="ate" value="{{ before }}" required{% if before_error.is_some() %} aria-invalid="true" aria-describedby="expiry-before-error"{% endif %}>
@@ -31,12 +29,9 @@
 {% else %}
 <p class="muted subscription-total" role="status">{{ total }}</p>
 {% if let Some(message) = more %}<p class="muted">{{ message }}</p>{% endif %}
-<form method="post" action="{{ action }}" class="issue-tick-form">
+<form method="post" action="{{ renew_action }}" class="issue-tick-form">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <input type="hidden" name="ate" value="{{ before }}">
-  <input type="hidden" name="busca" value="{{ search }}">
-  {% for branch in branches %}{% if branch.selected %}<input type="hidden" name="biblioteca" value="{{ branch.value }}">{% endif %}{% endfor %}
-  {% if expired_too %}<input type="hidden" name="vencidas" value="1">{% endif %}
+  <input type="hidden" name="mudar" value="renovar">
   <div class="contents-scroll"><table class="contents-table subscription-table expiry-table">
     <thead><tr>
       {% if renews %}<th scope="col" class="issue-tick"><span class="visually-hidden">{{ t.get("expiry-tick-column") }}</span></th>{% endif %}
@@ -57,7 +52,7 @@
       {% if renews %}<td><a class="tool-btn" href="{{ row.renew_url }}">{{ t.get("subscription-renew") }}</a></td>{% endif %}
     </tr>{% endfor %}</tbody>
   </table></div>
-  {% if renews %}<p class="subscription-actions"><button type="submit" class="tool-btn tool-primary">{{ t.get("expiry-renew-selected") }}</button></p>{% endif %}
+  {% if renews %}<p class="subscription-actions"><button type="submit" name="acao" value="ver" class="tool-btn tool-primary">{{ t.get("expiry-renew-selected") }}</button></p>{% endif %}
 </form>
 {% endif %}
 </div>

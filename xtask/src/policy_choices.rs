@@ -236,7 +236,9 @@ fn options(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, St
     // Koha's own names, which are words of ASCII letters and digits (`noFinesWhenClosed`).
     let named = |name: &&str| {
         name.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
-            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+            && name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
     };
     let mut unique = values.clone();
     unique.sort_unstable();
@@ -319,10 +321,28 @@ fn same_default<'a>(value: &'a Value, at: &str, koha_defaults: &[&str]) -> Resul
 }
 
 /// A whole number of something, such as days or holds; Koha's `integer` preferences, where
-/// an empty value is read as 0 (`|| 0`).
+/// an empty value is read as 0 (`|| 0`). With `"unit": "minutes"` the text is a time.
 fn whole_number(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, String> {
     let default = same_default(value, at, koha_defaults)?;
-    let number: u32 = if default.is_empty() {
+    let minutes = match value.get("unit").and_then(Value::as_str) {
+        Some("minutes") => true,
+        None if value.get("unit").is_none() => false,
+        _ => {
+            return Err(format!(
+                "{JSON}: {at}: `unit` is `minutes`, or is left out for a plain number"
+            ));
+        }
+    };
+    let number: u32 = if minutes {
+        // Koha writes days as `1d` (`C4::Auth::_timeout_syspref`).
+        default
+            .strip_suffix('d')
+            .and_then(|days| days.parse::<u32>().ok())
+            .and_then(|days| days.checked_mul(24 * 60))
+            .ok_or_else(|| {
+                format!("{JSON}: {at}: `koha_default` {default:?} is not a number of days")
+            })?
+    } else if default.is_empty() {
         0
     } else {
         default.parse().map_err(|_| {
@@ -341,7 +361,9 @@ fn option_set(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String,
     let values = strings(value, "options", at)?;
     let named = |name: &&str| {
         name.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
-            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+            && name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
     };
     let mut unique = values.clone();
     unique.sort_unstable();

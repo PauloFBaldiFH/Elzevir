@@ -85,6 +85,6 @@
 
 ## 4. Outside this part
 
-- Undoing an import (Koha keeps the old record in `marcxml_old` to revert the batch).
+- Undoing an import, which has its own specification: [undoing an import](undoing-an-import.md).
 - Rules defined by the library (match points and mandatory checks from `C4::Matcher`).
 - Authority matching.

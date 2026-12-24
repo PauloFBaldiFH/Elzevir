@@ -29,7 +29,7 @@ Tudo o que está abaixo fica na pasta de dados da instalação, no computador em
 | Uso da biblioteca | Empréstimos e reservas atuais, multas e pagamentos, suspensões, sugestões de compra, listas, alertas e listas de circulação de periódicos. |
 | Histórico de leitura | Empréstimos devolvidos e reservas encerradas ligados ao leitor, **somente se o leitor escolheu manter o histórico**. Caso contrário, ficam sem o nome dele. |
 | Doadores | De quem doou livros à biblioteca: nome e, se a biblioteca preencher, endereço, e-mail, telefone e observações. O doador que é leitor fica como uma ligação com o cadastro de leitor, sem cópia de nada. |
-| Mensagens | Avisos enviados ao leitor, o endereço de cada um e, se o leitor fez a ligação, a conversa dele no Telegram. |
+| Mensagens | A língua em que o leitor pediu os avisos, se pediu, os avisos enviados a ele, o endereço de cada um e, se o leitor fez a ligação, a conversa dele no Telegram. |
 | Equipe | O login de cada pessoa da equipe, as permissões e as alterações que ela fez. |
 | Registro de alterações | Quem mudou o quê e quando. Inclui cada vez que a equipe abriu o cadastro de um leitor, e os empréstimos e reservas dele enquanto estão em aberto. Quando um empréstimo ou reserva termina, suas linhas perdem o nome do leitor no dia seguinte, **a menos que ele tenha escolhido manter o histórico de leitura**. Também guarda o endereço de rede das tentativas de entrada da equipe que falharam. |
 | Senhas | Apenas uma forma embaralhada (hash Argon2id), que não revela a senha. |

@@ -1,5 +1,26 @@
--- Undo migration 324 (the spine labels to replace).
+-- Undo migration 329 (the spine labels to replace).
 DROP TABLE spine_labels;
+-- Undo migration 328 (the numbers of the imports).
+DROP TABLE import_batch_made;
+DROP TABLE import_batch_rows;
+DROP TABLE import_batches;
+DROP INDEX statements_of_named;
+DROP INDEX import_identities_by_instance;
+DROP INDEX item_origins_by_item;
+-- Undo migration 327 (the language of the notices).
+DROP TABLE notice_short_text_translations;
+DROP TABLE notice_text_translations;
+ALTER TABLE patrons DROP COLUMN notice_language;
+-- Undo migration 326 (the changes refused by a full write queue).
+DROP TABLE write_refusals;
+-- Undo migration 325 (the choices about held Items, sign-ins, long overdues and scanned barcodes).
+ALTER TABLE circulation_settings DROP COLUMN barcode_filter;
+ALTER TABLE patron_categories DROP COLUMN long_overdue_spared;
+ALTER TABLE staff_settings DROP COLUMN session_minutes;
+ALTER TABLE staff_settings DROP COLUMN wrong_passwords_before_wait;
+ALTER TABLE circulation_settings DROP COLUMN allow_held_item_checkout;
+-- Undo migration 324 (`subscription_batch_rows`; the domain goes with `operation_batches`).
+DROP TABLE subscription_batch_rows;
 -- Undo migration 323 (its columns go with `circulation_settings` below).
 -- Undo migration 322 (the enrolment fee; its choice goes with `circulation_settings` below).
 ALTER TABLE patron_batch_rows DROP COLUMN fee_id;
