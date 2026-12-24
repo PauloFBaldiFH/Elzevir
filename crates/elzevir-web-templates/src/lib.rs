@@ -165,6 +165,7 @@ mod staff_routing_list;
 mod staff_serials;
 mod staff_shelf_inventory;
 mod staff_source_servers;
+mod staff_spine_labels;
 mod staff_subscription_form;
 mod staff_subscription_history;
 mod staff_subscription_renew;
@@ -249,8 +250,8 @@ pub use relation_map::{
 };
 pub use report_editor::ReportEditor;
 pub use report_run::{
-    ChartJoint, ChartName, ChartPoint, ChartShape, ChartStrip, ReportAnswer, ReportHeading,
-    ReportQuestion, ReportRun, ReportRunChart, ReportRunLines,
+    ChartJoint, ChartLine, ChartName, ChartPoint, ChartShape, ChartStrip, ReportAnswer,
+    ReportHeading, ReportQuestion, ReportRun, ReportRunChart, ReportRunLines,
 };
 pub use report_statement::{ReportStatement, SqlAsk, SqlColumn, SqlRelation};
 pub use self_renewal::{
@@ -500,6 +501,7 @@ pub use staff_source_servers::{
     ServerPreview, ServerRow, ServerTab, ServerTestResult, ServerTestStep, SourceChoice,
     SourceChoiceAnswer, SourceServerPage, SourceServersPage, SourceSlot, StationSources,
 };
+pub use staff_spine_labels::{SpineLabelRow, SpineLabelView, StaffSpineLabels};
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
     SubscriptionCounter, SubscriptionInstance, SubscriptionPreview, WeekdayBox,

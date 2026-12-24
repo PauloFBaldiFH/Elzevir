@@ -35,6 +35,7 @@ use crate::label_design_form::part_name;
 use crate::label_designs::{sheet_name, shown_name};
 use crate::print_adjustments::tabs;
 use crate::session::ActiveSession;
+use crate::spine_labels::FROM;
 use crate::{AppState, render};
 
 /// The print form's routes (item 61).
@@ -491,7 +492,7 @@ async fn listed_source(
     let items = listed_items(state, pairs).await?;
     let fields = pairs
         .iter()
-        .filter(|(name, _)| name == "head" || name == "item")
+        .filter(|(name, _)| name == "head" || name == "item" || name == FROM.0)
         .cloned()
         .collect();
     Ok(Source::Listed { items, fields })
@@ -512,6 +513,13 @@ async fn listed_form(
         Ok((session, read)) => print_page(&state, &session, &source, &params, &read).await,
         Err(response) => *response,
     }
+}
+
+/// Whether the Items are labels to replace after a change of call numbers.
+fn comes_from_queue(fields: &[(String, String)]) -> bool {
+    fields
+        .iter()
+        .any(|(name, value)| (name.as_str(), value.as_str()) == FROM)
 }
 
 /// Draws the form for what was read, planning the print when it can.
@@ -545,6 +553,10 @@ pub(crate) async fn print_page(
         },
         back: match source {
             Source::Batch(id) => (page_of(*id), t.get("label-print-back")),
+            Source::Listed { fields, .. } if comes_from_queue(fields) => (
+                crate::spine_labels::LIST.to_owned(),
+                t.get("spine-labels-back"),
+            ),
             Source::Listed { .. } => (LIST.to_owned(), t.get("label-print-back-batches")),
             Source::Range { fields, .. } => (
                 crate::label_ranges::range_page_with(fields),

@@ -857,6 +857,8 @@ mod audit;
 mod audit_whole;
 #[path = "catalog_settings_page/biography.rs"]
 mod biography;
+#[path = "catalog_settings_page/labels.rs"]
+mod labels;
 #[path = "catalog_settings_page/lc.rs"]
 mod lc;
 #[path = "catalog_settings_page/managed_tables.rs"]
