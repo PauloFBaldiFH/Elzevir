@@ -287,6 +287,8 @@ fn links_move_in_place_and_the_removed_heading_becomes_a_variant() {
         output,
         WriteOutput::Catalog(CatalogOutput::AuthoritiesMerged {
             kept: LinkedAuthority::Agent(kept),
+            entry: number(&store, "SELECT max(seq) FROM audit_log WHERE seq > ?1", 0),
+            removed: LinkedAuthority::Agent(removed),
             works: vec![first],
         })
     );

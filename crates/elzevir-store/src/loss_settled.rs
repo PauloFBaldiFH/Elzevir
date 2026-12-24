@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What settling the charge for a lost Item does to the Item and to its loan
-//! (docs/specs/circulation/lost-items.md, item 20; return-claims.md, item 6).
+//! (docs/specs/circulation/lost-items.md, item 21; return-claims.md, item 6).
 
 use elzevir_domain::account::{CreditType, DebitType};
 use elzevir_domain::catalog::ItemId;

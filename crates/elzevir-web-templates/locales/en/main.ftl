@@ -1543,6 +1543,10 @@ call-trial-none = The book has no call number today.
 call-trial-classes = The record has more than one classification number ({ $numbers }). This example uses { $used }. When you generate the number of a book, Elzevir asks which one to use.
 call-trial-no-data = Not shown, because the record or the book does not have it: { $parts }.
 call-trial-rule = Left out by the rules of this profile: { $parts }.
+call-trial-label = The label with this number, in the library's usual design
+call-trial-label-lines = Lines of the label: { $lines }
+call-trial-label-cut = Some text does not fit the label and is cut. Use fewer parts in the number, or a label design with smaller letters.
+call-trial-label-failed = The label could not be drawn now. The number above is right. Try again later.
 call-starters = Start from a ready profile
 call-starters-hint = Choose the one closest to your library. It fills the fields below, and nothing is saved until you save. The number beside each one is a fictional example.
 call-starter-school = School or small library, with the first three letters of the author
@@ -2355,6 +2359,7 @@ patron-movement-messages = messages on the record
 patron-movement-requests = requests by the patron: a purchase suggestion, a change of details, erasing their data or a new-issue alert
 patron-movement-cards = a replaced card or a card in a print batch
 patron-movement-lists = lists: on the OPAC or for routing serial issues
+patron-movement-donor = the record of the patron as a donor of the library
 patron-movement-guarantor = other patrons who have this one as guarantor
 patron-movement-desk = desk operations in the audit log
 patron-new = New patron
@@ -2752,11 +2757,29 @@ choice-hold-debt-limit = Above what debt can a patron not place holds in the OPA
 choice-hold-debt-limit-search = debt, hold, limit, ceiling, owes, balance, OPAC, maxoutstanding
 choice-overdue-fine-cap = What is the most a patron may owe in overdue fines at one time?
 choice-overdue-fine-cap-search = fine, overdue, cap, ceiling, maximum, most, MaxFine
+choice-group-patron-account = Patron's account in the OPAC
+choice-patron-details = May patrons ask to change their details in the OPAC?
+choice-patron-details-search = patron, account, details, address, phone, email, change, opac, OPACPatronDetails
+choice-approve-details = Do the changes patrons make to their details apply at once, without the staff?
+choice-approve-details-search = patron, account, details, approve, automatic, staff, opac, AutoApprovePatronProfileSettings
+choice-password-change = May signed-in patrons change their own password in the OPAC?
+choice-password-change-search = patron, account, password, change, opac, OpacPasswordChange
+
 choice-group-desk-blocks = Desk blocks and exceptions
 choice-allow-fine-override = Above the checkout debt limit, may someone with the desk exception permission lend anyway, giving a reason?
 choice-allow-fine-override-search = debt, limit, exception, override, block, desk, confirm, matrix, AllowFineOverride
 choice-require-payment-method = Must the desk state the method when it receives a payment? With "Yes" and no method in the register, no payment is received.
 choice-require-payment-method-search = payment, method, type, cash, card, Pix, receive, require, RequirePaymentType
+choice-charge-lost-items = Is the patron charged when they lose an item? With "Yes", the replacement price and the processing fee go to their account.
+choice-charge-lost-items-search = lost, item, charge, replacement, price, processing, fee, WhenLostChargeReplacementFee
+choice-forgive-lost-item-fine = When an item is declared lost, is the overdue fine still owed for it forgiven?
+choice-forgive-lost-item-fine-search = lost, item, fine, overdue, forgive, WhenLostForgiveFine
+choice-lost-refund-days = From how many days after the loss does a returned item give no money back? Zero is no limit.
+choice-lost-refund-days-search = lost, found, returned, refund, days, limit, NoRefundOnLostReturnedItemsAge
+choice-paid-lost-refund-days = After how many days is a paid replacement charge no longer given back when the item returns? Zero is no limit.
+choice-paid-lost-refund-days-search = lost, found, returned, refund, paid, payment, days, limit, NoRefundOnLostFinesPaidAge
+choice-auto-use-credits = When a credit is posted, a charge is added or a lost item is refunded, do the patron's credits pay what they owe by themselves? With "No", the desk uses them from the account.
+choice-auto-use-credits-search = credit, balance, refund, pay, automatic, debt, AccountAutoReconcile
 choice-all-fines-need-override = Below the checkout debt limit, must the desk confirm before lending to a patron who owes anything? With "No", the desk is only warned.
 choice-all-fines-need-override-search = debt, confirm, warn, owes, desk, block, matrix, AllFinesNeedOverride
 choice-allow-too-many-override = When the patron already has as many loans as the rules allow, may an account with the Desk exceptions permission lend anyway, giving a reason?
@@ -3268,6 +3291,10 @@ pull-branch = Shelves of
 pull-every-branch = Every branch
 pull-show = Show
 pull-hint = Items on the shelves that fill a hold in the queue. Bring each one to the return desk, which sets it aside for the hold. Print this page with the browser.
+pull-range = Titles { $first } to { $last } of { $total }.
+pull-by-shelf = In shelf order
+pull-whole = Show the whole list, to print
+pull-in-pages = Show it in pages
 pull-swapped = The first day comes after the last day. Swap the dates to see the list.
 pull-empty = No Item on the shelves fills a hold placed in these days.
 pull-to-pull = to pull
@@ -5165,6 +5192,7 @@ trail-catalog-back = Back to the catalog
 trail-catalog-unlink-authority = Unlinked from records
 trail-catalog-name-in-work = Name corrected in one Work only
 trail-catalog-merge-authorities = Merged with another authority
+trail-catalog-undo-authority-merge = Undid a merge of authorities
 trail-catalog-mark-distinct-authorities = Marked as not a duplicate
 trail-catalog-delete-authorities = Deleted
 trail-catalog-link-to-authority-records = Linked to authority records
@@ -5176,6 +5204,10 @@ trail-part-vendor-active = Active
 trail-part-vendor-notes = Notes for staff
 trail-part-vendor-contacts = Contacts
 trail-part-vendor-purchasing = Address, ordering and invoicing details
+trail-gifts-add-donor = Donor registered
+trail-gifts-edit-donor = Donor changed
+trail-gifts-erase-donor = Data of the donor erased
+trail-gifts-delete-donor = Donor deleted
 trail-acquisitions-add-vendor = Vendor added
 trail-acquisitions-edit-vendor = Vendor changed:
 trail-acquisitions-edit-vendor-whole = Vendor changed (no earlier record in the History to compare with)
@@ -5294,6 +5326,7 @@ trail-patrons-update-category = Category saved: { $name }
 trail-patrons-delete-category = Category deleted
 trail-patrons-set-category-guarantee = Guarantor rules changed
 trail-patrons-set-category-expiry-notice = Whether everyone is told that the enrolment is about to end changed
+trail-patrons-set-category-ages = Ages of the category changed
 trail-patrons-set-category-self-renewal = Renewal by the patron changed
 trail-circ-set-due-notices = Due date notices changed
 trail-catalog-settings-profile = Call number profile changed
@@ -5869,6 +5902,7 @@ opac-privacy-kept-guarantors = Your guarantors
 opac-privacy-kept-guarantees = Patrons you are the guarantor of
 opac-privacy-kept-detail-request = Your request to change your details, waiting
 opac-privacy-kept-erasure-request = Your request to erase your data
+opac-privacy-kept-donor = Your record as a donor of the library
 opac-privacy-kept-password-recovery = A link to choose a password, waiting
 opac-privacy-kept-origins = Systems your record came from
 opac-privacy-kept-record-access = Times library staff opened your record
@@ -6500,7 +6534,7 @@ reports-no-content = Not described
 ## Item statuses at the desk (docs/specs/circulation/lost-items.md)
 item-status-title = Item status
 item-status-find = Find
-item-status-hint = Mark an item lost, damaged or withdrawn. Marking lost an item on loan charges the patron and ends the loan.
+item-status-hint = Mark an item lost, damaged or withdrawn. Marking lost an item on loan ends the loan and charges the patron, if the library chose to charge.
 item-status-call-number = Call number
 item-status-where = At
 item-status-loan = Loan
@@ -6509,6 +6543,7 @@ item-status-since = since { $date }
 item-status-not-found = No item has the barcode { $barcode }.
 item-status-saved = Saved.
 item-status-charged = The patron was charged { $amount }.
+item-status-forgiven = The overdue fine still owed was forgiven: { $amount }.
 item-status-loan-ended = The loan ended.
 item-status-transfer-cancelled = Its transfer was cancelled.
 return-claims-title = Returns the patron claims
@@ -6536,6 +6571,7 @@ return-claims-note = What the patron said
 return-claims-note-hint = Optional: when and where it was returned, and to whom. Only the staff read it.
 return-claims-charge = Charge the patron now for the loss
 return-claims-always-charges = The library chose to charge for the loss at each claim. The charge is given back if the book turns up.
+return-claims-never-charges = The library chose not to charge for lost items, so the claim charges nothing.
 return-claims-give-back = Give back what was already charged for the loss of this book
 return-claims-open = Record the claim
 return-claims-made-title = Claims
@@ -6589,6 +6625,9 @@ status-names-remove = Remove name
 checkin-lost-refunded = The replacement charge was refunded: { $amount }.
 checkin-processing-refunded = The processing fee was refunded: { $amount }.
 checkin-lost-fine-restored = The overdue fine stopped by the loss counts again.
+found-item-came-back-late = No money was given back: the item was lost for { $days } days, and the library gives nothing back from { $limit } days on (Administration, Debt and fines). To give it back anyway, refund the charge on the patron's account.
+found-item-paid-long-ago = No money was given back: the replacement was paid { $days } days ago, and the library gives it back only up to { $limit } days after the payment (Administration, Debt and fines). To give it back anyway, refund the charge on the patron's account.
+credits-paid-by-themselves = Credits paid { $amount } of what the patron owed.
 checkin-lost-fine-charged = The overdue fine up to today was charged: { $amount }.
 
 import-postgres-file = PostgreSQL text dump
@@ -7385,6 +7424,8 @@ studio-field-issued-at = Checked out on, with the time
 studio-field-issued-hour = Hour of the checkout
 studio-field-due-on = Due on
 studio-field-due-at = Due on, with the time
+studio-field-overdue = Overdue
+studio-field-days-overdue = Days overdue
 studio-field-returned-on = Returned on
 studio-field-returned-at = Returned on, with the time
 studio-field-returned-hour = Hour of the return
@@ -8401,6 +8442,7 @@ staff-permission-invoices = Invoices: create, change and close them
 staff-permission-reopen_invoices = Reopen closed invoices
 staff-permission-merge_invoices = Merge invoices
 staff-permission-delete_invoices = Delete invoices
+staff-permission-gifts = Donors, gifts and exchanges
 staff-permission-receive = Late orders, claims and receiving
 staff-permission-delete_baskets = Delete baskets they manage, cancelling their lines
 staff-permission-basket_groups = Basket groups: group closed baskets, print, reopen and delete the groups
@@ -8466,6 +8508,7 @@ staff-permission-about-invoices = Opens Invoices: creates, changes and closes th
 staff-permission-about-reopen_invoices = On an invoice's page, opens a closed invoice again. Goes together with invoices. Risk: it changes accounts already closed.
 staff-permission-about-merge_invoices = Opens Merge invoices and joins invoices of the same vendor into one. Risk: it cannot be undone.
 staff-permission-about-delete_invoices = On an invoice's page, deletes it. Risk: the invoice cannot be recovered.
+staff-permission-about-gifts = Opens Donors, registers and corrects who gives material to the library, and erases their data. Risk: erased data does not come back.
 staff-permission-about-receive = Opens Late orders, claims them from the vendor, and receives what arrived.
 staff-permission-about-delete_baskets = On the page of a basket this person manages, deletes it and cancels its lines. Goes together with baskets. Risk: it cannot be undone.
 staff-permission-about-basket_groups = On a vendor's basket groups, joins closed baskets into one order to send. Goes together with baskets.
@@ -8562,6 +8605,40 @@ guarantee-may-guarantee = May be guarantors
 guarantee-limit-guarantees = Guarantees' debt limit
 guarantee-limit-family = Family debt limit
 patron-category-expiry-notice = Always tell these patrons that their enrolment is about to end
+category-ages-title = Ages
+category-ages-intro = From which age to which this category goes. Registering someone of another age in it is refused, and the record of who grew past it says so. Growing older never stops a loan or an edit.
+category-ages-field-from = From this age
+category-ages-field-to = To this age
+category-ages-hint = In whole years, both included. Empty: no limit on that side. Who has no date of birth on file is not checked.
+category-ages-field-next = Who grows past it goes to
+category-ages-next-none = Nobody is proposed another category
+category-ages-next-hint = The category the patron should have after the greatest age.
+category-ages-from-only = { $from ->
+    [one] from 1 year old
+   *[other] from { $from } years old
+}
+category-ages-to-only = { $to ->
+    [0] under 1 year old
+    [one] up to 1 year old
+   *[other] up to { $to } years old
+}
+category-ages-both = { $to ->
+    [one] 1 year old
+   *[other] from { $from } to { $to } years old
+}
+category-ages-age = { $years ->
+    [0] Under 1 year old
+    [one] 1 year old
+   *[other] { $years } years old
+}
+category-ages-warning = { $age }: the category { $category } is for people { $ages }.
+category-ages-warning-edit = Change the category
+category-ages-error-outside = The age of this person is not one of the category's, which are beside its name. Choose another category or correct the date of birth.
+opac-category-ages-error-outside = The age this date of birth gives is not one the library takes here. Please talk to the library.
+category-ages-error-age = The ages go from 0 to 150, in whole years.
+category-ages-error-order = The first age is above the second. Correct one of them.
+category-ages-error-no-limit = To say where patrons go next, fill in the greatest age of this category.
+category-ages-error-next = This category cannot come next. Choose another one.
 self-renewal-title = Renewal by the patron
 self-renewal-intro = Patrons of this category may renew their own enrolment from their account, without coming to the desk. A restriction stops it, and so does a debt that stops a checkout.
 self-renewal-offered = Patrons of this category may renew their own enrolment
@@ -9449,6 +9526,7 @@ sources-records-bibliographic = Bibliographic records
 sources-records-authority = Authority records
 sources-place = Order
 sources-left-out = not asked, past the limit
+sources-needs-password = needs its password
 sources-name = Name
 sources-state = Status
 sources-state-any = In use and listed
@@ -9527,6 +9605,16 @@ sources-attributes = Search attributes
 sources-attributes-hint = Only for a server whose library asks for it. They are pairs of numbers of the Bib-1 list, separated by spaces, such as “1=4 5=100”. A field left blank uses the pairs shown in it.
 sources-attributes-every = In every search
 sources-attributes-every-hint = The pairs of “In every search” join those of each field. When both have a pair with the same first number, the one of the field counts.
+sources-access = Login and password
+sources-access-hint = Only for a server that asks for them. The library that runs the server gives them.
+sources-group = Group
+sources-login = Login
+sources-password = Password
+sources-password-hint = The password stays in a file of this computer that only Elzevir reads, out of the database, of the backups and of the exported list. Z39.50, and an address that starts with http://, send it without encryption, so do not use here a password that opens anything else.
+sources-password-kept = The password is kept. Leave its field blank to keep it, or type another one to replace it.
+sources-password-needed = This server needs its password, and no search asks it until you type it here.
+sources-password-again = The password you typed is never shown again. Type it once more before saving.
+sources-no-password = This server takes no password. Erase the one of this list
 sources-index-any = Any field
 sources-index-isbn = ISBN
 sources-index-issn = ISSN
@@ -9546,6 +9634,7 @@ sources-error-taken = the list already has a { $protocol } server named “{ $na
 sources-error-timeout = the time limit “{ $value }” is not a whole number from 1 to { $limit }. Write the seconds the server has to answer.
 sources-error-country = “{ $value }” is not a country of two letters. Write the two letters, such as BR, or leave it blank.
 sources-error-url = “{ $value }” is not an SRU address. It starts with http:// or https:// and goes without the part after the question mark.
+sources-error-url-login = the address has a login or a password before the “@”. Take them out of the address and write them in the fields of the login and the password.
 sources-error-schema = the record schema needs 1 to { $limit } characters. Write the one the server offers, such as marcxml.
 sources-error-attributes = “{ $value }” is not a list of attributes. Write up to { $limit } pairs of numbers separated by spaces, such as “1=4 5=100”, or leave it blank for the usual ones.
 sources-error-attributes-use = the attributes of a field need a pair that starts with 1, which says where to search, such as “1=4” for title. Add it, or leave the field blank for the usual ones.
@@ -9556,6 +9645,10 @@ sources-error-databases = each database needs a name of 1 to { $limit } characte
 sources-error-authority-syntax = Elzevir reads authority records in MARC 21 only. Choose MARC 21 as the format.
 sources-error-charset = the { $charset } character set does not go with { $format }. Choose “As the record says” or UTF-8.
 sources-error-choice = one of the choices is not among those offered. Choose again.
+sources-error-group = the group has more than { $limit } characters, or one that is not text. Copy it from what the library that runs the server sent.
+sources-error-login = the login has more than { $limit } characters, or one the server cannot take; in SRU it has no colon. Copy it from what the library that runs the server sent.
+sources-error-password = the password has more than { $limit } characters, or one that is not text. Copy it from what the library that runs the server sent.
+sources-error-password-address = the address changed, and the password kept goes only to the address it was typed for. Type the password of the new address, or say that it takes none.
 sources-test = Test this server
 sources-test-do = Test
 sources-test-do-named = Test: { $name }
@@ -9635,7 +9728,7 @@ sources-import-too-many = Nothing was read: the file has more than { $limit } se
 sources-import-not-text = Nothing was read: the file is not UTF-8 text. Next step: in a spreadsheet, save it as “CSV UTF-8”.
 sources-import-broken = Nothing was read: line { $line } of the file is incomplete or breaks the format. Next step: correct the line, or export the list again.
 sources-import-no-servers = Nothing was read: the file has no list of servers. Next step: export a list and use that file as a model. In CSV, the first line has the names of the columns.
-sources-koha-password = In Koha it had a login or a password, which were not kept. Without them the server may refuse the search.
+sources-import-password = It needs a password, which no file brings. No search asks it until you type the password on its page.
 sources-koha-transformation = In Koha its records went through a transformation (XSLT), which does not come.
 sources-koha-attributes = In Koha its searches had attributes that Elzevir does not read. Test it with a title you know.
 sources-koha-libraries = In Koha only some libraries used it. Here it is for all of them.
@@ -9985,7 +10078,7 @@ ai-use-conversation = Conversation
 ai-use-photos = Reading photographs
 ai-use-suggestions = Cataloging suggestions
 ai-sends-conversation = Sends what the staff member asks, the catalog records, names and subjects found for it, how many digital files a record has and how many tasks wait at the desk when they ask about that. When asked, it prepares the change of a field, more subjects for a record, the correction of a name or the publication of digital files, which only the button of someone who may catalog makes. The conversation is not saved.
-ai-sends-photos = Sends the page images that the cataloger chooses.
+ai-sends-photos = Sends the images of the book that the cataloger chooses, of its pages or covers.
 ai-sends-suggestions = Sends the ISBN and the names of the missing fields, when the cataloger asks while reviewing a photograph.
 ai-proof-no-model = Without a model, this use stays off.
 ai-proof-tool-untested = Needs a model that can ask Elzevir for data. This one was not tested yet.
@@ -12983,6 +13076,41 @@ capture-omitted = Omitted
 capture-stale = This review has expired or changed. Open a fresh preview.
 capture-retry = This revision has been submitted. Retrying retrieves its outcome without creating another record.
 capture-repeat = Retry confirmation
+photo-subjects-menu = Subjects from a photograph
+photo-subjects-title = Subjects from a photograph
+photo-subjects-now = Subjects it has now: { $subjects }
+photo-subjects-read = Read the table of contents or the back cover
+photo-subjects-notice = Sending shares the images with the library’s AI provider, and nothing else of the record. Keep personal information out of the frame. The answer can take up to a minute.
+photo-subjects-send = Send and suggest subjects
+photo-subjects-found = Subjects the library already has
+photo-subjects-found-about = The model suggested the words, and Elzevir looked for them in the library’s subjects. Mark the ones that fit this book.
+photo-subjects-term = Suggested by the model: { $heading }
+photo-subjects-already = this work already has it
+photo-subjects-works = { $count ->
+    [one] { $count } work
+   *[other] { $count } works
+}
+photo-subjects-editions = { $count ->
+    [one] { $count } edition of this work shows them.
+   *[other] The { $count } editions of this work will show them.
+}
+photo-subjects-add = Add the marked subjects
+photo-subjects-unknown = Words the library has no subject for
+photo-subjects-unknown-about = These are only words to check. Nothing here creates a subject: search for another form, or create it in the form of the record.
+photo-subjects-search = Search the authorities
+photo-subjects-added = { $count ->
+    [one] { $count } subject was added.
+   *[other] { $count } subjects were added.
+}
+photo-subjects-none = The model found no subject in these photographs. Try the table of contents or the back cover, with the text legible.
+photo-subjects-choose = No subject was marked, so nothing was added. Send the photographs again and mark at least one.
+photo-subjects-present = The work already has these subjects, so nothing was added.
+photo-subjects-gone = One of the subjects is no longer in the library, so nothing was added. Send the photographs again.
+photo-subjects-changed = The record changed at the same moment, so nothing was added. Send the photographs again.
+photo-subjects-invalid = Choose from 1 to 3 legible JPEG photographs, up to 2 MiB each and 4 MiB in all. Nothing was sent to the provider.
+photo-subjects-denied = Your account no longer has the cataloging permission. Nothing was sent to the provider.
+photo-subjects-failed = No suggestion came back. You can try again, or choose the subjects in the form of the record.
+photo-subjects-unsure = It did not end as expected. See the subjects below before trying again.
 
 inspect-title = Inspect author tables
 inspect-help = Counts show the entries generation uses now: the selected saved version where one exists, otherwise the startup file. Search by filing text to see the original number without profile adjustments or a title mark.

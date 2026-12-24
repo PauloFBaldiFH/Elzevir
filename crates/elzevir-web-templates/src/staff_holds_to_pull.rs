@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{DeskOption, I18n, Notice};
+use crate::{DeskOption, I18n, Notice, OverdueSort};
 
 /// The page of the holds to pull.
 #[derive(Template)]
@@ -34,8 +34,24 @@ pub struct StaffHoldsToPull<'a> {
     pub swapped: bool,
     /// The rows, in shelf order.
     pub rows: Vec<PullRowView>,
-    /// How many titles and Items to pull, in one sentence.
+    /// How many titles and Items the whole list asks to pull, in one sentence.
     pub totals: String,
+    /// The titles this page shows of the whole list; `None` when it shows them all.
+    pub range: Option<String>,
+    /// The part shown, as `pagina` takes it, for coming back to it after a form.
+    pub part: String,
+    /// The chosen order as the filter form sends it; `None` for the default.
+    pub order: Option<&'static str>,
+    /// The orders of the list.
+    pub orders: Vec<OverdueSort>,
+    /// The page before.
+    pub previous_url: Option<String>,
+    /// The page after.
+    pub next_url: Option<String>,
+    /// The whole list on one page, for the paper, when it has more than one page.
+    pub whole_url: Option<String>,
+    /// Back from the whole list to its pages.
+    pub pages_url: Option<String>,
 }
 
 /// One title to pull.

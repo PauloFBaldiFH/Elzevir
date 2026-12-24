@@ -6,6 +6,7 @@ use elzevir_app::call_number::{Adjustment, Issue, LeftOut, Profile, Tables};
 use elzevir_app::export::RecordSource;
 use elzevir_app::item_list::{FoundItem, ItemList, ListKind, ListLine};
 use elzevir_app::items::ItemGridSource;
+use elzevir_domain::catalog::ItemId;
 use elzevir_web_templates::I18n;
 
 use super::{PreviewRow, refusal, shortened, titled_record};
@@ -18,13 +19,21 @@ pub(crate) struct Tried<'a> {
     pub(crate) tables: &'a Tables,
 }
 
+/// The answer about one book.
+pub(crate) struct Answer {
+    /// What the person reads, one fact a line.
+    pub(crate) said: String,
+    /// The Item and the number proposed for it, when there is one.
+    pub(crate) proposed: Option<(ItemId, String)>,
+}
+
 /// What the person reads about the book with `barcode` under `profile`, or `Err` with the
 /// reason when no book is read. The outer error is a failed reading.
 pub(crate) fn tried(
     from: &Tried<'_>,
     profile: &Profile,
     barcode: &str,
-) -> Result<Result<String, String>, ()> {
+) -> Result<Result<Answer, String>, ()> {
     let t = from.t;
     let typed = barcode.trim();
     if typed.is_empty() {
@@ -42,6 +51,7 @@ pub(crate) fn tried(
     };
     let row = row(from.items, &found)?;
     let mut said = vec![shortened(&found.title)];
+    let mut proposed = None;
     let first = Adjustment::default();
     let base = match profile.resolved(&record, from.tables, "", &first) {
         Err(Issue::Choose(numbers)) => {
@@ -57,6 +67,7 @@ pub(crate) fn tried(
     match base.and_then(|base| base.compose_item(&row.parts()).map(|number| (base, number))) {
         Ok((base, number)) => {
             said.insert(1, t.get_with("call-trial-number", "number", &number));
+            proposed = Some((found.item, number));
             said.insert(2, today(t, &found));
             said.extend(row.why(t, &base));
             let left = base.left_out(&row.parts());
@@ -79,7 +90,10 @@ pub(crate) fn tried(
             said.push(today(t, &found));
         }
     }
-    Ok(Ok(said.join("\n")))
+    Ok(Ok(Answer {
+        said: said.join("\n"),
+        proposed,
+    }))
 }
 
 /// The Item with this barcode, as the item batches find it.

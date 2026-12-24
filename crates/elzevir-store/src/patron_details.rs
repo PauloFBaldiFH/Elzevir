@@ -13,6 +13,7 @@ use elzevir_app::patrons::{
 };
 use elzevir_domain::patron::PatronId;
 use jiff::Timestamp;
+use jiff::tz::TimeZone;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::patron_desk::{PATRON, patron_of};
@@ -72,6 +73,10 @@ fn ask(
     {
         return Err(refused(PatronRefusal::AbovePortalAgeLimit));
     }
+    // The day in UTC: the command has no time zone, and the staff see the request too.
+    let today = at.to_zoned(TimeZone::UTC).date();
+    crate::category_ages::check_change(connection, patron, &asked, today)
+        .map_err(crate::category_ages::on_portal)?;
     check_required(changes, crate::policy::patron_form(connection)?).map_err(refused)?;
     forget(connection, patron)?;
     if approve {
@@ -104,6 +109,7 @@ fn apply_changes(
         patron,
         row_version,
         category_notices: false,
+        checked_on: None,
         fields: applied(fields, changes).map_err(refused)?,
     };
     crate::patrons::update_patron(connection, &update)?;

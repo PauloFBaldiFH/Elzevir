@@ -21,7 +21,7 @@
     <textarea id="claim-note" name="note" rows="3" maxlength="1000" aria-describedby="claim-note-hint">{{ typed.note }}</textarea></p>
     <p class="form-hint" id="claim-note-hint">{{ t.get("return-claims-note-hint") }}</p>
     {% if asks_charge %}<p><label><input type="checkbox" name="charge" value="1"{% if typed.charge %} checked{% endif %}> {{ t.get("return-claims-charge") }}</label></p>{% endif %}
-    {% if charges %}<p class="form-hint">{{ t.get("return-claims-always-charges") }}</p>{% endif %}
+    {% if let Some(chosen) = charge_chosen %}<p class="form-hint">{{ chosen }}</p>{% endif %}
     {% if gives_back %}<p><label><input type="checkbox" name="give_back" value="1"{% if typed.give_back %} checked{% endif %}> {{ t.get("return-claims-give-back") }}</label></p>{% endif %}
     <button type="submit">{{ t.get("return-claims-open") }}</button>
   </form>
