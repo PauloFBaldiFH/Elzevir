@@ -216,6 +216,18 @@ pub trait AuthorityReader: Send + Sync {
     ///
     /// When storage fails.
     fn link_input(&self) -> Result<crate::authority_linking::LinkInput, CatalogReadError>;
+
+    /// The headings to link ([`crate::authority_linking::plan`]). Every heading of the
+    /// catalog is compared with every form of the records, so a store may keep the answer
+    /// until a command that may change it.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn link_plan(&self) -> Result<crate::authority_linking::LinkPlan, CatalogReadError> {
+        self.link_input()
+            .map(|input| crate::authority_linking::plan(&input))
+    }
 }
 
 /// Validates and normalizes the changes of an agent edit; every error at once.

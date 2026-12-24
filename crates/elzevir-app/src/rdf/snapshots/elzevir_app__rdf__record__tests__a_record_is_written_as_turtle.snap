@@ -162,6 +162,7 @@ expression: write_turtle(&graph)
     ] ;
     bf:immediateAcquisition [
         a bf:ImmediateAcquisition ;
+        rdfs:label "gift" ;
         bf:date "2020-03-01"
     ] ;
     bf:usageAndAccessPolicy [
