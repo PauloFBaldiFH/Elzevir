@@ -4,7 +4,7 @@
 
 use serde_json::json;
 
-use super::{STUDIO, import, run, shelve, stacks};
+use super::{STUDIO, keep, run, shelve, stacks};
 use crate::report_favorites::sharing_accounts;
 use crate::{assert_status, request, sign_in, start};
 
@@ -25,7 +25,7 @@ fn a_summary_asks_what_a_line_must_measure_to_stay() {
             }}
         }}
     });
-    assert_status(&import(addr, &sender, "Large branches", &by_branch), 303);
+    assert_status(&keep(addr, &sender, "Large branches", &by_branch), 303);
     let path = format!("{STUDIO}/1/rodar");
     let form = request(addr, "GET", &path, &sender, "");
     assert!(
@@ -63,7 +63,7 @@ fn percentages_add_up_and_the_total_is_of_the_whole_report() {
             "totals": true
         }}
     });
-    assert_status(&import(addr, &sender, "By branch", &by_branch), 303);
+    assert_status(&keep(addr, &sender, "By branch", &by_branch), 303);
     let path = format!("{STUDIO}/1/rodar");
     let page = run(addr, &sender, &path, "");
     for part in [
@@ -93,7 +93,7 @@ fn percentages_add_up_and_the_total_is_of_the_whole_report() {
             "columns": [{"field": "price"}, {"field": "barcode"}], "totals": [1]
         }}
     });
-    assert_status(&import(addr, &sender, "Prices", &prices), 303);
+    assert_status(&keep(addr, &sender, "Prices", &prices), 303);
     let page = run(addr, &sender, &format!("{STUDIO}/2/rodar"), "sort=-2");
     assert_eq!(page.matches("<td>10.50</td>").count(), 50);
     assert!(
@@ -131,7 +131,7 @@ fn a_summary_by_parts_of_a_day_names_them_and_asks_for_one() {
             {"where": {"field": "last_seen.month", "is": {"at_least": {"question": "since"}}}}
         ]}
     });
-    assert_status(&import(addr, &sender, "Seen", &seen), 303);
+    assert_status(&keep(addr, &sender, "Seen", &seen), 303);
     let path = format!("{STUDIO}/1/rodar");
     let form = request(addr, "GET", &path, &sender, "");
     for part in [
@@ -180,7 +180,7 @@ fn a_cross_has_a_column_for_each_value_on_the_page_and_in_the_files() {
     };
     let one = json!([{"of": {"count": "id"}, "title": "Copies"}]);
     let by_class = cross("main_class", one);
-    assert_status(&import(addr, &sender, "By class", &by_class), 303);
+    assert_status(&keep(addr, &sender, "By class", &by_class), 303);
     let path = format!("{STUDIO}/1/rodar");
     let page = run(addr, &sender, &path, "");
     let heads: Vec<_> = ["No value", "000\u{2013}099", "800\u{2013}899"].to_vec();
@@ -211,7 +211,7 @@ fn a_cross_has_a_column_for_each_value_on_the_page_and_in_the_files() {
 
     let two = json!([{"of": {"count": "id"}}, {"of": {"count": "id"}, "share": true}]);
     let named = cross("main_class", two);
-    assert_status(&import(addr, &sender, "Two measures", &named), 303);
+    assert_status(&keep(addr, &sender, "Two measures", &named), 303);
     let page = run(addr, &sender, &format!("{STUDIO}/2/rodar"), "");
     assert!(
         page.contains(">No value \u{b7} Item ID: how many (%)</th>"),
@@ -232,7 +232,7 @@ fn a_cross_with_too_many_columns_says_how_many_it_can_have() {
             "across": "barcode", "measures": [{"of": {"count": "id"}}]
         }}
     });
-    assert_status(&import(addr, &sender, "Too wide", &by_barcode), 303);
+    assert_status(&keep(addr, &sender, "Too wide", &by_barcode), 303);
     let path = format!("{STUDIO}/1/rodar");
     let refused = "and here it can have 100. There are more.";
     for asked in ["", "size=50&format=csv"] {
