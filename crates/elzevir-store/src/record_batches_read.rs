@@ -6,12 +6,13 @@ use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::entity_image::EntityImage;
 use elzevir_app::listing::FamilyHead;
 use elzevir_app::record_batches::{
-    BATCH_PAGE, BatchUndoing, LeftRecord, Obstacle, ReadBlock, RecordBatchLine, RecordBatchReader,
-    RecordBatchView, RecordChange, SeenRecord,
+    BATCH_PAGE, BatchUndoing, ChangeTemplate, LeftRecord, Obstacle, ReadBlock, RecordBatchLine,
+    RecordBatchReader, RecordBatchView, RecordChange, SeenRecord,
 };
 use elzevir_domain::catalog::{BatchId, HubId, InstanceId, WorkId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use jiff::Timestamp;
+use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::cached::CachedStatements;
@@ -56,6 +57,16 @@ impl RecordBatchReader for ElzevirStore {
         page: usize,
     ) -> Result<(Vec<RecordBatchLine>, usize), CatalogReadError> {
         self.readers().read(|c| listed(c, page)).map_err(unread)
+    }
+
+    fn past_batches(&self, until: Date) -> Result<Vec<BatchId>, CatalogReadError> {
+        self.readers().read(|c| past(c, until)).map_err(unread)
+    }
+
+    fn change_templates(&self) -> Result<Vec<ChangeTemplate>, CatalogReadError> {
+        self.readers()
+            .read(crate::change_templates::change_templates)
+            .map_err(unread)
     }
 }
 
@@ -114,7 +125,7 @@ fn block(connection: &Connection, block: EntityRef) -> Result<Option<ReadBlock>,
 
 /// The columns of a batch that [`register_row`] reads.
 const BATCHES: &str = "SELECT b.id, b.change, coalesce(a.login, ''), b.started_at, b.finished_at,
-            b.asked, b.changed, b.undone_at, coalesce(u.login, '')
+            b.asked, b.changed, b.undone_at, coalesce(u.login, ''), r.emptied_at
      FROM operation_batches b JOIN record_batches r ON r.batch_id = b.id
      LEFT JOIN staff_accounts a ON a.id = b.author_id
      LEFT JOIN staff_accounts u ON u.id = b.undone_by";
@@ -130,6 +141,7 @@ struct RegisterRow {
     changed: u32,
     undone: Option<i64>,
     undone_by: String,
+    emptied: Option<i64>,
 }
 
 fn register_row(row: &Row<'_>) -> rusqlite::Result<RegisterRow> {
@@ -143,6 +155,7 @@ fn register_row(row: &Row<'_>) -> rusqlite::Result<RegisterRow> {
         changed: row.get(6)?,
         undone: row.get(7)?,
         undone_by: row.get(8)?,
+        emptied: row.get(9)?,
     })
 }
 
@@ -164,7 +177,7 @@ fn view(connection: &Connection, batch: BatchId) -> Result<Option<RecordBatchVie
     let change: RecordChange = serde_json::from_str(&row.change)?;
     let entity = change.entity();
     let (kept, back): (u32, u32) = connection.query_row_cached(
-        "SELECT count(*) FILTER (WHERE state = ?2), count(*) FILTER (WHERE state = ?3)
+        "SELECT count(*) FILTER (WHERE state = ?2 AND before IS NOT NULL), count(*) FILTER (WHERE state = ?3)
          FROM record_batch_rows WHERE batch_id = ?1",
         params![batch.0, CHANGED, GIVEN_BACK],
         |row| Ok((row.get(0)?, row.get(1)?)),
@@ -182,7 +195,13 @@ fn view(connection: &Connection, batch: BatchId) -> Result<Option<RecordBatchVie
             Some(second) => Some((moment(second)?, row.undone_by)),
             None => None,
         },
-        kept: count(kept),
+        // What is left of a batch being emptied is not enough to undo it.
+        kept: if row.emptied.is_some() {
+            0
+        } else {
+            count(kept)
+        },
+        emptied: row.emptied.map(moment).transpose()?,
         back: count(back),
         stayed: why(STAYED)?,
         partly: why(GIVEN_BACK)?,
@@ -226,11 +245,28 @@ fn listed(
     Ok((lines, count(total)))
 }
 
+/// The batches that began up to the day `until` and still keep images (item 49).
+fn past(connection: &Connection, until: Date) -> Result<Vec<BatchId>, StoreError> {
+    Ok(connection
+        .prepare_cached(
+            "SELECT r.batch_id FROM record_batches r JOIN operation_batches b ON b.id = r.batch_id
+             WHERE date(b.started_at, 'unixepoch') <= ?1
+               AND EXISTS (SELECT 1 FROM record_batch_rows k
+                           WHERE k.batch_id = r.batch_id AND k.before IS NOT NULL)
+             ORDER BY r.batch_id",
+        )?
+        .query_map([until.to_string()], |row| Ok(BatchId(row.get(0)?)))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
 /// What undoing `batch` would do now; nothing for one that does not exist or was undone.
 fn undoing(connection: &Connection, batch: BatchId) -> Result<BatchUndoing, StoreError> {
     let Some(row) = one(connection, batch)? else {
         return Ok(BatchUndoing::default());
     };
+    if row.emptied.is_some() {
+        return Ok(BatchUndoing::default());
+    }
     let change: RecordChange = serde_json::from_str(&row.change)?;
     let (back, stay) = would_undo(connection, batch, &change)?;
     let left = stay
@@ -240,7 +276,7 @@ fn undoing(connection: &Connection, batch: BatchId) -> Result<BatchUndoing, Stor
     Ok(BatchUndoing { back, left })
 }
 
-fn moment(second: i64) -> Result<Timestamp, StoreError> {
+pub(crate) fn moment(second: i64) -> Result<Timestamp, StoreError> {
     Timestamp::from_second(second)
         .map_err(|error| StoreError::Serialize(format!("a batch at second {second}: {error}")))
 }

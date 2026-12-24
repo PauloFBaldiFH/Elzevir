@@ -1,6 +1,7 @@
   <div class="item-batch-scroll">
   <table class="currency-table item-batch-table" aria-labelledby="call-audit-results">
     <thead><tr>
+      <th scope="col"><input type="checkbox" class="call-audit-page" aria-label="{{ t.get("call-kept-pick-all") }}" hidden></th>
       <th scope="col">{{ t.get("item-batches-barcode") }}</th>
       <th scope="col">{{ t.get("item-batches-item-title") }}</th>
       <th scope="col">{{ t.get("item-batches-branch") }}</th>
@@ -11,6 +12,7 @@
     <tbody>
     {% for row in rows %}
     <tr>
+      <td><input type="checkbox" name="item" value="{{ row.pick }}" aria-label="{{ t.get_with("items-found-pick", "item", &row.barcode) }}"></td>
       <th scope="row"><span class="currency-code">{{ row.barcode }}</span></th>
       <td>{{ row.title }}</td>
       <td>{{ row.branch }}</td>
