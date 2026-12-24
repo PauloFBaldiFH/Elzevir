@@ -251,7 +251,11 @@ impl<'a> Words<'a> {
                 report,
                 fields,
                 file,
-            } => (opened_patrons(t, report, &fields, file), Vec::new()),
+                sent_to,
+            } => (
+                opened_patrons(t, report, &fields, file, sent_to.as_deref()),
+                Vec::new(),
+            ),
             What::Authority(edited) => (authority_edited(t, &edited), Vec::new()),
         }
     }
@@ -353,7 +357,13 @@ impl<'a> Words<'a> {
 }
 
 /// A report opened with personal data of patrons, by the labels of the fields.
-fn opened_patrons(t: &I18n, report: OpenedReport, fields: &[String], file: bool) -> String {
+fn opened_patrons(
+    t: &I18n,
+    report: OpenedReport,
+    fields: &[String],
+    file: bool,
+    sent_to: Option<&str>,
+) -> String {
     let patron = elzevir_app::reports::model::EntityId::Patron.entity();
     let fields: Vec<_> = (fields.iter())
         .map(|name| match patron.field(name) {
@@ -369,13 +379,21 @@ fn opened_patrons(t: &I18n, report: OpenedReport, fields: &[String], file: bool)
         OpenedReport::Received => t.get("trail-reports-run-received"),
         OpenedReport::Unsaved => t.get("trail-reports-run-unsaved"),
     };
+    let fields = fields.join(", ");
+    if let Some(tool) = sent_to {
+        // A tool of an older version has only its name.
+        let tool = crate::report_studio::tool_label(tool)
+            .map_or_else(|| tool.to_owned(), |label| t.get(label));
+        let texts = [("report", &*report), ("fields", &fields), ("tool", &tool)];
+        return t.get_texts("trail-reports-run-patrons-sent", &texts);
+    }
     t.get_texts(
         if file {
             "trail-reports-run-patrons-file"
         } else {
             "trail-reports-run-patrons"
         },
-        &[("report", &report), ("fields", &fields.join(", "))],
+        &[("report", &report), ("fields", &fields)],
     )
 }
 

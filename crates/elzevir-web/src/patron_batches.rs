@@ -38,7 +38,7 @@ use crate::{AppState, render};
 const LIST: &str = "/equipe/leitores/lotes";
 
 /// The page of a new batch.
-const NEW: &str = "/equipe/leitores/lotes/novo";
+pub(crate) const NEW: &str = "/equipe/leitores/lotes/novo";
 
 /// What another page fills in when it opens a new batch, which is still a form nobody sent
 /// (item 5).
@@ -366,6 +366,10 @@ async fn change(
         let form = form.kept(t, &names, questions);
         new_page(&state, &opened, &library, form, outcome)
     };
+    // Another page sent the patrons, and nobody chose yet what to change (item 5).
+    if form.only_patrons() {
+        return page(None, Outcome::default());
+    }
     let refuse = |questions, text| {
         let status = StatusCode::UNPROCESSABLE_ENTITY;
         page(questions, Outcome::refused(status, vec![text]))
@@ -481,6 +485,9 @@ fn preview_of(
         && let Some(fee) = names.fee(new.category)
     {
         counts.push(t.get_with("patron-batch-fee", "amount", &money(t, fee)));
+    }
+    if found.gone > 0 {
+        counts.push(t.get_numbers("patron-batch-gone-since", &[("count", count(found.gone))]));
     }
     let unknown = found.not_found.len();
     if unknown > NOT_FOUND_SHOWN {
