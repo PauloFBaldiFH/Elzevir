@@ -1299,7 +1299,12 @@ const MIGRATIONS: &[&str] = &[
     // 307: what enters without a purchase, and how the library came to have an Item
     // (gifts.md, items 17 to 26).
     include_str!("gifts.sql"),
-    // 308: how the servers records are copied from have been answering (copy-cataloging.md,
+    // 308: the history of the tasks the server runs by itself (tasks.md, items 5 to 12).
+    include_str!("task_runs.sql"),
+    // 309: the lost Items, few among many, so the count of overdue loans takes theirs off
+    // without looking up the Item of each loan (docs/performance/t-med-05-volume.md).
+    "CREATE INDEX IF NOT EXISTS items_lost ON items (id) WHERE lost <> 0;",
+    // 310: how the servers records are copied from have been answering (copy-cataloging.md,
     // items 17 to 21).
     include_str!("source_server_health.sql"),
 ];

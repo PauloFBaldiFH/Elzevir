@@ -3553,6 +3553,12 @@ main:has(.print-sheet-layout) { max-width: 84rem; }
 .item-batch-list .currency-buttons { margin-top: 0; }
 .item-batch-report { margin-top: 20px; }
 .item-batch-scroll { overflow-x: auto; }
+main:has(.call-audit) { max-width: 72rem; }
+.call-audit .currency-code { white-space: nowrap; }
+.call-audit-counts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.call-audit-counts button[aria-current="true"] { border-color: var(--elzevir-color-primary); color: var(--elzevir-color-primary); font-weight: 700; }
+.call-audit td small { display: block; margin-top: 3px; color: var(--elzevir-color-muted); }
+.call-audit-same, .call-audit-written { color: var(--elzevir-color-muted); }
 .item-batch-missing-title { margin: 18px 0 6px; font-size: 1rem; }
 .item-batch-missing { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; }
 .item-batch-change, .item-batch-result { margin-top: 20px; }

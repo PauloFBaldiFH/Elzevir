@@ -234,6 +234,7 @@ pub mod suggestion_cost;
 pub mod suggestion_record;
 pub mod suggestion_worklist;
 pub mod suggestions;
+pub mod tasks;
 pub mod trail;
 pub mod transfers;
 pub mod typed_names;
