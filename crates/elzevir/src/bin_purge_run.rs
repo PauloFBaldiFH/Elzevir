@@ -7,10 +7,11 @@
 
 use std::sync::Arc;
 
-use elzevir_app::bin_purge::{PastPurged, due, purge_all};
+use elzevir_app::bin_purge::{PastPurged, due, empty_all, purge_all};
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput, CatalogReader, CatalogRefusal};
 use elzevir_app::catalog_settings::CatalogSettingsStore;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::record_batches::{RecordBatchReader, empty_batch};
 use elzevir_app::record_bin::PurgeDeletion;
 use elzevir_app::tasks::TaskEnd;
 use elzevir_store::{CommandFailed, ElzevirStore};
@@ -60,7 +61,10 @@ fn purge(store: &ElzevirStore, now: Timestamp, stop: impl Fn() -> bool) -> Tried
     let Ok(deletions) = store.past_deletions(until) else {
         return Tried::Failed;
     };
-    let (purged, end) = purge_all(&deletions, usize::MAX, |deletion| {
+    let Ok(batches) = store.past_batches(until) else {
+        return Tried::Failed;
+    };
+    let (mut purged, end) = purge_all(&deletions, usize::MAX, |deletion| {
         if stop() {
             return Err(());
         }
@@ -76,6 +80,25 @@ fn purge(store: &ElzevirStore, now: Timestamp, stop: impl Fn() -> bool) -> Tried
             Ok(_) | Err(_) => Err(()),
         }
     });
+    if end.is_err() {
+        return Tried::Failed;
+    }
+    let (emptied, end) = empty_all(&batches, usize::MAX, |batch| {
+        empty_batch(batch, now, |command| {
+            if stop() {
+                return Err(());
+            }
+            let command = CatalogCommand::Batch(Box::new(command));
+            let pending = store
+                .submit(WriteCommand::Catalog(command))
+                .map_err(|_| ())?;
+            match pending.wait() {
+                Ok(WriteOutput::Catalog(CatalogOutput::Batch(slice))) => Ok(slice),
+                Ok(_) | Err(_) => Err(()),
+            }
+        })
+    });
+    purged.batches = emptied;
     match end {
         Ok(()) => Tried::Purged(purged),
         Err(()) => Tried::Failed,
@@ -95,10 +118,11 @@ pub(crate) async fn purge_day(
         // The choice changed since the server looked at it.
         Ok(Tried::NotDue) => TaskEnd::done(0),
         Ok(Tried::Purged(purged)) => {
-            let counts = [purged.deletions, purged.needed]
+            let counts = [purged.deletions, purged.needed, purged.batches]
                 .map(|value| u64::try_from(value).unwrap_or(u64::MAX));
             logging::emit(instance, Event::BinPurged(Some(counts)));
-            TaskEnd::done(counts[0]).leaving(counts[1])
+            let [gone, needed, batches] = counts;
+            TaskEnd::done(gone.saturating_add(batches)).leaving(needed)
         }
         Ok(Tried::Failed) | Err(_) => {
             logging::emit(instance, Event::BinPurged(None));
@@ -165,6 +189,55 @@ mod tests {
                 row_version,
             }),
         );
+    }
+
+    #[test]
+    fn it_empties_the_batches_past_the_period_too() {
+        use elzevir_app::record_batches::{RecordBatchCommand, RecordChange, SeenRecord};
+        let dir = tempfile::tempdir().unwrap();
+        let store = two_deletions(&dir);
+        let path = dir.path().join("library.db");
+        rusqlite::Connection::open(&path)
+            .unwrap()
+            .execute_batch(
+                "INSERT INTO works (id, title) VALUES (3, 'A third');
+                 INSERT INTO instances (id, work_id, title) VALUES (3, 3, 'A third');",
+            )
+            .unwrap();
+        let at = Timestamp::now();
+        let batch = |command| {
+            let command = CatalogCommand::Batch(Box::new(command));
+            let done = store.submit(WriteCommand::Catalog(command)).unwrap().wait();
+            match done {
+                Ok(WriteOutput::Catalog(CatalogOutput::Batch(slice))) => slice,
+                other => panic!("{other:?}"),
+            }
+        };
+        let opened = batch(RecordBatchCommand::Open {
+            asked: 1,
+            change: RecordChange::ShownToPublic(false),
+            at,
+        });
+        let changed = batch(RecordBatchCommand::Change {
+            batch: opened.batch,
+            records: vec![SeenRecord {
+                id: 3,
+                row_version: 1,
+            }],
+            last: true,
+            at,
+        });
+        assert_eq!(changed.changed.len(), 1);
+        choose(&store, CatalogChoice::BinDays(BinPeriod::from_days(1)));
+        choose(&store, CatalogChoice::BinAutoPurge(true));
+        let later = at + SignedDuration::from_hours(24 * 5);
+        let Tried::Purged(purged) = purge(&store, later, || false) else {
+            panic!("the purge did not run");
+        };
+        assert_eq!((purged.deletions, purged.batches), (2, 1));
+        let view = store.record_batch(opened.batch).unwrap().unwrap();
+        assert_eq!((view.changed, view.kept), (1, 0));
+        assert!(view.emptied.is_some());
     }
 
     #[test]

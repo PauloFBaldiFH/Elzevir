@@ -515,6 +515,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         }
         ChoiceKey::ShowPatronFirstName => row.show_patron_first_name.is_some(),
         ChoiceKey::NoticeEmail => row.notice_email.is_some(),
+        ChoiceKey::FeeOnCategoryChange => row.fee_on_category_change.is_some(),
         ChoiceKey::CategoryChangeByAge => row.category_change_by_age.is_some(),
         ChoiceKey::PatronRequiredFields => row.patron_required_fields.is_some(),
         ChoiceKey::PatronHiddenFields => row.patron_hidden_fields.is_some(),
@@ -527,6 +528,10 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::ClaimReturnedTermDays => row.claim_returned_term_days.is_some(),
         ChoiceKey::ClaimReturnedWarningThreshold => row.claim_returned_warning_threshold.is_some(),
         ChoiceKey::CleanUpReturnClaimsDays => row.clean_up_return_claims_days.is_some(),
+        ChoiceKey::UpdateItemLostStatusWhenPaid => row.update_item_lost_status_when_paid.is_some(),
+        ChoiceKey::UpdateItemLostStatusWhenWriteoff => {
+            row.update_item_lost_status_when_writeoff.is_some()
+        }
         ChoiceKey::PrintNoticesMaxLines => row.print_notices_max_lines.is_some(),
         ChoiceKey::EmailOverduesNoEmail => row.email_overdues_no_email.is_some(),
         ChoiceKey::PatronFoldedFields => row.patron_folded_fields.is_some(),

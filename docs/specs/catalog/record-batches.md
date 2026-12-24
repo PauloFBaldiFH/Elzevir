@@ -7,7 +7,7 @@ A library writes "Ed. Atica" in 500 records and wants "Ática"; a donation of 30
 - **PR 1:** the change as a command, in slices, with the measurement of 500 and 5,000 records (items 1 to 25).
 - **PR 2:** the screen, with the choice of the records and the preview.
 - **PR 3:** undoing by the number of the batch, and the list of batches.
-- **PR 4:** saved templates, and how long what is kept for the undoing lasts.
+- **PR 4:** templates of changes, and how long what is kept for the undoing lasts.
 
 ## 1. Behavior
 
@@ -69,6 +69,21 @@ A library writes "Ed. Atica" in 500 records and wants "Ática"; a donation of 30
 39. **What follows** is what follows from the change (item 21): the versions go up, the Instances are reindexed and the quality rules read again. The History of each record that went back says "Undid batch 12", and the audit log has a line for each slice.
 40. **After it**, the page of the batch says that it was undone, by whom and when, how many records went back, and lists the ones that stayed.
 41. **The list of batches**, `/equipe/acervo/registros/lotes`, has every batch of this kind, the newest first, 50 to a page with the total: its number, what it changed, who and when, how many of how many records, and whether it stopped midway or was undone. It is where the number is found again, from the hub of the Catalog and from the page of a new batch.
+
+### Templates (PR 4)
+
+42. **A change is kept as a template**, under a name of 1 to 100 characters, for the whole library, as the saved searches are. No two have the same name, case aside. What is kept is the change of item 9, whole: the property, the action and the value, and never the records. An authority is kept by its heading and a value of a list by its code, as the change itself has them.
+43. **Saving.** Under a preview, "Save as a template" takes a name. A name in use is refused, saying what the other one does and who saved it, and the button to replace it comes with the refusal. Whoever may change many records may save, rename, replace and delete, and the audit log keeps each (`catalog.change_template`).
+44. **Using one.** The page of a new batch lists the templates beside the choice of a property. Choosing one keeps the records, says in one sentence what it does and has the button of the preview, which works as for a change typed (items 29 and 30). Nothing is changed without that preview.
+45. **A Work the change names that is no longer in the catalog** refuses the preview, with that reason, for a template and for a change typed.
+46. **The list of templates**, `/equipe/acervo/registros/modelos`, has the name, what each does, who saved it and when, and renames and deletes. One that someone changed since the page was read is not written over: the page says so and shows what is there now. Deleting a template changes no batch made with it.
+
+### How long a batch can be undone (PR 4)
+
+47. **The period of the bin** ([record bin](record-bin.md), items 47 to 56) holds for what a batch keeps too (ADR 0026, decision 1), counted from the day the batch began. Within it, or with the bin keeping for ever, nothing changes. Being past it deletes nothing by itself unless the library asked for that.
+48. **Emptying a batch**, `catalog.purge_batch`, takes away the images before and after of its records, up to 500 in a transaction. Which records changed, the reasons and the counts stay. From the first slice on, the batch cannot be undone, and its page says since when. One already undone is emptied the same way.
+49. **Where.** The page that deletes for good what is past the period of the bin counts the batches past it, says that they can no longer be undone afterwards, and empties them with the deletions, for the same permission. The daily purge does it when the library turned it on. The bin links to that page also when only batches are past.
+50. **The page of a batch** that can still be undone says for how long the bin keeps, when it is not for ever.
 
 ## 2. Origin in Koha
 
