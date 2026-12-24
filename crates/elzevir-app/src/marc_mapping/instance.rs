@@ -11,6 +11,7 @@ pub(super) fn map(marc: &Marc<'_>) -> NewInstance {
     NewInstance {
         origin: None,
         reviewed: None,
+        import: None,
         original: None,
         title: marc.first(b"245").map(title).unwrap_or_default(),
         nonsort: TitleCounts::default(),
