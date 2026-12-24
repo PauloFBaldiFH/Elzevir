@@ -317,6 +317,19 @@ becomes data.
     let through or **blocks**. Neither has an exception, as in Koha. The
     rule, the refusal and the proof are in [lost items](lost-items.md),
     item 6.
+36. **An Item held for another patron** (evolution roadmap item `W2-28`). The
+    choice `circulation.desk_blocks.allow_held_item_checkout` (Koha:
+    `AllowHoldCheckoutOverride`, default yes) decides what the desk does with
+    an Item that waits for another patron, is in transit to them, or may fill
+    their hold. On, it **asks to confirm** ([holds](holds.md), item 16). Off,
+    it **blocks**, and the refusal says how the Item answers the hold, the
+    choice that decided, and the next step: lend another copy, or cancel the
+    hold if it no longer stands. No exception opens it, as in Koha. A SIP2
+    terminal never lends such an Item, with either value and the same
+    message. Koha makes the three reasons blocking in `circ/circulation.pl`,
+    after `CanBookBeIssued` answers, so there is no function to record: the
+    row closes at N2, with the reasons themselves already proved by the
+    recorded checkouts ([checkout](checkout.md)).
 
 ## 2. Out of scope
 

@@ -147,6 +147,8 @@ mod tests {
             left_out: 0,
             chat: None,
             text: None,
+            language: None,
+            translation: None,
         }
     }
 

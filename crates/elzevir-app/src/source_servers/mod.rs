@@ -6,10 +6,11 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::drafts::DraftField;
-use crate::source_health::{Health, Heard};
+use crate::source_health::{DaySums, Health, Heard};
 use crate::staff::StaffId;
 
 mod list_file;
@@ -702,6 +703,22 @@ pub trait SourceServers: Send + Sync {
     /// [`ServerError::Unavailable`].
     fn health(&self) -> Result<BTreeMap<ServerId, Health>, ServerError> {
         Ok(BTreeMap::new())
+    }
+
+    /// What `server` said in the searches of each day kept, the latest first.
+    ///
+    /// # Errors
+    ///
+    /// [`ServerError::Unavailable`].
+    fn days(&self, server: ServerId) -> Result<Vec<(Date, DaySums)>, ServerError> {
+        let _ = server;
+        Ok(Vec::new())
+    }
+
+    /// `server`, as it is kept, passed a test: a search asks it again
+    /// (docs/specs/catalog/copy-cataloging.md, item 21b).
+    fn passed(&self, server: ServerId) {
+        let _ = server;
     }
 
     /// Applies `command` on behalf of `staff`, or of the installation itself.
