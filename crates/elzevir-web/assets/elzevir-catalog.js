@@ -1664,7 +1664,7 @@ async function askSource(station, slot, params) {
   let response;
   try {
     const endpoint = list.dataset.endpoint ?? "/equipe/acervo/fontes";
-    response = await fetch(`${endpoint}/${encodeURIComponent(slot.dataset.source)}?${params}`, {
+    response = await fetch(`${endpoint}/${encodeURIComponent(slot.dataset.server)}?${params}`, {
       credentials: "same-origin",
       headers: { Accept: "text/html" },
     });
@@ -1729,12 +1729,8 @@ async function keepChoice(station, change, focused) {
   const added = [];
   list.replaceChildren(...[...answer.content.querySelectorAll(".draft-source")].map((slot) => {
     const kept = before.get(slot.dataset.server);
-    if (!kept) {
-      added.push(slot);
-      return slot;
-    }
-    kept.dataset.source = slot.dataset.source;
-    return kept;
+    if (!kept) added.push(slot);
+    return kept ?? slot;
   }));
   if (station.dataset.asked === undefined) return;
   for (const slot of added) askSource(station, slot, new URLSearchParams(station.dataset.asked));

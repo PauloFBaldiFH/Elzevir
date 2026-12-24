@@ -1,10 +1,11 @@
 {% extends "staff_base.html" %}
 {% block scope %}acervo{% endblock %}
 {% block title %}{{ t.get("unrecorded-headings-title") }}{% endblock %}
-{% block head %}<script type="module" src="/static/elzevir-catalog.js"></script>{% endblock %}
+{% block head %}<script type="module" src="/static/elzevir-catalog.js"></script><script type="module" src="/static/elzevir-undo.js"></script>{% endblock %}
 {% block content %}
 <div class="patrons authority-unrecorded" data-csrf="{{ csrf }}">
 <h1>{{ t.get("unrecorded-headings-title") }}</h1>
+{% include "staff_undo_notice.html" %}
 {% if !has_records %}
 <p class="muted">{{ t.get("unrecorded-headings-no-records") }}</p>
 {% else %}

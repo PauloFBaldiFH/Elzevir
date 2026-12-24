@@ -15,7 +15,7 @@ use crate::{CommandFailed, StoreError};
 type Failed = CommandFailed<WriteRefusal>;
 
 /// What moves as it is, by table (item 33).
-const MOVED: [&str; 14] = [
+const MOVED: [&str; 17] = [
     "UPDATE loans SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE holds SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE account_lines SET patron_id = ?1 WHERE patron_id = ?2",
@@ -24,6 +24,7 @@ const MOVED: [&str; 14] = [
     "UPDATE patron_origins SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE patron_former_cards SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE suggestions SET patron_id = ?1 WHERE patron_id = ?2",
+    "UPDATE return_claims SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE patron_messages SET patron_id = ?1 WHERE patron_id = ?2",
     // Card batch entries, in place (docs/specs/circulation/patron-cards.md, item 33).
     crate::card_batches::MERGED,
@@ -32,6 +33,9 @@ const MOVED: [&str; 14] = [
     crate::patron_erasure::MERGED[1],
     // Their answer to the privacy policy (privacy-policy-consent.md, item 10).
     crate::policy_answers::MERGED,
+    // Whether the person gave something (docs/specs/acquisitions/gifts.md, item 12).
+    crate::donors::MERGED[0],
+    crate::donors::MERGED[1],
     // The Koha number of the record that goes leads to the one kept, at the edge.
     "UPDATE koha_keys SET local_id = ?1 WHERE kind = 2 AND local_id = ?2",
 ];

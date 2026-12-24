@@ -304,6 +304,72 @@ fn the_attributes_of_a_server_are_kept_shown_and_in_its_history() {
     assert!(history.contains("Search attributes"), "{history}");
 }
 
+/// docs/specs/catalog/copy-cataloging.md, items 10 to 11c.
+#[test]
+fn the_password_of_a_server_is_typed_once_and_never_shown() {
+    let data = tempfile::tempdir().unwrap();
+    let (_server, address) = library(data.path());
+    let ana = Person::of(address, "ana");
+    let state = |page: &str| -> &'static str {
+        if page.contains("The password is kept.") {
+            "kept"
+        } else if page.contains("This server needs its password") {
+            "needed"
+        } else {
+            "none"
+        }
+    };
+    let edit = |version: u8, more: &str| {
+        let body = format!("row_version={version}&{}", fields("Alfa", more));
+        ana.post(&format!("{LIST}/1"), &body)
+    };
+
+    ana.add("Alfa", "em_uso=1&grupo=g1&login=library&senha=hush hush");
+    let page = ana.get(&format!("{LIST}/1"));
+    assert_eq!(state(&page), "kept", "{page}");
+    assert!(page.contains("name=\"login\" value=\"library\""), "{page}");
+    assert!(page.contains("name=\"grupo\" value=\"g1\""), "{page}");
+
+    // A blank field keeps it, and another address needs it again.
+    let page = edit(1, "login=library&limite=20");
+    assert!(page.contains("“Alfa”"), "{page}");
+    assert_eq!(state(&ana.get(&format!("{LIST}/1"))), "kept");
+    let page = edit(2, "login=library&host=other.example.org");
+    assert!(page.starts_with("HTTP/1.0 422"), "{page}");
+    assert!(
+        page.contains("the address changed, and the password"),
+        "{page}"
+    );
+    let password = between(&page, "name=\"senha\"", '>');
+    assert!(password.contains("aria-invalid=\"true\""), "{password}");
+
+    // A refusal of another field asks for it again, without showing it.
+    let page = edit(2, "login=library&porta=x&senha=hush hush");
+    assert!(page.contains("Type it once more before saving."), "{page}");
+    assert!(!page.contains("hush"), "{page}");
+
+    // In an exported list it is only needed, and in the list the server says so.
+    let exported = ana.get(&format!("{LIST}/exportar?formato=json"));
+    assert!(exported.contains("\"needs_password\": true"), "{exported}");
+    assert!(!exported.contains("hush"), "{exported}");
+    std::fs::remove_dir_all(data.path().join("server-passwords")).unwrap();
+    ana.add("Beta", "em_uso=1");
+    let list = ana.get(LIST);
+    assert!(list.contains("needs its password"), "{list}");
+    assert!(list.contains("A search asks 1 of them."), "{list}");
+    assert_eq!(state(&ana.get(&format!("{LIST}/1"))), "needed");
+
+    // Saying it takes none ends the wait.
+    edit(2, "login=&sem_senha=1");
+    let page = ana.get(&format!("{LIST}/1"));
+    assert_eq!(state(&page), "none", "{page}");
+    assert!(!page.contains("sem_senha"), "{page}");
+    let history = ana.get(&format!("{LIST}/1/historico"));
+    assert!(history.contains("g1 / library"), "{history}");
+    assert!(history.contains("Password"), "{history}");
+    assert!(!history.contains("hush"), "{history}");
+}
+
 #[test]
 fn a_refusal_keeps_what_was_typed_and_marks_the_field() {
     let data = tempfile::tempdir().unwrap();
@@ -580,9 +646,9 @@ fn each_operator_chooses_which_servers_the_search_asks() {
     assert!(list.contains("aria-label=\"Stop asking: Alfa\""), "{list}");
     assert!(list.contains("aria-label=\"Ask: Beta\""), "{list}");
 
-    // The search asks what was chosen: the third place is empty.
-    let ask = |place| cata.get(&format!("/equipe/acervo/fontes/{place}?title=rio"));
-    assert!(ask(2).starts_with("HTTP/1.0 404"));
+    // The search asks what was chosen, and the first server was not.
+    let ask = |server| cata.get(&format!("/equipe/acervo/fontes/{server}?title=rio"));
+    assert!(ask(1).starts_with("HTTP/1.0 404"));
 
     // Hidden by the library: gone from the choice, whatever the mark says.
     ana.post(
@@ -701,7 +767,7 @@ fn the_preview_explains_each_server_that_does_not_enter() {
         "(2,'k.example.org','b',NULL,'Text','SUTRS','zed','biblio');\n",
     ));
     assert!(
-        koha.contains("In Koha it had a login or a password"),
+        koha.contains("It needs a password, which no file brings."),
         "{koha}"
     );
     assert!(

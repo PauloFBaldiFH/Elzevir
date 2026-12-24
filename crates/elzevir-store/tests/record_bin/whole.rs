@@ -247,6 +247,10 @@ const FATES: &[(&str, Fate)] = &[
         "returned_loans",
         Elsewhere("history, which keeps the number"),
     ),
+    (
+        "return_claims",
+        Elsewhere("history, which keeps the number"),
+    ),
     ("local_uses", Elsewhere("history, which keeps the number")),
     ("transfers", Elsewhere("history, which keeps the number")),
     (
@@ -331,6 +335,10 @@ const FATES: &[(&str, Fate)] = &[
     (
         "records_apart",
         Elsewhere("what was told of its number, which waits for it (record-merge.md, item 48)"),
+    ),
+    (
+        "authority_merge_works",
+        Elsewhere("what a merge of authorities changed in it (authority-merge.md, item 58)"),
     ),
     (
         "last_saves",

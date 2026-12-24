@@ -27,15 +27,15 @@ use elzevir_app::drafts::{DraftQuery, DraftSource, SourceOutcome, TypedQuery};
 use elzevir_app::opac_rules::{ItemRule, OpacRulesCommand};
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::search::{IndexOptions, SearchIndex, SearchQuery, SearchScope, index_pending};
-use elzevir_app::source_servers::QuerySettings;
+use elzevir_app::source_servers::{QuerySettings, ServerId};
 use elzevir_domain::catalog::InstanceId;
 use elzevir_search::TantivyIndex;
 use elzevir_sources::ber::{self, context, context_integer, context_of, sequence};
 use elzevir_sources::z3950::{self, Pdu, PresentRecord, USMARC, init_request};
 use elzevir_sources::z3950_server::{MARCXML, Z3950Catalog, Z3950Event, serve};
 use elzevir_sources::{
-    Dialer, DraftServer, DraftSources, HttpAnswer, RecordCharset, RecordSyntax, Transport,
-    TransportError, Z3950Server,
+    Credentials, Dialer, DraftServer, DraftSources, HttpAnswer, RecordCharset, RecordSyntax,
+    Transport, TransportError, Z3950Server,
 };
 use elzevir_store::ElzevirStore;
 
@@ -132,7 +132,7 @@ impl Client {
             .set_read_timeout(Some(Duration::from_secs(10)))
             .unwrap();
         let mut client = Self(stream);
-        let (answer, _) = client.ask(&init_request("test"));
+        let (answer, _) = client.ask(&init_request("test", &Credentials::default()));
         assert_eq!(answer, Pdu::InitResponse { accepted: true });
         client
     }
@@ -236,7 +236,7 @@ fn contains(bytes: &[u8], wanted: &[u8]) -> bool {
 struct NoTransport;
 
 impl Transport for NoTransport {
-    fn get(&self, _: &str, _: Duration) -> Result<HttpAnswer, TransportError> {
+    fn get(&self, _: &str, _: Option<&str>, _: Duration) -> Result<HttpAnswer, TransportError> {
         Err(TransportError::NoResponse)
     }
 }
@@ -250,7 +250,12 @@ impl Dialer for Local {
         Ok((host, port).to_socket_addrs()?.collect())
     }
 
-    fn connect(&self, addresses: &[SocketAddr], _: Instant) -> std::io::Result<TcpStream> {
+    fn connect(
+        &self,
+        addresses: &[SocketAddr],
+        _: Instant,
+        _: Instant,
+    ) -> std::io::Result<TcpStream> {
         let stream = TcpStream::connect(addresses)?;
         stream.set_read_timeout(Some(Duration::from_secs(10)))?;
         Ok(stream)
@@ -270,11 +275,15 @@ fn elzevirs_own_client_finds_the_records() {
             syntax: RecordSyntax::Usmarc,
             charset: RecordCharset::Auto,
             query: QuerySettings::default(),
+            credentials: Credentials::default(),
             timeout: Duration::from_secs(10),
         })
     };
     let sources = DraftSources::new(
-        vec![server("biblios"), server("authorities")],
+        vec![
+            (ServerId(1), server("biblios")),
+            (ServerId(2), server("authorities")),
+        ],
         NoTransport,
         Local,
     );

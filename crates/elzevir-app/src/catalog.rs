@@ -192,6 +192,8 @@ pub enum CatalogCommand {
     /// Merges catalog headings into the authorities that independent authority records
     /// name, all or nothing (docs/specs/catalog/authority-merge.md, items 31 and 32).
     LinkToRecords(Box<crate::authority_linking::RecordLinking>),
+    /// Undoes the merge of two authorities (docs/specs/catalog/authority-merge.md, item 57).
+    UndoAuthorityMerge(crate::authority_unmerge::UndoAuthorityMerge),
     /// Turns a Hub whose Works are volumes of a series into a `bf:Series` they relate
     /// to, deleting the Hub (docs/specs/catalog/series.md).
     HubToSeries(Box<crate::hub_series::HubToSeries>),
@@ -1209,9 +1211,16 @@ pub enum CatalogOutput {
     AuthoritiesMerged {
         /// The authority kept.
         kept: crate::authority_unlink::LinkedAuthority,
+        /// The audit entry, which with the one removed says what to undo
+        /// (docs/specs/catalog/authority-merge.md, item 61).
+        entry: i64,
+        /// The authority removed.
+        removed: crate::authority_unlink::LinkedAuthority,
         /// The Works that named the one removed, by id: their links changed.
         works: Vec<WorkId>,
     },
+    /// A merged authority is two again.
+    AuthoritiesApart(crate::authority_unmerge::AuthoritiesApart),
     /// Authorities were marked as not the same; nothing else changed.
     MarkedDistinct,
     /// The records were told apart, or the pair may be one again.
@@ -1453,6 +1462,10 @@ pub enum CatalogRefusal {
     /// A batch of call numbers was refused (docs/specs/catalog/call-number.md, section 43).
     #[error("call numbers refused: {0}")]
     CallNumbers(crate::call_batches::CallBatchRefusal),
+    /// The merge of two authorities was not undone (docs/specs/catalog/authority-merge.md,
+    /// item 60).
+    #[error("undoing the merge refused: {0}")]
+    AuthorityUnmerge(crate::authority_unmerge::AuthorityUnmergeRefusal),
     /// The block was not deleted (docs/specs/catalog/record-bin.md, items 24 to 28).
     #[error("deletion refused: {0}")]
     Deletion(crate::block_deletion::DeletionRefusal),

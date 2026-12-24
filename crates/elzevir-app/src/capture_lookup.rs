@@ -222,7 +222,7 @@ fn compare_source(result: SourceResult, isbn: &str) -> SourceResult<SourceCandid
                 .map(|draft| source_candidate(draft, isbn))
                 .collect(),
         },
-        SourceOutcome::NoResponse => SourceOutcome::NoResponse,
+        SourceOutcome::NoResponse(why) => SourceOutcome::NoResponse(why),
         SourceOutcome::Refused(diagnostic) => SourceOutcome::Refused(diagnostic),
     };
     SourceResult {

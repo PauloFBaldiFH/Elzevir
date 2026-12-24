@@ -5,7 +5,7 @@
 //! (docs/specs/circulation/holds.md); no rule lives here.
 
 use elzevir_app::commands::WriteRefusal;
-use elzevir_app::holds::HoldId;
+use elzevir_app::holds::{HoldChannel, HoldId};
 use elzevir_app::notices::SuggestionHold;
 use elzevir_app::purchase_suggestions::SuggestionId;
 use elzevir_domain::catalog::{BranchId, InstanceId};
@@ -99,7 +99,8 @@ pub(crate) fn settle(
     };
     let policy = tx.circulation_policy()?;
     if policy.hold_for_suggester().value {
-        match place(connection, &hold(branch, HoldPlacer::Staff), &policy) {
+        let wanted = hold(branch, HoldPlacer::Staff);
+        match place(connection, &wanted, HoldChannel::Suggestion, &policy) {
             Ok(placed) => {
                 return Ok(Settled {
                     told: Some(SuggestionHold::Placed),

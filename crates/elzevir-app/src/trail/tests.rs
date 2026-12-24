@@ -47,6 +47,7 @@ fn update(fields: PatronFields) -> WriteCommand {
         patron: PatronId(5),
         row_version: 1,
         category_notices: false,
+        checked_on: None,
         fields,
     })))
 }
@@ -334,6 +335,7 @@ fn server(name: &str) -> crate::source_servers::ServerEntry {
         timeout_seconds: 10,
         country: None,
         state: s::ServerState::InUse,
+        login: s::ServerLogin::default(),
     }
 }
 

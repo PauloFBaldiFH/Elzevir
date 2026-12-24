@@ -7,20 +7,22 @@ use elzevir_app::reports::definition::open;
 use elzevir_app::reports::run::{Asked, DEADLINE, Piece, ReportPage, RunError};
 use elzevir_app::reports::studio::Cell;
 use elzevir_app::staff::{Permission, StaffId};
+use jiff::civil::{Date, date};
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
+use super::corpus;
 use super::run::{page, visit};
 
 /// Sees patrons and operates the desk, with the first branch granted.
-const EAST: i64 = 7;
+pub(super) const EAST: i64 = 7;
 /// Operates the desk and does not see patrons.
-const DESK: i64 = 8;
+pub(super) const DESK: i64 = 8;
 
 /// Ada and Rui are registered at the first branch, Eva at the second. The first branch lent to
 /// Ada and to Eva. The record of number 4 was anonymized, and its columns still hold a text, as
 /// if the anonymization had missed them.
-fn library() -> (tempfile::TempDir, Connection) {
+pub(super) fn library() -> (tempfile::TempDir, Connection) {
     let dir = tempfile::tempdir().unwrap();
     let db = crate::schema::open_writer(&dir.path().join("elzevir.db")).unwrap();
     db.execute_batch(
@@ -59,13 +61,26 @@ fn library() -> (tempfile::TempDir, Connection) {
     (dir, db)
 }
 
-fn ask(dir: &tempfile::TempDir, operator: i64, body: &Value) -> Result<ReportPage, RunError> {
+pub(super) fn ask(
+    dir: &tempfile::TempDir,
+    operator: i64,
+    body: &Value,
+) -> Result<ReportPage, RunError> {
+    ask_on(date(2024, 3, 15), dir, operator, body)
+}
+
+fn ask_on(
+    today: Date,
+    dir: &tempfile::TempDir,
+    operator: i64,
+    body: &Value,
+) -> Result<ReportPage, RunError> {
     let report = open(&body.to_string()).unwrap();
     let mut reader = crate::schema::open_reader(&dir.path().join("elzevir.db")).unwrap();
     let filled = Filled {
         report: &report,
         answers: &[],
-        today: jiff::civil::date(2024, 3, 15),
+        today,
     };
     let asked = Asked {
         filled,
@@ -98,7 +113,7 @@ fn ask(dir: &tempfile::TempDir, operator: i64, body: &Value) -> Result<ReportPag
 }
 
 /// Each line as its cells, `-` for one with no value.
-fn lines(page: ReportPage) -> Vec<String> {
+pub(super) fn lines(page: ReportPage) -> Vec<String> {
     page.lines
         .into_iter()
         .map(|line| {
@@ -110,7 +125,7 @@ fn lines(page: ReportPage) -> Vec<String> {
         .collect()
 }
 
-fn rows(entity: &str, columns: &[&str]) -> Value {
+pub(super) fn rows(entity: &str, columns: &[&str]) -> Value {
     let columns: Vec<_> = (columns.iter())
         .map(|field| json!({ "field": field }))
         .collect();
@@ -234,4 +249,83 @@ fn without_the_permission_there_is_no_patron_in_a_report() {
     .unwrap();
     let named = ask(&dir, DESK, &rows("loan", &["patron.name"])).unwrap();
     assert_eq!(named.personal, ["name"]);
+}
+
+/// Entry C-05 of the acceptance corpus, with what the library needs to collect.
+#[test]
+fn the_loans_overdue_come_with_whom_to_ask() {
+    let (dir, db) = library();
+    // One more, due first, whose patron has only a mobile number.
+    db.execute_batch(
+        "UPDATE patrons SET mobile_number = '555-0202', email = 'eva@example.org' WHERE id = 2;
+         INSERT INTO items (id, instance_id, barcode, home_branch, holding_branch, policy_id,
+                            call_number) VALUES (4, 1, 'A4', 1, 1, 1, '869.3');
+         INSERT INTO loans (id, item_id, patron_id, branch_id, issued_at, due, on_site) VALUES
+            (23, 4, 2, 1, '2024-02-01T09:00:00-05:00', '2024-02-28T23:59:00-05:00', 0);",
+    )
+    .unwrap();
+    let overdue = |today| ask_on(today, &dir, EAST, &corpus::c_05()).unwrap();
+    // Due today is not overdue. February had 29 days, and the clock changed meanwhile.
+    let of_eva = "Imaginary, Eva | P2 | 555-0202 | eva@example.org | Tides | A4 | 869.3 | \
+                  2024-02-01 | 2024-02-28";
+    assert_eq!(
+        lines(overdue(date(2024, 3, 24))),
+        [format!("25 | {of_eva}")]
+    );
+    let page = overdue(date(2024, 3, 25));
+    assert_eq!(page.personal.len(), 5, "{:?}", page.personal);
+    assert_eq!(
+        lines(page),
+        [
+            format!("26 | {of_eva}"),
+            "1 | Fictional, Ada | P1 | 555-0101 | - | Tides | A1 | - | 2024-03-10 | 2024-03-24"
+                .to_owned(),
+            "1 | Imaginary, Eva | P2 | 555-0202 | eva@example.org | Tides | A2 | - | 2024-03-10 \
+             | 2024-03-24"
+                .to_owned(),
+        ]
+    );
+    // The number of lines is that of the table.
+    let counted = |day: &str| -> u64 {
+        let sql = "SELECT count(*) FROM loans WHERE branch_id = 1 AND substr(due, 1, 10) < ?1";
+        let count: i64 = db.query_row(sql, [day], |row| row.get(0)).unwrap();
+        count.unsigned_abs()
+    };
+    for day in ["2024-02-28", "2024-02-29", "2024-03-25", "2025-01-01"] {
+        assert_eq!(overdue(day.parse().unwrap()).total, counted(day), "{day}");
+    }
+    // Who works at the desk and does not see patrons gets none of it.
+    let refused = ask(&dir, DESK, &corpus::c_05()).unwrap_err();
+    assert!(matches!(refused, RunError::Refused(_)), "{refused:?}");
+    // How late a loan came back stays in the history.
+    db.execute_batch("UPDATE returned_loans SET returned_at = '2024-02-02T10:00:00-05:00'")
+        .unwrap();
+    let mut late = rows("loan", &["id", "overdue", "days_overdue"]);
+    late["filter"] = json!({"where": {"field": "open", "is": "no"}});
+    assert_eq!(lines(ask(&dir, EAST, &late).unwrap()), ["12 | 0 | 10"]);
+}
+
+/// Each entity asks for its own permission; the branches granted are the same for all.
+#[test]
+fn patrons_need_no_permission_for_the_desk() {
+    let (dir, db) = library();
+    db.execute(
+        "DELETE FROM staff_permissions WHERE staff_id = 7 AND permission = 'operate_desk'",
+        [],
+    )
+    .unwrap();
+    let page = ask(&dir, EAST, &rows("patron", &["id"])).unwrap();
+    assert_eq!(page.branches, Some(vec!["East".to_owned()]));
+    assert_eq!(lines(page), ["1", "3", "4"]);
+    let refused = ask(&dir, EAST, &rows("loan", &["id"])).unwrap_err();
+    assert!(
+        matches!(
+            refused,
+            RunError::Refused(CompileError::Closed {
+                permission: Permission::OperateDesk,
+                ..
+            })
+        ),
+        "{refused:?}"
+    );
 }

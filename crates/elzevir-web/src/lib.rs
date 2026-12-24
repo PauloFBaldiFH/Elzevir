@@ -29,6 +29,7 @@ mod authority_list;
 mod authority_merge;
 mod authority_station;
 mod authority_unlink;
+mod authority_unmerging;
 mod authority_unrecorded;
 mod authority_unused;
 mod authority_works;
@@ -66,6 +67,7 @@ mod card_summary;
 mod carousel_settings;
 mod catalog;
 mod catalog_settings;
+mod category_ages;
 mod category_move;
 mod charge_reduction;
 mod checkin_line;
@@ -98,6 +100,7 @@ mod desk_records;
 mod desk_registration;
 mod desk_search;
 mod detail_lines;
+mod donors;
 mod draft_station;
 mod due_notices;
 mod duplicates;
@@ -182,6 +185,7 @@ mod opac_ended_holds;
 mod opac_hold_pickup;
 mod opac_holds;
 mod opac_hosts;
+mod opac_language;
 mod opac_lists;
 mod opac_loan_note;
 mod opac_on_order;
@@ -204,6 +208,7 @@ mod order_line_subscription;
 mod order_line_transfer;
 mod order_receipt_form;
 mod order_relations;
+mod outside_ages;
 mod overdue_loans;
 mod own_key;
 mod own_list_adding;
@@ -411,13 +416,6 @@ pub struct WebConfig {
     /// (docs/specs/acquisitions/orders.md, item 15; Koha: `MarcFieldsToOrder`,
     /// `MarcItemFieldsToOrder`).
     pub marc_order: elzevir_app::order_file::MarcOrderMapping,
-    /// Whether patrons ask to change their details on the OPAC, and whether those apply
-    /// without the staff (docs/specs/opac/patron-account.md, items 47 and 50; Koha:
-    /// `OPACPatronDetails`, `AutoApprovePatronProfileSettings`); `None` when off.
-    pub patron_details: Option<bool>,
-    /// Whether signed-in patrons change their own password (docs/specs/opac/
-    /// patron-account.md, item 59; Koha: `OpacPasswordChange`, on by default).
-    pub password_change: bool,
     /// The OPAC's public address invitation links point to, when patrons share their lists
     /// by link (docs/specs/opac/lists.md, item 21; Koha: `OpacAllowSharingPrivateLists`);
     /// `None` when off.
@@ -466,8 +464,6 @@ impl Default for WebConfig {
             receipt_item_statuses:
                 elzevir_domain::acquisitions::receipt::ReceiptItemStatuses::default(),
             marc_order: elzevir_app::order_file::MarcOrderMapping::default(),
-            patron_details: None,
-            password_change: true,
             list_sharing: None,
             cataloguer: None,
             numbers: elzevir_domain::mobile_number::NumberDefaults::default(),
@@ -482,6 +478,8 @@ impl Default for WebConfig {
 #[derive(Clone)]
 pub struct AppState {
     inner: Arc<Inner>,
+    /// The languages of the interface and the ones the OPAC offers.
+    languages: opac_language::Languages,
     capture_settings: Option<Arc<ai_settings::Admin>>,
     /// The daily limits of AI.
     ai_limits: Option<Arc<dyn elzevir_app::ai_center::AiCenterStore>>,
@@ -512,6 +510,8 @@ pub struct AppState {
     budgets: Option<Arc<dyn elzevir_app::budgets::Budgets>>,
     /// The vendor registry (docs/specs/acquisitions/vendors.md).
     vendors: Option<Arc<dyn elzevir_app::vendors::Vendors>>,
+    /// The donors of the library (docs/specs/acquisitions/gifts.md).
+    donors: Option<Arc<dyn elzevir_app::donors::Donors>>,
     /// The baskets of orders (docs/specs/acquisitions/orders.md).
     baskets: Option<Arc<dyn elzevir_app::baskets::Baskets>>,
     /// The basket groups (docs/specs/acquisitions/orders.md, item 9).
@@ -626,7 +626,23 @@ pub struct AppState {
     reports: Option<Arc<dyn elzevir_app::reports::ReportReader>>,
 }
 
+/// What a request reads in the language of whoever asks, and what it shares with every
+/// other (docs/specs/opac/language.md, item 8).
 struct Inner {
+    i18n: I18n,
+    shared: Arc<Shared>,
+}
+
+impl std::ops::Deref for Inner {
+    type Target = Shared;
+
+    fn deref(&self) -> &Shared {
+        &self.shared
+    }
+}
+
+/// The part every request shares, whatever its language.
+struct Shared {
     staff: Arc<dyn StaffDirectory>,
     memory: Arc<dyn MemoryProbe>,
     opac: OpacPorts,
@@ -642,7 +658,6 @@ struct Inner {
     attempts: patron_login::Attempts,
     /// Refused staff sign-ins and their waits (staff-profiles.md, items 21 to 26).
     staff_sign_ins: staff_sign_in::SignInGuard,
-    i18n: I18n,
     /// The home carousel's titles, kept until the index commits
     /// (docs/specs/opac/cover-carousel.md, item 4).
     carousel: elzevir_app::carousel::Carousel,
@@ -661,14 +676,13 @@ fn search_slots(cores: usize) -> usize {
     cores.saturating_add(cores.div_ceil(2))
 }
 
-impl Inner {
+impl Shared {
     /// The part every request shares, with empty sessions and caches.
     fn new(
         staff: Arc<dyn StaffDirectory>,
         memory: Arc<dyn MemoryProbe>,
         opac: OpacPorts,
         staff_ports: StaffPorts,
-        i18n: I18n,
         config: WebConfig,
     ) -> Self {
         Self {
@@ -686,7 +700,6 @@ impl Inner {
             ))),
             attempts: patron_login::Attempts::default(),
             staff_sign_ins: staff_sign_in::SignInGuard::default(),
-            i18n,
             carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
             config,
         }
@@ -761,6 +774,7 @@ impl AppState {
             currencies: None,
             budgets: None,
             vendors: None,
+            donors: None,
             baskets: None,
             basket_groups: None,
             order_lines: None,
@@ -827,7 +841,11 @@ impl AppState {
             printer: None,
             label_printer: None,
             reports: None,
-            inner: Arc::new(Inner::new(staff, memory, opac, staff_ports, i18n, config)),
+            languages: opac_language::Languages::of(i18n.clone()),
+            inner: Arc::new(Inner {
+                i18n,
+                shared: Arc::new(Shared::new(staff, memory, opac, staff_ports, config)),
+            }),
         }
     }
 
@@ -994,7 +1012,7 @@ impl AppState {
         mut self,
         contents: Arc<dyn elzevir_app::contents::ContentLibrary>,
     ) -> Self {
-        contents_shown::load_site_blocks(&self.inner.i18n, &*contents, patrons::today(&self));
+        contents_shown::load_site_blocks(&self, &*contents, patrons::today(&self));
         self.contents = Some(contents);
         self
     }
@@ -1117,6 +1135,14 @@ impl AppState {
     #[must_use]
     pub fn with_vendors(mut self, vendors: Arc<dyn elzevir_app::vendors::Vendors>) -> Self {
         self.vendors = Some(vendors);
+        self
+    }
+
+    /// Connects the donors of the library (docs/specs/acquisitions/gifts.md). Without it their
+    /// pages answer 404.
+    #[must_use]
+    pub fn with_donors(mut self, donors: Arc<dyn elzevir_app::donors::Donors>) -> Self {
+        self.donors = Some(donors);
         self
     }
 
@@ -1734,8 +1760,14 @@ fn account_pages() -> Router<AppState> {
         )
 }
 
-/// All routes, with security headers on every response.
+/// All routes, with security headers on every response, each answered in the language of
+/// whoever asks (docs/specs/opac/language.md).
 pub fn router(state: AppState) -> Router {
+    opac_language::answered(state, routes)
+}
+
+/// All routes, answered in the language of `state`.
+fn routes(state: AppState) -> Router {
     let routes = Router::new()
         .route("/", get(opac::home))
         .route("/search", get(opac::search))
@@ -1967,6 +1999,7 @@ fn patron_routes() -> Router<AppState> {
         )
         .merge(patron_details::staff_routes())
         .merge(self_renewal::routes())
+        .merge(category_ages::routes())
         .route(
             "/conta/entrar",
             get(patron_login::login_form).post(patron_login::log_in_patron),
@@ -2377,6 +2410,7 @@ fn suggestion_routes() -> Router<AppState> {
             get(currencies::list).post(currencies::save),
         )
         .route("/equipe/aquisicao/moedas/apagar", post(currencies::delete))
+        .merge(donors::routes())
         .route("/equipe/aquisicao/fornecedores", get(vendors::list))
         .route(
             payment_methods::PAGE,
@@ -2792,7 +2826,7 @@ fn admin_routes() -> Router<AppState> {
 fn authority_routes() -> Router<AppState> {
     Router::new()
         .route(
-            "/equipe/acervo/fontes-de-autoridade/{n}",
+            "/equipe/acervo/fontes-de-autoridade/{id}",
             get(authority_station::answer),
         )
         .route(

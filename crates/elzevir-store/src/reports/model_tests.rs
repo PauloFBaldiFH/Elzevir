@@ -43,6 +43,11 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
     ),
     ("branches", "row_version", "edit control"),
     (
+        "holds",
+        "created_at",
+        "the moment of `placed_on`, which an ended hold does not keep",
+    ),
+    (
         "loans",
         "auto_renew_result",
         "what the last automatic run answered, a code of the desk",
@@ -286,8 +291,9 @@ fn columns_of(db: &Connection, entity: &Entity) -> BTreeMap<String, Column> {
         for (name, is) in arm {
             let key = entity.key.contains(name);
             let column = stored.get(*is).cloned().unwrap_or_else(|| Column {
-                stored: String::new(),
-                required: key || ["0", "1"].contains(is),
+                // An expression that says its type says it at the end.
+                stored: (is.strip_suffix(" AS INTEGER)").map_or("", |_| "INTEGER")).to_owned(),
+                required: key || ["0", "1"].contains(is) || is.contains(" ELSE "),
                 key,
             });
             let number = if ["0", "1"].contains(is) {
@@ -310,7 +316,7 @@ fn columns_of(db: &Connection, entity: &Entity) -> BTreeMap<String, Column> {
 }
 
 /// Relations from a number a row keeps after what it names was deleted.
-const KEPT_NUMBERS: [(&str, &str); 1] = [("loan", "item")];
+const KEPT_NUMBERS: [(&str, &str); 3] = [("loan", "item"), ("hold", "instance"), ("hold", "item")];
 
 /// Whether a foreign key leads from this column to the entity, wherever the column is stored.
 fn references(db: &Connection, entity: &Entity, column: &str, target: &Entity) -> bool {
