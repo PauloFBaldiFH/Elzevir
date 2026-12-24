@@ -552,3 +552,23 @@ fn a_reader_holds_the_title_that_arrived_with_one_press() {
     assert!(!list.contains("action=\"/conta/reservar/"), "{list}");
     assert!(list.contains("You have a hold on it"), "{list}");
 }
+
+/// One press names no day, so the library that asks for one leaves the title's own form to
+/// place the hold (docs/specs/acquisitions/suggestions.md, item 6).
+#[test]
+fn a_library_that_asks_for_a_day_offers_no_one_press_hold() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path(), CONFIG);
+    arrived(data.path());
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch("UPDATE circulation_settings SET required_days = 'end' WHERE id = 1;")
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let ana = reader(address, "000123");
+    let list = get(address, "/conta/sugestoes", &ana);
+    assert!(list.contains("<a href=\"/record/1\">A fictional novel</a>"));
+    assert!(!list.contains("action=\"/conta/reservar/"), "{list}");
+    let form = get(address, "/conta/reservar/1", &ana);
+    assert!(form.contains("name=\"last_day\""), "{form}");
+}
