@@ -26,9 +26,12 @@ use elzevir_web_templates::{
 };
 use serde::Deserialize;
 
+#[path = "number_label.rs"]
+mod label;
 #[path = "call_trial.rs"]
 mod trial;
 
+pub(crate) use label::label_with;
 pub(crate) use trial::{Tried, tried};
 
 use crate::catalog::signal;
@@ -811,14 +814,18 @@ pub(crate) async fn preview(
         if let Err(issue) = body.number_volumes(&volumes) {
             return Ok(Err(issue));
         }
-        Ok(body.compose(
+        let mut answer = body.compose(
             &texts.inner.i18n,
             &profiles,
             &record,
             &tables,
             &*items,
             InstanceId(id),
-        ))
+        );
+        if let Ok(answer) = &mut answer {
+            label::add_labels(&texts, InstanceId(id), &body.rows, answer);
+        }
+        Ok(answer)
     })
     .await;
     match result {
