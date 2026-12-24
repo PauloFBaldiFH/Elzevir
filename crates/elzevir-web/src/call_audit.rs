@@ -11,7 +11,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::call_batches::CallBatchRefusal;
 use elzevir_app::call_number::{
-    Classed, ItemParts, Profile, SavedVolume, ShelfArea, ShelfMatch, Standing, Tables,
+    Classed, ItemParts, Profile, SavedVolume, ShelfArea, ShelfMatch, ShelfProbe, Standing, Tables,
     automatic_profile, check,
 };
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal, CodeLists, NewRecord};
@@ -25,6 +25,8 @@ use elzevir_domain::catalog::{InstanceId, ItemId};
 use elzevir_web_templates::{CallAuditCount, CallAuditRow, I18n, StaffCallAudit};
 use jiff::Timestamp;
 
+#[path = "call_review.rs"]
+pub(super) mod review;
 #[path = "call_audit_whole.rs"]
 pub(super) mod whole;
 
@@ -66,6 +68,8 @@ struct Asked {
     mark: String,
     /// The Items picked, each with the number the person saw.
     picked: Vec<(ItemId, String)>,
+    /// The mark of the review the person confirms, or empty to see one (section 45).
+    seen: String,
 }
 
 impl Asked {
@@ -82,6 +86,7 @@ impl Asked {
                 "show" => asked.show = value,
                 "format" => asked.format = value,
                 "mark" => asked.mark = value,
+                "seen" => asked.seen = value,
                 "item" => {
                     let (item, number) = value.split_once(' ').unwrap_or((&value, ""));
                     if let Ok(item) = item.parse() {
@@ -103,6 +108,7 @@ impl Asked {
 /// One Item beside its profile, in words except for how it stands.
 struct Line {
     item: ItemId,
+    instance: InstanceId,
     /// The number as it is stored, by which a mark is made.
     stored: String,
     barcode: String,
@@ -116,6 +122,10 @@ struct Line {
     reason: String,
     /// The other books with the saved number.
     shared: String,
+    /// Where another book may not have the number, as the profile says.
+    area: ShelfArea,
+    /// Where the number of the profile is compared, when it is.
+    probe: Option<ShelfProbe>,
 }
 
 /// What was read.
@@ -216,6 +226,9 @@ impl Sources<'_> {
         };
         Ok(Line {
             item: found.item,
+            instance: found.instance,
+            area,
+            probe: shelf_probe(area, &proposed, &home, &collection).ok(),
             stored: found.call_number.clone().unwrap_or_default(),
             barcode: found
                 .barcode

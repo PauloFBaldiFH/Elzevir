@@ -43,7 +43,7 @@
   <tr{% if row.order.is_none() %} class="vendor-inactive"{% endif %}>
     <td class="servers-place">{% if let Some(order) = row.order %}{{ order }}{% if row.left_out %}<span class="servers-left-out">{{ t.get("sources-left-out") }}</span>{% endif %}{% endif %}</td>
     <th scope="row"><a class="currency-link vendor-name" href="{{ row.url }}">{{ row.name }}</a></th>
-    <td><span class="currency-state state-{% if row.state.0 == "in_use" %}active{% else %}archived{% endif %}">{{ row.state.1 }}</span>{% if row.needs_password %}<span class="servers-left-out">{{ t.get("sources-needs-password") }}</span>{% endif %}{% if let Some(why) = row.alone %}<span class="servers-left-out">{{ why }}</span>{% endif %}</td>
+    <td><span class="currency-state state-{% if row.state.0 == "in_use" %}active{% else %}archived{% endif %}">{{ row.state.1 }}</span>{% if row.needs_password %}<span class="servers-left-out">{{ t.get("sources-needs-password") }}</span>{% endif %}{% if let Some(why) = row.alone %}<span class="servers-left-out">{{ why }}</span>{% endif %}{% if row.moved %}<span class="servers-left-out">{{ t.get("sources-moved-short") }}</span>{% endif %}</td>
     <td>{{ row.timeout }}</td>
     <td>{{ row.format }}</td>
     <td class="servers-address">{{ row.address }}</td>

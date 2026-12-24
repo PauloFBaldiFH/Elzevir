@@ -229,6 +229,13 @@
   /** What a level of sorting calls a column of a summary: "group publisher" or "count id". */
   const columnName = (block) => `${block.type === "measure" ? measureOf(block) : "group"} ${pathOf(block)}`;
 
+  /** The text a column of a summary is known by. */
+  function columnLabel(block) {
+    const title = block.getFieldValue("TITLE").trim();
+    const field = reachOf(block)?.label ?? pathOf(block);
+    return title || (block.type === "measure" ? `${CHOICES.measures.label(block, block.getFieldValue("MEASURE"))}: ${field}` : field);
+  }
+
   /** A column of rows that can be added up: of numbers or amounts, or of how many a list has or
    * the sum of it. */
   function adds(block) {
@@ -239,6 +246,7 @@
 
   /** The columns of the rows of a report, by the name a total has for each. */
   const COLUMN = "column ";
+  const DRAWINGS = ["bars", "lines", "shares"];
   function addedOf(report) {
     const label = (block) => block.getFieldValue("TITLE").trim() || reachOf(block)?.label;
     const listed = listedOf(report);
@@ -246,16 +254,27 @@
     return new Map(columns.map((block) => [COLUMN + block.id, listed.get(LISTED + block.id) ?? label(block)]));
   }
 
+  /** Whether a chart can draw a measure: the earliest day has no size, and only a percentage is
+   * a part of a whole. */
+  function draws(measure, how) {
+    const kind = measure.getFieldValue("MEASURE");
+    if (how === "shares") return kind.endsWith(SHARE);
+    return !["least", "greatest"].includes(kind) || ["number", "money"].includes(reachOf(measure)?.kind);
+  }
+
+  /** The measures of a summary that its chart can draw, by the name the chart has for each. */
+  function drawnOf(chart) {
+    const summary = summaryOf(chart);
+    if (!summary) return new Map();
+    const measures = [...stacked(summary, "MEASURES")].filter((block) => pathOf(block) && draws(block, chart.getFieldValue("DRAW")));
+    return new Map(measures.map((block) => [COLUMN + block.id, columnLabel(block)]));
+  }
+
   /** The columns of a summary, by name, each with the text it is known by. */
   function columnsOf(summary) {
-    const label = (block) => {
-      const title = block.getFieldValue("TITLE").trim();
-      const field = reachOf(block)?.label ?? pathOf(block);
-      return title || (block.type === "measure" ? `${CHOICES.measures.label(block, block.getFieldValue("MEASURE"))}: ${field}` : field);
-    };
     const groups = [...stacked(summary, "GROUPS")].filter(({ type }) => type === "column");
     const blocks = [...groups, ...stacked(summary, "MEASURES")].filter(pathOf);
-    return new Map(blocks.reverse().map((block) => [columnName(block), label(block)]).reverse());
+    return new Map(blocks.reverse().map((block) => [columnName(block), columnLabel(block)]).reverse());
   }
 
   // ---------------------------------------------------------------- What each choice offers
@@ -349,6 +368,14 @@
         return [...joined, ...CHOICES.measures.offers(block)];
       },
       label: (block, value) => (value === "joined" ? word("joined") : CHOICES.measures.label(block, value)),
+    },
+    drawings: {
+      offers: () => DRAWINGS.map((how) => [word(`chart-${how}`), how]),
+      label: (_, value) => word(`chart-${value}`),
+    },
+    drawn: {
+      offers: (block) => Array.from(drawnOf(block), ([name, label]) => [label, name]),
+      label: (block, value) => drawnOf(block).get(value),
     },
     directions: {
       offers: () => ["ascending", "descending"].map((way) => [word(way), way]),
@@ -710,6 +737,7 @@
         under("where", "WHERE", "condition"),
         under("keep", "KEEP", "condition"),
         under("order", "ORDER", "order"),
+        under("chart", "CHART", "chart"),
         [word("last-line"), { type: "field_checkbox", name: "TOTALS", checked: false }],
         [word("limit"), { type: "report_count", name: "LIMIT" }],
       ],
@@ -730,6 +758,12 @@
     },
     // One only, so nothing goes under it.
     across: { colour: COLOURS.shown, stacks: "across", last: true, lines: [[word("value"), choice("FIELD0", "fields")]] },
+    chart: {
+      colour: COLOURS.shown,
+      stacks: "chart",
+      last: true,
+      lines: [[word("drawing"), choice("DRAW", "drawings", "bars"), choice("COLUMN", "drawn")]],
+    },
     order: {
       colour: COLOURS.shown,
       stacks: "order",
@@ -907,7 +941,7 @@
       kind: "categoryToolbox",
       contents: [
         part("part-report", COLOURS.report, ROOTS),
-        part("part-shown", COLOURS.shown, ["column", "listed", "across", "order", "total", "measure"]),
+        part("part-shown", COLOURS.shown, ["column", "listed", "across", "order", "total", "measure", "chart"]),
         part("part-conditions", COLOURS.condition, ["test", "some", "kept", "all", "any", "not", "entry"]),
         part("part-values", COLOURS.value, ["question", "answer", ...Object.keys(RELATIVE), "text", "number", "day", "amount"]),
       ],
@@ -1195,13 +1229,18 @@
       const [[kind, path]] = Object.entries(measure ?? { group });
       return { fields: { FIELD0: `${kind} ${path}` } };
     };
-    const measures = holding(show.summary, "groups", "across", "measures", "order", "keep", "totals").measures.map((one) => {
+    const measures = holding(show.summary, "groups", "across", "measures", "order", "keep", "totals", "chart").measures.map((one, at) => {
       const { of, title, share } = holding(one, "of", "title", "share");
       const [[measure, path]] = Object.entries(of);
-      return headed("measure", path, title, { MEASURE: share ? measure + SHARE : measure });
+      // The chart names the block of its measure.
+      return { ...headed("measure", path, title, { MEASURE: share ? measure + SHARE : measure }), id: `measure-${at + 1}` };
     });
     const stacks = { GROUPS: columns(show.summary.groups), MEASURES: chain(measures), ORDER: levels(show.summary.order, column), KEEP: stackState(show.summary.keep, entity) };
     if (show.summary.across) stacks.ACROSS = { type: "across", ...namedField(show.summary.across) };
+    if (show.summary.chart) {
+      const { draw, measure } = holding(show.summary.chart, "draw", "measure");
+      stacks.CHART = { type: "chart", fields: { DRAW: draw, COLUMN: `${COLUMN}measure-${measure}` } };
+    }
     fields.TOTALS = show.summary.totals ? "TRUE" : "FALSE";
     return { type: "summary", fields, inputs: inputs({ ...shared, ...stacks }) };
   }
@@ -1295,6 +1334,19 @@
       const name = block.getFieldValue("COLUMN");
       if (!addedOf(report).has(name)) return this.gap(block, "total");
       return [...stacked(report, "COLUMNS")].findIndex(({ id }) => COLUMN + id === name) + 1;
+    }
+
+    /** A chart is of a measure of the summary, for each of its groups. */
+    chart(block) {
+      const summary = summaryOf(block);
+      const name = block.getFieldValue("COLUMN");
+      if (!summary.getInputTargetBlock("GROUPS")) return this.gap(block, "chart-group");
+      if (!drawnOf(block).has(name)) {
+        const shares = block.getFieldValue("DRAW") === "shares" && drawnOf(block).size === 0;
+        return shares ? this.gap(block, "chart-share") : this.gap(block, "chart");
+      }
+      const measure = [...stacked(summary, "MEASURES")].findIndex(({ id }) => COLUMN + id === name) + 1;
+      return { draw: block.getFieldValue("DRAW"), measure };
     }
 
     /** Says which blocks of a stack are the same as one before. */
@@ -1401,6 +1453,8 @@
         if (block.getFieldValue("TOTALS") === "TRUE") report.show.summary.totals = true;
         const keep = this.stack(block, "KEEP");
         if (keep) report.show.summary.keep = keep;
+        const [chart] = this.all(block, "CHART", this.chart);
+        if (chart) report.show.summary.chart = chart;
       }
       const order = this.all(block, "ORDER", this.order);
       if (order.length > 0) Object.values(report.show)[0].order = order;

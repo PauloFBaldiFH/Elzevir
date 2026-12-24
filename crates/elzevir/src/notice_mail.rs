@@ -26,6 +26,7 @@ use lettre::transport::smtp::authentication::Credentials;
 use lettre::{Address, Message, SmtpTransport, Transport};
 
 use crate::logging::{self, Event};
+use crate::notice_languages::NoticeLanguages;
 
 /// How long between runs (Koha's crontab runs the queue every 15 minutes).
 const EVERY: Duration = Duration::from_mins(15);
@@ -525,17 +526,18 @@ fn tell_branch(
 fn send_pending(
     store: &ElzevirStore,
     settings: &MailSettings,
-    t: &I18n,
+    languages: &NoticeLanguages,
     time_zone: &TimeZone,
 ) -> Option<(u64, u64, u64)> {
-    let pending = store.pending_emails(BATCH).ok()?;
+    let mut pending = store.pending_emails(BATCH).ok()?;
     if pending.is_empty() {
         return Some((0, 0, 0));
     }
     let transport = settings.transport().ok()?;
     let (mut sent, mut failed, mut uncopied) = (0, 0, 0);
-    for notice in &pending {
-        let text = notice_text(t, notice, time_zone);
+    for notice in &mut pending {
+        let texts = languages.choose(notice);
+        let text = notice_text(texts, notice, time_zone);
         let outcome = match deliver(&transport, settings, text.clone(), notice) {
             Delivery::Done(outcome) => outcome,
             Delivery::Later => return None,
@@ -576,7 +578,7 @@ fn send_pending(
 /// true.
 pub(crate) async fn run(
     store: Arc<ElzevirStore>,
-    (settings, t, time_zone): (MailSettings, Arc<I18n>, TimeZone),
+    (settings, t, time_zone): (MailSettings, Arc<NoticeLanguages>, TimeZone),
     instance: String,
     mut shutdown: tokio::sync::watch::Receiver<bool>,
 ) {
@@ -590,7 +592,7 @@ pub(crate) async fn run(
         let done = tokio::task::spawn_blocking(move || {
             let notices = send_pending(&store_now, &settings_now, &t_now, &zone_now)?;
             let today = jiff::Timestamp::now().to_zoned(zone_now).date();
-            let reports = send_reports(&store_now, &settings_now, &t_now, today)?;
+            let reports = send_reports(&store_now, &settings_now, t_now.own(), today)?;
             Some(((notices.0 + reports.0, notices.1 + reports.1), notices.2))
         })
         .await;
@@ -655,6 +657,8 @@ mod tests {
             left_out: 0,
             chat: None,
             text: None,
+            language: None,
+            translation: None,
         }
     }
 
@@ -1243,7 +1247,8 @@ mod tests {
             ..settings(port)
         };
         let zone = TimeZone::get("America/Sao_Paulo").unwrap();
-        let done = send_pending(&store, &settings, &I18n::portuguese().unwrap(), &zone);
+        let languages = NoticeLanguages::of(I18n::portuguese().unwrap()).unwrap();
+        let done = send_pending(&store, &settings, &languages, &zone);
         assert_eq!(done, Some((1, 0, 1)));
         let seen = server.join().unwrap();
         assert!(seen.contains("RCPT TO:<ana@example.org>"), "{seen}");

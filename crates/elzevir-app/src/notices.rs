@@ -3,6 +3,7 @@
 
 use elzevir_domain::auto_renewal::AutoRenewal;
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::language::Language;
 use elzevir_domain::notice::NoticeLevel;
 use elzevir_domain::notice_text::NoticeText;
 use elzevir_domain::suggestion::SuggestionDecision;
@@ -268,6 +269,32 @@ pub struct PendingNotice {
     /// The library's text for this notice; `None` is the built-in one. A notice to the
     /// phone has its short text in `body` and an empty `subject`.
     pub text: Option<NoticeText>,
+    /// The language the patron reads the library's messages in, while the library offers
+    /// it; `None` is the library's (docs/specs/circulation/notice-language.md, items 1
+    /// and 2).
+    pub language: Option<Language>,
+    /// The library's text for this notice written in `language`.
+    pub translation: Option<NoticeText>,
+}
+
+impl PendingNotice {
+    /// The language this notice goes in, from a library whose own is `own`; `text` becomes
+    /// the library's text in it. What the library wrote only in its own language goes as it
+    /// is, whole, because it may say what the built-in text does not
+    /// (docs/specs/circulation/notice-language.md, item 3).
+    ///
+    /// Koha: `C4::Letters::GetPreparedLetter`, which takes the patron's language, else the
+    /// letter `default`.
+    pub fn choose_language(&mut self, own: Language) -> Language {
+        let Some(theirs) = self.language.filter(|language| *language != own) else {
+            return own;
+        };
+        if let Some(translation) = self.translation.take() {
+            self.text = Some(translation);
+            return theirs;
+        }
+        if self.text.is_some() { own } else { theirs }
+    }
 }
 
 /// The overdue notices of a day that wait on paper at a branch because their patrons have no

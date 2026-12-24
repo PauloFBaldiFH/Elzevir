@@ -3,7 +3,7 @@
 //! items). The preview and the writer read, for each Item row, the Item its
 //! identity is bound to or the Item that has its barcode; the decision is
 //! the app's [`ItemBatch`], so both decide alike.
-use crate::{CommandFailed, StoreError, WriteTx, catalog};
+use crate::{CommandFailed, StoreError, WriteTx, catalog, import_register, record_bin};
 use elzevir_app::{
     catalog::{CatalogCommand, CatalogOutput},
     commands::{WriteOutput, WriteRefusal},
@@ -14,7 +14,12 @@ use elzevir_app::{
     },
     items::{ItemFields, ItemRow, ItemsUpdate},
 };
-use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, Money, PolicyId, SublocationId};
+use elzevir_domain::{
+    catalog::{
+        BatchId, BranchId, CollectionId, InstanceId, ItemId, Money, PolicyId, SublocationId,
+    },
+    statement::EntityKind,
+};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use super::UNAVAILABLE;
@@ -114,6 +119,8 @@ pub(super) struct Written<'a> {
     pub(super) instances: &'a [Option<i64>],
     /// The page's import activity.
     pub(super) activity: i64,
+    /// The number of the import.
+    pub(super) batch: BatchId,
 }
 
 /// Writes the Items of a confirmed page once its titles are written. New
@@ -143,6 +150,8 @@ pub(super) fn write(
                 }
                 (ItemOutcome::Matched { item: stored }, Some(instance)) => {
                     bind(c, origin, &item.external_id, *stored)?;
+                    let block = record_bin::entity(EntityKind::Item, *stored);
+                    import_register::bound(tx, written.batch, InstanceId(*instance), block)?;
                     keep(c, origin, item, *instance, written.activity)?;
                     wrote.bound += 1;
                 }
@@ -157,6 +166,7 @@ pub(super) fn write(
         let saved = save(tx, instance, &group)?;
         for ((item, _), id) in group.iter().zip(saved) {
             bind(c, origin, &item.external_id, id)?;
+            import_register::added_item(tx, written.batch, InstanceId(instance), ItemId(id))?;
             keep(c, origin, item, instance, written.activity)?;
             wrote.created += 1;
         }

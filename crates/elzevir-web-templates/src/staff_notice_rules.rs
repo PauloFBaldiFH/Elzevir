@@ -23,8 +23,11 @@ pub struct StaffNoticeRules<'a> {
     pub levels: Vec<NoticeLevelRow>,
     /// Each patron category's name and the message preferences its new patrons start from.
     pub due: Vec<(String, crate::DueNoticesForm)>,
-    /// The text of each notice.
+    /// The text of each notice, in the language of `languages` that is current.
     pub texts: Vec<NoticeTextForm>,
+    /// The languages the texts are written in, the library's first; none while the library
+    /// offers one (docs/specs/circulation/notice-language.md, item 5).
+    pub languages: Vec<NoticeTextLanguage>,
     /// Whether the library has a channel to the phone: the short texts and the test message
     /// show only then (docs/specs/circulation/message-preferences.md, items 23 and 24).
     pub phone: bool,
@@ -34,6 +37,30 @@ pub struct StaffNoticeRules<'a> {
     pub saved: bool,
     /// Why the last change was refused, as shown.
     pub refused: Option<String>,
+}
+
+/// A language the notices' texts are written in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NoticeTextLanguage {
+    /// The tag.
+    pub tag: &'static str,
+    /// Its name in itself.
+    pub name: &'static str,
+    /// Where its texts show.
+    pub url: String,
+    /// Whether its texts are the ones shown.
+    pub current: bool,
+    /// Whether it is another than the library's.
+    pub other: bool,
+}
+
+impl StaffNoticeRules<'_> {
+    /// The language of the texts shown, when it is not the library's.
+    fn other_language(&self) -> Option<&NoticeTextLanguage> {
+        self.languages
+            .iter()
+            .find(|language| language.current && language.other)
+    }
 }
 
 /// One overdue notice rule of the list.
@@ -99,6 +126,9 @@ pub struct NoticeTextForm {
 pub struct NoticeTextState {
     /// Whether the library saved its own.
     pub own: bool,
+    /// In another language than the library's: nothing is written there, and what goes out is
+    /// the text the library wrote in its own.
+    pub main: bool,
     /// Whether it is typed and not saved: leaving the page asks first.
     pub unsaved: bool,
 }
@@ -157,6 +187,8 @@ pub struct StaffPrintNotices<'a> {
 pub struct PrintedNotice {
     /// Notice id, sent back when marking.
     pub id: i64,
+    /// The tag of the language it is in, when it is not the library's.
+    pub lang: Option<&'static str>,
     /// The patron's name.
     pub name: String,
     /// The patron's postal address.

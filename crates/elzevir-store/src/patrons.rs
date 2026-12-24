@@ -96,6 +96,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         PatronCommand::SetAutoRenew { patron, on } => {
             crate::renewals::set_auto_renew(connection, *patron, *on)?
         }
+        PatronCommand::SetNoticeLanguage { patron, language } => {
+            crate::notice_languages::set_patron(connection, *patron, *language)?
+        }
         PatronCommand::MigrateKoha(batch) => crate::koha_migration::apply(connection, batch)?,
         PatronCommand::MigrateKohaCirculation(batch) => {
             crate::koha_circulation::apply(connection, batch)?
