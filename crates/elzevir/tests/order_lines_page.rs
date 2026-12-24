@@ -39,6 +39,7 @@ use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
 mod order_line_from_source;
 mod order_on_the_way;
+mod sru_stand_in;
 
 struct Server(Child);
 
