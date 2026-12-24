@@ -1,0 +1,65 @@
+{# How a title of an entry is accepted (docs/specs/acquisitions/gifts.md, item 31). #}
+{% match accept %}
+{% when GiftAccept::Search(look) %}
+<section class="currency-form gift-accept" aria-labelledby="gift-accept-title">
+  <h2 id="gift-accept-title">{{ t.get("gift-accept") }}</h2>
+  <p class="form-hint">{{ t.get("gift-accept-search-hint") }}</p>
+  <form class="worklist-filter" method="get" action="{{ look.action }}" role="search">
+    <label class="worklist-search">{{ t.get("order-line-pick-search") }}
+      <input type="search" name="busca" value="{{ look.words }}" maxlength="200" autofocus>
+    </label>
+    <button type="submit" class="tool-btn">{{ t.get("order-line-pick-find") }}</button>
+  </form>
+  {% if look.choices.is_empty() %}{% if !look.words.is_empty() %}<p class="worklist-empty" role="status">{{ t.get_with("order-line-pick-none", "search", look.words) }}</p>{% endif %}
+  {% else %}<ul class="subscription-choices">
+  {% for choice in look.choices %}<li><a href="{{ choice.url }}"><strong>{{ choice.title }}</strong>{% if !choice.detail.is_empty() %}<span class="muted">{{ choice.detail }}</span>{% endif %}</a></li>{% endfor %}
+  </ul>{% endif %}
+  {% if !look.sources.is_empty() %}
+  <h3 id="gift-sources-title">{{ t.get("order-source-title") }}</h3>
+  <ol class="draft-sources" aria-labelledby="gift-sources-title">
+  {% for source in look.sources %}<li class="draft-source" id="order-source-{{ source.server }}" aria-live="polite"{% if source.at_once %} hx-get="{{ source.url }}" hx-trigger="load" hx-select="#order-source-{{ source.server }} > *" hx-swap="innerHTML"{% endif %}>{% include "staff_order_line_source.html" %}</li>
+  {% endfor %}</ol>
+  {% endif %}
+  <p class="order-record-new">{{ t.get("order-record-not-found") }} <a class="currency-link" href="{{ look.type_url }}">{{ t.get("order-record-type") }}</a></p>
+</section>
+{% when GiftAccept::Form(form) %}
+<form class="currency-form gift-accept" method="post" action="{{ form.action }}" aria-labelledby="gift-accept-title" data-unsaved{% if form.unsaved %}="true"{% endif %}>
+  <h2 id="gift-accept-title">{{ t.get("gift-accept") }}</h2>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ form.row_version }}">
+  {% if let Some(record) = form.record %}
+  <input type="hidden" name="record" value="{{ record.id }}">
+  <fieldset class="order-record">
+    <legend>{{ t.get("gift-accept-record") }}</legend>
+    <p><strong><a class="currency-link" href="{{ record.url }}">{{ record.title }}</a></strong>{% if !record.detail.is_empty() %}<br>{{ record.detail }}{% endif %}</p>
+    {% if !form.facts.is_empty() %}<dl class="basket-facts">{% for fact in form.facts %}<div><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>{% endfor %}</dl>{% endif %}
+  </fieldset>
+  {% endif %}
+  {% if let Some(draft) = form.draft %}
+  <input type="hidden" name="rascunho" value="{{ draft.key }}">
+  <fieldset class="order-record">
+    <legend>{{ t.get_with("order-source-from", "source", draft.source) }}</legend>
+    <p><strong>{{ draft.title }}</strong>{% if !draft.details.is_empty() %}<br>{{ draft.details }}{% endif %}{% if !draft.isbns.is_empty() %}<br>ISBN {{ draft.isbns }}{% endif %}</p>
+    <p class="form-hint">{{ t.get("gift-accept-new-hint") }}</p>
+  </fieldset>
+  {% endif %}
+  {% if let Some(inputs) = form.inputs %}
+  <input type="hidden" name="novo" value="1">
+  <fieldset class="order-record">
+    <legend>{{ t.get("order-record-legend") }}</legend>
+    {% include "suggestion_fields.html" %}
+    <p class="form-hint">{{ t.get("gift-accept-new-hint") }}</p>
+  </fieldset>
+  {% endif %}
+  <p class="form-hint"><a class="currency-link" href="{{ form.other_url }}">{{ t.get("gift-accept-other") }}</a></p>
+  {% if form.came > 1 || form.refused("accepted") %}
+  <label class="currency-field"><span>{{ t.get("gift-accept-copies") }}</span><input type="number" name="accepted" value="{{ form.accepted }}" min="1" max="{{ form.came }}" required aria-describedby="gift-accept-copies-hint"{% if form.refused("accepted") %} aria-invalid="true" autofocus{% endif %}></label>
+  <p class="form-hint" id="gift-accept-copies-hint">{{ t.get("gift-accept-copies-hint") }}</p>
+  {% else %}<input type="hidden" name="accepted" value="{{ form.accepted }}">{% endif %}
+  {% let items = form.items %}
+  {% include "staff_order_line_items.html" %}
+  {% if form.confirmed %}<input type="hidden" name="confirmed" value="1">{% endif %}
+  {% include "staff_order_line_duplicates.html" %}
+  <div class="currency-buttons"><button type="submit">{{ t.get("gift-accept-confirm") }}</button></div>
+</form>
+{% endmatch %}
