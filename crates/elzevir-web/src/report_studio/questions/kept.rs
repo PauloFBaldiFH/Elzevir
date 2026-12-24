@@ -103,7 +103,7 @@ async fn keep(
         // Its page has no button for this.
         return StatusCode::NOT_FOUND.into_response();
     }
-    let answers = match opened.read(&state.inner.i18n, &typed) {
+    let answers = match opened.questions.read(&state.inner.i18n, &typed) {
         Ok(answers) => answers,
         Err(mistakes) => {
             let outcome = Outcome::Mistaken(mistakes);
