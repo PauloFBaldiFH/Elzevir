@@ -392,7 +392,7 @@ impl ItemStatusDesk for ElzevirStore {
                      JOIN branches b ON b.id = i.holding_branch
                      LEFT JOIN loans l ON l.item_id = i.id
                      WHERE i.barcode = ?1",
-                    [barcode],
+                    [crate::policy::scanned_barcode(c, barcode)?],
                     |row| {
                         let line = |kind, number: usize| -> rusqlite::Result<ItemStatusLine> {
                             Ok(ItemStatusLine {

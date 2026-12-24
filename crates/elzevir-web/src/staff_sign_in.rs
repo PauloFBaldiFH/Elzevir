@@ -8,12 +8,15 @@
 
 use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-/// Refusals of one login from one origin that cost nothing (spec, item 22).
+/// Refusals of one login from one origin that cost nothing, until the library's number is
+/// read (spec, item 22).
 const FREE_FOR_PAIR: u32 = 4;
-/// Refusals of a login alone, or of an origin alone, that cost nothing.
+/// Refusals of a login alone, or of an origin alone, that cost nothing; more when the
+/// library's number for a pair is higher.
 const FREE_FOR_ONE_SIDE: u32 = 19;
 /// The wait the first refusal past the free ones starts; each further one doubles it.
 const FIRST_WAIT: Duration = Duration::from_secs(30);
@@ -41,10 +44,11 @@ enum Key {
 }
 
 impl Key {
-    const fn free(&self) -> u32 {
+    /// The refusals that cost nothing under this key, when `pair` are free for a pair.
+    fn free(&self, pair: u32) -> u32 {
         match self {
-            Self::Pair(..) => FREE_FOR_PAIR,
-            Self::Login(_) | Self::Origin(_) => FREE_FOR_ONE_SIDE,
+            Self::Pair(..) => pair,
+            Self::Login(_) | Self::Origin(_) => FREE_FOR_ONE_SIDE.max(pair),
         }
     }
 }
@@ -101,9 +105,19 @@ struct Counts {
 }
 
 /// Refused staff sign-ins by login and origin, in memory.
-#[derive(Default)]
 pub(crate) struct SignInGuard {
     counts: Mutex<Counts>,
+    /// Refusals that cost a pair nothing.
+    free: AtomicU32,
+}
+
+impl Default for SignInGuard {
+    fn default() -> Self {
+        Self {
+            counts: Mutex::default(),
+            free: AtomicU32::new(FREE_FOR_PAIR),
+        }
+    }
 }
 
 /// The login as a counting key: no account has an empty login or one past [`MAX_LOGIN`],
@@ -126,6 +140,16 @@ fn keys(login: &str, origin: Origin, proven: bool) -> Vec<Key> {
 }
 
 impl SignInGuard {
+    /// Starts a wait at the `wrong`th refusal of a pair (spec, item 22). The counts already
+    /// kept go on under the new number.
+    pub(crate) fn wait_after(&self, wrong: u32) {
+        self.free.store(wrong.saturating_sub(1), Ordering::Relaxed);
+    }
+
+    fn free(&self, key: &Key) -> u32 {
+        key.free(self.free.load(Ordering::Relaxed))
+    }
+
     fn lock(&self) -> MutexGuard<'_, Counts> {
         // A poisoned lock only means a request panicked mid-update of one count.
         self.counts.lock().unwrap_or_else(PoisonError::into_inner)
@@ -175,7 +199,7 @@ impl SignInGuard {
             if full && !state.counts.contains_key(&key) {
                 continue;
             }
-            let free = key.free();
+            let free = self.free(&key);
             let is_pair = key == pair;
             let fresh = Count {
                 refusals: 0,
@@ -205,10 +229,10 @@ impl SignInGuard {
 
     /// Takes back the count of an attempt whose password was not refused: a sign-in, a
     /// disabled account, or storage that could not answer (spec, item 21).
-    fn uncount(state: &mut Counts, login: &str, origin: Origin, now: Instant) {
+    fn uncount(&self, state: &mut Counts, login: &str, origin: Origin, now: Instant) {
         let pair = (counted_login(login).to_owned(), origin);
         for key in keys(login, origin, state.proven.contains(&pair)) {
-            let free = key.free();
+            let free = self.free(&key);
             if let Some(count) = state.counts.get_mut(&key) {
                 count.refusals = count.refusals.saturating_sub(1);
                 // The wait this attempt started goes with it; an earlier one had ended,
@@ -225,7 +249,7 @@ impl SignInGuard {
 
     /// The attempt counted for `login` from `origin` was not a refused password.
     pub(crate) fn not_refused(&self, login: &str, origin: Origin, now: Instant) {
-        Self::uncount(&mut self.lock(), login, origin, now);
+        self.uncount(&mut self.lock(), login, origin, now);
     }
 
     /// `login` signed in from `origin`: the pair starts again from nothing and, from now
@@ -233,7 +257,7 @@ impl SignInGuard {
     pub(crate) fn signed_in(&self, login: &str, origin: Origin, now: Instant) {
         let mut guard = self.lock();
         let state = &mut *guard;
-        Self::uncount(state, login, origin, now);
+        self.uncount(state, login, origin, now);
         let pair = (counted_login(login).to_owned(), origin);
         state.counts.remove(&Key::Pair(pair.0.clone(), pair.1));
         if state.proven.len() < MAX_FOLLOWED {
@@ -288,6 +312,21 @@ mod tests {
             guard.attempt("ana", origin(1), start + seconds(29)),
             Err(seconds(1))
         );
+    }
+
+    #[test]
+    fn the_library_chooses_how_many_refusals_start_a_wait() {
+        let start = Instant::now();
+        for (wrong, from) in [(1, 1), (3, 2), (30, 3)] {
+            let guard = SignInGuard::default();
+            guard.wait_after(wrong);
+            for _ in 1..wrong {
+                let counted = guard.attempt("ana", origin(from), start).unwrap();
+                assert_eq!(counted.wait, None, "{wrong}");
+            }
+            let last = guard.attempt("ana", origin(from), start).unwrap();
+            assert_eq!((last.refusals, last.wait), (wrong, Some(seconds(30))));
+        }
     }
 
     #[test]

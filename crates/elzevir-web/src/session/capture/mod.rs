@@ -101,7 +101,7 @@ impl Sessions {
         let entry = active
             .get_mut(session)
             .ok_or(CaptureApprovalError::Denied)?;
-        if now.duration_since(entry.last_seen) >= self.idle {
+        if now.duration_since(entry.last_seen) >= self.idle() {
             active.remove(session);
             return Err(CaptureApprovalError::Denied);
         }
