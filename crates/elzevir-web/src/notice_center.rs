@@ -440,7 +440,7 @@ fn tabs(t: &I18n, ask: &NoticeAsk, page: &NoticesPage) -> Vec<NoticeTab> {
         .collect()
 }
 
-fn channel_name(t: &I18n, channel: Transport) -> String {
+pub(crate) fn channel_name(t: &I18n, channel: Transport) -> String {
     t.get(match channel {
         Transport::Email => "notice-center-by-email",
         Transport::Mobile => "notice-center-by-phone",
@@ -449,7 +449,7 @@ fn channel_name(t: &I18n, channel: Transport) -> String {
 }
 
 /// The name of a notice's text, as the notices screen heads it (item 34).
-fn kind_name(t: &I18n, kind: NoticeTextKind) -> String {
+pub(crate) fn kind_name(t: &I18n, kind: NoticeTextKind) -> String {
     t.get(&format!(
         "notices-text-{}",
         kind.as_str().to_ascii_lowercase().replace('_', "-")

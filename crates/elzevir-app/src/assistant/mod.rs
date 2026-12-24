@@ -24,6 +24,7 @@ pub mod guide;
 pub mod host;
 mod item;
 mod name;
+mod new_report;
 mod patron;
 pub mod proposal;
 mod record;
@@ -43,6 +44,7 @@ pub use edit::{
 };
 pub use item::ItemSide;
 pub use name::{NameShown, Named};
+pub use new_report::{REPORT_EXAMPLES, ReportField, ReportLink, ReportPrepared, ReportRows};
 pub use patron::{Numbers, PatronShown, PatronSide};
 pub use record::{Holding, RecordShown};
 pub use renewal::RenewalShown;
@@ -274,6 +276,8 @@ pub enum Shown {
     Deposit(Box<DepositShown>),
     /// A report, for the person to open and run.
     Report(Box<ReportShown>),
+    /// A new report, for the person to check in the editor.
+    NewReport(Box<ReportPrepared>),
 }
 
 /// A tool that ran, or that was refused.
