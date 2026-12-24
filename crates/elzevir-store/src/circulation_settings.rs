@@ -910,19 +910,19 @@ pub(crate) fn add_block_withdrawing_columns(connection: &Connection) -> rusqlite
     add_missing(connection, &BLOCK_WITHDRAWING_COLUMNS)
 }
 
-/// Lending an Item held for another patron (migration 321; policy-choices.md, item 47), empty at first.
+/// Lending an Item held for another patron (migration 322; policy-choices.md, item 47), empty at first.
 const HELD_ITEMS_COLUMNS: [(&str, &str); 1] = [(
     "allow_held_item_checkout",
     "ALTER TABLE circulation_settings ADD COLUMN allow_held_item_checkout INTEGER
              CHECK (allow_held_item_checkout IN (0, 1))",
 )];
 
-/// Migration 321: adds the columns of the choices above.
+/// Migration 322: adds the columns of the choices above.
 pub(crate) fn add_held_items_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &HELD_ITEMS_COLUMNS)
 }
 
-/// Migration 321: the wrong passwords before a wait and the length of a staff session
+/// Migration 322: the wrong passwords before a wait and the length of a staff session
 /// (policy-choices.md, item 48). The session starts at the eight hours it always had, saved
 /// as the library's own value: Koha's one day would leave a shared desk open overnight.
 pub(crate) fn add_sign_in_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -944,7 +944,7 @@ pub(crate) fn add_sign_in_columns(connection: &Connection) -> rusqlite::Result<(
     )
 }
 
-/// What is done to a scanned barcode (migration 321; policy-choices.md, item 49), empty at
+/// What is done to a scanned barcode (migration 322; policy-choices.md, item 49), empty at
 /// first.
 const BARCODE_FILTER_COLUMNS: [(&str, &str); 1] = [(
     "barcode_filter",
@@ -952,12 +952,12 @@ const BARCODE_FILTER_COLUMNS: [(&str, &str); 1] = [(
          CHECK (barcode_filter IN ('OFF', 'whitespace', 'cuecat', 'T-prefix', 'EAN13'))",
 )];
 
-/// Migration 321: adds the column of the choice above.
+/// Migration 322: adds the column of the choice above.
 pub(crate) fn add_barcode_filter_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &BARCODE_FILTER_COLUMNS)
 }
 
-/// Migration 321: whether the periodic run leaves the overdue Items of a patron category
+/// Migration 322: whether the periodic run leaves the overdue Items of a patron category
 /// alone (account.md, item 25a). No category starts so, as in Koha.
 pub(crate) fn add_long_overdue_column(connection: &Connection) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
