@@ -1,0 +1,29 @@
+{% extends "staff_base.html" %}
+{% block scope %}acervo{% endblock %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="registries record-batch">
+<h1 tabindex="-1" autofocus>{{ title }}</h1>
+<p>{{ from }}</p>
+<p class="muted">{{ who }}</p>
+{# While the undoing goes on, this part is read again until it ends (item 33). #}
+<div id="past-import-state"{% if progress.is_some() %} hx-get="{{ url }}" hx-select="#past-import-state" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+{% if let Some(progress) = progress %}
+<p><label for="past-import-progress">{{ t.get("past-import-undoing") }}</label> <progress id="past-import-progress" max="{{ progress.of }}" value="{{ progress.done }}"></progress></p>
+<p><a href="{{ url }}">{{ t.get("past-import-refresh") }}</a></p>
+{% endif %}
+{% for text in stopped %}<p class="form-alert" role="alert">{{ text }}</p>{% endfor %}
+<ul>{% for line in did %}<li>{{ line }}</li>{% endfor %}</ul>
+{% if let Some(who) = undone %}<p role="status"><strong>{{ who }}</strong></p>{% endif %}
+{% if let Some(count) = back %}<p>{{ count }}</p>{% endif %}
+{% if let Some(url) = undo_url %}<p><a class="button-link" href="{{ url }}">{{ t.get("past-import-undo") }}</a></p>{% endif %}
+{% if let Some(text) = kept %}<p class="form-hint">{{ text }}</p>{% endif %}
+{% if !left.counts.is_empty() %}
+<h2>{{ t.get("past-import-left-title") }}</h2>
+{% include "past_import_left.html" %}
+{% include "patron_batch_pages.html" %}
+{% endif %}
+</div>
+<p><a href="/equipe/acervo/importacoes">{{ t.get("past-imports-title") }}</a> · <a href="/equipe/acervo">{{ t.get("record-batch-to-catalog") }}</a></p>
+</div>
+{% endblock %}

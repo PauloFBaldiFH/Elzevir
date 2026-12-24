@@ -963,6 +963,7 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_record_defaults(Arc::clone(store) as _)
         .with_record_duplicates(Arc::clone(store) as _)
         .with_record_batches(Arc::clone(store) as _)
+        .with_past_imports(Arc::clone(store) as _)
         .with_circulation_settings(Arc::clone(store) as _)
 }
 

@@ -14,7 +14,8 @@ use elzevir_domain::statement::{Description, EntityKind, EntityRef};
 use jiff::civil::date;
 use serde_json::Value;
 
-use super::{corpus_loans, run};
+use super::corpus::ready;
+use super::run;
 
 /// Sees patrons and operates the desk of the first branch.
 const EAST: i64 = 7;
@@ -139,7 +140,7 @@ fn c_03_lists_the_open_loans_with_an_additional_field_of_the_patron() {
     // Eva is registered at the other branch, and this desk lent to her: her fields come with
     // her. One that repeats shows each of its values.
     assert_eq!(
-        sheet(&corpus_loans::c_03(2), &[]),
+        sheet(&ready("open-loans-with-field"), &[Given::Number(2)]),
         [
             "Invented, Rui | P3 | 555-0103 | - | 2026-03-13 | 2026-03-13 | Cantos | B1 | 3 | -",
             "Fictional, Ada | P1 | 555-0101 | 8B | 2026-03-13 | 2026-03-27 | Rios | A1 | 1 | -",
@@ -147,7 +148,7 @@ fn c_03_lists_the_open_loans_with_an_additional_field_of_the_patron() {
         ]
     );
     // The value of a field with a list is the name of the option.
-    let course = sheet(&corpus_loans::c_03(1), &[]);
+    let course = sheet(&ready("open-loans-with-field"), &[Given::Number(1)]);
     assert!(course[1].contains("| Letters |"), "{course:?}");
 }
 
@@ -173,7 +174,7 @@ fn the_additional_fields_on_their_own_are_of_the_patrons_of_the_branch() {
 #[test]
 fn c_04_lists_the_patrons_by_enrolment() {
     assert_eq!(
-        sheet(&corpus_loans::c_04(), &[]),
+        sheet(&ready("patrons-by-enrolment"), &[]),
         [
             "2022-05-02 | Invented, Rui | Adult | - | 555-0103 | P3",
             "2024-01-10 | Fictional, Ada | Adult | ada@example.org | 555-0101 | P1",
@@ -184,7 +185,7 @@ fn c_04_lists_the_patrons_by_enrolment() {
 #[test]
 fn c_08_ranks_every_title_by_its_returned_loans() {
     assert_eq!(
-        sheet(&corpus_loans::c_08(), &[]),
+        sheet(&ready("titles-by-loans"), &[]),
         ["100 | Rios | 2", "101 | Cantos | 1"]
     );
 }
@@ -192,7 +193,7 @@ fn c_08_ranks_every_title_by_its_returned_loans() {
 #[test]
 fn c_09_lists_the_returned_loans_the_latest_return_first() {
     assert_eq!(
-        sheet(&corpus_loans::c_09(), &[]),
+        sheet(&ready("returned-loans"), &[]),
         [
             "2026-03-11T16:00:00 | Cantos | Souza, Rui | B1 | P3 | Invented, Rui",
             "2026-03-11T15:00:00 | Rios | Lima, Ada | A1 | P1 | Fictional, Ada",
@@ -206,7 +207,7 @@ fn c_09_lists_the_returned_loans_the_latest_return_first() {
 fn c_10_lists_the_latest_renewals() {
     // One of an open loan, one of a loan that ended, and one of a loan that lost its patron.
     assert_eq!(
-        sheet(&corpus_loans::c_10(), &[]),
+        sheet(&ready("latest-renewals"), &[]),
         [
             "2026-03-10T03:00:00 | Cantos | B1 | P3 | Invented, Rui",
             "2026-03-06T09:00:00 | Rios | A2 | P2 | Imaginary, Eva",
@@ -218,7 +219,7 @@ fn c_10_lists_the_latest_renewals() {
 #[test]
 fn c_11_lists_open_and_returned_loans_together() {
     assert_eq!(
-        sheet(&corpus_loans::c_11(), &[]),
+        sheet(&ready("loan-history"), &[]),
         [
             "Invented, Rui | Cantos | Souza, Rui | B1 | 2026-03-13 | 2026-03-13 | - | East | East | 0 | 1",
             "Fictional, Ada | Rios | Lima, Ada | A1 | 2026-03-13 | 2026-03-27 | - | East | East | 0 | 1",
@@ -234,7 +235,7 @@ fn c_11_lists_open_and_returned_loans_together() {
 #[test]
 fn c_12_ranks_the_patrons_by_their_returned_loans() {
     assert_eq!(
-        sheet(&corpus_loans::c_12(), &[]),
+        sheet(&ready("patrons-by-loans"), &[]),
         ["1 | Fictional, Ada | 2", "3 | Invented, Rui | 1"]
     );
 }
@@ -244,7 +245,7 @@ fn c_19_counts_the_checkouts_of_each_day_from_monday_to_friday() {
     // Friday the 6th had none and the 7th was a Saturday.
     let period = [date(2026, 3, 1), date(2026, 3, 13)].map(Given::Day);
     assert_eq!(
-        sheet(&corpus_loans::c_19(), &period),
+        sheet(&ready("checkouts-by-day"), &period),
         ["2026-03-02 | 1 | 2", "2026-03-13 | 5 | 2"]
     );
 }
@@ -252,11 +253,11 @@ fn c_19_counts_the_checkouts_of_each_day_from_monday_to_friday() {
 #[test]
 fn c_20_and_c_26_rank_the_titles_with_the_most_open_loans() {
     assert_eq!(
-        sheet(&corpus_loans::c_20(), &[]),
+        sheet(&ready("titles-on-loan"), &[]),
         ["100 | Rios | 2", "101 | Cantos | 1"]
     );
     assert_eq!(
-        sheet(&corpus_loans::c_26(), &[]),
+        sheet(&ready("titles-on-loan-with-author"), &[]),
         [
             "100 | Rios | Lima, Ada | 2",
             "101 | Cantos | Souza, Rui | 1"
@@ -269,31 +270,39 @@ fn c_25_c_27_and_c_28_list_what_is_due_or_was_lent_today() {
     let ada = "Fictional, Ada | P1 | Rios | A1 | 2026-03-13T09:00:00";
     let rui = "Invented, Rui | P3 | Cantos | B1 | 2026-03-13T10:30:00";
     assert_eq!(
-        sheet(&corpus_loans::c_25(), &[]),
+        sheet(&ready("due-today"), &[]),
         [rui, "Imaginary, Eva | P2 | Rios | A2 | 2026-02-27T09:00:00"]
     );
-    assert_eq!(sheet(&corpus_loans::c_27(), &[]), [rui, ada]);
+    assert_eq!(sheet(&ready("lent-today"), &[]), [rui, ada]);
     // Audio.
-    assert_eq!(sheet(&corpus_loans::c_28(), &[Given::Number(3)]), [rui]);
+    assert_eq!(
+        sheet(&ready("lent-today-by-material"), &[Given::Number(3)]),
+        [rui]
+    );
 }
 
 /// Every report here with answers to its questions, and whether it names patrons.
 fn every() -> Vec<(Value, Vec<Given>, bool)> {
     let days = [date(2026, 3, 1), date(2026, 3, 13)].map(Given::Day);
     vec![
-        (corpus_loans::c_03(2), Vec::new(), true),
-        (corpus_loans::c_04(), Vec::new(), true),
-        (corpus_loans::c_08(), Vec::new(), false),
-        (corpus_loans::c_09(), Vec::new(), true),
-        (corpus_loans::c_10(), Vec::new(), true),
-        (corpus_loans::c_11(), Vec::new(), true),
-        (corpus_loans::c_12(), Vec::new(), true),
-        (corpus_loans::c_19(), days.to_vec(), false),
-        (corpus_loans::c_20(), Vec::new(), false),
-        (corpus_loans::c_25(), Vec::new(), true),
-        (corpus_loans::c_26(), Vec::new(), false),
-        (corpus_loans::c_27(), Vec::new(), true),
-        (corpus_loans::c_28(), vec![Given::Number(3)], true),
+        (ready("open-loans"), Vec::new(), true),
+        (ready("open-loans-with-field"), vec![Given::Number(2)], true),
+        (ready("patrons-by-enrolment"), Vec::new(), true),
+        (ready("titles-by-loans"), Vec::new(), false),
+        (ready("returned-loans"), Vec::new(), true),
+        (ready("latest-renewals"), Vec::new(), true),
+        (ready("loan-history"), Vec::new(), true),
+        (ready("patrons-by-loans"), Vec::new(), true),
+        (ready("checkouts-by-day"), days.to_vec(), false),
+        (ready("titles-on-loan"), Vec::new(), false),
+        (ready("due-today"), Vec::new(), true),
+        (ready("titles-on-loan-with-author"), Vec::new(), false),
+        (ready("lent-today"), Vec::new(), true),
+        (
+            ready("lent-today-by-material"),
+            vec![Given::Number(3)],
+            true,
+        ),
     ]
 }
 

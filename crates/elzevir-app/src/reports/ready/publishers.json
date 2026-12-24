@@ -1,10 +1,13 @@
 {
-    "version": 2, "entity": "instance",
-    "show": {"summary": {
-        "groups": [{"field": "publisher"}],
-        "measures": [{"of": {"count": "id"}}],
-        "order": [{"by": {"measure": {"count": "id"}}, "descending": true}]
-    }},
-    "filter": {"where": {"field": "publisher", "is": "present"}},
-    "limit": 50
+  "version": 2,
+  "entity": "instance",
+  "show": {
+    "summary": {
+      "groups": [{"field": "publisher"}],
+      "measures": [{"of": {"count": "id"}}],
+      "order": [{"by": {"measure": {"count": "id"}}, "descending": true}]
+    }
+  },
+  "filter": {"where": {"field": "publisher", "is": "present"}},
+  "limit": 50
 }
