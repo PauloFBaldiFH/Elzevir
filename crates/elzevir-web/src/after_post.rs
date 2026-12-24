@@ -35,8 +35,9 @@ pub(crate) enum Kept {
     Checkin(Box<(ReadingLine, Option<BranchId>, ReturnChoice)>),
     /// For the renewal desk.
     Renewal(Answer),
-    /// For the page of what a patron says they already returned.
-    Claims(Vec<Notice>),
+    /// For a page that only says what was done: what a patron says they already returned, and
+    /// the list of holds to pull.
+    Notices(Vec<Notice>),
 }
 
 /// The address of a patron's record.

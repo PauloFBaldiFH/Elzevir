@@ -2,9 +2,9 @@
 //! What makes a written definition a report that can be compiled.
 
 use super::{
-    By, Column, Condition, Definition, Filter, Keep, ListColumn, MAX_TEXT, Measure, Measurement,
-    Operand, Order, Path, Question, Rank, Ranked, Reach, ReachMany, Read, Related, Rows, Show,
-    Shown, Summary, Test,
+    By, Chart, Column, Condition, Definition, Drawing, Filter, Keep, ListColumn, MAX_TEXT, Measure,
+    Measurement, Operand, Order, Path, Question, Rank, Ranked, Reach, ReachMany, Read, Related,
+    Rows, Show, Shown, Summary, Test,
 };
 use crate::reports::model::{
     BRANCHES, CodeList, DayPart, EntityId, Field, FixedList, Kind, Relation,
@@ -123,6 +123,10 @@ pub enum Flaw {
     /// A total of a column that is not there, is not an amount or a number, or has one.
     #[error("no total for the column {0}")]
     NoTotal(usize),
+    /// A chart of a measure that is not there or has no size to draw, of the shares of one that
+    /// is not a percentage, or of a summary with no group.
+    #[error("no chart of the measure {0}")]
+    NoChart(usize),
     /// "Yes" or "no" on a field that is neither.
     #[error("{0} is not a yes or no")]
     NotYesNo(String),
@@ -524,6 +528,25 @@ fn totalled(totals: &[usize], columns: &[Shown<Reach, ReachMany>]) -> Result<(),
     Ok(())
 }
 
+/// A chart is of a number or an amount of each group, and its shares are of a percentage.
+fn drawn(chart: Chart, groups: &[Column<Reach>], measures: &[Measure<Reach>]) -> Result<(), Flaw> {
+    let Chart { draw, measure } = chart;
+    let draws = (measure.checked_sub(1))
+        .and_then(|at| measures.get(at))
+        .is_some_and(|Measure { of, share, .. }| match (draw, of) {
+            (Drawing::Shares, _) => *share,
+            (_, Measurement::Least(field) | Measurement::Greatest(field)) => {
+                matches!(field.kind(), Kind::Number | Kind::Money)
+            }
+            _ => true,
+        });
+    if draws && !groups.is_empty() {
+        Ok(())
+    } else {
+        Err(Flaw::NoChart(measure))
+    }
+}
+
 struct Check {
     /// Each question, with what the fields seen so far ask of it.
     questions: Vec<(String, Option<Asked>)>,
@@ -609,6 +632,7 @@ impl Check {
             order,
             keep,
             totals,
+            chart,
         } = summary;
         within(Part::Columns, groups.len() + measures.len(), MAX_COLUMNS)?;
         within(Part::Order, order.len(), MAX_ORDER)?;
@@ -644,7 +668,10 @@ impl Check {
                 let of = measurement(entity, of)?;
                 Ok(Measure { of, share, title })
             })
-            .collect::<Result<_, Flaw>>()?;
+            .collect::<Result<Vec<_>, Flaw>>()?;
+        if let Some(chart) = chart {
+            drawn(chart, &groups, &measures)?;
+        }
         let keep = keep.map(|keep| self.keep(entity, keep, 1)).transpose()?;
         Ok(Summary {
             groups,
@@ -653,6 +680,7 @@ impl Check {
             order,
             keep,
             totals,
+            chart,
         })
     }
 

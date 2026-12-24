@@ -594,6 +594,37 @@ fn a_line_is_kept_by_a_test_its_measure_can_take() {
 }
 
 #[test]
+fn a_chart_is_of_a_measure_with_a_size_for_each_group() {
+    let read = |groups: Value, chart: Value| {
+        let body = json!({
+            "version": 2, "entity": "item",
+            "show": {"summary": {"groups": groups, "chart": chart, "measures": [
+                {"of": {"count": "id"}}, {"of": {"count": "id"}, "share": true},
+                {"of": {"least": "acquired_on"}}, {"of": {"greatest": "price"}}
+            ]}}
+        });
+        match Definition::read(&body.to_string()) {
+            Ok(checked) => Ok(checked.definition().clone()),
+            Err(ReadError::Flawed(flaw)) => Err(flaw),
+            other => panic!("{other:?}"),
+        }
+    };
+    let groups = json!([{"field": "lost"}]);
+    for (draw, refused) in [("bars", &[3][..]), ("lines", &[3]), ("shares", &[1, 3, 4])] {
+        for measure in 0..6 {
+            let read = read(groups.clone(), json!({"draw": draw, "measure": measure}));
+            if refused.contains(&measure) || measure == 0 || measure == 5 {
+                assert_eq!(read, Err(Flaw::NoChart(measure)), "{draw}");
+            } else {
+                assert!(read.is_ok(), "{draw} {measure}");
+            }
+        }
+    }
+    let whole = read(json!([]), json!({"draw": "bars", "measure": 1}));
+    assert_eq!(whole, Err(Flaw::NoChart(1)));
+}
+
+#[test]
 fn only_what_adds_up_has_a_percentage_or_a_total() {
     let summary = |measures: Value| {
         let body = json!({
