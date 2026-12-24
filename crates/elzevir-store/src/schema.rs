@@ -1299,15 +1299,20 @@ const MIGRATIONS: &[&str] = &[
     // 307: what enters without a purchase, and how the library came to have an Item
     // (gifts.md, items 17 to 26).
     include_str!("gifts.sql"),
-    // 308: the second copy of a title, holds filled at check-in and what may be held
+    // 308: the history of the tasks the server runs by itself (tasks.md, items 5 to 12).
+    include_str!("task_runs.sql"),
+    // 309: the lost Items, few among many, so the count of overdue loans takes theirs off
+    // without looking up the Item of each loan (docs/performance/t-med-05-volume.md).
+    "CREATE INDEX IF NOT EXISTS items_lost ON items (id) WHERE lost <> 0;",
+    // 310: the second copy of a title, holds filled at check-in and what may be held
     // (desk-exceptions.md, item 33; holds.md, items 6a and 14a), columns added by
     // `circulation_settings::add_several_copies_column`,
     // `circulation_settings::add_fill_holds_column`,
     // `circulation_settings::add_hold_subject_columns`.
     "",
-    // 309: the choices about staff accounts (policy-choices.md, item 42).
+    // 311: the choices about staff accounts (policy-choices.md, item 42).
     include_str!("staff_settings.sql"),
-    // 310: the choices about closed days, overdue restrictions, renewals and withdrawing
+    // 312: the choices about closed days, overdue restrictions, renewals and withdrawing
     // (policy-choices.md, items 43 to 46), columns added by
     // `circulation_settings::add_hold_closed_days_columns`,
     // `circulation_settings::add_overdue_ends_columns`,
@@ -1504,9 +1509,9 @@ const MONEY_CHOICES_VERSION: i64 = 304;
 /// The version that adds the choice of changing the category by age.
 const AGE_MOVE_VERSION: i64 = 306;
 /// The migration that adds the second copy of a title, holds filled at check-in and what may be held.
-const HOLD_SUBJECTS_VERSION: i64 = 308;
+const HOLD_SUBJECTS_VERSION: i64 = 310;
 /// The migration that adds the choices about closed days, overdue restrictions, renewals and withdrawing.
-const LOAN_ENDS_VERSION: i64 = 310;
+const LOAN_ENDS_VERSION: i64 = 312;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
