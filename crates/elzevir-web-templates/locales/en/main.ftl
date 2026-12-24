@@ -1944,6 +1944,11 @@ draft-search-ended = Search finished: { $answered } of { $asked } { $asked ->
     [one] server
    *[other] servers
 } answered.
+draft-search-left = { $servers ->
+    [one] 1 server was left out: its line says why.
+   *[other] { $servers } servers were left out: each line says why.
+}
+draft-search-network = The library’s network may be the reason, because most of the servers could not even be reached. Next step: check the Internet connection and search again.
 draft-search-silent = Next step: use the answers that came, or search again later. If a server stays silent, tell whoever looks after the list of servers.
 draft-failed = The search did not reach the server.
 draft-found = { $total ->
@@ -1958,6 +1963,14 @@ draft-broken = No response: the server closed the connection.
 draft-slow-name = No response: the server’s name was not found in { $limit } s.
 draft-slow-connection = No response: the connection did not open in { $limit } s.
 draft-slow-answer = No response: the answer did not come in { $limit } s.
+draft-paused-failures = Not asked: it did not answer several times.
+draft-paused-blocked = Not asked: the server blocks this program.
+draft-paused-less = Not asked: the server asked for fewer requests.
+draft-again-minutes = A search asks it again in { $minutes } min.
+draft-again-hours = A search asks it again in { $hours } h.
+draft-wrong-address = Not asked: no computer on the network has the server’s name. Whoever looks after the list of servers has to correct the address.
+draft-wrong-port = Not asked: nothing answers on the server’s port. Whoever looks after the list of servers has to correct it.
+draft-wrong-certificate = Not asked: the server’s certificate is not valid. Whoever looks after the list of servers has to check the address.
 draft-refused = Refused:
 draft-unreadable = Unreadable records:
 draft-missing = Records the server did not send:

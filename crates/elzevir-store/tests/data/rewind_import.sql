@@ -1,3 +1,6 @@
+-- Undo migration 318 (how the servers records are copied from have been answering).
+DROP TABLE source_server_days;
+DROP TABLE source_server_health;
 -- Undo migration 317 (the choices about closed days, overdue restrictions, renewals and withdrawing).
 ALTER TABLE circulation_settings DROP COLUMN block_withdrawing_when;
 ALTER TABLE circulation_settings DROP COLUMN renew_when_copies_fill_holds;
@@ -352,7 +355,6 @@ DELETE FROM staff_permissions WHERE permission IN
 DELETE FROM staff_profile_permissions WHERE permission IN
     ('operate_desk', 'manage_restrictions', 'circulation_back_office', 'receive_payments', 'write_off');
 -- Undo migration 231 (its columns go with `circulation_settings` below).
--- Undo migration 230 (its columns go with `circulation_settings` below).
 -- Undo migration 229 (its column goes with `circulation_settings` below).
 -- Undo migration 228 (Studio runs index).
 DROP INDEX audit_report_runs;
