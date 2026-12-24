@@ -147,7 +147,7 @@ async function check(name, browser, base, dir) {
   await page.locator("a.selection-record-batch").click();
   await page.selectOption("#batch-what", "work.subject");
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.locator(".record-batch-values .row-add").first().waitFor();
+  await page.waitForURL(/what=work\.subject/);
   await page.locator(".record-batch-values .row-add").first().click();
   await page.locator('.record-batch-values .form-row input[type="text"]').first().fill("Viagens");
 
