@@ -19,7 +19,9 @@ use elzevir_app::source_servers::{
 };
 use elzevir_app::staff::Permission;
 use elzevir_app::trail::server_changes;
-use elzevir_web_templates::{I18n, ServerConflict, ServerTestResult, SourceServerPage};
+use elzevir_web_templates::{
+    I18n, ServerConflict, ServerHealth, ServerTestResult, SourceServerPage,
+};
 use serde::Deserialize;
 
 use crate::security::tokens_match;
@@ -29,12 +31,14 @@ use crate::{AppState, render};
 
 mod choice;
 mod form;
+mod health;
 mod list;
 mod testing;
 mod transfer;
 
 pub(crate) use choice::station_sources;
 use form::Typed;
+use health::Kept;
 use list::ListParams;
 use list::list;
 
@@ -91,10 +95,10 @@ fn open(state: &AppState, headers: &HeaderMap) -> Result<(ActiveSession, Port), 
     Ok((session, port))
 }
 
-async fn servers(port: &Port) -> Result<Vec<SourceServer>, Box<Response>> {
+async fn servers(port: &Port) -> Result<Kept, Box<Response>> {
     let port = Arc::clone(port);
-    match tokio::task::spawn_blocking(move || port.servers()).await {
-        Ok(Ok(servers)) => Ok(servers),
+    match tokio::task::spawn_blocking(move || Kept::read(&port)).await {
+        Ok(Some(servers)) => Ok(servers),
         _ => Err(Box::new(StatusCode::SERVICE_UNAVAILABLE.into_response())),
     }
 }
@@ -164,6 +168,9 @@ struct Said {
     refused: Option<String>,
     conflict: Option<ServerConflict>,
     tested: Option<ServerTestResult>,
+    health: Option<ServerHealth>,
+    /// Whether the fields differ from what is kept, though nobody typed yet.
+    unsaved: bool,
 }
 
 /// The page of `stored`, or of a new server, with the fields as `typed`.
@@ -191,10 +198,13 @@ fn page(
         back: list,
         history: stored.map(|server| format!("{}/historico", page_of(server.id))),
         state: stored.map(|server| t.get(list::state_about(server.entry.state))),
+        health: said.health,
         refused: said.refused,
         conflict: said.conflict,
         form,
-        unsaved: refused || said.tested.as_ref().is_some_and(|tested| tested.unsaved),
+        unsaved: refused
+            || said.unsaved
+            || said.tested.as_ref().is_some_and(|tested| tested.unsaved),
         tested: said.tested,
         can_test: state.server_tester.is_some(),
         remove: stored.map(|server| format!("{}/remover", page_of(server.id))),
@@ -222,8 +232,21 @@ async fn new(
     }
 }
 
+/// How the page of a server opens.
+#[derive(Debug, Deserialize)]
+struct Shown {
+    /// `novo` fills in the address the server said it moved to (item 19a).
+    #[serde(default)]
+    endereco: String,
+}
+
 /// `GET /equipe/admin/servidores/{id}` (item 6e).
-async fn show(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<i64>) -> Response {
+async fn show(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Query(shown): Query<Shown>,
+) -> Response {
     let (session, port) = match open(&state, &headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
@@ -231,8 +254,18 @@ async fn show(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<
     match servers(&port).await {
         Ok(servers) => match servers.iter().find(|server| server.id.0 == id) {
             Some(server) => {
-                let typed = Typed::of(server);
-                page(&state, &session, Some(server), &typed, Said::default())
+                let mut typed = Typed::of(server);
+                let moved = servers.moved.get(&server.id);
+                let moved = moved.filter(|_| shown.endereco == "novo");
+                if let Some(address) = moved {
+                    typed.move_to(address);
+                }
+                let said = Said {
+                    health: health::of(&state, server.id).await,
+                    unsaved: moved.is_some(),
+                    ..Said::default()
+                };
+                page(&state, &session, Some(server), &typed, said)
             }
             None => list::gone(&state, &session, &servers),
         },
@@ -282,7 +315,11 @@ async fn edit(
         return list::gone(&state, &session, &servers);
     };
     match tester(&state, &typed) {
-        Some(tester) => testing::run(&state, &session, tester, Some(stored), typed).await,
+        Some(tester) => {
+            let left_alone = servers.alone.contains_key(&stored.id);
+            let listed = Some((stored, &port, left_alone));
+            testing::run(&state, &session, tester, listed, typed).await
+        }
         None => save(&state, &session, &port, Some(stored), typed).await,
     }
 }
@@ -364,6 +401,7 @@ async fn reread(
     let id = stored.map(|server| server.id);
     Ok(servers(port)
         .await?
+        .servers
         .into_iter()
         .find(|server| Some(server.id) == id))
 }

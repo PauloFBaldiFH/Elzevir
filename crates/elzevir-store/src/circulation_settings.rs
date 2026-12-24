@@ -214,6 +214,26 @@ const RETURN_CLAIM_DAYS_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
+/// The lost status an Item gets when its loss is settled (migration 323; lost-items.md, item
+/// 21).
+const SETTLED_LOSS_COLUMNS: [(&str, &str); 2] = [
+    (
+        "update_item_lost_status_when_paid",
+        "ALTER TABLE circulation_settings ADD COLUMN update_item_lost_status_when_paid INTEGER
+             CHECK (update_item_lost_status_when_paid BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "update_item_lost_status_when_writeoff",
+        "ALTER TABLE circulation_settings ADD COLUMN update_item_lost_status_when_writeoff INTEGER
+             CHECK (update_item_lost_status_when_writeoff BETWEEN 0 AND 4294967295)",
+    ),
+];
+
+/// Migration 323: adds the columns of the status of a settled loss that the row lacks.
+pub(crate) fn add_settled_loss_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &SETTLED_LOSS_COLUMNS)
+}
+
 /// Migration 315: adds the columns of the term, the warning and the keeping of claims that
 /// the row lacks.
 pub(crate) fn add_return_claim_days_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -1058,6 +1078,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::ClaimReturnedTermDays => "claim_returned_term_days",
         ChoiceKey::ClaimReturnedWarningThreshold => "claim_returned_warning_threshold",
         ChoiceKey::CleanUpReturnClaimsDays => "clean_up_return_claims_days",
+        ChoiceKey::UpdateItemLostStatusWhenPaid => "update_item_lost_status_when_paid",
+        ChoiceKey::UpdateItemLostStatusWhenWriteoff => "update_item_lost_status_when_writeoff",
         ChoiceKey::PolicyConsent => "policy_consent",
         ChoiceKey::UnsubscribeReflectionDays => "unsubscribe_reflection_days",
         ChoiceKey::ChangeStaffPassword => "change_staff_password",
