@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The reports of the institution through the store, as the screens use them.
 
+use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::reports::ReportReader;
 use elzevir_app::reports::institution::{GroupChange, GroupId, ReportRefusal, Shelf};
@@ -122,10 +123,10 @@ impl Library {
         self.db
             .prepare(
                 "SELECT l.kind FROM audit_entities e JOIN audit_log l ON l.seq = e.audit_seq
-                 WHERE e.entity_kind = 26 AND e.entity_id = ?1 ORDER BY l.seq",
+                 WHERE e.entity_kind = ?2 AND e.entity_id = ?1 ORDER BY l.seq",
             )
             .unwrap()
-            .query_map([id], |row| row.get(0))
+            .query_map([id, AuditEntity::Report.number()], |row| row.get(0))
             .unwrap()
             .collect::<rusqlite::Result<_>>()
             .unwrap()
@@ -412,7 +413,10 @@ fn the_reports_from_before_keep_their_owner_and_their_marks() {
         assert_eq!(read(marks), ["9 2"]);
         let history = "SELECT entity_kind || ' ' || entity_id || ' ' || audit_seq
                        FROM audit_entities";
-        assert_eq!(read(history), ["25 4 2"]);
+        assert_eq!(
+            read(history),
+            [format!("{} 4 2", AuditEntity::Report.number())]
+        );
         assert!(read("SELECT \"table\" FROM pragma_foreign_key_check").is_empty());
     }
 }
