@@ -19,8 +19,8 @@ use std::sync::Arc;
 use elzevir_app::citation::CatalogCard;
 use elzevir_app::print_settings::LibraryImageId;
 use elzevir_app::printing::{
-    CardArt, CardTexts, GroupOrder, LabelPrinter, MAX_CARDS, MAX_GROUP_ORDER_LINES, MAX_LABELS,
-    PatronCard, PrintError, Printer, Receipt, SpineLabel,
+    CardArt, CardTexts, GiftPaper, GroupOrder, LabelPrinter, MAX_CARDS, MAX_GROUP_ORDER_LINES,
+    MAX_LABELS, PatronCard, PrintError, Printer, Receipt, SpineLabel,
 };
 use elzevir_domain::card_design::CardPlan;
 use elzevir_domain::label_design::{Measure, Plan, PlannedLabel};
@@ -51,6 +51,12 @@ pub const CATALOG_CARD: &str = include_str!("../templates/catalog-card.typ");
 /// The basket group order template built into the binary.
 pub const BASKET_GROUP_ORDER: &str = include_str!("../templates/basket-group-order.typ");
 
+/// The template of a gift's agreement built into the binary.
+pub const GIFT_AGREEMENT: &str = include_str!("../templates/gift-agreement.typ");
+
+/// The template of a gift's letter of thanks built into the binary.
+pub const GIFT_THANKS: &str = include_str!("../templates/gift-thanks.typ");
+
 /// The library's own templates; each one absent is the built-in one.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Templates {
@@ -62,6 +68,10 @@ pub struct Templates {
     pub receipts: Option<String>,
     /// Catalog cards.
     pub catalog_card: Option<String>,
+    /// Agreements of gifts and exchanges.
+    pub gift_agreement: Option<String>,
+    /// Letters of thanks for gifts and exchanges.
+    pub gift_thanks: Option<String>,
 }
 
 /// Typesets the documents with Typst.
@@ -75,6 +85,8 @@ pub struct TypstPrinter {
     custom_patron_cards: bool,
     receipts: Arc<str>,
     catalog_card: Arc<str>,
+    gift_agreement: Arc<str>,
+    gift_thanks: Arc<str>,
     fonts: Arc<Fonts>,
 }
 
@@ -92,6 +104,8 @@ impl TypstPrinter {
             patron_cards: or(templates.patron_cards, PATRON_CARDS),
             receipts: or(templates.receipts, RECEIPTS),
             catalog_card: or(templates.catalog_card, CATALOG_CARD),
+            gift_agreement: or(templates.gift_agreement, GIFT_AGREEMENT),
+            gift_thanks: or(templates.gift_thanks, GIFT_THANKS),
             fonts: Arc::new(Fonts::embedded()),
         }
     }
@@ -184,6 +198,14 @@ impl Printer for TypstPrinter {
             });
         }
         self.render(BASKET_GROUP_ORDER, &json!({ "order": order }))
+    }
+
+    fn gift_agreement(&self, agreement: &GiftPaper) -> Result<Vec<u8>, PrintError> {
+        self.render(&self.gift_agreement, &json!({ "paper": agreement }))
+    }
+
+    fn gift_thanks(&self, letter: &GiftPaper) -> Result<Vec<u8>, PrintError> {
+        self.render(&self.gift_thanks, &json!({ "paper": letter }))
     }
 }
 
@@ -474,6 +496,51 @@ mod tests {
             ..receipt
         };
         assert!(TypstPrinter::default().receipt(&bare).is_ok());
+    }
+
+    #[test]
+    fn a_gifts_papers_are_typeset_whole_and_with_the_least() {
+        use elzevir_app::printing::{GiftPaperRow, GiftPaperTexts};
+        let row = |title: &str| GiftPaperRow {
+            title: title.to_owned(),
+            author: "Autora Fictícia".to_owned(),
+            isbn: "9780000000002".to_owned(),
+            copies: "1".to_owned(),
+            destination: String::new(),
+        };
+        let paper = GiftPaper {
+            title: "Termo de doação 12".to_owned(),
+            branch: "Biblioteca Central".to_owned(),
+            day: "10/03/2026".to_owned(),
+            donor: "Ágata Fictícia".to_owned(),
+            address: vec!["Rua das Flores, 10".to_owned(), "Bairro Novo".to_owned()],
+            opening: vec!["Ágata Fictícia doa o material abaixo.".to_owned()],
+            rows: vec![row("O rio fictício"); 6],
+            refused: vec![row("Um livro molhado"); 2],
+            closing: vec!["A biblioteca decide o que entra no acervo.".to_owned()],
+            texts: GiftPaperTexts::default(),
+        };
+        let printer = TypstPrinter::default();
+        for pdf in [printer.gift_agreement(&paper), printer.gift_thanks(&paper)] {
+            let pdf = pdf.unwrap();
+            assert!(pdf.starts_with(b"%PDF-"));
+            assert!(String::from_utf8_lossy(&pdf).contains("/Count 1"));
+        }
+        let least = GiftPaper {
+            address: Vec::new(),
+            rows: Vec::new(),
+            refused: Vec::new(),
+            ..paper
+        };
+        assert!(printer.gift_agreement(&least).is_ok());
+        assert!(printer.gift_thanks(&least).is_ok());
+        // The library's own wording takes the place of the built-in one.
+        let own = TypstPrinter::new(Templates {
+            gift_agreement: Some("#let x = (".to_owned()),
+            ..Templates::default()
+        });
+        assert!(own.gift_agreement(&least).is_err());
+        assert!(own.gift_thanks(&least).is_ok());
     }
 
     #[test]
