@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The ages of a patron category through the running server: their page, the patron's form
-//! and the record (docs/specs/circulation/category-ages.md, items 1 to 14).
+//! and the record (docs/specs/circulation/category-ages.md, items 1 to 18).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -13,12 +13,16 @@ use std::net::SocketAddr;
 use std::path::Path;
 
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand,
+};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
 use elzevir_app::staff::{Permission, hash_password};
-use elzevir_domain::patron::Enrolment;
+use elzevir_domain::category_ages::{AgeRange, CategoryAges};
+use elzevir_domain::patron::{Enrolment, PatronCategoryId};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::ToSpan as _;
 use jiff::civil::date;
@@ -322,4 +326,91 @@ fn who_grew_is_counted_and_changed_at_once() {
     let done = post(address, (new, &ana), &token, &format!("{link}&seen=1"));
     assert_eq!(status(&done), 303, "{done}");
     assert!(!get("/equipe").contains("over the ages of their category"));
+}
+
+/// Items 16 and 17: the choice says how many would change, and once it is on the server
+/// changes them when it starts, in a batch without a staff member that may be undone.
+#[test]
+fn the_library_may_let_elzevir_change_them() {
+    const PAGE: &str = "/equipe/leitores/idades";
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let database = data.path().join("elzevir.db");
+    let store = || ElzevirStore::open(&database, &StoreConfig::default(), ElzevirHandler).unwrap();
+    let before = store();
+    submit(
+        &before,
+        WriteCommand::Staff(StaffCommand::Create {
+            login: "rui".to_owned(),
+            password_hash: hash_password(PASSWORD).unwrap(),
+            permissions: [Permission::CirculationPolicy, Permission::StaffInterface]
+                .into_iter()
+                .collect(),
+        }),
+    );
+    submit(
+        &before,
+        WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::SetAges {
+            category: PatronCategoryId(1),
+            ages: CategoryAges {
+                range: AgeRange {
+                    from: None,
+                    to: Some(12),
+                },
+                next: Some(PatronCategoryId(2)),
+            },
+        })),
+    );
+    before.shutdown().unwrap();
+    {
+        let (_server, address) = start(data.path());
+        let (rui, _) = sign_in(address, "rui", PASSWORD);
+        let choices = "/equipe/admin/escolhas";
+        let page = request(address, "GET", choices, &rui, "");
+        let version = between(&page, "name=\"row_version\" value=\"", '"');
+        let preview = post(
+            address,
+            (choices, &rui),
+            csrf(&page),
+            &format!(
+                "&row_version={version}&action=preview&value=yes\
+                 &choice=circulation.enrolment.category_change_by_age"
+            ),
+        );
+        let text = "1 patron goes to the next category in the next hour";
+        assert!(preview.contains(text), "{preview}");
+        let (ana, _) = sign_in(address, "ana", PASSWORD);
+        let page = request(address, "GET", PAGE, &ana, "");
+        assert!(page.contains("Change to Juvenil"), "{page}");
+        assert!(!page.contains("change them by itself"), "{page}");
+    }
+    let chosen = store();
+    submit(
+        &chosen,
+        WriteCommand::CirculationSettings(CirculationSettingsCommand::MigrateKoha {
+            values: vec![(
+                Choice(ChoiceKey::CategoryChangeByAge),
+                ChoiceValue::Boolean(true),
+            )],
+        }),
+    );
+    chosen.shutdown().unwrap();
+    let (_server, address) = start(data.path());
+    let (ana, _) = sign_in(address, "ana", PASSWORD);
+    let get = |path: &str| request(address, "GET", path, &ana, "");
+    let batch = "/equipe/leitores/lotes/1";
+    let done = (0..200).any(|_| {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        status(&get(batch)) == 200 && !get("/equipe").contains("over the ages of")
+    });
+    assert!(done, "the run of the start changed nobody");
+    let page = get(batch);
+    assert!(page.contains("Lima, Bia"), "{page}");
+    assert!(page.contains("/lotes/1/desfazer"), "{page}");
+    assert!(get("/equipe/leitores/1").contains("Juvenil"));
+    let history = get("/equipe/leitores/1/historico");
+    assert!(history.contains("Changed in batch 1:"), "{history}");
+    assert!(history.contains("Juvenil"), "{history}");
+    let page = get(PAGE);
+    assert!(page.contains("change them by itself"), "{page}");
 }
