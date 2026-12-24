@@ -20,6 +20,7 @@ fn build(ticket: ApprovalTicket) -> Result<Confirmation, PrepareError> {
         sources: vec![SourceResult {
             source: "North".into(),
             outcome: SourceOutcome::Found {
+                kept: None,
                 total: 1,
                 skipped: 0,
                 missing: 0,
