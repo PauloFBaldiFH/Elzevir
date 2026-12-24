@@ -79,6 +79,7 @@ fn a_bad_turn_is_told_from_a_good_one() {
         says: vec![texts(&["alienista"])],
         never: texts(&["fechou"]),
         nothing: false,
+        opens: Some("Titles".to_owned()),
         proposes: Some(false),
     };
     let names = [("r1", "O alienista (2012)"), ("r2", "Vidas secas (1986)")];
@@ -88,7 +89,8 @@ fn a_bad_turn_is_told_from_a_good_one() {
             .map(|(mark, name)| (mark.to_owned(), name.to_owned()))
             .into(),
         answer: "O Alienista [r1].".to_owned(),
-        shown: "<a href=\"/equipe/acervo\">Catálogo</a>".to_owned(),
+        shown: "<a href=\"/equipe/acervo\">Catálogo</a><strong><bdi>Titles</bdi></strong>"
+            .to_owned(),
         told_who: false,
     };
     assert_eq!(judged(&good, &did), Vec::<String>::new());
@@ -118,6 +120,13 @@ fn a_bad_turn_is_told_from_a_good_one() {
                 ..did.clone()
             },
             "no link to",
+        ),
+        (
+            Did {
+                shown: "<a href=\"/equipe/acervo\">".to_owned(),
+                ..did.clone()
+            },
+            "no card opens",
         ),
         (
             Did {
