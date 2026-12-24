@@ -17,6 +17,7 @@ use elzevir_domain::guarantor::SharedFields;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
 use elzevir_domain::hold_pickup::MovableStatuses;
 use elzevir_domain::loan_counts::LoanCountFields;
+use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::opac_policy::OpacRow;
 use elzevir_domain::patron::EnrolmentRenewalBase;
@@ -29,6 +30,7 @@ use elzevir_domain::return_claim::ClaimCharge;
 use elzevir_domain::service_idle::ServiceIdle;
 use elzevir_domain::staff_policy::StaffRow;
 use elzevir_domain::suspension::SuspensionsCalendar;
+use elzevir_domain::withdrawal::WithdrawalBlocks;
 use rusqlite::{Connection, OptionalExtension, Row};
 
 use crate::ElzevirStore;
@@ -184,7 +186,12 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     claim_returned_charge_fee, claim_returned_lost_value, charge_lost_items,
                     forgive_lost_item_fine, lost_refund_days, paid_lost_refund_days,
                     auto_use_credits, category_change_by_age, allow_several_copies,
-                    fill_holds_at_checkin, holds_on_damaged_items, holds_on_own_loans
+                    fill_holds_at_checkin, holds_on_damaged_items, holds_on_own_loans,
+                    claim_returned_term_days, claim_returned_warning_threshold,
+                    clean_up_return_claims_days, pickup_skips_closed_days,
+                    expire_holds_on_closed_days, overdue_restriction_end,
+                    debt_blocks_automatic_renewal, renew_when_copies_fill_holds,
+                    block_withdrawing_when
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -281,6 +288,18 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     fill_holds_at_checkin: flag(row, 81)?,
                     holds_on_damaged_items: flag(row, 82)?,
                     holds_on_own_loans: flag(row, 83)?,
+                    claim_returned_term_days: whole(row, 84)?,
+                    claim_returned_warning_threshold: whole(row, 85)?,
+                    clean_up_return_claims_days: whole(row, 86)?,
+                    pickup_skips_closed_days: flag(row, 87)?,
+                    expire_holds_on_closed_days: flag(row, 88)?,
+                    overdue_restriction_end: named(row, 89, OverdueRestrictionEnd::from_koha)?,
+                    debt_blocks_automatic_renewal: flag(row, 90)?,
+                    renew_when_copies_fill_holds: flag(row, 91)?,
+                    block_withdrawing_when: row
+                        .get::<_, Option<String>>(92)?
+                        .as_deref()
+                        .map(WithdrawalBlocks::from_koha),
                 })
             },
         )

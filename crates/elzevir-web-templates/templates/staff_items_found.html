@@ -24,7 +24,7 @@
   {% if labels %}<button type="submit" formaction="/equipe/etiquetas/impressao">{{ t.get("label-print-open") }}</button>
   <button type="submit" formaction="/equipe/etiquetas/lotes/adicionar">{{ t.get("label-batch-add-to") }}</button>{% endif %}
   <button type="button" class="items-found-clear" hidden>{{ t.get("selection-clear") }}</button>
-  <span class="items-found-whole">{{ t.get("items-found-whole") }} {% if let Some(url) = batch_url.as_ref() %}<a href="{{ url }}">{{ t.get("batch-items-open-list") }}</a> {% endif %}<a href="{{ csv_url }}" download data-no-prefetch>{{ t.get("shelf-csv") }}</a></span>
+  <span class="items-found-whole">{{ t.get("items-found-whole") }} {% if let Some(url) = batch_url.as_ref() %}<a href="{{ url }}">{{ t.get("batch-items-open-list") }}</a> {% endif %}<a href="{{ csv_url }}" download data-no-prefetch>{{ t.get("shelf-csv") }}</a> <a href="{{ audit_url }}" data-no-prefetch>{{ t.get("call-audit-title") }}</a></span>
 </div>
 <div class="table-scroll"><table class="inventory-lines items-found-lines">
   <thead><tr><th scope="col"><input type="checkbox" class="items-found-page" aria-label="{{ t.get("items-found-pick-page") }}" hidden></th>{% for column in columns %}<th scope="col"{% if let Some(sorted) = column.sorted %} aria-sort="{{ sorted }}"{% endif %}>{% if let Some(url) = column.url.as_ref() %}<a href="{{ url }}">{{ t.get(column.key) }}{% if let Some(sorted) = column.sorted %} <span aria-hidden="true">{% if *sorted == "ascending" %}↑{% else %}↓{% endif %}</span>{% endif %}</a>{% else %}{{ t.get(column.key) }}{% endif %}</th>{% endfor %}</tr></thead>
