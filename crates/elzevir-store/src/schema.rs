@@ -1689,9 +1689,8 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
 
 /// The migrations that rebuild `notices`: for the decisions on purchase suggestions, for
 /// the alerts of new serial issues, for the end of an enrolment and for its renewal by the
-/// patron. The last rebuilds the register of batches, which the merges of records and the
-/// batches of patrons and of records point at.
-/// patron, and the one that rebuilds the definitions of the reports.
+/// patron. The last two rebuild the register of batches, which the merges of records and the
+/// batches of patrons and of records point at, and the definitions of the reports.
 const NOTICE_REBUILDS: [i64; 8] = [
     132,
     177,
