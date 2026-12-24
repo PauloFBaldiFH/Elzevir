@@ -15,9 +15,10 @@ use elzevir_app::drafts::{DRAFTS_PER_PAGE, DraftQueryError, MAX_DRAFT_PAGE, Sour
 use elzevir_app::source_servers::ServerId;
 use elzevir_app::staff::StaffId;
 use elzevir_web_templates::{AuthorityApproval, DraftAnswer, DraftLine, DraftOutcome, I18n};
+use jiff::tz::TimeZone;
 use serde::Deserialize;
 
-use crate::draft_station::{cataloguer, silence};
+use crate::draft_station::{cataloguer, kept_since, silence};
 use crate::record_form::{subject_kind, subject_names};
 use crate::source_stream::{Asker, told};
 use crate::{AppState, render};
@@ -34,6 +35,8 @@ pub(crate) struct AuthorityParams {
     #[serde(default)]
     class: String,
     page: Option<u32>,
+    /// Asks the server itself, even when its answer is kept (copy-cataloging.md, item 16).
+    again: Option<String>,
 }
 
 impl AuthorityParams {
@@ -76,11 +79,16 @@ pub(crate) async fn answer(
     let result = tokio::task::spawn_blocking(move || {
         // A slow source can outlive both the session and the cataloguing grant.
         asker.check()?;
-        let answer = sources(asker.operator.id)
-            .search_one_authority(ServerId(server), &query, page)
-            .ok_or(StatusCode::NOT_FOUND)?;
-        let t = &asker.state.inner.i18n;
-        let outcome = shown(t, &query, answer.outcome, page);
+        let source = sources(asker.operator.id);
+        let answer = if params.again.is_some() {
+            source.search_authority_again(ServerId(server), &query, page)
+        } else {
+            source.search_one_authority(ServerId(server), &query, page)
+        }
+        .ok_or(StatusCode::NOT_FOUND)?;
+        let inner = &asker.state.inner;
+        let words = (&inner.i18n, &inner.config.time_zone);
+        let outcome = shown(words, &query, answer.outcome, page);
         asker.check()?;
         Ok::<_, StatusCode>(outcome)
     })
@@ -118,6 +126,7 @@ pub(crate) async fn search(
     };
     let source = sources(operator.id);
     let asked = query.clone();
+    let zone = state.inner.config.time_zone.clone();
     told(
         Asker {
             state,
@@ -125,13 +134,13 @@ pub(crate) async fn search(
             operator,
         },
         move |stop, hear| source.search_each_authority(&asked, 1, stop, hear),
-        move |t, outcome| shown(t, &query, outcome, 1),
+        move |t, outcome| shown((t, &zone), &query, outcome, 1),
     )
 }
 
 /// The form's view of an answer: each line carries what "Approve" fills in.
 fn shown(
-    t: &I18n,
+    (t, zone): (&I18n, &TimeZone),
     query: &AuthorityQuery,
     outcome: SourceOutcome<AuthorityDraft>,
     page: u32,
@@ -142,9 +151,11 @@ fn shown(
             drafts,
             skipped,
             missing,
+            kept,
         } => {
+            let kept = kept_since(t, zone, kept);
             if total == 0 && drafts.is_empty() && skipped == 0 {
-                return DraftOutcome::Nothing;
+                return DraftOutcome::Nothing { kept };
             }
             let lines = review_page(query, drafts)
                 .into_iter()
@@ -156,6 +167,7 @@ fn shown(
                 drafts: lines,
                 skipped,
                 missing,
+                kept,
                 next_page: (shown_so_far < total && page < MAX_DRAFT_PAGE).then_some(page + 1),
             }
         }

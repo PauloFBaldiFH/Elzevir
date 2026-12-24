@@ -56,6 +56,7 @@ fn namesakes() -> SourceResult<AuthorityDraft> {
     SourceResult {
         source: "Nomes".to_owned(),
         outcome: SourceOutcome::Found {
+            kept: None,
             total: 2,
             drafts: vec![
                 person("Vale, Lía", "1901-1980", "(XX)n  7"),
