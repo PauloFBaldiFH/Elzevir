@@ -13,9 +13,9 @@ use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::item_status::{ItemStatusRefusal, LostFound, MAX_STATUS_NUMBER};
 use elzevir_app::loans::LoanId;
 use elzevir_app::return_claims::{
-    ClaimChoices, ClaimDone, ClaimSettlement, ClaimableLoan, ClaimedBook, ClaimsDue, MakeClaim,
-    ReturnClaim, ReturnClaimCommand, ReturnClaimId, ReturnClaimReader, ReturnClaimRefusal,
-    SettleClaim, TERM_LOST_STATUS,
+    ClaimChoices, ClaimDone, ClaimSettlement, ClaimableLoan, ClaimedBook, ClaimsDue,
+    LOOKED_FOR_PER_PAGE, LookedFor, LookedForPage, MakeClaim, ReturnClaim, ReturnClaimCommand,
+    ReturnClaimId, ReturnClaimReader, ReturnClaimRefusal, SettleClaim, TERM_LOST_STATUS,
 };
 use elzevir_domain::account::OverdueStatus;
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
@@ -24,6 +24,7 @@ use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::return_claim::{
     ClaimOutcome, ClaimRefusal, ClaimedLoan, claim, past_keeping, term_over,
 };
+use elzevir_domain::shelf_order::{ShelfMark, ShelfScheme};
 use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::types::Type;
@@ -675,6 +676,71 @@ fn book(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<ClaimedBook>
     })
 }
 
+/// The open claims whose Item should be at branch `?1`, or at any.
+const LOOKED_FOR: &str = "FROM return_claims r JOIN items i ON i.id = r.item_id
+     WHERE r.outcome IS NULL AND (?1 IS NULL OR i.holding_branch = ?1)";
+
+/// How many Items are looked for at `branch` or anywhere (item 27).
+pub(crate) fn looked_for_count(
+    connection: &Connection,
+    branch: Option<BranchId>,
+) -> rusqlite::Result<u64> {
+    let found: i64 = connection
+        .prepare_cached(&format!("SELECT count(*) {LOOKED_FOR}"))?
+        .query_row([branch.map(|branch| branch.0)], |row| row.get(0))?;
+    Ok(u64::try_from(found).unwrap_or(0))
+}
+
+/// A page of the Items looked for. The order is of call numbers, which only the domain
+/// knows, so every open claim is read, and each has few fields; they are as many as the
+/// books being looked for by hand.
+fn looked_for_page(
+    connection: &Connection,
+    branch: Option<BranchId>,
+    page: usize,
+) -> rusqlite::Result<LookedForPage> {
+    let mut rows = connection
+        .prepare_cached(&format!(
+            "SELECT r.id, r.made_at, n.title, i.barcode, i.call_number, s.name
+             FROM (SELECT r.id, r.made_at, r.item_id {LOOKED_FOR}) r
+             JOIN items i ON i.id = r.item_id
+             JOIN instances n ON n.id = i.instance_id
+             LEFT JOIN sublocations s ON s.id = i.sublocation_id"
+        ))?
+        .query_map([branch.map(|branch| branch.0)], |row| {
+            let looked = LookedFor {
+                claim: ReturnClaimId(row.get(0)?),
+                made: crate::returns::moment(row, 1)?,
+                book: book(row, 2)?,
+                location: row.get(5)?,
+            };
+            let mark = looked
+                .book
+                .call_number
+                .as_deref()
+                .and_then(|text| ShelfMark::read(text, ShelfScheme::Dewey));
+            Ok((mark, looked))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    // An Item with no location goes last, as one with no call number does.
+    rows.sort_by(|(a, first), (b, second)| {
+        let place = |looked: &LookedFor| (looked.location.is_none(), looked.location.clone());
+        place(first)
+            .cmp(&place(second))
+            .then_with(|| ShelfMark::walk(a.as_ref(), b.as_ref()))
+            .then_with(|| first.claim.cmp(&second.claim))
+    });
+    Ok(LookedForPage {
+        total: number(rows.len()),
+        rows: rows
+            .into_iter()
+            .skip(page.saturating_sub(1).saturating_mul(LOOKED_FOR_PER_PAGE))
+            .take(LOOKED_FOR_PER_PAGE)
+            .map(|(_, looked)| looked)
+            .collect(),
+    })
+}
+
 impl ReturnClaimReader for ElzevirStore {
     fn return_claims(&self, patron: PatronId) -> Result<Vec<ReturnClaim>, CirculationDeskError> {
         self.readers()
@@ -746,6 +812,16 @@ impl ReturnClaimReader for ElzevirStore {
                     })?
                     .collect::<rusqlite::Result<Vec<_>>>()
             })
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn looked_for(
+        &self,
+        branch: Option<BranchId>,
+        page: usize,
+    ) -> Result<LookedForPage, CirculationDeskError> {
+        self.readers()
+            .read(|c| looked_for_page(c, branch, page))
             .map_err(|error| unavailable(&error))
     }
 
