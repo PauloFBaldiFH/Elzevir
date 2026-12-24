@@ -187,8 +187,14 @@ mod tests {
     }
 
     #[test]
-    fn every_kind_is_scoped_by_branch() {
-        for kind in RuleKind::ALL {
+    fn every_kind_of_koha_is_scoped_by_branch() {
+        // The enrolment fee is of the patron category alone, where Koha keeps it.
+        let ours = [RuleKind::EnrolmentFee];
+        assert_eq!(
+            ours.map(|kind| kind.info().scope),
+            [[RuleScope::PatronCategory]]
+        );
+        for kind in RuleKind::ALL.iter().filter(|kind| !ours.contains(kind)) {
             assert!(kind.is_scoped_by(RuleScope::Branch), "{}", kind.koha_name());
         }
     }

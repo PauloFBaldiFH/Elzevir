@@ -47,7 +47,7 @@ pub(crate) fn title_page_of(entry: GiftEntryId, title: GiftTitleId) -> String {
     format!("{}/titulos/{}", page_of(entry), title.0)
 }
 
-fn destination_text(t: &I18n, destination: Destination) -> String {
+pub(crate) fn destination_text(t: &I18n, destination: Destination) -> String {
     t.get(match destination {
         Destination::Returned => "gift-destination-returned",
         Destination::PassedOn => "gift-destination-passed-on",

@@ -1,0 +1,15 @@
+obr_reg.pub_ref	edt_hse.pub_cd	1.77
+lnk_obr_aut.obr_ref	obr_reg.obr_cd	2.34
+lnk_obr_aut.aut_ref	pes_aut.aut_cd	2.34
+lnk_obr_tema.obr_ref	obr_reg.obr_cd	1.88
+lnk_obr_tema.tema_ref	kw_tema.tema_sg	1.96
+cpy_fis.obr_ref	obr_reg.obr_cd	1.53
+cpy_fis.fil_ref	fil_unid.fil_cd	0.0
+usr_ldr.cat_ref	cat_usr.cat_sg	0.0
+usr_ldr.fil_cad	fil_unid.fil_cd	0.0
+mov_emp.ldr_ref	usr_ldr.ldr_nr	2.32
+mov_emp.fil_ref+cpy_ref	cpy_fis.fil_ref+cpy_nr	2.52
+mov_emp.op_ref	stf_op.op_cd	0.0
+fin_mlt.mov_ref	mov_emp.mov_id	2.31
+rsv_fila.ldr_ref	usr_ldr.ldr_nr	2.63
+rsv_fila.obr_ref	obr_reg.obr_cd	2.63
