@@ -214,6 +214,7 @@ impl Library {
             exception: None,
             chosen_due: None,
             keep_loan_period: false,
+            automatic_renewal: false,
             at: day(on),
         }))
     }
