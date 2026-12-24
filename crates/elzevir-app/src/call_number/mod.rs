@@ -14,6 +14,8 @@ mod criticism;
 mod event;
 mod filing;
 mod lc;
+#[cfg(test)]
+mod matrix;
 pub mod preview;
 pub mod versions;
 pub use alternatives::{Alternative, Request, Way, first_free, in_order};

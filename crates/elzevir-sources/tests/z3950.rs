@@ -200,6 +200,7 @@ fn a_search_brings_the_page_of_each_z3950_server() {
         drafts,
         skipped,
         missing,
+        ..
     } = &results.first().unwrap().outcome
     else {
         panic!("{:?}", results.first());
@@ -245,6 +246,7 @@ fn a_page_past_the_total_asks_for_no_records() {
     assert_eq!(
         result.outcome,
         SourceOutcome::Found {
+            kept: None,
             total: 37,
             drafts: Vec::new(),
             skipped: 0,
@@ -333,6 +335,7 @@ fn books(outcome: SourceOutcome) -> Option<(Vec<String>, u32)> {
             drafts,
             skipped: 0,
             missing,
+            ..
         } => Some((
             drafts
                 .into_iter()
@@ -426,6 +429,7 @@ fn an_authority_search_asks_by_the_class_and_reads_the_heading() {
         drafts,
         skipped,
         missing,
+        ..
     } = result.outcome
     else {
         panic!("{:?}", result.outcome);

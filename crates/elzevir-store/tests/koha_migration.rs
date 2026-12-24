@@ -45,6 +45,15 @@ const ENDED_HOLDS: &[u8] = include_bytes!("../../elzevir-app/tests/data/koha-end
 const LOCAL_USES: &[u8] = include_bytes!("../../elzevir-app/tests/data/koha-local-uses.sql");
 /// The open transfers, read after [`DUMP`].
 const TRANSFERS: &[u8] = include_bytes!("../../elzevir-app/tests/data/koha-transfers.sql");
+/// The return claims, read after [`DUMP`]: two on loans that come, one on a loan whose patron
+/// does not, one whose loan ended and one settled (return-claims.md, items 30 to 32).
+const CLAIMS: &[u8] = b"CREATE TABLE `return_claims` (`id` int, `itemnumber` int, \
+`issue_id` int, `borrowernumber` int, `notes` mediumtext, `created_on` timestamp, \
+`resolution` varchar(80));
+INSERT INTO `return_claims` VALUES (1,100,1,1,'In the book drop','2026-11-26 13:00:00',NULL),\
+(2,120,2,6,NULL,'2026-11-26 14:00:00',NULL),(3,101,3,3,NULL,'2026-11-26 13:00:00',NULL),\
+(4,110,90,2,NULL,'2026-10-01 13:00:00',NULL),(5,110,91,2,NULL,'2026-10-01 13:00:00','FOUND');
+";
 /// What patrons answered to the privacy policy, read after [`DUMP`]; the third row is of a
 /// plugin, and the fourth of a patron who does not come (privacy-policy-consent.md, item 13).
 const POLICY_ANSWERS: &[u8] = b"CREATE TABLE `patron_consent` (`id` int, `borrowernumber` int, \
@@ -98,7 +107,15 @@ fn run(store: &ElzevirStore, command: PatronCommand) -> PatronOutput {
 
 fn the_plan() -> KohaPlan {
     plan(
-        &[DUMP, ENDED_HOLDS, LOCAL_USES, TRANSFERS, POLICY_ANSWERS].concat()[..],
+        &[
+            DUMP,
+            ENDED_HOLDS,
+            LOCAL_USES,
+            TRANSFERS,
+            CLAIMS,
+            POLICY_ANSWERS,
+        ]
+        .concat()[..],
         date(2026, 11, 26),
         &TimeZone::get("America/Sao_Paulo").unwrap(),
     )
@@ -344,7 +361,7 @@ const CATALOG: &str = "=LDR  00000nam a2200000 a 4500
 =LDR  00000nam a2200000 a 4500
 =245  10$aSegundo livro fictício
 =952  \\\\$9110$aCTR$bCTR$pB110
-=952  \\\\$aNRT$bNRT$pB120
+=952  \\\\$12$aNRT$bNRT$pB120
 =942  \\\\$cLIVRO
 =999  \\\\$c11$d11
 ";
@@ -543,6 +560,9 @@ fn loans_holds_and_accounts_follow_the_patrons_and_the_catalog() {
             transfers: 1,
             transfers_existing: 0,
             transfers_left: Vec::new(),
+            claims: 2,
+            claims_existing: 0,
+            claims_left: vec![(3, CirculationLeftover::Patron)],
         }
     );
     assert_eq!(
@@ -571,25 +591,10 @@ fn loans_holds_and_accounts_follow_the_patrons_and_the_catalog() {
         ["A0001|1", "A0002|1", "A0006|0"]
     );
     due_notices_by_koha_numbers(&store);
-    assert_eq!(
-        rows(
-            &store,
-            "SELECT p.cardnumber || '|' || h.priority || '|' || coalesce(h.found, '-') || '|'
-                 || coalesce(i.barcode, '-') || '|' || coalesce(h.expires_on, '-')
-             FROM holds h JOIN patrons p ON p.id = h.patron_id
-             LEFT JOIN items i ON i.id = h.item_id
-             ORDER BY h.instance_id, h.priority"
-        ),
-        [
-            "A0001|0|T|B101|-",
-            "A0002|1|-|-|-",
-            // The day it ends by itself comes too (holds.md, item 9a).
-            "A0006|2|-|-|2027-01-31",
-            "A0001|0|W|B110|2026-12-01",
-        ]
-    );
+    holds_come(&store);
     requests_to_cancel_come(&store);
     transfers_come(&store, &plan);
+    claims_come(&store, &plan);
 
     accounts_come_whole(&store, &plan);
     history_keeps_only_consenting_patrons(&store, &plan);
@@ -604,8 +609,35 @@ fn loans_holds_and_accounts_follow_the_patrons_and_the_catalog() {
     );
     assert_eq!((again.transfers, again.transfers_existing), (0, 1));
     assert_eq!(rows(&store, "SELECT count(*) || '' FROM transfers"), ["1"]);
+    assert_eq!((again.claims, again.claims_existing), (0, 2));
+    assert_eq!(
+        rows(&store, "SELECT count(*) || '' FROM return_claims"),
+        ["2"]
+    );
     assert_eq!(rows(&store, "SELECT count(*) || '' FROM holds"), ["4"]);
     anonymizing_keeps_the_history_without_the_patron(&store, &dir);
+}
+
+/// The holds in Koha's order, each with its Item and pickup day (koha-circulation.md, items
+/// 4 and 5).
+fn holds_come(store: &ElzevirStore) {
+    assert_eq!(
+        rows(
+            store,
+            "SELECT p.cardnumber || '|' || h.priority || '|' || coalesce(h.found, '-') || '|'
+                 || coalesce(i.barcode, '-') || '|' || coalesce(h.expires_on, '-')
+             FROM holds h JOIN patrons p ON p.id = h.patron_id
+             LEFT JOIN items i ON i.id = h.item_id
+             ORDER BY h.instance_id, h.priority"
+        ),
+        [
+            "A0001|0|T|B101|-",
+            "A0002|1|-|-|-",
+            // The day it ends by itself comes too (holds.md, item 9a).
+            "A0006|2|-|-|2027-01-31",
+            "A0001|0|W|B110|2026-12-01",
+        ]
+    );
 }
 
 /// Koha's open transfer replaces the one the hold in transit opened, sent when Koha sent
@@ -620,6 +652,28 @@ fn transfers_come(store: &ElzevirStore, plan: &KohaPlan) {
              WHERE t.arrived_at IS NULL"
         ),
         ["Reserve|NRT|2026-11-25T10:00:00-03:00[America/Sao_Paulo]"]
+    );
+}
+
+/// Each open claim comes on its loan, still open, with its day and note; the Item lost in
+/// Koha got that status from the claim, and one not lost got none (return-claims.md, items
+/// 30 to 32).
+fn claims_come(store: &ElzevirStore, plan: &KohaPlan) {
+    assert_eq!(plan.claims_left, [(4, CirculationLeftover::LoanEnded)]);
+    assert_eq!(
+        rows(
+            store,
+            "SELECT i.barcode || '|' || p.cardnumber || '|' || r.made_at || '|'
+                 || coalesce(r.note, '-') || '|' || coalesce(r.status_given, '-') || '|'
+                 || r.charged || '|' || coalesce(r.outcome, 'open')
+             FROM return_claims r JOIN loans l ON l.id = r.loan_id AND l.patron_id = r.patron_id
+             JOIN items i ON i.id = r.item_id JOIN patrons p ON p.id = r.patron_id
+             ORDER BY i.barcode"
+        ),
+        [
+            "B100|A0001|2026-11-26T10:00:00-03:00[America/Sao_Paulo]|In the book drop|-|0|open",
+            "B120|A0006|2026-11-26T11:00:00-03:00[America/Sao_Paulo]|-|2|0|open",
+        ]
     );
 }
 
