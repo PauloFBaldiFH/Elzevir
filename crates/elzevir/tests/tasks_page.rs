@@ -40,6 +40,7 @@ const PAGE: &str = "/equipe/admin/tarefas";
 const FINES: i64 = 1;
 const EXPIRED_HOLDS: i64 = 2;
 const OVERDUE_NOTICES: i64 = 5;
+const AGE_MOVES: i64 = 19;
 const IMPORT_BATCHES: i64 = 15;
 const BACKUP: i64 = 16;
 const COVERS: i64 = 17;
@@ -351,8 +352,13 @@ fn running_a_task_again_neither_charges_nor_notifies_twice() {
     );
     // A task the library did not choose says who turns it on.
     says(
+        &ana.run(AGE_MOVES),
+        &["422", "Category by age: nothing ran.", "Policy choices"],
+    );
+    // The holds past their day in the queue end whatever the library chose.
+    says(
         &ana.run(EXPIRED_HOLDS),
-        &["422", "Holds not picked up: nothing ran.", "expire_waiting"],
+        &["200 OK", "Holds not picked up: done now."],
     );
 
     // Several people at the same moment: each run is whole, or is refused.
