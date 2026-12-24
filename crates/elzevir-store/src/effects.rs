@@ -135,6 +135,29 @@ where
     }
 }
 
+impl<H: CommandHandler> Store<H>
+where
+    Store<H>: Send + Sync,
+{
+    /// How many recorded effects come after `cursor`: what the index has still to take
+    /// (docs/specs/operations/tasks.md).
+    ///
+    /// # Errors
+    ///
+    /// Fails when the outbox cannot be read.
+    pub fn effects_after(&self, cursor: i64) -> Result<u32, EffectLogError> {
+        self.readers()
+            .read(|c| {
+                c.query_row(
+                    "SELECT count(*) FROM effect_outbox WHERE id > ?1",
+                    [cursor],
+                    |row| row.get(0),
+                )
+            })
+            .map_err(|e: rusqlite::Error| EffectLogError(e.to_string()))
+    }
+}
+
 /// The most outbox effects read to find what the index may not hold yet. Past it the
 /// backlog is a new or rebuilt index, and every hidden Instance is read instead: one pass
 /// over the Instances costs less than one over a long outbox, which holds many effects

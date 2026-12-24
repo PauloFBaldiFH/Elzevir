@@ -3,7 +3,6 @@
 
 use jiff::civil::Date;
 
-use super::published::NO_DAY;
 use super::{Access, Bound, CompileError, Filled, Given, Rules, Statement};
 use crate::reports::definition::Question;
 use crate::reports::model::{
@@ -96,17 +95,16 @@ impl<'a> Builder<'a> {
         Self {
             questions: &report.definition().questions,
             answers,
-            today,
-            ..Self::bare(access, rules)
+            ..Self::bare(access, rules, today)
         }
     }
 
-    /// For a statement that is of no report, so it asks nothing and compares with no day.
-    pub(super) fn bare(access: Access<'a>, rules: Rules) -> Self {
+    /// For a statement that is of no report, so it asks nothing.
+    pub(super) fn bare(access: Access<'a>, rules: Rules, today: Date) -> Self {
         Self {
             questions: &[],
             answers: &[],
-            today: NO_DAY,
+            today,
             values: Vec::new(),
             aliases: 0,
             access,
