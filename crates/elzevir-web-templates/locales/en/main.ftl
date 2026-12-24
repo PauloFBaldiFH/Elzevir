@@ -8439,6 +8439,20 @@ studio-number-name = Rows of “{ $name }”
 studio-number-none = This number has no list of rows. Go back to the report and run it again.
 studio-number-no-day = This line stands for a date that is not in the calendar, so its rows cannot be asked for by day. Open the total of the report and look for that date in the list.
 studio-number-too-much = The rows of this number cannot be listed: telling them apart takes more values than a report can hold. Open one line instead of the total.
+studio-send-title = Send the whole result to a tool
+studio-send-note = Every Item of the report goes, not only those on this page. The tool opens in another tab, and nothing changes until you confirm there.
+studio-send-item-batch = Change or delete in batch
+studio-send-item-labels = Add to a label batch
+studio-send-none = That tool does not take what this report lists. Run the report again and choose one of the tools it offers.
+studio-send-forbidden = “{ $tool }” needs a permission this account does not have: { $permission }. Whoever manages the staff accounts can give it.
+studio-sent-items = { $count ->
+    [0] The report has no Item now. Go back to it and run it again.
+    [one] { $count } Item of the report is ready to go.
+   *[other] { $count } Items of the report are ready to go.
+}
+studio-sent-left = The report has { $total } Items, and { $left } of them are not here. Filter the report to fewer, and send the rest after these.
+studio-sent-parts = The tool takes up to { $most } at a time, so they are in { $parts } parts. Each opens in another tab: finish one, close it, and open the next from here.
+studio-sent-part = Open with Items { $first } to { $last }
 studio-chart-name = { $measure }, for each { $groups }
 studio-chart-series = { $chart }, with a series for each { $field }
 studio-chart-first-series = The chart has the first { $count } values of { $field }. The table has the others.

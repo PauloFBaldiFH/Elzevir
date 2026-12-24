@@ -13,7 +13,7 @@ use elzevir_app::reports::compiler::{
 use elzevir_app::reports::institution::may_run;
 use elzevir_app::reports::model::{CodeList, EntityId};
 use elzevir_app::reports::run::{
-    Asked, Heads, Keys, MAX_PAGE, Narrow, Piece, ReportPage, RunError, Totals, Visited,
+    Asked, Heads, Keys, Listed, MAX_PAGE, Narrow, Piece, ReportPage, RunError, Totals, Visited,
     drawn as chart_lines,
 };
 use elzevir_app::reports::search_text;
@@ -124,6 +124,30 @@ fn stored(cell: Option<&Option<Cell>>) -> Option<Bound> {
         // No field of the report model holds one.
         Cell::Real(_) | Cell::Amount(_) => None,
     }
+}
+
+/// The numbers in the last column of the first `most` lines, and how many lines there are.
+pub(super) fn listed(
+    db: &mut Connection,
+    operator: StaffId,
+    numbered: Filled<'_>,
+    most: u64,
+    limit: Duration,
+) -> Result<Listed, RunError> {
+    reading(db, operator, STUDIO, numbered, limit, |tx, query, _, _| {
+        let mut numbers = Vec::new();
+        read(tx, &query.lines(0, most), |line| {
+            if let Some(Some(Cell::Integer(number))) = line.last() {
+                numbers.push(*number);
+            }
+            ControlFlow::Continue(())
+        })?;
+        Ok(Listed {
+            numbers,
+            total: totals(tx, query)?.0,
+            personal: query.personal().to_vec(),
+        })
+    })
 }
 
 /// Gives every line to `visit` until it breaks, and returns the totals when it does not, with
