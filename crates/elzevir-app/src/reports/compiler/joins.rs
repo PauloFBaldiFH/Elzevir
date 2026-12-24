@@ -159,10 +159,10 @@ impl<'a> Builder<'a> {
     }
 
     /// The statement, unless a field in it is not for this account.
-    pub(super) fn finish(self, sql: String) -> Result<Statement, CompileError> {
+    pub(super) fn finish(self, sql: &str) -> Result<Statement, CompileError> {
         // Asking only whether a value is there does not read what was bound to work it out, and
         // the database refuses more values than the statement has parameters.
-        let (sql, values) = only_read(&sql, self.values);
+        let (sql, values) = only_read(sql, self.values);
         self.refused.map_or(Ok(Statement { sql, values }), Err)
     }
 
