@@ -92,8 +92,9 @@ pub(crate) fn charge_lost(
         return Ok(Vec::new());
     }
     let fee = processing_fee(rules, about.branch, policy);
-    let charges = lost_charges(fee, replacement_price);
-    post_charges(connection, about, &charges, at)?;
+    let price = crate::loss_charges::price(connection, policy, replacement_price)?;
+    let charges = lost_charges(fee, price);
+    post_charges(connection, about, policy, &charges, at)?;
     Ok(charges)
 }
 
@@ -121,15 +122,25 @@ pub(crate) fn processing_fee(
         .and_then(|rule| rule_money(&rule.value))
 }
 
-/// Posts the charges of a loss.
+/// Posts the charges of a loss, the processing fee with the note its policy gives.
 pub(crate) fn post_charges(
     connection: &Connection,
     about: &OverdueLoan,
+    policy: PolicyId,
     charges: &[(DebitType, Money)],
     at: &str,
 ) -> rusqlite::Result<()> {
+    let of_policy = crate::loss_charges::read(connection, policy)?;
     for (kind, amount) in charges {
         add_debit(connection, about, *kind, None, *amount, at)?;
+        if *kind == DebitType::Processing
+            && let Some(note) = &of_policy.fee_note
+        {
+            connection.execute(
+                "UPDATE account_lines SET note = ?2 WHERE loan_id = ?1 AND debit_type = ?3",
+                params![about.loan, note, kind.code()],
+            )?;
+        }
     }
     Ok(())
 }

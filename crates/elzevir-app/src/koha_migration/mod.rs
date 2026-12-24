@@ -35,6 +35,7 @@ mod contents;
 mod contents_html;
 mod covers;
 mod currencies;
+mod desk_statuses;
 mod due_notices;
 mod dump;
 mod ended_holds;
@@ -48,6 +49,7 @@ mod letters;
 mod lists;
 mod local_uses;
 mod long_overdue;
+mod loss_charges;
 mod messages;
 mod opening_hours;
 mod order_claims;
@@ -122,6 +124,7 @@ pub use currencies::{
     CurrenciesRead, CurrencyLeftover, KohaCurrenciesBatch, KohaCurrenciesMigrated, KohaCurrency,
     KohaCurrencyRow,
 };
+pub use desk_statuses::KohaDeskStatus;
 pub use due_notices::DueNoticesRead;
 use dump::{KohaTables, Row, Table};
 pub use dump::{LEFT_OUT_COLUMNS, MAX_KOHA_ROWS};
@@ -152,6 +155,7 @@ pub use lists::{
     ListsRead,
 };
 pub use local_uses::KohaLocalUse;
+pub use loss_charges::KohaLossCharge;
 pub use messages::KohaMessage;
 pub use overdue_rules::{KohaOverdueRule, OverdueLeftover, OverdueRulesRead};
 pub use policy_answers::KohaPolicyAnswer;
@@ -649,6 +653,14 @@ pub struct KohaPlan {
     pub status_dates: Vec<KohaStatusDates>,
     /// The branch transfer limits (transfers.md, item 14).
     pub transfer_limits: Vec<KohaTransferLimit>,
+    /// What the item types say of their lost items (lost-items.md, item 4a).
+    pub loss_charges: Vec<KohaLossCharge>,
+    /// The status an item gets at the desk (lost-items.md, item 2a).
+    pub desk_statuses: Vec<KohaDeskStatus>,
+    /// Lines of those rules that could not be read or that change nothing.
+    pub desk_statuses_left: usize,
+    /// Item types with a default replacement cost that Koha does not use.
+    pub replacement_costs_off: usize,
     /// Limit rows left out, by why.
     pub transfer_limits_left: BTreeMap<TransferLimitsLeft, usize>,
     /// The open transfers that come, one per Item (transfers.md, item 17).
@@ -865,6 +877,8 @@ pub fn plan_with(
     rules::read(&tables.rows, &mut plan);
     overdue_rules::read(&tables.rows, &mut plan);
     transfer_limits::read(&tables.rows, &mut plan);
+    loss_charges::read(&tables.rows, &mut plan);
+    desk_statuses::read(&tables.rows, &mut plan);
     staff::read(&tables.rows, &mut plan);
     contents::read(&tables.rows, &mut plan);
     covers::read(&tables.rows, &mut plan);
