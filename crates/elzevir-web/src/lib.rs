@@ -579,7 +579,6 @@ pub struct AppState {
     claim_mail: Option<Arc<dyn elzevir_app::serial_claims::ClaimMail>>,
     /// The mail server of baskets' orders (docs/specs/acquisitions/orders.md, item 8).
     order_mail: Option<Arc<dyn elzevir_app::basket_mail::OrderMail>>,
-    report_mail: Option<Arc<dyn elzevir_app::reports::delivery::ReportMail>>,
     /// `[suggestions]` when readers suggest purchases on the OPAC.
     suggestion_settings: Option<Arc<elzevir_app::purchase_suggestions::SuggestionSettings>>,
     /// The acquisitions' search index, for the suggestion worklist's search box.
@@ -840,7 +839,6 @@ impl AppState {
             serial_claims: None,
             claim_mail: None,
             order_mail: None,
-            report_mail: None,
             suggestion_settings: None,
             acquisitions: None,
             pages: None,
@@ -1167,18 +1165,6 @@ impl AppState {
     #[must_use]
     pub fn with_order_mail(mut self, mail: Arc<dyn elzevir_app::basket_mail::OrderMail>) -> Self {
         self.order_mail = Some(mail);
-        self
-    }
-
-    /// Connects the mail server of the results of reports (docs/specs/operations/reports.md,
-    /// "Delivery of a report"). Without it they go to no destination, and an account finds
-    /// them only on its page.
-    #[must_use]
-    pub fn with_report_mail(
-        mut self,
-        mail: Arc<dyn elzevir_app::reports::delivery::ReportMail>,
-    ) -> Self {
-        self.report_mail = Some(mail);
         self
     }
 

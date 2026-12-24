@@ -368,7 +368,7 @@ impl Page {
         let t = &state.inner.i18n;
         let before = (self.schedules.iter()).find(|it| Some(it.id) == changed);
         let named = before.map(|it| it.plan.to.clone()).unwrap_or_default();
-        let closed = if state.report_mail.is_none() {
+        let closed = if state.server.report_mail.is_none() {
             Some(t.get("report-delivery-no-mail"))
         } else if !self.opened.running.can_export {
             Some(t.get("report-delivery-no-export"))

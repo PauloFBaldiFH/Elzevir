@@ -1,21 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What the running server tells of itself to the staff pages: its tasks
-//! (docs/specs/operations/tasks.md) and its health (docs/specs/operations/system-health.md).
+//! (docs/specs/operations/tasks.md), its health (docs/specs/operations/system-health.md), and the
+//! mail server of its reports.
 
 use std::sync::Arc;
 
+use elzevir_app::reports::delivery::ReportMail;
 use elzevir_app::system_health::HealthReader;
 use elzevir_app::tasks::{TaskHistory, TaskRunner};
 
 use crate::{AppState, tasks};
 
-/// The connections to the running server; each page answers 404 without its own.
+/// The connections to the running server; the pages of the first two answer 404
+/// without their own.
 #[derive(Clone, Default)]
 pub(crate) struct ServerPorts {
     /// What the server does by itself.
     pub tasks: Option<tasks::Ports>,
     /// How the server is.
     pub health: Option<Arc<dyn HealthReader>>,
+    /// The mail server of the results of reports.
+    pub report_mail: Option<Arc<dyn ReportMail>>,
 }
 
 impl AppState {
@@ -34,6 +39,15 @@ impl AppState {
     #[must_use]
     pub fn with_health(mut self, health: Arc<dyn HealthReader>) -> Self {
         self.server.health = Some(health);
+        self
+    }
+
+    /// Connects the mail server of the results of reports (docs/specs/operations/reports.md,
+    /// "Delivery of a report"). Without it they go to no destination, and an account finds
+    /// them only on its page.
+    #[must_use]
+    pub fn with_report_mail(mut self, mail: Arc<dyn ReportMail>) -> Self {
+        self.server.report_mail = Some(mail);
         self
     }
 }

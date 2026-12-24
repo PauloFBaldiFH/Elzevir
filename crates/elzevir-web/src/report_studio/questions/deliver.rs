@@ -87,7 +87,7 @@ fn one(
         // The database did not answer: the next round asks again.
         Err(Unanswered) => return Ok(None),
     };
-    if let (Some(message), Some(mail)) = (&ready.message, &state.report_mail) {
+    if let (Some(message), Some(mail)) = (&ready.message, &state.server.report_mail) {
         // The try is noted before the message leaves, so that a server that stops here does
         // not send it again at once.
         if !note(Outcome::Waiting, Vec::new())? {
@@ -139,7 +139,10 @@ fn ready(
             let Some(content) = &page.content else {
                 return Ok(Ready::not(Undelivered::Gone));
             };
-            let Some(email) = email.as_ref().filter(|_| state.report_mail.is_some()) else {
+            let Some(email) = email
+                .as_ref()
+                .filter(|_| state.server.report_mail.is_some())
+            else {
                 return Ok(Ready {
                     outcome: Outcome::Shown,
                     message: None,
@@ -161,7 +164,7 @@ fn ready(
             })
         }
         Recipient::Destination(destination) => {
-            if state.report_mail.is_none() {
+            if state.server.report_mail.is_none() {
                 return Ok(Ready::not(Undelivered::NoMail));
             }
             let page = match open(pending.from)? {

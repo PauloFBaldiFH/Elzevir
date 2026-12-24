@@ -98,7 +98,7 @@ async fn show_sent(
         rows,
         email: &email,
         unsaved,
-        mails: state.report_mail.is_some(),
+        mails: state.server.report_mail.is_some(),
         notice: notice.as_ref(),
     };
     shown(status_of(notice.as_ref()), render(&page).into_response())
@@ -200,7 +200,7 @@ async fn show(
         csrf: &opened.session.csrf,
         rows,
         new: typed_in(None).unwrap_or_default(),
-        mails: state.report_mail.is_some(),
+        mails: state.server.report_mail.is_some(),
         notice: notice.as_ref(),
     };
     shown(status_of(notice.as_ref()), render(&page).into_response())
