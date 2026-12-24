@@ -48,6 +48,7 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
         | NoticeAbout::SerialIssue(_)
         | NoticeAbout::HoldReminder(_)
         | NoticeAbout::EnrolmentEnding(_)
+        | NoticeAbout::EnrolmentRenewed(_)
         | NoticeAbout::HoldCancelled(_)
         | NoticeAbout::HoldPlaced(_)
         | NoticeAbout::LoanNote(_)
@@ -123,6 +124,7 @@ pub(crate) const fn notice_kind(about: &NoticeAbout) -> NoticeTextKind {
         NoticeAbout::Suggestion(about) => NoticeTextKind::Suggestion(about.decision),
         NoticeAbout::SerialIssue(_) => NoticeTextKind::SerialAlert,
         NoticeAbout::EnrolmentEnding(_) => NoticeTextKind::EnrolmentEnding,
+        NoticeAbout::EnrolmentRenewed(_) => NoticeTextKind::EnrolmentRenewed,
         NoticeAbout::HoldCancelled(_) => NoticeTextKind::HoldCancelled,
         NoticeAbout::HoldReminder(_) => NoticeTextKind::HoldReminder,
         NoticeAbout::Renewed => NoticeTextKind::Renewed,
@@ -164,7 +166,8 @@ pub(crate) fn values_of(
     match &notice.about {
         NoticeAbout::HoldWaiting(day)
         | NoticeAbout::HoldReminder(day)
-        | NoticeAbout::EnrolmentEnding(day) => {
+        | NoticeAbout::EnrolmentEnding(day)
+        | NoticeAbout::EnrolmentRenewed(day) => {
             values.push(("date", shown(t, *day)));
         }
         NoticeAbout::Suggestion(about) => {
@@ -279,6 +282,10 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
         }
         NoticeTextKind::Hold => ("notice-hold-subject", "notice-hold-body"),
         NoticeTextKind::EnrolmentEnding => ("notice-expiry-subject", "notice-expiry-body"),
+        NoticeTextKind::EnrolmentRenewed => (
+            "notice-enrolment-renewed-subject",
+            "notice-enrolment-renewed-body",
+        ),
         NoticeTextKind::HoldReminder => {
             ("notice-hold-reminder-subject", "notice-hold-reminder-body")
         }

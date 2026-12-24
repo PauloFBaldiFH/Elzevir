@@ -283,6 +283,34 @@ pub enum GiftChangeRefusal {
     Items(ItemsRefusal),
 }
 
+impl GiftChangeRefusal {
+    /// The message staff read.
+    #[must_use]
+    pub const fn message_key(self) -> &'static str {
+        match self {
+            Self::Invalid(GiftRefusal::TooLong(_)) => "gift-error-too-long",
+            Self::Invalid(GiftRefusal::NotYet) => "gift-error-not-yet",
+            Self::Invalid(GiftRefusal::ExchangeWithoutDonor) => "gift-error-exchange",
+            Self::Invalid(GiftRefusal::TitleMissing) => "gift-error-title",
+            Self::Invalid(GiftRefusal::Copies) => "gift-error-copies",
+            Self::UnknownEntry(_) => "gift-error-entry-gone",
+            Self::UnknownTitle => "gift-error-title-gone",
+            Self::Stale => "gift-error-stale",
+            Self::UnknownDonor => "gift-error-donor-unknown",
+            Self::ErasedDonor => "gift-error-donor-erased",
+            Self::UnknownBranch => "gift-error-branch",
+            Self::TooManyTitles => "gift-error-full",
+            Self::AlreadyAccepted => "gift-error-accepted",
+            Self::AlreadyWaiting => "gift-error-waiting",
+            Self::HasAccepted { .. } => "gift-error-has-accepted",
+            Self::HasItems { .. } => "gift-error-has-items",
+            Self::UnknownRecord => "gift-error-record-gone",
+            Self::RecordRefused => "order-line-error-record-refused",
+            Self::Items(refusal) => refusal.message_key(),
+        }
+    }
+}
+
 /// Why the entries could not be read or changed.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum GiftsError {
