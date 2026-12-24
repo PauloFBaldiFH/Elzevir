@@ -8,7 +8,7 @@ use elzevir_app::order_record::ShortRecord;
 
 use super::{Desk, LIST as DONORS, assert_status, library};
 use crate::running_server::{header, start};
-use crate::sru_stand_in::{ANSWER, ISBN, draft_key, sru_with};
+use crate::sru_stand_in::{ANSWER, ISBN, draft_key, sru};
 
 const GIFTS: &str = "/equipe/aquisicao/doacoes";
 
@@ -396,7 +396,7 @@ fn a_title_is_accepted_as_a_source_describes_it() {
             "[[draft_sources]]\nname = \"Local\"\nkind = \"sru\"\nurl = \"{}\"\nown_network = true\n\
              [draft_sources.fields]\nisbn = \"bath.isbn\"\n",
             // Every record it has fits the page: a page that did not come whole is not kept.
-            sru_with(ANSWER.replace(">37<", ">3<"))
+            sru(ANSWER.replace(">37<", ">3<"))
         ),
     )
     .unwrap();
