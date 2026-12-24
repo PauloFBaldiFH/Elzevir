@@ -86,6 +86,7 @@ fn compile(report: &Checked, answers: &[Vec<Given>]) -> Result<Query, CompileErr
             Permission::SeePatrons,
             Permission::Holds,
             Permission::CirculationBackOffice,
+            Permission::ReceiveIssues,
         ]),
     };
     let filled = Filled {
@@ -925,7 +926,7 @@ fn whatever_the_model_allows_runs() {
     let mut with_lines = 0;
     let mut with_patrons = 0;
     let mut crossed = 0;
-    for _ in 0..1500 {
+    for _ in 0..2000 {
         let choices: Vec<_> = (0..80).map(|_| choice()).collect();
         for other in [false, true] {
             let drawn = any_report::draw(&choices, other);
