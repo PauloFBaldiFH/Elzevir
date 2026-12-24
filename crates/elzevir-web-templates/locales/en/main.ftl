@@ -747,6 +747,138 @@ identifier-review-row = Instance { $instance } · Revision { $version } · Ident
 identifier-review-link = Open family in a new tab
 batch-items-open = Change items
 batch-items-open-list = Open as a batch
+record-batch-title = Change a property in many records
+record-batch-all = Change a property in all
+record-batch-selected = Change a property
+record-batch-choose = No record was chosen. In the catalog, select the titles, or search for them or open a saved list, and use “Change a property”.
+record-batch-to-catalog = Go to the catalog
+record-batch-records = What was chosen has
+record-batch-works = { $count ->
+    [one] { $count } Work
+   *[other] { $count } Works
+}
+record-batch-instances = { $count ->
+    [one] { $count } Instance
+   *[other] { $count } Instances
+}
+record-batch-too-many = There are { $count } records, and one batch changes at most { $max }. Choose fewer, for example with one more filter in the search.
+record-batch-what = Property to change
+record-batch-pick = Choose…
+record-batch-of-instance = Of the Instance
+record-batch-of-work = Of the Work
+record-batch-type = Kind of material
+record-batch-shown = Shown to the public
+record-batch-how = What to do
+record-batch-how-add = Add a value
+record-batch-how-remove = Remove a value
+record-batch-how-swap = Swap one value for another
+record-batch-how-set = Leave only these values
+record-batch-how-replace = Correct a text
+record-batch-how-show = Show to the public
+record-batch-how-hide = Hide from the public
+record-batch-continue = Continue
+record-batch-set-hint = Whatever the property says today goes away. With nothing filled in, the property becomes empty.
+record-batch-from = The value to take out
+record-batch-to = The value to put in its place
+record-batch-find = Text to look for
+record-batch-with = Text to put in its place
+record-batch-with-hint = Leave it empty to take the text out.
+record-batch-whole = Only when it is the whole text
+record-batch-see = See what changes
+record-batch-working = Working…
+record-batch-failed = There was no answer. Nothing may have changed: see what changes again before you repeat it.
+record-batch-preview = What will change
+record-batch-changing = { $count ->
+    [one] { $count } record will change
+   *[other] { $count } records will change
+}
+record-batch-no-change = No record will change
+record-batch-right = { $count ->
+    [one] { $count } is already right
+   *[other] { $count } are already right
+}
+record-batch-left-changed-meanwhile = { $count ->
+    [one] { $count } is left out: someone changed it in the meantime
+   *[other] { $count } are left out: someone changed them in the meantime
+}
+record-batch-left-gone = { $count ->
+    [one] { $count } is left out: it is no longer in the catalog
+   *[other] { $count } are left out: they are no longer in the catalog
+}
+record-batch-left-has-another = { $count ->
+    [one] { $count } is left out: it already has another value, and this property takes only one
+   *[other] { $count } are left out: they already have another value, and this property takes only one
+}
+record-batch-left-no-title = { $count ->
+    [one] { $count } is left out: it would have no title
+   *[other] { $count } are left out: they would have no title
+}
+record-batch-left-does-not-fit = { $count ->
+    [one] { $count } is left out: the value does not fit the rest of its description
+   *[other] { $count } are left out: the value does not fit the rest of their description
+}
+record-batch-left-itself = { $count ->
+    [one] { $count } is left out: the Work would be related to itself
+   *[other] { $count } are left out: the Work would be related to itself
+}
+record-batch-do = { $count ->
+    [one] Change { $count } record
+   *[other] Change { $count } records
+}
+record-batch-first = The first { $shown } of the { $count } that will change:
+record-batch-record = Record
+record-batch-before = Now
+record-batch-after = After
+record-batch-nothing = (nothing)
+record-batch-linked = (linked record)
+record-batch-number = Record { $number }
+record-batch-public = Shown to the public
+record-batch-hidden = Hidden from the public
+record-batch-said-add = Add to “{ $property }”: { $value }
+record-batch-said-remove = Remove from “{ $property }”: { $value }
+record-batch-said-swap = In “{ $property }”, swap “{ $from }” for “{ $to }”
+record-batch-said-set = Leave in “{ $property }” only: { $value }
+record-batch-said-clear = Empty “{ $property }”
+record-batch-said-replace = In “{ $property }”, change the text “{ $from }” to “{ $to }”
+record-batch-said-replace-whole = In “{ $property }”, change the text “{ $from }” to “{ $to }” where it is the whole text
+record-batch-moved = Nothing was changed: some of these records changed after you saw what would happen. This is the new count. Check it before you confirm.
+record-batch-stopped = The change stopped midway. The records already changed stay changed. See what changes again: they count as already right, and the button changes the ones that are missing.
+record-batch-none = No record was chosen, or the ones chosen have none of this kind.
+record-batch-error-what = Choose the property and what to do with it.
+record-batch-error-value = This property does not take the value as it was filled in. Check the field.
+record-batch-error-empty = Fill in the value first.
+record-batch-error-one = Fill in one value only.
+record-batch-error-same = The two values are the same, so nothing would change.
+record-batch-error-title = Of the title, only the text can be corrected.
+record-batch-error-no-text = The text of this property is not corrected here. Swap one value for another instead.
+record-batch-error-long = The text is longer than 1,000 characters.
+record-batch-result = Batch { $number }
+record-batch-who = By { $who }, on { $when }
+record-batch-asked = { $count ->
+    [one] The batch was for { $count } record
+   *[other] The batch was for { $count } records
+}
+record-batch-changed = { $count ->
+    [0] No record changed
+    [one] { $count } record changed
+   *[other] { $count } records changed
+}
+record-batch-was-right = { $count ->
+    [one] { $count } was already right
+   *[other] { $count } were already right
+}
+record-batch-midway = { $count ->
+    [one] This batch stopped midway or is still going on. { $count } record was already right or was not reached.
+   *[other] This batch stopped midway or is still going on. { $count } records were already right or were not reached.
+}
+record-batch-left-title = Records left out
+record-batch-why = Why
+record-batch-why-changed-meanwhile = Someone changed it in the meantime
+record-batch-why-gone = It was no longer in the catalog
+record-batch-why-has-another = It already had another value, and this property takes only one
+record-batch-why-no-title = It would have no title
+record-batch-why-does-not-fit = The value did not fit the rest of its description
+record-batch-why-itself = The Work would be related to itself
 batch-items-title = Change the items of the selected families
 batch-items-hint = Every item of every record of the selected families changes at once, or none does.
 batch-items-keep = Do not change
