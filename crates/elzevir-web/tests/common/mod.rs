@@ -619,18 +619,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
                 1
             }
             Edit::Subject(update) => update.row_version,
-            Edit::Link(link) => {
-                use elzevir_app::catalog::AuthorityRole as Role;
-                let (Role::Contribution { heading, .. }
-                | Role::Subject { heading, .. }
-                | Role::PublicationPlace { heading, .. }) = &link.role;
-                if heading == "Linked" {
-                    return Err(EditFailed::Refused(CatalogRefusal::AlreadyLinked(
-                        heading.clone(),
-                    )));
-                }
-                1
-            }
+            Edit::Link(link) => link_read(link)?,
             Edit::BatchItems(change) => {
                 if let Some(refusal) = batch_refusal(change) {
                     return Err(EditFailed::Refused(refusal));
@@ -672,6 +661,22 @@ impl elzevir_app::editing::CatalogEditor for Editor {
         self.0.lock().unwrap().push((actor, edit));
         Ok(output)
     }
+}
+
+/// The version read of a linking; the heading "Linked" is refused.
+fn link_read(
+    link: &elzevir_app::catalog::WorkAuthority,
+) -> Result<i64, elzevir_app::editing::EditFailed> {
+    use elzevir_app::catalog::{AuthorityRole as Role, CatalogRefusal};
+    let (Role::Contribution { heading, .. }
+    | Role::Subject { heading, .. }
+    | Role::PublicationPlace { heading, .. }) = &link.role;
+    if heading == "Linked" {
+        return Err(elzevir_app::editing::EditFailed::Refused(
+            CatalogRefusal::AlreadyLinked(heading.clone()),
+        ));
+    }
+    Ok(1)
 }
 
 /// The refusals that depend on what the edit names, not on the version it read.
