@@ -96,6 +96,8 @@
     "circulation.holds.print_slip_when_set_aside": false,
     "circulation.holds.renew_when_copies_fill_holds": false,
     "circulation.holds.required_days": "OFF",
+    "circulation.holds.several_items": false,
+    "circulation.holds.several_titles": true,
     "circulation.holds.terminal_holds_wait": false,
     "circulation.holds.total_holds_limit": "50",
     "circulation.holds.update_item_when_lost_from_hold_list": "",
