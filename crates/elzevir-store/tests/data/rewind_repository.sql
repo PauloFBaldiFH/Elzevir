@@ -10,7 +10,7 @@ DROP TRIGGER lone_work_removed;
 DROP TRIGGER lone_work_retitled;
 DROP TRIGGER lone_work_stored;
 DROP TABLE lone_work_changes;
--- Undo migration 319 (which servers records are copied from may be on the library's own network).
+-- Undo migration 328 (which servers records are copied from may be on the library's own network).
 DROP TABLE source_server_own_network;
 -- Undo migration 322 (the enrolment fee; its choice goes with `circulation_settings` below).
 ALTER TABLE patron_batch_rows DROP COLUMN fee_id;
