@@ -126,6 +126,8 @@ pub(crate) enum Count {
     SharedIdentifiers,
     /// Authorities: headings the Works use that no authority record names.
     UnrecordedHeadings,
+    /// Headings that repeat a form of one authority record and wait to be linked to it.
+    HeadingsToLink,
     /// Authorities: agents and subjects no Work uses.
     UnusedAuthorities,
     /// Catalog: records that miss something the library expects.
