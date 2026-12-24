@@ -19,7 +19,7 @@ use crate::{CommandFailed, StoreError};
 
 pub(crate) type Found<T> = Result<T, CirculationLeftover>;
 
-/// Applies one write: the loans, then the holds.
+/// Applies one write: the loans, then the holds, the open transfers and the return claims.
 pub(crate) fn apply(
     connection: &Connection,
     batch: &KohaCirculationBatch,
@@ -40,6 +40,7 @@ pub(crate) fn apply(
         }
     }
     crate::koha_transfers::add_transfers(connection, &batch.transfers, &mut done)?;
+    crate::koha_return_claims::add_claims(connection, &batch.claims, &mut done)?;
     Ok(PatronOutput::KohaCirculationMigrated(done))
 }
 
