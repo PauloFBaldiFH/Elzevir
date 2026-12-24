@@ -14,7 +14,7 @@ use axum::extract::{Form, Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::reports::compiler::{CompileError, Filled, Given};
-use elzevir_app::reports::definition::{self, Checked};
+use elzevir_app::reports::definition::{self, Checked, Named};
 use elzevir_app::reports::questions::Mistake;
 use elzevir_app::reports::run::{self, Narrow, ReportPage, RunError};
 use elzevir_app::reports::sql::{self, SqlError};
@@ -242,6 +242,16 @@ struct Opened {
     questions: Questions,
 }
 
+/// The key of what a report of version 1 calls something the names of its lists do not say.
+pub(super) const fn word(named: Named) -> &'static str {
+    match named {
+        Named::Column(field) => field.dictionary_entry().1,
+        Named::From => "studio-ready-from",
+        Named::To => "studio-ready-to",
+        Named::Since => "studio-ready-since",
+    }
+}
+
 async fn open(
     state: &AppState,
     headers: &HeaderMap,
@@ -268,7 +278,9 @@ async fn open(
                 (sql::Query::read(&draft.body).ok()).map(|query| Runs::Sql(Arc::new(query)))
             }
             "blocks" => {
-                (definition::open(&draft.body).ok()).map(|report| Runs::Blocks(Arc::new(report)))
+                let written = |named| Some(words.inner.i18n.get(word(named)));
+                (definition::open_in(&draft.body, &written).ok())
+                    .map(|report| Runs::Blocks(Arc::new(report)))
             }
             _ => None,
         };
@@ -301,7 +313,7 @@ async fn open(
             can_export: account.permissions.contains(&Permission::ReportExport),
             reader,
             report,
-            blocks: super::editor::in_blocks(&draft.mode, &draft.body),
+            blocks: super::editor::in_blocks(&state.inner.i18n, &draft.mode, &draft.body),
             name: draft.name,
         },
         saved,

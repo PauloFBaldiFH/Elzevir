@@ -86,6 +86,7 @@ const WORDS: &[(&str, &[&str])] = &[
     ("measure-least", &[]),
     ("measure-greatest", &[]),
     ("kept", &["measure", "field"]),
+    ("counted", &["many", "measure", "field"]),
     ("question", &["title"]),
     ("test-equal", &[]),
     ("test-not-equal", &[]),

@@ -6,8 +6,8 @@ use super::joins::{Builder, From};
 use super::text::TextOrder;
 use super::{Across, Bound, CompileError, MAX_ACROSS, Statement};
 use crate::reports::definition::{
-    By, Definition, ListColumn, Measure, Measurement, Rank, Ranked, Reach, ReachMany, Read, Rows,
-    Show, Shown, Summary,
+    By, Definition, ListColumn, Measure, Measurement, Rank, Ranked, Reach, ReachMany, Read,
+    Related, Rows, Show, Shown, Summary,
 };
 
 type Report = Definition<Reach, ReachMany>;
@@ -91,7 +91,7 @@ impl Builder<'_> {
         }
         let (limited, personal) = (self.limited(), self.personal());
         Ok(Compiled {
-            lines: self.finish(lines.sql())?,
+            lines: self.finish(&lines.sql())?,
             limited,
             personal,
             width,
@@ -166,7 +166,7 @@ impl Builder<'_> {
         let columns: Vec<_> = (1..=lines.columns.len())
             .map(|place| format!("c{place}"))
             .collect();
-        self.finish(format!(
+        self.finish(&format!(
             "WITH line({}) AS ({}{last})\nSELECT count(*), {} FROM line",
             columns.join(", "),
             lines.sql(),
@@ -202,7 +202,7 @@ impl Builder<'_> {
                 format!("SELECT {counted} FROM ({lines})")
             }
         };
-        self.finish(sql)
+        self.finish(&sql)
     }
 
     fn of_rows(
@@ -216,7 +216,7 @@ impl Builder<'_> {
             .iter()
             .map(|column| match column {
                 Shown::Field(column) => self.field(from, &column.field).shown(),
-                Shown::List(column) => self.of_list(from, column),
+                Shown::List(column) => self.column_of_list(from, column),
             })
             .collect();
         let mut order = Vec::new();
@@ -419,7 +419,7 @@ impl Builder<'_> {
             most + 1,
             held = field.held(),
         );
-        let heads = self.finish(sql)?;
+        let heads = self.finish(&sql)?;
         Ok(Some(Across { heads, most }))
     }
 
@@ -439,28 +439,37 @@ impl Builder<'_> {
 
     /// What a list of the row comes to. The rows of the list are read apart, so they multiply
     /// nothing.
-    fn of_list(&mut self, from: &mut From, column: &ListColumn<Reach, ReachMany>) -> String {
+    fn column_of_list(&mut self, from: &mut From, column: &ListColumn<Reach, ReachMany>) -> String {
         let ListColumn { list, read, .. } = column;
+        let field = match read {
+            Read::Measure(measure) => return self.of_list(from, list, measure),
+            Read::Joined(field) => field,
+        };
         let row = self.follow(from, &list.of.steps);
         let mut rows = self.list(list.of.many, &row);
-        let value = match read {
-            Read::Measure(measure) => {
-                let measure = self.measured(&mut rows, measure);
-                format!("(SELECT {measure} {})", self.belonging(&mut rows, list))
-            }
-            Read::Joined(field) => {
-                let text = self.field(&mut rows, field).shown();
-                let place = rows.key().last().unwrap_or_default();
-                let values = format!(
-                    "SELECT {text} AS value, min({place}) AS place {} GROUP BY 1",
-                    self.belonging(&mut rows, list)
-                );
-                format!("(SELECT group_concat(value, '; ' ORDER BY place) FROM ({values}))")
-            }
-        };
+        let text = self.field(&mut rows, field).shown();
+        let place = rows.key().last().unwrap_or_default();
+        let values = format!(
+            "SELECT {text} AS value, min({place}) AS place {} GROUP BY 1",
+            self.belonging(&mut rows, list)
+        );
+        format!("(SELECT group_concat(value, '; ' ORDER BY place) FROM ({values}))")
+    }
+
+    /// A measure of a list of the row.
+    pub(super) fn of_list(
+        &mut self,
+        from: &mut From,
+        list: &Related<Reach, ReachMany>,
+        measure: &Measurement<Reach>,
+    ) -> String {
+        let row = self.follow(from, &list.of.steps);
+        let mut rows = self.list(list.of.many, &row);
+        let measure = self.measured(&mut rows, measure);
+        let value = format!("(SELECT {measure} {})", self.belonging(&mut rows, list));
         // Counting for a row that is not there would answer zero.
         if row.optional {
-            format!("CASE WHEN {} IS NOT NULL THEN {value} END", row.key())
+            format!("(CASE WHEN {} IS NOT NULL THEN {value} END)", row.key())
         } else {
             value
         }

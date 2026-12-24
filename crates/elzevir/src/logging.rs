@@ -111,6 +111,8 @@ pub(crate) enum Event {
     /// The history of the tasks could not be written for a run of this task, or for the runs
     /// a stopped server left (docs/specs/operations/tasks.md).
     TaskNotRecorded(Option<elzevir_app::tasks::Task>),
+    /// What the running version has could not be recorded (what-changed.md, item 4).
+    VersionNotRecorded,
     /// Patrons moved to the next category by their age; `None` when the run failed.
     PatronsMovedByAge(Option<AgeMovesDone>),
     /// Notices sent and failed in one run, `by` e-mail or to the phone.
@@ -279,6 +281,10 @@ fn bin_purged(instance: &str, counts: Option<[u64; 3]>) {
 }
 
 /// A run the history could not take.
+fn version_not_recorded(instance: &str) {
+    tracing::warn!(target: TARGET, institution = "local", instance, event = "operations.version_not_recorded", "what this version has could not be recorded; retried at the next start");
+}
+
 fn task_not_recorded(instance: &str, task: Option<elzevir_app::tasks::Task>) {
     let task = task.map_or("all", elzevir_app::tasks::Task::as_str);
     tracing::warn!(target: TARGET, institution = "local", instance, event = "tasks.not_recorded", task, "the history of the tasks could not be written; retried at the next run");
@@ -514,6 +520,7 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::BinPurged(counts) => bin_purged(instance, counts),
         Event::AccountsClosed(closed) => accounts_closed(instance, closed),
         Event::TaskNotRecorded(task) => task_not_recorded(instance, task),
+        Event::VersionNotRecorded => version_not_recorded(instance),
         Event::PatronsMovedByAge(done) => patrons_moved(instance, done),
         Event::NoticesSent { by, sent, failed } => {
             tracing::info!(target: TARGET, institution = "local", instance, event = "notices.sent", by, sent, failed, "notices sent");
