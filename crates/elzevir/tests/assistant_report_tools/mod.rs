@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What the model learns of a report and what it may fill in (docs/specs/interface/
-//! assistant.md, sections 5.16 and 5.17), over reports read by the engine itself.
+//! assistant.md, sections 5.16 to 5.19), over reports read by the engine itself.
 
 use elzevir_app::assistant::{
-    ReportAsk, ReportEntry, ReportId, ReportLook, ReportShape, ReportShelf, ReportShown,
+    REPORT_EXAMPLES, ReportAsk, ReportEntry, ReportField, ReportId, ReportLink, ReportLook,
+    ReportPrepared, ReportRows, ReportShape, ReportShelf, ReportShown,
 };
 use elzevir_app::reports::ReportError;
 use elzevir_app::reports::compiler::Given;
-use elzevir_app::reports::definition::{Choice, open};
+use elzevir_app::reports::definition::{Checked, Choice, Definition, Show, open};
+use elzevir_app::reports::model::{EntityId, Kind};
 use elzevir_domain::catalog::Money;
 use jiff::civil::date;
 
@@ -57,20 +59,53 @@ impl ReportShelf for Shelf {
             ReportId::Own(2) => return Ok(Some(ReportLook::OwnPage)),
             _ => return Ok(None),
         }
-        let questions = open(ACQUIRED).unwrap();
-        let questions = questions.questions().map(|(question, asked)| ReportAsk {
+        Ok(Some(ReportLook::Asks(
+            self.shape(&open(ACQUIRED).unwrap())?,
+        )))
+    }
+
+    fn rows(&self, entity: EntityId) -> Result<ReportRows, ReportError> {
+        assert_eq!(entity, EntityId::Item);
+        let field = |name, kind, optional, offered| ReportField {
+            name,
+            label: format!("O campo {name}"),
+            kind,
+            optional,
+            offered,
+        };
+        let many = (0..30).map(|at| (at, format!("Coleção {at}"))).collect();
+        let link = |name, to| ReportLink {
+            name,
+            label: format!("O caminho {name}"),
+            to,
+        };
+        Ok(ReportRows {
+            rows: "Exemplar".to_owned(),
+            fields: vec![
+                field("id", Kind::Identifier, false, Some(branches())),
+                field("price", Kind::Money, true, None),
+                field("collection", Kind::Number, false, Some(many)),
+                field("lost", Kind::YesNo, false, Some(branches())),
+            ],
+            leads_to: vec![link("instance", EntityId::Instance)],
+            lists: vec![link("loans", EntityId::Loan)],
+        })
+    }
+
+    fn shape(&self, report: &Checked) -> Result<ReportShape, ReportError> {
+        let questions = report.questions().map(|(question, asked)| ReportAsk {
             field: format!("q.{}", question.name),
             title: question.title.clone().unwrap_or_default(),
             about: asked.field.name.to_owned(),
             asked,
             offered: matches!(asked.choice, Some(Choice::Named(_))).then(branches),
         });
-        Ok(Some(ReportLook::Asks(ReportShape {
+        Ok(ReportShape {
             rows: "Exemplar".to_owned(),
-            adds_up: false,
+            adds_up: matches!(report.definition().show, Show::Summary(_)),
             fields: vec!["Código de barras".to_owned()],
             questions: questions.collect(),
-        })))
+        })
     }
 }
 
@@ -225,4 +260,150 @@ fn a_report_opens_only_by_a_reference_and_its_own_page_takes_no_answers() {
     }
     library.has_studio = false;
     library.refused(Tool::FindReport, &json!({ "text": "consulta" }));
+}
+
+impl Library {
+    /// Prepares a report, called as the model would.
+    fn new_report(&self, asked: &Value) -> (bool, Value, Option<ReportPrepared>) {
+        let (refused, read, shown) =
+            self.call(&mut References::default(), Tool::PrepareReport, asked);
+        let shown = shown.map(|shown| match shown {
+            Shown::NewReport(shown) => *shown,
+            _ => panic!("no new report for the screen"),
+        });
+        (refused, read, shown)
+    }
+}
+
+/// A list of Items by their barcode, with this filter.
+fn items(filter: &Value) -> Value {
+    json!({
+        "title": "Caros",
+        "rows": "item",
+        "show": { "rows": { "columns": [{ "field": "barcode", "title": "Um título" }] } },
+        "filter": filter,
+    })
+}
+
+#[test]
+fn the_examples_the_model_reads_are_reports() {
+    let library = library();
+    for (asked, example) in REPORT_EXAMPLES {
+        let mut example: Value = serde_json::from_str(example).unwrap();
+        example["title"] = json!("Exemplo");
+        let (refused, read, shown) = library.new_report(&example);
+        assert!(!refused, "{asked}: {read}");
+        assert_eq!(read["was_saved"], false);
+        assert_eq!(read["was_run"], false);
+        Definition::read(&shown.unwrap().definition).unwrap();
+    }
+}
+
+#[test]
+fn the_parts_of_a_report_have_names_and_types_and_never_a_number_of_a_list() {
+    let mut library = library();
+    library.may.remove(&Permission::OperateDesk);
+    let asked = json!({ "rows": ["item", "loan"] });
+    let mut references = References::default();
+    let (refused, read, shown) = library.call(&mut references, Tool::ReportParts, &asked);
+    assert!(!refused && shown.is_none(), "{read}");
+    let expected = json!([
+        {
+            "rows": "item",
+            "one_is": "Exemplar",
+            "fields": {
+                "id": ["O campo id", "choice"],
+                "price": ["O campo price", "amount"],
+                "collection": ["O campo collection", "choice"],
+                "lost": ["O campo lost", "yes or no"],
+            },
+            "can_be_missing": ["price"],
+            "choices": {
+                "id": ["Sucursal do Cais", "Sede"],
+                "collection": { "choices_in_the_list": 30 },
+            },
+            "leads_to": { "instance": ["O caminho instance", "instance"] },
+            "lists": { "loans": ["O caminho loans", "loan"] },
+        },
+        { "rows": "loan", "needs_the_permission": Permission::OperateDesk.as_str() },
+    ]);
+    assert_eq!(read["made_of"], expected);
+    for asked in [json!({ "rows": [] }), json!({ "rows": ["users"] })] {
+        library.refused(Tool::ReportParts, &asked);
+    }
+}
+
+#[test]
+fn a_value_is_written_by_its_name_and_the_questions_stay_with_the_person() {
+    let library = library();
+    let mut asked = items(&json!({ "all": [
+        { "where": { "field": "home_branch.id", "is": { "one_of": [
+            { "named": "sede" }, { "named": "SUCURSAL DO CAIS" },
+        ] } } },
+        { "where": { "field": "price", "is": { "more": { "question": "price" } } } },
+    ] }));
+    asked["questions"] = json!([{ "name": "price", "title": "Mais caros que" }]);
+    let (refused, read, shown) = library.new_report(&asked);
+    assert!(!refused, "{read}");
+    assert_eq!(read["asks_the_person"], json!(["Mais caros que"]));
+    let shown = shown.unwrap();
+    assert_eq!(shown.questions, ["Mais caros que"]);
+    let written: Value = serde_json::from_str(&shown.definition).unwrap();
+    let expected = json!({
+        "version": 2,
+        "entity": "item",
+        "questions": [{ "name": "price", "title": "Mais caros que" }],
+        "show": { "rows": { "columns": [{ "field": "barcode", "title": "Um título" }] } },
+        "filter": { "all": [
+            { "where": { "field": "home_branch.id", "is": { "one_of": [
+                { "number": 9 }, { "number": 4 },
+            ] } } },
+            { "where": { "field": "price", "is": { "more": { "question": "price" } } } },
+        ] },
+    });
+    assert_eq!(written, expected);
+}
+
+#[test]
+fn what_is_not_a_report_of_this_account_returns_with_its_reason_and_leaves_no_card() {
+    let mut library = library();
+    library.may.remove(&Permission::SeePatrons);
+    let place = |is: &Value| items(&json!({ "where": { "field": "home_branch.id", "is": is } }));
+    let unknown = place(&json!({ "equal": { "named": "Filial do Porto" } }));
+    let (refused, read, shown) = library.new_report(&unknown);
+    assert!(refused && shown.is_none());
+    let expected = json!({ "error": "values by name", "wrong": [{
+        "named": "Filial do Porto", "problem": "not in the list",
+        "choices": ["Sucursal do Cais", "Sede"], "choices_in_the_list": 2,
+    }] });
+    assert_eq!(read, expected);
+
+    let price = json!({ "where": { "field": "price", "is": { "more": { "named": "Sede" } } } });
+    let mut blank = items(&Value::Null);
+    blank["title"] = json!(" ");
+    let mut sql = items(&Value::Null);
+    sql["sql"] = json!("SELECT 1");
+    let mut patrons = items(&Value::Null);
+    patrons["rows"] = json!("patron");
+    patrons["show"]["rows"]["columns"][0]["field"] = json!("category");
+    let mut unused = items(&Value::Null);
+    unused["questions"] = json!([{ "name": "since" }]);
+    let seventeen = vec![json!({ "named": "Sede" }); 17];
+    let field = json!({ "where": { "field": "password", "is": "present" } });
+    for (asked, reason) in [
+        (items(&price), "no list of names"),
+        (items(&field), "no field at password"),
+        (
+            place(&json!({ "one_of": seventeen })),
+            "too many values by name",
+        ),
+        (blank, "the title"),
+        (sql, "unknown field `sql`"),
+        (patrons, Permission::SeePatrons.as_str()),
+        (unused, "no filter uses the question since"),
+    ] {
+        let (refused, read, shown) = library.new_report(&asked);
+        assert!(refused && shown.is_none(), "{reason}: {read}");
+        assert!(read.to_string().contains(reason), "{reason}: {read}");
+    }
 }
