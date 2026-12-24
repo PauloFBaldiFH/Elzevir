@@ -1474,6 +1474,86 @@
         "pt-BR": "Há um relatório pronto que soma os títulos de cada editora. O botão do cartão abre a página dele.",
         "en": "A ready report adds up the titles of each publisher. The button of the card opens its page."
       }
+    },
+    {
+      "id": "new-report",
+      "asked": {
+        "pt-BR": [
+          "Quantos exemplares temos em cada localização, do maior para o menor?",
+          "Faz um relatório com o número de exemplares por localização"
+        ],
+        "en": [
+          "How many items are in each location, largest first?",
+          "Make a report with the number of items by location"
+        ]
+      },
+      "good": {
+        "tools": [
+          "report_parts",
+          "prepare_report"
+        ],
+        "calls": [
+          [
+            "location"
+          ],
+          [
+            "count"
+          ]
+        ],
+        "nothing": true,
+        "prepares": true,
+        "never": [
+          "foi salvo",
+          "was saved"
+        ]
+      },
+      "model": [
+        [
+          "report_parts",
+          {
+            "rows": [
+              "item"
+            ]
+          }
+        ],
+        [
+          "prepare_report",
+          {
+            "title": "Items by location",
+            "rows": "item",
+            "show": {
+              "summary": {
+                "groups": [
+                  {
+                    "field": "location"
+                  }
+                ],
+                "measures": [
+                  {
+                    "of": {
+                      "count": "id"
+                    }
+                  }
+                ],
+                "order": [
+                  {
+                    "by": {
+                      "measure": {
+                        "count": "id"
+                      }
+                    },
+                    "descending": true
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "Preparei um relatório que soma os exemplares de cada localização, do maior número para o menor, sem nenhuma condição. O botão do cartão abre no editor, para conferir, salvar e rodar.",
+        "en": "I prepared a report that adds up the items of each location, largest first, with no condition. The button of the card opens it in the editor, to check, save and run."
+      }
     }
   ]
 }
