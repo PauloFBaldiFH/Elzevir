@@ -236,7 +236,13 @@ fn contains(bytes: &[u8], wanted: &[u8]) -> bool {
 struct NoTransport;
 
 impl Transport for NoTransport {
-    fn get(&self, _: &str, _: Option<&str>, _: Duration) -> Result<HttpAnswer, TransportError> {
+    fn get(
+        &self,
+        _: &str,
+        _: Option<&str>,
+        _: bool,
+        _: Duration,
+    ) -> Result<HttpAnswer, TransportError> {
         Err(TransportError::NoResponse)
     }
 }
@@ -275,6 +281,7 @@ fn elzevirs_own_client_finds_the_records() {
             syntax: RecordSyntax::Usmarc,
             charset: RecordCharset::Auto,
             query: QuerySettings::default(),
+            own_network: true,
             credentials: Credentials::default(),
             timeout: Duration::from_secs(10),
         })

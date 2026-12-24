@@ -12,7 +12,8 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::notice_destinations::{NewNotice, destinations, insert_notice};
 
-/// Ends a hold the library cancels and, when a reason is given, tells its patron.
+/// Ends a hold the library cancels and, when a reason is given, tells its patron: whether a
+/// notice was queued to go.
 ///
 /// Koha: `Koha::Hold::cancel` with `cancellation_reason`.
 pub(crate) fn cancel(
@@ -20,16 +21,18 @@ pub(crate) fn cancel(
     hold: i64,
     reason: Option<&str>,
     at: &Zoned,
-) -> rusqlite::Result<()> {
-    if let Some(reason) = reason {
-        queue(connection, hold, reason, at)?;
-    }
-    crate::holds::end_hold(connection, hold, &at.to_string(), ("CANCELLED", reason))
+) -> rusqlite::Result<bool> {
+    let told = match reason {
+        Some(reason) => queue(connection, hold, reason, at)?,
+        None => false,
+    };
+    crate::holds::end_hold(connection, hold, &at.to_string(), ("CANCELLED", reason))?;
+    Ok(told)
 }
 
 /// Queues the notice, when the library has saved its text; for a patron without an e-mail
 /// address it is queued as failed. It comes from the patron's own branch, as in Koha.
-fn queue(connection: &Connection, hold: i64, reason: &str, at: &Zoned) -> rusqlite::Result<()> {
+fn queue(connection: &Connection, hold: i64, reason: &str, at: &Zoned) -> rusqlite::Result<bool> {
     let kind = NoticeTextKind::HoldCancelled.as_str();
     let found: Option<(i64, i64, String)> = connection
         .query_row(
@@ -43,8 +46,9 @@ fn queue(connection: &Connection, hold: i64, reason: &str, at: &Zoned) -> rusqli
         )
         .optional()?;
     let Some((patron, branch, title)) = found else {
-        return Ok(());
+        return Ok(false);
     };
+    let mut told = false;
     let patron = PatronId(patron);
     let by = Transports {
         email: true,
@@ -63,8 +67,9 @@ fn queue(connection: &Connection, hold: i64, reason: &str, at: &Zoned) -> rusqli
             "INSERT INTO notice_cancelled_holds (notice_id, title, reason) VALUES (?1, ?2, ?3)",
             params![queued, title, reason],
         )?;
+        told |= to.is_some();
     }
-    Ok(())
+    Ok(told)
 }
 
 /// Whether what the notice says was forgotten, so that it cannot go again.
