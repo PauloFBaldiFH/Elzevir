@@ -14,6 +14,7 @@ use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::guarantor::{SharedField, SharedFields};
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatus, IgnoredStatuses};
+use elzevir_domain::hold::HoldPickup;
 use elzevir_domain::hold_pickup::MovableStatus;
 use elzevir_domain::holds_to_pull::PullLoss;
 use elzevir_domain::loan_counts::LoanCountField;
@@ -750,6 +751,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::RenewWhenCopiesFillHolds => boolean(policy.renew_when_copies_fill_holds()),
         ChoiceKey::AllowHeldItemCheckout => boolean(policy.allow_held_item_checkout()),
         ChoiceKey::BarcodeFilter => named_by(policy.barcode_filter(), BarcodeFilter::koha_name),
+        ChoiceKey::DefaultPickup => named_by(policy.default_pickup(), HoldPickup::koha_name),
         ChoiceKey::BlockWithdrawingWhen => {
             let resolved = policy.block_withdrawing_when();
             set_of(
