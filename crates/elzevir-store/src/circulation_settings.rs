@@ -214,6 +214,26 @@ const RETURN_CLAIM_DAYS_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
+/// The lost status an Item gets when its loss is settled (migration 323; lost-items.md, item
+/// 21).
+const SETTLED_LOSS_COLUMNS: [(&str, &str); 2] = [
+    (
+        "update_item_lost_status_when_paid",
+        "ALTER TABLE circulation_settings ADD COLUMN update_item_lost_status_when_paid INTEGER
+             CHECK (update_item_lost_status_when_paid BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "update_item_lost_status_when_writeoff",
+        "ALTER TABLE circulation_settings ADD COLUMN update_item_lost_status_when_writeoff INTEGER
+             CHECK (update_item_lost_status_when_writeoff BETWEEN 0 AND 4294967295)",
+    ),
+];
+
+/// Migration 323: adds the columns of the status of a settled loss that the row lacks.
+pub(crate) fn add_settled_loss_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &SETTLED_LOSS_COLUMNS)
+}
+
 /// Migration 315: adds the columns of the term, the warning and the keeping of claims that
 /// the row lacks.
 pub(crate) fn add_return_claim_days_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -835,6 +855,19 @@ pub(crate) fn add_age_move_column(connection: &Connection) -> rusqlite::Result<(
     add_missing(connection, &AGE_MOVE_COLUMN)
 }
 
+/// Whether a change of category charges the enrolment fee of the new one
+/// (enrolment-fee.md, item 6); empty means Koha's default, yes.
+const ENROLMENT_FEE_COLUMN: [(&str, &str); 1] = [(
+    "fee_on_category_change",
+    "ALTER TABLE circulation_settings ADD COLUMN fee_on_category_change INTEGER
+         CHECK (fee_on_category_change IN (0, 1))",
+)];
+
+/// Migration 322: adds that column when the row lacks it.
+pub(crate) fn add_enrolment_fee_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &ENROLMENT_FEE_COLUMN)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -910,19 +943,19 @@ pub(crate) fn add_block_withdrawing_columns(connection: &Connection) -> rusqlite
     add_missing(connection, &BLOCK_WITHDRAWING_COLUMNS)
 }
 
-/// Lending an Item held for another patron (migration 318; policy-choices.md, item 47), empty at first.
+/// Lending an Item held for another patron (migration 325; policy-choices.md, item 47), empty at first.
 const HELD_ITEMS_COLUMNS: [(&str, &str); 1] = [(
     "allow_held_item_checkout",
     "ALTER TABLE circulation_settings ADD COLUMN allow_held_item_checkout INTEGER
              CHECK (allow_held_item_checkout IN (0, 1))",
 )];
 
-/// Migration 318: adds the columns of the choices above.
+/// Migration 325: adds the columns of the choices above.
 pub(crate) fn add_held_items_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &HELD_ITEMS_COLUMNS)
 }
 
-/// Migration 318: the wrong passwords before a wait and the length of a staff session
+/// Migration 325: the wrong passwords before a wait and the length of a staff session
 /// (policy-choices.md, item 48). The session starts at the eight hours it always had, saved
 /// as the library's own value: Koha's one day would leave a shared desk open overnight.
 pub(crate) fn add_sign_in_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -944,7 +977,7 @@ pub(crate) fn add_sign_in_columns(connection: &Connection) -> rusqlite::Result<(
     )
 }
 
-/// What is done to a scanned barcode (migration 318; policy-choices.md, item 49), empty at
+/// What is done to a scanned barcode (migration 325; policy-choices.md, item 49), empty at
 /// first.
 const BARCODE_FILTER_COLUMNS: [(&str, &str); 1] = [(
     "barcode_filter",
@@ -952,12 +985,12 @@ const BARCODE_FILTER_COLUMNS: [(&str, &str); 1] = [(
          CHECK (barcode_filter IN ('OFF', 'whitespace', 'cuecat', 'T-prefix', 'EAN13'))",
 )];
 
-/// Migration 318: adds the column of the choice above.
+/// Migration 325: adds the column of the choice above.
 pub(crate) fn add_barcode_filter_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &BARCODE_FILTER_COLUMNS)
 }
 
-/// The pickup branch a hold starts with (migration 321; policy-choices.md, item 50), empty
+/// The pickup branch a hold starts with (migration 328; policy-choices.md, item 50), empty
 /// at first.
 const DEFAULT_PICKUP_COLUMNS: [(&str, &str); 1] = [(
     "default_pickup",
@@ -965,12 +998,12 @@ const DEFAULT_PICKUP_COLUMNS: [(&str, &str); 1] = [(
          CHECK (default_pickup IN ('loggedinlibrary', 'homebranch', 'holdingbranch'))",
 )];
 
-/// Migration 321: adds the column of the choice above.
+/// Migration 328: adds the column of the choice above.
 pub(crate) fn add_default_pickup_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &DEFAULT_PICKUP_COLUMNS)
 }
 
-/// The time a hold nobody gave a last day to stays in the queue (migration 322;
+/// The time a hold nobody gave a last day to stays in the queue (migration 329;
 /// policy-choices.md, item 51), empty at first.
 const HOLD_END_COLUMNS: [(&str, &str); 3] = [
     (
@@ -990,7 +1023,7 @@ const HOLD_END_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
-/// Migration 322: adds the columns of the choices above, and to each hold the last day it
+/// Migration 329: adds the columns of the choices above, and to each hold the last day it
 /// was asked for (holds.md, item 9a). No hold of before has one.
 pub(crate) fn add_hold_end_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &HOLD_END_COLUMNS)?;
@@ -1002,7 +1035,7 @@ pub(crate) fn add_hold_end_columns(connection: &Connection) -> rusqlite::Result<
 }
 
 /// What a patron whose enrolment ended may not do, and the credits in the debt that stops a
-/// renewal (migration 323; policy-choices.md, item 53), empty at first.
+/// renewal (migration 330; policy-choices.md, item 53), empty at first.
 const EXPIRED_PATRON_COLUMNS: [(&str, &str); 2] = [
     (
         "expired_patron_may_not",
@@ -1016,12 +1049,12 @@ const EXPIRED_PATRON_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 323: adds the columns of the choices above.
+/// Migration 330: adds the columns of the choices above.
 pub(crate) fn add_expired_patron_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &EXPIRED_PATRON_COLUMNS)
 }
 
-/// Whether the desk may mark one loan to renew itself (migration 323; policy-choices.md,
+/// Whether the desk may mark one loan to renew itself (migration 330; policy-choices.md,
 /// item 54), empty at first.
 const STAFF_SET_AUTOMATIC_COLUMN: [(&str, &str); 1] = [(
     "staff_set_automatic_renewal",
@@ -1029,12 +1062,12 @@ const STAFF_SET_AUTOMATIC_COLUMN: [(&str, &str); 1] = [(
          CHECK (staff_set_automatic_renewal IN (0, 1))",
 )];
 
-/// Migration 323: adds the column of the choice above.
+/// Migration 330: adds the column of the choice above.
 pub(crate) fn add_staff_set_automatic_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &STAFF_SET_AUTOMATIC_COLUMN)
 }
 
-/// Whether paying the fine renews the loan (migration 323; policy-choices.md, item 55), empty
+/// Whether paying the fine renews the loan (migration 330; policy-choices.md, item 55), empty
 /// at first.
 const RENEW_WHEN_PAID_COLUMN: [(&str, &str); 1] = [(
     "renew_when_fine_is_paid",
@@ -1042,12 +1075,12 @@ const RENEW_WHEN_PAID_COLUMN: [(&str, &str); 1] = [(
          CHECK (renew_when_fine_is_paid IN (0, 1))",
 )];
 
-/// Migration 323: adds the column of the choice above.
+/// Migration 330: adds the column of the choice above.
 pub(crate) fn add_renew_when_paid_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &RENEW_WHEN_PAID_COLUMN)
 }
 
-/// The holds for a later day (migration 322; policy-choices.md, item 52), empty at first.
+/// The holds for a later day (migration 329; policy-choices.md, item 52), empty at first.
 const LATER_HOLD_COLUMNS: [(&str, &str); 5] = [
     (
         "later_day",
@@ -1076,7 +1109,7 @@ const LATER_HOLD_COLUMNS: [(&str, &str); 5] = [
     ),
 ];
 
-/// Migration 322: adds the columns of the choices above, and to each hold the day it enters
+/// Migration 329: adds the columns of the choices above, and to each hold the day it enters
 /// the queue (holds.md, item 3b). Every hold of before is in it already.
 pub(crate) fn add_later_hold_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &LATER_HOLD_COLUMNS)?;
@@ -1087,7 +1120,7 @@ pub(crate) fn add_later_hold_columns(connection: &Connection) -> rusqlite::Resul
     )
 }
 
-/// The notes the patrons write on their holds (migration 324; policy-choices.md, item 57),
+/// The notes the patrons write on their holds (migration 331; policy-choices.md, item 57),
 /// empty at first.
 const PATRON_NOTE_COLUMNS: [(&str, &str); 1] = [(
     "patron_notes",
@@ -1095,21 +1128,21 @@ const PATRON_NOTE_COLUMNS: [(&str, &str); 1] = [(
          CHECK (patron_notes IN (0, 1))",
 )];
 
-/// Migration 324: adds the column of the choice above, and to each hold its note (holds.md,
+/// Migration 331: adds the column of the choice above, and to each hold its note (holds.md,
 /// item 7a). No hold of before has one.
 pub(crate) fn add_hold_note_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PATRON_NOTE_COLUMNS)?;
     add_hold_column(connection, "note", "ALTER TABLE holds ADD COLUMN note TEXT")
 }
 
-/// Whether a hold filled at a terminal waits for the staff (migration 327; policy-choices.md, item 58), empty at first.
+/// Whether a hold filled at a terminal waits for the staff (migration 334; policy-choices.md, item 58), empty at first.
 const TERMINAL_HOLDS_COLUMNS: [(&str, &str); 1] = [(
     "terminal_holds_wait",
     "ALTER TABLE circulation_settings ADD COLUMN terminal_holds_wait INTEGER
          CHECK (terminal_holds_wait IN (0, 1))",
 )];
 
-/// Migration 327: adds the column of the choice above.
+/// Migration 334: adds the column of the choice above.
 pub(crate) fn add_terminal_holds_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &TERMINAL_HOLDS_COLUMNS)
 }
@@ -1127,7 +1160,7 @@ fn add_hold_column(connection: &Connection, name: &str, statement: &str) -> rusq
     Ok(())
 }
 
-/// Migration 318: whether the periodic run leaves the overdue Items of a patron category
+/// Migration 325: whether the periodic run leaves the overdue Items of a patron category
 /// alone (account.md, item 25a). No category starts so, as in Koha.
 pub(crate) fn add_long_overdue_column(connection: &Connection) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -1279,6 +1312,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         }
         ChoiceKey::ShowPatronFirstName => "show_patron_first_name",
         ChoiceKey::NoticeEmail => "notice_email",
+        ChoiceKey::FeeOnCategoryChange => "fee_on_category_change",
         ChoiceKey::CategoryChangeByAge => "category_change_by_age",
         ChoiceKey::PatronRequiredFields => "patron_required_fields",
         ChoiceKey::PatronHiddenFields => "patron_hidden_fields",
@@ -1302,6 +1336,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::ClaimReturnedTermDays => "claim_returned_term_days",
         ChoiceKey::ClaimReturnedWarningThreshold => "claim_returned_warning_threshold",
         ChoiceKey::CleanUpReturnClaimsDays => "clean_up_return_claims_days",
+        ChoiceKey::UpdateItemLostStatusWhenPaid => "update_item_lost_status_when_paid",
+        ChoiceKey::UpdateItemLostStatusWhenWriteoff => "update_item_lost_status_when_writeoff",
         ChoiceKey::PolicyConsent => "policy_consent",
         ChoiceKey::UnsubscribeReflectionDays => "unsubscribe_reflection_days",
         ChoiceKey::ChangeStaffPassword => "change_staff_password",

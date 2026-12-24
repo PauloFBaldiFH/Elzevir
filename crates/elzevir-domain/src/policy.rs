@@ -367,6 +367,8 @@ pub struct CirculationRow {
     /// `circulation.enrolment.notice_email` (Koha: `EmailFieldPrimary`,
     /// `EmailFieldPrecedence` and `EmailFieldSelection`).
     pub notice_email: Option<NoticeEmail>,
+    /// `circulation.enrolment.fee_on_category_change` (Koha: `FeeOnChangePatronCategory`).
+    pub fee_on_category_change: Option<bool>,
     /// `circulation.enrolment.category_change_by_age` (Koha: the job
     /// `misc/cronjobs/update_patrons_category.pl`).
     pub category_change_by_age: Option<bool>,
@@ -421,6 +423,12 @@ pub struct CirculationRow {
     /// `circulation.return_claims.clean_up_return_claims_days` (Koha:
     /// `CleanUpDatabaseReturnClaims`).
     pub clean_up_return_claims_days: Option<u32>,
+    /// `circulation.lost_items.update_item_lost_status_when_paid` (Koha:
+    /// `UpdateItemLostStatusWhenPaid`).
+    pub update_item_lost_status_when_paid: Option<u32>,
+    /// `circulation.lost_items.update_item_lost_status_when_writeoff` (Koha:
+    /// `UpdateItemLostStatusWhenWriteoff`).
+    pub update_item_lost_status_when_writeoff: Option<u32>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -518,6 +526,7 @@ impl CirculationRow {
         patron_self_registration_age_restriction: None,
         show_patron_first_name: None,
         notice_email: None,
+        fee_on_category_change: None,
         category_change_by_age: None,
         policy_consent: None,
         unsubscribe_reflection_days: None,
@@ -538,6 +547,8 @@ impl CirculationRow {
         claim_returned_term_days: None,
         claim_returned_warning_threshold: None,
         clean_up_return_claims_days: None,
+        update_item_lost_status_when_paid: None,
+        update_item_lost_status_when_writeoff: None,
         row_version: 0,
     };
 
@@ -674,12 +685,14 @@ pub struct CirculationPolicy {
     patron_self_registration_age_restriction: Resolved<u32>,
     show_patron_first_name: Resolved<bool>,
     notice_email: Resolved<NoticeEmail>,
+    fee_on_category_change: Resolved<bool>,
     category_change_by_age: Resolved<bool>,
     policy_consent: Resolved<PolicyConsent>,
     unsubscribe_reflection_days: Resolved<u32>,
     change_staff_password: Resolved<bool>,
     loan_count_fields: Resolved<LoanCountFields>,
     return_claims: ReturnClaimChoices,
+    settled_loss: SettledLossChoices,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -953,6 +966,28 @@ impl ReturnClaimChoices {
             clean_up_days: saved_or_koha(
                 row.saved(row.clean_up_return_claims_days),
                 koha_whole_number(ChoiceKey::CleanUpReturnClaimsDays),
+            ),
+        }
+    }
+}
+
+/// The lost status an Item gets once its loss is settled, by the library's choices.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct SettledLossChoices {
+    paid: Resolved<u32>,
+    written_off: Resolved<u32>,
+}
+
+impl SettledLossChoices {
+    const fn resolve(row: &CirculationRow) -> Self {
+        Self {
+            paid: saved_or_koha(
+                row.saved(row.update_item_lost_status_when_paid),
+                koha_whole_number(ChoiceKey::UpdateItemLostStatusWhenPaid),
+            ),
+            written_off: saved_or_koha(
+                row.saved(row.update_item_lost_status_when_writeoff),
+                koha_whole_number(ChoiceKey::UpdateItemLostStatusWhenWriteoff),
             ),
         }
     }
@@ -1420,6 +1455,7 @@ impl CirculationPolicy {
             service_idle: saved_or_koha(row.saved(row.service_idle), default_service_idle()),
             event_notices: EventNoticeChoices::resolve(row),
             return_claims: ReturnClaimChoices::resolve(row),
+            settled_loss: SettledLossChoices::resolve(row),
             print_notices_max_lines: saved_or_koha(
                 row.saved(row.print_notices_max_lines),
                 koha_whole_number(ChoiceKey::PrintNoticesMaxLines),
@@ -1487,6 +1523,10 @@ impl CirculationPolicy {
                 koha_boolean(ChoiceKey::ShowPatronFirstName),
             ),
             notice_email: saved_or_koha(row.saved(row.notice_email), NoticeEmail::FirstThenSecond),
+            fee_on_category_change: saved_or_koha(
+                row.saved(row.fee_on_category_change),
+                koha_boolean(ChoiceKey::FeeOnCategoryChange),
+            ),
             category_change_by_age: saved_or_koha(
                 row.saved(row.category_change_by_age),
                 koha_boolean(ChoiceKey::CategoryChangeByAge),
@@ -1885,6 +1925,13 @@ impl CirculationPolicy {
         self.notice_email
     }
 
+    /// Whether a patron who changes category owes the enrolment fee of the new one (Koha:
+    /// `FeeOnChangePatronCategory`).
+    #[must_use]
+    pub const fn fee_on_category_change(&self) -> Resolved<bool> {
+        self.fee_on_category_change
+    }
+
     /// Whether who grew past the ages of their category goes to the next one by itself
     /// (Koha: the job `misc/cronjobs/update_patrons_category.pl`).
     #[must_use]
@@ -2063,6 +2110,20 @@ impl CirculationPolicy {
     #[must_use]
     pub fn return_claim_status(&self) -> i64 {
         i64::from(self.return_claims.lost_value.value).max(1)
+    }
+
+    /// The lost status of an Item whose loss was paid, 0 to leave the one it has (Koha:
+    /// `UpdateItemLostStatusWhenPaid`, `0`).
+    #[must_use]
+    pub const fn update_item_lost_status_when_paid(&self) -> Resolved<u32> {
+        self.settled_loss.paid
+    }
+
+    /// The lost status of an Item whose loss was written off, 0 to leave the one it has
+    /// (Koha: `UpdateItemLostStatusWhenWriteoff`, `0`).
+    #[must_use]
+    pub const fn update_item_lost_status_when_writeoff(&self) -> Resolved<u32> {
+        self.settled_loss.written_off
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).

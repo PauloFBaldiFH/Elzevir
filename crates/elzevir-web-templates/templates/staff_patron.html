@@ -49,7 +49,7 @@
       <span class="situation-fact">{{ line.fact }}</span>
       {% match line.action %}
       {% when SituationAction::Lift(restrictions) %}{% for restriction in restrictions %}<span class="situation-restriction">{{ restriction.text }}{% match restriction.lift %}{% when RestrictionLift::Kind(kind) %} <button type="submit" form="patron-situation-actions" formaction="/equipe/leitores/{{ id }}/restricoes" name="lift" value="{{ kind }}">{{ t.get("restriction-lift") }}</button>{% when RestrictionLift::Placed(placed) %} <a class="situation-action" href="/equipe/leitores/{{ id }}/restricoes#restriction-{{ placed }}">{{ t.get("restriction-lift") }}</a>{% endmatch %}</span>{% endfor %}
-      {% when SituationAction::RenewEnrolment %}<button type="submit" form="patron-situation-actions" formaction="/equipe/leitores/{{ id }}/matricula">{{ t.get("patron-enrolment-renew") }}</button>
+      {% when SituationAction::RenewEnrolment %}<button type="submit" form="patron-situation-actions" formaction="/equipe/leitores/{{ id }}/matricula">{{ warnings.renew }}</button>
       {% when SituationAction::Pay %}<a class="situation-action" href="/equipe/leitores/{{ id }}?secao=conta#account-title" data-section-to="conta" data-section-focus="account-amount">{{ t.get("patron-situation-pay") }}</a>
       {% when SituationAction::None %}
       {% endmatch %}
@@ -58,7 +58,7 @@
   {% endfor %}
   </ul>{% endif %}
   {% if let Some(warning) = claims.warning %}<p class="situation-line tone-warn"><span class="situation-fact">{{ warning }}</span> <a class="situation-action" href="/equipe/leitores/{{ id }}/alegacoes">{{ t.get("return-claims-see") }}</a></p>{% endif %}
-  {% if let Some(ending) = warnings.ending %}<p class="situation-line tone-warn"><span class="situation-fact">{{ ending.text }}</span>{% if ending.renew %} <button type="submit" form="patron-situation-actions" formaction="/equipe/leitores/{{ id }}/matricula">{{ t.get("patron-enrolment-renew") }}</button>{% endif %}</p>{% endif %}
+  {% if let Some(ending) = warnings.ending %}<p class="situation-line tone-warn"><span class="situation-fact">{{ ending.text }}</span>{% if ending.renew %} <button type="submit" form="patron-situation-actions" formaction="/equipe/leitores/{{ id }}/matricula">{{ warnings.renew }}</button>{% endif %}</p>{% endif %}
   {% if let Some(ages) = warnings.ages %}<p class="situation-line tone-warn"><span class="situation-fact">{{ ages.text }}</span>{% if ages.edit %} <a href="/equipe/leitores/{{ id }}/editar">{{ t.get("category-ages-warning-edit") }}</a>{% endif %}</p>{% endif %}
 </section>
 {% if let Some(messages) = messages %}{% include "staff_patron_messages.html" %}{% endif %}
@@ -380,7 +380,7 @@
 {# Rare and irreversible actions stay out of the path of the checkout, after the data (patrons.md, item 45). #}
 {% if edit_url.is_some() %}<fieldset class="patron-enrolment">
   <legend class="visually-hidden">{{ t.get("patron-enrolment-title") }}</legend>
-  <button type="submit" formaction="/equipe/leitores/{{ id }}/matricula" formnovalidate>{{ t.get("patron-enrolment-renew") }}</button>
+  <button type="submit" formaction="/equipe/leitores/{{ id }}/matricula" formnovalidate>{{ warnings.renew }}</button>
   <label for="new-cardnumber">{{ t.get("patron-card-new") }}</label>
   <input type="text" id="new-cardnumber" name="new_cardnumber" maxlength="32" autocomplete="off" placeholder="{{ t.get("patron-card-next") }}"{% if card_length.is_some() %} aria-describedby="new-card-length"{% endif %}>{% if let Some(text) = card_length %}
   <small id="new-card-length">{{ text }}</small>{% endif %}

@@ -7,7 +7,7 @@ use elzevir_domain::catalog::BatchId;
 use jiff::Timestamp;
 
 use super::preview::LeftRecord;
-use super::{RecordBatchCommand, RecordChange, one_slice, only};
+use super::{RecordBatchCommand, RecordChange, RecordSlice, one_slice, only};
 use crate::editing::{CatalogEditor, EditFailed};
 use crate::entity_image::EntityImage;
 use crate::staff::StaffId;
@@ -70,4 +70,18 @@ pub fn undo_all(
             return Ok(done);
         }
     }
+}
+
+/// Takes away all that `batch` keeps for its undoing (items 47 and 48), with `write` sending
+/// each slice.
+///
+/// # Errors
+/// What `write` fails with; the slices before it stay emptied.
+pub fn empty_batch<E>(
+    batch: BatchId,
+    at: Timestamp,
+    mut write: impl FnMut(RecordBatchCommand) -> Result<RecordSlice, E>,
+) -> Result<(), E> {
+    while !write(RecordBatchCommand::Empty { batch, at })?.finished {}
+    Ok(())
 }

@@ -827,6 +827,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         }
         ChoiceKey::ShowPatronFirstName => boolean(policy.show_patron_first_name()),
         ChoiceKey::NoticeEmail => named_by(policy.notice_email(), NoticeEmail::name),
+        ChoiceKey::FeeOnCategoryChange => boolean(policy.fee_on_category_change()),
         ChoiceKey::CategoryChangeByAge => boolean(policy.category_change_by_age()),
         ChoiceKey::PatronRequiredFields => form_fields(policy.patron_required_fields()),
         ChoiceKey::PatronHiddenFields => form_fields(policy.patron_hidden_fields()),
@@ -844,6 +845,12 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
             whole(policy.claim_returned_warning_threshold())
         }
         ChoiceKey::CleanUpReturnClaimsDays => whole(policy.clean_up_return_claims_days()),
+        ChoiceKey::UpdateItemLostStatusWhenPaid => {
+            whole(policy.update_item_lost_status_when_paid())
+        }
+        ChoiceKey::UpdateItemLostStatusWhenWriteoff => {
+            whole(policy.update_item_lost_status_when_writeoff())
+        }
         ChoiceKey::PrintNoticesMaxLines => whole(policy.print_notices_max_lines()),
         ChoiceKey::EmailOverduesNoEmail => boolean(policy.email_overdues_no_email()),
         ChoiceKey::UpdateExpiryDateOnCategoryChange => named_by(

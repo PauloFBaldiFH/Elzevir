@@ -263,7 +263,7 @@
       "table": "patron_batch_rows",
       "links": ["patron_id"],
       "personal": ["before", "after"],
-      "other": ["batch_id", "state"],
+      "other": ["batch_id", "fee_id", "state"],
       "export": ["batches"],
       "movement": {},
       "anonymize": "delete"
