@@ -19,6 +19,7 @@
     "receive-by-cover": "node receive-by-cover.mjs",
     "receive-by-book": "node receive-by-book.mjs",
     "relation-map": "node relation-map.mjs",
+    "subscription-batch": "node subscription-batch.mjs",
     "subscription-panel": "node subscription-panel.mjs",
     "gift-of-twenty": "node gift-of-twenty.mjs",
     "catalog-block-keys": "node catalog-block-keys.mjs",

@@ -174,6 +174,7 @@ mod staff_transfers;
 mod staff_undo;
 mod staff_vendors;
 mod staff_waiting_holds;
+mod subscription_batches;
 
 pub use advanced_panel::{
     AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow, PanelSaving,
@@ -506,6 +507,11 @@ pub use staff_vendors::{
     VendorCurrency, VendorForm, VendorRow, VendorSubscriptions,
 };
 pub use staff_waiting_holds::{StaffWaitingHolds, WaitingGroupView, WaitingRowView};
+pub use subscription_batches::{
+    StaffSubscriptionBatch, StaffSubscriptionBatchNew, StaffSubscriptionBatches,
+    SubscriptionBatchForm, SubscriptionBatchLine, SubscriptionBatchPreview, SubscriptionBatchValue,
+    SubscriptionTick,
+};
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
