@@ -1,5 +1,6 @@
--- Undo migration 329 (which servers records are copied from may be on the library's own network).
+-- Undo migration 330 (which servers records are copied from may be on the library's own network).
 DROP TABLE source_server_own_network;
+-- Undo migration 329 (its columns go with `circulation_settings` below).
 -- Undo migration 328 (the numbers of the imports).
 DROP TABLE import_batch_made;
 DROP TABLE import_batch_rows;
