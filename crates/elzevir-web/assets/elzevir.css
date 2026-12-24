@@ -2291,6 +2291,12 @@ main:has(.pull-list) { max-width: 68rem; }
 .home-pins a { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 6px 13px; border: 1.5px solid var(--tone-border); border-radius: 11px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); text-decoration: none; }
 .home-pins a:hover, .home-pins a:focus-visible { border-color: var(--tone); }
 .home-pins .ico { width: 18px; height: 18px; color: var(--tone); }
+/* The lines of the staff tables as the account likes them (account-preferences.md, item 10).
+   The calendar and the item grid have cells of their own size. */
+@media screen and (min-width: 48rem) {
+  [data-density="compact"] main table:not(.calendar-grid, [role="grid"]) > * > tr > :is(th, td) { padding-block: 2px; }
+  [data-density="roomy"] main table:not(.calendar-grid, [role="grid"]) > * > tr > :is(th, td) { padding-block: 12px; }
+}
 .nav-pins, .nav-hubs { display: grid; gap: 8px; margin: 0; padding-left: 1.6em; }
 .nav-hubs { padding-left: 0; list-style: none; }
 .nav-pins select { width: auto; max-width: 100%; }
@@ -2542,7 +2548,7 @@ button.quiet { border: 1px solid var(--elzevir-color-border-strong); background:
 .report-questions > div > label {display:block; margin-block-end:.35rem}
 .report-questions select {font:inherit; padding:.6rem; border:1px solid var(--elzevir-color-border); border-radius:.4rem}
 #report-lines .report-table {overflow-x:auto}
-#report-lines th button {font:inherit; font-weight:inherit; color:inherit; background:none; border:0; padding:0; text-align:start; text-decoration:underline; text-underline-offset:.2em; cursor:pointer}
+#report-lines :is(th, td) button {font:inherit; font-weight:inherit; color:inherit; background:none; border:0; padding:0; text-align:start; text-decoration:underline; text-underline-offset:.2em; cursor:pointer}
 .report-chart {margin:1rem 0; max-width:60rem}
 .report-chart figcaption {margin-block-end:.75rem}
 .report-chart figcaption span {color:var(--elzevir-color-muted)}

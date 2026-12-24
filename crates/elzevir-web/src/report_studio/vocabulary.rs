@@ -240,7 +240,7 @@ fn write(
         .collect();
     Ok(json!({
         "language": t.lang(),
-        "decimal": t.get("money-decimal-separator"),
+        "decimal": t.decimal_separator(),
         "words": words(t),
         "library": library(t),
         "kinds": kinds,
