@@ -245,6 +245,11 @@ const PAST: &[(&str, E, Found)] = &[
         Id("$.Patrons.SetAutoRenew.patron"),
     ),
     (
+        "patrons.set_notice_language",
+        E::Patron,
+        Id("$.Patrons.SetNoticeLanguage.patron"),
+    ),
+    (
         "patrons.set_guarantor_view",
         E::Patron,
         Id("$.Patrons.SetGuarantorView.patron"),

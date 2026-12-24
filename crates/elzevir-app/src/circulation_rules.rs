@@ -9,6 +9,7 @@ use elzevir_domain::circulation_rules::{
     rule_effect,
 };
 use elzevir_domain::due_notice::{DueNotices, DueNoticesError};
+use elzevir_domain::language::Language;
 use elzevir_domain::long_overdue::LongOverdueSettings;
 use elzevir_domain::notice::{LevelsError, OverdueLevel};
 use elzevir_domain::notice_text::{NoticeText, NoticeTextError, NoticeTextKind};
@@ -90,6 +91,9 @@ pub enum CirculationCommand {
     /// Records what a patron says they already returned, or how that ended
     /// (docs/specs/circulation/return-claims.md).
     ReturnClaim(crate::return_claims::ReturnClaimCommand),
+    /// Says that an Item of the list of holds to pull is not on the shelf
+    /// (docs/specs/circulation/holds-to-pull.md, item 10).
+    NotOnShelf(crate::holds_to_pull::NotOnShelf),
     /// Sends an Item to another branch by hand (docs/specs/circulation/transfers.md).
     Transfer(crate::transfers::TransferRequest),
     /// Cancels an open transfer (docs/specs/circulation/transfers.md, item 7).
@@ -181,6 +185,10 @@ pub enum CirculationCommand {
     SetNoticeText {
         /// Which notice.
         kind: NoticeTextKind,
+        /// The language it is written in; `None` is the library's
+        /// (docs/specs/circulation/notice-language.md, item 5).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        language: Option<Language>,
         /// The text; `None` is the built-in one.
         text: Option<NoticeText>,
     },
@@ -192,6 +200,9 @@ pub enum CirculationCommand {
     SetShortNoticeText {
         /// Which notice.
         kind: NoticeTextKind,
+        /// The language it is written in; `None` is the library's.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        language: Option<Language>,
         /// The text; `None` is the built-in one.
         text: Option<String>,
     },
@@ -347,6 +358,7 @@ impl CirculationCommand {
             Self::ChangePaymentMethod(_) => "circ.change_payment_method",
             Self::SetItemStatus(_) => "circ.set_item_status",
             Self::ReturnClaim(command) => command.kind(),
+            Self::NotOnShelf(_) => "circ.not_on_shelf",
             Self::Transfer(_) => "circ.transfer",
             Self::CancelTransfer(_) => "circ.cancel_transfer",
             Self::SetTransferLimits(_) => "circ.set_transfer_limits",
@@ -419,6 +431,11 @@ pub struct NoticeRules {
     pub texts: Vec<(NoticeTextKind, NoticeText)>,
     /// The short texts for the phone the library wrote.
     pub short_texts: Vec<(NoticeTextKind, String)>,
+    /// The texts the library wrote in other languages than its own
+    /// (docs/specs/circulation/notice-language.md, item 5).
+    pub other_texts: Vec<(Language, NoticeTextKind, NoticeText)>,
+    /// The short texts for the phone the library wrote in other languages.
+    pub other_short_texts: Vec<(Language, NoticeTextKind, String)>,
     /// The message preferences of each category with any.
     pub due: Vec<(PatronCategoryId, DueNotices)>,
 }
@@ -439,6 +456,8 @@ pub enum NoticeChange {
     Text {
         /// Which notice.
         kind: NoticeTextKind,
+        /// The language it is written in; `None` is the library's.
+        language: Option<Language>,
         /// The text; `None` is the built-in one.
         text: Option<NoticeText>,
     },
@@ -446,6 +465,8 @@ pub enum NoticeChange {
     ShortText {
         /// Which notice.
         kind: NoticeTextKind,
+        /// The language it is written in; `None` is the library's.
+        language: Option<Language>,
         /// The text; `None` is the built-in one.
         text: Option<String>,
     },
@@ -457,8 +478,24 @@ impl NoticeChange {
     pub fn command(self) -> CirculationCommand {
         match self {
             Self::Overdue(rule) => CirculationCommand::SetOverdueNoticeRule(rule),
-            Self::Text { kind, text } => CirculationCommand::SetNoticeText { kind, text },
-            Self::ShortText { kind, text } => CirculationCommand::SetShortNoticeText { kind, text },
+            Self::Text {
+                kind,
+                language,
+                text,
+            } => CirculationCommand::SetNoticeText {
+                kind,
+                language,
+                text,
+            },
+            Self::ShortText {
+                kind,
+                language,
+                text,
+            } => CirculationCommand::SetShortNoticeText {
+                kind,
+                language,
+                text,
+            },
             Self::Due { category, notices } => {
                 CirculationCommand::SetDueNotices { category, notices }
             }
@@ -576,6 +613,8 @@ pub enum CirculationOutput {
     ItemStatusChanged(crate::item_status::ItemStatusChanged),
     /// A claim was made or settled.
     ReturnClaim(Box<crate::return_claims::ClaimDone>),
+    /// What saying that an Item is not on the shelf did.
+    NotOnShelf(crate::holds_to_pull::NotOnShelfDone),
     /// Settled claims were erased.
     ReturnClaimsForgotten {
         /// How many.
@@ -794,6 +833,9 @@ pub enum CirculationRefusal {
     /// A claim was not made or not settled.
     #[error(transparent)]
     ReturnClaim(#[from] crate::return_claims::ReturnClaimRefusal),
+    /// Saying that an Item is not on the shelf was refused.
+    #[error(transparent)]
+    NotOnShelf(#[from] crate::holds_to_pull::NotOnShelfRefusal),
     /// The levels of an overdue notice rule do not fit together.
     #[error(transparent)]
     NoticeLevels(#[from] LevelsError),
@@ -867,6 +909,7 @@ impl CirculationRefusal {
             Self::Restriction(refusal) => refusal.message_key(),
             Self::ItemStatus(refusal) => refusal.message_key(),
             Self::ReturnClaim(refusal) => refusal.message_key(),
+            Self::NotOnShelf(refusal) => refusal.message_key(),
             Self::Resend(refusal) => refusal.message_key(),
             Self::LoanNote(refusal) => refusal.message_key(),
         }

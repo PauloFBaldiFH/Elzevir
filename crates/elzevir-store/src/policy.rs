@@ -21,6 +21,7 @@ use elzevir_domain::hold::HoldPickup;
 use elzevir_domain::hold_days::RequiredHoldDays;
 use elzevir_domain::hold_end::HoldEndUnit;
 use elzevir_domain::hold_pickup::MovableStatuses;
+use elzevir_domain::holds_to_pull::PullLoss;
 use elzevir_domain::loan_counts::LoanCountFields;
 use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::notice_email::NoticeEmail;
@@ -218,10 +219,11 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     debt_blocks_automatic_renewal, renew_when_copies_fill_holds,
                     block_withdrawing_when, fee_on_category_change,
                     update_item_lost_status_when_paid, update_item_lost_status_when_writeoff,
-                    allow_held_item_checkout, barcode_filter, default_pickup, default_end,
-                    default_end_after, default_end_unit, later_day, patrons_choose_later_day,
-                    required_days, count_days_ahead, later_day_blocks_renewal,
-                    expired_patron_may_not, credits_lower_renewal_debt,
+                    allow_held_item_checkout, barcode_filter,
+                    can_mark_holds_to_pull_as_lost, update_item_when_lost_from_hold_list,
+                    default_pickup, default_end, default_end_after, default_end_unit, later_day,
+                    patrons_choose_later_day, required_days, count_days_ahead,
+                    later_day_blocks_renewal, expired_patron_may_not, credits_lower_renewal_debt,
                     staff_set_automatic_renewal, renew_when_fine_is_paid, pickup_where_on_shelf,
                     patron_notes
                FROM circulation_settings WHERE id = 1",
@@ -337,24 +339,26 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     update_item_lost_status_when_writeoff: whole(row, 95)?,
                     allow_held_item_checkout: flag(row, 96)?,
                     barcode_filter: named(row, 97, BarcodeFilter::from_koha)?,
-                    default_pickup: named(row, 98, HoldPickup::from_koha)?,
-                    default_hold_end: flag(row, 99)?,
-                    default_hold_end_after: whole(row, 100)?,
-                    default_hold_end_unit: named(row, 101, HoldEndUnit::from_koha)?,
-                    holds_for_later_day: flag(row, 102)?,
-                    patrons_choose_later_day: flag(row, 103)?,
-                    required_hold_days: named(row, 104, RequiredHoldDays::from_name)?,
-                    count_holds_days_ahead: whole(row, 105)?,
-                    later_day_blocks_renewal: flag(row, 106)?,
+                    can_mark_holds_to_pull_as_lost: named(row, 98, PullLoss::from_koha)?,
+                    update_item_when_lost_from_hold_list: whole(row, 99)?,
+                    default_pickup: named(row, 100, HoldPickup::from_koha)?,
+                    default_hold_end: flag(row, 101)?,
+                    default_hold_end_after: whole(row, 102)?,
+                    default_hold_end_unit: named(row, 103, HoldEndUnit::from_koha)?,
+                    holds_for_later_day: flag(row, 104)?,
+                    patrons_choose_later_day: flag(row, 105)?,
+                    required_hold_days: named(row, 106, RequiredHoldDays::from_name)?,
+                    count_holds_days_ahead: whole(row, 107)?,
+                    later_day_blocks_renewal: flag(row, 108)?,
                     expired_patron_may_not: row
-                        .get::<_, Option<String>>(107)?
+                        .get::<_, Option<String>>(109)?
                         .as_deref()
                         .map(ExpiredPatronBlocks::from_koha),
-                    credits_lower_renewal_debt: flag(row, 108)?,
-                    staff_set_automatic_renewal: flag(row, 109)?,
-                    renew_when_fine_is_paid: flag(row, 110)?,
-                    pickup_where_on_shelf: flag(row, 111)?,
-                    patron_hold_notes: flag(row, 112)?,
+                    credits_lower_renewal_debt: flag(row, 110)?,
+                    staff_set_automatic_renewal: flag(row, 111)?,
+                    renew_when_fine_is_paid: flag(row, 112)?,
+                    pickup_where_on_shelf: flag(row, 113)?,
+                    patron_hold_notes: flag(row, 114)?,
                 })
             },
         )

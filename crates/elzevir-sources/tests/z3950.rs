@@ -40,7 +40,13 @@ const PRESENT_AUTHORITIES: &[u8] = include_bytes!("data/z3950-present-authoritie
 struct NoTransport;
 
 impl Transport for NoTransport {
-    fn get(&self, _: &str, _: Option<&str>, _: Duration) -> Result<HttpAnswer, TransportError> {
+    fn get(
+        &self,
+        _: &str,
+        _: Option<&str>,
+        _: bool,
+        _: Duration,
+    ) -> Result<HttpAnswer, TransportError> {
         Err(TransportError::NoResponse)
     }
 }
@@ -140,6 +146,7 @@ fn server(name: &str, host: &str) -> DraftServer {
         syntax: RecordSyntax::Usmarc,
         charset: RecordCharset::Auto,
         query: QuerySettings::default(),
+        own_network: false,
         credentials: Credentials::default(),
         timeout: DEFAULT_TIMEOUT,
     })
@@ -549,4 +556,64 @@ fn a_unimarc_record_under_the_name_of_marc21_is_read_as_unimarc() {
         titles_of(RecordSyntax::Usmarc, RecordCharset::Auto, &records);
     assert_eq!((titles, skipped), (vec!["Chá".to_owned()], 0));
     assert_eq!(asked_for, ber::oid_content(&z3950::USMARC));
+}
+
+/// Says where a name leads, and refuses every connection.
+struct Leads {
+    to: Vec<IpAddr>,
+    connected: Mutex<Vec<IpAddr>>,
+}
+
+impl Dialer for &Leads {
+    type Stream = Replay;
+
+    fn resolve(&self, _: &str, port: u16, _: Instant) -> io::Result<Vec<SocketAddr>> {
+        let at = |address: &IpAddr| SocketAddr::new(*address, port);
+        Ok(self.to.iter().map(at).collect())
+    }
+
+    fn connect(&self, addresses: &[SocketAddr], _: Instant, _: Instant) -> io::Result<Replay> {
+        let tried = addresses.iter().map(SocketAddr::ip);
+        self.connected.lock().unwrap().extend(tried);
+        Err(io::ErrorKind::ConnectionRefused.into())
+    }
+}
+
+/// docs/specs/catalog/copy-cataloging.md, items 22 to 22b.
+#[test]
+fn a_name_that_leads_inside_the_library_is_asked_only_with_the_exception() {
+    let ip = |text: &str| -> IpAddr { text.parse().unwrap() };
+    let (inside, outside) = (ip("192.168.0.10"), ip("192.0.2.7"));
+    for (to, own_network, expected, connected) in [
+        (vec![inside, ip("::1")], false, NoAnswer::NotPublic, vec![]),
+        (
+            vec![inside, outside],
+            false,
+            NoAnswer::NotListening,
+            vec![outside],
+        ),
+        (
+            vec![inside, outside],
+            true,
+            NoAnswer::NotListening,
+            vec![inside, outside],
+        ),
+    ] {
+        let leads = Leads {
+            to,
+            connected: Mutex::default(),
+        };
+        let DraftServer::Z3950(mut asked) = server("Vizinha", "z.example.org") else {
+            panic!("a Z39.50 server");
+        };
+        asked.own_network = own_network;
+        let asked = vec![(ServerId(1), DraftServer::Z3950(asked))];
+        let results = DraftSources::new(asked, NoTransport, &leads).search(&isbn(), 1);
+        let SourceOutcome::NoResponse(why) = results[0].outcome else {
+            panic!("{results:?}");
+        };
+        assert_eq!(why, expected);
+        assert_eq!(why.is_not_asked(), expected == NoAnswer::NotPublic);
+        assert_eq!(*leads.connected.lock().unwrap(), connected);
+    }
 }

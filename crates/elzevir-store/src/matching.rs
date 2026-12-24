@@ -469,7 +469,7 @@ fn import_items(
 }
 
 /// The stored Item with `barcode`, and its Instance.
-fn item_by_barcode(
+pub(crate) fn item_by_barcode(
     connection: &Connection,
     barcode: &str,
 ) -> Result<Option<(ItemId, InstanceId)>, StoreError> {
