@@ -50,6 +50,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ImportCommand) -> Result<Catalog
             }
             ImportStep::Closed(close(tx.connection(), *batch, *read, at.as_second())?)
         }
+        ImportCommand::Undo { batch, at } => {
+            ImportStep::Undone(crate::import_undo::undo_slice(tx, *batch, *at)?)
+        }
     };
     Ok(CatalogOutput::Import(step))
 }

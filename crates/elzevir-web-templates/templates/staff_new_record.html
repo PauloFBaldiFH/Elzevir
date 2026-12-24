@@ -37,9 +37,21 @@
     <h3 class="form-part-heading">{{ t.get("draft-heading") }}</h3>
     <div class="draft-query">
       <label>{{ t.get("draft-isbn") }} <input type="text" name="isbn" value="{{ station.isbn }}" maxlength="256" autocomplete="off"></label>
+      <label>{{ t.get("sources-index-issn") }} <input type="text" name="issn" maxlength="256" autocomplete="off"></label>
       <label>{{ t.get("draft-title") }} <input type="text" name="title" maxlength="256" autocomplete="off"></label>
       <label>{{ t.get("draft-author") }} <input type="text" name="author" maxlength="256" autocomplete="off"></label>
       <label>{{ t.get("draft-any") }} <input type="text" name="any" maxlength="256" autocomplete="off"></label>
+      <details class="draft-more-fields">
+        <summary>{{ t.get("draft-more-fields") }}</summary>
+        <div class="draft-query">
+          <label>{{ t.get("sources-index-year") }} <input type="text" name="year" maxlength="256" autocomplete="off"></label>
+          <label>{{ t.get("sources-index-subject") }} <input type="text" name="subject" maxlength="256" autocomplete="off"></label>
+          <label>{{ t.get("sources-index-lc-call-number") }} <input type="text" name="lc_call_number" maxlength="256" autocomplete="off"></label>
+          <label>{{ t.get("sources-index-dewey") }} <input type="text" name="dewey" maxlength="256" autocomplete="off"></label>
+          <label>{{ t.get("sources-index-control-number") }} <input type="text" name="control_number" maxlength="256" autocomplete="off"></label>
+          <label>{{ t.get("sources-index-standard-identifier") }} <input type="text" name="standard_identifier" maxlength="256" autocomplete="off"></label>
+        </div>
+      </details>
       <button type="button" data-action="draft-search">{{ t.get("draft-search") }}</button>
       <button type="button" data-action="draft-back">{{ t.get("draft-back") }}</button>
     </div>
