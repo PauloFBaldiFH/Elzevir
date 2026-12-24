@@ -1,6 +1,11 @@
--- Undo migration 307 (how the servers records are copied from have been answering).
+-- Undo migration 308 (how the servers records are copied from have been answering).
 DROP TABLE source_server_days;
 DROP TABLE source_server_health;
+-- Undo migration 307 (what enters without a purchase).
+DROP TRIGGER gift_notes_erased;
+DROP TABLE item_sources;
+DROP TABLE gift_titles;
+DROP TABLE gift_entries;
 -- Undo migration 306 (the change of category by age).
 ALTER TABLE circulation_settings DROP COLUMN category_change_by_age;
 -- Undo migration 305 (the channel of a hold).

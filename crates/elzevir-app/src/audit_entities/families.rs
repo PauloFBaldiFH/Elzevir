@@ -10,6 +10,7 @@ use crate::catalog::CatalogOutput;
 use crate::commands::WriteOutput;
 use crate::covers::CoverCommand;
 use crate::donors::DonorCommand;
+use crate::gifts::{GiftCommand, GiftOutput};
 use crate::invoice_adjustments::AdjustmentChange;
 use crate::invoices::{InvoiceCommand, InvoiceOutput};
 use crate::late_orders::LateOrderCommand;
@@ -148,6 +149,32 @@ pub(super) fn donor(command: &DonorCommand, output: &WriteOutput) -> Touched {
         .donor()
         .or_else(|| as_variant!(output, WriteOutput::Donors).map(|done| done.donor()))
         .map_or(Touched::Nothing(Untouched::Run), |id| one(E::Donor, id.0))
+}
+
+/// An entry without a purchase, with its donor when the entry is opened or changed, and the
+/// Items and the record of an accepted title.
+pub(super) fn gift(command: &GiftCommand, output: &WriteOutput) -> Touched {
+    let done = as_variant!(output, WriteOutput::Gifts);
+    let entry = command.entry().or_else(|| done.map(GiftOutput::entry));
+    let donor = match command {
+        GiftCommand::Create { entry, .. } | GiftCommand::Edit { entry, .. } => entry.donor,
+        GiftCommand::Delete { .. }
+        | GiftCommand::AddTitle { .. }
+        | GiftCommand::EditTitle { .. }
+        | GiftCommand::RemoveTitle { .. }
+        | GiftCommand::Refuse { .. }
+        | GiftCommand::Accept { .. }
+        | GiftCommand::Reopen { .. } => None,
+    };
+    let accepted = done.and_then(|done| as_variant!(done, GiftOutput::Accepted));
+    let mut touches = Touches::default()
+        .maybe(E::GiftEntry, entry.map(|entry| entry.0))
+        .maybe(E::Donor, donor.map(|donor| donor.0))
+        .maybe(E::Instance, accepted.map(|accepted| accepted.instance.0));
+    for item in accepted.map_or(&[][..], |accepted| &accepted.items) {
+        touches = touches.id(E::Item, item.0);
+    }
+    touches.or(Untouched::Run)
 }
 
 /// A basket.

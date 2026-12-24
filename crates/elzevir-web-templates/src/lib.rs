@@ -22,6 +22,9 @@ pub use staff_repository::{
     DepositCardFile, DepositCardVersion, DepositCardView, DeskFileFormat, DeskVersionRow,
     StaffDeposit, StaffDepositCard, StaffDepositFile,
 };
+pub use staff_return_claims::{
+    ClaimActions, ClaimTyped, ClaimableRow, ReturnClaimRow, StaffReturnClaims,
+};
 mod ai_settings;
 mod assistant;
 pub use assistant::{
@@ -150,6 +153,7 @@ mod staff_record_form;
 mod staff_record_merge;
 mod staff_registries;
 mod staff_reports;
+mod staff_return_claims;
 mod staff_routing_list;
 mod staff_serials;
 mod staff_shelf_inventory;
@@ -400,14 +404,14 @@ pub use staff_patrons::{
     CodeList, DeleteSection, DependentView, DeskFound, DeskFoundItem, DeskOption, DuplicateRow,
     DuplicatesView, EnrolmentEnding, EntryTyped, ExtraInput, FieldRule, FirstCategoryView,
     GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, LentNowRow, ListedCode,
-    LoanCountLine, LoanLine, Notice, PasswordSection, PatronFieldForm, PatronFormRules,
-    PatronFormValues, PatronHeader, PatronLine, PatronWarnings, ReductionTyped, RestrictionLift,
-    RestrictionRow, RestrictionTyped, SheetChoices, SheetLineView, SheetResult, SituationAction,
-    SituationRow, SlipLine, SlipSection, StaffChargeReduction, StaffCheckin, StaffCheckoutSlip,
-    StaffHoldHistory, StaffLoanCounts, StaffManualEntry, StaffPatron, StaffPatronCategories,
-    StaffPatronFields, StaffPatronForm, StaffPatronGuarantors, StaffPatronPaymentMethods,
-    StaffPatronRestrictions, StaffPatronSheet, StaffPatrons, StaffRenewal, StaffRestrictionTypes,
-    StatusChip,
+    LoanCountLine, LoanLine, Notice, PasswordSection, PatronClaims, PatronFieldForm,
+    PatronFormRules, PatronFormValues, PatronHeader, PatronLine, PatronWarnings, ReductionTyped,
+    RestrictionLift, RestrictionRow, RestrictionTyped, SheetChoices, SheetLineView, SheetResult,
+    SituationAction, SituationRow, SlipLine, SlipSection, StaffChargeReduction, StaffCheckin,
+    StaffCheckoutSlip, StaffHoldHistory, StaffLoanCounts, StaffManualEntry, StaffPatron,
+    StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors,
+    StaffPatronPaymentMethods, StaffPatronRestrictions, StaffPatronSheet, StaffPatrons,
+    StaffRenewal, StaffRestrictionTypes, StatusChip,
 };
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};
 pub use staff_print_settings::{

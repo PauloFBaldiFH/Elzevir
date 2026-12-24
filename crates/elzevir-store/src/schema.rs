@@ -1296,7 +1296,11 @@ const MIGRATIONS: &[&str] = &[
     // (category-ages.md, item 16), a column added by
     // `circulation_settings::add_age_move_column` when missing.
     "SELECT 1;",
-    // 307: how the servers records are copied from have been answering (copy-cataloging.md, items 17 to 21).
+    // 307: what enters without a purchase, and how the library came to have an Item
+    // (gifts.md, items 17 to 26).
+    include_str!("gifts.sql"),
+    // 308: how the servers records are copied from have been answering (copy-cataloging.md,
+    // items 17 to 21).
     include_str!("source_server_health.sql"),
 ];
 
