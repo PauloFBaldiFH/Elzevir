@@ -637,20 +637,8 @@ pub(crate) async fn catalog(
         with_saved(strip, &page, &saved.lists, &codes, can_catalogue, rows_only);
     let csrf = (can_catalogue && !rows_only).then_some(session.csrf.as_str());
     saved_searches::with_searches(&mut strip, &saved.searches, &pairs, &params.listing(), csrf);
-    if let Some(strip) = &mut strip
-        && strip.families.is_some()
-        && crate::items_found::lists_items(&state, &session)
-    {
-        let items = facets::Asked {
-            path: facets::STAFF_ITEMS,
-            ..params.listing()
-        };
-        strip.items_url = Some(items.url());
-    }
-    if let Some(strip) = &mut strip
-        && can_catalogue
-    {
-        strip.batch_url = crate::record_batches::whole(&state, &session, &params);
+    if let Some(strip) = &mut strip {
+        link_strip(strip, &state, &session, &params);
     }
     let zoom = crate::patron_card::zoom(&headers, crate::patron_card::ZoomScreen::Catalog);
     let shown = shown(&page, &params, &decor, &codes, t, can_catalogue);
@@ -691,6 +679,26 @@ pub(crate) async fn catalog(
             .map(|fixed| crate::browse_view::suggestion(&fixed, params.listing())),
     };
     respond(&page, rows_only)
+}
+
+/// The addresses the strip offers to this account: the Items of what was found, and the
+/// batch over all of it.
+fn link_strip(
+    strip: &mut FacetStrip,
+    state: &AppState,
+    session: &crate::session::ActiveSession,
+    params: &CatalogParams,
+) {
+    if strip.families.is_some() && crate::items_found::lists_items(state, session) {
+        let items = facets::Asked {
+            path: facets::STAFF_ITEMS,
+            ..params.listing()
+        };
+        strip.items_url = Some(items.url());
+    }
+    if session.identity.can(Permission::Cataloguing) {
+        strip.batch_url = crate::record_batches::whole(state, session, params);
+    }
 }
 
 /// What the listing shows of the page read.
