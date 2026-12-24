@@ -279,7 +279,12 @@ in the evidence.
    `candidate` or `candidate_with_orphans` pair. Its options are its
    `ambiguous` pairs, one per parent key, ordered by weight, highest
    first, then by parent member and key. Nothing is preselected and
-   nothing is written into the draft.
+   nothing is written into the draft. A key with exactly one option that
+   is not `competing` is marked `sole` and listed before the others, in
+   member and column order ([ADR 0037](../../adr/0037-competing-small-codes-and-one-to-one-references.md),
+   rule 2): the operator sees it as one yes or no. `sole` puts a key first;
+   it does not say the key is right. A one-to-one reference shows this way,
+   since key discovery never proposes one on its own.
 2. **What each option shows.** The parent member and key, `matched`,
    `orphans`, `orphan_values`, `weight`, `cardinality`, and whether parents
    `competing`; the key shows the child's nonblank rows and distinct values

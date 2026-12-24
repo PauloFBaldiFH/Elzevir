@@ -3,6 +3,7 @@
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal, RuleKind};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_app::desk_statuses::DeskMoment;
 use elzevir_app::holds::{CheckinHold, HoldAside, SetAside};
 use elzevir_app::item_status::LostFound;
 use elzevir_app::loans::{CheckedIn, CheckinRefusal, CheckinRequest, ReturnDate, checked_barcode};
@@ -192,12 +193,13 @@ pub(crate) fn open_transfer(
         .optional()
 }
 
-/// The hold the Item answers once it is at `at`; none when it is withdrawn.
+/// The hold the Item answers once it is at `at`, of those that start by `until`; none when it
+/// is withdrawn.
 pub(crate) fn hold_answered(
     connection: &Connection,
     rules: &[CirculationRule],
     item: &Item,
-    (at, policy): (BranchId, &CirculationPolicy),
+    (at, until, policy): (BranchId, Date, &CirculationPolicy),
 ) -> rusqlite::Result<Option<CheckinHold>> {
     if item.withdrawn != 0 {
         return Ok(None);
@@ -211,7 +213,7 @@ pub(crate) fn hold_answered(
         },
         instance: item.instance,
     };
-    hold_at_checkin(connection, rules, &there, policy)
+    hold_at_checkin(connection, rules, &there, (until, policy))
 }
 
 /// The `returnbranch` rule of the Item's home branch and policy.
@@ -459,9 +461,13 @@ pub(crate) fn checkin_with(
     let cancelled_on_request =
         crate::hold_cancellation_requests::cancel_at_checkin(connection, item.id, &request.at)
             .map_err(storage)?;
+    // Koha changes the status before it looks for the hold, which the Item may now fill.
+    let status =
+        crate::desk_statuses::pass(connection, DeskMoment::CheckIn, item.id).map_err(storage)?;
     // Koha looks for the hold once the Item is at the desk's branch.
-    let hold =
-        hold_answered(connection, &rules, &item, (request.desk, circulation)).map_err(storage)?;
+    let until = circulation.holds_counted_until(request.at.date());
+    let there = (request.desk, until, circulation);
+    let hold = hold_answered(connection, &rules, &item, there).map_err(storage)?;
     let policy = return_policy(&rules, &item);
     let return_to = return_branch(policy, request.desk, item.home, item.holding);
     let return_blocked =
@@ -511,7 +517,7 @@ pub(crate) fn checkin_with(
         note_local_use(connection, item.id, request).map_err(storage)?;
     }
     let hold = hold
-        .map(|found| revert_waiting(connection, found, request.desk, item.instance))
+        .map(|found| revert_waiting(connection, found, request.desk, item.instance, circulation))
         .transpose()
         .map_err(storage)?;
     let set_aside = fill_hold(connection, hold, request, circulation)?;
@@ -534,6 +540,7 @@ pub(crate) fn checkin_with(
             local_use,
             note,
             repeats: repeats.map(|done| done.datetime()),
+            status,
         },
     )))
 }

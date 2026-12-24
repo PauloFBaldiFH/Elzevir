@@ -23,6 +23,7 @@ macro_rules! as_variant {
 mod accounts;
 mod families;
 
+use elzevir_domain::catalog::PolicyId;
 use elzevir_domain::guarantor::Guarantor;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::statement::{EntityKind, EntityRef};
@@ -468,6 +469,7 @@ fn staff(command: &StaffCommand, output: &WriteOutput) -> Touched {
             .or(Untouched::Run),
         StaffCommand::ChangesSeen(_) => Touched::Nothing(Untouched::NoHistory),
         StaffCommand::Navigation(saved) => one(E::StaffAccount, saved.staff.0),
+        StaffCommand::Preferences(saved) => one(E::StaffAccount, saved.staff.0),
     }
 }
 
@@ -898,6 +900,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
                 .maybe(E::Patron, ended.map(|(_, patron)| patron.0))
                 .or(Untouched::Run)
         }
+        CirculationCommand::Discharge(command) => one(E::Patron, command.patron().0),
         CirculationCommand::ReturnClaim(command) => {
             let (patron, item) = command.about();
             Touches::default()
@@ -909,6 +912,8 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             .barcode(&request.barcode)
             .or(Untouched::Run),
         CirculationCommand::SetTransferLimits(change) => one(E::CirculationPolicy, change.policy.0),
+        CirculationCommand::SetLossCharge(change) => rules_of(Some(change.policy)),
+        CirculationCommand::ChangeDeskStatus(change) => rules_of(change.policy()),
         CirculationCommand::PlaceHold(request) => {
             let hold =
                 as_variant!(output, CirculationOutput::HoldPlaced).map(|placed| placed.hold.0);
@@ -969,6 +974,17 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         | CirculationCommand::MigrateKohaNoticeTexts(_)
         | CirculationCommand::SetShortNoticeText { .. } => Touched::Nothing(Untouched::NoHistory),
     }
+}
+
+/// The circulation rules, and the item policy a rule is about.
+fn rules_of(policy: Option<PolicyId>) -> Touched {
+    Touches::default()
+        .id(AuditEntity::CirculationRules, RULES)
+        .maybe(
+            AuditEntity::CirculationPolicy,
+            policy.map(|policy| policy.0),
+        )
+        .or(Untouched::Run)
 }
 
 /// A restriction placed or lifted is the patron's; the register of types has no History.

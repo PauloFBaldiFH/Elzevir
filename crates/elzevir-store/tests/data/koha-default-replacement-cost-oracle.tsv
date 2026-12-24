@@ -1,0 +1,38 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/default_replacement_cost.pl
+# use default	item price	type price	note	lines	capped fine
+0	-	-	-	PROCESSING 300 -	10000
+0	-	-	Etiqueta e capa	PROCESSING 300 Etiqueta e capa	10000
+0	-	0	-	PROCESSING 300 -	10000
+0	-	0	Etiqueta e capa	PROCESSING 300 Etiqueta e capa	10000
+0	-	6000	-	PROCESSING 300 -	10000
+0	-	6000	Etiqueta e capa	PROCESSING 300 Etiqueta e capa	10000
+0	0	-	-	PROCESSING 300 -	0
+0	0	-	Etiqueta e capa	PROCESSING 300 Etiqueta e capa	0
+0	0	0	-	PROCESSING 300 -	0
+0	0	0	Etiqueta e capa	PROCESSING 300 Etiqueta e capa	0
+0	0	6000	-	PROCESSING 300 -	0
+0	0	6000	Etiqueta e capa	PROCESSING 300 Etiqueta e capa	0
+0	4500	-	-	PROCESSING 300 -, LOST 4500 -	4500
+0	4500	-	Etiqueta e capa	PROCESSING 300 Etiqueta e capa, LOST 4500 -	4500
+0	4500	0	-	PROCESSING 300 -, LOST 4500 -	4500
+0	4500	0	Etiqueta e capa	PROCESSING 300 Etiqueta e capa, LOST 4500 -	4500
+0	4500	6000	-	PROCESSING 300 -, LOST 4500 -	4500
+0	4500	6000	Etiqueta e capa	PROCESSING 300 Etiqueta e capa, LOST 4500 -	4500
+1	-	-	-	PROCESSING 300 -	10000
+1	-	-	Etiqueta e capa	PROCESSING 300 Etiqueta e capa	10000
+1	-	0	-	PROCESSING 300 -	0
+1	-	0	Etiqueta e capa	PROCESSING 300 Etiqueta e capa	0
+1	-	6000	-	PROCESSING 300 -, LOST 6000 -	6000
+1	-	6000	Etiqueta e capa	PROCESSING 300 Etiqueta e capa, LOST 6000 -	6000
+1	0	-	-	PROCESSING 300 -	10000
+1	0	-	Etiqueta e capa	PROCESSING 300 Etiqueta e capa	10000
+1	0	0	-	PROCESSING 300 -	0
+1	0	0	Etiqueta e capa	PROCESSING 300 Etiqueta e capa	0
+1	0	6000	-	PROCESSING 300 -, LOST 6000 -	6000
+1	0	6000	Etiqueta e capa	PROCESSING 300 Etiqueta e capa, LOST 6000 -	6000
+1	4500	-	-	PROCESSING 300 -, LOST 4500 -	4500
+1	4500	-	Etiqueta e capa	PROCESSING 300 Etiqueta e capa, LOST 4500 -	4500
+1	4500	0	-	PROCESSING 300 -, LOST 4500 -	4500
+1	4500	0	Etiqueta e capa	PROCESSING 300 Etiqueta e capa, LOST 4500 -	4500
+1	4500	6000	-	PROCESSING 300 -, LOST 4500 -	4500
+1	4500	6000	Etiqueta e capa	PROCESSING 300 Etiqueta e capa, LOST 4500 -	4500

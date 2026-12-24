@@ -9,6 +9,7 @@ use elzevir_app::koha_migration::{
     CirculationLeftover, KohaCirculationBatch, KohaCirculationMigrated, KohaHold, KohaHoldState,
     KohaItem, KohaLoan,
 };
+use elzevir_app::loans::RenewalChannel;
 use elzevir_app::patrons::PatronOutput;
 use elzevir_domain::catalog::MatchRule;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -18,7 +19,7 @@ use crate::{CommandFailed, StoreError};
 
 pub(crate) type Found<T> = Result<T, CirculationLeftover>;
 
-/// Applies one write: the loans, then the holds.
+/// Applies one write: the loans, then the holds, the open transfers and the return claims.
 pub(crate) fn apply(
     connection: &Connection,
     batch: &KohaCirculationBatch,
@@ -39,6 +40,7 @@ pub(crate) fn apply(
         }
     }
     crate::koha_transfers::add_transfers(connection, &batch.transfers, &mut done)?;
+    crate::koha_return_claims::add_claims(connection, &batch.claims, &mut done)?;
     Ok(PatronOutput::KohaCirculationMigrated(done))
 }
 
@@ -163,6 +165,10 @@ fn add_loan(connection: &Connection, loan: &KohaLoan) -> Result<Found<bool>, Sto
             loan.auto_renew_result
         ],
     )?;
+    if let Some(renewed_at) = &loan.renewed_at {
+        let made = (connection.last_insert_rowid(), item, branch);
+        crate::loan_renewals::note(connection, made, renewed_at, RenewalChannel::Imported)?;
+    }
     crate::returns::note_checkout(connection, patron, &loan.issued_at)?;
     // The OPAC keeps pages by version: the Item now shows as lent.
     connection.execute(
@@ -208,6 +214,7 @@ fn add_hold(connection: &Connection, hold: &KohaHold) -> Result<Found<bool>, Sto
     if already_held {
         return Ok(Ok(false));
     }
+    let ends_on = hold.ends_on.map(|day| day.to_string());
     let (found, priority, since, until) = match hold.state {
         KohaHoldState::Queued(_) => {
             let queued: i64 = connection.query_row(
@@ -215,7 +222,7 @@ fn add_hold(connection: &Connection, hold: &KohaHold) -> Result<Found<bool>, Sto
                 [instance],
                 |row| row.get(0),
             )?;
-            (None, queued + 1, None, None)
+            (None, queued + 1, None, ends_on)
         }
         KohaHoldState::Waiting { since, until } => (
             Some("W"),
@@ -223,13 +230,13 @@ fn add_hold(connection: &Connection, hold: &KohaHold) -> Result<Found<bool>, Sto
             Some(since.to_string()),
             until.map(|day| day.to_string()),
         ),
-        KohaHoldState::InTransit => (Some("T"), 0, None, None),
+        KohaHoldState::InTransit => (Some("T"), 0, None, ends_on),
     };
     connection.execute(
         "INSERT INTO holds (patron_id, instance_id, item_id, pickup_id, priority, placed_on,
                             created_at, item_level, found, waiting_since, expires_on,
-                            suspended, suspended_until, channel)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+                            suspended, suspended_until, channel, wanted_until, starts_on)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
         params![
             patron,
             instance,
@@ -247,7 +254,9 @@ fn add_hold(connection: &Connection, hold: &KohaHold) -> Result<Found<bool>, Sto
                 Some(Suspension::Until(day)) => Some(day.to_string()),
                 Some(Suspension::Indefinite) | None => None,
             },
-            HoldChannel::Imported.code()
+            HoldChannel::Imported.code(),
+            hold.wanted_until.map(|day| day.to_string()),
+            hold.starts_on.map(|day| day.to_string())
         ],
     )?;
     if let Some(at) = &hold.cancellation_requested_at {

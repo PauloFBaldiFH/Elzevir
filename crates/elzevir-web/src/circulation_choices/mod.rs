@@ -318,13 +318,7 @@ fn counts(t: &I18n, key: &str, now: u64, after: u64, value: &str) -> String {
 fn last_text(t: &I18n, choice: ChoiceKey, last: &LastChange) -> (String, String) {
     let when = last.at.as_deref().map_or_else(
         || t.get("history-unknown-time"),
-        |at| {
-            format!(
-                "{} {} UTC",
-                at.get(..10).unwrap_or(at),
-                at.get(11..16).unwrap_or("")
-            )
-        },
+        |at| crate::patrons::logged_text(t, at),
     );
     let who = last
         .actor
@@ -468,6 +462,15 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::RenewWhenCopiesFillHolds => row.renew_when_copies_fill_holds.is_some(),
         ChoiceKey::AllowHeldItemCheckout => row.allow_held_item_checkout.is_some(),
         ChoiceKey::BarcodeFilter => row.barcode_filter.is_some(),
+        ChoiceKey::DefaultPickup => row.default_pickup.is_some(),
+        ChoiceKey::DefaultEnd => row.default_hold_end.is_some(),
+        ChoiceKey::DefaultEndAfter => row.default_hold_end_after.is_some(),
+        ChoiceKey::DefaultEndUnit => row.default_hold_end_unit.is_some(),
+        ChoiceKey::LaterDay => row.holds_for_later_day.is_some(),
+        ChoiceKey::PatronsChooseLaterDay => row.patrons_choose_later_day.is_some(),
+        ChoiceKey::RequiredDays => row.required_hold_days.is_some(),
+        ChoiceKey::CountDaysAhead => row.count_holds_days_ahead.is_some(),
+        ChoiceKey::LaterDayBlocksRenewal => row.later_day_blocks_renewal.is_some(),
         ChoiceKey::BlockWithdrawingWhen => row.block_withdrawing_when.is_some(),
         ChoiceKey::OverdueRestrictionEnd => row.overdue_restriction_end.is_some(),
         ChoiceKey::AutoUseCredits => row.auto_use_credits.is_some(),
@@ -525,6 +528,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         }
         ChoiceKey::PrintNoticesMaxLines => row.print_notices_max_lines.is_some(),
         ChoiceKey::EmailOverduesNoEmail => row.email_overdues_no_email.is_some(),
+        ChoiceKey::UseDischarge => row.use_discharge.is_some(),
         ChoiceKey::PatronFoldedFields => row.patron_folded_fields.is_some(),
         ChoiceKey::DependentPrefillFields => row.dependent_prefill_fields.is_some(),
         ChoiceKey::UpdateExpiryDateOnCategoryChange => {

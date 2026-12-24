@@ -261,7 +261,10 @@ pub(crate) fn last_text(t: &I18n, last: &LastCatalogChoice) -> String {
 }
 
 fn when(t: &I18n, at: Option<&str>) -> String {
-    at.map_or_else(|| t.get("history-unknown-time"), crate::bin_pages::shown)
+    at.map_or_else(
+        || t.get("history-unknown-time"),
+        |at| crate::patrons::logged_text(t, at),
+    )
 }
 
 /// Query string of the page: what the last change did.

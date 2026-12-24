@@ -14,6 +14,9 @@ use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::guarantor::{SharedField, SharedFields};
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatus, IgnoredStatuses};
+use elzevir_domain::hold::HoldPickup;
+use elzevir_domain::hold_days::RequiredHoldDays;
+use elzevir_domain::hold_end::HoldEndUnit;
 use elzevir_domain::hold_pickup::MovableStatus;
 use elzevir_domain::holds_to_pull::PullLoss;
 use elzevir_domain::loan_counts::LoanCountField;
@@ -750,6 +753,17 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::RenewWhenCopiesFillHolds => boolean(policy.renew_when_copies_fill_holds()),
         ChoiceKey::AllowHeldItemCheckout => boolean(policy.allow_held_item_checkout()),
         ChoiceKey::BarcodeFilter => named_by(policy.barcode_filter(), BarcodeFilter::koha_name),
+        ChoiceKey::DefaultPickup => named_by(policy.default_pickup(), HoldPickup::koha_name),
+        ChoiceKey::DefaultEnd => boolean(policy.default_hold_end()),
+        ChoiceKey::DefaultEndAfter => whole(policy.default_hold_end_after()),
+        ChoiceKey::DefaultEndUnit => {
+            named_by(policy.default_hold_end_unit(), HoldEndUnit::koha_name)
+        }
+        ChoiceKey::LaterDay => boolean(policy.holds_for_later_day()),
+        ChoiceKey::PatronsChooseLaterDay => boolean(policy.patrons_choose_later_day()),
+        ChoiceKey::RequiredDays => named_by(policy.required_hold_days(), RequiredHoldDays::name),
+        ChoiceKey::CountDaysAhead => whole(policy.count_holds_days_ahead()),
+        ChoiceKey::LaterDayBlocksRenewal => boolean(policy.later_day_blocks_renewal()),
         ChoiceKey::BlockWithdrawingWhen => {
             let resolved = policy.block_withdrawing_when();
             set_of(
@@ -830,6 +844,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         }
         ChoiceKey::PrintNoticesMaxLines => whole(policy.print_notices_max_lines()),
         ChoiceKey::EmailOverduesNoEmail => boolean(policy.email_overdues_no_email()),
+        ChoiceKey::UseDischarge => boolean(policy.use_discharge()),
         ChoiceKey::UpdateExpiryDateOnCategoryChange => named_by(
             policy.update_expiry_date_on_category_change(),
             OnCategoryChange::koha_name,

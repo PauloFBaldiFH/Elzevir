@@ -3,8 +3,8 @@
 
 use super::{
     By, Chart, Column, Condition, Definition, Drawing, Filter, Keep, ListColumn, MAX_TEXT, Measure,
-    Measurement, Operand, Order, Path, Question, Rank, Ranked, Reach, ReachMany, Read, Related,
-    Rows, Show, Shown, Summary, Test,
+    Measured, Measurement, Operand, Order, Path, Question, Rank, Ranked, Reach, ReachMany, Read,
+    Related, Rows, Series, Show, Shown, Summary, Test,
 };
 use crate::reports::model::{
     BRANCHES, BUDGETS, CodeList, DayPart, EntityId, Field, FixedList, Kind, Relation,
@@ -128,6 +128,9 @@ pub enum Flaw {
     /// is not a percentage, or of a summary with no group.
     #[error("no chart of the measure {0}")]
     NoChart(usize),
+    /// Series of a second group in a summary with one, or of a field across in one with none.
+    #[error("nothing gives the series of the chart")]
+    NoSeries,
     /// "Yes" or "no" on a field that is neither.
     #[error("{0} is not a yes or no")]
     NotYesNo(String),
@@ -536,7 +539,7 @@ fn totalled(totals: &[usize], columns: &[Shown<Reach, ReachMany>]) -> Result<(),
 
 /// A chart is of a number or an amount of each group, and its shares are of a percentage.
 fn drawn(chart: Chart, groups: &[Column<Reach>], measures: &[Measure<Reach>]) -> Result<(), Flaw> {
-    let Chart { draw, measure } = chart;
+    let Chart { draw, measure, .. } = chart;
     let draws = (measure.checked_sub(1))
         .and_then(|at| measures.get(at))
         .is_some_and(|Measure { of, share, .. }| match (draw, of) {
@@ -579,7 +582,28 @@ impl Check {
                 Filter::Where(Condition { field, is })
             }
             Filter::Some(list) => Filter::Some(self.related(entity, list, depth)?),
+            Filter::Measured(measured) => {
+                let Measured { list, measure, is } = *measured;
+                let list = self.related(entity, list, depth)?;
+                let measure = self.measure_test(list.of.many.target, measure, &is)?;
+                Filter::Measured(Box::new(Measured { list, measure, is }))
+            }
         })
+    }
+
+    /// A test of what some rows of an entity come to.
+    fn measure_test(
+        &mut self,
+        entity: EntityId,
+        of: Measurement,
+        is: &Test,
+    ) -> Result<Measurement<Reach>, Flaw> {
+        let path = of.field().clone();
+        let measure = measurement(entity, of)?;
+        // How many there are is always a number; the others can have nothing to measure.
+        let counts = matches!(measure, Measurement::Count(_) | Measurement::Distinct(_));
+        self.test(path, measure.asked(), !counts, is)?;
+        Ok(measure)
     }
 
     fn related(
@@ -677,6 +701,14 @@ impl Check {
             .collect::<Result<Vec<_>, Flaw>>()?;
         if let Some(chart) = chart {
             drawn(chart, &groups, &measures)?;
+            let given = match chart.series {
+                None => true,
+                Some(Series::Group) => groups.len() > 1,
+                Some(Series::Across) => across.is_some(),
+            };
+            if !given {
+                return Err(Flaw::NoSeries);
+            }
         }
         let keep = keep.map(|keep| self.keep(entity, keep, 1)).transpose()?;
         Ok(Summary {
@@ -706,14 +738,11 @@ impl Check {
             Filter::Any(parts) => Filter::Any(group(self, parts)?),
             Filter::Not(part) => Filter::Not(Box::new(self.keep(entity, *part, depth + 1)?)),
             Filter::Where(Condition { field: of, is }) => {
-                let path = of.field().clone();
-                let field = measurement(entity, of)?;
-                // How many there are is always a number; the others can have nothing to measure.
-                let counts = matches!(field, Measurement::Count(_) | Measurement::Distinct(_));
-                self.test(path, field.asked(), !counts, &is)?;
+                let field = self.measure_test(entity, of, &is)?;
                 Filter::Where(Condition { field, is })
             }
             Filter::Some(list) => match list.of {},
+            Filter::Measured(measured) => match measured.list.of {},
         })
     }
 

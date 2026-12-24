@@ -14,7 +14,7 @@ Fines, notices, automatic renewals, retention and other work run while nobody as
    | Name | What it does | Cadence | Off when |
    |---|---|---|---|
    | `fines` | Fines of overdue loans ([account](../circulation/account.md), item 14) | hourly | never |
-   | `expired_holds` | Cancels holds past their last day to pick up ([holds](../circulation/holds.md), item 18) | hourly | the library did not choose it |
+   | `expired_holds` | Cancels holds past their last day in the queue and, when the library chose it, past their last day to pick up ([holds](../circulation/holds.md), item 18) | hourly | never |
    | `suspended_holds` | Resumes suspended holds whose day came (holds) | hourly | never |
    | `auto_renewals` | [Automatic renewals](../circulation/automatic-renewal.md) | daily | never |
    | `overdue_notices` | Overdue notices ([notices](../circulation/notices.md), item 5) | daily | never |

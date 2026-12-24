@@ -135,6 +135,7 @@ fn reviewed(photo: CaptureFields, edition: CaptureFields) -> CaptureReview {
         sources: vec![SourceResult {
             source: "North".into(),
             outcome: SourceOutcome::Found {
+                kept: None,
                 total: 1,
                 skipped: 0,
                 missing: 0,
