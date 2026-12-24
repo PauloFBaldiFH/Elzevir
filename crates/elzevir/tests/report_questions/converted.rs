@@ -77,7 +77,24 @@ fn a_saved_report_of_every_source_of_version_1_runs_and_opens_in_blocks() {
         assert!(blocks(&copy) && copy.contains("revision 1. Give the copy"));
         assert!(copy.contains(r#"name="revision" value="0""#));
     }
+    // What a summary of version 1 adds up is the whole collection, with a branch by its name.
+    let totals = json!({"version": 1, "count": ["present", "distinct"],
+        "group_by": ["home_branch_id"], "columns": ["item_id", "instance_id"],
+        "filter": {"greater_or_equal": "item_id"}});
+    db.execute(
+        "UPDATE report_revisions SET body = ?1 WHERE report_id = 15",
+        [totals.to_string()],
+    )
+    .unwrap();
+    let summary = run(addr, &sender, &format!("{STUDIO}/15/rodar"), "q.value=7000");
+    assert!(
+        summary.contains("<td>71</td><td>East</td><td>900</td><td>1</td>"),
+        "{summary}"
+    );
+    assert!(summary.contains("<td>72</td><td>West</td><td>300</td><td>1</td>"));
+
     let library = get("?page_size=50");
+    assert!(!library.contains("id=\"report-editor\""), "{library}");
     assert_eq!(
         library.matches("/montar\">Change the blocks</a>").count(),
         15
