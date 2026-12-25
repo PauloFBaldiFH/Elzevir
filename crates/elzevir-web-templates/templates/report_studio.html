@@ -15,6 +15,7 @@
 {% if form.is_none() %}<p>{{ t.get("studio-scope") }}</p>
 <p><a href="/equipe/relatorios/estudio/montar">{{ t.get("studio-editor-title") }}</a></p>
 <p><a href="/equipe/relatorios/estudio/modelos">{{ t.get("studio-templates") }}</a></p>
+<p><a href="/equipe/relatorios/instituicao">{{ t.get("report-all-title") }}</a></p>
 {% if can_sql %}<p><a href="/equipe/relatorios/estudio/sql">{{ t.get("studio-new-sql") }}</a></p>{% endif %}
 <details><summary>{{ t.get("studio-import-definition") }}</summary>
 <form method="post" enctype="multipart/form-data" action="/equipe/relatorios/estudio/importar">
@@ -178,6 +179,7 @@
 </dl>{% endfor %}</details>
 {% if mode == "blocks" %}{% call sample_files() %}{% endcall %}{% endif %}
 </form>{% endif %}
+{% if let Some(text) = told %}<p role="alert" id="studio-error">{{ text }}</p>{% endif %}
 {% if let Some(key) = message %}<p role="alert" id="studio-error">{{ t.get(key) }}
 {% if let Some((line, column, offset)) = sql_position %}<a href="#studio-sql" data-sql-offset="{{ offset }}">{{ t.get_numbers("studio-sql-position", [("line", *line as u64), ("column", *column as u64)]) }}</a>{% endif %}</p>{% endif %}
 {% if result.is_some() %}

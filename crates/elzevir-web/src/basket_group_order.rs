@@ -72,7 +72,7 @@ pub(crate) async fn pdf(
 }
 
 /// The group's name as a file name: ASCII letters, digits and dashes, as a header holds.
-fn file_name(name: &str) -> String {
+pub(crate) fn file_name(name: &str) -> String {
     let kept: String = name
         .chars()
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
