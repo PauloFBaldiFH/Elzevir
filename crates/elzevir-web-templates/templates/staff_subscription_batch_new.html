@@ -17,6 +17,13 @@
     <input type="hidden" name="lista" value="{{ listed }}">
     {% for (name, value) in preview.again %}<input type="hidden" name="{{ name }}" value="{{ value }}">
     {% endfor %}<button type="submit" name="acao" value="gravar" class="tool-btn tool-primary">{{ button }}</button>
+    <fieldset class="batch-options">
+      <legend>{{ t.get("subscription-batch-later") }}</legend>
+      <p id="batch-day-hint" class="muted">{{ t.get("subscription-batch-later-hint") }}</p>
+      <div class="worklist-filter"><label>{{ t.get("subscription-batch-day") }}
+        <input type="date" name="dia" value="{{ preview.day }}" min="{{ preview.from }}" aria-describedby="batch-day-hint"></label>
+      <button type="submit" name="acao" value="agendar" class="tool-btn">{{ t.get("subscription-batch-plan") }}</button></div>
+    </fieldset>
   </form>{% endif %}
   {% if !preview.left.is_empty() %}<p>{{ t.get("subscription-batch-left-title") }}</p>
   <ul>{% for line in preview.left %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}

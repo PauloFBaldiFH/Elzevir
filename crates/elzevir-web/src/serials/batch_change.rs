@@ -14,8 +14,7 @@ use elzevir_app::serials::FrequencyId;
 use elzevir_app::staff::Permission;
 use elzevir_app::subscription_batches::{
     BatchDecision, ItemPlace, MAX_SUBSCRIPTIONS, NewSubscriptionBatch, PickedSubscription,
-    SubscriptionChange, decided,
-};
+    SubscriptionChange, decided, can_wait_for};
 use elzevir_app::subscriptions::{
     SubscriptionCommand, SubscriptionId, SubscriptionLine, SubscriptionOutput, SubscriptionRefusal,
     SubscriptionsError,
@@ -60,6 +59,10 @@ struct Posted {
     collection: String,
     /// Whether the button of the preview was pressed.
     writes: bool,
+    /// Whether the button that leaves the batch for a day was pressed.
+    plans: bool,
+    /// The day typed for it.
+    day: String,
 }
 
 /// A ticked subscription and the version the page read: `id:version`.
@@ -97,7 +100,11 @@ impl Posted {
                 "biblioteca" => form.branch = value,
                 "sublocalizacao" => form.sublocation = value,
                 "colecao" => form.collection = value,
-                "acao" => form.writes = value == "gravar",
+                "acao" => {
+                    form.plans = value == "agendar";
+                    form.writes = form.plans || value == "gravar";
+                }
+                "dia" => form.day = value,
                 _ => {}
             }
         }
@@ -157,6 +164,18 @@ impl Posted {
             sublocation,
             collection,
         })
+    }
+
+    /// The day the batch is left for, `None` when it is made at once, or the Fluent key of what is
+    /// wrong with it (item 16).
+    fn planned_day(&self, today: Date) -> Result<Option<Date>, &'static str> {
+        if !self.plans {
+            return Ok(None);
+        }
+        (self.day.trim().parse().ok())
+            .filter(|on| can_wait_for(*on, today))
+            .map(Some)
+            .ok_or("subscription-batch-bad-day")
     }
 
     /// What the button of the preview sends again, with the versions shown (item 9).
@@ -390,6 +409,8 @@ fn preview(
         changing,
         left,
         again: form.again(&library.lines),
+        day: form.day.clone(),
+        from: library.today.tomorrow().map_or_else(|_| String::new(), |day| day.to_string()),
     }
 }
 
@@ -505,8 +526,15 @@ pub(super) async fn change(
     if form.moved(&library.lines) {
         return show(StatusCode::CONFLICT, moved());
     }
-    match write(&state, &opened, &library, &form, change).await {
-        Ok(batch) => Redirect::to(&format!("{BATCHES}/{batch}?feito=1")).into_response(),
+    let on = match form.planned_day(library.today) {
+        Ok(on) => on,
+        Err(key) => return show(StatusCode::UNPROCESSABLE_ENTITY, Some(t.get(key))),
+    };
+    match write(&state, &opened, &library, &form, (change, on)).await {
+        Ok(batch) => {
+            let done = if on.is_some() { 3 } else { 1 };
+            Redirect::to(&format!("{BATCHES}/{batch}?feito={done}")).into_response()
+        }
         // Changed between the reading above and the writing: the versions are of before.
         Err(SubscriptionsError::Refused(
             SubscriptionRefusal::Stale | SubscriptionRefusal::Unknown,
@@ -528,7 +556,7 @@ async fn write(
     opened: &Opened,
     library: &Library,
     form: &Posted,
-    change: SubscriptionChange,
+    (change, on): (SubscriptionChange, Option<Date>),
 ) -> Result<i64, SubscriptionsError> {
     let suggests = change.renews() && state.inner.config.renewal_adds_suggestion;
     let picked: Vec<_> = form
@@ -558,15 +586,17 @@ async fn write(
                 })
             })
             .collect::<Result<_, SubscriptionsError>>()?;
-        subscriptions.change(
-            actor,
-            SubscriptionCommand::ChangeSeveral(NewSubscriptionBatch {
-                change,
-                picked,
-                today: day,
-                at: Timestamp::now(),
-            }),
-        )
+        let batch = NewSubscriptionBatch {
+            change,
+            picked,
+            today: day,
+            at: Timestamp::now(),
+        };
+        let command = match on {
+            Some(on) => SubscriptionCommand::PlanSeveral { batch, on },
+            None => SubscriptionCommand::ChangeSeveral(batch),
+        };
+        subscriptions.change(actor, command)
     })
     .await
     .map_err(|error| SubscriptionsError::Unavailable(error.to_string()))??;
@@ -636,5 +666,17 @@ mod tests {
         assert_eq!(form.picked, [(SubscriptionId(2), 1)]);
         assert_eq!(form.what, "");
         assert!(form.writes);
+    }
+
+    #[test]
+    fn a_batch_waits_only_for_a_day_to_come() {
+        let today = jiff::civil::date(2026, 12, 25);
+        let day = |action, day| posted(&[("acao", action), ("dia", day)]).planned_day(today);
+        assert_eq!(day("gravar", "2027-01-02"), Ok(None));
+        let on = jiff::civil::date(2027, 1, 2);
+        assert_eq!(day("agendar", "2027-01-02"), Ok(Some(on)));
+        for wrong in ["", "2026-12-25", "2026-12-24", "2028-01-01", "02/01/2027"] {
+            assert_eq!(day("agendar", wrong), Err("subscription-batch-bad-day"), "{wrong}");
+        }
     }
 }

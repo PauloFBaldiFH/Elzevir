@@ -50,7 +50,8 @@ pub fn expiry_of(
 }
 
 /// Why a renewal of several at once skips a subscription (item 9).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum SkippedRenewal {
     /// It is closed.
     Closed,

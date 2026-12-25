@@ -16,7 +16,9 @@ use elzevir_app::subscription_batches::{
     BatchRowState, ChangedSubscription, HeldBySubscription, ItemPlace, SubscriptionBatchRow,
     SubscriptionBatches, SubscriptionChange,
 };
-use elzevir_app::subscriptions::{SubscriptionCommand, SubscriptionRefusal, SubscriptionsError};
+use elzevir_app::subscriptions::{
+    SubscriptionCommand, SubscriptionId, SubscriptionRefusal, SubscriptionsError,
+};
 use elzevir_app::vendors::{VendorId, VendorLine, Vendors};
 use elzevir_web_templates::{
     I18n, Notice, StaffSubscriptionBatch, StaffSubscriptionBatches, SubscriptionBatchLine,
@@ -51,6 +53,10 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(
             "/equipe/periodicos/assinaturas/lotes/{id}/desfazer",
             post(undo),
+        )
+        .route(
+            "/equipe/periodicos/assinaturas/lotes/{id}/cancelar",
+            post(call_off),
         )
 }
 
@@ -231,22 +237,52 @@ async fn with_names<T: Send + 'static>(
     .await
 }
 
+/// What came of a batch, before any undoing (items 10 and 16 to 19).
+fn outcome(t: &I18n, row: &SubscriptionBatchRow) -> String {
+    let changed = t.get_numbers("subscription-batch-changed", &[("count", row.changed)]);
+    let Some(plan) = &row.plan else {
+        return changed;
+    };
+    let day = shown(t, plan.on);
+    if row.waits {
+        let waiting = [("count", count(plan.waiting.len()))];
+        let waiting = t.get_numbers("subscription-batch-waiting-count", &waiting);
+        return t.get_texts(
+            "subscription-batch-waiting",
+            &[("waiting", &waiting), ("day", &day)],
+        );
+    }
+    let what = match plan.stopped {
+        Some(why) => t.get(why.message_key()),
+        None => changed,
+    };
+    t.get_texts("subscription-batch-planned", &[("day", &day), ("what", &what)])
+}
+
 fn line(state: &AppState, names: &Names, row: &SubscriptionBatchRow) -> SubscriptionBatchLine {
     let t = &state.inner.i18n;
-    let changed = t.get_numbers("subscription-batch-changed", &[("count", row.changed)]);
+    let changed = outcome(t, row);
+    // Undone while it waited: it was called off.
+    let called_off = (row.plan.as_ref())
+        .filter(|plan| !plan.waiting.is_empty())
+        .map(|plan| shown(t, plan.on));
     SubscriptionBatchLine {
         id: row.id.0,
         change: names.change(t, row.change),
         about: about(state, row.at, row.author.as_ref()),
-        state: match &row.undone {
-            Some((at, who)) => t.get_texts(
+        state: match (&row.undone, called_off) {
+            (Some((at, who)), Some(day)) => t.get_texts(
+                "subscription-batch-called-off",
+                &[("about", &about(state, *at, who.as_ref())), ("day", &day)],
+            ),
+            (Some((at, who)), None) => t.get_texts(
                 "subscription-batch-undone",
                 &[
                     ("changed", &changed),
                     ("about", &about(state, *at, who.as_ref())),
                 ],
             ),
-            None => changed,
+            (None, _) => changed,
         },
     }
 }
@@ -294,6 +330,8 @@ async fn batch(
     let notice = match query.feito {
         Some(1) => Some("subscription-batch-done"),
         Some(2) => Some("subscription-batch-undone-now"),
+        Some(3) => Some("subscription-batch-planned-now"),
+        Some(4) => Some("subscription-batch-called-off-now"),
         _ => None,
     }
     .map(|key| Notice {
@@ -345,8 +383,30 @@ async fn batch_page(
     } else {
         "subscription-batch-changed-since"
     };
+    let waits = found.batch.waits;
+    let plan = found.batch.plan.as_ref();
+    let title = |id: &SubscriptionId| {
+        let gone = || t.get_with("subscription-batch-gone", "number", &id.0.to_string());
+        found.titles.get(id).cloned().unwrap_or_else(gone)
+    };
+    let mut waiting: Vec<_> = (plan.iter().flat_map(|plan| &plan.waiting))
+        .map(|one| (format!("{LIST}/{}", one.id.0), title(&one.id)))
+        .collect();
+    waiting.sort_by_cached_key(|(_, title)| title.to_lowercase());
+    let left = (plan.iter().flat_map(|plan| &plan.left))
+        .map(|(id, why)| {
+            let reason = t.get(why.message_key());
+            t.get_texts(
+                "expiry-skipped-line",
+                &[("title", &title(id)), ("reason", &reason)],
+            )
+        })
+        .collect();
     let mut response = render(&StaffSubscriptionBatch {
         t,
+        call_off: waits && may(&opened.session, found.batch.change),
+        waiting,
+        left,
         csrf: &opened.session.csrf,
         batch: line(state, &names, &found.batch),
         notice,
@@ -364,10 +424,39 @@ async fn batch_page(
 
 /// `POST /equipe/periodicos/assinaturas/lotes/{id}/desfazer` (items 13 to 15).
 async fn undo(
+    state: State<AppState>,
+    headers: HeaderMap,
+    id: Path<i64>,
+    form: Form<UndoForm>,
+) -> Response {
+    take_back(state, headers, id, form, |batch, renewal| {
+        let at = Timestamp::now();
+        (SubscriptionCommand::UndoSeveral { batch, renewal, at }, 2)
+    })
+    .await
+}
+
+/// `POST /equipe/periodicos/assinaturas/lotes/{id}/cancelar` (item 17).
+async fn call_off(
+    state: State<AppState>,
+    headers: HeaderMap,
+    id: Path<i64>,
+    form: Form<UndoForm>,
+) -> Response {
+    take_back(state, headers, id, form, |batch, renewal| {
+        let at = Timestamp::now();
+        (SubscriptionCommand::CallOffSeveral { batch, renewal, at }, 4)
+    })
+    .await
+}
+
+/// Undoes a batch or calls it off, by the command `asked` gives with the number of its notice.
+async fn take_back(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<i64>,
     Form(form): Form<UndoForm>,
+    asked: impl FnOnce(BatchId, bool) -> (SubscriptionCommand, u8),
 ) -> Response {
     let opened = match opened(&state, &headers) {
         Ok(opened) => opened,
@@ -386,17 +475,15 @@ async fn undo(
     if !may(&opened.session, change) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let command = SubscriptionCommand::UndoSeveral {
-        batch,
-        renewal: change.renews(),
-        at: Timestamp::now(),
-    };
+    let (command, notice) = asked(batch, change.renews());
     let subscriptions = Arc::clone(&opened.ports.subscriptions);
     let actor = opened.session.identity.id;
     match tokio::task::spawn_blocking(move || subscriptions.change(actor, command)).await {
-        Ok(Ok(_)) => Redirect::to(&format!("{BATCHES}/{id}?feito=2")).into_response(),
-        // Someone else undid it first (edge case 7).
-        Ok(Err(SubscriptionsError::Refused(refusal @ SubscriptionRefusal::BatchUndone))) => {
+        Ok(Ok(_)) => Redirect::to(&format!("{BATCHES}/{id}?feito={notice}")).into_response(),
+        // Someone else did it first (edge cases 7 and 9).
+        Ok(Err(SubscriptionsError::Refused(
+            refusal @ (SubscriptionRefusal::BatchUndone | SubscriptionRefusal::BatchNotWaiting),
+        ))) => {
             let notice = Notice {
                 refused: true,
                 text: state.inner.i18n.get(refusal.message_key()),

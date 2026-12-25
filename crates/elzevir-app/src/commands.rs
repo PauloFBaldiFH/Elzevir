@@ -1801,15 +1801,24 @@ const fn subscription_permission(command: &SubscriptionCommand) -> Permission {
         SubscriptionCommand::Delete { .. } => Permission::DeleteSubscriptions,
         // Koha: `serials.renew_subscription` (renewal-and-expiry.md, item 14).
         SubscriptionCommand::Renew { .. }
-        | SubscriptionCommand::UndoSeveral { renewal: true, .. } => Permission::RenewSubscriptions,
+        | SubscriptionCommand::UndoSeveral { renewal: true, .. }
+        | SubscriptionCommand::CallOffSeveral { renewal: true, .. }
+        | SubscriptionCommand::MakePlanned { renewal: true, .. } => Permission::RenewSubscriptions,
         // A batch asks for the permission of what it changes (subscription-batches.md,
         // items 4 and 13).
-        SubscriptionCommand::ChangeSeveral(batch) if batch.change.renews() => {
+        SubscriptionCommand::ChangeSeveral(batch)
+        | SubscriptionCommand::PlanSeveral { batch, .. }
+            if batch.change.renews() =>
+        {
             Permission::RenewSubscriptions
         }
-        SubscriptionCommand::ChangeSeveral(_) | SubscriptionCommand::UndoSeveral { .. } => {
-            Permission::EditSubscriptions
-        }
+        SubscriptionCommand::ChangeSeveral(_)
+        | SubscriptionCommand::PlanSeveral { .. }
+        | SubscriptionCommand::CallOffSeveral { .. }
+        | SubscriptionCommand::MakePlanned { .. }
+        // The server stops a batch, with no staff member.
+        | SubscriptionCommand::StopPlanned { .. }
+        | SubscriptionCommand::UndoSeveral { .. } => Permission::EditSubscriptions,
     }
 }
 

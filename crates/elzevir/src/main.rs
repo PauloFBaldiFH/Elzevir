@@ -135,6 +135,7 @@ mod source_directory;
 mod sru_config;
 mod status;
 mod stoppable;
+mod subscription_batch_run;
 mod suggestions_config;
 mod support_archive;
 mod switch_cli;

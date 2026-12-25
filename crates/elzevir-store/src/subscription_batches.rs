@@ -2,18 +2,23 @@
 //! Changing or renewing many subscriptions at once and undoing it, on SQLite
 //! (docs/specs/serials/subscription-batches.md; evolution roadmap item W3-21).
 
+use std::collections::BTreeMap;
+
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::patron_batches::{BATCH_PAGE, BatchId};
-use elzevir_app::purchase_suggestions::SuggestionId;
+use elzevir_app::purchase_suggestions::{SuggestionFields, SuggestionId};
 use elzevir_app::subscription_batches::{
-    BatchDecision, BatchRowState, ChangedSubscription, HeldBySubscription, MAX_SUBSCRIPTIONS,
-    NewSubscriptionBatch, PickedSubscription, SubscriptionBatchDone, SubscriptionBatchPage,
+    BatchDecision, BatchRowState, ChangedSubscription, DueBatch, HeldBySubscription, KeptChange,
+    MAX_SUBSCRIPTIONS, NewSubscriptionBatch, PickedSubscription, Plan, SubscriptionBatchDone, SubscriptionBatchPage,
     SubscriptionBatchRow, SubscriptionBatches, SubscriptionChange, SubscriptionTerm, decided,
 };
 use elzevir_app::subscriptions::{
     Subscription, SubscriptionId, SubscriptionOutput, SubscriptionRefusal, SubscriptionsError,
 };
+use elzevir_domain::serial::frequency::FrequencyRule;
+use elzevir_domain::serial::renewal::RenewalForm;
 use jiff::Timestamp;
+use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::de::DeserializeOwned;
@@ -23,26 +28,26 @@ use crate::subscription_renewal::{as_read, changed, renew};
 use crate::subscriptions::{check_place, check_vendor, length_columns, unavailable, write_vendor};
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
 
-type Failed = CommandFailed<WriteRefusal>;
+pub(crate) type Failed = CommandFailed<WriteRefusal>;
 
 /// The states of a row of `subscription_batch_rows`.
 const CHANGED: i64 = 0;
 const GIVEN_BACK: i64 = 1;
 const LEFT: i64 = 2;
 
-fn refused(refusal: SubscriptionRefusal) -> Failed {
+pub(crate) fn refused(refusal: SubscriptionRefusal) -> Failed {
     CommandFailed::Rejected(WriteRefusal::Subscriptions(refusal))
 }
 
-fn storage(error: rusqlite::Error) -> Failed {
+pub(crate) fn storage(error: rusqlite::Error) -> Failed {
     StoreError::from(error).into()
 }
 
-fn json(value: &impl serde::Serialize) -> Result<String, Failed> {
+pub(crate) fn json(value: &impl serde::Serialize) -> Result<String, Failed> {
     serde_json::to_string(value).map_err(|error| StoreError::Serialize(error.to_string()).into())
 }
 
-fn stored<T: DeserializeOwned>(row: &Row<'_>, column: usize) -> rusqlite::Result<T> {
+pub(crate) fn stored<T: DeserializeOwned>(row: &Row<'_>, column: usize) -> rusqlite::Result<T> {
     serde_json::from_str(&row.get::<_, String>(column)?).map_err(|error| {
         rusqlite::Error::FromSqlConversionFailure(column, Type::Text, Box::new(error))
     })
@@ -59,11 +64,7 @@ pub(crate) fn change(
     if new.picked.is_empty() || new.picked.len() > MAX_SUBSCRIPTIONS {
         return Err(refused(SubscriptionRefusal::BatchSize));
     }
-    match new.change {
-        SubscriptionChange::Renew => {}
-        SubscriptionChange::Vendor(vendor) => check_vendor(connection, Some(vendor), None)?,
-        SubscriptionChange::Place(place) => check_place(connection, place)?,
-    }
+    check_change(connection, new.change)?;
     connection
         .execute(
             "INSERT INTO operation_batches (domain, change, author_id, started_at, asked)
@@ -99,6 +100,29 @@ pub(crate) fn change(
     }))
 }
 
+/// Refuses a change to a vendor or a place that does not exist (edge cases 4 and 5).
+pub(crate) fn check_change(
+    connection: &Connection,
+    change: SubscriptionChange,
+) -> Result<(), Failed> {
+    match change {
+        SubscriptionChange::Renew => Ok(()),
+        SubscriptionChange::Vendor(vendor) => check_vendor(connection, Some(vendor), None),
+        SubscriptionChange::Place(place) => check_place(connection, place),
+    }
+}
+
+/// The rule of the frequency of `subscription`, whose foreign key keeps it.
+pub(crate) fn rule_of(
+    connection: &Connection,
+    subscription: &Subscription,
+) -> Result<FrequencyRule, Failed> {
+    frequency_rule(connection, subscription.draft.frequency)
+        .map_err(storage)?
+        .map(|(rule, _)| rule)
+        .ok_or_else(|| storage(rusqlite::Error::QueryReturnedNoRows))
+}
+
 /// Whether the change was written into one subscription, with its values before and after.
 fn change_one(
     tx: &WriteTx<'_>,
@@ -108,31 +132,41 @@ fn change_one(
 ) -> Result<bool, Failed> {
     let connection = tx.connection();
     let subscription = as_read(connection, picked.id, picked.row_version)?;
-    // The subscription's foreign key keeps its frequency.
-    let (rule, _) = frequency_rule(connection, subscription.draft.frequency)
-        .map_err(storage)?
-        .ok_or_else(|| storage(rusqlite::Error::QueryReturnedNoRows))?;
+    let rule = rule_of(connection, &subscription)?;
     let BatchDecision::Changes(after, form) = decided(new.change, &subscription, rule, new.today)
     else {
         return Ok(false);
     };
+    write_one(
+        tx,
+        batch,
+        (new.change, new.today),
+        &subscription,
+        (after, form),
+        picked.suggestion.as_ref(),
+    )?;
+    Ok(true)
+}
+
+/// Writes the change into one subscription and keeps its values before and after.
+pub(crate) fn write_one(
+    tx: &WriteTx<'_>,
+    batch: BatchId,
+    (change, today): (SubscriptionChange, Date),
+    subscription: &Subscription,
+    (after, form): (HeldBySubscription, Option<RenewalForm>),
+    suggestion: Option<&SuggestionFields>,
+) -> Result<(), Failed> {
+    let connection = tx.connection();
+    let id = subscription.id;
     let suggestion = if let Some(form) = form {
-        let suggestion = picked.suggestion.as_ref();
-        renew(
-            tx,
-            picked.id,
-            picked.row_version,
-            &form,
-            new.today,
-            suggestion,
-        )?
-        .1
+        renew(tx, id, subscription.row_version, &form, today, suggestion)?.1
     } else {
-        write(connection, picked.id, after)?;
-        changed(tx, &subscription)?;
+        write(connection, id, after)?;
+        changed(tx, subscription)?;
         None
     };
-    let before = json(&new.change.held_by(&subscription))?;
+    let before = json(&change.held_by(subscription))?;
     let after = json(&after)?;
     connection
         .prepare_cached(
@@ -143,14 +177,14 @@ fn change_one(
         .and_then(|mut insert| {
             insert.execute(params![
                 batch.0,
-                picked.id.0,
+                id.0,
                 before,
                 after,
                 suggestion.map(|id| id.0),
             ])
         })
         .map_err(storage)?;
-    Ok(true)
+    Ok(())
 }
 
 /// Writes what a subscription holds of a change.
@@ -229,12 +263,13 @@ pub(crate) fn undo(
     at: Timestamp,
 ) -> Result<SubscriptionOutput, Failed> {
     let connection = tx.connection();
+    // One that still waits is called off, and not undone.
     let found: Option<(bool, SubscriptionChange)> = connection
         .query_row(
             "SELECT undone_at IS NOT NULL, change FROM operation_batches
-             WHERE id = ?1 AND domain = 'subscriptions'",
+             WHERE id = ?1 AND domain = 'subscriptions' AND finished_at IS NOT NULL",
             [batch.0],
-            |row| Ok((row.get(0)?, stored(row, 1)?)),
+            |row| Ok((row.get(0)?, stored::<KeptChange>(row, 1)?.change())),
         )
         .optional()
         .map_err(storage)?;
@@ -325,7 +360,7 @@ fn still_there(connection: &Connection, before: HeldBySubscription) -> Result<bo
 
 /// A batch with the logins it names; the callers add the rest of `WHERE` and the order.
 const BATCHES: &str = "SELECT b.id, b.change, a.login, b.started_at, b.changed, b.undone_at,
-            u.login
+            u.login, b.finished_at IS NULL AND b.undone_at IS NULL
      FROM operation_batches b
      LEFT JOIN staff_accounts a ON a.id = b.author_id
      LEFT JOIN staff_accounts u ON u.id = b.undone_by
@@ -339,9 +374,15 @@ fn moment(column: usize, seconds: i64) -> rusqlite::Result<Timestamp> {
 
 fn batch_row(row: &Row<'_>) -> rusqlite::Result<SubscriptionBatchRow> {
     let undone: Option<i64> = row.get(5)?;
+    let kept: KeptChange = stored(row, 1)?;
     Ok(SubscriptionBatchRow {
         id: BatchId(row.get(0)?),
-        change: stored(row, 1)?,
+        change: kept.change(),
+        plan: match kept {
+            KeptChange::Planned(plan) => Some(plan),
+            KeptChange::AtOnce(_) => None,
+        },
+        waits: row.get(7)?,
         author: row.get(2)?,
         at: moment(3, row.get(3)?)?,
         changed: u64::try_from(row.get::<_, i64>(4)?).unwrap_or(0),
@@ -390,7 +431,35 @@ fn one_batch(
         })
         .collect();
     rows.sort_by_cached_key(|row| (row.title.to_lowercase(), row.id));
-    Ok(Some(SubscriptionBatchPage { batch, rows }))
+    let titles = match &batch.plan {
+        Some(plan) => titles(connection, plan)?,
+        None => BTreeMap::new(),
+    };
+    Ok(Some(SubscriptionBatchPage {
+        batch,
+        rows,
+        titles,
+    }))
+}
+
+/// The titles of the subscriptions a plan names. One deleted since has none.
+fn titles(
+    connection: &Connection,
+    plan: &Plan,
+) -> rusqlite::Result<BTreeMap<SubscriptionId, String>> {
+    let mut exists = connection.prepare_cached("SELECT 1 FROM subscriptions WHERE id = ?1")?;
+    let mut ids = Vec::new();
+    let named = plan.waiting.iter().map(|one| one.id);
+    for id in named.chain(plan.left.iter().map(|(id, _)| *id)) {
+        if exists.exists([id.0])? {
+            ids.push(id);
+        }
+    }
+    let lines = read_lines(connection, &ids)?;
+    Ok(lines
+        .into_iter()
+        .map(|line| (line.subscription.id, line.title))
+        .collect())
 }
 
 fn state_of(
@@ -436,6 +505,12 @@ impl SubscriptionBatches for ElzevirStore {
     ) -> Result<Option<SubscriptionBatchPage>, SubscriptionsError> {
         self.readers()
             .read(|c| one_batch(c, id))
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn due_batches(&self, today: Date) -> Result<Vec<DueBatch>, SubscriptionsError> {
+        self.readers()
+            .read(|c| crate::subscription_plans::due(c, today))
             .map_err(|error| unavailable(&error))
     }
 }
