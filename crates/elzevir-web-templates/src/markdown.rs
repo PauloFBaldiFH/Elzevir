@@ -116,6 +116,16 @@ pub fn markdown_html(t: &I18n, text: &str) -> String {
     out
 }
 
+/// `html`, from [`markdown_html`], with `words` in every place of `{words}`
+/// (docs/specs/opac/searches-without-result.md, item 24): in an address as part of it, and
+/// anywhere else as text, so what the public typed is never markup nor an address.
+#[must_use]
+pub fn with_words(html: &str, words: &str) -> String {
+    // The address of a link has the mark percent-encoded.
+    html.replace("%7Bwords%7D", &crate::url_encode(words))
+        .replace("{words}", &escaped(words))
+}
+
 /// The opening of a notice box: its kind as a class and its label, which a reader
 /// sees and hears before the text (the kind is not told by colour alone).
 fn notice_start(t: &I18n, kind: BlockQuoteKind) -> String {
@@ -296,6 +306,25 @@ mod tests {
         assert!(md("###### six").starts_with("<h6>"));
         assert!(md("| a | b |\n|---|---|\n| 1 | 2 |").contains("<table>"));
         assert!(md("~~old~~").contains("<del>old</del>"));
+    }
+
+    #[test]
+    fn the_words_searched_are_text_and_part_of_an_address() {
+        let html = md(
+            "Nada para {words}? [WorldCat](https://example.org/search?q={words} \"{words}\") \
+             ou [isto]({words})",
+        );
+        let shown = with_words(&html, "a\"><script>&b {words}");
+        assert_eq!(
+            shown,
+            "<p>Nada para a&quot;&gt;&lt;script&gt;&amp;b {words}? \
+             <a href=\"https://example.org/search?q=a%22%3E%3Cscript%3E%26b%20%7Bwords%7D\" \
+             title=\"a&quot;&gt;&lt;script&gt;&amp;b {words}\">WorldCat</a> \
+             ou isto</p>\n"
+        );
+        // Words that look like an address do not become one.
+        let shown = with_words(&md("[isto]({words})"), "javascript:alert(1)");
+        assert!(!shown.contains("javascript:"), "{shown}");
     }
 
     #[test]

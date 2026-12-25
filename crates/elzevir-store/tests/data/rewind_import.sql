@@ -1,3 +1,5 @@
+-- Undo migration 353 (its place goes with `contents` and its column with `catalog_settings`
+-- below).
 -- Undo migration 352 (the statuses whose Items fill no hold).
 DROP TABLE statuses_without_holds;
 -- Undo migration 351 (where a hold is picked up and its note).

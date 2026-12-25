@@ -135,6 +135,8 @@ pub(crate) fn value_text(t: &I18n, choice: CatalogChoice) -> String {
     match choice {
         CatalogChoice::BinDays(Some(period)) => period_text(t, period),
         CatalogChoice::BinDays(None) => t.get("bin-period-unsaved"),
+        CatalogChoice::MissedSearchDays(Some(days)) => crate::missed_days::period_text(t, days),
+        CatalogChoice::MissedSearchDays(None) => t.get("missed-days-unsaved"),
         CatalogChoice::BinAutoPurge(true) | CatalogChoice::OpacOnOrder(true) => t.get("choice-yes"),
         CatalogChoice::BinAutoPurge(false) | CatalogChoice::OpacOnOrder(false) => {
             t.get("choice-no")
@@ -406,8 +408,8 @@ pub(crate) async fn change(
                 CatalogChoice::BinDays(None) => "padrao",
                 CatalogChoice::BinAutoPurge(true) => "sozinha",
                 CatalogChoice::BinAutoPurge(false) => "revisao",
-                // Changed on its own page.
-                CatalogChoice::OpacOnOrder(_) => "",
+                // Changed on their own page.
+                CatalogChoice::OpacOnOrder(_) | CatalogChoice::MissedSearchDays(_) => "",
             };
             Redirect::to(&format!("{PAGE}?feito={done}")).into_response()
         }

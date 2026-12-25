@@ -118,6 +118,10 @@ impl ContentAudience {
     }
 }
 
+/// What stands for the words searched in a block of [`BlockPlace::OpacNoResults`]
+/// (docs/specs/opac/searches-without-result.md, item 24).
+pub const SEARCHED_WORDS: &str = "{words}";
+
 /// Where a home page block is shown (appearance.md, item 10); Koha's `location` of an
 /// HTML customization.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -129,6 +133,9 @@ pub enum BlockPlace {
     OpacFooter,
     /// The OPAC's patron sign-in panel (Koha `OpacLoginInstructions`).
     OpacSignIn,
+    /// Under a search of the OPAC that found nothing (Koha `OPACNoResultsFound`), where
+    /// [`SEARCHED_WORDS`] stands for what was searched.
+    OpacNoResults,
     /// The staff home, under the noticeboard (Koha `IntranetmainUserblock`).
     StaffHome,
     /// The staff sign-in page (Koha `StaffLoginInstructions`).
@@ -140,10 +147,11 @@ pub enum BlockPlace {
 
 impl BlockPlace {
     /// Every place, in the order the form offers them.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::OpacHome,
         Self::OpacFooter,
         Self::OpacSignIn,
+        Self::OpacNoResults,
         Self::StaffHome,
         Self::StaffSignIn,
         Self::RoutingSlip,
@@ -156,6 +164,7 @@ impl BlockPlace {
             Self::OpacHome => "opac_home",
             Self::OpacFooter => "opac_footer",
             Self::OpacSignIn => "opac_sign_in",
+            Self::OpacNoResults => "opac_no_results",
             Self::StaffHome => "staff_home",
             Self::StaffSignIn => "staff_sign_in",
             // Named for the staff interface it belongs to, as the database reads it.
@@ -190,7 +199,9 @@ impl BlockPlace {
     #[must_use]
     pub const fn audience(self) -> ContentAudience {
         match self {
-            Self::OpacHome | Self::OpacFooter | Self::OpacSignIn => ContentAudience::Opac,
+            Self::OpacHome | Self::OpacFooter | Self::OpacSignIn | Self::OpacNoResults => {
+                ContentAudience::Opac
+            }
             Self::StaffHome | Self::StaffSignIn | Self::RoutingSlip => ContentAudience::Staff,
         }
     }
@@ -206,7 +217,9 @@ impl BlockPlace {
             Self::StaffHome => BlockBranches::Any,
             Self::RoutingSlip => BlockBranches::Chosen,
             Self::OpacHome => BlockBranches::Reader,
-            Self::OpacFooter | Self::OpacSignIn | Self::StaffSignIn => BlockBranches::Every,
+            Self::OpacFooter | Self::OpacSignIn | Self::OpacNoResults | Self::StaffSignIn => {
+                BlockBranches::Every
+            }
         }
     }
 }
@@ -220,7 +233,7 @@ impl BlockPlace {
         match self {
             Self::OpacHome | Self::StaffHome => &BlockType::ALL,
             Self::OpacFooter => &[BlockType::Text, BlockType::Links],
-            Self::OpacSignIn | Self::StaffSignIn | Self::RoutingSlip => &[],
+            Self::OpacSignIn | Self::OpacNoResults | Self::StaffSignIn | Self::RoutingSlip => &[],
         }
     }
 

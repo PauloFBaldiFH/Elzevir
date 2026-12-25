@@ -9705,10 +9705,11 @@ contents-none-areas = Nenhuma entrada de área ainda. Uma entrada de área é um
 contents-new-block-title = Nova entrada de área
 contents-edit-block-title = Editar entrada de área
 contents-field-place = Lugar
-contents-place-hint = O rodapé e os lugares de entrada mostram só blocos para todas as bibliotecas.
+contents-place-hint = O rodapé, os lugares de entrada e a busca sem resultado mostram só blocos para todas as bibliotecas. Num bloco da busca sem resultado, {"{words}"} vira o que o leitor procurou, no texto ou no endereço de um link.
 contents-place-opac-home = Início do OPAC, abaixo do mural
 contents-place-opac-footer = Rodapé de todas as páginas do OPAC
 contents-place-opac-sign-in = Entrada do leitor no OPAC
+contents-place-opac-no-results = Busca do OPAC sem resultado
 contents-place-staff-home = Início da equipe, abaixo do mural
 contents-place-staff-sign-in = Página de entrada da equipe
 contents-place-routing-slip = Guia de circulação de periódicos
@@ -10203,6 +10204,25 @@ staff-report-branch-gone = Uma unidade do formulário não existe mais; as outra
 missed-title = Buscas sem resultado
 missed-intro = O que o público procurou no catálogo e não achou. Um termo daqui pode ser um livro a comprar, outro nome de um assunto que a biblioteca tem, ou ruído.
 missed-limits = Não fica registrado quem procurou. Termos procurados uma única vez e números que parecem documento ou telefone nunca aparecem. Uma busca do último quarto de hora pode ainda não estar aqui, e se perde se faltar energia.
+missed-kept = Tudo fica guardado por { $value } e depois é apagado.
+missed-kept-nothing = A biblioteca escolheu não guardar estas buscas: nada é contado.
+missed-kept-change = Mudar o prazo
+choice-missed-search-days = Por quantos dias ficam guardadas as buscas do público sem resultado?
+choice-missed-search-days-search = opac, portal, busca, nada encontrado, sem resultado, termos, dias, prazo, guardar, retenção, privacidade
+choice-missed-search-days-no-origin = O Koha não tem preferência para isto: ele não conta as buscas que não acham nada.
+missed-days-hint = De 0 a 365. Zero não conta nada e apaga o que havia. Os termos marcados como ruído são esquecidos no mesmo prazo.
+missed-days-none = nenhum dia, nada é contado
+missed-days-unsaved = nada salvo (180 dias, do Elzevir)
+missed-days-source-default = Em vigor: { $value }, do Elzevir. A biblioteca não salvou prazo.
+missed-days-source-library = Em vigor: { $value }, salvo pela biblioteca.
+missed-days-preview = { $count ->
+    [0] nada do que está guardado hoje passou desse prazo.
+    [one] 1 termo tem buscas ou marca além desse prazo, que seriam apagadas.
+   *[other] { $count } termos têm buscas ou marca além desse prazo, que seriam apagadas.
+}
+missed-days-saved = Salvo. A lista já segue o prazo, e o que passou dele é apagado em até quinze minutos.
+missed-days-reset = Voltar a 180 dias
+missed-days-error-days = Nada foi salvo: digite um número de dias de 0 a { $most }.
 missed-period = Período
 missed-period-days = Últimos { $days } dias
 missed-total = { $count ->
@@ -10235,7 +10255,7 @@ missed-counted-again = Volta a ser contado a partir de agora: { $term }.
 missed-pages = Páginas das buscas sem resultado
 missed-back = Buscas sem resultado
 missed-noise-title = Termos marcados como ruído
-missed-noise-intro = Estes termos não são contados. Cada marca termina depois de 180 dias, porque um termo pode ser o nome de alguém; se ainda for procurado, ele volta à lista.
+missed-noise-intro = Estes termos não são contados. Cada marca fica guardada por no máximo { $value }, porque um termo pode ser o nome de alguém; se ainda for procurado, ele volta à lista.
 missed-noise-total = { $count ->
     [0] Nenhum termo está marcado como ruído.
     [one] 1 termo
