@@ -234,18 +234,15 @@ pub struct StaffPatron<'a> {
     /// Whether that confirmation may keep the loan period although many patrons wait
     /// (docs/specs/circulation/high-holds.md, item 13).
     pub keep_offer: bool,
-    /// The desk exception form, with the reasons the library offers by id and name, when
-    /// the last checkout needs an exception and the account may open one
-    /// (docs/specs/circulation/desk-exceptions.md, item 10).
-    pub exception: Option<Vec<(i64, String)>>,
+    /// The fields of the desk exception form, when the last checkout or renewal needs an
+    /// exception (docs/specs/circulation/desk-exceptions.md, items 10 and 39).
+    pub exception: Option<ExceptionFields>,
     /// The operation the exception form posts: `except` lends, `renew-except` renews and
     /// `undo` undoes a checkout.
     pub exception_op: &'static str,
     /// The minimal record offered when nothing has the code read
     /// (docs/specs/circulation/desk-record.md, item 18).
     pub desk_record: Option<crate::DeskRecordOffer>,
-    /// The note already typed in that form, when it comes back for its reason.
-    pub exception_note: String,
     /// Whether the focus goes to the exception's reason; the barcode field keeps it when
     /// the refusal stops one reading of a sequence.
     pub exception_focus: bool,
@@ -360,8 +357,23 @@ impl StaffPatron<'_> {
 pub struct HoldExceptionForm {
     /// What was asked of the hold, field by field, to ask it again.
     pub kept: Vec<(String, String)>,
+    /// The fields of the exception.
+    pub fields: ExceptionFields,
+}
+
+/// The fields of a desk exception, with what was typed before a refusal
+/// (docs/specs/circulation/desk-exceptions.md, items 10, 12 and 39).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ExceptionFields {
     /// The reasons the library offers, by id and name.
     pub reasons: Vec<(i64, String)>,
+    /// The id of the reason picked; zero when none was.
+    pub chosen: i64,
+    /// The note.
+    pub note: String,
+    /// The login of who authorizes it, asked with their password when the account that
+    /// operates may not open an exception.
+    pub authorizer: Option<String>,
 }
 
 /// The list of codes of the patron's record (docs/specs/catalog/barcode-scan.md, items 21

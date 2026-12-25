@@ -11,6 +11,7 @@ use std::io::BufRead;
 
 use elzevir_data::{KOHA_SYSPREFS, KohaSyspref, koha_syspref};
 use elzevir_domain::acquisitions::receipt::{ItemStatusChange, ReceiptItemStatuses};
+use elzevir_domain::audience::YoungerThanAudience;
 use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::serial::history::IssueCount;
 
@@ -271,6 +272,9 @@ pub struct PrefsReport {
     /// The languages of Koha's OPAC and its forms of dates, times and amounts
     /// (docs/specs/opac/language.md, items 22 to 24).
     pub languages: crate::koha_languages::KohaLanguages,
+    /// What search engines and the link resolver were told
+    /// (docs/specs/opac/found-by-search-engines.md, item 19).
+    pub public_pages: crate::koha_public_pages::KohaPublicPages,
     /// The style, script and icon preferences set in Koha, which are not carried over
     /// (appearance.md, item 9).
     pub appearance_review: Vec<&'static str>,
@@ -942,6 +946,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
             .filter(|html| !html.trim().is_empty())
             .map(str::to_owned),
         languages: crate::koha_languages::KohaLanguages::read(|name| values.get(name)),
+        public_pages: crate::koha_public_pages::KohaPublicPages::read(|name| values.get(name)),
         appearance_review: appearance_review(&values),
         read: preferences.len(),
         oai_to_review,
@@ -1315,6 +1320,13 @@ fn choice_value(
             read("PatronQuickAddFields"),
         );
     }
+    if choice == ChoiceKey::YoungerThanAudience {
+        let value = YoungerThanAudience::from_koha(
+            read("AgeRestrictionMarker"),
+            koha_yes(read("AgeRestrictionOverride")),
+        );
+        return Some(ChoiceValue::Option(OptionName(value.name())));
+    }
     if choice == ChoiceKey::NoticeEmail {
         return koha_notice_email(
             read("EmailFieldPrimary"),
@@ -1519,10 +1531,12 @@ fn legacy(values: &Values, report: &mut PrefsReport) -> String {
         if syspref.is_none_or(|syspref| syspref.default != value) {
             report.lines.push(PreferenceLine {
                 name: name.to_owned(),
-                fate: crate::koha_languages::refused_by(name, value).map_or_else(
-                    || PreferenceFate::left(syspref),
-                    |field| PreferenceFate::FieldRefuses(field.to_owned()),
-                ),
+                fate: crate::koha_languages::refused_by(name, value)
+                    .or_else(|| crate::koha_public_pages::refused_by(name, value))
+                    .map_or_else(
+                        || PreferenceFate::left(syspref),
+                        |field| PreferenceFate::FieldRefuses(field.to_owned()),
+                    ),
             });
         }
         match syspref {
@@ -1885,6 +1899,41 @@ mod tests {
                 .policy_choices
                 .is_empty()
         );
+    }
+
+    /// checkout.md, item 23f: a marker turns the check of the age on, and the other
+    /// preference says whether staff may go on.
+    #[test]
+    fn the_two_preferences_of_the_age_become_one_choice() {
+        use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue, OptionName};
+        for (dump, expected) in [
+            (&[("AgeRestrictionMarker", "")][..], "noblock"),
+            (&[("AgeRestrictionOverride", "1")], "noblock"),
+            (&[("AgeRestrictionMarker", "FSK|PEGI")], "block"),
+            (
+                &[
+                    ("AgeRestrictionMarker", "FSK|PEGI"),
+                    ("AgeRestrictionOverride", "0"),
+                ],
+                "block",
+            ),
+            (
+                &[
+                    ("AgeRestrictionMarker", "FSK|PEGI"),
+                    ("AgeRestrictionOverride", "1"),
+                ],
+                "confirmation",
+            ),
+        ] {
+            assert_eq!(
+                prefs_config(&preferences(dump)).report.policy_choices,
+                [(
+                    Choice(ChoiceKey::YoungerThanAudience),
+                    ChoiceValue::Option(OptionName(expected))
+                )],
+                "{dump:?}"
+            );
+        }
     }
 
     /// policy-choices.md, item 29: the loan and enrolment preferences go to the library's

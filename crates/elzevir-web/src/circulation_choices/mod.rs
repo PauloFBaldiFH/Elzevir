@@ -208,6 +208,7 @@ pub(crate) fn applies_text(t: &I18n, info: &ChoiceInfo) -> String {
 }
 
 /// What saving `value` would touch (items 19 and 23).
+#[expect(clippy::too_many_lines, reason = "one match arm per impact")]
 fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue) -> String {
     let shown_value = value_text(t, choice, Some(value));
     let (key, loans, patrons) = match impact {
@@ -279,6 +280,13 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
         }
         Impact::StaffPasswords { patrons } => {
             return t.get_numbers("choice-preview-staff-passwords", &[("patrons", patrons)]);
+        }
+        Impact::PatronsWhoSignIn { patrons, others } => {
+            let numbers = [("patrons", patrons), ("others", others)];
+            return t.get_numbers("choice-preview-catalog-closes", &numbers);
+        }
+        Impact::AccountsWithoutOpac { patrons } => {
+            return t.get_numbers("choice-preview-accounts-end", &[("patrons", patrons)]);
         }
         Impact::PatronsToMove { patrons } => {
             return t.get_numbers("choice-preview-patrons-to-move", &[("patrons", patrons)]);
@@ -443,6 +451,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::ApproveDetails => rows.opac.approve_details.is_some(),
         ChoiceKey::PasswordChange => rows.opac.password_change.is_some(),
         ChoiceKey::Maintenance => rows.opac.maintenance.is_some(),
+        ChoiceKey::PublicCatalog => rows.opac.public_catalog.is_some(),
+        ChoiceKey::PatronAccounts => rows.opac.patron_accounts.is_some(),
         ChoiceKey::ProtectSystemAccounts => rows.staff.protect_system_accounts.is_some(),
         ChoiceKey::RecordSignIns => rows.staff.record_sign_ins.is_some(),
         ChoiceKey::WrongPasswordsBeforeWait => rows.staff.wrong_passwords_before_wait.is_some(),
@@ -456,6 +466,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         }
         ChoiceKey::RequestsOfOwnBranches => rows.staff.requests_of_own_branches.is_some(),
         ChoiceKey::TransfersNeedEveryBranch => rows.staff.transfers_need_every_branch.is_some(),
+        ChoiceKey::BranchesKeptApart => rows.staff.branches_kept_apart.is_some(),
         ChoiceKey::DeskSounds => rows.staff.desk_sounds.is_some(),
         ChoiceKey::FirstWeekday => rows.staff.first_weekday.is_some(),
         ChoiceKey::LimitedItemFields => rows.staff.limited_item_fields.is_some(),
@@ -526,6 +537,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::OverdueRestrictionEnd => row.overdue_restriction_end.is_some(),
         ChoiceKey::AutoUseCredits => row.auto_use_credits.is_some(),
         ChoiceKey::OverduesBlockCheckout => row.overdues_block_checkout.is_some(),
+        ChoiceKey::YoungerThanAudience => row.younger_than_audience.is_some(),
         ChoiceKey::RestrictionBlocksRenewing => row.restriction_blocks_renewing.is_some(),
         ChoiceKey::BlockWithdrawnReturns => row.block_withdrawn_returns.is_some(),
         ChoiceKey::BlockLostReturns => row.block_lost_returns.is_some(),

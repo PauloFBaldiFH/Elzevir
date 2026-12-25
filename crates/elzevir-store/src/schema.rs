@@ -1561,7 +1561,17 @@ const MIGRATIONS: &[&str] = &[
     // 394: who uses the library on site and the box kept (policy-choices.md, items 81 and
     // 82), columns added by `circulation_settings::add_on_site_use_columns`.
     "",
-    // 395: the permissions of the cash register (circulation/cash-register.md, item 32); its two
+    // 395: whether anyone reads the catalog and whether patrons have accounts
+    // (docs/specs/opac/closed-catalog.md, items 1 and 9), columns added by
+    // `circulation_settings::add_closed_catalog_columns`.
+    "",
+    // 396: whether the Items of a branch are changed only by who works there (staff-profiles.md,
+    // item 42e), a column added by `circulation_settings::add_kept_items_column`.
+    "",
+    // 397: what the desk does with a Work for older people (policy-choices.md, item
+    // 85), a column added by `circulation_settings::add_younger_than_audience_column`.
+    "",
+    // 398: the permissions of the cash register (circulation/cash-register.md, item 32); its two
     // choices are columns that `circulation_settings::add_cash_columns` adds when missing.
     include_str!("cash_module.sql"),
 ];
@@ -1706,6 +1716,8 @@ const SESSION_BRANCH_VERSION: i64 = 380;
 const OPENING_BRANCH_VERSION: i64 = 384;
 /// The migration of what is kept to the branches of an account (R-02).
 const OWN_BRANCH_VERSION: i64 = 391;
+/// The migration of the Items kept to their branch (R-02).
+const KEPT_ITEMS_VERSION: i64 = 396;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1856,8 +1868,12 @@ const FULL_TEXT_VERSION: i64 = 392;
 const CASH_REGISTERS_VERSION: i64 = 393;
 /// The migration of who uses the library on site and the box kept (W2-29).
 const ON_SITE_USE_VERSION: i64 = 394;
+/// The migration that adds whether anyone reads the catalog and whether patrons have accounts.
+const CLOSED_CATALOG_VERSION: i64 = 395;
+/// The migration of the age the audience of a Work starts at (W2-29).
+const YOUNGER_THAN_AUDIENCE_VERSION: i64 = 397;
 /// The migration of the choices about the cash register.
-const CASH_CHOICES_VERSION: i64 = 395;
+const CASH_CHOICES_VERSION: i64 = 398;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2304,6 +2320,7 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
         }
         OFFLINE_CHOICES_VERSION => crate::circulation_settings::add_offline_columns(connection)?,
         OWN_BRANCH_VERSION => crate::circulation_settings::add_own_branch_columns(connection)?,
+        KEPT_ITEMS_VERSION => crate::circulation_settings::add_kept_items_column(connection)?,
         _ => {}
     }
     add_portal_columns(connection, version)
@@ -2317,6 +2334,9 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
         NEXT_SHELF_VERSION => crate::next_shelf::add_choice(connection)?,
         FULL_TEXT_VERSION => crate::full_text::add_columns_of_full_text(connection)?,
         _ => {}
+    }
+    if version == CLOSED_CATALOG_VERSION {
+        crate::circulation_settings::add_closed_catalog_columns(connection)?;
     }
     add_fee_choice_columns(connection, version)
 }
@@ -2338,6 +2358,9 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
             crate::circulation_settings::add_on_site_loans_columns(connection)?;
         }
         ON_SITE_USE_VERSION => crate::circulation_settings::add_on_site_use_columns(connection)?,
+        YOUNGER_THAN_AUDIENCE_VERSION => {
+            crate::circulation_settings::add_younger_than_audience_column(connection)?;
+        }
         _ => {}
     }
     if version == RENTAL_FEES_VERSION {

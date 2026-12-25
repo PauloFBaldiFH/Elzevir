@@ -162,6 +162,7 @@ pub(crate) const fn refusal_key(refusal: &HoldRefused) -> &'static str {
             HoldRefusal::ItemChoiceNotAllowed => "opac-hold-item-not-allowed",
             HoldRefusal::ItemChoiceRequired => "opac-hold-item-required",
             HoldRefusal::AlreadyLent => "opac-hold-already-lent",
+            HoldRefusal::TooYoung { .. } => "opac-hold-too-young",
             HoldRefusal::TitleAtPickup => "opac-hold-title-at-pickup",
             _ => "opac-hold-not-allowed",
         },

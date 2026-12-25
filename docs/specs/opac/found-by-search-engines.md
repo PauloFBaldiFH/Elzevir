@@ -41,6 +41,11 @@ Whoever looks for a book starts at a search engine, and whoever shares one paste
 
 17. **`GET /opensearch.xml`** (OpenSearch 1.1, `<link rel="search">` on every page of the OPAC) lets a browser add the catalogue to its search boxes, under the library's name, of which the format takes 16 characters. It does not depend on the choice of item 10: it is for whoever is already here.
 
+### Switching from Koha
+
+18. `COinSinOPACResults` has nothing to bring: item 8 is always so.
+19. `OpacMetaDescription` becomes the description, cut at 300 characters. `OpacMetaRobots` with `noindex` or `none` that the library wrote asks search engines to leave the OPAC out. Koha's own text (`noindex,nofollow`) brings nothing, because it is how every Koha starts and says nothing of what the library wants: the OPAC is then found, as in a new Elzevir.
+
 ## 2. Origin in Koha
 
 `opac-detail.tt` writes `schema.org` as RDFa among the elements of the page (`vocab="http://schema.org/"`, `typeof="Book"` or the class of the material, and `Offer` for each item), Open Graph tags (`OPACBaseURL` gives the address), and `COinS` from `Koha::Biblio::get_coins`, in the results when `COinSinOPACResults` is on. Intentional differences:

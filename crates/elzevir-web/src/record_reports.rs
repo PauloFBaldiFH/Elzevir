@@ -60,7 +60,7 @@ pub(crate) fn offered(state: &AppState, id: InstanceId) -> Option<String> {
     let offers = match who {
         WhoReports::Nobody => false,
         // The link is the same for every visitor: the form asks who is signed in.
-        WhoReports::Patrons => state.accounts.is_some(),
+        WhoReports::Patrons => state.has_accounts(),
         WhoReports::Anyone => true,
     };
     offers.then(|| address(id))

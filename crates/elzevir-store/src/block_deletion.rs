@@ -12,6 +12,7 @@ use elzevir_app::block_deletion::{
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::item_deletion::{DeleteRefusal, KeepRecord};
+use elzevir_app::staff_profiles::Reach;
 use elzevir_domain::catalog::{HubId, InstanceId, ItemId, WorkId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -102,7 +103,8 @@ pub(crate) fn delete(
             max: MAX_DELETION,
         });
     }
-    let obstacles = obstacles(connection, &contents)?;
+    let reach = crate::items_apart::kept_to(tx)?;
+    let obstacles = obstacles(connection, &reach, &contents)?;
     if !obstacles.is_empty() {
         return refuse(DeletionRefusal::Kept(obstacles));
     }
@@ -196,7 +198,8 @@ pub(crate) fn preview(
     let obstacles = if contents.size() > MAX_DELETION {
         Vec::new()
     } else {
-        obstacles(connection, &contents)?
+        // Whose Items may go is told by the deletion itself, which knows who asks.
+        obstacles(connection, &Reach::Everywhere, &contents)?
     };
     let above = above(connection, block)?;
     Ok(Some(DeletionPreview {
@@ -285,7 +288,11 @@ fn contents(connection: &Connection, block: EntityRef) -> Result<Option<Contents
 }
 
 /// Everything that stands in the way (item 24).
-fn obstacles(connection: &Connection, contents: &Contents) -> Result<Vec<Obstacle>, StoreError> {
+fn obstacles(
+    connection: &Connection,
+    reach: &Reach,
+    contents: &Contents,
+) -> Result<Vec<Obstacle>, StoreError> {
     let goes = |other: EntityRef| contents.goes(other);
     let mut found = Vec::new();
     for block in &contents.blocks {
@@ -301,7 +308,7 @@ fn obstacles(connection: &Connection, contents: &Contents) -> Result<Vec<Obstacl
             EntityKind::Work => relating(connection, WorkId(block.at.id), &goes)?,
             EntityKind::Instance | EntityKind::Item => {
                 let instance = InstanceId(block.at.id);
-                for why in item_reasons(connection, instance, contents)? {
+                for why in item_reasons(connection, reach, instance, contents)? {
                     add(why);
                 }
                 for why in record_reasons(connection, instance, contents)? {
@@ -320,6 +327,7 @@ fn obstacles(connection: &Connection, contents: &Contents) -> Result<Vec<Obstacl
 /// The first reason to keep each Item of `instance`, in the order the deletion of Items has.
 fn item_reasons(
     connection: &Connection,
+    reach: &Reach,
     instance: InstanceId,
     contents: &Contents,
 ) -> Result<Vec<KeptFor>, StoreError> {
@@ -339,7 +347,7 @@ fn item_reasons(
                 }
                 // Asked once for the record, below.
                 DeleteRefusal::LastItemForHold => continue,
-                _ if applies(connection, reason, item.id, instance)? => None,
+                _ if applies(connection, reach, reason, item.id, instance)? => None,
                 _ => continue,
             };
             if reason == DeleteRefusal::Linked && by.is_none() {

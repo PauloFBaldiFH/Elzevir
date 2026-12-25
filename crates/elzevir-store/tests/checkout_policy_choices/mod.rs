@@ -15,6 +15,7 @@ use elzevir_domain::policy::Source;
 
 use super::*;
 
+mod authorized_exceptions;
 mod auto_return;
 mod automatic_by_hand;
 mod barcode_filter;
@@ -61,6 +62,7 @@ mod staff_access;
 mod statuses_without_holds;
 mod undo;
 mod withdrawal;
+mod younger_patron;
 
 /// When the choices screen is opened, after every loan of these tests is due.
 fn previewed() -> Zoned {

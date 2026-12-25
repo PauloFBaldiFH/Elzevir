@@ -1135,15 +1135,40 @@
     `circulation.loans.keep_on_site` (Koha: `OnSiteCheckoutAutoCheck`, off),
     empty at first, with no key in the file; the switch from Koha saves it. Its
     effect is in [checkout](../circulation/checkout.md), item 23c.
-84. **The largest difference closed alone, in the group "Cash register"**
-    (evolution roadmap item `W7-02`). Migration 395 adds
+83. **Who enters the OPAC, in the group "OPAC"** (evolution roadmap item
+    `W4-18`, group 1). Migration 395 adds two columns to
+    `opac_account_settings`, empty at first:
+    `opac.portal.public_catalog` (Koha: `OpacPublic`, yes) and
+    `opac.portal.patron_accounts` (Koha: `opacuserlogin`, yes), both of the
+    permission system. Turning either off shows in the preview how many
+    patrons sign in and how many could not. Their effect is in
+    [closed catalog](../opac/closed-catalog.md).
+
+84. **The Items of each branch, in the group "Staff and access"** (evolution
+    roadmap item `R-02`, third part). Migration 396 adds the column
+    `branches_kept_apart` to `staff_settings`, empty at first:
+    `staff.accounts.branches_kept_apart` (Koha: `IndependentBranches`, no).
+    It needs the system permission, has no key in the file, and is saved by
+    the switch from Koha. Its effect is in
+    [staff profiles](staff-profiles.md), item 42e.
+85. **The age the audience of a work starts at, in the group "Desk blocks and
+    exceptions"** (evolution roadmap item `W2-29`). Migration 397 adds
+    `circulation.desk_blocks.younger_than_audience` (Koha:
+    `AgeRestrictionMarker`, empty, and `AgeRestrictionOverride`, off), empty at
+    first: lend, ask to confirm, or refuse. It has no key in the file, and the
+    switch from Koha makes one value of the two preferences: no marker lends, a
+    marker refuses, and a marker with the override asks. Its effect is in
+    [checkout](../circulation/checkout.md), items 23d to 23f, and it is a row of
+    the [block matrix](../circulation/desk-exceptions.md).
+86. **The largest difference closed alone, in the group "Cash register"**
+    (evolution roadmap item `W7-02`). Migration 398 adds
     `circulation.cash.difference_closed_alone`, empty at first, which means no
     limit. It is an amount, moves no money by itself, and Koha has no such
     choice. It is on the page only while the module `cash` is on
     ([modules](modules.md), item 19). Its effect is in [cash
     register](../circulation/cash-register.md), item 33.
-85. **An open register for every payment, in the group "Cash register"**
-    (evolution roadmap item `W7-02`). Migration 395 also adds
+87. **An open register for every payment, in the group "Cash register"**
+    (evolution roadmap item `W7-02`). Migration 398 also adds
     `circulation.cash.require_cash_session` (Koha: `RequireCashRegister`,
     off), empty at first and with the module too. The switch from Koha saves it.
     Its effect is in [cash register](../circulation/cash-register.md), item 34.

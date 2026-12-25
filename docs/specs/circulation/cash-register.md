@@ -132,13 +132,13 @@ it, from the money put in at the start to the count at the end.
     lacks the second and counts a session of somebody else is told who opened it, when,
     and whom to ask.
 33. **A second person.** `circulation.cash.difference_closed_alone`
-    ([policy choices](../operations/policy-choices.md), item 84) is the largest
+    ([policy choices](../operations/policy-choices.md), item 86) is the largest
     difference, missing or too much, that the person who counted closes alone. Above it,
     somebody else who may close others' sessions gives the reason. With nothing chosen
     there is no limit, since a small library may have one person at the desk. The refusal
     states the difference, the limit, and where the limit comes from.
 34. **Requiring a session** for every payment, and not only in cash, is
-    `circulation.cash.require_cash_session` (item 85 there; Koha:
+    `circulation.cash.require_cash_session` (item 87 there; Koha:
     `RequireCashRegister`), off at first.
 35. **Which register.** On the patron's record, beside the account, a field says at which
     register of the desk the money enters: the one the person last chose at that branch

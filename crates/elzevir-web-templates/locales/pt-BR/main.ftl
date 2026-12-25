@@ -544,6 +544,7 @@ past-import-why-barcode-taken = Outro exemplar tem agora o código de barras que
 past-import-why-place-missing = A unidade ou a política que ele tinha não existe mais
 past-import-why-partly = Desfeito, mas algo que ele citava não existe mais
 past-import-why-item-on-loan = Um exemplar está emprestado
+past-import-why-item-other-branch = Um exemplar é de uma unidade em que esta conta não trabalha
 past-import-why-item-fills-hold = Um exemplar está separado para uma reserva
 past-import-why-item-has-holds = Um exemplar tem reservas
 past-import-why-item-linked = Outra descrição cita um exemplar dele
@@ -764,6 +765,10 @@ opac-welcome-author = Biblioteca
 opac-account = Conta do leitor
 opac-login-title = Entrar no catálogo
 opac-login-hint = Acesse seus empréstimos, reservas e renovações.
+opac-closed-sign-in = O catálogo desta biblioteca é só para quem tem uma conta. Entre para pesquisar.
+opac-no-accounts-title = Aqui não há contas
+opac-no-accounts-text = Esta biblioteca não oferece contas de leitores pela internet. Para ver seus empréstimos, renovar ou reservar, fale com a biblioteca.
+opac-no-accounts-closed = O catálogo desta biblioteca não está aberto ao público, e ela não oferece contas de leitores pela internet. Fale com a biblioteca.
 opac-login-card = Número do cartão
 opac-login-password = Digite sua senha
 opac-login-submit = Entrar
@@ -1278,7 +1283,7 @@ koha-switch-step-guarantors = Lida pela troca para os responsáveis.
 koha-switch-step-covers = Lida pela troca para as capas.
 koha-switch-step-label-templates = Lida pela troca para os modelos de etiqueta.
 koha-switch-step-authority-records = Lida pela troca para os registros de autoridade.
-koha-switch-step-appearance = Lida pela troca para o nome da biblioteca.
+koha-switch-step-appearance = Lida pela troca para a página Aparência.
 koha-switch-step-languages = Lida pela troca para os idiomas do portal e o jeito de escrever datas, horas e valores.
 koha-switch-step-notice-languages = Lida pela troca para o idioma dos avisos de cada leitor.
 koha-switch-step-new-items = Lida pela troca para a localização inicial dos exemplares novos de cada unidade.
@@ -1479,7 +1484,7 @@ koha-left-topic-patron-messages = recados deixados em cadastros de leitores
 koha-left-topic-tags = etiquetas dadas por leitores
 koha-left-topic-comments = comentários sobre títulos
 koha-left-topic-ratings = notas em estrelas
-koha-left-topic-catalog-concerns = problemas apontados no catálogo
+koha-left-topic-catalog-concerns = respostas aos problemas apontados no catálogo
 koha-left-topic-problem-reports = problemas relatados no portal
 koha-left-topic-item-groups = grupos de exemplares
 koha-left-topic-item-bundles = conjuntos de exemplares
@@ -1633,6 +1638,10 @@ choice-password-change-search = leitor, conta, senha, trocar, opac, OpacPassword
 choice-group-portal = OPAC
 choice-opac-maintenance = O OPAC está fechado para manutenção?
 choice-opac-maintenance-search = opac, portal, fechado, fechar, manutenção, atualização, fora do ar, OpacMaintenance
+choice-public-catalog = Qualquer pessoa pode ver o catálogo, sem entrar com uma conta?
+choice-public-catalog-search = opac, portal, catálogo, público, privado, fechado, restrito, entrar, escola, empresa, api, sru, z39.50, oai-pmh, OpacPublic, RESTPublicAPI, RESTPublicAnonymousRequests
+choice-patron-accounts = Os leitores têm uma conta no OPAC?
+choice-patron-accounts-search = opac, portal, conta, entrar, senha, leitor, pela internet, opacuserlogin
 choice-group-staff-access = Equipe e acesso
 choice-protect-system-accounts = Só quem tem a permissão de sistema pode mudar as contas e os perfis que têm essa permissão?
 choice-protect-system-accounts-search = equipe, conta, perfil, permissão, senha, administrador, sistema, superbibliotecário, ProtectSuperlibrarianPrivileges
@@ -1656,6 +1665,8 @@ choice-requests-of-own-branches = Uma conta que trabalha em algumas unidades enc
 choice-requests-of-own-branches-search = leitor, dados, mudança, pedido, aprovar, unidade, biblioteca, própria, IndependentBranchesPatronModifications
 choice-transfers-need-every-branch = Só uma conta que trabalha em todas as unidades pode enviar um exemplar a outra unidade? O que a devolução envia sozinha continua.
 choice-transfers-need-every-branch-search = transferência, enviar, exemplar, unidade, biblioteca, própria, IndependentBranchesTransfers
+choice-branches-kept-apart = Só uma conta que trabalha na unidade de um exemplar pode mudar ou apagar esse exemplar? A conta que trabalha em todas as unidades muda todos.
+choice-branches-kept-apart-search = exemplar, mudar, apagar, unidade, biblioteca, independente, própria, IndependentBranches
 choice-group-staff-interface = Interface da equipe
 choice-desk-sounds = O balcão responde a cada leitura com um som, para as contas que não escolheram nada sobre isso?
 choice-desk-sounds-search = som, sons, áudio, alerta, bipe, silêncio, código de barras, balcão, AudioAlerts
@@ -1732,6 +1743,11 @@ choice-overdues-block-checkout-search = atraso, atrasado, empréstimo, leitor, i
 choice-overdues-block-checkout-noblock = Empresta
 choice-overdues-block-checkout-confirmation = Pede confirmação antes de emprestar
 choice-overdues-block-checkout-block = Recusa o empréstimo
+choice-younger-than-audience = O que o balcão faz quando o leitor é mais novo que o público-alvo da obra, como "14 anos" ou "não recomendado para menores de 16 anos"? Com pergunta ou recusa aqui, a reserva do título também é recusada. Sem data de nascimento, nada é perguntado.
+choice-younger-than-audience-search = idade, faixa etária, criança, menor, público-alvo, classificação indicativa, confirmar, balcão, matriz, AgeRestrictionMarker, AgeRestrictionOverride
+choice-younger-than-audience-noblock = Empresta
+choice-younger-than-audience-confirmation = Pede confirmação antes de emprestar
+choice-younger-than-audience-block = Recusa o empréstimo
 choice-restriction-blocks-renewing = O leitor suspenso é impedido de renovar o que já está com ele? Vale também para a renovação automática e o autoatendimento. Na própria conta, o leitor suspenso sempre é enviado ao balcão.
 choice-restriction-blocks-renewing-search = suspenso, suspensão, restrição, renovar, renovação, leitor, impedimento, balcão, matriz, RestrictionBlockRenewing
 choice-block-withdrawn-returns = O balcão recusa a devolução de um exemplar retirado do acervo? Recusar deixa o empréstimo aberto para o leitor, com a multa correndo. Com "Não", o exemplar é devolvido e o balcão é avisado.
@@ -1972,6 +1988,17 @@ choice-preview-staff-passwords = { $patrons ->
     [one] Um leitor usa a senha criada pela equipe e teria de escolher outra na próxima vez que usar a conta.
    *[other] { $patrons } leitores usam a senha criada pela equipe e teriam de escolher outra na próxima vez que usarem a conta.
 }
+choice-preview-catalog-closes = { $patrons ->
+    [one] Um leitor tem senha e continuaria a ver o catálogo depois de entrar.
+   *[other] { $patrons } leitores têm senha e continuariam a ver o catálogo depois de entrar.
+} { $others ->
+    [one] Um leitor não tem senha e precisaria de uma.
+   *[other] { $others } não têm senha e precisariam de uma.
+} A API, o SRU, o Z39.50, a coleta por outros catálogos e as capas fecham junto com as páginas. Se o OPAC não tiver contas de leitores, só a equipe entra.
+choice-preview-accounts-end = { $patrons ->
+    [one] Um leitor tem senha e não poderia mais entrar no OPAC para ver empréstimos, renovar ou reservar.
+   *[other] { $patrons } leitores têm senha e não poderiam mais entrar no OPAC para ver empréstimos, renovar ou reservar.
+} As senhas ficam guardadas. Se o catálogo for só para quem entra com uma conta, só a equipe entra.
 choice-patron-hidden-fields = Quais campos a biblioteca deixa fora do formulário de leitor? O que já está no cadastro fica, e um campo deixado de fora nunca é obrigatório.
 choice-patron-hidden-fields-search = formulário de leitor, cadastro, campos, esconder, oculto, deixar de fora, BorrowerUnwantedField
 choice-patron-hidden-fields-first_name = Nome
@@ -2218,6 +2245,7 @@ block-matrix-on-loan-to-another = Emprestar um exemplar que ainda está com outr
 block-matrix-title-on-loan = Emprestar um segundo exemplar de um título que já está com o leitor
 block-matrix-held-for-another = Emprestar um exemplar reservado para outro leitor
 block-matrix-overdue-checkout = Emprestar a um leitor com empréstimos atrasados
+block-matrix-too-young = Emprestar a um leitor mais novo que o público-alvo do título
 block-matrix-restricted-renewal = Renovar para um leitor suspenso
 block-matrix-withdrawn-return = Devolver um exemplar retirado do acervo
 block-matrix-lost-return = Devolver um exemplar marcado como perdido
@@ -3876,6 +3904,11 @@ desk-exception-renew = Abrir a exceção e renovar
 desk-exception-hold = Abrir a exceção e reservar
 hold-exception-next = A biblioteca deixa uma exceção no balcão fazer a reserva (Impedimentos e exceções no balcão, nas escolhas da biblioteca). Próximo passo: dar o motivo na seção das reservas, abaixo.
 hold-exception-ask = A biblioteca deixa uma exceção no balcão fazer a reserva (Impedimentos e exceções no balcão, nas escolhas da biblioteca). Próximo passo: pedir a quem tem a permissão Exceções no balcão que abra uma.
+desk-exception-authorize-hint = Quem tem a permissão Exceções no balcão pode autorizar aqui, com a própria conta. Vale só para esta operação, e você continua na sua sessão.
+desk-exception-authorize-login = Conta de quem autoriza
+desk-exception-authorize-missing = Nada foi feito: faltam a conta e a senha de quem autoriza a exceção.
+desk-exception-authorize-lacks = Nada foi feito: { $login } não tem a permissão Exceções no balcão. Próximo passo: pedir a quem tem.
+desk-exception-authorize-beyond = Nada foi feito: as permissões de { $login } não valem nesta biblioteca. Próximo passo: pedir a quem pode abrir uma exceção aqui.
 desk-exception-error-reason = Escolha um dos motivos da biblioteca para a exceção.
 desk-exception-error-unknown = Esse motivo não é mais oferecido; escolha de novo na lista.
 desk-exception-error-note = Escreva o motivo da exceção.
@@ -3934,6 +3967,7 @@ checkout-confirm-too-many = O limite de empréstimos foi atingido: { $count } de
 checkout-confirm-not-for-loan = O exemplar não é emprestável.
 checkout-confirm-lost = O exemplar está perdido.
 checkout-confirm-title-on-loan = O leitor já está com outro exemplar deste título.
+checkout-too-young = O público-alvo deste título começa aos { $age } anos, e o leitor é mais novo.
 checkout-confirm-held-waiting = O exemplar aguarda a retirada de uma reserva de outro leitor.
 checkout-confirm-held-in-transit = O exemplar está em trânsito para uma reserva de outro leitor.
 checkout-confirm-held = O exemplar atende a uma reserva de outro leitor.
@@ -3995,6 +4029,8 @@ loan-next-confirm-shortened = Próximo passo: confirmar para emprestar pelo praz
 loan-next-confirm-or-leave = Próximo passo: confirmar para emprestar mesmo assim, ou deixá-lo para a reserva.
 loan-next-leave-for-hold = Próximo passo: emprestar outro exemplar, ou cancelar a reserva se ela não vale mais.
 loan-next-confirm-another-copy = Próximo passo: confirmar para emprestar mesmo assim, ou emprestar outro título.
+loan-next-confirm-too-young = Próximo passo: confirmar para emprestar mesmo assim, ou emprestar outro título. Se o público-alvo ou a data de nascimento estiver errada, corrigir o cadastro.
+loan-next-another-title = Próximo passo: emprestar outro título. Se o público-alvo ou a data de nascimento estiver errada, corrigir o cadastro.
 loan-next-return-today = Próximo passo: devolvê-lo até o fim do dia.
 loan-next-return-by-due = Próximo passo: devolvê-lo até a data de devolução.
 loan-next-return-and-lend = Próximo passo: devolver o exemplar e emprestá-lo de novo, se nenhuma reserva o espera.
@@ -4616,6 +4652,7 @@ trail-patrons-undo-batch = Lote { $batch } desfeito:
 trail-circ-checkout = Emprestado { $barcode }
 trail-chosen-due = com a data de devolução { $date } pedida no balcão
 trail-desk-exception = por exceção no balcão: { $reason }.
+trail-desk-exception-authorized = Autorizado por { $login }.
 trail-desk-exception-note = por exceção no balcão: { $reason } ({ $note }).
 trail-circ-undo-checkout = Empréstimo de { $barcode } desfeito
 trail-undo-reason = pelo motivo: { $reason }.
@@ -5088,6 +5125,7 @@ hold-error-transfer-limit = O exemplar não pode ir para essa biblioteca de reti
 hold-error-out-of-circulation = Este exemplar está extraviado, baixado ou fora de empréstimo e não pode ser reservado. Escolha outro exemplar ou qualquer exemplar do registro.
 hold-error-damaged = Este exemplar está danificado, e a biblioteca não aceita reserva de exemplar danificado (Administração, Reservas). Escolha outro exemplar ou mude a situação dele quando for consertado.
 hold-error-already-lent = O leitor já está com este título, e a biblioteca não aceita a reserva nesse caso (Administração, Reservas). Renove o empréstimo ou faça a reserva depois da devolução.
+hold-error-too-young = O público-alvo deste título começa numa idade que o leitor ainda não tem, e a biblioteca confere isso (Administração, Impedimentos e exceções no balcão). Escolha outro título, ou corrija o público-alvo ou a data de nascimento se estiver errada.
 hold-error-on-shelf = Este exemplar está na estante, e a regra “Reserva de exemplar na estante” aqui é “Se algum indisponível” (0, também o valor quando não há regra): só se reserva exemplar emprestado ou separado. Empreste o exemplar agora ou mude a regra em Administração, Regras de circulação.
 hold-error-other-on-shelf = Um exemplar deste registro está na estante, e a regra “Reserva de exemplar na estante” aqui é “Se todos indisponíveis” (2): a reserva espera todos os exemplares saírem. Empreste o exemplar da estante agora ou mude a regra em Administração, Regras de circulação.
 hold-error-item-choice-not-allowed = A regra “Reserva de exemplar específico pelo OPAC” aqui é “N”: o leitor só reserva o próximo exemplar disponível. Reserve o registro ou mude a regra em Administração, Regras de circulação.
@@ -6046,6 +6084,7 @@ opac-hold-expired = A sua inscrição venceu. Renove-a no balcão da biblioteca 
 opac-hold-debt = Você deve mais que o limite para reservar; pague no balcão da biblioteca.
 opac-hold-already = Você já tem uma reserva deste registro.
 opac-hold-already-lent = Este título já está com você; é possível reservá-lo de novo depois de devolver.
+opac-hold-too-young = Este título é para pessoas mais velhas que você. Fale com o balcão da biblioteca.
 opac-hold-title-at-pickup = A biblioteca escolhida tem este título na estante: leve-o emprestado lá ou escolha outra biblioteca.
 opac-hold-pickup-on-shelf = { $branch } (está na estante de lá)
 opac-hold-too-many = Você já tem o máximo de reservas permitido.
@@ -6887,6 +6926,7 @@ return-claim-error-settled = Esta alegação já foi encerrada enquanto isso. Ab
 item-status-error-unknown = Exemplar inexistente.
 item-status-error-stale = Alguém mudou esta situação enquanto isso; confira e tente de novo.
 item-status-error-number = Escolha uma situação da lista.
+item-status-error-other-branch = Este exemplar é de uma unidade em que esta conta não trabalha, e a biblioteca deixa os exemplares de cada unidade só para quem trabalha nela (Escolhas da política, Equipe e acesso). Próximo passo: peça a mudança a alguém dessa unidade.
 item-status-error-label = Um nome tem de 1 a 80 caracteres.
 item-status-error-taken = Outro número desta situação já tem este nome.
 item-status-error-withdraw-on-loan = Este exemplar está emprestado, e a biblioteca escolheu não retirar do acervo exemplares emprestados. Próximo passo: receba a devolução e depois retire o exemplar, ou mude a escolha em Administração.
@@ -10536,6 +10576,7 @@ items-error-barcode-taken = Outro exemplar já tem esse código de barras.
 items-error-unknown-item = Este exemplar não pertence a esta edição.
 items-error-no-barcode-prefix = A unidade desta linha não tem prefixo de código de barras, que os códigos automáticos usam. Digite um código ou dê um prefixo à unidade em Unidades e políticas.
 items-error-no-automatic-barcode = Não sobra código de barras automático para esta linha. Digite um código.
+items-error-other-branch = Esta conta não trabalha nessa unidade, e a biblioteca deixa os exemplares de cada unidade só para quem trabalha nela (Escolhas da política, Equipe e acesso). Peça a alguém dessa unidade.
 new-family = Nova família
 new-family-hint = N
 pile = Processar uma pilha
@@ -17039,11 +17080,17 @@ item-batches-not-found-count = { $count ->
 }
 item-batches-deleted-summary = { $deleted }, { $refused }, { $missing }
 item-batches-refusal-on-loan = Emprestado
+item-batches-refusal-other-branch = É de uma unidade em que esta conta não trabalha
 item-batches-refusal-fills-hold = Separado para uma reserva
 item-batches-refusal-has-holds = Uma reserva pede este exemplar
 item-batches-refusal-linked = Outra descrição aponta para este exemplar
 item-batches-refusal-last-item-for-hold = Último exemplar de um registro com reservas
 item-batches-refusal-in-transit = Em trânsito entre bibliotecas
+item-batches-refusals-other-branch = { $count ->
+    [0] 0 de outra unidade
+    [one] 1 de uma unidade em que esta conta não trabalha
+   *[other] { $count } de unidades em que esta conta não trabalha
+}
 item-batches-refusals-on-loan = { $count ->
     [0] 0 emprestados
     [one] 1 emprestado

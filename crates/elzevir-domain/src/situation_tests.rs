@@ -299,6 +299,7 @@ proptest! {
                 too_many: too_many(&rules, &query, &loans),
                 held_for_another: held,
                 title_on_loan: false,
+                younger_than: None,
             },
             &settings,
         );

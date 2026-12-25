@@ -550,6 +550,26 @@
       "consumers": ["desk", "sip2"]
     },
     {
+      "key": "circulation.desk_blocks.younger_than_audience",
+      "type": "options",
+      "options": ["noblock", "confirmation", "block"],
+      "koha_default": "noblock",
+      "koha_defaults": {
+        "AgeRestrictionMarker": "",
+        "AgeRestrictionOverride": "0"
+      },
+      "exceptions": [],
+      "koha_origin": ["AgeRestrictionMarker", "AgeRestrictionOverride"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-desk-blocks",
+      "question": "choice-younger-than-audience",
+      "search_words": "choice-younger-than-audience-search",
+      "permission": "money_policy",
+      "sensitivity": "patron_block",
+      "consumers": ["desk", "opac", "api", "sip2"]
+    },
+    {
       "key": "circulation.desk_blocks.restriction_blocks_renewing",
       "type": "boolean",
       "koha_default": false,
@@ -2290,6 +2310,36 @@
       "consumers": ["opac"]
     },
     {
+      "key": "opac.portal.public_catalog",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["OpacPublic"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-portal",
+      "question": "choice-public-catalog",
+      "search_words": "choice-public-catalog-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
+      "key": "opac.portal.patron_accounts",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["opacuserlogin"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-portal",
+      "question": "choice-patron-accounts",
+      "search_words": "choice-patron-accounts-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
       "key": "staff.accounts.protect_system_accounts",
       "type": "boolean",
       "koha_default": true,
@@ -2514,6 +2564,21 @@
       "group": "choice-group-staff-access",
       "question": "choice-transfers-need-every-branch",
       "search_words": "choice-transfers-need-every-branch-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
+      "key": "staff.accounts.branches_kept_apart",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["IndependentBranches"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-staff-access",
+      "question": "choice-branches-kept-apart",
+      "search_words": "choice-branches-kept-apart-search",
       "permission": "system",
       "sensitivity": "ordinary",
       "consumers": ["desk"]

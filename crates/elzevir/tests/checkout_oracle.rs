@@ -197,6 +197,7 @@ fn elzevir_keys(outcome: &Result<CheckedOut, CheckoutRefusal>) -> Keys {
                     Impossible::NotForLoan(_) => "NOT_FOR_LOAN",
                     Impossible::Withdrawn => "WTHDRAWN",
                     Impossible::Restricted => "RESTRICTED",
+                    Impossible::TooYoung(_) => "AGE_RESTRICTION",
                     Impossible::Held { held, .. } => held.koha_key(),
                 };
                 keys.blockers.insert(key.to_owned());
@@ -208,6 +209,7 @@ fn elzevir_keys(outcome: &Result<CheckedOut, CheckoutRefusal>) -> Keys {
                     Confirm::Renew => "RENEW_ISSUE",
                     Confirm::IssuedToAnother => "ISSUED_TO_ANOTHER",
                     Confirm::TitleOnLoan { .. } => "BIBLIO_ALREADY_ISSUED",
+                    Confirm::TooYoung(_) => "AGE_RESTRICTION",
                     Confirm::RentalFee { .. } => "RENTALCHARGE",
                     Confirm::Overdue(_) => "USERBLOCKEDOVERDUE",
                     Confirm::GuaranteesDebt(_) => "DEBT_GUARANTEES",

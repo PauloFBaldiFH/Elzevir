@@ -6,6 +6,8 @@
 use elzevir_domain::withdrawal::WithdrawalBlock;
 use serde::{Deserialize, Serialize};
 
+use crate::staff::StaffId;
+
 /// Most characters of a reason's name.
 pub const MAX_REASON_CHARS: usize = 100;
 
@@ -25,6 +27,19 @@ pub struct DeskException {
     /// What the desk wrote: required while the register offers no reason, else optional.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub note: String,
+    /// The account that authorized this one operation at the desk of another, with its own
+    /// password (item 39); nobody when the account that operates holds the permission.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub authorized_by: Option<Authorizer>,
+}
+
+/// The staff account that authorized an exception on the spot.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Authorizer {
+    /// Which account.
+    pub id: StaffId,
+    /// Its login, as the History says it.
+    pub login: String,
 }
 
 /// A reason of the register, as the exception gave it.
@@ -245,6 +260,9 @@ pub enum MatrixSituation {
     HeldForAnother,
     /// A patron with overdue loans at checkout (Koha: `OverduesBlockCirc`).
     OverdueAtCheckout,
+    /// A patron younger than the audience of the Work (Koha: `AgeRestrictionMarker` and
+    /// `AgeRestrictionOverride`).
+    TooYoung,
     /// A suspended or restricted patron at renewal (Koha: `RestrictionBlockRenewing`).
     RestrictedAtRenewal,
     /// A withdrawn Item at check-in (Koha: `BlockReturnOfWithdrawnItems`).
@@ -431,11 +449,32 @@ const fn overdue_checkout_row(policy: &elzevir_domain::policy::CirculationPolicy
     )
 }
 
+/// The row of a patron younger than the audience of the Work.
+const fn too_young_row(policy: &elzevir_domain::policy::CirculationPolicy) -> MatrixRow {
+    use elzevir_domain::audience::YoungerThanAudience;
+    let young = policy.younger_than_audience();
+    row(
+        MatrixSituation::TooYoung,
+        match young.value {
+            YoungerThanAudience::Allow => MatrixAnswer::Allows,
+            YoungerThanAudience::Confirm => MatrixAnswer::AsksToConfirm,
+            YoungerThanAudience::Block => MatrixAnswer::Blocks,
+        },
+        &[
+            MatrixAnswer::Allows,
+            MatrixAnswer::AsksToConfirm,
+            MatrixAnswer::Blocks,
+        ],
+        crate::circulation_settings::ChoiceKey::YoungerThanAudience,
+        young.source,
+    )
+}
+
 /// The rows of the block matrix, read from the policy in force (item 19). The answers are
 /// those the desk gives: the server applies the same choices at the desk, and the OPAC and
 /// SIP2 never open an exception (item 3).
 #[must_use]
-pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) -> [MatrixRow; 16] {
+pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) -> [MatrixRow; 17] {
     use crate::circulation_settings::ChoiceKey;
     let over = policy.allow_fine_override();
     let under = policy.all_fines_need_override();
@@ -494,6 +533,7 @@ pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) ->
         several_copies_row(policy),
         held_item_row(policy),
         overdue_checkout_row(policy),
+        too_young_row(policy),
         row(
             MatrixSituation::RestrictedAtRenewal,
             if restricted.value {
@@ -573,6 +613,7 @@ mod tests {
                 MatrixAnswer::AsksToConfirm,
                 MatrixAnswer::Allows,
                 MatrixAnswer::Allows,
+                MatrixAnswer::Allows,
                 MatrixAnswer::Blocks,
                 MatrixAnswer::OnlyWarns,
                 MatrixAnswer::Allows,
@@ -596,6 +637,7 @@ mod tests {
             block_lost_returns: Some(true),
             block_withdrawing_when: Some(WithdrawalBlocks::NONE.with(WithdrawalBlock::InTransit)),
             overdues_block_renewing: Some(OverduesBlockRenewing::BlockItem),
+            younger_than_audience: Some(elzevir_domain::audience::YoungerThanAudience::Block),
             row_version: 4,
             ..CirculationRow::EMPTY
         };
@@ -611,6 +653,7 @@ mod tests {
                 MatrixAnswer::NeedsException,
                 MatrixAnswer::OnlyWarns,
                 MatrixAnswer::AsksToConfirm,
+                MatrixAnswer::Blocks,
                 MatrixAnswer::Blocks,
                 MatrixAnswer::Blocks,
                 MatrixAnswer::Blocks,
@@ -645,6 +688,7 @@ mod tests {
         let exception = |reason: Option<GivenReason>, note: &str| DeskException {
             reason,
             note: note.to_owned(),
+            authorized_by: None,
         };
         let offered = [reason(1, "Old", true), reason(2, "Course reading", false)];
         assert_eq!(

@@ -30,7 +30,7 @@ use crate::{CommandFailed, ElzevirStore, StoreError};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
 
-fn refused(refusal: ItemStatusRefusal) -> CommandFailed<WriteRefusal> {
+pub(crate) fn refused(refusal: ItemStatusRefusal) -> CommandFailed<WriteRefusal> {
     CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::ItemStatus(
         refusal,
     )))

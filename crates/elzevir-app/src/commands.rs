@@ -661,6 +661,8 @@ pub enum WriteOutput {
     MissedSearchesKept,
     /// A report of a mistake in this record was kept, solved or reopened.
     RecordReported(elzevir_domain::catalog::InstanceId),
+    /// Koha's catalog concerns were kept as reports.
+    RecordReportsMigrated(crate::koha_migration::KohaTicketsMigrated),
     /// An appearance command succeeded.
     Appearance(AppearanceOutput),
     /// A catalog settings command succeeded.

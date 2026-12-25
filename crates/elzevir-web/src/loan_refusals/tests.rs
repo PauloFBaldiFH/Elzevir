@@ -91,6 +91,10 @@ fn impossible_reasons() -> Vec<Impossible> {
         Impossible::NotForLoan(1),
         Impossible::Withdrawn,
         Impossible::Restricted,
+        Impossible::TooYoung(TooYoung {
+            from: 16,
+            origin: Source::Institution { row_version: 3 },
+        }),
         Impossible::Held {
             held: HeldFor::Waiting,
             origin: Source::Institution { row_version: 3 },
@@ -123,6 +127,10 @@ fn confirm_reasons() -> Vec<Confirm> {
         Confirm::Held(HeldFor::Waiting),
         Confirm::Held(HeldFor::InTransit),
         Confirm::Held(HeldFor::Reserved),
+        Confirm::TooYoung(TooYoung {
+            from: 16,
+            origin: Source::Institution { row_version: 3 },
+        }),
         Confirm::TitleOnLoan {
             origin: Source::Institution { row_version: 3 },
         },

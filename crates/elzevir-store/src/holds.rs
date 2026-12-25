@@ -284,6 +284,11 @@ pub(crate) fn with_facts<T>(
         today,
         placer,
         already_lent: already_lent(connection, patron, instance.0, policy)?,
+        younger_than: crate::loans::younger_than(
+            connection,
+            (patron, instance.0),
+            (today, policy),
+        )?,
         closed: &closed,
     })))
 }
@@ -346,7 +351,7 @@ fn check_rules(
         return Err(refused(HoldRefused::Rules(refusal)));
     };
     let exception = |refusal| refused(HoldRefused::Exception(refusal));
-    if !crate::desk_exceptions::may_open(connection, actor)? {
+    if !crate::desk_exceptions::allowed(connection, (actor, None), given)? {
         return Err(exception(HoldExceptionRefusal::NotPermitted(refusal)));
     }
     let Some(given) = given else {
@@ -507,6 +512,12 @@ fn check(
         placer: hold.placer,
         already_lent: already_lent(connection, hold.patron, hold.instance.0, policy)
             .map_err(storage)?,
+        younger_than: crate::loans::younger_than(
+            connection,
+            (hold.patron, hold.instance.0),
+            (today, policy),
+        )
+        .map_err(storage)?,
         closed: &closed,
     };
     check_rules(connection, hold, &facts, policy)?;
