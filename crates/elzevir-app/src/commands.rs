@@ -310,6 +310,9 @@ pub enum StaffCommand {
     Preferences(crate::staff_preferences::PreferencesSaved),
     /// An account saw what changed up to a version.
     ChangesSeen(crate::what_changed::ChangesSeen),
+    /// An account chose the columns and the order of one list (the same specification,
+    /// items 16 to 24).
+    ListView(crate::staff_preferences::ListViewSaved),
 }
 
 #[derive(Serialize)]
@@ -993,6 +996,7 @@ const fn staff_kind(command: &StaffCommand) -> &'static str {
         StaffCommand::Navigation(_) => "staff.navigation",
         StaffCommand::Preferences(_) => "staff.preferences",
         StaffCommand::ChangesSeen(_) => "staff.changes_seen",
+        StaffCommand::ListView(_) => "staff.list_view",
         StaffCommand::Profile(command) => command.kind(),
     }
 }
@@ -1431,7 +1435,8 @@ impl WriteCommand {
                 | StaffCommand::SignedIn(_)
                 | StaffCommand::Navigation(_)
                 | StaffCommand::Preferences(_)
-                | StaffCommand::ChangesSeen(_),
+                | StaffCommand::ChangesSeen(_)
+                | StaffCommand::ListView(_),
             ) => Permission::StaffInterface,
             // Koha: `permissions` and `staffaccess`.
             Self::Staff(_) => Permission::StaffAccounts,
