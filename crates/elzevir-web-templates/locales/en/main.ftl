@@ -8288,6 +8288,28 @@ import-recipe-changed-source = Changed in the source
 import-recipe-refused-rows = Rows that cannot be written, so this page cannot be confirmed
 import-recipe-confirm = Write this page
 import-recipe-next = Review the next page
+import-recipe-whole-review = Review all the titles left
+import-recipe-whole-help = You can also review all the titles that are left before writing the first page. That reads every row, writes nothing, and lists the ones that cannot be written. A source with a million titles takes a few minutes.
+import-recipe-whole-title = Review of all the titles left
+import-recipe-whole-going = Reviewing…
+import-recipe-whole-interrupted = The review stopped before its end. Nothing was written. Open the recipe and review again.
+import-recipe-whole-stale = This review no longer shows what is left: rows were written or the source set changed since, or another person made it. Open the recipe and review again.
+import-recipe-whole-nothing-written = Nothing was written.
+import-recipe-whole-ready = Every row can be written.
+import-recipe-whole-refused = { $count ->
+    [one] 1 row cannot be written. Correct the recipe or change the matching, and review again.
+   *[other] { $count } rows cannot be written. Correct the recipe or change the matching, and review again.
+  }
+import-recipe-whole-backup = Last automatic backup: { $last }
+import-recipe-whole-no-backup = No automatic backup was made yet. Make one before you write.
+import-recipe-whole-undo = What an import writes can be undone afterwards, by the number of the import.
+import-recipe-whole-shown = Each list shows its positions { $first } to { $last }.
+import-recipe-whole-refused-rows = Rows that cannot be written
+import-recipe-whole-items-refused-rows = Item rows that cannot be written
+import-recipe-whole-kept = Preserved columns kept with the records
+import-recipe-whole-again = Review all the titles again with this choice
+import-recipe-whole-spread = New records from all over the source
+import-recipe-whole-spread-title = Title
 import-recipe-items = Items
 import-recipe-items-on-subject = The Items are described on the main table's rows, in its Item columns above.
 import-recipe-item-columns = Destination of each column of the Items table

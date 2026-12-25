@@ -19,7 +19,7 @@ use elzevir_app::import::recipe::{Recipe, Status, item_targets};
 use elzevir_app::import::sheet;
 use elzevir_domain::catalog::MatchRule;
 use elzevir_web_templates::{
-    ImportView, RecipeItemsView, RecipeView, RecipeWriteItems, RecipeWriteView,
+    ImportView, RecipeItemsView, RecipeView, RecipeWriteItems, RecipeWriteView, ReviewExtent,
 };
 use std::collections::BTreeMap;
 
@@ -123,13 +123,13 @@ pub(super) async fn review(
 }
 
 /// A posted request to review, or to confirm, the next recipe page.
-struct WriteForm {
-    revision: u64,
-    request: WriteRequest,
+pub(super) struct WriteForm {
+    pub(super) revision: u64,
+    pub(super) request: WriteRequest,
 }
 
 /// Reads the write form once: a repeated, unknown or out-of-range field refuses it.
-fn write_submission(form: Vec<(String, String)>) -> Result<WriteForm, String> {
+pub(super) fn write_submission(form: Vec<(String, String)>) -> Result<WriteForm, String> {
     let invalid = "invalid recipe form";
     let mut fields = BTreeMap::new();
     for (key, value) in form {
@@ -249,7 +249,7 @@ pub(super) async fn write(
 }
 
 /// Shapes one page review for the staff screen.
-fn present_page(
+pub(super) fn present_page(
     batch: String,
     revision: u64,
     canonical: String,
@@ -355,6 +355,7 @@ fn present_page(
         }),
         links: page_links(roles, &review.links),
         patrons: false,
+        extent: ReviewExtent::Page,
     }
 }
 

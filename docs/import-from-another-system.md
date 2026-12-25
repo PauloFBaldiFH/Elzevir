@@ -33,21 +33,21 @@ Koha, use the [Koha cutover](specs/migration/koha-cutover.md).
 4. Check **Destination of each column**, and rehearse until the page says
    **Recipe ready for import**. A rehearsal reads every row and writes
    nothing.
-5. Under **Write to catalog**, choose how titles are matched, review the page
-   and confirm it. Titles that share an ISBN become one record, with the
-   description of the first and the copies of all. If the old system gave the
-   same ISBN to different books, choose not to match by identifier before the
-   first page: afterwards the choice cannot change. Each page has up to 1,024
-   titles. Patrons come after the titles.
-6. Look up a few titles that you know, with their copies.
+5. Under **Write to catalog**, choose how titles are matched. For a large
+   source, press **Review all the titles left** first: it reads every row,
+   writes nothing, counts what is new, repeated or refused, and lists each
+   refused title by its row, so that none turns up when half of the catalog
+   is already written. On the command line it is
+   `elzevir import recipe --write --all`.
+6. Review each page and confirm it. Titles that share an ISBN become one
+   record, with the description of the first and the copies of all. If the
+   old system gave the same ISBN to different books, choose not to match by
+   identifier before the first page: afterwards the choice cannot change.
+   Each page has up to 1,024 titles. Patrons come after the titles.
+7. Look up a few titles that you know, with their copies.
 
 The same steps on the command line are `elzevir import stage-set`,
 `tables`, `table-set`, `propose` and `recipe`; `--help` shows the options.
-
-For a large source, `elzevir import recipe --write --all` first reviews every
-title that is left, in one go, and writes nothing. It counts what is new,
-repeated or refused in the whole source and lists each refused title by its
-row, so that none turns up when half of the catalog is already written.
 
 ## When something goes wrong
 
