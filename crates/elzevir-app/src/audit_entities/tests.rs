@@ -67,6 +67,7 @@ fn a_checkout_is_in_the_patron_and_the_item_history() {
         confirmed: false,
         exception: None,
         keep_loan_period: false,
+        later_in_list: false,
         chosen_due: None,
         automatic_renewal: false,
         at: now(),
@@ -78,6 +79,7 @@ fn a_checkout_is_in_the_patron_and_the_item_history() {
         before: before(Some(7)),
         returned_from: None,
         hold_fee: None,
+        rental: elzevir_domain::rental_fee::RentalFees::default(),
     }));
     assert_eq!(
         touched(&command, &output),
@@ -106,6 +108,7 @@ fn a_checkout_that_returns_the_item_first_is_in_the_history_of_who_had_it() {
         chosen_due: None,
         at: now(),
         automatic_renewal: false,
+        later_in_list: false,
     }));
     let output = WriteOutput::Circulation(CirculationOutput::CheckedOut(CheckedOut {
         loan: LoanId(9),
@@ -114,6 +117,7 @@ fn a_checkout_that_returns_the_item_first_is_in_the_history_of_who_had_it() {
         before: before(None),
         returned_from: Some(PatronId(7)),
         hold_fee: None,
+        rental: elzevir_domain::rental_fee::RentalFees::default(),
     }));
     let Touched::Entities(touched) = touched(&command, &output) else {
         panic!("a checkout touches entities");

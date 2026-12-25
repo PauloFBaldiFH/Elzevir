@@ -154,7 +154,9 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     branch_only_from_network,
                     loan_rules_at_session_branch,
                     overdue_notices_at_session_branch,
-                    patron_suggestions
+                    patron_suggestions,
+                    requests_of_own_branches,
+                    transfers_need_every_branch
                FROM staff_settings WHERE id = 1",
             [],
             |row| {
@@ -176,6 +178,8 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     loan_rules_at_session_branch: flag(row, 12)?,
                     overdue_notices_at_session_branch: flag(row, 13)?,
                     patron_suggestions: flag(row, 14)?,
+                    requests_of_own_branches: flag(row, 15)?,
+                    transfers_need_every_branch: flag(row, 16)?,
                 })
             },
         )
@@ -255,7 +259,10 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     pass_expired_hold_on, print_slip_when_set_aside, several_titles, several_items,
                     hold_fee_mode, title_hold_fee,
                     holds_per_item,
-                    offline_oldest_days, offline_payments
+                    offline_oldest_days, offline_payments, rental_skips_closed_days,
+                    confirm_rental_fee, list_asks_debt_once,
+                    on_site_counts_in_limit,
+                    switch_on_site
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -404,6 +411,11 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     holds_per_item: whole(row, 127)?,
                     offline_oldest_days: whole(row, 128)?,
                     offline_payments: flag(row, 129)?,
+                    rental_skips_closed_days: flag(row, 130)?,
+                    confirm_rental_fee: flag(row, 131)?,
+                    list_asks_debt_once: flag(row, 132)?,
+                    on_site_counts_in_limit: flag(row, 133)?,
+                    switch_on_site: flag(row, 134)?,
                 })
             },
         )

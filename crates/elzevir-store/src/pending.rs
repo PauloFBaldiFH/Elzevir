@@ -282,8 +282,14 @@ impl PatronsPending for ElzevirStore {
             .read(|c| {
                 let sight = crate::patron_sight::seen_by(c, actor)?;
                 let sight = sight.as_deref();
+                let asked = crate::patron_sight::detail_requests(c, actor.0)?;
+                let asked = crate::patron_sight::branches(&asked);
                 Ok(PatronsWork {
-                    detail_requests: length(&crate::patron_details::requests(c, None, sight)?),
+                    detail_requests: length(&crate::patron_details::requests(
+                        c,
+                        None,
+                        asked.as_deref(),
+                    )?),
                     erasure_requests: length(&crate::patron_erasure::requests(c, sight)?),
                     discharge_requests: u64::try_from(crate::discharges::waiting_count(c, sight)?)
                         .unwrap_or(u64::MAX),

@@ -2571,6 +2571,11 @@
             "type": "integer",
             "minimum": 0
           },
+          "renewal_fee": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "What a renewal now would cost, in cents; absent when nothing."
+          },
           "on_site": {
             "type": "boolean"
           },
@@ -2632,6 +2637,11 @@
           "renewals": {
             "type": "integer",
             "minimum": 0
+          },
+          "fee": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "What the renewal added to the patron's account, in cents; absent when nothing."
           }
         },
         "additionalProperties": false

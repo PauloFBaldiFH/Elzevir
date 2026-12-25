@@ -454,6 +454,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::OverdueNoticesAtSessionBranch => {
             rows.staff.overdue_notices_at_session_branch.is_some()
         }
+        ChoiceKey::RequestsOfOwnBranches => rows.staff.requests_of_own_branches.is_some(),
+        ChoiceKey::TransfersNeedEveryBranch => rows.staff.transfers_need_every_branch.is_some(),
         ChoiceKey::DeskSounds => rows.staff.desk_sounds.is_some(),
         ChoiceKey::FirstWeekday => rows.staff.first_weekday.is_some(),
         ChoiceKey::LimitedItemFields => rows.staff.limited_item_fields.is_some(),
@@ -497,8 +499,13 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::PrintSlipWhenSetAside => row.print_slip_when_set_aside.is_some(),
         ChoiceKey::SeveralTitles => row.several_titles.is_some(),
         ChoiceKey::HoldFeeMode => row.hold_fee_mode.is_some(),
+        ChoiceKey::RentalSkipsClosedDays => row.rental_skips_closed_days.is_some(),
+        ChoiceKey::ConfirmRentalFee => row.confirm_rental_fee.is_some(),
+        ChoiceKey::ListAsksDebtOnce => row.list_asks_debt_once.is_some(),
         ChoiceKey::TitleHoldFee => row.title_hold_fee.is_some(),
         ChoiceKey::HoldsPerItem => row.holds_per_item.is_some(),
+        ChoiceKey::OnSiteCountsInLimit => row.on_site_counts_in_limit.is_some(),
+        ChoiceKey::SwitchOnSite => row.switch_on_site.is_some(),
         ChoiceKey::SeveralItems => row.several_items.is_some(),
         ChoiceKey::OfflineOldestDays => row.offline_oldest_days.is_some(),
         ChoiceKey::OfflinePayments => row.offline_payments.is_some(),

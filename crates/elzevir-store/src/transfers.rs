@@ -20,7 +20,7 @@ use crate::{CommandFailed, StoreError};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
 
-fn refused(refusal: TransferRefusal) -> CommandFailed<WriteRefusal> {
+pub(crate) fn refused(refusal: TransferRefusal) -> CommandFailed<WriteRefusal> {
     CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Transfer(
         refusal,
     )))

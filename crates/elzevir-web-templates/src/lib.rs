@@ -72,10 +72,12 @@ mod sketched_cover;
 pub use drawn_cover::drawn_cover;
 pub use sketched_cover::sketched_cover;
 mod due_notices;
+mod full_text;
 mod harvest_sets;
 mod home_carousel;
 mod loan_notes;
 mod markdown;
+mod next_shelf;
 mod opac_account;
 pub use harvest_sets::{
     HarvestItemsView, HarvestSetField, HarvestSetPage, HarvestSetRow, HarvestSetsPage,
@@ -248,9 +250,11 @@ pub use contents::{
 };
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection, NoticeLanguageChoice};
 pub use found_by::{DiscoveryGroup, OpenSearch, SiteMap, SiteMapIndex, SiteMapRecord};
+pub use full_text::{FullTextGroup, FullTextKind, ResolverLink};
 pub use list_choices::{ListChoices, ListColumn};
 pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
 pub use markdown::{markdown_excerpt, markdown_html, with_words};
+pub use next_shelf::{NextShelfView, OpacShelf, ShelfStand};
 pub use opac_account::{
     HoldDayField, HoldGivingUp, HoldItemChoice, HoldTitle, NewPasswordStep, OpacAccount,
     OpacGuarantorView, OpacHoldForm, OpacHoldPickup, OpacHoldRow, OpacLoan, OpacLogin, OpacNote,
@@ -1575,6 +1579,8 @@ pub struct ItemLine {
     pub location: Option<String>,
     /// Call number.
     pub call_number: Option<String>,
+    /// The shelf it stands on (docs/specs/opac/next-shelf.md, item 2).
+    pub shelf: Option<String>,
     /// Whether it is available.
     pub available: bool,
     /// Its status, as shown.
@@ -1641,6 +1647,8 @@ pub struct OnlineLink<'a> {
     pub address: &'a str,
     /// Whether the address may be a link; otherwise it shows as text.
     pub link: bool,
+    /// The way through the institution's proxy (docs/specs/opac/full-text.md, item 2).
+    pub through: Option<String>,
     /// The notes that follow it.
     pub notes: Vec<&'a str>,
 }
@@ -1669,6 +1677,8 @@ pub struct OpacRecord<'a> {
     pub t: &'a I18n,
     /// What it tells the programs that read it.
     pub told: RecordTold,
+    /// The link to the institution's resolver (docs/specs/opac/full-text.md, item 6).
+    pub resolver: Option<ResolverLink>,
     /// The Instance, for the links that save the record.
     pub id: i64,
     /// The stable page of the Instance's published digital deposit, when it has one.

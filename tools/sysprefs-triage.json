@@ -808,9 +808,8 @@
       "nota": "The calculation exists (due-date.md) and the calendar keeps the opening hours (docs/specs/circulation/calendar.md, item 15); the choice comes with hourly loans."
     },
     "ConsiderOnSiteCheckoutsAsNormalCheckouts": {
-      "destino": "planejada",
-      "item": "W2-29",
-      "nota": "On-site loans count for the loan limit today, as in Koha by default (checkout.md, item 4). The card makes it a choice."
+      "destino": "escolha",
+      "nota": "`circulation.loans.on_site_counts_in_limit` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/checkout.md, item 4), set under Administration."
     },
     "ContentWarningField": {
       "destino": "planejada",
@@ -1607,14 +1606,12 @@
       "nota": "Permissions apply to the whole institution. The card gives each profile its reach: in which branches it works, sees pending work and reads patrons. It replaces Koha's one switch for everything."
     },
     "IndependentBranchesPatronModifications": {
-      "destino": "planejada",
-      "item": "R-02",
-      "nota": "Permissions apply to the whole institution. The card gives each profile its reach: in which branches it works, sees pending work and reads patrons. It replaces Koha's one switch for everything."
+      "destino": "escolha",
+      "nota": "`staff.accounts.requests_of_own_branches` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 42d), set under Administration > Policy choices; the switch saves the value Koha had. It limits the accounts that work at some branches; one that works at every branch stands for Koha's superlibrarian."
     },
     "IndependentBranchesTransfers": {
-      "destino": "planejada",
-      "item": "R-02",
-      "nota": "Permissions apply to the whole institution. The card gives each profile its reach: in which branches it works, sees pending work and reads patrons. It replaces Koha's one switch for everything."
+      "destino": "escolha",
+      "nota": "`staff.accounts.transfers_need_every_branch` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 42d), set under Administration > Policy choices; the switch saves the value Koha had. It limits the accounts that work at some branches; one that works at every branch stands for Koha's superlibrarian."
     },
     "intranet_includes": {
       "destino": "plataforma",
@@ -1698,9 +1695,8 @@
       "nota": "`circulation.desk_blocks.lost_item_checkout` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 23), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "IssuingInProcess": {
-      "destino": "planejada",
-      "item": "W2-33",
-      "nota": "It asks whether the rental fee of the loan being made counts for the debt limit. Rental fees come with this card."
+      "destino": "escolha",
+      "nota": "`circulation.debt.list_asks_debt_once` of data/elzevir/policy-choices.json (docs/specs/circulation/rental-fees.md, item 12), set under Administration."
     },
     "item-level_itypes": {
       "destino": "fixo",
@@ -2537,9 +2533,8 @@
       "nota": "Whole numbers from 1 to 100; any other value stays in [koha_legacy]. See docs/specs/serials/history-and-alerts.md, items 5 and 15."
     },
     "OPACShelfBrowser": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "The card brings the showcase \"the next shelf\", with the neighbors by call number. Whether it stays within the branch, the location or the collection is decided with it."
+      "destino": "escolha",
+      "nota": "`catalog.portal.next_shelf` of data/elzevir/policy-choices.json (docs/specs/opac/next-shelf.md, item 1), set under Administration > What the public does not see."
     },
     "OPACShibOnly": {
       "destino": "planejada",
@@ -3078,9 +3073,8 @@
       "nota": "See docs/specs/serials/renewal-and-expiry.md, item 10."
     },
     "RentalFeesCheckoutConfirmation": {
-      "destino": "planejada",
-      "item": "W2-33",
-      "nota": "Rental fees come with this card, which states the fee before charging it."
+      "destino": "escolha",
+      "nota": "`circulation.debt.confirm_rental_fee` of data/elzevir/policy-choices.json (docs/specs/circulation/rental-fees.md, item 11), set under Administration."
     },
     "ReplytoDefault": {
       "destino": "config",
@@ -3352,19 +3346,16 @@
       "nota": "It chooses among storage programs for the sessions of Koha. Elzevir keeps them in the server itself."
     },
     "ShelfBrowserUsesCcode": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "The card brings the showcase \"the next shelf\", with the neighbors by call number. Whether it stays within the branch, the location or the collection is decided with it."
+      "destino": "escolha",
+      "nota": "`catalog.portal.next_shelf` of data/elzevir/policy-choices.json (docs/specs/opac/next-shelf.md, item 1), set under Administration > What the public does not see."
     },
     "ShelfBrowserUsesHomeBranch": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "The card brings the showcase \"the next shelf\", with the neighbors by call number. Whether it stays within the branch, the location or the collection is decided with it."
+      "destino": "escolha",
+      "nota": "`catalog.portal.next_shelf` of data/elzevir/policy-choices.json (docs/specs/opac/next-shelf.md, item 1), set under Administration > What the public does not see."
     },
     "ShelfBrowserUsesLocation": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "The card brings the showcase \"the next shelf\", with the neighbors by call number. Whether it stays within the branch, the location or the collection is decided with it."
+      "destino": "escolha",
+      "nota": "`catalog.portal.next_shelf` of data/elzevir/policy-choices.json (docs/specs/opac/next-shelf.md, item 1), set under Administration > What the public does not see."
     },
     "ShowAllCheckins": {
       "destino": "interface",
@@ -3586,9 +3577,8 @@
       "nota": "No report can be read by another system yet. It comes with the accounts for other systems, with a limit of rows."
     },
     "SwitchOnSiteCheckouts": {
-      "destino": "planejada",
-      "item": "W2-29",
-      "nota": "An on-site loan becomes a normal one by a check-in and a new checkout. Doing it in one step becomes a choice."
+      "destino": "escolha",
+      "nota": "`circulation.loans.switch_on_site` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/checkout.md, item 23), set under Administration."
     },
     "SyndeticsAuthorNotes": {
       "destino": "fora-v1",

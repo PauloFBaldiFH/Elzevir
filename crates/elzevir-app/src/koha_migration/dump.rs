@@ -328,7 +328,8 @@ pub(super) enum Table {
     MessageTransports,
     /// `branch_transfer_limits` (transfers.md, item 14).
     TransferLimits,
-    /// `itemtypes`, for the default replacement cost (lost-items.md, item 4a).
+    /// `itemtypes`, for the default replacement cost (lost-items.md, item 4a) and the fees of
+    /// loans (koha-cutover.md, item 7e).
     ItemTypes,
     /// `overduerules` (koha-cutover.md, item 7d).
     OverdueRules,
@@ -836,6 +837,7 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "UpdateItemLocationOnCheckout",
     "AllowHoldPolicyOverride",
     "ItemsDeniedRenewal",
+    "IndependentBranches",
 ];
 
 impl Table {
@@ -935,7 +937,15 @@ impl Table {
             }
             Self::SpecialHolidays => SPECIAL_HOLIDAYS,
             Self::TransferLimits => &["limitid", "tobranch", "frombranch", "itemtype", "ccode"],
-            Self::ItemTypes => &["itemtype", "defaultreplacecost"],
+            Self::ItemTypes => &[
+                "itemtype",
+                "defaultreplacecost",
+                "rentalcharge",
+                "rentalcharge_daily",
+                "rentalcharge_daily_calendar",
+                "rentalcharge_hourly",
+                "rentalcharge_hourly_calendar",
+            ],
             Self::OverdueRules => &[
                 "overduerules_id",
                 "branchcode",

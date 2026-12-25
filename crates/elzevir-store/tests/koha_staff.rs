@@ -12,7 +12,8 @@ use std::collections::BTreeSet;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::koha_migration::{KohaPlan, KohaStaffMigrated, StaffLeftover, plan};
 use elzevir_app::staff::{LoginRefused, Permission, StaffDirectory, hash_password, log_in};
-use elzevir_app::staff_profiles::{ProfileCommand, ProfileName, StaffProfiles};
+use elzevir_app::staff_profiles::{ProfileCommand, ProfileName, Reach, StaffProfiles};
+use elzevir_domain::catalog::BranchId;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 use jiff::tz::TimeZone;
@@ -162,6 +163,7 @@ fn koha_staff_become_accounts_that_follow_profiles() {
             profiles_reused: 1,
             logins_taken: 1,
             report_branches: 1,
+            limited: 0,
             // Item 48: what the library is asked to confirm, in the profiles that came.
             to_confirm: vec![
                 ("Gestão".to_owned(), Permission::GIVEN_KNOWINGLY.into()),
@@ -236,6 +238,42 @@ fn audit_names_no_one(dir: &std::path::Path) {
             "{command}"
         );
     }
+}
+
+/// Item 42d: a Koha that kept its libraries apart leaves each account at its home library,
+/// and the superlibrarian everywhere.
+#[test]
+fn libraries_kept_apart_leave_each_account_at_its_home_library() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let dump = dump()
+        .replace(
+            "('SpecifyDueDate','1')",
+            "('SpecifyDueDate','1'),('IndependentBranches','1')",
+        )
+        .replace("(3,'S3','Fictícia','CTR'", "(3,'S3','Fictícia','GONE'");
+    let plan = plan(
+        dump.as_bytes(),
+        date(2026, 12, 4),
+        &TimeZone::get("America/Sao_Paulo").unwrap(),
+    )
+    .unwrap();
+    let _db = central_from_koha(dir.path());
+    // `balcao.um`, `balcao-dois` and `admin`, whose login no account holds here.
+    assert_eq!(migrate(&store, &plan).limited, 3);
+    let reach = |login: &str| {
+        let account = store.by_login(login).unwrap().unwrap();
+        store.reach(account.id).unwrap()
+    };
+    assert_eq!(reach("chefe"), Reach::Everywhere);
+    assert_eq!(reach("balcao.um"), Reach::Only([BranchId(7)].into()));
+    // A library that did not come: no branch until a person gives one, never every one.
+    assert_eq!(reach("balcao-dois"), Reach::Only([].into()));
 }
 
 #[test]

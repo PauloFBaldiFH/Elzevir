@@ -9,6 +9,7 @@ use elzevir_app::catalog_settings::{
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::missed_searches::KeptDays;
+use elzevir_app::next_shelf::NextShelf;
 use elzevir_app::record_reports::WhoReports;
 use elzevir_app::staff::StaffId;
 use elzevir_domain::barcode::AutoBarcode;
@@ -174,6 +175,11 @@ fn choose(
              WHERE id = 1 AND row_version = ?2",
             params![on, row_version],
         ),
+        CatalogChoice::NextShelf(shelf) => connection.execute(
+            "UPDATE catalog_settings SET next_shelf = ?1, row_version = row_version + 1
+             WHERE id = 1 AND row_version = ?2",
+            params![shelf.as_text(), row_version],
+        ),
     }
     .map_err(StoreError::from)?;
     if changed == 0 {
@@ -301,7 +307,8 @@ impl CatalogSettingsStore for ElzevirStore {
             .read(|c| {
                 c.query_row(
                     "SELECT auto_barcode, row_version, bin_days, bin_auto_purge, opac_on_order,
-                            missed_search_days, harvest_items, record_reports, popular_titles
+                            missed_search_days, harvest_items, record_reports, popular_titles,
+                            next_shelf
                      FROM catalog_settings WHERE id = 1",
                     [],
                     |row| {
@@ -331,6 +338,8 @@ impl CatalogSettingsStore for ElzevirStore {
                             record_reports: WhoReports::from_text(&row.get::<_, String>(7)?)
                                 .unwrap_or_default(),
                             popular_titles: row.get(8)?,
+                            next_shelf: NextShelf::from_text(&row.get::<_, String>(9)?)
+                                .unwrap_or_default(),
                         })
                     },
                 )

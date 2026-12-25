@@ -185,6 +185,7 @@ fn script(patron: PatronId) -> Vec<WriteCommand> {
             confirmed: false,
             exception: None,
             keep_loan_period: false,
+            later_in_list: false,
             chosen_due: None,
             automatic_renewal: false,
             at: at("2026-03-02T10:00:00"),

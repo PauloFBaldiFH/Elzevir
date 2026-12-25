@@ -132,6 +132,10 @@ fn dump() -> String {
              (4,NULL,'ADU',NULL,'recalls_allowed','2'),(5,'LUA',NULL,NULL,'issuelength','7'),\
              (6,NULL,NULL,NULL,'no_such_rule','1'),(7,NULL,NULL,NULL,'fine','0.75'),\
              (8,'CTR',NULL,NULL,'daysmode','');\n\
+             CREATE TABLE `itemtypes` (`itemtype` varchar(10) NOT NULL, `description` longtext, \
+             `rentalcharge` decimal(28,6), `rentalcharge_daily` decimal(28,6), \
+             `rentalcharge_daily_calendar` tinyint(1) NOT NULL DEFAULT 1);\n\
+             INSERT INTO `itemtypes` VALUES ('FLM','Filmes',2.500000,0.750000,0);\n\
              {left}\n{OVERDUE_TABLES}\n{SERVER_TABLES}\n{SET_TABLES}\n-- Dump completed",
             left = LEFT_TABLES,
             locals = locals.join(","),
@@ -317,12 +321,15 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
         "circulation rules: 5 set, 3 left out",
         "circulation rule made of a preference: daysmode = \"Days\" for any branch, category and item type",
         "circulation rule made of a preference: holds_pickup_period = \"3\" for any branch, category and item type",
-        "circulation rules applied (3):",
+        "circulation rule made of an item type: rental_fee = \"2.50\" for itemtype FLM, any branch and category",
+        "circulation rule made of an item type: rental_fee_daily = \"0.75\" for itemtype FLM, any branch and category",
+        "loan fees by day or hour: the closed days are charged, as every item type with such a fee did",
+        "circulation rules applied (4):",
         "  id 8: daysmode = \"Days\" (branch CTR, category any, item type any)",
         "  id 1: issuelength = \"21\" (branch any, category any, item type any)",
         "  id 2: note = \"Fictional note\" (branch CTR, category ADU, item type any): the note of the rule line",
-        "circulation rules stored without effect (2):",
-        "  id 3: rentaldiscount = \"10\" (branch any, category any, item type any): no effect until evolution item W2-33",
+        "  id 3: rentaldiscount = \"10\" (branch any, category any, item type any)",
+        "circulation rules stored without effect (1):",
         "  id 4: recalls_allowed = \"2\" (branch any, category ADU, item type any): recalls, a module this version does not have",
         "circulation rules not brought (3):",
         "  id 5: issuelength = \"7\" (branch LUA, category any, item type any): branchcode not in the Elzevir",
@@ -348,17 +355,19 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
     let recorded = store.latest_switch_report().unwrap().unwrap();
     assert!(recorded.actor.is_none());
     assert!(recorded.at.is_some());
-    assert_eq!(recorded.report.counts(), [8, 3, 3 + LOCAL_PREFERENCES + 3]);
+    assert_eq!(recorded.report.counts(), [9, 2, 3 + LOCAL_PREFERENCES + 3]);
     // The choice is saved in the institution row and decides the next loans.
     let policy = elzevir_app::policy::CirculationPolicies::circulation_policy(&store).unwrap();
     assert!(policy.return_before_expiry().value);
+    // The only item type with a fee by time charged its closed days (item 7e).
+    assert!(!policy.rental_skips_closed_days().value);
     assert!(matches!(
         policy.return_before_expiry().source,
         elzevir_domain::policy::Source::Institution { .. }
     ));
     assert_eq!(
         recorded.report.lines(Outcome::StoredWithoutEffect).count(),
-        3
+        2
     );
     account(&store, "adm", Permission::System);
     account(&store, "cir", Permission::OperateDesk);
@@ -446,6 +455,9 @@ fn the_switch_leaves_none_of_the_rules_a_new_library_starts_with() {
         ("issuelength", "21"),
         ("note", "Fictional note"),
         ("recalls_allowed", "2"),
+        // The fees of the item type `FLM` (item 7e).
+        ("rental_fee", "2.50"),
+        ("rental_fee_daily", "0.75"),
         ("rentaldiscount", "10"),
     ]
     .map(|(kind, value)| (kind, value.to_owned()));
@@ -600,16 +612,15 @@ fn the_page_shows_the_lists(data: &Path) {
     assert!(stored.starts_with("HTTP/1.0 200 "), "{stored}");
     assert!(stored.contains("by the command line."), "{stored}");
     for text in [
-        "Applied (8)",
-        "Stored without effect (3)",
+        "Applied (9)",
+        "Stored without effect (2)",
         "Not brought (61)",
         "<td>UseCourseReserves</td><td></td><td>Kept in [koha_legacy]: Elzevir does not have the setting for it yet.</td>",
         "Recalls allowed (total) (rule 4; branch any, category ADU, item type any)</td><td>2</td>",
-        "Kept, no effect yet: hold and rental fees are applied in a later version.",
     ] {
         assert!(stored.contains(text), "{text} not in\n{stored}");
     }
-    assert!(stored.contains("aria-current=\"page\">Stored without effect (3)"));
+    assert!(stored.contains("aria-current=\"page\">Stored without effect (2)"));
 
     // Not brought: 61 lines, 50 to a page, and the next page reachable.
     let first = get("/equipe/admin/troca-koha?lista=nao-trazido");

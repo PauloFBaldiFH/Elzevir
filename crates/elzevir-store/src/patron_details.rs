@@ -266,7 +266,8 @@ impl DetailRequests for ElzevirStore {
     fn waiting(&self, actor: StaffId) -> Result<Vec<DetailRequest>, PatronAccountError> {
         self.readers()
             .read(|c| {
-                let sight = crate::patron_sight::seen_by(c, actor)?;
+                let sight = crate::patron_sight::detail_requests(c, actor.0)?;
+                let sight = crate::patron_sight::branches(&sight);
                 Ok(requests(c, None, sight.as_deref())?)
             })
             .map_err(|error: StoreError| PatronAccountError(error.to_string()))

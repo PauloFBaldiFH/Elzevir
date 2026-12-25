@@ -1084,6 +1084,15 @@ pub(crate) fn add_opening_branch_columns(connection: &Connection) -> rusqlite::R
     )
 }
 
+/// Migration 391: what an account that works at some branches does not do for the others
+/// (staff-profiles.md, item 42d), empty at first, so nothing changes.
+pub(crate) fn add_own_branch_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_staff_flags(
+        connection,
+        &["requests_of_own_branches", "transfers_need_every_branch"],
+    )
+}
+
 /// Adds to `staff_settings` the yes-or-no columns it lacks.
 fn add_staff_flags(connection: &Connection, columns: &[&str]) -> rusqlite::Result<()> {
     for column in columns {
@@ -1435,6 +1444,26 @@ pub(crate) fn add_several_titles_column(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &SEVERAL_TITLES_COLUMNS)
 }
 
+/// What on-site loans count for and become (migration 390;
+/// policy-choices.md, items 77 and 78), empty at first.
+const ON_SITE_LOANS_COLUMNS: [(&str, &str); 2] = [
+    (
+        "on_site_counts_in_limit",
+        "ALTER TABLE circulation_settings ADD COLUMN on_site_counts_in_limit INTEGER
+             CHECK (on_site_counts_in_limit IN (0, 1))",
+    ),
+    (
+        "switch_on_site",
+        "ALTER TABLE circulation_settings ADD COLUMN switch_on_site INTEGER
+             CHECK (switch_on_site IN (0, 1))",
+    ),
+];
+
+/// Migration 390: adds the columns above.
+pub(crate) fn add_on_site_loans_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &ON_SITE_LOANS_COLUMNS)
+}
+
 /// Whether holds are placed on several Items of a title in one step (migration 370; policy-choices.md, item 66), empty at first.
 const SEVERAL_ITEMS_COLUMNS: [(&str, &str); 1] = [(
     "several_items",
@@ -1498,6 +1527,31 @@ const OFFLINE_COLUMNS: [(&str, &str); 2] = [
 /// Migration 387: adds the columns of the choices above.
 pub(crate) fn add_offline_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &OFFLINE_COLUMNS)
+}
+
+/// The choices about the fees of loans (migration 389; policy-choices.md, item 79), empty at
+/// first.
+const RENTAL_FEE_COLUMNS: [(&str, &str); 3] = [
+    (
+        "rental_skips_closed_days",
+        "ALTER TABLE circulation_settings ADD COLUMN rental_skips_closed_days INTEGER
+             CHECK (rental_skips_closed_days IN (0, 1))",
+    ),
+    (
+        "confirm_rental_fee",
+        "ALTER TABLE circulation_settings ADD COLUMN confirm_rental_fee INTEGER
+             CHECK (confirm_rental_fee IN (0, 1))",
+    ),
+    (
+        "list_asks_debt_once",
+        "ALTER TABLE circulation_settings ADD COLUMN list_asks_debt_once INTEGER
+             CHECK (list_asks_debt_once IN (0, 1))",
+    ),
+];
+
+/// Migration 389: adds the columns of the choices above.
+pub(crate) fn add_rental_fee_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &RENTAL_FEE_COLUMNS)
 }
 
 /// Adds the column `name` to the holds with `statement`, unless it is already there.
@@ -1627,8 +1681,13 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::LaterDay => "later_day",
         ChoiceKey::PatronNotes => "patron_notes",
         ChoiceKey::HoldFeeMode => "hold_fee_mode",
+        ChoiceKey::RentalSkipsClosedDays => "rental_skips_closed_days",
+        ChoiceKey::ConfirmRentalFee => "confirm_rental_fee",
+        ChoiceKey::ListAsksDebtOnce => "list_asks_debt_once",
         ChoiceKey::TitleHoldFee => "title_hold_fee",
         ChoiceKey::HoldsPerItem => "holds_per_item",
+        ChoiceKey::OnSiteCountsInLimit => "on_site_counts_in_limit",
+        ChoiceKey::SwitchOnSite => "switch_on_site",
         ChoiceKey::SeveralItems => "several_items",
         ChoiceKey::OfflineOldestDays => "offline_oldest_days",
         ChoiceKey::OfflinePayments => "offline_payments",
@@ -1659,6 +1718,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::BranchOnlyFromNetwork => "branch_only_from_network",
         ChoiceKey::LoanRulesAtSessionBranch => "loan_rules_at_session_branch",
         ChoiceKey::OverdueNoticesAtSessionBranch => "overdue_notices_at_session_branch",
+        ChoiceKey::RequestsOfOwnBranches => "requests_of_own_branches",
+        ChoiceKey::TransfersNeedEveryBranch => "transfers_need_every_branch",
         ChoiceKey::DeskSounds => "desk_sounds",
         ChoiceKey::FirstWeekday => "first_weekday",
         ChoiceKey::LimitedItemFields => "limited_item_fields",

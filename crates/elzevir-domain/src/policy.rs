@@ -256,8 +256,18 @@ pub struct CirculationRow {
     pub several_titles: Option<bool>,
     /// `circulation.holds.hold_fee_mode` (Koha: `HoldFeeMode`).
     pub hold_fee_mode: Option<HoldFeeMoment>,
+    /// `circulation.closed_days.rental_skips_closed_days` (Koha: no Koha preference: `itemtypes.rentalcharge_daily_calendar` and `rentalcharge_hourly_calendar`).
+    pub rental_skips_closed_days: Option<bool>,
+    /// `circulation.debt.confirm_rental_fee` (Koha: `RentalFeesCheckoutConfirmation`).
+    pub confirm_rental_fee: Option<bool>,
+    /// `circulation.debt.list_asks_debt_once` (Koha: `IssuingInProcess`).
+    pub list_asks_debt_once: Option<bool>,
     /// `circulation.holds.title_hold_fee` (Koha: `TitleHoldFeeStrategy`).
     pub title_hold_fee: Option<TitleHoldFee>,
+    /// `circulation.loans.on_site_counts_in_limit` (Koha: `ConsiderOnSiteCheckoutsAsNormalCheckouts`).
+    pub on_site_counts_in_limit: Option<bool>,
+    /// `circulation.loans.switch_on_site` (Koha: `SwitchOnSiteCheckouts`).
+    pub switch_on_site: Option<bool>,
     /// `circulation.holds.several_items` (Koha: `DisplayMultiItemHolds`).
     pub several_items: Option<bool>,
     /// `circulation.holds.holds_per_item` (Koha: `HoldRatioDefault`).
@@ -526,7 +536,12 @@ impl CirculationRow {
         print_slip_when_set_aside: None,
         several_titles: None,
         hold_fee_mode: None,
+        rental_skips_closed_days: None,
+        confirm_rental_fee: None,
+        list_asks_debt_once: None,
         title_hold_fee: None,
+        on_site_counts_in_limit: None,
+        switch_on_site: None,
         several_items: None,
         holds_per_item: None,
         offline_oldest_days: None,
@@ -710,7 +725,12 @@ pub struct CirculationPolicy {
     print_slip_when_set_aside: Resolved<bool>,
     several_titles: Resolved<bool>,
     hold_fee_mode: Resolved<HoldFeeMoment>,
+    rental_skips_closed_days: Resolved<bool>,
+    confirm_rental_fee: Resolved<bool>,
+    list_asks_debt_once: Resolved<bool>,
     title_hold_fee: Resolved<TitleHoldFee>,
+    on_site_counts_in_limit: Resolved<bool>,
+    switch_on_site: Resolved<bool>,
     several_items: Resolved<bool>,
     holds_per_item: Resolved<u32>,
     offline_oldest_days: Resolved<u32>,
@@ -1196,7 +1216,27 @@ impl CirculationPolicy {
                 koha_boolean(ChoiceKey::SeveralTitles),
             ),
             hold_fee_mode: saved_or_koha(row.saved(row.hold_fee_mode), koha_hold_fee_mode()),
+            rental_skips_closed_days: saved_or_koha(
+                row.saved(row.rental_skips_closed_days),
+                koha_boolean(ChoiceKey::RentalSkipsClosedDays),
+            ),
+            confirm_rental_fee: saved_or_koha(
+                row.saved(row.confirm_rental_fee),
+                koha_boolean(ChoiceKey::ConfirmRentalFee),
+            ),
+            list_asks_debt_once: saved_or_koha(
+                row.saved(row.list_asks_debt_once),
+                koha_boolean(ChoiceKey::ListAsksDebtOnce),
+            ),
             title_hold_fee: saved_or_koha(row.saved(row.title_hold_fee), koha_title_hold_fee()),
+            on_site_counts_in_limit: saved_or_koha(
+                row.saved(row.on_site_counts_in_limit),
+                koha_boolean(ChoiceKey::OnSiteCountsInLimit),
+            ),
+            switch_on_site: saved_or_koha(
+                row.saved(row.switch_on_site),
+                koha_boolean(ChoiceKey::SwitchOnSite),
+            ),
             several_items: saved_or_koha(
                 row.saved(row.several_items),
                 koha_boolean(ChoiceKey::SeveralItems),
@@ -2287,11 +2327,46 @@ impl CirculationPolicy {
         self.hold_fee_mode
     }
 
+    /// Whether the closed days of a loan take nothing in its fee by day or hour (Koha: on, for
+    /// each item type).
+    #[must_use]
+    pub const fn rental_skips_closed_days(&self) -> Resolved<bool> {
+        self.rental_skips_closed_days
+    }
+
+    /// Whether a loan with a fee asks to be confirmed (Koha: `RentalFeesCheckoutConfirmation`,
+    /// off).
+    #[must_use]
+    pub const fn confirm_rental_fee(&self) -> Resolved<bool> {
+        self.confirm_rental_fee
+    }
+
+    /// Whether the patron's debt is asked only until the first loan of a list (Koha:
+    /// `IssuingInProcess`, off).
+    #[must_use]
+    pub const fn list_asks_debt_once(&self) -> Resolved<bool> {
+        self.list_asks_debt_once
+    }
+
     /// Which fee a hold on the title has when its Items differ (Koha:
     /// `TitleHoldFeeStrategy`, `highest`).
     #[must_use]
     pub const fn title_hold_fee(&self) -> Resolved<TitleHoldFee> {
         self.title_hold_fee
+    }
+
+    /// Whether an on-site loan counts toward the loan limit too (Koha:
+    /// `ConsiderOnSiteCheckoutsAsNormalCheckouts`, on).
+    #[must_use]
+    pub const fn on_site_counts_in_limit(&self) -> Resolved<bool> {
+        self.on_site_counts_in_limit
+    }
+
+    /// Whether an on-site loan becomes a regular one when the same patron borrows the Item
+    /// (Koha: `SwitchOnSiteCheckouts`, off).
+    #[must_use]
+    pub const fn switch_on_site(&self) -> Resolved<bool> {
+        self.switch_on_site
     }
 
     /// Whether holds are placed on several Items of a title in one step (Koha:
@@ -2656,6 +2731,10 @@ mod checkin_blocks_oracle;
 #[cfg(test)]
 #[path = "policy_auto_return_oracle.rs"]
 mod auto_return_oracle;
+
+#[cfg(test)]
+#[path = "policy_on_site_oracle.rs"]
+mod on_site_oracle;
 
 #[cfg(test)]
 #[path = "policy_several_copies_oracle.rs"]

@@ -1,10 +1,22 @@
--- Undo migration 388 (the cash registers and their sessions).
+-- Undo migration 393 (the cash registers and their sessions).
 DROP TABLE cash_session_lines;
 DROP TABLE cash_movements;
 DROP TABLE cash_counts;
 DROP TABLE cash_sessions;
 DROP TABLE cash_registers;
 ALTER TABLE patron_payment_methods DROP COLUMN is_cash;
+-- Undo migration 392 (the ways to the full text, whose columns go with `appearance` below).
+-- Undo migration 391 (what an account of some branches does not do for the others).
+ALTER TABLE staff_settings DROP COLUMN transfers_need_every_branch;
+ALTER TABLE staff_settings DROP COLUMN requests_of_own_branches;
+-- Undo migration 390 (what on-site loans count for and become).
+ALTER TABLE circulation_settings DROP COLUMN switch_on_site;
+ALTER TABLE circulation_settings DROP COLUMN on_site_counts_in_limit;
+-- Undo migration 389 (the choices about the fees of loans).
+ALTER TABLE circulation_settings DROP COLUMN list_asks_debt_once;
+ALTER TABLE circulation_settings DROP COLUMN confirm_rental_fee;
+ALTER TABLE circulation_settings DROP COLUMN rental_skips_closed_days;
+-- Undo migration 388 (the next shelf, whose column goes with `catalog_settings` below).
 -- Undo migration 387 (the permission and the choices of the offline desks).
 DROP INDEX offline_lines_by_file;
 ALTER TABLE circulation_settings DROP COLUMN offline_payments;

@@ -123,6 +123,7 @@ fn checkout(
             confirmed,
             exception: None,
             keep_loan_period: false,
+            later_in_list: false,
             chosen_due: None,
             automatic_renewal: false,
             at: "2026-11-19T10:00:00-03:00[America/Sao_Paulo]"
@@ -207,6 +208,7 @@ fn elzevir_keys(outcome: &Result<CheckedOut, CheckoutRefusal>) -> Keys {
                     Confirm::Renew => "RENEW_ISSUE",
                     Confirm::IssuedToAnother => "ISSUED_TO_ANOTHER",
                     Confirm::TitleOnLoan { .. } => "BIBLIO_ALREADY_ISSUED",
+                    Confirm::RentalFee { .. } => "RENTALCHARGE",
                     Confirm::Overdue(_) => "USERBLOCKEDOVERDUE",
                     Confirm::GuaranteesDebt(_) => "DEBT_GUARANTEES",
                     Confirm::FamilyDebt(_) => "DEBT_GUARANTORS",
