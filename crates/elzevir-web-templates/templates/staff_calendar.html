@@ -33,7 +33,7 @@
 </form>
 <h2 id="calendar-month"><a href="{{ previous_url }}" aria-label="{{ t.get("calendar-previous") }}">‹</a> {{ month_title }} <a href="{{ next_url }}" aria-label="{{ t.get("calendar-next") }}">›</a></h2>
 <table class="calendar-grid">
-  <thead><tr>{% for name in weekdays %}<th scope="col">{{ name }}</th>{% endfor %}</tr></thead>
+  <thead><tr>{% for (_, name) in weekdays %}<th scope="col">{{ name }}</th>{% endfor %}</tr></thead>
   <tbody>
   {% for week in weeks %}<tr>
     {% for cell in week %}{% if cell.day == 0 %}<td></td>{% else %}<td class="{% if cell.closed %}calendar-closed{% else if cell.exception %}calendar-exception{% else %}calendar-open{% endif %}{% if cell.today %} calendar-today{% endif %}"{% if !cell.title.is_empty() %} title="{{ cell.title }}"{% endif %}>
@@ -55,7 +55,7 @@
 </form>
 <form method="post" action="/equipe/admin/calendario" class="rules-chooser">
   {% call hidden() %}{% endcall %}
-  <label>{{ t.get("calendar-weekday") }} <select name="weekday">{% for name in weekdays %}<option value="{{ loop.index0 }}">{{ name }}</option>{% endfor %}</select></label>
+  <label>{{ t.get("calendar-weekday") }} <select name="weekday">{% for (number, name) in weekdays %}<option value="{{ number }}">{{ name }}</option>{% endfor %}</select></label>
   {% call title_fields() %}{% endcall %}
   <button type="submit" name="action" value="weekly">{{ t.get("calendar-add-weekly") }}</button>
 </form>
@@ -82,9 +82,9 @@
     <thead><tr><th scope="col">{{ t.get("calendar-weekday") }}</th><th scope="col">{{ t.get("calendar-hours-opens") }}</th><th scope="col">{{ t.get("calendar-hours-closes") }}</th></tr></thead>
     <tbody>
     {% for day in hours %}<tr>
-      <th scope="row" id="calendar-hours-{{ loop.index0 }}">{{ day.weekday }}{% if day.closed %} <span class="form-hint">{{ t.get("calendar-weekly") }}</span>{% endif %}</th>
-      <td><input type="time" name="opens_{{ loop.index0 }}" value="{{ day.opens }}" aria-label="{{ t.get_with("calendar-hours-opens-on", "weekday", day.weekday) }}"></td>
-      <td><input type="time" name="closes_{{ loop.index0 }}" value="{{ day.closes }}" aria-label="{{ t.get_with("calendar-hours-closes-on", "weekday", day.weekday) }}"></td>
+      <th scope="row" id="calendar-hours-{{ day.number }}">{{ day.weekday }}{% if day.closed %} <span class="form-hint">{{ t.get("calendar-weekly") }}</span>{% endif %}</th>
+      <td><input type="time" name="opens_{{ day.number }}" value="{{ day.opens }}" aria-label="{{ t.get_with("calendar-hours-opens-on", "weekday", day.weekday) }}"></td>
+      <td><input type="time" name="closes_{{ day.number }}" value="{{ day.closes }}" aria-label="{{ t.get_with("calendar-hours-closes-on", "weekday", day.weekday) }}"></td>
     </tr>{% endfor %}
     </tbody>
   </table>

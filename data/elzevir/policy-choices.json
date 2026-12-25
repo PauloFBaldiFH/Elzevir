@@ -2157,6 +2157,22 @@
       "permission": "system",
       "sensitivity": "ordinary",
       "consumers": ["desk"]
+    },
+    {
+      "key": "staff.interface.first_weekday",
+      "type": "options",
+      "options": ["0", "1", "2", "3", "4", "5", "6"],
+      "koha_default": "0",
+      "exceptions": [],
+      "koha_origin": ["CalendarFirstDayOfWeek"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-staff-interface",
+      "question": "choice-first-weekday",
+      "search_words": "choice-first-weekday-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
     }
   ]
 }

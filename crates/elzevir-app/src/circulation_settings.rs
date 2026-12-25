@@ -32,7 +32,7 @@ use elzevir_domain::policy::{CirculationPolicy, CirculationRow, Resolved, Source
 use elzevir_domain::policy_consent::PolicyConsent;
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::return_claim::ClaimCharge;
-use elzevir_domain::staff_policy::{StaffPolicy, StaffRow};
+use elzevir_domain::staff_policy::{FirstWeekday, StaffPolicy, StaffRow};
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::withdrawal::WithdrawalBlock;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -734,6 +734,9 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::WrongPasswordsBeforeWait => whole(policies.staff.wrong_passwords_before_wait()),
         ChoiceKey::SessionMinutes => whole(policies.staff.session_minutes()),
         ChoiceKey::DeskSounds => boolean(policies.staff.desk_sounds()),
+        ChoiceKey::FirstWeekday => {
+            named_by(policies.staff.first_weekday(), FirstWeekday::koha_name)
+        }
         ChoiceKey::ReturnBeforeExpiry => boolean(policy.return_before_expiry()),
         ChoiceKey::RequirePaymentMethod => boolean(policy.require_payment_method()),
         ChoiceKey::AllowFineOverride => boolean(policy.allow_fine_override()),

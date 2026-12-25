@@ -25,6 +25,9 @@
   <label for="prefs-language">{{ t.get("prefs-language") }}</label>
   <select id="prefs-language" name="lingua" aria-describedby="prefs-language-hint"><option value="">{{ t.get_with("prefs-language-library", "language", library_language) }}</option>{% for (tag, name, chosen) in languages %}<option value="{{ tag }}" lang="{{ tag }}"{% if *chosen %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
   <p class="form-hint" id="prefs-language-hint">{{ t.get("prefs-language-hint") }}</p>
+  <label for="prefs-week">{{ t.get("prefs-week") }}</label>
+  <select id="prefs-week" name="semana" aria-describedby="prefs-week-hint"><option value="">{{ t.get_with("prefs-week-library", "day", library_weekday) }}</option>{% for (number, name, chosen) in weekdays %}<option value="{{ number }}"{% if *chosen %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+  <p class="form-hint" id="prefs-week-hint">{{ t.get("prefs-week-hint") }}</p>
   <label for="prefs-sound">{{ t.get("prefs-sound") }}</label>
   <select id="prefs-sound" name="som" aria-describedby="prefs-sound-hint"><option value="">{% if library_sounds %}{{ t.get("prefs-sound-library-every") }}{% else %}{{ t.get("prefs-sound-library-none") }}{% endif %}</option><option value="silence"{% if sound == "silence" %} selected{% endif %}>{{ t.get("prefs-sound-none") }}</option><option value="attention"{% if sound == "attention" %} selected{% endif %}>{{ t.get("prefs-sound-attention") }}</option><option value="every"{% if sound == "every" %} selected{% endif %}>{{ t.get("prefs-sound-every") }}</option></select>
   <p class="form-hint" id="prefs-sound-hint">{{ t.get("prefs-sound-hint") }}</p>

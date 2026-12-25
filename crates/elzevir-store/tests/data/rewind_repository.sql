@@ -1,3 +1,6 @@
+-- Undo migration 371 (the first day of the week; the accounts' column goes with
+-- `staff_preferences` below).
+ALTER TABLE staff_settings DROP COLUMN first_weekday;
 -- Undo migration 370 (holds on several titles or Items in one step).
 ALTER TABLE circulation_settings DROP COLUMN several_items;
 ALTER TABLE circulation_settings DROP COLUMN several_titles;
