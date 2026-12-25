@@ -53,6 +53,8 @@ pub use joint_catalog::{
     catalog_cursor, review_catalog_page, review_joint_catalog, review_joint_catalog_member,
     review_joint_catalog_selection,
 };
+#[cfg(any(test, feature = "ready-database"))]
+mod ready_database;
 mod recipe_catalog;
 pub use recipe_catalog::review_recipe_page;
 mod recipe_patrons;
@@ -275,6 +277,7 @@ mod patron_reading_history;
 pub use patron_import::review_patrons;
 mod call_batches;
 mod call_batches_read;
+mod import_past;
 mod import_register;
 mod import_shared;
 mod import_undo;

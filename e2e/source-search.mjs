@@ -2,7 +2,8 @@
 // One search of the servers of other catalogs (docs/specs/catalog/copy-cataloging.md,
 // items 13 to 15b; roadmap card CC3-01), by keyboard: a server that never answers holds no
 // other, Stop closes its connection and keeps what came, and so does leaving the search.
-// Then the screen of servers, where one left alone is tried again (items 21a and 21b).
+// Then the screen of servers, where one left alone is tried again (items 21a and 21b), and
+// one line for the same edition from both.
 // Run by source-servers.mjs, over two servers of its own on this computer.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -32,10 +33,28 @@ async function listen(answer) {
   return { server, port: server.address().port };
 }
 
-// Answers one request with one record.
-const found = (socket) => socket.once("data", () => {
-  const length = Buffer.byteLength(FOUND);
-  socket.end(`HTTP/1.1 200 OK\r\nContent-Type: text/xml\r\nContent-Length: ${length}\r\nConnection: close\r\n\r\n${FOUND}`);
+// The same edition, with an author and a subject.
+const FULLER = FOUND.replace("</record></recordData>", `<datafield tag="650" ind1=" " ind2="4"><subfield code="a">Rios</subfield></datafield>
+<datafield tag="700" ind1="1" ind2=" "><subfield code="a">Prado, Lia</subfield></datafield></record></recordData>`);
+
+function reply(socket, body) {
+  const length = Buffer.byteLength(body);
+  socket.end(`HTTP/1.1 200 OK\r\nContent-Type: text/xml\r\nContent-Length: ${length}\r\nConnection: close\r\n\r\n${body}`);
+}
+
+// Another book, by an author, and another edition of it, neither with a number in common.
+const authored = (isbn, year) => FOUND.replace("9780000000002", isbn).replace("s2020", `s${year}`)
+  .replace("O rio das águas claras", "A ponte de pedra")
+  .replace('<datafield tag="245"', '<datafield tag="100" ind1="1" ind2=" "><subfield code="a">Prado, Lia</subfield></datafield>\n<datafield tag="245"');
+const EDITIONS = {
+  9780000000019: authored("9780000000019", 2001),
+  9780000000026: authored("9780000000026", 2015),
+};
+
+// Answers one request with the record of the number asked for.
+const found = (socket) => socket.once("data", (asked) => {
+  const edition = Object.keys(EDITIONS).find((isbn) => asked.includes(isbn));
+  reply(socket, EDITIONS[edition] ?? FOUND);
 });
 
 async function walk(browser, base, password, silent, quick) {
@@ -56,6 +75,7 @@ async function walk(browser, base, password, silent, quick) {
 
   const station = page.locator(".draft-station");
   const answer = (name) => station.locator(".draft-source", { hasText: name }).locator(".draft-answer");
+  const lines = station.locator(".draft-lines");
   const status = () => station.locator(".draft-search-state [role=status]").textContent();
   const stop = station.locator('[data-action="draft-stop"]');
   const shows = (locator, text) => locator.filter({ hasText: text }).waitFor();
@@ -65,7 +85,7 @@ async function walk(browser, base, password, silent, quick) {
     await page.keyboard.press("Enter");
     const [socket] = await connected;
     socket.resume();
-    await shows(answer("Quick"), "O rio das águas claras");
+    await shows(lines, "O rio das águas claras");
     await shows(answer("Silent"), "Searching…");
     assert.equal(await status(), "Searching the servers…");
     assert.ok(await stop.isVisible());
@@ -89,7 +109,7 @@ async function walk(browser, base, password, silent, quick) {
   await page.keyboard.press("Enter");
   await second.closed;
   await shows(answer("Silent"), "Not answered: the search was stopped.");
-  assert.equal(await answer("Quick").getByText("O rio das águas claras").count(), 1);
+  assert.equal(await lines.getByText("O rio das águas claras").count(), 1);
   assert.equal(await status(), "Search stopped. The answers that came stay below.");
   assert.ok(await stop.isHidden());
   const focused = () => page.evaluate(() => document.activeElement.dataset.action);
@@ -100,7 +120,7 @@ async function walk(browser, base, password, silent, quick) {
   assert.equal(await focused(), "draft-again");
   await page.keyboard.press("Enter");
   await answer("Quick").getByText("Kept answer").waitFor({ state: "detached" });
-  await shows(answer("Quick"), "O rio das águas claras");
+  await shows(lines, "O rio das águas claras");
   await page.waitForFunction(() => document.activeElement.dataset.action === "draft-approve");
   assert.equal(quick.asked, 2);
 
@@ -123,10 +143,92 @@ async function walk(browser, base, password, silent, quick) {
   }
   await page.keyboard.press("Enter");
   await shows(answer("Silent"), "Not asked:");
-  await shows(answer("Quick"), "O rio das águas claras");
+  await shows(lines, "O rio das águas claras");
   await stop.waitFor({ state: "hidden" });
   await tryNow(page, base, silent);
+  await oneLine(page, base, silent);
+  silent.on("connection", found);
+  await intoTheCatalog(page, base);
   await page.close();
+}
+
+// The same edition from two servers is one line, the more complete record first, and an
+// answer that changes the line takes no focus (items 23 to 24b; roadmap card CC4-01).
+async function oneLine(page, base, silent) {
+  silent.off("connection", found);
+  await page.goto(`${base}/equipe/acervo`);
+  await page.locator('[data-action="new-family"]').first().focus();
+  await page.keyboard.press("Enter");
+  await page.locator('[data-action="draft-open"]').focus();
+  await page.keyboard.press("Enter");
+  // Another number of the same book: neither server has a kept answer for it.
+  await page.keyboard.type("0000000002");
+  const connected = once(silent, "connection");
+  await page.keyboard.press("Enter");
+  const [socket] = await connected;
+  const asked = once(socket, "data");
+  const lines = page.locator(".draft-lines > li");
+  await lines.filter({ hasText: "Quick" }).waitFor();
+  assert.equal(await lines.count(), 1);
+  await page.keyboard.press("ArrowDown");
+  const focused = () => page.evaluate(() => document.activeElement.dataset.draft);
+  const draft = await focused();
+  assert.ok(draft, "the arrow goes to the first line");
+  await asked;
+  reply(socket, FULLER);
+  await lines.getByText("2 records from 2 sources").waitFor();
+  assert.equal(await lines.count(), 1);
+  assert.match(await lines.locator("> .draft").textContent(), /Silent · Completeness \d+ of 13: 1 contributor, 1 subject/);
+  assert.equal(await focused(), draft, "the focus stays on the record it was on");
+  assert.ok(await page.evaluate(() => document.activeElement.checkVisibility()), "which can still be seen");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  assert.notEqual(await focused(), draft);
+  assert.ok(await focused(), "the arrows walk what represents the line and what is behind it");
+}
+
+// 1 brings the whole record; once the catalog has the Work, 2 brings only the Instance of
+// another edition into it (items 26a to 27c; roadmap card CC4-02).
+async function intoTheCatalog(page, base) {
+  const line = page.locator(".draft-line").first();
+  const bring = async (isbn, key) => {
+    await page.goto(`${base}/equipe/acervo`);
+    await page.locator('[data-action="new-family"]').first().focus();
+    await page.keyboard.press("Enter");
+    await page.locator('[data-action="draft-open"]').focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.type(isbn);
+    await page.keyboard.press("Enter");
+    await line.getByText("A ponte de pedra").first().waitFor();
+    await page.locator('[data-action="draft-stop"]').waitFor({ state: "hidden" });
+    await page.keyboard.press("ArrowDown");
+    const library = await line.locator(".draft-library").allTextContents();
+    await page.keyboard.press(key);
+    await page.locator(".draft-note").waitFor();
+    const note = await page.locator(".draft-note").textContent();
+    await page.waitForFunction(() => document.activeElement.closest(".record-form"));
+    const stored = page.waitForResponse((answer) => answer.request().method() === "POST");
+    await page.keyboard.press("Control+Enter");
+    assert.equal((await stored).status(), 201);
+    await page.locator(".draft-note").waitFor({ state: "detached" });
+    return { library: library.join(" "), note };
+  };
+  const first = await bring("9780000000019", "1");
+  assert.equal(first.library, "", "the catalog has nothing of it");
+  // The search index follows the catalog a moment later.
+  for (let turn = 0; turn < 40; turn += 1) {
+    await page.goto(`${base}/equipe/acervo?q=ponte`);
+    if (await page.locator(".card-instance").count()) break;
+    await page.waitForTimeout(250);
+  }
+  const second = await bring("9780000000026", "2");
+  assert.match(second.library, /Same title, author and language:\s*A ponte de pedra/);
+  assert.match(second.note, /New Instance of the Work “A ponte de pedra”, which does not change\./);
+  await page.goto(`${base}/equipe/acervo?q=ponte`);
+  const cards = (level) => page.locator(`.card-${level}`);
+  await cards("instance").nth(1).waitFor({ state: "attached" });
+  assert.equal(await cards("work").count(), 1, "one Work");
+  assert.equal(await cards("instance").count(), 2, "with both editions");
 }
 
 // The screen of servers says who is left alone, and Try now ends it once the server answers

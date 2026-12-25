@@ -144,6 +144,57 @@ CSV/binary data, and physical continuations require another reader or export.
 DDL statements are structural evidence. The inventory disregards recognized
 auxiliary pg_dump metadata.
 
+## PostgreSQL custom archive (5c)
+
+Delivery 5c of [ADR 0036](../../adr/0036-import-step-5-review-and-binary-sources.md)
+(Paulo, 2026-12-24). `pg_dump --format=custom` writes a binary archive that
+starts with `PGDMP`. Biblivre's own backups are one. Every place that reads
+a text COPY dump also reads this archive, by its first bytes: the inventory
+of the CLI and Staff, the mixed review, the `copy` projections of records,
+catalog, registrations and circulation. Nothing is executed and no
+PostgreSQL program is needed.
+
+1. **What is read.** The header, the table of contents and the data of each
+   `TABLE DATA` entry, whose bytes are COPY text. The entry's own `COPY`
+   statement gives the table and its columns, and the rows go through the
+   same rules and limits as the text reader: 1,024 tables, 256 columns,
+   lines up to 4 MiB, fields up to 1 MiB, simple ASCII identifiers. A
+   `TABLE` entry without data appears with zero rows, as a declaration
+   without COPY does. Functions, sequences, constraints and other entries
+   are structure: they are skipped by length and never parsed as SQL, so an
+   archive with functions is read where its text form is refused.
+2. **Versions.** Only archive version 1.16 is accepted, which `pg_dump` 17
+   and 18 write. Another version is refused naming the version found. A
+   version is added with a fixture written by its `pg_dump` and that
+   version's `pg_restore` reading as the oracle.
+3. **Compression.** Data stored without compression or compressed with
+   zlib (`gzip` in `pg_dump`, its default). `lz4` and `zstd` are refused by
+   name.
+4. **Refused by name.** The tar format, whose archive starts with a tar
+   header, and the contents file of a directory dump, `toc.dat`, which
+   starts with `PGDMP` and holds no rows; a dump made with `--inserts`, whose data is
+   SQL and not COPY; an encoding other than UTF-8; data for an entry the
+   contents do not list, or data twice for one; and an archive that ends
+   before every listed table has its data. Each refusal names the way out
+   when there is one (`pg_dump --format=custom --compress=gzip`).
+5. **Large objects** are not table rows. They are skipped by length, and
+   the inventory says that the archive holds some, since a system may keep
+   files such as covers or digital copies there.
+6. **Limits.** The archive as stored and its rows as text are each limited
+   to 512 MiB. The contents are limited to 65,536 entries, 16 MiB of text
+   in all and 1 MiB per text. Expanding stops at the limit, so a small
+   archive cannot expand without bound. Sizes that are negative or larger
+   than what is left are refused before anything is reserved.
+7. **Errors** give the byte of the archive and the reason, never a value.
+
+**Evidence.** The oracle is `pg_restore` 17.10 (from Ubuntu's own archive),
+recorded as text so that CI needs no PostgreSQL: for each table, its rows
+and the SHA-256 of its COPY lines. `biblivre_teste.dump` (`pg_dump` 17.7,
+zlib) agrees on its 61 tables, byte for byte. Synthetic archives written by
+`pg_dump` 17.10 from a fictional database cover data without compression,
+nulls, empty text, escapes, quoted names, an empty table and large objects.
+Exit class N2 for version 1.16.
+
 ## Private source set (1b)
 
 Staff select 1 to 64 local files from the same compatible export and provide
@@ -182,6 +233,59 @@ action in preview rereads the bytes and checks digests, member limits, and
 the exact end of the original. The set remains available for review and
 cancellation. Discovery does not authorize catalog editing or confirmation.
 Links between files can be checked in the [1c relationship preview](cross-source-relationships.md).
+
+## Tables of a dump as members (6a)
+
+[ADR 0047](../../adr/0047-tables-of-a-dump-as-recipe-members.md) (Paulo,
+2026-12-25). A database dump is a container of tables. The operator picks
+tables of a dump that is a member of a source set, and each becomes one
+CSV member of a new set, which the rest of the tool reads like any table.
+Delivery 6a.1 is the command line; 6a.2 brings the same to Staff, 6a.3 the
+text of a current `pg_dump`, and 6a.4 the keys the dump declares.
+
+1. **Which dumps.** The PostgreSQL archive of 5c, the text COPY subset the
+   inventory accepts, and the SQL VALUES files the structural inventory
+   accepts (`mysqldump`). The archive is known by its first bytes; a text
+   dump is read as COPY when its first 64 KiB have a line that starts with
+   `COPY ` or name a PostgreSQL dump, and as SQL VALUES otherwise. The
+   answer names the reader used.
+2. **Listing.** `elzevir import tables --data-dir DIR --operator ID BATCH
+   REVISION [--member N]` prints, for each table, its name, its columns in
+   dump order and its rows, and the number of large objects of an archive.
+   No value is printed. `--member` can be left out when the set has one
+   member.
+3. **Extracting.** `elzevir import table-set --data-dir DIR --operator ID
+   BATCH REVISION [--member N] [--leave-out TABLE.COLUMN]... TABLE...`
+   creates another set with 1 to 64 tables, in the order given. Table names
+   are the ones the listing prints. An unknown table or column, a repeated
+   table, or a table with every column left out refuses the whole request
+   before anything is staged.
+4. **The member.** UTF-8 CSV with commas, `\n` line ends and the kept
+   columns' names as header. A cell is quoted only when it holds a comma, a
+   quote or a line break; a row of one blank cell is `""`, since an empty
+   line is no row. The member is named `TABLE.csv`. The same dump and
+   choices give the same bytes and so the same SHA-256.
+5. **Values.** COPY escapes and SQL literals are decoded. Every other value
+   keeps its text. NULL and an empty text both become a blank cell, and the
+   manifest counts them apart for each table.
+6. **Refused, naming the table, the column and the row** when a kept column
+   has it: a value that is not UTF-8 or holds a zero byte, a cell over
+   64 KiB, a row over 1 MiB, and an expression that would have to be
+   evaluated, such as `NOW()`. A table is refused by name when it has more
+   than 999,999 rows, when an `INSERT` gives it no column names, or when an
+   `INSERT` does not list a kept column, whose value would be the default
+   of the source system. Leaving the column out is the way past a refusal
+   that names one. `INSERT IGNORE` is refused, since it can drop rows.
+7. **What the new set keeps.** The origin and the class of the set it came
+   from, so a row keeps its identity. The dump's SHA-256 as the container,
+   the dump's name and the table as the member's path, and, for each
+   member, the reader, its version, the columns left out, the rows and the
+   two counts of point 5.
+8. **Limits and privacy.** The permissions of a source set. Only the chosen tables and columns are written.
+   The tables are written once to the batch's private scratch, under the
+   staging quota, and removed when the set is ready or fails; the set is
+   limited to 512 MiB like any other. The dump is not changed and keeps its
+   own removal date.
 
 ## Integration with native authorities
 

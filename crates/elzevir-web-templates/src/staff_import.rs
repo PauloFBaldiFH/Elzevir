@@ -176,8 +176,9 @@ pub enum ImportView {
     PatronRecipe(Box<PatronRecipeView>),
     /// The review of the next patron page, or what writing it did.
     PatronWrite(Box<PatronWriteView>),
-    /// Structural counts for a private `PostgreSQL` upload.
-    Postgres(Vec<PostgresTable>),
+    /// Structural counts for a private `PostgreSQL` upload, and the large
+    /// objects of an archive, which were not read.
+    Postgres(Vec<PostgresTable>, u64),
     /// A draft or review page.
     Draft(Box<ImportDraft>),
     /// The writer's outcome.
@@ -851,8 +852,8 @@ pub struct RecordBlocks {
 
 /// Actual write report for the operator.
 pub struct ImportReceipt {
-    /// "This is import 12.", when something entered.
-    pub import: Option<String>,
+    /// "This is import 12.", and its page, when something entered.
+    pub import: Option<(String, String)>,
     /// Download endpoint.
     pub download: String,
     /// Label and count pairs.

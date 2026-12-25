@@ -5,6 +5,8 @@
 //! (English first, then Brazilian Portuguese; docs/architecture/04-decisions.md, §1 item 7).
 
 mod advanced_panel;
+mod bar_suggestions;
+pub use bar_suggestions::{BarSuggestion, BarSuggestions};
 mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
 mod report_editor;
@@ -13,7 +15,13 @@ mod report_statement;
 mod self_renewal;
 mod staff_invoices;
 mod staff_repository;
-pub use staff_discharges::{DischargeRow, StaffDischarges, StoppedBy};
+pub use opac_discharges::{
+    DischargeAnswer, OpacDischargeCheck, OpacDischargeRow, OpacDischargeWaiting, OpacDischarges,
+};
+pub use staff_discharge_requests::{DischargeRequestRow, StaffDischargeRequests};
+pub use staff_discharges::{
+    DischargeRequested, DischargeRow, DischargeWork, StaffDischarges, StoppedBy,
+};
 pub use staff_invoices::{
     AdjustmentView, AdjustmentsView, AwaitingRow, FundReceivedRow, InvoiceButton, InvoiceDuplicate,
     InvoiceFilterView, InvoiceForm, InvoiceLineRow, InvoiceLinesView, InvoiceRow, MergeRow,
@@ -49,6 +57,7 @@ mod photo_subjects;
 pub use covers::{ChoiceRow, CoverRow, LinkRow, StaffCoverChoices, StaffCovers};
 pub use photo_subjects::{PhotoSubject, StaffPhotoSubjects};
 mod link_lines;
+mod list_choices;
 pub use link_lines::{LinkLines, TitleLine};
 mod drawn_cover;
 mod sketched_cover;
@@ -109,6 +118,7 @@ mod staff_order_search;
 mod staff_refusal;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
+mod opac_discharges;
 mod patron_sections;
 mod relation_map;
 mod staff_account;
@@ -118,6 +128,7 @@ mod staff_card_batches;
 mod staff_card_designs;
 mod staff_card_print;
 mod staff_claims_to_look_for;
+mod staff_discharge_requests;
 mod staff_discharges;
 mod staff_enrolments_ending;
 mod staff_expiry_worklist;
@@ -141,6 +152,7 @@ mod staff_label_print;
 mod staff_label_range;
 mod staff_late_orders;
 mod staff_library_lists;
+mod staff_missed_searches;
 mod staff_navigation;
 mod staff_notice_center;
 mod staff_notice_rules;
@@ -149,6 +161,7 @@ mod staff_order_file;
 mod staff_order_lines;
 mod staff_outside_ages;
 mod staff_overdue_loans;
+mod staff_past_imports;
 mod staff_patrons;
 mod staff_preferences;
 mod staff_print_images;
@@ -209,6 +222,7 @@ pub use contents::{
     StaffContentForm, StaffContentPage, StaffContents, VersionLine,
 };
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection, NoticeLanguageChoice};
+pub use list_choices::{ListChoices, ListColumn};
 pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
 pub use markdown::{markdown_excerpt, markdown_html};
 pub use opac_account::{
@@ -232,7 +246,7 @@ pub use opac_subscriptions::{
 };
 pub use patron_batches::{
     PatronBatchField, PatronBatchForm, PatronBatchLine, PatronBatchPreview, PatronBatchRow,
-    StaffPatronBatch, StaffPatronBatchNew, StaffPatronBatches,
+    PatronBatchSent, StaffPatronBatch, StaffPatronBatchNew, StaffPatronBatches,
 };
 pub use patron_details::{
     DetailInput, DetailRequestView, ErasureRequestView, OpacDetails, RegistrationView,
@@ -411,7 +425,11 @@ pub use staff_label_range::StaffLabelRange;
 pub use staff_late_orders::{LateOrderRow, LateVendorChoice, StaffLateOrders};
 pub use staff_library_lists::{
     LibraryListChoice, LibraryListEntryRow, LibraryListOption, LibraryListRow, ListSortChoice,
-    StaffLibraryList, StaffLibraryLists,
+    StaffLibraryList, StaffLibraryListAdding, StaffLibraryLists,
+};
+pub use staff_missed_searches::{
+    MissedAuthorityGroup, MissedAuthorityPage, MissedAuthorityView, MissedNoisePage,
+    MissedPeriodView, MissedSearchesPage, MissedTermView, NoiseTermView,
 };
 pub use staff_navigation::{HubPlace, PinGroup, PinRow, StaffNavigation};
 pub use staff_notice_center::{NoticeRow, NoticeTab, RunRow, StaffNoticeCenter};
@@ -435,6 +453,9 @@ pub use staff_order_lines::{
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
 pub use staff_outside_ages::{OutsideAgesCount, OutsideAgesRow, StaffOutsideAges};
 pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
+pub use staff_past_imports::{
+    PastImport, PastImportLeft, PastImportListed, PastImportProgress, PastImportUndo, PastImports,
+};
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, AutomaticRenewalBox, CategoryLine, CategoryMoveView,
     ChosenDueField, CodeList, DeleteSection, DependentView, DeskFound, DeskFoundItem, DeskOption,
@@ -476,8 +497,9 @@ pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,
     DraftNote, DraftOutcome, DraftStation, FormCell, FormColumn, FormField, FormInput, FormOption,
     FormPart, FormSection, History, HistoryLine, IdentifierChip, ImpactLine, ImpactNote,
-    ImportOriginPanel, NewRecordForm, OriginLine, RecordForm, RelationChoice, RelationOption,
-    RelatorList, StartOption,
+    ImportOriginPanel, JoinedLine, JoinedLines, JoinedRecord, LibraryNote, LibraryOffer,
+    NewRecordForm, OriginLine, RecordForm, RelationChoice, RelationOption, RelatorList,
+    StartOption,
 };
 pub use staff_record_merge::{ComparedRow, ComparedValue, MergedSide, RecordMergeDialog};
 pub use staff_refusal::{
@@ -485,9 +507,9 @@ pub use staff_refusal::{
 };
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
-    CsvOptions, DailyReturns, FundParameters, GuidedReport, OpenLoans, ReportChart, ReportHistory,
-    ReportStudio, ReportTable, ReportTemplates, StaffReports, StudioCirculation, StudioDictionary,
-    StudioForm, StudioFundOrders, StudioResult, StudioRun, StudioSaved,
+    CsvOptions, DailyReturns, FundParameters, GuidedReport, OpenLoans, ReadyGroup, ReportChart,
+    ReportHistory, ReportStudio, ReportTable, ReportTemplates, StaffReports, StudioCirculation,
+    StudioDictionary, StudioForm, StudioFundOrders, StudioResult, StudioRun, StudioSaved,
 };
 pub use staff_routing_list::{RoutingRow, SlipIssue, StaffRoutingList, StaffRoutingSlip};
 pub use staff_serial_alerts::{AlertPatronRow, PatronAlertRow, SubscriptionAlerts};

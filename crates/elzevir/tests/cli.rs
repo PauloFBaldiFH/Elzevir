@@ -513,10 +513,10 @@ fn koha_preferences_become_an_elzevir_toml() {
         "  QueryAutoTruncate -> [search] complete_words",
         // The three lists (koha-preferences.md, items 10 to 12).
         "applied (8):",
-        "stored without effect, in [koha_legacy] (0):",
-        "not brought (3):",
+        "stored without effect, in [koha_legacy] (1):",
+        "not brought (2):",
         "  LocalPreference: not a Koha 26.05 preference",
-        "  OPACUserCSS: Elzevir's interface does it its own way",
+        "  OPACUserCSS: Elzevir does not have the setting for it yet",
         "  SMSSendPassword: a password or a key, not copied",
         "OAI-PMH was on in Koha: [oai] is written turned off; check it and set enabled = true",
         "Koha sent e-mail for password recovery or self-registration: [opac] has them turned off; set [notices.email], then turn them on",

@@ -860,7 +860,7 @@ pub(crate) fn add_hold_subject_columns(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &HOLD_SUBJECT_COLUMNS)
 }
 
-/// Migration 346: adds whether the OPAC is closed for maintenance (maintenance.md, item 1) to
+/// Migration 349: adds whether the OPAC is closed for maintenance (maintenance.md, item 1) to
 /// the row of the OPAC, when it lacks the column.
 pub(crate) fn add_maintenance_column(connection: &Connection) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -1350,6 +1350,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PrintNoticesMaxLines => "print_notices_max_lines",
         ChoiceKey::EmailOverduesNoEmail => "email_overdues_no_email",
         ChoiceKey::UseDischarge => "use_discharge",
+        ChoiceKey::DischargeOnDateAtOnce => "discharge_on_date_at_once",
         ChoiceKey::PatronFoldedFields => "patron_folded_fields",
         ChoiceKey::DependentPrefillFields => "dependent_prefill_fields",
         ChoiceKey::UpdateExpiryDateOnCategoryChange => "update_expiry_date_on_category_change",

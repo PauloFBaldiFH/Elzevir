@@ -13,12 +13,13 @@
 </nav>
 {% if let Some(range) = range %}<p class="muted">{{ range }}</p>{% endif %}
 {# Opening a queue is logged, so passing over its link must not fetch it. #}
+<div data-list-choices="ordem"></div>
 <table class="waiting-table" data-no-prefetch>
   <thead><tr>
     <th scope="col">{{ t.get("waiting-hold-title") }}</th>
     <th scope="col">{{ t.get("queues-holds") }}</th>
-    <th scope="col">{{ t.get("queues-copies") }}</th>
-    <th scope="col">{{ t.get("queues-oldest") }}</th>
+    <th scope="col" data-col="queues-copies">{{ t.get("queues-copies") }}</th>
+    <th scope="col" data-col="queues-oldest">{{ t.get("queues-oldest") }}</th>
   </tr></thead>
   <tbody>
   {% for row in rows %}

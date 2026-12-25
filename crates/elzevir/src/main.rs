@@ -962,6 +962,7 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_record_defaults(Arc::clone(store) as _)
         .with_record_duplicates(Arc::clone(store) as _)
         .with_record_batches(Arc::clone(store) as _)
+        .with_past_imports(Arc::clone(store) as _)
         .with_circulation_settings(Arc::clone(store) as _)
 }
 
@@ -1118,6 +1119,7 @@ fn web_app(
     .with_versions(Arc::clone(store) as _)
     .with_board(Arc::clone(store) as _)
     .with_contents(Arc::clone(store) as _)
+    .with_missed_searches(Arc::clone(store) as _)
     .with_suggestions(Arc::clone(store) as _)
     .with_library_lists(Arc::clone(store) as _)
     .with_patron_lists(Arc::clone(store) as _)

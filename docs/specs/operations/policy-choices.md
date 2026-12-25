@@ -836,6 +836,10 @@
     `circulation.discharges.use_discharge` (Koha: `useDischarge`, no). It has no
     key in the file and is saved by the switch from Koha. Its effect is in
     [discharge](../circulation/discharge.md), item 11.
+    The same migration added the column of
+    `circulation.discharges.discharge_on_date_at_once` (no at first, with nothing
+    like it in Koha): whether a request "on the date" is issued without waiting
+    for a person (item 22 there).
 51. **The day a hold ends by itself, in the group "Holds"** (evolution roadmap
     item `W2-28`, twenty-fifth group). Migration 339 adds three columns, empty
     at first, and the last day asked for to each hold:
@@ -907,7 +911,7 @@
     [renewal](../circulation/renewal.md), item 6d. `RenewAccruingItemInOpac`
     waits for a payment in the OPAC.
 56. **The closed OPAC** (evolution roadmap item `W4-07`). The row of the domain
-    `opac` has one more column (migration 346), empty at first:
+    `opac` has one more column (migration 349), empty at first:
     `opac.portal.maintenance` (Koha: `OpacMaintenance`, no), in the group "OPAC".
     It has no key in the file, and its permission is **system**. The switch brings
     it only when it is off. Its effect is in

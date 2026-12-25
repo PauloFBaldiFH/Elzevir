@@ -202,6 +202,7 @@ mod tests {
                 source: "North".into(),
                 outcome: SourceOutcome::Found {
                     kept: None,
+                    loosened: Vec::new(),
                     total: 24,
                     skipped: 2,
                     missing: 3,

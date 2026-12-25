@@ -11,7 +11,7 @@ use elzevir_app::assistant::{
 use elzevir_app::reports::compiler::Given;
 use elzevir_app::reports::definition::{self, Checked, Choice, Show};
 use elzevir_app::reports::model::EntityId;
-use elzevir_app::reports::ready::Ready;
+use elzevir_app::reports::ready::READY;
 use elzevir_app::reports::studio::Draft;
 use elzevir_app::reports::{ReportError, ReportReader};
 use elzevir_app::staff::{Permission, StaffIdentity};
@@ -68,8 +68,8 @@ impl ReportShelf for Shelf<'_> {
         let received = received
             .into_iter()
             .map(|(id, name, revision)| self.entry(ReportId::Received { id, revision }, name));
-        let ready = (Ready::ALL.iter())
-            .map(|one| self.entry(ReportId::Ready(*one), self.t.get(one.title())));
+        let ready =
+            (READY.iter()).map(|one| self.entry(ReportId::Ready(one), self.t.get(one.title)));
         Ok(own.chain(received).chain(ready).collect())
     }
 
@@ -81,7 +81,7 @@ impl ReportShelf for Shelf<'_> {
                 self.reader.received_draft(operator, id, revision)?
             }
             ReportId::Ready(ready) => {
-                let report = definition::open(ready.definition())
+                let report = definition::open(ready.definition)
                     .map_err(|error| ReportError(error.to_string()))?;
                 return Ok(Some(ReportLook::Asks(self.shape(&report)?)));
             }
@@ -129,8 +129,9 @@ impl ReportShelf for Shelf<'_> {
 
     fn shape(&self, report: &Checked) -> Result<ReportShape, ReportError> {
         let t = self.t;
-        let lists = self.reader.list_choices(questions::lists_of(report))?;
-        let offers = questions::offers(t, report, lists);
+        let may = &self.identity.permissions;
+        let lists = (self.reader).list_choices(questions::lists_of(report, may))?;
+        let offers = questions::offers(t, report, lists, may);
         let questions = (report.questions().zip(offers))
             .map(|((question, asked), offered)| {
                 let about = questions::label(t, asked);

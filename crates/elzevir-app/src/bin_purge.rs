@@ -10,7 +10,11 @@ use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 
 use crate::bin_listing::BinCounts;
+use crate::catalog::CatalogOutput;
 use crate::catalog_settings::{CatalogSettings, LoggedCatalogChoice};
+use crate::editing::Edit;
+use crate::import::register::{ImportCommand, ImportStep};
+use crate::record_batches::RecordBatchCommand;
 use crate::record_bin::{PurgeRefusal, Purged};
 
 /// How many deletions one request of the screen takes; the rest waits for the next one.
@@ -52,8 +56,8 @@ pub struct PastPurged {
     pub blocks: BinCounts,
     /// How many deletions stayed because another one needs them (item 43).
     pub needed: usize,
-    /// How many batches of changes were emptied (docs/specs/catalog/record-batches.md, item
-    /// 49).
+    /// How many batches of changes and imports were emptied (docs/specs/catalog/
+    /// record-batches.md, item 49; undoing-an-import.md, item 38).
     pub batches: usize,
 }
 
@@ -86,16 +90,59 @@ pub fn purge_all<E>(
     (done, Ok(()))
 }
 
+/// What keeps, past the deletion of a record, how it was.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kept {
+    /// A change of many records.
+    Batch(BatchId),
+    /// An import.
+    Import(BatchId),
+}
+
+impl Kept {
+    /// The next slice of its emptying.
+    #[must_use]
+    pub fn slice(self, at: Timestamp) -> Edit {
+        match self {
+            Self::Batch(batch) => Edit::Batch(Box::new(RecordBatchCommand::Empty { batch, at })),
+            Self::Import(batch) => Edit::Import(ImportCommand::Empty { batch, at }),
+        }
+    }
+}
+
+/// Takes away everything `kept` keeps, slice by slice, each written by `write`.
+///
+/// # Errors
+/// The first error of `write`, or `other()` when the writer answers another thing; what went
+/// before it stays gone.
+pub fn empty_kept<E>(
+    kept: Kept,
+    at: Timestamp,
+    mut write: impl FnMut(Edit) -> Result<CatalogOutput, E>,
+    other: impl Fn() -> E,
+) -> Result<(), E> {
+    loop {
+        let finished = match write(kept.slice(at))? {
+            CatalogOutput::Batch(slice) => slice.finished,
+            CatalogOutput::Import(ImportStep::Emptied { finished }) => finished,
+            _ => return Err(other()),
+        };
+        if finished {
+            return Ok(());
+        }
+    }
+}
+
 /// How many batches one request of the screen empties; the rest waits for the next one.
 pub const BATCHES_PER_REQUEST: usize = 20;
 
-/// Empties up to `most` of `batches`, the oldest first, with `empty`
-/// (docs/specs/catalog/record-batches.md, items 47 to 49): how many went, and the first
-/// failure, which stops it.
+/// Empties up to `most` of `batches`, in their order, with `empty`
+/// (docs/specs/catalog/record-batches.md, items 47 to 49; undoing-an-import.md, items 36 to
+/// 38): how many went, and the first failure, which stops it.
 pub fn empty_all<E>(
-    batches: &[BatchId],
+    batches: &[Kept],
     most: usize,
-    mut empty: impl FnMut(BatchId) -> Result<(), E>,
+    mut empty: impl FnMut(Kept) -> Result<(), E>,
 ) -> (usize, Result<(), E>) {
     for (done, batch) in batches.iter().take(most).enumerate() {
         if let Err(error) = empty(*batch) {

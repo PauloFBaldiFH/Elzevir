@@ -19,18 +19,61 @@ pub struct StaffDischarges<'a> {
     pub name: String,
     /// What the last change did, or why it was refused.
     pub notices: Vec<Notice>,
-    /// Whether a statement was issued just now.
+    /// Whether the focus goes to the paper of the newest statement, issued just now.
     pub issued_now: bool,
-    /// Whether the library issues statements (item 11).
-    pub offered: bool,
+    /// Who closed the record and when, while a closing is in force (item 16).
+    pub closed: Option<String>,
+    /// What the operator may do with a patron nothing stops.
+    pub work: DischargeWork,
+    /// The request that waits.
+    pub requested: Option<DischargeRequested>,
     /// What stops one, everything together (item 1).
     pub stopped: Vec<StoppedBy>,
     /// What the staff are told before issuing (item 5).
     pub warnings: Vec<String>,
+    /// What the closing changes on this record (items 13 to 15).
+    pub closing: Vec<String>,
+    /// The reason typed in a reversal or a decline that was refused, with its statement or
+    /// request.
+    pub reversing: Option<(i64, String)>,
     /// The statements issued, newest first.
     pub issued: Vec<DischargeRow>,
     /// Whether the papers can be printed.
     pub prints: bool,
+}
+
+/// What the operator does on the page, besides reading it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DischargeWork {
+    /// The library does not issue statements (item 11).
+    NotOffered,
+    /// Records a request in the patron's name (item 21).
+    Records,
+    /// Issues statements (item 10).
+    Issues,
+}
+
+impl StaffDischarges<'_> {
+    fn offered(&self) -> bool {
+        self.work != DischargeWork::NotOffered
+    }
+
+    fn issues(&self) -> bool {
+        self.work == DischargeWork::Issues
+    }
+}
+
+/// A request that waits (item 21a).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DischargeRequested {
+    /// Its id.
+    pub id: i64,
+    /// The kind asked for.
+    pub kind: String,
+    /// Who asked and when.
+    pub asked: String,
+    /// Whether the operator answers it.
+    pub answers: bool,
 }
 
 /// One thing that stops a statement.
@@ -59,4 +102,8 @@ pub struct DischargeRow {
     pub place: String,
     /// Its code, or that it has none.
     pub code: String,
+    /// Who reversed it, when and why.
+    pub reversed: Option<String>,
+    /// What reversing it does, in words, for whoever may reverse it (item 17).
+    pub reversal: Option<String>,
 }

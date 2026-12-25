@@ -140,7 +140,7 @@ async fn save(
             return answer(StatusCode::SERVICE_UNAVAILABLE, text, None);
         }
     };
-    let other = match (&refusal, state.record_batches.clone()) {
+    let other = match (&refusal, state.batches.records.clone()) {
         (TemplateRefusal::NameTaken(id), Some(reader)) => {
             let id = *id;
             let kept = read(reader, |reader| reader.change_templates()).await;
@@ -173,7 +173,7 @@ async fn page(
     session: &ActiveSession,
     refused: Option<TemplateRefusal>,
 ) -> Response {
-    let Some(reader) = state.record_batches.clone() else {
+    let Some(reader) = state.batches.records.clone() else {
         return unavailable();
     };
     let kept = match read(reader, |reader| reader.change_templates()).await {

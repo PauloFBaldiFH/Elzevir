@@ -1,5 +1,13 @@
--- Undo migration 346 (the closed OPAC: its column goes with `opac_account_settings`, and
+-- Undo migration 349 (the closed OPAC: its column goes with `opac_account_settings`, and
 -- the rebuilt `contents` is dropped, below).
+-- Undo migration 348 (the terms marked as noise).
+DROP TABLE missed_search_noise;
+-- Undo migration 347 (the desk exceptions and the sign-ins to the OPAC).
+DROP TABLE opac_sign_ins;
+DROP TABLE desk_exceptions;
+-- Undo migration 346 (how each staff account sees each list).
+DROP TABLE staff_list_hidden_columns;
+DROP TABLE staff_list_views;
 -- Undo migration 345 (what each account saw of what changed).
 DROP TRIGGER staff_account_starts_at_version;
 DROP TABLE staff_changes_seen;

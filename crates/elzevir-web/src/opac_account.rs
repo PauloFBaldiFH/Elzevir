@@ -309,6 +309,7 @@ pub(crate) async fn account(
             .then_some("/conta/senha/trocar"),
         suggestions: crate::opac_suggestions::offers(&state, standing)
             .then_some("/conta/sugestoes"),
+        discharges: crate::opac_discharges::link(&state, patron, &policy).await,
         lists: state.patron_lists.is_some().then_some("/conta/listas"),
         serial_alerts: serial_alerts_link(&state),
         routing_lists,
@@ -437,6 +438,11 @@ fn restriction_text(t: &I18n, held: &HeldRestriction) -> String {
             Some(text) => format!("{} {text}", suspended()),
             None => suspended(),
         },
+        RestrictionCause::Closing(closing) => t.get_with(
+            "opac-restricted-closing",
+            "date",
+            &crate::patrons::shown(t, closing.since),
+        ),
     }
 }
 

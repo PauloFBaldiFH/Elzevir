@@ -681,7 +681,7 @@ In a summary, each number opens the rows it is made of: a cell, a value across, 
    The rows are read when the tab opens, at one instant as any run ("Report run"). When the collection changed since the report ran, the list has what there is now, and the report run again agrees with it.
 3. **Totals.** A total is of every row the filter lets in, and opens them. In a report that keeps only its first lines, or those that measure so much, it is of those lines: it opens their rows when all the lines are on the page, and otherwise the page says to show more lines per page.
 4. **Columns.** What a person knows such a row by, as the barcode, title, call number, and branch of an Item, and before them the groups when the number is of several lines. A column the account may not see is left out.
-5. **Patrons.** The rows of loans, holds, account lines, and notices have the name of the patron only for an account that sees patrons; without that permission they open with no name. A number of a report that uses a patron opens only with the permission, asked again at that moment. Each opening with personal data is in the History of the staff account as any run ("Patrons in a report", item 6).
+5. **Patrons.** The rows of loans, movements, holds, account lines, and notices have the name of the patron only for an account that sees patrons; without that permission they open with no name. A number of a report that uses a patron opens only with the permission, asked again at that moment. Each opening with personal data is in the History of the staff account as any run ("Patrons in a report", item 6).
 6. **It is a report.** **Open these rows in the blocks** opens the definition as blocks, not saved yet: a column more, another order, a name, and it stays in the library, with its files. What the summary asked of its rows is asked again. A personal value of a patron, such as the name in a group, is never written in the definition: it is one more question, and goes only as an answer, so a report that is kept or shared does not name who it was made for.
 7. **What has no list.** Lines of an instant each, as the time of a checkout, because a filter asks for days: no number of such a report is a button, and grouping by the day has them. The same goes for lines of an amount of Acquisitions, which is kept in parts of a cent and asked for in cents: two lines can show the same amount. A line of a date that is not in the calendar, which an import can bring, and a total of more lines than a definition can tell apart (its limits are in "Report definition"): the page says so and what to open instead.
 8. **What the page carries.** The definition that ran and the stored value of each group, because two values of a list can have one name. So the rows are those of the report on the screen, also when it was changed or is not saved, and they are read with what the account may read, whatever the page sends.
@@ -690,24 +690,31 @@ In a summary, each number opens the rows it is made of: a cell, a value across, 
 
 ## From a result to a tool
 
-> Status: `RS5-03`, Items. Records and patrons come next.
+> Status: `RS5-03`, Items, patrons, the change of records in batch, and library lists. The deletion of records comes next.
 
-A list of Items goes from a report to the tools that work on many of them, without a file or a pasted list.
+A list of Items, of patrons, or of records goes from a report to the tools that work on many of them, without a file or a pasted list.
 
-1. **What can be sent.** A report that lists Items, saved, shared, or still in the blocks, and the Items behind a number ("From a number to its rows"). A summary is not a list of Items: its numbers open one. A report in SQL is not sent.
+1. **What can be sent.** A report that lists Items, patrons, Works, or Instances, saved, shared, or still in the blocks, and those behind a number ("From a number to its rows"). A summary is not a list of them: its numbers open one. A report in SQL is not sent.
 2. **Where.** **Send the whole result to a tool** offers each tool the account can use:
 
    | Tool | Takes at a time | Permission, asked by the tool |
    |---|---|---|
    | change or delete in batch ([item batches](../catalog/item-batches.md)) | 1,000 Items | cataloguing, or deleting Items |
    | add to a label batch ([labels](../catalog/labels.md), item 56) | 1,000 Items | cataloguing |
+   | change records in batch ([record batches](../catalog/record-batches.md), items 26 and 27) | 5,000 Works or Instances | cataloguing |
+   | add to a library list ([lists](../opac/lists.md), item 10) | 5,000 Instances, all a list holds | library lists |
+   | change patrons in batch ([patron batches](../circulation/patron-batches.md), item 5) | 20,000 patrons | registering and editing patrons |
+   | add to a card batch ([patron cards](../circulation/patron-cards.md), item 35) | 1,000 patrons | seeing patrons, or the desk |
 
-3. **What goes.** Every Item of the report, not only those on the page, in the order of the page, read again at one instant with what the account may read. A report that keeps its first lines sends those lines. The Item numbers go, so an Item with no barcode is not left out.
-4. **Nothing is lost in silence.** The page says how many Items go. More than the tool takes are divided in parts, each with its button, so 30,000 Items arrive whole in 30 parts. One page has at most 50,000; past that it says how many are not there and what to do. A label batch holds 5,000 labels, and says itself when a part does not fit.
-5. **Nothing is written here.** The tool gets the numbers as if they were typed in it. Its own reading, preview, refusals, confirmation, and History are the ones of any use of it, and its permission is asked again. Without a permission the button is not there, and a request that names the tool is answered on the page of the report, with which permission is missing and who gives it.
-6. **A registry.** The tools are a list in one place (`questions/sending.rs`): what each takes, its permission, its limit, and the fields of its form. Removing a line removes one destination and nothing else.
-7. **From Koha.** Koha offers its batch tools when a column of an SQL report is called `itemnumber` (`reports/guided_reports.pl`, the template's "Batch operations with visible records"), with the lines on the page unless the page is made larger. Here what the report lists decides it, and the whole result goes.
-8. **Proof.** Tests compare what the tool reads with the lines of the report, with an order over a column that reads a list, with first lines kept, and with 2,300 Items in three parts. A browser script sends a report to both tools with the keyboard, from a saved report and from the blocks.
+   Koha also changes many holds at once. Elzevir has no such tool yet, and a report that lists holds says so in the same place.
+
+3. **What goes.** Every Item, patron, or record of the report, not only those on the page, in the order of the page, read again at one instant with what the account may read. A report that keeps its first lines sends those lines. The numbers of the records go, so an Item with no barcode is not left out, and no name or card number of a patron leaves the server.
+4. **Nothing is lost in silence.** The page says how many go. More than the tool takes are divided in parts, each with its button, so 30,000 Items arrive whole in 30 parts. One page has at most 50,000; past that it says how many are not there and what to do. A label batch holds 5,000 labels, and says itself when a part does not fit.
+5. **Patrons.** Only an account that sees patrons has the report ("Patrons in a report"). Each sending writes a line in the History of the staff account before anything leaves: which report, which tool, and which personal fields were read, the number of the record always among them, also when no column is personal.
+6. **Nothing is written here.** The tool gets the numbers as if they were typed in it. Its own reading, preview, refusals, confirmation, and History are the ones of any use of it, and its permission is asked again. Without a permission the button is not there, and a request that names the tool is answered on the page of the report, with which permission is missing and who gives it.
+7. **A registry.** The tools are a list in one place (`questions/sending.rs`): what each takes, its permission, its limit, and the fields of its form. Removing a line removes one destination and nothing else.
+8. **From Koha.** Koha offers its batch tools when a column of an SQL report is called `itemnumber` or `borrowernumber` (`reports/guided_reports.pl`, the template's "Batch operations with visible records"), with the lines on the page unless the page is made larger. Here what the report lists decides it, and the whole result goes.
+9. **Proof.** Tests compare what the tool reads with the lines of the report, with an order over a column that reads a list, with first lines kept, and with 2,300 Items in three parts. A browser script sends a report to both tools with the keyboard, from a saved report and from the blocks.
 
 ## Report files
 
@@ -724,16 +731,30 @@ The whole report as a file, from its result page, for an account that may export
 
 ## Ready reports
 
-> Status: `RS2-06` and `RS4-06`.
+> Status: `RS2-06`, `RS4-06`, `RS7-04`, and `RS5-04`.
 
-Reports the product brings written, on the page of templates (`/equipe/relatorios/estudio/modelos`). They are definitions of version 2, like one an operator writes.
+Reports the product brings written, on the page of templates (`/equipe/relatorios/estudio/modelos`), by what they are about. They are definitions of version 2, like one an operator writes, with no code of any library: what a library names is asked when the report runs. Each is offered to the accounts that may see what it shows.
 
 1. **Collection by class and content.** The fixed report of items 5 to 7, rebuilt: the Items not withdrawn, main classes down the side and kinds of content along the top, with totals. It has the same counts. What differs is the shape: a cell with no Item is 0, where the fixed report has no line, and what has no class or no content comes first, as in every report of the Studio. The fixed report stays on its page, because an account without the Studio opens it there.
 2. **Titles by author.** Each heading of an Agent with how many Works name it in any role, in the order of the headings. A Work that names it twice counts once (corpus `C-16`).
 3. **Publishers with the most titles.** The 50 publishers with the most Instances, the largest count first. An Instance with no publisher does not count (corpus `C-24`).
 4. **Checkouts, returns, renewals, and in-house uses by branch.** The fixed report of [circulation](#circulation), rebuilt: branches and patron categories down the side and each kind of movement along the top, for the days asked, with totals. It has the same counts for the account's report branches, and the renewals besides. A movement of nobody's category, as every in-house use, is in the line with no category. It is offered to whoever operates the desk.
 5. **Registered and active patrons by category.** The fixed report of patrons, rebuilt: each category with its patrons in the branches picked, and how many of them borrowed since the day asked, with totals. It has the same counts for the account's report branches, and a category without patrons shows zero. It is offered to whoever sees patrons. Both fixed reports stay on their page, for accounts without the Studio.
-6. **Opening one** saves a copy under its title in the operator's library and opens it where it runs. The copy is the operator's: it can be shared and downloaded, and a later version of the product does not change it. When the library already has a report with that title, or is full, nothing is saved and the page says so.
+6. **Every accepted entry of the [acceptance corpus](report-acceptance-corpus.md).** Besides `C-16` and `C-24` above:
+
+   | About | Ready reports, with their entry |
+   |---|---|
+   | Catalog | Works in a range of numbers (`C-02`), publications between two years (`C-23`) |
+   | Items | every Item, newest first (`C-01`), and in full (`C-17`), between two call numbers (`C-21`), with no barcode (`C-13`), not seen since a day (`C-14`), withdrawn (`C-07`) |
+   | Loans | checkouts of each day from Monday to Friday (`C-19`), titles by returned loans (`C-08`), the 20 and the 50 titles most on loan (`C-20`, `C-26`) |
+   | Loans, with the patron | open loans, with and without an additional field of the patron picked when it runs (`C-03`), overdue (`C-05`), due today (`C-25`), made today, all or of one material (`C-27`, `C-28`), returned (`C-09`), open and returned (`C-11`), the 200 latest renewals (`C-10`) |
+   | Patrons | by day of enrolment (`C-04`), the 10 with the most returned loans (`C-12`), the 50 who owe the most (`C-22`), the holds they placed themselves (`C-06`) |
+
+   `C-18` has no counterpart, because the core keeps no MARC record. `C-15` is the count of item 9.
+7. **Lost Items and what replacing them costs.** Each lost Item by owning branch, with when it was lost, the status the library names, its barcode, title, and replacement cost, the latest first, and the total of the costs. It is of the whole collection, as every report of the catalog.
+8. **Desk exceptions by reason.** Branches and reasons down the side, checkouts and renewals along the top, for the days asked, with totals ([below](#desk-exceptions-and-opac-sign-ins-in-a-report)). It is offered to whoever operates the desk.
+9. **Sign-ins to the OPAC by category.** How many times patrons signed in, by home branch and patron category, for the days asked, with the total. It is offered to whoever operates the desk.
+10. **Opening one** saves a copy under its title in the operator's library and opens it where it runs. The copy is the operator's: it can be shared and downloaded, and a later version of the product does not change it. When the library already has a report with that title, or is full, nothing is saved and the page says so.
 
 ## Report in the editor
 
@@ -1009,6 +1030,21 @@ A report in SQL asks whoever runs it, with the same fields, the same refusals, a
    - The patron who made a suggestion is a patron ("Patrons in a report"), with the permission, the declaration, and the note in the History of any other.
 5. **The report of funds of version 1.** A saved report of source 103 opens as a report of the funds, in the order of their codes. The budget, which was chosen beside the report, becomes its first question. The beginning of the code, which was also typed beside it, is not kept: it is a filter anyone can add to the report. Amounts are compared to the cent, where version 1 compared the millionths that nobody saw.
 6. **Not here.** The contacts of a vendor, which are people, and its addresses. What a patron wrote in a suggestion, personal data that a purchase does not need. Who created or decided something, which the History tells. The discount and the tax rate, whose effect is in the prices.
+
+## Desk exceptions and OPAC sign-ins in a report
+
+> Status: `RS5-04`. Entities `desk_exception` and `opac_sign_ins` of the report model; migration 291.
+
+What the fixed reports and the wizards of Koha leave to SQL: which rules the desk passes over, and whether the OPAC is being used.
+
+1. **A desk exception is one row:** the operation it was used in (a checkout or a renewal), when, the reason the library picked, the branch of the desk, the Item, and the staff account that opened it. One exception covers every situation of its operation ([desk exceptions](../circulation/desk-exceptions.md), item 13), so it counts once.
+2. **It never says for whom.** The patron and the note the desk wrote are not in the table: the note is free text about a person. Both stay in the History, for whoever may read it there.
+3. **An exception with no reason** is one written while the register was empty. It shows with no value, and "missing" finds it.
+4. **The account that opened it** is offered to an account with the "staff accounts" permission, as each colleague's work is not for everyone at the desk. A question about it shows no names to the others, and the report is refused when it runs, saying which permission it asks for.
+5. **Where it comes from.** The checkout and the renewal write the row in the same transaction as the operation. Migration 291 fills in those from before from the audit log, whose entry keeps the exception whole. A renewal logged before the desk was recorded takes the branch of its own row. An exception whose branch cannot be known is left out, and stays in the log. The exception of a checkout undone by mistake goes with it ([checkout](../circulation/checkout.md), item 38), and only the log keeps both.
+6. **Sign-ins to the OPAC are a count** (corpus `C-15`, Paulo, 2026-12-23): how many times patrons of a branch and of a category signed in on a day. No table says who, so no report can ([LGPD](../circulation/lgpd.md), item 33b). It starts counting with the version that brings it, because nothing recorded sign-ins before.
+7. **Who sees them.** Both need the permission to operate the desk and are limited to the account's report branches: the branch of the desk for an exception, the home branch of the patrons for a sign-in.
+8. **Lost Items need no entity of their own.** They are Items with "lost" set: the Item has the status, the day, the owning branch, and the replacement cost, and a test compares the ready report with the table.
 
 ## Reporting Studio • first analytical surface
 

@@ -857,6 +857,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::PrintNoticesMaxLines => whole(policy.print_notices_max_lines()),
         ChoiceKey::EmailOverduesNoEmail => boolean(policy.email_overdues_no_email()),
         ChoiceKey::UseDischarge => boolean(policy.use_discharge()),
+        ChoiceKey::DischargeOnDateAtOnce => boolean(policy.discharge_on_date_at_once()),
         ChoiceKey::UpdateExpiryDateOnCategoryChange => named_by(
             policy.update_expiry_date_on_category_change(),
             OnCategoryChange::koha_name,

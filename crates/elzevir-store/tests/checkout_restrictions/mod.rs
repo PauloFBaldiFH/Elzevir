@@ -175,7 +175,7 @@ fn two_restrictions_are_two_and_each_is_lifted_with_a_reason() {
             .into_iter()
             .map(|held| match held.cause {
                 RestrictionCause::Staff(placed) => placed.id,
-                other @ RestrictionCause::Rule(_) => panic!("{other:?}"),
+                other => panic!("{other:?}"),
             })
             .collect()
     };

@@ -18,7 +18,7 @@ use elzevir_web_templates::{AuthorityApproval, DraftAnswer, DraftLine, DraftOutc
 use jiff::tz::TimeZone;
 use serde::Deserialize;
 
-use crate::draft_station::{cataloguer, kept_since, silence};
+use crate::draft_station::{cataloguer, kept_since, loosened_words, silence};
 use crate::record_form::{subject_kind, subject_names};
 use crate::source_stream::{Asker, told};
 use crate::{AppState, render};
@@ -97,7 +97,11 @@ pub(crate) async fn answer(
     match result {
         Ok(Ok(outcome)) => (
             [(header::CACHE_CONTROL, "no-store")],
-            render(&DraftAnswer { t, outcome }),
+            render(&DraftAnswer {
+                t,
+                outcome,
+                joined: None,
+            }),
         )
             .into_response(),
         Ok(Err(status)) => status.into_response(),
@@ -134,7 +138,7 @@ pub(crate) async fn search(
             operator,
         },
         move |stop, hear| source.search_each_authority(&asked, 1, stop, hear),
-        move |t, outcome| shown((t, &zone), &query, outcome, 1),
+        move |t, _, outcome| (shown((t, &zone), &query, outcome, 1), None),
     )
 }
 
@@ -152,10 +156,12 @@ fn shown(
             skipped,
             missing,
             kept,
+            loosened,
         } => {
             let kept = kept_since(t, zone, kept);
+            let loosened = loosened_words(t, &loosened);
             if total == 0 && drafts.is_empty() && skipped == 0 {
-                return DraftOutcome::Nothing { kept };
+                return DraftOutcome::Nothing { kept, loosened };
             }
             let lines = review_page(query, drafts)
                 .into_iter()
@@ -168,6 +174,7 @@ fn shown(
                 skipped,
                 missing,
                 kept,
+                loosened,
                 next_page: (shown_so_far < total && page < MAX_DRAFT_PAGE).then_some(page + 1),
             }
         }

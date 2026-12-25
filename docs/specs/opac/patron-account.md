@@ -18,6 +18,7 @@
 6. **Identical rejection.** An unknown card number, a patron without a password, and a wrong password receive the same rejection, "Incorrect card number or password." Response time is also the same because the server checks a dummy hash when there is no real hash. This keeps OPAC from revealing which card numbers exist.
 7. **Attempts.** After **5 consecutive rejections**, or the number the library chose (`staff.accounts.wrong_passwords_before_wait`, [policy choices](../operations/policy-choices.md), item 48), for the same card number in 15 minutes, that number is locked for 15 minutes even with the correct password, with the message "Too many attempts. Try again later." The counter is in server memory and disappears on restart. A successful sign-in resets it. REST API rejections count toward the same limit ([API](api.md), item 13).
 8. **Expired enrollment or suspension** does not prevent sign-in. The patron needs to see their own status. Blocks apply to actions (parts c and d) with the same rejections as at the desk.
+8a. **Counted without the name.** A sign-in adds one to the count of the day for the patron's home branch and category, and nothing keeps who it was ([LGPD](../circulation/lgpd.md), item 33b). The patron is not kept waiting for it, and a count that cannot be written does not keep them out.
 
 ### Session (part a)
 
@@ -182,6 +183,7 @@
 88. **The API** answers 403 `password_change_required` on the patron's own addresses, except their account and their token ([API](api.md), item 3). The password is changed on the website. SIP2 only says whether the password is right, as in Koha: a self-check machine keeps lending.
 89. **Turning it on.** The next page of the account asks, for whoever has the mark; the preview counts them. Passwords from before the update that brought this have no mark, because nothing says who set them. Turning it off opens every account.
 90. **At the desk.** With the choice on, the form that sets a password says that the patron has to choose another one the first time they sign in.
+91. **The statement that the patron owes nothing.** While the library issues discharges, or the patron has one or a request, the account leads to `/conta/nada-consta`, where they ask for it, withdraw the request, read the answer and print it ([discharge](../circulation/discharge.md), items 21 to 22).
 
 Koha gives this only to a patron created with a password, by making it expire that day; a password the staff set later on the record lasts. Elzevir asks in both cases, because the staff know the password in both, and because here a patron never gets a password while being created.
 

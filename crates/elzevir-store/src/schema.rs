@@ -1419,7 +1419,15 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 345: what each account saw of it (what-changed.md, items 12 and 13).
     include_str!("changes_seen.sql"),
-    // 346: the place of the blocks of the closed OPAC, and whether it is closed
+    // 346: how each staff account sees each list (account-preferences.md, item 20).
+    include_str!("staff_list_views.sql"),
+    // 347: the desk exceptions and the sign-ins to the OPAC as rows (reports.md, "Desk
+    // exceptions and OPAC sign-ins in a report"), the first filled in by
+    // `desk_exceptions::migrate`.
+    include_str!("desk_counts.sql"),
+    // 348: the terms marked as noise (searches-without-result.md, item 17).
+    include_str!("missed_search_noise.sql"),
+    // 349: the place of the blocks of the closed OPAC, and whether it is closed
     // (maintenance.md, items 1 and 3), a column added by
     // `circulation_settings::add_maintenance_column`.
     include_str!("maintenance_blocks.sql"),
@@ -1553,6 +1561,8 @@ const PAYMENT_SEND_VERSION: i64 = 249;
 const HOLD_CHANNEL_VERSION: i64 = 305;
 /// The migration that keeps each renewal of a loan (RS4-06).
 const LOAN_RENEWALS_VERSION: i64 = 338;
+/// The migration that keeps each desk exception (RS5-04).
+const DESK_COUNTS_VERSION: i64 = 347;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1625,7 +1635,7 @@ const RENEWED_NOTICE_VERSION: i64 = 312;
 const OPAC_LANGUAGES_VERSION: i64 = 313;
 
 /// The migration that adds whether the OPAC is closed for maintenance.
-const OPAC_MAINTENANCE_VERSION: i64 = 346;
+const OPAC_MAINTENANCE_VERSION: i64 = 349;
 /// The migration of the term, the warning and the keeping of those claims (W3-19).
 const RETURN_CLAIM_DAYS_VERSION: i64 = 315;
 /// The migration that adds the choices about closed days, overdue restrictions, renewals and withdrawing.
@@ -1668,6 +1678,13 @@ const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Opens the writable connection, sets the PRAGMAs and applies pending migrations.
 pub(crate) fn open_writer(path: &Path) -> Result<Connection, StoreError> {
+    #[cfg(any(test, feature = "ready-database"))]
+    crate::ready_database::place(path)?;
+    open_and_migrate(path)
+}
+
+/// [`open_writer`], always from what is at `path`: a new database runs every migration.
+pub(crate) fn open_and_migrate(path: &Path) -> Result<Connection, StoreError> {
     let mut connection = Connection::open(path)?;
     connection.busy_timeout(BUSY_TIMEOUT)?;
     stable_plans(&connection)?;
@@ -1903,6 +1920,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
         HOLD_CHANNEL_VERSION => crate::hold_channel::migrate(connection)?,
         LOAN_RENEWALS_VERSION => crate::loan_renewals::migrate(connection)?,
+        DESK_COUNTS_VERSION => crate::desk_exceptions::migrate(connection)?,
         PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
         PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
         OWN_KEYS_VERSION => crate::ai_center::add_choice(connection, "own_keys")?,

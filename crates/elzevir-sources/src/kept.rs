@@ -10,6 +10,7 @@ use elzevir_app::drafts::{DraftField, ReceivedRecord};
 use elzevir_marc::{Field, Record};
 use jiff::{SignedDuration, Timestamp};
 
+use crate::manner::Manner;
 use crate::{Credentials, DraftServer, Page};
 
 /// How long a page with records is kept.
@@ -25,6 +26,8 @@ const MOST_BYTES: usize = 32 * 1024 * 1024;
 #[derive(Default)]
 pub struct KeptAnswers {
     pages: Mutex<Pages>,
+    /// The servers that do not understand the usual search.
+    learned: Mutex<Vec<Learned>>,
 }
 
 #[derive(Default)]
@@ -32,6 +35,13 @@ struct Pages {
     /// The oldest first.
     kept: VecDeque<Kept>,
     bytes: usize,
+}
+
+/// How a server was found to understand a search.
+struct Learned {
+    server: DraftServer,
+    manner: Manner,
+    at: Timestamp,
 }
 
 struct Kept {
@@ -53,13 +63,8 @@ pub(crate) struct Question {
 
 impl Question {
     pub(crate) fn new(server: &DraftServer, fields: &[(DraftField, &str)], page: u32) -> Self {
-        let mut server = server.clone();
-        match &mut server {
-            DraftServer::Sru(server) => server.credentials = Credentials::default(),
-            DraftServer::Z3950(server) => server.credentials = Credentials::default(),
-        }
         Self {
-            server,
+            server: without_login(server),
             fields: fields
                 .iter()
                 .map(|(field, value)| (*field, (*value).to_owned()))
@@ -69,7 +74,51 @@ impl Question {
     }
 }
 
+/// `server` and its settings, without what this memory has no need to hold.
+fn without_login(server: &DraftServer) -> DraftServer {
+    let mut server = server.clone();
+    match &mut server {
+        DraftServer::Sru(server) => server.credentials = Credentials::default(),
+        DraftServer::Z3950(server) => server.credentials = Credentials::default(),
+    }
+    server
+}
+
+/// Whether what is from `at` still stands at `now`, `limit` later at most. A clock set back
+/// makes it from the future, which is as unknown as an old one.
+fn stands(at: Timestamp, now: Timestamp, limit: SignedDuration) -> bool {
+    let age = now.duration_since(at);
+    !age.is_negative() && age < limit
+}
+
 impl KeptAnswers {
+    /// The way `server`, with the settings it has, was found to understand a search, for as
+    /// long as an answer is kept (item 16f).
+    pub(crate) fn manner(&self, server: &DraftServer, now: Timestamp) -> Option<Manner> {
+        let server = without_login(server);
+        self.learned()
+            .iter()
+            .find(|learned| learned.server == server && stands(learned.at, now, KEPT_FOR))
+            .map(|learned| learned.manner.clone())
+    }
+
+    /// Keeps the way `server` understood a search at `now`.
+    pub(crate) fn learn(&self, server: &DraftServer, manner: Manner, now: Timestamp) {
+        let server = without_login(server);
+        let mut learned = self.learned();
+        learned.retain(|one| one.server != server && stands(one.at, now, KEPT_FOR));
+        learned.push(Learned {
+            server,
+            manner,
+            at: now,
+        });
+    }
+
+    fn learned(&self) -> MutexGuard<'_, Vec<Learned>> {
+        // A panic between two steps leaves at most one way less.
+        self.learned.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     /// The page kept for `asked`, and when the server sent it, unless it is too old at `now`.
     pub(crate) fn page(&self, asked: &Question, now: Timestamp) -> Option<(Page, Timestamp)> {
         let pages = self.pages();
@@ -79,9 +128,7 @@ impl KeptAnswers {
         } else {
             KEPT_FOR
         };
-        // A clock set back makes a page from the future, which is as unknown as an old one.
-        let age = now.duration_since(kept.at);
-        (!age.is_negative() && age < limit).then(|| (kept.page.clone(), kept.at))
+        stands(kept.at, now, limit).then(|| (kept.page.clone(), kept.at))
     }
 
     /// Keeps `page`, sent at `now`, in place of the one of the same question. A page the
@@ -241,6 +288,31 @@ mod tests {
         let server = DraftServer::new(&known, password);
         let question = Question::new(&server, &[(DraftField::Title, "rio")], 1);
         assert!(kept.page(&question, now).is_some());
+    }
+
+    #[test]
+    fn how_a_server_understands_is_known_a_day_and_until_it_changes() {
+        let kept = KeptAnswers::default();
+        let now = Timestamp::UNIX_EPOCH;
+        let server = |entry: &ServerEntry| DraftServer::new(entry, None);
+        let mut one = entry("One");
+        let plain = Manner {
+            plain: true,
+            ..Manner::default()
+        };
+        assert_eq!(kept.manner(&server(&one), now), None);
+        kept.learn(&server(&one), plain.clone(), now);
+        let hours = |hours| now + SignedDuration::from_hours(hours);
+        assert_eq!(kept.manner(&server(&one), hours(23)), Some(plain.clone()));
+        assert_eq!(kept.manner(&server(&one), hours(24)), None);
+        kept.learn(&server(&one), Manner::default(), hours(1));
+        assert_eq!(kept.manner(&server(&one), now), None);
+        assert_eq!(
+            kept.manner(&server(&one), hours(24)),
+            Some(Manner::default())
+        );
+        one.timeout_seconds = 20;
+        assert_eq!(kept.manner(&server(&one), hours(2)), None);
     }
 
     #[test]

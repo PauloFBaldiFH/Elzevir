@@ -40,6 +40,8 @@ pub struct PatronBatchLine {
 pub struct PatronBatchForm {
     /// The patrons are chosen by a filter, not by a list.
     pub by_filter: bool,
+    /// The patrons another page sent.
+    pub sent: Option<PatronBatchSent>,
     /// The card numbers typed.
     pub cards: String,
     /// The category of the filter.
@@ -69,6 +71,17 @@ pub struct PatronBatchForm {
     pub again: Vec<(String, String)>,
 }
 
+/// The patrons another page sent to a batch.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PatronBatchSent {
+    /// How many they are.
+    pub label: String,
+    /// The numbers of their records.
+    pub patrons: String,
+    /// Whether they are the ones chosen.
+    pub chosen: bool,
+}
+
 /// One additional field a batch may change.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PatronBatchField {
@@ -91,6 +104,12 @@ pub struct PatronBatchField {
 }
 
 impl PatronBatchForm {
+    /// Whether the patrons another page sent are the ones chosen.
+    #[must_use]
+    pub fn by_sent(&self) -> bool {
+        self.sent.as_ref().is_some_and(|sent| sent.chosen)
+    }
+
     /// Whether `what` is the option marked.
     #[must_use]
     pub fn marks(&self, what: &str) -> bool {
