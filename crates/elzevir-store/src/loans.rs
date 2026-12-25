@@ -177,11 +177,11 @@ fn holder(
                 if row.get::<_, i64>(0)? != request.patron.0 {
                     return Ok(LoanHolder::AnotherPatron);
                 }
+                let issued = crate::returns::moment(row, 2)?;
                 Ok(LoanHolder::this_patron(
-                    row.get(1)?,
-                    request.on_site,
+                    row.get::<_, bool>(1)?.then_some(&issued),
+                    (&request.at, request.on_site),
                     policy.switch_on_site().value,
-                    repeats(&crate::returns::moment(row, 2)?, &request.at),
                 ))
             },
         )

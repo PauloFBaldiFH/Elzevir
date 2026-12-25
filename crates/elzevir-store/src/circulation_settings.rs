@@ -1347,30 +1347,24 @@ pub(crate) fn add_several_titles_column(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &SEVERAL_TITLES_COLUMNS)
 }
 
-/// Whether an on-site loan counts toward the loan limit (migration 378;
-/// policy-choices.md, item 69), empty at first.
-const ON_SITE_COUNTS_IN_LIMIT_COLUMN: [(&str, &str); 1] = [(
-    "on_site_counts_in_limit",
-    "ALTER TABLE circulation_settings ADD COLUMN on_site_counts_in_limit INTEGER
-         CHECK (on_site_counts_in_limit IN (0, 1))",
-)];
+/// What on-site loans count for and become (migration 378;
+/// policy-choices.md, items 69 and 70), empty at first.
+const ON_SITE_LOANS_COLUMNS: [(&str, &str); 2] = [
+    (
+        "on_site_counts_in_limit",
+        "ALTER TABLE circulation_settings ADD COLUMN on_site_counts_in_limit INTEGER
+             CHECK (on_site_counts_in_limit IN (0, 1))",
+    ),
+    (
+        "switch_on_site",
+        "ALTER TABLE circulation_settings ADD COLUMN switch_on_site INTEGER
+             CHECK (switch_on_site IN (0, 1))",
+    ),
+];
 
-/// Migration 378: adds the column of the choice above.
-pub(crate) fn add_on_site_counts_in_limit_column(connection: &Connection) -> rusqlite::Result<()> {
-    add_missing(connection, &ON_SITE_COUNTS_IN_LIMIT_COLUMN)
-}
-
-/// Whether an on-site loan becomes a regular one in one step (migration 378;
-/// policy-choices.md, item 70), empty at first.
-const SWITCH_ON_SITE_COLUMN: [(&str, &str); 1] = [(
-    "switch_on_site",
-    "ALTER TABLE circulation_settings ADD COLUMN switch_on_site INTEGER
-         CHECK (switch_on_site IN (0, 1))",
-)];
-
-/// Migration 378: adds the column of the choice above.
-pub(crate) fn add_switch_on_site_column(connection: &Connection) -> rusqlite::Result<()> {
-    add_missing(connection, &SWITCH_ON_SITE_COLUMN)
+/// Migration 378: adds the columns above.
+pub(crate) fn add_on_site_loans_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &ON_SITE_LOANS_COLUMNS)
 }
 
 /// Whether holds are placed on several Items of a title in one step (migration 370; policy-choices.md, item 66), empty at first.

@@ -1511,8 +1511,7 @@ const MIGRATIONS: &[&str] = &[
     // "Confirming everything at once").
     include_str!("recipe_confirmations.sql"),
     // 378: what on-site loans count for and become (policy-choices.md, items 69 and 70),
-    // columns added by `circulation_settings::add_on_site_counts_in_limit_column` and
-    // `circulation_settings::add_switch_on_site_column`.
+    // columns added by `circulation_settings::add_on_site_loans_columns`.
     "",
 ];
 
@@ -2188,8 +2187,7 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
             crate::circulation_settings::add_limited_item_fields_column(connection)?;
         }
         ON_SITE_LOANS_VERSION => {
-            crate::circulation_settings::add_on_site_counts_in_limit_column(connection)?;
-            crate::circulation_settings::add_switch_on_site_column(connection)?;
+            crate::circulation_settings::add_on_site_loans_columns(connection)?;
         }
         _ => {}
     }

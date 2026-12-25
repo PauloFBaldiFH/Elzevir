@@ -9,8 +9,8 @@ use elzevir_data::RuleKind;
 use super::*;
 use crate::catalog::{BranchId, PolicyId};
 use crate::checkout::{
-    Alert, CheckoutFacts, Confirm, CurrentLoan, FamilyDebt, Impossible, ItemFacts, LimitQuery,
-    LoanHolder, TooManyReason, check_checkout, too_many,
+    Alert, CheckoutCheck, CheckoutFacts, Confirm, CurrentLoan, FamilyDebt, Impossible, ItemFacts,
+    LimitQuery, LoanHolder, TooManyReason, check_checkout, too_many,
 };
 use crate::circulation_rules::{CirculationRule, RuleScopeKey};
 use crate::patron::PatronCategoryId;
@@ -23,12 +23,9 @@ const BRANCH: BranchId = BranchId(1);
 const CATEGORY: PatronCategoryId = PatronCategoryId(1);
 const POLICY: PolicyId = PolicyId(1);
 
-/// Koha: `C4::Circulation::CanBookBeIssued`, `TooMany` and `_check_max_qty`. An Item the
-/// patron keeps is refused before the limits are asked, so of those lines only that is
-/// compared; Koha gives the limit beside it.
-#[test]
-fn on_site_loans_count_and_become_regular_as_in_koha() {
-    let rule = |kind| CirculationRule {
+/// The rules of the recording: one loan and one on-site loan at most.
+fn rules() -> [CirculationRule; 2] {
+    [RuleKind::Maxissueqty, RuleKind::Maxonsiteissueqty].map(|kind| CirculationRule {
         scope: RuleScopeKey {
             branch: Some(BRANCH),
             category: Some(CATEGORY),
@@ -36,83 +33,85 @@ fn on_site_loans_count_and_become_regular_as_in_koha() {
         },
         kind,
         value: "1".to_owned(),
+    })
+}
+
+/// The check of a line by its first six fields: whether on-site loans count as normal and
+/// are switched, the patron's other loan, other on-site loan and this Item on site, and
+/// whether the checkout is on site.
+fn check(fields: &[&str]) -> CheckoutCheck {
+    let flags: Vec<bool> = fields.iter().map(|field| *field == "1").collect();
+    let [normal, switches, other, other_on_site, this, on_site] = flags[..] else {
+        panic!("{fields:?}");
     };
-    let rules = [
-        rule(RuleKind::Maxissueqty),
-        rule(RuleKind::Maxonsiteissueqty),
-    ];
+    let row = CirculationRow {
+        on_site_counts_in_limit: Some(normal),
+        switch_on_site: Some(switches),
+        allow_too_many_override: Some(false),
+        row_version: 7,
+        ..CirculationRow::EMPTY
+    };
+    let policy = CirculationPolicy::resolve(&CirculationFile::default(), &row);
+    let since: jiff::Zoned = "2026-11-12T10:00:00[America/Sao_Paulo]".parse().unwrap();
+    let at: jiff::Zoned = "2026-11-12T16:00:00[America/Sao_Paulo]".parse().unwrap();
+    let on_loan = this.then(|| {
+        let switches = policy.switch_on_site().value;
+        LoanHolder::this_patron(Some(&since), (&at, on_site), switches)
+    });
+    let loans: Vec<CurrentLoan> = [(other, false), (other_on_site, true), (this, true)]
+        .into_iter()
+        .filter(|(has, _)| *has)
+        .map(|(_, on_site)| CurrentLoan {
+            branch: BRANCH,
+            policy: POLICY,
+            on_site,
+        })
+        .collect();
+    let query = LimitQuery {
+        branch: BRANCH,
+        category: CATEGORY,
+        policy: POLICY,
+        on_site,
+        switching_on_site: on_loan == Some(LoanHolder::ThisPatronOnSite),
+        on_site_counts_as_normal: policy.on_site_counts_in_limit().value,
+    };
+    let facts = CheckoutFacts {
+        suspended: None,
+        overdue: 0,
+        expired_on: None,
+        owed: Money(0),
+        family: FamilyDebt::default(),
+        item: ItemFacts {
+            on_loan,
+            ..ItemFacts::default()
+        },
+        too_many: too_many(&rules(), &query, &loans),
+        held_for_another: None,
+        title_on_loan: false,
+    };
+    check_checkout(&facts, &policy.checkout())
+}
+
+/// Koha: `C4::Circulation::CanBookBeIssued`, `TooMany` and `_check_max_qty`. An Item the
+/// patron keeps is refused before the limits are asked, so of those lines only that is
+/// compared; Koha gives the limit beside it.
+#[test]
+fn on_site_loans_count_and_become_regular_as_in_koha() {
     let mut compared = 0;
     for line in ORACLE.lines().filter(|line| !line.starts_with('#')) {
         let fields: Vec<&str> = line.split('\t').collect();
-        let [
-            normal,
-            switches,
-            other,
-            other_on_site,
-            this,
-            asked,
-            impossible,
-            confirm,
-            limit,
-            messages,
-        ] = fields[..]
-        else {
-            panic!("{fields:?}");
+        let [.., this, on_site, impossible, "none", limit, messages] = fields[..] else {
+            panic!("{line}");
         };
-        assert_eq!(confirm, "none", "{line}");
-        let row = CirculationRow {
-            on_site_counts_in_limit: Some(normal == "1"),
-            switch_on_site: Some(switches == "1"),
-            allow_too_many_override: Some(false),
-            row_version: 7,
-            ..CirculationRow::EMPTY
-        };
-        let policy = CirculationPolicy::resolve(&CirculationFile::default(), &row);
-        let on_site = asked == "1";
-        let on_loan = (this == "1")
-            .then(|| LoanHolder::this_patron(true, on_site, policy.switch_on_site().value, false));
-        let loans: Vec<CurrentLoan> = [(other, false), (other_on_site, true), (this, true)]
-            .into_iter()
-            .filter(|(has, _)| *has == "1")
-            .map(|(_, on_site)| CurrentLoan {
-                branch: BRANCH,
-                policy: POLICY,
-                on_site,
-            })
-            .collect();
-        let query = LimitQuery {
-            branch: BRANCH,
-            category: CATEGORY,
-            policy: POLICY,
-            on_site,
-            switching_on_site: on_loan == Some(LoanHolder::ThisPatronOnSite),
-            on_site_counts_as_normal: policy.on_site_counts_in_limit().value,
-        };
-        let check = check_checkout(
-            &CheckoutFacts {
-                suspended: None,
-                overdue: 0,
-                expired_on: None,
-                owed: Money(0),
-                family: FamilyDebt::default(),
-                item: ItemFacts {
-                    on_loan,
-                    ..ItemFacts::default()
-                },
-                too_many: too_many(&rules, &query, &loans),
-                held_for_another: None,
-                title_on_loan: false,
-            },
-            &policy.checkout(),
-        );
+        let check = check(&fields[..6]);
         compared += 1;
-        let switched = messages == "ONSITE_CHECKOUT_WILL_BE_SWITCHED";
-        if this == "1" && (!switched || on_site) {
+        let becomes_regular = messages == "ONSITE_CHECKOUT_WILL_BE_SWITCHED";
+        if this == "1" && (!becomes_regular || on_site == "1") {
             assert_eq!(check.confirm, [Confirm::Renew], "{line}");
             // Koha switches an on-site loan to an on-site one; here it stays refused.
             assert_eq!(
                 impossible.contains("NO_RENEWAL_FOR_ONSITE_CHECKOUTS"),
-                !switched,
+                !becomes_regular,
                 "{line}"
             );
             continue;
@@ -133,11 +132,8 @@ fn on_site_loans_count_and_become_regular_as_in_koha() {
             "{line}"
         );
         assert!(check.confirm.is_empty(), "{line}: {:?}", check.confirm);
-        assert_eq!(
-            check.alerts == [Alert::SwitchedFromOnSite],
-            switched,
-            "{line}"
-        );
+        let told = check.alerts == [Alert::SwitchedFromOnSite];
+        assert_eq!(told, becomes_regular, "{line}");
     }
     assert_eq!(compared, 64);
 }
