@@ -63,6 +63,7 @@ pub(crate) async fn list(
     let t = &state.inner.i18n;
     render(&StaffDischargeRequests {
         t,
+        class_url: crate::discharge_class::PATH,
         status: status(t, &found, page),
         rows: found.rows.iter().map(|waiting| row(t, waiting)).collect(),
         previous_url: (page > 1).then(|| address(page - 1)),

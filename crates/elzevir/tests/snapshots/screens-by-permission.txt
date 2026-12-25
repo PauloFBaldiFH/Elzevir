@@ -133,6 +133,7 @@
 /equipe/leitores/novo: edit_patrons
 /equipe/leitores/planilha: edit_patrons
 /equipe/leitores/quitacoes: none
+/equipe/leitores/quitacoes/turma: none
 /equipe/leitores/vencimentos: edit_patrons
 /equipe/listas: public_lists
 /equipe/mapa: everyone
@@ -166,4 +167,4 @@
 /equipe/relatorios/estudio: report_studio
 /equipe/relatorios/estudio/assistente: none
 /equipe/relatorios/estudio/modelos: report_studio
-/equipe/relatorios/instituicao: report_studio
+/equipe/relatorios/instituicao: run_reports report_studio

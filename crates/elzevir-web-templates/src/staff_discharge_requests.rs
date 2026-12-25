@@ -12,6 +12,8 @@ use crate::I18n;
 pub struct StaffDischargeRequests<'a> {
     /// Interface texts.
     pub t: &'a I18n,
+    /// Where the statements of a class are issued.
+    pub class_url: &'static str,
     /// "Requests 1 to 50 of 120", or that none waits.
     pub status: String,
     /// The requests of this page, oldest first.
