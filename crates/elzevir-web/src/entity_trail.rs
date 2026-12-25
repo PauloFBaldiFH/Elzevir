@@ -279,6 +279,19 @@ const OPAC_RULES: Kept = Kept {
     back: "trail-opac-rules-back",
 };
 
+/// The modules the library switches (docs/specs/operations/modules.md, item 25), one entity.
+const MODULES: Kept = Kept {
+    entity: AuditEntity::Settings,
+    access: crate::module_pages::offered,
+    scope: "",
+    page: |_| crate::module_pages::PAGE.to_owned(),
+    address: |_| format!("{}/historico", crate::module_pages::PAGE),
+    about: "modules-title",
+    gone: "modules-title",
+    list: crate::module_pages::PAGE,
+    back: "modules-back",
+};
+
 /// The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i), one entity.
 const HARVEST_SETS: Kept = Kept {
     entity: AuditEntity::Settings,
@@ -473,6 +486,11 @@ const RECENT: &[(&str, &Kept, Option<i64>)] = &[
     ),
     (
         "administration",
+        &MODULES,
+        Some(elzevir_app::audit_entities::MODULES),
+    ),
+    (
+        "administration",
         &HARVEST_SETS,
         Some(elzevir_app::audit_entities::OAI_SETS),
     ),
@@ -571,6 +589,7 @@ pub(crate) fn routes() -> Router<AppState> {
             "/equipe/admin/valores-padrao/historico",
             get(record_defaults),
         )
+        .route("/equipe/admin/modulos/historico", get(modules))
         .route("/equipe/admin/coleta/historico", get(harvest_sets))
         .route("/equipe/admin/aparencia/historico", get(appearance))
         .route("/equipe/admin/escolhas/historico", get(circulation_choices))
@@ -735,6 +754,12 @@ one!(
     record_defaults,
     RECORD_DEFAULTS,
     elzevir_app::audit_entities::RECORD_DEFAULTS
+);
+one!(
+    /// `GET /equipe/admin/modulos/historico`: the History of the modules.
+    modules,
+    MODULES,
+    elzevir_app::audit_entities::MODULES
 );
 one!(
     /// `GET /equipe/admin/coleta/historico`: the History of the sets offered for harvest.

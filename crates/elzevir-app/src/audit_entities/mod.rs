@@ -119,6 +119,8 @@ pub const AI_CENTER: i64 = 4;
 pub const OPAC_SETTINGS: i64 = 5;
 /// The id of the quality settings row as an [`AuditEntity::Settings`] entity.
 pub const QUALITY_SETTINGS: i64 = 6;
+/// The id of the switches of the modules as an [`AuditEntity::Settings`] entity.
+pub const MODULES: i64 = 9;
 /// The id of the default values of a new record as an [`AuditEntity::Settings`] entity.
 pub const RECORD_DEFAULTS: i64 = 7;
 /// The id of the sets offered for harvest as an [`AuditEntity::Settings`] entity.
@@ -379,6 +381,13 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         }
         WriteCommand::RecordReportRun(staff, _) | WriteCommand::ChangeReportGroup { by: staff, .. } => one(E::StaffAccount, staff.0),
         WriteCommand::KeepReportResult(staff, keep) => of_report(*staff, keep.report_id),
+        WriteCommand::ChangeReportAddress(staff, change) => {
+            use crate::reports::address::AddressChange as C;
+            match change {
+                C::Mark { report_id, .. } | C::Publish { report_id, .. } => of_report(*staff, *report_id),
+                C::NewKey(_) | C::DeleteKey { .. } => one(E::StaffAccount, staff.0),
+            }
+        }
         WriteCommand::DeleteReportResult(staff, report_id, _) => of_report(*staff, *report_id),
         WriteCommand::SaveReport(staff, _) => Touches::default()
             .id(E::StaffAccount, staff.0)
@@ -455,6 +464,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::AuthorTable(_) | WriteCommand::CatalogSettings(_) => one(E::Settings, CATALOG_SETTINGS),
         WriteCommand::OpacRules(_) => one(E::Settings, OPAC_SETTINGS),
         WriteCommand::OaiSets(_) => one(E::Settings, OAI_SETS),
+        WriteCommand::Modules(_) => one(E::Settings, MODULES),
         WriteCommand::QualityRules(_) => one(E::Settings, QUALITY_SETTINGS),
         WriteCommand::RecordDefaults(_) => one(E::Settings, RECORD_DEFAULTS),
         WriteCommand::CirculationSettings(_) => one(E::Settings, CIRCULATION_SETTINGS),
@@ -471,6 +481,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::BasketGroups(command) => families::group(command),
         WriteCommand::OrderLines(command) => families::line(command, output),
         WriteCommand::Invoices(command) => families::invoice(command, output),
+        WriteCommand::PurchaseFiles(command) => families::purchase_file(command),
         WriteCommand::LateOrders(command) => families::late_order(command),
         WriteCommand::Budgets(command) => families::budget(command, output),
         // The run is in the history of its task (tasks.md, item 5).

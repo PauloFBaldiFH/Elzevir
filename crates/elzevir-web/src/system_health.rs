@@ -225,6 +225,7 @@ fn search(t: &I18n, server: &ServerHealth, now: &Zoned) -> HealthPart {
 const fn holds(name: IndexName) -> &'static str {
     match name {
         IndexName::Records => "health-index-records",
+        IndexName::LoneWorks => "health-index-lone-works",
         IndexName::Authorities => "health-index-authorities",
         IndexName::Subscriptions => "health-index-subscriptions",
         IndexName::Acquisitions => "health-index-acquisitions",

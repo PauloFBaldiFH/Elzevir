@@ -34,6 +34,10 @@ commands, reports, choices, permissions, notices, and tasks.
 4. **The switch is a policy choice** of the registry of ADR 0021, by
    institution, off by default, with its preview and its History. Turning it on
    or off needs no restart.
+   *As built (2026-12-25):* the choice is a row by module in a table of its own,
+   not a column of that registry, so that a new module needs no migration and
+   the registry of modules stays the only list of them. The preview, the
+   version check, the permission, and the History are those of a policy choice.
 5. **Nothing is deleted when a module is switched off.** Backup, the export of
    one patron's data, retention, and anonymization go on covering its tables.
    The History already written stays readable.
