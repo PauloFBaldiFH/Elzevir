@@ -477,6 +477,10 @@ const NAMING: &[(&str, &str)] = &[
     ("subject_identifiers.work_id", "its own: the union"),
     ("work_link_keys.owner_id", "indexes the statements"),
     (
+        "lone_work_changes.work_id",
+        "Works a command touched, emptied when it ends",
+    ),
+    (
         "deleted_instances.work_id",
         "the bin: it comes back to the one that stayed",
     ),

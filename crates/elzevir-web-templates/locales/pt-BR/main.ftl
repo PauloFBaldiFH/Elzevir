@@ -2697,6 +2697,7 @@ health-search-late = A busca está atrasada e pode não achar o que foi mudado h
 health-index = O que a busca tem
 health-index-about = O que cada busca tem, em comparação com o banco de dados.
 health-index-records = Registros
+health-index-lone-works = Obras sem instância
 health-index-authorities = Autoridades
 health-index-subscriptions = Assinaturas
 health-index-acquisitions = Aquisições
@@ -8843,6 +8844,11 @@ browse-pages = Páginas de cabeçalhos
 browse-previous = Anteriores
 browse-next = Próximos
 did-you-mean = Você quis dizer:
+lone-works-found = { $count ->
+    [one] Uma obra ainda sem instância
+   *[other] { $count } obras ainda sem instância
+}
+lone-works-more = Digite mais palavras para ver as outras.
 see-reference = Você buscou “{ $typed }”; veja
 see-reference-adopted = “{ $typed }” também é um cabeçalho próprio:
 see-reference-agent = ({ $count ->

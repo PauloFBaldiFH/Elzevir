@@ -216,6 +216,7 @@ mod loan_notes;
 mod loan_renewals;
 mod loans;
 mod local_subjects;
+mod lone_works;
 mod long_overdue;
 mod loss_charges;
 mod loss_settled;

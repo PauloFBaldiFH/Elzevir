@@ -4098,6 +4098,10 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 .see-reference a { font-weight: 600; }
 .did-you-mean { margin: .5rem 0 var(--elzevir-space); }
 .did-you-mean a { font-weight: 600; }
+/* Works with no Instance that the search found (docs/specs/catalog/moving.md, item 29). */
+.lone-works { margin: .5rem 0 var(--elzevir-space); }
+.lone-works p { margin: 0; }
+.lone-works ul { margin: .25rem 0 0; padding-left: 1.25rem; }
 /* A subscription's issues (docs/specs/serials/receiving.md, items 27 and 28). */
 .issue-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
 .issue-table th, .issue-table td { padding: 8px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--elzevir-color-border); }

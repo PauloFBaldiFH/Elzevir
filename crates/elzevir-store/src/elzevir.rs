@@ -107,6 +107,9 @@ impl CommandHandler for ElzevirHandler {
         // And an agent or subject whose heading, variant forms or usage changed is
         // reindexed in the authorities' index (docs/specs/catalog/editing.md, item 63).
         crate::authority_index::announce(tx)?;
+        // And a Work left, or stored, with no Instance (docs/specs/catalog/moving.md, item
+        // 28).
+        crate::lone_works::announce(tx)?;
         // Last, the records announced above are read again for what the library expects of
         // a record (docs/specs/catalog/quality-rules.md, item 7).
         crate::quality_rules::refresh(tx)?;

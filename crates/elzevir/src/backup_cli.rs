@@ -1096,6 +1096,10 @@ fn rebuild(directory: &Path) -> Result<(), String> {
             || false,
         )
         .map_err(|_| "restored subscription index rebuild failed")?;
+        let lone = crate::open_lone_works(directory)?;
+        let batch = crate::INDEX_BATCH;
+        elzevir_app::lone_works::index_lone_works_until(&store, &store, &lone, batch, || false)
+            .map_err(|_| "restored index of Works with no Instance rebuild failed")?;
         Ok(())
     })();
     result.and(
