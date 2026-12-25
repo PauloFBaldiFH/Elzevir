@@ -1,0 +1,258 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! What the screens of the imports already made read
+//! (docs/specs/catalog/undoing-an-import.md, items 28 to 32).
+
+use std::collections::BTreeMap;
+
+use elzevir_app::catalog::CatalogReadError;
+use elzevir_app::import::past::{
+    IMPORT_PAGE, ImportLine, ImportView, ImportedLeft, LEFT_PAGE, LeftRecords, PastImportReader,
+    WouldUndo,
+};
+use elzevir_app::import::register::{ImportSource, ImportWay};
+use elzevir_app::import::undoing::ImportObstacle;
+use elzevir_domain::catalog::{BatchId, InstanceId};
+use jiff::civil::Date;
+use rusqlite::{Connection, OptionalExtension, Row, params};
+
+use crate::cached::CachedStatements;
+use crate::import_undo::{WAITS, WENT, would_undo};
+use crate::record_batches_read::{count, family, moment, unread};
+use crate::{ElzevirStore, StoreError};
+
+impl PastImportReader for ElzevirStore {
+    fn past_imports(&self, page: usize) -> Result<(Vec<ImportLine>, usize), CatalogReadError> {
+        self.readers().read(|c| listed(c, page)).map_err(unread)
+    }
+
+    fn past_import(
+        &self,
+        batch: BatchId,
+        page: usize,
+    ) -> Result<Option<ImportView>, CatalogReadError> {
+        self.readers()
+            .read(|c| view(c, batch, page))
+            .map_err(unread)
+    }
+
+    fn would_undo_import(&self, batch: BatchId) -> Result<WouldUndo, CatalogReadError> {
+        self.readers()
+            .read(|c| {
+                let found = would_undo(c, batch)?;
+                Ok::<_, StoreError>(WouldUndo {
+                    gone: found.gone,
+                    restored: found.restored,
+                    left: left_of(c, found.left)?,
+                })
+            })
+            .map_err(unread)
+    }
+
+    fn kept_imports(&self, until: Date) -> Result<Vec<BatchId>, CatalogReadError> {
+        self.readers().read(|c| kept(c, until)).map_err(unread)
+    }
+}
+
+/// The imports that began up to the day `until` and were not emptied, but for the ones undone
+/// that keep no image: nothing of theirs is left to take.
+fn kept(connection: &Connection, until: Date) -> Result<Vec<BatchId>, StoreError> {
+    Ok(connection
+        .prepare_cached(
+            "SELECT i.batch_id FROM import_batches i JOIN operation_batches b ON b.id = i.batch_id
+             WHERE date(b.started_at, 'unixepoch') <= ?1
+               AND CASE WHEN b.undone_at IS NULL AND i.emptied_at IS NULL THEN 1
+                        ELSE EXISTS (SELECT 1 FROM import_batch_rows r
+                                     WHERE r.batch_id = i.batch_id AND r.before IS NOT NULL) END
+             ORDER BY i.batch_id",
+        )?
+        .query_map([until.to_string()], |row| Ok(BatchId(row.get(0)?)))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
+/// The columns [`stored`] reads.
+const IMPORTS: &str = "SELECT b.id, i.way, i.name, i.origin, coalesce(a.login, ''), b.started_at,
+            b.finished_at, b.asked, b.changed, b.undone_at, coalesce(u.login, ''), i.emptied_at
+     FROM operation_batches b JOIN import_batches i ON i.batch_id = b.id
+     LEFT JOIN staff_accounts a ON a.id = b.author_id
+     LEFT JOIN staff_accounts u ON u.id = b.undone_by";
+
+/// A row of the register as it is stored: its times are Unix seconds.
+struct Stored {
+    batch: BatchId,
+    way: String,
+    name: Option<String>,
+    origin: Option<String>,
+    author: String,
+    started: i64,
+    finished: Option<i64>,
+    read: u32,
+    changed: u32,
+    undone: Option<i64>,
+    undone_by: String,
+    emptied: Option<i64>,
+}
+
+fn stored(row: &Row<'_>) -> rusqlite::Result<Stored> {
+    Ok(Stored {
+        batch: BatchId(row.get(0)?),
+        way: row.get(1)?,
+        name: row.get(2)?,
+        origin: row.get(3)?,
+        author: row.get(4)?,
+        started: row.get(5)?,
+        finished: row.get(6)?,
+        read: row.get(7)?,
+        changed: row.get(8)?,
+        undone: row.get(9)?,
+        undone_by: row.get(10)?,
+        emptied: row.get(11)?,
+    })
+}
+
+fn line(row: Stored) -> Result<ImportLine, StoreError> {
+    let way = ImportWay::from_code(&row.way)
+        .ok_or_else(|| StoreError::Serialize(format!("an import by {}", row.way)))?;
+    Ok(ImportLine {
+        batch: row.batch,
+        source: ImportSource {
+            way,
+            name: row.name,
+            origin: row.origin,
+        },
+        author: row.author,
+        started: moment(row.started)?,
+        finished: row.finished.map(moment).transpose()?,
+        read: count(row.read),
+        changed: count(row.changed),
+        undone: match row.undone {
+            Some(second) => Some((moment(second)?, row.undone_by)),
+            None => None,
+        },
+        emptied: row.emptied.map(moment).transpose()?,
+    })
+}
+
+/// The imports of one page of the list, the newest first, and how many there are.
+fn listed(connection: &Connection, page: usize) -> Result<(Vec<ImportLine>, usize), StoreError> {
+    let total: u32 =
+        connection.query_row_cached("SELECT count(*) FROM import_batches", [], |row| row.get(0))?;
+    let rows = connection
+        .prepare_cached(&format!("{IMPORTS} ORDER BY b.id DESC LIMIT ?1 OFFSET ?2"))?
+        .query_map(window(page, IMPORT_PAGE), stored)?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let lines = rows.into_iter().map(line).collect::<Result<_, _>>()?;
+    Ok((lines, count(total)))
+}
+
+/// How many rows page `page`, from 1, takes, and how many come before it.
+fn window(page: usize, size: usize) -> [i64; 2] {
+    let before = page.saturating_sub(1).saturating_mul(size);
+    [size, before].map(|number| i64::try_from(number).unwrap_or(i64::MAX))
+}
+
+fn view(
+    connection: &Connection,
+    batch: BatchId,
+    page: usize,
+) -> Result<Option<ImportView>, StoreError> {
+    let Some(row) = connection
+        .query_row_cached(&format!("{IMPORTS} WHERE b.id = ?1"), [batch.0], stored)
+        .optional()?
+    else {
+        return Ok(None);
+    };
+    // Each record once, whatever the blocks of it: all of them have one state.
+    let (created, written_over, waiting, back): (u32, u32, u32, u32) = connection
+        .query_row_cached(
+            "SELECT count(*) FILTER (WHERE made), count(*) FILTER (WHERE NOT made),
+                    count(*) FILTER (WHERE state = ?2), count(*) FILTER (WHERE state = ?3)
+             FROM (SELECT max(entity_kind = 3 AND created) AS made, max(state) AS state
+                   FROM import_batch_rows WHERE batch_id = ?1 GROUP BY instance_id)",
+            params![batch.0, WAITS, WENT],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+        )?;
+    let counts = connection
+        .prepare_cached(
+            "SELECT obstacle, count(DISTINCT instance_id) AS records FROM import_batch_rows
+             WHERE batch_id = ?1 AND obstacle IS NOT NULL
+             GROUP BY obstacle ORDER BY records DESC, obstacle",
+        )?
+        .query_map([batch.0], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<rusqlite::Result<Vec<(String, u32)>>>()?;
+    let [size, before] = window(page, LEFT_PAGE);
+    let shown = connection
+        .prepare_cached(
+            "SELECT DISTINCT instance_id, obstacle FROM import_batch_rows
+             WHERE batch_id = ?1 AND obstacle IS NOT NULL
+             ORDER BY state DESC, instance_id LIMIT ?2 OFFSET ?3",
+        )?
+        .query_map(params![batch.0, size, before], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })?
+        .collect::<rusqlite::Result<Vec<(i64, String)>>>()?;
+    Ok(Some(ImportView {
+        line: line(row)?,
+        created: count(created),
+        written_over: count(written_over),
+        waiting: count(waiting),
+        back: count(back),
+        left: LeftRecords {
+            counts: counts
+                .into_iter()
+                .map(|(name, records)| Ok((obstacle(&name)?, count(records))))
+                .collect::<Result<_, StoreError>>()?,
+            shown: shown
+                .into_iter()
+                .map(|(id, name)| named(connection, InstanceId(id), obstacle(&name)?))
+                .collect::<Result<_, _>>()?,
+        },
+    }))
+}
+
+fn obstacle(name: &str) -> Result<ImportObstacle, StoreError> {
+    ImportObstacle::from_name(name)
+        .ok_or_else(|| StoreError::Serialize(format!("a record left because of {name}")))
+}
+
+/// How many of `left` for each reason, and the first ones by name.
+fn left_of(
+    connection: &Connection,
+    mut left: Vec<(InstanceId, ImportObstacle)>,
+) -> Result<LeftRecords, StoreError> {
+    let mut counts: BTreeMap<String, (ImportObstacle, usize)> = BTreeMap::new();
+    for (_, why) in &left {
+        counts.entry(why.name()).or_insert((*why, 0)).1 += 1;
+    }
+    let mut counts: Vec<_> = counts.into_values().collect();
+    counts.sort_by_key(|(_, records)| std::cmp::Reverse(*records));
+    left.sort_by_key(|(instance, _)| instance.0);
+    left.truncate(LEFT_PAGE);
+    let shown = left
+        .into_iter()
+        .map(|(instance, why)| named(connection, instance, why))
+        .collect::<Result<_, _>>()?;
+    Ok(LeftRecords { counts, shown })
+}
+
+/// A record with its title and its place, when it is in the catalog.
+fn named(
+    connection: &Connection,
+    instance: InstanceId,
+    obstacle: ImportObstacle,
+) -> Result<ImportedLeft, StoreError> {
+    let (title, family) = connection
+        .query_row_cached(
+            "SELECT i.title, w.id, w.hub_id FROM instances i JOIN works w ON w.id = i.work_id
+             WHERE i.id = ?1",
+            params![instance.0],
+            |row| Ok((row.get(0)?, family(row.get(1)?, row.get(2)?))),
+        )
+        .optional()?
+        .unzip();
+    Ok(ImportedLeft {
+        instance,
+        title,
+        family,
+        obstacle,
+    })
+}

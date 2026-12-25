@@ -10,7 +10,7 @@ use axum::extract::{DefaultBodyLimit, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
-use axum::{Json, Router};
+use axum::{Form, Json, Router};
 use elzevir_app::catalog::CatalogRefusal;
 use elzevir_app::editing::EditFailed;
 use elzevir_app::listing::FamilyHead;
@@ -21,6 +21,7 @@ use elzevir_app::record_batches::{
 };
 use elzevir_app::search::SearchScope;
 use elzevir_app::staff::Permission;
+use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::quality::PUBLICATION_PARTS;
 use elzevir_domain::statement::EntityKind;
 use elzevir_web_templates::{
@@ -34,12 +35,21 @@ use crate::editing::{authorize, family_page, instance_changes, work_changes};
 use crate::facets::Asked as Search;
 use crate::form_sections::{instance_sections, work_sections};
 use crate::record_batch_words::{obstacle_key, said, values_text};
+use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
 
 /// The page's address.
 pub(crate) const PAGE: &str = "/equipe/acervo/registros/lote";
+
+/// Where a report sends the numbers of its records, and the page asks again with them: they
+/// are too many for an address (item 26).
+pub(crate) const CHOSEN: &str = "/equipe/acervo/registros/lote/escolhidos";
+
+/// The parameters with the numbers of the records, separated by spaces.
+pub(crate) const WORKS: &str = "works";
+pub(crate) const INSTANCES: &str = "instances";
 
 /// Largest body: the records of a whole batch with their versions, and the values typed.
 const MAX_BODY: usize = 1024 * 1024;
@@ -48,7 +58,7 @@ const MAX_BODY: usize = 1024 * 1024;
 const SHOWN: &str = "instance.shown";
 
 /// The parameters of this page; every other one says which records.
-const OWN: [&str; 4] = ["what", "how", "which", "modelo"];
+const OWN: [&str; 5] = ["what", "how", "which", "modelo", "csrf"];
 
 /// The addresses of the batches of records.
 pub(crate) fn routes() -> Router<AppState> {
@@ -59,6 +69,7 @@ pub(crate) fn routes() -> Router<AppState> {
                 .post(change)
                 .layer(DefaultBodyLimit::max(MAX_BODY)),
         )
+        .route(CHOSEN, post(chosen).layer(DefaultBodyLimit::max(MAX_BODY)))
         .route(
             "/equipe/acervo/registros/lote/previa",
             post(show_preview).layer(DefaultBodyLimit::max(MAX_BODY)),
@@ -67,7 +78,7 @@ pub(crate) fn routes() -> Router<AppState> {
 
 /// Whether `session` changes many records.
 pub(crate) fn changes(state: &AppState, session: &ActiveSession) -> bool {
-    state.record_batches.is_some() && session.identity.can(Permission::Cataloguing)
+    state.batches.records.is_some() && session.identity.can(Permission::Cataloguing)
 }
 
 /// The address that takes everything a search found or a saved list holds (item 26); `None`
@@ -115,6 +126,21 @@ impl Which {
         )
     }
 
+    /// Whether it has the numbers of the records.
+    fn numbered(&self) -> bool {
+        (self.0.iter()).any(|(name, _)| name == WORKS || name == INSTANCES)
+    }
+
+    /// The numbers under `name`, each once and in their order.
+    fn numbers(&self, name: &str) -> Vec<i64> {
+        let numbers: BTreeSet<i64> = (self.0.iter())
+            .filter(|(key, _)| key == name)
+            .flat_map(|(_, value)| value.split_whitespace())
+            .filter_map(|one| one.parse().ok())
+            .collect();
+        numbers.into_iter().collect()
+    }
+
     fn parse(text: &str) -> Self {
         Self(serde_urlencoded::from_str(text).unwrap_or_default())
     }
@@ -137,6 +163,17 @@ impl Which {
         reader: &dyn RecordBatchReader,
         entity: EntityKind,
     ) -> Option<Vec<i64>> {
+        if self.numbered() {
+            let instances = self.numbers(INSTANCES);
+            if entity != EntityKind::Work {
+                // Of a list of Works, no Instance: nobody chose them.
+                return Some(instances);
+            }
+            let found: Vec<_> = instances.into_iter().map(InstanceId).collect();
+            let mut works: BTreeSet<i64> = self.numbers(WORKS).into_iter().collect();
+            works.extend(reader.works_of(&found).ok()?.into_iter().map(|work| work.0));
+            return Some(works.into_iter().collect());
+        }
         let listing = &*state.inner.staff_ports.listing;
         // Every family named: the count refuses too many, and none is left out in silence.
         let mut heads: Vec<FamilyHead> = Vec::new();
@@ -314,7 +351,29 @@ async fn form(
     let Some(session) = current_session(&state, &headers) else {
         return Redirect::to("/equipe/login").into_response();
     };
-    if !changes(&state, &session) {
+    page(&state, &session, pairs).await
+}
+
+/// `POST /equipe/acervo/registros/lote/escolhidos`: the same page, with the numbers of the
+/// records in the form (item 26).
+async fn chosen(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(pairs): Form<Vec<(String, String)>>,
+) -> Response {
+    let Some(session) = current_session(&state, &headers) else {
+        return Redirect::to("/equipe/login").into_response();
+    };
+    let token = pairs.iter().find(|(name, _)| name == "csrf");
+    if !token.is_some_and(|(_, token)| tokens_match(&session.csrf, token)) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    page(&state, &session, pairs).await
+}
+
+/// The page, for the records and the choices of `pairs`.
+async fn page(state: &AppState, session: &ActiveSession, pairs: Vec<(String, String)>) -> Response {
+    if !changes(state, session) {
         return crate::refusal::lacks(&[Permission::Cataloguing]);
     }
     let last = |name: &str| {
@@ -324,11 +383,11 @@ async fn form(
     let (what, how) = (last("what"), last("how"));
     let using = last("modelo").parse().ok().map(TemplateId);
     let which = Which::of(pairs);
-    let Some((works, instances)) = counted(&state, &session, &which).await else {
+    let Some((works, instances)) = counted(state, session, &which).await else {
         return unavailable();
     };
     let t = &state.inner.i18n;
-    let Some(templates) = templates(&state).await else {
+    let Some(templates) = templates(state).await else {
         return unavailable();
     };
     // Of one deleted since the page was read, nothing is chosen.
@@ -348,6 +407,7 @@ async fn form(
         t,
         csrf: &session.csrf,
         which: which.text(),
+        posts: which.numbered(),
         empty,
         works: count("record-batch-works", works),
         instances: count("record-batch-instances", instances),
@@ -369,7 +429,11 @@ async fn form(
             .collect(),
         using: using.map(|kept| (kept.id.0, said(t, &kept.change))),
         of_work: choices(t, EntityKind::Work, &what),
-        of_instance: choices(t, EntityKind::Instance, &what),
+        of_instance: if instances == 0 {
+            Vec::new()
+        } else {
+            choices(t, EntityKind::Instance, &what)
+        },
         actions: asked.map_or_else(Vec::new, |asked| {
             let actions = asked.actions().iter();
             actions
@@ -423,7 +487,7 @@ fn values(t: &I18n, asked: What, how: &str) -> RecordBatchValues {
 
 /// The templates; `None` when they cannot be read.
 async fn templates(state: &AppState) -> Option<Vec<ChangeTemplate>> {
-    let reader = Arc::clone(state.record_batches.as_ref()?);
+    let reader = Arc::clone(state.batches.records.as_ref()?);
     tokio::task::spawn_blocking(move || reader.change_templates())
         .await
         .ok()?
@@ -436,7 +500,7 @@ async fn counted(
     session: &ActiveSession,
     which: &Which,
 ) -> Option<(usize, usize)> {
-    let reader = Arc::clone(state.record_batches.as_ref()?);
+    let reader = Arc::clone(state.batches.records.as_ref()?);
     let (state, session, which) = (state.clone(), session.clone(), which.clone());
     tokio::task::spawn_blocking(move || {
         let count = |entity| {
@@ -585,7 +649,7 @@ async fn previewed(
     } else {
         asked.change().map_err(|key| refused(t, t.get(key)))?
     };
-    let reader = state.record_batches.clone().ok_or_else(unavailable)?;
+    let reader = state.batches.records.clone().ok_or_else(unavailable)?;
     let which = Which::parse(&asked.which);
     let (reading, by, wanted) = (state.clone(), session.clone(), change.clone());
     let read = tokio::task::spawn_blocking(move || {

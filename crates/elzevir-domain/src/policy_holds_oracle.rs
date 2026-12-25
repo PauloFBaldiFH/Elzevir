@@ -38,6 +38,7 @@ fn the_total_of_holds_refuses_where_koha_refuses() {
         };
         let policy = CirculationPolicy::resolve(&CirculationFile::default(), &row);
         let patron = HoldPatron {
+            expired: false,
             branch: BranchId(1),
             category: PatronCategoryId(1),
             suspended: false,

@@ -263,7 +263,16 @@ fn a_damaged_selection_must_be_rolled_back_before_publishing_over_it() {
     let admin = Admin::sign_in(address, "admin");
     let (token, impact) = admin.reviewed("junior", &rows(400));
     assert_status(&admin.publish(&token, &rows(400)), 200);
-    let (token, _) = admin.reviewed("junior", &rows(500));
+    // The declared system is recorded with the version; an unknown one is refused.
+    let declared = |system: &str| {
+        let path =
+            format!("{REVIEW}?encoding=utf8&section=junior&source=S&edition=1&system={system}");
+        admin.send(&path, &admin.token, &rows(500))
+    };
+    assert_eq!(refusal(&declared("sanborn"), 422), "invalid");
+    let reviewed = declared("pha");
+    assert_status(&reviewed, 200);
+    let token = parsed(&reviewed)["token"].as_str().unwrap().to_owned();
     assert_status(&admin.publish(&token, &rows(500)), 200);
     assert_eq!(selected(data.path(), "junior"), Some((2, 2)));
     drop(server);
@@ -297,6 +306,8 @@ fn a_damaged_selection_must_be_rolled_back_before_publishing_over_it() {
         &format!(r#"data-impact="{impact}""#),
         r#"data-rollback="1""#,
         "Generation reads this version",
+        "Notation system: PHA (Heloísa de Almeida Prado), declared by the library.",
+        "<td>Not declared</td>",
     ] {
         assert!(page.contains(text), "{text}");
     }
@@ -323,4 +334,79 @@ fn a_damaged_selection_must_be_rolled_back_before_publishing_over_it() {
     let (token, _) = admin.reviewed("junior", &rows(600));
     assert_status(&admin.publish(&token, &rows(600)), 200);
     assert_eq!(selected(data.path(), "junior"), Some((4, 4)));
+}
+
+#[test]
+fn a_pha_rule_on_a_table_declared_cutter_sanborn_is_advised_and_changes_nothing() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = server(data.path());
+    let admin = Admin::sign_in(address, "admin");
+    let create = |name: &str, digits: &str, version: &str| {
+        let fields = [
+            ("csrf", admin.token.as_str()),
+            ("row_version", version),
+            ("name", name),
+            ("digits", digits),
+            ("action", "create"),
+            ("scheme", "primary"),
+            ("method", "table"),
+            ("mark", "one"),
+            ("edition", "later"),
+            ("copy", "later"),
+            ("layout", "{notation}"),
+            ("separator", " "),
+            ("table_name", "kids"),
+        ];
+        let path = "/equipe/admin/catalogo/chamada";
+        assert_status(&post(address, &admin.session, path, &fields), 303);
+    };
+    create("Short", "pha_two", "1");
+    create("Whole", "original", "2");
+    let page = || {
+        let path = format!("{PAGE}?section=kids");
+        let page = request(address, "GET", &path, &admin.session, "");
+        assert_status(&page, 200);
+        page
+    };
+    let review = |system: &str, body: &str| {
+        let path =
+            format!("{REVIEW}?encoding=utf8&section=kids&source=S&edition=1&system={system}");
+        let answer = admin.send(&path, &admin.token, body);
+        assert_status(&answer, 200);
+        parsed(&answer)
+    };
+    let in_form = "This number option is for PHA";
+    let in_list = "these profiles use a number option made for PHA: Short.";
+    assert!(!page().contains(in_form), "the startup file declares none");
+
+    // A table declared as PHA, or as nothing, has nothing to advise.
+    for system in ["", "pha"] {
+        let reviewed = review(system, &rows(300));
+        assert_eq!(reviewed.pointer("/warning"), Some(&Value::Null), "{system}");
+    }
+    let reviewed = review("cutter_sanborn", &rows(300));
+    let warning = reviewed.pointer("/warning").unwrap().as_str().unwrap();
+    assert!(warning.contains(in_list), "{warning}");
+    assert!(warning.contains("Cutter-Sanborn"), "{warning}");
+    // Advice, not a refusal: the same comparison publishes.
+    let token = reviewed.pointer("/token").unwrap().as_str().unwrap();
+    assert_status(&admin.publish(token, &rows(300)), 200);
+
+    let shown = page();
+    assert_eq!(shown.matches(in_form).count(), 1, "only the profile Short");
+    assert!(shown.contains("Short — check the author table number</summary>"));
+    assert!(shown.contains("Whole</summary>"));
+    assert!(shown.contains(in_list), "the inspection names it too");
+    // The profile keeps the rule it was saved with.
+    assert!(shown.contains(r#"<option value="pha_two" selected>"#));
+
+    // Going back to the undeclared file version ends the advice on the form, and the
+    // rollback question for the declared version carries it.
+    let impact = reviewed.pointer("/report/impact/sha256").unwrap();
+    let rolled = admin.roll_back("kids", 1, 0, impact.as_str().unwrap());
+    assert_status(&rolled, 200);
+    let shown = page();
+    assert!(!shown.contains(in_form));
+    assert!(shown.contains(r#"data-rollback="1" data-misfit="This version is declared"#));
 }

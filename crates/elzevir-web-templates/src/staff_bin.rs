@@ -217,6 +217,8 @@ pub struct BinPastPage<'a> {
     pub batches: Option<String>,
     /// The list of the batches, for whoever may open it.
     pub batch_list: Option<&'static str>,
+    /// The list of the imports, for whoever may open it.
+    pub import_list: Option<&'static str>,
     /// How many batches the last request emptied.
     pub emptied: Option<String>,
 }

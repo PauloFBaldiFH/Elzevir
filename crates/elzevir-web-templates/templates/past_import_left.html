@@ -1,0 +1,3 @@
+<ul>{% for line in left.counts %}<li>{{ line }}</li>{% endfor %}</ul>
+{% if let Some(text) = left.shown.as_ref() %}<p class="muted">{{ text }}</p>{% endif %}
+{% let records = left.records.as_slice() %}{% include "record_batch_left.html" %}

@@ -109,6 +109,19 @@ pub struct LostFound {
     /// itself (account.md, item 40).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub credits_used: Option<Money>,
+    /// How many late loans were renewed because the refunds paid their fine
+    /// (docs/specs/circulation/renewal.md, item 6d).
+    #[serde(default, skip_serializing_if = "none_renewed")]
+    pub renewed: u32,
+}
+
+/// Whether the refunds renewed no loan, which the history then leaves out.
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes a reference"
+)]
+const fn none_renewed(renewed: &u32) -> bool {
+    *renewed == 0
 }
 
 /// The term of the library that kept the charge of a found Item

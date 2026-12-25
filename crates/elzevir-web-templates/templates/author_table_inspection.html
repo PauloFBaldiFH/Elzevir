@@ -18,19 +18,21 @@
 <p><strong>{{ t.get("inspect-profiles") }}</strong>
 {% if v.users.is_empty() %} — {% else %}{{ v.users|join(", ") }}{% endif %}</p>
 {% for line in v.origin %}<p class="form-hint inspect-origin">{{ line }}</p>{% endfor %}
+{% if let Some(text) = v.misfit %}<p class="digits-misfit" role="note">{{ text }}</p>{% endif %}
 {% if !v.versions.is_empty() %}
 <div class="table-versions" data-versions="{{ v.selected }}" data-expected="{{ v.revision }}" data-impact="{{ v.impact }}" data-token="{{ csrf }}">
 <table>
 <caption>{{ t.get("versions-title") }} · {{ t.get("versions-revision") }} {{ v.revision }}</caption>
-<thead><tr><th scope="col">{{ t.get("versions-version") }}</th><th scope="col">{{ t.get("versions-source") }}</th><th scope="col">{{ t.get("versions-edition") }}</th><th scope="col">{{ t.get("versions-digest") }}</th><th scope="col">{{ t.get("versions-state") }}</th></tr></thead>
+<thead><tr><th scope="col">{{ t.get("versions-version") }}</th><th scope="col">{{ t.get("versions-source") }}</th><th scope="col">{{ t.get("versions-edition") }}</th><th scope="col">{{ t.get("versions-system") }}</th><th scope="col">{{ t.get("versions-digest") }}</th><th scope="col">{{ t.get("versions-state") }}</th></tr></thead>
 <tbody>{% for row in v.versions %}
-<tr><td>{{ row.version }}{% if row.version == 0 %} · {{ t.get("versions-baseline") }}{% endif %}</td><td>{{ row.source }}</td><td>{{ row.edition }}</td><td><code>{{ row.digest }}</code></td>
-<td>{% if row.selected %}<strong>{{ t.get("versions-selected") }}</strong>{% else %}<button type="button" data-rollback="{{ row.version }}">{{ t.get("versions-select") }}</button>{% endif %}</td></tr>
+<tr><td>{{ row.version }}{% if row.version == 0 %} · {{ t.get("versions-baseline") }}{% endif %}</td><td>{{ row.source }}</td><td>{{ row.edition }}</td><td>{{ row.system }}</td><td><code>{{ row.digest }}</code></td>
+<td>{% if row.selected %}<strong>{{ t.get("versions-selected") }}</strong>{% else %}<button type="button" data-rollback="{{ row.version }}"{% if let Some(text) = row.misfit %} data-misfit="{{ text }}"{% endif %}>{{ t.get("versions-select") }}</button>{% endif %}</td></tr>
 {% endfor %}</tbody>
 </table>
 <div data-confirm hidden>
 <p data-confirm-text>{{ t.get("versions-confirm") }}</p>
-<button type="button" data-go>{{ t.get("versions-go") }}</button>
+<p class="digits-misfit" id="versions-misfit" data-misfit-text hidden></p>
+<button type="button" data-go aria-describedby="versions-misfit">{{ t.get("versions-go") }}</button>
 <button type="button" data-cancel>{{ t.get("call-cancel") }}</button>
 </div>
 <p role="status" tabindex="-1"></p>

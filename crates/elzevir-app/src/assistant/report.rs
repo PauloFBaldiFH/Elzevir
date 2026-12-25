@@ -87,7 +87,7 @@ pub enum ReportId {
         revision: i64,
     },
     /// One the product brings.
-    Ready(Ready),
+    Ready(&'static Ready),
 }
 
 impl ReportId {

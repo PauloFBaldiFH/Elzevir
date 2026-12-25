@@ -36,7 +36,7 @@ impl Library {
             .into_iter()
             .map(|held| match held.cause {
                 RestrictionCause::Rule(made) => (made.kind, held.end),
-                RestrictionCause::Staff(placed) => panic!("{placed:?}"),
+                other => panic!("{other:?}"),
             })
             .collect()
     }
@@ -246,6 +246,7 @@ fn a_lifted_restriction_comes_back_only_with_a_new_failure() {
         keep_loan_period: false,
         at: at(DAY),
         chosen_due: None,
+        automatic_renewal: false,
     }));
     assert!(
         matches!(refused, Err(CommandFailed::Rejected(_))),

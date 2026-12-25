@@ -81,12 +81,26 @@ async function prepare(page, base, section, rows, isNew) {
   if (isNew) await panel.locator("input[name=new_section]").fill(section);
   await panel.locator("input[name=source]").fill("Synthetic list");
   await panel.locator("input[name=edition]").fill(isNew ? "1" : "2");
+  await panel.locator("select[name=system]").selectOption(isNew ? "" : "cutter_sanborn");
   await panel.locator("button[data-review]").click();
   const go = panel.locator("[data-publish-go]");
   await until(page, () => go.isVisible(), `the review of ${section}: ` + await panel.locator("[role=status]").textContent().catch(() => ""));
   assert.match(await panel.locator("[role=status]").textContent(), /Review ready/);
   assert.ok(await go.evaluate((button) => button === document.activeElement), "focus on Publish after the review");
   return go;
+}
+
+/** Saves a layout named like its section, with the short PHA rule. */
+async function profile(page, base, section) {
+  await page.goto(base + PAGE);
+  const form = page.locator("form.call-profile").last();
+  await form.locator("xpath=..").evaluate((details) => { details.open = true; });
+  await form.locator("input[name=name]").fill(section);
+  await form.locator("select[name=table_name]").selectOption(section);
+  await form.locator("select[name=digits]").selectOption("pha_two");
+  await form.locator("input[name=layout]").fill("{notation}");
+  await form.locator("button[name=action][value=create]").click();
+  await page.waitForURL((url) => url.searchParams.get("feito") === "salvo", { timeout: 15000 });
 }
 
 /** The page reloaded and shows `revision` with `version` as the one in use. */
@@ -113,11 +127,24 @@ async function run(name, browser, base, dir) {
   await (await prepare(page, base, section, "Sa 300\nSo 310\n", true)).click();
   await published(page, section, 1, 1);
   assert.deepEqual(selected(dir, section), [1, 1]);
-  await (await prepare(page, base, section, "Sa 400\nSo 410\n", false)).click();
+  // A profile with the short PHA rule reads the section: declaring the next version as
+  // Cutter-Sanborn is advised beside the question, in the form and before a rollback.
+  await profile(page, base, section);
+  const second = await prepare(page, base, section, "Sa 400\nSo 410\n", false);
+  const advice = page.locator("#table-preview [data-misfit-text]");
+  assert.ok(await advice.isVisible(), "the review advises before publishing");
+  assert.match(await advice.textContent(), new RegExp(`Cutter-Sanborn.*${section}`));
+  await second.click();
   await published(page, section, 2, 2);
   assert.deepEqual(selected(dir, section), [2, 2]);
   const versions = page.locator(".table-versions");
   assert.match(await versions.textContent(), /Generation reads this version/);
+  const systems = await versions.locator("tbody tr td:nth-child(4)").allTextContents();
+  assert.deepEqual(systems, ["Cutter-Sanborn", "Not declared"], "each version keeps the system declared for it");
+
+  const summary = page.locator("#call-profiles details", { has: page.locator(`input[name=name][value="${section}"]`) }).locator("summary").first();
+  assert.match(await summary.textContent(), /check the author table number/);
+  assert.equal(await page.locator(".inspection-results > .digits-misfit").count(), 1);
 
   // Selecting the first version again asks once; Cancel changes nothing.
   const again = versions.locator('button[data-rollback="1"]');
@@ -125,6 +152,7 @@ async function run(name, browser, base, dir) {
   const confirm = versions.locator("[data-go]");
   assert.ok(await confirm.evaluate((button) => button === document.activeElement), "focus on the confirmation");
   assert.match(await versions.locator("[data-confirm-text]").textContent(), /Version 1: .*keep their call numbers/);
+  assert.ok(await versions.locator("[data-misfit-text]").isHidden(), "version 1 declares nothing to compare");
   await versions.locator("[data-cancel]").click();
   assert.ok(await again.evaluate((button) => button === document.activeElement), "focus back on the version");
   assert.deepEqual(selected(dir, section), [2, 2]);
@@ -138,6 +166,7 @@ async function run(name, browser, base, dir) {
   const other = await context.newPage();
   await other.goto(`${base}${PAGE}?section=${section}#author-table`);
   await other.locator('.table-versions button[data-rollback="2"]').click();
+  assert.match(await other.locator(".table-versions [data-misfit-text]").textContent(), /Cutter-Sanborn/);
   await other.locator(".table-versions [data-go]").click();
   await published(other, section, 4, 2);
   assert.deepEqual(selected(dir, section), [4, 2]);

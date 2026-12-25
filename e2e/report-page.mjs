@@ -4,7 +4,7 @@
 // what is not finished or is behind another revision is not saved and not lost. What is missing
 // is said on its block, and the blocks run beside themselves without being saved. A report of the
 // form editor opens as blocks, and runs with scripts off. A number of a report opens its rows,
-// and what a report lists goes to the tools that work on many Items.
+// and what a report lists goes to the tools that work on many Items, patrons, and records.
 //
 //   npm run report-page -- ../target/debug/elzevir chromium firefox
 import assert from "node:assert/strict";
@@ -23,7 +23,7 @@ const password = "synthetic-e2e-password";
 
 const dir = mkdtempSync(join(tmpdir(), "elzevir-report-page-"));
 writeFileSync(join(dir, "elzevir.lock"), "");
-execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "admin", "--admin", "--cataloguing", "--report-studio"], {
+execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "admin", "--admin", "--cataloguing", "--circulation", "--patrons", "--report-studio"], {
   env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password },
 });
 const db = new DatabaseSync(join(dir, "elzevir.db"));
@@ -43,6 +43,21 @@ Object.keys(browsers).forEach((name, place) => {
     JSON.stringify({ version: 1, columns: ["item_id"], filter: { equal: "item_id" } }),
   );
 });
+db.exec(`INSERT INTO patron_categories (id, name, enrolment_months) VALUES (71, 'Adult', 12);
+  INSERT INTO patrons (id, cardnumber, surname, first_name, branch_id, category_id, enrolled, expires)
+    VALUES (1, 'P-1', 'Fictional', 'Ada', 71, 71, '2024-01-01', '2090-01-01'),
+           (2, 'P-2', 'Fictional', 'Bia', 71, 71, '2024-01-01', '2090-01-01');
+  INSERT INTO report_branch_grants (staff_id, branch_id) VALUES (${author}, 71);
+  INSERT INTO report_definitions (id, owner, name, revision) VALUES (${OLD + 22}, ${author}, 'Readers', 1);`);
+db.prepare("INSERT INTO report_revisions (report_id, revision, mode, body) VALUES (?, 1, 'blocks', ?)").run(
+  OLD + 22,
+  JSON.stringify({ version: 2, entity: "patron", show: { rows: { columns: [{ field: "name" }] } } }),
+);
+db.prepare("INSERT INTO report_definitions (id, owner, name, revision) VALUES (?, ?, 'Titles', 1)").run(OLD + 23, author);
+db.prepare("INSERT INTO report_revisions (report_id, revision, mode, body) VALUES (?, 1, 'blocks', ?)").run(
+  OLD + 23,
+  JSON.stringify({ version: 2, entity: "instance", show: { rows: { columns: [{ field: "title" }] } } }),
+);
 // Two charts of the same prices, one of them of an Item with none.
 ["bars", "lines"].forEach((draw, place) => {
   const summary = { groups: [{ field: "barcode" }], measures: [{ of: { greatest: "price" } }], chart: { draw, measure: 1 } };
@@ -183,9 +198,9 @@ async function numbers(name, page) {
 /** The whole of a report goes to the tools that work on many Items, from a saved report and from
  * the blocks, with the keyboard. */
 async function sends(name, page) {
-  const press = async (from) => {
+  const press = async (from, ready = "3 Items of the report are ready to go.") => {
     const [tab] = await Promise.all([page.context().waitForEvent("page"), from.focus().then(() => page.keyboard.press("Enter"))]);
-    await tab.getByRole("status").getByText("3 Items of the report are ready to go.").waitFor();
+    await tab.getByRole("status").getByText(ready).waitFor();
     // The focus is on the only button.
     await tab.keyboard.press("Enter");
     return tab;
@@ -208,6 +223,52 @@ async function sends(name, page) {
   assert.deepEqual(await labels.locator("main input[name=item]").evaluateAll((all) => all.map((one) => one.value)), ["3", "2", "1"], name);
   await labels.close();
   assert.equal(await page.locator("#report-try tbody tr").count(), 3, name);
+
+  // Records go to the batch that changes them, and go along from step to step.
+  await page.goto(`${base}/equipe/relatorios/estudio/${OLD + 23}/rodar`);
+  await page.locator("main").getByRole("button", { name: "Run report" }).click();
+  await page.locator("main").getByText("Send the whole result to a tool").click();
+  const records = await press(page.getByRole("button", { name: "Change records in batch" }), "1 record of the report is ready to go.");
+  await records.getByText("1 Instance").first().waitFor();
+  await records.getByLabel("Property to change").selectOption("instance.title");
+  await records.locator("form.record-batch-what button").focus();
+  await records.keyboard.press("Enter");
+  await records.locator("#batch-find").fill("Tales");
+  await records.locator("#batch-with").fill("Stories");
+  await records.keyboard.press("Enter");
+  await records.getByRole("button", { name: "Change 1 record" }).waitFor();
+  await records.close();
+
+  // Records go to their deletion, which shows a preview and goes no further without an answer.
+  const going = await press(page.getByRole("button", { name: "Delete records in batch" }), "1 record of the report is ready to go.");
+  await going.getByRole("button", { name: "Delete 1 record" }).waitFor();
+  assert.equal(await going.evaluate(() => document.activeElement.name), "emptied");
+  await going.keyboard.press("Enter");
+  assert.equal(await going.locator("[name=emptied]:checked").count(), 0);
+  await going.getByRole("heading", { name: "Delete the records of the report" }).waitFor();
+  await going.close();
+
+  // Titles go to a list of the library, made on the way.
+  const listed = await press(page.getByRole("button", { name: "Add to a library list" }), "1 record of the report is ready to go.");
+  await listed.getByText("1 title", { exact: true }).waitFor();
+  await listed.getByLabel("Name", { exact: true }).fill(`From a report ${Date.now()}`);
+  await listed.keyboard.press("Enter");
+  await listed.getByText("The list was saved.").waitFor();
+  await listed.close();
+
+  // Patrons go to the batch that changes them, which opens with them chosen.
+  await page.goto(`${base}/equipe/relatorios/estudio/${OLD + 22}/rodar`);
+  await page.locator("main").getByRole("button", { name: "Run report" }).click();
+  await page.locator("main").getByText("Send the whole result to a tool").click();
+  const patrons = await press(page.getByRole("button", { name: "Change patrons in batch" }), "2 patrons of the report are ready to go.");
+  const chosen = patrons.getByRole("radio", { name: "2 patrons sent by another page" });
+  await chosen.waitFor();
+  assert.ok(await chosen.isChecked(), name);
+  await patrons.getByLabel("New end", { exact: false }).first().fill("2091-01-01");
+  await patrons.keyboard.press("Enter");
+  await patrons.getByRole("button", { name: "Change 2 patrons" }).waitFor();
+  assert.ok(await chosen.isChecked(), name);
+  await patrons.close();
 }
 
 async function run(name) {

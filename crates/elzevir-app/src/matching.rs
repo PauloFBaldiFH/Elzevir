@@ -6,7 +6,7 @@ use elzevir_domain::catalog::{IdentifierKind, MatchRule, isbn13};
 use elzevir_marc::{Limits, RecordRef, Tag};
 use serde::{Deserialize, Serialize};
 
-use crate::catalog::NewRecord;
+use crate::catalog::{NewInstance, NewRecord};
 use crate::search::normalized_identifier;
 
 /// One match key of a record: records with the same rule and key are the same record.
@@ -21,12 +21,17 @@ pub struct MatchKey {
 /// Every match key of `record`, under every rule, without repeats.
 #[must_use]
 pub fn match_keys(record: &NewRecord) -> Vec<MatchKey> {
-    let mut keys: Vec<MatchKey> = record
-        .instance
+    keys_of(&record.instance, record.source.as_deref())
+}
+
+/// Every match key of an Instance and the record it came from, without repeats.
+#[must_use]
+pub fn keys_of(instance: &NewInstance, source: Option<&[u8]>) -> Vec<MatchKey> {
+    let mut keys: Vec<MatchKey> = instance
         .identifiers
         .iter()
         .filter_map(|identifier| identifier_key(identifier.kind, &identifier.value))
-        .chain(record.source.as_deref().and_then(koha_biblionumber_key))
+        .chain(source.and_then(koha_biblionumber_key))
         .collect();
     keys.sort();
     keys.dedup();
@@ -67,7 +72,16 @@ pub fn koha_biblionumber_key(source: &[u8]) -> Option<MatchKey> {
 /// Control number as written, qualified by format and assigning agency when present.
 #[must_use]
 pub fn source_control_number(record: &NewRecord) -> Option<(String, String)> {
-    let source = RecordRef::parse(record.source.as_deref()?, &Limits::default()).ok()?;
+    control_number_of(&record.instance, record.source.as_deref())
+}
+
+/// The same, of an Instance and the record it came from.
+#[must_use]
+pub fn control_number_of(
+    instance: &NewInstance,
+    source: Option<&[u8]>,
+) -> Option<(String, String)> {
+    let source = RecordRef::parse(source?, &Limits::default()).ok()?;
     let text = |tag| {
         source
             .fields_with_tag(Tag::new(tag))
@@ -77,8 +91,7 @@ pub fn source_control_number(record: &NewRecord) -> Option<(String, String)> {
             .filter(|s| !s.is_empty())
     };
     let number = text(*b"001")?;
-    let system = if record
-        .instance
+    let system = if instance
         .original
         .as_ref()
         .is_some_and(|r| r.family == "UNIMARC")

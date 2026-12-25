@@ -129,17 +129,21 @@ pub(in crate::import) fn read_rows(
         })
     })
     .map_err(|e| match refusal {
-        Some(reason) => format!("PostgreSQL inventory: line {}: {reason}", e.line),
+        Some(reason) => format!("PostgreSQL inventory: {}: {reason}", e.place),
         None => e.to_string(),
     })?;
     for (name, mut projection) in selected {
-        let table = inventory.get(name).ok_or("missing mapped COPY table")?;
+        let table = inventory
+            .tables
+            .get(name)
+            .ok_or("missing mapped COPY table")?;
         projection.bind(&table.columns)?;
     }
     Ok(())
 }
 
-fn decode(value: &[u8]) -> Result<Vec<u8>, &'static str> {
+/// The text of a COPY field, with the escapes `COPY ... TO` writes undone.
+pub(in crate::import) fn decode(value: &[u8]) -> Result<Vec<u8>, &'static str> {
     let mut bytes = value.iter().copied();
     let mut decoded = Vec::with_capacity(value.len());
     while let Some(b) = bytes.next() {
@@ -149,6 +153,9 @@ fn decode(value: &[u8]) -> Result<Vec<u8>, &'static str> {
                 Some(b'n') => b'\n',
                 Some(b'r') => b'\r',
                 Some(b't') => b'\t',
+                Some(b'b') => 0x08,
+                Some(b'f') => 0x0C,
+                Some(b'v') => 0x0B,
                 _ => return Err("unsupported escape in COPY record"),
             }
         } else {

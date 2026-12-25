@@ -165,7 +165,7 @@ fn the_count_opens_the_list_and_the_list_the_change() {
     assert_eq!(status(&past), 303);
     assert_eq!(
         header(&past, "location"),
-        Some(format!("{LIST}?pagina=2").as_str())
+        Some(format!("{LIST}?ordem=dia&pagina=2").as_str())
     );
 
     // The change of many patrons opens with the filter, and changes nothing by itself.
