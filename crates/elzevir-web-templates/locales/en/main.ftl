@@ -10552,8 +10552,8 @@ bin-period-past = { $count ->
    *[other] { $count } deletions are past the period.
 }
 bin-period-batches = { $count ->
-    [one] 1 change in many records is past it too.
-   *[other] { $count } changes in many records are past it too.
+    [one] 1 change in many records or import is past it too.
+   *[other] { $count } changes in many records and imports are past it too.
 }
 bin-period-change = Change the period
 bin-period-kept-then-purged = Kept in the bin, then deleted for good by itself: { $value }.
@@ -10578,12 +10578,12 @@ bin-past-description-only = { $count ->
    *[other] { $count } other lines were deleted before the bin existed, have only a description and stay.
 }
 bin-past-batches = { $count ->
-    [one] 1 change in many records is past the period too. Afterwards it can no longer be undone; the records stay as they are.
-   *[other] { $count } changes in many records are past the period too. Afterwards they can no longer be undone; the records stay as they are.
+    [one] 1 change in many records or import is past the period too. Afterwards it can no longer be undone; the records stay as they are.
+   *[other] { $count } changes in many records and imports are past the period too. Afterwards they can no longer be undone; the records stay as they are.
 }
 bin-past-emptied = { $count ->
-    [one] 1 change in many records can no longer be undone.
-   *[other] { $count } changes in many records can no longer be undone.
+    [one] 1 change in many records or import can no longer be undone.
+   *[other] { $count } changes in many records and imports can no longer be undone.
 }
 bin-past-needed = { $count ->
     [one] 1 deletion stayed, because another one in the bin needs it. Open it from the list to see which.
