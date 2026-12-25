@@ -96,6 +96,34 @@ const MISSED_SEARCH_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac, Channel::PeriodicRun],
 };
 
+/// `catalog.portal.next_shelf`.
+const NEXT_SHELF: ChoiceInfo = ChoiceInfo {
+    key: "catalog.portal.next_shelf",
+    domain: ChoiceDomain::Catalog,
+    column: "next_shelf",
+    value: ChoiceType::OptionSet {
+        values: &["shown", "branch", "location", "collection"],
+        koha_default: &["shown", "branch", "location", "collection"],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[
+        "OPACShelfBrowser",
+        "ShelfBrowserUsesHomeBranch",
+        "ShelfBrowserUsesLocation",
+        "ShelfBrowserUsesCcode",
+    ],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "opac-rules-title",
+    question: "choice-next-shelf",
+    search_words: "choice-next-shelf-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `catalog.portal.opac_on_order`.
 const OPAC_ON_ORDER: ChoiceInfo = ChoiceInfo {
     key: "catalog.portal.opac_on_order",
@@ -4080,6 +4108,8 @@ pub enum CatalogChoiceKey {
     HarvestItems,
     /// `catalog.portal.missed_search_days`.
     MissedSearchDays,
+    /// `catalog.portal.next_shelf`.
+    NextShelf,
     /// `catalog.portal.opac_on_order`.
     OpacOnOrder,
     /// `catalog.portal.popular_titles`.
@@ -4090,11 +4120,12 @@ pub enum CatalogChoiceKey {
 
 impl CatalogChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::BinAutoPurge,
         Self::BinDays,
         Self::HarvestItems,
         Self::MissedSearchDays,
+        Self::NextShelf,
         Self::OpacOnOrder,
         Self::PopularTitles,
         Self::RecordReports,
@@ -4108,6 +4139,7 @@ impl CatalogChoiceKey {
             Self::BinDays => &BIN_DAYS,
             Self::HarvestItems => &HARVEST_ITEMS,
             Self::MissedSearchDays => &MISSED_SEARCH_DAYS,
+            Self::NextShelf => &NEXT_SHELF,
             Self::OpacOnOrder => &OPAC_ON_ORDER,
             Self::PopularTitles => &POPULAR_TITLES,
             Self::RecordReports => &RECORD_REPORTS,

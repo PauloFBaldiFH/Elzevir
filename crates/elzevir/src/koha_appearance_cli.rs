@@ -41,6 +41,10 @@ pub(crate) fn migrate(store: &ElzevirStore, prefs: &PrefsReport) -> Result<(), S
         let choice = CatalogChoice::PopularTitles(on);
         WriteCommand::CatalogSettings(CatalogSettingsCommand::MigrateKohaChoice(choice))
     });
+    let shelf = prefs.next_shelf.map(|shelf| {
+        let choice = CatalogChoice::NextShelf(shelf);
+        WriteCommand::CatalogSettings(CatalogSettingsCommand::MigrateKohaChoice(choice))
+    });
     set_languages(store, &prefs.languages)?;
     // Whatever the row's version: the switch runs before anyone saves a choice here.
     let choices = (!prefs.policy_choices.is_empty()).then(|| {
@@ -60,6 +64,7 @@ pub(crate) fn migrate(store: &ElzevirStore, prefs: &PrefsReport) -> Result<(), S
         .chain(on_order)
         .chain(reports)
         .chain(popular)
+        .chain(shelf)
         .chain(choices)
         .chain(new_items)
     {
@@ -229,6 +234,16 @@ pub(crate) fn report(prefs: &PrefsReport) -> String {
         text.push_str(&info.koha_origin.join(", "));
         text.push('\n');
     }
+    if let Some(shelf) = prefs.next_shelf {
+        let info = CatalogChoice::NextShelf(shelf).key().info();
+        text.push_str("policy choices: ");
+        text.push_str(info.key);
+        text.push_str(" = ");
+        text.push_str(&shelf.as_text());
+        text.push_str(" from ");
+        text.push_str(&info.koha_origin.join(", "));
+        text.push('\n');
+    }
     if !prefs.appearance_review.is_empty() {
         text.push_str("appearance: not carried over, pick the logo and color in Elzevir: ");
         text.push_str(&prefs.appearance_review.join(", "));
@@ -251,6 +266,7 @@ mod tests {
             opac_on_order: Some(true),
             record_reports: Some(elzevir_app::record_reports::WhoReports::Patrons),
             popular_titles: Some(false),
+            next_shelf: Some(elzevir_app::next_shelf::NextShelf::default()),
             languages: KohaLanguages::read(|name| match name {
                 "OPACLanguages" => "pt-BR,en,fr-FR",
                 "opaclanguagesdisplay" => "1",
@@ -279,6 +295,7 @@ mod tests {
              policy choices: catalog.portal.opac_on_order = yes from OPACAcquisitionDetails\n\
              policy choices: catalog.portal.record_reports = patrons from OpacCatalogConcerns\n\
              policy choices: catalog.portal.popular_titles = no from OpacTopissue\n\
+             policy choices: catalog.portal.next_shelf = shown,branch,location,collection from OPACShelfBrowser, ShelfBrowserUsesHomeBranch, ShelfBrowserUsesLocation, ShelfBrowserUsesCcode\n\
              appearance: not carried over, pick the logo and color in Elzevir: OPACUserCSS, OPACUserJS\n"
         );
         let unset = report(&PrefsReport::default());

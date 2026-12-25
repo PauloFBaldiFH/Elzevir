@@ -233,6 +233,7 @@ mod missed_searches;
 mod module_settings;
 mod movement_import;
 mod native_items;
+mod next_shelf;
 mod notice_center;
 mod notice_destinations;
 mod notice_languages;
