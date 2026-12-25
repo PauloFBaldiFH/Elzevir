@@ -7638,6 +7638,7 @@ studio-block-measure-average = média
 studio-block-measure-least = menor ou mais antigo
 studio-block-measure-greatest = maior ou mais recente
 studio-block-kept = { $measure }: { $field }
+studio-block-counted = da lista { $many }, { $measure }: { $field }
 studio-block-question = perguntar por { $title }
 studio-block-test-equal = é
 studio-block-test-not-equal = não é

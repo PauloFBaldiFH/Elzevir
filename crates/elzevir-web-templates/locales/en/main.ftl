@@ -9228,6 +9228,7 @@ studio-block-measure-average = mean
 studio-block-measure-least = least or earliest
 studio-block-measure-greatest = greatest or latest
 studio-block-kept = { $measure }: { $field }
+studio-block-counted = of the list { $many }, { $measure }: { $field }
 studio-block-question = ask for { $title }
 studio-block-test-equal = is
 studio-block-test-not-equal = is not
