@@ -314,6 +314,10 @@ const FATES: &[(&str, Fate)] = &[
         Elsewhere("records losing an Item in the command, emptied when it ends"),
     ),
     (
+        "oai_set_records",
+        Elsewhere("the sets it was in, read again from the search of each (oai-pmh.md, item 11c)"),
+    ),
+    (
         "authority_nodes",
         Elsewhere("its subject is an authority, not an entity"),
     ),

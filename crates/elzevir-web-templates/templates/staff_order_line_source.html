@@ -3,17 +3,19 @@
 {% match source.answer %}
 {% when None %}
 <p class="draft-status"><a class="currency-link" href="{{ source.url }}">{{ t.get_with("order-source-search", "source", source.name) }}</a>{% if source.at_once %} <span class="htmx-indicator">{{ t.get("draft-waiting") }}</span>{% endif %}</p>
-{% when Some with (DraftOutcome::Found { total, drafts, skipped, missing, kept, next_page }) %}
+{% when Some with (DraftOutcome::Found { total, drafts, skipped, missing, kept, loosened, next_page }) %}
 <p class="draft-status">{{ total }}</p>
 <ul class="subscription-choices">
 {% for draft in drafts %}<li><a href="{{ source.use_url }}{{ draft.key }}"><strong>{{ draft.title }}</strong>{% if !draft.details.is_empty() %}<span class="muted">{{ draft.details }}</span>{% endif %}{% if !draft.isbns.is_empty() %}<span class="muted">ISBN {{ draft.isbns }}</span>{% endif %}<span class="muted">{{ t.get("order-source-use") }}</span></a></li>{% endfor %}
 </ul>
 {% if *skipped > 0 %}<p class="draft-status">{{ t.get("draft-unreadable") }} {{ skipped }}</p>{% endif %}
 {% if *missing > 0 %}<p class="draft-status">{{ t.get("draft-missing") }} {{ missing }}</p>{% endif %}
+{% if let Some(loosened) = loosened %}<p class="draft-status">{{ loosened }}</p>{% endif %}
 {% if let Some(kept) = kept %}<p class="draft-status">{{ kept }} <a class="currency-link" href="{{ source.again_url }}">{{ t.get("draft-again") }}</a></p>{% endif %}
 {% if next_page.is_some() %}<p class="draft-status"><a class="currency-link" href="{{ source.next_url }}">{{ t.get("draft-next") }}</a></p>{% endif %}
-{% when Some with (DraftOutcome::Nothing { kept }) %}
+{% when Some with (DraftOutcome::Nothing { kept, loosened }) %}
 <p class="draft-status">{{ t.get("draft-nothing") }}</p>
+{% if let Some(loosened) = loosened %}<p class="draft-status">{{ loosened }}</p>{% endif %}
 {% if let Some(kept) = kept %}<p class="draft-status">{{ kept }} <a class="currency-link" href="{{ source.again_url }}">{{ t.get("draft-again") }}</a></p>{% endif %}
 {% when Some with (DraftOutcome::NoResponse(why)) %}
 <p class="draft-status draft-silent">{{ why }} <a class="currency-link" href="{{ source.url }}">{{ t.get("order-source-again") }}</a></p>
