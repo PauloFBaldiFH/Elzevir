@@ -443,7 +443,7 @@ fn public_addresses() -> Vec<String> {
 fn varies_by(address: &str) -> &'static [&'static str] {
     let path = address.split('?').next().unwrap_or_default();
     match path.strip_prefix("/record/") {
-        Some(id) if !id.contains('/') => &["Accept", "Accept-Language, Cookie"],
+        Some(id) if id.parse::<i64>().is_ok() => &["Accept", "Accept-Language, Cookie"],
         _ => &["Accept-Language, Cookie"],
     }
 }
