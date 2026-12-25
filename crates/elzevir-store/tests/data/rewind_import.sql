@@ -1,3 +1,22 @@
+-- Undo migration 353 (which modules the library switched).
+DROP VIEW opac_hidden_instances;
+DROP TABLE module_settings;
+CREATE VIEW opac_hidden_instances (id) AS
+SELECT i.id FROM instances i
+WHERE i.opac_hidden = 1
+   OR (EXISTS (SELECT 1 FROM opac_item_rules)
+       AND coalesce((SELECT hide_emptied_records FROM opac_settings), 1) = 1
+       AND EXISTS (SELECT 1 FROM items it WHERE it.instance_id = i.id)
+       AND NOT EXISTS (
+           SELECT 1 FROM items it WHERE it.instance_id = i.id
+              AND NOT EXISTS (SELECT 1 FROM opac_hidden_items h WHERE h.id = it.id))
+       AND NOT EXISTS (
+           SELECT 1 FROM repo_deposits d WHERE d.instance_id = i.id AND d.state = 'published')
+       AND NOT EXISTS (
+           SELECT 1 FROM statements s JOIN ontology_names p ON p.id = s.property
+           WHERE s.parent IS NULL AND s.subject_kind = 3 AND s.subject_id = i.id
+             AND p.name = 'electronicLocator'
+             AND (s.iri LIKE 'http://_%' OR s.iri LIKE 'https://_%')));
 -- Undo migration 352 (the statuses whose Items fill no hold).
 DROP TABLE statuses_without_holds;
 -- Undo migration 351 (where a hold is picked up and its note).

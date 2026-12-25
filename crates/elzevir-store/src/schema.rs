@@ -1437,6 +1437,9 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 352: the statuses whose Items fill no hold (holds.md, item 13).
     include_str!("statuses_without_holds.sql"),
+    // 353: which modules the library switched (docs/specs/operations/modules.md, item 21),
+    // and what the public sees with the repository off.
+    include_str!("module_settings.sql"),
 ];
 
 /// The migration that creates `match_keys`.

@@ -197,6 +197,7 @@ mod loan_ports;
 mod loan_refusals;
 mod manual_entry;
 mod missed_searches;
+mod module_pages;
 mod modules;
 mod move_search;
 mod new_record;
@@ -2751,6 +2752,7 @@ fn block_routes() -> Router<AppState> {
         .merge(desk_records::routes())
         .merge(record_defaults::routes())
         .merge(harvest_sets::routes())
+        .merge(module_pages::routes())
         .merge(undoing::routes())
         .merge(draft_comparing::routes())
         .merge(family_deletion::routes())

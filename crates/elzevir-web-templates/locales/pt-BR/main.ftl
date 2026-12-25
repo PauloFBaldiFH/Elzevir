@@ -12093,6 +12093,57 @@ catalog-settings-saved = Configurações do catálogo salvas.
 catalog-settings-error-stale = Alguém mudou as configurações do catálogo enquanto isso. Confira e salve de novo.
 catalog-settings-error-format = Escolha um dos formatos.
 
+# Os módulos (docs/specs/operations/modules.md, itens 21 a 26).
+modules-title = Módulos
+modules-intro = Módulo é uma parte do sistema que a biblioteca pode não querer. Desligado, ele sai de todos os menus, telas e endereços, como se nunca tivesse existido. Nada é apagado: ligado de novo, mostra o que tinha.
+modules-back = Voltar aos módulos
+modules-is-on = Ligado
+modules-is-off = Desligado
+modules-never-changed = Como toda biblioteca começa.
+modules-chosen = Escolhido pela biblioteca.
+modules-ask-off = Desligar…
+modules-ask-on = Ligar…
+modules-do-off = Desligar: { $module }
+modules-do-on = Ligar: { $module }
+modules-cancel = Cancelar
+modules-heading-off = Antes de desligar
+modules-heading-on = Antes de ligar
+modules-kept = Nada é apagado. As cópias de segurança e as regras de quanto tempo os dados ficam continuam como antes.
+modules-switched-off = O módulo “{ $module }” está desligado.
+modules-switched-on = O módulo “{ $module }” está ligado.
+modules-error-stale = Alguém ligou ou desligou este módulo depois que você abriu a página. Veja como ele está agora e decida de novo.
+modules-error-already-on = Este módulo já estava ligado.
+modules-error-already-off = Este módulo já estava desligado.
+trail-modules-off = Módulo “{ $module }” desligado
+trail-modules-on = Módulo “{ $module }” ligado
+module-repository = Repositório digital
+module-repository-about = Os arquivos que a biblioteca guarda ou publica, como teses, fotografias e documentos.
+module-repository-off = { $published ->
+        [0] Nenhum depósito publicado sai do portal.
+        [one] 1 depósito publicado sai do portal, com seus arquivos, e o endereço dele deixa de responder.
+       *[other] { $published } depósitos publicados saem do portal, com seus arquivos, e os endereços deles deixam de responder.
+    }
+module-repository-on = { $published ->
+        [0] Não há depósito publicado para mostrar no portal.
+        [one] 1 depósito publicado volta ao portal, com seus arquivos, no endereço que tinha.
+       *[other] { $published } depósitos publicados voltam ao portal, com seus arquivos, nos endereços que tinham.
+    }
+module-repository-holds = Ao todo, o repositório guarda { $drafts ->
+        [one] 1 rascunho
+       *[other] { $drafts } rascunhos
+    } e { $files ->
+        [one] 1 arquivo
+       *[other] { $files } arquivos
+    }.
+module-repository-records-off = { $records ->
+        [one] 1 registro também sai do portal, porque o público não tem mais nada para usar nele.
+       *[other] { $records } registros também saem do portal, porque o público não tem mais nada para usar neles.
+    }
+module-repository-records-on = { $records ->
+        [one] 1 registro volta ao portal com o seu depósito.
+       *[other] { $records } registros voltam ao portal com os seus depósitos.
+    }
+
 # The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i).
 harvest-sets-title = Coleta por outros catálogos
 harvest-sets-hint = Um conjunto é uma parte do catálogo que outra biblioteca ou um portal pode copiar sozinha, como uma coleção digital. Cada um acompanha uma busca do OPAC: o que entra ou sai da busca entra ou sai do conjunto. O que o público não vê não está em nenhum conjunto.

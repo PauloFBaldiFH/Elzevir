@@ -28,6 +28,7 @@ use crate::discharges::DischargeCommand;
 use crate::invoices::InvoiceCommand;
 use crate::loan_notes::LoanNoteCommand;
 use crate::missed_searches::MissedSearchCommand;
+use crate::modules::{ModuleCommand, ModuleRefusal};
 use crate::oai::{OaiSetCommand, OaiSetId, OaiSetRefusal};
 use crate::opac_rules::{OpacRulesCommand, OpacRulesRefusal};
 use crate::patron_messages::MessageCommand;
@@ -182,6 +183,8 @@ pub enum WriteCommand {
     /// Changes the sets offered for harvest, or what is in one (docs/specs/opac/oai-pmh.md,
     /// items 11 to 11h).
     OaiSets(OaiSetCommand),
+    /// Switches a module on or off (docs/specs/operations/modules.md, item 21).
+    Modules(ModuleCommand),
     /// Changes what the library expects of a record, or reads the catalog for it
     /// (docs/specs/catalog/quality-rules.md, items 8 and 11).
     QualityRules(QualityRulesCommand),
@@ -559,6 +562,8 @@ pub enum WriteOutput {
     OpacRules,
     /// A set offered for harvest was kept, deleted or read again.
     OaiSets(OaiSetId),
+    /// A module was switched on or off.
+    Modules,
     /// The rules of what a record must have were saved or read the catalog.
     QualityRules,
     /// The default values of a content type were kept or removed.
@@ -729,6 +734,9 @@ pub enum WriteRefusal {
     /// A change to the sets offered for harvest was refused.
     #[error(transparent)]
     OaiSets(#[from] OaiSetRefusal),
+    /// A module was not switched.
+    #[error(transparent)]
+    Modules(#[from] ModuleRefusal),
     /// A change to what the library expects of a record was refused.
     #[error(transparent)]
     QualityRules(#[from] QualityRulesRefusal),
@@ -1268,6 +1276,7 @@ impl WriteCommand {
             Self::CatalogSettings(command) => command.kind(),
             Self::OpacRules(command) => command.kind(),
             Self::OaiSets(command) => command.kind(),
+            Self::Modules(command) => command.kind(),
             Self::QualityRules(command) => command.kind(),
             Self::RecordDefaults(command) => command.kind(),
             Self::AuthorTable(command) => command.kind(),
@@ -1417,7 +1426,9 @@ impl WriteCommand {
             Self::Tasks(_) => Permission::Tasks,
             // Koha: `parameters_remaining_permissions`. The installation's own work comes
             // with no staff member.
-            Self::KohaSwitchReported(_)
+            // Koha: `manage_sysprefs`, as each module is a preference there.
+            Self::Modules(_)
+            | Self::KohaSwitchReported(_)
             | Self::KohaSwitchPreviewed(_)
             | Self::KohaSwitchAccepted(_)
             | Self::PreviousCopyRemoved(_)

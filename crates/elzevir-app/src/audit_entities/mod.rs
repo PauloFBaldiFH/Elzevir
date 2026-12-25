@@ -119,6 +119,8 @@ pub const AI_CENTER: i64 = 4;
 pub const OPAC_SETTINGS: i64 = 5;
 /// The id of the quality settings row as an [`AuditEntity::Settings`] entity.
 pub const QUALITY_SETTINGS: i64 = 6;
+/// The id of the switches of the modules as an [`AuditEntity::Settings`] entity.
+pub const MODULES: i64 = 9;
 /// The id of the default values of a new record as an [`AuditEntity::Settings`] entity.
 pub const RECORD_DEFAULTS: i64 = 7;
 /// The id of the sets offered for harvest as an [`AuditEntity::Settings`] entity.
@@ -445,6 +447,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::AuthorTable(_) | WriteCommand::CatalogSettings(_) => one(E::Settings, CATALOG_SETTINGS),
         WriteCommand::OpacRules(_) => one(E::Settings, OPAC_SETTINGS),
         WriteCommand::OaiSets(_) => one(E::Settings, OAI_SETS),
+        WriteCommand::Modules(_) => one(E::Settings, MODULES),
         WriteCommand::QualityRules(_) => one(E::Settings, QUALITY_SETTINGS),
         WriteCommand::RecordDefaults(_) => one(E::Settings, RECORD_DEFAULTS),
         WriteCommand::CirculationSettings(_) => one(E::Settings, CIRCULATION_SETTINGS),

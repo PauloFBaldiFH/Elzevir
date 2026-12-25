@@ -243,6 +243,9 @@ jobs:
       - name: Check the pages of rules the library marks in Chromium and Firefox
         working-directory: e2e
         run: npm run opac-rules -- ../target/debug/elzevir chromium firefox
+      - name: Check the page that switches the modules in Chromium and Firefox
+        working-directory: e2e
+        run: npm run modules -- ../target/debug/elzevir chromium firefox
       - name: Check that the mark of an incomplete record leads to the field to fill in Chromium and Firefox
         working-directory: e2e
         run: npm run quality-marks -- ../target/debug/elzevir chromium firefox
