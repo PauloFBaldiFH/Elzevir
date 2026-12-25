@@ -58,10 +58,14 @@ mod sketched_cover;
 pub use drawn_cover::drawn_cover;
 pub use sketched_cover::sketched_cover;
 mod due_notices;
+mod harvest_sets;
 mod home_carousel;
 mod loan_notes;
 mod markdown;
 mod opac_account;
+pub use harvest_sets::{
+    HarvestSetField, HarvestSetPage, HarvestSetRow, HarvestSetsPage, HarvestSource, HarvestSources,
+};
 pub use home_carousel::{CarouselCover, HomeCarouselView};
 mod opac_lists;
 mod opac_routing_lists;

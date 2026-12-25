@@ -30,6 +30,9 @@
 /equipe/admin/calendario: circulation_policy
 /equipe/admin/catalogo: catalog_policy
 /equipe/admin/catalogo/historico: catalog_policy
+/equipe/admin/coleta: catalog_policy
+/equipe/admin/coleta/historico: catalog_policy
+/equipe/admin/coleta/novo: catalog_policy
 /equipe/admin/escolhas: system circulation_policy money_policy privacy_policy
 /equipe/admin/escolhas/historico: system circulation_policy money_policy privacy_policy
 /equipe/admin/escolhas/matriz: system circulation_policy money_policy privacy_policy

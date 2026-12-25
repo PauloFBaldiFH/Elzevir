@@ -210,7 +210,7 @@ fn read(state: &AppState, key: ShowcaseKey) -> Option<(Vec<SearchHit>, String)> 
 
 /// The OPAC search of a digital collection's published deposits, newest first
 /// (page-builder.md, item 33; deposit.md, stage 5, item 6).
-fn collection_address(collection: DigitalCollectionId) -> String {
+pub(crate) fn collection_address(collection: DigitalCollectionId) -> String {
     format!(
         "escopo=repositorios&f=digital_collection:{:032x}&sort=newest",
         collection.0

@@ -130,6 +130,7 @@ mod gift_accept;
 mod gift_papers;
 mod gift_titles;
 mod gifts;
+mod harvest_sets;
 mod history;
 mod hold_history;
 mod hold_queue;
@@ -2722,6 +2723,7 @@ fn block_routes() -> Router<AppState> {
         .merge(titles_to_catalog::routes())
         .merge(desk_records::routes())
         .merge(record_defaults::routes())
+        .merge(harvest_sets::routes())
         .merge(undoing::routes())
         .merge(family_deletion::routes())
         .route(

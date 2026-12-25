@@ -17,6 +17,7 @@ use super::response::{dc_element, escape};
 use crate::oai::DcElement;
 use crate::saved_searches::MAX_SEARCH_ADDRESS;
 use crate::search::SearchError;
+use crate::staff::StaffId;
 
 /// The most sets a library keeps.
 pub const MAX_SETS: usize = 200;
@@ -264,6 +265,37 @@ pub trait OaiSetStore: Send + Sync {
     ///
     /// When storage fails or has too many changes waiting.
     fn refresh(&self, refresh: OaiSetRefresh) -> Result<(), OaiUnavailable>;
+}
+
+/// Why a change of the sets did not happen.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum OaiSetError {
+    /// It was refused.
+    #[error(transparent)]
+    Refused(#[from] OaiSetRefusal),
+    /// The person may not change them.
+    #[error("the person may not change the sets")]
+    Denied,
+    /// The writer queue is full; try again.
+    #[error("the writer is busy")]
+    Busy,
+    /// Storage failed.
+    #[error(transparent)]
+    Unavailable(#[from] OaiUnavailable),
+}
+
+/// Port: the sets as the staff changes them. The store implements it.
+pub trait OaiSetEditor: OaiSetStore {
+    /// Applies `command` as `actor`, waiting for the writer.
+    ///
+    /// # Errors
+    ///
+    /// [`OaiSetError`] when it is refused or storage fails.
+    fn change_oai_sets(
+        &self,
+        actor: StaffId,
+        command: OaiSetCommand,
+    ) -> Result<OaiSetId, OaiSetError>;
 }
 
 /// What finds the records of a set: the OPAC's search, with the OPAC's visibility.
