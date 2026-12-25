@@ -2048,6 +2048,25 @@ draft-wrong-certificate = Not asked: the server’s certificate is not valid. Wh
 draft-refused = Refused:
 draft-unreadable = Unreadable records:
 draft-missing = Records the server did not send:
+draft-lines = Records found
+draft-line-sources = { $records } records from { $sources ->
+    [one] 1 source
+   *[other] { $sources } sources
+}
+draft-completeness = Completeness { $points } of { $most }
+draft-has-contributors = { $count ->
+    [one] 1 contributor
+   *[other] { $count } contributors
+}
+draft-has-subjects = { $count ->
+    [one] 1 subject
+   *[other] { $count } subjects
+}
+draft-has-edition = edition
+draft-has-language = language
+draft-has-extent = extent
+draft-has-classification = classification
+draft-has-rules = description rules
 draft-next = Next page
 draft-kept = Kept answer: the server sent it on { $when }.
 draft-again = Ask again

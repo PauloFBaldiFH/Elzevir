@@ -2,23 +2,26 @@
 //! The capture station of a new family (docs/specs/catalog/capture-station.md): each
 //! answer of the draft sources as it comes, and the drafts it found kept in memory until approved.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
+use elzevir_app::draft_lines::{Completeness, DraftLines, LineRecord, LinesChanged, Part};
 use elzevir_app::drafts::{
-    DRAFTS_PER_PAGE, Draft, DraftField, DraftQuery, DraftQueryError, DraftSource, MAX_DRAFT_PAGE,
-    SourceOutcome, TypedQuery,
+    DRAFTS_PER_PAGE, Draft, DraftField, DraftQuery, DraftQueryError, DraftSource, DraftSummary,
+    MAX_DRAFT_PAGE, SourceOutcome, SourceResult, TypedQuery,
 };
 use elzevir_app::server_test::TestStep;
 use elzevir_app::source_health::{Misconfigured, PauseReason};
 use elzevir_app::source_search::NoAnswer;
 use elzevir_app::source_servers::ServerId;
 use elzevir_app::staff::{Permission, StaffId, StaffIdentity};
-use elzevir_web_templates::{DraftAnswer, DraftLine, DraftOutcome, I18n};
+use elzevir_web_templates::{
+    DraftAnswer, DraftLine, DraftOutcome, I18n, JoinedLine, JoinedLines, JoinedRecord,
+};
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use serde::Deserialize;
@@ -32,7 +35,9 @@ use crate::{AppState, render};
 /// How long a found draft can still be approved (item 14).
 const KEPT_FOR: Duration = Duration::from_hours(2);
 /// Most drafts kept at once; the oldest goes first (item 14).
-const MOST_KEPT: usize = 1000;
+const MOST_KEPT: usize = 4000;
+/// Most searches whose lines are kept at once; the oldest goes first.
+const MOST_SEARCHES: usize = 200;
 
 /// The servers each operator's search asks (docs/specs/catalog/copy-cataloging.md, item 4a).
 pub(crate) type DraftSourcesOf = Arc<dyn Fn(StaffId) -> Arc<dyn DraftSource> + Send + Sync>;
@@ -41,6 +46,15 @@ pub(crate) type DraftSourcesOf = Arc<dyn Fn(StaffId) -> Arc<dyn DraftSource> + S
 pub(crate) struct Drafts {
     source: DraftSourcesOf,
     kept: Mutex<VecDeque<Kept>>,
+    searches: Mutex<VecDeque<KeptSearch>>,
+}
+
+/// The lines of one search, which its next pages join (docs/specs/catalog/
+/// copy-cataloging.md, items 23 to 24b).
+struct KeptSearch {
+    key: String,
+    at: Instant,
+    lines: DraftLines,
 }
 
 struct Kept {
@@ -54,7 +68,49 @@ impl Drafts {
         Self {
             source,
             kept: Mutex::new(VecDeque::new()),
+            searches: Mutex::default(),
         }
+    }
+
+    /// The search kept under `key`, or a new one when there is none (any more).
+    fn search(&self, key: &str) -> Option<String> {
+        let now = Instant::now();
+        // A poisoned list still holds whole entries: each push and pop is one step.
+        let mut searches = self.searches.lock().unwrap_or_else(PoisonError::into_inner);
+        searches.retain(|search| now.duration_since(search.at) <= KEPT_FOR);
+        if searches.iter().any(|search| search.key == key) {
+            return Some(key.to_owned());
+        }
+        if searches.len() >= MOST_SEARCHES {
+            searches.pop_front();
+        }
+        let key = random_token().ok()?;
+        searches.push_back(KeptSearch {
+            key: key.clone(),
+            at: now,
+            lines: DraftLines::default(),
+        });
+        Some(key)
+    }
+
+    /// Joins the drafts of one answer to the lines of the search `key`: what changed, for
+    /// the page.
+    fn join(&self, t: &I18n, key: &str, answer: &Answered, found: Vec<Draft>) -> JoinedLines {
+        let server = (answer.server, answer.name.as_str());
+        let records = found
+            .into_iter()
+            .filter_map(|draft| {
+                let approval = self.keep(draft.clone())?;
+                LineRecord::of(server, answer.page, approval, &draft)
+            })
+            .collect();
+        let instead_of = answer.again.then_some((answer.server, answer.page));
+        let mut searches = self.searches.lock().unwrap_or_else(PoisonError::into_inner);
+        let changed = searches
+            .iter_mut()
+            .find(|search| search.key == key)
+            .map(|search| search.lines.join(records, instead_of));
+        joined_lines(t, key, changed.unwrap_or_default())
     }
 
     /// The servers `staff` asks, without adding results to the approval queue.
@@ -92,6 +148,15 @@ impl Drafts {
     }
 }
 
+/// Whose answer joins the lines of a search.
+struct Answered {
+    server: ServerId,
+    name: String,
+    page: u32,
+    /// Whether it takes the place of the one this page had.
+    again: bool,
+}
+
 /// The query string of one source's answer (item 7).
 #[derive(Deserialize)]
 pub(crate) struct StationParams {
@@ -118,6 +183,9 @@ pub(crate) struct StationParams {
     #[serde(default)]
     standard_identifier: String,
     page: Option<u32>,
+    /// The search whose lines the answer joins.
+    #[serde(default)]
+    search: String,
     /// Asks the server itself, even when its answer is kept (copy-cataloging.md, item 16).
     again: Option<String>,
 }
@@ -181,9 +249,22 @@ pub(crate) async fn answer(
         Err(why) => return (StatusCode::UNPROCESSABLE_ENTITY, why).into_response(),
     };
     let page = params.page.unwrap_or(1).clamp(1, MAX_DRAFT_PAGE);
-    let asked = (ServerId(server), params.again.is_some());
-    match ask(&state, &drafts, staff, asked, query, page).await {
-        Ok(Some(outcome)) => render(&DraftAnswer { t, outcome }),
+    let server = ServerId(server);
+    let again = params.again.is_some();
+    match result(&drafts, staff, (server, again), query, page).await {
+        Ok(Some(result)) => {
+            let from = Answered {
+                server,
+                name: result.source,
+                page,
+                again,
+            };
+            let zone = &state.inner.config.time_zone;
+            let search = drafts.search(&params.search);
+            let (outcome, joined) =
+                in_lines(&drafts, (t, zone), search.as_deref(), &from, result.outcome);
+            render(&DraftAnswer { t, outcome, joined })
+        }
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(()) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
@@ -209,6 +290,12 @@ pub(crate) async fn search(
     };
     let source = drafts.of(operator.id);
     let zone = state.inner.config.time_zone.clone();
+    let names: HashMap<ServerId, String> = source
+        .sources()
+        .into_iter()
+        .map(|server| (server.id, server.name))
+        .collect();
+    let search = drafts.search("");
     told(
         Asker {
             state,
@@ -216,7 +303,15 @@ pub(crate) async fn search(
             operator,
         },
         move |stop, hear| source.search_each(&query, 1, stop, hear),
-        move |t, outcome| shown(&drafts, (t, &zone), outcome, 1),
+        move |t, server, outcome| {
+            let from = Answered {
+                server,
+                name: names.get(&server).cloned().unwrap_or_default(),
+                page: 1,
+                again: false,
+            };
+            in_lines(&drafts, (t, &zone), search.as_deref(), &from, outcome)
+        },
     )
 }
 
@@ -227,12 +322,25 @@ pub(crate) async fn ask(
     state: &AppState,
     drafts: &Drafts,
     staff: StaffId,
-    (server, again): (ServerId, bool),
+    asked: (ServerId, bool),
     query: DraftQuery,
     page: u32,
 ) -> Result<Option<DraftOutcome>, ()> {
+    let words = (&state.inner.i18n, &state.inner.config.time_zone);
+    let result = result(drafts, staff, asked, query, page).await?;
+    Ok(result.map(|result| shown(drafts, words, result.outcome, page)))
+}
+
+/// What the server itself, or its kept answer, says.
+async fn result(
+    drafts: &Drafts,
+    staff: StaffId,
+    (server, again): (ServerId, bool),
+    query: DraftQuery,
+    page: u32,
+) -> Result<Option<SourceResult>, ()> {
     let source = drafts.of(staff);
-    let result = tokio::task::spawn_blocking(move || {
+    tokio::task::spawn_blocking(move || {
         if again {
             source.search_again(server, &query, page)
         } else {
@@ -240,9 +348,110 @@ pub(crate) async fn ask(
         }
     })
     .await
-    .map_err(drop)?;
-    let words = (&state.inner.i18n, &state.inner.config.time_zone);
-    Ok(result.map(|result| shown(drafts, words, result.outcome, page)))
+    .map_err(drop)
+}
+
+/// The station's view of an answer whose drafts join the lines of the search `key`, and
+/// what changed in the lines. Without a search they stay with the answer.
+fn in_lines(
+    drafts: &Drafts,
+    words: (&I18n, &TimeZone),
+    key: Option<&str>,
+    from: &Answered,
+    mut outcome: SourceOutcome,
+) -> (DraftOutcome, Option<JoinedLines>) {
+    let joined = match (&mut outcome, key) {
+        (SourceOutcome::Found { drafts: found, .. }, Some(key)) => {
+            Some(drafts.join(words.0, key, from, std::mem::take(found)))
+        }
+        _ => None,
+    };
+    (shown(drafts, words, outcome, from.page), joined)
+}
+
+/// The changed lines, in the operator's words.
+fn joined_lines(t: &I18n, search: &str, changed: LinesChanged) -> JoinedLines {
+    let id = |number: usize| format!("{search}-{number}");
+    let lines = changed.lines.iter().filter_map(|line| {
+        let count = |many: usize| u64::try_from(many).unwrap_or(u64::MAX);
+        let numbers = [
+            ("records", count(line.others().len().saturating_add(1))),
+            ("sources", count(line.servers())),
+        ];
+        let best = line.best()?;
+        Some(JoinedLine {
+            id: id(line.number),
+            points: best.completeness.points(),
+            best: joined_record(t, best),
+            others: line
+                .others()
+                .iter()
+                .map(|record| joined_record(t, record))
+                .collect(),
+            sources: t.get_numbers("draft-line-sources", &numbers),
+        })
+    });
+    JoinedLines {
+        search: search.to_owned(),
+        lines: lines.collect(),
+        gone: changed.gone.into_iter().map(id).collect(),
+    }
+}
+
+fn joined_record(t: &I18n, record: &LineRecord) -> JoinedRecord {
+    JoinedRecord {
+        draft: draft_line(record.key.clone(), record.summary.clone()),
+        source: record.server_name.clone(),
+        completeness: completeness_words(t, &record.completeness),
+    }
+}
+
+/// The sum and what it counts (item 24).
+fn completeness_words(t: &I18n, said: &Completeness) -> String {
+    let counted = [
+        ("draft-has-contributors", said.contributors),
+        ("draft-has-subjects", said.subjects),
+    ];
+    let parts: Vec<String> = counted
+        .into_iter()
+        .filter(|(_, many)| *many > 0)
+        .map(|(key, many)| t.get_numbers(key, &[("count", u64::from(many))]))
+        .chain(said.parts.iter().map(|part| {
+            t.get(match part {
+                Part::Edition => "draft-has-edition",
+                Part::Language => "draft-has-language",
+                Part::Extent => "draft-has-extent",
+                Part::Classification => "draft-has-classification",
+                Part::Rules => "draft-has-rules",
+            })
+        }))
+        .collect();
+    let numbers = [
+        ("points", u64::from(said.points())),
+        ("most", u64::from(Completeness::MOST)),
+    ];
+    let sum = t.get_numbers("draft-completeness", &numbers);
+    if parts.is_empty() {
+        sum
+    } else {
+        format!("{sum}: {}", parts.join(", "))
+    }
+}
+
+/// A draft in the list, approved by `key`.
+fn draft_line(key: String, summary: DraftSummary) -> DraftLine {
+    let details = [summary.author, summary.edition, summary.publication]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" | ");
+    DraftLine {
+        key,
+        title: summary.title,
+        details,
+        isbns: summary.isbns.join(", "),
+        authority: None,
+    }
 }
 
 /// Why a server did not answer, in the operator's words (docs/specs/catalog/
@@ -326,19 +535,7 @@ fn shown(
                 .into_iter()
                 .filter_map(|draft| {
                     let summary = draft.summary.clone();
-                    let key = drafts.keep(draft)?;
-                    let details = [summary.author, summary.edition, summary.publication]
-                        .into_iter()
-                        .flatten()
-                        .collect::<Vec<_>>()
-                        .join(" | ");
-                    Some(DraftLine {
-                        key,
-                        title: summary.title,
-                        details,
-                        isbns: summary.isbns.join(", "),
-                        authority: None,
-                    })
+                    Some(draft_line(drafts.keep(draft)?, summary))
                 })
                 .collect();
             let shown_so_far = u64::from(page).saturating_mul(u64::from(DRAFTS_PER_PAGE));
