@@ -107,6 +107,8 @@ mod desk_registration;
 mod desk_search;
 mod desk_statuses;
 mod detail_lines;
+mod discharge_check;
+mod discharge_requests;
 mod discharges;
 mod donors;
 mod draft_station;
@@ -199,6 +201,7 @@ mod notice_rules;
 mod oai;
 mod opac;
 mod opac_account;
+mod opac_discharges;
 mod opac_ended_holds;
 mod opac_hold_pickup;
 mod opac_holds;
@@ -714,6 +717,8 @@ struct Shared {
     /// How many searches count their facets at once (see [`AppState::search_slot`]).
     search_slots: Arc<tokio::sync::Semaphore>,
     attempts: patron_login::Attempts,
+    /// Codes of discharges not confirmed, by the visitor's address.
+    discharge_checks: patron_login::Attempts,
     /// Refused staff sign-ins and their waits (staff-profiles.md, items 21 to 26).
     staff_sign_ins: staff_sign_in::SignInGuard,
     /// The home carousel's titles, kept until the index commits
@@ -762,6 +767,7 @@ impl Shared {
                 std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get),
             ))),
             attempts: patron_login::Attempts::default(),
+            discharge_checks: patron_login::Attempts::of(discharge_check::MOST_WRONG),
             staff_sign_ins: staff_sign_in::SignInGuard::default(),
             carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
             missed: Arc::default(),
@@ -1858,6 +1864,8 @@ fn account_pages() -> Router<AppState> {
     opac_password_change::routes()
         .merge(opac_self_renewal::routes())
         .merge(opac_privacy::routes())
+        .merge(opac_discharges::routes())
+        .route(discharge_check::PATH, get(discharge_check::page))
         .merge(policy_consent::routes())
         .route(
             "/conta/historico/exportar",

@@ -1,14 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `circ.issue_discharge`, `circ.close_with_discharge` and `circ.reverse_discharge`: the
 //! statement that a patron owes nothing, and what the closing changes on the record
-//! (docs/specs/circulation/discharge.md).
+//! (docs/specs/circulation/discharge.md). The requests are in `requests`.
+
+mod requests;
+
+use std::cmp::Reverse;
 
 use elzevir_app::audit_entities::AuditEntity;
-use elzevir_app::circulation_rules::{CirculationDeskError, CirculationOutput, CirculationRefusal};
+use elzevir_app::circulation_rules::{
+    CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
+};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::discharges::{
-    Discharge, DischargeCommand, DischargeId, DischargeReader, DischargeRefusal, IssueDischarge,
-    Reversal, ReverseDischarge,
+    ConfirmedDischarge, Discharge, DischargeCommand, DischargeId, DischargeRefusal, Discharges,
+    IssueDischarge, PatronRequests, Reversal, ReverseDischarge, WaitingDischarges,
 };
 use elzevir_app::holds::{HoldCancellation, HoldId};
 use elzevir_app::restrictions::RestrictionId;
@@ -47,6 +53,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &DischargeCommand) -> Applied {
         }
         DischargeCommand::Close(issue) => close(tx, issue)?,
         DischargeCommand::Reverse(reverse) => reverse_one(tx, reverse)?,
+        DischargeCommand::Ask(ask) => requests::ask(tx, ask)?,
+        DischargeCommand::Withdraw(withdraw) => requests::withdraw(tx, withdraw)?,
+        DischargeCommand::Decline(decline) => requests::decline(tx, decline)?,
     };
     Ok(WriteOutput::Circulation(CirculationOutput::Discharge(id)))
 }
@@ -137,7 +146,8 @@ fn may_issue(tx: &WriteTx<'_>, patron: PatronId) -> Result<(), CommandFailed<Wri
     Ok(())
 }
 
-/// Writes a statement (item 7).
+/// Writes a statement (item 7): it answers the request that waits when it says all that was
+/// asked, which a closing always does (item 21a).
 fn write(
     tx: &WriteTx<'_>,
     issue: &IssueDischarge,
@@ -145,6 +155,29 @@ fn write(
 ) -> rusqlite::Result<DischargeId> {
     let connection = tx.connection();
     let code = new_code(connection)?;
+    let answered = connection
+        .prepare_cached(
+            "UPDATE patron_discharges
+             SET kind = ?2, issued_at = ?3, issued_by = ?4, branch_id = ?5, code = ?6
+             WHERE patron_id = ?1 AND issued_at IS NULL AND closed_at IS NULL
+               AND (kind = ?2 OR ?2 = 'closing')
+             RETURNING id",
+        )?
+        .query_row(
+            params![
+                issue.patron.0,
+                kind.as_str(),
+                issue.at.to_string(),
+                tx.actor(),
+                issue.desk.0,
+                code.as_str(),
+            ],
+            |row| row.get(0),
+        )
+        .optional()?;
+    if let Some(id) = answered {
+        return Ok(DischargeId(id));
+    }
     connection.execute(
         "INSERT INTO patron_discharges (patron_id, kind, issued_at, issued_by, branch_id, code)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
@@ -318,13 +351,15 @@ fn reopen(connection: &Connection, patron: PatronId, found: &Issued) -> rusqlite
     Ok(())
 }
 
-/// Anonymizing the patron takes the reasons of the reversals out of the audit log, whose
-/// commands name the patron by id (docs/specs/circulation/lgpd.md, item 5).
+/// Anonymizing the patron takes the reasons of the reversals and of the requests declined out
+/// of the audit log, whose commands name the patron by id (docs/specs/circulation/lgpd.md,
+/// item 5).
 pub(crate) fn scrub_history(connection: &Connection, patron: PatronId) -> rusqlite::Result<()> {
     connection.execute(
         "UPDATE audit_log
-         SET command = json_set(command, '$.Circulation.Discharge.Reverse.reason', '')
-         WHERE kind = 'circ.reverse_discharge'
+         SET command = json_replace(command, '$.Circulation.Discharge.Reverse.reason', '',
+                                    '$.Circulation.Discharge.Decline.reason', '')
+         WHERE kind IN ('circ.reverse_discharge', 'circ.decline_discharge_request')
            AND seq IN (SELECT audit_seq FROM audit_entities
                        WHERE entity_kind = ?2 AND entity_id = ?1)",
         params![patron.0, AuditEntity::Patron.number()],
@@ -344,7 +379,7 @@ fn unknown(column: usize, text: &str) -> rusqlite::Error {
     )
 }
 
-/// One row of [`DischargeReader::discharges`].
+/// One row of [`Discharges::discharges`].
 fn discharge(row: &rusqlite::Row<'_>) -> rusqlite::Result<Discharge> {
     let kind: String = row.get(1)?;
     let code: Option<String> = row.get(5)?;
@@ -370,29 +405,67 @@ fn discharge(row: &rusqlite::Row<'_>) -> rusqlite::Result<Discharge> {
     })
 }
 
-impl DischargeReader for ElzevirStore {
+impl Discharges for ElzevirStore {
     fn discharges(&self, patron: PatronId) -> Result<Vec<Discharge>, CirculationDeskError> {
-        self.readers()
-            .read(|c| {
-                c.prepare_cached(
-                    "SELECT d.id, d.kind, d.issued_at, s.login, b.name, d.code,
+        let found: rusqlite::Result<Vec<Discharge>> = self.readers().read(|c| {
+            c.prepare_cached(
+                "SELECT d.id, d.kind, d.issued_at, s.login, b.name, d.code,
                             d.reversed_at, r.login, d.reversal_reason
                      FROM patron_discharges d
                      LEFT JOIN staff_accounts s ON s.id = d.issued_by
                      LEFT JOIN staff_accounts r ON r.id = d.reversed_by
                      LEFT JOIN branches b ON b.id = d.branch_id
-                     WHERE d.patron_id = ?1 AND d.issued_at IS NOT NULL
-                     ORDER BY d.id DESC",
-                )?
-                .query_map([patron.0], discharge)?
-                .collect()
-            })
-            .map_err(|error| unavailable(&error))
+                     WHERE d.patron_id = ?1 AND d.issued_at IS NOT NULL",
+            )?
+            .query_map([patron.0], discharge)?
+            .collect()
+        });
+        let mut found = found.map_err(|error| unavailable(&error))?;
+        // A request met later than another statement was issued has the older number.
+        found.sort_by_key(|issued| Reverse((issued.issued.timestamp(), issued.id)));
+        Ok(found)
     }
 
     fn guarantees_owe(&self, patron: PatronId) -> Result<Money, CirculationDeskError> {
         self.readers()
             .read(|c| crate::guarantors::guarantees_owe(c, patron))
             .map_err(|error| unavailable(&error))
+    }
+
+    fn requests(&self, patron: PatronId) -> Result<PatronRequests, CirculationDeskError> {
+        self.readers()
+            .read(|c| requests::of_patron(c, patron))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn waiting(&self, page: usize) -> Result<WaitingDischarges, CirculationDeskError> {
+        self.readers()
+            .read(|c| requests::waiting(c, page))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn confirm(
+        &self,
+        code: &DischargeCode,
+    ) -> Result<Option<ConfirmedDischarge>, CirculationDeskError> {
+        self.readers()
+            .read(|c| requests::confirm(c, code))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn send_own(&self, command: DischargeCommand) -> Result<DischargeId, CirculationDeskError> {
+        // Only what a patron may do passes without a staff member behind it.
+        let own = match &command {
+            DischargeCommand::Ask(ask) => ask.desk.is_none(),
+            DischargeCommand::Withdraw(_) => true,
+            _ => false,
+        };
+        if !own {
+            return Err(unavailable(&"only the staff answer a request"));
+        }
+        match self.patron_command(CirculationCommand::Discharge(command))? {
+            CirculationOutput::Discharge(id) => Ok(id),
+            _ => Err(unavailable(&"the writer answered with another result")),
+        }
     }
 }

@@ -129,6 +129,7 @@
 /equipe/leitores/lotes/novo: edit_patrons
 /equipe/leitores/novo: edit_patrons
 /equipe/leitores/planilha: edit_patrons
+/equipe/leitores/quitacoes: none
 /equipe/leitores/vencimentos: edit_patrons
 /equipe/listas: public_lists
 /equipe/mapa: everyone

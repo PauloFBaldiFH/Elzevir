@@ -2,10 +2,12 @@
 //! When the library may state that a patron owes nothing
 //! (docs/specs/circulation/discharge.md).
 
+use serde::{Deserialize, Serialize};
+
 use crate::catalog::Money;
 
 /// The two kinds of statement.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum DischargeKind {
     /// True for its day; the patron goes on using the library.
     OnDate,
@@ -106,6 +108,21 @@ impl std::fmt::Display for DischargeCode {
     }
 }
 
+/// The initials that the public page shows in place of the name (item 23b): the first letter
+/// of each word, without the ones written in small letters, such as "da", unless all are.
+#[must_use]
+pub fn initials(name: &str) -> String {
+    let first = |word: &str| word.chars().find(|letter| letter.is_alphanumeric());
+    let letters: Vec<char> = name.split_whitespace().filter_map(first).collect();
+    let capitals = letters.iter().any(|letter| !letter.is_lowercase());
+    letters
+        .into_iter()
+        .filter(|letter| !(capitals && letter.is_lowercase()))
+        .map(|letter| format!("{}.", letter.to_uppercase()))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// What the statement asks of the patron.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DischargeFacts {
@@ -164,6 +181,20 @@ mod tests {
             "000G-40R4-0M30-E27U",
         ] {
             assert_eq!(DischargeCode::parse(typed), None, "{typed}");
+        }
+    }
+
+    #[test]
+    fn the_initials_do_not_tell_the_name() {
+        for (name, expected) in [
+            ("Maria da Silva", "M. S."),
+            ("Ana Lúcia Sá e Souza", "A. L. S. S."),
+            ("josé de souza", "J. D. S."),
+            ("  Élio  (Zé) d'Ávila ", "É. Z."),
+            ("李 小龍", "李. 小."),
+            ("", ""),
+        ] {
+            assert_eq!(initials(name), expected, "{name}");
         }
     }
 
