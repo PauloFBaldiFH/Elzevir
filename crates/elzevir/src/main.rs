@@ -66,6 +66,7 @@ mod koha_left_behind_cli;
 mod koha_letters_cli;
 mod koha_lists_cli;
 mod koha_migration_cli;
+mod koha_oai_sets_cli;
 mod koha_opac_rules_cli;
 mod koha_order_claims_cli;
 mod koha_order_lines_cli;

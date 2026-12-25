@@ -1466,7 +1466,6 @@ koha-left-topic-quotes = citações do dia
 koha-left-topic-translations = traduções das descrições da própria biblioteca
 koha-left-topic-table-settings = colunas e ordem definidas para as tabelas do Koha
 koha-left-topic-item-search-fields = campos acrescentados à busca de exemplares
-koha-left-topic-oai-sets = conjuntos OAI-PMH
 koha-left-topic-oai-harvest = repositórios OAI-PMH coletados
 koha-left-topic-service-accounts = chaves e contas de outros serviços
 koha-left-topic-report-definitions = definições dos relatórios guiados

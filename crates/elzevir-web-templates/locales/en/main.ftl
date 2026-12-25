@@ -3216,7 +3216,6 @@ koha-left-topic-quotes = quotes of the day
 koha-left-topic-translations = translations of the library's own descriptions
 koha-left-topic-table-settings = columns and order set for Koha's tables
 koha-left-topic-item-search-fields = fields added to the item search
-koha-left-topic-oai-sets = OAI-PMH sets
 koha-left-topic-oai-harvest = OAI-PMH repositories harvested
 koha-left-topic-service-accounts = keys and accounts of other services
 koha-left-topic-report-definitions = definitions of the guided reports
