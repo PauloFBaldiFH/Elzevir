@@ -184,3 +184,81 @@ fn koha_s_acquisitions_switch_whole_and_sum_as_in_koha() {
     assert_eq!(koha.len(), 4, "one line per fund");
     assert_eq!(elzevir_fund_figures(&found.fund_costs, values), koha);
 }
+
+/// A file of an invoice as it was kept: the number, the name, the description and the
+/// type; who added it and when; the hash.
+type KeptFile = ([String; 4], (Option<i64>, i64), String);
+
+/// The files of invoices come with the switch, once, and are kept among the repository's
+/// files (docs/specs/acquisitions/purchase-documents.md, items 12 and 13).
+#[test]
+fn the_files_of_koha_s_invoices_come_with_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let (data, dump) = (path(dir.path(), "data"), path(dir.path(), "dump.sql"));
+    let files = "CREATE TABLE `misc_files` (`file_id` int(11) NOT NULL, \
+         `table_tag` varchar(255) NOT NULL, `record_id` int(11) NOT NULL, \
+         `file_name` varchar(255) NOT NULL, `file_type` varchar(255) NOT NULL, \
+         `file_description` varchar(255) DEFAULT NULL, `file_content` longblob NOT NULL, \
+         `date_uploaded` timestamp NOT NULL);\n\
+         INSERT INTO `misc_files` VALUES \
+         (1,'aqinvoices',1,'nota.pdf','application/pdf','NF-e','%PDF-1.7','2027-03-10 13:00:00'),\
+         (2,'aqinvoices',2,'page.html','text/html',NULL,'<p>','2027-03-10 13:00:00'),\
+         (3,'aqinvoices',99,'lost.pdf','application/pdf',NULL,'%PDF-1','2027-03-10 13:00:00'),\
+         (4,'aqinvoices',2,'empty.pdf','application/pdf',NULL,'','2027-03-10 13:00:00');\n";
+    std::fs::write(&dump, format!("{RECORDING}\n{files}")).unwrap();
+    let mut args = vec!["switch-from-koha", "--rehearsal", "--data-dir", &data];
+    args.extend(CURRENCIES);
+    args.push(&dump);
+    let switch = elzevir(&args);
+    let report = text(&switch.stdout);
+    assert!(switch.status.success(), "{report}{}", text(&switch.stderr));
+    has_lines(
+        &report,
+        &[
+            "files of invoices: 2 brought (11 bytes), 0 already here",
+            "files of invoices left out: 1: their invoice did not come",
+            "files of invoices left out: 1: empty",
+        ],
+    );
+    assert!(!report.contains("nota.pdf"), "a file's name in {report}");
+    let database = rusqlite::Connection::open(Path::new(&data).join("elzevir.db")).unwrap();
+    let mut statement = database
+        .prepare(
+            "SELECT i.number, f.name, f.description, f.media_type, f.added_by, f.added_at,
+                 lower(hex(f.object_hash))
+             FROM purchase_files f JOIN invoices i ON i.id = f.invoice_id ORDER BY f.id",
+        )
+        .unwrap();
+    let kept: Vec<KeptFile> = statement
+        .query_map([], |row| {
+            Ok((
+                [row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?],
+                (row.get(4)?, row.get(5)?),
+                row.get(6)?,
+            ))
+        })
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let words = |at: usize| {
+        let (words, added, _) = kept.get(at).unwrap();
+        assert_eq!(*added, (None, 1_804_683_600));
+        words.clone()
+    };
+    assert_eq!(kept.len(), 2);
+    assert_eq!(
+        words(0),
+        ["NF-FIC-I1", "nota.pdf", "NF-e", "application/pdf"]
+    );
+    assert_eq!(
+        words(1),
+        ["NF-FIC-I2", "page.html", "", "application/octet-stream"]
+    );
+    let hash = kept.first().unwrap().2.as_str();
+    let object = Path::new(&data)
+        .join("repository/objects/sha256")
+        .join(hash.get(..2).unwrap())
+        .join(hash.get(2..4).unwrap())
+        .join(hash);
+    assert_eq!(std::fs::read(object).unwrap(), b"%PDF-1.7");
+}

@@ -3227,7 +3227,6 @@ koha-left-topic-oai-harvest = OAI-PMH repositories harvested
 koha-left-topic-service-accounts = keys and accounts of other services
 koha-left-topic-report-definitions = definitions of the guided reports
 koha-left-topic-patron-files = files attached to patrons
-koha-left-topic-record-files = files attached to invoices, baskets and other records
 koha-left-topic-patron-photos = patron photographs
 koha-left-topic-marc-templates = MARC modification templates
 koha-left-topic-editor-macros = advanced editor macros
