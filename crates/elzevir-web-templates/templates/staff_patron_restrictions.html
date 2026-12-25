@@ -22,6 +22,8 @@
       <label>{{ t.get("restrictions-lift-reason") }} <input type="text" name="reason" maxlength="500" required autocomplete="off"{% if let Some((refused, typed)) = lifting %}{% if refused == placed %} value="{{ typed }}"{% endif %}{% endif %}></label>
       <button type="submit">{{ t.get("restriction-lift") }}</button>
     </form></li>
+  {% when RestrictionLift::Reversal(discharge) %}
+  <li><p>{{ restriction.text }}{% if let Some(detail) = restriction.detail %} {{ detail }}{% endif %}</p><p class="form-hint"><a href="/equipe/leitores/{{ id }}/quitacao#discharge-{{ discharge }}">{{ t.get("restrictions-lift-by-reversal") }}</a></p></li>
   {% endmatch %}
 {% endfor %}
 </ul>

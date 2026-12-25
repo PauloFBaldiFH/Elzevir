@@ -1,0 +1,25 @@
+{
+  "version": 2,
+  "entity": "hold",
+  "show": {
+    "rows": {
+      "columns": [
+        {"field": "patron.name"},
+        {"field": "patron.card_number"},
+        {"field": "instance.title"},
+        {"field": "item.barcode"},
+        {"field": "pickup_branch.name"},
+        {"field": "standing"},
+        {"field": "expires_on"},
+        {"field": "position"}
+      ],
+      "order": [{"by": "instance.title"}, {"by": "position"}]
+    }
+  },
+  "filter": {
+    "all": [
+      {"where": {"field": "active", "is": "yes"}},
+      {"where": {"field": "channel", "is": {"equal": {"number": 2}}}}
+    ]
+  }
+}

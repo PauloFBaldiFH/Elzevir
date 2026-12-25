@@ -137,7 +137,12 @@ fn a_version_1_report_by_branch_keeps_its_counts() {
 fn the_ready_report_of_circulation_has_the_counts_of_the_fixed_one() {
     let desk = library();
     let period = [day(1), day(10)];
-    let page = (desk.answered(BOTH, Ready::Circulation.definition(), &period)).unwrap();
+    let page = (desk.answered(
+        BOTH,
+        Ready::by_name("circulation").unwrap().definition,
+        &period,
+    ))
+    .unwrap();
     let mut ready = BTreeMap::new();
     for line in &page.lines {
         for (kind, cell) in page.heads.iter().zip(&line[3..]) {
@@ -171,7 +176,11 @@ fn the_ready_report_of_patrons_has_the_counts_of_the_fixed_one() {
         let picked = branches.iter().copied().map(Given::Number).collect();
         let answers = [picked, day(1)];
         let page = desk
-            .answered(BOTH, Ready::Patrons.definition(), &answers)
+            .answered(
+                BOTH,
+                Ready::by_name("patrons").unwrap().definition,
+                &answers,
+            )
             .unwrap();
         (page.lines.iter())
             .map(|line| {

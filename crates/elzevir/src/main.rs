@@ -1116,6 +1116,7 @@ fn web_app(
     .with_notices(Arc::clone(store) as _)
     .with_tasks(Arc::new(history), Arc::new(tasks))
     .with_health(Arc::new(health))
+    .with_versions(Arc::clone(store) as _)
     .with_board(Arc::clone(store) as _)
     .with_contents(Arc::clone(store) as _)
     .with_suggestions(Arc::clone(store) as _)
