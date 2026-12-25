@@ -22,6 +22,7 @@
 {% if swapped %}<p class="codes-alert codes-refused" role="alert">{{ t.get("pull-swapped") }}</p>
 {% else if rows.is_empty() %}<p class="pull-empty" role="status">{{ t.get("pull-empty") }}</p>
 {% else %}{% if let Some(range) = range %}<p class="muted" role="status">{{ range }}</p>{% endif %}
+<div data-list-choices="ordem"></div>
 <p class="list-orders print-hide">{{ t.get("overdue-sorted") }} {% for order in orders %}{% if !loop.first %} · {% endif %}{% if order.current %}<strong>{{ order.text }}</strong>{% else %}<a href="{{ order.href }}">{{ order.text }}</a>{% endif %}{% endfor %}{% if let Some(url) = whole_url %} · <a href="{{ url }}">{{ t.get("pull-whole") }}</a>{% endif %}{% if let Some(url) = pages_url %} · <a href="{{ url }}">{{ t.get("pull-in-pages") }}</a>{% endif %}</p>
 <ol class="pull-rows">
 {% for row in rows %}<li class="pull-row">

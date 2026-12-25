@@ -151,7 +151,7 @@ fn texts_for_patron(restrictions: Vec<HeldRestriction>) -> Vec<String> {
         .into_iter()
         .filter_map(|held| match held.cause {
             RestrictionCause::Staff(placed) => placed.patron_text,
-            RestrictionCause::Rule(_) => None,
+            RestrictionCause::Rule(_) | RestrictionCause::Closing(_) => None,
         })
         .collect()
 }

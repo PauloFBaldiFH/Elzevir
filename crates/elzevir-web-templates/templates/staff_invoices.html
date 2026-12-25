@@ -23,17 +23,18 @@
 </form>
 <p class="form-hint">{{ count }}</p>
 {% if !rows.is_empty() %}
+<div data-list-choices></div>
 {% if let Some(url) = merge %}<form class="invoice-merge-pick" method="get" action="{{ url }}">{% endif %}
 <table class="currency-table invoice-table">
   <thead><tr>
     {% if merge.is_some() %}<th scope="col"><span class="visually-hidden">{{ t.get("invoice-merge-choose") }}</span></th>{% endif %}
     <th scope="col">{{ t.get("invoice-number") }}</th>
-    <th scope="col">{{ t.get("invoice-vendor") }}</th>
-    <th scope="col">{{ t.get("invoice-shipped") }}</th>
-    <th scope="col">{{ t.get("invoice-billed") }}</th>
-    <th scope="col" class="currency-rate">{{ t.get("invoice-shipping") }}</th>
-    <th scope="col">{{ t.get("invoice-received") }}</th>
-    <th scope="col">{{ t.get("invoice-state") }}</th>
+    <th scope="col" data-col="invoice-vendor">{{ t.get("invoice-vendor") }}</th>
+    <th scope="col" data-col="invoice-shipped">{{ t.get("invoice-shipped") }}</th>
+    <th scope="col" data-col="invoice-billed">{{ t.get("invoice-billed") }}</th>
+    <th scope="col" class="currency-rate" data-col="invoice-shipping">{{ t.get("invoice-shipping") }}</th>
+    <th scope="col" data-col="invoice-received">{{ t.get("invoice-received") }}</th>
+    <th scope="col" data-col="invoice-state">{{ t.get("invoice-state") }}</th>
   </tr></thead>
   <tbody>
   {% for row in rows %}

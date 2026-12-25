@@ -4,6 +4,8 @@
 use std::sync::{Mutex, mpsc};
 use std::time::Duration;
 
+use elzevir_app::authority_sources::{AuthorityDraft, AuthorityQuery, AuthoritySource};
+use elzevir_app::marc_mapping::AuthorityHeading;
 use elzevir_domain::catalog::SubjectKind;
 use tokio::sync::Notify;
 

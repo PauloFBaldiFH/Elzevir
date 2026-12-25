@@ -1417,6 +1417,10 @@ const MIGRATIONS: &[&str] = &[
     // `circulation_settings::add_staff_set_automatic_column`,
     // `circulation_settings::add_renew_when_paid_column`.
     "",
+    // 345: what each account saw of it (what-changed.md, items 12 and 13).
+    include_str!("changes_seen.sql"),
+    // 346: how each staff account sees each list (account-preferences.md, item 20).
+    include_str!("staff_list_views.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1659,6 +1663,13 @@ const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Opens the writable connection, sets the PRAGMAs and applies pending migrations.
 pub(crate) fn open_writer(path: &Path) -> Result<Connection, StoreError> {
+    #[cfg(any(test, feature = "ready-database"))]
+    crate::ready_database::place(path)?;
+    open_and_migrate(path)
+}
+
+/// [`open_writer`], always from what is at `path`: a new database runs every migration.
+pub(crate) fn open_and_migrate(path: &Path) -> Result<Connection, StoreError> {
     let mut connection = Connection::open(path)?;
     connection.busy_timeout(BUSY_TIMEOUT)?;
     stable_plans(&connection)?;

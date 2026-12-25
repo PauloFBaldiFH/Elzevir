@@ -129,11 +129,14 @@ pub(in crate::import) fn read_rows(
         })
     })
     .map_err(|e| match refusal {
-        Some(reason) => format!("PostgreSQL inventory: line {}: {reason}", e.line),
+        Some(reason) => format!("PostgreSQL inventory: {}: {reason}", e.place),
         None => e.to_string(),
     })?;
     for (name, mut projection) in selected {
-        let table = inventory.get(name).ok_or("missing mapped COPY table")?;
+        let table = inventory
+            .tables
+            .get(name)
+            .ok_or("missing mapped COPY table")?;
         projection.bind(&table.columns)?;
     }
     Ok(())

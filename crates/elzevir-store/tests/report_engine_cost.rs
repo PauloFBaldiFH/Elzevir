@@ -35,6 +35,8 @@ mod corpus;
 #[path = "report_engine_cost/publish.rs"]
 mod publish;
 
+use corpus::ready;
+
 /// Branches of the fictional network.
 const BRANCHES: i64 = 20;
 /// Items per Instance, as in the T-MED-05 volume.
@@ -341,28 +343,32 @@ fn emitted() -> Vec<Emitted> {
         })
     };
     vec![
-        ("C-01, every Item", corpus::c_01(), vec![]),
+        ("C-01, every Item", ready("items"), vec![]),
         (
             "C-02, a range of record numbers",
-            corpus::c_02(),
+            ready("works-by-number"),
             vec![Given::Number(1_000), Given::Number(1_999)],
         ),
-        ("C-07, withdrawn Items", corpus::c_07(), vec![]),
-        ("C-13, Items with no barcode", corpus::c_13(), vec![]),
+        ("C-07, withdrawn Items", ready("withdrawn-items"), vec![]),
+        (
+            "C-13, Items with no barcode",
+            ready("items-without-barcode"),
+            vec![],
+        ),
         (
             "C-14, Items not seen since a day",
-            corpus::c_14(),
+            ready("items-not-seen"),
             vec![Given::Day(jiff::civil::date(2026, 6, 1))],
         ),
-        ("C-17, every Item in full", corpus::c_17(), vec![]),
+        ("C-17, every Item in full", ready("items-in-full"), vec![]),
         (
             "C-21, a range of call numbers",
-            corpus::c_21(),
+            ready("items-on-the-shelf"),
             vec![text("869.3 M10000"), text("869.3 M10999")],
         ),
         (
             "C-23, between two years",
-            corpus::c_23(),
+            ready("publication-years"),
             vec![Given::Number(1990), Given::Number(1994)],
         ),
         (
@@ -404,7 +410,7 @@ fn emitted_loans() -> Vec<Emitted> {
     vec![
         (
             "C-05, overdue loans with the patron",
-            corpus::c_05(),
+            ready("overdue-loans"),
             vec![],
         ),
         (
@@ -491,7 +497,7 @@ fn emitted_page(
 }
 
 fn emitted_file(store: &ElzevirStore, items: i64) {
-    let whole = open(&corpus::c_01().to_string()).unwrap();
+    let whole = open(&ready("items").to_string()).unwrap();
     let filled = Filled {
         report: &whole,
         answers: &[],
