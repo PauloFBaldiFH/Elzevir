@@ -79,7 +79,7 @@ fn a_mysqldump_gives_the_tables_the_conversion_script_gave() {
 
 #[test]
 fn an_archive_gives_the_tables_its_text_has() {
-    for archive in ["stored.dump", "zlib.dump", "piped.dump"] {
+    for archive in ["stored.dump", "zlib.dump", "piped.dump", "restored.sql"] {
         let archive = format!("crates/elzevir-app/tests/data/pgdmp/{archive}");
         agrees(&archive, "synthetic.tsv");
     }
