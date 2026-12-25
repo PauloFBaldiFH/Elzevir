@@ -26,6 +26,10 @@ pub struct LoanId(pub i64);
 
 /// A checkout asked for at the desk.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is one independent box or answer of the desk, as Koha's form sends them"
+)]
 pub struct CheckoutRequest {
     /// Who borrows.
     pub patron: PatronId,
@@ -51,6 +55,11 @@ pub struct CheckoutRequest {
     /// the OPAC never send it (docs/specs/circulation/checkout.md, item 33).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chosen_due: Option<Date>,
+    /// The desk marks this loan to renew itself, whatever the rule says (Koha: `auto_renew`
+    /// of the checkout form); taken only where the library lets the desk choose. SIP2 and the
+    /// OPAC never send it (docs/specs/circulation/automatic-renewal.md, item 1).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub automatic_renewal: bool,
     /// When, in the library's time zone.
     pub at: Zoned,
 }
@@ -430,6 +439,13 @@ pub enum RenewRefusal {
     /// The rules give no due date (the calendar has no open day).
     #[error("no due date can be found")]
     NoDueDate,
+    /// The patron's enrolment ended, and such a patron renews only at the desk (Koha:
+    /// `card_expired` of `opac-renew.pl`, `BlockExpiredPatronOpacActions`).
+    #[error("the enrolment ended on {on}")]
+    Expired {
+        /// The last day of the enrolment.
+        on: Date,
+    },
     /// A patron with a restriction renews only at the desk (Koha: `opac-user.pl` hides the
     /// renewal from a debarred patron).
     #[error("a restricted patron renews at the desk")]
@@ -461,8 +477,16 @@ impl RenewRefusal {
             Self::Refused(RenewalRefusal::TooSoon { .. }) => "renew-error-too-soon",
             Self::Refused(RenewalRefusal::TooMuchOwing { .. }) => "renew-error-too-much-owing",
             Self::Refused(RenewalRefusal::OnHold) => "renew-error-on-hold",
+            Self::Refused(RenewalRefusal::AutomaticExpired { .. }) => {
+                "renew-error-automatic-expired"
+            }
+            Self::Refused(RenewalRefusal::AutomaticTooLate { .. }) => {
+                "renew-error-automatic-too-late"
+            }
+            Self::Refused(RenewalRefusal::AutomaticDebt { .. }) => "renew-error-automatic-debt",
             Self::NoDueDate => "checkout-error-no-due-date",
             Self::Restricted => "renew-error-restricted",
+            Self::Expired { .. } => "renew-error-expired",
             Self::ExceptionNotPermitted => "renew-error-exception-not-permitted",
             Self::Changed => "renew-error-changed",
             Self::ExceptionReason(refusal) => refusal.message_key(),

@@ -681,7 +681,7 @@ In a summary, each number opens the rows it is made of: a cell, a value across, 
    The rows are read when the tab opens, at one instant as any run ("Report run"). When the collection changed since the report ran, the list has what there is now, and the report run again agrees with it.
 3. **Totals.** A total is of every row the filter lets in, and opens them. In a report that keeps only its first lines, or those that measure so much, it is of those lines: it opens their rows when all the lines are on the page, and otherwise the page says to show more lines per page.
 4. **Columns.** What a person knows such a row by, as the barcode, title, call number, and branch of an Item, and before them the groups when the number is of several lines. A column the account may not see is left out.
-5. **Patrons.** The rows of loans, holds, account lines, and notices have the name of the patron only for an account that sees patrons; without that permission they open with no name. A number of a report that uses a patron opens only with the permission, asked again at that moment. Each opening with personal data is in the History of the staff account as any run ("Patrons in a report", item 6).
+5. **Patrons.** The rows of loans, movements, holds, account lines, and notices have the name of the patron only for an account that sees patrons; without that permission they open with no name. A number of a report that uses a patron opens only with the permission, asked again at that moment. Each opening with personal data is in the History of the staff account as any run ("Patrons in a report", item 6).
 6. **It is a report.** **Open these rows in the blocks** opens the definition as blocks, not saved yet: a column more, another order, a name, and it stays in the library, with its files. What the summary asked of its rows is asked again. A personal value of a patron, such as the name in a group, is never written in the definition: it is one more question, and goes only as an answer, so a report that is kept or shared does not name who it was made for.
 7. **What has no list.** Lines of an instant each, as the time of a checkout, because a filter asks for days: no number of such a report is a button, and grouping by the day has them. The same goes for lines of an amount of Acquisitions, which is kept in parts of a cent and asked for in cents: two lines can show the same amount. A line of a date that is not in the calendar, which an import can bring, and a total of more lines than a definition can tell apart (its limits are in "Report definition"): the page says so and what to open instead.
 8. **What the page carries.** The definition that ran and the stored value of each group, because two values of a list can have one name. So the rows are those of the report on the screen, also when it was changed or is not saved, and they are read with what the account may read, whatever the page sends.
@@ -732,7 +732,7 @@ The whole report as a file, from its result page, for an account that may export
 
 ## Ready reports
 
-> Status: `RS2-06`, `RS4-06`, and `RS7-04`.
+> Status: `RS2-06`, `RS4-06`, `RS7-04`, and `RS5-04`.
 
 Reports the product brings written, on the page of templates (`/equipe/relatorios/estudio/modelos`), by what they are about. They are definitions of version 2, like one an operator writes, with no code of any library: what a library names is asked when the report runs. Each is offered to the accounts that may see what it shows.
 
@@ -751,8 +751,11 @@ Reports the product brings written, on the page of templates (`/equipe/relatorio
    | Loans, with the patron | open loans, with and without an additional field of the patron picked when it runs (`C-03`), overdue (`C-05`), due today (`C-25`), made today, all or of one material (`C-27`, `C-28`), returned (`C-09`), open and returned (`C-11`), the 200 latest renewals (`C-10`) |
    | Patrons | by day of enrolment (`C-04`), the 10 with the most returned loans (`C-12`), the 50 who owe the most (`C-22`), the holds they placed themselves (`C-06`) |
 
-   `C-18` has no counterpart, because the core keeps no MARC record. `C-15` is a count, and comes with its source (`RS5-04`).
-7. **Opening one** saves a copy under its title in the operator's library and opens it where it runs. The copy is the operator's: it can be shared and downloaded, and a later version of the product does not change it. When the library already has a report with that title, or is full, nothing is saved and the page says so.
+   `C-18` has no counterpart, because the core keeps no MARC record. `C-15` is the count of item 9.
+7. **Lost Items and what replacing them costs.** Each lost Item by owning branch, with when it was lost, the status the library names, its barcode, title, and replacement cost, the latest first, and the total of the costs. It is of the whole collection, as every report of the catalog.
+8. **Desk exceptions by reason.** Branches and reasons down the side, checkouts and renewals along the top, for the days asked, with totals ([below](#desk-exceptions-and-opac-sign-ins-in-a-report)). It is offered to whoever operates the desk.
+9. **Sign-ins to the OPAC by category.** How many times patrons signed in, by home branch and patron category, for the days asked, with the total. It is offered to whoever operates the desk.
+10. **Opening one** saves a copy under its title in the operator's library and opens it where it runs. The copy is the operator's: it can be shared and downloaded, and a later version of the product does not change it. When the library already has a report with that title, or is full, nothing is saved and the page says so.
 
 ## Report in the editor
 
@@ -1028,6 +1031,21 @@ A report in SQL asks whoever runs it, with the same fields, the same refusals, a
    - The patron who made a suggestion is a patron ("Patrons in a report"), with the permission, the declaration, and the note in the History of any other.
 5. **The report of funds of version 1.** A saved report of source 103 opens as a report of the funds, in the order of their codes. The budget, which was chosen beside the report, becomes its first question. The beginning of the code, which was also typed beside it, is not kept: it is a filter anyone can add to the report. Amounts are compared to the cent, where version 1 compared the millionths that nobody saw.
 6. **Not here.** The contacts of a vendor, which are people, and its addresses. What a patron wrote in a suggestion, personal data that a purchase does not need. Who created or decided something, which the History tells. The discount and the tax rate, whose effect is in the prices.
+
+## Desk exceptions and OPAC sign-ins in a report
+
+> Status: `RS5-04`. Entities `desk_exception` and `opac_sign_ins` of the report model; migration 291.
+
+What the fixed reports and the wizards of Koha leave to SQL: which rules the desk passes over, and whether the OPAC is being used.
+
+1. **A desk exception is one row:** the operation it was used in (a checkout or a renewal), when, the reason the library picked, the branch of the desk, the Item, and the staff account that opened it. One exception covers every situation of its operation ([desk exceptions](../circulation/desk-exceptions.md), item 13), so it counts once.
+2. **It never says for whom.** The patron and the note the desk wrote are not in the table: the note is free text about a person. Both stay in the History, for whoever may read it there.
+3. **An exception with no reason** is one written while the register was empty. It shows with no value, and "missing" finds it.
+4. **The account that opened it** is offered to an account with the "staff accounts" permission, as each colleague's work is not for everyone at the desk. A question about it shows no names to the others, and the report is refused when it runs, saying which permission it asks for.
+5. **Where it comes from.** The checkout and the renewal write the row in the same transaction as the operation. Migration 291 fills in those from before from the audit log, whose entry keeps the exception whole. A renewal logged before the desk was recorded takes the branch of its own row. An exception whose branch cannot be known is left out, and stays in the log. The exception of a checkout undone by mistake goes with it ([checkout](../circulation/checkout.md), item 38), and only the log keeps both.
+6. **Sign-ins to the OPAC are a count** (corpus `C-15`, Paulo, 2026-12-23): how many times patrons of a branch and of a category signed in on a day. No table says who, so no report can ([LGPD](../circulation/lgpd.md), item 33b). It starts counting with the version that brings it, because nothing recorded sign-ins before.
+7. **Who sees them.** Both need the permission to operate the desk and are limited to the account's report branches: the branch of the desk for an exception, the home branch of the patrons for a sign-in.
+8. **Lost Items need no entity of their own.** They are Items with "lost" set: the Item has the status, the day, the owning branch, and the replacement cost, and a test compares the ready report with the table.
 
 ## Reporting Studio • first analytical surface
 

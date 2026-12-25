@@ -53,6 +53,8 @@ pub use joint_catalog::{
     catalog_cursor, review_catalog_page, review_joint_catalog, review_joint_catalog_member,
     review_joint_catalog_selection,
 };
+#[cfg(any(test, feature = "ready-database"))]
+mod ready_database;
 mod recipe_catalog;
 pub use recipe_catalog::review_recipe_page;
 mod recipe_patrons;
@@ -220,6 +222,7 @@ mod lost_credits;
 mod lost_found;
 mod manual_restrictions;
 mod matching;
+mod missed_searches;
 mod movement_import;
 mod native_items;
 mod notice_center;
@@ -227,6 +230,7 @@ mod notice_destinations;
 mod notice_languages;
 mod notices;
 mod oai;
+mod oai_sets;
 mod on_the_way;
 mod opac_rules;
 mod overdue_fines;

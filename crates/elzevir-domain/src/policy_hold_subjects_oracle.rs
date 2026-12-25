@@ -47,6 +47,7 @@ fn a_damaged_item_and_a_title_on_loan_are_held_as_in_koha() {
         value: value.to_owned(),
     });
     let patron = HoldPatron {
+        expired: false,
         branch: HERE,
         category: PatronCategoryId(1),
         suspended: false,

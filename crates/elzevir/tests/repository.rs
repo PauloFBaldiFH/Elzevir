@@ -896,6 +896,66 @@ fn repository_scope_of_the_opac_search_keeps_published_deposits_only() {
     );
 }
 
+/// A digital collection offered as a set (oai-pmh.md, item 11b): the published deposits in
+/// it, and one withdrawn is told as deleted from the set.
+#[test]
+fn a_digital_collection_is_a_set_for_harvest() {
+    use elzevir_app::oai::{OaiSetCommand, OaiSetFields};
+    let fixture = institution();
+    let d = fixture.path();
+    add_record(d, "Printed atlas");
+    fs::write(
+        d.join("elzevir.toml"),
+        "[oai]\nenabled = true\nrepository_identifier = \"biblioteca.example\"\n\
+         base_url = \"https://biblioteca.example/oai\"\nrepository_name = \"Exemplo\"\n\
+         admin_email = [\"admin@biblioteca.example\"]\n",
+    )
+    .unwrap();
+    let deposit = run(d, &["draft", "1"]);
+    let pdf = run(d, &["add-file", &deposit, "PDF", "primary", "public"]);
+    upload(d, &deposit, &pdf, 1, None, b"paper");
+    let collection = run(d, &["collection", "Theses"]);
+    run(d, &["join", &deposit, &collection]);
+    run(d, &["publish", &deposit]);
+    let store = ElzevirStore::open(
+        &d.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    store
+        .submit(WriteCommand::OaiSets(OaiSetCommand::Add(OaiSetFields {
+            spec: "theses".to_owned(),
+            name: "Theses".to_owned(),
+            description: String::new(),
+            search: format!("escopo=repositorios&f=digital_collection:{collection}"),
+        })))
+        .unwrap()
+        .wait()
+        .unwrap();
+    store.shutdown().unwrap();
+
+    let harvested = |live: bool| {
+        let (_server, host, agent) = start_http(d);
+        let address = format!("{host}/oai?verb=ListIdentifiers&metadataPrefix=oai_dc&set=theses");
+        let deadline = Instant::now() + Duration::from_secs(30);
+        loop {
+            let mut answer = agent.get(&address).call().unwrap();
+            let xml = answer.body_mut().read_to_string().unwrap();
+            if xml.contains("biblioteca.example:1<") && xml.contains("status=\"deleted\"") != live {
+                return xml;
+            }
+            assert!(Instant::now() < deadline, "{xml}");
+            thread::sleep(Duration::from_millis(25));
+        }
+    };
+    let xml = harvested(true);
+    assert!(!xml.contains("biblioteca.example:2<"), "{xml}");
+    run(d, &["withdraw", &deposit]);
+    let xml = harvested(false);
+    assert!(xml.contains("<setSpec>theses</setSpec>"), "{xml}");
+}
+
 #[test]
 fn the_opac_repository_scope_has_its_advanced_search_without_the_deposit_state() {
     // deposit.md, stage 5, item 22.

@@ -1,0 +1,16 @@
+{
+    "version": 2, "entity": "opac_sign_ins",
+    "questions": [
+        {"name": "from", "title": "studio-ready-from"},
+        {"name": "to", "title": "studio-ready-to"}
+    ],
+    "show": {"summary": {
+        "groups": [{"field": "branch.name"}, {"field": "category"}],
+        "measures": [{"of": {"sum": "sign_ins"}}],
+        "totals": true
+    }},
+    "filter": {"all": [
+        {"where": {"field": "day", "is": {"at_least": {"question": "from"}}}},
+        {"where": {"field": "day", "is": {"at_most": {"question": "to"}}}}
+    ]}
+}

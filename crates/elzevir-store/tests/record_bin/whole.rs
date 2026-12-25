@@ -263,6 +263,10 @@ const FATES: &[(&str, Fate)] = &[
         "return_claims",
         Elsewhere("history, which keeps the number"),
     ),
+    (
+        "desk_exceptions",
+        Elsewhere("history, which keeps the number"),
+    ),
     ("local_uses", Elsewhere("history, which keeps the number")),
     ("transfers", Elsewhere("history, which keeps the number")),
     (
@@ -308,6 +312,10 @@ const FATES: &[(&str, Fate)] = &[
     (
         "opac_record_changes",
         Elsewhere("records losing an Item in the command, emptied when it ends"),
+    ),
+    (
+        "oai_set_records",
+        Elsewhere("the sets it was in, read again from the search of each (oai-pmh.md, item 11c)"),
     ),
     (
         "authority_nodes",

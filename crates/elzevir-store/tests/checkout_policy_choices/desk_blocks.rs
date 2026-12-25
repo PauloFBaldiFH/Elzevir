@@ -67,6 +67,7 @@ fn lend_as(
         exception,
         keep_loan_period: false,
         chosen_due: None,
+        automatic_renewal: false,
         at: AT.parse().unwrap(),
     }));
     let done = match actor {
@@ -184,6 +185,27 @@ fn a_debt_over_the_limit_passes_only_through_an_exception() {
         .unwrap();
     assert_eq!(actor, head);
     assert!(command.contains("\"Course reading\""), "{command}");
+    // And is a row of its own for the reports, with what the log says and nobody's name; the
+    // refused ones are not.
+    let kept: Vec<(i64, i64, i64, i64, String)> = connection
+        .prepare(
+            "SELECT e.kind, e.branch_id, e.staff_id, e.reason_id, i.barcode
+             FROM desk_exceptions e JOIN items i ON i.id = e.item_id",
+        )
+        .unwrap()
+        .query_map([], |row| {
+            Ok((
+                row.get(0)?,
+                row.get(1)?,
+                row.get(2)?,
+                row.get(3)?,
+                row.get(4)?,
+            ))
+        })
+        .unwrap()
+        .collect::<rusqlite::Result<_>>()
+        .unwrap();
+    assert_eq!(kept, [(1, library.annex.0, head, 1, "0001".to_owned())]);
 }
 
 /// While the register is empty the exception asks for text, and one exception covers two

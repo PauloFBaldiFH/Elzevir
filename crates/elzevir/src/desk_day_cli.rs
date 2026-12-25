@@ -243,6 +243,7 @@ fn checkout(
             }),
             keep_loan_period: false,
             chosen_due: None,
+            automatic_renewal: false,
             at,
         }),
     )?;

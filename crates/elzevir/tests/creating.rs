@@ -122,6 +122,7 @@ fn a_family_and_an_instance_created_on_screen_export_and_are_found() {
         Edit::NewInstance(Box::new(NewInstanceOfWork {
             work,
             instance: second,
+            source: None,
         })),
     )
     else {
@@ -261,6 +262,7 @@ fn an_instance_of_an_unknown_work_is_refused() {
         Edit::NewInstance(Box::new(NewInstanceOfWork {
             work: WorkId(999_999),
             instance,
+            source: None,
         })),
     );
     assert_eq!(

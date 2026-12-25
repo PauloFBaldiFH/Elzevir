@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use elzevir_app::oai::{OaiCatalog, OaiSettings};
 use elzevir_app::rdf::IriBase;
+use elzevir_store::ElzevirStore;
 use elzevir_web::{OaiEvent, OaiRepository};
 use serde::Deserialize;
 
@@ -108,7 +109,7 @@ fn resources(base_url: &str, iri_base: Option<&str>, public_address: Option<&str
 pub(crate) fn repository(
     settings: &OaiSettings,
     server: &server_config::Settings,
-    catalog: &Arc<dyn OaiCatalog>,
+    (store, catalog): (&Arc<ElzevirStore>, &Arc<dyn OaiCatalog>),
     instance: &str,
 ) -> OaiRepository {
     let instance = instance.to_owned();
@@ -122,6 +123,8 @@ pub(crate) fn repository(
     };
     OaiRepository {
         catalog: Arc::clone(catalog),
+        sets: Arc::clone(store) as _,
+        reader: Arc::default(),
         settings: Arc::new(settings),
         log: Arc::new(move |event: OaiEvent| logging::oai_request(&instance, &event)),
     }
