@@ -518,7 +518,9 @@ pub use staff_record_form::{
     RelationOption, RelatorList, StartOption,
 };
 pub use staff_record_merge::{ComparedRow, ComparedValue, MergedSide, RecordMergeDialog};
-pub use staff_refusal::{OpacBusy, StaffBranchRefused, StaffBusy, StaffNotFound, StaffRefusal};
+pub use staff_refusal::{
+    OpacBusy, OpacMaintenance, StaffBranchRefused, StaffBusy, StaffNotFound, StaffRefusal,
+};
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
     CsvOptions, DailyReturns, FundParameters, GuidedReport, OpenLoans, ReadyGroup, ReportChart,
@@ -662,6 +664,8 @@ pub struct SiteBlocks {
     pub day: String,
     /// The OPAC's patron sign-in panel.
     pub opac_sign_in: Vec<String>,
+    /// The blocks of the page the OPAC answers with while it is closed for maintenance.
+    pub opac_maintenance: Vec<String>,
     /// Under a search of the OPAC that found nothing, before the words searched take their
     /// place in it (`with_words`).
     pub opac_no_results: Vec<String>,
