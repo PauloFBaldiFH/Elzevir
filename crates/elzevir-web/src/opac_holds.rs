@@ -133,6 +133,7 @@ const fn refusal_key(refusal: &HoldRefused) -> &'static str {
         },
         HoldRefused::SetAside | HoldRefused::SuspendSetAside => "opac-hold-set-aside",
         HoldRefused::Rules(refusal) => match refusal {
+            HoldRefusal::Expired => "opac-hold-expired",
             HoldRefusal::Restricted => "opac-hold-restricted",
             HoldRefusal::DebtLimit { .. } => "opac-hold-debt",
             HoldRefusal::ItemAlreadyOnHold | HoldRefusal::TooManyHoldsForThisRecord { .. } => {

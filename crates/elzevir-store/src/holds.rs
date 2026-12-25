@@ -35,6 +35,7 @@ use crate::circulation_rules::read_rules;
 use crate::hold_cancellation_requests::giving_up;
 use crate::loans::USE_DAYS_MODE;
 use crate::notices::{WaitingHold, queue_hold_notice};
+use crate::renewals::expired;
 use crate::restrictions::restricted;
 use crate::{CommandFailed, StoreError};
 
@@ -80,6 +81,7 @@ pub(crate) fn hold_patron(
     Ok(Some(HoldPatron {
         branch,
         category,
+        expired: expired(connection, patron, today)?,
         suspended,
         balance: Money(balance),
     }))

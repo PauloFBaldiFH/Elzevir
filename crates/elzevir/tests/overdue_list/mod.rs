@@ -105,7 +105,9 @@ fn the_list_has_an_order_pages_and_a_refusal() {
     assert!(main.contains("<td>2026-03-09</td>"), "{main}");
     assert!(main.contains("No barcode"), "{main}");
     assert!(!main.contains("B55") && !main.contains("B56"), "{main}");
-    assert!(main.contains(&format!("href=\"{LIST}?pagina=2\" rel=\"next\"")));
+    assert!(main.contains(&format!(
+        "href=\"{LIST}?ordem=vencimento&#38;pagina=2\" rel=\"next\""
+    )));
     assert!(main.contains(&format!("href=\"{LIST}?ordem=titulo\"")));
     let second = get(&format!("{LIST}?pagina=2"));
     assert!(
@@ -124,5 +126,102 @@ fn the_list_has_an_order_pages_and_a_refusal() {
         403,
     );
     assert_status(&request(address, "GET", LIST, "", ""), 303);
+    drop(server);
+}
+
+/// Sends the form over the list, with `fields`.
+fn choose(address: SocketAddr, session: &str, list: &str, fields: &str) -> String {
+    let page = request(address, "GET", "/equipe", session, "");
+    let headers = format!("{session}Content-Type: application/x-www-form-urlencoded\r\n");
+    let body = format!(
+        "csrf={}&lista={list}&volta={list}?ordem=titulo&{fields}",
+        csrf(&page)
+    );
+    let to = "/equipe/preferencias/lista";
+    request(address, "POST", to, &headers, &body)
+}
+
+/// Columns and order of a list by account
+/// (docs/specs/interface/account-preferences.md, items 16 to 24; W4-08, part 2).
+#[test]
+fn an_account_keeps_the_columns_and_the_order_of_its_list() {
+    let data = tempfile::tempdir().unwrap();
+    let patron = library(data.path());
+    stock(data.path());
+    seed(data.path(), patron);
+    let (server, address) = start(data.path());
+    let cir = sign_in(address, "cir");
+    let get = |who: &str, path: &str| request(address, "GET", path, who, "");
+
+    // As everyone sees it: every column, and the form over the table with them ticked.
+    let opened = get(&cir, LIST);
+    let main = main_of(&opened);
+    assert!(main.contains("id=\"colunas\""), "{main}");
+    assert!(!main.contains("data-hide="), "{main}");
+    assert!(!main.contains("data-list-choices"), "{main}");
+    for column in ["overdue-late", "waiting-barcode"] {
+        let ticked = format!("name=\"coluna\" value=\"{column}\" checked");
+        assert!(main.contains(&ticked), "{column}: {main}");
+    }
+
+    let left_out = "oferecida=overdue-late&oferecida=waiting-barcode&coluna=waiting-barcode";
+    let kept = choose(address, &cir, LIST, &format!("{left_out}&ordem=titulo"));
+    assert_status(&kept, 303);
+    let back = format!("location: {LIST}?ordem=titulo#colunas\r\n");
+    assert!(kept.contains(&back), "{kept}");
+    let bare = get(&cir, LIST);
+    assert_status(&bare, 303);
+    let order = format!("location: {LIST}?ordem=titulo\r\n");
+    assert!(bare.contains(&order), "{bare}");
+    let ordered = get(&cir, &format!("{LIST}?ordem=titulo"));
+    let main = main_of(&ordered);
+    assert_eq!(main.matches("data-hide=\"").count(), 1, "{main}");
+    assert!(main.contains("Columns (1 left out)"), "{main}");
+    let ticked = "name=\"ordem\" value=\"titulo\" checked";
+    assert!(main.contains(ticked), "{main}");
+    // The other order stays one click away, and there the kept one is not lost.
+    let other = get(&cir, &format!("{LIST}?ordem=vencimento"));
+    assert_status(&other, 200);
+    assert!(
+        other.contains("name=\"guardada\" value=\"titulo\""),
+        "{other}"
+    );
+    assert_status(
+        &choose(address, &cir, LIST, &format!("{left_out}&guardada=titulo")),
+        303,
+    );
+    assert_status(&get(&cir, LIST), 303);
+
+    // Nobody else sees the list otherwise, and what cannot hold changes nothing.
+    for (who, list, fields) in [
+        ("cat", LIST, "ordem=titulo"),
+        ("cir", "/equipe/circulacao/nada", "ordem=titulo"),
+        ("cir", LIST, "ordem=a%26b"),
+    ] {
+        let session = sign_in(address, who);
+        let refused = choose(address, &session, list, fields);
+        assert_status(&refused, 400);
+    }
+    let headers = format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n");
+    let forged = format!("csrf=x&lista={LIST}&padrao=1");
+    let forged = request(
+        address,
+        "POST",
+        "/equipe/preferencias/lista",
+        &headers,
+        &forged,
+    );
+    assert_status(&forged, 403);
+    drop(server);
+
+    // After a restart, in a new session of the account; then back to the standard.
+    let (server, address) = start(data.path());
+    let cir = sign_in(address, "cir");
+    assert_status(&request(address, "GET", LIST, &cir, ""), 303);
+    let standard = choose(address, &cir, LIST, &format!("{left_out}&padrao=1"));
+    assert_status(&standard, 303);
+    let opened = request(address, "GET", LIST, &cir, "");
+    assert_status(&opened, 200);
+    assert!(!opened.contains("data-hide="), "{opened}");
     drop(server);
 }

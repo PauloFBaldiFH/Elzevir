@@ -156,6 +156,7 @@ fn lend(setup: &Setup, patron: PatronId, barcode: &str, step: &[&str]) {
             confirmed: true,
             exception: None,
             keep_loan_period: false,
+            automatic_renewal: false,
             chosen_due: (how != "onsite").then(|| now.date().checked_add(days(step[2])).unwrap()),
             at: lent.clone(),
         }),

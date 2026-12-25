@@ -208,10 +208,12 @@ fn dispatch(
         WriteCommand::Circulation(command) => crate::circulation_rules::apply(tx, command),
         WriteCommand::Board(command) => crate::board::apply(tx, command),
         WriteCommand::Content(command) => crate::contents::apply(tx, command),
+        WriteCommand::KeepMissedSearches(kept) => crate::missed_searches::keep(tx, kept),
         WriteCommand::Appearance(command) => crate::appearance::apply(tx, command),
         WriteCommand::AuthorTable(command) => crate::author_tables::apply(tx, command),
         WriteCommand::CatalogSettings(command) => crate::catalog_settings::apply(tx, command),
         WriteCommand::OpacRules(command) => crate::opac_rules::apply(tx, command),
+        WriteCommand::OaiSets(command) => crate::oai_sets::apply(tx, command),
         WriteCommand::QualityRules(command) => crate::quality_rules::apply(tx, command),
         WriteCommand::RecordDefaults(command) => crate::record_defaults::apply(tx, command),
         WriteCommand::CirculationSettings(command) => {
@@ -274,6 +276,11 @@ fn staff(
         StaffCommand::ActiveBranch(change) => active_branch(tx, change.to),
         StaffCommand::Navigation(saved) => crate::staff_navigation::save(tx, saved),
         StaffCommand::Preferences(saved) => crate::staff_preferences::save(tx, saved),
+        StaffCommand::ChangesSeen(seen) => {
+            crate::what_changed::see(tx, seen).map_err(StoreError::from)?;
+            Ok(WriteOutput::ChangesSeen)
+        }
+        StaffCommand::ListView(saved) => crate::staff_preferences::save_list(tx, saved),
     }
 }
 

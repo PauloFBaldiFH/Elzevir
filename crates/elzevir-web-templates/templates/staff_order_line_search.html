@@ -20,17 +20,18 @@
 {% if searched %}
 <p class="vendors-count" role="status">{{ count }}</p>
 {% if !rows.is_empty() %}
+<div data-list-choices></div>
 <form method="get" action="/equipe/aquisicao/linhas/copiar" aria-label="{{ t.get("order-copy-title") }}">
 <table class="currency-table vendor-table order-search-table">
   <thead><tr>
     <th scope="col"><span class="visually-hidden">{{ t.get("order-copy-choose") }}</span></th>
     <th scope="col">{{ t.get("order-search-column-title") }}</th>
-    <th scope="col">{{ t.get("order-search-field-vendor") }}</th>
-    <th scope="col">{{ t.get("order-search-column-basket") }}</th>
-    <th scope="col">{{ t.get("order-line-fund") }}</th>
-    <th scope="col">{{ t.get("order-line-status") }}</th>
-    <th scope="col">{{ t.get("order-search-column-copies") }}</th>
-    <th scope="col">{{ t.get("order-search-column-ordered") }}</th>
+    <th scope="col" data-col="order-search-field-vendor">{{ t.get("order-search-field-vendor") }}</th>
+    <th scope="col" data-col="order-search-column-basket">{{ t.get("order-search-column-basket") }}</th>
+    <th scope="col" data-col="order-line-fund">{{ t.get("order-line-fund") }}</th>
+    <th scope="col" data-col="order-line-status">{{ t.get("order-line-status") }}</th>
+    <th scope="col" data-col="order-search-column-copies">{{ t.get("order-search-column-copies") }}</th>
+    <th scope="col" data-col="order-search-column-ordered">{{ t.get("order-search-column-ordered") }}</th>
   </tr></thead>
   <tbody>
   {% for row in rows %}
