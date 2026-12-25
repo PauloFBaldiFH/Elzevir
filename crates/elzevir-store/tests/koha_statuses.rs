@@ -125,6 +125,7 @@ fn status_names_and_dates_come_with_their_items() {
             names_taken: 0,
             dates: 2,
             items_left: 1,
+            ..KohaStatusesMigrated::default()
         }
     );
     let names: Vec<(StatusKind, i64, String)> = store

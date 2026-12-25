@@ -52,6 +52,7 @@ mod local_uses;
 mod long_overdue;
 mod loss_charges;
 mod messages;
+mod no_renewal;
 mod notice_languages;
 mod opening_hours;
 mod order_claims;
@@ -67,6 +68,7 @@ mod rules;
 mod search_filters;
 mod serials;
 mod shelf_pickup;
+mod shelf_rules;
 mod source_servers;
 mod staff;
 mod suggestions;
@@ -162,6 +164,7 @@ pub use lists::{
 pub use local_uses::KohaLocalUse;
 pub use loss_charges::KohaLossCharge;
 pub use messages::KohaMessage;
+pub use no_renewal::{KohaNoRenewal, KohaNoRenewalField};
 pub use overdue_rules::{KohaOverdueRule, OverdueLeftover, OverdueRulesRead};
 pub use policy_answers::KohaPolicyAnswer;
 pub use print_settings::{
@@ -188,6 +191,7 @@ pub use serials::{
     FrequencyTarget, KohaFrequency, KohaFrequencyRow, KohaPattern, KohaPatternRow,
     KohaSerialsBatch, KohaSerialsMigrated, NamedRow, PatternTarget, SerialsRead,
 };
+pub use shelf_rules::{KohaItemPassing, KohaPlaceGiven, KohaPlaceHad, KohaShelfRule};
 pub use source_servers::{
     KohaServer, ServerLeftOut, ServerNote, SourceServersRead, koha_server, koha_servers,
 };
@@ -671,6 +675,16 @@ pub struct KohaPlan {
     pub loss_charges: Vec<KohaLossCharge>,
     /// The status an item gets at the desk (lost-items.md, item 2a).
     pub desk_statuses: Vec<KohaDeskStatus>,
+    /// What an item has when its loan is not renewed (renewal.md, item 9b).
+    pub no_renewals: Vec<KohaNoRenewal>,
+    /// Lines of that list for a column not known here, or that could not be read.
+    pub no_renewals_left: usize,
+    /// Where an item is kept once it passes the desk (lost-items.md, item 2b).
+    pub shelf_rules: Vec<KohaShelfRule>,
+    /// Lines of those rules that could not be read or that move nothing.
+    pub shelf_rules_left: usize,
+    /// The items in a location they only pass through.
+    pub items_in_passing: Vec<KohaItemPassing>,
     /// The statuses below zero whose items fill no hold (holds.md, item 13).
     pub statuses_without_holds: Vec<i64>,
     /// Lines of those rules that could not be read or that change nothing.
@@ -903,11 +917,7 @@ pub fn plan_with(
     history::read(&tables.rows, zone, &mut plan);
     ended_holds::read(&tables.rows, zone, &mut plan);
     local_uses::read(&tables.rows, zone, &mut plan);
-    rules::read(&tables.rows, &mut plan);
-    overdue_rules::read(&tables.rows, &mut plan);
-    transfer_limits::read(&tables.rows, &mut plan);
-    loss_charges::read(&tables.rows, &mut plan);
-    desk_statuses::read(&tables.rows, &mut plan);
+    circulation_rules(&tables.rows, &mut plan);
     staff::read(&tables.rows, &mut plan);
     contents::read(&tables.rows, &mut plan);
     covers::read(&tables.rows, &mut plan);
@@ -959,6 +969,17 @@ fn labels_and_cards(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     card_layouts::read(rows, plan);
     label_batches::read(rows, plan);
     card_batches::read(rows, plan);
+}
+
+/// The rules of circulation, and what stands beside them.
+fn circulation_rules(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
+    rules::read(rows, plan);
+    overdue_rules::read(rows, plan);
+    transfer_limits::read(rows, plan);
+    loss_charges::read(rows, plan);
+    desk_statuses::read(rows, plan);
+    shelf_rules::read(rows, plan);
+    no_renewal::read(rows, plan);
 }
 
 /// The cell `column` as trimmed text; `None` when NULL, empty or not UTF-8.

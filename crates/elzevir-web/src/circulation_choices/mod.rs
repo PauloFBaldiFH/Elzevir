@@ -475,6 +475,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::DefaultEndAfter => row.default_hold_end_after.is_some(),
         ChoiceKey::DefaultEndUnit => row.default_hold_end_unit.is_some(),
         ChoiceKey::LaterDay => row.holds_for_later_day.is_some(),
+        ChoiceKey::TerminalHoldsWait => row.terminal_holds_wait.is_some(),
         ChoiceKey::PatronNotes => row.patron_hold_notes.is_some(),
         ChoiceKey::PatronsChooseLaterDay => row.patrons_choose_later_day.is_some(),
         ChoiceKey::RequiredDays => row.required_hold_days.is_some(),

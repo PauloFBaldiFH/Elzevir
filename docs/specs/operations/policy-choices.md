@@ -936,8 +936,13 @@
     It has no key in the file, and its permission is **system**. The switch brings
     it only when it is off. Its effect is in
     [maintenance](../opac/maintenance.md).
+58. **A hold filled at a terminal, in the group "Holds"** (evolution roadmap item
+    `W2-28`, thirty-fourth group). Migration 357 adds
+    `circulation.holds.terminal_holds_wait` (Koha: `HoldsNeedProcessingSIP`,
+    off), empty at first. It has no key in the file, and the switch from Koha
+    saves it. Its effect is in [holds](../circulation/holds.md), item 14b.
 
-59. **How long the results of reports are kept** (evolution roadmap item
+60. **How long the results of reports are kept** (evolution roadmap item
     `RS6-03`; [report studio](reports.md#kept-results), item 5), two
     choices in the group "Privacy", for whoever keeps the **privacy
     policy**, without a reason. `kept_patron_reports` is for a result with
