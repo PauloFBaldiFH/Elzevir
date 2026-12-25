@@ -3,27 +3,49 @@
 //! (docs/specs/opac/searches-without-result.md): the counts written in one go, and the
 //! terms staff may see.
 
-use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::missed_searches::{
-    KeepMissedSearches, MissedSearchReader, MissedSearchesError, MissedTerm, SHOWN_FROM,
-    TERMS_PER_DAY,
+    KeepMissedSearches, MissedSearchBook, MissedSearchCommand, MissedSearchFailed,
+    MissedSearchesError, MissedTerm, NoiseTerm, SHOWN_FROM, TERMS_PER_DAY,
 };
+use elzevir_app::staff::StaffId;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::writer::WriteTx;
 use crate::{CommandFailed, ElzevirStore, StoreError};
 
-/// Adds the counts and deletes the days past their period. A new term of a day that already
-/// has its limit is left out, also when the server started again that day.
-pub(crate) fn keep(
+/// Applies one change of the searches without a result.
+pub(crate) fn apply(
     tx: &WriteTx<'_>,
-    kept: &KeepMissedSearches,
+    command: &MissedSearchCommand,
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
-    write(tx.connection(), kept).map_err(StoreError::from)?;
+    let connection = tx.connection();
+    match command {
+        MissedSearchCommand::Keep(kept) => write(connection, kept),
+        MissedSearchCommand::MarkNoise { term, on } => mark(connection, term, *on),
+        MissedSearchCommand::CountAgain { term } => connection
+            .execute("DELETE FROM missed_search_noise WHERE term = ?1", [term])
+            .map(|_| ()),
+    }
+    .map_err(StoreError::from)?;
     Ok(WriteOutput::MissedSearchesKept)
 }
 
+/// Forgets the counts of `term` and stops counting it until the mark expires.
+fn mark(connection: &Connection, term: &str, on: Date) -> rusqlite::Result<()> {
+    connection.execute("DELETE FROM missed_searches WHERE term = ?1", [term])?;
+    connection.execute(
+        "INSERT INTO missed_search_noise (term, day) VALUES (?1, ?2)
+         ON CONFLICT (term) DO UPDATE SET day = excluded.day",
+        params![term, on.to_string()],
+    )?;
+    Ok(())
+}
+
+/// Adds the counts and deletes the days and the marks past their period. A new term of a
+/// day that already has its limit is left out, also when the server started again that day,
+/// and so is noise.
 fn write(connection: &Connection, kept: &KeepMissedSearches) -> rusqlite::Result<()> {
     let limit = i64::try_from(TERMS_PER_DAY).unwrap_or(i64::MAX);
     let mut more = connection.prepare_cached(
@@ -32,7 +54,8 @@ fn write(connection: &Connection, kept: &KeepMissedSearches) -> rusqlite::Result
     let mut first = connection.prepare_cached(
         "INSERT INTO missed_searches (day, term, searches)
          SELECT ?1, ?2, ?3
-         WHERE (SELECT count(*) FROM missed_searches WHERE day = ?1) < ?4",
+         WHERE (SELECT count(*) FROM missed_searches WHERE day = ?1) < ?4
+           AND NOT EXISTS (SELECT 1 FROM missed_search_noise WHERE term = ?2)",
     )?;
     for count in kept.counts.iter().filter(|count| count.day >= kept.before) {
         let day = count.day.to_string();
@@ -40,10 +63,9 @@ fn write(connection: &Connection, kept: &KeepMissedSearches) -> rusqlite::Result
             first.execute(params![day, count.term, count.searches, limit])?;
         }
     }
-    connection.execute(
-        "DELETE FROM missed_searches WHERE day < ?1",
-        params![kept.before.to_string()],
-    )?;
+    let before = kept.before.to_string();
+    connection.execute("DELETE FROM missed_searches WHERE day < ?1", [&before])?;
+    connection.execute("DELETE FROM missed_search_noise WHERE day < ?1", [&before])?;
     Ok(())
 }
 
@@ -52,7 +74,45 @@ const SHOWN: &str = "SELECT term, sum(searches) AS total, count(*) AS days, max(
      FROM missed_searches WHERE day >= ?1
      GROUP BY term HAVING total >= ?2";
 
-impl MissedSearchReader for ElzevirStore {
+impl MissedSearchBook for ElzevirStore {
+    fn set_noise(
+        &self,
+        actor: StaffId,
+        term: String,
+        on: Option<Date>,
+    ) -> Result<(), MissedSearchFailed> {
+        let command = match on {
+            Some(on) => MissedSearchCommand::MarkNoise { term, on },
+            None => MissedSearchCommand::CountAgain { term },
+        };
+        let written = self
+            .submit_as(actor.0, WriteCommand::MissedSearches(command))
+            .map_err(|_| MissedSearchFailed::Unavailable)?
+            .wait();
+        match written {
+            Ok(_) => Ok(()),
+            Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(_))) => {
+                Err(MissedSearchFailed::NotPermitted)
+            }
+            Err(_) => Err(MissedSearchFailed::Unavailable),
+        }
+    }
+
+    fn noise_terms(&self) -> Result<Vec<NoiseTerm>, MissedSearchesError> {
+        self.readers()
+            .read(|c| {
+                c.prepare_cached("SELECT term, day FROM missed_search_noise ORDER BY term")?
+                    .query_map([], |row| {
+                        Ok(NoiseTerm {
+                            term: row.get(0)?,
+                            marked: day(row, 1)?,
+                        })
+                    })?
+                    .collect()
+            })
+            .map_err(|error: rusqlite::Error| MissedSearchesError(error.to_string()))
+    }
+
     fn missed_terms(
         &self,
         since: Date,
@@ -91,7 +151,9 @@ impl MissedSearchReader for ElzevirStore {
         self.readers()
             .read(|c| {
                 c.query_row(
-                    "SELECT day FROM missed_searches ORDER BY day LIMIT 1",
+                    "SELECT day FROM missed_searches
+                     UNION ALL SELECT day FROM missed_search_noise
+                     ORDER BY day LIMIT 1",
                     [],
                     |row| day(row, 0),
                 )

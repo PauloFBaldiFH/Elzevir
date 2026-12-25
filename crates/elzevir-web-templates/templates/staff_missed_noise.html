@@ -1,0 +1,35 @@
+{% extends "staff_base.html" %}
+{% block scope %}conteudo{% endblock %}
+{% block title %}{{ t.get("missed-noise-title") }}{% endblock %}
+{% block content %}
+<div class="registries bin-page">
+<p><a href="/equipe/portal/buscas-sem-resultado">{{ t.get("missed-back") }}</a></p>
+<h1>{{ t.get("missed-noise-title") }}</h1>
+<p class="form-hint">{{ t.get("missed-noise-intro") }}</p>
+{% if let Some(notice) = notice %}<p class="codes-alert codes-saved" role="status">{{ notice }}</p>{% endif %}
+<p class="muted">{{ total }}</p>
+{% if !rows.is_empty() %}
+<table class="bin-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("missed-term") }}</th>
+    <th scope="col">{{ t.get("missed-marked") }}</th>
+    <th scope="col">{{ t.get("missed-actions") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <td>{{ row.term }}</td>
+      <td>{{ row.marked }}</td>
+      <td><form method="post" action="/equipe/portal/buscas-sem-resultado/ruido">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="termo" value="{{ row.term }}">
+        <input type="hidden" name="contar" value="1">
+        <button type="submit" class="quiet" aria-label="{{ self.again_label(row.term) }}"{% if loop.first %} autofocus{% endif %}>{{ t.get("missed-count-again") }}</button>
+      </form></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+</div>
+{% endblock %}

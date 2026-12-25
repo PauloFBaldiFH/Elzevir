@@ -836,6 +836,10 @@
     `circulation.discharges.use_discharge` (Koha: `useDischarge`, no). It has no
     key in the file and is saved by the switch from Koha. Its effect is in
     [discharge](../circulation/discharge.md), item 11.
+    The same migration added the column of
+    `circulation.discharges.discharge_on_date_at_once` (no at first, with nothing
+    like it in Koha): whether a request "on the date" is issued without waiting
+    for a person (item 22 there).
 51. **The day a hold ends by itself, in the group "Holds"** (evolution roadmap
     item `W2-28`, twenty-fifth group). Migration 339 adds three columns, empty
     at first, and the last day asked for to each hold:
@@ -906,6 +910,22 @@
     and is saved by the switch from Koha. Its effect is in
     [renewal](../circulation/renewal.md), item 6d. `RenewAccruingItemInOpac`
     waits for a payment in the OPAC.
+56. **Picking a hold up where the title is on the shelf, in the group
+    "Holds"** (evolution roadmap item `W2-28`, thirtieth group). Migration 351
+    adds `circulation.holds.pickup_where_on_shelf` (Koha:
+    `OPACHoldsIfAvailableAtPickup`, on), empty at first, and a mark on each
+    patron category for those the rule leaves out (Koha:
+    `OPACHoldsIfAvailableAtPickupExceptions`). The choice has no key in the
+    file and is saved by the switch from Koha. Its effect, in the OPAC and the
+    API only, is in [holds](../circulation/holds.md), item 4.10.
+57. **The note of a hold, in the group "Holds"** (evolution roadmap item
+    `W2-28`, thirty-first group). Migration 351 adds
+    `circulation.holds.patron_notes` (Koha: `OpacHoldNotes`, off), empty at
+    first, and a note to each hold. The choice has no key in the file and is
+    saved by the switch from Koha, which also brings the notes the holds have.
+    Its effect, in the OPAC and the API, is in
+    [holds](../circulation/holds.md), item 7a; the staff write notes whatever
+    it says.
 
 ## 2. Koha origins
 

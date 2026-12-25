@@ -73,6 +73,7 @@ mod koha_overdue_rules_cli;
 mod koha_places_cli;
 mod koha_prefs_cli;
 mod koha_print_settings_cli;
+mod koha_report_groups_cli;
 mod koha_search_filters_cli;
 mod koha_serials_cli;
 mod koha_source_servers_cli;
@@ -959,6 +960,7 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_appearance(Arc::clone(store) as _)
         .with_catalog_settings(Arc::clone(store) as _)
         .with_opac_rules(Arc::clone(store) as _)
+        .with_oai_sets(Arc::clone(store) as _)
         .with_quality_rules(Arc::clone(store) as _)
         .with_record_defaults(Arc::clone(store) as _)
         .with_record_duplicates(Arc::clone(store) as _)
@@ -1120,6 +1122,7 @@ fn web_app(
     .with_versions(Arc::clone(store) as _)
     .with_board(Arc::clone(store) as _)
     .with_contents(Arc::clone(store) as _)
+    .with_missed_searches(Arc::clone(store) as _)
     .with_suggestions(Arc::clone(store) as _)
     .with_library_lists(Arc::clone(store) as _)
     .with_patron_lists(Arc::clone(store) as _)

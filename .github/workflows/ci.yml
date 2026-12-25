@@ -135,6 +135,9 @@ jobs:
       - name: Check that a book is ordered from a source and received by its code in Chromium and Firefox
         working-directory: e2e
         run: npm run receive-by-book -- ../target/debug/elzevir chromium firefox
+      - name: Check that a basket's spreadsheet goes out and comes back changed in Chromium and Firefox
+        working-directory: e2e
+        run: npm run order-sheets -- ../target/debug/elzevir chromium firefox
       - name: Check that a subscription's relation map is drawn, listed and walked by keyboard in Chromium and Firefox
         working-directory: e2e
         run: npm run relation-map -- ../target/debug/elzevir chromium firefox
@@ -234,6 +237,9 @@ jobs:
       - name: Check that each visitor of the OPAC reads their own language in Chromium and Firefox
         working-directory: e2e
         run: npm run visitor-language -- ../target/debug/elzevir chromium firefox
+      - name: Check that a reader copies the reference of a record in Chromium and Firefox
+        working-directory: e2e
+        run: npm run opac-cite -- ../target/debug/elzevir chromium firefox
       - name: Check the pages of rules the library marks in Chromium and Firefox
         working-directory: e2e
         run: npm run opac-rules -- ../target/debug/elzevir chromium firefox
@@ -315,9 +321,10 @@ jobs:
     # The name the ruleset requires; the other platforms are in main.yml.
     name: test (linux-x86_64)
     needs: test-part
-    # Always runs: a skipped job counts as passed, so a failed, cancelled or skipped
-    # part has to fail this one.
-    if: ${{ always() }}
+    # Runs also after a failed part: a skipped job counts as passed, so that part has to
+    # fail this one. In a cancelled run GitHub marks this job cancelled, which never counts
+    # as passed; always() would make it wait for a machine and hold the run of a newer push.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     steps:
       - name: Every part passed

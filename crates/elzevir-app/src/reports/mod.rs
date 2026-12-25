@@ -9,6 +9,7 @@ pub mod definition;
 pub mod explanation;
 pub mod file;
 pub mod guided;
+pub mod institution;
 pub mod model;
 pub mod projections;
 pub mod questions;
@@ -456,6 +457,22 @@ pub trait ReportReader: Send + Sync {
         sql: bool,
     ) -> Result<studio::Library, ReportError>;
 
+    /// The reports of the institution this account may open, by shelf and by title.
+    ///
+    /// # Errors
+    /// On storage failure.
+    fn institution_reports(
+        &self,
+        account: crate::staff::StaffId,
+        sql: bool,
+    ) -> Result<Vec<institution::InstitutionReport>, ReportError>;
+
+    /// Every group of the reports of the institution, each followed by its subgroups.
+    ///
+    /// # Errors
+    /// On storage failure.
+    fn report_groups(&self) -> Result<Vec<institution::Group>, ReportError>;
+
     /// Accessible incoming definitions by ID, title and revision.
     ///
     /// # Errors
@@ -514,7 +531,20 @@ pub trait ReportReader: Send + Sync {
         change: studio::LibraryChange,
     ) -> Result<(), studio::PreviewError>;
 
-    /// Saves a checked private definition through the institution writer.
+    /// Renames or removes a group of the reports of the institution.
+    ///
+    /// # Errors
+    /// Refuses a group that is not there, a name that does not fit, and an account that does
+    /// not open the Studio, and propagates writer failures.
+    fn change_report_group(
+        &self,
+        by: crate::staff::StaffId,
+        group: institution::GroupId,
+        change: institution::GroupChange,
+    ) -> Result<(), studio::PreviewError>;
+
+    /// Saves a checked definition of the owner, or a revision of one of the institution,
+    /// through the institution writer.
     ///
     /// # Errors
     /// On conflicts, access changes, invalid definitions or storage failure.

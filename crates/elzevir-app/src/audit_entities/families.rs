@@ -279,7 +279,9 @@ pub(super) fn line(command: &LineCommand, output: &WriteOutput) -> Touched {
             .id(E::Basket, duplication.basket.0)
             .maybe(E::Fund, duplication.fund.map(|fund| fund.0))
             .or(Untouched::Run),
-        LineCommand::ChangeCancelReason(_) => Touched::Nothing(Untouched::NoHistory),
+        LineCommand::ChangeCancelReason(_) | LineCommand::ChangeSheetModel(_) => {
+            Touched::Nothing(Untouched::NoHistory)
+        }
         LineCommand::MigrateKoha(_) => Touched::Nothing(Untouched::Bulk),
     }
 }
@@ -447,6 +449,7 @@ pub(super) fn category(change: &CategoryChange, output: &PatronOutput) -> Touche
         | CategoryChange::Delete(category)
         | CategoryChange::SetGuarantee { category, .. }
         | CategoryChange::SetLongOverdue { category, .. }
+        | CategoryChange::SetShelfPickup { category, .. }
         | CategoryChange::SetExpiryNotice { category, .. }
         | CategoryChange::SetSelfRenewal { category, .. }
         | CategoryChange::SetAges { category, .. } => one(E::PatronCategory, category.0),

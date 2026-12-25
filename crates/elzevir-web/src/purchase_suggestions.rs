@@ -171,6 +171,11 @@ pub(crate) struct StaffFormParams {
     leitor: Option<i64>,
     fila: Option<i64>,
     aviso: Option<String>,
+    /// The title and the ISBN of what the public searched for and did not find
+    /// (docs/specs/opac/searches-without-result.md, item 15).
+    #[serde(default)]
+    titulo: String,
+    isbn: Option<String>,
 }
 
 /// What the staff form shows besides the fields.
@@ -307,7 +312,11 @@ pub(crate) async fn new_form(
             Ok(fields) => fields,
             Err(response) => return response,
         },
-        None => SuggestionFields::default(),
+        None => SuggestionFields {
+            title: params.titulo,
+            isbn: params.isbn,
+            ..SuggestionFields::default()
+        },
     };
     fields.branch = holder.as_ref().map(|holder| holder.branch);
     let t = &state.inner.i18n;

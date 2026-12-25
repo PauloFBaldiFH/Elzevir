@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Turtle back into resources (bibframe-completo.md, item 28d): the triples, read by a
-//! W3C-conformant parser, regrouped as the trees the export writes.
+//! Turtle and RDF/XML back into resources (bibframe-completo.md, item 28d;
+//! docs/specs/catalog/copy-cataloging.md, item 32): the triples, read by a W3C-conformant
+//! parser, regrouped as the trees the export writes.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use oxrdf::{NamedOrBlankNode, Term};
+use oxrdf::{NamedOrBlankNode, Term, Triple};
+use oxrdfxml::RdfXmlParser;
 use oxttl::TurtleParser;
+use quick_xml::Reader;
+use quick_xml::events::Event;
 
 use super::{Node, Object, RDF};
 
@@ -13,17 +17,33 @@ use super::{Node, Object, RDF};
 const MAX_DEPTH: usize = 32;
 /// Most members of one list read; a name has a few elements.
 const MAX_LIST: usize = 1_000;
+/// Most bytes of an RDF/XML document.
+pub const MAX_XML_BYTES: usize = 2 * 1024 * 1024;
+/// Most elements of an RDF/XML document inside each other.
+const MAX_XML_DEPTH: usize = 64;
+/// Most elements of an RDF/XML document.
+const MAX_XML_ELEMENTS: usize = 50_000;
 
 /// Why a document could not be read.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum RdfReadError {
-    /// The document is not valid Turtle.
-    #[error("invalid Turtle: {0}")]
+    /// The document is not valid Turtle or RDF/XML.
+    #[error("invalid RDF: {0}")]
     Syntax(String),
+    /// The document has a DTD, which could define entities that expand without bound.
+    #[error("the document has a DTD")]
+    Dtd,
+    /// The document has too many bytes or elements.
+    #[error("the document is too large")]
+    TooLarge,
     /// Blank nodes or lists go deeper than any export writes, or do not form trees.
     #[error("blank nodes nested too deep or shared")]
     TooDeep,
 }
+
+/// Where an address with no host of its own is read from, in a document that says no base: a
+/// name that never exists on the network (RFC 2606).
+pub(super) const OWN_BASE: &str = "http://document.invalid/";
 
 /// A resource's key: `<iri>` or `_:id`.
 type Key = String;
@@ -43,11 +63,71 @@ struct Described {
 ///
 /// [`RdfReadError`] when the document is not Turtle or its blank nodes do not form trees.
 pub fn read_turtle(text: &str) -> Result<Vec<Node>, RdfReadError> {
+    regrouped(
+        TurtleParser::new()
+            .for_slice(text.as_bytes())
+            .map(|triple| triple.map_err(|e| RdfReadError::Syntax(e.to_string()))),
+    )
+}
+
+/// The resources of an RDF/XML document, as [`read_turtle`] gives those of a Turtle one. The
+/// document comes from another catalog, so its size is checked before it is read, and one
+/// with a DTD is refused.
+///
+/// # Errors
+///
+/// [`RdfReadError`] when the document is not RDF/XML, goes over a limit, has a DTD, or its
+/// blank nodes do not form trees.
+pub fn read_rdf_xml(xml: &[u8]) -> Result<Vec<Node>, RdfReadError> {
+    within_limits(xml)?;
+    let parser = RdfXmlParser::new()
+        .with_base_iri(OWN_BASE)
+        .map_err(|e| RdfReadError::Syntax(e.to_string()))?;
+    regrouped(
+        parser
+            .for_slice(xml)
+            .map(|triple| triple.map_err(|e| RdfReadError::Syntax(e.to_string()))),
+    )
+}
+
+/// Reads the elements alone, to count them before anything is built from them.
+fn within_limits(xml: &[u8]) -> Result<(), RdfReadError> {
+    if xml.len() > MAX_XML_BYTES {
+        return Err(RdfReadError::TooLarge);
+    }
+    let mut reader = Reader::from_reader(xml);
+    let (mut depth, mut elements) = (0_usize, 0_usize);
+    loop {
+        match reader.read_event() {
+            Ok(Event::DocType(_)) => return Err(RdfReadError::Dtd),
+            Ok(Event::Start(_)) => {
+                depth += 1;
+                elements += 1;
+            }
+            Ok(Event::Empty(_)) => elements += 1,
+            Ok(Event::End(_)) => depth = depth.saturating_sub(1),
+            Ok(Event::Eof) => return Ok(()),
+            Ok(_) => {}
+            Err(e) => return Err(RdfReadError::Syntax(e.to_string())),
+        }
+        if depth > MAX_XML_DEPTH {
+            return Err(RdfReadError::TooDeep);
+        }
+        if elements > MAX_XML_ELEMENTS {
+            return Err(RdfReadError::TooLarge);
+        }
+    }
+}
+
+/// The triples as the trees of their subjects.
+fn regrouped(
+    triples: impl Iterator<Item = Result<Triple, RdfReadError>>,
+) -> Result<Vec<Node>, RdfReadError> {
     let mut subjects: BTreeMap<Key, Described> = BTreeMap::new();
     let mut order: Vec<Key> = Vec::new();
     let mut objects: BTreeSet<Key> = BTreeSet::new();
-    for triple in TurtleParser::new().for_slice(text.as_bytes()) {
-        let triple = triple.map_err(|e| RdfReadError::Syntax(e.to_string()))?;
+    for triple in triples {
+        let triple = triple?;
         let subject = match &triple.subject {
             NamedOrBlankNode::NamedNode(node) => format!("<{}>", node.as_str()),
             NamedOrBlankNode::BlankNode(node) => format!("_:{}", node.as_str()),

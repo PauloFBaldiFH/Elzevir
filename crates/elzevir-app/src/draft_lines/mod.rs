@@ -8,7 +8,7 @@ use elzevir_domain::catalog::IdentifierKind;
 use elzevir_marc::{Field, Record, Tag};
 
 use crate::catalog::NewRecord;
-use crate::drafts::{Draft, DraftSummary, draft_description};
+use crate::drafts::{Draft, DraftSummary, FoundRecord, draft_description};
 use crate::duplicates::same_title;
 use crate::matching::{MatchKey, identifier_key};
 use crate::search::normalized_identifier;
@@ -54,7 +54,7 @@ impl EditionKey {
 }
 
 impl Edition {
-    fn of(record: &Record, mapped: &NewRecord) -> Self {
+    fn of(record: &FoundRecord, mapped: &NewRecord) -> Self {
         let identifiers = &mapped.instance.identifiers;
         let standard = identifiers.iter().filter_map(|identifier| {
             identifier_key(identifier.kind, &identifier.value).map(EditionKey::Standard)
@@ -65,9 +65,13 @@ impl Edition {
             .filter(|identifier| identifier.kind == IdentifierKind::Lccn)
             .map(|identifier| EditionKey::of(CONGRESS, &identifier.value));
         // Without its agency a control number says nothing outside its own library.
-        let own = control_field(record, *b"003")
-            .zip(control_field(record, *b"001"))
-            .map(|(agency, number)| EditionKey::of(&agency, &number));
+        let own = match record {
+            FoundRecord::Marc(record) => {
+                control_field(record, *b"003").zip(control_field(record, *b"001"))
+            }
+            FoundRecord::Bibframe(found) => found.control.clone(),
+        }
+        .map(|(agency, number)| EditionKey::of(&agency, &number));
         Self {
             keys: standard.chain(congress).chain(own).collect(),
             title: mapped.instance.title.clone(),
@@ -143,7 +147,7 @@ impl Completeness {
     /// The most points a record can have.
     pub const MOST: u32 = MOST_CONTRIBUTORS + MOST_SUBJECTS + 5;
 
-    fn of(record: &Record, mapped: &NewRecord) -> Self {
+    fn of(record: &FoundRecord, mapped: &NewRecord) -> Self {
         let count = |many: usize| u32::try_from(many).unwrap_or(u32::MAX);
         let filled =
             |text: &Option<String>| text.as_deref().is_some_and(|text| !text.trim().is_empty());
@@ -152,7 +156,13 @@ impl Completeness {
             (Part::Language, !mapped.languages.is_empty()),
             (Part::Extent, filled(&mapped.instance.extent)),
             (Part::Classification, filled(&mapped.classification)),
-            (Part::Rules, says_its_rules(record)),
+            (
+                Part::Rules,
+                match record {
+                    FoundRecord::Marc(record) => says_its_rules(record),
+                    FoundRecord::Bibframe(found) => found.says_its_rules,
+                },
+            ),
         ];
         Self {
             contributors: count(mapped.contributions.len()),

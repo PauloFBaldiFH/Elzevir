@@ -456,6 +456,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::FillHoldsAtCheckin => row.fill_holds_at_checkin.is_some(),
         ChoiceKey::HoldsOnDamagedItems => row.holds_on_damaged_items.is_some(),
         ChoiceKey::HoldsOnOwnLoans => row.holds_on_own_loans.is_some(),
+        ChoiceKey::PickupWhereOnShelf => row.pickup_where_on_shelf.is_some(),
         ChoiceKey::PickupSkipsClosedDays => row.pickup_skips_closed_days.is_some(),
         ChoiceKey::ExpireHoldsOnClosedDays => row.expire_holds_on_closed_days.is_some(),
         ChoiceKey::DebtBlocksAutomaticRenewal => row.debt_blocks_automatic_renewal.is_some(),
@@ -467,6 +468,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::DefaultEndAfter => row.default_hold_end_after.is_some(),
         ChoiceKey::DefaultEndUnit => row.default_hold_end_unit.is_some(),
         ChoiceKey::LaterDay => row.holds_for_later_day.is_some(),
+        ChoiceKey::PatronNotes => row.patron_hold_notes.is_some(),
         ChoiceKey::PatronsChooseLaterDay => row.patrons_choose_later_day.is_some(),
         ChoiceKey::RequiredDays => row.required_hold_days.is_some(),
         ChoiceKey::CountDaysAhead => row.count_holds_days_ahead.is_some(),
@@ -533,6 +535,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::PrintNoticesMaxLines => row.print_notices_max_lines.is_some(),
         ChoiceKey::EmailOverduesNoEmail => row.email_overdues_no_email.is_some(),
         ChoiceKey::UseDischarge => row.use_discharge.is_some(),
+        ChoiceKey::DischargeOnDateAtOnce => row.discharge_on_date_at_once.is_some(),
         ChoiceKey::PatronFoldedFields => row.patron_folded_fields.is_some(),
         ChoiceKey::DependentPrefillFields => row.dependent_prefill_fields.is_some(),
         ChoiceKey::UpdateExpiryDateOnCategoryChange => {

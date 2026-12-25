@@ -96,6 +96,7 @@ pub(crate) fn settle(
         pickup: BranchId(pickup),
         placer,
         days: None,
+        note: None,
         at,
     };
     let policy = tx.circulation_policy()?;
