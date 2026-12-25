@@ -41,6 +41,7 @@ mod order_line_from_source;
 mod order_on_the_way;
 mod order_sheet_back;
 mod sru_stand_in;
+mod subscription_figures;
 
 struct Server(Child);
 
