@@ -29,6 +29,7 @@
 {% else %}
 <p class="muted subscription-total" role="status">{{ total }}</p>
 {% if let Some(message) = more %}<p class="muted">{{ message }}</p>{% endif %}
+<div data-list-choices></div>
 <form method="post" action="{{ renew_action }}" class="issue-tick-form">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="mudar" value="renovar">
@@ -36,10 +37,10 @@
     <thead><tr>
       {% if renews %}<th scope="col" class="issue-tick"><span class="visually-hidden">{{ t.get("expiry-tick-column") }}</span></th>{% endif %}
       <th scope="col">{{ t.get("subscriptions-field-title") }}</th>
-      <th scope="col">{{ t.get("subscriptions-field-branch") }}</th>
-      <th scope="col">{{ t.get("expiry-public-note") }}</th>
-      <th scope="col">{{ t.get("expiry-staff-note") }}</th>
-      <th scope="col">{{ t.get("subscriptions-field-end") }}</th>
+      <th scope="col" data-col="subscriptions-field-branch">{{ t.get("subscriptions-field-branch") }}</th>
+      <th scope="col" data-col="expiry-public-note">{{ t.get("expiry-public-note") }}</th>
+      <th scope="col" data-col="expiry-staff-note">{{ t.get("expiry-staff-note") }}</th>
+      <th scope="col" data-col="subscriptions-field-end">{{ t.get("subscriptions-field-end") }}</th>
       {% if renews %}<th scope="col"><span class="visually-hidden">{{ t.get("subscription-renew") }}</span></th>{% endif %}
     </tr></thead>
     <tbody>{% for row in rows %}<tr>

@@ -1419,7 +1419,9 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 345: what each account saw of it (what-changed.md, items 12 and 13).
     include_str!("changes_seen.sql"),
-    // 346: the desk exceptions and the sign-ins to the OPAC as rows (reports.md, "Desk
+    // 346: how each staff account sees each list (account-preferences.md, item 20).
+    include_str!("staff_list_views.sql"),
+    // 347: the desk exceptions and the sign-ins to the OPAC as rows (reports.md, "Desk
     // exceptions and OPAC sign-ins in a report"), the first filled in by
     // `desk_exceptions::migrate`.
     include_str!("desk_counts.sql"),
@@ -1554,7 +1556,7 @@ const HOLD_CHANNEL_VERSION: i64 = 305;
 /// The migration that keeps each renewal of a loan (RS4-06).
 const LOAN_RENEWALS_VERSION: i64 = 338;
 /// The migration that keeps each desk exception (RS5-04).
-const DESK_COUNTS_VERSION: i64 = 346;
+const DESK_COUNTS_VERSION: i64 = 347;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).

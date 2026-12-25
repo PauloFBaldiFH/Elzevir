@@ -235,6 +235,17 @@ prefs-first-refused = Your first screen is “{ $screen }”, and your account n
 prefs-first-closed = Your first screen is “{ $screen }”, which your account cannot open now. The home opened in its place. Ask who keeps the staff accounts, or choose another first screen.
 prefs-first-gone = The first screen you had chosen no longer exists in this version. The home opened in its place. Choose another first screen.
 prefs-or = or
+# The columns and the order of one list (account-preferences.md, items 16 to 24).
+list-columns = Columns
+list-columns-hidden = { $count ->
+    [one] Columns ({ $count } left out)
+   *[other] Columns ({ $count } left out)
+}
+list-columns-show = Show these columns
+list-order-choice = Order of the list
+list-order-keep = Always open this list in the order it has now
+list-choices-hint = It is kept for your account alone, on any computer. A CSV file still brings every column.
+list-choices-save = Keep my choice
 map-title = System map
 map-filter = Find a screen by its name or what it is for
 map-filter-button = Find
@@ -6066,6 +6077,7 @@ trail-staff-report-branch-granted = { $login } now sees the loan reports of { $b
 trail-staff-report-branch-revoked = { $login } no longer sees the loan reports of { $branch }
 trail-staff-navigation = Own navigation changed
 trail-staff-preferences = Own preferences changed
+trail-staff-list-view = Own columns and order of a list changed
 trail-staff-active-branch = Active branch changed to { $branch }
 trail-staff-set-reach = Permissions limited to these branches: { $branches }
 trail-staff-set-reach-everywhere = Permissions hold at every branch

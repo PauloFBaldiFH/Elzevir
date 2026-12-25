@@ -33,14 +33,15 @@
 {% else %}
 <p class="muted subscription-total" role="status">{{ total }}</p>
 {% if let Some(url) = change_url %}<p><a href="{{ url }}">{{ t.get("subscription-batch-change-these") }}</a></p>{% endif %}
+<div data-list-choices></div>
 <div class="contents-scroll"><table class="contents-table subscription-table">
   <thead><tr>
     <th scope="col">{{ t.get("subscriptions-field-title") }}</th>
-    <th scope="col">{{ t.get("subscriptions-field-branch") }}</th>
-    <th scope="col">{{ t.get("subscriptions-field-frequency") }}</th>
-    <th scope="col">{{ t.get("subscriptions-field-expected") }}</th>
-    <th scope="col">{{ t.get("subscriptions-field-end") }}</th>
-    <th scope="col">{{ t.get("subscriptions-field-state") }}</th>
+    <th scope="col" data-col="subscriptions-field-branch">{{ t.get("subscriptions-field-branch") }}</th>
+    <th scope="col" data-col="subscriptions-field-frequency">{{ t.get("subscriptions-field-frequency") }}</th>
+    <th scope="col" data-col="subscriptions-field-expected">{{ t.get("subscriptions-field-expected") }}</th>
+    <th scope="col" data-col="subscriptions-field-end">{{ t.get("subscriptions-field-end") }}</th>
+    <th scope="col" data-col="subscriptions-field-state">{{ t.get("subscriptions-field-state") }}</th>
   </tr></thead>
   <tbody>{% for row in rows %}<tr>
     <th scope="row"><a href="{{ row.url }}">{{ row.title }}</a>{% if !row.issn.is_empty() %}<span class="contents-branch">ISSN {{ row.issn }}</span>{% endif %}</th>
