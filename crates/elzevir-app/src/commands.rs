@@ -1370,17 +1370,10 @@ impl WriteCommand {
             Self::Board(command) if !command.is_public() => Permission::StaffInterface,
             Self::RecordReportRun(_, _)
             | Self::KeepReportResult(..)
-            | Self::DeleteReportResult(..)
-            | Self::ChangeReportAddress(
-                _,
-                AddressChange::NewKey(_) | AddressChange::DeleteKey { .. },
-            ) => Permission::RunReports,
-            Self::ChangeReportAddress(_, AddressChange::Publish { public: true, .. }) => {
-                Permission::System
-            }
+            | Self::DeleteReportResult(..) => Permission::RunReports,
+            Self::ChangeReportAddress(_, change) => change.permission(),
             Self::SaveReport(_, _)
             | Self::ChangeReportLibrary { .. }
-            | Self::ChangeReportAddress(_, _)
             | Self::ChangeReportGroup { .. } => Permission::ReportStudio,
             // Koha: `tools.edit_additional_contents`.
             Self::Content(_)
