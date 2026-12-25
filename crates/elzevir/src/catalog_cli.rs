@@ -308,6 +308,7 @@ fn require_iso2709(input: &mut impl BufRead) -> Result<(), String> {
         (ImportFormat::KohaSqlDump, _) => "Koha SQL",
         (ImportFormat::Unknown, Evidence::ZipSignature) => "ZIP",
         (ImportFormat::Unknown, Evidence::GzipSignature) => "gzip",
+        (ImportFormat::Unknown, Evidence::PostgresArchive) => "PostgreSQL archive",
         (ImportFormat::Unknown, _) => "unknown or ambiguous",
     };
     Err(format!(

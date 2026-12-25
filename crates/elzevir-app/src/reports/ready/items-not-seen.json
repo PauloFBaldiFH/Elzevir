@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "entity": "item",
+  "questions": [{"name": "since", "title": "studio-ready-not-seen-since"}],
+  "show": {
+    "rows": {
+      "columns": [{"field": "barcode"}, {"field": "instance.title"}, {"field": "last_seen"}],
+      "order": [{"by": "last_seen"}]
+    }
+  },
+  "filter": {
+    "any": [
+      {"where": {"field": "last_seen", "is": "missing"}},
+      {"where": {"field": "last_seen", "is": {"less": {"question": "since"}}}}
+    ]
+  }
+}

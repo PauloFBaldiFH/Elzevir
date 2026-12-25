@@ -1,0 +1,22 @@
+{
+  "version": 2,
+  "entity": "loan",
+  "show": {
+    "rows": {
+      "columns": [
+        {"field": "days_overdue"},
+        {"field": "patron.name"},
+        {"field": "patron.card_number"},
+        {"field": "patron.phone|patron.mobile_number"},
+        {"field": "patron.email"},
+        {"field": "item.instance.title"},
+        {"field": "item.barcode"},
+        {"field": "item.call_number|item.instance.work.classification"},
+        {"field": "issued_on"},
+        {"field": "due_on"}
+      ],
+      "order": [{"by": "days_overdue", "descending": true}, {"by": "patron.name"}]
+    }
+  },
+  "filter": {"where": {"field": "overdue", "is": "yes"}}
+}

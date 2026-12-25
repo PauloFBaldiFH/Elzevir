@@ -6,7 +6,8 @@ A library imports the wrong file, or the right file with the wrong rule, and has
 
 - **PR 1:** every import of records opens a numbered batch and keeps what it did (items 1 to 14).
 - **PR 2:** undoing by the number, with the measurement of 1,000 records.
-- **PR 3:** the screen: the list of imports, what goes back and what does not.
+- **PR 3:** the screen: the list of imports, what goes back and what does not (items 28 to 35).
+- **PR 4:** how long it lasts, with the period of the bin (items 36 to 39).
 
 ## 1. Behavior
 
@@ -77,6 +78,13 @@ A library imports the wrong file, or the right file with the wrong rule, and has
 34. An undoing that stopped (the program was closed, the writer refused) is said on the page of the import, with how many records are still to be looked at, and the same button goes on from there (item 25).
 35. **Permissions:** who catalogs sees the list and the pages; undoing needs the permission to delete records (item 26), and without it there is no button.
 
+### How long it lasts
+
+36. **The period of the bin** ([record bin](record-bin.md), items 47 to 56) holds for an import too (ADR 0026, decision 1), counted from the day it began, as it does for the changes of many records ([record batches](record-batches.md), items 47 to 50). Within it, or with the bin keeping for ever, nothing changes. Being past it deletes nothing by itself unless the library asked for that.
+37. **Emptying an import**, `catalog.purge_import`, takes away the images and the source records it kept, up to 200 blocks in a transaction. From the first slice on it cannot be undone, and its page says since when. What stays is the number, what it created and changed, and what an undoing had left.
+38. **Where.** The page that deletes for good what is past the period counts the imports with the changes of many records, says that they can no longer be undone afterwards, and leads to both lists. The daily purge does it when the library turned it on. The permission is the one to delete for good.
+39. The page of an import that can still be undone says for how long the bin keeps, when it is not for ever.
+
 ## 2. In Koha
 
 Koha stages each file in `import_batches` and `import_records`, keeps the record it wrote over in `marcxml_old`, and reverts the batch with `C4::ImportBatch::BatchRevertRecords` (`tools/manage-marc-import.pl`). It deletes the items the batch added and the record it created, and puts `marcxml_old` back over a replaced one, even when it was edited since. An item on loan is not deleted and its record stays, counted without being named. The differences here are to list what stays with the reason, and never to write over a later edit. Its `import_batches` do not come in the switch.
@@ -110,3 +118,5 @@ That is about 0.08 ms for each record, 12% of the writing itself, and less of a 
 Before the correction below, an undoing took 128 s and kept a checkout waiting 1.4 s: the deletion of any record read the whole table of statements twice. The index of what a statement names, and asking only for the first statements of a record, are for every deletion, not only for the undoing.
 
 **PR 3 (N2).** `past_import_pages.rs` in `crates/elzevir/tests/item_history/`: the list, the page, a preview that writes nothing, the undoing from the button, the record that stays with its reason, and who may not delete records. `e2e/past-imports.mjs`: the same path by keyboard, with the focus of each page, in Chromium and Firefox.
+
+**PR 4 (N2).** `bin_purge_run.rs`: the purge that runs by itself takes away what an import past the period kept, tells still what it did, and refuses its undoing with the reason. `batch_emptying` in `crates/elzevir-store/tests/` keeps proving the same loop for the changes of many records.
