@@ -14,6 +14,7 @@ use elzevir_app::reports::address::{
 };
 use elzevir_app::reports::compiler::{Filled, Given, columns};
 use elzevir_app::reports::definition::{Checked, open};
+use elzevir_app::reports::delivery::Recipients;
 use elzevir_app::reports::kept::{Answered, Keep, KeptReports, MOST_KEPT, Origin};
 use elzevir_app::reports::model::EntityId;
 use elzevir_app::reports::run::DEADLINE;
@@ -623,7 +624,7 @@ fn scheduled(
                 at: jiff::civil::time(6, 0, 0, 0),
             },
             typed: Vec::new(),
-            to: elzevir_app::reports::delivery::Recipients::default(),
+            to: Recipients::default(),
         };
         let new = ScheduleChange::Make(plan);
         store

@@ -1,10 +1,12 @@
--- Undo migration 382 (the choices about the fees of loans).
+-- Undo migration 383 (the choices about the fees of loans).
 ALTER TABLE circulation_settings DROP COLUMN list_asks_debt_once;
 ALTER TABLE circulation_settings DROP COLUMN confirm_rental_fee;
 ALTER TABLE circulation_settings DROP COLUMN rental_skips_closed_days;
--- Undo migration 381 (the choices about the fees of holds).
+-- Undo migration 382 (the choices about the fees of holds).
 ALTER TABLE circulation_settings DROP COLUMN title_hold_fee;
 ALTER TABLE circulation_settings DROP COLUMN hold_fee_mode;
+-- Undo migration 381 (the page of the most used titles, whose column goes with
+-- `catalog_settings` below).
 -- Undo migration 380 (the last discovery of servers to copy records from).
 DROP TABLE discovered_servers;
 DROP TABLE server_discovery;

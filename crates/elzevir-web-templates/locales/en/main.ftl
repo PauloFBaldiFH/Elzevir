@@ -709,6 +709,25 @@ opac-lists-none = The library has not published any list yet.
 opac-lists-all = All lists
 opac-list-sort = Order
 opac-list-sort-apply = Sort
+popular-title = Most popular
+popular-by = Show the
+popular-borrowed = Most borrowed
+popular-held = Most held
+popular-period = In the
+popular-months = { $count ->
+    [one] last month
+   *[other] last { $count } months
+}
+popular-branch = Library
+popular-every-branch = Every library
+popular-show = Show
+popular-none = No title was borrowed or held by enough people in this period.
+popular-how = Counted once a day over everyone. A title is here only when at least three people took part, and nobody is identified.
+choice-popular-titles = Have a page of the most borrowed and most held titles in the OPAC?
+choice-popular-titles-search = opac, portal, popular, most borrowed, most held, top, best, showcase, OpacTopissue
+popular-choice-no = No: only the showcases you put on a page show them
+popular-choice-yes = Yes: the OPAC bar has “Most popular”, and the showcases lead to it
+popular-choice-hint = A title appears only when at least three people borrowed or held it, so nobody can tell who did.
 opac-list-empty = This list has no titles to show yet.
 opac-list-save = Save list
 opac-list-pages = Pages of the list

@@ -8803,6 +8803,25 @@ opac-lists-none = A biblioteca ainda não publicou nenhuma lista.
 opac-lists-all = Todas as listas
 opac-list-sort = Ordem
 opac-list-sort-apply = Ordenar
+popular-title = Mais procurados
+popular-by = Mostrar os
+popular-borrowed = Mais emprestados
+popular-held = Mais reservados
+popular-period = No período
+popular-months = { $count ->
+    [one] último mês
+   *[other] últimos { $count } meses
+}
+popular-branch = Biblioteca
+popular-every-branch = Todas as bibliotecas
+popular-show = Mostrar
+popular-none = Nenhum título foi emprestado ou reservado por gente suficiente neste período.
+popular-how = Contado uma vez por dia, somando todas as pessoas. Um título só aparece aqui com pelo menos três pessoas, e ninguém é identificado.
+choice-popular-titles = Ter no OPAC uma página dos títulos mais emprestados e mais reservados?
+choice-popular-titles-search = opac, portal, populares, mais emprestados, mais reservados, mais procurados, vitrine, OpacTopissue
+popular-choice-no = Não: só aparecem nas vitrines que você puser em uma página
+popular-choice-yes = Sim: a barra do OPAC ganha “Mais procurados”, e as vitrines levam até lá
+popular-choice-hint = Um título só aparece com pelo menos três pessoas que o levaram ou reservaram, para ninguém descobrir quem foi.
 opac-list-empty = Esta lista ainda não tem títulos para mostrar.
 opac-list-save = Salvar lista
 opac-list-pages = Páginas da lista
