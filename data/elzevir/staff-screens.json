@@ -361,6 +361,7 @@
     { "route": "/equipe/acervo/instancia/{id}/resumo", "serves": "/equipe/acervo" },
     { "route": "/equipe/acervo/importar/modelo/{format}", "serves": "/equipe/acervo/importar" },
     { "route": "/equipe/acervo/importar/{id}/receita", "serves": "/equipe/acervo/importar/{id}" },
+    { "route": "/equipe/acervo/importar/{id}/tabelas", "serves": "/equipe/acervo/importar/{id}" },
     { "route": "/equipe/acervo/instancia/{instance}/deposito/arquivos", "serves": "/equipe/acervo/instancia/{instance}/deposito" },
     { "route": "/equipe/repositorio", "serves": "/equipe/acervo" },
     { "route": "/equipe/repositorio/{deposit}/files/{file}/download", "serves": "/equipe/repositorio/{deposit}" },
