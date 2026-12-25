@@ -1061,6 +1061,28 @@ const ITEM_BARCODE_FALLBACK_SEARCH: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.discharges.discharge_on_date_at_once`.
+const DISCHARGE_ON_DATE_AT_ONCE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.discharges.discharge_on_date_at_once",
+    domain: ChoiceDomain::Circulation,
+    column: "discharge_on_date_at_once",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-discharge-on-date-at-once-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-discharges",
+    question: "choice-discharge-on-date-at-once",
+    search_words: "choice-discharge-on-date-at-once-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
 /// `circulation.discharges.use_discharge`.
 const USE_DISCHARGE: ChoiceInfo = ChoiceInfo {
     key: "circulation.discharges.use_discharge",
@@ -1080,7 +1102,7 @@ const USE_DISCHARGE: ChoiceInfo = ChoiceInfo {
     search_words: "choice-use-discharge-search",
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
-    consumers: &[Channel::Desk],
+    consumers: &[Channel::Desk, Channel::Opac],
 };
 
 /// `circulation.due_date.return_before_expiry`.
@@ -3179,6 +3201,8 @@ pub enum ChoiceKey {
     RestrictionBlocksRenewing,
     /// `circulation.desk_search.item_barcode_fallback_search`.
     ItemBarcodeFallbackSearch,
+    /// `circulation.discharges.discharge_on_date_at_once`.
+    DischargeOnDateAtOnce,
     /// `circulation.discharges.use_discharge`.
     UseDischarge,
     /// `circulation.due_date.return_before_expiry`.
@@ -3363,7 +3387,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 134] = [
+    pub const ALL: [Self; 135] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -3408,6 +3432,7 @@ impl ChoiceKey {
         Self::RestrictFailedNotices,
         Self::RestrictionBlocksRenewing,
         Self::ItemBarcodeFallbackSearch,
+        Self::DischargeOnDateAtOnce,
         Self::UseDischarge,
         Self::ReturnBeforeExpiry,
         Self::CardnumberLongest,
@@ -3549,6 +3574,7 @@ impl ChoiceKey {
             Self::RestrictFailedNotices => &RESTRICT_FAILED_NOTICES,
             Self::RestrictionBlocksRenewing => &RESTRICTION_BLOCKS_RENEWING,
             Self::ItemBarcodeFallbackSearch => &ITEM_BARCODE_FALLBACK_SEARCH,
+            Self::DischargeOnDateAtOnce => &DISCHARGE_ON_DATE_AT_ONCE,
             Self::UseDischarge => &USE_DISCHARGE,
             Self::ReturnBeforeExpiry => &RETURN_BEFORE_EXPIRY,
             Self::CardnumberLongest => &CARDNUMBER_LONGEST,

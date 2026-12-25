@@ -202,7 +202,11 @@ impl Counts {
             Count::WaitingHolds,
             Count::NoticesToPrint,
         ]);
-        let patrons = wants(&[Count::DetailRequests, Count::ErasureRequests]);
+        let patrons = wants(&[
+            Count::DetailRequests,
+            Count::ErasureRequests,
+            Count::DischargeRequests,
+        ]);
         if !circulation && !patrons {
             return Self::default();
         }
@@ -231,6 +235,7 @@ fn answers(count: Count, state: &AppState, session: &ActiveSession) -> bool {
             state.registration.is_some() && crate::staff_bar::manages_patrons(state, session)
         }
         Count::ErasureRequests => crate::patron_erasure::answers(state, session),
+        Count::DischargeRequests => crate::discharge_requests::answers(state, session),
         _ => true,
     }
 }
@@ -269,6 +274,7 @@ async fn count(
         Count::DetailRequests => own(counts.patrons.map(|work| work.detail_requests)),
         Count::SelfRegistrations => own(crate::waiting_registrations::opening_count(state).await),
         Count::ErasureRequests => own(counts.patrons.map(|work| work.erasure_requests)),
+        Count::DischargeRequests => own(counts.patrons.map(|work| work.discharge_requests)),
         // The list is always the active branch's, so its address names none.
         Count::EnrolmentsEnding => {
             own(crate::enrolments_ending::opening_count(state, session).await)
@@ -420,6 +426,7 @@ mod tests {
             Count::SelfRegistrations,
             Count::DetailRequests,
             Count::ErasureRequests,
+            Count::DischargeRequests,
             Count::EnrolmentsEnding,
             Count::GrownPatrons,
             Count::PendingSuggestions,
