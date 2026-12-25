@@ -68,7 +68,10 @@ impl Library {
     }
 
     fn unseen(&self, branch: Option<BranchId>) -> u64 {
-        let work = self.store.circulation_work(&at(DAY), branch).unwrap();
+        let work = self
+            .store
+            .circulation_work(StaffId(0), &at(DAY), branch)
+            .unwrap();
         work.loan_notes
     }
 }
