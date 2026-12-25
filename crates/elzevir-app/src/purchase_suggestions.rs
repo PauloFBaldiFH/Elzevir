@@ -16,6 +16,7 @@ use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
 use crate::material::ContentKind;
+use crate::staff::StaffId;
 
 /// Most characters of the title and of each short text field (item 1).
 pub const MAX_TEXT_CHARS: usize = 255;
@@ -735,11 +736,16 @@ pub trait PurchaseSuggestions: Send + Sync {
     /// [`SuggestionsUnavailable`] when storage fails.
     fn standing(&self, patron: PatronId) -> Result<Option<ReaderStanding>, SuggestionsUnavailable>;
 
-    /// The patron with this card number; `None` for none or an anonymized one (item 12).
+    /// The patron with this card number; `None` for none, an anonymized one or one `actor`
+    /// does not see (item 12).
     ///
     /// # Errors
     /// [`SuggestionsUnavailable`] when storage fails.
-    fn card_holder(&self, card: &str) -> Result<Option<CardHolder>, SuggestionsUnavailable>;
+    fn card_holder(
+        &self,
+        actor: StaffId,
+        card: &str,
+    ) -> Result<Option<CardHolder>, SuggestionsUnavailable>;
 
     /// Stores a suggestion; the reader acts when `staff` is `None`.
     ///
@@ -748,7 +754,7 @@ pub trait PurchaseSuggestions: Send + Sync {
     /// refuses it.
     fn create(
         &self,
-        staff: Option<crate::staff::StaffId>,
+        staff: Option<StaffId>,
         suggestion: NewSuggestion,
     ) -> Result<Result<SuggestionId, SuggestionRefusal>, SuggestionsUnavailable>;
 
@@ -758,7 +764,7 @@ pub trait PurchaseSuggestions: Send + Sync {
     /// As [`Self::create`].
     fn delete(
         &self,
-        staff: Option<crate::staff::StaffId>,
+        staff: Option<StaffId>,
         id: SuggestionId,
         reader: Option<PatronId>,
     ) -> Result<Result<(), SuggestionRefusal>, SuggestionsUnavailable>;
@@ -784,7 +790,7 @@ pub trait PurchaseSuggestions: Send + Sync {
     /// As [`Self::create`].
     fn change_many(
         &self,
-        staff: crate::staff::StaffId,
+        staff: StaffId,
         batch: crate::suggestion_worklist::SuggestionBatch,
     ) -> Result<Result<usize, SuggestionRefusal>, SuggestionsUnavailable>;
 
@@ -812,7 +818,7 @@ pub trait PurchaseSuggestions: Send + Sync {
     /// [`SuggestionsUnavailable`] when storage fails.
     fn cost_choices(
         &self,
-        staff: crate::staff::StaffId,
+        staff: StaffId,
         kept: crate::suggestion_cost::SuggestionCost,
     ) -> Result<crate::suggestion_cost::CostChoices, SuggestionsUnavailable>;
 
@@ -822,7 +828,7 @@ pub trait PurchaseSuggestions: Send + Sync {
     /// As [`Self::create`].
     fn update(
         &self,
-        staff: crate::staff::StaffId,
+        staff: StaffId,
         update: crate::suggestion_record::SuggestionUpdate,
     ) -> Result<Result<(), SuggestionRefusal>, SuggestionsUnavailable>;
 
@@ -832,7 +838,7 @@ pub trait PurchaseSuggestions: Send + Sync {
     /// As [`Self::create`].
     fn change_reason(
         &self,
-        staff: crate::staff::StaffId,
+        staff: StaffId,
         change: ReasonChange,
     ) -> Result<Result<(), SuggestionRefusal>, SuggestionsUnavailable>;
 }

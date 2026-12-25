@@ -2,6 +2,8 @@
 //! `/equipe/circulacao/reservas/{hold}/papeleta`: the slip printed for the Item set aside
 //! for a hold (docs/specs/circulation/holds.md, items 47 to 51).
 
+use std::collections::BTreeMap;
+
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -12,6 +14,7 @@ use elzevir_domain::hold::{Found, HoldId};
 use elzevir_web_templates::{HoldSlipView, I18n, StaffHoldSlip};
 
 use crate::circulation::{now, unavailable};
+use crate::patron_sight::Elsewhere;
 use crate::patrons::{failed, full_name, shown};
 use crate::session::ActiveSession;
 use crate::{AppState, render};
@@ -54,18 +57,24 @@ pub(crate) async fn slip(
     let actor = session.identity.id;
     let read = tokio::task::spawn_blocking(move || {
         let slip = loans.hold_slip(HoldId(hold)).map_err(unavailable)?;
+        let mut elsewhere = BTreeMap::new();
         if let Some(slip) = &slip {
-            // The opening is logged before the name leaves the server.
-            patrons.apply(actor, PatronCommand::View(slip.patron))?;
+            elsewhere = patrons.elsewhere(actor, &[slip.patron])?;
+            // The opening is logged before the name leaves the server; a slip that names
+            // nobody opens no record (staff-profiles.md, item 42c).
+            if elsewhere.is_empty() {
+                patrons.apply(actor, PatronCommand::View(slip.patron))?;
+            }
         }
-        Ok(slip)
+        Ok((slip, elsewhere))
     })
     .await;
-    let slip = match read {
-        Ok(Ok(slip)) => slip,
+    let (slip, elsewhere) = match read {
+        Ok(Ok(read)) => read,
         Ok(Err(error)) => return failed(&error),
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
+    let elsewhere = Elsewhere::said(&state, elsewhere).await;
     let t = state.library_texts();
     let moment = now(&state);
     let set_aside = slip.is_some();
@@ -73,7 +82,7 @@ pub(crate) async fn slip(
         t,
         printed: crate::patrons::moment_text(t, moment.datetime()),
         list_url: crate::waiting_holds::PATH,
-        slip: slip.map(|slip| view(t, slip)),
+        slip: slip.map(|slip| view(t, &elsewhere, slip)),
     });
     if !set_aside && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::NOT_FOUND;
@@ -83,15 +92,18 @@ pub(crate) async fn slip(
     response
 }
 
-fn view(t: &I18n, slip: HoldSlip) -> HoldSlipView {
+fn view(t: &I18n, elsewhere: &Elsewhere, slip: HoldSlip) -> HoldSlipView {
     let heading = match slip.found {
         Found::Waiting => "hold-slip-waiting",
         Found::InTransit => "hold-slip-transit",
     };
     HoldSlipView {
         heading: t.get_with(heading, "branch", &slip.pickup),
-        name: full_name(&slip.surname, slip.first_name.as_deref()),
-        cardnumber: slip.cardnumber,
+        name: elsewhere.words(slip.patron).map_or_else(
+            || full_name(&slip.surname, slip.first_name.as_deref()),
+            str::to_owned,
+        ),
+        cardnumber: elsewhere.card(slip.patron, slip.cardnumber),
         title: slip.title,
         author: slip.author,
         barcode: slip.barcode,
