@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Fixed reports, each also as CSV (docs/specs/operations/reports.md).
 
+pub mod address;
 pub mod behind;
 pub mod catalog;
 pub mod compiler;
@@ -265,7 +266,7 @@ pub struct ReturnLine {
 pub struct ReportError(pub String);
 
 /// Port: reading the reports. The store implements it from the read pool.
-pub trait ReportReader: kept::KeptReports {
+pub trait ReportReader: kept::KeptReports + address::ReportAddresses {
     /// One page of a block report with its total, both from one snapshot, as this operator
     /// may read it now.
     ///

@@ -1974,6 +1974,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::report_studio::uses_studio,
     },
     Screen {
+        route: "/equipe/relatorios/chaves",
+        name_key: "report-keys-title",
+        hub: "reports",
+        kind: "register",
+        from: Some("/equipe/relatorios/instituicao"),
+        words: &[],
+        allowed: crate::report_studio::runs_reports,
+    },
+    Screen {
         route: "/equipe/relatorios/instituicao/{id}",
         name_key: "report-all-title",
         hub: "reports",

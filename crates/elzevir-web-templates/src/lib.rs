@@ -76,7 +76,8 @@ mod loan_notes;
 mod markdown;
 mod opac_account;
 pub use harvest_sets::{
-    HarvestSetField, HarvestSetPage, HarvestSetRow, HarvestSetsPage, HarvestSource, HarvestSources,
+    HarvestItemsView, HarvestSetField, HarvestSetPage, HarvestSetRow, HarvestSetsPage,
+    HarvestSource, HarvestSources,
 };
 pub use home_carousel::{CarouselCover, HomeCarouselView};
 mod opac_cite;
@@ -283,8 +284,8 @@ pub use relation_map::{
 };
 pub use report_editor::ReportEditor;
 pub use report_institution::{
-    InstitutionReportRow, ReportGive, ReportGroupRow, ReportGroups, ReportOfAll, ReportShelf,
-    ReportsOfAll,
+    InstitutionReportRow, ReportAddress, ReportGive, ReportGroupRow, ReportGroups, ReportKeys,
+    ReportOfAll, ReportShelf, ReportsOfAll,
 };
 pub use report_kept::{KeptList, KeptRow, ReportKept};
 pub use report_run::{

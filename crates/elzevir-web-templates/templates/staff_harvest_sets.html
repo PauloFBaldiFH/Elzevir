@@ -35,5 +35,23 @@
 </table>
 </div>
 {% endif %}
+{% if let Some(items) = items %}
+<form method="post" action="/equipe/admin/coleta/exemplares" class="policy-choice" id="exemplares">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ items.row_version }}">
+  <h2>{{ t.get("harvest-items-title") }}</h2>
+  <fieldset aria-describedby="harvest-items-about">
+    <legend>{{ t.get("choice-harvest-items") }}</legend>
+    <label><input type="radio" name="exemplares" value="nao"{% if !items.on %} checked{% endif %}> {{ t.get("harvest-items-no") }}</label>
+    <label><input type="radio" name="exemplares" value="sim"{% if items.on %} checked{% endif %}> {{ t.get("harvest-items-yes") }}</label>
+  </fieldset>
+  <p class="form-hint" id="harvest-items-about">{{ items.records }} {{ t.get("harvest-items-again") }}</p>
+  <div class="form-actions">
+    <button type="submit" name="acao" value="salvar">{{ t.get("choices-save") }}</button>
+  </div>
+  {% if let Some(text) = &items.last %}<p class="policy-choice-last">{{ text }}
+  <button type="submit" name="acao" value="desfazer">{{ t.get("choices-undo") }}</button></p>{% endif %}
+</form>
+{% endif %}
 </div>
 {% endblock %}

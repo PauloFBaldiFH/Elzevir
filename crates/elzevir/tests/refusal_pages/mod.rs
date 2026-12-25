@@ -119,7 +119,7 @@ fn a_refusal_is_a_page_in_the_frame_that_names_the_permission() {
             "cir",
             &cir,
             "/equipe/admin/memory",
-            "System: Koha switch report, previous copies and the AI Center",
+            "System: Koha switch report, previous copies, reports for the public, and the AI Center",
         ),
     ] {
         let response = request(address, "GET", path, cookie, "");
