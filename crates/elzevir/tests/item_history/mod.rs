@@ -27,6 +27,7 @@ mod bin_period;
 mod duplicate_pages;
 mod merge_pages;
 mod merged_addresses;
+mod past_import_pages;
 mod record_batch_pages;
 mod undo_pages;
 mod withdrawn;

@@ -1525,9 +1525,11 @@ async fn result(
         })
         .collect();
     let page = ImportReceipt {
-        import: result
-            .import
-            .map(|import| t.get_with("import-numbered", "number", &import.0.to_string())),
+        import: result.import.map(|import| {
+            let number = import.0.to_string();
+            let said = t.get_with("import-numbered", "number", &number);
+            (said, format!("{}/{number}", crate::past_imports::PATH))
+        }),
         download: format!("{ROOT}/{id}/resultado?download=true"),
         counts,
         refusals,
