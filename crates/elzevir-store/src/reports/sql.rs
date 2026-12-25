@@ -166,7 +166,10 @@ impl Copied {
             branches,
             names,
             funds: usable,
-        } = run::account(&tx, operator, needed).map_err(|error| match error {
+        } = run::account(&tx, operator, |held| {
+            needed.iter().all(|one| held.contains(one))
+        })
+        .map_err(|error| match error {
             Closed::NotAllowed => SqlError::NotAllowed,
             Closed::Unavailable(error) => SqlError::Unavailable(error),
             Closed::Database(error) => database(error),

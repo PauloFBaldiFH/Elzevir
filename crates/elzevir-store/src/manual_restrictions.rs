@@ -187,7 +187,8 @@ pub(crate) fn merge_history(
                           'circ.issue_discharge', 'circ.close_with_discharge',
                           'circ.reverse_discharge', 'circ.ask_discharge',
                           'circ.withdraw_discharge_request',
-                          'circ.decline_discharge_request')",
+                          'circ.decline_discharge_request',
+                          'circ.issue_discharge_class', 'circ.reverse_discharge_class')",
         params![keeper.0, merged.0, AuditEntity::Patron.number()],
     )?;
     Ok(())

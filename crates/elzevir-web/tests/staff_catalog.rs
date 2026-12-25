@@ -2766,6 +2766,8 @@ async fn a_closed_stream_stops_the_search() {
         .unwrap();
 }
 
+#[path = "staff_catalog/address.rs"]
+mod address;
 #[path = "staff_catalog/advanced_search.rs"]
 mod advanced_search;
 #[path = "staff_catalog/authority_form.rs"]
