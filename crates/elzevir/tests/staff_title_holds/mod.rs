@@ -193,3 +193,42 @@ fn the_catalog_offers_what_the_library_chose_to_who_places_holds() {
     assert!(placed.contains("1 hold placed."), "{placed}");
     assert_eq!(holds_of(data.path(), ana), 1);
 }
+
+#[test]
+fn a_patron_out_of_the_accounts_sight_is_answered_as_nobody() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = four_titles(data.path());
+    // The account works at a branch that is not the patron's.
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO branches (id, name) VALUES (9001, 'Unidade Fictícia');
+             INSERT INTO staff_reach (staff_id)
+                 SELECT id FROM staff_accounts WHERE login = 'cir';
+             INSERT INTO staff_reach_branches (staff_id, branch_id)
+                 SELECT id, 9001 FROM staff_accounts WHERE login = 'cir';
+             DELETE FROM staff_permissions
+                 WHERE permission = 'see_other_branch_patrons'
+                   AND staff_id = (SELECT id FROM staff_accounts WHERE login = 'cir');",
+        )
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let staff = sign_in(address, "cir");
+    // By card number, by name, and picked on a page kept from before.
+    for who in [
+        "leitor=000123".to_owned(),
+        "leitor=silva".to_owned(),
+        format!("leitor=silva&buscado=silva&escolhido={ana}"),
+    ] {
+        let fields = format!("registro=2&pickup=9001&{who}");
+        let answer = post(address, &staff, &fields);
+        assert_status(&answer, 422);
+        assert!(
+            answer.contains("No patron was found with these words.")
+                && !answer.contains(&format!("/equipe/leitores/{ana}"))
+                && !answer.contains("name=\"escolhido\""),
+            "{who}: {answer}"
+        );
+    }
+    assert_eq!(holds_of(data.path(), ana), 0);
+}
