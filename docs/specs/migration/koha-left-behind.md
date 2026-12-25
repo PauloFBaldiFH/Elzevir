@@ -34,7 +34,7 @@ The switch brings a library's records, patrons, circulation, serials and acquisi
    | Saved SQL reports | each report of `saved_sql` with where it goes, and how many definitions the guided reports have | go on with the ones in use in Elzevir, and keep the results it needs |
    | Notice texts | the `letter` rows of modules the switch does not read (item 11) | write again the ones it changed |
    | Lists of authorized values | the categories no step reads (item 12) | keep them in Koha |
-   | Additional fields | each field of `additional_fields`, none of them of patrons, with how many records fill it | keep them in Koha |
+   | Additional fields | each field of `additional_fields`, but for those of baskets and invoices, which [come](../acquisitions/purchase-fields.md), with how many records fill it | keep them in Koha |
    | Files kept inside the database | files attached to patrons, to invoices and other records, patron photographs | save the ones it needs |
    | Cataloging frameworks and rules over MARC fields | each framework with the fields it requires, modification templates, macros, matching and overlay rules, import and export profiles | nothing, or note what it wants again; the required fields come back as suggested rules ([quality rules](../catalog/quality-rules.md), section 6) |
    | Plugins | each plugin with data or methods | look for the same function in Elzevir |

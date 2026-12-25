@@ -1502,13 +1502,15 @@ const MIGRATIONS: &[&str] = &[
     // 374: the mistakes the public reports in the records (record-reports.md); who may
     // report is a column that `record_reports::add_choice` adds when missing.
     include_str!("record_reports.sql"),
-    // 375: the fields of an Item a limited account changes (policy-choices.md, item 68), a
+    // 375: the library's own fields on baskets and invoices (purchase-fields.md).
+    include_str!("purchase_fields.sql"),
+    // 376: the fields of an Item a limited account changes (policy-choices.md, item 68), a
     // column added by `circulation_settings::add_limited_item_fields_column`.
     "",
-    // 376: the choices about the fees of holds (policy-choices.md, item 69), columns added by
+    // 377: the choices about the fees of holds (policy-choices.md, item 69), columns added by
     // `circulation_settings::add_hold_fee_columns`.
     "",
-    // 377: the choices about the fees of loans (policy-choices.md, item 70), columns added by
+    // 378: the choices about the fees of loans (policy-choices.md, item 70), columns added by
     // `circulation_settings::add_rental_fee_columns`.
     "",
 ];
@@ -1772,12 +1774,12 @@ const FIRST_WEEKDAY_VERSION: i64 = 371;
 /// The migration of the mistakes the public reports (W4-11).
 const RECORD_REPORTS_VERSION: i64 = 374;
 /// The migration that adds the fields of an Item a limited account changes.
-const LIMITED_ITEM_FIELDS_VERSION: i64 = 375;
+const LIMITED_ITEM_FIELDS_VERSION: i64 = 376;
 
 /// The migration that adds the choices about the fees of holds.
-const HOLD_FEES_VERSION: i64 = 376;
+const HOLD_FEES_VERSION: i64 = 377;
 /// The migration that adds the choices about the fees of loans.
-const RENTAL_FEES_VERSION: i64 = 377;
+const RENTAL_FEES_VERSION: i64 = 378;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
