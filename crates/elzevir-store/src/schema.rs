@@ -2170,9 +2170,6 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
         STAFF_LANGUAGE_VERSION => {
             crate::staff_preferences::add_language_and_sound(connection)?;
         }
-        SESSION_BRANCH_VERSION => {
-            crate::circulation_settings::add_session_branch_columns(connection)?;
-        }
         TERMINAL_HOLDS_VERSION => {
             crate::circulation_settings::add_terminal_holds_column(connection)?;
         }
@@ -2197,7 +2194,16 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
         OWN_BRANCH_ITEMS_VERSION => {
             crate::circulation_settings::add_own_branch_items_columns(connection)?;
         }
-        _ => {}
+        _ => add_network_choice_columns(connection, version)?,
+    }
+    Ok(())
+}
+
+/// The columns of what a library of several branches chooses for its staff (staff-profiles.md,
+/// items 57 to 60).
+fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
+    if version == SESSION_BRANCH_VERSION {
+        crate::circulation_settings::add_session_branch_columns(connection)?;
     }
     Ok(())
 }
