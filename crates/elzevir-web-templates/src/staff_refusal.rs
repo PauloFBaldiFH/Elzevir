@@ -35,6 +35,14 @@ pub struct OpacBusy<'a> {
     pub t: &'a I18n,
 }
 
+/// The OPAC while the library keeps it closed (docs/specs/opac/maintenance.md).
+#[derive(Template)]
+#[template(path = "opac_maintenance.html")]
+pub struct OpacMaintenance<'a> {
+    /// Interface texts, in the visitor's language.
+    pub t: &'a I18n,
+}
+
 /// Nothing answers at the address asked.
 #[derive(Template)]
 #[template(path = "staff_not_found.html")]
