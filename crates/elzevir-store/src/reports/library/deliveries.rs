@@ -296,6 +296,7 @@ fn sent_to(
         "SELECT d.id, d.name FROM report_results r JOIN report_definitions d ON d.id = r.report_id
          WHERE r.id = ?1",
     )?;
+    // An account that is granted nothing still sees what was sent, without the lines.
     let granted = granted(db, account, false).ok();
     let opens = |id| (granted.as_ref()).is_some_and(|granted| kept::opens(db, id, granted));
     let mut sent = Vec::new();
