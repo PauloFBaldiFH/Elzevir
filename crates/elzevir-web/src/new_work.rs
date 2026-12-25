@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use axum::Json;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::catalog::{InstanceChange, NewRecord, WorkChange};
@@ -17,9 +17,10 @@ use elzevir_domain::statement::Description;
 use elzevir_web_templates::{FormPart, I18n, NewRecordForm, RelationChoice, RelationOption};
 use serde::Deserialize;
 
+use crate::creating::from_draft;
 use crate::editing::{FormChange, apply, authorize, instance_changes, invalid, work_changes};
 use crate::form_sections::{instance_sections, work_sections};
-use crate::new_record::{blank, mark, read, refused};
+use crate::new_record::{FromDraft, blank, drafted, mark, read, refused};
 use crate::{AppState, render};
 
 /// The parts of the stored Work the new one starts with, marked "inherited" until the
@@ -33,6 +34,7 @@ pub(crate) async fn new_work(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<i64>,
+    Query(params): Query<FromDraft>,
 ) -> Response {
     if let Some(refused) = refused(&state, &headers) {
         return refused;
@@ -49,7 +51,23 @@ pub(crate) async fn new_work(
         return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
     };
     let t = &state.inner.i18n;
-    render(&work_form(t, view.work, &source))
+    let mut form = work_form(t, view.work, &source);
+    if let Some(key) = &params.rascunho {
+        let drafted = match drafted(&state, key) {
+            Ok(drafted) => drafted,
+            Err(refused) => return *refused,
+        };
+        // The draft says its own contributors and subjects: nothing is carried over.
+        for part in &mut form.parts {
+            part.sections = if part.name == "work" {
+                work_sections(t, &drafted.start)
+            } else {
+                instance_sections(t, &drafted.start)
+            };
+        }
+        form.draft = Some(drafted.note);
+    }
+    render(&form)
 }
 
 /// The form: the relation first, then a Work and its first Instance as in a new family.
@@ -155,6 +173,10 @@ pub(crate) struct NewWorkBody {
     work: Vec<FormChange<WorkChange>>,
     #[serde(default)]
     instance: Vec<FormChange<InstanceChange>>,
+    /// The key of the draft the new Work comes from (docs/specs/catalog/copy-cataloging.md,
+    /// item 27c).
+    #[serde(default)]
+    draft: Option<String>,
     /// "Create anyway": the possible duplicates were seen (item 33).
     #[serde(default)]
     confirmed: bool,
@@ -193,7 +215,13 @@ pub(crate) async fn create_work(
         }
     };
     match new_record(work, instance) {
-        Ok(record) => {
+        Ok(mut record) => {
+            if let Some(key) = &body.draft {
+                record.source = match from_draft(&state, key, &mut record.instance) {
+                    Ok(source) => source,
+                    Err(refused) => return *refused,
+                };
+            }
             if !body.confirmed
                 && let Some(duplicates) = crate::duplicates::refused(
                     &state,

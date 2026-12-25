@@ -1,0 +1,218 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! From a dump to the catalog on the command line, with no conversion outside
+//! the product (ADR 0047, delivery 6a.1; spec `universal-import-v4.md`,
+//! "Tables of a dump as members (6a)"). Every row is fictional.
+#![expect(
+    clippy::unwrap_used,
+    reason = "test fixtures, CLI processes and database setup must succeed"
+)]
+
+use std::fs;
+use std::path::Path;
+use std::process::{Command, Output};
+
+use elzevir_app::import::recipe::Engine;
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use serde_json::{Value, json};
+
+const DUMP: &str = "-- MySQL dump 10.13
+CREATE TABLE `leitores` (`id` int NOT NULL, `nome` text, `senha` text);
+INSERT INTO `leitores` VALUES (1,'Lima Ficticia','hash-da-senha');
+CREATE TABLE `obras` (`id` int NOT NULL, `titulo` text, `isbn` text, `visto` datetime);
+INSERT INTO `obras` VALUES (1,'Dom Casmurro, romance','9780306406157',NOW()),(2,'Iracema',NULL,NOW());
+";
+
+fn run(data: &Path, operator: &str, step: &str, rest: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_elzevir"))
+        .args(["import", step, "--data-dir"])
+        .arg(data)
+        .args(["--operator", operator])
+        .args(rest)
+        .output()
+        .unwrap()
+}
+
+fn success(output: &Output) -> Value {
+    assert!(output.status.success(), "{output:?}");
+    serde_json::from_slice(&output.stdout).unwrap()
+}
+
+/// The batch and its manifest, as staging prints them.
+fn staged(output: &Output) -> (String, Value) {
+    assert!(output.status.success(), "{output:?}");
+    let text = String::from_utf8(output.stdout.clone()).unwrap();
+    let (head, manifest) = text.split_once('\n').unwrap();
+    let batch = head.split_whitespace().nth(1).unwrap().to_owned();
+    (batch, serde_json::from_str(manifest.trim()).unwrap())
+}
+
+fn refusal(output: &Output, message: &str) {
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(error.contains(message), "{error}");
+}
+
+fn accounts(data: &Path) {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    );
+    store.unwrap().shutdown().unwrap();
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    db.execute_batch(
+        "INSERT INTO staff_accounts (id, login, password_hash) VALUES (7,'sete','x'),(8,'oito','x');
+         INSERT INTO staff_permissions VALUES (7,'staff_interface'),(7,'cataloguing'),
+             (7,'edit_patrons'),(7,'operate_desk'),(8,'staff_interface'),(8,'cataloguing');",
+    )
+    .unwrap();
+}
+
+fn stage_dump(data: &Path, folder: &Path) -> (String, Value) {
+    let file = folder.join("sistema.sql");
+    fs::write(&file, DUMP).unwrap();
+    staged(&run(
+        data,
+        "7",
+        "stage-set",
+        &["--origin", "library", file.to_str().unwrap()],
+    ))
+}
+
+#[test]
+fn a_table_of_a_dump_reaches_the_catalog_through_a_recipe() {
+    let root = tempfile::tempdir().unwrap();
+    let data = root.path().join("data");
+    fs::create_dir_all(&data).unwrap();
+    accounts(&data);
+    let (dump, original) = stage_dump(&data, root.path());
+
+    let listed = success(&run(&data, "7", "tables", &[&dump, "1"]));
+    let report = &listed["report"];
+    assert_eq!(report["member"], 1);
+    assert_eq!(report["reader"], "sql-values");
+    assert_eq!(
+        report["tables"],
+        json!([
+            {"name": "leitores", "columns": ["id", "nome", "senha"], "rows": 1},
+            {"name": "obras", "columns": ["id", "titulo", "isbn", "visto"], "rows": 2}
+        ])
+    );
+    assert!(!listed.to_string().contains("Casmurro") && !listed.to_string().contains("Lima"));
+
+    let extract = |extra: &[&str]| {
+        let rest = [&[dump.as_str(), "1"], extra].concat();
+        run(&data, "7", "table-set", &rest)
+    };
+    refusal(
+        &extract(&["obras"]),
+        "table obras, column visto, row 1: MariaDB VALUES at byte",
+    );
+    let (batch, manifest) = staged(&extract(&["obras", "--leave-out", "obras.visto"]));
+    assert_eq!(manifest["origin"], "library");
+    assert_eq!(
+        manifest["archive_sha256"],
+        original.pointer("/members/0/sha256").unwrap().clone()
+    );
+    let member = &manifest["members"][0];
+    assert_eq!(member["name"], "obras.csv");
+    assert_eq!(member["archive_path"], json!(["sistema.sql", "obras"]));
+    assert_eq!(
+        member["extraction"],
+        json!({"reader": "sql-values", "version": 1, "left_out": ["visto"],
+               "rows": 2, "nulls": 1, "empty": 0})
+    );
+    // The patrons, and the refused attempt, left nothing on disk but the dump.
+    let staged_files = |needle: &str| {
+        fs::read_dir(data.join("imports"))
+            .unwrap()
+            .filter_map(|entry| fs::read(entry.unwrap().path().join("original")).ok())
+            .filter(|bytes| String::from_utf8_lossy(bytes).contains(needle))
+            .count()
+    };
+    assert_eq!(staged_files("hash-da-senha"), 1);
+    assert_eq!(staged_files("Casmurro"), 2);
+    // Extracting again gives the same bytes.
+    let (_, again) = staged(&extract(&["obras", "--leave-out", "obras.visto"]));
+    assert_eq!(again["members"][0]["sha256"], member["sha256"]);
+
+    let recipe = json!({
+        "recipe": "elzevir-import", "version": 1, "engine": Engine::current(),
+        "source": {"members": [{
+            "sha256": member["sha256"], "reader": "columns-csv",
+            "columns": [{"position": 1, "header": "id"}, {"position": 2, "header": "titulo"},
+                        {"position": 3, "header": "isbn"}],
+            "primary_key": [1]
+        }]},
+        "mapping": {"subject": 1, "columns": [
+            {"position": 1, "target": "preserve"}, {"position": 2, "target": "Work.title"},
+            {"position": 3, "target": "Instance.catalog.isbn"}
+        ]}
+    });
+    let path = root.path().join("recipe.json");
+    fs::write(&path, recipe.to_string()).unwrap();
+    let path = path.to_str().unwrap();
+    let write = |extra: &[&str]| {
+        let rest = [&["--write"], extra, &[batch.as_str(), "1", path]].concat();
+        success(&run(&data, "7", "recipe", &rest))
+    };
+    success(&run(&data, "7", "recipe", &[&batch, "1", path]));
+    let review = write(&[]);
+    write(&["--approve", review["stamp"].as_str().unwrap()]);
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    let count = |sql: &str| db.query_row(sql, [], |row| row.get::<_, i64>(0)).unwrap();
+    assert_eq!(count("SELECT count(*) FROM instances"), 2);
+    assert_eq!(
+        count("SELECT count(*) FROM instance_identifiers WHERE value = '9780306406157'"),
+        1
+    );
+}
+
+#[test]
+fn the_dump_is_named_and_the_account_and_the_choices_are_checked() {
+    let root = tempfile::tempdir().unwrap();
+    let data = root.path().join("data");
+    fs::create_dir_all(&data).unwrap();
+    accounts(&data);
+    let (dump, _) = stage_dump(&data, root.path());
+    let batches = || fs::read_dir(data.join("imports")).unwrap().count();
+    let before = batches();
+    for (rest, message) in [
+        (vec!["autores"], "the dump has no table autores"),
+        (vec!["obras", "obras"], "table obras is chosen twice"),
+        (
+            vec!["obras", "--leave-out", "leitores.senha"],
+            "the table is not chosen",
+        ),
+        (vec!["obras", "--leave-out", "visto"], "use TABLE.COLUMN"),
+        (vec!["obras", "--member", "2"], "unknown source member"),
+    ] {
+        let rest = [vec![dump.as_str(), "1"], rest].concat();
+        refusal(&run(&data, "7", "table-set", &rest), message);
+    }
+    refusal(&run(&data, "7", "tables", &[&dump, "2"]), "revision");
+    // Without the permissions for patrons and the desk the dump is not there.
+    refusal(&run(&data, "8", "tables", &[&dump, "1"]), "");
+    assert_eq!(batches(), before);
+
+    let sql = root.path().join("sistema.sql");
+    let other = root.path().join("notas.csv");
+    fs::write(&other, "a,b\n1,2\n").unwrap();
+    let (two, _) = staged(&run(
+        &data,
+        "7",
+        "stage-set",
+        &[
+            "--origin",
+            "library",
+            other.to_str().unwrap(),
+            sql.to_str().unwrap(),
+        ],
+    ));
+    refusal(
+        &run(&data, "7", "tables", &[&two, "1"]),
+        "say which one is the dump",
+    );
+    let listed = success(&run(&data, "7", "tables", &["--member", "2", &two, "1"]));
+    assert_eq!(listed["report"]["member"], 2);
+}

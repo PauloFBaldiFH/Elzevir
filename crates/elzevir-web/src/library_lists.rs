@@ -43,7 +43,7 @@ const MAX_BARCODES: usize = 500;
 
 /// The signed-in operator with the library lists permission and the store, or the answer
 /// that ends the request (items 8 and 9).
-fn open(
+pub(crate) fn open(
     state: &AppState,
     headers: &HeaderMap,
 ) -> Result<(ActiveSession, Arc<dyn LibraryLists>), Box<Response>> {
@@ -70,6 +70,10 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(
             "/equipe/listas/juntar",
             post(crate::library_list_adding::join),
+        )
+        .route(
+            crate::library_list_adding::CHOSEN,
+            post(crate::library_list_adding::chosen),
         )
         .route("/equipe/listas/{id}", get(show).post(change))
         .route("/equipe/listas/{id}/apagar", post(delete))

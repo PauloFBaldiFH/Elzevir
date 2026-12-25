@@ -64,6 +64,7 @@ pub(crate) fn anonymize(
     }
     forget_identity(connection, patron)?;
     crate::manual_restrictions::scrub_history(connection, patron).map_err(StoreError::from)?;
+    crate::discharges::scrub_history(connection, patron).map_err(StoreError::from)?;
     crate::accounts::scrub_history(connection, patron).map_err(StoreError::from)?;
     crate::return_claims::scrub_history(connection, patron).map_err(StoreError::from)?;
     // Item 35: their loans and holds in the log, all ended by now.

@@ -10,14 +10,14 @@ use super::reports::model::{DayPart, EntityId, Kind};
 
 /// A report and answers to its questions.
 #[derive(Debug)]
-pub(super) struct Drawn {
-    pub(super) body: Value,
-    pub(super) answers: Vec<Vec<Given>>,
+pub(crate) struct Drawn {
+    pub(crate) body: Value,
+    pub(crate) answers: Vec<Vec<Given>>,
 }
 
 /// The report these choices draw. `other` changes every value, heading, and answer in it,
 /// and nothing else.
-pub(super) fn draw(choices: &[u16], other: bool) -> Drawn {
+pub(crate) fn draw(choices: &[u16], other: bool) -> Drawn {
     let mut draw = Draw {
         choices: choices.iter(),
         other,

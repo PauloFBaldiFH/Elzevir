@@ -1,6 +1,50 @@
+{% macro joined_record(record) %}
+    <div class="draft-text">
+      <span class="draft-title">{{ record.draft.title }}</span>
+      {% if !record.draft.details.is_empty() %}<span class="draft-details">{{ record.draft.details }}</span>{% endif %}
+      {% if !record.draft.isbns.is_empty() %}<span class="draft-isbns">ISBN {{ record.draft.isbns }}</span>{% endif %}
+      <span class="draft-details"><span class="draft-source-name">{{ record.source }}</span> · {{ record.completeness }}</span>
+    </div>
+    <button type="button" data-action="draft-approve" data-draft="{{ record.draft.key }}">{{ t.get("draft-approve") }}</button>
+{% endmacro %}
+{% if let Some(joined) = joined %}
+<template class="draft-joined" data-search="{{ joined.search }}">
+  {% for id in joined.gone %}<li data-line="{{ id }}" data-gone></li>{% endfor %}
+  {% for line in joined.lines %}
+  <li class="draft-line" data-line="{{ line.id }}" data-points="{{ line.points }}">
+    <div class="draft">{% call joined_record(line.best) %}{% endcall %}</div>
+    {% if !line.library.is_empty() %}
+    <ul class="draft-library" aria-label="{{ t.get("draft-library") }}">
+      {% for note in line.library %}
+      <li>
+        <span><strong>{{ t.get(note.why_key) }}</strong> <a href="{{ note.page }}" target="_blank" rel="noopener">{{ note.title }}</a>{% if !note.details.is_empty() %} · {{ note.details }}{% endif %}</span>
+        {% match note.offer %}
+        {% when Some with (LibraryOffer::Instance { work, likely }) %}
+        <button type="button" data-action="draft-instance" data-draft="{{ line.best.draft.key }}" data-work="{{ work }}" data-family="{{ note.page }}"{% if *likely %} data-likely{% endif %}>{{ t.get("draft-bring-instance") }}</button>
+        {% when Some with (LibraryOffer::Expression { beside }) %}
+        <button type="button" data-action="draft-expression" data-draft="{{ line.best.draft.key }}" data-beside="{{ beside }}">{{ t.get("draft-bring-expression") }}</button>
+        {% when None %}
+        {% endmatch %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if !line.others.is_empty() %}
+    <details class="draft-others">
+      <summary>{{ line.sources }}</summary>
+      <ul class="draft-list">
+        {% for other in line.others %}<li class="draft">{% call joined_record(other) %}{% endcall %}</li>{% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+  </li>
+  {% endfor %}
+</template>
+{% endif %}
 {% match outcome %}
 {% when DraftOutcome::Found with { total, drafts, skipped, missing, kept, loosened, next_page } %}
 <p class="draft-status">{{ total }}</p>
+{% if !drafts.is_empty() %}
 <ul class="draft-list">
   {% for draft in drafts %}
   <li class="draft">
@@ -20,6 +64,7 @@
   </li>
   {% endfor %}
 </ul>
+{% endif %}
 {% if *skipped > 0 %}<p class="draft-status">{{ t.get("draft-unreadable") }} {{ skipped }}</p>{% endif %}
 {% if *missing > 0 %}<p class="draft-status">{{ t.get("draft-missing") }} {{ missing }}</p>{% endif %}
 {% if let Some(loosened) = loosened %}<p class="draft-status">{{ loosened }}</p>{% endif %}

@@ -6,10 +6,10 @@
 //   [printing]
 //   discharges = "modelos/nada-consta.typ"
 //
-// `paper` has `title`, `branch`, `lines`, `id_number`, `code`, `patron`, `day` and `kind`
-// (`on_date` or `closing`). `lines` is the statement as printed here, in the interface's
+// `paper` has `title`, `branch`, `lines`, `id_number`, `code`, `check`, `patron`, `day` and
+// `kind` (`on_date` or `closing`). `lines` is the statement as printed here, in the interface's
 // language; a text of the library's own is written from `patron`, `day` and `kind`.
-// `branch`, `id_number` and `code` may be `none`.
+// `branch`, `id_number`, `code` and `check` (where the code is checked) may be `none`.
 
 #let paper = json(bytes(sys.inputs.data)).paper
 
@@ -35,4 +35,5 @@
 #if paper.code != none {
   v(1fr)
   align(center, text(size: 11pt, paper.code))
+  if paper.check != none { align(center, text(size: 9pt, paper.check)) }
 }

@@ -317,7 +317,7 @@ impl CirculationCommand {
             Self::SetHoldAside(aside) => Some(aside.desk),
             Self::Transfer(request) => Some(request.from),
             Self::ReturnClaim(command) => Some(command.desk()),
-            Self::Discharge(command) => Some(command.desk()),
+            Self::Discharge(command) => command.desk(),
             _ => None,
         }
     }

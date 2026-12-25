@@ -2,22 +2,25 @@
 //! Counts the rows the switch leaves in Koha while the dump goes by, keeping only names of
 //! settings (docs/specs/migration/koha-left-behind.md, items 7 to 14).
 
+use std::cmp::{Ordering, Reverse};
 use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::civil::Date;
 
 use super::tables::{Place, Table, place};
-use super::{LeftBehind, LeftLine, NoticeCounterpart, Topic};
+use super::{LeftBehind, LeftLine, NoticeCounterpart, SavedReport, Topic, saved_sql};
 use crate::import::koha_sql::{DumpError, DumpProblem, MAX_DATABASE_DUMP_BYTES, Target};
 use crate::koha_migration::policy_answers::PRIVACY_POLICY;
 
 /// Most names kept of each kind; Koha installations have tens or hundreds.
 const MAX_NAMES: usize = 100_000;
+/// Most reports kept with their texts.
+const MAX_REPORTS: usize = 10_000;
 /// Most characters kept of one name.
 const MAX_NAME_CHARS: usize = 255;
 
 /// The categories of authorised values a step of the switch reads by name (item 12).
-const READ_CATEGORIES: [&str; 13] = [
+const READ_CATEGORIES: [&str; 15] = [
     "ADJ_REASON",
     "CCODE",
     "DAMAGED",
@@ -27,6 +30,8 @@ const READ_CATEGORIES: [&str; 13] = [
     "NOT_LOAN",
     "OPAC_SUG",
     "PAYMENT_TYPE",
+    "REPORT_GROUP",
+    "REPORT_SUBGROUP",
     "SUGGEST",
     "VENDOR_PAYMENT_METHOD",
     "VENDOR_TYPE",
@@ -72,7 +77,8 @@ struct Framework {
 pub(super) struct LeftTables {
     counted: BTreeMap<Topic, u64>,
     other_tables: BTreeMap<String, u64>,
-    reports: Vec<(String, Option<Date>)>,
+    /// The saved reports, each as its line.
+    reports: Vec<LeftLine>,
     /// Texts by module and code.
     notices: BTreeMap<(String, String), u64>,
     /// Values by category, those the switch reads included.
@@ -107,6 +113,30 @@ impl Cells {
             .unwrap_or_default()
     }
 
+    /// The whole text of `column`, empty when it is `NULL` or missing.
+    fn whole(&self, column: &str) -> String {
+        self.0
+            .iter()
+            .find(|(name, _)| *name == column)
+            .and_then(|(_, value)| value.as_deref())
+            .map(|value| String::from_utf8_lossy(value).into_owned())
+            .unwrap_or_default()
+    }
+
+    /// The line of a saved report. Its text only says where it goes.
+    fn report(&self) -> LeftLine {
+        let last_run = self
+            .text("last_run")
+            .get(..10)
+            .and_then(|day| day.parse::<Date>().ok());
+        LeftLine::Report {
+            name: self.text("report_name"),
+            last_run,
+            number: self.text("id").parse().unwrap_or_default(),
+            destination: Some(saved_sql::destination(&self.whole("savedsql"))),
+        }
+    }
+
     /// Whether `column` is on, as Perl reads it.
     fn is_on(&self, column: &str) -> bool {
         !matches!(self.text(column).as_str(), "" | "0")
@@ -134,11 +164,7 @@ impl LeftTables {
                 if self.reports.len() == MAX_NAMES {
                     return Err(DumpProblem::Limit("names of settings"));
                 }
-                let last_run = cells
-                    .text("last_run")
-                    .get(..10)
-                    .and_then(|day| day.parse().ok());
-                self.reports.push((cells.text("report_name"), last_run));
+                self.reports.push(cells.report());
             }
             Table::AuthorisedValues => add(&mut self.categories, cells.text("category"))?,
             Table::AttributeTypes => {
@@ -209,14 +235,8 @@ impl LeftTables {
             .collect();
         // The reports in use first: the last to run, then those that never ran.
         let mut reports = self.reports;
-        reports.sort_by(|(name, run), (other, other_run)| {
-            other_run.cmp(run).then_with(|| name.cmp(other))
-        });
-        lines.extend(
-            reports
-                .into_iter()
-                .map(|(name, last_run)| LeftLine::Report { name, last_run }),
-        );
+        reports.sort_by(in_use_first);
+        lines.extend(reports);
         lines.extend(
             self.notices
                 .into_iter()
@@ -270,6 +290,77 @@ impl LeftTables {
         // Stable, so the order given above stays inside each group.
         lines.sort_by_key(LeftLine::group);
         LeftBehind { lines }
+    }
+}
+
+/// The order of the saved reports: the last to run first, then those that never ran, each
+/// by name and by number (item 10).
+fn in_use_first(one: &LeftLine, other: &LeftLine) -> Ordering {
+    let key = |line: &LeftLine| match line {
+        LeftLine::Report {
+            name,
+            last_run,
+            number,
+            ..
+        } => (Reverse(*last_run), name.clone(), *number),
+        _ => (Reverse(None), String::new(), 0),
+    };
+    key(one).cmp(&key(other))
+}
+
+/// Keeps the saved reports with their texts, and nothing else of the dump.
+#[derive(Default)]
+pub(super) struct SavedTexts(Vec<SavedReport>);
+
+impl SavedTexts {
+    /// The reports, in the order of the list.
+    pub(super) fn into_reports(self) -> Vec<SavedReport> {
+        let mut reports = self.0;
+        reports.sort_by(|one, other| in_use_first(&one.line, &other.line));
+        reports
+    }
+}
+
+impl Target for SavedTexts {
+    type Table = Table;
+    type Column = &'static str;
+    const WHOLE_DATABASE: bool = true;
+    const MAX_BYTES: u64 = MAX_DATABASE_DUMP_BYTES;
+
+    fn table(&mut self, name: &str, _declared: bool) -> Result<Option<Table>, DumpProblem> {
+        Ok((name == "saved_sql").then_some(Table::Reports))
+    }
+
+    fn column(&self, table: Table, name: &str) -> Option<&'static str> {
+        kept(table, name)
+    }
+
+    fn has_keys(&self, _table: Table, _layout: &[Option<&'static str>]) -> bool {
+        true
+    }
+
+    fn push(
+        &mut self,
+        _table: Table,
+        offset: u64,
+        cells: Vec<(&'static str, Option<Vec<u8>>)>,
+    ) -> Result<(), DumpError> {
+        if self.0.len() == MAX_REPORTS {
+            return Err(DumpError {
+                offset,
+                problem: DumpProblem::Limit("saved reports"),
+            });
+        }
+        let cells = Cells(cells);
+        self.0.push(SavedReport {
+            line: cells.report(),
+            sql: cells.whole("savedsql"),
+        });
+        Ok(())
+    }
+
+    fn finish(&self, _any: bool) -> Result<(), DumpProblem> {
+        Ok(())
     }
 }
 
@@ -329,10 +420,7 @@ impl Target for LeftTables {
     }
 
     fn column(&self, table: Table, name: &str) -> Option<&'static str> {
-        columns(table)
-            .iter()
-            .find(|column| **column == name)
-            .copied()
+        kept(table, name)
     }
 
     /// An older Koha may lack a column, which then reads as empty (item 8).
@@ -366,11 +454,19 @@ impl Target for LeftTables {
     }
 }
 
-/// The columns read of each table: names of settings and flags, never a text a person
-/// wrote (item 7).
+/// The kept column `name` of `table`.
+fn kept(table: Table, name: &str) -> Option<&'static str> {
+    columns(table)
+        .iter()
+        .find(|column| **column == name)
+        .copied()
+}
+
+/// The columns read of each table: names of settings and flags. Of the texts a person
+/// wrote, only that of a saved report is read, to say where it goes (item 7).
 const fn columns(table: Table) -> &'static [&'static str] {
     match table {
-        Table::Reports => &["report_name", "last_run"],
+        Table::Reports => &["id", "report_name", "savedsql", "last_run"],
         Table::AuthorisedValues => &["category"],
         Table::AttributeTypes => &["authorised_value_category"],
         Table::AdditionalFields => &["id", "tablename", "name"],

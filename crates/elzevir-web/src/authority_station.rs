@@ -97,7 +97,11 @@ pub(crate) async fn answer(
     match result {
         Ok(Ok(outcome)) => (
             [(header::CACHE_CONTROL, "no-store")],
-            render(&DraftAnswer { t, outcome }),
+            render(&DraftAnswer {
+                t,
+                outcome,
+                joined: None,
+            }),
         )
             .into_response(),
         Ok(Err(status)) => status.into_response(),
@@ -134,7 +138,7 @@ pub(crate) async fn search(
             operator,
         },
         move |stop, hear| source.search_each_authority(&asked, 1, stop, hear),
-        move |t, outcome| shown((t, &zone), &query, outcome, 1),
+        move |t, _, outcome| (shown((t, &zone), &query, outcome, 1), None),
     )
 }
 

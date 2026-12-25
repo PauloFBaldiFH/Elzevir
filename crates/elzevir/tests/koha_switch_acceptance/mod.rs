@@ -82,6 +82,7 @@ impl Library {
         let store = open_store(&data);
         account(&store, "adm", Permission::System);
         account(&store, "cir", Permission::OperateDesk);
+        studio(&store, "stu");
         store.shutdown().unwrap();
         Self {
             _dir: dir,
@@ -120,6 +121,7 @@ fn the_switch_starts_with_the_report_about_its_copy_accepted() {
     assert!(report.status.success(), "{}", said(&report));
     the_report_says_what_does_not_come(&text(&report.stdout));
     library.refused(&library.first, &["was not accepted"]);
+    the_texts_are_only_for_who_asks_for_them(&library);
 
     let (first_copy, second_copy) = the_page_accepts_the_latest_report(&library);
     assert_eq!(accepted_entries(&library.data), 1);
@@ -176,13 +178,39 @@ fn the_switch_starts_with_the_report_about_its_copy_accepted() {
     has(&said(&late), &["already has a catalog"]);
 }
 
+/// docs/specs/migration/koha-left-behind.md, item 22.
+fn the_texts_are_only_for_who_asks_for_them(library: &Library) {
+    let asked = library.run(
+        "report-koha-switch",
+        &["--lang", "en", "--saved-sql", &library.first],
+    );
+    assert!(asked.status.success(), "{}", said(&asked));
+    let printed = text(&asked.stdout);
+    let (report, texts) = printed
+        .split_once("The saved SQL reports, with their text\n")
+        .unwrap();
+    assert!(!report.contains("example_column"), "{report}");
+    has(
+        texts,
+        &[
+            "\n== \"Loans of the month\" (report 2 in Koha): last run on 2026-11-30. ",
+            "\nSELECT example_column FROM issues\n",
+        ],
+    );
+    let store = open_store(&library.data);
+    let recorded = store.latest_switch_preview().unwrap().unwrap();
+    let recorded = serde_json::to_string(&recorded.preview).unwrap();
+    assert!(!recorded.contains("example_column"), "{recorded}");
+    store.shutdown().unwrap();
+}
+
 /// Items 5 to 8.
 fn the_report_says_what_does_not_come(report: &str) {
     has(
         report,
         &[
             "What does not come from Koha, and what comes differently\n",
-            "\nSaved SQL reports (2)\n  - \"Loans of the month\": last run on 2026-11-30\n  - \"Shelf check\": never run\n",
+            "\nSaved SQL reports (2)\n  - \"Loans of the month\" (report 2 in Koha): last run on 2026-11-30. Ready report in Elzevir: \"Open loans\"\n  - \"Shelf check\" (report 1 in Koha): never run. To assemble in Elzevir, with: Item, Order line\n",
             "\nPreferences Koha 26.05 does not have (55)\n  - LocalPreference01: ",
             "\n  and 52 more\n",
             "\nOverdue notice rules that do not come (2)\n  - Rule 2: Not brought: its patron category has overdue notices turned off in Koha.\n",
@@ -219,12 +247,22 @@ fn the_page_accepts_the_latest_report(library: &Library) -> (String, String) {
         &page,
         &[
             "Not accepted yet.",
-            "<li>&#34;Shelf check&#34;: never run</li>",
+            "<li>&#34;Shelf check&#34; (report 1 in Koha): never run. To assemble in Elzevir, with: Item, Order line</li>",
             "See all 55",
             "G11. ",
         ],
     );
     let first_copy = copy(&page);
+
+    // Where each saved report goes, and where its text is; the ready reports only to whom
+    // may open them.
+    let saved = "/equipe/admin/troca-koha?grupo=relatorios-sql";
+    let reports = "href=\"/equipe/relatorios/estudio/modelos#studio-ready\"";
+    let list = request(address, "GET", saved, &adm, "");
+    has(&list, &["Ready report in Elzevir", "--saved-sql"]);
+    assert!(!list.contains(reports) && !list.contains("example_column"));
+    let studio = sign_in(address, "stu");
+    has(&request(address, "GET", saved, &studio, ""), &[reports]);
 
     // The whole list of a group, 50 lines to a page.
     let unknown = "/equipe/admin/troca-koha?grupo=preferencias-desconhecidas";

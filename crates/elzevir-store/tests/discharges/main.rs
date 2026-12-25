@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The statements that a patron owes nothing, on SQLite: "on the date"
-//! (docs/specs/circulation/discharge.md, items 1 to 11 and 26; evolution roadmap item
+//! The statements that a patron owes nothing, on SQLite: "on the date", "closing" and
+//! the reversal (docs/specs/circulation/discharge.md, items 1 to 23b and 26; evolution roadmap item
 //! Q-01).
 #![expect(
     clippy::unwrap_used,
@@ -8,18 +8,26 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+mod closing;
+mod oracle;
+mod requests;
+
 use elzevir_app::accounts::{ManualEntry, SendId};
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
-use elzevir_app::circulation_rules::{CirculationCommand, CirculationRefusal};
+use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::discharges::{
-    Discharge, DischargeCommand, DischargeReader, DischargeRefusal, IssueDischarge,
+    AskDischarge, Discharge, DischargeCommand, DischargeId, DischargeRefusal, Discharges,
+    IssueDischarge, ReverseDischarge,
 };
+use elzevir_app::enrolments_ending::{EndingFilter, EndingReader};
+use elzevir_app::loans::LoanDesk;
 use elzevir_app::patron_enrolment::EnrolmentCommand;
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronDesk, PatronFields, PatronOutput, ReadingHistory,
 };
+use elzevir_app::restrictions::HeldRestriction;
 use elzevir_domain::account::ManualKind;
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::discharge::{DischargeKind, DischargeObstacle};
@@ -137,17 +145,17 @@ impl Library {
                 barcode: None,
                 desk: self.branch,
                 at: at(10),
-                send: SendId::parse(&format!("{:032x}{cents:032x}", patron.0)).unwrap(),
+                send: SendId::parse(&format!(
+                    "{:032x}{cents:031x}{}",
+                    patron.0,
+                    u8::from(kind == ManualKind::Credit)
+                ))
+                .unwrap(),
             },
         )));
     }
 
-    fn issue(&self, patron: PatronId, day: i8) -> Result<(), DischargeRefusal> {
-        let command = DischargeCommand::IssueOnDate(IssueDischarge {
-            patron,
-            desk: self.branch,
-            at: at(day),
-        });
+    fn send(&self, command: DischargeCommand) -> Result<DischargeId, DischargeRefusal> {
         let sent = self
             .store
             .submit(WriteCommand::Circulation(CirculationCommand::Discharge(
@@ -156,12 +164,84 @@ impl Library {
             .unwrap()
             .wait();
         match sent {
-            Ok(_) => Ok(()),
+            Ok(WriteOutput::Circulation(CirculationOutput::Discharge(id))) => Ok(id),
             Err(CommandFailed::Rejected(WriteRefusal::Circulation(
                 CirculationRefusal::Discharge(refusal),
             ))) => Err(refusal),
             other => panic!("{other:?}"),
         }
+    }
+
+    fn asked(&self, patron: PatronId, day: i8) -> IssueDischarge {
+        IssueDischarge {
+            patron,
+            desk: self.branch,
+            at: at(day),
+        }
+    }
+
+    fn issue(&self, patron: PatronId, day: i8) -> Result<DischargeId, DischargeRefusal> {
+        self.send(DischargeCommand::IssueOnDate(self.asked(patron, day)))
+    }
+
+    fn close(&self, patron: PatronId, day: i8) -> Result<DischargeId, DischargeRefusal> {
+        self.send(DischargeCommand::Close(self.asked(patron, day)))
+    }
+
+    fn ask(
+        &self,
+        patron: PatronId,
+        kind: DischargeKind,
+        day: i8,
+    ) -> Result<DischargeId, DischargeRefusal> {
+        self.send(DischargeCommand::Ask(AskDischarge {
+            patron,
+            kind,
+            desk: None,
+            at: at(day),
+        }))
+    }
+
+    fn reverse(
+        &self,
+        patron: PatronId,
+        discharge: DischargeId,
+        (day, reason): (i8, &str),
+    ) -> Result<DischargeId, DischargeRefusal> {
+        self.send(DischargeCommand::Reverse(ReverseDischarge {
+            patron,
+            discharge,
+            reason: reason.to_owned(),
+            desk: self.branch,
+            at: at(day),
+        }))
+    }
+
+    /// Holds of `patron`, one for each code of [`elzevir_domain::hold::Found`] or none, each
+    /// on a title of its own.
+    fn holds(&self, patron: PatronId, found: &[Option<&str>]) {
+        for found in found {
+            let found = found.map_or("NULL".to_owned(), |code| format!("'{code}'"));
+            self.sql(&format!(
+                "PRAGMA foreign_keys = OFF;
+                 INSERT INTO holds (patron_id, instance_id, item_id, pickup_id, priority,
+                                    placed_on, created_at, found)
+                 SELECT {}, 1000 + coalesce(max(id), 0), NULL, 1, 1, '2026-12-01',
+                        '2026-12-01T10:00:00-03:00[America/Sao_Paulo]', {found} FROM holds",
+                patron.0
+            ));
+        }
+    }
+
+    fn held(&self, patron: PatronId, day: i8) -> Vec<HeldRestriction> {
+        self.store.restrictions(patron, at(day).date()).unwrap()
+    }
+
+    fn text(&self, sql: &str) -> String {
+        self.store
+            .readers()
+            .read(|c| c.query_row(sql, [], |row| row.get(0)))
+            .unwrap()
     }
 
     fn issued(&self, patron: PatronId) -> Vec<Discharge> {

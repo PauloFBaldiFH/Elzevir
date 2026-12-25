@@ -24,6 +24,8 @@ mod fund_orders;
 mod gifts;
 #[cfg(test)]
 mod hold_tests;
+#[cfg(test)]
+mod hostile_tests;
 pub(crate) mod library;
 #[cfg(test)]
 mod loan_tests;
@@ -52,9 +54,11 @@ mod sql_tests;
 mod studio;
 #[cfg(test)]
 mod subject_tests;
+use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 #[cfg(test)]
 use elzevir_app::reports::catalog::InventorySource;
 use elzevir_app::reports::catalog::{CirculationGrouping, CirculationRow};
+use elzevir_app::reports::institution::{Group, GroupChange, GroupId, InstitutionReport};
 use elzevir_app::reports::projections::Projection;
 use elzevir_app::reports::run::{Asked, DEADLINE, EXPORT_DEADLINE, ReportPage, RunError};
 use elzevir_app::reports::sql::SqlError;
@@ -165,6 +169,23 @@ fn count(value: i64) -> u64 {
 }
 
 impl ElzevirStore {
+    fn change_reports(
+        &self,
+        by: StaffId,
+        command: WriteCommand,
+    ) -> Result<WriteOutput, PreviewError> {
+        self.submit_as(by.0, command)
+            .map_err(|_| PreviewError::Unavailable)?
+            .wait()
+            .map_err(|failed| match failed {
+                crate::CommandFailed::Rejected(WriteRefusal::Report(why)) => why.into(),
+                crate::CommandFailed::Rejected(_) => PreviewError::Refused,
+                crate::CommandFailed::Storage(_) | crate::CommandFailed::WriterGone => {
+                    PreviewError::Unavailable
+                }
+            })
+    }
+
     fn checked_preview<Row: BranchTotal>(
         &self,
         operator: StaffId,
@@ -414,7 +435,6 @@ impl ReportReader for ElzevirStore {
     }
 
     fn record_run(&self, operator: StaffId, run: Run) -> Result<(), PreviewError> {
-        use elzevir_app::commands::{WriteCommand, WriteOutput};
         match self
             .submit_as(operator.0, WriteCommand::RecordReportRun(operator, run))
             .map_err(|_| PreviewError::Unavailable)?
@@ -479,6 +499,23 @@ impl ReportReader for ElzevirStore {
             .read(|db| library::list(db, owner, sql))
             .map_err(failed)
     }
+
+    fn institution_reports(
+        &self,
+        account: StaffId,
+        sql: bool,
+    ) -> Result<Vec<InstitutionReport>, ReportError> {
+        self.readers()
+            .read(|db| library::institution::list(db, account, sql))
+            .map_err(failed)
+    }
+
+    fn report_groups(&self) -> Result<Vec<Group>, ReportError> {
+        self.readers()
+            .read(library::institution::groups)
+            .map_err(failed)
+    }
+
     fn received(&self, recipient: StaffId) -> Result<Vec<(i64, String, i64)>, ReportError> {
         self.readers()
             .read_with_hooks(|db| {
@@ -537,32 +574,27 @@ impl ReportReader for ElzevirStore {
         report_id: i64,
         change: elzevir_app::reports::studio::LibraryChange,
     ) -> Result<(), PreviewError> {
-        use elzevir_app::commands::{WriteCommand, WriteOutput};
         let command = WriteCommand::ChangeReportLibrary {
             owner,
             report_id,
             change,
         };
-        match self
-            .submit_as(owner.0, command)
-            .map_err(|_| PreviewError::Unavailable)?
-            .wait()
-        {
-            Ok(WriteOutput::ReportLibraryChanged) => Ok(()),
-            Err(crate::CommandFailed::Rejected(_)) => Err(PreviewError::Refused),
-            _ => Err(PreviewError::Unavailable),
-        }
+        self.change_reports(owner, command).map(|_| ())
+    }
+
+    fn change_report_group(
+        &self,
+        by: StaffId,
+        group: GroupId,
+        change: GroupChange,
+    ) -> Result<(), PreviewError> {
+        let command = WriteCommand::ChangeReportGroup { by, group, change };
+        self.change_reports(by, command).map(|_| ())
     }
 
     fn save_draft(&self, owner: StaffId, draft: Draft) -> Result<i64, PreviewError> {
-        use elzevir_app::commands::{WriteCommand, WriteOutput};
-        match self
-            .submit_as(owner.0, WriteCommand::SaveReport(owner, draft))
-            .map_err(|_| PreviewError::Unavailable)?
-            .wait()
-        {
-            Ok(WriteOutput::ReportSaved(id)) => Ok(id),
-            Err(crate::CommandFailed::Rejected(_)) => Err(PreviewError::Refused),
+        match self.change_reports(owner, WriteCommand::SaveReport(owner, draft))? {
+            WriteOutput::ReportSaved(id) => Ok(id),
             _ => Err(PreviewError::Unavailable),
         }
     }

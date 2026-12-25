@@ -166,6 +166,10 @@ pub enum Permission {
     ///
     /// Koha: the `borrowers.edit_borrowers` permission.
     IssueDischarges,
+    /// May reverse such a statement (docs/specs/circulation/discharge.md, item 17).
+    ///
+    /// Koha: the `borrowers.edit_borrowers` permission, which lifts the restriction.
+    ReverseDischarges,
     /// May receive a payment, and settle a debt by replacement or compensation
     /// (docs/specs/operations/staff-profiles.md, item 41).
     ///
@@ -353,7 +357,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 68] = [
+    pub const ALL: [Self; 69] = [
         Self::StaffInterface,
         Self::Assistant,
         Self::System,
@@ -400,6 +404,7 @@ impl Permission {
         Self::Holds,
         Self::ReorderHolds,
         Self::IssueDischarges,
+        Self::ReverseDischarges,
         Self::ReceivePayments,
         Self::WriteOff,
         Self::ManualCharges,
@@ -467,6 +472,7 @@ impl Permission {
             Self::Holds => "holds",
             Self::ReorderHolds => "reorder_holds",
             Self::IssueDischarges => "issue_discharges",
+            Self::ReverseDischarges => "reverse_discharges",
             Self::ReceivePayments => "receive_payments",
             Self::WriteOff => "write_off",
             Self::ManualCharges => "manual_charges",
@@ -542,6 +548,7 @@ impl Permission {
             "holds" => Some(Self::Holds),
             "reorder_holds" => Some(Self::ReorderHolds),
             "issue_discharges" => Some(Self::IssueDischarges),
+            "reverse_discharges" => Some(Self::ReverseDischarges),
             "receive_payments" => Some(Self::ReceivePayments),
             "write_off" => Some(Self::WriteOff),
             "manual_charges" => Some(Self::ManualCharges),
@@ -619,6 +626,7 @@ impl Permission {
                 Self::AnonymizePatrons,
                 Self::PatronPrivacy,
                 Self::IssueDischarges,
+                Self::ReverseDischarges,
             ],
             Self::Cataloguing => &[
                 Self::PublicLists,

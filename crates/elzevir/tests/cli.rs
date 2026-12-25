@@ -513,10 +513,10 @@ fn koha_preferences_become_an_elzevir_toml() {
         "  QueryAutoTruncate -> [search] complete_words",
         // The three lists (koha-preferences.md, items 10 to 12).
         "applied (8):",
-        "stored without effect, in [koha_legacy] (0):",
-        "not brought (3):",
+        "stored without effect, in [koha_legacy] (1):",
+        "not brought (2):",
         "  LocalPreference: not a Koha 26.05 preference",
-        "  OPACUserCSS: Elzevir's interface does it its own way",
+        "  OPACUserCSS: Elzevir does not have the setting for it yet",
         "  SMSSendPassword: a password or a key, not copied",
         "OAI-PMH was on in Koha: [oai] is written turned off; check it and set enabled = true",
         "Koha sent e-mail for password recovery or self-registration: [opac] has them turned off; set [notices.email], then turn them on",
@@ -607,12 +607,15 @@ INSERT INTO `special_holidays` VALUES (1,'NRT',24,12,2026,0,'Véspera',''),\
 (4,'CTR',31,4,2026,0,'Nunca','');
 ";
 
-/// The names Koha gives to locations and collections (koha-cutover.md, item 8a).
+/// The names Koha gives to locations and collections (koha-cutover.md, item 8a), and to the
+/// groups of its reports (item 9b1).
 const PLACE_VALUES: &str = "\
 CREATE TABLE `authorised_values` (`id` int(11) NOT NULL, `category` varchar(32) NOT NULL, \
-`authorised_value` varchar(80) NOT NULL, `lib` varchar(200));
-INSERT INTO `authorised_values` VALUES (1,'LOC','GER','Estantes gerais'),\
-(2,'LOC','REF','Referência'),(3,'LOC','MID',''),(4,'CCODE','LIT','Literatura');
+`authorised_value` varchar(80) NOT NULL, `lib` varchar(200), `lib_opac` varchar(200));
+INSERT INTO `authorised_values` VALUES (1,'LOC','GER','Estantes gerais',NULL),\
+(2,'LOC','REF','Referência',NULL),(3,'LOC','MID','',NULL),(4,'CCODE','LIT','Literatura',NULL),\
+(5,'REPORT_GROUP','CIRC','Circulação',NULL),(6,'REPORT_SUBGROUP','SEM','Semanais','CIRC'),\
+(7,'REPORT_SUBGROUP','X','Solto',NULL);
 ";
 
 fn switch_dump() -> (String, String) {
@@ -730,7 +733,7 @@ const LIMITS_LINE: &str = "branch transfer limits: 1 set, 0 left out because \
 /// The limits, calendar, open transfers, appearance and search filters of `switch_dump`: transfer 4
 /// arrived, so it is not read (transfers.md, item 17), and the style script is named, not
 /// copied (appearance.md, item 9).
-const SWITCH_LINES: [&str; 22] = [
+const SWITCH_LINES: [&str; 23] = [
     LIMITS_LINE,
     // The names of Koha's lists, for the places the Items use (koha-cutover.md, item 8a).
     "locations: 1 named as in Koha, 0 already named, 1 in Koha's list that nothing uses, which do not come",
@@ -755,6 +758,8 @@ const SWITCH_LINES: [&str; 22] = [
     "search filter 3 \"ROMANCES DO CENTRO\" not brought: its name is already saved",
     "search filter 2 \"Só no OPAC\" left out: shown only in the OPAC, which has no saved searches",
     "search filter 4 \"Quebrado\" left out: query or limits unreadable",
+    // The groups of its reports come by name (reports.md, "Reports of the institution").
+    "groups of reports: 2 brought from Koha by name, 0 already here, 1 without a name or a group left out",
 ];
 
 /// The steps the switch times in its report.
