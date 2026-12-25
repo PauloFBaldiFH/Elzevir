@@ -70,6 +70,10 @@ pub struct SubscriptionBatchPreview {
     pub button: Option<String>,
     /// What the button sends again.
     pub again: Vec<(&'static str, String)>,
+    /// The day typed to leave the batch for.
+    pub day: String,
+    /// The first day it can be left for.
+    pub from: String,
 }
 
 /// Choosing the change, with its preview (items 1 to 9).
@@ -139,4 +143,10 @@ pub struct StaffSubscriptionBatch<'a> {
     pub to_undo: Option<u64>,
     /// Its subscriptions.
     pub rows: Vec<SubscriptionBatchValue>,
+    /// Whether the batch waits for its day and the staff member may call it off.
+    pub call_off: bool,
+    /// The subscriptions that wait for the day: address and title.
+    pub waiting: Vec<(String, String)>,
+    /// Those left out on the day, each with why.
+    pub left: Vec<String>,
 }

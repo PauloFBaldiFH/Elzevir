@@ -14,6 +14,7 @@ use elzevir_app::purchase_suggestions::{
     PurchaseSuggestions, ReasonList, SuggestionId, SuggestionRefusal,
 };
 use elzevir_app::staff::StaffId;
+use elzevir_app::suggestion_figures;
 use elzevir_app::suggestion_record::ManagerChoice;
 use elzevir_app::suggestion_worklist::{
     FundFilter, StaffChange, SuggestionBatch, Worklist, WorklistQuery, WorklistRow, WorklistSearch,
@@ -23,8 +24,8 @@ use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::suggestion::SuggestionStatus;
 use elzevir_web_templates::{
-    I18n, Notice, StaffSuggestions, SuggestedBy, SuggestionChoice, WorklistLine, WorklistReader,
-    WorklistTab,
+    FigureRows, I18n, Notice, StaffSuggestions, SuggestedBy, SuggestionChoice, WorklistLine,
+    WorklistReader, WorklistTab,
 };
 use serde::Deserialize;
 
@@ -237,6 +238,31 @@ fn line(
     }
 }
 
+/// The rows of the tab as a report (item 16a). A search or a fund narrows the rows by what the
+/// reports do not ask in the same way, so with one of them there is none.
+fn rows_report(
+    t: &I18n,
+    session: &ActiveSession,
+    filters: &Filters,
+    count: usize,
+) -> Option<FigureRows> {
+    if count == 0 || filters.search.is_some() || filters.fund != FundFilter::Any {
+        return None;
+    }
+    let may = &session.identity.permissions;
+    let report = suggestion_figures::opened(filters.status, filters.branch, filters.archived, may)?;
+    let name = format!(
+        "{}: {}",
+        t.get("worklist-title"),
+        status_label(t, filters.status)
+    );
+    Some(FigureRows {
+        about: name.clone(),
+        name,
+        definition: report.to_string(),
+    })
+}
+
 /// What the page reads besides the rows: the branches, the staff reasons and the
 /// managers.
 struct Choices {
@@ -328,6 +354,7 @@ async fn page(
         .url(filters.status, None),
         funds: fund_groups(t, &worklist.funds, &filters.fund_value()),
         fund: filters.fund_value(),
+        report: rows_report(t, session, &filters, worklist.rows.len()),
         rows: worklist
             .rows
             .into_iter()
