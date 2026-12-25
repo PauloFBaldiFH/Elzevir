@@ -239,7 +239,9 @@ impl<'a> Words<'a> {
         // A header of a message takes one line.
         let title: String = (content.name.chars()).filter(|c| !c.is_control()).collect();
         let day = crate::patrons::shown(t, page.result.ran_on);
-        let lines = t.get_numbers("report-schedule-lines", &[("lines", page.result.lines)]);
+        // The page opened for whoever this is about, so it says how many.
+        let lines = page.result.lines.unwrap_or(0);
+        let lines = t.get_numbers("report-schedule-lines", &[("lines", lines)]);
         let ran = [("title", &*title), ("day", &day), ("lines", &lines)];
         Self {
             t,

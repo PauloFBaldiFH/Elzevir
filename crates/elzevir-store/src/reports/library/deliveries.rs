@@ -12,7 +12,7 @@ use elzevir_app::reports::delivery::{
     ReportDeliveries, SentToMe, mail_address,
 };
 use elzevir_app::reports::institution::ReportRefusal;
-use elzevir_app::reports::kept::ResultId;
+use elzevir_app::reports::kept::{KeptResult, ResultId};
 use elzevir_app::reports::schedule::ScheduleId;
 use elzevir_app::reports::studio::PreviewError;
 use elzevir_app::staff::StaffId;
@@ -307,8 +307,10 @@ fn sent_to(
             sent.push(SentToMe {
                 report_id,
                 title,
-                opens: opens(result.id),
-                result,
+                result: KeptResult {
+                    lines: result.lines.filter(|_| opens(result.id)),
+                    ..result
+                },
             });
         }
         if sent.len() == MOST_SENT {

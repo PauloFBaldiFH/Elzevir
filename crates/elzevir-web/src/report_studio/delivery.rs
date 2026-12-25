@@ -85,10 +85,11 @@ async fn show_sent(
             ran_at: moment(state, t, &sent.result.ran_at),
             lines: if sent.result.emptied {
                 t.get("report-sent-emptied")
-            } else if !sent.opens {
-                t.get("report-sent-closed")
             } else {
-                t.get_numbers("report-schedule-lines", &[("lines", sent.result.lines)])
+                sent.result.lines.map_or_else(
+                    || t.get("report-sent-closed"),
+                    |lines| t.get_numbers("report-schedule-lines", &[("lines", lines)]),
+                )
             },
             until: kept::until(t, &sent.result),
             from: (sent.result.ran_by).unwrap_or_else(|| t.get("trail-no-account")),

@@ -386,10 +386,8 @@ pub struct SentToMe {
     pub report_id: i64,
     /// Its title.
     pub title: String,
-    /// The result.
+    /// The result, with how many lines it has only while it opens for the account.
     pub result: KeptResult,
-    /// Whether it still opens for the account, with its lines.
-    pub opens: bool,
 }
 
 /// A file in a message.

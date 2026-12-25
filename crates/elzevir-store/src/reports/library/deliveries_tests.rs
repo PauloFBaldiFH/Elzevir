@@ -352,7 +352,7 @@ fn a_result_sent_says_whether_it_still_opens() {
     let opens = || {
         let sent = library.store.sent_to(StaffId(DESK), TODAY).unwrap();
         assert_eq!((sent.len(), sent[0].result.id), (1, kept));
-        sent[0].opens
+        sent[0].result.lines.is_some()
     };
     assert!(opens());
     // One that lost a branch, or the permission, is not told how many lines there are.
