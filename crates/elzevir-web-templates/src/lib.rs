@@ -166,6 +166,7 @@ mod staff_label_range;
 mod staff_late_orders;
 mod staff_library_lists;
 mod staff_missed_searches;
+mod staff_modules;
 mod staff_navigation;
 mod staff_notice_center;
 mod staff_notice_rules;
@@ -287,9 +288,9 @@ pub use report_institution::{
 };
 pub use report_kept::{KeptList, KeptRow, ReportKept};
 pub use report_run::{
-    ChartJoint, ChartLine, ChartName, ChartPoint, ChartShape, ChartStrip, ReportAnswer, ReportCell,
-    ReportHeading, ReportQuestion, ReportRun, ReportRunChart, ReportRunLines, ReportSend,
-    ReportSendPart, ReportSent,
+    ChartJoint, ChartLine, ChartName, ChartPoint, ChartShape, ChartStrip, PanelCard, ReportAnswer,
+    ReportCell, ReportHeading, ReportPanel, ReportQuestion, ReportRun, ReportRunChart,
+    ReportRunLines, ReportSend, ReportSendPart, ReportSent,
 };
 pub use report_statement::{ReportStatement, SqlAsk, SqlColumn, SqlRelation};
 pub use self_renewal::{
@@ -360,8 +361,9 @@ pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{
     ActiveFilter, AuthorityLine, BatchChoices, BlockOffer, CompactMeta, Cord, DepositSegment,
     DigitalFiles, FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine,
-    ListAdding, PhotoSubjects, PillInstance, PillLine, SavedListLink, SavedSearchLink, ScanLine,
-    SignalCountLine, StaffCatalog, StaffItemPill, StaffLendServed, WorkLine, WorkListLink,
+    ListAdding, LoneWorkLine, LoneWorksLine, PhotoSubjects, PillInstance, PillLine, SavedListLink,
+    SavedSearchLink, ScanLine, SignalCountLine, StaffCatalog, StaffItemPill, StaffLendServed,
+    WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{
     Choice, LossPart, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
@@ -451,6 +453,7 @@ pub use staff_missed_searches::{
     MissedAuthorityGroup, MissedAuthorityPage, MissedAuthorityView, MissedKeptView,
     MissedNoisePage, MissedPeriodView, MissedSearchesPage, MissedTermView, NoiseTermView,
 };
+pub use staff_modules::{ModuleSwitchForm, ModuleView, ModulesPage};
 pub use staff_navigation::{HubPlace, PinGroup, PinRow, StaffNavigation};
 pub use staff_notice_center::{NoticeRow, NoticeTab, RunRow, StaffNoticeCenter};
 pub use staff_notice_rules::{
@@ -485,15 +488,15 @@ pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, AutomaticRenewalBox, CategoryLine, CategoryMoveView,
     ChosenDueField, CodeList, DeleteSection, DependentView, DeskFound, DeskFoundItem, DeskOption,
     DuplicateRow, DuplicatesView, EnrolmentEnding, EntryTyped, ExtraInput, FieldRule,
-    FirstCategoryView, GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, LentNowRow,
-    ListedCode, LoanCountLine, LoanLine, Notice, PasswordSection, PatronClaims, PatronFieldForm,
-    PatronFormRules, PatronFormValues, PatronHeader, PatronLine, PatronWarnings, ReductionTyped,
-    RestrictionLift, RestrictionRow, RestrictionTyped, SheetChoices, SheetLineView, SheetResult,
-    SituationAction, SituationRow, SlipLine, SlipSection, StaffChargeReduction, StaffCheckin,
-    StaffCheckoutSlip, StaffHoldHistory, StaffLoanCounts, StaffManualEntry, StaffPatron,
-    StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors,
-    StaffPatronPaymentMethods, StaffPatronRestrictions, StaffPatronSheet, StaffPatrons,
-    StaffRenewal, StaffRestrictionTypes, StatusChip,
+    FirstCategoryView, GuarantorRow, HoldExceptionForm, HoldHistoryRow, HoldRow,
+    HoldSuspensionAction, LentNowRow, ListedCode, LoanCountLine, LoanLine, Notice, PasswordSection,
+    PatronClaims, PatronFieldForm, PatronFormRules, PatronFormValues, PatronHeader, PatronLine,
+    PatronWarnings, ReductionTyped, RestrictionLift, RestrictionRow, RestrictionTyped,
+    SheetChoices, SheetLineView, SheetResult, SituationAction, SituationRow, SlipLine, SlipSection,
+    StaffChargeReduction, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffLoanCounts,
+    StaffManualEntry, StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm,
+    StaffPatronGuarantors, StaffPatronPaymentMethods, StaffPatronRestrictions, StaffPatronSheet,
+    StaffPatrons, StaffRenewal, StaffRestrictionTypes, StatusChip,
 };
 pub use staff_preferences::StaffPreferences;
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};
@@ -575,7 +578,7 @@ pub use staff_vendors::{
     StaffPaymentMethods, StaffVendor, StaffVendorContracts, StaffVendors, VendorContracts,
     VendorCurrency, VendorForm, VendorRow, VendorSubscriptions,
 };
-pub use staff_waiting_holds::{StaffWaitingHolds, WaitingGroupView, WaitingRowView};
+pub use staff_waiting_holds::{PassedOnView, StaffWaitingHolds, WaitingGroupView, WaitingRowView};
 pub use staff_what_changed::{ChangeRow, ChangesNotice, StaffWhatChanged};
 pub use subscription_batches::{
     StaffSubscriptionBatch, StaffSubscriptionBatchNew, StaffSubscriptionBatches,
@@ -1293,6 +1296,9 @@ pub struct ResultLine {
     /// What the OPAC says of its copies on the way (docs/specs/acquisitions/orders.md, item
     /// 24a), read when it has no copy.
     pub on_the_way: Option<String>,
+    /// What a reference manager reads of it, as `COinS`
+    /// (docs/specs/opac/found-by-search-engines.md, item 7).
+    pub coins: String,
     /// Whether the row has "Save to a list" and a checkbox for "Save selected to a list"
     /// (docs/specs/opac/lists.md, item 19).
     pub saving: bool,
@@ -1563,12 +1569,30 @@ pub struct OnlineLink<'a> {
     pub notes: Vec<&'a str>,
 }
 
+/// What a record page tells search engines, the previews of a shared link and reference
+/// managers (docs/specs/opac/found-by-search-engines.md, items 1 to 9).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RecordTold {
+    /// The record in a sentence or two; empty when there is nothing to say.
+    pub description: String,
+    /// The record's own address, whatever address it was read at.
+    pub address: Option<String>,
+    /// The address of its cover.
+    pub image: Option<String>,
+    /// The record as JSON-LD, safe inside a `<script>`.
+    pub json_ld: String,
+    /// The record as `COinS`.
+    pub coins: String,
+}
+
 /// A record page around an already rendered body.
 #[derive(Template)]
 #[template(path = "opac_record.html")]
 pub struct OpacRecord<'a> {
     /// Interface texts.
     pub t: &'a I18n,
+    /// What it tells the programs that read it.
+    pub told: RecordTold,
     /// The Instance, for the links that save the record.
     pub id: i64,
     /// The stable page of the Instance's published digital deposit, when it has one.
@@ -1915,6 +1939,7 @@ mod tests {
             include_str!("../templates/staff_item_batches.html"),
             include_str!("../templates/staff_reports.html"),
             include_str!("../templates/report_templates.html"),
+            include_str!("../templates/report_panel.html"),
             include_str!("../templates/studio_guided.html"),
             include_str!("../templates/studio_circulation.html"),
             include_str!("../templates/report_table.html"),

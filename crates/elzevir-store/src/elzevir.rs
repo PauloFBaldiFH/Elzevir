@@ -70,6 +70,10 @@ impl CommandHandler for ElzevirHandler {
         command.audit_payload()
     }
 
+    fn alone(command: &WriteCommand) -> bool {
+        command.writes_a_page()
+    }
+
     fn apply(
         &mut self,
         tx: &WriteTx<'_>,
@@ -103,6 +107,9 @@ impl CommandHandler for ElzevirHandler {
         // And an agent or subject whose heading, variant forms or usage changed is
         // reindexed in the authorities' index (docs/specs/catalog/editing.md, item 63).
         crate::authority_index::announce(tx)?;
+        // And a Work left, or stored, with no Instance (docs/specs/catalog/moving.md, item
+        // 28).
+        crate::lone_works::announce(tx)?;
         // Last, the records announced above are read again for what the library expects of
         // a record (docs/specs/catalog/quality-rules.md, item 7).
         crate::quality_rules::refresh(tx)?;
@@ -229,6 +236,7 @@ fn dispatch(
         WriteCommand::AuthorTable(command) => crate::author_tables::apply(tx, command),
         WriteCommand::CatalogSettings(command) => crate::catalog_settings::apply(tx, command),
         WriteCommand::OpacRules(command) => crate::opac_rules::apply(tx, command),
+        WriteCommand::Modules(command) => crate::module_settings::apply(tx, command),
         WriteCommand::OaiSets(command) => crate::oai_sets::apply(tx, command),
         WriteCommand::QualityRules(command) => crate::quality_rules::apply(tx, command),
         WriteCommand::RecordDefaults(command) => crate::record_defaults::apply(tx, command),

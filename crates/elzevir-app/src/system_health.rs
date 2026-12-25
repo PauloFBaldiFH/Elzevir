@@ -16,6 +16,8 @@ use crate::search::SearchError;
 pub enum IndexName {
     /// The records and their Items.
     Records,
+    /// The Works with no Instance.
+    LoneWorks,
     /// The agents and the subjects.
     Authorities,
     /// The subscriptions.
@@ -28,8 +30,9 @@ pub enum IndexName {
 
 impl IndexName {
     /// Every index, in the order the page shows them.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Records,
+        Self::LoneWorks,
         Self::Authorities,
         Self::Subscriptions,
         Self::Acquisitions,

@@ -16,11 +16,15 @@ use elzevir_app::catalog::{
 };
 use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
 use elzevir_app::codes::{CodeTable, NamedCode};
-use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::export::{RecordSource, marc_record, public_marc_record};
 use elzevir_app::holds::{HoldLevel, HoldRequest};
 use elzevir_app::item_status::{ItemStatusChange, StatusKind};
 use elzevir_app::loans::CheckoutRequest;
+use elzevir_app::modules::{
+    ModuleCommand, ModuleError, ModuleRefusal, ModuleSettings, ModuleState, ModuleUse,
+    RepositoryUse,
+};
 use elzevir_app::oai::OaiCatalog;
 use elzevir_app::opac_rules::{
     HiddenCount, ItemRule, MAX_RULES, OpacRulesCommand, OpacRulesRefusal, OpacRulesStore,
@@ -31,6 +35,8 @@ use elzevir_app::patrons::{
 };
 use elzevir_app::registries::{RegistryChange, RegistryEntry, RegistryList};
 use elzevir_app::search::OpacVisibility;
+use elzevir_app::staff::{Permission, StaffId};
+use elzevir_data::module::Module;
 use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, ItemId};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
@@ -81,6 +87,35 @@ impl Library {
         }
         library.branch = BranchId(library.number("SELECT id FROM branches WHERE name='Central'"));
         library
+    }
+
+    /// The same library after its server stopped and started.
+    fn reopened(self) -> Self {
+        let Self {
+            _dir: dir,
+            database,
+            store,
+            branch,
+        } = self;
+        store.shutdown().unwrap();
+        let store = ElzevirStore::open(&database, &StoreConfig::default(), ElzevirHandler).unwrap();
+        Self {
+            _dir: dir,
+            database,
+            store,
+            branch,
+        }
+    }
+
+    fn account(&self, login: &str, permissions: &[Permission]) -> StaffId {
+        self.run(WriteCommand::Staff(StaffCommand::Create {
+            login: login.to_owned(),
+            password_hash: "not a hash".to_owned(),
+            permissions: permissions.iter().copied().collect(),
+        }));
+        StaffId(self.number(&format!(
+            "SELECT id FROM staff_accounts WHERE login = '{login}'"
+        )))
     }
 
     fn submit(&self, command: WriteCommand) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
@@ -454,6 +489,114 @@ fn a_published_deposit_keeps_its_record_public() {
     assert!(library.is_public(thesis));
 }
 
+/// Gives each record a published deposit.
+fn publish(raw: &rusqlite::Connection, records: &[InstanceId]) {
+    for record in records {
+        raw.execute(
+            "INSERT INTO repo_deposits (id, instance_id, state, created_at, published_at)
+             VALUES (CAST(printf('%016d', ?1) AS BLOB), ?1, 'published', 1, 2)",
+            [record.0],
+        )
+        .unwrap();
+    }
+}
+
+/// The switch of modules (docs/specs/operations/modules.md, items 21 to 28).
+#[test]
+fn the_repository_off_hides_the_record_that_had_only_its_deposit() {
+    let library = Library::new();
+    let thesis = library.record("Tese do farol", &[("T1", |item| item.status.lost = 1)]);
+    let on_the_shelf = library.record("Outro livro", &[("O1", |_| ())]);
+    let without_deposit = library.record("Cartas do cais", &[("C1", |_| ())]);
+    library.save(&[ANY_LOST], None).unwrap();
+    let raw = rusqlite::Connection::open(&library.database).unwrap();
+    raw.busy_timeout(std::time::Duration::from_secs(5)).unwrap();
+    publish(&raw, &[thesis, on_the_shelf]);
+    let long_ago = || {
+        raw.execute(
+            "UPDATE instance_datestamps SET changed_at = '2001-01-01T00:00:00Z'",
+            [],
+        )
+        .unwrap();
+    };
+    let told_again = |record: InstanceId| {
+        library.number(&format!(
+            "SELECT changed_at > '2001-01-01T00:00:00Z' FROM instance_datestamps
+             WHERE instance_id = {}",
+            record.0
+        )) == 1
+    };
+    let admin = library.account("adm", &Permission::ALL);
+    let cataloger = library.account("cat", &[Permission::Cataloguing]);
+    let store = &library.store;
+    let switch = |on, row_version| ModuleCommand::Switch {
+        module: Module::Repository,
+        on,
+        row_version,
+    };
+    let state = |on, row_version| {
+        vec![ModuleState {
+            module: Module::Repository,
+            on,
+            row_version,
+        }]
+    };
+    let kept = ModuleUse::Repository(RepositoryUse {
+        published: 2,
+        drafts: 0,
+        files: 0,
+        only_for_deposit: 1,
+    });
+
+    // As every library starts; the preview changes nothing.
+    assert_eq!(store.modules().unwrap(), state(true, 0));
+    assert_eq!(store.use_of(Module::Repository).unwrap(), kept);
+    assert!(library.is_public(thesis));
+
+    let before = library.cursor();
+    long_ago();
+    store.change_module(admin, switch(false, 0)).unwrap();
+    assert_eq!(store.modules().unwrap(), state(false, 1));
+    assert!(!store.module_switches().is_on(Module::Repository));
+    assert!(!library.is_public(thesis) && library.is_public(on_the_shelf));
+    assert_eq!(
+        store.hidden_after(before, OpacSight::Public).unwrap(),
+        [thesis]
+    );
+    assert_eq!(
+        [thesis, on_the_shelf, without_deposit].map(told_again),
+        [true, true, false]
+    );
+    // Off, the preview says what would come back.
+    assert_eq!(store.use_of(Module::Repository).unwrap(), kept);
+
+    // Refused, nothing changes.
+    let digest = store.digest().unwrap();
+    for (actor, command, refusal) in [
+        (admin, switch(true, 0), ModuleRefusal::Stale.into()),
+        (
+            admin,
+            switch(false, 1),
+            ModuleRefusal::Already { on: false }.into(),
+        ),
+        (cataloger, switch(true, 1), ModuleError::Denied),
+    ] {
+        assert_eq!(store.change_module(actor, command), Err(refusal));
+    }
+    assert_eq!(store.digest().unwrap(), digest);
+    assert_eq!(store.modules().unwrap(), state(false, 1));
+    assert!(!store.module_switches().is_on(Module::Repository));
+
+    // The choice outlives the server.
+    let library = library.reopened();
+    let store = &library.store;
+    assert!(!store.module_switches().is_on(Module::Repository));
+    store.change_module(admin, switch(true, 1)).unwrap();
+    assert!(store.module_switches().is_on(Module::Repository));
+    assert_eq!(store.modules().unwrap(), state(true, 2));
+    assert!(library.is_public(thesis));
+}
+
 #[test]
 fn the_effect_says_when_a_copy_was_hidden_and_a_loan_takes_nothing_out() {
     let library = Library::new();
@@ -671,6 +814,7 @@ fn a_hold_placed_before_the_rule_stays_and_its_record_is_no_longer_linked() {
     )));
     library.run(WriteCommand::Circulation(CirculationCommand::PlaceHold(
         HoldRequest {
+            exception: None,
             patron,
             barcode: "E1".to_owned(),
             level: HoldLevel::Record,

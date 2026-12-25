@@ -85,6 +85,7 @@ fn five_loans(data: &Path, patron: i64) -> i64 {
     circulate(
         &store,
         CirculationCommand::PlaceHold(HoldRequest {
+            exception: None,
             patron: other,
             barcode: "0002".to_owned(),
             level: HoldLevel::Item,

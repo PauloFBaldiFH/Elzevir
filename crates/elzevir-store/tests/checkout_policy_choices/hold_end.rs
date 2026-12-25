@@ -28,7 +28,9 @@ fn expire(library: &Library, at: &str) -> usize {
             at: format!("{at}[America/Sao_Paulo]").parse().unwrap(),
         }),
     ) {
-        Ok(WriteOutput::Circulation(CirculationOutput::HoldsExpired { cancelled })) => cancelled,
+        Ok(WriteOutput::Circulation(CirculationOutput::HoldsExpired { cancelled, .. })) => {
+            cancelled
+        }
         other => panic!("{other:?}"),
     }
 }

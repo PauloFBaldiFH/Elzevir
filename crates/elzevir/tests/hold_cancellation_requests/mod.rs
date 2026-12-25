@@ -36,6 +36,7 @@ fn waiting(data: &Path, value: Option<&str>) -> (Server, SocketAddr, i64) {
     let WriteOutput::Circulation(CirculationOutput::HoldPlaced(placed)) = submit(
         &store,
         WriteCommand::Circulation(CirculationCommand::PlaceHold(HoldRequest {
+            exception: None,
             patron: PatronId(ana),
             barcode: "0001".to_owned(),
             level: HoldLevel::Record,

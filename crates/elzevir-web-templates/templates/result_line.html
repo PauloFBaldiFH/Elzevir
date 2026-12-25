@@ -10,4 +10,4 @@
     {% for (name, value) in aside.carried %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     <button type="submit">{{ t.get("checkin-hold-set-aside") }}</button>
   </form>{% endif %}
-  {% if let Some(href) = line.slip %}<a class="strip-action" href="{{ href }}" target="_blank" rel="noopener">{{ t.get("hold-slip-print") }}</a>{% endif %}
+  {% if let Some(href) = line.slip %}<a class="strip-action" href="{{ href }}" target="_blank" rel="noopener"{% if let Some(moment) = line.print_slip %} data-print-slip="{{ moment }}"{% endif %}>{{ t.get("hold-slip-print") }}</a>{% endif %}

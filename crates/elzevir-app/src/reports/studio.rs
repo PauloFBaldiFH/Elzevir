@@ -488,6 +488,14 @@ pub enum LibraryChange {
     Favorite(bool),
     /// Replace the category of a report of this person, clearing it when empty.
     Category(String),
+    /// Put a report of the institution on the manager's page, or take it off: a choice of
+    /// whoever may configure the system.
+    Pin {
+        /// The revision the page shows; when taking it off, whichever is there goes.
+        revision: i64,
+        /// True to put, false to take off.
+        pinned: bool,
+    },
     /// Give a report of this person to the institution.
     Give {
         /// The revision the person saw.
@@ -516,6 +524,7 @@ impl LibraryChange {
             Self::Share { .. } => "reports.share",
             Self::Category(_) => "reports.category",
             Self::Favorite(_) => "reports.favorite",
+            Self::Pin { .. } => "reports.pin",
             Self::Give { .. } => "reports.give",
             Self::Shelve(_) => "reports.shelve",
             Self::Remove { .. } => "reports.remove",
