@@ -41,9 +41,10 @@ pub enum Tie {
 pub struct InLibrary {
     /// Why it is here.
     pub tie: Tie,
-    /// The Instance found, or the best one of the Work.
-    pub instance: InstanceId,
-    /// Its title.
+    /// The Instance found, or the best one of the Work; `None` when the Work has none yet
+    /// (docs/specs/catalog/moving.md, item 31).
+    pub instance: Option<InstanceId>,
+    /// Its title, or the Work's.
     pub title: String,
     /// Its date of publication.
     pub date: Option<String>,
@@ -124,6 +125,18 @@ fn works(sources: Sources<'_>, record: &NewRecord) -> Result<Vec<InLibrary>, Cat
                 found.extend(named(sources, hit.instance, tie)?);
             }
         }
+        for work in sources.lone_works(&text)? {
+            let new = !found.iter().any(|known| known.work.id == work.id);
+            if new && let Some(tie) = lone_tie(sources, record, contributor, &work)? {
+                found.push(InLibrary {
+                    tie,
+                    instance: None,
+                    title: work.title.clone(),
+                    date: None,
+                    work,
+                });
+            }
+        }
     }
     found.sort_by_key(|known| known.tie);
     Ok(found)
@@ -146,14 +159,38 @@ fn tie(
     let Some(view) = sources.catalog.instance(hit.instance)? else {
         return Ok(None);
     };
-    let (own, stored) = (said(&record.languages), said(&view.languages));
-    Ok(Some(if own.is_empty() || stored.is_empty() {
+    Ok(Some(by_language(&record.languages, &view.languages)))
+}
+
+/// How a Work with no Instance is tied to `record`, if it is.
+fn lone_tie(
+    sources: Sources<'_>,
+    record: &NewRecord,
+    contributor: Option<&str>,
+    work: &MoveWork,
+) -> Result<Option<Tie>, CatalogReadError> {
+    let stored = work.agent.as_deref();
+    if !same_title(&record.work_title, &work.title) || !same_author(contributor, stored) {
+        return Ok(None);
+    }
+    if contributor.is_none() || stored.is_none() {
+        return Ok(Some(Tie::TitleOnly));
+    }
+    let family = sources.listing.family_with(work.family, &[work.id])?;
+    let shown = family.and_then(|family| family.works.into_iter().next());
+    Ok(shown.map(|shown| by_language(&record.languages, &shown.languages)))
+}
+
+/// The tie of two Works of one title and main contributor, by the languages they state.
+fn by_language(own: &[String], stored: &[String]) -> Tie {
+    let (own, stored) = (said(own), said(stored));
+    if own.is_empty() || stored.is_empty() {
         Tie::LanguageUnsaid
     } else if own.is_disjoint(&stored) {
         Tie::OtherLanguage
     } else {
         Tie::SameWork
-    }))
+    }
 }
 
 /// The languages that `codes` say.
@@ -173,7 +210,7 @@ fn named(
     let stored = sources.catalog.moving_instance(instance)?;
     Ok(stored.map(|stored| InLibrary {
         tie,
-        instance,
+        instance: Some(instance),
         title: stored.title,
         date: stored.date,
         work: stored.from,

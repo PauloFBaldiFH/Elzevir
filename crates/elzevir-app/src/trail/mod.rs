@@ -3,6 +3,7 @@
 //! the logged commands that touched it, a page at a time, each described in the
 //! language of the screen, and for a changed record, what each part was and became.
 
+use elzevir_data::module::Module;
 use elzevir_domain::catalog::BranchId;
 use serde_json::Value;
 
@@ -437,6 +438,13 @@ pub enum What {
         /// Whether they were removed.
         removed: bool,
     },
+    /// A module was switched on or off (docs/specs/operations/modules.md, item 25).
+    SwitchedModule {
+        /// The module.
+        module: Module,
+        /// Whether it was left on.
+        on: bool,
+    },
     /// A set offered for harvest was added, changed or deleted (docs/specs/opac/oai-pmh.md,
     /// item 11i).
     HarvestSet {
@@ -605,6 +613,12 @@ fn catalog_choice(command: &WriteCommand) -> Option<What> {
             })
         }
         WriteCommand::OaiSets(command) => harvest_set(command),
+        WriteCommand::Modules(crate::modules::ModuleCommand::Switch { module, on, .. }) => {
+            Some(What::SwitchedModule {
+                module: *module,
+                on: *on,
+            })
+        }
         _ => None,
     }
 }
@@ -688,6 +702,13 @@ fn staff_line(kind: &str, staff: &crate::commands::StaffCommand) -> Option<What>
 fn report_line(entry: &TrailEntry) -> Option<What> {
     // These two name the report, which may have another title now or be gone.
     if matches!(&*entry.kind, "reports.give" | "reports.remove") {
+        let command = serde_json::from_str::<Value>(&entry.command).ok()?;
+        return Some(What::Named {
+            kind: entry.kind.clone(),
+            name: command.get("name")?.as_str()?.to_owned(),
+        });
+    }
+    if matches!(&*entry.kind, "reports.new_key" | "reports.delete_key") {
         let command = serde_json::from_str::<Value>(&entry.command).ok()?;
         return Some(What::Named {
             kind: entry.kind.clone(),
