@@ -452,6 +452,10 @@
     ([orders](../acquisitions/orders.md), item 24a), from Koha's
     `OPACAcquisitionDetails`, off by default. The switch saves the value
     Koha had.
+    Its fourth is `catalog.portal.missed_search_days` (item `W4-09`): for
+    how many days the searches of the public without a result are kept
+    ([searches without a result](../opac/searches-without-result.md), items
+    19 to 22), 180 by default and none at 0. Koha has nothing like it.
 29. **Its command and its screen.** `catalog_settings.choose` saves one
     choice, or empties it, over the version of the row the person read, and
     refuses a stale one like item 13. The screen is
@@ -910,8 +914,24 @@
     and is saved by the switch from Koha. Its effect is in
     [renewal](../circulation/renewal.md), item 6d. `RenewAccruingItemInOpac`
     waits for a payment in the OPAC.
-56. **The closed OPAC** (evolution roadmap item `W4-07`). The row of the domain
-    `opac` has one more column (migration 349), empty at first:
+56. **Picking a hold up where the title is on the shelf, in the group
+    "Holds"** (evolution roadmap item `W2-28`, thirtieth group). Migration 351
+    adds `circulation.holds.pickup_where_on_shelf` (Koha:
+    `OPACHoldsIfAvailableAtPickup`, on), empty at first, and a mark on each
+    patron category for those the rule leaves out (Koha:
+    `OPACHoldsIfAvailableAtPickupExceptions`). The choice has no key in the
+    file and is saved by the switch from Koha. Its effect, in the OPAC and the
+    API only, is in [holds](../circulation/holds.md), item 4.10.
+57. **The note of a hold, in the group "Holds"** (evolution roadmap item
+    `W2-28`, thirty-first group). Migration 351 adds
+    `circulation.holds.patron_notes` (Koha: `OpacHoldNotes`, off), empty at
+    first, and a note to each hold. The choice has no key in the file and is
+    saved by the switch from Koha, which also brings the notes the holds have.
+    Its effect, in the OPAC and the API, is in
+    [holds](../circulation/holds.md), item 7a; the staff write notes whatever
+    it says.
+58. **The closed OPAC** (evolution roadmap item `W4-07`). The row of the domain
+    `opac` has one more column (migration 354), empty at first:
     `opac.portal.maintenance` (Koha: `OpacMaintenance`, no), in the group "OPAC".
     It has no key in the file, and its permission is **system**. The switch brings
     it only when it is off. Its effect is in

@@ -191,6 +191,7 @@ mod loan_notes;
 mod loan_ports;
 mod loan_refusals;
 mod manual_entry;
+mod missed_days;
 mod missed_searches;
 mod move_search;
 mod new_record;
@@ -230,6 +231,8 @@ mod order_line_subscription;
 mod order_line_transfer;
 mod order_receipt_form;
 mod order_relations;
+mod order_sheet_models;
+mod order_sheets;
 mod outside_ages;
 mod overdue_loans;
 mod own_key;
@@ -2241,6 +2244,7 @@ fn appearance_routes() -> Router<AppState> {
             "/equipe/admin/visibilidade/a-caminho",
             post(opac_on_order::change),
         )
+        .route(missed_days::PATH, post(missed_days::change))
         .route(
             "/equipe/admin/qualidade",
             get(quality_rules::form).post(quality_rules::change),
@@ -2443,6 +2447,7 @@ fn basket_routes() -> Router<AppState> {
             get(order_cancel_reasons::show).post(order_cancel_reasons::change),
         )
         .merge(basket_group_routes())
+        .merge(order_sheet_models::routes())
 }
 
 fn basket_group_routes() -> Router<AppState> {

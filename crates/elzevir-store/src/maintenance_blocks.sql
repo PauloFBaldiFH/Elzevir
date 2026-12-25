@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 349: a new place for blocks, the page the OPAC answers with while the library keeps it
+-- 354: a new place for blocks, the page the OPAC answers with while the library keeps it
 -- closed (docs/specs/opac/maintenance.md, item 3; Koha's `OpacMaintenanceNotice`). SQLite
 -- cannot change a CHECK, so `contents` is rebuilt as in migration 194, keeping its ids and
 -- rows; the former names of pages, the history of pages and the texts in other languages,
@@ -17,7 +17,7 @@ CREATE TABLE contents_new (
     body         TEXT NOT NULL,
     audience     TEXT NOT NULL CHECK (audience IN ('staff', 'opac', 'both')),
     place        TEXT CHECK (place IN ('opac_home', 'opac_footer', 'opac_sign_in',
-                                       'opac_maintenance',
+                                       'opac_no_results', 'opac_maintenance',
                                        'staff_home', 'staff_sign_in', 'staff_routing_slip')),
     branch_id    INTEGER REFERENCES branches (id),
     published_on TEXT,

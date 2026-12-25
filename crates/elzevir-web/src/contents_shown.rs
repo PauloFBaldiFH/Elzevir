@@ -649,6 +649,7 @@ fn site_blocks(t: &I18n, library: &dyn ContentLibrary, today: Date) -> SiteBlock
         day: today.to_string(),
         opac_sign_in: place(BlockPlace::OpacSignIn),
         opac_maintenance: place(BlockPlace::OpacMaintenance),
+        opac_no_results: place(BlockPlace::OpacNoResults),
         staff_sign_in: place(BlockPlace::StaffSignIn),
     }
 }

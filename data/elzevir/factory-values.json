@@ -3,6 +3,7 @@
   "values": {
     "catalog.bin.bin_auto_purge": false,
     "catalog.bin.bin_days": "0",
+    "catalog.portal.missed_search_days": "180",
     "catalog.portal.opac_on_order": false,
     "circulation.account_messages.password_change_email": true,
     "circulation.account_messages.payment_receipt_email": false,
@@ -88,8 +89,10 @@
     "circulation.holds.later_day": false,
     "circulation.holds.later_day_blocks_renewal": false,
     "circulation.holds.patron_changes_pickup": "",
+    "circulation.holds.patron_notes": false,
     "circulation.holds.patrons_choose_later_day": false,
     "circulation.holds.patrons_suspend_holds": true,
+    "circulation.holds.pickup_where_on_shelf": true,
     "circulation.holds.renew_when_copies_fill_holds": false,
     "circulation.holds.required_days": "OFF",
     "circulation.holds.total_holds_limit": "50",

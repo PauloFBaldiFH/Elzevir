@@ -60,11 +60,13 @@ mod overdue_rules;
 mod place_names;
 pub(crate) mod policy_answers;
 mod print_settings;
+mod report_groups;
 mod restrictions;
 mod return_claims;
 mod rules;
 mod search_filters;
 mod serials;
+mod shelf_pickup;
 mod source_servers;
 mod staff;
 mod suggestions;
@@ -116,7 +118,7 @@ pub use card_layouts::{
 };
 pub use contents::{
     ContentLeftover, ContentsRead, KohaContent, KohaContentRow, KohaContentText, KohaContentsBatch,
-    KohaContentsMigrated, KohaTranslation, UNTITLED_CHARS,
+    KohaContentsMigrated, KohaTranslation, NO_RESULTS, UNTITLED_CHARS, no_results_block,
 };
 pub use contents_html::{HtmlDropped, KohaHtml, MAX_HTML_DEPTH, html_to_markdown};
 pub use covers::{
@@ -259,6 +261,10 @@ pub struct KohaCategory {
     /// item 25a); left out of the record when they are, as in a new Koha.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub long_overdue_spared: bool,
+    /// Its patrons may pick a hold up where the title is on the shelf (holds.md, item 4.10);
+    /// left out of the record when not, as in a new Koha.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shelf_pickup_allowed: bool,
 }
 
 /// What restricted a migrated patron.
@@ -665,6 +671,8 @@ pub struct KohaPlan {
     pub loss_charges: Vec<KohaLossCharge>,
     /// The status an item gets at the desk (lost-items.md, item 2a).
     pub desk_statuses: Vec<KohaDeskStatus>,
+    /// The statuses below zero whose items fill no hold (holds.md, item 13).
+    pub statuses_without_holds: Vec<i64>,
     /// Lines of those rules that could not be read or that change nothing.
     pub desk_statuses_left: usize,
     /// Item types with a default replacement cost that Koha does not use.
@@ -768,6 +776,10 @@ pub struct KohaPlan {
     pub uploads: Vec<KohaUpload>,
     /// The search filters (advanced-search.md, item 57).
     pub search_filters: Vec<KohaSearchFilter>,
+    /// The groups and subgroups of Koha's saved reports, by name.
+    pub report_groups: Vec<crate::reports::institution::Shelf>,
+    /// Those without a name, or in a group that is not there.
+    pub report_groups_left: usize,
     /// The servers records are copied from (copy-cataloging.md, item 9).
     pub source_servers: SourceServersRead,
     /// The acquisitions modules' letters (koha-cutover.md, item 9d).
@@ -908,12 +920,9 @@ pub fn plan_with(
     suggestions::read(&tables.rows, &mut plan);
     acquisitions(&tables.rows, &mut plan);
     lists::read(&tables.rows, zone, &mut plan);
-    print_settings::read(&tables.rows, &mut plan);
-    label_layouts::read(&tables.rows, &mut plan);
-    card_layouts::read(&tables.rows, &mut plan);
-    label_batches::read(&tables.rows, &mut plan);
-    card_batches::read(&tables.rows, &mut plan);
+    labels_and_cards(&tables.rows, &mut plan);
     search_filters::read(&tables.rows, &mut plan);
+    report_groups::read(&tables.rows, &mut plan);
     source_servers::read(&tables.rows, &mut plan);
     letters::read(&tables.rows, &mut plan);
     notice_languages::read(&tables.rows, &mut plan);
@@ -928,6 +937,7 @@ pub fn plan_with(
     place_names::read(&tables.rows, &mut plan);
     guarantors::read(&tables.rows, &mut plan);
     long_overdue::read(&tables.rows, &mut plan);
+    shelf_pickup::read(&tables.rows, &mut plan);
     Ok(plan)
 }
 
@@ -940,6 +950,15 @@ fn acquisitions(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     baskets::read(rows, plan);
     order_lines::read(rows, plan);
     order_claims::read(rows, plan);
+}
+
+/// The layouts and batches of the labels and the patron cards, and how they are printed.
+fn labels_and_cards(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
+    print_settings::read(rows, plan);
+    label_layouts::read(rows, plan);
+    card_layouts::read(rows, plan);
+    label_batches::read(rows, plan);
+    card_batches::read(rows, plan);
 }
 
 /// The cell `column` as trimmed text; `None` when NULL, empty or not UTF-8.
@@ -1077,6 +1096,7 @@ fn category(row: &Row) -> Option<(KohaCategory, bool)> {
             self_renewal: self_renewal(row),
             ages: category_ages(row),
             long_overdue_spared: false,
+            shelf_pickup_allowed: false,
         },
         default,
     ))

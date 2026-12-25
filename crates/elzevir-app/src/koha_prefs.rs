@@ -254,6 +254,9 @@ pub struct PrefsReport {
     /// Koha's `OPACAcquisitionDetails` as the catalog's choice, when the dump has it
     /// (docs/specs/acquisitions/orders.md, item 24a).
     pub opac_on_order: Option<bool>,
+    /// Koha's `OPACNoResultsFound`, the HTML shown under a search that found nothing, when
+    /// it is set (docs/specs/opac/searches-without-result.md, item 26).
+    pub no_results: Option<String>,
     /// The languages of Koha's OPAC and its forms of dates, times and amounts
     /// (docs/specs/opac/language.md, items 22 to 24).
     pub languages: crate::koha_languages::KohaLanguages,
@@ -1029,6 +1032,9 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         auto_barcode: koha_auto_barcode(values.get("autoBarcode").trim()),
         new_item_place: new_item_place(&values),
         opac_on_order: opac_on_order(&values),
+        no_results: Some(values.get(crate::koha_migration::NO_RESULTS))
+            .filter(|html| !html.trim().is_empty())
+            .map(str::to_owned),
         languages: crate::koha_languages::KohaLanguages::read(|name| values.get(name)),
         appearance_review: appearance_review(&values),
         read: preferences.len(),
@@ -2530,7 +2536,12 @@ mod tests {
             ("opaclayoutstylesheet", "opac.css"),
             ("IntranetFavicon", "https://example.org/icon.ico"),
             ("LibraryName", "<p>Biblioteca</p><br/>Exemplo"),
+            ("OPACNoResultsFound", "<p>Pergunte no balcão</p>"),
         ]));
+        assert_eq!(
+            config.report.no_results.as_deref(),
+            Some("<p>Pergunte no balcão</p>")
+        );
         assert_eq!(
             config.report.appearance_review,
             ["OPACUserCSS", "IntranetFavicon"]

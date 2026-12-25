@@ -226,7 +226,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     default_end_unit, later_day, patrons_choose_later_day, required_days,
                     count_days_ahead, later_day_blocks_renewal, expired_patron_may_not,
                     credits_lower_renewal_debt, staff_set_automatic_renewal,
-                    renew_when_fine_is_paid, discharge_on_date_at_once
+                    renew_when_fine_is_paid, discharge_on_date_at_once,
+                    pickup_where_on_shelf, patron_notes
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -360,6 +361,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     staff_set_automatic_renewal: flag(row, 112)?,
                     renew_when_fine_is_paid: flag(row, 113)?,
                     discharge_on_date_at_once: flag(row, 114)?,
+                    pickup_where_on_shelf: flag(row, 115)?,
+                    patron_hold_notes: flag(row, 116)?,
                 })
             },
         )

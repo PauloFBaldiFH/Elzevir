@@ -1,5 +1,19 @@
--- Undo migration 349 (the closed OPAC: its column goes with `opac_account_settings`, and
+-- Undo migration 354 (the closed OPAC: its column goes with `opac_account_settings`, and
 -- the rebuilt `contents` is dropped, below).
+-- Undo migration 353 (its place goes with `contents` and its column with `catalog_settings`
+-- below).
+-- Undo migration 352 (the statuses whose Items fill no hold).
+DROP TABLE statuses_without_holds;
+-- Undo migration 351 (where a hold is picked up and its note).
+ALTER TABLE circulation_settings DROP COLUMN patron_notes;
+ALTER TABLE holds DROP COLUMN note;
+ALTER TABLE patron_categories DROP COLUMN shelf_pickup_allowed;
+ALTER TABLE circulation_settings DROP COLUMN pickup_where_on_shelf;
+-- Undo migration 350 (the column models of the baskets' spreadsheets).
+DROP TABLE order_sheet_models;
+-- Undo migration 349 (the groups of the reports of the institution; its columns go with
+-- the reports below).
+DROP TABLE report_groups;
 -- Undo migration 348 (the terms marked as noise).
 DROP TABLE missed_search_noise;
 -- Undo migration 347 (the desk exceptions and the sign-ins to the OPAC).

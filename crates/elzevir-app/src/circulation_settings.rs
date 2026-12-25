@@ -749,6 +749,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::FillHoldsAtCheckin => boolean(policy.fill_holds_at_checkin()),
         ChoiceKey::HoldsOnDamagedItems => boolean(policy.holds_on_damaged_items()),
         ChoiceKey::HoldsOnOwnLoans => boolean(policy.holds_on_own_loans()),
+        ChoiceKey::PickupWhereOnShelf => boolean(policy.pickup_where_on_shelf()),
         ChoiceKey::PickupSkipsClosedDays => boolean(policy.pickup_skips_closed_days()),
         ChoiceKey::ExpireHoldsOnClosedDays => boolean(policy.expire_holds_on_closed_days()),
         ChoiceKey::DebtBlocksAutomaticRenewal => boolean(policy.debt_blocks_automatic_renewal()),
@@ -762,6 +763,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
             named_by(policy.default_hold_end_unit(), HoldEndUnit::koha_name)
         }
         ChoiceKey::LaterDay => boolean(policy.holds_for_later_day()),
+        ChoiceKey::PatronNotes => boolean(policy.patron_hold_notes()),
         ChoiceKey::PatronsChooseLaterDay => boolean(policy.patrons_choose_later_day()),
         ChoiceKey::RequiredDays => named_by(policy.required_hold_days(), RequiredHoldDays::name),
         ChoiceKey::CountDaysAhead => whole(policy.count_holds_days_ahead()),

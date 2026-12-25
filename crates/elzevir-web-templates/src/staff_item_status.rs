@@ -87,6 +87,10 @@ pub struct DeskStatusPart {
     pub from: Vec<Choice>,
     /// The status it gets.
     pub to: Vec<Choice>,
+    /// The statuses whose Items fill no hold, by number and name.
+    pub without_holds: Vec<(i64, String)>,
+    /// The number of status refused for them, as typed.
+    pub typed_status: String,
     /// Whether the form starts with only telling the staff.
     pub only_tell: bool,
     /// Whether what was typed was refused, so the first field takes the focus.
