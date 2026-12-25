@@ -8,6 +8,7 @@ mod expiry;
 mod library;
 mod movements;
 mod ordering;
+mod recipe_confirm;
 mod recipe_patrons;
 mod recipe_write;
 mod registration;
@@ -222,7 +223,7 @@ fn execute_batch(
             recipe_write::run(data_dir, operator, live, batches, batch, &request)
         }
         command @ (BatchCommand::RecipeWhole(..) | BatchCommand::LastRecipeWhole(..)) => {
-            whole_command(data_dir, operator, batches, mixed_access, command)
+            whole_command(data_dir, operator, live, batches, mixed_access, command)
         }
         command @ (BatchCommand::PatronRecipe(..)
         | BatchCommand::PatronPropose(..)
@@ -331,11 +332,12 @@ fn propose_recipe(
         .map_err(BatchError::Invalid)
 }
 
-/// Reviews every row a recipe has still to write, or shows the last such
-/// review.
+/// Reviews every row a recipe has still to write or, with the stamp of that
+/// review, writes them; or shows the last such review.
 fn whole_command(
     data_dir: &Path,
     operator: u64,
+    live: LiveStore<'_>,
     batches: Batches,
     mixed_access: bool,
     command: BatchCommand,
@@ -344,6 +346,9 @@ fn whole_command(
     match command {
         BatchCommand::RecipeWhole(id, revision, request, from) => {
             let batch = current_batch(load(&id)?, revision)?;
+            if request.approval.is_some() {
+                return recipe_confirm::run(data_dir, operator, live, batches, batch, &request);
+            }
             recipe_write::whole(data_dir, operator, batches, batch, &request, from)
         }
         BatchCommand::LastRecipeWhole(id, from) => {

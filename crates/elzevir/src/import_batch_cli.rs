@@ -10,6 +10,7 @@ use elzevir_app::import::batches::{
 };
 use elzevir_app::import::dump_tables::TableChoice;
 use elzevir_app::import::independent::Class;
+use elzevir_app::import::recipe::confirm::{ConfirmedReport, Standing};
 use elzevir_app::import::recipe::propose::Choice;
 use elzevir_app::import_detection::ImportFormat;
 
@@ -366,12 +367,19 @@ struct CatalogPage {
     /// Create a record even when a row matches a stored one.
     #[arg(long, requires = "write")]
     create_anyway: bool,
-    /// Review every row that is still to be written, and write nothing.
-    #[arg(long, requires = "write", conflicts_with_all = ["patrons", "approve"])]
+    /// Review every row that is still to be written; with `--approve`, write
+    /// them all. An import that stopped goes on with the same command.
+    #[arg(long, requires = "write", conflicts_with = "patrons")]
     all: bool,
     /// Show the rows the last review with `--all` listed after this many; it
     /// shows a hundred of each list.
-    #[arg(long, requires = "all", value_name = "ROWS", default_value_t = 0)]
+    #[arg(
+        long,
+        requires = "all",
+        conflicts_with = "approve",
+        value_name = "ROWS",
+        default_value_t = 0
+    )]
     listed_from: u64,
     /// Accept Items without a barcode; they stay without one. The review's
     /// stamp covers this choice, so `--approve` repeats it.
@@ -649,6 +657,19 @@ impl ProposeArgs {
     }
 }
 
+/// Prints what a confirmed import did. One that did not go to its end fails,
+/// so that a script notices.
+fn print_confirmed(report: &ConfirmedReport) -> Result<(), String> {
+    serde_json::to_writer(std::io::stdout().lock(), report).map_err(|e| e.to_string())?;
+    match report.confirmation.standing {
+        Standing::Row(_) => {
+            Err("a row stopped the import; review everything that is left again".into())
+        }
+        Standing::Asked => Err("the import was stopped".into()),
+        Standing::Writing | Standing::Done => Ok(()),
+    }
+}
+
 fn print_reply(reply: BatchReply) -> Result<(), String> {
     match reply {
         BatchReply::Movements(review) => {
@@ -672,6 +693,7 @@ fn print_reply(reply: BatchReply) -> Result<(), String> {
         BatchReply::RecipeWhole(review) => {
             serde_json::to_writer(std::io::stdout().lock(), &review).map_err(|e| e.to_string())
         }
+        BatchReply::RecipeConfirmed(report) => print_confirmed(&report),
         BatchReply::PatronRecipe(review) => {
             serde_json::to_writer(std::io::stdout().lock(), &review).map_err(|e| e.to_string())
         }
