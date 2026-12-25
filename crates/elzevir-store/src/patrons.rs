@@ -95,7 +95,8 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
             replaces,
         } => change_own_password(connection, *patron, password_hash, replaces)?,
         PatronCommand::ApplyRetention { today, retention } => {
-            crate::patron_retention::apply(connection, *today, *retention)?
+            let policy = tx.circulation_policy()?;
+            crate::patron_retention::apply(connection, &policy, *today, *retention)?
         }
         PatronCommand::Anonymize(patron) => crate::patron_privacy::anonymize(connection, *patron)?,
         PatronCommand::Delete(patron) => crate::patron_deletion::delete(connection, *patron)?,

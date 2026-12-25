@@ -942,6 +942,21 @@
     off), empty at first. It has no key in the file, and the switch from Koha
     saves it. Its effect is in [holds](../circulation/holds.md), item 14b.
 
+60. **How long the results of reports are kept** (evolution roadmap item
+    `RS6-03`; [report studio](reports.md#kept-results), item 5), two
+    choices in the group "Privacy", for whoever keeps the **privacy
+    policy**, without a reason. `kept_patron_reports` is for a result with
+    something personal of a patron: 7, 15, **30** (the default), 60, 90,
+    180, or 365 days. Koha deletes such results only by a job nobody has to
+    schedule, and tells neither kind apart, so this choice has no origin
+    there and says why. It has no option without a limit on purpose.
+    `kept_reports` is for the others: **without limit** (the default), 30,
+    90, or 365 days, 2 or 5 years; its origin is the job
+    `cleanup_database.pl --reports`. The validity counts from the day the
+    report ran, so a shorter time ends older results as well. The preview
+    says how many results are kept and how many of them the time looked at
+    would end.
+
 ## 2. Koha origins
 
 Koha keeps its preferences as rows of one key and value table,
