@@ -9,6 +9,7 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError};
 use elzevir_app::desk_statuses::{DeskMoment, DeskStatusChange, DeskStatusRule, StatusMove};
 use elzevir_app::item_status::{StatusKind, StatusName};
+use elzevir_app::loans::CheckedIn;
 use elzevir_app::order_line_items::ON_ORDER;
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::PolicyId;
@@ -18,7 +19,7 @@ use serde::Deserialize;
 use crate::AppState;
 use crate::circulation::{ok, refusal_notices, refused};
 use crate::circulation_rules::Names;
-use crate::item_status::{label, names_page, open};
+use crate::item_status::{Typed, label, names_page, open};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 
@@ -59,21 +60,21 @@ impl RuleForm {
     }
 }
 
-const fn code(moment: DeskMoment) -> &'static str {
+pub(crate) const fn code(moment: DeskMoment) -> &'static str {
     match moment {
         DeskMoment::CheckIn => "devolucao",
         DeskMoment::CheckOut => "emprestimo",
     }
 }
 
-const fn moment_key(moment: DeskMoment) -> &'static str {
+pub(crate) const fn moment_key(moment: DeskMoment) -> &'static str {
     match moment {
         DeskMoment::CheckIn => "desk-status-check-in",
         DeskMoment::CheckOut => "desk-status-check-out",
     }
 }
 
-fn moment(code_given: &str) -> Option<DeskMoment> {
+pub(crate) fn moment(code_given: &str) -> Option<DeskMoment> {
     [DeskMoment::CheckIn, DeskMoment::CheckOut]
         .into_iter()
         .find(|moment| code(*moment) == code_given)
@@ -212,7 +213,7 @@ pub(crate) async fn change(
     let notices = match done {
         Ok(Ok(_)) => {
             let saved = vec![ok(t.get("desk-status-saved"))];
-            return names_page(&state, &session, statuses, (saved, None)).await;
+            return names_page(&state, &session, statuses, (saved, Typed::Nothing)).await;
         }
         Ok(Err(CirculationDeskError::Refused(refusal))) => refusal_notices(t, &refusal),
         Ok(Err(CirculationDeskError::Busy)) => vec![refused(t.get("circulation-busy"))],
@@ -220,11 +221,17 @@ pub(crate) async fn change(
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
     };
-    names_page(&state, &session, statuses, (notices, Some(form))).await
+    names_page(&state, &session, statuses, (notices, Typed::Desk(form))).await
 }
 
-/// What the check-in did to the status, for the desk.
-pub(crate) async fn moved_notice(state: &AppState, moved: Option<StatusMove>) -> Option<Notice> {
+/// What the check-in did to the status and to the location, for the desk.
+pub(crate) async fn moved_notice(state: &AppState, back: &CheckedIn) -> Vec<Notice> {
+    let status = status_notice(state, back.status).await;
+    let place = crate::shelf_rules::moved_notice(state, back.place).await;
+    status.into_iter().chain(place).collect()
+}
+
+async fn status_notice(state: &AppState, moved: Option<StatusMove>) -> Option<Notice> {
     let moved = moved?;
     let statuses = state.item_statuses.clone()?;
     let names = tokio::task::spawn_blocking(move || statuses.status_names())

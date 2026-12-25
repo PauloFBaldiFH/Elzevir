@@ -996,6 +996,7 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_catalog_settings(Arc::clone(store) as _)
         .with_opac_rules(Arc::clone(store) as _)
         .with_oai_sets(Arc::clone(store) as _)
+        .with_module_settings(Arc::clone(store) as _)
         .with_quality_rules(Arc::clone(store) as _)
         .with_record_defaults(Arc::clone(store) as _)
         .with_record_duplicates(Arc::clone(store) as _)
@@ -1141,6 +1142,7 @@ fn web_app(
     )
     .with_imports(web_imports(data_dir, store, zone, kept))
     .map_err(|error| error.to_string())?
+    .with_module_switches(store.module_switches())
     .with_repository_desk(repository_desk(store, data_dir, lock)?)
     .with_repository(Arc::new(repository_public::Public::new(
         Arc::clone(store),
@@ -1196,19 +1198,28 @@ fn web_app(
     };
     let state = extras.turn_on(state, store)?;
     let state = draft_search::connect(state, sources, instance)?;
-    let state = match oai {
-        Some(repository) => state.with_oai(repository),
-        None => state,
-    };
-    let state = match sru {
-        Some(server) => state.with_sru(server),
-        None => state,
-    };
+    let state = with_harvest_and_search(state, oai, sru);
     let state = ai.attach(state, store, (data_dir, &days, instance));
     Ok(WebRuntime {
         router: elzevir_web::router(state.clone()),
         state,
     })
+}
+
+/// `state` with the OAI-PMH and SRU servers the library turned on.
+fn with_harvest_and_search(
+    state: AppState,
+    oai: Option<elzevir_web::OaiRepository>,
+    sru: Option<elzevir_web::SruServer>,
+) -> AppState {
+    let state = match oai {
+        Some(repository) => state.with_oai(repository),
+        None => state,
+    };
+    match sru {
+        Some(server) => state.with_sru(server),
+        None => state,
+    }
 }
 
 /// The records the protocol servers (OAI-PMH, SRU, Z39.50) answer with: the store, with

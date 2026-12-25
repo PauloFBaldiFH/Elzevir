@@ -2222,3 +2222,54 @@ pub struct RecentInstance {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("cannot read the catalog: {0}")]
 pub struct CatalogReadError(pub String);
+
+/// What the tests of other modules build on.
+#[cfg(test)]
+pub(crate) mod tests_support {
+    use super::{InstanceId, InstanceView, Material, WorkId};
+
+    /// An Instance with a title and nothing else.
+    pub(crate) fn plain_instance() -> InstanceView {
+        InstanceView {
+            id: InstanceId(1),
+            version: 1,
+            work: WorkId(1),
+            work_version: 1,
+            work_title: "Work".to_owned(),
+            title_key: "work".to_owned(),
+            hub: None,
+            material: Material::default(),
+            relations: Vec::new(),
+            title: "Title".to_owned(),
+            other_titles: Vec::new(),
+            chain_titles: Vec::new(),
+            series: None,
+            series_titles: Vec::new(),
+            edition: None,
+            extent: None,
+            place: None,
+            typed_notes: Vec::new(),
+            publisher: None,
+            date: None,
+            classification: None,
+            summary: None,
+            audience: None,
+            genres: Vec::new(),
+            audience_codes: Vec::new(),
+            supplements: Vec::new(),
+            original_languages: Vec::new(),
+            contributors: Vec::new(),
+            subjects: Vec::new(),
+            contributor_variants: Vec::new(),
+            subject_variants: Vec::new(),
+            identifiers: Vec::new(),
+            notes: Vec::new(),
+            languages: Vec::new(),
+            hosts: crate::host_view::IndexedHosts::default(),
+            electronic_locations: Vec::new(),
+            opac_hidden: false,
+            hidden_by_rule: false,
+            cover: None,
+        }
+    }
+}

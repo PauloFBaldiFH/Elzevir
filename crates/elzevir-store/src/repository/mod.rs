@@ -71,6 +71,10 @@ impl MetadataStore {
                 Ok(Some(*receipt))
             }
             Err(CommandFailed::Rejected(WriteRefusal::Repository(e))) => Err(e),
+            // As if there were no repository.
+            Err(CommandFailed::Rejected(WriteRefusal::ModuleOff(_))) => {
+                Err(r::RepositoryError::NotVisible)
+            }
             Err(CommandFailed::WriterGone) => Err(r::RepositoryError::CommitUnknown),
             Ok(_) | Err(CommandFailed::Rejected(_) | CommandFailed::Storage(_)) => {
                 Err(r::RepositoryError::Unavailable)

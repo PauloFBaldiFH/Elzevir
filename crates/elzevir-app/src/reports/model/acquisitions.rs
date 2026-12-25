@@ -302,6 +302,10 @@ pub(in crate::reports) static ORDER_LINE: Entity = Entity {
                 "invoice_id",
                 "(SELECT r.invoice_id FROM order_line_receipts r WHERE r.line_id = order_lines.id)",
             ),
+            (
+                "subscription_id",
+                "(SELECT p.subscription_id FROM order_line_subscriptions p WHERE p.line_id = order_lines.id)",
+            ),
             ("quantity", "quantity"),
             ("received", "received"),
             (
@@ -356,6 +360,16 @@ pub(in crate::reports) static ORDER_LINE: Entity = Entity {
         Field::new("received", "studio-field-received", Kind::Number),
         charged("ordered_amount", "funds-ordered", Charge::Ordered),
         charged("spent_amount", "funds-spent", Charge::Spent),
+        charged(
+            "cost_with_tax",
+            "studio-field-cost-with-tax",
+            Charge::Cost { taxed: true },
+        ),
+        charged(
+            "cost_without_tax",
+            "studio-field-cost-without-tax",
+            Charge::Cost { taxed: false },
+        ),
         Field::new("list_price", "studio-field-list-price", Kind::Price),
         // Without one, the prices are in the currency of the library.
         Field::new("currency", "studio-field-line-currency", Kind::Text).optional(),
@@ -423,6 +437,15 @@ pub(in crate::reports) static ORDER_LINE: Entity = Entity {
             label: "studio-entity-invoice",
             link: Link::Column("invoice_id"),
             target: EntityId::Invoice,
+            optional: true,
+            whole: false,
+        },
+        // The one it pays for (orders.md, item 25).
+        Relation {
+            name: "subscription",
+            label: "studio-entity-subscription",
+            link: Link::Column("subscription_id"),
+            target: EntityId::Subscription,
             optional: true,
             whole: false,
         },

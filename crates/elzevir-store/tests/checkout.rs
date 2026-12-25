@@ -379,6 +379,7 @@ impl Library {
         match submit(
             &self.store,
             WriteCommand::Circulation(CirculationCommand::PlaceHold(HoldRequest {
+                exception: None,
                 patron,
                 barcode: barcode.to_owned(),
                 level,
@@ -619,6 +620,7 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
             local_use: false,
             repeats: None,
             status: None,
+            place: None,
         }
     );
     assert_eq!(library.read::<i64>("SELECT count(*) FROM loans"), 0);
@@ -2253,7 +2255,10 @@ fn the_patron_search_counts_open_loans_and_holds() {
         .unwrap();
     let rows = library
         .store
-        .search(&PatronQuery::parse("000124").unwrap())
+        .search(
+            elzevir_app::staff::StaffId(0),
+            &PatronQuery::parse("000124").unwrap(),
+        )
         .unwrap();
     let [row] = rows.as_slice() else {
         panic!("{rows:?}");
@@ -2264,7 +2269,10 @@ fn the_patron_search_counts_open_loans_and_holds() {
     assert_eq!(row.branch_name, "Central");
     let rows = library
         .store
-        .search(&PatronQuery::parse("000125").unwrap())
+        .search(
+            elzevir_app::staff::StaffId(0),
+            &PatronQuery::parse("000125").unwrap(),
+        )
         .unwrap();
     let [caio] = rows.as_slice() else {
         panic!("{rows:?}");

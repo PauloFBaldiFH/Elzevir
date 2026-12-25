@@ -454,6 +454,7 @@ fn hold(
     let done = submit(
         store,
         CirculationCommand::PlaceHold(HoldRequest {
+            exception: None,
             patron,
             barcode: item.barcode,
             level: match level {

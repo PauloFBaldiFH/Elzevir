@@ -63,7 +63,7 @@ An SRU client (another Koha, Elzevir itself, a union catalog) searches the publi
 ### Results
 
 13. Search uses OPAC scope: **hidden Instances are excluded** from totals and records. Order is by relevance, as in OPAC.
-14. Each record is the Instance as written by [MARC export](../marc/writing.md), **including items** (952), as Koha's Z39.50/SRU server delivers it. In Dublin Core, use the [OAI-PMH](oai-pmh.md) crosswalk, item 16, in `srw_dc:dc` (`info:srw/schema/1/dc-schema`).
+14. Each record is the Instance as written by [MARC export](../marc/writing.md), **including items** (952), as Koha's Z39.50/SRU server delivers it, but without what is the staff's in them ([what the public does not see](../catalog/opac-visibility.md), item 11a; DEV-0032). In Dublin Core, use the [OAI-PMH](oai-pmh.md) crosswalk, item 16, in `srw_dc:dc` (`info:srw/schema/1/dc-schema`).
 15. The index is updated after writes. An Instance hidden, removed, or no longer writable as MARC between search and reading is returned as a **surrogate diagnostic** in place of its record (`recordSchema` `info:srw/schema/1/diagnostics-v1.1`, diagnostic **64**), without any of its data.
 16. `numberOfRecords` is the total. `nextRecordPosition` appears if more records follow the page. Each record carries `recordSchema` (the requested name, normalized: `marcxml` or `dc`), `recordPacking` (1.x) or `recordXMLEscaping` (2.0), `recordData`, and `recordPosition`.
 17. A diagnostic carries `uri` (`info:srw/diagnostic/1/N`), `details` when present, and `message` (description from the SRU list). Database or index failure gives **1** ("General system error") without detail, and the log records the cause.

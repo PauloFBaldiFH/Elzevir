@@ -27,6 +27,14 @@ pub(crate) fn url(hold: i64) -> String {
     format!("/equipe/circulacao/reservas/{hold}/papeleta")
 }
 
+/// Whether the library has the slip printed at once when the check-in sets the Item aside
+/// by itself (holds.md, item 50a). Without the answer the desk keeps the link to print.
+pub(crate) async fn printed_at_once(state: &AppState) -> bool {
+    crate::policy_in_force::read(state)
+        .await
+        .is_ok_and(|policy| policy.print_slip_when_set_aside().value)
+}
+
 /// `GET /equipe/circulacao/reservas/{hold}/papeleta`: the slip, logged as an opening of the
 /// patron's record.
 ///
@@ -58,7 +66,7 @@ pub(crate) async fn slip(
         Ok(Err(error)) => return failed(&error),
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
-    let t = &state.inner.i18n;
+    let t = state.library_texts();
     let moment = now(&state);
     let set_aside = slip.is_some();
     let mut response = render(&StaffHoldSlip {
@@ -70,6 +78,8 @@ pub(crate) async fn slip(
     if !set_aside && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::NOT_FOUND;
     }
+    // The desk prints the slip from a frame of its own page.
+    crate::contents::framed_by_own_pages(&mut response);
     response
 }
 

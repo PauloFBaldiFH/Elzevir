@@ -584,6 +584,7 @@ mod tests {
             call_number: Some(call_number.to_owned()),
             copy_number: None,
             sublocation: None,
+            passing: None,
             collection: None,
             status: ItemStatus::default(),
             lost_on: None,

@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
 use std::thread::JoinHandle;
 
+use elzevir_app::modules::ModuleSwitches;
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy};
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, Zoned};
@@ -14,6 +15,7 @@ use serde::Serialize;
 use tokio::sync::oneshot;
 
 use crate::cached::CachedStatements;
+use crate::window::{Place, Window};
 use crate::{CommandFailed, StoreConfig, StoreError, SubmitError};
 
 /// Applies typed commands to the database. Implemented once per application, by the layer
@@ -32,8 +34,17 @@ pub trait CommandHandler: Send + 'static {
     /// The safe payload to store with the actor and action in `audit_log`.
     fn audit_payload(command: &Self::Command) -> impl Serialize;
 
+    /// Whether the command writes so much that it gets a transaction of its own. Inside a
+    /// savepoint, SQLite keeps a copy of every page the command changes and walks through
+    /// those copies after each statement, so a page of an import would cost more the larger
+    /// the catalog is (docs/evidence/import-v4/scale/README.md). The commands queued before
+    /// it also get their answer without waiting for it.
+    fn alone(_command: &Self::Command) -> bool {
+        false
+    }
+
     /// Applies one command. Everything it writes through `tx` is kept only if it returns
-    /// `Ok`; on `Err` the command's savepoint, audit entry included, is rolled back.
+    /// `Ok`; on `Err` all of it is rolled back, the audit entry included.
     ///
     /// # Errors
     ///
@@ -45,14 +56,16 @@ pub trait CommandHandler: Send + 'static {
     ) -> Result<Self::Output, CommandFailed<Self::Rejection>>;
 }
 
-/// What the writer knows of the library beside the database: the values of its file.
+/// What the writer knows of the library beside the database: the values of its file, and
+/// which modules are on.
 struct Library {
     circulation: CirculationFile,
     time_zone: TimeZone,
+    modules: ModuleSwitches,
 }
 
-/// The write side of one command: its connection (inside the command's savepoint) and the
-/// `audit_log` entry it belongs to.
+/// The write side of one command: its connection (inside the command's savepoint, or its own
+/// transaction) and the `audit_log` entry it belongs to.
 pub struct WriteTx<'a> {
     connection: &'a Connection,
     library: &'a Library,
@@ -61,7 +74,7 @@ pub struct WriteTx<'a> {
 }
 
 impl WriteTx<'_> {
-    /// The connection, positioned inside this command's savepoint.
+    /// The connection, positioned inside this command's savepoint or its own transaction.
     #[must_use]
     pub fn connection(&self) -> &Connection {
         self.connection
@@ -93,6 +106,12 @@ impl WriteTx<'_> {
             .parse()
             .map_err(|_| StoreError::Sqlite(format!("the audit log has the time `{at}`")))?;
         Ok(at.to_zoned(self.library.time_zone.clone()))
+    }
+
+    /// Which modules are on.
+    #[must_use]
+    pub const fn modules(&self) -> &ModuleSwitches {
+        &self.library.modules
     }
 
     /// The staff account the command comes from; `None` for the system (the command line,
@@ -216,6 +235,8 @@ struct Request<H: CommandHandler> {
     /// The staff account the command comes from; `None` for imports and the command line.
     actor: Option<i64>,
     reply: oneshot::Sender<Outcome<H>>,
+    /// The place of bulk work it holds while it waits; `None` for the desk and the forms.
+    place: Option<Place>,
 }
 
 /// Owns the queue sender and the writer thread.
@@ -223,6 +244,7 @@ pub(crate) struct WriterHandle<H: CommandHandler> {
     queue: Option<SyncSender<Request<H>>>,
     thread: Option<JoinHandle<Result<(), StoreError>>>,
     watch: Arc<QueueWatch>,
+    window: Arc<Window>,
 }
 
 impl<H: CommandHandler> WriterHandle<H> {
@@ -250,6 +272,7 @@ impl<H: CommandHandler> WriterHandle<H> {
         let library = Library {
             circulation: config.circulation,
             time_zone: config.time_zone.clone(),
+            modules: config.modules.clone(),
         };
         let watch = Arc::new(QueueWatch::of(config.queue_capacity.get()));
         let watched = Arc::clone(&watch);
@@ -264,6 +287,7 @@ impl<H: CommandHandler> WriterHandle<H> {
             queue: Some(queue),
             thread: Some(thread),
             watch,
+            window: Window::of(config.bulk_window.get()),
         })
     }
 
@@ -284,6 +308,7 @@ impl<H: CommandHandler> WriterHandle<H> {
             command,
             actor,
             reply,
+            place: None,
         });
         match sent {
             Ok(()) => {
@@ -305,18 +330,21 @@ impl<H: CommandHandler> WriterHandle<H> {
 }
 
 impl<H: CommandHandler> WriterHandle<H> {
+    /// Queues a command of bulk work when one of the window's places is free.
     pub(crate) fn submit_waiting(
         &self,
         actor: Option<i64>,
         command: H::Command,
     ) -> Result<Pending<H>, SubmitError> {
         let queue = self.queue.as_ref().ok_or(SubmitError::Closed)?;
+        let place = self.window.enter();
         let (reply, receiver) = oneshot::channel();
         let waiting = self.watch.entering();
         let request = Request {
             command,
             actor,
             reply,
+            place: Some(place),
         };
         if queue.send(request).is_err() {
             self.watch.left();
@@ -349,7 +377,8 @@ fn refresh_statistics(connection: &Connection) -> Result<(), StoreError> {
 }
 
 /// The writer loop: wait for one command, take whatever else is already queued (up to
-/// `max_batch`), commit them together, repeat until the queue closes.
+/// `max_batch`, or to a command that goes alone), commit them together, repeat until the
+/// queue closes.
 fn run<H: CommandHandler>(
     mut connection: Connection,
     mut handler: H,
@@ -357,17 +386,23 @@ fn run<H: CommandHandler>(
     (max_batch, library): (usize, &Library),
     watch: &QueueWatch,
 ) -> Result<(), StoreError> {
-    while let Ok(first) = requests.recv() {
-        watch.left();
+    // A command that goes alone, taken while a batch was being filled.
+    let mut held = None;
+    while let Some(first) = held
+        .take()
+        .or_else(|| requests.recv().ok().map(|request| taken(request, watch)))
+    {
         let mut batch = Vec::with_capacity(max_batch);
+        let mut open = !H::alone(&first.command);
         batch.push(first);
-        while batch.len() < max_batch {
+        while open && batch.len() < max_batch {
             match requests.try_recv() {
-                Ok(next) => {
-                    watch.left();
-                    batch.push(next);
+                Ok(next) if H::alone(&next.command) => {
+                    held = Some(taken(next, watch));
+                    open = false;
                 }
-                Err(_) => break,
+                Ok(next) => batch.push(taken(next, watch)),
+                Err(_) => open = false,
             }
         }
         commit_batch(&mut connection, &mut handler, batch, library);
@@ -382,6 +417,13 @@ fn run<H: CommandHandler>(
     } else {
         Err(StoreError::CheckpointBusy)
     }
+}
+
+/// A command out of the queue, which frees its place in the window.
+fn taken<H: CommandHandler>(mut request: Request<H>, watch: &QueueWatch) -> Request<H> {
+    watch.left();
+    drop(request.place.take());
+    request
 }
 
 /// Writes down the commands refused since the last time. When it cannot, they stay to be
@@ -403,10 +445,25 @@ fn commit_batch<H: CommandHandler>(
         Ok(tx) => tx,
         Err(error) => return fail_all(batch, &StoreError::from(error)),
     };
+    let single = batch.len() == 1;
     let mut outcomes = Vec::with_capacity(batch.len());
     for request in batch {
-        let outcome = apply_one(&tx, handler, (request.actor, library), &request.command);
-        outcomes.push((request.reply, outcome));
+        let origin = (request.actor, library);
+        if !single {
+            let outcome = apply_one(&tx, handler, origin, &request.command);
+            outcomes.push((request.reply, outcome));
+            continue;
+        }
+        // Alone in its transaction, the command needs no savepoint: what undoes it undoes
+        // the transaction.
+        match apply_in(&tx, handler, origin, &request.command) {
+            Ok(output) => outcomes.push((request.reply, Ok(output))),
+            Err(refused) => {
+                // Dropping a transaction rolls it back.
+                drop(tx);
+                return send(request.reply, Err(refused));
+            }
+        }
     }
     match tx.commit() {
         Ok(()) => {
@@ -423,13 +480,28 @@ fn commit_batch<H: CommandHandler>(
     }
 }
 
+/// Applies one command of several in the same transaction: on failure only what it wrote is
+/// undone.
 fn apply_one<H: CommandHandler>(
+    tx: &Transaction<'_>,
+    handler: &mut H,
+    origin: (Option<i64>, &Library),
+    command: &H::Command,
+) -> Outcome<H> {
+    let savepoint = CommandSavepoint::start(tx)?;
+    let output = apply_in(tx, handler, origin, command)?;
+    savepoint.release()?;
+    Ok(output)
+    // On any `?` above, dropping `savepoint` rolls it back.
+}
+
+/// Applies one command, with its entry in `audit_log`. The caller undoes a failed one.
+fn apply_in<H: CommandHandler>(
     tx: &Transaction<'_>,
     handler: &mut H,
     (actor, library): (Option<i64>, &Library),
     command: &H::Command,
 ) -> Outcome<H> {
-    let savepoint = CommandSavepoint::start(tx)?;
     let json = serde_json::to_string(&H::audit_payload(command)).map_err(StoreError::from)?;
     tx.execute_cached(
         // The time is the database's, in UTC: the history shows when (migration 37).
@@ -444,10 +516,7 @@ fn apply_one<H: CommandHandler>(
         audit_seq: tx.last_insert_rowid(),
         actor,
     };
-    let output = handler.apply(&write, command)?;
-    savepoint.release()?;
-    Ok(output)
-    // On any `?` above, dropping `savepoint` rolls it back.
+    handler.apply(&write, command)
 }
 
 /// The savepoint around one command. Its statements come from the connection's statement

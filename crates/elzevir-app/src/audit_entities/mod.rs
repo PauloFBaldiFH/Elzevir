@@ -23,7 +23,7 @@ macro_rules! as_variant {
 mod accounts;
 mod families;
 
-use elzevir_domain::catalog::PolicyId;
+use elzevir_domain::catalog::{ItemId, PolicyId};
 use elzevir_domain::guarantor::Guarantor;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::statement::{EntityKind, EntityRef};
@@ -119,6 +119,8 @@ pub const AI_CENTER: i64 = 4;
 pub const OPAC_SETTINGS: i64 = 5;
 /// The id of the quality settings row as an [`AuditEntity::Settings`] entity.
 pub const QUALITY_SETTINGS: i64 = 6;
+/// The id of the switches of the modules as an [`AuditEntity::Settings`] entity.
+pub const MODULES: i64 = 9;
 /// The id of the default values of a new record as an [`AuditEntity::Settings`] entity.
 pub const RECORD_DEFAULTS: i64 = 7;
 /// The id of the sets offered for harvest as an [`AuditEntity::Settings`] entity.
@@ -339,6 +341,14 @@ fn guarantor_patron(guarantor: &Guarantor) -> Option<i64> {
     }
 }
 
+/// What an account did to a report.
+fn of_report(staff: crate::staff::StaffId, report: i64) -> Touched {
+    Touches::default()
+        .id(AuditEntity::StaffAccount, staff.0)
+        .id(AuditEntity::Report, report)
+        .or(Untouched::Bulk)
+}
+
 fn one(entity: AuditEntity, id: i64) -> Touched {
     Touches::default().id(entity, id).or(Untouched::Run)
 }
@@ -370,6 +380,8 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
                 .or(Untouched::Bulk)
         }
         WriteCommand::RecordReportRun(staff, _) | WriteCommand::ChangeReportGroup { by: staff, .. } => one(E::StaffAccount, staff.0),
+        WriteCommand::KeepReportResult(staff, keep) => of_report(*staff, keep.report_id),
+        WriteCommand::DeleteReportResult(staff, report_id, _) => of_report(*staff, *report_id),
         WriteCommand::SaveReport(staff, _) => Touches::default()
             .id(E::StaffAccount, staff.0)
             .maybe(E::Report, as_variant!(output, WriteOutput::ReportSaved).copied())
@@ -380,7 +392,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
             match change {
                 // What a person keeps for themselves changes nothing of the report.
                 C::Favorite(_) | C::Category(_) | C::Share { .. } => touched,
-                C::Give { .. } | C::Shelve(_) | C::Remove { .. } => touched.id(E::Report, *report_id),
+                C::Give { .. } | C::Shelve(_) | C::Remove { .. } | C::Pin { .. } => touched.id(E::Report, *report_id),
             }
             .or(Untouched::Bulk)
         }
@@ -445,6 +457,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::AuthorTable(_) | WriteCommand::CatalogSettings(_) => one(E::Settings, CATALOG_SETTINGS),
         WriteCommand::OpacRules(_) => one(E::Settings, OPAC_SETTINGS),
         WriteCommand::OaiSets(_) => one(E::Settings, OAI_SETS),
+        WriteCommand::Modules(_) => one(E::Settings, MODULES),
         WriteCommand::QualityRules(_) => one(E::Settings, QUALITY_SETTINGS),
         WriteCommand::RecordDefaults(_) => one(E::Settings, RECORD_DEFAULTS),
         WriteCommand::CirculationSettings(_) => one(E::Settings, CIRCULATION_SETTINGS),
@@ -794,6 +807,22 @@ fn checked_in(request: &crate::loans::CheckinRequest, output: &CirculationOutput
         .or(Untouched::Run)
 }
 
+/// The holds that took the Item of an expired one, with their patrons and Items (holds.md,
+/// item 18b). The run alone touches nobody.
+fn passed_on(output: &CirculationOutput) -> Touched {
+    let CirculationOutput::HoldsExpired { passed_on, .. } = output else {
+        return Touched::Nothing(Untouched::Run);
+    };
+    Touches::default()
+        .ids(AuditEntity::Hold, passed_on.iter().map(|done| done.hold.0))
+        .ids(
+            AuditEntity::Patron,
+            passed_on.iter().map(|done| done.patron.0),
+        )
+        .ids(AuditEntity::Item, passed_on.iter().map(|done| done.item.0))
+        .or(Untouched::Run)
+}
+
 /// The holds ticked, and the patrons of those acted on (holds.md, item 36).
 fn waiting_holds(
     change: &crate::waiting_holds::WaitingHoldsChange,
@@ -944,10 +973,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         }),
         CirculationCommand::ReturnClaim(command) => {
             let (patron, item) = command.about();
-            Touches::default()
-                .id(E::Patron, patron.0)
-                .id(E::Item, item.0)
-                .or(Untouched::Run)
+            patron_and_item(patron, item)
         }
         CirculationCommand::Transfer(request) => Touches::default()
             .barcode(&request.barcode)
@@ -955,6 +981,11 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::SetTransferLimits(change) => one(E::CirculationPolicy, change.policy.0),
         CirculationCommand::SetLossCharge(change) => rules_of(Some(change.policy)),
         CirculationCommand::ChangeDeskStatus(change) => rules_of(change.policy()),
+        CirculationCommand::ChangeNoRenewal(change) => rules_of(change.policy()),
+        CirculationCommand::ChangeShelfRule(change) => Touches::default()
+            .id(E::CirculationRules, RULES)
+            .id(E::Branch, change.branch().0)
+            .or(Untouched::Run),
         CirculationCommand::PlaceHold(request) => {
             let hold =
                 as_variant!(output, CirculationOutput::HoldPlaced).map(|placed| placed.hold.0);
@@ -978,10 +1009,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::SuspendHold(request) => own_hold(request.patron, request.hold),
         CirculationCommand::ChangeHoldPickup(change) => own_hold(change.patron, change.hold),
         CirculationCommand::LoanNote(command) => match command.audited() {
-            Some((patron, item)) => Touches::default()
-                .id(E::Patron, patron.0)
-                .id(E::Item, item.0)
-                .or(Untouched::Run),
+            Some((patron, item)) => patron_and_item(patron, item),
             None => marked_notes(output),
         },
         CirculationCommand::LiftRestriction { patron, .. } => one(E::Patron, patron.0),
@@ -994,11 +1022,11 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             notice(output)
         }
         CirculationCommand::SetDueNotices { category, .. } => one(E::PatronCategory, category.0),
+        CirculationCommand::ExpireHolds { .. } => passed_on(output),
         CirculationCommand::CancelTransfer(_)
         | CirculationCommand::ResumeSuspendedHolds { .. }
         | CirculationCommand::ChargeOverdues { .. }
         | CirculationCommand::MarkLongOverdue { .. }
-        | CirculationCommand::ExpireHolds { .. }
         | CirculationCommand::ForgetReturnClaims { .. }
         | CirculationCommand::ReadTelegram { .. }
         | CirculationCommand::QueueOverdueNotices { .. }
@@ -1015,6 +1043,14 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         | CirculationCommand::MigrateKohaNoticeTexts(_)
         | CirculationCommand::SetShortNoticeText { .. } => Touched::Nothing(Untouched::NoHistory),
     }
+}
+
+/// The patron and the Item of what was written about a loan.
+fn patron_and_item(patron: PatronId, item: ItemId) -> Touched {
+    Touches::default()
+        .id(AuditEntity::Patron, patron.0)
+        .id(AuditEntity::Item, item.0)
+        .or(Untouched::Run)
 }
 
 /// The circulation rules, and the item policy a rule is about.

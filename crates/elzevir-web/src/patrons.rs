@@ -64,6 +64,9 @@ pub(crate) fn failed(error: &PatronDeskError) -> Response {
         PatronDeskError::Refused(PatronRefusal::UnknownPatron) => {
             StatusCode::NOT_FOUND.into_response()
         }
+        PatronDeskError::Refused(PatronRefusal::OtherBranch(_)) => {
+            StatusCode::FORBIDDEN.into_response()
+        }
         PatronDeskError::Refused(refusal) => {
             (StatusCode::UNPROCESSABLE_ENTITY, refusal.to_string()).into_response()
         }
@@ -190,7 +193,9 @@ pub(crate) async fn search(
     let PatronPage { rows, total } = match query.clone() {
         None => PatronPage::default(),
         Some(query) => {
-            match tokio::task::spawn_blocking(move || desk.search_page(&query, offset)).await {
+            let actor = session.identity.id;
+            match tokio::task::spawn_blocking(move || desk.search_page(actor, &query, offset)).await
+            {
                 Ok(Ok(found)) => found,
                 Ok(Err(error)) => return failed(&error),
                 Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
@@ -232,11 +237,13 @@ pub(crate) async fn search(
     let t = &state.inner.i18n;
     let now = Timestamp::now().to_zoned(state.inner.config.time_zone.clone());
     let typed = params.q.trim();
+    let sees_only = crate::patron_sight::sees_only(&state, &session).await;
     let shows_first_name = crate::patron_form_rules::shows_first_name(&state).await;
     render(&StaffPatrons {
         t,
         query: &params.q,
         searched: query.is_some(),
+        sees_only,
         total,
         first: offset as u64 + 1,
         previous_url: (page > 1).then(|| search_url(typed, page - 1)),

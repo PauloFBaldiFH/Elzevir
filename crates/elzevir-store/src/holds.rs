@@ -5,9 +5,10 @@ use std::collections::BTreeMap;
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::holds::{
-    CheckinHold, HoldAside, HoldCancellation, HoldChannel, HoldId, HoldLevel, HoldPlaced,
-    HoldRefused, HoldRequest, PatronHold, SetAside, Suspension,
+    CheckinHold, HoldAside, HoldCancellation, HoldChannel, HoldExceptionRefusal, HoldId, HoldLevel,
+    HoldPlaced, HoldRefused, HoldRequest, PassedOn, PatronHold, SetAside, Suspension,
 };
 use elzevir_app::loans::checked_barcode;
 use elzevir_app::undo_checkout::FilledHold;
@@ -19,7 +20,7 @@ use elzevir_domain::hold::{
     CurrentHold, Found, HoldChoices, HoldItem, HoldMatch, HoldPatron, HoldRequestFacts, HoldShelf,
     HoldTarget, QueueState, QueuedHold, ShelvedItem, TransferLimit, WaitingPatron, check_hold,
     expires_despite_closed_days, hold_for_item, holdable_ignoring_counts, kept_from_holds,
-    last_pickup_day, others_fill_queue, pickup_days,
+    last_pickup_day, others_fill_queue, passes_by_exception, pickup_days,
 };
 use elzevir_domain::hold_days::{check_days, state_in_queue};
 use elzevir_domain::hold_end::{past_end, queue_end, waiting_end};
@@ -312,13 +313,44 @@ fn day_and_note(
     Ok((starts, note))
 }
 
+/// Refuses the hold the rules do not allow, unless the library lets the staff place it
+/// through a desk exception and the request carries one with its reason
+/// (docs/specs/circulation/desk-exceptions.md, item 37).
+fn check_rules(
+    connection: &Connection,
+    hold: &NewHold<'_>,
+    facts: &HoldRequestFacts<'_>,
+    policy: &CirculationPolicy,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let settings = policy.hold(hold.placer);
+    let Err(refusal) = check_hold(facts, hold.target, hold.pickup, &settings) else {
+        return Ok(());
+    };
+    let Some((actor, given)) = hold.exception.filter(|_| {
+        policy.allow_hold_policy_override().value && passes_by_exception(facts, hold.target)
+    }) else {
+        return Err(refused(HoldRefused::Rules(refusal)));
+    };
+    let exception = |refusal| refused(HoldRefused::Exception(refusal));
+    if !crate::desk_exceptions::may_open(connection, actor)? {
+        return Err(exception(HoldExceptionRefusal::NotPermitted(refusal)));
+    }
+    let Some(given) = given else {
+        return Err(exception(HoldExceptionRefusal::Needed(refusal)));
+    };
+    let offered = crate::desk_exceptions::all(connection).map_err(storage)?;
+    given
+        .check(&offered)
+        .map_err(|refusal| exception(HoldExceptionRefusal::Reason(refusal)))
+}
+
 /// Applies `circ.place_hold`: checks the hold as Koha's REST API does and puts it at the end
 /// of the Instance's queue.
 ///
 /// Koha: `Koha::REST::V1::Holds::add`, `C4::Reserves::CalculatePriority`, `AddReserve`.
 pub(crate) fn place_hold(
     connection: &Connection,
-    request: &HoldRequest,
+    (request, actor): (&HoldRequest, Option<i64>),
     policy: &CirculationPolicy,
 ) -> Applied {
     let barcode =
@@ -349,6 +381,7 @@ pub(crate) fn place_hold(
         placer,
         days: Some((request.from, request.until)),
         note: request.note.as_deref(),
+        exception: Some((actor, request.exception.as_ref())),
         at: &request.at,
     };
     place(connection, &hold, channel, policy)
@@ -366,6 +399,8 @@ pub(crate) struct NewHold<'a> {
     /// about these days do not apply.
     pub(crate) days: Option<(Option<Date>, Option<Date>)>,
     pub(crate) note: Option<&'a str>,
+    /// Who places it and the exception they gave. `None` when nobody was there to give one.
+    pub(crate) exception: Option<(Option<i64>, Option<&'a DeskException>)>,
     pub(crate) at: &'a jiff::Zoned,
 }
 
@@ -410,8 +445,7 @@ fn check(
             .map_err(storage)?,
         closed: &closed,
     };
-    check_hold(&facts, hold.target, hold.pickup, &policy.hold(hold.placer))
-        .map_err(|refusal| refused(HoldRefused::Rules(refusal)))?;
+    check_rules(connection, hold, &facts, policy)?;
     Ok((starts, note))
 }
 
@@ -778,16 +812,34 @@ pub(crate) fn set_aside(
     let barcode =
         checked_barcode(&request.barcode).ok_or_else(|| refused(HoldRefused::UnknownBarcode))?;
     let barcode = crate::policy::scanned_barcode(connection, barcode).map_err(storage)?;
-    let (item, instance, policy): (i64, i64, i64) = connection
+    let item = connection
         .query_row(
-            "SELECT id, instance_id, policy_id FROM items WHERE barcode = ?1",
+            "SELECT id FROM items WHERE barcode = ?1",
             [&barcode],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            |row| row.get(0).map(ItemId),
         )
         .optional()
         .map_err(storage)?
         .ok_or_else(|| refused(HoldRefused::UnknownBarcode))?;
-    let hold = find_aside(connection, request.hold)
+    let place = (request.desk, &request.at);
+    set_item_aside(connection, (request.hold, item), place, circulation)
+}
+
+/// Sets the Item aside for the hold, from the branch where the Item is.
+pub(crate) fn set_item_aside(
+    connection: &Connection,
+    (id, ItemId(item)): (HoldId, ItemId),
+    (desk, now): (BranchId, &jiff::Zoned),
+    circulation: &CirculationPolicy,
+) -> Result<SetAside, CommandFailed<WriteRefusal>> {
+    let (instance, policy): (i64, i64) = connection
+        .query_row(
+            "SELECT instance_id, policy_id FROM items WHERE id = ?1",
+            [item],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .map_err(storage)?;
+    let hold = find_aside(connection, id)
         .map_err(storage)?
         .ok_or_else(|| refused(HoldRefused::UnknownHold))?;
     if hold.instance != instance || hold.item.is_some_and(|asked| asked != item) {
@@ -806,7 +858,7 @@ pub(crate) fn set_aside(
     if on_loan && !hold.waiting {
         return Err(refused(HoldRefused::ItemOnLoan));
     }
-    let at = request.at.to_string();
+    let at = now.to_string();
     let open: Option<i64> = connection
         .query_row(
             "SELECT id FROM transfers WHERE item_id = ?1 AND arrived_at IS NULL",
@@ -815,10 +867,10 @@ pub(crate) fn set_aside(
         )
         .optional()
         .map_err(storage)?;
-    let set_aside = if hold.pickup == request.desk {
+    let set_aside = if hold.pickup == desk {
         let since = match &hold.waiting_since {
             Some(day) => date(day, 0).map_err(storage)?,
-            None => request.at.date(),
+            None => now.date(),
         };
         let expires = waits_until(connection, (&hold, PolicyId(policy)), since, circulation)
             .map_err(storage)?;
@@ -827,7 +879,7 @@ pub(crate) fn set_aside(
                 "UPDATE holds SET found = 'W', priority = 0, item_id = ?2, waiting_since = ?3,
                                   expires_on = ?4, suspended = 0, suspended_until = NULL
                  WHERE id = ?1",
-                params![request.hold.0, item, since.to_string(), expires.to_string()],
+                params![id.0, item, since.to_string(), expires.to_string()],
             )
             .map_err(storage)?;
         if let Some(open) = open {
@@ -846,7 +898,7 @@ pub(crate) fn set_aside(
                 until: expires,
             };
             // The patron may take no notice; setting aside goes on either way.
-            queue_hold_notice(connection, &waiting, &request.at).map_err(storage)?;
+            queue_hold_notice(connection, &waiting, now).map_err(storage)?;
         }
         SetAside {
             found: Found::Waiting,
@@ -854,7 +906,7 @@ pub(crate) fn set_aside(
             expires_on: Some(expires),
         }
     } else {
-        send_in_transit(connection, request, &hold, item).map_err(storage)?
+        send_in_transit(connection, (id, &hold), item, (desk, now)).map_err(storage)?
     };
     fix_priority(connection, instance).map_err(storage)?;
     Ok(set_aside)
@@ -895,16 +947,16 @@ fn waits_until(
 /// and the Item's open transfer is replaced by one for the hold.
 fn send_in_transit(
     connection: &Connection,
-    request: &HoldAside,
-    hold: &Aside,
+    (id, hold): (HoldId, &Aside),
     item: i64,
+    (desk, now): (BranchId, &jiff::Zoned),
 ) -> rusqlite::Result<SetAside> {
-    let at = request.at.to_string();
+    let at = now.to_string();
     connection.execute(
         "UPDATE holds SET found = 'T', priority = 0, item_id = ?2, suspended = 0,
                           suspended_until = NULL
          WHERE id = ?1",
-        params![request.hold.0, item],
+        params![id.0, item],
     )?;
     // Koha: `ModItemTransfer` replaces the open transfer with this one; Elzevir keeps no
     // cancelled transfers.
@@ -915,7 +967,7 @@ fn send_in_transit(
     connection.execute(
         "INSERT INTO transfers (item_id, from_branch, to_branch, reason, sent_at)
              VALUES (?1, ?2, ?3, 'Reserve', ?4)",
-        params![item, request.desk.0, hold.pickup.0, at],
+        params![item, desk.0, hold.pickup.0, at],
     )?;
     Ok(SetAside {
         found: Found::InTransit,
@@ -1148,7 +1200,8 @@ fn past_last_day(
 
 /// Applies `circ.expire_holds`: every hold past its last day in the queue, and where the
 /// library chose so every hold waiting past its last day to pick up, is cancelled, and its
-/// queue closes up. The Item stays where it is, for the checkin to find the next hold.
+/// queue closes up. The Item stays where it is, for the checkin to find the next hold, unless
+/// the library chose to pass it on at once ([`pass_on`]).
 ///
 /// Koha: `C4::Reserves::CancelExpiredReserves` with no charge
 /// (`ExpireReservesMaxPickUpDelayCharge` 0);
@@ -1177,13 +1230,67 @@ pub(crate) fn expire_holds(
         });
     }
     let ended_at = at.to_string();
-    for (hold, instance, ..) in &expired {
+    let mut freed = Vec::new();
+    for (hold, instance, pickup, _) in &expired {
+        if policy.pass_expired_hold_on().value
+            && let Some(item) = waiting_item(connection, *hold).map_err(storage)?
+        {
+            freed.push((item, BranchId(*pickup)));
+        }
         end_hold(connection, *hold, &ended_at, ("CANCELLED", None)).map_err(storage)?;
         fix_priority(connection, *instance).map_err(storage)?;
     }
+    // Every hold past its day ended first, so none of them takes an Item (DEV-0035).
+    let mut passed_on = Vec::new();
+    for (item, at_branch) in freed {
+        passed_on.extend(pass_on(connection, item, (at_branch, at), policy)?);
+    }
     Ok(WriteOutput::Circulation(CirculationOutput::HoldsExpired {
         cancelled: expired.len(),
+        passed_on,
     }))
+}
+
+/// The Item of a hold waiting to be picked up.
+fn waiting_item(connection: &Connection, hold: i64) -> rusqlite::Result<Option<ItemId>> {
+    connection
+        .query_row(
+            "SELECT item_id FROM holds WHERE id = ?1 AND found = 'W'",
+            [hold],
+            |row| row.get::<_, Option<i64>>(0),
+        )
+        .optional()
+        .map(|item| item.flatten().map(ItemId))
+}
+
+/// Gives the Item left at `branch` by an expired hold to the next hold it answers there: it
+/// waits, and its patron is told, or goes in transit to its pickup branch. The day is kept
+/// with the hold until someone reads the Item, for the desk to see it (holds.md, item 18b).
+/// A lent, lost or withdrawn Item stays as it is.
+///
+/// Koha: `Koha::Hold::cancel` with `autofill` (`ExpireReservesAutoFill`).
+fn pass_on(
+    connection: &Connection,
+    item: ItemId,
+    (branch, at): (BranchId, &jiff::Zoned),
+    policy: &CirculationPolicy,
+) -> Result<Option<PassedOn>, CommandFailed<WriteRefusal>> {
+    let rules = read_rules(connection).map_err(storage)?;
+    let there = (branch, at.date(), policy);
+    let next = crate::returns::hold_answered_unread(connection, &rules, item, there);
+    // An Item another hold already has goes to nobody else.
+    let Some(HoldMatch::Reserved(hold)) = next.map_err(storage)?.map(|next| next.found) else {
+        return Ok(None);
+    };
+    set_item_aside(connection, (hold, item), (branch, at), policy)?;
+    let patron = connection
+        .query_row(
+            "UPDATE holds SET passed_on = ?2 WHERE id = ?1 RETURNING patron_id",
+            params![hold.0, at.date().to_string()],
+            |row| row.get(0).map(PatronId),
+        )
+        .map_err(storage)?;
+    Ok(Some(PassedOn { hold, patron, item }))
 }
 
 /// Moves a hold to the ended holds with `outcome` and the name of its cancellation reason,

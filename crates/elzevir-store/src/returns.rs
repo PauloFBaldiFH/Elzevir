@@ -3,10 +3,11 @@
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal, RuleKind};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
-use elzevir_app::desk_statuses::DeskMoment;
+use elzevir_app::desk_statuses::{DeskMoment, StatusMove};
 use elzevir_app::holds::{CheckinHold, HoldAside, SetAside};
 use elzevir_app::item_status::LostFound;
 use elzevir_app::loans::{CheckedIn, CheckinRefusal, CheckinRequest, ReturnDate, checked_barcode};
+use elzevir_app::shelf_rules::ShelfMove;
 use elzevir_domain::account::OverdueStatus;
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkin::{
@@ -73,20 +74,22 @@ pub(crate) fn find_item(connection: &Connection, barcode: &str) -> rusqlite::Res
                     replacement_price_cents, instance_id
              FROM items WHERE barcode = ?1",
             [crate::policy::scanned_barcode(connection, barcode)?],
-            |row| {
-                Ok(Item {
-                    id: row.get(0)?,
-                    home: BranchId(row.get(1)?),
-                    holding: BranchId(row.get(2)?),
-                    policy: PolicyId(row.get(3)?),
-                    withdrawn: row.get(4)?,
-                    lost: row.get(5)?,
-                    replacement_price: row.get(6)?,
-                    instance: row.get(7)?,
-                })
-            },
+            read_item,
         )
         .optional()
+}
+
+fn read_item(row: &rusqlite::Row<'_>) -> rusqlite::Result<Item> {
+    Ok(Item {
+        id: row.get(0)?,
+        home: BranchId(row.get(1)?),
+        holding: BranchId(row.get(2)?),
+        policy: PolicyId(row.get(3)?),
+        withdrawn: row.get(4)?,
+        lost: row.get(5)?,
+        replacement_price: row.get(6)?,
+        instance: row.get(7)?,
+    })
 }
 
 fn find_loan(connection: &Connection, item: i64) -> rusqlite::Result<Option<Loan>> {
@@ -214,6 +217,31 @@ pub(crate) fn hold_answered(
         instance: item.instance,
     };
     hold_at_checkin(connection, rules, &there, (until, policy))
+}
+
+/// The hold an Item nobody read answers at the branch where it is; none when it is lent, lost
+/// or withdrawn.
+pub(crate) fn hold_answered_unread(
+    connection: &Connection,
+    rules: &[CirculationRule],
+    item: ItemId,
+    there: (BranchId, Date, &CirculationPolicy),
+) -> rusqlite::Result<Option<CheckinHold>> {
+    let item = connection
+        .query_row(
+            "SELECT id, home_branch, holding_branch, policy_id, withdrawn, lost,
+                    replacement_price_cents, instance_id
+             FROM items
+             WHERE id = ?1 AND lost = 0
+               AND NOT EXISTS (SELECT 1 FROM loans WHERE item_id = items.id)",
+            [item.0],
+            read_item,
+        )
+        .optional()?;
+    match item {
+        Some(item) => hold_answered(connection, rules, &item, there),
+        None => Ok(None),
+    }
 }
 
 /// The `returnbranch` rule of the Item's home branch and policy.
@@ -461,9 +489,8 @@ pub(crate) fn checkin_with(
     let cancelled_on_request =
         crate::hold_cancellation_requests::cancel_at_checkin(connection, item.id, &request.at)
             .map_err(storage)?;
-    // Koha changes the status before it looks for the hold, which the Item may now fill.
-    let status =
-        crate::desk_statuses::pass(connection, DeskMoment::CheckIn, item.id).map_err(storage)?;
+    seen_since_passed_on(connection, item.id).map_err(storage)?;
+    let (place, status) = pass_the_desk(connection, item.id).map_err(storage)?;
     // Koha looks for the hold once the Item is at the desk's branch.
     let until = circulation.holds_counted_until(request.at.date());
     let there = (request.desk, until, circulation);
@@ -541,8 +568,30 @@ pub(crate) fn checkin_with(
             note,
             repeats: repeats.map(|done| done.datetime()),
             status,
+            place,
         },
     )))
+}
+
+/// The staff read the Item, so the hold it passed to by itself leaves the list of those to see
+/// to (docs/specs/circulation/holds.md, item 18b).
+fn seen_since_passed_on(connection: &Connection, item: i64) -> rusqlite::Result<()> {
+    connection.execute(
+        "UPDATE holds SET passed_on = NULL WHERE item_id = ?1 AND passed_on IS NOT NULL",
+        [item],
+    )?;
+    Ok(())
+}
+
+/// The location and the status the rules of the desk give the Item. Koha changes the status
+/// before it looks for the hold, which the Item may now fill.
+fn pass_the_desk(
+    connection: &Connection,
+    item: i64,
+) -> rusqlite::Result<(Option<ShelfMove>, Option<StatusMove>)> {
+    let place = crate::shelf_rules::pass(connection, DeskMoment::CheckIn, item)?;
+    let status = crate::desk_statuses::pass(connection, DeskMoment::CheckIn, item)?;
+    Ok((place, status))
 }
 
 /// Sets the Item aside for the hold it answers, when the desk asks and the library chose so;

@@ -57,8 +57,12 @@ pub(super) async fn search(
     headers: HeaderMap,
     Form(sought): Form<Sought>,
 ) -> Response {
-    let desk = match open(&state, &headers).and_then(|opened| check(&state, &opened)) {
-        Ok(()) => state.patrons.clone(),
+    let opened = open(&state, &headers).and_then(|opened| {
+        check(&state, &opened)?;
+        Ok(opened.asker.identity.id)
+    });
+    let (desk, actor) = match opened {
+        Ok(actor) => (state.patrons.clone(), actor),
         Err(response) => return *response,
     };
     let unavailable = || {
@@ -76,7 +80,7 @@ pub(super) async fn search(
     let page = match query.clone() {
         None => PatronPage::default(),
         Some(query) => {
-            match tokio::task::spawn_blocking(move || desk.search_page(&query, 0)).await {
+            match tokio::task::spawn_blocking(move || desk.search_page(actor, &query, 0)).await {
                 Ok(Ok(page)) => page,
                 _ => return unavailable(),
             }

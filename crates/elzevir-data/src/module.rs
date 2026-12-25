@@ -17,15 +17,35 @@ pub struct ModuleInfo {
     pub hub: &'static str,
     /// Its routes, as the router writes them.
     pub routes: &'static [&'static str],
+    /// How the kinds of its commands in the audit log start.
+    pub commands: &'static [&'static str],
 }
 
 impl Module {
+    /// The module of the stable key `key`.
+    #[must_use]
+    pub fn from_key(key: &str) -> Option<Self> {
+        MODULES
+            .iter()
+            .find(|info| info.key == key)
+            .map(|info| info.module)
+    }
+
     /// The module that `route`, as the router writes it, belongs to.
     #[must_use]
     pub fn of_route(route: &str) -> Option<Self> {
         MODULES
             .iter()
             .find(|info| info.routes.contains(&route))
+            .map(|info| info.module)
+    }
+
+    /// The module that a command of the audit kind `kind` belongs to.
+    #[must_use]
+    pub fn of_command(kind: &str) -> Option<Self> {
+        MODULES
+            .iter()
+            .find(|info| info.commands.iter().any(|start| kind.starts_with(start)))
             .map(|info| info.module)
     }
 

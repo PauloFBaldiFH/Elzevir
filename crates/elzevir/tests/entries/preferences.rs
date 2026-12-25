@@ -242,3 +242,123 @@ fn a_form_that_cannot_hold_is_refused_and_keeps_what_was_chosen() {
     assert_eq!(status(&send("1", "roomy")), "303");
     drop(server);
 }
+
+/// The routes the page offers as a first screen: every screen with an address of its own
+/// that the account may open.
+fn screens(page: &str) -> Vec<&str> {
+    let list = page.split_once("name=\"tela\"").unwrap().1;
+    let list = list.split_once("</select>").unwrap().0;
+    list.split("<option value=\"")
+        .skip(2)
+        .filter_map(|rest| rest.split('"').next())
+        .collect()
+}
+
+/// Each account reads the staff interface in its own language, whoever asked before it, and
+/// what goes to a patron stays in the library's (items 27 to 30).
+#[test]
+fn each_account_reads_its_own_language() {
+    let data = tempfile::tempdir().unwrap();
+    with_accounts(data.path());
+    let (server, address) = start(data.path());
+    let (adm, new) = (sign_in(address, "adm"), sign_in(address, "new"));
+    assert_eq!(status(&save(address, &adm, "lingua=xx")), "400");
+    let saved = save(address, &adm, "lingua=pt-BR&som=every");
+    assert_eq!(status(&saved), "303", "{saved}");
+
+    let page = request(address, "GET", PAGE, &adm, "");
+    assert!(page.contains("<h1>Minhas preferências</h1>"), "{page}");
+    let sounds = r#"<script type="module" src="/static/elzevir-sound.js"></script></head>"#;
+    let home = request(address, "GET", "/equipe", &adm, "");
+    let root = r#"<html data-sound="every" lang="pt-BR">"#;
+    assert!(home.contains(root) && home.contains(sounds), "{home}");
+    let screens = screens(&page);
+    assert!(screens.len() > 60, "{screens:?}");
+    let other = request(address, "GET", PAGE, &new, "");
+    assert!(other.contains("<h1>My preferences</h1>"), "{other}");
+    // One account after the other, on every screen, in the same server.
+    let again = sign_in(address, "adm");
+    for screen in screens {
+        for (session, language) in [(&adm, "pt-BR"), (&new, "en"), (&again, "pt-BR")] {
+            let read = request(address, "GET", screen, session, "");
+            let lang = format!(" lang=\"{language}\">");
+            let root = read.split_once("<html").map_or("", |(_, rest)| rest);
+            let root = root.split_inclusive('>').next().unwrap_or_default();
+            // A list that opens elsewhere, and a screen without a page for this library.
+            assert!(root.is_empty() || root.ends_with(&lang), "{screen}: {root}");
+            let answered = matches!(status(&read), "200" | "303" | "403" | "404");
+            assert!(answered, "{screen}: {read}");
+        }
+    }
+
+    // Whoever is not signed in reads the library's, and so does the paper of a patron.
+    let entrance = request(address, "GET", "/equipe/login", "", "");
+    assert!(entrance.contains(r#"<html lang="en">"#), "{entrance}");
+    let slip = request(address, "GET", "/equipe/leitores/1/recibo", &adm, "");
+    assert_eq!(status(&slip), "200", "{slip}");
+    assert!(slip.contains("Checkout slip"), "{slip}");
+    drop(server);
+
+    // Kept after a restart, and back to the library's.
+    let (server, address) = start(data.path());
+    let adm = sign_in(address, "adm");
+    let home = request(address, "GET", "/equipe", &adm, "");
+    assert!(home.contains(root), "{home}");
+    assert_eq!(status(&save(address, &adm, "padrao=1")), "303");
+    let home = request(address, "GET", "/equipe", &adm, "");
+    assert!(home.contains(r#"<html lang="en">"#), "{home}");
+    assert!(!home.contains("elzevir-sound.js"), "{home}");
+    drop(server);
+}
+
+/// The library's choice of sounds holds for the accounts that chose nothing, from their next
+/// page on, and what an account chose wins, silence included (item 31).
+#[test]
+fn the_library_chooses_the_sounds_its_accounts_start_with() {
+    const CHOICES: &str = "/equipe/admin/escolhas";
+    const NO_SOUND: &str = "As the library chose (no sound)";
+    let data = tempfile::tempdir().unwrap();
+    with_accounts(data.path());
+    let (server, address) = start(data.path());
+    let (adm, new) = (sign_in(address, "adm"), sign_in(address, "new"));
+    let hears = |account: &str| {
+        let home = request(address, "GET", "/equipe", account, "");
+        let script = home.contains("elzevir-sound.js");
+        assert_eq!(script, home.contains("<html data-sound="), "{home}");
+        script
+    };
+    let page = request(address, "GET", PAGE, &new, "");
+    assert!(page.contains(NO_SOUND), "{page}");
+    assert!(!hears(&adm) && !hears(&new));
+
+    let page = request(address, "GET", CHOICES, &adm, "");
+    let headers = format!("{adm}Content-Type: application/x-www-form-urlencoded\r\n");
+    let body = format!(
+        "csrf={}&row_version=1&choice=staff.interface.desk_sounds&action=save&value=yes",
+        csrf(&page)
+    );
+    let chose = request(address, "POST", CHOICES, &headers, &body);
+    assert_eq!(status(&chose), "303", "{chose}");
+    assert!(hears(&adm) && hears(&new));
+    let page = request(address, "GET", PAGE, &new, "");
+    assert!(
+        page.contains("As the library chose (with sounds)"),
+        "{page}"
+    );
+
+    assert_eq!(status(&save(address, &new, "som=silence")), "303");
+    assert!(hears(&adm) && !hears(&new));
+    let page = request(address, "GET", PAGE, &new, "");
+    let silence = r#"<option value="silence" selected>No sound</option>"#;
+    assert!(page.contains(silence), "{page}");
+    drop(server);
+
+    // Both choices are kept after a restart.
+    let (server, address) = start(data.path());
+    let (adm, new) = (sign_in(address, "adm"), sign_in(address, "new"));
+    let after = |account: &str| {
+        request(address, "GET", "/equipe", account, "").contains("elzevir-sound.js")
+    };
+    assert!(after(&adm) && !after(&new));
+    drop(server);
+}

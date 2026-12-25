@@ -10,7 +10,7 @@ use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::item_status::{StatusKind, StatusName};
 use elzevir_app::loans::ReturnDate;
 use elzevir_app::trail::{
-    AuthorityEdited, OpenedReport, Part, PartChange, PatronPart, ServerPart, TrailEntry,
+    AuthorityEdited, OpenedReport, Part, PartChange, PatronPart, ReadHow, ServerPart, TrailEntry,
     TrailReader, VendorPart, What, describe,
 };
 use elzevir_domain::account::PaymentKind;
@@ -69,6 +69,7 @@ fn catalog_choice(t: &I18n, what: &What) -> String {
         What::RecordDefaults { content, removed } => {
             crate::record_defaults::said(t, content, *removed)
         }
+        What::SwitchedModule { module, on } => crate::module_pages::said(t, *module, *on),
         What::HarvestSet { done, name, left } => {
             crate::harvest_sets::said(t, *done, name, left.as_ref())
         }
@@ -223,6 +224,7 @@ impl<'a> Words<'a> {
             what @ (What::HidFromPublic { .. }
             | What::Expects { .. }
             | What::RecordDefaults { .. }
+            | What::SwitchedModule { .. }
             | What::HarvestSet { .. }) => (catalog_choice(t, &what), Vec::new()),
             What::Batch { number, undone, .. } => (
                 said(&[("batch", &number.to_string())]),
@@ -245,15 +247,11 @@ impl<'a> Words<'a> {
                 said(&[("choices", &crate::bin_period::said(t, choice))]),
                 Vec::new(),
             ),
-            What::OpenedPatrons {
+            What::ReadPatrons {
                 report,
                 fields,
-                file,
-                sent_to,
-            } => (
-                opened_patrons(t, report, &fields, file, sent_to.as_deref()),
-                Vec::new(),
-            ),
+                how,
+            } => (read_patrons(t, report, &fields, &how), Vec::new()),
             What::Authority(edited) => (authority_edited(t, &edited), Vec::new()),
         }
     }
@@ -354,14 +352,8 @@ impl<'a> Words<'a> {
     }
 }
 
-/// A report opened with personal data of patrons, by the labels of the fields.
-fn opened_patrons(
-    t: &I18n,
-    report: OpenedReport,
-    fields: &[String],
-    file: bool,
-    sent_to: Option<&str>,
-) -> String {
+/// Personal data of patrons read in a report, by the labels of the fields.
+fn read_patrons(t: &I18n, report: OpenedReport, fields: &[String], how: &ReadHow) -> String {
     let patron = elzevir_app::reports::model::EntityId::Patron.entity();
     let fields: Vec<_> = (fields.iter())
         .map(|name| match patron.field(name) {
@@ -378,21 +370,19 @@ fn opened_patrons(
         OpenedReport::Unsaved => t.get("trail-reports-run-unsaved"),
     };
     let fields = fields.join(", ");
-    if let Some(tool) = sent_to {
-        // A tool of an older version has only its name.
-        let tool = crate::report_studio::tool_label(tool)
-            .map_or_else(|| tool.to_owned(), |label| t.get(label));
-        let texts = [("report", &*report), ("fields", &fields), ("tool", &tool)];
-        return t.get_texts("trail-reports-run-patrons-sent", &texts);
+    let texts = [("report", &*report), ("fields", &fields)];
+    match how {
+        ReadHow::Opened => t.get_texts("trail-reports-run-patrons", &texts),
+        ReadHow::Downloaded => t.get_texts("trail-reports-run-patrons-file", &texts),
+        ReadHow::Kept => t.get_texts("trail-reports-keep-patrons", &texts),
+        ReadHow::SentTo(tool) => {
+            // A tool of an older version has only its name.
+            let tool = crate::report_studio::tool_label(tool)
+                .map_or_else(|| tool.clone(), |label| t.get(label));
+            let texts = [("report", &*report), ("fields", &fields), ("tool", &tool)];
+            t.get_texts("trail-reports-run-patrons-sent", &texts)
+        }
     }
-    t.get_texts(
-        if file {
-            "trail-reports-run-patrons-file"
-        } else {
-            "trail-reports-run-patrons"
-        },
-        &[("report", &report), ("fields", &fields)],
-    )
 }
 
 pub(crate) fn change(t: &I18n, change: &PartChange) -> TrailChange {

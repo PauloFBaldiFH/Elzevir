@@ -6,7 +6,8 @@ use askama::Template;
 
 use crate::{I18n, PinGroup};
 
-/// `/equipe/preferencias`: the first screen, the lines of tables and the opening view.
+/// `/equipe/preferencias`: the first screen, the lines of tables, the opening view,
+/// the language and the sounds.
 #[derive(Template)]
 #[template(path = "staff_preferences.html")]
 pub struct StaffPreferences<'a> {
@@ -30,4 +31,12 @@ pub struct StaffPreferences<'a> {
     pub density: &'static str,
     /// The stored name of the opening view; empty for each screen's own.
     pub opening_view: &'static str,
+    /// Tag and own name of each language, and whether the account chose it.
+    pub languages: Vec<(&'static str, &'static str, bool)>,
+    /// The library's language, in itself.
+    pub library_language: &'static str,
+    /// The stored name of what the desk says by sound; empty for the library's choice.
+    pub sound: &'static str,
+    /// Whether the library's accounts start with the sounds.
+    pub library_sounds: bool,
 }

@@ -311,6 +311,11 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
         "what was written with the hold, in free words",
     ),
     (
+        "holds",
+        "passed_on",
+        "tells the desk the hold took over the Item of an expired one",
+    ),
+    (
         "loans",
         "auto_renew_result",
         "what the last automatic run answered, a code of the desk",
@@ -631,7 +636,7 @@ const KEPT_NUMBERS: [(&str, &str); 8] = [
 ];
 
 /// Links that are in another table, with its column.
-const OF_ANOTHER: [(&str, &str, &str); 4] = [
+const OF_ANOTHER: [(&str, &str, &str); 5] = [
     (
         "coalesce((SELECT l.patron_id FROM loans l WHERE l.id = loan_renewals.loan_id), \
          (SELECT r.patron_id FROM returned_loans r WHERE r.item_id = loan_renewals.item_id \
@@ -649,6 +654,11 @@ const OF_ANOTHER: [(&str, &str, &str); 4] = [
         "(SELECT r.invoice_id FROM order_line_receipts r WHERE r.line_id = order_lines.id)",
         "order_line_receipts",
         "invoice_id",
+    ),
+    (
+        "(SELECT p.subscription_id FROM order_line_subscriptions p WHERE p.line_id = order_lines.id)",
+        "order_line_subscriptions",
+        "subscription_id",
     ),
     (
         "(SELECT o.line_id FROM order_line_suggestions o \
