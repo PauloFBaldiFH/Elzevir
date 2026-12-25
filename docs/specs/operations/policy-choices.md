@@ -1002,7 +1002,7 @@
     empty at first. It has no key in the file, and the switch from Koha saves
     it. Its effect is in [holds](../circulation/holds.md), item 67, and in
     [the patron's account](../opac/patron-account.md), item 23c.
-64. **The fields of an Item a limited account changes, in the group "Staff and
+67. **The fields of an Item a limited account changes, in the group "Staff and
     access"** (evolution roadmap item `W2-28`).
     `staff.accounts.limited_item_fields` (Koha:
     `SubfieldsToAllowForRestrictedBatchmod` and
