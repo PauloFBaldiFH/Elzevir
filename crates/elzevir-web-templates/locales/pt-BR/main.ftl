@@ -4891,6 +4891,14 @@ notice-overdue-report-body =
     }
 
     Para imprimir: Circulação, Avisos impressos. Unidade: { $library }. Os nomes dos leitores aparecem lá, e não nesta mensagem.
+notice-passed-on-report-subject = Reservas que passaram ao próximo leitor, { $library }: { $count }
+notice-passed-on-report-body =
+    { $count ->
+        [one] 1 exemplar da estante de reservas da unidade { $library } não foi retirado no prazo e agora é da próxima reserva da fila.
+       *[other] { $count } exemplares da estante de reservas da unidade { $library } não foram retirados no prazo e agora são das próximas reservas da fila.
+    }
+
+    Eles continuam na estante com o nome do leitor anterior. Para ver de quem são agora e imprimir os novos recibos: Circulação, Reservas aguardando retirada. Os nomes dos leitores aparecem lá, e não nesta mensagem.
 notice-items-left-out = { $count ->
     [one] - e mais 1 exemplar que não cabe neste formulário. Peça a lista completa à biblioteca.
    *[other] - e mais { $count } exemplares que não cabem neste formulário. Peça a lista completa à biblioteca.

@@ -185,6 +185,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::MarkOverdueReport { branch, day } => {
             crate::overdue_reports::mark(connection, *branch, *day)
         }
+        CirculationCommand::MarkPassedOnReport { branch, day } => {
+            waiting_holds::mark_told(connection, *branch, *day)
+        }
         CirculationCommand::AutoRenew { at } => renewals::auto_renew(connection, at, &policy),
     }
 }
