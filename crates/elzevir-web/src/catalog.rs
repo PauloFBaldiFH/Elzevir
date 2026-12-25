@@ -115,8 +115,11 @@ pub(crate) struct CatalogParams {
 }
 
 impl CatalogParams {
-    /// Reads the parameters, the last of each name winning, and every filter.
-    pub(crate) fn from_pairs(pairs: &[(String, String)]) -> Self {
+    /// Reads the parameters, the last of each name winning, and every filter; those of the
+    /// deposits only when the institution has a `repository`. Without one they find
+    /// nothing, as where there are no deposits: a filter merely dropped would make a batch
+    /// wider than the search it came from (docs/specs/operations/modules.md, item 18).
+    pub(crate) fn from_pairs(pairs: &[(String, String)], repository: bool) -> Self {
         let last = |name: &str| {
             pairs
                 .iter()
@@ -128,6 +131,9 @@ impl CatalogParams {
         let advanced = if rows.is_box() { None } else { rows.query() };
         let browse = elzevir_app::browse::browsed(&rows, pairs);
         let q = last("q").unwrap_or_default();
+        let mut filters = facets::filters_of(pairs);
+        let asked = filters.len();
+        filters.retain(|filter| repository || !filter.facet.is_of_repository());
         Self {
             browse,
             cover: CoverCode::barcode(&q).map(|code| code.issn),
@@ -135,13 +141,13 @@ impl CatalogParams {
             after: last("after"),
             at: last("at").as_deref().and_then(FamilyHead::from_name),
             from: last("from"),
-            filters: facets::filters_of(pairs),
+            within: (filters.len() < asked).then(Vec::new),
+            filters,
             years: facets::years_of(pairs),
             acquired: facets::acquired_of(pairs),
             incomplete: last(crate::incomplete::PARAM)
                 .as_deref()
                 .and_then(Missing::parse),
-            within: None,
             rows,
             advanced,
             sort: last(facets::SORT_PARAM)
@@ -221,11 +227,15 @@ impl CatalogParams {
     /// The parameters with the records the filter "To fill in" keeps, read from the
     /// database now (quality-rules.md, items 20 and 21). Blocking.
     pub(crate) fn narrowed(mut self, state: &AppState) -> Result<Self, ()> {
+        // Asked of what is not there, it already finds nothing.
+        let nothing = self.within.is_some();
         let kept = crate::incomplete::kept(state, self.incomplete.as_ref()).map_err(drop)?;
         if kept.is_none() {
             self.incomplete = None;
         }
-        self.within = kept.map(|kept| kept.instances);
+        if !nothing {
+            self.within = kept.map(|kept| kept.instances);
+        }
         Ok(self)
     }
 }
@@ -596,7 +606,7 @@ pub(crate) async fn catalog(
     let Some(session) = current_session(&state, &headers) else {
         return Redirect::to("/equipe/login").into_response();
     };
-    let params = CatalogParams::from_pairs(&pairs);
+    let params = CatalogParams::from_pairs(&pairs, state.has_repository());
     let Some(list) = params.list.map_or(Some(None), |list| {
         list_query(list, session.identity.id, &state.inner.config.time_zone).map(Some)
     }) else {

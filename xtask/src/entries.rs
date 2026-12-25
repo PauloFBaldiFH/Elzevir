@@ -21,6 +21,9 @@ use crate::{modules, screens};
 /// The web crate's sources.
 const WEB_SOURCES: &str = "crates/elzevir-web/src";
 
+/// The application's sources, where every command names its kind.
+const APP_SOURCES: &str = "crates/elzevir-app/src";
+
 /// The Fluent files whose keys the registry names, English first.
 pub(crate) const FLUENT: [&str; 2] = [
     "crates/elzevir-web-templates/locales/en/main.ftl",
@@ -40,6 +43,11 @@ pub(crate) fn run(root: &Path) -> Result<(), String> {
         modules.iter().any(|module| module.declares(file))
     })?;
     errors.extend(modules::compare(&modules, &declared, &registry));
+    let mut commands = String::new();
+    for source in modules_of(&root.join(APP_SOURCES))? {
+        commands.push_str(&read(&source.file)?);
+    }
+    errors.extend(modules::unknown_commands(&modules, &commands));
     for path in FLUENT {
         let source = read(&root.join(path))?;
         let keys = fluent_keys(&source);

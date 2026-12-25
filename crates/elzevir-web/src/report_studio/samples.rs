@@ -156,10 +156,6 @@ fn odd() -> Value {
 /// Whether the editor has a block for every part of what the report shows. It refuses the
 /// others, and a part it gains is added here.
 fn held(definition: &Value) -> bool {
-    // It has no block for a test of what a list comes to.
-    if definition.to_string().contains("\"measured\":") {
-        return false;
-    }
     let only = |part: &Value, names: &[&str]| {
         let part = part.as_object().unwrap();
         part.keys().all(|name| names.contains(&name.as_str()))
