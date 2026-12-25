@@ -263,6 +263,10 @@ const FATES: &[(&str, Fate)] = &[
         "return_claims",
         Elsewhere("history, which keeps the number"),
     ),
+    (
+        "desk_exceptions",
+        Elsewhere("history, which keeps the number"),
+    ),
     ("local_uses", Elsewhere("history, which keeps the number")),
     ("transfers", Elsewhere("history, which keeps the number")),
     (
