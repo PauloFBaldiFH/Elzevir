@@ -1495,7 +1495,7 @@ const MIGRATIONS: &[&str] = &[
     // 371: the first day of the week (policy-choices.md, item 67), columns added by
     // `circulation_settings::add_first_weekday_columns` when missing.
     "SELECT 1;",
-    // 372: the fields of an Item a limited account changes (policy-choices.md, item 67), a
+    // 372: the fields of an Item a limited account changes (policy-choices.md, item 68), a
     // column added by `circulation_settings::add_limited_item_fields_column`.
     "",
 ];
