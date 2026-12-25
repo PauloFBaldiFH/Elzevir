@@ -112,6 +112,9 @@ becomes data.
     the checkout line followed by "through a desk exception:" and the reason,
     with the note when there is one. When the loan's line loses the patron
     ([LGPD](lgpd.md), item 36), the Item's History keeps the exception.
+    Since `RS5-04` it is also a row of its own for the
+    [reports](../operations/reports.md#desk-exceptions-and-opac-sign-ins-in-a-report),
+    without the patron and without the note.
 15. **Proof against the oracle.** `tools/koha-parity/debt_matrix.pl` runs
     Koha's `CanBookBeIssued` with both preferences at each value (through
     `OVERRIDE_SYSPREF_<name>`, so nothing is written), `noissuescharge` at

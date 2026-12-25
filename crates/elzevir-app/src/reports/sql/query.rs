@@ -203,12 +203,16 @@ impl Question {
     /// The list an answer is picked from.
     #[must_use]
     pub fn choice(&self) -> Option<Choice> {
+        self.listed().map(|list| list.choice)
+    }
+
+    /// The column whose list an answer is picked from.
+    #[must_use]
+    pub fn listed(&self) -> Option<Listed> {
         let Takes::Choice(column) = &self.answer else {
             return None;
         };
-        lists()
-            .find(|list| list.column() == *column)
-            .map(|list| list.choice)
+        lists().find(|list| list.column() == *column)
     }
 
     /// The value the statement reads for the one that was picked, by its number and its name:

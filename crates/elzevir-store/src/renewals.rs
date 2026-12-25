@@ -4,7 +4,9 @@
 use elzevir_app::accounts::PaidRenewal;
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
-use elzevir_app::loans::{RenewRefusal, RenewRequest, RenewalChannel, Renewed, checked_barcode};
+use elzevir_app::loans::{
+    MovementKind, RenewRefusal, RenewRequest, RenewalChannel, Renewed, checked_barcode,
+};
 use elzevir_app::patrons::{PatronOutput, PatronRefusal};
 use elzevir_app::tasks::Task;
 use elzevir_domain::account::{CreditType, DebitType, OverdueStatus};
@@ -416,6 +418,12 @@ pub(crate) fn renew(
     let from = request.desk.unwrap_or(loan.branch);
     let who = crate::loan_renewals::channel(request);
     note(connection, (&loan, from), &request.at, who).map_err(storage)?;
+    let (used, when) = (
+        (MovementKind::Renewal, loan.item.0, from.0),
+        request.at.to_string(),
+    );
+    crate::desk_exceptions::note(connection, request.exception.as_ref(), used, &when, actor)
+        .map_err(storage)?;
     tell(connection, (&loan, from), &applied.due, &request.at, policy).map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::Renewed(
         applied.of(loan.patron),

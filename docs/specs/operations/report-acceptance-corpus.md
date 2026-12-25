@@ -46,7 +46,7 @@
 | C-27 | 31 | Checkouts made today, with patron | As C-25, on the issue date | yes | R4 |
 | C-28 | 32 | Checkouts made today of one material type, with patron | As C-27, with a filter on a coded value chosen from the library's own list | yes | R4 |
 
-7. **C-15 is delivered as a count.** Elzevir records patron sign-ins for security, not as statistics. Paulo decided on 2026-12-23 that reports get them as a count only (sign-ins per day, per branch, per patron category), never as a list of who signed in: the record was collected for another purpose, and the count answers whether the OPAC is being used. It is card `RS5-04` of [doc 03](../../architecture/03-reconstruction-strategy.md), "Report Studio: phases R5 to R8", and the switch list says so for the Koha report that listed names.
+7. **C-15 is delivered as a count.** Elzevir counted refused sign-ins in memory, for security, and kept no accepted one. Paulo decided on 2026-12-23 that reports get them as a count only (sign-ins per day, per branch, per patron category), never as a list of who signed in: a list of names would be a new record of what each patron does, and the count answers whether the OPAC is being used. It is card `RS5-04` of [doc 03](../../architecture/03-reconstruction-strategy.md), "Report Studio: phases R5 to R8", and the switch list says so for the Koha report that listed names.
 8. Thirteen entries are personal as Koha ran them (C-03, C-04, C-05, C-06, C-09, C-10, C-11, C-12, C-15, C-22, C-25, C-27, C-28). C-15 is delivered without its patron (item 7); the other twelve are assigned to R4: Paulo approved reports with patron fields on 2026-12-21, behind the permission, the granted branch, and History ([ADR 0027](../../adr/0027-compiled-report-queries.md), "Decisions on the open questions").
 9. By phase: R1 delivers C-01, C-02, C-07, C-13, C-14, C-17, C-21, and C-23; R2 delivers C-16 and C-24; R4 delivers the sixteen entries with loans, holds, account lines, or patrons. C-18 is never built, and C-15 comes in R5 without its patron (item 7). That is 26 of 28 at the end of R4.
 10. **Accepted in R1** (`RS1-08`): the eight entries of phase R1, as definitions run whole by the tests `corpus_tests`. What each leaves for later:
@@ -68,6 +68,8 @@
    - C-28 asks which material when it runs. The material is the content of the Instance, from the official list, and not a type of Item the library made up.
    - C-01 and C-07 say whether the Item is on loan. C-17 says it too, with how many times the Item was lent, which counts every branch, and how many times those loans were renewed, which adds up the loans the account reads.
    - C-10 has the renewals Elzevir recorded from this version on, and of the earlier ones those that the audit log or the loan still tells ([renewal](../circulation/renewal.md), item 6c).
+
+13. **In R7**, every accepted entry is a [ready report](reports.md#ready-reports) an operator takes a copy of (`RS7-04`), with no local code and with the permissions it needs said. The [switch list](../migration/koha-left-behind.md#where-each-saved-report-goes) gives one destination to each of the 28 (`RS7-05`): the ready report for the twenty-six that are built, and no source, with the reason, for C-15 and C-18. A library's own texts differ from these, so the list compares what each one reads and asks, not its name.
 
 ## 3. What Koha's reporting module offers
 

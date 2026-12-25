@@ -265,6 +265,7 @@ async fn open(
     let operator = account.id;
     let sql = account.permissions.contains(&Permission::ReportSql);
     let words = state.clone();
+    let permissions = account.permissions.clone();
     let loaded = tokio::task::spawn_blocking(move || {
         let draft = match unsaved {
             Some(draft) => Some(draft),
@@ -287,7 +288,7 @@ async fn open(
         let Some(report) = report else {
             return Ok(Some((draft, None)));
         };
-        let questions = Questions::load(&words.inner.i18n, from.as_ref(), &report)?;
+        let questions = Questions::load(&words.inner.i18n, from.as_ref(), &report, &permissions)?;
         Ok::<_, ReportError>(Some((draft, Some((report, questions)))))
     })
     .await;
