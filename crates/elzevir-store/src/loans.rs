@@ -672,21 +672,7 @@ pub(crate) fn would_lend(
     asked: (&CheckoutRequest, Option<i64>),
     policy: &CirculationPolicy,
 ) -> Result<(), CommandFailed<WriteRefusal>> {
-    checked(connection, asked, policy).map(|_| ())
-}
-
-/// The check of a checkout, which only reads.
-///
-/// The rules that apply are those of the Item's holding branch before the loan, the
-/// patron's category and the Item's policy; the calendar is that branch's.
-///
-/// Koha: `C4::Circulation::CanBookBeIssued`.
-fn checked(
-    connection: &Connection,
-    (request, actor): (&CheckoutRequest, Option<i64>),
-    policy: &CirculationPolicy,
-) -> Result<Checked, CommandFailed<WriteRefusal>> {
-    lend(connection, (request, actor), policy, None)
+    checked(connection, asked, policy, None).map(|_| ())
 }
 
 /// Stops at the rules that refuse the checkout. When it already happened, at a desk without a
@@ -742,13 +728,18 @@ fn past_the_rules(
     Ok(())
 }
 
-/// [`checkout`], or, with `past`, the record of one that already happened.
-pub(crate) fn lend(
+/// The check of a checkout, which only reads. `past` is the one of [`lend`].
+///
+/// The rules that apply are those of the Item's holding branch before the loan, the
+/// patron's category and the Item's policy; the calendar is that branch's.
+///
+/// Koha: `C4::Circulation::CanBookBeIssued`.
+fn checked(
     connection: &Connection,
     (request, actor): (&CheckoutRequest, Option<i64>),
     policy: &CirculationPolicy,
     past: Option<&mut Vec<PassedRule>>,
-) -> Applied {
+) -> Result<Checked, CommandFailed<WriteRefusal>> {
     let barcode = checked_barcode(&request.barcode)
         .ok_or_else(|| refused(CheckoutRefusal::UnknownBarcode))?;
     let mut item = find_item(connection, barcode)
@@ -847,6 +838,16 @@ pub(crate) fn checkout(
     (request, actor): (&CheckoutRequest, Option<i64>),
     policy: &CirculationPolicy,
 ) -> Applied {
+    lend(connection, (request, actor), policy, None)
+}
+
+/// [`checkout`], or, with `past`, the record of one that already happened.
+pub(crate) fn lend(
+    connection: &Connection,
+    (request, actor): (&CheckoutRequest, Option<i64>),
+    policy: &CirculationPolicy,
+    past: Option<&mut Vec<PassedRule>>,
+) -> Applied {
     let Checked {
         rules,
         item,
@@ -856,7 +857,7 @@ pub(crate) fn checkout(
         due,
         shortened,
         rental,
-    } = checked(connection, (request, actor), policy)?;
+    } = checked(connection, (request, actor), policy, past)?;
     let returned_from = return_first(connection, request, item.facts.on_loan, policy)?;
     let due = shorten(due, shortened, request, &mut check.alerts);
     let agreed = Agreed {
