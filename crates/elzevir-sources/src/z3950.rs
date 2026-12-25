@@ -11,6 +11,7 @@ use crate::ber::{
     self, BerError, Class, EXTERNAL, Element, INTEGER, OBJECT_IDENTIFIER, OCTET_STRING, context,
     context_integer, context_of, sequence,
 };
+use crate::manner::Unknown;
 
 /// The Bib-1 attribute set.
 const BIB1: [u32; 6] = [1, 2, 840, 10003, 3, 1];
@@ -51,6 +52,24 @@ pub struct Diagnostic {
 }
 
 impl Diagnostic {
+    /// What the server says it does not know, when the diagnostic is about the attributes of
+    /// the search.
+    pub(crate) fn unknown(&self) -> Option<Unknown> {
+        match self.condition {
+            // "Unsupported Use attribute".
+            114 => {
+                // "1=7", with the type of the attribute, or the number alone.
+                let said = self.addinfo.as_deref().unwrap_or_default();
+                let value = said.rsplit('=').next().unwrap_or(said);
+                Some(Unknown::Index(value.to_owned()))
+            }
+            // "Unsupported attribute type", and then relation, structure, position,
+            // truncation, completeness and a combination of attributes.
+            113 | 117..=120 | 122 | 123 => Some(Unknown::Comparison),
+            _ => None,
+        }
+    }
+
     /// `<condition>: <addinfo>`, or the condition alone, at most 300 characters (item 13).
     #[must_use]
     pub fn message(&self) -> String {

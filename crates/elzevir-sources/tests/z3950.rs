@@ -8,14 +8,14 @@
     reason = "integration test: helpers fail the test on error"
 )]
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::io::{self, Cursor, Read, Write};
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use elzevir_app::authority_sources::{AuthorityQuery, AuthoritySource};
-use elzevir_app::drafts::{DraftQuery, DraftSource, SourceOutcome, TypedQuery};
+use elzevir_app::drafts::{DraftField, DraftQuery, DraftSource, SourceOutcome, TypedQuery};
 use elzevir_app::source_search::NoAnswer;
 use elzevir_app::source_servers::{QuerySettings, ServerId};
 use elzevir_domain::catalog::SubjectKind;
@@ -23,8 +23,8 @@ use elzevir_marc::{Field, Record, Subfield, Tag};
 use elzevir_sources::ber;
 use elzevir_sources::z3950;
 use elzevir_sources::{
-    Credentials, DEFAULT_TIMEOUT, Dialer, DraftServer, DraftSources, HttpAnswer, RecordCharset,
-    RecordSyntax, Transport, TransportError, Z3950Server,
+    Credentials, DEFAULT_TIMEOUT, Dialer, DraftServer, DraftSources, HttpAnswer, KeptAnswers,
+    RecordCharset, RecordSyntax, Transport, TransportError, Z3950Server,
 };
 
 const INIT_ACCEPTED: &[u8] = include_bytes!("data/z3950-init-accepted.ber");
@@ -236,6 +236,73 @@ fn asked_tags(sources: &DraftSources<NoTransport, Recorded>, host: &str) -> Vec<
     sources.dialer().tags(host)
 }
 
+/// The attributes of each Search that `host` received.
+fn searches(sources: &DraftSources<NoTransport, Recorded>, host: &str) -> Vec<Vec<u8>> {
+    let received = sources.dialer().received.lock().unwrap();
+    let mut rest = received.get(host).unwrap().as_slice();
+    let mut searches = Vec::new();
+    while !rest.is_empty() {
+        let (pdu, after) = ber::read(rest).unwrap();
+        if pdu.number == 22 {
+            let (sent, _) = rest.split_at(rest.len() - after.len());
+            searches.push(sent.to_vec());
+        }
+        rest = after;
+    }
+    searches
+}
+
+/// docs/specs/catalog/copy-cataloging.md, items 16e and 16f.
+#[test]
+fn a_server_that_does_not_know_an_attribute_is_asked_more_simply() {
+    let request = |query: &QuerySettings, field| {
+        let databases = ["catalogo".to_owned()];
+        z3950::search_request_of(&databases, &[(field, "9780000000002")], query)
+    };
+    let usual = QuerySettings::default();
+    let plain = usual.simpler(true, &BTreeSet::new());
+    // 118 is "Unsupported Structure attribute", and 114 the use attribute.
+    let structure: &'static [u8] = {
+        let mut said = SEARCH_DIAGNOSTIC.to_vec();
+        let code = said.iter().rposition(|byte| *byte == 114).unwrap();
+        *said.get_mut(code).unwrap() = 118;
+        said.leak()
+    };
+    for (refusal, simpler, loosened) in [
+        (
+            SEARCH_DIAGNOSTIC,
+            request(&usual, DraftField::Any),
+            vec![DraftField::Isbn],
+        ),
+        (structure, request(&plain, DraftField::Isbn), Vec::new()),
+    ] {
+        let kept = Arc::new(KeptAnswers::default());
+        let host = "z.example.org";
+        let search = |answers| {
+            let asked = sources(vec![server("Exemplo", host)], vec![(host, answers)])
+                .keeping(Arc::clone(&kept));
+            let result = asked.search_again(ServerId(0), &isbn(), 1).unwrap();
+            let SourceOutcome::Found {
+                total, loosened, ..
+            } = result.outcome
+            else {
+                panic!("{:?}", result.outcome);
+            };
+            assert_eq!(total, 37);
+            (searches(&asked, host), loosened)
+        };
+        let first = search(vec![INIT_ACCEPTED, refusal, SEARCH_FOUND, PRESENT_RECORDS]);
+        assert_eq!(
+            first.0,
+            [request(&usual, DraftField::Isbn), simpler.clone()]
+        );
+        assert_eq!(first.1, loosened);
+        // The next search asks at once in the way that was understood.
+        let next = search(vec![INIT_ACCEPTED, SEARCH_FOUND, PRESENT_RECORDS]);
+        assert_eq!(next, (vec![simpler], loosened));
+    }
+}
+
 #[test]
 fn a_page_past_the_total_asks_for_no_records() {
     let asked = sources(
@@ -247,6 +314,7 @@ fn a_page_past_the_total_asks_for_no_records() {
         result.outcome,
         SourceOutcome::Found {
             kept: None,
+            loosened: Vec::new(),
             total: 37,
             drafts: Vec::new(),
             skipped: 0,

@@ -32,6 +32,11 @@ bar-hint-subscriptions = Title, ISSN or call number…
 bar-hint-orders = Title of the ordered work…
 bar-hint-contents = Words of a news item or a page…
 bar-advanced = Advanced search
+bar-suggestions = Suggestions
+bar-suggestions-count = { $count ->
+    [one] 1 suggestion. The down arrow chooses it.
+   *[other] { $count } suggestions. The down arrow chooses one.
+}
 bar-strip = What the readings did
 bar-strip-count = In this sequence: { $done } done, { $refused } refused.
 bar-strip-failed = { $code }: the server did not answer; read it again.
@@ -2046,6 +2051,7 @@ draft-missing = Records the server did not send:
 draft-next = Next page
 draft-kept = Kept answer: the server sent it on { $when }.
 draft-again = Ask again
+draft-loosened = This server does not search by: { $fields }. The words were looked for in any field.
 draft-approve = ✓ Approve
 draft-from = Draft from
 draft-duplicate = This catalog already has ISBN
@@ -6019,6 +6025,7 @@ trail-reports-favorite = Report favorite updated
 trail-reports-run = Report response prepared
 trail-reports-run-patrons = Opened { $report } with patron data: { $fields }
 trail-reports-run-patrons-file = Downloaded { $report } with patron data: { $fields }
+trail-reports-run-patrons-sent = Sent { $report } to “{ $tool }” with patron data: { $fields }
 trail-reports-run-own = report { $number }
 trail-reports-run-received = a report shared by a colleague
 trail-reports-run-unsaved = a report not saved yet
@@ -7906,6 +7913,10 @@ patron-batch-title = Batch { $batch }
 patron-batch-new-title = Change many patrons
 patron-batch-new-hint = Choose the patrons and the change, and see what it would do. Nothing is written before you confirm.
 patron-batch-who = Which patrons
+patron-batch-by-sent = { $count ->
+    [one] 1 patron sent by another page
+   *[other] { $count } patrons sent by another page
+}
 patron-batch-by-cards = The card numbers below
 patron-batch-cards = Card numbers
 patron-batch-cards-hint = One on each line, typed, pasted or read with the scanner. At most 1,000.
@@ -7938,6 +7949,10 @@ patron-batch-changing = { $count ->
 patron-batch-right = { $count ->
     [one] 1 patron already has this value
    *[other] { $count } patrons already have this value
+}
+patron-batch-gone-since = { $count ->
+    [one] 1 patron was anonymized or deleted since, and is left out
+   *[other] { $count } patrons were anonymized or deleted since, and are left out
 }
 patron-batch-left-category = { $count ->
     [one] 1 patron is left as they are: the field { $field } is not for their category
@@ -8558,6 +8573,10 @@ studio-send-title = Send the whole result to a tool
 studio-send-note = Every Item of the report goes, not only those on this page. The tool opens in another tab, and nothing changes until you confirm there.
 studio-send-item-batch = Change or delete in batch
 studio-send-item-labels = Add to a label batch
+studio-send-patron-batch = Change patrons in batch
+studio-send-patron-cards = Add to a card batch
+studio-send-none-holds = Elzevir has no tool yet that changes many holds at once. Each one is changed on the record of its title or of its patron.
+studio-send-note-patrons = Every patron of the report goes, not only those on this page. The tool opens in another tab, and nothing changes until you confirm there. The History of your account notes that you sent them.
 studio-send-none = That tool does not take what this report lists. Run the report again and choose one of the tools it offers.
 studio-send-forbidden = “{ $tool }” needs a permission this account does not have: { $permission }. Whoever manages the staff accounts can give it.
 studio-sent-items = { $count ->
@@ -8566,6 +8585,13 @@ studio-sent-items = { $count ->
    *[other] { $count } Items of the report are ready to go.
 }
 studio-sent-left = The report has { $total } Items, and { $left } of them are not here. Filter the report to fewer, and send the rest after these.
+studio-sent-patrons = { $count ->
+    [0] The report has no patron now. Go back to it and run it again.
+    [one] { $count } patron of the report is ready to go.
+   *[other] { $count } patrons of the report are ready to go.
+}
+studio-sent-left-patrons = The report has { $total } patrons, and { $left } of them are not here. Filter the report to fewer, and send the rest after these.
+studio-sent-part-patrons = Open with patrons { $first } to { $last }
 studio-sent-parts = The tool takes up to { $most } at a time, so they are in { $parts } parts. Each opens in another tab: finish one, close it, and open the next from here.
 studio-sent-part = Open with Items { $first } to { $last }
 studio-chart-name = { $measure }, for each { $groups }
