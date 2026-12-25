@@ -1425,10 +1425,12 @@ const MIGRATIONS: &[&str] = &[
     // exceptions and OPAC sign-ins in a report"), the first filled in by
     // `desk_exceptions::migrate`.
     include_str!("desk_counts.sql"),
-    // 348: where a hold is picked up and its note (policy-choices.md, items 56 and 57), columns
+    // 348: the terms marked as noise (searches-without-result.md, item 17).
+    include_str!("missed_search_noise.sql"),
+    // 349: where a hold is picked up and its note (policy-choices.md, items 56 and 57), columns
     // added by `shelf_pickup::add_columns`, `circulation_settings::add_hold_note_columns`.
     "",
-    // 349: the statuses whose Items fill no hold (holds.md, item 13).
+    // 350: the statuses whose Items fill no hold (holds.md, item 13).
     include_str!("statuses_without_holds.sql"),
 ];
 
@@ -1662,7 +1664,7 @@ pub(crate) const TABLE_SYSTEM_VERSION: i64 = 341;
 /// The migration that adds the choices about an ended enrolment and about renewals.
 const RENEWAL_CHOICES_VERSION: i64 = 344;
 /// The migration that adds where a hold is picked up and its note.
-const HOLD_PLACES_VERSION: i64 = 348;
+const HOLD_PLACES_VERSION: i64 = 349;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.

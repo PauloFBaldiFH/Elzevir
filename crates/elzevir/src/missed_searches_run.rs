@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::missed_searches::{
-    KeepMissedSearches, MissedSearchReader, MissedSearches, first_day_kept,
+    KeepMissedSearches, MissedSearchBook, MissedSearchCommand, MissedSearches, first_day_kept,
 };
 use elzevir_store::ElzevirStore;
 use jiff::Timestamp;
@@ -95,7 +95,9 @@ fn keep(store: &ElzevirStore, missed: &MissedSearches, today: Date) -> bool {
         before,
     };
     let written = store
-        .submit(WriteCommand::KeepMissedSearches(command))
+        .submit(WriteCommand::MissedSearches(MissedSearchCommand::Keep(
+            command,
+        )))
         .is_ok_and(|pending| matches!(pending.wait(), Ok(WriteOutput::MissedSearchesKept)));
     if !written {
         missed.put_back(counts);
