@@ -1,6 +1,10 @@
--- Undo migration 391 (who uses the library on site and the box kept).
+-- Undo migration 393 (who uses the library on site and the box kept).
 ALTER TABLE circulation_settings DROP COLUMN keep_on_site;
 ALTER TABLE circulation_settings DROP COLUMN on_site_when_blocked;
+-- Undo migration 392 (the ways to the full text, whose columns go with `appearance` below).
+-- Undo migration 391 (what an account of some branches does not do for the others).
+ALTER TABLE staff_settings DROP COLUMN transfers_need_every_branch;
+ALTER TABLE staff_settings DROP COLUMN requests_of_own_branches;
 -- Undo migration 390 (what on-site loans count for and become).
 ALTER TABLE circulation_settings DROP COLUMN switch_on_site;
 ALTER TABLE circulation_settings DROP COLUMN on_site_counts_in_limit;

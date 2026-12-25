@@ -502,6 +502,146 @@ fn lists(data: &Path) {
     .unwrap();
 }
 
+/// Record 1, whose two addresses are of a journal platform and of a free site.
+fn title_online(data: &Path) {
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    db.execute_batch(
+        "INSERT INTO works (id, title) VALUES (1, 'Revista fictícia');
+         INSERT INTO instances (id, work_id, title) VALUES (1, 1, 'Revista fictícia');
+         INSERT OR IGNORE INTO ontology_names (name) VALUES ('electronicLocator');
+         INSERT INTO statements (subject_kind, subject_id, position, property, iri)
+             SELECT 3, 1, 1000 + n.v, o.id, 'https://' || n.site || '/revista?a=1'
+             FROM ontology_names o,
+                  (SELECT 0 AS v, 'www.plataforma.example' AS site
+                   UNION ALL SELECT 1, 'aberta.example') n
+             WHERE o.name = 'electronicLocator';",
+    )
+    .unwrap();
+}
+
+/// Every kind of content, as the form names them.
+const KINDS: [&str; 12] = [
+    "text",
+    "notated-music",
+    "audio",
+    "moving-image",
+    "still-image",
+    "serial",
+    "tactile",
+    "cartography",
+    "object",
+    "multimedia",
+    "mixed",
+    "dataset",
+];
+
+/// docs/specs/opac/full-text.md: the proxy, the resolver and their refusals.
+#[test]
+fn the_full_text_opens_by_the_institutions_subscription() {
+    const DIRECT: &str = "href=\"https://www.plataforma.example/revista?a=1\"";
+    const THROUGH: &str =
+        "href=\"https://proxy.example/login?url=https://www.plataforma.example/revista?a=1\"";
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    title_online(data.path());
+    let (_server, address) = start(data.path());
+    let read = || request(address, "GET", "/record/1", "", "");
+    let record = read();
+    assert_status(&record, 200);
+    assert!(record.contains(DIRECT), "{record}");
+    assert!(!record.contains("Find the full text"), "{record}");
+
+    let admin = sign_in(address, "admin");
+    let form = request(address, "GET", PAGE, &admin, "");
+    assert!(
+        form.contains("name=\"kind\" value=\"serial\" checked"),
+        "{form}"
+    );
+    let token = csrf(&form);
+    let told = |version: &str, fields: &[(&str, &str)]| {
+        let fields = [
+            &[("csrf", token.as_str()), ("row_version", version)],
+            fields,
+        ]
+        .concat();
+        post(address, &admin, &format!("{PAGE}/texto-completo"), &fields)
+    };
+    let refused = told(
+        "1",
+        &[
+            ("proxy", "https://proxy.example/login?url="),
+            ("sites", "plataforma.example\nplata forma"),
+        ],
+    );
+    assert_status(&refused, 422);
+    assert!(
+        refused.contains("“plata” is not the name of a site"),
+        "{refused}"
+    );
+    assert!(refused.contains("plata forma</textarea>"), "{refused}");
+    for (fields, message) in [
+        (
+            [("proxy", "javascript:x"), ("sites", "a.example")],
+            "address of the proxy has to start",
+        ),
+        (
+            [("proxy", "https://proxy.example/"), ("sites", "")],
+            "which sites go through",
+        ),
+        (
+            [("proxy", ""), ("sites", "a.example")],
+            "no address of a proxy",
+        ),
+        (
+            [("resolver", "r.example"), ("kind", "serial")],
+            "address of the link resolver",
+        ),
+        (
+            [("resolver", "https://r.example"), ("label", "")],
+            "at least one kind",
+        ),
+    ] {
+        let refused = told("1", &fields);
+        assert_status(&refused, 422);
+        assert!(refused.contains(message), "{refused}");
+    }
+
+    let ways = [
+        ("proxy", "https://proxy.example/login?url="),
+        ("sites", "https://www.plataforma.example/entrar"),
+        ("resolver", "https://resolver.example/find?sid=bib"),
+        ("label", "Ver na assinatura"),
+    ];
+    let every = KINDS.map(|kind| ("kind", kind));
+    assert_status(&told("1", &[&ways[..], &every[..]].concat()), 303);
+    // The record already read changes at once, and only the site of the subscription does.
+    let record = read();
+    assert!(
+        record.contains(THROUGH) && !record.contains(DIRECT),
+        "{record}"
+    );
+    assert!(
+        record.contains("href=\"https://aberta.example/revista?a=1\""),
+        "{record}"
+    );
+    assert!(record.contains("Ver na assinatura</a>"), "{record}");
+    assert!(
+        record.contains("href=\"https://resolver.example/find?sid=bib&#38;ctx_ver=Z39.88-2004"),
+        "{record}"
+    );
+    // What programs read of the record keeps its own address (item 5).
+    let data_of_it = request(address, "GET", "/record/1.ttl", "", "");
+    assert!(!data_of_it.contains("proxy.example"), "{data_of_it}");
+
+    // For serials alone, a record that does not say what it is has no link.
+    let serials = told("2", &[&ways[..], &[("kind", "serial")]].concat());
+    assert_status(&serials, 303);
+    assert!(!read().contains("resolver.example"));
+    assert_status(&told("2", &ways[..2]), 422);
+    assert_status(&told("3", &[]), 303);
+    assert!(read().contains(DIRECT));
+}
+
 /// Posts the carousel's form.
 fn carousel(
     address: SocketAddr,

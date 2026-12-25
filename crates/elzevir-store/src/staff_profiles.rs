@@ -5,6 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_app::audit_entities::AuditEntity;
+use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{
@@ -12,6 +13,7 @@ use elzevir_app::staff_profiles::{
     ProfileRefusal, Reach, ReportBranch, StaffMember, StaffProfile, StaffProfiles, UndecidedGrants,
     keeps_an_administrator,
 };
+use elzevir_app::transfers::TransferRefusal;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::staff_policy::StaffPolicy;
 use rusqlite::{Connection, ErrorCode, OptionalExtension, params};
@@ -46,12 +48,42 @@ pub(crate) fn check_actor(tx: &WriteTx<'_>, command: &WriteCommand) -> Result<()
                     branch,
                 }))
             }
-            _ => crate::patron_sight::check(tx, actor, &granted, command),
+            _ => {
+                crate::patron_sight::check(tx, actor, &granted, command)?;
+                check_transfer(tx.connection(), actor, command)
+            }
         },
         Standing::Active(granted) => Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(
             command.lacking(&granted),
         ))),
     }
+}
+
+/// Refuses a transfer sent by an account that works at some branches only, when the library
+/// chose so (item 42d). What a check-in sends by itself is not a command of the account.
+///
+/// Koha: `circ/branchtransfers.pl`, closed by `IndependentBranchesTransfers` to whoever is
+/// not a superlibrarian.
+fn check_transfer(
+    connection: &Connection,
+    actor: i64,
+    command: &WriteCommand,
+) -> Result<(), Failed> {
+    if !matches!(
+        command,
+        WriteCommand::Circulation(CirculationCommand::Transfer(_))
+    ) || read_reach(connection, actor)? == Reach::Everywhere
+    {
+        return Ok(());
+    }
+    let row = crate::policy::staff_row(connection).map_err(StoreError::from)?;
+    if StaffPolicy::resolve(&row)
+        .transfers_need_every_branch()
+        .value
+    {
+        return Err(crate::transfers::refused(TransferRefusal::OnlyEveryBranch));
+    }
+    Ok(())
 }
 
 /// Where the permissions of staff ID `staff` hold (item 42a). The mark of a limited reach
@@ -76,8 +108,13 @@ pub(crate) fn read_reach(connection: &Connection, staff: i64) -> Result<Reach, S
 }
 
 /// Writes the reach of an account; the command is refused before this when it is the
-/// account's own (item 42a).
-fn set_reach(connection: &Connection, staff: StaffId, reach: &Reach) -> Result<(), Failed> {
+/// account's own or names no branch (item 42a). Only the switch from Koha leaves an account at
+/// no branch.
+pub(crate) fn set_reach(
+    connection: &Connection,
+    staff: StaffId,
+    reach: &Reach,
+) -> Result<(), Failed> {
     let known = |sql: &str, id: i64| {
         connection
             .query_row_cached(sql, params![id], |_| Ok(()))
@@ -97,9 +134,6 @@ fn set_reach(connection: &Connection, staff: StaffId, reach: &Reach) -> Result<(
     let Reach::Only(branches) = reach else {
         return Ok(());
     };
-    if branches.is_empty() {
-        return Err(refused(ProfileRefusal::EmptyReach));
-    }
     connection
         .execute_cached(
             "INSERT INTO staff_reach (staff_id) VALUES (?1)",
@@ -200,6 +234,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<WriteO
         ProfileCommand::SetReach { staff, reach } => {
             if tx.actor() == Some(staff.0) {
                 return Err(refused(ProfileRefusal::OwnReach));
+            }
+            if matches!(reach, Reach::Only(branches) if branches.is_empty()) {
+                return Err(refused(ProfileRefusal::EmptyReach));
             }
             set_reach(connection, *staff, reach)?;
         }

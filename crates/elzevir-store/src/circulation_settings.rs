@@ -1084,6 +1084,15 @@ pub(crate) fn add_opening_branch_columns(connection: &Connection) -> rusqlite::R
     )
 }
 
+/// Migration 391: what an account that works at some branches does not do for the others
+/// (staff-profiles.md, item 42d), empty at first, so nothing changes.
+pub(crate) fn add_own_branch_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_staff_flags(
+        connection,
+        &["requests_of_own_branches", "transfers_need_every_branch"],
+    )
+}
+
 /// Adds to `staff_settings` the yes-or-no columns it lacks.
 fn add_staff_flags(connection: &Connection, columns: &[&str]) -> rusqlite::Result<()> {
     for column in columns {
@@ -1455,8 +1464,8 @@ pub(crate) fn add_on_site_loans_columns(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &ON_SITE_LOANS_COLUMNS)
 }
 
-/// Who uses the library on site and the box kept (migration 391;
-/// policy-choices.md, items 80 and 81), empty at first.
+/// Who uses the library on site and the box kept (migration 393;
+/// policy-choices.md, items 81 and 82), empty at first.
 const ON_SITE_USE_COLUMNS: [(&str, &str); 2] = [
     (
         "on_site_when_blocked",
@@ -1470,7 +1479,7 @@ const ON_SITE_USE_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 391: adds the columns above.
+/// Migration 393: adds the columns above.
 pub(crate) fn add_on_site_use_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &ON_SITE_USE_COLUMNS)
 }
@@ -1731,6 +1740,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::BranchOnlyFromNetwork => "branch_only_from_network",
         ChoiceKey::LoanRulesAtSessionBranch => "loan_rules_at_session_branch",
         ChoiceKey::OverdueNoticesAtSessionBranch => "overdue_notices_at_session_branch",
+        ChoiceKey::RequestsOfOwnBranches => "requests_of_own_branches",
+        ChoiceKey::TransfersNeedEveryBranch => "transfers_need_every_branch",
         ChoiceKey::DeskSounds => "desk_sounds",
         ChoiceKey::FirstWeekday => "first_weekday",
         ChoiceKey::LimitedItemFields => "limited_item_fields",

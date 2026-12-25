@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{ContentChoice, DiscoveryGroup, I18n};
+use crate::{ContentChoice, DiscoveryGroup, FullTextGroup, I18n};
 
 /// `GET /equipe/admin/aparencia`: the name, the accent, the logo, the background and
 /// the browser icon.
@@ -37,6 +37,8 @@ pub struct StaffAppearance<'a> {
     /// What the library tells search engines
     /// (docs/specs/opac/found-by-search-engines.md, item 12).
     pub discovery: DiscoveryGroup,
+    /// The ways to the full text (docs/specs/opac/full-text.md, item 10).
+    pub full_text: FullTextGroup,
     /// The version the form edits.
     pub row_version: i64,
     /// What the last change did, as shown.

@@ -120,6 +120,12 @@ pub struct StaffRow {
     pub loan_rules_at_session_branch: Option<bool>,
     /// `staff.accounts.overdue_notices_at_session_branch` (Koha: `DefaultToLoggedInLibraryOverdueTriggers`).
     pub overdue_notices_at_session_branch: Option<bool>,
+    /// `staff.accounts.requests_of_own_branches`
+    /// (Koha: `IndependentBranchesPatronModifications`).
+    pub requests_of_own_branches: Option<bool>,
+    /// `staff.accounts.transfers_need_every_branch`
+    /// (Koha: `IndependentBranchesTransfers`).
+    pub transfers_need_every_branch: Option<bool>,
     /// `staff.interface.desk_sounds` (Koha: `AudioAlerts`).
     pub desk_sounds: Option<bool>,
     /// `staff.interface.first_weekday` (Koha: `CalendarFirstDayOfWeek`).
@@ -147,6 +153,8 @@ impl StaffRow {
         branch_only_from_network: None,
         loan_rules_at_session_branch: None,
         overdue_notices_at_session_branch: None,
+        requests_of_own_branches: None,
+        transfers_need_every_branch: None,
         desk_sounds: None,
         first_weekday: None,
         limited_item_fields: None,
@@ -189,6 +197,8 @@ pub struct StaffPolicy {
     branch_only_from_network: Resolved<bool>,
     loan_rules_at_session_branch: Resolved<bool>,
     overdue_notices_at_session_branch: Resolved<bool>,
+    requests_of_own_branches: Resolved<bool>,
+    transfers_need_every_branch: Resolved<bool>,
     desk_sounds: Resolved<bool>,
     first_weekday: Resolved<FirstWeekday>,
     limited_item_fields: Resolved<ItemFields>,
@@ -231,6 +241,14 @@ impl StaffPolicy {
             overdue_notices_at_session_branch: row.saved_or(
                 row.overdue_notices_at_session_branch,
                 koha_boolean(ChoiceKey::OverdueNoticesAtSessionBranch),
+            ),
+            requests_of_own_branches: row.saved_or(
+                row.requests_of_own_branches,
+                koha_boolean(ChoiceKey::RequestsOfOwnBranches),
+            ),
+            transfers_need_every_branch: row.saved_or(
+                row.transfers_need_every_branch,
+                koha_boolean(ChoiceKey::TransfersNeedEveryBranch),
             ),
             desk_sounds: row.saved_or(row.desk_sounds, koha_boolean(ChoiceKey::DeskSounds)),
             first_weekday: row.saved_or(row.first_weekday, koha_first_weekday()),
@@ -312,6 +330,20 @@ impl StaffPolicy {
     #[must_use]
     pub const fn overdue_notices_at_session_branch(&self) -> Resolved<bool> {
         self.overdue_notices_at_session_branch
+    }
+
+    /// Whether an account finds only the changes of details asked for at the branches where it works
+    /// (Koha: `IndependentBranchesPatronModifications`, off).
+    #[must_use]
+    pub const fn requests_of_own_branches(&self) -> Resolved<bool> {
+        self.requests_of_own_branches
+    }
+
+    /// Whether only an account that works at every branch sends an Item to another branch
+    /// (Koha: `IndependentBranchesTransfers`, off).
+    #[must_use]
+    pub const fn transfers_need_every_branch(&self) -> Resolved<bool> {
+        self.transfers_need_every_branch
     }
 
     /// Whether the accounts that chose nothing hear the sounds of the desk

@@ -1115,14 +1115,23 @@
     none of them changes anything but the third, which any debt can meet. They
     move money, so a change states its reason. Their effect is in [fees of
     loans](../circulation/rental-fees.md), items 5, 11 and 12.
-80. **On-site loans of who cannot borrow, in the group "Loans and due dates"**
-    (evolution roadmap item `W2-29`). Migration 391 adds
+80. **What is kept to the branches of an account, in the group "Staff and
+    access"** (evolution roadmap item `R-02`, third part). Migration 391 adds
+    two columns to `staff_settings`, empty at first:
+    `staff.accounts.requests_of_own_branches` (Koha:
+    `IndependentBranchesPatronModifications`, no) and
+    `staff.accounts.transfers_need_every_branch` (Koha:
+    `IndependentBranchesTransfers`, no). They need the system permission, have
+    no key in the file, and are saved by the switch from Koha. Their effect is
+    in [staff profiles](staff-profiles.md), item 42d.
+81. **On-site loans of who cannot borrow, in the group "Loans and due dates"**
+    (evolution roadmap item `W2-29`). Migration 393 adds
     `circulation.loans.on_site_when_blocked` (Koha: `OnSiteCheckoutsForce`,
     off), empty at first. It has no key in the file, and the switch from Koha
     saves it. Its effect is in [checkout](../circulation/checkout.md), item
     23b.
-81. **The box of on-site loans kept, in the group "Loans and due dates"**
-    (evolution roadmap item `W2-29`). Migration 391 also adds
+82. **The box of on-site loans kept, in the group "Loans and due dates"**
+    (evolution roadmap item `W2-29`). Migration 393 also adds
     `circulation.loans.keep_on_site` (Koha: `OnSiteCheckoutAutoCheck`, off),
     empty at first, with no key in the file; the switch from Koha saves it. Its
     effect is in [checkout](../circulation/checkout.md), item 23c.

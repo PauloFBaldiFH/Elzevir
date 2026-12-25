@@ -24,7 +24,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
-fn refused(refusal: AppearanceRefusal) -> CommandFailed<WriteRefusal> {
+pub(crate) fn refused(refusal: AppearanceRefusal) -> CommandFailed<WriteRefusal> {
     CommandFailed::Rejected(WriteRefusal::Appearance(refusal))
 }
 
@@ -40,20 +40,8 @@ pub(crate) fn apply(
             accent,
             row_version,
         } => {
-            let changed = connection
-                .execute(
-                    "UPDATE appearance SET name = ?1, accent = ?2, row_version = row_version + 1
-                     WHERE id = 1 AND row_version = ?3",
-                    params![
-                        name.as_ref().map(LibraryName::as_str),
-                        accent.as_str(),
-                        row_version
-                    ],
-                )
-                .map_err(StoreError::from)?;
-            if changed == 0 {
-                return Err(refused(AppearanceRefusal::Stale));
-            }
+            let name = name.as_ref().map(LibraryName::as_str);
+            save_name(connection, name, accent.as_str(), *row_version)?;
             AppearanceOutput::Done
         }
         AppearanceCommand::SetLogo { image, author, at } => {
@@ -124,12 +112,39 @@ pub(crate) fn apply(
             save_discovery(connection, discovery, *row_version)?;
             AppearanceOutput::Done
         }
+        AppearanceCommand::FullText {
+            full_text,
+            row_version,
+        } => {
+            crate::full_text::save(connection, full_text, *row_version)?;
+            AppearanceOutput::Done
+        }
         AppearanceCommand::MigrateKohaName(name) => {
             name_from_koha(connection, name)?;
             AppearanceOutput::Done
         }
     };
     Ok(WriteOutput::Appearance(output))
+}
+
+/// Saves the library's name and accent color, when nobody saved them since `row_version`.
+fn save_name(
+    connection: &Connection,
+    name: Option<&str>,
+    accent: &str,
+    row_version: i64,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let changed = connection
+        .execute(
+            "UPDATE appearance SET name = ?1, accent = ?2, row_version = row_version + 1
+             WHERE id = 1 AND row_version = ?3",
+            params![name, accent, row_version],
+        )
+        .map_err(StoreError::from)?;
+    if changed == 0 {
+        return Err(refused(AppearanceRefusal::Stale));
+    }
+    Ok(())
 }
 
 /// Names the library as Koha named it, over any version of the appearance.
@@ -449,7 +464,10 @@ pub(crate) fn add_discovery_columns(connection: &Connection) -> rusqlite::Result
 
 /// Adds each of `columns` that the row lacks, so that a step run again on a schema that
 /// already has them changes nothing.
-fn add_columns(connection: &Connection, columns: &[(&str, &str)]) -> rusqlite::Result<()> {
+pub(crate) fn add_columns(
+    connection: &Connection,
+    columns: &[(&str, &str)],
+) -> rusqlite::Result<()> {
     for (column, sql) in columns {
         let present: bool = connection.query_row(
             "SELECT EXISTS (SELECT 1 FROM pragma_table_info('appearance') WHERE name = ?1)",
@@ -518,6 +536,7 @@ fn appearance(row: &Row<'_>) -> rusqlite::Result<Appearance> {
                 None => None,
             },
         },
+        full_text: crate::full_text::read(row, 19)?,
     })
 }
 
@@ -529,7 +548,9 @@ impl AppearanceSettings for ElzevirStore {
                     "SELECT name, logo_id, accent, row_version, carousel_model, carousel_list_id,
                             carousel_count, carousel_moves, background, background_image_id,
                             background_image_shown, icon_id, opac_languages, language_selector,
-                            date_form, time_form, amount_form, search_engines, description
+                            date_form, time_form, amount_form, search_engines, description,
+                            proxy_address, proxy_sites, resolver_address, resolver_label,
+                            resolver_kinds
                      FROM appearance WHERE id = 1",
                     [],
                     appearance,

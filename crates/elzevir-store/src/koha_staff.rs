@@ -6,11 +6,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::koha_migration::{KohaStaffBatch, KohaStaffMigrated};
-use elzevir_app::staff::Permission;
-use elzevir_app::staff_profiles::MAX_PROFILES;
+use elzevir_app::staff::{Permission, StaffId};
+use elzevir_app::staff_profiles::{MAX_PROFILES, Reach};
+use elzevir_domain::catalog::BranchId;
 use rusqlite::{Connection, ErrorCode, params};
 
-use crate::staff_profiles::{follow, read_profiles};
+use crate::places::{Coded, by_code};
+use crate::staff_profiles::{follow, read_profiles, set_reach};
 use crate::{CommandFailed, StoreError};
 
 /// Most names tried for one new profile before it keeps a numbered suffix that is free.
@@ -48,6 +50,14 @@ pub(crate) fn apply(
             account.report_branch.as_deref(),
             &mut done,
         )?;
+        if let Some(code) = &account.only_branch {
+            // A library that is not here leaves the account at no branch, for a person to
+            // decide, instead of at every one (item 42a).
+            let home = by_code(connection, Coded::Branch, code)?.map(BranchId);
+            let reach = Reach::Only(home.into_iter().collect());
+            set_reach(connection, StaffId(staff), &reach)?;
+            done.limited += 1;
+        }
         let profile = if let Some(profile) = profiles.get(&account.permissions) {
             *profile
         } else {
@@ -155,7 +165,7 @@ fn grant_home_branch(
     let Some(code) = code else {
         return Ok(());
     };
-    if let Some(branch) = crate::places::by_code(connection, crate::places::Coded::Branch, code)? {
+    if let Some(branch) = by_code(connection, Coded::Branch, code)? {
         connection.execute(
             "INSERT INTO report_branch_grants (staff_id, branch_id) VALUES (?1, ?2)
              ON CONFLICT DO NOTHING",

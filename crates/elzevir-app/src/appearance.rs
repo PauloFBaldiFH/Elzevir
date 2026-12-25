@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::backdrop::{Background, BackgroundChoice, BackgroundImage, IconImage};
 use crate::content_images::{ImageBytes, ImageId};
+use crate::full_text::FullText;
 use crate::staff::StaffId;
 
 /// Most characters of the library's name (spec, item 1).
@@ -254,6 +255,9 @@ pub struct Appearance {
     /// What the library tells search engines
     /// (docs/specs/opac/found-by-search-engines.md, items 10 to 12).
     pub discovery: Discovery,
+    /// The ways to the full text by the institution's subscriptions
+    /// (docs/specs/opac/full-text.md).
+    pub full_text: FullText,
     /// Its version, for an edit.
     pub row_version: i64,
 }
@@ -344,6 +348,14 @@ pub enum AppearanceCommand {
         /// The version the person edited.
         row_version: i64,
     },
+    /// The ways to the full text, with the version the person read
+    /// (docs/specs/opac/full-text.md, item 10).
+    FullText {
+        /// The proxy and the resolver.
+        full_text: FullText,
+        /// The version the person edited.
+        row_version: i64,
+    },
     /// The switch: Koha's `LibraryName`, which leaves the logo and accent as they are
     /// (spec, item 8).
     MigrateKohaName(LibraryName),
@@ -366,6 +378,7 @@ impl AppearanceCommand {
             Self::Languages { .. } => "appearance.languages",
             Self::Forms { .. } => "appearance.forms",
             Self::Discovery { .. } => "appearance.discovery",
+            Self::FullText { .. } => "appearance.full_text",
             Self::MigrateKohaName(_) => "appearance.migrate_koha",
         }
     }
@@ -386,6 +399,7 @@ impl AppearanceCommand {
             | Self::Languages { .. }
             | Self::Forms { .. }
             | Self::Discovery { .. }
+            | Self::FullText { .. }
             | Self::MigrateKohaName(_) => None,
         }
     }
