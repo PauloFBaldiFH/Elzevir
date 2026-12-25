@@ -11,6 +11,13 @@ use quick_xml::reader::NsReader;
 
 /// Largest response body read.
 pub const MAX_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
+/// The diagnostics of a query whose index the server does not have: its context set, itself,
+/// or the two together.
+const UNKNOWN_INDEX: [&str; 3] = [
+    "info:srw/diagnostic/1/15",
+    "info:srw/diagnostic/1/16",
+    "info:srw/diagnostic/1/18",
+];
 /// Most characters of a diagnostic kept.
 const MAX_DIAGNOSTIC_CHARS: usize = 300;
 
@@ -26,8 +33,13 @@ pub enum ParsedResponse {
         /// Records that were not valid MARC, or beyond one page.
         skipped: u32,
     },
-    /// The server's diagnostic message.
-    Diagnostic(String),
+    /// The server's diagnostic.
+    Diagnostic {
+        /// Its message and details.
+        message: String,
+        /// Whether it is that the server does not have an index it was asked for.
+        unknown_index: bool,
+    },
 }
 
 /// Why a response cannot be read.
@@ -50,6 +62,7 @@ struct Reading {
     records: Vec<Record>,
     skipped: u32,
     diagnostic: Vec<String>,
+    unknown_index: bool,
     text: String,
 }
 
@@ -121,7 +134,10 @@ pub fn parse(body: &[u8]) -> Result<ParsedResponse, ResponseError> {
             .chars()
             .take(MAX_DIAGNOSTIC_CHARS)
             .collect();
-        return Ok(ParsedResponse::Diagnostic(message));
+        return Ok(ParsedResponse::Diagnostic {
+            message,
+            unknown_index: reading.unknown_index,
+        });
     }
     let total = reading.total.ok_or(ResponseError::NotSru)?;
     Ok(ParsedResponse::Records {
@@ -158,6 +174,7 @@ impl Reading {
             {
                 self.diagnostic.push(text.to_owned());
             }
+            b"uri" if UNKNOWN_INDEX.contains(&text) => self.unknown_index = true,
             _ => {}
         }
         self.text.clear();

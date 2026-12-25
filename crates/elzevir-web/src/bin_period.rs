@@ -65,7 +65,7 @@ pub(crate) async fn past(state: &AppState, period: BinPeriod) -> Option<Past> {
         page: 1,
         ..BinQuery::default()
     };
-    let batches = state.record_batches.clone();
+    let batches = state.batches.records.clone();
     let (found, batches) = tokio::task::spawn_blocking(move || {
         let found = catalog.deletions(&query).ok()?;
         let batches = match batches {
