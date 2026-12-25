@@ -1791,13 +1791,6 @@ const fn subscription_permission(command: &SubscriptionCommand) -> Permission {
         SubscriptionCommand::Create { .. } | SubscriptionCommand::MigrateKoha { .. } => {
             Permission::CreateSubscriptions
         }
-        // Koha: `serials.edit_subscription` (history-and-alerts.md, item 4); closing and
-        // reopening need it too, as `cud-close` and `cud-reopen` do
-        // (renewal-and-expiry.md, item 14).
-        SubscriptionCommand::Edit { .. }
-        | SubscriptionCommand::EditHistory { .. }
-        | SubscriptionCommand::Close { .. }
-        | SubscriptionCommand::Reopen { .. } => Permission::EditSubscriptions,
         SubscriptionCommand::Delete { .. } => Permission::DeleteSubscriptions,
         // Koha: `serials.renew_subscription` (renewal-and-expiry.md, item 14).
         SubscriptionCommand::Renew { .. }
@@ -1812,7 +1805,14 @@ const fn subscription_permission(command: &SubscriptionCommand) -> Permission {
         {
             Permission::RenewSubscriptions
         }
-        SubscriptionCommand::ChangeSeveral(_)
+        // Koha: `serials.edit_subscription` (history-and-alerts.md, item 4); closing and
+        // reopening need it too, as `cud-close` and `cud-reopen` do
+        // (renewal-and-expiry.md, item 14).
+        SubscriptionCommand::Edit { .. }
+        | SubscriptionCommand::EditHistory { .. }
+        | SubscriptionCommand::Close { .. }
+        | SubscriptionCommand::Reopen { .. }
+        | SubscriptionCommand::ChangeSeveral(_)
         | SubscriptionCommand::PlanSeveral { .. }
         | SubscriptionCommand::CallOffSeveral { .. }
         | SubscriptionCommand::MakePlanned { .. }
