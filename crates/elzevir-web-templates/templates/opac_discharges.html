@@ -1,0 +1,52 @@
+{# The statement that the patron owes nothing (docs/specs/circulation/discharge.md, items 21 to 22). #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("opac-discharge-title") }}{% endblock %}
+{% block content %}
+<div class="opac-narrow">
+<section class="panel" aria-labelledby="discharge-title">
+  <p class="eyebrow"><a href="/conta">{{ t.get("opac-my-account") }}</a></p>
+  <h1 id="discharge-title">{{ t.get("opac-discharge-title") }}</h1>
+  {% if let Some(notice) = notice %}<p class="codes-alert {% if notice.refused %}codes-refused{% else %}codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}" tabindex="-1" autofocus>{{ notice.text }}</p>{% endif %}
+  <p class="muted">{{ t.get("opac-discharge-intro") }}</p>
+  {% if let Some(text) = closed %}<p>{{ text }}</p>{% endif %}
+  {% if let Some((text, reason)) = declined %}<p>{{ text }}</p>
+  <blockquote>{{ reason }}</blockquote>{% endif %}
+  {% if let Some(request) = waiting %}<p>{{ request.text }}</p>
+  <form method="post" action="/conta/nada-consta/{{ request.id }}/desistir"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="quiet">{{ t.get("opac-discharge-withdraw") }}</button></form>{% endif %}
+  {% if !stopped.is_empty() %}<p>{{ t.get("opac-discharge-stopped") }}</p>
+  <ul>{% for text in stopped %}<li>{{ text }}</li>{% endfor %}</ul>
+  {% if !loans.is_empty() %}<ul class="muted">{% for loan in loans %}<li>{{ loan }}</li>{% endfor %}</ul>{% endif %}
+  <p>{{ t.get("opac-discharge-stopped-next") }} <a href="/conta">{{ t.get("opac-my-account") }}</a></p>{% endif %}
+</section>
+{% if asks %}<section class="panel" aria-labelledby="ask-date-title">
+  <h2 id="ask-date-title">{{ t.get("opac-discharge-on-date") }}</h2>
+  <p>{{ t.get("opac-discharge-on-date-hint") }}</p>
+  <form method="post" action="/conta/nada-consta">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="tipo" value="on_date">
+    <button type="submit">{{ t.get("opac-discharge-ask-on-date") }}</button>
+  </form>
+</section>
+<section class="panel" aria-labelledby="ask-closing-title">
+  <h2 id="ask-closing-title">{{ t.get("opac-discharge-closing") }}</h2>
+  <p>{{ t.get("opac-discharge-closing-hint") }}</p>
+  <form method="post" action="/conta/nada-consta">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="tipo" value="closing">
+    <p><label><input type="checkbox" name="saindo" value="1" required> {{ t.get("opac-discharge-closing-confirm") }}</label></p>
+    <button type="submit">{{ t.get("opac-discharge-ask-closing") }}</button>
+  </form>
+</section>{% endif %}
+{% if !issued.is_empty() %}<section class="panel" aria-labelledby="own-discharges-title">
+  <h2 id="own-discharges-title">{{ t.get("discharges-issued-title") }}</h2>
+  <ul class="opac-loans">
+  {% for discharge in issued %}
+    <li><span class="loan-title">{{ discharge.kind }}</span>
+      <span class="loan-meta">{{ discharge.issued }}</span>
+      {% if let Some(reversed) = discharge.reversed %}<span class="loan-meta">{{ reversed }}</span>{% else %}
+      <span class="loan-meta">{{ discharge.code }}</span>
+      {% if prints %}<span class="loan-meta"><a href="/conta/nada-consta/{{ discharge.id }}/declaracao" target="_blank" rel="noopener">{{ t.get("discharges-print") }}</a></span>{% endif %}{% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+</section>{% endif %}
+</div>
+{% endblock %}
