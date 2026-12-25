@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Patron and patron category commands (docs/specs/circulation/patrons.md).
 
+use std::collections::BTreeMap;
+
 use elzevir_domain::catalog::{BranchId, InstanceId, Money};
 use elzevir_domain::category_ages::{BadCategoryAges, CategoryAges, OutsideAges};
 use elzevir_domain::language::Language;
@@ -1384,6 +1386,18 @@ pub trait PatronDesk: Send + Sync {
         actor: StaffId,
         id: PatronId,
     ) -> Result<Option<BranchId>, PatronDeskError>;
+
+    /// Those of `patrons` whom `actor` does not see, each with their home branch, for a list
+    /// that has them among others (docs/specs/operations/staff-profiles.md, item 42c).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn elsewhere(
+        &self,
+        actor: StaffId,
+        patrons: &[PatronId],
+    ) -> Result<BTreeMap<PatronId, BranchId>, PatronDeskError>;
 
     /// The first page of [`PatronDesk::search_page`].
     ///

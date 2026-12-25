@@ -13,16 +13,18 @@ use elzevir_app::holds_to_pull::{
     NotOnShelf, NotOnShelfDone, PullFilter, PullListItem, PullListRow, PullLoss, PullOrder,
     PullPage, PullPart, ROWS_PER_PAGE,
 };
+use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{BranchId, ItemId};
 use elzevir_domain::hold::HoldId;
 use elzevir_web_templates::{
-    DeskOption, I18n, Notice, OverdueSort, PullItemView, PullRowView, StaffHoldsToPull, url_encode,
+    I18n, Notice, OverdueSort, PullItemView, PullRowView, StaffHoldsToPull, url_encode,
 };
 use jiff::civil::Date;
 use serde::Deserialize;
 
 use crate::after_post::{self, Kept};
 use crate::circulation::{Opened, back_office, now, ok, refusal_notices, refused};
+use crate::patron_sight::{Elsewhere, work_at};
 use crate::patrons::{full_name, shown, today};
 use crate::security::tokens_match;
 use crate::{AppState, render};
@@ -141,8 +143,13 @@ fn item_view(t: &I18n, item: PullListItem) -> PullItemView {
     }
 }
 
-fn row_view(t: &I18n, row: PullListRow) -> PullRowView {
+fn row_view(t: &I18n, elsewhere: &Elsewhere, row: PullListRow) -> PullRowView {
     let hold = row.first_hold;
+    let (patron, patron_url) = elsewhere.person(
+        hold.patron,
+        full_name(&hold.surname, hold.first_name.as_deref()),
+        format!("/equipe/leitores/{}", hold.patron.0),
+    );
     let available = u64::try_from(row.items.len()).unwrap_or(u64::MAX);
     PullRowView {
         hold: hold.hold.0,
@@ -160,8 +167,8 @@ fn row_view(t: &I18n, row: PullListRow) -> PullRowView {
                 ("available", available),
             ],
         ),
-        patron_url: format!("/equipe/leitores/{}", hold.patron.0),
-        patron: full_name(&hold.surname, hold.first_name.as_deref()),
+        patron_url,
+        patron,
         hold_line: t.get_texts(
             "pull-hold-line",
             &[
@@ -267,6 +274,11 @@ async fn page(
     ) else {
         return (StatusCode::BAD_REQUEST, "bad filter").into_response();
     };
+    let at = match work_at(state, &session, chosen, Permission::CirculationBackOffice).await {
+        Ok(at) => at,
+        Err(response) => return response,
+    };
+    let chosen = at.branch;
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let filter = PullFilter {
         first,
@@ -298,6 +310,11 @@ async fn page(
     if chosen.is_some() && branch_name.is_none() {
         return (StatusCode::NOT_FOUND, "no such branch").into_response();
     }
+    let named = found.rows.iter().map(|row| row.first_hold.patron).collect();
+    let elsewhere = match Elsewhere::among(state, &session, named).await {
+        Ok(elsewhere) => elsewhere,
+        Err(status) => return status.into_response(),
+    };
     let titles = u64::try_from(found.titles).unwrap_or(u64::MAX);
     let last_page = found.titles.div_ceil(ROWS_PER_PAGE).max(1);
     let paged = part != PullPart::Whole;
@@ -324,21 +341,18 @@ async fn page(
         next_url: (paged && found.page < last_page).then(|| to(PullPart::Page(found.page + 1))),
         whole_url: (paged && last_page > 1).then(|| to(PullPart::Whole)),
         pages_url: (!paged && last_page > 1).then(|| to(PullPart::Page(1))),
-        branches: codes
-            .branches
-            .into_iter()
-            .map(|branch| DeskOption {
-                id: branch.id.0,
-                selected: Some(branch.id) == chosen,
-                name: branch.name,
-            })
-            .collect(),
+        every: at.every(),
+        branches: at.options(codes.branches),
         swapped: first > last,
         totals: t.get_numbers(
             "pull-totals",
             &[("titles", titles), ("items", found.to_pull)],
         ),
-        rows: found.rows.into_iter().map(|row| row_view(t, row)).collect(),
+        rows: found
+            .rows
+            .into_iter()
+            .map(|row| row_view(t, &elsewhere, row))
+            .collect(),
     });
     if refusal && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
