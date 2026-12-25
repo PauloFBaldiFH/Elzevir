@@ -92,3 +92,34 @@ fn the_biblivre_archive_gives_all_its_tables() {
         "biblivre_teste.tsv",
     );
 }
+
+#[test]
+fn declared_keys_are_the_ones_pg_restore_writes() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let evidence = "docs/evidence/import-v4/dump-tables/biblivre-keys.tsv";
+    let evidence = std::fs::read_to_string(root.join(evidence)).unwrap();
+    for dump in [
+        "samples-import-tool/biblivre-lab/biblivre_teste.dump",
+        "crates/elzevir-app/tests/data/pgdmp/biblivre-statements.sql",
+    ] {
+        let dump = std::fs::read(root.join(dump)).unwrap();
+        let listed = list(dump.as_slice(), DumpReader::of(&dump)).unwrap();
+        let mut lines = Vec::new();
+        for table in &listed.tables {
+            if let Some(key) = &table.keys.primary {
+                lines.push(format!("{}\tprimary\t{}\n", table.name, key.join("+")));
+            }
+            for reference in &table.keys.foreign {
+                lines.push(format!(
+                    "{}\tforeign\t{}\t{}\t{}\n",
+                    table.name,
+                    reference.columns.join("+"),
+                    reference.table,
+                    reference.key.join("+")
+                ));
+            }
+        }
+        lines.sort_unstable();
+        assert_eq!(lines.concat(), evidence);
+    }
+}

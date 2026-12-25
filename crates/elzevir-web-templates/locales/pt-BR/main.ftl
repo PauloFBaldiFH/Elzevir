@@ -4508,6 +4508,10 @@ trail-rules-about = Regras de circulação
 trail-rules-back = Voltar às regras de circulação
 trail-catalog-settings-about = Configurações do catálogo
 trail-catalog-settings-back = Voltar às configurações do catálogo
+trail-harvest-sets-about = Coleta por outros catálogos
+trail-harvest-sets-added = Conjunto “{ $name }” ({ $spec }) criado, com a busca { $search }
+trail-harvest-sets-changed = Conjunto “{ $name }” ({ $spec }) salvo, com a busca { $search }
+trail-harvest-sets-deleted = Conjunto “{ $name }” apagado
 trail-opac-rules-about = O que o público não vê
 trail-opac-rules-back = Voltar às regras
 trail-opac-rules-save = { $count ->
@@ -5289,6 +5293,19 @@ opac-self-renewal-debt = Você não pode renovar a inscrição aqui: a dívida �
 opac-self-renewal-no-later-day = Renovar agora não daria mais tempo à sua inscrição. Fale com a biblioteca.
 opac-hold-place = Reservar
 opac-save-record = Salvar registro
+opac-cite = Citar
+opac-cite-list = Citar estes títulos
+opac-cite-title = Citar
+opac-cite-back = Voltar ao registro
+opac-cite-back-list = Voltar à lista
+opac-cite-copy-all = Copiar todas
+opac-cite-copy-failed = O navegador não deixou copiar o texto. Selecione-o e copie à mão.
+opac-cite-check = Feita a partir do registro da biblioteca. Confira com a obra antes de entregar o seu texto.
+opac-cite-files = Arquivos para gerenciadores de referências
+opac-cite-left-out = { $count ->
+    [one] 1 título da lista ficou sem referência, porque o registro está incompleto.
+   *[other] { $count } títulos da lista ficaram sem referência, porque os registros estão incompletos.
+}
 opac-hold-hint = O primeiro exemplar que ficar livre é separado para você na biblioteca escolhida; avisamos quando estiver à sua espera.
 opac-hold-choose-hint = A biblioteca pede que você escolha o exemplar. Ele é separado para você na biblioteca escolhida quando ficar livre; avisamos quando estiver à sua espera.
 opac-hold-which = Qual exemplar
@@ -5709,6 +5726,7 @@ draft-tie-title = Só o título é igual:
 draft-bring-instance = Só a Instância, nesta Obra
 draft-bring-expression = Como outra Obra desta família
 draft-under-work = Nova Instância da Obra “{ $work }”, que não muda.
+draft-left-out = Não veio, porque este catálogo não tem lugar para isso: { $properties }. O registro recebido fica guardado.
 draft-keys = As setas percorrem os registros. 1 traz a Obra e a Instância; 2, só a Instância para a Obra que este catálogo tem.
 draft-compare = Comparar e completar
 draft-beside = Os dois registros lado a lado
@@ -6279,6 +6297,11 @@ import-propose-parent = Aponta para
 import-propose-by = Decidido por
 import-propose-by-you = Você
 import-propose-by-values = Os valores
+import-propose-by-source = O dump
+import-propose-primary = Chaves primárias declaradas pelo dump
+import-propose-declared = declarada pelo dump
+import-propose-disagreements = O dump e os valores discordam
+import-propose-disagreements-help = O dump declara que estas colunas apontam para uma tabela, e os valores apontam para outra. Escolha a certa ou deixe sem decidir.
 import-propose-with-orphans = Referências com linhas que não encontram nada. Declare-as no texto da receita se confirmar.
 import-propose-orphans = Linhas que não encontram nada
 import-propose-orphan-values = Valores que não encontram nada
@@ -11318,6 +11341,7 @@ sources-charset-hint = Mude só quando os acentos saírem errados.
 sources-url = Endereço
 sources-version = Versão do SRU
 sources-schema = Esquema do registro
+sources-schema-hint = O comum é “marcxml”. Para registros em BIBFRAME, escreva o nome que este servidor dá, como “bibframe2” ou “lc_bf_instance”.
 sources-indexes = Índices de busca
 sources-indexes-hint = Como este servidor chama cada campo da busca, por exemplo “bath.isbn”. Um campo em branco é procurado no índice de qualquer campo.
 sources-attributes = Atributos de busca
@@ -12028,6 +12052,58 @@ catalog-settings-save = Salvar
 catalog-settings-saved = Configurações do catálogo salvas.
 catalog-settings-error-stale = Alguém mudou as configurações do catálogo enquanto isso. Confira e salve de novo.
 catalog-settings-error-format = Escolha um dos formatos.
+
+# The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i).
+harvest-sets-title = Coleta por outros catálogos
+harvest-sets-hint = Um conjunto é uma parte do catálogo que outra biblioteca ou um portal pode copiar sozinha, como uma coleção digital. Cada um acompanha uma busca do OPAC: o que entra ou sai da busca entra ou sai do conjunto. O que o público não vê não está em nenhum conjunto.
+harvest-sets-address = Os outros catálogos coletam por este endereço:
+harvest-sets-off = Ninguém pode coletar agora: o servidor de coleta está desligado na configuração do servidor (a seção [oai] do elzevir.toml). Os conjuntos ficam guardados e passam a ser oferecidos quando ele for ligado.
+harvest-sets-total = { $count ->
+        [0] Nenhum conjunto ainda. Sem conjuntos, só o catálogo inteiro é oferecido.
+        [one] { $count } conjunto
+       *[other] { $count } conjuntos
+    }
+harvest-sets-new = Novo conjunto
+harvest-sets-one = Conjunto { $name }
+harvest-sets-back = Voltar aos conjuntos
+harvest-sets-name = Nome
+harvest-sets-spec = Código do conjunto (setSpec)
+harvest-sets-spec-hint = Os outros catálogos pedem o conjunto por este código. Use letras sem acento, números, hífen e sublinhado; dois-pontos põem um conjunto dentro de outro, como em teses:direito. Mudar o código interrompe quem já coleta o conjunto.
+harvest-sets-source = O que ele tem
+harvest-sets-other = Outra busca, escrita no campo seguinte
+harvest-sets-source-saved = Buscas salvas
+harvest-sets-search = Outra busca do OPAC
+harvest-sets-source-hint = Escolha na lista, ou deixe “Outra busca” e cole o endereço de uma busca feita no OPAC. Uma busca salva que o OPAC não consegue fazer inteira não aparece na lista.
+harvest-sets-description = Descrição (opcional)
+harvest-sets-description-hint = Para quem coleta: o que o conjunto tem e a quem interessa.
+harvest-sets-now = Registros agora
+harvest-sets-count = { $count ->
+        [0] Nenhum registro
+        [one] { $count } registro
+       *[other] { $count } registros
+    }
+harvest-sets-stopped = O OPAC já não faz esta busca inteira, por isso o conjunto parou de acompanhar o catálogo. Abra-o e escolha de novo.
+harvest-sets-preview = Ver quantos registros
+harvest-sets-previewed = { $count ->
+        [0] Ainda não foi salvo. Nenhum registro estaria neste conjunto agora.
+        [one] Ainda não foi salvo. { $count } registro estaria neste conjunto agora.
+       *[other] Ainda não foi salvo. { $count } registros estariam neste conjunto agora.
+    }
+harvest-sets-see = Ver no OPAC
+harvest-sets-saved = Conjunto salvo. A próxima coleta já o encontra.
+harvest-sets-deleted = Conjunto apagado. Os registros dele continuam no catálogo.
+harvest-sets-delete = Apagar este conjunto
+harvest-sets-delete-warning = Os outros catálogos não poderão mais pedir este conjunto, e o protocolo não tem como avisá-los. Nenhum registro é apagado do catálogo.
+harvest-sets-delete-confirm = Apagar o conjunto
+harvest-sets-error-spec = Nada foi salvo: o código tem de 1 a { $limit } caracteres, só letras sem acento, números e - _ . ! ~ * ' ( ), com dois-pontos entre os níveis.
+harvest-sets-error-taken = Nada foi salvo: outro conjunto já tem o código { $spec }. Escolha outro.
+harvest-sets-error-name = Nada foi salvo: o nome tem de 1 a { $limit } caracteres.
+harvest-sets-error-description = Nada foi salvo: a descrição tem { $given } caracteres, e o máximo é { $limit }.
+harvest-sets-error-empty = Nada foi salvo: diga o que o conjunto tem. Escolha na lista, ou escreva outra busca.
+harvest-sets-error-search = Nada foi salvo: o OPAC não faria esta busca inteira, ou ela encontra o catálogo todo, e o conjunto teria mais do que você escolheu. Escolha na lista, ou faça a busca no OPAC e cole o endereço dela.
+harvest-sets-error-many = Nada foi salvo: a biblioteca já tem { $limit } conjuntos, o máximo que guarda. Apague um antes.
+harvest-sets-error-gone = Nada foi salvo: alguém apagou este conjunto enquanto isso.
+harvest-sets-error-stale = Nada foi salvo: alguém mudou este conjunto enquanto isso. O que você digitou continua aqui; salve de novo para ficar com o seu.
 
 # What the public does not see by rule (docs/specs/catalog/opac-visibility.md, items 18 to 21).
 opac-rules-title = O que o público não vê

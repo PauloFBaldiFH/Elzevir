@@ -22,6 +22,7 @@
   <div class="draft-note" data-draft="{{ draft.key }}">
     <p>{{ t.get("draft-from") }} {{ draft.source }}</p>
     {% if let Some(work) = draft.work %}<p>{{ t.get_with("draft-under-work", "work", work) }}</p>{% endif %}
+    {% if let Some(left_out) = draft.left_out %}<p>{{ t.get_with("draft-left-out", "properties", left_out) }}</p>{% endif %}
     {% for isbn in draft.duplicates %}
     <p class="draft-duplicate">{{ t.get("draft-duplicate") }} {{ isbn }}. <a href="/equipe/acervo?q={{ isbn }}">{{ t.get("draft-duplicate-open") }}</a></p>
     {% endfor %}

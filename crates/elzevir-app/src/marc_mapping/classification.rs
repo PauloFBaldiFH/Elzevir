@@ -28,10 +28,14 @@ pub(super) const CLASSIFICATIONS: [(&[u8; 3], &str); 4] = [
 pub(super) const LIBRARY_OF_CONGRESS: &str = "dlc";
 
 /// The classifications of the Work, in field order, without the main number, which the
-/// Work keeps in its own field (see [`main`]). The statement of the main number keeps the
-/// rest of its field and goes when nothing is left.
+/// Work keeps in its own field (see [`main`]).
 pub(super) fn of_work(marc: &Marc<'_>) -> Vec<Statement> {
-    let mut statements = all(marc);
+    without_main(all(marc))
+}
+
+/// `statements` without the main number. The statement of the main number keeps the rest of
+/// its field and goes when nothing is left.
+pub(crate) fn without_main(mut statements: Vec<Statement>) -> Vec<Statement> {
     if let Some(at) = main_index(&statements) {
         let empty = match statements.get_mut(at).map(|s| &mut s.value) {
             Some(Value::Resource(main)) => {
@@ -57,8 +61,12 @@ pub(super) fn of_work(marc: &Marc<'_>) -> Vec<Statement> {
 /// source code of an `084`): the first number of the first DDC classification, or else of
 /// the UDC, or else of the LCC, or else of the first `084` with a `$2`.
 pub(super) fn main(marc: &Marc<'_>) -> (Option<String>, Option<String>) {
-    let statements = all(marc);
-    let Some(Value::Resource(main)) = main_index(&statements)
+    main_of(&all(marc))
+}
+
+/// The main number of `statements`, all of them classifications, and its scheme.
+pub(crate) fn main_of(statements: &[Statement]) -> (Option<String>, Option<String>) {
+    let Some(Value::Resource(main)) = main_index(statements)
         .and_then(|at| statements.get(at))
         .map(|s| &s.value)
     else {
