@@ -3,10 +3,10 @@
 {% block content %}
 <div class="report-studio">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a>
-<a href="/equipe/relatorios/estudio">{{ t.get("studio-title") }}</a>
-<a href="/equipe/relatorios/instituicao/grupos">{{ t.get("report-groups-title") }}</a></nav>
+{% if writes %}<a href="/equipe/relatorios/estudio">{{ t.get("studio-title") }}</a>
+<a href="/equipe/relatorios/instituicao/grupos">{{ t.get("report-groups-title") }}</a>{% endif %}</nav>
 <h1>{{ t.get("report-all-title") }}</h1>
-<p>{{ t.get("report-all-about") }}</p>
+<p>{% if writes %}{{ t.get("report-all-about") }}{% else %}{{ t.get("report-all-about-run") }}{% endif %}</p>
 {% if any %}
 <form method="get" class="studio-bar" action="/equipe/relatorios/instituicao">
 <label>{{ t.get("studio-search") }} <input type="search" name="q" value="{{ search }}" maxlength="100"></label>
@@ -31,7 +31,7 @@
 <th scope="row"><a href="/equipe/relatorios/estudio{% if row.runs %}/{{ row.id }}/rodar{% else %}?id={{ row.id }}{% endif %}">{{ row.name }}</a></th>
 <td>{% if row.sql %}{{ t.get("studio-sql") }}{% else %}{{ t.get("studio-blocks") }}{% endif %}</td>
 <td>{{ row.revision }}</td><td>{{ row.saved_at }}</td>
-<td><a href="/equipe/relatorios/instituicao/{{ row.id }}">{{ t.get("report-all-open") }}<span class="visually-hidden"> · {{ row.name }}</span></a>
+<td>{% if writes %}<a href="/equipe/relatorios/instituicao/{{ row.id }}">{{ t.get("report-all-open") }}<span class="visually-hidden"> · {{ row.name }}</span></a>{% endif %}
 <form method="post" action="/equipe/relatorios/instituicao">
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="report_id" value="{{ row.id }}">
 <input type="hidden" name="volta" value="{{ back }}">
@@ -42,6 +42,7 @@
 {% if let Some(url) = next %}<a href="{{ url }}" rel="next">{{ t.get("studio-next") }}</a>{% endif %}
 </nav>{% endif %}
 {% endif %}
-{% else %}<p role="status">{{ t.get("report-all-empty") }} <a href="/equipe/relatorios/estudio">{{ t.get("studio-title") }}</a></p>{% endif %}
+{% else if writes %}<p role="status">{{ t.get("report-all-empty") }} <a href="/equipe/relatorios/estudio">{{ t.get("studio-title") }}</a></p>
+{% else %}<p role="status">{{ t.get("report-all-empty-run") }}</p>{% endif %}
 </div>
 {% endblock %}

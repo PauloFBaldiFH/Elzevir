@@ -15,6 +15,9 @@ use crate::restrictions::{MAX_REASON_CHARS, MAX_TYPE_CHARS};
 /// Koha's type for a restriction the staff placed without choosing another.
 const MANUAL: &str = "MANUAL";
 
+/// Koha's type for the one a discharge placed.
+const DISCHARGE: &str = "DISCHARGE";
+
 /// Koha's restriction types, by code.
 #[derive(Debug, Default)]
 pub(super) struct RestrictionTypes {
@@ -114,6 +117,7 @@ pub(super) fn read(
                     },
                     expires,
                     created_at: in_zone(created),
+                    discharge: code.as_deref() == Some(DISCHARGE),
                 },
             ));
             continue;
@@ -137,6 +141,7 @@ pub(super) fn read(
             },
             expires,
             created_at: in_zone(created),
+            discharge: false,
         });
     }
     placed.sort_by_key(|(_, created, _)| *created);
