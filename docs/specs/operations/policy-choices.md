@@ -452,6 +452,10 @@
     ([orders](../acquisitions/orders.md), item 24a), from Koha's
     `OPACAcquisitionDetails`, off by default. The switch saves the value
     Koha had.
+    Its fourth is `catalog.portal.missed_search_days` (item `W4-09`): for
+    how many days the searches of the public without a result are kept
+    ([searches without a result](../opac/searches-without-result.md), items
+    19 to 22), 180 by default and none at 0. Koha has nothing like it.
 29. **Its command and its screen.** `catalog_settings.choose` saves one
     choice, or empties it, over the version of the row the person read, and
     refuses a stale one like item 13. The screen is
@@ -927,38 +931,38 @@
     [holds](../circulation/holds.md), item 7a; the staff write notes whatever
     it says.
 58. **A hold filled at a terminal, in the group "Holds"** (evolution roadmap item
-    `W2-28`, thirty-fourth group). Migration 354 adds
+    `W2-28`, thirty-fourth group). Migration 356 adds
     `circulation.holds.terminal_holds_wait` (Koha: `HoldsNeedProcessingSIP`,
     off), empty at first. It has no key in the file, and the switch from Koha
     saves it. Its effect is in [holds](../circulation/holds.md), item 14b.
 59. **A hold the rules refuse, in the group "Desk blocks and exceptions"**
-    (evolution roadmap item `W2-28`, thirty-sixth group). Migration 356 adds
+    (evolution roadmap item `W2-28`, thirty-sixth group). Migration 358 adds
     `circulation.desk_blocks.allow_hold_policy_override` (Koha:
     `AllowHoldPolicyOverride`, off), empty at first. It has no key in the
     file, a change needs its reason, and the switch from Koha saves it. Its
     effect and its proof are in
     [desk exceptions](../circulation/desk-exceptions.md), items 37 and 38.
 60. **The Item of an expired hold, in the group "Holds"** (evolution roadmap item
-    `W2-28`, thirty-seventh group). Migration 356 adds
+    `W2-28`, thirty-seventh group). Migration 358 adds
     `circulation.holds.pass_expired_hold_on` (Koha: `ExpireReservesAutoFill`,
     off), empty at first, and to each hold the day it was passed on. It has no
     key in the file, and the switch from Koha saves it. Its effect is in
     [holds](../circulation/holds.md), item 18b.
 61. **The slip of a hold printed at once, in the group "Holds"** (evolution roadmap item
-    `W2-28`, thirty-eighth group). Migration 356 adds
+    `W2-28`, thirty-eighth group). Migration 358 adds
     `circulation.holds.print_slip_when_set_aside` (Koha:
     `HoldsAutoFillPrintSlip`, off), empty at first. It has no key in the file,
     and the switch from Koha saves it. It acts only where the check-in sets
     Items aside by itself. Its effect is in
     [holds](../circulation/holds.md), item 50a.
 62. **Holds on several titles at once, in the group "Holds"** (evolution roadmap item
-    `W2-28`, thirty-ninth group). Migration 357 adds
+    `W2-28`, thirty-ninth group). Migration 359 adds
     `circulation.holds.several_titles` (Koha: `DisplayMultiPlaceHold`, on),
     empty at first. It has no key in the file, and the switch from Koha saves
     it. Its effect is in [the patron's account](../opac/patron-account.md),
     item 23b, and in [holds](../circulation/holds.md), items 62 to 66.
 63. **Holds on several Items at once, in the group "Holds"** (evolution roadmap item
-    `W2-28`, forty-first group). Migration 357 adds
+    `W2-28`, forty-first group). Migration 359 adds
     `circulation.holds.several_items` (Koha: `DisplayMultiItemHolds`, off),
     empty at first. It has no key in the file, and the switch from Koha saves
     it. Its effect is in [holds](../circulation/holds.md), item 67, and in

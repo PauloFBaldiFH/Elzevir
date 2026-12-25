@@ -121,7 +121,7 @@ pub use card_layouts::{
 };
 pub use contents::{
     ContentLeftover, ContentsRead, KohaContent, KohaContentRow, KohaContentText, KohaContentsBatch,
-    KohaContentsMigrated, KohaTranslation, UNTITLED_CHARS,
+    KohaContentsMigrated, KohaTranslation, NO_RESULTS, UNTITLED_CHARS, no_results_block,
 };
 pub use contents_html::{HtmlDropped, KohaHtml, MAX_HTML_DEPTH, html_to_markdown};
 pub use covers::{

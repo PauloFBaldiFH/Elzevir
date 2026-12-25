@@ -1,6 +1,8 @@
-# Suggestions while typing in the top bar
+# Suggestions while typing
 
-Status: roadmap item `W4-20`, second part. Basis: Pass 3, document 31, section 3 (S-BAR-08); the measure [`T-MED-04`](../../performance/t-med-04-suggestions.md). The suggestion of patrons in the search of the Patrons module, and the one of the OPAC, are the third part.
+Status: roadmap item `W4-20`, second and third parts, the OPAC included. Basis: Pass 3, document 31, section 3 (S-BAR-08); the measure [`T-MED-04`](../../performance/t-med-04-suggestions.md).
+
+## In the top bar
 
 The bar shows, under its field, titles, agents and subjects that begin with what is being typed. It is a help and never a step: whoever ignores it types and presses `Enter` as before. The bar also receives barcodes, and a lost reading at the desk is worse than any missing help, so every rule below gives way to the reading.
 
@@ -16,6 +18,15 @@ The bar shows, under its field, titles, agents and subjects that begin with what
 10. **Screen readers.** With the list open the field is a combobox; the number of suggestions is announced once, the marked one is read, and the focus never leaves the field.
 11. **Nothing is kept.** What is typed is not stored or counted, and the account chooses nothing here.
 
-Koha suggests only patrons while someone types (`PatronAutoComplete`). Elzevir does not bring that to the bar, where a patron's name could show on any screen and to accounts without the permission; it belongs to the search of the Patrons module (third part).
+## In the search of the OPAC
 
-Tests: `crates/elzevir-web/src/bar_suggestions.rs` (scopes and texts that suggest nothing), `crates/elzevir/tests/entries/suggestions.rs` (through the server: titles, agents, subjects, variant forms, terms only for searching, no patron), `e2e/bar-suggestions.mjs` (keyboard, last answer, a simulated barcode reader in and out of the operation scopes).
+12. **Where.** In the search field of every page of the OPAC, for anyone, without a sign-in, in the Catalog scope. The scope of repositories suggests nothing.
+13. **What.** Up to five titles, one per Work, then up to three agents and up to three controlled subjects, found as in item 2. A title shows its first contributor and date; an agent and a subject say what they are in words, for who does not know the icons.
+14. **Only what the same visitor's search finds** ([opac-visibility.md](../catalog/opac-visibility.md), items 7 and 26 to 28). A hidden record is not suggested, nor an agent or a subject that only hidden records carry. A patron of an exempt category is suggested what they find, and no cache keeps that answer. The first twelve agents and the first twelve subjects that match are looked at, so when the public finds nothing by any of them, the rest is left to `Enter`.
+15. **Choosing** a title opens its record; an agent or a subject opens the search for the records that carry it. The rest is as in the bar: items 3 to 6 and 8 to 11. What is suggested is no search made: it counts nowhere, not even among the [searches without result](../opac/searches-without-result.md).
+
+Koha suggests patrons while someone types (`PatronAutoComplete`). Elzevir does not bring that to the bar, where a patron's name could show on any screen and to accounts without the permission; it belongs to the search of the Patrons module, which comes next.
+
+Koha's OPAC suggests nothing while someone types, so nothing comes with the switch and there is no choice to make.
+
+Tests: `crates/elzevir-web/src/bar_suggestions.rs` (scopes and texts that suggest nothing), `crates/elzevir/tests/entries/suggestions.rs` (through the server: titles, agents, subjects, variant forms, terms only for searching, no patron; the OPAC, without what is hidden), `crates/elzevir/tests/opac_rules.rs` (no rule is given away, and what an exempt patron is suggested), `e2e/bar-suggestions.mjs` (keyboard, last answer, a simulated barcode reader in and out of the operation scopes).

@@ -15,6 +15,7 @@ use elzevir_domain::catalog::isbn13;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
+use serde::{Deserialize, Serialize};
 
 use crate::authority_duplicates::folded;
 use crate::staff::StaffId;
@@ -27,8 +28,67 @@ pub const TERMS_PER_DAY: usize = 500;
 /// may be somebody's own name.
 pub const SHOWN_FROM: u64 = 2;
 
-/// How many days a count is kept (item 9).
-pub const DAYS_KEPT: i32 = 180;
+/// How many days the counts and the marks are kept, the library's choice (item 19), from 0,
+/// which counts nothing, to [`KeptDays::MOST`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "u16", into = "u16")]
+pub struct KeptDays(u16);
+
+impl KeptDays {
+    /// A year: a term older than that says little of what to buy today.
+    pub const MOST: u16 = 365;
+
+    /// The period of `days`; `None` above [`Self::MOST`].
+    #[must_use]
+    pub const fn new(days: u16) -> Option<Self> {
+        if days <= Self::MOST {
+            Some(Self(days))
+        } else {
+            None
+        }
+    }
+
+    /// How many days; 0 counts nothing.
+    #[must_use]
+    pub const fn get(self) -> u16 {
+        self.0
+    }
+
+    /// The first day kept on `today`; tomorrow when nothing is kept.
+    #[must_use]
+    pub fn first_day(self, today: Date) -> Date {
+        match self.0 {
+            0 => today.saturating_add(jiff::Span::new().days(1)),
+            days => today.saturating_sub(jiff::Span::new().days(i32::from(days))),
+        }
+    }
+}
+
+impl Default for KeptDays {
+    /// Half a year, while the library does not choose.
+    fn default() -> Self {
+        Self(180)
+    }
+}
+
+/// More days than [`KeptDays::MOST`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("{0} days is more than the searches without a result are kept")]
+pub struct TooManyDays(pub u16);
+
+impl TryFrom<u16> for KeptDays {
+    type Error = TooManyDays;
+
+    fn try_from(days: u16) -> Result<Self, TooManyDays> {
+        Self::new(days).ok_or(TooManyDays(days))
+    }
+}
+
+impl From<KeptDays> for u16 {
+    fn from(days: KeptDays) -> Self {
+        days.0
+    }
+}
 
 /// The shortest and the longest term kept, in characters (item 5).
 const LENGTH: std::ops::RangeInclusive<usize> = 3..=80;
@@ -202,12 +262,14 @@ pub trait MissedSearchBook: Send + Sync {
     ///
     /// Storage failures.
     fn oldest_missed_day(&self) -> Result<Option<Date>, MissedSearchesError>;
-}
 
-/// The first day kept on `today`.
-#[must_use]
-pub fn first_day_kept(today: Date) -> Date {
-    today.saturating_sub(jiff::Span::new().days(DAYS_KEPT))
+    /// How many terms have a count or a mark before `day`, which a shorter period would
+    /// delete.
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    fn missed_before(&self, day: Date) -> Result<u64, MissedSearchesError>;
 }
 
 /// The counts of the running server that were not written yet.
@@ -342,6 +404,25 @@ mod tests {
         for text in ["", "  ", "ab", "...", &"a".repeat(81)] {
             assert_eq!(kept_form(text), None, "{text}");
         }
+    }
+
+    #[test]
+    fn the_period_goes_from_nothing_to_a_year() {
+        let today = date(2026, 12, 24);
+        assert_eq!(KeptDays::new(366), None);
+        let first = |days| KeptDays::new(days).unwrap().first_day(today);
+        assert_eq!(first(0), date(2026, 12, 25), "not even today");
+        assert_eq!(first(1), date(2026, 12, 23));
+        assert_eq!(first(365), date(2025, 12, 24));
+        // The registry gives the value in force while the library does not choose.
+        let elzevir_data::policy_choice::ChoiceType::WholeNumber { koha_default } =
+            elzevir_data::policy_choice::CatalogChoiceKey::MissedSearchDays
+                .info()
+                .value
+        else {
+            panic!("a number of days");
+        };
+        assert_eq!(u32::from(KeptDays::default().get()), koha_default);
     }
 
     #[test]

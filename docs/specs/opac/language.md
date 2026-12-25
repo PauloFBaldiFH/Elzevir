@@ -2,7 +2,7 @@
 
 > Status: v0, item `W4-10` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-wave-4-reports-opac-and-visible-operations), delivered in five parts (§6). Based on [search and record](search-and-record.md) and [appearance](../interface/appearance.md). Based on Koha 26.05.06.
 
-A library has one language, and its public has several. Until this item the server had a single one, so a visitor who reads English met a Portuguese page. Now each visitor of the OPAC reads it in their own language, among those the library offers, and the staff interface stays in the library's.
+A library has one language, and its public has several. Until this item the server had a single one, so a visitor who reads English met a Portuguese page. Now each visitor of the OPAC reads it in their own language, among those the library offers, and the staff interface follows each account.
 
 ## 1. Behavior
 
@@ -11,7 +11,7 @@ A library has one language, and its public has several. Until this item the serv
 3. **A region does not take a language away.** `pt-PT` and `pt` read Brazilian Portuguese, and `en-GB` reads English, in their place in the visitor's order.
 4. **No header, or one that cannot be read,** gives the library's first language: that is what a search robot gets. What is not a language range is skipped, and only the first 32 are read.
 5. **Every public page**, and every part of one that a script asks for: the home, the search and its counts, the record, lists, news, pages, the repository, and the patron's account with its sign-in, registration and password pages. The facets, the kinds of material and the values of the vocabularies come in the same language. The names the library gave to branches and collections are shown as they are; its news, pages and site areas follow items 16 to 21.
-6. **The staff interface** (`/equipe` and everything under it) is in the library's language, the one of `elzevir.toml`, whoever asks. The protocols, the REST API and the files have no interface text and answer the same to everyone.
+6. **The staff interface** (`/equipe` and everything under it) is in the language each account chose ([account preferences](../interface/account-preferences.md), items 27 to 30), or else in the library's, the one of `elzevir.toml`. The browser, the cookie and the address of the OPAC visitor change nothing there. The protocols, the REST API and the files have no interface text and answer the same to everyone.
 7. **A kept page is kept for its language.** The record's fields are kept in memory by version **and language** ([search and record](search-and-record.md), items 9 and 11), and so are the blocks drawn the same for every reader (the footer and the two sign-in places). With several languages offered, every page says `Vary: Accept-Language, Cookie` and `Content-Language`, so a cache between the server and the visitor keeps one copy for each language, and `<html lang>` always names the language of the page.
 8. **One session, whatever the language.** The language changes only the texts. A patron who changes it stays signed in, and the limits on searches and on refused sign-ins count the same visitor once.
 9. **Paid for when used.** The texts and the routes of a second language are read when a visitor first asks for it. A library that offers one language uses the memory it used before.

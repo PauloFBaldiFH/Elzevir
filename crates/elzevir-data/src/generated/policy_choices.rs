@@ -54,6 +54,26 @@ const BIN_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Catalog],
 };
 
+/// `catalog.portal.missed_search_days`.
+const MISSED_SEARCH_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "catalog.portal.missed_search_days",
+    domain: ChoiceDomain::Catalog,
+    column: "missed_search_days",
+    value: ChoiceType::WholeNumber { koha_default: 180 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-missed-search-days-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "opac-rules-title",
+    question: "choice-missed-search-days",
+    search_words: "choice-missed-search-days-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::PeriodicRun],
+};
+
 /// `catalog.portal.opac_on_order`.
 const OPAC_ON_ORDER: ChoiceInfo = ChoiceInfo {
     key: "catalog.portal.opac_on_order",
@@ -3684,13 +3704,20 @@ pub enum CatalogChoiceKey {
     BinAutoPurge,
     /// `catalog.bin.bin_days`.
     BinDays,
+    /// `catalog.portal.missed_search_days`.
+    MissedSearchDays,
     /// `catalog.portal.opac_on_order`.
     OpacOnOrder,
 }
 
 impl CatalogChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 3] = [Self::BinAutoPurge, Self::BinDays, Self::OpacOnOrder];
+    pub const ALL: [Self; 4] = [
+        Self::BinAutoPurge,
+        Self::BinDays,
+        Self::MissedSearchDays,
+        Self::OpacOnOrder,
+    ];
 
     /// What the registry declares about this choice.
     #[must_use]
@@ -3698,6 +3725,7 @@ impl CatalogChoiceKey {
         match self {
             Self::BinAutoPurge => &BIN_AUTO_PURGE,
             Self::BinDays => &BIN_DAYS,
+            Self::MissedSearchDays => &MISSED_SEARCH_DAYS,
             Self::OpacOnOrder => &OPAC_ON_ORDER,
         }
     }

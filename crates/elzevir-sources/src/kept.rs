@@ -6,7 +6,7 @@
 use std::collections::VecDeque;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use elzevir_app::drafts::{DraftField, ReceivedRecord};
+use elzevir_app::drafts::{DraftField, FoundRecord, ReceivedRecord};
 use elzevir_marc::{Field, Record};
 use jiff::{SignedDuration, Timestamp};
 
@@ -168,7 +168,11 @@ impl KeptAnswers {
 /// About how many bytes `received` takes.
 fn size(received: &ReceivedRecord) -> usize {
     let original = received.original.as_ref().map_or(0, |one| one.bytes.len());
-    size_of_record(&received.record).saturating_add(original)
+    match &received.record {
+        FoundRecord::Marc(record) => size_of_record(record).saturating_add(original),
+        // What was read of the document, and the document.
+        FoundRecord::Bibframe(_) => original.saturating_mul(2),
+    }
 }
 
 fn size_of_record(record: &Record) -> usize {
@@ -224,13 +228,13 @@ mod tests {
             let mut value = number.to_be_bytes().to_vec();
             value.resize(bytes, b'x');
             ReceivedRecord {
-                record: Record {
+                record: FoundRecord::Marc(Record {
                     leader: *b"00000nam a2200000 a 4500",
                     fields: vec![Field::Control {
                         tag: Tag::new(*b"001"),
                         value,
                     }],
-                },
+                }),
                 original: None,
             }
         };
