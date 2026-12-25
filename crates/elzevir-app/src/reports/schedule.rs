@@ -9,6 +9,7 @@ use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan, Zoned};
 
 use super::definition::{Answer, Asked};
+use super::delivery::Recipients;
 use super::kept::ResultId;
 use super::model::Exposure;
 use super::studio::PreviewError;
@@ -329,6 +330,8 @@ pub struct Plan {
     pub when: When,
     /// The fields of the form with the answers, a day by its place as its [`Place::word`].
     pub typed: Vec<(String, String)>,
+    /// Who gets its results.
+    pub to: Recipients,
 }
 
 impl Plan {

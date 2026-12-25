@@ -131,6 +131,11 @@ const LISTS: &[(&str, &str)] = &[
         "suggestions",
         "SELECT * FROM suggestions WHERE patron_id = ?1 ORDER BY id",
     ),
+    // The mistakes they reported and signed (docs/specs/opac/record-reports.md, item 17).
+    (
+        "record_reports",
+        "SELECT * FROM record_reports WHERE patron_id = ?1 ORDER BY id",
+    ),
     // Whether the person is a donor of the library (docs/specs/acquisitions/gifts.md,
     // item 12).
     (

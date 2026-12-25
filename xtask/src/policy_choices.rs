@@ -271,7 +271,21 @@ fn options(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, St
             "{JSON}: {at}: `koha_empty` {name:?} is not one of the `options`"
         ));
     }
-    let same = |found: &str| found == default || (found.is_empty() && empty == Some(default));
+    // The option Koha's "no" (`0`) stands for, where Elzevir's choice says more than yes or no.
+    let off = match value.get("koha_off") {
+        Some(_) => Some(text(value, "koha_off", at)?),
+        None => None,
+    };
+    if let Some(name) = off.filter(|name| !values.contains(name)) {
+        return Err(format!(
+            "{JSON}: {at}: `koha_off` {name:?} is not one of the `options`"
+        ));
+    }
+    let same = |found: &str| {
+        found == default
+            || (found.is_empty() && empty == Some(default))
+            || (found == "0" && off == Some(default))
+    };
     if let Some(each) = value.get("koha_defaults") {
         each_default(value, each, at, koha_defaults)?;
     } else if let Some(other) = koha_defaults.iter().find(|found| !same(found)) {
@@ -375,14 +389,14 @@ fn option_set(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String,
     let mut unique = values.clone();
     unique.sort_unstable();
     unique.dedup();
-    // A set is kept in 16 bits.
+    // The places of a set are kept in one number.
     if values.is_empty()
-        || values.len() > 16
+        || values.len() > 24
         || unique.len() != values.len()
         || !values.iter().all(named)
     {
         return Err(format!(
-            "{JSON}: {at}: `options` names one to 16 different values, each a word of ASCII letters and digits"
+            "{JSON}: {at}: `options` names one to 24 different values, each a word of ASCII letters and digits"
         ));
     }
     let default = same_default(value, at, koha_defaults)?;
