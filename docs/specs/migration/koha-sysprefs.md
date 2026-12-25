@@ -311,7 +311,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `EnableItemGroupHolds` | `0` | Planned choice (`W7-14`): A hold may ask for a volume, told by the enumeration of the Items, with no third entity. |
 | `ExcludeHolidaysFromMaxPickUpDelay` | `0` | Policy choice: `circulation.closed_days.pickup_skips_closed_days` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 12a), set under Administration. |
 | `ExpireReservesAutoFill` | `0` | Policy choice: `circulation.holds.pass_expired_hold_on` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 18b), set under Administration. |
-| `ExpireReservesAutoFillEmail` | (empty) | Planned choice (`W2-28`): It is the address told when an expired hold passes to the next patron by itself, so it comes with that choice. |
+| `ExpireReservesAutoFillEmail` | (empty) | **`[notices] passed_on_report_to`**. See docs/specs/circulation/holds.md, item 18b.6. |
 | `ExpireReservesMaxPickUpDelay` | `0` | Policy choice: `circulation.holds.expire_waiting_holds` of data/elzevir/policy-choices.json, in the group "Holds" (docs/specs/circulation/holds.md, item 18), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `ExpireReservesMaxPickUpDelayCharge` | `0` | Planned choice (`W2-33`): No charge for a hold not picked up today (holds.md, section 6). The card brings the fee, and with it how much. |
 | `ExpireReservesOnHolidays` | `1` | Policy choice: `circulation.closed_days.expire_holds_on_closed_days` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 18a), set under Administration. |
