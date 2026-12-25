@@ -334,6 +334,9 @@ fn migrate_files(
     let searches = crate::koha_search_filters_cli::migrate(store, plan)
         .map_err(|e| format!("search filters: {e}"))?;
     report.push(crate::koha_search_filters_cli::report(&searches));
+    let groups = crate::koha_report_groups_cli::migrate(store, plan)
+        .map_err(|e| format!("groups of reports: {e}"))?;
+    report.push(groups);
 
     let servers = crate::koha_source_servers_cli::migrate(store, plan)
         .map_err(|e| format!("servers to copy records from: {e}"))?;

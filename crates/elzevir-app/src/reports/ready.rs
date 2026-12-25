@@ -35,16 +35,19 @@ pub enum Group {
     LoansWithPatron,
     /// Patrons, their holds, and what they owe.
     Patrons,
+    /// The part of the library in the Brazilian census of higher education.
+    HigherEducationCensus,
 }
 
 impl Group {
     /// Every one, in the order of the page.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Catalog,
         Self::Items,
         Self::Loans,
         Self::LoansWithPatron,
         Self::Patrons,
+        Self::HigherEducationCensus,
     ];
 
     /// The key of its name.
@@ -56,13 +59,24 @@ impl Group {
             Self::Loans => "studio-ready-group-loans",
             Self::LoansWithPatron => "studio-ready-group-loans-patrons",
             Self::Patrons => "studio-ready-group-patrons",
+            Self::HigherEducationCensus => "studio-ready-group-census",
+        }
+    }
+
+    /// The key of what an operator has to know before using its reports, when there is
+    /// something to know.
+    #[must_use]
+    pub const fn note(self) -> Option<&'static str> {
+        match self {
+            Self::HigherEducationCensus => Some("studio-ready-group-census-note"),
+            _ => None,
         }
     }
 }
 
 /// Every one, in the order they are offered. `C-` is the entry of the acceptance corpus it
 /// answers (docs/specs/operations/report-acceptance-corpus.md).
-pub const READY: [Ready; 33] = [
+pub const READY: [Ready; 39] = [
     // Items by main class and kind of content, as the fixed report of the collection.
     Ready {
         name: "collection",
@@ -327,6 +341,54 @@ pub const READY: [Ready; 33] = [
         group: Group::Patrons,
         needs: &[Permission::OperateDesk],
         definition: include_str!("ready/sign-ins.json"),
+    },
+    // `Número de títulos do acervo de livros impressos` (docs/specs/operations/official-reports.md).
+    Ready {
+        name: "census-printed-books",
+        title: "studio-ready-census-printed-books",
+        group: Group::HigherEducationCensus,
+        needs: &[],
+        definition: include_str!("ready/census-printed-books.json"),
+    },
+    // `Número de títulos do acervo de periódicos impressos` (docs/specs/operations/official-reports.md).
+    Ready {
+        name: "census-printed-serials",
+        title: "studio-ready-census-printed-serials",
+        group: Group::HigherEducationCensus,
+        needs: &[],
+        definition: include_str!("ready/census-printed-serials.json"),
+    },
+    // `Número de títulos de outros materiais` (docs/specs/operations/official-reports.md).
+    Ready {
+        name: "census-other-titles",
+        title: "studio-ready-census-other-titles",
+        group: Group::HigherEducationCensus,
+        needs: &[],
+        definition: include_str!("ready/census-other-titles.json"),
+    },
+    // The electronic titles, of the whole institution (docs/specs/operations/official-reports.md).
+    Ready {
+        name: "census-online-titles",
+        title: "studio-ready-census-online-titles",
+        group: Group::HigherEducationCensus,
+        needs: &[],
+        definition: include_str!("ready/census-online-titles.json"),
+    },
+    // `Número de empréstimos domiciliares` (docs/specs/operations/official-reports.md).
+    Ready {
+        name: "census-home-loans",
+        title: "studio-ready-census-home-loans",
+        group: Group::HigherEducationCensus,
+        needs: &[Permission::OperateDesk],
+        definition: include_str!("ready/census-home-loans.json"),
+    },
+    // What the first three cannot place (docs/specs/operations/official-reports.md).
+    Ready {
+        name: "census-titles-to-check",
+        title: "studio-ready-census-titles-to-check",
+        group: Group::HigherEducationCensus,
+        needs: &[],
+        definition: include_str!("ready/census-titles-to-check.json"),
     },
 ];
 
