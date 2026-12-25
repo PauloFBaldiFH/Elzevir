@@ -1290,7 +1290,7 @@ pub(crate) fn add_print_slip_column(connection: &Connection) -> rusqlite::Result
     add_missing(connection, &PRINT_SLIP_COLUMNS)
 }
 
-/// Whether holds are placed on several titles in one step (migration 364; policy-choices.md, item 62), empty at first.
+/// Whether holds are placed on several titles in one step (migration 364; policy-choices.md, item 65), empty at first.
 const SEVERAL_TITLES_COLUMNS: [(&str, &str); 1] = [(
     "several_titles",
     "ALTER TABLE circulation_settings ADD COLUMN several_titles INTEGER
@@ -1302,7 +1302,7 @@ pub(crate) fn add_several_titles_column(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &SEVERAL_TITLES_COLUMNS)
 }
 
-/// Whether holds are placed on several Items of a title in one step (migration 364; policy-choices.md, item 63), empty at first.
+/// Whether holds are placed on several Items of a title in one step (migration 364; policy-choices.md, item 66), empty at first.
 const SEVERAL_ITEMS_COLUMNS: [(&str, &str); 1] = [(
     "several_items",
     "ALTER TABLE circulation_settings ADD COLUMN several_items INTEGER
