@@ -17,9 +17,9 @@ pub struct CardBatchEntryRow {
     pub checked: bool,
     /// Its place in the batch, from 1.
     pub position: usize,
-    /// The patron's record.
-    pub url: String,
-    /// The patron's name.
+    /// The patron's record; none for a patron the account does not see.
+    pub url: Option<String>,
+    /// The patron's name, or the words that stand for who is of another branch.
     pub name: String,
     /// The card number.
     pub card_number: String,
