@@ -59,6 +59,15 @@
       "anonymize": "unlink"
     },
     {
+      "table": "offline_lines",
+      "links": ["patron_id"],
+      "personal": ["card"],
+      "other": ["id", "file_id", "identity", "branch_id", "made_at", "act", "barcode", "amount", "is_repeat", "state", "waits", "passed", "item_id", "loan_id", "credit_id", "settled_by", "settled_at", "reason"],
+      "export": ["offline_lines"],
+      "movement": {},
+      "anonymize": "unlink"
+    },
+    {
       "table": "ended_holds",
       "links": ["patron_id"],
       "personal": [],

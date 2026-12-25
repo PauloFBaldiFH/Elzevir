@@ -25,7 +25,7 @@ const ASK: NoticeAsk = NoticeAsk {
 
 impl Library {
     fn center(&self, ask: NoticeAsk) -> NoticesPage {
-        self.store.center(&ask).unwrap()
+        self.store.center(StaffId(0), &ask).unwrap()
     }
 
     fn mark(&self, notice: NoticeId, outcome: NoticeOutcome) {
@@ -190,7 +190,7 @@ fn a_notice_is_not_sent_again_without_an_address_or_a_patron() {
     let dir = tempfile::tempdir().unwrap();
     let (library, ana, bia) = queued(&dir);
     let mail = library.store.pending_emails(10).unwrap()[0].id;
-    let paper = library.store.pending_prints(10).unwrap()[0].id;
+    let paper = library.store.pending_prints(StaffId(0), 10).unwrap()[0].id;
     library.mark(mail, NoticeOutcome::NotDelivered(NoticeFailure::BadAddress));
     library.set_email(ana, None);
     assert_eq!(
@@ -206,7 +206,10 @@ fn a_notice_is_not_sent_again_without_an_address_or_a_patron() {
     // A printed one needs no address.
     library.mark(paper, NoticeOutcome::Sent);
     assert_eq!(library.resend(paper), Ok(bia));
-    assert_eq!(library.store.pending_prints(10).unwrap().len(), 1);
+    assert_eq!(
+        library.store.pending_prints(StaffId(0), 10).unwrap().len(),
+        1
+    );
 
     // An anonymized patron's notices leave the list and never go out again.
     library.mark(paper, NoticeOutcome::Sent);

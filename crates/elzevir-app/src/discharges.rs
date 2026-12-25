@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::circulation_rules::CirculationDeskError;
 use crate::discharge_classes::{ClassPage, ClassPreview, ClassRow};
 use crate::patron_batches::BatchId;
+use crate::staff::StaffId;
 
 /// Most characters of the reason of a reversal, or of a request declined.
 pub const MAX_REASON_CHARS: usize = 500;
@@ -401,12 +402,17 @@ pub trait Discharges: Send + Sync {
     /// When storage fails.
     fn requests(&self, patron: PatronId) -> Result<PatronRequests, CirculationDeskError>;
 
-    /// The requests that wait, oldest first: `page`, from 1.
+    /// The requests that wait, oldest first: `page`, from 1,
+    /// among the patrons `actor` sees (docs/specs/operations/staff-profiles.md, item 42b).
     ///
     /// # Errors
     ///
     /// When storage fails.
-    fn waiting(&self, page: usize) -> Result<WaitingDischarges, CirculationDeskError>;
+    fn waiting(
+        &self,
+        actor: StaffId,
+        page: usize,
+    ) -> Result<WaitingDischarges, CirculationDeskError>;
 
     /// What `code` confirms; `None`, with no reason, for one that confirms nothing.
     ///

@@ -41,18 +41,19 @@ pub(crate) async fn view(
     ) else {
         return Ok(None);
     };
+    let actor = session.identity.id;
     let waiting = registration.offer.category;
     let read = tokio::task::spawn_blocking(move || {
         let first = registration
             .patrons
-            .waiting_patrons(waiting, offset(page))
+            .waiting_patrons(actor, waiting, offset(page))
             .ok()?;
         let last = pages(first.total);
         // A page past the end shows the last one.
         let (found, page) = if page > last {
             let found = registration
                 .patrons
-                .waiting_patrons(waiting, offset(last))
+                .waiting_patrons(actor, waiting, offset(last))
                 .ok()?;
             (found, last)
         } else {
@@ -145,12 +146,13 @@ fn page_url(page: usize) -> String {
 
 /// How many registrations wait, as the list shows them; `None` when they cannot be read or
 /// the library does not take them (item 40b).
-pub(crate) async fn opening_count(state: &AppState) -> Option<u64> {
+pub(crate) async fn opening_count(state: &AppState, session: &ActiveSession) -> Option<u64> {
     let registration = state.registration.clone()?;
+    let actor = session.identity.id;
     tokio::task::spawn_blocking(move || {
         registration
             .patrons
-            .waiting_count(registration.offer.category)
+            .waiting_count(actor, registration.offer.category)
             .ok()
     })
     .await
@@ -166,15 +168,16 @@ pub(crate) async fn home_chips(state: &AppState, session: &ActiveSession) -> Vec
     }
     let edits = crate::staff_bar::manages_patrons(state, session);
     let erases = crate::patron_erasure::answers(state, session);
+    let actor = session.identity.id;
     let work = match state.pending.clone() {
-        Some(reader) => tokio::task::spawn_blocking(move || reader.patrons_work().ok())
+        Some(reader) => tokio::task::spawn_blocking(move || reader.patrons_work(actor).ok())
             .await
             .ok()
             .flatten(),
         None => None,
     };
     let registrations = if edits {
-        opening_count(state).await
+        opening_count(state, session).await
     } else {
         None
     };

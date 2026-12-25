@@ -46,6 +46,8 @@ pub(crate) struct NewFamilyParams {
     /// The key of an approved draft the family starts from
     /// (docs/specs/catalog/capture-station.md, item 8).
     rascunho: Option<String>,
+    /// `obra`: only the Work of the draft (docs/specs/catalog/copy-cataloging.md, item 27e).
+    so: Option<String>,
     /// "New part": the Instance the new family is contained in
     /// (docs/specs/catalog/parts-and-host.md, item 23).
     parte_de: Option<i64>,
@@ -64,6 +66,9 @@ pub(crate) async fn new_family(
         return refused;
     }
     if let Some(key) = &params.rascunho {
+        if params.so.as_deref() == Some("obra") {
+            return drafted_work(&state, key);
+        }
         return drafted_family(&state, &headers, key).await;
     }
     let sets = match record_defaults::kept(&state).await {
@@ -204,6 +209,23 @@ async fn drafted_family(state: &AppState, headers: &HeaderMap, key: &str) -> Res
     let mut form = family_form(t, &start, false, None, None);
     form.station = station(state, headers, None);
     note.duplicates = duplicates.into_iter().flatten().collect();
+    form.draft = Some(note);
+    render(&form)
+}
+
+/// The form of a new Work with no Instance, filled from the draft kept under `key`
+/// (docs/specs/catalog/copy-cataloging.md, item 27e).
+fn drafted_work(state: &AppState, key: &str) -> Response {
+    let Drafted { start, note } = match drafted(state, key) {
+        Ok(drafted) => drafted,
+        Err(refused) => return *refused,
+    };
+    let t = &state.inner.i18n;
+    let mut form = family_form(t, &start, false, None, None);
+    form.parts.retain(|part| part.name == "work");
+    "/equipe/acervo/obras".clone_into(&mut form.endpoint);
+    form.create = "work";
+    form.heading_key = "new-lone-work-heading";
     form.draft = Some(note);
     render(&form)
 }
