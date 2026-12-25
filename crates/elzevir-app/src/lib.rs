@@ -255,6 +255,7 @@ pub mod subscription_views;
 pub mod subscriptions;
 pub mod suggestion_catalog;
 pub mod suggestion_cost;
+pub mod suggestion_figures;
 pub mod suggestion_record;
 pub mod suggestion_worklist;
 pub mod suggestions;

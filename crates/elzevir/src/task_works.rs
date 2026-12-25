@@ -29,6 +29,7 @@ use crate::task_copies::Copies;
 use crate::task_runs::{Tasks, Tried};
 use crate::{
     age_run, cover_run, import_expiry_run, late_issues_run, overdue_run, restore_rehearsal,
+    subscription_batch_run,
 };
 
 /// How long between the tries of a task.
@@ -60,8 +61,9 @@ const ROUND: [Task; 14] = [
 
 /// The tasks that wait [`FIRST`] after the start, each in a loop of its own: a slow outside
 /// source of covers holds no other task.
-const LATER: [Task; 5] = [
+const LATER: [Task; 6] = [
     Task::LateIssues,
+    Task::SubscriptionBatches,
     Task::BinPurge,
     Task::ImportBatches,
     Task::Covers,
@@ -249,6 +251,7 @@ impl Works {
                 let reading = (&settings.numbering, settings.carry_notes);
                 late_issues_run::mark(store, at.date(), reading, instance).await
             }
+            Task::SubscriptionBatches => subscription_batch_run::run(store, at, instance).await,
             Task::UnusedImages => overdue_run::forget_images(store, instance).await,
             Task::BinPurge => {
                 let closing = self.closing.clone();
