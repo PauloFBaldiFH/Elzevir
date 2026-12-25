@@ -25,9 +25,8 @@ use serde::Deserialize;
 
 use crate::AppState;
 use crate::active_branch::within_reach;
-use crate::circulation::{
-    Outcome, answer, due_text, now, offered_reasons, ok, open, posted_exception, refused,
-};
+use crate::circulation::{Outcome, answer, due_text, now, offered_reasons, ok, open, refused};
+use crate::on_the_spot::PostedException;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::{SESSION_COOKIE, cookie};
@@ -145,6 +144,11 @@ pub(crate) async fn undo(
         Some(("undo", barcode)) => (false, barcode),
         _ => return (StatusCode::BAD_REQUEST, "unknown action").into_response(),
     };
+    let why = PostedException {
+        reason: form.exception_reason,
+        note: form.exception_note,
+        ..PostedException::default()
+    };
     let t = &state.inner.i18n;
     let mut outcome = Outcome {
         desk: form.desk.map(BranchId),
@@ -165,7 +169,7 @@ pub(crate) async fn undo(
             barcode: lent.barcode,
             loan: lent.loan,
             before: lent.before,
-            reason: posted_exception(&form.exception_reason, &form.exception_note),
+            reason: why.exception(),
             at: now(&state),
         }));
         let (actor, writer) = (session.identity.id, Arc::clone(&loans));
@@ -198,9 +202,8 @@ pub(crate) async fn undo(
         barcode.clone_into(&mut outcome.barcode);
         outcome.exception_op = "undo";
         outcome.exception_focus = true;
-        outcome.exception_note = form.exception_note;
         outcome.exception = match offered_reasons(&state).await {
-            Ok(reasons) => Some(reasons),
+            Ok(reasons) => Some(why.why(reasons)),
             Err(response) => return response,
         };
     }

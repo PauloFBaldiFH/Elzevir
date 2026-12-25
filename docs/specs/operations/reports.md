@@ -1074,7 +1074,7 @@ A report in SQL asks whoever runs it, with the same fields, the same refusals, a
 
 What the fixed reports and the wizards of Koha leave to SQL: which rules the desk passes over, and whether the OPAC is being used.
 
-1. **A desk exception is one row:** the operation it was used in (a checkout or a renewal), when, the reason the library picked, the branch of the desk, the Item, and the staff account that opened it. One exception covers every situation of its operation ([desk exceptions](../circulation/desk-exceptions.md), item 13), so it counts once.
+1. **A desk exception is one row:** the operation it was used in (a checkout or a renewal), when, the reason the library picked, the branch of the desk, the Item, and the staff account that opened it, which is the one that operated, also when another authorized it on the spot ([desk exceptions](../circulation/desk-exceptions.md), item 39): who authorized is in the History. One exception covers every situation of its operation ([desk exceptions](../circulation/desk-exceptions.md), item 13), so it counts once.
 2. **It never says for whom.** The patron and the note the desk wrote are not in the table: the note is free text about a person. Both stay in the History, for whoever may read it there.
 3. **An exception with no reason** is one written while the register was empty. It shows with no value, and "missing" finds it.
 4. **The account that opened it** is offered to an account with the "staff accounts" permission, as each colleague's work is not for everyone at the desk. A question about it shows no names to the others, and the report is refused when it runs, saying which permission it asks for.

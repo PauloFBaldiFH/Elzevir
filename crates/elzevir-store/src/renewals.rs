@@ -290,7 +290,11 @@ fn check_exception(
     if !request.override_limit && request.exception.is_none() {
         return Ok(());
     }
-    if !crate::desk_exceptions::may_open(connection, actor)? {
+    if !crate::desk_exceptions::allowed(
+        connection,
+        (actor, request.desk),
+        request.exception.as_ref(),
+    )? {
         return Err(refused(RenewRefusal::ExceptionNotPermitted));
     }
     let Some(exception) = &request.exception else {

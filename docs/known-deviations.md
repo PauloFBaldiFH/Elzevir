@@ -445,11 +445,11 @@ id: DEV-0032
 area: z3950
 koha: Koha::Z3950Responder::Session::fetch_handler, Koha::Filter::MARC::ViewPolicy::filter
 scenarios: crates/elzevir-app/tests/data/koha-public-items-oracle.tsv
-decided_by: proposed, awaiting Paulo
+decided_by: Paulo
 date: 2026-12-25
 ```
 
-Koha's Z39.50 and SRU servers send the record as it is in the index, with every subfield of the `952`: the note only the staff reads (`$x`), the prices, who sold or gave the Item, its internal numbers and its circulation counts. The same record downloaded from the OPAC goes through `ViewPolicy`, which hides the staff note there. Both were recorded on the oracle (`tools/koha-parity/public_items.pl`). Elzevir sends the same closed list of subfields by every way out ([what the public does not see](specs/catalog/opac-visibility.md), item 11a). The barcode, the branches, the shelving place, the collection, the call number, the statuses and the public note go out as in Koha. The staff's exports keep everything. Paulo chose on 2026-12-25 that the prices and the origin never go to other catalogs, asked about OAI-PMH; hiding the staff note here is the safe side while the proposal waits for the answer.
+Koha's Z39.50 and SRU servers send the record as it is in the index, with every subfield of the `952`: the note only the staff reads (`$x`), the prices, who sold or gave the Item, its internal numbers and its circulation counts. The same record downloaded from the OPAC goes through `ViewPolicy`, which hides the staff note there. Both were recorded on the oracle (`tools/koha-parity/public_items.pl`). Elzevir sends the same closed list of subfields by every way out ([what the public does not see](specs/catalog/opac-visibility.md), item 11a). The barcode, the branches, the shelving place, the collection, the call number, the statuses and the public note go out as in Koha. The staff's exports keep everything. Paulo chose on 2026-12-25 that the prices and the origin never go to other catalogs, asked about OAI-PMH, and on the same day (14:08 BRT) that the staff note never does, asked about Z39.50 and SRU.
 
 ## DEV-0033: A lent Item leaves every location it only passes through
 

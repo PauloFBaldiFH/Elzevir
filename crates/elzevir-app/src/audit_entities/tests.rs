@@ -174,6 +174,7 @@ fn undoing_a_checkout_is_in_the_patron_the_item_and_the_hold_history() {
             reason: DeskException {
                 reason: None,
                 note: "Livro errado".to_owned(),
+                authorized_by: None,
             },
             at: now(),
         })));

@@ -78,6 +78,11 @@ const READ_BY_THE_SWITCH: &[(&str, SwitchStep)] = &[
     ("DefaultClassificationSource", SwitchStep::LabelTemplates),
     ("MARCOrgCode", SwitchStep::AuthorityRecords),
     ("LibraryName", SwitchStep::Appearance),
+    ("OpacMetaDescription", SwitchStep::Appearance),
+    ("OpacMetaRobots", SwitchStep::Appearance),
+    ("OPACShowOpenURL", SwitchStep::Appearance),
+    ("OpenURLResolverURL", SwitchStep::Appearance),
+    ("OpenURLText", SwitchStep::Appearance),
     ("OPACLanguages", SwitchStep::Languages),
     ("opaclanguagesdisplay", SwitchStep::Languages),
     ("OpacLangSelectorMode", SwitchStep::Languages),
@@ -276,10 +281,19 @@ impl SwitchReport {
     /// `hiding` says how much of `OpacHiddenItems` becomes rules (opac-visibility.md,
     /// item 23).
     pub fn read_by_the_switch(&mut self, hiding: &KohaHiding) {
+        let resolver =
+            (self.preferences.iter()).any(|line| line.name.eq_ignore_ascii_case("OPACShowOpenURL"));
         for line in &mut self.preferences {
             let refused = matches!(&line.fate, PreferenceFate::FieldRefuses(field)
-                if crate::koha_languages::FIELDS.iter().any(|(_, known)| known == field));
-            if refused || line.fate.outcome() == Outcome::Applied {
+                if (crate::koha_languages::FIELDS.iter())
+                    .chain(&crate::koha_public_pages::FIELDS)
+                    .any(|(_, known)| known == field));
+            // The address and the words of a resolver Koha did not show bring nothing.
+            let unused = !resolver
+                && ["OpenURLResolverURL", "OpenURLText"]
+                    .iter()
+                    .any(|name| line.name.eq_ignore_ascii_case(name));
+            if refused || unused || line.fate.outcome() == Outcome::Applied {
                 continue;
             }
             if line.name.eq_ignore_ascii_case("OpacHiddenItems") {
