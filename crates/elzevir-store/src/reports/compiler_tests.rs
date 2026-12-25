@@ -99,6 +99,11 @@ fn of_the_desk(db: &Connection) {
              '2026-03-02T09:00:00-03:00'),
             (1, NULL, 'PAYMENT', NULL, -500, 0, NULL, 1, '2026-03-02T09:00:00-03:00',
              '2026-03-02T09:00:00-03:00');
+         INSERT INTO desk_exception_reasons (id, name) VALUES (1, 'Course reading');
+         INSERT INTO desk_exceptions (kind, item_id, branch_id, reason_id, opened_at) VALUES
+            (1, 1, 1, 1, '2024-03-10T09:00:00-04:00'), (3, 1, 2, NULL, '2024-03-12T09:00:00-04:00');
+         INSERT INTO opac_sign_ins (day, branch_id, category_id, sign_ins) VALUES
+            ('2024-03-10', 1, 1, 4), ('2024-03-11', 2, 1, 2);
          INSERT INTO transfers (item_id, from_branch, to_branch, reason, sent_at, arrived_at) VALUES
             (1, 1, 2, 'Manual', '2026-03-01T23:30:00-03:00', '2026-03-04T09:00:00-03:00'),
             (2, 2, 1, 'ReturnToHome', '2026-03-05T09:00:00-03:00', NULL);

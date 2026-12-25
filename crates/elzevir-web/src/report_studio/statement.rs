@@ -392,7 +392,9 @@ async fn run(
     let report = Runs::Sql(Arc::new(shown.query.clone()));
     let questions = {
         let (state, reader, report) = (state.clone(), Arc::clone(&reader), report.clone());
-        let load = move || Questions::load(&state.inner.i18n, reader.as_ref(), &report);
+        let permissions = account.permissions.clone();
+        let load =
+            move || Questions::load(&state.inner.i18n, reader.as_ref(), &report, &permissions);
         match tokio::task::spawn_blocking(load).await {
             Ok(Ok(questions)) => questions,
             _ => return StatusCode::SERVICE_UNAVAILABLE.into_response(),

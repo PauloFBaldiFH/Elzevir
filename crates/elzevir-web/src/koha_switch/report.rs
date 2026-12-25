@@ -5,11 +5,15 @@
 
 use std::fmt::Write as _;
 
-use elzevir_app::koha_left_behind::{Group, LeftLine, NoticeCounterpart};
+use elzevir_app::koha_left_behind::{
+    Destination, Group, LeftLine, NoSource, NoticeCounterpart, SavedReport,
+};
 use elzevir_app::koha_migration::OverdueLeftover;
 use elzevir_app::koha_switch_report::preview::{
     EXAMPLES, GAPS, GapState, PreviewGroup, PreviewLine, SwitchPreview,
 };
+use elzevir_app::reports::model::EntityId;
+use elzevir_app::reports::ready::Ready;
 use elzevir_web_templates::{I18n, SwitchRow};
 
 use super::{preference_row, rule_row};
@@ -68,6 +72,75 @@ fn topic_key(name: &str) -> String {
     key
 }
 
+/// Where a saved report goes, in words.
+fn goes(t: &I18n, destination: &Destination) -> String {
+    match destination {
+        Destination::Ready(name) => {
+            let title = Ready::by_name(name).map_or_else(|| name.clone(), |is| t.get(is.title));
+            t.get_with("koha-left-goes-ready", "title", &title)
+        }
+        Destination::Assemble { entities, without } => {
+            let labels: Vec<String> = entities
+                .iter()
+                .map(|name| {
+                    let entity = EntityId::ALL
+                        .into_iter()
+                        .map(EntityId::entity)
+                        .find(|entity| entity.name == name);
+                    entity.map_or_else(|| name.clone(), |entity| t.get(entity.label))
+                })
+                .collect();
+            let key = if without.is_empty() {
+                "koha-left-goes-assemble"
+            } else {
+                "koha-left-goes-assemble-without"
+            };
+            t.get_texts(
+                key,
+                &[
+                    ("entities", &labels.join(", ")),
+                    ("tables", &without.join(", ")),
+                ],
+            )
+        }
+        Destination::NoSource(NoSource::MarcRecord) => t.get("koha-left-goes-marc"),
+        Destination::NoSource(NoSource::SignIns) => t.get("koha-left-goes-sign-ins"),
+        Destination::NoSource(NoSource::Tables(tables)) => {
+            t.get_with("koha-left-goes-tables", "tables", &tables.join(", "))
+        }
+        Destination::NoSource(NoSource::Unread) => t.get("koha-left-goes-unread"),
+    }
+}
+
+/// The saved reports with their texts, for the terminal of whoever has the dump
+/// (koha-left-behind.md, item 22). Neither the page nor the library has the texts.
+#[must_use]
+pub fn saved_texts(t: &I18n, reports: &[SavedReport]) -> String {
+    let mut text = t.get("koha-left-texts");
+    text.push('\n');
+    if reports.is_empty() {
+        text.push_str(&t.get("koha-left-texts-none"));
+        text.push('\n');
+    }
+    for report in reports {
+        // Writing to a String cannot fail.
+        writeln!(text, "\n== {}", left_line(t, &report.line)).unwrap_or_default();
+        for line in report.sql.lines() {
+            // What is not a letter could change the terminal.
+            let line: String = line
+                .chars()
+                .map(|letter| match letter {
+                    '\t' => ' ',
+                    letter if letter.is_control() => '\u{fffd}',
+                    letter => letter,
+                })
+                .collect();
+            writeln!(text, "{line}").unwrap_or_default();
+        }
+    }
+    text
+}
+
 /// One line of what stays in Koha, with counts and names of settings only.
 #[must_use]
 pub fn left_line(t: &I18n, line: &LeftLine) -> String {
@@ -80,13 +153,35 @@ pub fn left_line(t: &I18n, line: &LeftLine) -> String {
                 &[("subject", &subject)],
             )
         }
-        LeftLine::Report { name, last_run } => match last_run {
-            Some(day) => t.get_texts(
-                "koha-left-report-run",
-                &[("name", name), ("day", &day.to_string())],
-            ),
-            None => t.get_with("koha-left-report-never", "name", name),
-        },
+        LeftLine::Report {
+            name,
+            last_run,
+            number,
+            destination,
+        } => {
+            let report = if *number == 0 {
+                t.get_with("koha-left-report-name", "name", name)
+            } else {
+                t.get_texts(
+                    "koha-left-report-numbered",
+                    &[("name", name), ("number", &number.to_string())],
+                )
+            };
+            let line = match last_run {
+                Some(day) => t.get_texts(
+                    "koha-left-report-run",
+                    &[("report", &report), ("day", &day.to_string())],
+                ),
+                None => t.get_with("koha-left-report-never", "report", &report),
+            };
+            match destination {
+                Some(destination) => t.get_texts(
+                    "koha-left-goes",
+                    &[("line", &line), ("destination", &goes(t, destination))],
+                ),
+                None => line,
+            }
+        }
         LeftLine::Notice {
             module,
             code,
