@@ -213,12 +213,14 @@ fn compare_source(result: SourceResult, isbn: &str) -> SourceResult<SourceCandid
             skipped,
             missing,
             kept,
+            loosened,
             drafts,
         } => SourceOutcome::Found {
             total,
             skipped,
             missing,
             kept,
+            loosened,
             drafts: drafts
                 .into_iter()
                 .map(|draft| source_candidate(draft, isbn))
