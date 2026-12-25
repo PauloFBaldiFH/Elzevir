@@ -186,6 +186,9 @@ jobs:
       - name: Change a property in many records, only as the preview said
         working-directory: e2e
         run: npm run record-batch -- ../target/debug/elzevir chromium firefox
+      - name: Undo an import from its page, but for the record changed since, in Chromium and Firefox
+        working-directory: e2e
+        run: npm run past-imports -- ../target/debug/elzevir chromium firefox
       - name: Check that a call number preview applies only while its table and profile are current in Chromium and Firefox
         working-directory: e2e
         run: npm run call-number-apply -- ../target/debug/elzevir chromium firefox
@@ -252,6 +255,9 @@ jobs:
       - name: Check that subjects from a photograph go in only when a person marks them, in Chromium and Firefox
         working-directory: e2e
         run: npm run photo-subjects -- ../target/debug/elzevir chromium firefox
+      - name: Check that the bar suggests while typing and never loses a barcode reading, in Chromium and Firefox
+        working-directory: e2e
+        run: npm run bar-suggestions -- ../target/debug/elzevir chromium firefox
       - name: Start Elzevir with a test account
         env:
           ELZEVIR_STAFF_PASSWORD: e2e-password-123
@@ -274,9 +280,14 @@ jobs:
           npm run label-designs
           npm run card-designs
 
-  test:
-    # The name the ruleset requires; the other platforms are in main.yml.
-    name: test (linux-x86_64)
+  test-part:
+    # Every test runs in exactly one part; `test` below is the required check.
+    name: test part ${{ matrix.part }} of 3
+    strategy:
+      # Every part finishes, so one run shows all the failures.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -289,10 +300,24 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: ci-test
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.part == 1 }}
       - uses: taiki-e/install-action@nextest
       - name: Publish Rust compiler errors as check annotations
         run: echo "::add-matcher::.github/rustc-problem-matcher.json"
-      - run: cargo nextest run --workspace --all-targets --locked --no-fail-fast
+      - run: cargo nextest run --workspace --all-targets --locked --no-fail-fast --partition slice:${{ matrix.part }}/3
         env:
           CARGO_TERM_COLOR: never
+
+  test:
+    # The name the ruleset requires; the other platforms are in main.yml.
+    name: test (linux-x86_64)
+    needs: test-part
+    # Always runs: a skipped job counts as passed, so a failed, cancelled or skipped
+    # part has to fail this one.
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Every part passed
+        env:
+          RESULT: ${{ needs.test-part.result }}
+        run: test "$RESULT" = success

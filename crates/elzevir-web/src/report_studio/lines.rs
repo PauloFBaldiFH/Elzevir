@@ -5,6 +5,7 @@
 
 use elzevir_app::accounts::LineKind;
 use elzevir_app::holds::{HoldChannel, HoldStanding};
+use elzevir_app::loans::{MovementKind, RenewalChannel};
 use elzevir_app::material::{CarrierKind, ContentKind};
 use elzevir_app::notice_center::NoticeState;
 use elzevir_app::reports::definition::{
@@ -71,6 +72,12 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
         FixedList::CarrierKind => all(CarrierKind::all(), CarrierKind::code, |kind| {
             t.get(carrier_badge(kind).label_key)
         }),
+        FixedList::MovementKind => all(MovementKind::ALL, MovementKind::code, |kind| {
+            t.get(movement_key(kind))
+        }),
+        FixedList::RenewalChannel => all(RenewalChannel::ALL, RenewalChannel::code, |channel| {
+            t.get(renewed_by_key(channel))
+        }),
         FixedList::HoldStanding => all(HoldStanding::ALL, HoldStanding::code, |standing| {
             t.get(standing_key(standing))
         }),
@@ -127,6 +134,15 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
     }
 }
 
+const fn movement_key(kind: MovementKind) -> &'static str {
+    match kind {
+        MovementKind::Checkout => "studio-movement-checkout",
+        MovementKind::Return => "studio-movement-return",
+        MovementKind::Renewal => "studio-movement-renewal",
+        MovementKind::InHouseUse => "studio-movement-in-house",
+    }
+}
+
 const fn standing_key(standing: HoldStanding) -> &'static str {
     match standing {
         HoldStanding::Queued => "studio-hold-queued",
@@ -145,6 +161,16 @@ const fn channel_key(channel: HoldChannel) -> &'static str {
         HoldChannel::RoutingList => "studio-hold-by-routing-list",
         HoldChannel::Imported => "studio-hold-imported",
         HoldChannel::Suggestion => "studio-hold-by-suggestion",
+    }
+}
+
+const fn renewed_by_key(channel: RenewalChannel) -> &'static str {
+    match channel {
+        RenewalChannel::Staff => "studio-renewed-by-staff",
+        RenewalChannel::Patron => "studio-renewed-by-patron",
+        RenewalChannel::SelfCheck => "studio-renewed-by-self-check",
+        RenewalChannel::Automatic => "studio-renewed-by-automatic",
+        RenewalChannel::Imported => "studio-renewed-imported",
     }
 }
 
@@ -471,6 +497,8 @@ pub(super) fn shown(
         pages,
         sizes: SIZES.map(|size| (size, size == view.size)).to_vec(),
         file,
+        sends: Vec::new(),
+        sends_note: None,
     }
 }
 

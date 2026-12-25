@@ -349,13 +349,14 @@ fn page_of<'a>(
     let runs: Vec<RunRow> = runs
         .iter()
         .map(|run| {
+            // This run always goes through: some holds end by themselves whatever the choice.
+            let waiting_stay = run.name == RunName::ExpiredHolds && !on.expires_holds;
             let on = match run.name {
-                RunName::ExpiredHolds => on.expires_holds,
                 RunName::ExpiryNotices => on.tells_expiry,
                 RunName::HoldReminders => on.reminds_of_holds,
                 _ => true,
             };
-            run_row(t, run, on, today)
+            run_row(t, run, (on, waiting_stay), today)
         })
         .collect();
     StaffNoticeCenter {
@@ -523,12 +524,12 @@ fn row(t: &I18n, line: &NoticeLine) -> NoticeRow {
 
 /// Whether a daily run went through today, and what it queued (item 48). A run the library
 /// keeps off says so and is never late.
-fn run_row(t: &I18n, run: &DailyRun, on: bool, today: Date) -> RunRow {
-    let said = match (run.day, run.queued) {
-        _ if !on => t.get(match run.name {
-            RunName::ExpiryNotices | RunName::HoldReminders => "notice-center-run-off-choice",
-            _ => "notice-center-run-off",
-        }),
+///
+/// `on` is whether the library keeps the run on, and `waiting_stay` whether the run of the
+/// holds leaves those waiting for pickup.
+fn run_row(t: &I18n, run: &DailyRun, (on, waiting_stay): (bool, bool), today: Date) -> RunRow {
+    let mut said = match (run.day, run.queued) {
+        _ if !on => t.get("notice-center-run-off-choice"),
         (None, _) => t.get("notice-center-run-never"),
         (Some(day), None) => t.get_with("notice-center-run-on", "date", &shown(t, day)),
         (Some(day), Some(queued)) => t.get_count_and_texts(
@@ -537,6 +538,9 @@ fn run_row(t: &I18n, run: &DailyRun, on: bool, today: Date) -> RunRow {
             &[("date", &shown(t, day))],
         ),
     };
+    if waiting_stay {
+        said = format!("{said} {}", t.get("notice-center-run-waiting-stay"));
+    }
     RunRow {
         name: crate::tasks::name(t, run.name.task()),
         said,
@@ -641,20 +645,17 @@ mod tests {
                     queued: None,
                 };
                 let today = jiff::civil::date(2026, 12, 21);
-                let row = run_row(&t, &run, true, today);
+                let row = run_row(&t, &run, (true, false), today);
                 assert!(!row.name.starts_with("notice-center-"), "{}", row.name);
                 assert!(row.late.is_some());
                 // A run the library keeps off is not one that failed to run.
-                let off = run_row(&t, &run, false, today);
+                let off = run_row(&t, &run, (false, false), today);
                 assert_eq!(off.late, None);
                 assert_ne!(off.said, row.said);
-                let by_choice = matches!(name, RunName::ExpiryNotices | RunName::HoldReminders);
-                assert_eq!(
-                    off.said.contains("expire_waiting"),
-                    !by_choice,
-                    "{}",
-                    off.said
-                );
+                // The run that leaves the holds waiting for pickup says so, and still runs.
+                let stay = run_row(&t, &run, (true, true), today);
+                assert!(stay.late.is_some());
+                assert!(stay.said.starts_with(&row.said) && stay.said != row.said);
             }
         }
     }
