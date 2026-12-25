@@ -1483,6 +1483,22 @@ const MIGRATIONS: &[&str] = &[
     // 367: the choice of sending the Items to who harvests (oai-pmh.md, items 15a and 15b),
     // a column and a trigger added by `harvest_items::migrate` when missing.
     "",
+    // 368: the documents of a purchase (purchase-documents.md).
+    include_str!("purchase_files.sql"),
+    // 369: what the library tells search engines (found-by-search-engines.md, item 12),
+    // columns that `appearance::add_discovery_columns` adds when missing.
+    "SELECT 1;",
+    // 370: holds on several titles or Items in one step (policy-choices.md, items 65 and 66),
+    // columns added by `circulation_settings::add_several_titles_column`,
+    // `circulation_settings::add_several_items_column`.
+    "",
+    // 371: the first day of the week (policy-choices.md, item 67), columns added by
+    // `circulation_settings::add_first_weekday_columns` when missing.
+    "SELECT 1;",
+    // 372: the reports on a schedule and their results (reports.md, "Reports on a schedule").
+    include_str!("report_schedules.sql"),
+    // 373: what the desks did while the server was out (circulation/offline.md, item 17).
+    include_str!("offline_lines.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1735,6 +1751,12 @@ const DESK_SOUNDS_VERSION: i64 = 362;
 const HOLD_DESK_CHOICES_VERSION: i64 = 363;
 /// The migration of the choice of sending the Items to who harvests (W4-17).
 const HARVEST_ITEMS_VERSION: i64 = 367;
+/// The migration of what the library tells search engines (W4-11).
+const DISCOVERY_VERSION: i64 = 369;
+/// The migration that adds holds on several titles or Items in one step.
+const SEVERAL_HOLDS_VERSION: i64 = 370;
+/// The migration of the first day of the week (W4-08).
+const FIRST_WEEKDAY_VERSION: i64 = 371;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2131,6 +2153,14 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
             crate::circulation_settings::add_hold_override_column(connection)?;
             crate::circulation_settings::add_pass_on_columns(connection)?;
             crate::circulation_settings::add_print_slip_column(connection)?;
+        }
+        DISCOVERY_VERSION => crate::appearance::add_discovery_columns(connection)?,
+        SEVERAL_HOLDS_VERSION => {
+            crate::circulation_settings::add_several_titles_column(connection)?;
+            crate::circulation_settings::add_several_items_column(connection)?;
+        }
+        FIRST_WEEKDAY_VERSION => {
+            crate::circulation_settings::add_first_weekday_columns(connection)?;
         }
         _ => {}
     }

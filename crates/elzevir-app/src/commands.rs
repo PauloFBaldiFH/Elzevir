@@ -34,6 +34,7 @@ use crate::oai::{OaiSetCommand, OaiSetId, OaiSetRefusal};
 use crate::opac_rules::{OpacRulesCommand, OpacRulesRefusal};
 use crate::patron_messages::MessageCommand;
 use crate::patrons::{CategoryChange, PatronCommand, PatronOutput, PatronRefusal};
+use crate::purchase_files::PurchaseOwner;
 use crate::purchase_suggestions::{SuggestionCommand, SuggestionOutput, SuggestionRefusal};
 use crate::quality_rules::{QualityRulesCommand, QualityRulesRefusal};
 use crate::record_defaults::{RecordDefaultsCommand, RecordDefaultsRefusal};
@@ -106,6 +107,12 @@ pub enum WriteCommand {
     /// A change to what answers by address, and the keys (reports.md, "Reports by address").
     #[serde(skip)]
     ChangeReportAddress(StaffId, AddressChange),
+    /// A change to the schedules of a report (reports.md, "Reports on a schedule").
+    #[serde(skip)]
+    ChangeReportSchedule(StaffId, crate::reports::schedule::ChangeSchedule),
+    /// `reports.scheduled_run`: what the server did of the run of a day.
+    #[serde(skip)]
+    NoteReportSchedule(crate::reports::schedule::NoteSchedule),
     /// `reports.bring_groups`: the groups of reports the switch from Koha found, by name. One
     /// already here stays as it is (reports.md, "Reports of the institution", item 8).
     #[serde(skip)]
@@ -197,6 +204,9 @@ pub enum WriteCommand {
     OaiSets(OaiSetCommand),
     /// Switches a module on or off (docs/specs/operations/modules.md, item 21).
     Modules(ModuleCommand),
+    /// Receives or settles what a desk did without the server
+    /// (docs/specs/circulation/offline.md).
+    Offline(crate::offline::OfflineCommand),
     /// Changes what the library expects of a record, or reads the catalog for it
     /// (docs/specs/catalog/quality-rules.md, items 8 and 11).
     QualityRules(QualityRulesCommand),
@@ -242,6 +252,9 @@ pub enum WriteCommand {
     /// Creates, changes, closes, reopens or deletes an invoice
     /// (docs/specs/acquisitions/receiving.md).
     Invoices(InvoiceCommand),
+    /// Attaches a document to a basket or an invoice, or takes it out
+    /// (docs/specs/acquisitions/purchase-documents.md).
+    PurchaseFiles(crate::purchase_files::PurchaseFileCommand),
     /// Records claims of late order lines (docs/specs/acquisitions/late-orders.md).
     LateOrders(crate::late_orders::LateOrderCommand),
     /// Creates, changes, publishes or deletes a library list (docs/specs/opac/lists.md,
@@ -358,6 +371,17 @@ enum AuditPayload<'a> {
     },
     ReportKey {
         name: &'a str,
+    },
+    ReportSchedule {
+        report_id: i64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        name: Option<&'a str>,
+    },
+    ReportScheduledRun {
+        schedule: i64,
+        day: jiff::civil::Date,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        stopped: Option<&'static str>,
     },
     ReportShare {
         report_id: i64,
@@ -602,6 +626,8 @@ pub enum WriteOutput {
     OaiSets(OaiSetId),
     /// A module was switched on or off.
     Modules,
+    /// A file or a line of an offline desk was dealt with.
+    Offline(crate::offline::OfflineOutput),
     /// The rules of what a record must have were saved or read the catalog.
     QualityRules,
     /// The default values of a content type were kept or removed.
@@ -622,6 +648,8 @@ pub enum WriteOutput {
     Donors(crate::donors::DonorOutput),
     /// The result of a command of the entries without a purchase.
     Gifts(crate::gifts::GiftOutput),
+    /// A document of a purchase was attached or taken out.
+    PurchaseFiles,
     /// A basket command succeeded.
     Baskets(crate::baskets::BasketOutput),
     /// A basket group command succeeded.
@@ -779,6 +807,9 @@ pub enum WriteRefusal {
     /// A module was not switched.
     #[error(transparent)]
     Modules(#[from] ModuleRefusal),
+    /// A file or a line of an offline desk was refused.
+    #[error(transparent)]
+    Offline(#[from] crate::offline::OfflineRefusal),
     /// A change to what the library expects of a record was refused.
     #[error(transparent)]
     QualityRules(#[from] QualityRulesRefusal),
@@ -806,6 +837,9 @@ pub enum WriteRefusal {
     /// A donor command was refused.
     #[error(transparent)]
     Donors(#[from] crate::donors::DonorChangeRefusal),
+    /// A change to the documents of a purchase was refused.
+    #[error(transparent)]
+    PurchaseFiles(#[from] crate::purchase_files::PurchaseFileRefusal),
     /// A command of the entries without a purchase was refused.
     #[error(transparent)]
     Gifts(#[from] crate::gifts::GiftChangeRefusal),
@@ -1180,6 +1214,11 @@ impl WriteCommand {
                 result: result.0,
             },
             Self::ChangeReportAddress(_, change) => address_audit(change),
+            Self::ChangeReportSchedule(_, changed) => AuditPayload::ReportSchedule {
+                report_id: changed.report_id,
+                name: changed.change.name(),
+            },
+            Self::NoteReportSchedule(note) => scheduled_audit(note),
             Self::SaveReport(_, draft) => AuditPayload::Report {
                 report_id: draft.id,
                 previous_revision: draft.revision,
@@ -1321,6 +1360,8 @@ impl WriteCommand {
             Self::KeepReportResult(..) => "reports.keep",
             Self::DeleteReportResult(..) => "reports.delete_result",
             Self::ChangeReportAddress(_, change) => change.kind(),
+            Self::ChangeReportSchedule(_, changed) => changed.change.kind(),
+            Self::NoteReportSchedule(_) => "reports.scheduled_run",
             Self::ImportMovements(_) => "movements.import",
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportRecipe(_) => "recipe.import",
@@ -1359,6 +1400,7 @@ impl WriteCommand {
             Self::OpacRules(command) => command.kind(),
             Self::OaiSets(command) => command.kind(),
             Self::Modules(command) => command.kind(),
+            Self::Offline(command) => command.kind(),
             Self::QualityRules(command) => command.kind(),
             Self::RecordDefaults(command) => command.kind(),
             Self::AuthorTable(command) => command.kind(),
@@ -1373,6 +1415,7 @@ impl WriteCommand {
             Self::BasketGroups(command) => command.kind(),
             Self::OrderLines(command) => command.kind(),
             Self::Invoices(command) => command.kind(),
+            Self::PurchaseFiles(command) => command.kind(),
             Self::LateOrders(command) => command.kind(),
             Self::LibraryLists(command) => command.kind(),
             Self::PatronLists(command) => command.kind(),
@@ -1419,7 +1462,9 @@ impl WriteCommand {
             Self::Board(command) if !command.is_public() => Permission::StaffInterface,
             Self::RecordReportRun(_, _)
             | Self::KeepReportResult(..)
-            | Self::DeleteReportResult(..) => Permission::RunReports,
+            | Self::DeleteReportResult(..)
+            | Self::ChangeReportSchedule(..)
+            | Self::NoteReportSchedule(_) => Permission::RunReports,
             Self::ChangeReportAddress(_, change) => change.permission(),
             Self::SaveReport(_, _)
             | Self::ChangeReportLibrary { .. }
@@ -1450,6 +1495,12 @@ impl WriteCommand {
             // Koha: `acquisition.order_manage` (orders.md, item 4).
             Self::Baskets(_) | Self::OrderLines(_) => Permission::Orders,
             Self::Invoices(command) => invoice_permission(command),
+            // Who may change the purchase may change its documents (purchase-documents.md,
+            // item 2). Koha: any acquisitions permission, on `invoice-files.pl`.
+            Self::PurchaseFiles(command) => match command.owner() {
+                PurchaseOwner::Basket(_) => Permission::Orders,
+                PurchaseOwner::Invoice(_) => Permission::Invoices,
+            },
             // Koha: `acquisition.order_manage`, which `moddeliverydate.pl` asks; the writer
             // then checks the basket (late-orders.md, item 6).
             Self::LateOrders(command) if command.changes_a_delivery_date() => Permission::Orders,
@@ -1503,6 +1554,9 @@ impl WriteCommand {
             Self::Board(_) | Self::Appearance(_) => Permission::OpacAppearance,
             Self::CirculationSettings(command) => command.permission(),
             Self::AssistantTurn(_, _) => Permission::Assistant,
+            // An offline line goes past the rules of the desk, as an exception does, until the
+            // module brings the permission of its own (offline.md, item 28).
+            Self::Offline(_) => Permission::DeskException,
             // Koha: `parameters.manage_search_targets`. Whoever catalogs marks the servers of
             // their own searches, below (copy-cataloging.md, item 4).
             Self::SourceServers(command) if !command.is_mark() => Permission::CatalogServers,
@@ -1692,6 +1746,8 @@ impl WriteCommand {
             Self::RecordReportRun(_, _)
             | Self::KeepReportResult(..)
             | Self::DeleteReportResult(..)
+            | Self::ChangeReportSchedule(..)
+            | Self::NoteReportSchedule(_)
             | Self::ChangeReportAddress(
                 _,
                 AddressChange::NewKey(_) | AddressChange::DeleteKey { .. },
@@ -1782,6 +1838,19 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
         },
         _ => return None,
     })
+}
+
+/// Payload of what the server did of the run of a schedule on a day.
+fn scheduled_audit(note: &crate::reports::schedule::NoteSchedule) -> AuditPayload<'_> {
+    use crate::reports::schedule::ScheduleRun;
+    AuditPayload::ReportScheduledRun {
+        schedule: note.schedule.0,
+        day: note.day,
+        stopped: match &note.run {
+            ScheduleRun::Claim => None,
+            ScheduleRun::Stopped(why) => Some(why.code()),
+        },
+    }
 }
 
 /// Payload of what is done to the address of a report and to the keys that open it; never the

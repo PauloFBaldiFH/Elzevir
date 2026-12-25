@@ -2215,6 +2215,48 @@ const REQUIRED_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac, Channel::Api],
 };
 
+/// `circulation.holds.several_items`.
+const SEVERAL_ITEMS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.several_items",
+    domain: ChoiceDomain::Circulation,
+    column: "several_items",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["DisplayMultiItemHolds"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-several-items",
+    search_words: "choice-several-items-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `circulation.holds.several_titles`.
+const SEVERAL_TITLES: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.several_titles",
+    domain: ChoiceDomain::Circulation,
+    column: "several_titles",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["DisplayMultiPlaceHold"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-several-titles",
+    search_words: "choice-several-titles-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
 /// `circulation.holds.terminal_holds_wait`.
 const TERMINAL_HOLDS_WAIT: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.terminal_holds_wait",
@@ -3043,6 +3085,29 @@ const DESK_SOUNDS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `staff.interface.first_weekday`.
+const FIRST_WEEKDAY: ChoiceInfo = ChoiceInfo {
+    key: "staff.interface.first_weekday",
+    domain: ChoiceDomain::Staff,
+    column: "first_weekday",
+    value: ChoiceType::Options {
+        values: &["0", "1", "2", "3", "4", "5", "6"],
+        koha_default: "0",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CalendarFirstDayOfWeek"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-interface",
+    question: "choice-first-weekday",
+    search_words: "choice-first-weekday-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// A policy choice of `circulation` or `opac` or `staff`, one per entry of the registry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ChoiceKey {
@@ -3232,6 +3297,10 @@ pub enum ChoiceKey {
     RenewWhenCopiesFillHolds,
     /// `circulation.holds.required_days`.
     RequiredDays,
+    /// `circulation.holds.several_items`.
+    SeveralItems,
+    /// `circulation.holds.several_titles`.
+    SeveralTitles,
     /// `circulation.holds.terminal_holds_wait`.
     TerminalHoldsWait,
     /// `circulation.holds.total_holds_limit`.
@@ -3308,11 +3377,13 @@ pub enum ChoiceKey {
     WrongPasswordsBeforeWait,
     /// `staff.interface.desk_sounds`.
     DeskSounds,
+    /// `staff.interface.first_weekday`.
+    FirstWeekday,
 }
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 131] = [
+    pub const ALL: [Self; 134] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -3406,6 +3477,8 @@ impl ChoiceKey {
         Self::PrintSlipWhenSetAside,
         Self::RenewWhenCopiesFillHolds,
         Self::RequiredDays,
+        Self::SeveralItems,
+        Self::SeveralTitles,
         Self::TerminalHoldsWait,
         Self::TotalHoldsLimit,
         Self::UpdateItemWhenLostFromHoldList,
@@ -3444,6 +3517,7 @@ impl ChoiceKey {
         Self::SessionMinutes,
         Self::WrongPasswordsBeforeWait,
         Self::DeskSounds,
+        Self::FirstWeekday,
     ];
 
     /// What the registry declares about this choice.
@@ -3546,6 +3620,8 @@ impl ChoiceKey {
             Self::PrintSlipWhenSetAside => &PRINT_SLIP_WHEN_SET_ASIDE,
             Self::RenewWhenCopiesFillHolds => &RENEW_WHEN_COPIES_FILL_HOLDS,
             Self::RequiredDays => &REQUIRED_DAYS,
+            Self::SeveralItems => &SEVERAL_ITEMS,
+            Self::SeveralTitles => &SEVERAL_TITLES,
             Self::TerminalHoldsWait => &TERMINAL_HOLDS_WAIT,
             Self::TotalHoldsLimit => &TOTAL_HOLDS_LIMIT,
             Self::UpdateItemWhenLostFromHoldList => &UPDATE_ITEM_WHEN_LOST_FROM_HOLD_LIST,
@@ -3584,6 +3660,7 @@ impl ChoiceKey {
             Self::SessionMinutes => &SESSION_MINUTES,
             Self::WrongPasswordsBeforeWait => &WRONG_PASSWORDS_BEFORE_WAIT,
             Self::DeskSounds => &DESK_SOUNDS,
+            Self::FirstWeekday => &FIRST_WEEKDAY,
         }
     }
 

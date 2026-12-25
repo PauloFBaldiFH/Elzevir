@@ -120,6 +120,7 @@ mod publish_cli;
 mod publishing;
 mod pull_koha_cli;
 mod release;
+mod report_schedule_run;
 mod repository_cli;
 mod repository_fs;
 mod repository_public;
@@ -985,10 +986,30 @@ fn repository_desk(
     )))
 }
 
+/// The documents of the purchases, with their bytes among the repository's in `data_dir`
+/// (docs/specs/acquisitions/purchase-documents.md, item 10).
+fn purchase_files(
+    store: &Arc<ElzevirStore>,
+    data_dir: &Path,
+    lock: Arc<InstitutionLock>,
+) -> Result<Arc<dyn elzevir_app::purchase_files::PurchaseFiles>, String> {
+    let objects = repository_fs::FsObjectStore::new(
+        data_dir,
+        lock,
+        elzevir_app::purchase_files::MAX_DOCUMENT_BYTES as u64,
+        repository_fs::MIN_FREE,
+    )
+    .map_err(|error| error.to_string())?;
+    Ok(Arc::new(
+        elzevir_app::purchase_files::KeptPurchaseFiles::new(Arc::clone(store), objects),
+    ))
+}
+
 /// The covers, the hosts and parts, the relations and the appearance, which the
 /// catalog's pages draw.
 fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
     state
+        .with_authority_export(Arc::clone(store) as _)
         .with_covers(Arc::clone(store) as _)
         .with_hosts(Arc::clone(store) as _)
         .with_links(Arc::clone(store) as _)
@@ -1145,6 +1166,7 @@ fn web_app(
     )
     .with_imports(web_imports(data_dir, store, zone, kept))
     .map_err(|error| error.to_string())?
+    .with_purchase_files(purchase_files(store, data_dir, Arc::clone(&lock))?)
     .with_module_switches(store.module_switches())
     .with_repository_desk(repository_desk(store, data_dir, lock)?)
     .with_repository(Arc::new(repository_public::Public::new(
@@ -1175,8 +1197,7 @@ fn web_app(
     .with_label_reader(Arc::clone(store) as _)
     .with_acquisitions_index(acquisitions)
     .with_page_index(pages)
-    .with_authority_lookup(found_authorities)
-    .with_authority_export(Arc::clone(store) as _);
+    .with_authority_lookup(found_authorities);
     let printer = Arc::new(printer);
     let state = with_patron_account(with_catalog_extras(state, store), store);
     let state = with_acquisitions(state, store)
@@ -1519,9 +1540,9 @@ fn serve_controlled(
                 loaded.phone.clone(),
             ),
         )?;
+        works.reports_by(Some(app.state.clone()));
         let missed = missed_searches_run::Keeper::new(&store, &app.state, &loaded, &instance);
         let mut runs = background.spawn(&runtime, (&works, &store), app.state.texts(), ran_by)?;
-        drop(works);
         runs.push(runtime.spawn(missed.clone().run(control.receiver())));
         let result = runtime.block_on(run_http(
             settings,
@@ -1531,6 +1552,9 @@ fn serve_controlled(
             Arc::clone(&probe),
             operations.client(),
         ));
+        // The interface holds the tasks, and they hold it.
+        works.reports_by(None);
+        drop(works);
         // The run holds the store; it ends with the server, or is dropped with the runtime.
         runs.iter().for_each(tokio::task::JoinHandle::abort);
         drop(indexer);

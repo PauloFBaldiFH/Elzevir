@@ -45,7 +45,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 |---|---|---|
 | `1PageOrderPDFText` | `Order number must appear on all related correspondence, ship…` | Planned choice (`W4-18`): The PDF of a basket group prints the comment of the group and has no text of the library's (orders.md, item 9). An order carries the legal wording of each institution, so the text becomes a choice of the group "Printing and identification". |
 | `AcqCreateItem` | `ordering` | **`[acquisitions] create_items`**. See docs/specs/acquisitions/orders.md, item 3. |
-| `AcqEnableFiles` | `0` | Planned choice (`W4-14`): Attaching the invoice and the papers of the purchase comes with the public-sector purchasing process, stored out of reach of any public address. |
+| `AcqEnableFiles` | `0` | Interface: Always there, for baskets too: who may manage the basket or change the invoice attaches its papers, out of reach of any public address (purchase-documents.md). The files do not grow the database as Koha's do, so there is nothing to turn off. |
 | `AcqItemSetSubfieldsWhenReceiptIsCancelled` | (empty) | **`[acquisitions] undone_receipt_item_status`**. See docs/specs/acquisitions/receiving.md, item 20. |
 | `AcqItemSetSubfieldsWhenReceived` | (empty) | **`[acquisitions] received_item_status`**. See docs/specs/acquisitions/receiving.md, item 16. |
 | `AcqViewBaskets` | `user` | Interface: The permissions `orders` and `all_orders` and the list of users of each basket decide who sees it (orders.md, item 4), person by person instead of one value for everyone. The reach by branch comes with `R-02`. |
@@ -304,8 +304,8 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `DefaultLongOverdueSkipPatronCategories` | (empty) | Library data: Each patron category says whether the long overdue run leaves its patrons alone (account.md, item 25a). The switch reads the two lists to mark the categories. |
 | `DisplayAddHoldGroups` | `0` | Deferred: Holds that cancel each other when the first is met. `W4-13` covers the most common case, any edition of the same Work. Resumes when a library in use asks for one hold to be met by any of several titles. |
 | `DisplayClearScreenButton` | `no` | Planned choice (`W2-05`): The card brings the button and the key that end the service and leave the screen clean for the next patron. |
-| `DisplayMultiItemHolds` | `0` | Planned choice (`W2-28`): One hold at a time, on the chosen copy or on any. Several copies at once, for a class, becomes a choice of the group "Holds". |
-| `DisplayMultiPlaceHold` | `1` | Planned choice (`W2-28`): Holds are placed title by title. Several titles from the results in one step becomes a choice of the group "Holds". |
+| `DisplayMultiItemHolds` | `0` | Policy choice: `circulation.holds.several_items` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 67), set under Administration. |
+| `DisplayMultiPlaceHold` | `1` | Policy choice: `circulation.holds.several_titles` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 23b), set under Administration. |
 | `EmailPatronWhenHoldIsPlaced` | `0` | Policy choice: `circulation.hold_notices.hold_placed_patron_email` of data/elzevir/policy-choices.json, in the group "Notices of renewals and new holds" (docs/specs/circulation/renewal-and-hold-placed-notices.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `EnableBooking` | `1` | Planned choice (`H-01`): Booking an Item between two dates is a module of its own, off by default (ADR 0042). |
 | `EnableItemGroupHolds` | `0` | Planned choice (`W7-14`): A hold may ask for a volume, told by the enumeration of the Items, with no third entity. |
@@ -550,7 +550,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | Preference | Koha default | In Elzevir |
 |---|---|---|
 | `AddressFormat` | `us` | Planned choice (`R-05`): The address of a patron is one text (patrons.md), printed as it was typed. The address of each branch, with its parts in the order of the country, comes with the voice of each branch. |
-| `CalendarFirstDayOfWeek` | `0` | Planned choice (`W4-08`): The calendar starts on Sunday (calendar.md, item 11), the use in Brazil. Starting on Monday is a preference of each person. |
+| `CalendarFirstDayOfWeek` | `0` | Policy choice: `staff.interface.first_weekday` of data/elzevir/policy-choices.json (docs/specs/interface/account-preferences.md, item 31), set under Administration > Policy choices; the switch saves what Koha had. It is what the accounts start with: each may choose another day. |
 | `FacetSortingLocale` | `default` | Interface: The values of a facet are in the order of how many families each one has (facets.md, item 3), and the mode "browse" ignores accents and capitals (advanced-search.md, item 58). |
 | `OPACLanguages` | `en` | Interface: The languages the OPAC offers are chosen on the page Appearance, and each visitor reads theirs (language.md, items 1 to 15). The switch brings those with an interface here, in Koha's order (item 23). |
 | `StaffInterfaceLanguages` | `en` | Interface: Each account reads the staff interface in the language it chooses on "My preferences", among all those the interface is written in, and starts in the library's, the one of elzevir.toml (docs/specs/interface/account-preferences.md, items 27 to 29). |

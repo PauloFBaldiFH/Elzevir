@@ -187,6 +187,10 @@ fn dispatch(
             reports::kept::delete(tx, *by, *report_id, *result)
         }
         WriteCommand::ChangeReportAddress(by, change) => reports::address::change(tx, *by, change),
+        WriteCommand::ChangeReportSchedule(by, changed) => {
+            reports::schedules::change(tx, *by, changed)
+        }
+        WriteCommand::NoteReportSchedule(note) => reports::schedules::note(tx, note),
         WriteCommand::SaveReport(owner, draft) => reports::save(tx, *owner, draft),
         WriteCommand::ImportMovements(cmd) => crate::movement_import::apply(tx, cmd),
         WriteCommand::ImportRecipe(page) => crate::recipe_catalog::write(tx, page),
@@ -220,9 +224,7 @@ fn dispatch(
         WriteCommand::AiCenter(command) => crate::ai_center::apply(tx, command),
         WriteCommand::OwnAi(command) => crate::own_ai_key::apply(tx, command),
         WriteCommand::CaptureUsage(scope, event) => crate::capture_usage::apply(tx, *scope, event),
-        WriteCommand::AssistantTurn(scope, event) => {
-            crate::capture_usage::apply_turn(tx, *scope, event)
-        }
+        WriteCommand::AssistantTurn(s, event) => crate::capture_usage::apply_turn(tx, *s, event),
         WriteCommand::ConfirmCapture(c) => crate::capture_confirmation::apply(tx, c),
         WriteCommand::Repository(cmd) => crate::repository::dispatch(tx, cmd),
         WriteCommand::Staff(command) => staff(tx, command),
@@ -237,6 +239,7 @@ fn dispatch(
         WriteCommand::CatalogSettings(command) => crate::catalog_settings::apply(tx, command),
         WriteCommand::OpacRules(command) => crate::opac_rules::apply(tx, command),
         WriteCommand::Modules(command) => crate::module_settings::apply(tx, command),
+        WriteCommand::Offline(command) => crate::offline::apply(tx, command),
         WriteCommand::OaiSets(command) => crate::oai_sets::apply(tx, command),
         WriteCommand::QualityRules(command) => crate::quality_rules::apply(tx, command),
         WriteCommand::RecordDefaults(command) => crate::record_defaults::apply(tx, command),
@@ -254,6 +257,7 @@ fn dispatch(
         WriteCommand::BasketGroups(command) => crate::basket_groups::apply(tx, command),
         WriteCommand::OrderLines(command) => crate::order_lines::apply(tx, command),
         WriteCommand::Invoices(command) => crate::invoices::apply(tx, command),
+        WriteCommand::PurchaseFiles(command) => crate::purchase_files::apply(tx, command),
         WriteCommand::LateOrders(command) => crate::late_orders::apply(tx, command),
         WriteCommand::LibraryLists(command) => crate::record_lists::apply(tx, command),
         WriteCommand::PatronLists(command) => crate::patron_lists::apply(tx, command),

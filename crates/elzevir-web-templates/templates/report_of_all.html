@@ -46,7 +46,7 @@
 </section>
 <details><summary>{{ t.get("report-all-delete") }}</summary>
 <p>{{ t.get("report-all-delete-about") }}</p>
-{% if let Some(kept) = kept %}<p>{{ kept }}</p>{% endif %}
+{% for goes in goes %}<p>{{ goes }}</p>{% endfor %}
 <form method="post" action="/equipe/relatorios/instituicao/{{ id }}">
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="apagar">
 <input type="hidden" name="revision" value="{{ revision }}"><input type="hidden" name="name" value="{{ name }}">
