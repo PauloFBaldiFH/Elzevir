@@ -728,6 +728,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::PatronDetails => boolean(policies.opac.patron_details()),
         ChoiceKey::ApproveDetails => boolean(policies.opac.approve_details()),
         ChoiceKey::PasswordChange => boolean(policies.opac.password_change()),
+        ChoiceKey::Maintenance => boolean(policies.opac.maintenance()),
         ChoiceKey::ProtectSystemAccounts => boolean(policies.staff.protect_system_accounts()),
         ChoiceKey::RecordSignIns => boolean(policies.staff.record_sign_ins()),
         ChoiceKey::WrongPasswordsBeforeWait => whole(policies.staff.wrong_passwords_before_wait()),
@@ -772,6 +773,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
             named_by(policy.default_hold_end_unit(), HoldEndUnit::koha_name)
         }
         ChoiceKey::LaterDay => boolean(policy.holds_for_later_day()),
+        ChoiceKey::TerminalHoldsWait => boolean(policy.terminal_holds_wait()),
         ChoiceKey::PatronNotes => boolean(policy.patron_hold_notes()),
         ChoiceKey::PatronsChooseLaterDay => boolean(policy.patrons_choose_later_day()),
         ChoiceKey::RequiredDays => named_by(policy.required_hold_days(), RequiredHoldDays::name),

@@ -7,9 +7,10 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use elzevir_app::catalog_settings::CatalogSettingsStore as _;
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::missed_searches::{
-    KeepMissedSearches, MissedSearchBook, MissedSearchCommand, MissedSearches, first_day_kept,
+    KeepMissedSearches, MissedSearchBook, MissedSearchCommand, MissedSearches,
 };
 use elzevir_store::ElzevirStore;
 use jiff::Timestamp;
@@ -80,12 +81,14 @@ impl Keeper {
 /// Writes the counts and deletes the days past their period, when there is either; says
 /// whether nothing was left undone.
 fn keep(store: &ElzevirStore, missed: &MissedSearches, today: Date) -> bool {
-    let before = first_day_kept(today);
-    let counts = missed.take();
-    let Ok(oldest) = store.oldest_missed_day() else {
+    let mut counts = missed.take();
+    let (Ok(settings), Ok(oldest)) = (store.catalog_settings(), store.oldest_missed_day()) else {
         missed.put_back(counts);
         return false;
     };
+    let before = settings.missed_days_in_force().first_day(today);
+    // Counted before the library chose a shorter period, or none.
+    counts.retain(|count| count.day >= before);
     let past = oldest.is_some_and(|day| day < before);
     if counts.is_empty() && !past {
         return true;
@@ -108,7 +111,8 @@ fn keep(store: &ElzevirStore, missed: &MissedSearches, today: Date) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use elzevir_app::missed_searches::MissedCount;
+    use elzevir_app::catalog_settings::{CatalogChoice, CatalogSettingsCommand};
+    use elzevir_app::missed_searches::{KeptDays, MissedCount};
     use jiff::civil::date;
 
     #[test]
@@ -154,5 +158,25 @@ mod tests {
         assert!(keep(&store, &missed, later.tomorrow().unwrap()));
         assert_eq!(store.oldest_missed_day().unwrap(), None);
         assert_eq!(runs(), 2);
+
+        // A library that keeps nothing writes nothing, and what it had goes.
+        missed.put_back(vec![count(later, 2)]);
+        assert!(keep(&store, &missed, later));
+        store
+            .submit(WriteCommand::CatalogSettings(
+                CatalogSettingsCommand::MigrateKohaChoice(CatalogChoice::MissedSearchDays(
+                    KeptDays::new(0),
+                )),
+            ))
+            .unwrap()
+            .wait()
+            .unwrap();
+        missed.put_back(vec![count(later, 5)]);
+        assert!(keep(&store, &missed, later));
+        assert_eq!(store.oldest_missed_day().unwrap(), None);
+        assert_eq!(runs(), 4);
+        missed.put_back(vec![count(later, 5)]);
+        assert!(keep(&store, &missed, later));
+        assert_eq!((runs(), missed.take()), (4, Vec::new()));
     }
 }

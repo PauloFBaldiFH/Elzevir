@@ -10,6 +10,7 @@ use jiff::{Span, Zoned};
 use crate::catalog::Money;
 use crate::checkout::{perl_number_ceiling, perl_whole};
 use crate::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
+use crate::no_renewal::NoRenewal;
 use crate::policy::{Resolved, Source};
 
 /// When overdue loans block a renewal (`OverduesBlockRenewing`).
@@ -150,6 +151,8 @@ pub struct RenewalFacts<'a> {
     pub balance: Money,
     /// Whether a hold waits for this Item, on it or on its record (Koha: `on_reserve`).
     pub on_hold: bool,
+    /// What the Item has that the library listed as not renewed (renewal.md, item 9b).
+    pub left_out: Option<NoRenewal>,
     /// When the renewal is asked for.
     pub now: Zoned,
 }
@@ -160,6 +163,13 @@ pub enum RenewalRefusal {
     /// A loan inside the library is not renewed (Koha: `onsite_checkout`).
     #[error("an on-site loan is not renewed")]
     OnSite,
+    /// The library does not renew loans of Items like this one (Koha:
+    /// `item_denied_renewal`); not overridden.
+    #[error("the library does not renew items like this one")]
+    LeftOut {
+        /// What the Item has.
+        by: NoRenewal,
+    },
     /// No more renewals are allowed (Koha: `too_many`).
     #[error("no more renewals are allowed")]
     TooMany {
@@ -256,6 +266,9 @@ pub fn can_renew(
 ) -> Result<(), RenewalRefusal> {
     if facts.on_site {
         return Err(RenewalRefusal::OnSite);
+    }
+    if let Some(by) = facts.left_out {
+        return Err(RenewalRefusal::LeftOut { by });
     }
     if !override_limit {
         if let Some(made) = &facts.automatic {
@@ -442,6 +455,7 @@ mod tests {
             other_overdue: false,
             balance: Money(0),
             on_hold: false,
+            left_out: None,
             now: on(20, 10),
         }
     }

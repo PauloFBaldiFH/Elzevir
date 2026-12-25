@@ -8,4 +8,5 @@
     <p class="form-hint">{{ t.get("order-sheet-hint") }}</p>
     <div class="currency-buttons"><button type="submit">{{ t.get("order-sheet-download") }}</button>{% if sheet.keeps_models %} <a class="currency-link" href="/equipe/aquisicao/modelos-de-planilha">{{ t.get("order-sheet-models-title") }}</a>{% endif %}</div>
   </form>
+  {% if let Some(back) = sheet.back %}<p><a class="currency-link" href="{{ back }}">{{ t.get("order-sheet-back-title") }}</a></p>{% endif %}
 </section>

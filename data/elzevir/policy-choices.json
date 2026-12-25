@@ -1149,6 +1149,21 @@
       "consumers": ["opac", "api"]
     },
     {
+      "key": "circulation.holds.terminal_holds_wait",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["HoldsNeedProcessingSIP"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-terminal-holds-wait",
+      "search_words": "choice-terminal-holds-wait-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["sip2"]
+    },
+    {
       "key": "circulation.enrolment.expired_patron_may_not",
       "type": "option_set",
       "options": ["hold", "renew"],
@@ -1717,6 +1732,22 @@
       "consumers": ["opac"]
     },
     {
+      "key": "catalog.portal.missed_search_days",
+      "type": "whole_number",
+      "koha_default": "180",
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-missed-search-days-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "opac-rules-title",
+      "question": "choice-missed-search-days",
+      "search_words": "choice-missed-search-days-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac", "periodic_run"]
+    },
+    {
       "key": "circulation.desk_search.item_barcode_fallback_search",
       "type": "boolean",
       "koha_default": false,
@@ -1911,6 +1942,21 @@
       "question": "choice-password-change",
       "search_words": "choice-password-change-search",
       "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
+      "key": "opac.portal.maintenance",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["OpacMaintenance"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-portal",
+      "question": "choice-opac-maintenance",
+      "search_words": "choice-opac-maintenance-search",
+      "permission": "system",
       "sensitivity": "ordinary",
       "consumers": ["opac"]
     },

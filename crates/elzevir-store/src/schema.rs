@@ -1437,12 +1437,30 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 352: the statuses whose Items fill no hold (holds.md, item 13).
     include_str!("statuses_without_holds.sql"),
-    // 353: the results of reports that are kept (reports.md, "Kept results"); the choices of
+    // 353: what the library says to who found nothing, and for how many days it keeps those
+    // searches (searches-without-result.md, items 19 and 23), a column added by
+    // `missed_searches::add_days_column` when missing.
+    include_str!("no_results_blocks.sql"),
+    // 354: the language and the sound of each staff account (account-preferences.md, items 25
+    // to 30), columns that `staff_preferences::add_language_and_sound` adds when missing.
+    "SELECT 1;",
+    // 355: the place of the blocks of the closed OPAC, and whether it is closed
+    // (maintenance.md, items 1 and 3), a column added by
+    // `circulation_settings::add_maintenance_column`.
+    include_str!("maintenance_blocks.sql"),
+    // 356: where an Item is kept once it passes the desk (lost-items.md, item 2b).
+    include_str!("shelf_rules.sql"),
+    // 357: whether a hold filled at a terminal waits for the staff (policy-choices.md, item 58),
+    // added by `circulation_settings::add_terminal_holds_column`.
+    "",
+    // 358: what an Item has when its loan is not renewed (renewal.md, item 9b).
+    include_str!("items_without_renewal.sql"),
+    // 359: the results of reports that are kept (reports.md, "Kept results"); the choices of
     // their validity are columns `circulation_settings::add_kept_report_columns` adds.
     include_str!("kept_reports.sql"),
-    // 354: the reports that answer by address (reports.md, "Reports by address").
+    // 360: the reports that answer by address (reports.md, "Reports by address").
     include_str!("report_addresses.sql"),
-    // 355: the reports on a schedule and their results (reports.md, "Reports on a schedule").
+    // 361: the reports on a schedule and their results (reports.md, "Reports on a schedule").
     include_str!("report_schedules.sql"),
 ];
 
@@ -1579,7 +1597,7 @@ const DESK_COUNTS_VERSION: i64 = 347;
 /// The migration that gives the institution its reports (RS6-01).
 const INSTITUTION_REPORTS_VERSION: i64 = 349;
 /// The migration of the results of reports that are kept (RS6-03).
-const KEPT_REPORTS_VERSION: i64 = 353;
+const KEPT_REPORTS_VERSION: i64 = 359;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1650,6 +1668,9 @@ const HOLD_SUBJECTS_VERSION: i64 = 310;
 const RENEWED_NOTICE_VERSION: i64 = 312;
 /// The migration of the languages of the OPAC (W4-10).
 const OPAC_LANGUAGES_VERSION: i64 = 313;
+
+/// The migration that adds whether the OPAC is closed for maintenance.
+const OPAC_MAINTENANCE_VERSION: i64 = 355;
 /// The migration of the term, the warning and the keeping of those claims (W3-19).
 const RETURN_CLAIM_DAYS_VERSION: i64 = 315;
 /// The migration that adds the choices about closed days, overdue restrictions, renewals and withdrawing.
@@ -1681,6 +1702,12 @@ pub(crate) const TABLE_SYSTEM_VERSION: i64 = 341;
 const RENEWAL_CHOICES_VERSION: i64 = 344;
 /// The migration that adds where a hold is picked up and its note.
 const HOLD_PLACES_VERSION: i64 = 351;
+/// The migration of the period of the searches without a result (W4-09).
+const MISSED_DAYS_VERSION: i64 = 353;
+/// The migration of the language and the sound of each staff account (W4-08).
+const STAFF_LANGUAGE_VERSION: i64 = 354;
+/// The migration that adds whether a hold filled at a terminal waits for the staff.
+const TERMINAL_HOLDS_VERSION: i64 = 357;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2029,6 +2056,9 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
             crate::patron_batches::add_fee_column(connection)?;
         }
         OPAC_LANGUAGES_VERSION => crate::appearance::add_language_columns(connection)?,
+        OPAC_MAINTENANCE_VERSION => {
+            crate::circulation_settings::add_maintenance_column(connection)?;
+        }
         LOAN_ENDS_VERSION => {
             crate::circulation_settings::add_hold_closed_days_columns(connection)?;
             crate::circulation_settings::add_overdue_ends_columns(connection)?;
@@ -2060,6 +2090,13 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
         HOLD_PLACES_VERSION => {
             crate::shelf_pickup::add_columns(connection)?;
             crate::circulation_settings::add_hold_note_columns(connection)?;
+        }
+        MISSED_DAYS_VERSION => crate::missed_searches::add_days_column(connection)?,
+        STAFF_LANGUAGE_VERSION => {
+            crate::staff_preferences::add_language_and_sound(connection)?;
+        }
+        TERMINAL_HOLDS_VERSION => {
+            crate::circulation_settings::add_terminal_holds_column(connection)?;
         }
         _ => {}
     }

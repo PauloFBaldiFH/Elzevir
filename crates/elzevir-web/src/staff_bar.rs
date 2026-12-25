@@ -624,6 +624,9 @@ pub(crate) fn opens_new(state: &AppState, session: &ActiveSession) -> bool {
 const SHORT_HEADER_OPEN: &str =
     r#"<header class="topbar staff-bar" id="staff-bar" hx-get="/equipe/barra?"#;
 
+/// Where the page's head ends.
+const HEAD_END: &str = "</head>";
+
 /// How the page's root element opens, before its attributes.
 const ROOT_ELEMENT: &str = "<html";
 
@@ -725,10 +728,15 @@ fn with_header(
     let header = header_of(state, session, &pairs, at, around)
         .render()
         .ok()?;
-    let mut drawn = String::with_capacity(page.len() + attributes.len() + header.len());
+    let sounds = crate::staff_preferences::sound_script(&session.preferences);
+    let size = page.len() + attributes.len() + sounds.len() + header.len();
+    let mut drawn = String::with_capacity(size);
     drawn.push_str(page.get(..root)?);
-    drawn.push_str(attributes);
-    drawn.push_str(page.get(root..start)?);
+    drawn.push_str(&attributes);
+    let (head, body) = page.get(root..start)?.split_once(HEAD_END)?;
+    for part in [head, sounds, HEAD_END, body] {
+        drawn.push_str(part);
+    }
     drawn.push_str(&header);
     drawn.push_str(page.get(end..)?);
     Some(drawn)
