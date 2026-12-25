@@ -1,3 +1,6 @@
+-- Undo migration 347 (the desk exceptions and the sign-ins to the OPAC).
+DROP TABLE opac_sign_ins;
+DROP TABLE desk_exceptions;
 -- Undo migration 346 (how each staff account sees each list).
 DROP TABLE staff_list_hidden_columns;
 DROP TABLE staff_list_views;

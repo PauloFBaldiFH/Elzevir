@@ -199,13 +199,10 @@ fn execute_batch(
             require_mixed_access(mixed_access)?;
             archive_set(&batches, &load(&parent)?, revision, origin, &positions)
         }
-        BatchCommand::Stage(input, selected) => Ok(view(
-            &batches,
-            batches
-                .stage(input, selected, mixed_access)
-                .map_err(BatchError::Invalid)?,
-            None,
-        )),
+        command @ (BatchCommand::DumpTables(..) | BatchCommand::TableSet(..)) => {
+            dump_command(batches, mixed_access, command)
+        }
+        BatchCommand::Stage(input, selected) => stage(&batches, input, selected, mixed_access),
         BatchCommand::Inspect(id, revision, digest, reader) => {
             let batch = load_revision(&id, revision)?;
             inspect(batches, batch, &digest, reader)
@@ -455,6 +452,18 @@ fn stage_sources(
     ))
 }
 
+fn stage(
+    batches: &Batches,
+    input: Box<dyn std::io::Read + Send>,
+    selected: Option<ImportFormat>,
+    mixed_access: bool,
+) -> Result<BatchReply, BatchError> {
+    let batch = batches
+        .stage(input, selected, mixed_access)
+        .map_err(BatchError::Invalid)?;
+    Ok(view(batches, batch, None))
+}
+
 fn archive_set(
     batches: &Batches,
     batch: &Batch,
@@ -468,6 +477,32 @@ fn archive_set(
         .stage_archive_set(batch, origin, positions)
         .map_err(BatchError::Invalid)?;
     Ok(view(batches, child, None))
+}
+
+/// Lists the tables of a dump, or stages some as a set (ADR 0047).
+fn dump_command(
+    batches: Batches,
+    mixed_access: bool,
+    command: BatchCommand,
+) -> Result<BatchReply, BatchError> {
+    let load =
+        |id: &str, revision| current_batch(load_for_access(&batches, id, mixed_access)?, revision);
+    match command {
+        BatchCommand::DumpTables(id, revision, member) => {
+            let batch = load(&id, revision)?;
+            batches
+                .dump_tables(batch, member)
+                .map(BatchReply::DumpTables)
+                .map_err(BatchError::Invalid)
+        }
+        BatchCommand::TableSet(id, revision, member, choices) => {
+            let child = batches
+                .stage_table_set(&load(&id, revision)?, member, &choices)
+                .map_err(BatchError::Invalid)?;
+            Ok(view(&batches, child, None))
+        }
+        _ => Err(BatchError::Missing("inaccessible batch".into())),
+    }
 }
 
 fn class_batch(batches: &Batches, id: &str, class: Class) -> Result<Batch, BatchError> {
