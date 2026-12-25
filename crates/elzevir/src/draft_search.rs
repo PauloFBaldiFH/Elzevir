@@ -24,7 +24,7 @@ use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::SubjectKind;
 use elzevir_sources::{
     Dialer, DraftServer, DraftSources, HttpAnswer, KeptAnswers, MAX_RESPONSE_BYTES, MAX_TIMEOUT,
-    Pace, Transport, TransportError, test_server,
+    Pace, Transport, TransportError, WebLatestList, test_server,
 };
 
 use elzevir_web::AppState;
@@ -711,6 +711,7 @@ pub(crate) fn connect(
         .with_draft_sources_of(move |staff| sources.of(staff, ServerRecords::Bibliographic))
         .with_authority_sources_of(move |staff| of_authorities.of(staff, ServerRecords::Authority))
         .with_source_servers(Arc::clone(list) as _)
+        .with_latest_servers(Arc::new(WebLatestList(HttpTransport::new()?)))
         .with_server_tester(Arc::new(Tester::new(list.folder())?)))
 }
 
