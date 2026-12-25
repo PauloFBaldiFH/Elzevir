@@ -1337,6 +1337,7 @@ pub(crate) fn checkout_notices(t: &I18n, barcode: &str, lent: &CheckedOut) -> Ve
             }
             Alert::ReturnedFromAnother => t.get("checkout-alert-returned"),
             Alert::SwitchedFromOnSite => t.get("checkout-alert-switched-from-on-site"),
+            Alert::OnSiteAnyway(reason) => crate::loan_refusals::on_site_anyway(t, reason),
             // The library chose to warn only below the limit (desk-exceptions.md, item 9).
             Alert::Debt(owed) => t.get_with("checkout-alert-debt", "amount", &money(t, owed.owed)),
         })
@@ -1432,6 +1433,15 @@ pub(crate) async fn lends_on_site(state: &AppState, asked: bool) -> Result<bool,
             .value)
 }
 
+/// Whether the box of an on-site loan stays checked for the next Item of the patron after
+/// one was made (checkout.md, item 23c); it does not when the choices cannot be read.
+pub(crate) async fn keeps_on_site(state: &AppState, on_site: bool) -> bool {
+    on_site
+        && crate::policy_in_force::read(state)
+            .await
+            .is_ok_and(|policy| policy.keep_on_site().value)
+}
+
 /// Runs what `form` asks for on the record of `patron`, whose access was checked already,
 /// and answers with what happened, then `said`.
 pub(crate) async fn operate(
@@ -1471,6 +1481,7 @@ pub(crate) async fn operate(
             let kept = LentNow::of(form.code(), (desk, at), &lent);
             crate::undo_checkout::note(state, &session, headers, patron, [kept]).await;
             outcome.lent = Some(form.code().trim().to_owned());
+            outcome.on_site = keeps_on_site(state, on_site).await;
             outcome.codes.text = without(&form.codes, form.code());
             outcome.chosen_due = Some(chosen.after_checkout(&outcome.codes.text));
         }

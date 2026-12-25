@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The choices about on-site loans at the desk (docs/specs/circulation/checkout.md, items 4
-//! and 23).
+//! and 23 to 23c).
 
 use elzevir_app::circulation_settings::{
     Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore as _,
@@ -76,5 +76,37 @@ fn an_item_used_on_site_goes_home_in_one_step() {
             && home.contains("Lent until")
             && !home.contains("loan-on-site"),
         "{home}"
+    );
+}
+
+#[test]
+fn what_is_not_lent_is_read_in_the_library_and_the_box_stays_checked() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = reading_room(
+        data.path(),
+        &[
+            ChoiceKey::OnSiteCheckouts,
+            ChoiceKey::OnSiteWhenBlocked,
+            ChoiceKey::KeepOnSite,
+        ],
+    );
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute("UPDATE items SET withdrawn = 1", [])
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let staff = sign_in(address, "cir");
+    let checked = r#"name="on_site" value="1" checked"#;
+    let home = lend(address, &staff, ana, "");
+    assert!(
+        home.contains("The item is withdrawn") && !home.contains(checked),
+        "{home}"
+    );
+    let on_site = lend(address, &staff, ana, "&on_site=1");
+    assert!(
+        on_site.contains("Lent for use inside the library even so: The item is withdrawn")
+            && on_site.contains("loan-on-site")
+            && on_site.contains(checked),
+        "{on_site}"
     );
 }

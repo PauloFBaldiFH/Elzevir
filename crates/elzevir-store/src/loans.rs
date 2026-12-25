@@ -774,6 +774,9 @@ pub(crate) fn lend(
         },
         &policy.checkout(),
     );
+    if request.on_site && policy.on_site_when_blocked().value {
+        check = check.on_site_anyway();
+    }
     past_the_rules(&mut check, past)?;
     let scope = item.rules_for(category);
     let calendar = read_calendar(connection, item.holding_branch.0).map_err(storage)?;
