@@ -173,6 +173,8 @@ pub struct VersionRow {
     pub source: String,
     /// Declared edition.
     pub edition: String,
+    /// Declared notation system in words, or that none was declared.
+    pub system: String,
     /// The start of the content digest, to tell versions apart.
     pub digest: String,
     /// Whether generation reads this version now.

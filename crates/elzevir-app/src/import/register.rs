@@ -13,6 +13,9 @@ use crate::staff::Permission;
 /// Longest file name kept with an import, in characters.
 pub const MAX_NAME: usize = 200;
 
+/// The most blocks whose images one transaction takes away (item 37).
+pub const EMPTIED_AT_ONCE: usize = 200;
+
 /// The way an import came in (item 2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -104,6 +107,14 @@ pub enum ImportCommand {
         /// When.
         at: Timestamp,
     },
+    /// Takes away what the import keeps for its undoing, of at most [`EMPTIED_AT_ONCE`] blocks
+    /// (item 37).
+    Empty {
+        /// The number.
+        batch: BatchId,
+        /// When.
+        at: Timestamp,
+    },
 }
 
 impl ImportCommand {
@@ -114,14 +125,17 @@ impl ImportCommand {
             Self::Open { .. } => "catalog.open_import",
             Self::Close { .. } => "catalog.close_import",
             Self::Undo { .. } => "catalog.undo_import",
+            Self::Empty { .. } => "catalog.purge_import",
         }
     }
 
-    /// The permission it needs: undoing deletes the records the import created (item 26).
+    /// The permission it needs: undoing deletes the records the import created (item 26), and
+    /// taking away what undoes it is deleting for good (item 38).
     #[must_use]
     pub const fn permission(&self) -> Permission {
         match self {
             Self::Undo { .. } => Permission::DeleteRecords,
+            Self::Empty { .. } => Permission::PurgeBin,
             Self::Open { .. } | Self::Close { .. } => Permission::Cataloguing,
         }
     }
@@ -136,6 +150,11 @@ pub enum ImportStep {
     Closed(Option<BatchId>),
     /// A slice of its undoing.
     Undone(ImportSlice),
+    /// What it kept went, whole or in part.
+    Emptied {
+        /// Whether nothing is left.
+        finished: bool,
+    },
 }
 
 /// Why an import was not undone.

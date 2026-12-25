@@ -1954,6 +1954,7 @@ document.addEventListener("submit", async (event) => {
     if (!reviewing) {
       query.delete("source");
       query.delete("edition");
+      query.delete("system");
     }
     const action = reviewing ? event.submitter.formAction : form.action;
     const controller = new AbortController();
