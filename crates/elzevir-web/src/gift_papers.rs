@@ -43,13 +43,13 @@ pub(crate) fn routes() -> Router<AppState> {
 
 /// What the entry's page says of its papers: where they are, or why there are none
 /// (item 32).
-pub(crate) fn offered(t: &I18n, session: &ActiveSession, stored: &StoredEntry) -> GiftPapers {
+pub(crate) fn offered(t: &I18n, stored: &StoredEntry) -> GiftPapers {
     let why = match stored.papers() {
         Err(NoPapers::Anonymous) => Some("gift-papers-anonymous"),
         Err(NoPapers::DonorErased) => Some("gift-papers-erased"),
         Err(NoPapers::NothingGiven) => Some("gift-papers-nothing"),
         // The name is a patron's, and only who may see patrons prints it.
-        Ok(_) if withheld(session, stored) => Some("gift-papers-withheld"),
+        Ok(_) if withheld(stored) => Some("gift-papers-withheld"),
         Ok(_) => None,
     };
     match why {
@@ -58,9 +58,9 @@ pub(crate) fn offered(t: &I18n, session: &ActiveSession, stored: &StoredEntry) -
     }
 }
 
-/// Whether the donor is a patron that the operator may not see.
-fn withheld(session: &ActiveSession, stored: &StoredEntry) -> bool {
-    stored.donor == Some(DonorName::Patron) && !sees_patrons(session)
+/// Whether the donor is a patron that the operator may not see: the store names the others.
+fn withheld(stored: &StoredEntry) -> bool {
+    stored.donor == Some(DonorName::Patron)
 }
 
 /// The words around the data.
@@ -211,6 +211,7 @@ async fn details(
     session: &ActiveSession,
     donor: StoredDonor,
 ) -> Result<DonorDetails, Box<Response>> {
+    let hidden = crate::donors::hides(state, session, &donor).await?;
     match donor.identity {
         StoredIdentity::Own(details) => Ok(details),
         StoredIdentity::Patron {
@@ -218,6 +219,10 @@ async fn details(
         } => {
             if !sees_patrons(session) {
                 return Err(Box::new(refusal::lacking(session, sees_patrons)));
+            }
+            // The entry's page does not offer the paper: this is an address kept from before.
+            if hidden {
+                return Err(Box::new(missing()));
             }
             let patrons = state.patrons.clone().ok_or_else(|| Box::new(missing()))?;
             let actor = session.identity.id;
