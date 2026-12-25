@@ -109,6 +109,7 @@ mod desk_search;
 mod desk_statuses;
 mod detail_lines;
 mod discharge_check;
+mod discharge_class;
 mod discharge_requests;
 mod discharges;
 mod donors;

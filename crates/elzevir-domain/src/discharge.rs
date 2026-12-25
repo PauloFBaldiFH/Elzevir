@@ -133,7 +133,8 @@ pub struct DischargeFacts {
 }
 
 /// What stops the statement.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum DischargeObstacle {
     /// This many loans are in progress.
     Loans(usize),
