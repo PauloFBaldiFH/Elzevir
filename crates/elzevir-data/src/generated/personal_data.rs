@@ -91,7 +91,7 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
         table: "holds",
         links: &["patron_id"],
         through: None,
-        personal: &[],
+        personal: &["note"],
         other: &[
             "id",
             "instance_id",

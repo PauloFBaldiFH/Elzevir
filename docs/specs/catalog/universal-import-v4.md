@@ -343,6 +343,27 @@ text of a current `pg_dump`, and 6a.4 the keys the dump declares.
     that class, and the page goes on to that class's import. As on the command
     line, this needs the permissions of a source set.
 
+### Declared keys (6a.4)
+
+[ADR 0047](../../adr/0047-tables-of-a-dump-as-recipe-members.md), decision 6.
+
+1. **Read with the tables.** The primary and foreign keys that the dump
+   declares: `ALTER TABLE ... ADD CONSTRAINT` in the text of `pg_dump`, the
+   `CONSTRAINT` and `FK CONSTRAINT` entries of its archive, and, in a
+   `mysqldump` file, `CREATE TABLE` and `ALTER TABLE ... ADD PRIMARY KEY`.
+   `elzevir import tables` prints them with each table (`primary_key`,
+   `foreign_keys`). Unique constraints and indexes are not read. A key that
+   cannot be read is not declared, and never refuses the dump.
+2. **Kept in the new set** when every table and column it names was
+   extracted to it, by position in the members written
+   (`extraction.primary_key`, `extraction.foreign_keys`). Half a key is no
+   key. A set made before 6a.4 has none; making it again gives the same CSV
+   bytes and adds them.
+3. **In the proposal** they are written into the draft and listed as the
+   source's own, as
+   [import-recipe.md](import-recipe.md#keys-the-source-declares) says. Key
+   discovery does not change and does not see them.
+
 ## Integration with native authorities
 
 On `main` a0be08ba, `elzevir-app/src/authorities.rs` provides

@@ -291,16 +291,26 @@ pub(crate) async fn names_page(
     (notices, typed): (Vec<Notice>, Option<crate::desk_statuses::RuleForm>),
 ) -> Response {
     let read = move || {
-        Ok::<_, CirculationDeskError>((statuses.status_names()?, statuses.desk_statuses()?))
+        Ok::<_, CirculationDeskError>((
+            statuses.status_names()?,
+            statuses.desk_statuses()?,
+            statuses.statuses_without_holds()?,
+        ))
     };
-    let Ok(Ok((names, rules))) = tokio::task::spawn_blocking(read).await else {
+    let Ok(Ok((names, rules, left_out))) = tokio::task::spawn_blocking(read).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let Some(scopes) = crate::circulation_rules::names(state).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
-    let desk = crate::desk_statuses::part(t, session, (&names, &scopes), &rules, typed.as_ref());
+    let desk = crate::desk_statuses::part(
+        t,
+        session,
+        (&names, &scopes),
+        (&rules, &left_out),
+        typed.as_ref(),
+    );
     let refusal = notices.iter().any(|notice| notice.refused);
     let kinds = StatusKind::ALL
         .into_iter()

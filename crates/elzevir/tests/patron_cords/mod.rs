@@ -30,6 +30,7 @@ fn hold(store: &ElzevirStore, patron: PatronId, barcode: &str, desk: BranchId) {
             at: Zoned::now(),
             by_patron: false,
             until: None,
+            note: None,
             from: None,
         }),
     );

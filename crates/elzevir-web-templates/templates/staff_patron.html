@@ -177,7 +177,8 @@
     <li class="hold">
       <span class="hold-title">{{ hold.title }}</span>
       <span class="hold-meta">{{ hold.status }}{% if let Some(days) = hold.days %} · {{ days }}{% endif %}{% if let Some(barcode) = hold.barcode %} · <code>{{ barcode }}</code>{% endif %} · {{ t.get_with("holds-pickup", "branch", hold.pickup) }} · {{ hold.day }} · <a href="/equipe/leitores/{{ id }}/reservas/{{ hold.id }}/historico">{{ t.get("trail-item-link") }}</a></span>
-      {% if may_hold %}{% if let Some(href) = hold.slip %}<a href="{{ href }}" target="_blank" rel="noopener" aria-label="{{ t.get_with("hold-slip-link-row", "title", hold.title) }}">{{ t.get("hold-slip-link") }}</a>
+      {% if let Some(note) = hold.note %}<span class="hold-meta">{{ note }}</span>
+      {% endif %}{% if may_hold %}{% if let Some(href) = hold.slip %}<a href="{{ href }}" target="_blank" rel="noopener" aria-label="{{ t.get_with("hold-slip-link-row", "title", hold.title) }}">{{ t.get("hold-slip-link") }}</a>
       {% endif %}{% if let Some(href) = hold.queue %}<a href="{{ href }}" data-no-prefetch aria-label="{{ t.get_with("holds-queue-link-row", "title", hold.title) }}">{{ t.get("holds-queue-link") }}</a>
       {% endif %}<button form="patron-holds-form" type="submit" name="op" value="cancel:{{ hold.id }}">{{ t.get("holds-cancel") }}</button>
       {% match hold.suspension %}
@@ -215,6 +216,8 @@
     <input form="patron-holds-form" type="date" id="hold-first-day" name="first-day">
     {% endif %}<label for="hold-last-day">{{ t.get("holds-last-day") }}</label>
     <input form="patron-holds-form" type="date" id="hold-last-day" name="last-day">
+    <label for="hold-note">{{ t.get("holds-note") }}</label>
+    <textarea form="patron-holds-form" id="hold-note" name="note" rows="2" maxlength="1000">{{ hold_note }}</textarea>
     <button form="patron-holds-form" type="submit" name="op" value="place">{{ t.get("holds-place") }}</button>
   </fieldset>{% endif %}
 </section>

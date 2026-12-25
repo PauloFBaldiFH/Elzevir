@@ -17,6 +17,8 @@ use super::{
     keyword, parse_copy, parse_declaration,
 };
 
+use crate::import::declared_keys::{self, Key};
+
 type Reason = Cow<'static, str>;
 
 /// Most words of a statement that are kept to tell what it is.
@@ -279,6 +281,7 @@ enum Meaning {
     Declaration(String),
     Rows(String, Vec<String>),
     LargeObject,
+    Key(String, Key),
     Nothing,
 }
 
@@ -383,7 +386,9 @@ fn meaning(statement: &Statement, tables: bool) -> Result<Meaning, Reason> {
             Some(action) if action.starts_with("rename") || action.starts_with("set schema") => {
                 Err("unsupported change of a table's name".into())
             }
-            _ => nothing,
+            _ if statement.long => nothing,
+            _ => Ok(declared_keys::altered(sql)
+                .map_or(Meaning::Nothing, |(table, key)| Meaning::Key(table, key))),
         },
         ["drop", "table" | "schema" | "owned" | "database", ..] if tables => {
             Err("unsupported DROP after a table".into())
@@ -493,6 +498,12 @@ impl Dump {
             Meaning::Nothing => return Ok(()),
             Meaning::LargeObject => {
                 self.large_objects += 1;
+                return Ok(());
+            }
+            Meaning::Key(table, key) => {
+                if let Some(table) = self.tables.get_mut(&table) {
+                    table.keys.add(key);
+                }
                 return Ok(());
             }
             Meaning::Declaration(name) => {

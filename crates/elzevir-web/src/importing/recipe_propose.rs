@@ -9,7 +9,7 @@ use axum::response::Response;
 use elzevir_app::import::batches::{
     BatchCommand, BatchError, BatchReply, CatalogProposal, ProposeRequest, SourceReview,
 };
-use elzevir_app::import::recipe::propose::{Alternatives, Choice};
+use elzevir_app::import::recipe::propose::{Alternatives, Choice, Disagreement, Proposal};
 use elzevir_app::import::recipe::{Chosen, Recipe};
 use elzevir_web_templates::{AlternativeOption, AlternativesView, ImportView, ProposalView};
 use std::collections::BTreeMap;
@@ -153,7 +153,17 @@ fn present(review: SourceReview<CatalogProposal>) -> Result<ProposalView, BatchE
         .enumerate()
         .map(|(index, (&position, file))| (index + 1, position, file.clone()))
         .collect();
-    let (written, chosen) = written(recipe, &files);
+    let (written, chosen) = written(&proposal, &files);
+    let primary = proposal
+        .declared_primary
+        .iter()
+        .map(|key| side(recipe, &files, key.member, &key.columns))
+        .collect();
+    let disagreements = proposal
+        .disagreements
+        .iter()
+        .map(|key| disagreement(recipe, &files, key, &chosen))
+        .collect();
     let with_orphans = proposal
         .with_orphans
         .iter()
@@ -182,7 +192,9 @@ fn present(review: SourceReview<CatalogProposal>) -> Result<ProposalView, BatchE
         revision,
         members,
         subject: recipe.mapping.subject,
+        primary,
         written,
+        disagreements,
         with_orphans,
         alternatives,
         canonical,
@@ -192,9 +204,14 @@ fn present(review: SourceReview<CatalogProposal>) -> Result<ProposalView, BatchE
 /// A chosen reference: child member and columns, parent member and key.
 type ChosenKey = (usize, Vec<usize>, usize, Vec<usize>);
 
-/// The references in the draft, as child, parent and whether a person chose
-/// it, with the chosen ones apart so their options show as checked.
-fn written(recipe: &Recipe, files: &[String]) -> (Vec<(String, String, bool)>, Vec<ChosenKey>) {
+/// The references in the draft, as child, parent and the text that says who
+/// decided it, with the ones a person chose apart so their options show as
+/// checked.
+fn written(
+    proposal: &Proposal,
+    files: &[String],
+) -> (Vec<(String, String, &'static str)>, Vec<ChosenKey>) {
+    let recipe = &proposal.recipe;
     let mut written = Vec::new();
     let mut chosen = Vec::new();
     for (index, member) in recipe.source.members.iter().enumerate() {
@@ -208,10 +225,21 @@ fn written(recipe: &Recipe, files: &[String]) -> (Vec<(String, String, bool)>, V
                     reference.key.clone(),
                 ));
             }
+            let declared = proposal.declared.iter().any(|key| {
+                key.member == index + 1
+                    && key.columns == reference.columns
+                    && key.reference.parent == reference.member
+                    && key.reference.key == reference.key
+            });
+            let by = match (person, declared) {
+                (true, _) => "import-propose-by-you",
+                (_, true) => "import-propose-by-source",
+                _ => "import-propose-by-values",
+            };
             written.push((
                 side(recipe, files, index + 1, &reference.columns),
                 side(recipe, files, reference.member, &reference.key),
-                person,
+                by,
             ));
         }
     }
@@ -231,6 +259,7 @@ fn alternatives(
         .map(|option| AlternativeOption {
             value: format!("{}:{}", option.parent, joined(&option.key)),
             parent: side(recipe, files, option.parent, &option.key),
+            declared: false,
             matched: option.matched,
             orphans: option.orphans,
             weight: option.weight.unwrap_or(0),
@@ -251,4 +280,41 @@ fn alternatives(
         undecided: !options.iter().any(|option| option.chosen),
         options,
     }
+}
+
+/// A key on which the source and its values differ, as its group of choices:
+/// what the source declares first.
+fn disagreement(
+    recipe: &Recipe,
+    files: &[String],
+    key: &Disagreement,
+    chosen: &[ChosenKey],
+) -> AlternativesView {
+    let inferred = Alternatives {
+        member: key.member,
+        columns: key.columns.clone(),
+        nonblank: 0,
+        distinct: 0,
+        sole: false,
+        options: key.inferred.clone(),
+    };
+    let mut view = alternatives(recipe, files, &inferred, chosen);
+    let declared = key.declared.iter().map(|parent| AlternativeOption {
+        value: format!("{}:{}", parent.parent, joined(&parent.key)),
+        parent: side(recipe, files, parent.parent, &parent.key),
+        declared: true,
+        matched: 0,
+        orphans: 0,
+        weight: 0,
+        competing: false,
+        chosen: chosen.contains(&(
+            key.member,
+            key.columns.clone(),
+            parent.parent,
+            parent.key.clone(),
+        )),
+    });
+    view.options.splice(0..0, declared);
+    view.undecided = !view.options.iter().any(|option| option.chosen);
+    view
 }
