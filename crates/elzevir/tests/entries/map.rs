@@ -5,7 +5,7 @@
 
 use serde_json::Value;
 
-use super::{request, sign_in, start, status, with_accounts};
+use super::{every_module_on, request, sign_in, start, status, with_accounts};
 
 /// The screens the map lists for an account with every permission, from the registry.
 fn listed_screens() -> Vec<String> {
@@ -50,6 +50,7 @@ fn location(answer: &str) -> &str {
 fn the_map_lists_every_screen_the_account_may_open() {
     let data = tempfile::tempdir().unwrap();
     with_accounts(data.path());
+    every_module_on(data.path());
     let (server, address) = start(data.path());
     let adm = sign_in(address, "adm");
     let home = request(address, "GET", "/equipe", &adm, "");

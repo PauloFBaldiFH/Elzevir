@@ -823,6 +823,7 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "useDaysMode",
     "ReservesMaxPickUpDelay",
     "TranslateNotices",
+    "ExpireReservesMaxPickUpDelayCharge",
     "DefaultLongOverduePatronCategories",
     "DefaultLongOverdueSkipPatronCategories",
     "OPACHoldsIfAvailableAtPickupExceptions",

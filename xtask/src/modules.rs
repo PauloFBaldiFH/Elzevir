@@ -14,19 +14,33 @@ use crate::{entries::instantiates, screens};
 pub(crate) const JSON: &str = "data/elzevir/modules.json";
 
 /// The fields of an entry, all required.
-const FIELDS: [&str; 6] = ["key", "starts_on", "hub", "sources", "routes", "commands"];
+const FIELDS: [&str; 8] = [
+    "key",
+    "starts_on",
+    "hub",
+    "sources",
+    "routes",
+    "commands",
+    "choices",
+    "permissions",
+];
 
 /// One module of the registry.
 #[derive(Debug)]
 pub(crate) struct Module {
     key: String,
     starts_on: bool,
-    hub: String,
+    /// The hub that is the module's alone; `null` when its screens are on another's.
+    hub: Option<String>,
     /// Files, or folders ending in `/`, of the web crate's sources.
     sources: Vec<String>,
     routes: Vec<String>,
     /// How the kinds of its commands in the audit log start, each ending in `.`.
     commands: Vec<String>,
+    /// How the keys of its policy choices start, each ending in `.`.
+    choices: Vec<String>,
+    /// The permissions that are the module's alone.
+    permissions: Vec<String>,
 }
 
 impl Module {
@@ -59,12 +73,20 @@ pub(crate) fn read(json: &Value) -> Result<Vec<Module>, String> {
     let modules = entries.iter().map(module).collect::<Result<Vec<_>, _>>()?;
     let (mut keys, mut hubs, mut routes) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
     for module in &modules {
-        if !keys.insert(&module.key) || !hubs.insert(&module.hub) {
+        let twice = (module.hub.as_ref()).is_some_and(|hub| !hubs.insert(hub));
+        if !keys.insert(&module.key) || twice {
             return Err(format!("{JSON}: {} or its hub is there twice", module.key));
         }
         if let Some(twice) = module.routes.iter().find(|route| !routes.insert(*route)) {
             return Err(format!("{JSON}: {twice} is there twice"));
         }
+    }
+    if let Some(start) = (modules.iter().flat_map(|module| &module.choices))
+        .find(|start| !start.ends_with('.') || start.len() < 2)
+    {
+        return Err(format!(
+            "{JSON}: {start:?} does not end a group of choices with a dot"
+        ));
     }
     let commands: Vec<&String> = modules.iter().flat_map(|module| &module.commands).collect();
     for (at, start) in commands.iter().enumerate() {
@@ -103,11 +125,10 @@ fn module(entry: &Value) -> Result<Module, String> {
             .map(str::to_owned)
             .ok_or_else(|| lacks(name))
     };
-    let list = |name: &str| {
+    let maybe_empty = |name: &str| {
         fields
             .get(name)
             .and_then(Value::as_array)
-            .filter(|values| !values.is_empty())
             .and_then(|values| {
                 values
                     .iter()
@@ -115,6 +136,15 @@ fn module(entry: &Value) -> Result<Module, String> {
                     .collect::<Option<Vec<_>>>()
             })
             .ok_or_else(|| lacks(name))
+    };
+    let list = |name: &str| {
+        maybe_empty(name).and_then(|values| {
+            if values.is_empty() {
+                Err(lacks(name))
+            } else {
+                Ok(values)
+            }
+        })
     };
     let key = text("key")?;
     if !key.starts_with(|c: char| c.is_ascii_lowercase())
@@ -128,10 +158,15 @@ fn module(entry: &Value) -> Result<Module, String> {
             .get("starts_on")
             .and_then(Value::as_bool)
             .ok_or_else(|| lacks("starts_on"))?,
-        hub: text("hub")?,
+        hub: match fields.get("hub") {
+            Some(Value::Null) => None,
+            _ => Some(text("hub")?),
+        },
         sources: list("sources")?,
         routes: list("routes")?,
         commands: list("commands")?,
+        choices: maybe_empty("choices")?,
+        permissions: maybe_empty("permissions")?,
     })
 }
 
@@ -156,12 +191,14 @@ pub(crate) fn generate(modules: &[Module], header: &str) -> Result<String, Strin
     for module in modules {
         writeln!(
             out,
-            "            Self::{variant} => &ModuleInfo {{ module: Self::{variant}, key: {:?}, starts_on: {}, hub: {:?}, routes: &{:?}, commands: &{:?} }},",
+            "            Self::{variant} => &ModuleInfo {{ module: Self::{variant}, key: {:?}, starts_on: {}, hub: {:?}, routes: &{:?}, commands: &{:?}, choices: &{:?}, permissions: &{:?} }},",
             module.key,
             module.starts_on,
             module.hub,
             module.routes,
             module.commands,
+            module.choices,
+            module.permissions,
             variant = module.variant(),
         )
         .map_err(|e| e.to_string())?;
@@ -188,6 +225,30 @@ pub(crate) fn unknown_commands(modules: &[Module], sources: &str) -> Vec<String>
             format!("{JSON}: no command of {} starts with {start:?}", module.key)
         })
         .collect()
+}
+
+/// The starts of choices and the permissions of the registry that none of the `choices` of the
+/// library and of the permissions in `sources` has (item 6).
+pub(crate) fn unknown_choices(
+    modules: &[Module],
+    choices: &[String],
+    sources: &str,
+) -> Vec<String> {
+    let mut errors = Vec::new();
+    for module in modules {
+        let key = &module.key;
+        errors.extend(
+            (module.choices.iter())
+                .filter(|start| !choices.iter().any(|choice| choice.starts_with(*start)))
+                .map(|start| format!("{JSON}: no choice of {key} starts with {start:?}")),
+        );
+        errors.extend(
+            (module.permissions.iter())
+                .filter(|name| !sources.contains(&format!("=> {name:?},")))
+                .map(|name| format!("{JSON}: {key} has no permission {name:?}")),
+        );
+    }
+    errors
 }
 
 /// The disagreements between the registry, the routes `declared` in the modules' sources
@@ -217,14 +278,16 @@ pub(crate) fn compare(
                 })
                 .map(|route| format!("{JSON}: no source of {key} declares {route}")),
         );
-        if !screens.hubs.iter().any(|hub| hub.key == module.hub) {
-            errors.push(format!("{JSON}: {key} names no hub: {:?}", module.hub));
+        if let Some(own) = &module.hub
+            && !screens.hubs.iter().any(|hub| hub.key == *own)
+        {
+            errors.push(format!("{JSON}: {key} names no hub: {own:?}"));
         }
         errors.extend(
             screens
                 .screens
                 .iter()
-                .filter(|screen| screen.hub == module.hub && screen.kind != "hub")
+                .filter(|screen| module.hub.as_ref() == Some(&screen.hub) && screen.kind != "hub")
                 .filter(|screen| {
                     !module
                         .routes
@@ -253,7 +316,7 @@ mod tests {
         json!({ "modules": [{
             "key": "home_delivery", "starts_on": false, "hub": "portal",
             "sources": ["delivery.rs", "trips/"], "routes": ["/equipe/entregas", "/entregas/{id}"],
-            "commands": ["delivery."],
+            "commands": ["delivery."], "choices": ["trips."], "permissions": ["deliver"],
         }] })
     }
 
@@ -322,6 +385,10 @@ mod tests {
         assert!(unknown_commands(&modules, "Self::Go => \"delivery.go\"").is_empty());
         let unknown = unknown_commands(&modules, "Self::Go => \"deliveries.go\"");
         assert!(unknown.concat().contains("starts with \"delivery.\""));
+        let permissions = "Self::Deliver => \"deliver\",";
+        let trips = ["trips.by_bicycle".to_owned()];
+        assert!(unknown_choices(&modules, &trips, permissions).is_empty());
+        assert_eq!(unknown_choices(&modules, &[], "").len(), 2);
     }
 
     #[test]
@@ -335,6 +402,7 @@ mod tests {
         assert!(with("/modules/0/routes", json!([])).contains("lacks routes"));
         assert!(with("/modules/0/routes", json!(["/a", "/a"])).contains("/a is there twice"));
         assert!(with("/modules/0/commands", json!(["delivery"])).contains("with a dot"));
+        assert!(with("/modules/0/choices", json!(["trips"])).contains("with a dot"));
         assert!(with("/modules/0/commands", json!(["a.", "a.b."])).contains("are there twice"));
         let entry = registry().pointer("/modules/0").unwrap().clone();
         assert!(with("/modules", json!([entry, entry])).contains("is there twice"));

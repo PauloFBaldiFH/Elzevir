@@ -1648,6 +1648,10 @@ choice-branch-by-network = A sessão da equipe começa na unidade da rede em que
 choice-branch-by-network-search = unidade, biblioteca, rede, endereço, IP, computador, entrada, login, sessão, equipe, StaffLoginLibraryBasedOnIP
 choice-branch-only-from-network = Uma unidade que tem rede só pode ser usada pelos computadores dela? O computador em que o Elzevir roda é sempre aceito.
 choice-branch-only-from-network-search = unidade, biblioteca, rede, endereço, IP, computador, restringir, entrada, login, sessão, equipe, StaffLoginRestrictLibraryByIP
+choice-loan-rules-at-session-branch = A página das regras de empréstimo abre com as regras da unidade em que a pessoa está trabalhando? Com "Não", abre com as de todas as unidades.
+choice-loan-rules-at-session-branch-search = regra, empréstimo, circulação, unidade, biblioteca, abrir, início, DefaultToLoggedInLibraryCircRules
+choice-overdue-notices-at-session-branch = Os avisos de atraso abrem com os dias da unidade em que a pessoa está trabalhando? Com "Não", abrem com os de todas as unidades.
+choice-overdue-notices-at-session-branch-search = atraso, aviso, gatilho, dias, unidade, biblioteca, abrir, início, DefaultToLoggedInLibraryOverdueTriggers
 choice-group-staff-interface = Interface da equipe
 choice-desk-sounds = O balcão responde a cada leitura com um som, para as contas que não escolheram nada sobre isso?
 choice-desk-sounds-search = som, sons, áudio, alerta, bipe, silêncio, código de barras, balcão, AudioAlerts
@@ -1682,6 +1686,8 @@ choice-limited-item-fields-public_note = Nota pública
 choice-limited-item-fields-staff_note = Nota interna
 choice-own-branch-items = O acervo mostra só os exemplares da unidade em que a pessoa está, para as contas que não escolheram nada sobre isso?
 choice-own-branch-items-search = acervo, busca, resultados, exemplares, unidade, filial, local, própria, FilterSearchResultsByLoggedInBranch
+choice-patron-suggestions = A busca de leitores sugere nomes enquanto se digita?
+choice-patron-suggestions-search = leitor, busca, nome, sugestão, autocompletar, digitar, PatronAutoComplete
 
 choice-group-desk-blocks = Impedimentos e exceções no balcão
 choice-allow-fine-override = Acima do teto de dívida para empréstimo, quem tem a permissão de exceção no balcão pode emprestar mesmo assim, dando um motivo?
@@ -1788,6 +1794,16 @@ choice-decrease-loan-high-holds-control = Como as reservas em espera são compar
 choice-decrease-loan-high-holds-control-search = reservas, espera, contagem, exemplares, limite, decreaseLoanHighHoldsControl
 choice-decrease-loan-high-holds-control-static = Mais curto quando as reservas do título passam do número
 choice-decrease-loan-high-holds-control-dynamic = Mais curto quando as reservas passam dos exemplares reserváveis do título mais o número
+choice-hold-fee-mode = Quando o leitor paga a tarifa de uma reserva? O valor vem das regras de circulação; sem regra, não há tarifa.
+choice-hold-fee-mode-search = reservas, tarifa, cobrança, conta, momento, fila, empréstimo, HoldFeeMode
+choice-hold-fee-mode-not_always = Ao reservar, só se todos os exemplares estão emprestados e outra pessoa já espera
+choice-hold-fee-mode-any_time_is_placed = Sempre que uma reserva é feita
+choice-hold-fee-mode-any_time_is_collected = Quando o exemplar reservado é emprestado ao leitor
+choice-title-hold-fee = Quando os exemplares de um título têm tarifas de reserva diferentes, qual delas vale para a reserva do título?
+choice-title-hold-fee-search = reservas, título, tarifa, exemplares, maior, menor, mais comum, TitleHoldFeeStrategy
+choice-title-hold-fee-highest = A maior
+choice-title-hold-fee-lowest = A menor, que é nenhuma quando um dos exemplares não tem tarifa
+choice-title-hold-fee-most_common = A que a maioria dos exemplares tem
 choice-decrease-loan-high-holds-value = Quantas reservas em espera são aceitas antes de o empréstimo ficar mais curto?
 choice-decrease-loan-high-holds-value-search = reservas, espera, número, limite, decreaseLoanHighHoldsValue
 choice-decrease-loan-high-holds-duration = Quantos dias dura o empréstimo mais curto, onde nenhuma regra de circulação o define?
@@ -1903,8 +1919,17 @@ choice-pickup-where-on-shelf = O leitor pode escolher retirar a reserva numa bib
 choice-pickup-where-on-shelf-search = reserva, retirada, estante, disponível, unidade, OPAC, OPACHoldsIfAvailableAtPickup
 choice-patron-notes = O leitor pode escrever uma observação na reserva, no OPAC e na API, e ler a que ela tiver? A equipe sempre pode escrever.
 choice-patron-notes-search = reserva, observação, nota, comentário, recado, leitor, OPAC, OpacHoldNotes
+choice-holds-per-item = Quantas reservas por exemplar em circulação uma fila pode ter antes de ser longa e pedir a compra de mais? Zero vale como um.
+choice-holds-per-item-search = reserva, fila, longa, exemplares, comprar, compra, sugestão, proporção, HoldRatioDefault
 choice-several-items = Dá para reservar vários exemplares de um título de uma vez?
 choice-several-items-search = reserva, vários exemplares, volumes, qual exemplar, de uma vez, DisplayMultiItemHolds
+choice-group-offline = Operações sem conexão
+choice-offline-oldest-days = Quantos dias pode ter uma linha do arquivo de um balcão sem conexão antes de esperar por uma pessoa? No máximo 365: um número maior vale 365.
+choice-offline-oldest-days-search = sem conexão, offline, arquivo, planilha, koc, dias, antiga, esperar
+choice-offline-oldest-days-no-origin = O Koha não tem preferência para isto: lá uma linha de qualquer idade é aplicada.
+choice-offline-payments = O arquivo de um balcão sem conexão pode trazer pagamentos?
+choice-offline-payments-search = sem conexão, offline, arquivo, planilha, koc, pagamento, dinheiro
+choice-offline-payments-no-origin = O Koha não tem preferência para isto: lá os pagamentos do arquivo são sempre aceitos.
 choice-several-titles = Dá para reservar vários títulos de uma vez, a partir de uma página de resultados ou de uma lista?
 choice-several-titles-search = reserva, vários títulos, resultados, lista, catálogo, de uma vez, turma, DisplayMultiPlaceHold
 choice-print-slip-when-set-aside = Quando a própria devolução separa o exemplar para uma reserva, a papeleta da reserva vai logo para a impressora?
@@ -2073,6 +2098,8 @@ choice-preview-debt-limit =
     Leitores com dívida acima do limite: { $now } agora, { $after } com { $value }. Só as próximas operações mudam.
 choice-preview-fine-cap =
     Leitores cujas multas por atraso já chegam ao teto: { $now } agora, { $after } com { $value }; as multas deles param de crescer. Multas já lançadas não mudam.
+choice-preview-long-queues =
+    Títulos com fila de reservas longa: { $now } agora, { $after } com "{ $value }". Contados neste momento; nenhuma reserva nem sugestão já feita muda.
 choice-preview-not-renewing =
     Empréstimos abertos cuja renovação os atrasos recusam: { $now } agora, { $after } com "{ $value }". Contados neste momento; só as próximas renovações mudam.
 choice-preview-patrons-to-move = { $patrons ->
@@ -2480,6 +2507,17 @@ queues-summary = { $count ->
     [one] Um título tem reservas na fila.
    *[other] { $count } títulos têm reservas na fila.
 }
+queues-long-summary = { $count ->
+    [0] Nenhuma fila tem mais de { $limit } reservas por exemplar em circulação.
+    [one] Uma fila tem mais de { $limit } reservas por exemplar em circulação.
+   *[other] { $count } filas têm mais de { $limit } reservas por exemplar em circulação.
+}
+queues-show-long = { $count ->
+    [one] Ver só a fila longa (mais de { $limit } reservas por exemplar)
+   *[other] Ver só as { $count } filas longas (mais de { $limit } reservas por exemplar)
+}
+queues-show-all = Ver todas as filas
+queues-to-buy = Exemplares a comprar
 queues-range = Títulos { $first } a { $last } de { $total }.
 queues-order = Ordenar por
 queues-order-longest = fila mais longa
@@ -3839,6 +3877,7 @@ circulation-desk = Balcão em
 checkout-done = Emprestado até { $date }: { $barcode }.
 checkout-alert-lost = O exemplar estava perdido; agora foi encontrado.
 checkout-alert-debt = O leitor deve { $amount }. A biblioteca escolheu só avisar abaixo do teto de dívida para empréstimo (Administração > Escolhas de política).
+checkout-hold-fee = Tarifa de reserva de { $amount } lançada na conta do leitor. O valor vem da regra “Tarifa de reserva” (Administração > Regras de circulação).
 checkout-alert-returned = Outro leitor tinha este exemplar; ele foi devolvido antes.
 checkout-alert-switched-from-on-site = Estava emprestado para uso dentro da biblioteca; aquele empréstimo terminou e este ficou no lugar.
 checkout-alert-on-site-anyway = Emprestado para uso dentro da biblioteca mesmo assim: { $reason }
@@ -4877,6 +4916,11 @@ title-holds-no-item = Este título não tem exemplar com código de barras, ent�
 title-holds-one-at-a-time = A biblioteca escolheu reservar um título por vez, em “Reservas”, na página Escolhas de política. Abra cada título e faça a reserva ali.
 title-holds-too-many = Selecione no máximo { $most } títulos por vez.
 hold-placed = Reserva feita, { $position }º na fila.
+hold-fee-now = Tarifa de reserva: { $amount }, lançada na conta do leitor ao fazer a reserva.
+hold-fee-at-pickup = Tarifa de reserva: { $amount }, lançada na conta do leitor quando o exemplar for emprestado.
+hold-fee-of-item = tarifa de reserva { $amount }
+hold-fee-charged = Tarifa de reserva de { $amount } lançada na conta do leitor. O valor vem da regra “Tarifa de reserva” (Administração > Regras de circulação).
+hold-fee-due-at-pickup = Esta reserva tem tarifa de { $amount }, lançada na conta do leitor quando o exemplar for emprestado. O valor vem da regra “Tarifa de reserva” (Administração > Regras de circulação).
 hold-cancelled = Reserva cancelada.
 checkin-hold-cancelled-on-request = A reserva que aguardava este exemplar foi cancelada, como o leitor havia pedido.
 checkin-hold-reserved = Atende a uma reserva com retirada em { $branch }.
@@ -5557,6 +5601,8 @@ opac-cite-left-out = { $count ->
 }
 opac-hold-hint = O primeiro exemplar que ficar livre é separado para você na biblioteca escolhida; avisamos quando estiver à sua espera.
 opac-hold-choose-hint = A biblioteca pede que você escolha o exemplar. Ele é separado para você na biblioteca escolhida quando ficar livre; avisamos quando estiver à sua espera.
+opac-hold-fee-now = Esta reserva custa { $amount }, lançados na sua conta ao confirmar.
+opac-hold-fee-at-pickup = Esta reserva custa { $amount }, lançados na sua conta quando você pegar o exemplar emprestado.
 opac-hold-which = Qual exemplar
 opac-hold-next-available = O próximo exemplar disponível
 opac-hold-which-several = Quais exemplares
@@ -5605,6 +5651,178 @@ loan-note-error-off = A biblioteca não recebe notas sobre empréstimos pela con
 loan-note-error-no-loan = Este exemplar não está emprestado a você, por isso não tem nota.
 loan-note-error-too-long = A nota é longa demais: escreva até 500 caracteres.
 tool-loan-notes = Notas dos leitores nos empréstimos
+offline-title = Operações sem o servidor
+offline-hint = Quando o servidor ou a rede cai, o balcão anota cada empréstimo, devolução e pagamento, numa planilha ou na ferramenta de balcão do Koha. Depois, envie esse arquivo aqui: cada linha é lançada no dia e na hora em que foi feita, e o que não combina espera por uma pessoa.
+offline-send = Enviar um arquivo
+offline-where = Unidade onde estava o balcão
+offline-file = Arquivo
+offline-file-hint = Uma planilha (.xlsx, .ods ou .csv) com as quatro colunas, ou o arquivo .koc da ferramenta de balcão do Koha. Enviar o mesmo arquivo de novo não repete nada.
+offline-blank = Planilha para preencher
+offline-check = Conferir o arquivo
+offline-branch = Unidade
+offline-waiting = O que espera por uma pessoa
+offline-waiting-total = { $count ->
+    [0] Nenhuma linha espera.
+    [one] 1 linha espera, pela data em que foi feita.
+   *[other] { $count } linhas esperam, pela data em que foram feitas.
+}
+offline-waiting-pages = Páginas das linhas que esperam
+offline-files = Arquivos enviados
+offline-files-total = { $count ->
+    [0] Nenhum arquivo foi enviado.
+    [one] 1 arquivo, o último enviado primeiro.
+   *[other] { $count } arquivos, o último enviado primeiro.
+}
+offline-files-pages = Páginas dos arquivos enviados
+offline-lines-pages = Páginas das linhas do arquivo
+offline-number = Arquivo
+offline-sent = Envio
+offline-sent-who = Enviado em { $when } por { $who }
+offline-sent-unknown = Enviado em { $when }
+offline-lines = Linhas
+offline-state = O que aconteceu
+offline-file-open = Esperam por uma pessoa: { $waiting }. Ainda não examinadas: { $received }.
+offline-file-done = Todas as linhas têm um fim
+offline-when = Feita em
+offline-act = Operação
+offline-card = Número da carteirinha
+offline-barcode = Código de barras do exemplar
+offline-amount = Valor pago
+offline-what = Código de barras ou valor
+offline-why = Por que espera
+offline-patron = Leitor
+offline-record = Abrir a ficha
+offline-line = Linha que espera
+offline-line-title = { $act } de { $when }
+offline-act-checkout = Empréstimo
+offline-act-checkout-words = emprestar, emprestado, retirada
+offline-act-return = Devolução
+offline-act-return-words = devolver, devolvido
+offline-act-payment = Pagamento
+offline-act-payment-words = pagar, pago
+offline-column-time = Data e hora
+offline-column-time-words = data, hora, horário, quando
+offline-column-act = Operação
+offline-column-act-words = ação, comando
+offline-column-card = Número da carteirinha
+offline-column-card-words = carteirinha, cartão, número do cartão, matrícula
+offline-column-last = Código de barras ou valor
+offline-column-last-words = código de barras, código, valor
+offline-sheet = Balcão sem o servidor
+offline-sheet-file = balcao-sem-o-servidor
+offline-refused-too-large = Nada foi lido: o arquivo tem mais de { $count } MB. Divida-o e envie cada parte.
+offline-refused-too-many = Nada foi lido: o arquivo tem mais de { $count } linhas. Divida-o e envie cada parte.
+offline-refused-empty = Nada foi lido: o arquivo não tem nenhuma linha além dos títulos das colunas.
+offline-refused-version = Nada foi lido: o arquivo diz ser da versão { $version }, e só a versão 1.0 da ferramenta de balcão do Koha é conhecida. Escreva as operações na planilha.
+offline-refused-no-column = Nada foi lido: falta na planilha a coluna “{ $column }”. A primeira linha precisa trazer os nomes das quatro colunas, como na planilha para preencher.
+offline-refused-two-columns = Nada foi lido: a planilha tem mais de uma coluna “{ $column }”. Deixe só uma.
+offline-refused-unreadable = Nada foi lido: o arquivo não é uma planilha nem um arquivo .koc. Salve como .xlsx, .ods ou .csv e envie de novo.
+offline-refused-unreadable-line = Nada foi lido: a linha { $line } tem aspas sem o par. Corrija e envie o arquivo de novo.
+offline-fault-time = Não dá para ler a data ou a hora
+offline-fault-act = A operação não é empréstimo, devolução nem pagamento
+offline-fault-card = O número da carteirinha falta ou é longo demais
+offline-fault-barcode = O código de barras falta ou é longo demais
+offline-fault-amount = Não dá para ler o valor
+offline-fault-cut = O arquivo termina no meio desta linha
+offline-preview-title = Confira o arquivo antes de lançar
+offline-preview-branch = Unidade: { $branch }
+offline-preview-gone = Esse arquivo não está mais aqui para ser confirmado: ele fica guardado por 30 minutos. Nada foi lançado. Envie-o de novo.
+offline-read-checkouts = Empréstimos: { $count }
+offline-read-returns = Devoluções: { $count }
+offline-read-payments = Pagamentos: { $count }, { $sum } ao todo
+offline-read-moments = De { $first } a { $last }
+offline-unread = Linhas que não puderam ser lidas
+offline-unread-total = { $count ->
+    [one] 1 linha não pôde ser lida e não será lançada. Corrija-a no arquivo e envie o arquivo inteiro de novo, agora ou depois: o que já foi lançado não se repete.
+   *[other] { $count } linhas não puderam ser lidas e não serão lançadas; { $shown } aparecem aqui. Corrija-as no arquivo e envie o arquivo inteiro de novo, agora ou depois: o que já foi lançado não se repete.
+}
+offline-line-number = Linha do arquivo
+offline-wrong = O que está errado
+offline-nothing-yet = Nada foi lançado ainda.
+offline-nothing-read = Nenhuma linha pôde ser lida, e por isso não há nada para lançar.
+offline-confirm = Lançar estas operações
+offline-another = Escolher outro arquivo
+offline-file-title = Arquivo { $number } de um balcão sem o servidor
+offline-sent-before = Este mesmo arquivo já tinha sido enviado em { $when }. O que foi lançado naquela vez não se repetiu.
+offline-going-on = Lançando as linhas
+offline-stopped = { $count ->
+    [one] O lançamento parou antes do fim: 1 linha ainda não foi examinada.
+   *[other] O lançamento parou antes do fim: { $count } linhas ainda não foram examinadas.
+}
+offline-go-on = Continuar o lançamento
+offline-file-read = Linhas no arquivo: { $count }
+offline-file-new = Linhas novas, listadas abaixo: { $count }
+offline-file-known = Já estavam aqui por outro arquivo: { $count }
+offline-file-unread = Não puderam ser lidas: { $count }
+offline-count-applied = Lançadas: { $count }
+offline-count-known = A biblioteca já tinha: { $count }
+offline-count-waiting = Esperam por uma pessoa: { $count }
+offline-count-discarded = Encerradas sem lançar: { $count }
+offline-state-received = Ainda não examinada
+offline-state-waiting = Espera por uma pessoa
+offline-state-applied = Lançada
+offline-state-known = A biblioteca já tinha
+offline-state-discarded = Encerrada sem lançar
+offline-closed-who = Encerrada em { $when } por { $who }
+offline-wait-unknown_card = Nenhum leitor tem esta carteirinha
+offline-wait-unknown_barcode = Nenhum exemplar tem este código de barras
+offline-wait-lent_since = O exemplar foi emprestado ou renovado depois disto
+offline-wait-seen_since = O exemplar passou por um balcão ou por um inventário depois disto
+offline-wait-same_patron = O leitor já estava com este exemplar
+offline-wait-set_aside = O exemplar está separado, ou a caminho, para outra pessoa
+offline-wait-over_debt = O pagamento é maior do que o leitor deve
+offline-wait-repeat = O mesmo arquivo tem outro pagamento igual a este
+offline-wait-future = A data ainda não chegou
+offline-wait-too_old = É mais antiga do que a biblioteca aceita sem uma pessoa
+offline-wait-payments_off = A biblioteca escolheu não receber pagamentos por arquivo: lance-o na conta do leitor ou mude essa escolha da política
+offline-wait-refused = O balcão recusa esta operação do jeito que a biblioteca está configurada agora, por exemplo porque nenhuma regra dá a data de devolução
+offline-accept-seen_since = Lançar mesmo que o exemplar tenha sido visto depois disto
+offline-accept-set_aside = Lançar mesmo que o exemplar esteja separado para outra pessoa
+offline-accept-over_debt = Lançar: o que sobra vira crédito do leitor
+offline-accept-repeat = Lançar: foram dois pagamentos
+offline-accept-too_old = Lançar mesmo sendo tão antiga
+offline-passed-suspended = O leitor estava suspenso
+offline-passed-overdue = O leitor tinha exemplares atrasados
+offline-passed-expired = A inscrição do leitor estava vencida
+offline-passed-debt = O leitor devia mais que o limite
+offline-passed-guarantees_debt = As pessoas por quem o leitor responde deviam mais que o limite
+offline-passed-family_debt = A família do leitor devia mais que o limite
+offline-passed-too_many = O leitor estava no limite de empréstimos
+offline-passed-cannot_borrow = A categoria do leitor não toma emprestado
+offline-passed-not_for_loan = O exemplar não era para empréstimo
+offline-passed-withdrawn = O exemplar tinha sido baixado do acervo
+offline-passed-restricted = O exemplar tinha uso restrito
+offline-passed-lost = O exemplar estava marcado como perdido
+offline-passed-queue = Havia alguém na fila de reservas do exemplar
+offline-passed-title_on_loan = O leitor já estava com outro exemplar deste título
+offline-passed-payment_method = A forma do pagamento não é conhecida
+offline-wrote = O que o balcão anotou
+offline-now = O que a biblioteca sabe agora
+offline-now-patron = A carteirinha é de
+offline-now-owed = Deve agora
+offline-now-item = O código de barras é de
+offline-now-loan = Emprestado desde { $when } para
+offline-now-aside = Separado para
+offline-apply-title = Lançar
+offline-accept = Li isto, e está certo
+offline-apply = Lançar a operação
+offline-close-title = Encerrar sem lançar
+offline-close-hint = Nada muda para o leitor nem para o exemplar. A linha continua na página do arquivo, com o motivo.
+offline-reason = Motivo
+offline-close = Encerrar sem lançar
+offline-see-file = Ver o arquivo inteiro
+offline-still-waits = Nada foi lançado: a linha ainda espera, pelo que está escrito abaixo.
+offline-reason-needed = Nada mudou: diga por que a linha é encerrada, em até 500 caracteres.
+offline-decided-before = Outra pessoa já decidiu esta linha.
+offline-decided-applied = Lançada: { $line }.
+offline-decided-known = A biblioteca já tinha, e nada se repetiu: { $line }.
+offline-decided-closed = Encerrada sem lançar: { $line }.
+hub-pending-offline-lines = { $count ->
+    [one] 1 operação feita sem o servidor espera por uma pessoa
+   *[other] { $count } operações feitas sem o servidor esperam por uma pessoa
+}
+loan-made-offline = feito sem o servidor, enviado em { $when }
+
 loan-notes-title = Notas dos leitores nos empréstimos
 loan-notes-hint = O que os leitores escreveram na conta sobre um exemplar que está com eles. Uma nota que ninguém viu fica aqui depois da devolução; marcada como vista, ela sai junto com o empréstimo.
 loan-notes-off = A biblioteca não recebe notas sobre empréstimos agora. Quem administra liga isso em Escolhas de política, em “Reservas e prazo do empréstimo”.
@@ -7444,6 +7662,7 @@ studio-field-renewed-on = Última renovação em
 studio-field-renewed-at = Última renovação em, com a hora
 studio-field-auto-renew = Renovação automática
 studio-field-on-site = Para uso local
+studio-field-offline = Feito sem o servidor
 studio-field-loan-category = Categoria do leitor
 studio-field-patron-id = Número do leitor
 studio-field-patron-name = Nome completo (sobrenome, nome social ou nome)
@@ -10703,6 +10922,7 @@ staff-permission-operate_desk = Operar o balcão: emprestar, receber de volta e 
 staff-permission-manage_restrictions = Gerir restrições: restringir um leitor e retirar uma restrição
 staff-permission-circulation_back_office = Retaguarda da circulação: transferências, reservas a separar e situações dos exemplares
 staff-permission-desk_exception = Exceções no balcão: passar por cima de uma regra que a matriz de impedimentos manda para exceção, dando um motivo
+staff-permission-offline_operations = Operações sem conexão: enviar o arquivo de um balcão que trabalhou sem o servidor e decidir as linhas que esperam
 staff-permission-choose_due_date = Escolher a data de devolução: emprestar com data diferente da que o prazo dá; depois do prazo, também é preciso a exceção no balcão
 staff-permission-see_patrons = Ver leitores: buscar e abrir o cadastro
 staff-permission-see_other_branch_patrons = Ver leitores de outras unidades: os inscritos fora das unidades onde a conta trabalha
@@ -10775,6 +10995,7 @@ staff-permission-about-operate_desk = Abre Devolução, Renovação, Avisos impr
 staff-permission-about-manage_restrictions = No cadastro do leitor, restringe com um motivo e retira uma restrição ou suspensão antes do fim. Anda junto com o balcão.
 staff-permission-about-circulation_back_office = Abre Reservas a separar, Transferências, Situação do exemplar, as notas dos leitores nos empréstimos e os motivos de cancelamento de reserva. Não empresta nada.
 staff-permission-about-desk_exception = No empréstimo e na renovação, segue adiante onde as regras recusariam. Cada exceção fica registrada com o motivo. Risco: passa por cima dos limites da biblioteca.
+staff-permission-about-offline_operations = Lança os empréstimos, devoluções e pagamentos do arquivo no dia em que foram feitos. Risco: o que já aconteceu é lançado mesmo além dos limites da biblioteca, e cada limite ultrapassado fica escrito na linha.
 staff-permission-about-choose_due_date = No empréstimo, escolhe uma data de devolução diferente da do prazo. Uma data depois do prazo pede também a exceção no balcão. Cada escolha fica registrada.
 staff-permission-about-see_patrons = Abre Leitores e Lotes de carteirinhas e mostra dados pessoais. Não muda nada.
 staff-permission-about-see_other_branch_patrons = Não muda nada para a conta que trabalha em todas as unidades. Sem ela, a conta limitada a algumas unidades só acha e abre os leitores delas.
@@ -12925,6 +13146,16 @@ module-repository-records-on = { $records ->
         [one] 1 registro volta ao portal com o seu depósito.
        *[other] { $records } registros voltam ao portal com os seus depósitos.
     }
+module-offline = Operações sem conexão
+module-offline-about = Lança o que o balcão fez enquanto o servidor ou a rede estava fora, a partir do arquivo da ferramenta de balcão do Koha ou de uma planilha.
+module-offline-on = A Circulação ganha a página onde se envia o arquivo e se decidem as linhas que precisam de uma pessoa. Vêm junto duas escolhas da política, uma permissão e um campo dos relatórios de empréstimos.
+module-offline-off = { $files ->
+        [0] Nenhum arquivo foi enviado. Saem a página, as duas escolhas da política, a permissão e o campo dos relatórios de empréstimos.
+        [one] Sai a página com o único arquivo enviado, junto com as duas escolhas da política, a permissão e o campo dos relatórios de empréstimos. Os empréstimos que ele lançou ficam como estão.
+       *[other] Sai a página com os { $files } arquivos enviados, junto com as duas escolhas da política, a permissão e o campo dos relatórios de empréstimos. Os empréstimos que eles lançaram ficam como estão.
+    }
+module-offline-open = Ainda não dá para desligar. Linhas que esperam por uma pessoa: { $waiting }. Linhas ainda não examinadas: { $received }. Dê um fim a cada uma antes.
+module-offline-way = Ver o que espera
 
 # The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i).
 harvest-sets-title = Coleta por outros catálogos

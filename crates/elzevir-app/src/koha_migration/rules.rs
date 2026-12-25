@@ -185,10 +185,15 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
 /// The preferences Koha reads when no rule, or a blank one, answers, and the kind that
 /// answers in their place (koha-cutover.md, item 7c).
 ///
-/// Koha: `Koha::CirculationRules::get_effective_daysmode`, `Koha::Hold::set_waiting`.
-const GENERAL_RULES: [(&str, RuleKind); 2] = [
+/// Koha: `Koha::CirculationRules::get_effective_daysmode`, `Koha::Hold::set_waiting`,
+/// `Koha::CirculationRules::get_effective_expire_reserves_charge`.
+const GENERAL_RULES: [(&str, RuleKind); 3] = [
     ("useDaysMode", RuleKind::Daysmode),
     ("ReservesMaxPickUpDelay", RuleKind::HoldsPickupPeriod),
+    (
+        "ExpireReservesMaxPickUpDelayCharge",
+        RuleKind::ExpireReservesCharge,
+    ),
 ];
 
 /// Takes the fine values out of the rules unless Koha charges them. The Elzevir has no
@@ -235,8 +240,8 @@ fn enrolment_fees(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
 }
 
 /// Writes the value of a preference as the rule for any branch, category and item type,
-/// and in each blank rule, for which Koha reads the preference too. A rule with a value
-/// stays as it is.
+/// and in each blank rule, for which Koha reads the preference too. A rule with a value stays
+/// as it is.
 fn take_the_place_of(kind: RuleKind, value: &str, plan: &mut KohaPlan) {
     let general = KohaRule {
         id: 0,

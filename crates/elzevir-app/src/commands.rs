@@ -46,6 +46,7 @@ use crate::staff::{Permission, StaffId};
 use crate::staff_profiles::{ProfileCommand, ProfileOutput, ProfileRefusal};
 use crate::subscriptions::{SubscriptionCommand, SubscriptionOutput, SubscriptionRefusal};
 use crate::tasks::TaskCommand;
+use elzevir_data::module::Module;
 
 /// Every write the application can make.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -745,7 +746,7 @@ pub enum WriteRefusal {
     /// The command belongs to a module that is off (docs/specs/operations/modules.md,
     /// item 15).
     #[error("the module is off")]
-    ModuleOff(elzevir_data::module::Module),
+    ModuleOff(Module),
     /// A daily limit of requests to the AI provider leaves no room for another.
     #[error("daily limit of {} requests reached", .0.limit)]
     CaptureDailyLimit(crate::capture_usage::DailyLimit),
@@ -1437,6 +1438,19 @@ impl WriteCommand {
         }
     }
 
+    /// The module the command belongs to, by its kind or by the policy choice it changes
+    /// (docs/specs/operations/modules.md, items 15 and 20).
+    #[must_use]
+    pub fn module(&self) -> Option<Module> {
+        use crate::circulation_settings::CirculationSettingsCommand as Settings;
+        match self {
+            Self::CirculationSettings(
+                Settings::Save { choice, .. } | Settings::Reset { choice, .. },
+            ) => Module::of_choice(choice.0.key()),
+            _ => Module::of_command(self.kind()),
+        }
+    }
+
     /// The permission a staff member needs to submit this command
     /// (docs/specs/operations/staff-profiles.md, items 10 and 11). Checked where a person's
     /// request becomes a command, and again by the writer.
@@ -1554,9 +1568,8 @@ impl WriteCommand {
             Self::Board(_) | Self::Appearance(_) => Permission::OpacAppearance,
             Self::CirculationSettings(command) => command.permission(),
             Self::AssistantTurn(_, _) => Permission::Assistant,
-            // An offline line goes past the rules of the desk, as an exception does, until the
-            // module brings the permission of its own (offline.md, item 28).
-            Self::Offline(_) => Permission::DeskException,
+            // Koha: `circulate_remaining_permissions` (offline.md, item 28).
+            Self::Offline(_) => Permission::OfflineOperations,
             // Koha: `parameters.manage_search_targets`. Whoever catalogs marks the servers of
             // their own searches, below (copy-cataloging.md, item 4).
             Self::SourceServers(command) if !command.is_mark() => Permission::CatalogServers,
@@ -1610,6 +1623,7 @@ impl WriteCommand {
             Self::Circulation(command) => command.desk(),
             Self::Catalog(CatalogCommand::AddDeskRecord(record)) => Some(record.branch),
             Self::Staff(StaffCommand::ActiveBranch(change)) => Some(BranchId(change.to)),
+            Self::Offline(command) => Some(command.branch()),
             _ => None,
         }
     }

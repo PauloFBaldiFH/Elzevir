@@ -12,7 +12,7 @@
 //! `elzevir.toml` key, and Koha's default (ADR 0021, items 2 and 5). The other values are
 //! Koha's defaults, which Elzevir applies today.
 
-use elzevir_data::policy_choice::{ChoiceKey, ChoiceType};
+use elzevir_data::policy_choice::ChoiceKey;
 use jiff::civil::Date;
 
 use crate::account::DebtSettings;
@@ -32,7 +32,9 @@ use crate::high_holds::{HighHoldsControl, HighHoldsSettings, IgnoredStatuses};
 use crate::hold::{HoldPickup, HoldSettings};
 use crate::hold_days::{HoldDaysRules, RequiredHoldDays, counted_until};
 use crate::hold_end::{DefaultHoldEnd, HoldEndUnit};
+use crate::hold_fee::{HoldFeeMoment, TitleHoldFee};
 use crate::hold_pickup::MovableStatuses;
+use crate::hold_queue::HoldsPerItem;
 use crate::holds_to_pull::PullLoss;
 use crate::kept_for::KeptFor;
 use crate::loan_counts::LoanCountFields;
@@ -48,6 +50,18 @@ use crate::return_claim::ClaimCharge;
 use crate::service_idle::ServiceIdle;
 use crate::suspension::{SuspensionSettings, SuspensionsCalendar};
 use crate::withdrawal::WithdrawalBlocks;
+
+#[path = "policy_koha_defaults.rs"]
+mod koha_defaults;
+use koha_defaults::{
+    default_kept, default_service_idle, koha_barcode_filter, koha_default_pickup,
+    koha_expired_patron_blocks, koha_fines_calendar, koha_high_holds_control, koha_hold_end_unit,
+    koha_hold_fee_mode, koha_ignored_statuses, koha_loan_count_fields, koha_lost_item, koha_money,
+    koha_movable_statuses, koha_on_category_change, koha_overdue_restriction_end, koha_overdues,
+    koha_overdues_at_checkout, koha_required_hold_days, koha_suspensions_calendar,
+    koha_title_hold_fee, koha_withdrawal_blocks,
+};
+pub(crate) use koha_defaults::{koha_boolean, koha_whole_number};
 
 /// Who places a hold, which decides whether the patron's debt is looked at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -242,6 +256,10 @@ pub struct CirculationRow {
     pub print_slip_when_set_aside: Option<bool>,
     /// `circulation.holds.several_titles` (Koha: `DisplayMultiPlaceHold`).
     pub several_titles: Option<bool>,
+    /// `circulation.holds.hold_fee_mode` (Koha: `HoldFeeMode`).
+    pub hold_fee_mode: Option<HoldFeeMoment>,
+    /// `circulation.holds.title_hold_fee` (Koha: `TitleHoldFeeStrategy`).
+    pub title_hold_fee: Option<TitleHoldFee>,
     /// `circulation.loans.on_site_counts_in_limit` (Koha: `ConsiderOnSiteCheckoutsAsNormalCheckouts`).
     pub on_site_counts_in_limit: Option<bool>,
     /// `circulation.loans.switch_on_site` (Koha: `SwitchOnSiteCheckouts`).
@@ -252,6 +270,12 @@ pub struct CirculationRow {
     pub keep_on_site: Option<bool>,
     /// `circulation.holds.several_items` (Koha: `DisplayMultiItemHolds`).
     pub several_items: Option<bool>,
+    /// `circulation.holds.holds_per_item` (Koha: `HoldRatioDefault`).
+    pub holds_per_item: Option<u32>,
+    /// `circulation.offline.offline_oldest_days`, which Koha does not have.
+    pub offline_oldest_days: Option<u32>,
+    /// `circulation.offline.offline_payments`, which Koha does not have.
+    pub offline_payments: Option<bool>,
     /// `circulation.holds.patrons_choose_later_day` (Koha: `OPACAllowHoldDateInFuture`).
     pub patrons_choose_later_day: Option<bool>,
     /// `circulation.holds.required_days` (Koha: `OPACMandatoryHoldDates`).
@@ -518,11 +542,16 @@ impl CirculationRow {
         pass_expired_hold_on: None,
         print_slip_when_set_aside: None,
         several_titles: None,
+        hold_fee_mode: None,
+        title_hold_fee: None,
         on_site_counts_in_limit: None,
         switch_on_site: None,
         on_site_when_blocked: None,
         keep_on_site: None,
         several_items: None,
+        holds_per_item: None,
+        offline_oldest_days: None,
+        offline_payments: None,
         patrons_choose_later_day: None,
         required_hold_days: None,
         count_holds_days_ahead: None,
@@ -704,11 +733,16 @@ pub struct CirculationPolicy {
     pass_expired_hold_on: Resolved<bool>,
     print_slip_when_set_aside: Resolved<bool>,
     several_titles: Resolved<bool>,
+    hold_fee_mode: Resolved<HoldFeeMoment>,
+    title_hold_fee: Resolved<TitleHoldFee>,
     on_site_counts_in_limit: Resolved<bool>,
     switch_on_site: Resolved<bool>,
     on_site_when_blocked: Resolved<bool>,
     keep_on_site: Resolved<bool>,
     several_items: Resolved<bool>,
+    holds_per_item: Resolved<u32>,
+    offline_oldest_days: Resolved<u32>,
+    offline_payments: Resolved<bool>,
     patrons_choose_later_day: Resolved<bool>,
     required_hold_days: Resolved<RequiredHoldDays>,
     count_holds_days_ahead: Resolved<u32>,
@@ -782,158 +816,6 @@ pub struct CirculationPolicy {
     expire_waiting_holds: Resolved<bool>,
     patrons_suspend_holds: Resolved<bool>,
     total_holds_limit: Resolved<u32>,
-}
-
-/// The value a new Koha installation has for a yes-or-no choice of the registry. Each
-/// getter asks for its choice's own type, which a test of every choice's default checks.
-pub(crate) const fn koha_boolean(choice: ChoiceKey) -> bool {
-    match choice.info().value {
-        ChoiceType::Boolean { koha_default } => koha_default,
-        ChoiceType::MoneyLimit { .. }
-        | ChoiceType::Options { .. }
-        | ChoiceType::WholeNumber { .. }
-        | ChoiceType::OptionSet { .. } => false,
-    }
-}
-
-/// The value a new Koha installation has for `IssueLostItem`, from the registry.
-const fn koha_lost_item() -> LostItemCheckout {
-    match ChoiceKey::LostItemCheckout.info().value {
-        ChoiceType::Options { koha_default, .. } => {
-            match LostItemCheckout::from_koha(koha_default) {
-                Some(value) => value,
-                None => LostItemCheckout::Alert,
-            }
-        }
-        ChoiceType::Boolean { .. }
-        | ChoiceType::MoneyLimit { .. }
-        | ChoiceType::WholeNumber { .. }
-        | ChoiceType::OptionSet { .. } => LostItemCheckout::Alert,
-    }
-}
-
-/// Koha's default for `OverduesBlockCirc`, as the registry declares it.
-const fn koha_overdues_at_checkout() -> OverduesBlockCheckout {
-    match ChoiceKey::OverduesBlockCheckout.info().value {
-        ChoiceType::Options { koha_default, .. } => {
-            match OverduesBlockCheckout::from_koha(koha_default) {
-                Some(value) => value,
-                None => OverduesBlockCheckout::Allow,
-            }
-        }
-        ChoiceType::Boolean { .. }
-        | ChoiceType::MoneyLimit { .. }
-        | ChoiceType::WholeNumber { .. }
-        | ChoiceType::OptionSet { .. } => OverduesBlockCheckout::Allow,
-    }
-}
-
-/// The value a new Koha installation has for `OverduesBlockRenewing`, from the registry.
-const fn koha_overdues() -> OverduesBlockRenewing {
-    match ChoiceKey::OverduesBlockRenewing.info().value {
-        ChoiceType::Options { koha_default, .. } => {
-            match OverduesBlockRenewing::from_koha(koha_default) {
-                Some(value) => value,
-                None => OverduesBlockRenewing::Allow,
-            }
-        }
-        ChoiceType::Boolean { .. }
-        | ChoiceType::MoneyLimit { .. }
-        | ChoiceType::WholeNumber { .. }
-        | ChoiceType::OptionSet { .. } => OverduesBlockRenewing::Allow,
-    }
-}
-
-/// The registry's own default for the time a service in progress lasts without activity.
-const fn default_service_idle() -> ServiceIdle {
-    match ChoiceKey::ServiceIdle.info().value {
-        ChoiceType::Options { koha_default, .. } => match ServiceIdle::from_name(koha_default) {
-            Some(value) => value,
-            None => ServiceIdle::Minutes15,
-        },
-        ChoiceType::Boolean { .. }
-        | ChoiceType::MoneyLimit { .. }
-        | ChoiceType::WholeNumber { .. }
-        | ChoiceType::OptionSet { .. } => ServiceIdle::Minutes15,
-    }
-}
-
-/// The registry's own default for how long the result of a report is kept.
-const fn default_kept(choice: ChoiceKey) -> KeptFor {
-    match choice.info().value {
-        ChoiceType::Options { koha_default, .. } => match KeptFor::from_name(koha_default) {
-            Some(value) => value,
-            None => KeptFor::Days30,
-        },
-        ChoiceType::Boolean { .. }
-        | ChoiceType::MoneyLimit { .. }
-        | ChoiceType::WholeNumber { .. }
-        | ChoiceType::OptionSet { .. } => KeptFor::Days30,
-    }
-}
-
-/// The value a new Koha installation has for one of the two choices of a change of
-/// category, from the registry.
-const fn koha_on_category_change(choice: ChoiceKey) -> OnCategoryChange {
-    match choice.info().value {
-        ChoiceType::Options { koha_default, .. } => {
-            match OnCategoryChange::from_koha(koha_default) {
-                Some(value) => value,
-                None => OnCategoryChange::AskYes,
-            }
-        }
-        ChoiceType::Boolean { .. }
-        | ChoiceType::MoneyLimit { .. }
-        | ChoiceType::WholeNumber { .. }
-        | ChoiceType::OptionSet { .. } => OnCategoryChange::AskYes,
-    }
-}
-
-/// The value a new Koha installation has for `AutoRemoveOverduesRestrictions`, from the
-/// registry.
-const fn koha_overdue_restriction_end() -> OverdueRestrictionEnd {
-    match ChoiceKey::OverdueRestrictionEnd.info().value {
-        ChoiceType::Options { koha_default, .. } => {
-            match OverdueRestrictionEnd::from_koha(koha_default) {
-                Some(value) => value,
-                None => OverdueRestrictionEnd::Staff,
-            }
-        }
-        ChoiceType::Boolean { .. }
-        | ChoiceType::MoneyLimit { .. }
-        | ChoiceType::WholeNumber { .. }
-        | ChoiceType::OptionSet { .. } => OverdueRestrictionEnd::Staff,
-    }
-}
-
-/// The value a new Koha installation has for `finesCalendar`, from the registry.
-const fn koha_fines_calendar() -> FinesCalendar {
-    match ChoiceKey::FinesCalendar.info().value {
-        ChoiceType::Options { koha_default, .. } => match FinesCalendar::from_koha(koha_default) {
-            Some(value) => value,
-            None => FinesCalendar::NoFinesWhenClosed,
-        },
-        ChoiceType::Boolean { .. }
-        | ChoiceType::MoneyLimit { .. }
-        | ChoiceType::WholeNumber { .. }
-        | ChoiceType::OptionSet { .. } => FinesCalendar::NoFinesWhenClosed,
-    }
-}
-
-/// The value a new Koha installation has for `SuspensionsCalendar`, from the registry.
-const fn koha_suspensions_calendar() -> SuspensionsCalendar {
-    match ChoiceKey::SuspensionsCalendar.info().value {
-        ChoiceType::Options { koha_default, .. } => {
-            match SuspensionsCalendar::from_koha(koha_default) {
-                Some(value) => value,
-                None => SuspensionsCalendar::NoSuspensionsWhenClosed,
-            }
-        }
-        ChoiceType::Boolean { .. }
-        | ChoiceType::MoneyLimit { .. }
-        | ChoiceType::WholeNumber { .. }
-        | ChoiceType::OptionSet { .. } => SuspensionsCalendar::NoSuspensionsWhenClosed,
-    }
 }
 
 /// The group "Messages about the account", resolved: the institution row's values, else
@@ -1137,163 +1019,6 @@ impl LostItemChoices {
                 koha_whole_number(ChoiceKey::PaidLostRefundDays),
             ),
         }
-    }
-}
-
-/// The value a new Koha installation has for `decreaseLoanHighHoldsControl`, from the
-/// registry.
-const fn koha_high_holds_control() -> HighHoldsControl {
-    match ChoiceKey::DecreaseLoanHighHoldsControl.info().value {
-        ChoiceType::Options { koha_default, .. } => {
-            match HighHoldsControl::from_koha(koha_default) {
-                Some(value) => value,
-                None => HighHoldsControl::Static,
-            }
-        }
-        ChoiceType::Boolean { .. }
-        | ChoiceType::MoneyLimit { .. }
-        | ChoiceType::WholeNumber { .. }
-        | ChoiceType::OptionSet { .. } => HighHoldsControl::Static,
-    }
-}
-
-/// The value a new Koha installation has for a whole-number choice of the registry.
-pub(crate) const fn koha_whole_number(choice: ChoiceKey) -> u32 {
-    match choice.info().value {
-        ChoiceType::WholeNumber { koha_default } => koha_default,
-        ChoiceType::Boolean { .. }
-        | ChoiceType::MoneyLimit { .. }
-        | ChoiceType::Options { .. }
-        | ChoiceType::OptionSet { .. } => 0,
-    }
-}
-
-/// The value a new Koha installation has for `DefaultHoldPickupLocation`, from the registry.
-const fn koha_default_pickup() -> HoldPickup {
-    match ChoiceKey::DefaultPickup.info().value {
-        ChoiceType::Options { koha_default, .. } => match HoldPickup::from_koha(koha_default) {
-            Some(value) => value,
-            None => HoldPickup::Desk,
-        },
-        ChoiceType::Boolean { .. }
-        | ChoiceType::MoneyLimit { .. }
-        | ChoiceType::WholeNumber { .. }
-        | ChoiceType::OptionSet { .. } => HoldPickup::Desk,
-    }
-}
-
-/// The value a new Koha installation has for `DefaultHoldExpirationdateUnitOfTime`, from the
-/// registry.
-const fn koha_hold_end_unit() -> HoldEndUnit {
-    match ChoiceKey::DefaultEndUnit.info().value {
-        ChoiceType::Options { koha_default, .. } => match HoldEndUnit::from_koha(koha_default) {
-            Some(value) => value,
-            None => HoldEndUnit::Days,
-        },
-        ChoiceType::Boolean { .. }
-        | ChoiceType::MoneyLimit { .. }
-        | ChoiceType::WholeNumber { .. }
-        | ChoiceType::OptionSet { .. } => HoldEndUnit::Days,
-    }
-}
-
-/// The value a new Koha installation has for `OPACMandatoryHoldDates`, from the registry.
-const fn koha_required_hold_days() -> RequiredHoldDays {
-    match ChoiceKey::RequiredDays.info().value {
-        ChoiceType::Options { koha_default, .. } => {
-            match RequiredHoldDays::from_name(koha_default) {
-                Some(value) => value,
-                None => RequiredHoldDays::None,
-            }
-        }
-        ChoiceType::Boolean { .. }
-        | ChoiceType::MoneyLimit { .. }
-        | ChoiceType::WholeNumber { .. }
-        | ChoiceType::OptionSet { .. } => RequiredHoldDays::None,
-    }
-}
-
-/// The value a new Koha installation has for `itemBarcodeInputFilter`, from the registry.
-const fn koha_barcode_filter() -> BarcodeFilter {
-    match ChoiceKey::BarcodeFilter.info().value {
-        ChoiceType::Options { koha_default, .. } => match BarcodeFilter::from_koha(koha_default) {
-            Some(value) => value,
-            None => BarcodeFilter::Off,
-        },
-        ChoiceType::Boolean { .. }
-        | ChoiceType::MoneyLimit { .. }
-        | ChoiceType::WholeNumber { .. }
-        | ChoiceType::OptionSet { .. } => BarcodeFilter::Off,
-    }
-}
-
-/// The value a new Koha installation has for `PreventWithdrawingItemsStatus`, from the
-/// registry.
-const fn koha_withdrawal_blocks() -> WithdrawalBlocks {
-    match ChoiceKey::BlockWithdrawingWhen.info().value {
-        ChoiceType::OptionSet { koha_default, .. } => WithdrawalBlocks::from_names(koha_default),
-        ChoiceType::Boolean { .. }
-        | ChoiceType::MoneyLimit { .. }
-        | ChoiceType::Options { .. }
-        | ChoiceType::WholeNumber { .. } => WithdrawalBlocks::NONE,
-    }
-}
-
-/// The value a new Koha installation has for `BlockExpiredPatronOpacActions`, from the
-/// registry.
-const fn koha_expired_patron_blocks() -> ExpiredPatronBlocks {
-    match ChoiceKey::ExpiredPatronMayNot.info().value {
-        ChoiceType::OptionSet { koha_default, .. } => ExpiredPatronBlocks::from_names(koha_default),
-        ChoiceType::Boolean { .. }
-        | ChoiceType::MoneyLimit { .. }
-        | ChoiceType::Options { .. }
-        | ChoiceType::WholeNumber { .. } => ExpiredPatronBlocks::NONE,
-    }
-}
-
-/// The value a new Koha installation has for `decreaseLoanHighHoldsIgnoreStatuses`, from
-/// the registry.
-const fn koha_ignored_statuses() -> IgnoredStatuses {
-    match ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses.info().value {
-        ChoiceType::OptionSet { koha_default, .. } => IgnoredStatuses::from_names(koha_default),
-        ChoiceType::Boolean { .. }
-        | ChoiceType::MoneyLimit { .. }
-        | ChoiceType::Options { .. }
-        | ChoiceType::WholeNumber { .. } => IgnoredStatuses::NONE,
-    }
-}
-
-/// The value a new Koha installation has for `OPACAllowUserToChangeBranch`, from the
-/// registry.
-const fn koha_movable_statuses() -> MovableStatuses {
-    match ChoiceKey::PatronChangesPickup.info().value {
-        ChoiceType::OptionSet { koha_default, .. } => MovableStatuses::from_names(koha_default),
-        ChoiceType::Boolean { .. }
-        | ChoiceType::MoneyLimit { .. }
-        | ChoiceType::Options { .. }
-        | ChoiceType::WholeNumber { .. } => MovableStatuses::NONE,
-    }
-}
-
-/// The value a new Koha installation has for `StatisticsFields`, from the registry.
-const fn koha_loan_count_fields() -> LoanCountFields {
-    match ChoiceKey::LoanCountFields.info().value {
-        ChoiceType::OptionSet { koha_default, .. } => LoanCountFields::from_names(koha_default),
-        ChoiceType::Boolean { .. }
-        | ChoiceType::MoneyLimit { .. }
-        | ChoiceType::Options { .. }
-        | ChoiceType::WholeNumber { .. } => LoanCountFields::NONE,
-    }
-}
-
-/// The value a new Koha installation has for a money choice of the registry.
-const fn koha_money(choice: ChoiceKey) -> MoneyLimit {
-    match choice.info().value {
-        ChoiceType::MoneyLimit { koha_default_cents } => MoneyLimit::from_cents(koha_default_cents),
-        ChoiceType::Boolean { .. }
-        | ChoiceType::Options { .. }
-        | ChoiceType::WholeNumber { .. }
-        | ChoiceType::OptionSet { .. } => MoneyLimit::NoLimit,
     }
 }
 
@@ -1513,6 +1238,8 @@ impl CirculationPolicy {
                 row.saved(row.several_titles),
                 koha_boolean(ChoiceKey::SeveralTitles),
             ),
+            hold_fee_mode: saved_or_koha(row.saved(row.hold_fee_mode), koha_hold_fee_mode()),
+            title_hold_fee: saved_or_koha(row.saved(row.title_hold_fee), koha_title_hold_fee()),
             on_site_counts_in_limit: saved_or_koha(
                 row.saved(row.on_site_counts_in_limit),
                 koha_boolean(ChoiceKey::OnSiteCountsInLimit),
@@ -1532,6 +1259,18 @@ impl CirculationPolicy {
             several_items: saved_or_koha(
                 row.saved(row.several_items),
                 koha_boolean(ChoiceKey::SeveralItems),
+            ),
+            holds_per_item: saved_or_koha(
+                row.saved(row.holds_per_item),
+                koha_whole_number(ChoiceKey::HoldsPerItem),
+            ),
+            offline_oldest_days: saved_or_koha(
+                row.saved(row.offline_oldest_days),
+                koha_whole_number(ChoiceKey::OfflineOldestDays),
+            ),
+            offline_payments: saved_or_koha(
+                row.saved(row.offline_payments),
+                koha_boolean(ChoiceKey::OfflinePayments),
             ),
             patrons_choose_later_day: saved_or_koha(
                 row.saved(row.patrons_choose_later_day),
@@ -2622,6 +2361,19 @@ impl CirculationPolicy {
         self.several_titles
     }
 
+    /// When a hold is charged (Koha: `HoldFeeMode`, `not_always`).
+    #[must_use]
+    pub const fn hold_fee_mode(&self) -> Resolved<HoldFeeMoment> {
+        self.hold_fee_mode
+    }
+
+    /// Which fee a hold on the title has when its Items differ (Koha:
+    /// `TitleHoldFeeStrategy`, `highest`).
+    #[must_use]
+    pub const fn title_hold_fee(&self) -> Resolved<TitleHoldFee> {
+        self.title_hold_fee
+    }
+
     /// Whether an on-site loan counts toward the loan limit too (Koha:
     /// `ConsiderOnSiteCheckoutsAsNormalCheckouts`, on).
     #[must_use]
@@ -2655,6 +2407,32 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn several_items(&self) -> Resolved<bool> {
         self.several_items
+    }
+
+    /// How many holds for each Item in circulation a queue has before it is long, as saved
+    /// (Koha: `HoldRatioDefault`, 3).
+    #[must_use]
+    pub const fn holds_per_item(&self) -> Resolved<u32> {
+        self.holds_per_item
+    }
+
+    /// The same, as the queues of the titles read it: zero stands for one.
+    #[must_use]
+    pub const fn long_queue(&self) -> HoldsPerItem {
+        HoldsPerItem::chosen(self.holds_per_item.value)
+    }
+
+    /// How many days old a line of an offline desk may be before it waits for a person
+    /// (docs/specs/circulation/offline.md, item 36).
+    #[must_use]
+    pub const fn offline_oldest_days(&self) -> Resolved<u32> {
+        self.offline_oldest_days
+    }
+
+    /// Whether the file of an offline desk may bring payments (item 36 there).
+    #[must_use]
+    pub const fn offline_payments(&self) -> Resolved<bool> {
+        self.offline_payments
     }
 
     /// Whether patrons may too, where the staff may (Koha: `OPACAllowHoldDateInFuture`, off).

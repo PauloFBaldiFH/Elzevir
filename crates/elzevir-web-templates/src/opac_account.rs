@@ -536,6 +536,9 @@ pub struct OpacHoldForm<'a> {
     /// Whether they may choose several, each held by itself
     /// (docs/specs/opac/patron-account.md, item 23c).
     pub several_items: bool,
+    /// What a hold on the title costs, as shown, when it does
+    /// (docs/specs/circulation/hold-fees.md, item 9).
+    pub fee: Option<String>,
     /// Why the hold was refused, as shown.
     pub error: Option<String>,
     /// The earliest day the form takes.
@@ -555,6 +558,8 @@ pub struct HoldTitle {
     pub instance: i64,
     /// Its title.
     pub title: String,
+    /// What a hold on it costs, as shown, when it does.
+    pub fee: Option<String>,
     /// Why no hold was placed on it, as shown.
     pub why: Option<String>,
 }

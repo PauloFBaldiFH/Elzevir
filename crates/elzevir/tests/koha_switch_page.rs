@@ -128,7 +128,7 @@ fn dump() -> String {
              `categorycode` varchar(10), `itemtype` varchar(10), `rule_name` varchar(32) NOT NULL, \
              `rule_value` varchar(32) NOT NULL);\n\
              INSERT INTO `circulation_rules` VALUES (1,NULL,NULL,NULL,'issuelength','21'),\
-             (2,'CTR','ADU',NULL,'note','Fictional note'),(3,NULL,NULL,NULL,'hold_fee','1.50'),\
+             (2,'CTR','ADU',NULL,'note','Fictional note'),(3,NULL,NULL,NULL,'rentaldiscount','10'),\
              (4,NULL,'ADU',NULL,'recalls_allowed','2'),(5,'LUA',NULL,NULL,'issuelength','7'),\
              (6,NULL,NULL,NULL,'no_such_rule','1'),(7,NULL,NULL,NULL,'fine','0.75'),\
              (8,'CTR',NULL,NULL,'daysmode','');\n\
@@ -322,7 +322,7 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
         "  id 1: issuelength = \"21\" (branch any, category any, item type any)",
         "  id 2: note = \"Fictional note\" (branch CTR, category ADU, item type any): the note of the rule line",
         "circulation rules stored without effect (2):",
-        "  id 3: hold_fee = \"1.50\" (branch any, category any, item type any): no effect until evolution item W2-33",
+        "  id 3: rentaldiscount = \"10\" (branch any, category any, item type any): no effect until evolution item W2-33",
         "  id 4: recalls_allowed = \"2\" (branch any, category ADU, item type any): recalls, a module this version does not have",
         "circulation rules not brought (3):",
         "  id 5: issuelength = \"7\" (branch LUA, category any, item type any): branchcode not in the Elzevir",
@@ -442,11 +442,11 @@ fn the_switch_leaves_none_of_the_rules_a_new_library_starts_with() {
         // `ReservesMaxPickUpDelay` (koha-cutover.md, item 7c).
         ("daysmode", "Days"),
         ("daysmode", "Days"),
-        ("hold_fee", "1.50"),
         ("holds_pickup_period", "3"),
         ("issuelength", "21"),
         ("note", "Fictional note"),
         ("recalls_allowed", "2"),
+        ("rentaldiscount", "10"),
     ]
     .map(|(kind, value)| (kind, value.to_owned()));
     assert_eq!(rules, koha);
