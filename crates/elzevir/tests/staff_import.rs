@@ -8,6 +8,10 @@
 mod after_post;
 #[path = "staff_import/movements.rs"]
 mod movements;
+#[path = "staff_import/postgres_archive.rs"]
+mod postgres_archive;
+#[path = "staff_import/recipe_columns.rs"]
+mod recipe_columns;
 #[path = "staff_import/recipe_items.rs"]
 mod recipe_items;
 #[path = "staff_import/recipe_links.rs"]

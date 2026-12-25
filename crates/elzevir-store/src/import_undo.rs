@@ -31,8 +31,8 @@ use crate::{CommandFailed, StoreError, WriteTx, import_shared};
 type Failed = CommandFailed<WriteRefusal>;
 
 /// The states of a row.
-const WAITS: i64 = 0;
-const WENT: i64 = 1;
+pub(crate) const WAITS: i64 = 0;
+pub(crate) const WENT: i64 = 1;
 const STAYED: i64 = 2;
 
 /// Something the import wrote over, as it was and as the import left it.
@@ -131,6 +131,32 @@ pub(crate) fn undo_slice(
     Ok(slice)
 }
 
+/// What undoing an import would do (item 31).
+#[derive(Default)]
+pub(crate) struct Would {
+    /// How many records it created would go.
+    pub(crate) gone: usize,
+    /// How many it changed would go back.
+    pub(crate) restored: usize,
+    /// The ones that would stay.
+    pub(crate) left: Vec<(InstanceId, ImportObstacle)>,
+}
+
+/// What [`undo_slice`] would do with every record that waits, with nothing written.
+pub(crate) fn would_undo(connection: &Connection, batch: BatchId) -> Result<Would, StoreError> {
+    let mut would = Would::default();
+    let mut ties = Ties::new(connection, batch);
+    for instance in waiting(connection, batch, usize::MAX)? {
+        let record = record(connection, batch, instance)?;
+        match obstacle(connection, &record, &mut ties)? {
+            Some(obstacle) => would.left.push((instance, obstacle)),
+            None if record.created => would.gone += 1,
+            None => would.restored += 1,
+        }
+    }
+    Ok(would)
+}
+
 /// Refuses an import that is not there, was undone, or of which nothing is kept (item 27).
 fn may_undo(connection: &Connection, batch: BatchId) -> Result<(), Failed> {
     let found: Option<(bool, bool)> = connection
@@ -164,12 +190,13 @@ fn waiting(
          WHERE batch_id = ?1 AND state = 0 ORDER BY audit_seq DESC, instance_id DESC",
     )?;
     let mut rows = statement.query(params![batch.0])?;
-    let mut next: Vec<InstanceId> = Vec::with_capacity(limit);
+    let mut next: Vec<InstanceId> = Vec::new();
+    let mut seen = BTreeSet::new();
     while next.len() < limit
         && let Some(row) = rows.next()?
     {
         let instance = InstanceId(row.get(0)?);
-        if !next.contains(&instance) {
+        if seen.insert(instance.0) {
             next.push(instance);
         }
     }

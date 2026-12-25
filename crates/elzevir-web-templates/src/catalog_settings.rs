@@ -86,6 +86,8 @@ pub struct ProfileForm {
     pub shelf: &'static str,
     /// How the profile displays a local table number.
     pub digits: &'static str,
+    /// Why the number rule does not fit the declared system of the section it reads.
+    pub misfit: Option<String>,
     /// Personal and family filing.
     pub personal: &'static str,
     /// Organization and meeting filing.
@@ -141,6 +143,8 @@ pub struct TableInspection {
     pub origin: Vec<String>,
     /// Profiles using the selected table.
     pub users: Vec<String>,
+    /// Which of those profiles have a number rule made for another system.
+    pub misfit: Option<String>,
     /// Typed heading.
     pub heading: String,
     /// Filing key.
@@ -173,6 +177,10 @@ pub struct VersionRow {
     pub source: String,
     /// Declared edition.
     pub edition: String,
+    /// Declared notation system in words, or that none was declared.
+    pub system: String,
+    /// Profiles whose number rule would not fit this version, for the rollback question.
+    pub misfit: Option<String>,
     /// The start of the content digest, to tell versions apart.
     pub digest: String,
     /// Whether generation reads this version now.

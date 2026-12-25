@@ -1,5 +1,5 @@
 {
-  "$comment": "Where Elzevir keeps data about a patron (docs/specs/circulation/lgpd.md, items 22 to 27 and 42; evolution roadmap items W2-09 and W2-27). Every table with a column that references patrons is declared here, every column of it is either personal or other, and each table says which keys of the patron's data export carry it, what anonymizing the patron does to its rows, and in `movement` which of its links stop the deletion of a record made by mistake (a column left out goes with the record). `cargo xtask codegen` validates this file and generates crates/elzevir-data/src/generated/personal_data.rs; a store test compares it with the migrated schema.",
+  "$comment": "Where Elzevir keeps data about a patron (docs/specs/circulation/lgpd.md, items 22 to 27 and 42; evolution roadmap items W2-09 and W2-27). Every table with a column that references patrons is declared here, every column of it is either personal or other, and each table says which keys of the patron's data export carry it, what anonymizing the patron does to its rows, and in `movement` which of its links stop the deletion of a record made by mistake (a column left out goes with the record). `cargo xtask codegen` validates this file and generates crates/elzevir-data/src/generated/personal_data.rs; a store test compares it with the migrated schema. `without_personal_data` declares the tables of what the public does that keep nobody's data, with every column and the reason (item 27a).",
   "tables": [
     {
       "table": "patrons",
@@ -386,6 +386,18 @@
       "export": ["record_access"],
       "anonymize": "custom",
       "why": "Every logged command that names the patron loses the patron's personal fields, and those of their loans and holds lose the patron; the rest of the command stays (items 5 and 35)."
+    }
+  ],
+  "without_personal_data": [
+    {
+      "table": "missed_searches",
+      "columns": ["day", "term", "searches"],
+      "why": "What the public searched for and did not find: the words, the day and how many times. Nothing says who searched, from where or at what hour; words that look like a document, a phone or an e-mail address are never kept, and staff see a term only when it was searched twice or more (docs/specs/opac/searches-without-result.md)."
+    },
+    {
+      "table": "missed_search_noise",
+      "columns": ["term", "day"],
+      "why": "The words of the public that staff marked as noise, and the day of the mark. Nothing says who searched them, and because the words may be a name the mark expires like the counts, and the audit log never has the words (docs/specs/opac/searches-without-result.md, items 17 and 18)."
     }
   ]
 }

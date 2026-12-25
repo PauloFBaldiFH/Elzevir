@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #![no_main]
+use elzevir_app::import::dump_tables::{DumpReader, TableChoice, extract, list};
 use elzevir_app::import::independent::{CatalogMember, source_digest};
 use elzevir_app::import::inspection::{Reader, read};
-use elzevir_app::import::postgres::RecordColumn;
+use elzevir_app::import::postgres::{RecordColumn, inventory};
 use elzevir_app::import::{joint_catalog::Binding, movements, patron};
 use libfuzzer_sys::fuzz_target;
 use std::io::{BufReader, Cursor, Read};
@@ -14,6 +15,11 @@ fuzz_target!(|data: &[u8]| {
             .chain(data)
             .chain(b"\n\\.\n".as_slice());
         let _ = binding.read(BufReader::new(raw), 1024);
+    }
+    // A valid archive header, stored and compressed, before the fuzzed contents.
+    for compression in [0, 1] {
+        let header = [b'P', b'G', b'D', b'M', b'P', 1, 16, 0, 4, 8, 1, compression];
+        let _ = inventory(BufReader::new(header.as_slice().chain(data)));
     }
     let sql = [
         b"INSERT INTO rows_ (k, card, name, omitted) VALUES (".as_slice(),
@@ -48,6 +54,19 @@ fuzz_target!(|data: &[u8]| {
             .replace("READER", reader);
         let plan = movements::Plan::parse(recipe.as_bytes()).expect("valid fixed movement plan");
         let _ = movements::prepare(data, plan);
+    }
+    if let Ok(listed) = list(data, DumpReader::of(data)) {
+        let choices: Vec<_> = listed
+            .tables
+            .iter()
+            .take(4)
+            .map(|table| TableChoice {
+                table: table.name.clone(),
+                leave_out: Vec::new(),
+            })
+            .collect();
+        let outputs = choices.iter().map(|_| std::io::sink()).collect();
+        let _ = extract(data, &listed, &choices, outputs, 1 << 20);
     }
     for reader in [Reader::SqlValues, Reader::MarcXmlReport] {
         let _ = read(Cursor::new(data), reader);

@@ -9,6 +9,7 @@ use elzevir_app::staff::{Permission, StaffAccount, StaffDirectory, StaffDirector
 use rusqlite::{ErrorCode, OptionalExtension, params};
 
 use crate::purchase_suggestions;
+use crate::reports::library as reports;
 use crate::{CommandFailed, CommandHandler, Store, StoreError, WriteTx};
 
 /// Applies [`WriteCommand`]s with SQL. Holds no state: the database is the state.
@@ -161,11 +162,12 @@ fn dispatch(
             owner,
             report_id,
             change,
-        } => crate::reports::library::apply_change(tx, *owner, *report_id, change),
-        WriteCommand::RecordReportRun(operator, run) => {
-            crate::reports::library::record_run(tx, *operator, run)
+        } => reports::apply_change(tx, *owner, *report_id, change),
+        WriteCommand::ChangeReportGroup { by, group, change } => {
+            reports::institution::change_group(tx, *by, *group, change)
         }
-        WriteCommand::SaveReport(owner, draft) => crate::reports::library::save(tx, *owner, draft),
+        WriteCommand::RecordReportRun(operator, run) => reports::record_run(tx, *operator, run),
+        WriteCommand::SaveReport(owner, draft) => reports::save(tx, *owner, draft),
         WriteCommand::ImportMovements(cmd) => crate::movement_import::apply(tx, cmd),
         WriteCommand::ImportRecipe(page) => crate::recipe_catalog::write(tx, page),
         WriteCommand::ImportRecipePatrons(page) => crate::recipe_patrons::write(tx, page),
@@ -176,6 +178,7 @@ fn dispatch(
         WriteCommand::ImportAuthorities(cmd) => crate::authority_import::apply(tx, cmd),
         WriteCommand::MigrateKohaAuthorities(batch) => crate::koha_authorities::apply(tx, batch),
         WriteCommand::MigrateKohaList(list) => crate::koha_lists::apply(tx, list),
+        WriteCommand::BringReportGroups(shelves) => reports::institution::bring_groups(tx, shelves),
         WriteCommand::MigrateKohaLabelBatches(cmd) => crate::koha_label_batches::apply(tx, cmd),
         WriteCommand::MigrateKohaCardBatches(cmd) => crate::koha_card_batches::apply(tx, cmd),
         // The audit row the writer has just written is the whole effect (koha-cutover.md,
@@ -208,10 +211,12 @@ fn dispatch(
         WriteCommand::Circulation(command) => crate::circulation_rules::apply(tx, command),
         WriteCommand::Board(command) => crate::board::apply(tx, command),
         WriteCommand::Content(command) => crate::contents::apply(tx, command),
+        WriteCommand::MissedSearches(command) => crate::missed_searches::apply(tx, command),
         WriteCommand::Appearance(command) => crate::appearance::apply(tx, command),
         WriteCommand::AuthorTable(command) => crate::author_tables::apply(tx, command),
         WriteCommand::CatalogSettings(command) => crate::catalog_settings::apply(tx, command),
         WriteCommand::OpacRules(command) => crate::opac_rules::apply(tx, command),
+        WriteCommand::OaiSets(command) => crate::oai_sets::apply(tx, command),
         WriteCommand::QualityRules(command) => crate::quality_rules::apply(tx, command),
         WriteCommand::RecordDefaults(command) => crate::record_defaults::apply(tx, command),
         WriteCommand::CirculationSettings(command) => {
@@ -274,6 +279,11 @@ fn staff(
         StaffCommand::ActiveBranch(change) => active_branch(tx, change.to),
         StaffCommand::Navigation(saved) => crate::staff_navigation::save(tx, saved),
         StaffCommand::Preferences(saved) => crate::staff_preferences::save(tx, saved),
+        StaffCommand::ChangesSeen(seen) => {
+            crate::what_changed::see(tx, seen).map_err(StoreError::from)?;
+            Ok(WriteOutput::ChangesSeen)
+        }
+        StaffCommand::ListView(saved) => crate::staff_preferences::save_list(tx, saved),
     }
 }
 

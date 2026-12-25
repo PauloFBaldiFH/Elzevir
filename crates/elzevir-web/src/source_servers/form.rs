@@ -17,6 +17,8 @@ use elzevir_app::source_servers::{
 use elzevir_web_templates::{I18n, ServerChoice, ServerForm, ServerIndex};
 use serde::Deserialize;
 
+use crate::draft_station::field_name;
+
 /// The search fields a server may have an index or attributes for, in the order of the form.
 const INDEXES: [DraftField; 16] = [
     DraftField::Any,
@@ -516,7 +518,7 @@ impl Typed {
             .map(|field| {
                 let name = named(field);
                 ServerIndex {
-                    label: t.get(&format!("sources-index-{}", field.name().replace('_', "-"))),
+                    label: field_name(t, field),
                     value: self.others.get(&name).cloned().unwrap_or_default(),
                     name,
                     usual: usual(field),

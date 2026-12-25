@@ -164,12 +164,14 @@ pub(super) fn same_table(left: &str, right: &str) -> bool {
     }
 }
 
-type Binding<'a> = (&'a str, &'a [&'a str]);
+pub(super) type Binding<'a> = (&'a str, &'a [&'a str]);
 type Visit<'a> = dyn FnMut(usize, &mut [Option<Vec<u8>>]) -> Result<(), DumpProblem> + 'a;
 
 pub(super) struct Selection<'a> {
     bindings: &'a [Binding<'a>],
     complete: Option<&'a BTreeSet<String>>,
+    /// The binding and column of a selected cell that could not be read.
+    pub(super) unreadable: Option<(usize, usize)>,
     pub(super) visit: &'a mut Visit<'a>,
 }
 
@@ -177,6 +179,8 @@ pub(super) struct RowLayout {
     pub(super) binding: usize,
     pub(super) positions: Vec<usize>,
     pub(super) cells: Vec<Option<Vec<u8>>>,
+    /// The selected column being read, none on one that is not selected.
+    pub(super) reading: Option<usize>,
 }
 
 impl Selection<'_> {
@@ -213,6 +217,7 @@ impl Selection<'_> {
             binding,
             positions,
             cells: vec![None; keys.len()],
+            reading: None,
         }))
     }
 }
@@ -230,8 +235,34 @@ fn project_rows(
     input: impl io::BufRead,
     bindings: &[Binding<'_>],
     complete: Option<&BTreeSet<String>>,
-    mut visit: impl FnMut(usize, &mut [Option<Vec<u8>>]) -> Result<(), DumpProblem>,
+    visit: impl FnMut(usize, &mut [Option<Vec<u8>>]) -> Result<(), DumpProblem>,
 ) -> Result<u64, String> {
+    project(input, bindings, complete, visit).map_err(|refused| refused.reason)
+}
+
+/// Why a projection stopped, and on which selected cell when it was one.
+pub(super) struct Refused {
+    /// The binding and column, both zero-based.
+    pub(super) cell: Option<(usize, usize)>,
+    /// Located reason, without values.
+    pub(super) reason: String,
+}
+
+impl From<&str> for Refused {
+    fn from(reason: &str) -> Self {
+        Self {
+            cell: None,
+            reason: reason.to_owned(),
+        }
+    }
+}
+
+pub(super) fn project(
+    input: impl io::BufRead,
+    bindings: &[Binding<'_>],
+    complete: Option<&BTreeSet<String>>,
+    mut visit: impl FnMut(usize, &mut [Option<Vec<u8>>]) -> Result<(), DumpProblem>,
+) -> Result<u64, Refused> {
     for (index, (name, keys)) in bindings.iter().enumerate() {
         if !valid_table(name)
             || bindings
@@ -255,10 +286,14 @@ fn project_rows(
     let mut selection = Selection {
         bindings,
         complete,
+        unreadable: None,
         visit: &mut visit,
     };
-    let tables = scan(input, Some(&mut selection), MAX_IMPORT_FILE_BYTES as u64)
-        .map_err(|e| format!("MariaDB VALUES at byte {}: {}", e.offset, e.problem))?;
+    let scanned = scan(input, Some(&mut selection), MAX_IMPORT_FILE_BYTES as u64);
+    let tables = scanned.map_err(|e| Refused {
+        cell: selection.unreadable,
+        reason: format!("MariaDB VALUES at byte {}: {}", e.offset, e.problem),
+    })?;
     for (name, _) in bindings {
         let table = tables.get(*name).ok_or("missing mapped MariaDB table")?;
         if tables
@@ -270,7 +305,7 @@ fn project_rows(
         if let Some(columns) = &table.declared_columns {
             selection
                 .layout(name, Some(columns))
-                .map_err(|e| e.to_string())?;
+                .map_err(|e| Refused::from(e.to_string().as_str()))?;
         }
     }
     Ok(tables

@@ -5,6 +5,7 @@
 mod converted;
 mod editor;
 mod files;
+mod institution;
 mod loans;
 mod numbers;
 mod panel;

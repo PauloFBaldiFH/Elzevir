@@ -10,7 +10,7 @@ use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::reports::definition::{Answer, Choice};
-use elzevir_app::reports::model::{DayPart, EntityId, Exposure, Field, Kind};
+use elzevir_app::reports::model::{DayPart, EntityId, Field, Kind};
 use elzevir_app::reports::{ReportError, ReportReader};
 use elzevir_app::staff::Permission;
 use elzevir_web_templates::I18n;
@@ -292,10 +292,7 @@ pub(super) fn opens(id: EntityId, permissions: &BTreeSet<Permission>) -> bool {
 
 /// Whether the account can read this field.
 pub(super) fn visible(field: &Field, permissions: &BTreeSet<Permission>) -> bool {
-    match field.exposure {
-        Exposure::Open => true,
-        Exposure::Restricted(needed) | Exposure::Personal(needed) => permissions.contains(&needed),
-    }
+    field.exposure.open_to(permissions)
 }
 
 /// The place of a list among the ones offered, where it goes once.

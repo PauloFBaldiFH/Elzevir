@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Owner-scoped definitions and optimistic revision history on the single writer.
+//! The definitions of a person and of the institution, and their revisions, on the single
+//! writer. Two changes that start from the same revision never overwrite one another.
 
+pub(crate) mod institution;
+#[cfg(test)]
+mod institution_tests;
 pub(super) mod pins;
 pub(super) mod sharing;
 
@@ -8,12 +12,21 @@ use crate::{CommandFailed, StoreError, WriteTx};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::reports::catalog::{BlockSource, BranchSource};
 use elzevir_app::reports::definition;
+use elzevir_app::reports::institution::{InstitutionReport, Shelf};
 use elzevir_app::reports::sql::reads_sample;
 use elzevir_app::reports::studio::{
-    Definition, Draft, History, Library, LibraryChange, valid_category,
+    Definition, Draft, History, Library, LibraryChange, Revision, valid_category,
 };
 use elzevir_app::staff::StaffId;
 use rusqlite::{Connection, OptionalExtension, params};
+
+/// The most reports a person keeps.
+const MOST_OWN: usize = 100;
+
+/// Whether a title can be kept as it is.
+fn fits(name: &str) -> bool {
+    !name.is_empty() && name == name.trim() && name.chars().count() <= 100
+}
 
 #[derive(PartialEq, Eq, Clone, Copy)]
 enum Scope {
@@ -47,16 +60,34 @@ impl Scope {
 }
 
 pub(super) fn list(db: &Connection, owner: StaffId, sql: bool) -> rusqlite::Result<Library> {
+    let own = listed(db, owner, Some(owner), sql, MOST_OWN)?;
+    Ok(own.into_iter().map(|report| report.saved).collect())
+}
+
+/// The reports of one owner, or of the institution, that this account may open, with the mark
+/// it gave to each.
+fn listed(
+    db: &Connection,
+    account: StaffId,
+    owner: Option<StaffId>,
+    sql: bool,
+    most: usize,
+) -> rusqlite::Result<Vec<InstitutionReport>> {
     let mut statement = db.prepare(
         "SELECT d.id, d.name, d.revision, r.mode, r.saved_at, r.body,
-                EXISTS(SELECT 1 FROM report_favorites f WHERE f.report_id=d.id), coalesce(c.name, '')
+                EXISTS(SELECT 1 FROM report_favorites f WHERE f.report_id=d.id AND f.staff_id=?1),
+                coalesce(c.name, ''), coalesce(p.name, g.name), iif(p.id IS NULL, NULL, g.name)
          FROM report_definitions d JOIN report_revisions r
            ON r.report_id=d.id AND r.revision=d.revision
          LEFT JOIN report_categories c ON c.report_id=d.id
-         WHERE d.owner=?1 AND (?2 OR r.mode='blocks')
-         ORDER BY d.name, d.id LIMIT 100",
+         LEFT JOIN report_groups g ON g.id=d.group_id
+         LEFT JOIN report_groups p ON p.id=g.parent
+         WHERE d.owner IS ?3 AND (?2 OR r.mode='blocks')
+         ORDER BY d.name, d.id LIMIT ?4",
     )?;
-    let mut rows = statement.query(params![owner.0, sql])?;
+    let owner = owner.map(|owner| owner.0);
+    let most = i64::try_from(most).unwrap_or(i64::MAX);
+    let mut rows = statement.query(params![account.0, sql, owner, most])?;
     let mut library = Vec::new();
     let mut assigned = None;
     let mut funds = None;
@@ -70,7 +101,7 @@ pub(super) fn list(db: &Connection, owner: StaffId, sql: bool) -> rusqlite::Resu
             Scope::Funds => Some(&mut funds),
         } {
             if access.is_none() {
-                *access = Some(scope.allowed(db, owner)?);
+                *access = Some(scope.allowed(db, account)?);
             }
             if *access == Some(false) {
                 continue;
@@ -82,20 +113,27 @@ pub(super) fn list(db: &Connection, owner: StaffId, sql: bool) -> rusqlite::Resu
             "blocks" => definition::open(&body).is_err(),
             _ => reads_sample(&body),
         };
-        library.push((
-            r.get(0)?,
-            r.get(1)?,
-            r.get(2)?,
-            mode,
-            r.get(4)?,
-            r.get(6)?,
-            r.get(7)?,
-            edited_here,
-        ));
+        let subgroup = r.get(9)?;
+        library.push(InstitutionReport {
+            saved: (
+                r.get(0)?,
+                r.get(1)?,
+                r.get(2)?,
+                mode,
+                r.get(4)?,
+                r.get(6)?,
+                r.get(7)?,
+                edited_here,
+            ),
+            shelf: r
+                .get::<_, Option<String>>(8)?
+                .map(|group| Shelf { group, subgroup }),
+        });
     }
     Ok(library)
 }
 
+/// A report this account may open: its own, or one of the institution.
 pub(super) fn load(
     db: &Connection,
     owner: StaffId,
@@ -109,7 +147,7 @@ pub(super) fn load(
              FROM report_definitions d
              JOIN report_revisions head ON head.report_id=d.id AND head.revision=d.revision
              JOIN report_revisions r ON r.report_id=d.id AND r.revision=coalesce(?3,d.revision)
-             WHERE d.id=?1 AND d.owner=?2 AND (?4 OR (head.mode='blocks' AND r.mode='blocks'))",
+             WHERE d.id=?1 AND (d.owner=?2 OR d.owner IS NULL) AND (?4 OR (head.mode='blocks' AND r.mode='blocks'))",
             params![id, owner.0, revision, sql],
             |r| {
                 Ok(Draft {
@@ -144,10 +182,18 @@ pub(super) fn history(
     };
     let revisions = snapshot
         .prepare(
-            "SELECT revision, mode, saved_at FROM report_revisions
-             WHERE report_id=?1 AND (?2 OR mode='blocks') ORDER BY revision DESC",
+            "SELECT r.revision, r.mode, r.saved_at, a.login
+             FROM report_revisions r LEFT JOIN staff_accounts a ON a.id=r.saved_by
+             WHERE r.report_id=?1 AND (?2 OR r.mode='blocks') ORDER BY r.revision DESC",
         )?
-        .query_map(params![id, sql], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .query_map(params![id, sql], |r| {
+            Ok(Revision {
+                number: r.get(0)?,
+                mode: r.get(1)?,
+                saved_at: r.get(2)?,
+                saved_by: r.get(3)?,
+            })
+        })?
         .collect::<rusqlite::Result<_>>()?;
     let recipients = snapshot
         .prepare(
@@ -159,10 +205,20 @@ pub(super) fn history(
         })?
         .collect::<rusqlite::Result<_>>()?;
     Ok(Some(History {
+        of_institution: of_institution(&snapshot, id)?,
         recipients,
         selected,
         revisions,
     }))
+}
+
+/// Whether nobody owns the report.
+fn of_institution(db: &Connection, id: i64) -> rusqlite::Result<bool> {
+    db.query_row(
+        "SELECT owner IS NULL FROM report_definitions WHERE id=?1",
+        [id],
+        |row| row.get(0),
+    )
 }
 
 fn report_access(db: &Connection, owner: StaffId) -> Result<bool, CommandFailed<WriteRefusal>> {
@@ -202,10 +258,40 @@ pub(crate) fn apply_change(
     let head = load(db, owner, report_id, None, sql)
         .map_err(StoreError::from)?
         .ok_or(CommandFailed::Rejected(WriteRefusal::ReportRevision))?;
+    let refuse = || CommandFailed::Rejected(WriteRefusal::ReportRevision);
     if tx.actor() != Some(owner.0) {
-        return Err(CommandFailed::Rejected(WriteRefusal::ReportRevision));
+        return Err(refuse());
+    }
+    let shared = of_institution(db, report_id).map_err(StoreError::from)?;
+    let for_all = match change {
+        LibraryChange::Favorite(_) => shared,
+        LibraryChange::Share { .. } | LibraryChange::Category(_) | LibraryChange::Give { .. } => {
+            false
+        }
+        LibraryChange::Shelve(_) | LibraryChange::Remove { .. } | LibraryChange::Pin { .. } => true,
+    };
+    if shared != for_all {
+        return Err(refuse());
     }
     match change {
+        LibraryChange::Give {
+            revision,
+            name,
+            shelf,
+        } => {
+            institution::is_last(db, &head, *revision)?;
+            institution::give(db, &head, name, shelf.as_ref())?;
+            return Ok(WriteOutput::ReportLibraryChanged);
+        }
+        LibraryChange::Shelve(shelf) => {
+            institution::shelve(db, report_id, shelf.as_ref())?;
+            return Ok(WriteOutput::ReportLibraryChanged);
+        }
+        LibraryChange::Remove { revision, name } => {
+            institution::is_last(db, &head, *revision)?;
+            institution::remove(db, &head, name)?;
+            return Ok(WriteOutput::ReportLibraryChanged);
+        }
         LibraryChange::Share {
             revision,
             recipient,
@@ -214,20 +300,20 @@ pub(crate) fn apply_change(
             if head.revision != *revision
                 || !sharing::set(db, owner, &head, *recipient, *grant).map_err(StoreError::from)?
             {
-                return Err(CommandFailed::Rejected(WriteRefusal::ReportRevision));
+                return Err(refuse());
             }
             return Ok(WriteOutput::ReportLibraryChanged);
         }
         LibraryChange::Favorite(true) => db.execute(
-            "INSERT INTO report_favorites(report_id) VALUES (?1) ON CONFLICT DO NOTHING",
-            [report_id],
+            "INSERT INTO report_favorites(report_id,staff_id) VALUES (?1,?2) ON CONFLICT DO NOTHING",
+            [report_id, owner.0],
         ),
         LibraryChange::Favorite(false) => db.execute(
-            "DELETE FROM report_favorites WHERE report_id=?1",
-            [report_id],
+            "DELETE FROM report_favorites WHERE report_id=?1 AND staff_id=?2",
+            [report_id, owner.0],
         ),
         LibraryChange::Category(name) if !valid_category(name) || name != name.trim() => {
-            return Err(CommandFailed::Rejected(WriteRefusal::ReportRevision));
+            return Err(refuse());
         }
         LibraryChange::Category(name) if name.is_empty() => db.execute(
             "DELETE FROM report_categories WHERE report_id=?1",
@@ -252,11 +338,7 @@ pub(crate) fn save(
     let refuse = || CommandFailed::Rejected(WriteRefusal::ReportRevision);
     let db = tx.connection();
     let name = draft.name.trim();
-    if name.is_empty()
-        || name.chars().count() > 100
-        || draft.body.len() > 8192
-        || !(0..100).contains(&draft.revision)
-    {
+    if !fits(name) || draft.body.len() > 8192 || !(0..100).contains(&draft.revision) {
         return Err(refuse());
     }
     let sql = report_access(db, owner)?;
@@ -283,8 +365,13 @@ pub(crate) fn save(
         return Err(refuse());
     }
     let id = if draft.id == 0 && draft.revision == 0 {
-        if db.execute("INSERT INTO report_definitions(owner,name,revision) SELECT ?1,?2,1 WHERE
-            (SELECT count(*) FROM report_definitions WHERE owner=?1)<100 ON CONFLICT(owner,name) DO NOTHING",params![owner.0,name]).map_err(StoreError::from)? != 1 {return Err(refuse());}
+        institution::has_room(db, Some(owner), MOST_OWN)?;
+        institution::is_free(db, Some(owner), 0, name)?;
+        db.execute(
+            "INSERT INTO report_definitions(owner,name,revision) VALUES (?1,?2,1)",
+            params![owner.0, name],
+        )
+        .map_err(StoreError::from)?;
         db.last_insert_rowid()
     } else {
         // Keep the entire revision chain under the same access rules.
@@ -294,14 +381,22 @@ pub(crate) fn save(
         if Scope::of(&head.mode, &head.body) != scope {
             return Err(refuse());
         }
-        if db.execute("UPDATE OR IGNORE report_definitions SET name=?1,revision=revision+1 WHERE id=?2 AND owner=?3 AND revision=?4",params![name,draft.id,owner.0,draft.revision]).map_err(StoreError::from)? != 1 {return Err(refuse());}
+        institution::is_last(db, &head, draft.revision)?;
+        let shared = of_institution(db, draft.id).map_err(StoreError::from)?;
+        institution::is_free(db, (!shared).then_some(owner), draft.id, name)?;
+        db.execute(
+            "UPDATE report_definitions SET name=?1,revision=revision+1 WHERE id=?2",
+            params![name, draft.id],
+        )
+        .map_err(StoreError::from)?;
         db.execute("DELETE FROM report_shares WHERE report_id=?1", [draft.id])
             .map_err(StoreError::from)?;
         draft.id
     };
     db.execute(
-        "INSERT INTO report_revisions(report_id,revision,mode,body) VALUES (?1,?2,?3,?4)",
-        params![id, draft.revision + 1, draft.mode, draft.body],
+        "INSERT INTO report_revisions(report_id,revision,mode,body,saved_by)
+         VALUES (?1,?2,?3,?4,?5)",
+        params![id, draft.revision + 1, draft.mode, draft.body, owner.0],
     )
     .map_err(StoreError::from)?;
     Ok(WriteOutput::ReportSaved(id))

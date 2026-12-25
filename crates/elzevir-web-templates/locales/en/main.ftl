@@ -32,6 +32,11 @@ bar-hint-subscriptions = Title, ISSN or call number…
 bar-hint-orders = Title of the ordered work…
 bar-hint-contents = Words of a news item or a page…
 bar-advanced = Advanced search
+bar-suggestions = Suggestions
+bar-suggestions-count = { $count ->
+    [one] 1 suggestion. The down arrow chooses it.
+   *[other] { $count } suggestions. The down arrow chooses one.
+}
 bar-strip = What the readings did
 bar-strip-count = In this sequence: { $done } done, { $refused } refused.
 bar-strip-failed = { $code }: the server did not answer; read it again.
@@ -230,6 +235,17 @@ prefs-first-refused = Your first screen is “{ $screen }”, and your account n
 prefs-first-closed = Your first screen is “{ $screen }”, which your account cannot open now. The home opened in its place. Ask who keeps the staff accounts, or choose another first screen.
 prefs-first-gone = The first screen you had chosen no longer exists in this version. The home opened in its place. Choose another first screen.
 prefs-or = or
+# The columns and the order of one list (account-preferences.md, items 16 to 24).
+list-columns = Columns
+list-columns-hidden = { $count ->
+    [one] Columns ({ $count } left out)
+   *[other] Columns ({ $count } left out)
+}
+list-columns-show = Show these columns
+list-order-choice = Order of the list
+list-order-keep = Always open this list in the order it has now
+list-choices-hint = It is kept for your account alone, on any computer. A CSV file still brings every column.
+list-choices-save = Keep my choice
 map-title = System map
 map-filter = Find a screen by its name or what it is for
 map-filter-button = Find
@@ -1708,6 +1724,8 @@ call-digits-original = As printed in the table
 call-digits-three = Full PHA (up to 3 digits)
 call-digits-two = Short PHA (up to 2 digits)
 call-digits-help = Use these options with a local table. Short PHA changes A848d to A84d and keeps A72d. Check for shared shelf marks.
+call-digits-check = check the author table number
+call-digits-misfit = This number option is for PHA, but the library declared the selected table as { $system }. Choose “As printed in the table” to keep its numbers whole. The profile stays as saved until you change it.
 call-pha-invalid = The entry has more than three digits. Check the table and PHA profile.
 filing-personal = People and families
 filing-corporate = Organizations and meetings
@@ -2045,10 +2063,40 @@ draft-wrong-certificate = Not asked: the server’s certificate is not valid. Wh
 draft-refused = Refused:
 draft-unreadable = Unreadable records:
 draft-missing = Records the server did not send:
+draft-lines = Records found
+draft-line-sources = { $records } records from { $sources ->
+    [one] 1 source
+   *[other] { $sources } sources
+}
+draft-completeness = Completeness { $points } of { $most }
+draft-has-contributors = { $count ->
+    [one] 1 contributor
+   *[other] { $count } contributors
+}
+draft-has-subjects = { $count ->
+    [one] 1 subject
+   *[other] { $count } subjects
+}
+draft-has-edition = edition
+draft-has-language = language
+draft-has-extent = extent
+draft-has-classification = classification
+draft-has-rules = description rules
 draft-next = Next page
 draft-kept = Kept answer: the server sent it on { $when }.
 draft-again = Ask again
+draft-loosened = This server does not search by: { $fields }. The words were looked for in any field.
 draft-approve = ✓ Approve
+draft-library = In this catalog
+draft-tie-instance = Already in this catalog:
+draft-tie-work = Same title, author and language:
+draft-tie-language-unsaid = Same title and author, language not stated:
+draft-tie-language = Same title and author in another language:
+draft-tie-title = Same title only:
+draft-bring-instance = Only the Instance, in this Work
+draft-bring-expression = As another Work of this family
+draft-under-work = New Instance of the Work “{ $work }”, which does not change.
+draft-keys = Arrows walk the records. 1 brings the Work and the Instance, 2 only the Instance into the Work this catalog has.
 draft-from = Draft from
 draft-duplicate = This catalog already has ISBN
 draft-duplicate-open = Open its items
@@ -2132,6 +2180,107 @@ import-confirm-cancel = Delete this batch
 import-acknowledge = I checked the catalog after the interrupted confirmation.
 import-result = Import result
 import-numbered = This is import { $number }. What it did to the catalog is kept under this number.
+past-imports-title = Imports of records
+past-imports-hint = Each import has a number, which also appears in the history of the records. Open one to see what it did, or to undo it.
+past-imports-koha = The switch from Koha is not here: it is undone by going back to the backup made before it. Neither are the imports made before imports had numbers.
+past-imports-found = { $count ->
+    [0] No import yet
+    [one] { $count } import
+   *[other] { $count } imports
+}
+past-imports-number = Import
+past-imports-from = Where from
+past-imports-made = Made
+past-imports-state = Result
+past-imports-open = See the imports already made, or undo one
+past-import-title = Import { $number }
+past-import-way-file = File
+past-import-way-prepared = File checked before importing
+past-import-way-recipe = Import recipe
+past-import-way-mixed = Set of files
+past-import-origin = { $what } (from { $origin })
+past-import-by-command = On { $when }, by a command on the server
+past-import-state-done = { $count ->
+    [one] { $count } record entered or changed
+   *[other] { $count } records entered or changed
+}
+past-import-state-open = { $count ->
+    [one] Not ended; { $count } record entered or changed
+   *[other] Not ended; { $count } records entered or changed
+}
+past-import-state-undoing = { $count ->
+    [one] Being undone; { $count } record had entered or changed
+   *[other] Being undone; { $count } records had entered or changed
+}
+past-import-state-undone = { $count ->
+    [one] Undone; { $count } record had entered or changed
+   *[other] Undone; { $count } records had entered or changed
+}
+past-import-created = { $count ->
+    [one] { $count } record created
+   *[other] { $count } records created
+}
+past-import-written-over = { $count ->
+    [one] { $count } record that was already in the catalog changed
+   *[other] { $count } records that were already in the catalog changed
+}
+past-import-read = { $count ->
+    [one] { $count } record in the file
+   *[other] { $count } records in the file
+}
+past-import-open = This import did not end: it stopped midway, or is still going on. Undoing it ends it.
+past-import-midway = { $count ->
+    [one] The undoing stopped midway: { $count } record is still to be looked at. Undo again to go on from there.
+   *[other] The undoing stopped midway: { $count } records are still to be looked at. Undo again to go on from there.
+}
+past-import-undoing = Undoing…
+past-import-refresh = See how far it is
+past-import-undo = Undo this import…
+past-import-undo-title = Undo import { $number }
+past-import-undone-who = Undone by { $who }, on { $when }
+past-import-back = { $count ->
+    [0] No record went back
+    [one] { $count } record was undone
+   *[other] { $count } records were undone
+}
+past-import-left-title = Records that stayed
+past-import-stay-title = Records that will stay as they are
+past-import-shown = The first { $shown } of { $count }:
+past-import-goes = { $count ->
+    [one] { $count } record goes to the bin, with its items
+   *[other] { $count } records go to the bin, with their items
+}
+past-import-restores = { $count ->
+    [one] { $count } record is again as it was before the import
+   *[other] { $count } records are again as they were before the import
+}
+past-import-undo-hint = What the import created and no other record uses goes too: authorities, terms, locations and collections.
+past-import-undo-do = { $count ->
+    [one] Undo { $count } record
+   *[other] Undo { $count } records
+}
+past-import-undo-none = No record of this import can be undone now.
+past-import-undo-cancel = Back to the import
+past-import-undo-stopped = The undoing stopped midway. The records already undone stay so. The button goes on with the others.
+past-import-why-gone = It is no longer in the catalog
+past-import-why-merged = It was merged into another record
+past-import-why-changed = Someone changed it after the import
+past-import-why-other-items = It has items the import did not bring
+past-import-why-on-hold = Patrons wait for it
+past-import-why-barcode-taken = Another item now has the barcode it had
+past-import-why-place-missing = The branch or the policy it had no longer exists
+past-import-why-partly = Undone, but something it named no longer exists
+past-import-why-item-on-loan = An item is on loan
+past-import-why-item-fills-hold = An item is set aside for a hold
+past-import-why-item-has-holds = An item has holds
+past-import-why-item-linked = Another description names an item of it
+past-import-why-item-last-item-for-hold = Patrons wait for its last item
+past-import-why-item-in-transit = An item is on its way to another branch
+past-import-why-kept-subscription = It has a subscription
+past-import-why-kept-host-or-part = Another record is part of it, or it is part of another record
+past-import-why-kept-deposit = It has a deposit of digital files
+past-import-why-kept-linked = Another description names it
+past-import-why-kept-order = It is on an order
 import-removed = The original file and saved edits were deleted.
 import-download = Download report (JSON)
 import-more-refusals = Additional refusal locations are in the downloaded report.
@@ -2870,7 +3019,9 @@ koha-left-group-set-up-again-do = Elzevir has them, but the switch does not brin
 koha-left-group-not-in-version = Not in this version of Elzevir
 koha-left-group-not-in-version-do = Consult them in the Koha copy the library keeps.
 koha-left-group-sql-reports = Saved SQL reports
-koha-left-group-sql-reports-do = None is brought; the last to run come first. See whether Elzevir's reports answer the ones in use, and keep the results you need.
+koha-left-group-sql-reports-do = None is brought; the last to run come first. Each one says where to go on with it in Elzevir. Before leaving Koha, compare the answers of the ones in use and keep the results you need.
+koha-left-group-sql-reports-open = Ready reports of Elzevir
+koha-left-group-sql-reports-texts = The SQL text of the reports is not kept here. Whoever has the copy of the database sees it with elzevir report-koha-switch --saved-sql.
 koha-left-group-notices = Notice texts of Koha
 koha-left-group-notices-do = None of these is brought: write again the ones the library changed.
 koha-left-group-value-lists = Lists of authorized values no step reads
@@ -2929,8 +3080,20 @@ koha-left-count-rows =
        *[other] { $count } rows
     }
 koha-left-counted = { $subject }: { $count }
-koha-left-report-run = "{ $name }": last run on { $day }
-koha-left-report-never = "{ $name }": never run
+koha-left-report-name = "{ $name }"
+koha-left-report-numbered = "{ $name }" (report { $number } in Koha)
+koha-left-report-run = { $report }: last run on { $day }
+koha-left-report-never = { $report }: never run
+koha-left-goes = { $line }. { $destination }
+koha-left-goes-ready = Ready report in Elzevir: "{ $title }"
+koha-left-goes-assemble = To assemble in Elzevir, with: { $entities }
+koha-left-goes-assemble-without = To assemble in Elzevir, with: { $entities }. Elzevir's reports have nothing for these Koha tables: { $tables }
+koha-left-goes-marc = No source: it reads the MARC record, and Elzevir does not keep records in MARC
+koha-left-goes-sign-ins = No source: Elzevir's reports count the sign-ins to the OPAC and do not say who signed in
+koha-left-goes-tables = No source: Elzevir's reports have nothing for these Koha tables: { $tables }
+koha-left-goes-unread = No source found: no table could be read in its text. See the text in Koha
+koha-left-texts = The saved SQL reports, with their text
+koha-left-texts-none = No saved SQL report.
 koha-left-notice-editable = { $module } { $code }: { koha-left-count-texts }; write it in Administration > Notices
 koha-left-notice-written = { $module } { $code }: { koha-left-count-texts }; Elzevir writes this text itself
 koha-left-notice-none = { $module } { $code }: { koha-left-count-texts }; Elzevir has no such notice
@@ -3045,6 +3208,10 @@ choice-automatic-renewal-notices-preferences = Yes, as each patron chose
 choice-automatic-renewal-notices-never = No, nobody gets it
 choice-patrons-control-automatic-renewal = May patrons turn the automatic renewal of their own loans on and off in the catalog's account page?
 choice-patrons-control-automatic-renewal-search = automatic renewal, patron account, opt out, AllowPatronToControlAutorenewal
+choice-staff-set-automatic-renewal = May the desk mark one loan to renew itself, when the rule does not?
+choice-staff-set-automatic-renewal-search = automatic, renewal, renew, mark, loan, desk, checkout, AllowSetAutomaticRenewal
+choice-renew-when-fine-is-paid = When the whole fine of a late loan is paid, is the loan renewed?
+choice-renew-when-fine-is-paid-search = renew, renewal, fine, pay, payment, late, overdue, write off, RenewAccruingItemWhenPaid
 choice-on-site-checkouts = Does the desk lend items to be used inside the library, due the same day?
 choice-on-site-checkouts-search = on-site, reading room, local use, inside the library, OnSiteCheckouts
 choice-record-local-use = When an item that is not on loan is returned, is it counted as used inside the library?
@@ -3092,6 +3259,8 @@ choice-renewal-debt-limit = Above what balance can a patron not renew?
 choice-renewal-debt-limit-search = debt, renewal, renew, limit, ceiling, owes, balance, fines, FineNoRenewals
 choice-debt-blocks-automatic-renewal = Does the automatic renewal refuse, before anything else, the loans of whoever owes more than the renewal limit? With "Yes" and no renewal limit, any debt refuses them. With "No", the limit still applies, after the date and the number of renewals.
 choice-debt-blocks-automatic-renewal-search = debt, fine, owes, limit, automatic, renewal, renew, block, FineNoRenewalsBlockAutoRenew
+choice-credits-lower-renewal-debt = Do unused credits lower the debt that stops a renewal? With "No", what the patron owes counts whole until the credit is used.
+choice-credits-lower-renewal-debt-search = debt, fine, credit, balance, owes, limit, renewal, renew, FineNoRenewalsIncludeCredits
 choice-hold-debt-limit = Above what debt can a patron not place holds in the OPAC and the API?
 choice-hold-debt-limit-search = debt, hold, limit, ceiling, owes, balance, OPAC, maxoutstanding
 choice-overdue-fine-cap = What is the most a patron may owe in overdue fines at one time?
@@ -3428,6 +3597,10 @@ choice-preview-next-services = With { $value }: applies from the next record ope
 choice-group-desk-search = Search at the desk
 choice-item-barcode-fallback-search = When no item has the code typed to lend, look for it in the catalog and offer the items found?
 choice-item-barcode-fallback-search-search = barcode, scan, search, catalog, title, words, keyword, desk, lend, itemBarcodeFallbackSearch
+choice-expired-patron-may-not = What may a patron whose enrolment has ended no longer do on their own? The desk goes on helping them.
+choice-expired-patron-may-not-search = enrolment, expired, ended, OPAC, hold, renew, renewal, block, BlockExpiredPatronOpacActions
+choice-expired-patron-may-not-hold = Place holds
+choice-expired-patron-may-not-renew = Renew loans, including the automatic renewal
 choice-enrolment-renewal-base = From when does a renewed enrolment count its new period?
 choice-enrolment-renewal-base-search = enrolment, membership, renew, period, expiry, BorrowerRenewalPeriodBase
 choice-enrolment-renewal-base-now = From the day of the renewal
@@ -4071,6 +4244,39 @@ hub-pending-health-troubles = { $count ->
    *[other] { $count } parts of the system need attention
 }
 
+## What an update changed (docs/specs/operations/what-changed.md)
+
+changes-title = What changed
+changes-intro = The staff screens and the library's choices that differ between two versions of Elzevir. A new choice does what its value says until someone changes it.
+changes-first = There is no earlier version to compare with. After the next update, this page shows what changed.
+changes-since = Compare with version
+changes-compare = Compare
+changes-between = From version { $since } to version { $version }, which is running now.
+changes-none = The two versions have the same screens and the same choices.
+changes-name = Name
+changes-place = Where
+changes-factory = Value it came with
+changes-new-choices = New choices
+changes-other-factory = Choices that come with another value now
+changes-new-screens = New screens
+changes-gone-choices = Choices that are gone
+changes-gone-screens = Screens that are gone
+changes-notice-title = Elzevir was updated to version { $version }
+changes-notice-screens = { $count ->
+    [one] 1 new screen.
+   *[other] { $count } new screens.
+}
+changes-notice-choices = { $count ->
+    [one] 1 new choice.
+   *[other] { $count } new choices.
+}
+changes-notice-gone = { $count ->
+    [one] 1 screen or choice is gone.
+   *[other] { $count } screens or choices are gone.
+}
+changes-notice-see = See what changed
+changes-notice-close = Close this notice
+
 ## The health of the system (docs/specs/operations/system-health.md)
 
 health-title = System health
@@ -4318,6 +4524,7 @@ renew-error-not-on-loan = This item is not on loan.
 renew-error-on-site = A loan inside the library is not renewed.
 renew-error-too-many = This loan has no renewals left.
 renew-error-suspended = The patron is suspended, and the library doesn't renew for a suspended patron.
+renew-error-expired = The enrolment has ended, and the patron renews only at the desk.
 checkout-why-overdue = { $count ->
     [1] The patron has 1 overdue loan.
    *[other] The patron has { $count } overdue loans.
@@ -4331,6 +4538,10 @@ renew-error-too-much-owing = The patron owes more than the limit for renewing.
 renew-error-on-hold = Someone is waiting for this item; it cannot be renewed.
 renew-error-changed = This loan changed since it was shown, so it was not renewed. Look at the patron’s loans again.
 renewal-rehearsal-too-many = More than 50 loans enter, and at most 50 are prepared at once. Renew them on the patron’s record.
+renew-error-automatic-expired = This loan renews itself, and the enrolment has ended.
+renew-error-automatic-too-late = This loan renews itself, and its time to renew has ended.
+renew-error-automatic-debt = This loan renews itself, and the patron owes more than the limit.
+renew-why-automatic-debt = This loan renews itself, and the patron owes { $amount }, more than the limit of { $limit }.
 renew-error-restricted = A restricted patron renews at the desk.
 renew-why-too-many = This loan was renewed { $count } times; the rule allows { $max }.
 renew-why-too-much-owing = The patron owes { $amount }; the limit for renewing is { $limit }.
@@ -5104,6 +5315,8 @@ checkout-barcode = Item barcode
 checkout-lend = Lend
 checkout-on-site = On site, due today
 loan-renews-from = renews from { $date }
+checkout-automatic-renewal = Renew automatically
+checkout-automatic-renewal-off = Renew automatically (the patron turned it off)
 loan-on-site = On site: due today, not renewed
 checkout-confirm = Confirm and lend
 code-list-title = Lend a list
@@ -5310,10 +5523,12 @@ patron-restricted-type = Type: { $type }.
 patron-restricted-reason = Reason: { $reason }
 patron-restricted-placed-by = Placed by { $login } on { $date }.
 patron-restricted-placed = Placed on { $date }.
+patron-restricted-closing = Record closed with a discharge: no loans or holds until the closing is reversed.
 restriction-error-reason = Write the reason: a restriction is placed or lifted with one.
 restriction-error-long = The text is too long: write at most 500 characters.
 restriction-error-ended = That day has already come, so the restriction would stop nothing. Choose a later day, or leave it empty until the staff lift it.
 restriction-error-gone = That restriction is no longer there; reload the page.
+restriction-error-closing = This restriction came with the closing of the record. To lift it, reverse the closing, on the Discharge page of the patron.
 patron-methods-title = Payment methods from patrons
 patron-methods-hint = What the desk chooses from when it receives a payment, such as cash, card or Pix. A method renamed or removed leaves the payments already received with the name they had. The methods vendors are paid by are a separate list, in Acquisitions.
 patron-methods-empty = There are no methods yet. Payments are received without stating one.
@@ -5367,6 +5582,7 @@ restrictions-title = Restrictions
 restrictions-place-link = Restrict this patron, or lift a restriction
 restrictions-none = No restriction holds today.
 restrictions-lift-on-record = A rule made it: lift it in the Situation of the record.
+restrictions-lift-by-reversal = It came with the closing of the record: reverse the closing.
 restrictions-lift-reason = Why it is lifted
 restrictions-place-title = Restrict this patron
 restrictions-hint = A restricted patron cannot borrow or place holds, and renews only if the library lets restricted patrons renew.
@@ -5911,6 +6127,7 @@ trail-staff-report-branch-granted = { $login } now sees the loan reports of { $b
 trail-staff-report-branch-revoked = { $login } no longer sees the loan reports of { $branch }
 trail-staff-navigation = Own navigation changed
 trail-staff-preferences = Own preferences changed
+trail-staff-list-view = Own columns and order of a list changed
 trail-staff-active-branch = Active branch changed to { $branch }
 trail-staff-set-reach = Permissions limited to these branches: { $branches }
 trail-staff-set-reach-everywhere = Permissions hold at every branch
@@ -5926,6 +6143,13 @@ trail-reports-run-own = report { $number }
 trail-reports-run-received = a report shared by a colleague
 trail-reports-run-unsaved = a report not saved yet
 trail-reports-save = Report saved
+trail-reports-give = Given to the institution as "{ $name }"
+trail-reports-shelve = Put in another group
+trail-reports-remove = Deleted for everyone: "{ $name }"
+trail-reports-group = Group of reports changed
+trail-report-about = History of the report "{ $name }"
+trail-report-gone = History of report { $number }, which was deleted
+trail-report-back = Back to the report
 trail-catalog-create-branch = Branch added: { $name }
 trail-catalog-create-policy = Circulation policy added: { $name }
 trail-catalog-change-registry-create = Added: { $name }
@@ -6094,6 +6318,7 @@ hold-error-unknown-branch = No such pickup branch.
 hold-error-unknown-hold = This patron has no such hold.
 hold-error-pickup = The item cannot be picked up at this branch.
 hold-error-restricted = The patron is suspended and cannot place holds.
+hold-error-expired = The enrolment has ended, and the library takes no hold from the patron on their own.
 hold-error-debt = The patron owes more than the limit for holds.
 hold-error-hold-limit = The patron has as many holds as allowed.
 hold-error-item-already = The patron already has a hold on this item.
@@ -6323,6 +6548,7 @@ notice-renewal-too-late = it is past the time allowed for automatic renewal.
 notice-renewal-too-soon = it is too soon to renew it.
 notice-renewal-too-many = you have reached the maximum number of renewals.
 notice-renewal-restricted = your registration is suspended.
+notice-renewal-expired = your enrolment has ended.
 notice-renewal-overdue = you have overdue items.
 notice-renewal-owing = you owe more than the library allows.
 notice-renewal-on-hold = another patron has a hold on it.
@@ -6813,6 +7039,8 @@ trail-circ-settle-return-claim-lost = Return the patron claimed: the item was gi
 trail-circ-settle-return-claim-withdrawn = Return the patron claimed: recorded by mistake and withdrawn
 trail-circ-settle-return-claim-brought = Return the patron claimed: the patron brought the item
 trail-circ-issue-discharge = Discharge issued, on the date
+trail-circ-close-with-discharge = Discharge issued and record closed
+trail-circ-reverse-discharge = Discharge reversed
 trail-circ-mark-loan-notes = { $state ->
     [on] Patron’s note about the loan marked as seen
    *[off] Patron’s note about the loan marked as not seen
@@ -6835,6 +7063,7 @@ opac-hold-last-day-hint = If no copy is free by then, the hold ends by itself.
 opac-hold-last-day-past = The last day has already gone by; choose today or a later day.
 opac-hold-unknown = This hold was not found on your account.
 opac-hold-restricted = While a restriction holds, holds are placed at the library desk.
+opac-hold-expired = Your enrolment has ended. Renew it at the library desk to place holds here again.
 opac-hold-debt = You owe more than the limit for placing holds; please pay at the library desk.
 opac-hold-already = You already have a hold on this record.
 opac-hold-already-lent = You already have this title on loan; you can hold it again after you return it.
@@ -6908,12 +7137,15 @@ opac-renew-overdue = Overdue loans block renewals; please return them.
 opac-renew-owing = You owe more than the limit for renewing; please pay at the library desk.
 opac-renew-on-hold = Someone else is waiting for this item, so it cannot be renewed.
 opac-renew-too-soon = It is too soon to renew this loan.
+opac-renew-too-late = The time to renew this loan has ended; please return it or talk to the library desk.
 opac-renew-no-due-date = The library has no open day for a new due date; please ask at the desk.
 opac-renew-restricted = While a restriction holds, loans are renewed at the library desk.
+opac-renew-expired = Your enrolment has ended. Renew it at the library desk to renew loans here again.
 opac-owes = You owe { $amount }.
 opac-suspended = Your borrowing is suspended until { $date }.
 opac-suspended-lifted = Your borrowing is suspended; please talk to the library.
 opac-restricted-overdues = Your borrowing is blocked because of overdue items; please return them and talk to the library.
+opac-restricted-closing = Your record at the library was closed on { $date }, with the statement that you owed nothing. To borrow again, talk to the library.
 opac-suspension-ask = Ask the library for the reason.
 opac-suspension-late = You returned on { $returned } an item due on { $due }, { $late ->
     [one] 1 day late.
@@ -7292,6 +7524,34 @@ discharges-title = Discharge
 discharges-record-link = Issue the discharge, the statement that this patron owes nothing
 discharges-on-date-title = Statement on the date
 discharges-on-date-hint = It says that today the patron has no loans and owes nothing. Nothing else changes: they go on borrowing.
+discharges-closing-title = Close the record
+discharges-closing-hint = For a patron who leaves the library: graduation, transfer, moving away. It issues the same statement and closes the record, all at once:
+discharges-closing-holds = { $count ->
+    [one] The hold is cancelled, without a notice. It does not come back, even if the closing is reversed.
+   *[other] The { $count } holds are cancelled, without a notice. They do not come back, even if the closing is reversed.
+}
+discharges-closing-restricts = The patron no longer borrows or places holds, until the closing is reversed.
+discharges-closing-enrolment = The enrolment, valid until { $date }, ends today.
+discharges-closing-confirm = The patron is leaving the library
+discharges-close = Close the record and issue the statement
+discharges-closing-unconfirmed = Nothing changed. To close the record, check "The patron is leaving the library" and send it again.
+discharges-closed = Record closed and statement issued. Print it below.
+discharges-closed-now = The record is closed.
+discharges-closed-by = Closed by { $login } on { $date }.
+discharges-closed-on = Closed on { $date }.
+discharges-closed-hint = While the closing holds, no other statement is issued. If the patron came back, or it was a mistake, reverse the closing below.
+discharges-closed-already = The statement was not issued: the record is already closed.
+discharges-reversal-reason = Why it is reversed
+discharges-reversal-on-date = Reversing it makes its code no longer valid. Nothing else changes.
+discharges-reversal-closing = Reversing it makes its code no longer valid and takes the restriction off. The enrolment ends again on the day it did before, unless it was renewed since. The cancelled holds do not come back.
+discharges-reverse = Reverse the statement
+discharges-reversed = Statement reversed.
+discharges-reversed-by = Reversed by { $login } on { $date }.
+discharges-reversed-on = Reversed on { $date }.
+discharges-reversed-already = It was already reversed, and nothing changed now.
+discharges-unknown = This statement no longer exists. Open the page again.
+discharges-reason-required = Write the reason: a statement is reversed only with one.
+discharges-reason-long = The reason is too long: write at most 500 characters.
 discharges-warnings = None of this stops the statement, but check it first:
 discharges-warn-credit = The patron has { $amount } of unused credit.
 discharges-warn-guarantees = The patrons they are the guarantor of owe { $amount }.
@@ -7304,6 +7564,7 @@ discharges-warn-restrictions = { $count ->
    *[other] The patron has { $count } restrictions in force.
 }
 discharges-issue = Issue the statement on the date
+discharges-stopped-title = What stops the statement
 discharges-stopped = The library issues the statement only to a patron with no loans and no debt. What stops it now:
 discharges-stopped-loans = { $count ->
     [one] 1 item on loan
@@ -7381,15 +7642,21 @@ checkin-lost-fine-restored = The overdue fine stopped by the loss counts again.
 found-item-came-back-late = No money was given back: the item was lost for { $days } days, and the library gives nothing back from { $limit } days on (Administration, Debt and fines). To give it back anyway, refund the charge on the patron's account.
 found-item-paid-long-ago = No money was given back: the replacement was paid { $days } days ago, and the library gives it back only up to { $limit } days after the payment (Administration, Debt and fines). To give it back anyway, refund the charge on the patron's account.
 credits-paid-by-themselves = Credits paid { $amount } of what the patron owed.
+credits-renewed-loans = { $count ->
+    [one] That paid the fine of a late loan, and the loan was renewed.
+   *[other] That paid the fines of { $count } late loans, and the loans were renewed.
+}
 checkin-lost-fine-charged = The overdue fine up to today was charged: { $amount }.
 
-import-postgres-file = PostgreSQL text dump
+import-postgres-file = PostgreSQL dump (text or custom format)
 import-postgres-inventory = Inspect PostgreSQL tables
 import-pg-table = Source table
 import-pg-columns = COPY columns
 import-pg-rows = Rows
 import-pg-nulls = Null fields
 import-pg-empty = Empty fields
+import-pg-large-objects = Large objects not read
+import-pg-large-objects-help = They are files kept inside the database, such as covers or digital copies, and not table rows.
 
 import-source-set = Source set
 import-source-files = Files from the same source installation
@@ -7478,7 +7745,36 @@ import-recipe-ignore = Ignore: keep nothing of this column
 import-recipe-download = Download the saved recipe
 import-recipe-columns = Destination of each column
 import-recipe-header = Header
-import-recipe-apply = Rehearse with these destinations
+import-recipe-apply = Rehearse with these choices
+import-recipe-diagnosis = Column diagnosis
+import-recipe-diagnosis-help = What the rehearsal saw in each column with a destination or in a key, before you decide. A cleaning step changes only how the value is read; the file you sent stays as it is.
+import-recipe-column-values = Filled values
+import-recipe-column-findings = What was seen
+import-recipe-column-step = Cleaning
+import-recipe-column-key = Key only
+import-recipe-column-first = first in row
+import-recipe-column-refused = Refused by the destination
+import-recipe-column-refused-before = Refused without the cleaning
+import-recipe-column-cleaned = Rewritten by the cleaning
+import-recipe-column-several = More than one value where one fits
+import-recipe-column-blank = Blank
+import-recipe-column-blank-required = Blank, but required
+import-recipe-column-spaced = With spaces around the value
+import-recipe-form-plain = Digits only
+import-recipe-form-separated = Digits with separators
+import-recipe-form-iso = Date as year-month-day
+import-recipe-form-day-first = Date with the day first
+import-recipe-form-month-first = Date with the month first
+import-recipe-form-day-or-month-first = Date with the day or the month first
+import-recipe-form-year-first = Date with the year first, in another spelling
+import-recipe-form-other = In another form
+import-recipe-step-none = No cleaning
+import-recipe-step-trim = Remove spaces around the value
+import-recipe-step-identifier = Remove hyphens, spaces and full stops from numbers
+import-recipe-step-date-dmy = Read dates as day, month, year
+import-recipe-step-date-mdy = Read dates as month, day, year
+import-recipe-step-date-ymd = Read dates as year, month, day
+import-recipe-step-left = refused values left:
 import-recipe-canonical = Recipe in canonical form
 import-recipe-again = Rehearse again
 import-recipe-write = Write to catalog
@@ -8122,6 +8418,8 @@ studio-field-anonymized = Anonymized
 studio-relation-loan-branch = Checkout branch
 studio-relation-return-branch = Return branch
 studio-entity-movement = Circulation movement
+studio-entity-desk-exception = Desk exception
+studio-entity-opac-sign-ins = Sign-ins to the OPAC
 studio-many-movements = Circulation movements
 studio-many-patrons = Patrons
 studio-field-branch-granted = One of my report branches
@@ -8131,6 +8429,15 @@ studio-field-happened-on = Happened on
 studio-field-happened-at = Happened on, with the time
 studio-field-happened-hour = Hour it happened
 studio-field-renewed-by = Renewed by
+studio-field-exception-kind = Exception in
+studio-field-exception-on = Opened on
+studio-field-exception-at = Opened at
+studio-field-exception-reason = Reason for the exception
+studio-field-exception-staff = Staff account that opened it
+studio-relation-exception-branch = Branch of the exception
+studio-field-sign-ins-day = Day of the sign-ins
+studio-field-sign-ins-category = Category of the patrons who signed in
+studio-field-sign-ins = Sign-ins
 studio-relation-movement-branch = Branch of the movement
 studio-movement-checkout = Checkout
 studio-movement-return = Return
@@ -8362,6 +8669,47 @@ studio-library-added = Report added to favorites.
 studio-library-removed = Report removed from favorites.
 studio-library-skipped = An additional change was not sent. Check the list before trying again.
 studio-library-error = Could not update the report. Please try again.
+report-all-title = Reports of the institution
+report-all-about = Everyone who opens the Report Studio opens, runs, and changes these reports. Each account still sees only what its own permissions let it see.
+report-all-empty = The institution has no report yet. Give it one of yours, from its revision history, in the
+report-all-count = { $total ->
+    [one] 1 report. Page { $page } of { $pages }.
+   *[other] { $total } reports. Page { $page } of { $pages }.
+ }
+report-all-open = Details
+report-all-saved-by = Revision { $number }, saved by { $who } at { $when } (UTC).
+report-all-saved = Revision { $number }, saved at { $when } (UTC).
+report-all-delete = Delete this report
+report-all-delete-about = It stops existing for everyone, with all its revisions. Copies already made stay with whoever made them. The History keeps its title.
+report-all-delete-now = Delete for everyone
+report-all-refused = Nothing was changed: the report or the group is not there any more, or your account may not change it. Open the page again to see how it stands.
+report-all-behind = Nothing was saved: { $who } saved a newer revision at { $when } (UTC). Open the current revision and make your change there.
+report-all-taken = Nothing was saved: another report has this title. Choose another one.
+report-all-full = Nothing was saved: there can be { $most } reports here, and all are in use. Delete one first.
+report-group = Group
+report-subgroup = Subgroup
+report-group-any = Any group
+report-group-none = No group
+report-group-invalid = A name takes up to 60 characters in one line, and a subgroup needs a group.
+report-shelf-title = Where it stands
+report-shelf-hint = Pick a group that is there or write a new one. Without a group, the report is listed first.
+report-groups-title = Groups of reports
+report-groups-about = Giving a group the name of another joins the two.
+report-groups-empty = There is no group yet. One is created when a report is put in it.
+report-group-count = { $count ->
+    [0] No reports
+    [one] 1 report
+   *[other] { $count } reports
+ }
+report-group-rename = Rename
+report-group-delete = Delete
+report-group-delete-about = Its reports stay, with no group. The subgroups inside it are deleted too.
+report-group-delete-now = Delete the group
+report-give-title = Give to the institution
+report-give-about = The report leaves yours, with its revisions, and becomes everyone's. Whoever opens the Report Studio can run it, change it, and delete it. To keep one for yourself, make a copy.
+report-give-name = Write a title of up to 100 characters.
+report-give-now = Give to everyone
+studio-saved-by = Saved by
 studio-received = Shared with me
 studio-sharing = Share this revision
 studio-sharing-note = Review the title and definition before sharing. The recipient can save a private copy. Revoking access or saving a new revision prevents future opens. Copies already made stay with the recipient.
@@ -8837,12 +9185,47 @@ studio-ready-authors = Titles by author
 studio-ready-publishers = Publishers with the most titles
 studio-ready-circulation = Checkouts, returns, renewals, and in-house uses by branch
 studio-ready-patrons = Registered and active patrons by category
+studio-ready-lost = Lost Items and what replacing them costs
+studio-ready-exceptions = Desk exceptions by reason
+studio-ready-sign-ins = Sign-ins to the OPAC by category
 studio-ready-from = From
 studio-ready-to = To
 studio-ready-branches = Branches
 studio-ready-since = Active if they borrowed since
 studio-ready-registered = Registered patrons
 studio-ready-active = Active patrons
+studio-ready-group-catalog = Catalog
+studio-ready-group-items = Items
+studio-ready-group-loans = Loans
+studio-ready-group-loans-patrons = Loans, with the patron
+studio-ready-group-patrons = Patrons
+studio-ready-works-by-number = Works in a range of numbers
+studio-ready-publication-years = Publications between two years
+studio-ready-items = Every Item, newest accession first
+studio-ready-items-in-full = Every Item in full
+studio-ready-items-on-the-shelf = Items between two call numbers
+studio-ready-items-without-barcode = Items with no barcode
+studio-ready-items-not-seen = Items not seen since a day
+studio-ready-withdrawn-items = Withdrawn Items
+studio-ready-checkouts-by-day = Checkouts of each day, Monday to Friday
+studio-ready-titles-by-loans = Titles by returned loans
+studio-ready-titles-on-loan = The 20 titles most on loan now
+studio-ready-titles-on-loan-with-author = The 50 titles most on loan now, with the author
+studio-ready-open-loans = Open loans
+studio-ready-open-loans-with-field = Open loans, with an additional field of the patron
+studio-ready-overdue-loans = Overdue loans, longest first
+studio-ready-due-today = Loans due today
+studio-ready-lent-today = Checkouts made today
+studio-ready-lent-today-by-material = Checkouts made today, of one material
+studio-ready-returned-loans = Returned loans, latest first
+studio-ready-loan-history = Every loan, open and returned
+studio-ready-latest-renewals = The 200 latest renewals
+studio-ready-patrons-by-enrolment = Patrons by day of enrolment
+studio-ready-patrons-by-loans = The 10 patrons with the most returned loans
+studio-ready-patrons-who-owe = The 50 patrons who owe the most
+studio-ready-holds-from-patrons = Holds patrons placed themselves
+studio-ready-not-seen-since = Not seen since
+studio-ready-additional = Additional field
 studio-ready-not-saved = The report was not saved. My reports already has one with this title, which you can open there, or already has 100 reports, the most it holds.
 report-panel-title = Library numbers
 report-panel-intro = What the library follows. Each number is the total of a report: open the report to see how it is made up.
@@ -8869,20 +9252,20 @@ report-panel-no-branches = Your account has no report branches, so the numbers o
 report-panel-late = There was no time to count this one: the reports before it took too long. Open the report to see it.
 report-panel-unseen = Numbers your account does not see
 report-panel-choice = Reports pinned to this page
-report-panel-pin-hint = Pin saved reports of yours, up to { $most } in all. Everyone who opens this page sees the title and can open the report; each person's permissions still decide what it counts. A report that asks something when it runs, that reads patron data, or that is written in SQL cannot be pinned.
+report-panel-pin-hint = Pin reports of the institution, up to { $most } in all. To pin one of yours, first give it to the institution, from its revision history. Everyone who opens this page sees the title and can open the report; each person's permissions still decide what it counts. A report that asks something when it runs, that reads patron data, or that is written in SQL cannot be pinned.
 report-panel-pin-label = Report
 report-panel-pin = Pin to this page
 report-panel-again = { $name } (saved again after it was pinned)
-report-panel-none-offered = You have no other saved report that can be pinned.
+report-panel-none-offered = The institution has no other report that can be pinned.
 report-panel-on-page = On this page now
 report-panel-remove = Remove from this page
 report-panel-pinned = “{ $name }” is on this page now.
-report-panel-removed = The report left this page. It is still saved in the reports of its author.
+report-panel-removed = The report left this page. It is still among the reports of the institution.
 report-panel-full = This page already has all the pinned reports it holds. Remove one to pin another.
 report-panel-asks = This report asks something each time it runs, and nobody is here to answer. Replace the question with a fixed value or a relative date, such as the first day of this month, and save it.
 report-panel-personal = This report reads personal data of patrons, which this page never does. Take those fields out of its columns, groups, order, and filter, and save it.
 report-panel-not-blocks = This report is written in SQL or in a form this page does not run. Build it with blocks to have it here.
-report-panel-not-yours = The report was not pinned: only a saved report of your own can be. Save a copy of it and pin the copy.
+report-panel-not-of-all = The report was not pinned: only a report of the institution can be. If it is yours, first give it to the institution, from its revision history.
 report-panel-changed = The report was not pinned: it was saved again after this page opened. Choose it again.
 studio-templates = Report templates
 studio-patrons = Registered and active patrons
@@ -9431,6 +9814,7 @@ staff-permission-report_export = Report export
 staff-permission-holds = Holds for patrons
 staff-permission-reorder_holds = Reorder a hold queue
 staff-permission-issue_discharges = Issue the discharge of a patron
+staff-permission-reverse_discharges = Reverse the discharge of a patron
 staff-permission-receive_payments = Receive payments and settle debts
 staff-permission-write_off = Write off debts and void credits
 staff-permission-manual_charges = Manual charges and credits: post one on a patron's account, with a reason
@@ -9499,6 +9883,7 @@ staff-permission-about-report_export = In Report Studio, downloads the rows of a
 staff-permission-about-holds = Opens Holds waiting for pickup and Hold queues by title, and places, cancels and suspends holds on the patron's record.
 staff-permission-about-reorder_holds = On the hold queue of a title, moves a hold to another position, with a reason that stays in the History. Goes together with Holds for patrons, which opens the queue.
 staff-permission-about-issue_discharges = On the patron record, issues and prints the statement that the patron has no loans and owes nothing. Goes together with Operate the desk, which opens the record.
+staff-permission-about-reverse_discharges = On the patron record, takes back a statement that the patron owes nothing, with a reason. If it closed the record, the patron may borrow again. Goes together with Operate the desk, which opens the record.
 staff-permission-about-receive_payments = On the patron's account, records a payment, or settles a debt by replacement or compensation. It does not forgive debts.
 staff-permission-about-write_off = On the patron's account, forgives a debt or voids a credit. Risk: the library gives up money it was owed.
 staff-permission-about-manual_charges = On the patron's record, puts a debt or an amount in the patron's favour on the account. Goes together with the desk.
@@ -9607,6 +9992,72 @@ staff-report-branches-keep = Keep them
 staff-report-branches-saved = Report branches saved: { $granted } granted, { $revoked } revoked.
 staff-report-branch-own = This account cannot grant a report branch to itself. Another account that manages staff accounts must do it.
 staff-report-branch-gone = A branch on the form no longer exists; the other changes were saved.
+
+## What the public searched for and did not find (docs/specs/opac/searches-without-result.md)
+missed-title = Searches without a result
+missed-intro = What the public searched for in the online catalog and did not find. A term here may be a book to buy, another name for a subject you have, or noise.
+missed-limits = Nobody who searched is recorded. Terms searched only once, and numbers that look like documents or phones, are never shown. A search of the last quarter of an hour may not be here yet, and is lost if the power fails.
+missed-period = Period
+missed-period-days = Last { $days } days
+missed-total = { $count ->
+    [0] No term was searched twice without a result in this period.
+    [one] 1 term
+   *[other] { $count } terms
+}
+missed-term = What was searched
+missed-searches = Searches
+missed-days = On how many days
+missed-last = Last day
+missed-now = Finds today
+missed-now-count = { $count ->
+    [0] Nothing
+    [one] 1 record
+   *[other] { $count } records
+}
+missed-now-unknown = Could not check
+missed-actions = Actions
+missed-suggest = Suggest a purchase
+missed-suggest-of = Suggest a purchase: { $term }
+missed-authority = Lead to an authority
+missed-authority-of = Lead to an authority: { $term }
+missed-noise = Noise
+missed-noise-of = Noise: { $term }
+missed-noise-done = Marked as noise, and no longer counted: { $term }.
+missed-count-again = Count again
+missed-count-again-of = Count again: { $term }
+missed-counted-again = Counted again from now on: { $term }.
+missed-pages = Pages of the searches without a result
+missed-back = Searches without a result
+missed-noise-title = Terms marked as noise
+missed-noise-intro = These terms are not counted. Each mark ends after 180 days, because a term may be somebody’s name; if it is still searched, it comes back to the list.
+missed-noise-total = { $count ->
+    [0] No term is marked as noise.
+    [one] 1 term
+   *[other] { $count } terms
+}
+missed-marked = Marked on
+missed-authority-title = Lead a term to an authority
+missed-authority-intro = Who searches for “{ $term }” will find the records of the authority you choose. The term is added to its search terms and is not shown to the public.
+missed-authority-search = Start of the name of the subject, person or organization
+missed-authority-find = Find
+missed-authority-subjects = { $total ->
+    [0] No subject found
+   *[other] Subjects: { $shown } of { $total }
+}
+missed-authority-agents = { $total ->
+    [0] No person or organization found
+   *[other] People and organizations: { $shown } of { $total }
+}
+missed-authority-name = Name
+missed-authority-works = Works
+missed-authority-works-count = { $count }
+missed-authority-choose = Choose
+missed-authority-choose-of = Choose { $heading }
+missed-authority-done = Term added to the authority: { $term }. The search finds it in a few moments.
+missed-authority-known = Nothing changed: this authority already has this term. The search may need a few moments to find it.
+missed-authority-full = Nothing changed: this authority already has 50 search terms, the most it can have. Remove one in its record first.
+missed-authority-changed = Nothing changed: somebody edited this authority at the same moment. Choose it again.
+missed-authority-gone = Nothing changed: this authority is no longer in the catalog. Look for it again.
 
 ## Guarantors (docs/specs/circulation/guarantors.md)
 guarantors-title = Guarantors
@@ -10139,8 +10590,8 @@ bin-period-past = { $count ->
    *[other] { $count } deletions are past the period.
 }
 bin-period-batches = { $count ->
-    [one] 1 change in many records is past it too.
-   *[other] { $count } changes in many records are past it too.
+    [one] 1 change in many records or import is past it too.
+   *[other] { $count } changes in many records and imports are past it too.
 }
 bin-period-change = Change the period
 bin-period-kept-then-purged = Kept in the bin, then deleted for good by itself: { $value }.
@@ -10165,12 +10616,12 @@ bin-past-description-only = { $count ->
    *[other] { $count } other lines were deleted before the bin existed, have only a description and stay.
 }
 bin-past-batches = { $count ->
-    [one] 1 change in many records is past the period too. Afterwards it can no longer be undone; the records stay as they are.
-   *[other] { $count } changes in many records are past the period too. Afterwards they can no longer be undone; the records stay as they are.
+    [one] 1 change in many records or import is past the period too. Afterwards it can no longer be undone; the records stay as they are.
+   *[other] { $count } changes in many records and imports are past the period too. Afterwards they can no longer be undone; the records stay as they are.
 }
 bin-past-emptied = { $count ->
-    [one] 1 change in many records can no longer be undone.
-   *[other] { $count } changes in many records can no longer be undone.
+    [one] 1 change in many records or import can no longer be undone.
+   *[other] { $count } changes in many records and imports can no longer be undone.
 }
 bin-past-needed = { $count ->
     [one] 1 deletion stayed, because another one in the bin needs it. Open it from the list to see which.
@@ -14832,6 +15283,8 @@ inspect-next = Next page
 inspect-failure = Could not load the table. Try again or check your session.
 inspect-origin-file = Source: startup file. Line numbers refer to that file.
 inspect-origin-managed = Source: saved version { $version } (revision { $revision }), { $source }, edition { $edition }. Line numbers refer to the saved version.
+inspect-origin-system = Notation system: { $system }, declared by the library.
+inspect-origin-no-system = The library did not declare a notation system for this version.
 inspect-origin-shadow = This saved version replaces the section with the same name in the startup file, which generation no longer reads.
 inspect-unverified = The selected saved version failed verification. Generation refuses profiles that use this section. Ask an administrator to check the author table history.
 author-table-default-section = the default section
@@ -14895,6 +15348,12 @@ tp-publication = Publish as a version
 tp-publication-help = Publishing saves the file as a new version of the chosen section, which generation reads from then on. Earlier versions stay saved and can be selected again. Saved Items keep their call numbers.
 tp-source = Source of the table
 tp-edition = Edition or local revision
+table-system-none = Not declared
+table-system-pha = PHA (Heloísa de Almeida Prado)
+table-system-cutter-sanborn = Cutter-Sanborn
+table-system-misfit = This version is declared as { $system }, and these profiles use a number option made for PHA: { $profiles }. Check the author table number in each profile. No profile is changed.
+tp-system = Notation system
+tp-system-hint = Say which system your copy follows. Elzevir records what you declare and does not check the table against the printed edition.
 tp-review = Review for publication
 tp-publish = Publish this version
 tp-publish-confirm = Publish the reviewed file to the section shown? Generation reads it at once, previews made before are refused on apply, and saved Items keep their call numbers.
@@ -14905,6 +15364,7 @@ versions-revision = revision
 versions-version = Version
 versions-source = Source
 versions-edition = Edition
+versions-system = Notation system
 versions-digest = Fingerprint
 versions-state = In use
 versions-baseline = startup file before takeover

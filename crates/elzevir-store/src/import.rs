@@ -55,7 +55,9 @@ impl ElzevirStore {
                 actor,
                 batch,
             }),
-            ImportStep::Closed(_) | ImportStep::Undone(_) => Err(UNEXPECTED.to_owned()),
+            ImportStep::Closed(_) | ImportStep::Undone(_) | ImportStep::Emptied { .. } => {
+                Err(UNEXPECTED.to_owned())
+            }
         }
     }
 }
@@ -80,7 +82,9 @@ impl NumberedImport<'_> {
         };
         match import_step(self.store, self.actor, command)? {
             ImportStep::Closed(batch) => Ok(batch),
-            ImportStep::Opened(_) | ImportStep::Undone(_) => Err(UNEXPECTED.to_owned()),
+            ImportStep::Opened(_) | ImportStep::Undone(_) | ImportStep::Emptied { .. } => {
+                Err(UNEXPECTED.to_owned())
+            }
         }
     }
 }

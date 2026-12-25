@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
+use elzevir_app::call_number::System;
 use elzevir_app::call_number::preview::{MAX_BYTES, Mapping, Submission};
 use elzevir_app::call_number::versions::{self, Change, Command, Impact};
 use elzevir_app::catalog_settings::{CatalogSettingsError, CatalogSettingsStore};
@@ -17,7 +18,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::AppState;
-use crate::catalog_settings::open;
+use crate::catalog_settings::{misfit_text, open};
 use crate::security::{random_token, tokens_match};
 use crate::session::{ActiveSession, HeldReview};
 use crate::staff::{SESSION_COOKIE, cookie};
@@ -103,6 +104,9 @@ fn shown(section: &str, state: &AppState) -> String {
 pub(crate) struct Provenance {
     source: String,
     edition: String,
+    /// A declared system's identifier, or empty for a generic table.
+    #[serde(default)]
+    system: String,
 }
 
 /// The publication request names its comparison.
@@ -192,6 +196,11 @@ pub(crate) async fn review(
         let Some(section_ref) = mapping.section.as_deref() else {
             return Refused::Invalid.answer(&worker, "");
         };
+        // An unknown identifier is refused, never published as a generic table.
+        let system = System::parse(&provenance.system);
+        if system.is_none() && !provenance.system.is_empty() {
+            return Refused::Invalid.answer(&worker, &section);
+        }
         let fresh = match fresh(&*store, file) {
             Ok(fresh) => fresh,
             Err(response) => return *response,
@@ -205,6 +214,7 @@ pub(crate) async fn review(
             baseline,
             source: &provenance.source,
             edition: &provenance.edition,
+            system,
             profiles: &fresh.profiles,
         };
         let (review, report) = match submission.review() {
@@ -236,6 +246,7 @@ pub(crate) async fn review(
             mapping,
             source: provenance.source,
             edition: provenance.edition,
+            system,
             until: Instant::now() + REVIEW_LIFETIME,
         };
         let kept = worker
@@ -247,7 +258,9 @@ pub(crate) async fn review(
         if kept.is_none() {
             return StatusCode::FORBIDDEN.into_response();
         }
-        axum::Json(json!({ "token": token, "report": report })).into_response()
+        // What the profile rules make of the declared system, before anything is published.
+        let warning = misfit_text(&fresh.profiles, &section, system, &worker.inner.i18n);
+        axum::Json(json!({ "token": token, "report": report, "warning": warning })).into_response()
     })
     .await
     .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
@@ -305,6 +318,7 @@ pub(crate) async fn publish(
             baseline,
             source: &held.source,
             edition: &held.edition,
+            system: held.system,
             profiles: &fresh.profiles,
         };
         match held.review.confirm(&submission) {

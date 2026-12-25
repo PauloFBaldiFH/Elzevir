@@ -20,6 +20,7 @@ use elzevir_app::patrons::ReadingHistory;
 use elzevir_app::purchase_suggestions::{PurchaseSuggestions, ReaderStanding};
 use elzevir_app::restrictions::{HeldRestriction, RestrictionCause};
 use elzevir_domain::catalog::{ItemId, Money};
+use elzevir_domain::expired_patron::OwnAction;
 use elzevir_domain::guarantor::GuarantorView;
 use elzevir_domain::patron::{PatronId, is_expired};
 use elzevir_domain::renewal::RenewalRefusal;
@@ -245,6 +246,7 @@ pub(crate) async fn account(
     };
     let routing_lists = crate::serials::routing_patron::account_link(&state, patron).await;
     let privacy = crate::policy_consent::on_account(&state, patron).await;
+    let expired = left_to_the_desk(&policy, account.expires, today);
     let t = &state.inner.i18n;
     let own_renewal = crate::opac_self_renewal::offer(&state, patron).await;
     let renewable = matches!(own_renewal, Some(OwnRenewalOffer::Open(_)));
@@ -267,15 +269,11 @@ pub(crate) async fn account(
         enrolment,
         own_renewal,
         messages: crate::patron_messages::own_rows(&state, &messages),
-        restrictions: circulation
-            .restrictions
-            .iter()
-            .map(|held| restriction_text(t, held))
-            .collect(),
+        restrictions: restriction_lines(t, &circulation.restrictions, expired),
         owed: (circulation.owed.0 > 0)
             .then(|| t.get_with("opac-owes", "amount", &money(t, circulation.owed))),
         notice: notice(t, &params, &circulation.loans, account.expires),
-        can_renew: circulation.restrictions.is_empty(),
+        can_renew: circulation.restrictions.is_empty() && !expired,
         loans: circulation
             .loans
             .iter()
@@ -402,6 +400,25 @@ fn own_note(loan: &PatronLoan, notes: Option<&[(ItemId, LoanNote)]>) -> Option<O
     })
 }
 
+/// Whether the enrolment ended and the library leaves the renewals of such a patron to the
+/// desk (docs/specs/opac/patron-account.md, item 23a).
+fn left_to_the_desk(
+    policy: &elzevir_domain::policy::CirculationPolicy,
+    expires: Date,
+    today: Date,
+) -> bool {
+    let closed = policy.expired_patron_may_not().value;
+    expires < today && closed.contains(OwnAction::Renew)
+}
+
+/// Why the patron does not renew here: each restriction, then the ended enrolment.
+fn restriction_lines(t: &I18n, held: &[HeldRestriction], expired: bool) -> Vec<String> {
+    held.iter()
+        .map(|held| restriction_text(t, held))
+        .chain(expired.then(|| t.get("opac-renew-expired")))
+        .collect()
+}
+
 /// A restriction told to the patron, who cannot lift it. Of one the staff placed they read
 /// what the staff wrote for them, and never the staff's own reason; of one a rule made,
 /// why and since when (docs/specs/circulation/suspension.md, items 17 and 29).
@@ -420,6 +437,11 @@ fn restriction_text(t: &I18n, held: &HeldRestriction) -> String {
             Some(text) => format!("{} {text}", suspended()),
             None => suspended(),
         },
+        RestrictionCause::Closing(closing) => t.get_with(
+            "opac-restricted-closing",
+            "date",
+            &crate::patrons::shown(t, closing.since),
+        ),
     }
 }
 
@@ -519,10 +541,15 @@ pub(crate) const fn refusal_code(refusal: &RenewRefusal) -> &'static str {
         RenewRefusal::Refused(RenewalRefusal::OnSite) => "on_site",
         RenewRefusal::Refused(RenewalRefusal::TooMany { .. }) => "too_many",
         RenewRefusal::Refused(RenewalRefusal::Overdue { .. }) => "overdue",
-        RenewRefusal::Refused(RenewalRefusal::TooMuchOwing { .. }) => "owing",
+        RenewRefusal::Refused(
+            RenewalRefusal::TooMuchOwing { .. } | RenewalRefusal::AutomaticDebt { .. },
+        ) => "owing",
+        RenewRefusal::Refused(RenewalRefusal::AutomaticTooLate { .. }) => "too_late",
         RenewRefusal::Refused(RenewalRefusal::OnHold) => "on_hold",
         RenewRefusal::Refused(RenewalRefusal::TooSoon { .. }) => "too_soon",
         RenewRefusal::NoDueDate => "no_due_date",
+        RenewRefusal::Expired { .. }
+        | RenewRefusal::Refused(RenewalRefusal::AutomaticExpired { .. }) => "expired",
         // The OPAC never sends an override or an exception (desk-exceptions.md, item 3),
         // so the next three do not come, nor does a renewal confirmed as it was shown; if
         // they did, the patron is sent to the desk.
@@ -543,7 +570,9 @@ fn refusal_key(code: &str) -> Option<&'static str> {
         "owing" => "opac-renew-owing",
         "on_hold" => "opac-renew-on-hold",
         "too_soon" => "opac-renew-too-soon",
+        "too_late" => "opac-renew-too-late",
         "no_due_date" => "opac-renew-no-due-date",
+        "expired" => "opac-renew-expired",
         "restricted" => "opac-renew-restricted",
         _ => return None,
     })

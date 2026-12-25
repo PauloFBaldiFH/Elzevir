@@ -556,9 +556,50 @@ stands alone.
     showed. A refusal from either step appears in the panel's status line
     with focus on it.
 
-## 22. The neighbors on the shelf (CN-12)
+## 20. The declared notation system (CN-05 part 1)
 
-Sections 20 and 21 belong to CN-05.
+1. A saved version can carry the notation system the library declares for its
+   copy: `pha` (Heloísa de Almeida Prado) or `cutter_sanborn` (any edition,
+   named by the edition label). The declaration is optional. A table without
+   one stays generic and works as before.
+2. The declaration is the library's statement about its own copy. Elzevir
+   does not check the numbers against a printed edition, and the screen says
+   so. The original Cutter tables and Málaga are not offered until CN-06.
+3. The review of section 15 binds the declaration with the source and
+   edition, so changing it after the review refuses with `stale`. An
+   identifier the server does not know refuses with `invalid`.
+4. Declaring the system of a saved version means publishing its file again.
+   Versions are immutable: each keeps what was declared for it, and rollback
+   restores that declaration with the content.
+5. The inspection of a managed section states the declared system or its
+   absence, and the version list shows it per version. The startup file
+   cannot declare a system, so version 0 has none.
+6. Migration 341 adds the column. Versions saved earlier have no declaration.
+   Snapshot verification (section 16) compares it with the audit record.
+   Images from before the migration stay valid.
+7. The declaration changes no lookup, number, profile or saved Item. Section 21
+   gives the advice about a digit rule that does not fit it.
+
+## 21. Advice about the number rule (CN-05 part 2)
+
+1. The two PHA number options ("PHA digits per profile") were made for
+   PHA. A profile *misfits* when it reads a section whose selected version is
+   declared as another system and uses either option. "As printed in the
+   table" fits every system. A version without a declaration, the startup
+   file, and a layout that reads no table have nothing to compare.
+2. This is advice. It never blocks saving, publishing or rolling back, never
+   changes a profile, and generation keeps using the saved rule until a person
+   changes it.
+3. It appears where the choice is made: beside the number option of the saved
+   profile, with a mark on the profile's closed heading. The inspection of the
+   section, the question before publishing and the question before a rollback
+   name the affected profiles.
+4. The advice states the declared system, the option at issue, and what to
+   check. Assistive technology reads it with the button that confirms.
+5. The item grid does not repeat it: the cataloger cannot change the profile
+   there, and the preview already shows the resulting number.
+
+## 22. The neighbors on the shelf (CN-12)
 
 The preview of **one** call number shows where it would stand: the saved Item right before
 it, the number itself, and the saved Item right after it, with their titles.

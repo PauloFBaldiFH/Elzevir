@@ -149,6 +149,7 @@ fn an_item_lent_to_someone_else_is_a_return_in_the_history_of_who_had_it() {
                 exception: None,
                 keep_loan_period: false,
                 chosen_due: None,
+                automatic_renewal: false,
                 at: "2026-11-19T10:00:00-03:00[America/Sao_Paulo]"
                     .parse()
                     .unwrap(),

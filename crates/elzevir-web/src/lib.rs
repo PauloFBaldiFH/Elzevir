@@ -36,6 +36,7 @@ mod authority_unrecorded;
 mod authority_unused;
 mod authority_works;
 mod bar_strip;
+mod bar_suggestions;
 mod basket_deletion;
 mod basket_group_order;
 mod basket_groups;
@@ -182,11 +183,13 @@ mod late_orders;
 mod library_list_adding;
 mod library_lists;
 mod link_lines;
+mod list_views;
 mod loan_counts;
 mod loan_notes;
 mod loan_ports;
 mod loan_refusals;
 mod manual_entry;
+mod missed_searches;
 mod move_search;
 mod new_record;
 mod new_work;
@@ -230,6 +233,7 @@ mod own_list_adding;
 mod own_list_invitation;
 mod own_lists;
 mod page_contact;
+mod past_imports;
 mod patron_account;
 mod patron_batch_change;
 mod patron_batches;
@@ -340,9 +344,10 @@ mod vendor_purchasing;
 mod vendors;
 mod waiting_holds;
 mod waiting_registrations;
+mod what_changed;
 
 use elzevir_domain::call_number::AuthorTable;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use askama::Template;
@@ -507,6 +512,10 @@ impl Default for WebConfig {
 /// The numbered batches a page lists and undoes, each `None` until its port is connected.
 #[derive(Clone, Default)]
 struct Batches {
+    /// Reads what a batch of records would do and what one did.
+    records: Option<Arc<dyn elzevir_app::record_batches::RecordBatchReader>>,
+    /// Reads the imports already made, and which ones are being undone.
+    imports: past_imports::PastImportPorts,
     patrons: Option<Arc<dyn elzevir_app::patron_batches::PatronBatches>>,
     call_numbers: Option<Arc<dyn elzevir_app::call_batches::CallBatches>>,
 }
@@ -619,8 +628,6 @@ pub struct AppState {
     /// The records that are possibly one (docs/specs/catalog/record-merge.md, section 11);
     /// `None` when not connected.
     record_duplicates: Option<Arc<dyn elzevir_app::record_duplicates::DuplicateRecordReader>>,
-    /// Reads what a batch of records would do and what one did.
-    record_batches: Option<Arc<dyn elzevir_app::record_batches::RecordBatchReader>>,
     /// The circulation choices (docs/specs/operations/policy-choices.md, items 17 to 21).
     circulation_settings:
         Option<Arc<dyn elzevir_app::circulation_settings::CirculationSettingsStore>>,
@@ -711,6 +718,11 @@ struct Shared {
     /// The home carousel's titles, kept until the index commits
     /// (docs/specs/opac/cover-carousel.md, item 4).
     carousel: elzevir_app::carousel::Carousel,
+    /// What the public searched for and did not find, until the server writes it
+    /// (docs/specs/opac/searches-without-result.md, item 9).
+    missed: Arc<elzevir_app::missed_searches::MissedSearches>,
+    /// What the server wrote of it, once connected.
+    missed_book: OnceLock<Arc<dyn elzevir_app::missed_searches::MissedSearchBook>>,
     config: WebConfig,
 }
 
@@ -751,6 +763,8 @@ impl Shared {
             attempts: patron_login::Attempts::default(),
             staff_sign_ins: staff_sign_in::SignInGuard::default(),
             carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
+            missed: Arc::default(),
+            missed_book: OnceLock::new(),
             config,
         }
     }
@@ -779,6 +793,12 @@ impl AppState {
             Arc::clone(&self.inner.staff),
             self.accounts.clone(),
         )
+    }
+
+    /// The counts of searches without a result, for the server to write.
+    #[must_use]
+    pub fn missed_searches(&self) -> Arc<elzevir_app::missed_searches::MissedSearches> {
+        Arc::clone(&self.inner.missed)
     }
 
     /// Number of unexpired staff sessions, for local operational confirmation only.
@@ -861,7 +881,6 @@ impl AppState {
             quality_rules: None,
             record_defaults: None,
             record_duplicates: None,
-            record_batches: None,
             circulation_settings: None,
             serials: None,
             subscriptions: None,
@@ -1253,6 +1272,23 @@ impl AppState {
         self
     }
 
+    /// Connects what the public searched for and did not find
+    /// (docs/specs/opac/searches-without-result.md). Without it the page answers 404.
+    #[must_use]
+    pub fn with_missed_searches(
+        self,
+        book: Arc<dyn elzevir_app::missed_searches::MissedSearchBook>,
+    ) -> Self {
+        // Connected once, when the server starts; a second one changes nothing.
+        self.inner.missed_book.get_or_init(|| book);
+        self
+    }
+
+    /// What the public searched for and did not find, when it is connected.
+    fn missed_book(&self) -> Option<&Arc<dyn elzevir_app::missed_searches::MissedSearchBook>> {
+        self.inner.missed_book.get()
+    }
+
     /// Connects the library's lists (docs/specs/opac/lists.md). Without it their pages
     /// answer 404.
     #[must_use]
@@ -1402,7 +1438,18 @@ impl AppState {
         mut self,
         batches: Arc<dyn elzevir_app::record_batches::RecordBatchReader>,
     ) -> Self {
-        self.record_batches = Some(batches);
+        self.batches.records = Some(batches);
+        self
+    }
+
+    /// Connects the imports already made (docs/specs/catalog/undoing-an-import.md, items 28 to
+    /// 35). Without it nobody is offered the list.
+    #[must_use]
+    pub fn with_past_imports(
+        mut self,
+        imports: Arc<dyn elzevir_app::import::past::PastImportReader>,
+    ) -> Self {
+        self.batches.imports.reader = Some(imports);
         self
     }
 
@@ -1842,6 +1889,7 @@ fn routes(state: AppState) -> Router {
         .route("/oai", get(oai::get).post(oai::post))
         .route("/sru", get(sru::get).post(sru::post))
         .route("/equipe/barra", get(staff_bar::bar))
+        .route(bar_suggestions::PATH, get(bar_suggestions::suggest))
         .route(
             "/equipe/busca",
             get(staff_bar::search).post(staff_bar::submit),
@@ -1999,6 +2047,7 @@ fn staff_session_routes() -> Router<AppState> {
         .route("/equipe/unidade", post(active_branch::change))
         .merge(service::routes())
         .merge(staff_preferences::routes())
+        .merge(list_views::routes())
         .route(
             personal_nav::PATH,
             get(personal_nav::page).post(personal_nav::save),
@@ -2688,10 +2737,12 @@ fn block_routes() -> Router<AppState> {
         .merge(record_merging::routes())
         .merge(record_batches::routes())
         .merge(record_batches_done::routes())
+        .merge(past_imports::routes())
         .merge(record_templates::routes())
         .merge(record_duplicates::routes())
         .merge(bin_pages::routes())
         .merge(titles_to_catalog::routes())
+        .merge(missed_searches::routes())
         .merge(desk_records::routes())
         .merge(record_defaults::routes())
         .merge(undoing::routes())
@@ -2815,6 +2866,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/prefetch.js", get(assets::prefetch_script))
         .route("/static/elzevir-theme.js", get(assets::theme_script))
         .route("/static/elzevir-staff.js", get(assets::staff_script))
+        .route("/static/elzevir-suggest.js", get(assets::suggest_script))
         .route(
             "/static/elzevir-assistant.js",
             get(assets::assistant_script),
@@ -2841,6 +2893,7 @@ fn admin_routes() -> Router<AppState> {
         .merge(own_key::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
         .merge(tasks::routes())
         .merge(system_health::routes())
+        .merge(what_changed::routes())
         .merge(serial_routes())
         .merge(serials::batches::routes())
         .merge(serials::cover::routes())

@@ -209,6 +209,18 @@ fn choose(addr: SocketAddr, who: &str, field: &str, value: &str) -> String {
     post(addr, who, PANEL, &fields)
 }
 
+/// Gives a report of this person to the institution, with the title it has.
+fn give(addr: SocketAddr, who: &str, id: i64, name: &str) -> String {
+    let page = request(addr, "GET", PANEL, who, "");
+    let fields = [("csrf", csrf(&page)), ("revision", "1"), ("name", name)];
+    let mut fields = fields
+        .map(|(name, value)| (name.to_owned(), value.to_owned()))
+        .to_vec();
+    fields.extend(["grupo", "subgrupo"].map(|place| (place.to_owned(), String::new())));
+    let path = format!("/equipe/relatorios/estudio/{id}/instituicao");
+    post(addr, who, &path, &fields)
+}
+
 /// Items by what each report says of them.
 fn items(rest: &Value) -> Value {
     let mut report = json!({
@@ -222,8 +234,8 @@ fn items(rest: &Value) -> Value {
     report
 }
 
-/// Offers one report of three, and refuses the others, and those who may not choose.
-fn refuses(addr: SocketAddr, sender: &str, [recipient, other]: [&str; 2]) {
+/// Offers one report of four, and refuses the others, and those who may not choose.
+fn refuses(addr: SocketAddr, sender: &str, recipient: &str) {
     // Only what can be pinned is offered, and what was not offered is refused with why.
     let page = request(addr, "GET", PANEL, sender, "");
     assert!(page.contains(r#"<option value="1.1">Two &#60;old&#62; Items</option>"#));
@@ -232,7 +244,8 @@ fn refuses(addr: SocketAddr, sender: &str, [recipient, other]: [&str; 2]) {
         ("2.1", "This report asks something each time it runs"),
         ("3.1", "This report reads personal data of patrons"),
         ("1.7", "it was saved again after this page opened"),
-        ("9.1", "only a saved report of your own can be"),
+        ("4.1", "only a report of the institution can be"),
+        ("9.1", "only a report of the institution can be"),
     ] {
         let refused = choose(addr, sender, "pin", pin);
         assert_status(&refused, 409);
@@ -248,8 +261,26 @@ fn refuses(addr: SocketAddr, sender: &str, [recipient, other]: [&str; 2]) {
     }
     assert_status(&choose(addr, sender, "pin", "1"), 400);
     assert_status(&choose(addr, recipient, "pin", "1.1"), 403);
-    // Another person's report, for someone who may choose.
-    assert_status(&choose(addr, other, "pin", "1.1"), 409);
+}
+
+/// Three reports given to the institution, of which the page can show the first, and one that
+/// stays with its author.
+fn made(addr: SocketAddr, sender: &str) {
+    let two = json!({"filter": {"where": {"field": "id", "is": {"at_most": {"number": 7002}}}}});
+    assert_status(&keep(addr, sender, "Two <old> Items", &items(&two)), 303);
+    let asks = json!({
+        "questions": [{"name": "dear"}],
+        "filter": {"where": {"field": "price", "is": {"at_least": {"question": "dear"}}}}
+    });
+    assert_status(&keep(addr, sender, "Dear", &items(&asks)), 303);
+    let named = json!({"version": 2, "entity": "patron",
+        "show": {"rows": {"columns": [{"field": "name"}]}}});
+    assert_status(&keep(addr, sender, "Names", &named), 303);
+
+    for (id, name) in [(1, "Two <old> Items"), (2, "Dear"), (3, "Names")] {
+        assert_status(&give(addr, sender, id, name), 303);
+    }
+    assert_status(&keep(addr, sender, "Mine", &items(&two)), 303);
 }
 
 #[test]
@@ -262,20 +293,11 @@ fn a_library_pins_a_report_at_its_revision_and_takes_it_off() {
     branches(&db, "sender", &[71]);
     let (_server, addr) = start(data.path());
     let [sender, recipient, other] = ["sender", "recipient", "other"].map(|who| sign_in(addr, who));
-    let two = json!({"filter": {"where": {"field": "id", "is": {"at_most": {"number": 7002}}}}});
-    assert_status(&keep(addr, &sender, "Two <old> Items", &items(&two)), 303);
-    let asks = json!({
-        "questions": [{"name": "dear"}],
-        "filter": {"where": {"field": "price", "is": {"at_least": {"question": "dear"}}}}
-    });
-    assert_status(&keep(addr, &sender, "Dear", &items(&asks)), 303);
-    let named = json!({"version": 2, "entity": "patron",
-        "show": {"rows": {"columns": [{"field": "name"}]}}});
-    assert_status(&keep(addr, &sender, "Names", &named), 303);
+    made(addr, &sender);
+    refuses(addr, &sender, &recipient);
 
-    refuses(addr, &sender, [&recipient, &other]);
-
-    let pinned = choose(addr, &sender, "pin", "1.1");
+    // Whoever may choose pins a report that someone else made.
+    let pinned = choose(addr, &other, "pin", "1.1");
     assert_status(&pinned, 303);
     assert!(pinned.contains(&format!("location: {PANEL}?pinned=1")));
     let page = request(addr, "GET", &format!("{PANEL}?pinned=1"), &sender, "");
@@ -293,7 +315,7 @@ fn a_library_pins_a_report_at_its_revision_and_takes_it_off() {
     assert!(opened.contains("2 lines in the whole report."), "{opened}");
     assert_eq!(totals(&opened).last(), card.numbers.last());
 
-    // What its author saves later waits to be pinned again.
+    // What is saved later waits to be pinned again.
     let three = json!({"filter": {"where": {"field": "id", "is": {"at_most": {"number": 7003}}}}});
     let form = super::editor::form(1, "Some Items", &items(&three).to_string());
     assert_status(
@@ -350,6 +372,19 @@ fn a_library_pins_a_report_at_its_revision_and_takes_it_off() {
         ))
     };
     assert_eq!((logged(1), logged(0)), (2, 1));
+    let trail = request(
+        addr,
+        "GET",
+        "/equipe/relatorios/estudio/1/alteracoes",
+        &other,
+        "",
+    );
+    assert_eq!(
+        trail
+            .matches("Reports on the page of library numbers changed")
+            .count(),
+        3
+    );
     // The report that was opened, twice.
     assert_eq!(
         count("SELECT count(*) FROM audit_log WHERE kind = 'reports.run'"),
@@ -366,7 +401,7 @@ fn the_page_holds_twelve_pinned_reports() {
     for id in 1..=13 {
         db.execute(
             "INSERT INTO report_definitions (id, owner, name, revision)
-             SELECT ?1, id, printf('Kept %02d', ?1), 1 FROM staff_accounts WHERE login = 'sender'",
+             VALUES (?1, NULL, printf('Kept %02d', ?1), 1)",
             [id],
         )
         .unwrap();
@@ -393,4 +428,18 @@ fn the_page_holds_twelve_pinned_reports() {
     assert_status(&choose(addr, &sender, "pin", "12.1"), 303);
     assert_status(&choose(addr, &sender, "remove", "3"), 303);
     assert_status(&choose(addr, &sender, "pin", "13.1"), 303);
+    // A report that is deleted leaves the page.
+    let page = request(addr, "GET", PANEL, &sender, "");
+    let deleted = [
+        ("csrf", csrf(&page)),
+        ("acao", "apagar"),
+        ("revision", "1"),
+        ("name", "Kept 13"),
+    ]
+    .map(|(name, value)| (name.to_owned(), value.to_owned()));
+    let gone = post(addr, &sender, "/equipe/relatorios/instituicao/13", &deleted);
+    assert_status(&gone, 303);
+    let page = request(addr, "GET", PANEL, &sender, "");
+    assert_eq!(cards(&page).len(), 13, "{page}");
+    assert!(!page.contains("Kept 13"));
 }

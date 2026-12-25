@@ -219,7 +219,7 @@ fn read(
     let t = &state.inner.i18n;
     let pinned = reader.pinned_reports()?;
     let offered = if chooses {
-        reader.reports_to_pin(operator)?
+        reader.reports_to_pin()?
     } else {
         Vec::new()
     };
@@ -338,11 +338,11 @@ pub(super) async fn change(
     let changed = tokio::task::spawn_blocking(move || {
         let change = LibraryChange::Pin { revision, pinned };
         match reader.change_library(operator, report_id, change) {
-            Err(PreviewError::Refused) if pinned => {
+            Err(PreviewError::Refused | PreviewError::Told(_)) if pinned => {
                 Ok(Some(refused(reader.as_ref(), operator, report_id)?))
             }
             // Someone took it off meanwhile, which is what was asked.
-            Ok(()) | Err(PreviewError::Refused) => Ok(None),
+            Ok(()) | Err(PreviewError::Refused | PreviewError::Told(_)) => Ok(None),
             Err(PreviewError::Unavailable) => {
                 Err(ReportError("the writer did not answer".to_owned()))
             }
@@ -368,10 +368,13 @@ fn refused(
     operator: StaffId,
     report_id: i64,
 ) -> Result<&'static str, ReportError> {
-    let Some(draft) = reader.draft(operator, report_id, true)? else {
-        return Ok("report-panel-not-yours");
+    let of_all = reader
+        .history(operator, report_id, None, true)?
+        .filter(|report| report.of_institution);
+    let Some(report) = of_all else {
+        return Ok("report-panel-not-of-all");
     };
-    Ok(match fits(&draft.body) {
+    Ok(match fits(&report.selected.body) {
         Err(unfit) => why(unfit),
         Ok(_) if reader.pinned_reports()?.len() >= usize::from(MAX_PINS) => "report-panel-full",
         // The page was open while the report was saved again.

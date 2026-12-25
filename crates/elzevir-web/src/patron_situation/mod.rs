@@ -64,6 +64,15 @@ pub(crate) fn restriction_rows(
                 ),
                 detail: Some(placed_text(t, placed)),
             },
+            RestrictionCause::Closing(closing) => RestrictionRow {
+                lift: RestrictionLift::Reversal(closing.discharge.0),
+                text: t.get("patron-restricted-closing"),
+                detail: Some(crate::discharges::closed_text(
+                    t,
+                    closing.since,
+                    closing.by.as_deref(),
+                )),
+            },
         })
         .collect()
 }
@@ -93,6 +102,12 @@ fn placed_text(t: &I18n, placed: &StaffRestriction) -> String {
 fn hold(t: &I18n, refusal: &HoldRefusal) -> Explained {
     let settings = |setting: &str| t.get_with("situation-source-hold-settings", "setting", setting);
     match refusal {
+        // Asked only of a hold the patron places, so never of the desk.
+        HoldRefusal::Expired => Explained {
+            fact: t.get("hold-error-expired"),
+            source: settings("BlockExpiredPatronOpacActions"),
+            next: t.get("loan-next-renew-enrolment"),
+        },
         HoldRefusal::Restricted => Explained {
             fact: t.get("hold-error-restricted"),
             source: t.get("loan-source-restriction"),

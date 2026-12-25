@@ -5,9 +5,13 @@ use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::discharge::{DischargeCode, DischargeKind, DischargeObstacle};
 use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::circulation_rules::CirculationDeskError;
+
+/// Most characters of the reason of a reversal.
+pub const MAX_REVERSAL_REASON_CHARS: usize = 500;
 
 /// A statement.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -24,11 +28,48 @@ pub struct IssueDischarge {
     pub at: Zoned,
 }
 
+/// Reverses a statement issued by mistake, or of a patron who came back (items 17 and 18).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReverseDischarge {
+    /// The patron.
+    pub patron: PatronId,
+    /// Which of their statements.
+    pub discharge: DischargeId,
+    /// Why, for the staff.
+    pub reason: String,
+    /// The desk.
+    pub desk: BranchId,
+    /// When, in the library's time zone.
+    pub at: Zoned,
+}
+
+impl ReverseDischarge {
+    /// The reason as stored: trimmed.
+    ///
+    /// # Errors
+    ///
+    /// A [`DischargeRefusal`] for a missing or too long reason.
+    pub fn checked_reason(&self) -> Result<&str, DischargeRefusal> {
+        let reason = self.reason.trim();
+        match reason.chars().count() {
+            0 => Err(DischargeRefusal::ReasonRequired),
+            length if length > MAX_REVERSAL_REASON_CHARS => {
+                Err(DischargeRefusal::ReasonTooLong { length })
+            }
+            _ => Ok(reason),
+        }
+    }
+}
+
 /// What the staff do with statements.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DischargeCommand {
     /// Issues one "on the date", which changes nothing else.
     IssueOnDate(IssueDischarge),
+    /// Issues a "closing", with everything it changes on the record (item 12).
+    Close(IssueDischarge),
+    /// Takes one back.
+    Reverse(ReverseDischarge),
 }
 
 impl DischargeCommand {
@@ -37,6 +78,8 @@ impl DischargeCommand {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::IssueOnDate(_) => "circ.issue_discharge",
+            Self::Close(_) => "circ.close_with_discharge",
+            Self::Reverse(_) => "circ.reverse_discharge",
         }
     }
 
@@ -44,7 +87,8 @@ impl DischargeCommand {
     #[must_use]
     pub const fn desk(&self) -> BranchId {
         match self {
-            Self::IssueOnDate(issue) => issue.desk,
+            Self::IssueOnDate(issue) | Self::Close(issue) => issue.desk,
+            Self::Reverse(reverse) => reverse.desk,
         }
     }
 
@@ -52,7 +96,8 @@ impl DischargeCommand {
     #[must_use]
     pub const fn patron(&self) -> PatronId {
         match self {
-            Self::IssueOnDate(issue) => issue.patron,
+            Self::IssueOnDate(issue) | Self::Close(issue) => issue.patron,
+            Self::Reverse(reverse) => reverse.patron,
         }
     }
 }
@@ -69,6 +114,34 @@ pub enum DischargeRefusal {
     /// The patron has loans in progress or owes money; everything that stops it (item 1).
     #[error("{0:?} stop the discharge")]
     Obstacles(Vec<DischargeObstacle>),
+    /// A closing is in force: no other statement is issued until it is reversed (item 16).
+    #[error("the record was closed on {on}")]
+    ClosedAlready {
+        /// The day it was closed.
+        on: Date,
+        /// The account that closed it, while it exists.
+        by: Option<String>,
+    },
+    /// The patron has no such statement.
+    #[error("the patron has no such statement")]
+    UnknownDischarge,
+    /// It was reversed before, at another desk perhaps (item 19).
+    #[error("the statement was reversed on {on}")]
+    ReversedAlready {
+        /// The day it was reversed.
+        on: Date,
+        /// The account that reversed it, while it exists.
+        by: Option<String>,
+    },
+    /// No reason was written.
+    #[error("a reversal needs a reason")]
+    ReasonRequired,
+    /// The reason is longer than [`MAX_REVERSAL_REASON_CHARS`].
+    #[error("the reason has {length} characters, more than {MAX_REVERSAL_REASON_CHARS}")]
+    ReasonTooLong {
+        /// How many characters it has.
+        length: usize,
+    },
 }
 
 impl DischargeRefusal {
@@ -79,6 +152,11 @@ impl DischargeRefusal {
             Self::NotOffered => "discharges-not-offered",
             Self::UnknownPatron => "discharges-unknown-patron",
             Self::Obstacles(_) => "discharges-refused",
+            Self::ClosedAlready { .. } => "discharges-closed-already",
+            Self::UnknownDischarge => "discharges-unknown",
+            Self::ReversedAlready { .. } => "discharges-reversed-already",
+            Self::ReasonRequired => "discharges-reason-required",
+            Self::ReasonTooLong { .. } => "discharges-reason-long",
         }
     }
 }
@@ -98,6 +176,27 @@ pub struct Discharge {
     pub branch: Option<String>,
     /// Its code; `None` on one that came from Koha.
     pub code: Option<DischargeCode>,
+    /// Its reversal, once it was reversed.
+    pub reversed: Option<Reversal>,
+}
+
+impl Discharge {
+    /// Whether it is a closing that nobody reversed (item 16).
+    #[must_use]
+    pub fn closes(&self) -> bool {
+        self.kind == DischargeKind::Closing && self.reversed.is_none()
+    }
+}
+
+/// The reversal of a statement (item 17).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Reversal {
+    /// When.
+    pub at: Zoned,
+    /// The account that reversed it, while it exists.
+    pub by: Option<String>,
+    /// Why, for the staff.
+    pub reason: Option<String>,
 }
 
 /// Reads the statements.

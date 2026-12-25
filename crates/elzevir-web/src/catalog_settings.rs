@@ -8,7 +8,7 @@ use axum::Form;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::call_number::{Frequency, Mark, Method, Profile, Starter};
+use elzevir_app::call_number::{Frequency, Mark, Method, Profile, Starter, System, Tables};
 use elzevir_app::catalog_settings::{
     CatalogSettings, CatalogSettingsCommand, CatalogSettingsError, CatalogSettingsRefusal,
     CatalogSettingsStore, NextBarcode,
@@ -125,7 +125,7 @@ struct Shown {
     /// The first branch, in name order, with a barcode prefix (item 17).
     branch: Option<String>,
     /// Sections generation reads now, managed ones included (ADR 0025).
-    tables: elzevir_app::call_number::Tables,
+    tables: Tables,
     /// Saved versions of each managed section, for the version list and rollback.
     versions: std::collections::BTreeMap<String, elzevir_app::call_number::versions::History>,
 }
@@ -231,8 +231,8 @@ fn page(
         scopes,
         profiles: profiles
             .iter()
-            .map(|(name, p)| profile_form(t, name, p))
-            .chain(std::iter::once(profile_form(t, "", &new)))
+            .map(|(name, p)| profile_form(t, name, p, tables))
+            .chain(std::iter::once(profile_form(t, "", &new, tables)))
             .collect(),
         inspection: tables
             .available()
@@ -406,7 +406,40 @@ fn starters(t: &I18n, chosen: Option<Starter>) -> Vec<StarterChoice> {
         .collect()
 }
 
-fn profile_form(t: &I18n, name: &str, p: &Profile) -> ProfileForm {
+/// How the interface names a declared system, or its absence.
+const fn system_key(system: Option<System>) -> &'static str {
+    match system {
+        Some(System::Pha) => "table-system-pha",
+        Some(System::CutterSanborn) => "table-system-cutter-sanborn",
+        None => "table-system-none",
+    }
+}
+
+/// Names the saved profiles whose number rule was made for another system than the one
+/// declared for `section` (CN-05). Advice only: no profile or number changes.
+pub(crate) fn misfit_text(
+    profiles: &std::collections::BTreeMap<String, Profile>,
+    section: &str,
+    system: Option<System>,
+    t: &I18n,
+) -> Option<String> {
+    let names: Vec<&str> = profiles
+        .iter()
+        .filter(|(_, profile)| profile.misfits(section, system))
+        .map(|(name, _)| name.as_str())
+        .collect();
+    (!names.is_empty()).then(|| {
+        t.get_texts(
+            "table-system-misfit",
+            &[
+                ("system", &t.get(system_key(system))),
+                ("profiles", &names.join(", ")),
+            ],
+        )
+    })
+}
+
+fn profile_form(t: &I18n, name: &str, p: &Profile, tables: &Tables) -> ProfileForm {
     use elzevir_app::call_number::{
         BiographyRule, CompiledRule, Corporate, CriticismRule, EventRule, LanguageMark, Personal,
         ShelfArea, TableDigits, TitleRule, TranslatorMark,
@@ -424,6 +457,12 @@ fn profile_form(t: &I18n, name: &str, p: &Profile) -> ProfileForm {
             TableDigits::PhaThree => "pha_three",
             TableDigits::PhaTwo => "pha_two",
         },
+        misfit: tables.misfit(p).map(|system| {
+            t.get_texts(
+                "call-digits-misfit",
+                &[("system", &t.get(system_key(Some(system))))],
+            )
+        }),
         personal: match p.personal {
             Personal::Recorded => "recorded",
             Personal::Base => "base",
@@ -653,7 +692,7 @@ mod inspection {
     use std::cmp::Ordering;
     use std::collections::BTreeMap;
 
-    use super::PageParams;
+    use super::{PageParams, misfit_text, system_key};
 
     const PAGE_SIZE: usize = 15;
 
@@ -686,9 +725,12 @@ mod inspection {
             .map(|(name, _)| name.clone())
             .collect();
         view.origin = origin(tables.origin(&view.selected), t);
+        if let Origin::Managed { managed, .. } = tables.origin(&view.selected) {
+            view.misfit = misfit_text(profiles, &view.selected, managed.system, t);
+        }
         // The list comes before any early return: rollback is the way out of a damaged
         // selection.
-        version_list(&mut view, versions, profiles);
+        version_list(&mut view, versions, profiles, t);
         let table = match tables.section(&view.selected) {
             Ok(Some(table)) => table,
             Ok(None) => {
@@ -763,6 +805,7 @@ mod inspection {
         view: &mut TableInspection,
         versions: &BTreeMap<String, History>,
         profiles: &BTreeMap<String, Profile>,
+        t: &I18n,
     ) {
         let Some(history) = versions.get(&view.selected) else {
             return;
@@ -779,6 +822,8 @@ mod inspection {
                 version: saved.version,
                 source: saved.source.clone(),
                 edition: saved.edition.clone(),
+                system: t.get(system_key(saved.system)),
+                misfit: misfit_text(profiles, &view.selected, saved.system, t),
                 digest: saved.sha256.get(..12).unwrap_or_default().to_owned(),
                 selected: saved.version == history.selected,
             })
@@ -802,6 +847,13 @@ mod inspection {
                         ("edition", &managed.edition),
                     ],
                 )];
+                lines.push(match managed.system {
+                    Some(_) => t.get_texts(
+                        "inspect-origin-system",
+                        &[("system", &t.get(system_key(managed.system)))],
+                    ),
+                    None => t.get("inspect-origin-no-system"),
+                });
                 if shadows {
                     lines.push(t.get("inspect-origin-shadow"));
                 }
@@ -812,7 +864,7 @@ mod inspection {
 
     #[cfg(test)]
     mod tests {
-        use elzevir_app::call_number::{Managed, Origin};
+        use elzevir_app::call_number::{Managed, Origin, System};
         use elzevir_domain::call_number::AuthorTable;
         use elzevir_web_templates::I18n;
         use std::sync::Arc;
@@ -825,6 +877,7 @@ mod inspection {
                 sha256: String::new(),
                 source: "Local copy".into(),
                 edition: "1969".into(),
+                system: Some(System::CutterSanborn),
                 table: Ok(Arc::new(AuthorTable::default())),
             };
             let origin = Origin::Managed {
@@ -834,11 +887,11 @@ mod inspection {
             for (t, words) in [
                 (
                     I18n::english().unwrap(),
-                    ["saved version", "revision", "replaces"],
+                    ["saved version", "Cutter-Sanborn, declared", "replaces"],
                 ),
                 (
                     I18n::portuguese().unwrap(),
-                    ["versão salva", "revisão", "substitui"],
+                    ["versão salva", "Cutter-Sanborn, declarado", "substitui"],
                 ),
             ] {
                 let lines = super::origin(origin, &t).join(" ");

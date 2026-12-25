@@ -23,8 +23,11 @@ use crate::circulation_rules::{CirculationCommand, CirculationOutput, Circulatio
 use crate::circulation_settings::{CirculationSettingsCommand, CirculationSettingsRefusal};
 use crate::contents::{ContentCommand, ContentOutput, ContentRefusal};
 use crate::covers::{CoverCommand, CoverOutput, CoverRefusal};
+use crate::discharges::DischargeCommand;
 use crate::invoices::InvoiceCommand;
 use crate::loan_notes::LoanNoteCommand;
+use crate::missed_searches::MissedSearchCommand;
+use crate::oai::{OaiSetCommand, OaiSetId, OaiSetRefusal};
 use crate::opac_rules::{OpacRulesCommand, OpacRulesRefusal};
 use crate::patron_messages::MessageCommand;
 use crate::patrons::{CategoryChange, PatronCommand, PatronOutput, PatronRefusal};
@@ -79,6 +82,20 @@ pub enum WriteCommand {
         /// Desired state, independent of the current revision.
         change: LibraryChange,
     },
+    /// A change to a group of the reports of the institution.
+    #[serde(skip)]
+    ChangeReportGroup {
+        /// Who asks.
+        by: StaffId,
+        /// Which group.
+        group: crate::reports::institution::GroupId,
+        /// What changes.
+        change: crate::reports::institution::GroupChange,
+    },
+    /// `reports.bring_groups`: the groups of reports the switch from Koha found, by name. One
+    /// already here stays as it is (reports.md, "Reports of the institution", item 8).
+    #[serde(skip)]
+    BringReportGroups(Vec<crate::reports::institution::Shelf>),
     /// In-process repository operation. Its operator must come from an authorized session.
     #[serde(skip)]
     Repository(Box<crate::repository::RepositoryCommand>),
@@ -149,6 +166,11 @@ pub enum WriteCommand {
     Board(BoardCommand),
     /// Writes the news and pages (docs/specs/interface/news-and-pages.md).
     Content(ContentCommand),
+    /// Keeps what the public searched for and did not find, sent by the server itself, or
+    /// marks noise; the log never has the words (docs/specs/opac/searches-without-result.md,
+    /// items 10 and 18).
+    #[serde(skip)]
+    MissedSearches(MissedSearchCommand),
     /// Changes the library's name, logo, accent, background and icon (docs/specs/interface/appearance.md).
     Appearance(AppearanceCommand),
     /// Changes the catalog settings (docs/specs/catalog/automatic-barcodes.md, item 17).
@@ -156,6 +178,9 @@ pub enum WriteCommand {
     /// Changes the rules that hide copies from the public
     /// (docs/specs/catalog/opac-visibility.md, item 16).
     OpacRules(OpacRulesCommand),
+    /// Changes the sets offered for harvest, or what is in one (docs/specs/opac/oai-pmh.md,
+    /// items 11 to 11h).
+    OaiSets(OaiSetCommand),
     /// Changes what the library expects of a record, or reads the catalog for it
     /// (docs/specs/catalog/quality-rules.md, items 8 and 11).
     QualityRules(QualityRulesCommand),
@@ -274,6 +299,11 @@ pub enum StaffCommand {
     /// An account saved its interface preferences
     /// (docs/specs/interface/account-preferences.md).
     Preferences(crate::staff_preferences::PreferencesSaved),
+    /// An account saw what changed up to a version.
+    ChangesSeen(crate::what_changed::ChangesSeen),
+    /// An account chose the columns and the order of one list (the same specification,
+    /// items 16 to 24).
+    ListView(crate::staff_preferences::ListViewSaved),
 }
 
 #[derive(Serialize)]
@@ -282,6 +312,11 @@ enum AuditPayload<'a> {
     Donor(crate::donors::DonorAudit),
     CaptureUsage(&'a crate::capture_usage::Event),
     AssistantTurn(&'a crate::assistant::audit::TurnEvent),
+    OaiSetRead {
+        set: OaiSetId,
+        joined: usize,
+        left: usize,
+    },
     Capture {
         #[serde(flatten)]
         origins: &'a serde_json::Value,
@@ -307,6 +342,25 @@ enum AuditPayload<'a> {
         report_id: i64,
         revision: i64,
         pinned: bool,
+    },
+    ReportGiven {
+        report_id: i64,
+        revision: i64,
+        name: &'a str,
+        shelved: bool,
+    },
+    ReportShelved {
+        report_id: i64,
+        shelved: bool,
+    },
+    ReportRemoved {
+        report_id: i64,
+        revision: i64,
+        name: &'a str,
+    },
+    ReportGroup {
+        report_group: i64,
+        removed: bool,
     },
     Report {
         report_id: i64,
@@ -393,6 +447,10 @@ enum AuditPayload<'a> {
         sha256: &'a str,
         bytes: usize,
     },
+    /// Nothing but who and when: with a moment beside it, even how many terms would say more
+    /// than the day, and a term marked as noise may be a name (searches-without-result.md,
+    /// items 10 and 18).
+    MissedSearches {},
     /// Who suggested and from which record, never what was typed: the note is the
     /// reader's own words (suggestions.md, item 3).
     Suggestion {
@@ -431,6 +489,8 @@ pub enum WriteOutput {
     KohaAuthoritiesMigrated(usize),
     /// What the switch did with one Koha list.
     KohaListMigrated(crate::koha_migration::KohaListWritten),
+    /// How many groups of reports the switch created.
+    ReportGroupsBrought(usize),
     /// What the switch did with each Koha label batch, in Koha's order.
     KohaLabelBatchesMigrated(Vec<crate::koha_migration::KohaBatchWritten>),
     /// What the switch did with each Koha card batch, in Koha's order.
@@ -493,12 +553,16 @@ pub enum WriteOutput {
     Board(BoardOutput),
     /// A news and pages command succeeded.
     Content(ContentOutput),
+    /// The searches without a result were written, or a mark of noise was.
+    MissedSearchesKept,
     /// An appearance command succeeded.
     Appearance(AppearanceOutput),
     /// A catalog settings command succeeded.
     CatalogSettings,
     /// The rules that hide copies from the public were saved.
     OpacRules,
+    /// A set offered for harvest was kept, deleted or read again.
+    OaiSets(OaiSetId),
     /// The rules of what a record must have were saved or read the catalog.
     QualityRules,
     /// The default values of a content type were kept or removed.
@@ -551,6 +615,8 @@ pub enum WriteOutput {
     Tasks(crate::tasks::TaskOutput),
     /// What the version that started has was recorded.
     Photographed,
+    /// That an account saw what changed was recorded.
+    ChangesSeen,
     /// A subscription command succeeded.
     Subscriptions(SubscriptionOutput),
     /// An issue command succeeded.
@@ -587,6 +653,9 @@ pub enum WriteRefusal {
     /// The report changed or this revision cannot be saved.
     #[error("report revision refused")]
     ReportRevision,
+    /// The report was not saved or moved, and the person can do something about it.
+    #[error(transparent)]
+    Report(#[from] crate::reports::institution::ReportRefusal),
     /// Domain refusal from the repository.
     #[error(transparent)]
     Repository(crate::repository::RepositoryError),
@@ -657,6 +726,9 @@ pub enum WriteRefusal {
     /// A change to the rules that hide copies was refused.
     #[error(transparent)]
     OpacRules(#[from] OpacRulesRefusal),
+    /// A change to the sets offered for harvest was refused.
+    #[error(transparent)]
+    OaiSets(#[from] OaiSetRefusal),
     /// A change to what the library expects of a record was refused.
     #[error(transparent)]
     QualityRules(#[from] QualityRulesRefusal),
@@ -781,6 +853,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::Consult(_) => "patrons.consult",
         PatronCommand::EndService(_) => "patrons.end_service",
         PatronCommand::RevealCpf(_) => "patrons.reveal_cpf",
+        PatronCommand::CountSignIn { .. } => "patrons.count_sign_in",
         PatronCommand::ViewWaitingHolds { .. } => "patrons.view_waiting_holds",
         PatronCommand::ViewHoldQueue { .. } => "patrons.view_hold_queue",
         PatronCommand::ViewNotices { .. } => "patrons.view_notices",
@@ -898,6 +971,8 @@ const fn staff_kind(command: &StaffCommand) -> &'static str {
         StaffCommand::ActiveBranch(_) => "staff.active_branch",
         StaffCommand::Navigation(_) => "staff.navigation",
         StaffCommand::Preferences(_) => "staff.preferences",
+        StaffCommand::ChangesSeen(_) => "staff.changes_seen",
+        StaffCommand::ListView(_) => "staff.list_view",
         StaffCommand::Profile(command) => command.kind(),
     }
 }
@@ -937,6 +1012,7 @@ impl WriteCommand {
             Self::MigrateKohaAuthorities(batch) => Some(batch.len()),
             // A batch's description and Items stay at the edge, as the lists' do.
             Self::MigrateKohaLabelBatches(batches) => Some(batches.len()),
+            Self::BringReportGroups(shelves) => Some(shelves.len()),
             // Card batches name patrons: only their count is written (patron-cards.md,
             // item 44).
             Self::MigrateKohaCardBatches(batches) => Some(batches.len()),
@@ -1003,6 +1079,42 @@ impl WriteCommand {
                 revision: *revision,
                 pinned: *pinned,
             },
+            Self::ChangeReportLibrary {
+                report_id,
+                change:
+                    LibraryChange::Give {
+                        revision,
+                        name,
+                        shelf,
+                    },
+                ..
+            } => AuditPayload::ReportGiven {
+                report_id: *report_id,
+                revision: *revision,
+                name,
+                shelved: shelf.is_some(),
+            },
+            Self::ChangeReportLibrary {
+                report_id,
+                change: LibraryChange::Shelve(place),
+                ..
+            } => AuditPayload::ReportShelved {
+                report_id: *report_id,
+                shelved: place.is_some(),
+            },
+            Self::ChangeReportLibrary {
+                report_id,
+                change: LibraryChange::Remove { revision, name },
+                ..
+            } => AuditPayload::ReportRemoved {
+                report_id: *report_id,
+                revision: *revision,
+                name,
+            },
+            Self::ChangeReportGroup { group, change, .. } => AuditPayload::ReportGroup {
+                report_group: group.0,
+                removed: matches!(change, crate::reports::institution::GroupChange::Remove),
+            },
             Self::RecordReportRun(_, run) => AuditPayload::ReportRun(run),
             Self::SaveReport(_, draft) => AuditPayload::Report {
                 report_id: draft.id,
@@ -1053,13 +1165,14 @@ impl WriteCommand {
             Self::ImportPatrons(cmd) => AuditPayload::Registration {
                 rows: cmd.rows.len(),
             },
-            // The patrons and their password hashes stay out of the audit log: only how many
-            // lines (patron-sheet.md, item 14).
-            Self::Patrons(PatronCommand::ImportSheet(import)) => AuditPayload::Registration {
-                rows: import.lines.len() + import.refused.len(),
-            },
             Self::CaptureUsage(_, event) => AuditPayload::CaptureUsage(event),
             Self::AssistantTurn(_, event) => AuditPayload::AssistantTurn(event),
+            // How many records, never the whole list of a large set.
+            Self::OaiSets(OaiSetCommand::Refresh(refresh)) => AuditPayload::OaiSetRead {
+                set: refresh.set,
+                joined: refresh.joined.len(),
+                left: refresh.left.len(),
+            },
             Self::ConfirmCapture(c) => AuditPayload::Capture {
                 origins: c.origins(),
                 assistance: c.assistance(),
@@ -1095,6 +1208,7 @@ impl WriteCommand {
             }
             Self::PurchaseSuggestions(SuggestionCommand::Create(new)) => suggestion_audit(new),
             Self::Circulation(command) if let Some(payload) = circulation_audit(command) => payload,
+            Self::MissedSearches(_) => AuditPayload::MissedSearches {},
             Self::Donors(command) => AuditPayload::Donor(command.audited()),
             Self::Repository(cmd) => AuditPayload::Repository(cmd.audit_payload()),
             Self::Staff(
@@ -1124,6 +1238,7 @@ impl WriteCommand {
             Self::RecordReportRun(_, _) => "reports.run",
             Self::SaveReport(_, _) => "reports.save",
             Self::ChangeReportLibrary { change, .. } => change.kind(),
+            Self::ChangeReportGroup { .. } => "reports.group",
             Self::ImportMovements(_) => "movements.import",
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportRecipe(_) => "recipe.import",
@@ -1133,6 +1248,7 @@ impl WriteCommand {
             Self::MigrateKohaAuthorities(_) => "catalog.migrate_koha_authorities",
             Self::MigrateKohaList(_) => "catalog.migrate_koha_list",
             Self::MigrateKohaLabelBatches(_) => "labels.migrate_koha_batches",
+            Self::BringReportGroups(_) => "reports.bring_groups",
             Self::MigrateKohaCardBatches(_) => "cards.migrate_koha_batches",
             Self::KohaSwitchReported(_) => "koha.switch_reported",
             Self::KohaSwitchPreviewed(_) => "koha.switch_previewed",
@@ -1155,9 +1271,11 @@ impl WriteCommand {
             Self::Circulation(command) => command.kind(),
             Self::Board(command) => board_kind(command),
             Self::Content(command) => command.kind(),
+            Self::MissedSearches(command) => command.kind(),
             Self::Appearance(command) => command.kind(),
             Self::CatalogSettings(command) => command.kind(),
             Self::OpacRules(command) => command.kind(),
+            Self::OaiSets(command) => command.kind(),
             Self::QualityRules(command) => command.kind(),
             Self::RecordDefaults(command) => command.kind(),
             Self::AuthorTable(command) => command.kind(),
@@ -1218,9 +1336,14 @@ impl WriteCommand {
             Self::Board(command) if !command.is_public() => Permission::StaffInterface,
             Self::RecordReportRun(_, _)
             | Self::SaveReport(_, _)
-            | Self::ChangeReportLibrary { .. } => Permission::ReportStudio,
+            | Self::ChangeReportLibrary { .. }
+            | Self::ChangeReportGroup { .. } => Permission::ReportStudio,
             // Koha: `tools.edit_additional_contents`.
-            Self::Content(_) => Permission::NewsAndPages,
+            Self::Content(_)
+            // Who keeps the portal (searches-without-result.md, item 12).
+            | Self::MissedSearches(
+                MissedSearchCommand::MarkNoise { .. } | MissedSearchCommand::CountAgain { .. },
+            ) => Permission::NewsAndPages,
             // Koha: the `serials` module (frequencies-and-patterns.md, item 19).
             Self::Serials(_) => Permission::SerialSettings,
             // Koha: `acquisition.currencies_manage` (budgets.md, item 6).
@@ -1275,7 +1398,9 @@ impl WriteCommand {
                 StaffCommand::ActiveBranch(_)
                 | StaffCommand::SignedIn(_)
                 | StaffCommand::Navigation(_)
-                | StaffCommand::Preferences(_),
+                | StaffCommand::Preferences(_)
+                | StaffCommand::ChangesSeen(_)
+                | StaffCommand::ListView(_),
             ) => Permission::StaffInterface,
             // Koha: `permissions` and `staffaccess`.
             Self::Staff(_) => Permission::StaffAccounts,
@@ -1284,6 +1409,8 @@ impl WriteCommand {
             Self::AuthorTable(_)
             | Self::CatalogSettings(_)
             | Self::OpacRules(_)
+            // Koha: `parameters.manage_oai_sets`.
+            | Self::OaiSets(_)
             | Self::QualityRules(_)
             | Self::RecordDefaults(_) => Permission::CatalogPolicy,
             // Koha: `manage_sysprefs` for how the portal looks.
@@ -1305,6 +1432,7 @@ impl WriteCommand {
             | Self::PreviousCopyPutBack(_)
             | Self::RestoreLeftoversRemoved(_)
             | Self::Photograph(_)
+            | Self::MissedSearches(MissedSearchCommand::Keep(_))
             | Self::SelectCapture(_)
             | Self::AiCenter(_) => Permission::System,
             // Koha: `tools.upload_local_cover_images`; here editing the record is enough
@@ -1315,6 +1443,7 @@ impl WriteCommand {
             | Self::LabelBatches(_)
             | Self::ShelfInventory(_)
             | Self::MigrateKohaLabelBatches(_)
+            | Self::BringReportGroups(_)
             | Self::Cover(_)
             | Self::CaptureUsage(_, _)
             | Self::ConfirmCapture(_)
@@ -1367,6 +1496,8 @@ impl WriteCommand {
             // Only the patron reads a message meant for them (patron-messages.md, item 4).
             Self::PatronLists(_)
             | Self::MigrateKohaList(_)
+            // Only the server says what is in a set (oai-pmh.md, item 11d).
+            | Self::OaiSets(OaiSetCommand::Refresh(_))
             // Only the server records its own runs (tasks.md, items 7 and 17).
             // and what each version had (what-changed.md, item 3).
             | Self::Photograph(_)
@@ -1511,10 +1642,16 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
                 _ => None,
             },
         },
-        // Neither the person's data nor the password hash (patron-account.md, item 38).
-        PatronCommand::SelfRegister(_) | PatronCommand::RegistrationRequest(_) => {
-            AuditPayload::Registration { rows: 1 }
-        }
+        // Neither the person's data nor the password hash (patron-account.md, item 38), nor
+        // whoever signed in (lgpd.md, item 33b).
+        PatronCommand::SelfRegister(_)
+        | PatronCommand::RegistrationRequest(_)
+        | PatronCommand::CountSignIn { .. } => AuditPayload::Registration { rows: 1 },
+        // The patrons and their password hashes stay out of the audit log: only how many
+        // lines (patron-sheet.md, item 14).
+        PatronCommand::ImportSheet(import) => AuditPayload::Registration {
+            rows: import.lines.len() + import.refused.len(),
+        },
         // The fields, never their values (patron-account.md, item 52).
         PatronCommand::Details(command) => {
             let (patron, fields) = command.audited();
@@ -1600,6 +1737,9 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
             StaffRestrictionCommand::Place(_) | StaffRestrictionCommand::Lift(_),
         ) => Permission::ManageRestrictions,
         // Koha: `borrowers.edit_borrowers`, which here is a permission of its own.
+        CirculationCommand::Discharge(DischargeCommand::Reverse(_)) => {
+            Permission::ReverseDischarges
+        }
         CirculationCommand::Discharge(_) => Permission::IssueDischarges,
         // Koha: `reserveforothers`.
         CirculationCommand::PlaceHold(_)

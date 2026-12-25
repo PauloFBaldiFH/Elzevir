@@ -196,7 +196,7 @@ pub struct Pinned {
     pub definition: String,
 }
 
-/// A report of the operator that can be pinned, at its current revision.
+/// A report of the institution that can be pinned, at its current revision.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Offered {
     /// The report.

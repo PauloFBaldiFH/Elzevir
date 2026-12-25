@@ -13,6 +13,7 @@ mod circulation;
 mod editor;
 mod fund_orders;
 mod guided;
+pub(crate) mod institution;
 mod library_words;
 mod lines;
 #[cfg(test)]
@@ -286,6 +287,7 @@ fn screen<'a>(
         mode: &input.mode,
         value: input.value,
         message: None,
+        told: None,
         sql_position: None,
         result: None,
         circulation_notes: Vec::new(),
@@ -567,7 +569,7 @@ async fn history(
             .await;
     match history {
         Ok(Ok(Some(history))) => {
-            let Some(&(latest_revision, _, _)) = history.revisions.first() else {
+            let Some(latest_revision) = history.revisions.first().map(|last| last.number) else {
                 return StatusCode::SERVICE_UNAVAILABLE.into_response();
             };
             let selected = history.selected;
@@ -615,7 +617,10 @@ async fn history(
                     .map(|query| asks::described(&state.inner.i18n, query))
                     .unwrap_or_default(),
                 edited_here,
-                revisions: &history.revisions,
+                revisions: (history.revisions.into_iter())
+                    .map(|one| (one.number, one.mode, one.saved_at, one.saved_by))
+                    .collect(),
+                of_institution: history.of_institution,
                 can_export: account.permissions.contains(&Permission::ReportExport),
             };
             ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
@@ -941,6 +946,10 @@ async fn save(
             page.message = Some("studio-save-refused");
             (StatusCode::CONFLICT, render(&page)).into_response()
         }
+        Ok(Err(PreviewError::Told(refusal))) => {
+            page.told = Some(institution::why(page.t, &refusal));
+            (StatusCode::CONFLICT, render(&page)).into_response()
+        }
         _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
 }
@@ -1010,6 +1019,7 @@ fn library_routes() -> axum::Router<AppState> {
 pub(crate) fn routes() -> axum::Router<AppState> {
     use axum::routing::get;
     axum::Router::new()
+        .merge(institution::routes())
         .route(
             "/equipe/relatorios/estudio/{id}/definicao",
             get(transfer::download),

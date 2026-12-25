@@ -33,6 +33,11 @@
 <p class="form-hint">{{ t.get("tp-publication-help") }}</p>
 <label>{{ t.get("tp-source") }}<input name="source" maxlength="256" autocomplete="off"></label>
 <label>{{ t.get("tp-edition") }}<input name="edition" maxlength="256" autocomplete="off"></label>
+<label>{{ t.get("tp-system") }}<select name="system" aria-describedby="tp-system-hint">
+<option value="">{{ t.get("table-system-none") }}</option>
+<option value="pha">{{ t.get("table-system-pha") }}</option>
+<option value="cutter_sanborn">{{ t.get("table-system-cutter-sanborn") }}</option>
+</select><span class="form-hint" id="tp-system-hint">{{ t.get("tp-system-hint") }}</span></label>
 <button type="submit" data-review formaction="/equipe/admin/catalogo/tabela/revisao">{{ t.get("tp-review") }}</button>
 </fieldset>
 </form>
@@ -48,7 +53,8 @@
 <button type="button" data-export>{{ t.get("tp-export") }}</button>
 <div data-publish hidden>
 <p data-publish-text></p>
-<button type="button" data-publish-go>{{ t.get("tp-publish") }}</button>
+<p class="digits-misfit" id="publish-misfit" data-misfit-text hidden></p>
+<button type="button" data-publish-go aria-describedby="publish-misfit">{{ t.get("tp-publish") }}</button>
 <button type="button" data-publish-cancel>{{ t.get("call-cancel") }}</button>
 </div>
 </div>

@@ -100,6 +100,7 @@ pub(crate) async fn lend(
                             exception: None,
                             keep_loan_period: false,
                             chosen_due: None,
+                            automatic_renewal: false,
                             at: at.clone(),
                         });
                         match loans.circulate(actor, command) {

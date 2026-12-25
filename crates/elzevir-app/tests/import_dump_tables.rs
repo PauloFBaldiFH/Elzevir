@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The tables of whole dumps against independent readings of the same files
+//! (`docs/evidence/import-v4/dump-tables/`; ADR 0047, delivery 6a.1). The
+//! dumps are fictional.
+#![expect(clippy::unwrap_used, reason = "fixtures and readings must be there")]
+
+use std::path::Path;
+
+use elzevir_app::import::dump_tables::{DumpReader, TableChoice, extract, list};
+use elzevir_app::import::table::{Delimiter, Encoding, TableReader};
+use sha2::{Digest, Sha256};
+
+/// Extracts every table and describes it as `oracle.py` does.
+fn extracted(dump: &[u8]) -> String {
+    let listed = list(dump, DumpReader::of(dump)).unwrap();
+    let mut lines: Vec<_> = listed
+        .tables
+        .chunks(64)
+        .flat_map(|tables| {
+            let choices: Vec<_> = tables
+                .iter()
+                .map(|table| TableChoice {
+                    table: table.name.clone(),
+                    leave_out: Vec::new(),
+                })
+                .collect();
+            let mut outputs = vec![Vec::new(); choices.len()];
+            extract(
+                dump,
+                &listed,
+                &choices,
+                outputs.iter_mut().collect(),
+                1 << 29,
+            )
+            .unwrap();
+            std::iter::zip(choices, outputs).collect::<Vec<_>>()
+        })
+        .map(|(choice, csv)| {
+            let mut digest = Sha256::new();
+            let (mut rows, mut columns) = (0, 0);
+            for row in TableReader::new(csv.as_slice(), Delimiter::Comma, Encoding::Utf8).unwrap() {
+                let cells = row.unwrap().cells;
+                columns = cells.len();
+                for cell in cells {
+                    digest.update(cell.as_bytes());
+                    digest.update([0x1F]);
+                }
+                digest.update([0x1E]);
+                rows += 1;
+            }
+            let digest = digest.finalize();
+            format!("{}\t{columns}\t{}\t{digest:x}\n", choice.table, rows - 1)
+        })
+        .collect();
+    lines.sort_unstable();
+    lines.concat()
+}
+
+fn agrees(dump: &str, reading: &str) {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let dump = std::fs::read(root.join(dump)).unwrap();
+    let evidence = root.join("docs/evidence/import-v4/dump-tables");
+    let mut lines: Vec<_> = std::fs::read_to_string(evidence.join(reading))
+        .unwrap()
+        .lines()
+        .map(|line| format!("{line}\n"))
+        .collect();
+    lines.sort_unstable();
+    assert_eq!(extracted(&dump), lines.concat());
+}
+
+#[test]
+fn a_mysqldump_gives_the_tables_the_conversion_script_gave() {
+    agrees(
+        "tools/schema-discovery/tramavelho-q7/input/dump.sql",
+        "tramavelho-q7.tsv",
+    );
+}
+
+#[test]
+fn an_archive_gives_the_tables_its_text_has() {
+    for archive in ["stored.dump", "zlib.dump", "piped.dump"] {
+        let archive = format!("crates/elzevir-app/tests/data/pgdmp/{archive}");
+        agrees(&archive, "synthetic.tsv");
+    }
+}
+
+#[test]
+fn the_biblivre_archive_gives_all_its_tables() {
+    agrees(
+        "samples-import-tool/biblivre-lab/biblivre_teste.dump",
+        "biblivre_teste.tsv",
+    );
+}

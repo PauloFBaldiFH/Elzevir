@@ -27,6 +27,7 @@ mod bin_period;
 mod duplicate_pages;
 mod merge_pages;
 mod merged_addresses;
+mod past_import_pages;
 mod record_batch_pages;
 mod undo_pages;
 mod withdrawn;
@@ -60,6 +61,7 @@ fn lent_and_damaged(data: &Path, ana: i64) -> i64 {
             exception: None,
             keep_loan_period: false,
             chosen_due: None,
+            automatic_renewal: false,
             at: at("2026-03-02T10:00:00"),
         })),
     );

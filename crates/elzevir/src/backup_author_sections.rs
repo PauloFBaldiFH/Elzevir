@@ -49,6 +49,7 @@ fn make_archive(directory: &Path, output: &Path, managed: bool) {
             bytes: b"Ab 008",
             source: "Local",
             edition: "2",
+            system: None,
             mapping: &serde_json::from_str(r#"{"encoding":"utf8","section":"kids"}"#).unwrap(),
             profiles: &store.profiles().unwrap(),
             baseline: Baseline::File(&AuthorTable::parse(FILE).unwrap().0),

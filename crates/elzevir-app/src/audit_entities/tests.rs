@@ -50,7 +50,7 @@ fn entity_numbers_are_distinct_and_keep_the_catalog_ones() {
     numbers.sort_unstable();
     numbers.dedup();
     assert_eq!(numbers.len(), count);
-    assert_eq!(numbers, (1..=27).collect::<Vec<_>>());
+    assert_eq!(numbers, (1..=28).collect::<Vec<_>>());
     assert_eq!(AuditEntity::of_catalog(EntityKind::Hub).number(), 1);
     assert_eq!(AuditEntity::of_catalog(EntityKind::Work).number(), 2);
     assert_eq!(AuditEntity::of_catalog(EntityKind::Instance).number(), 3);
@@ -68,6 +68,7 @@ fn a_checkout_is_in_the_patron_and_the_item_history() {
         exception: None,
         keep_loan_period: false,
         chosen_due: None,
+        automatic_renewal: false,
         at: now(),
     }));
     let output = WriteOutput::Circulation(CirculationOutput::CheckedOut(CheckedOut {
@@ -103,6 +104,7 @@ fn a_checkout_that_returns_the_item_first_is_in_the_history_of_who_had_it() {
         keep_loan_period: false,
         chosen_due: None,
         at: now(),
+        automatic_renewal: false,
     }));
     let output = WriteOutput::Circulation(CirculationOutput::CheckedOut(CheckedOut {
         loan: LoanId(9),

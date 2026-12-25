@@ -33,6 +33,7 @@ use crate::catalog::{CatalogCommand, CatalogOutput};
 use crate::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange};
 use crate::commands::{StaffCommand, WriteCommand, WriteOutput};
 use crate::holds::HoldId;
+use crate::oai::OaiSetCommand;
 use crate::patrons::{PatronCommand, PatronOutput};
 use crate::quality_rules::QualityRulesCommand;
 use crate::record_merge::items;
@@ -100,6 +101,8 @@ pub enum AuditEntity {
     /// A task the server runs by itself, by its number (docs/specs/operations/tasks.md,
     /// item 18).
     Task,
+    /// A saved report, of a person or of the institution.
+    Report,
 }
 
 /// The id of the one [`AuditEntity::CirculationRules`] entity.
@@ -118,10 +121,12 @@ pub const OPAC_SETTINGS: i64 = 5;
 pub const QUALITY_SETTINGS: i64 = 6;
 /// The id of the default values of a new record as an [`AuditEntity::Settings`] entity.
 pub const RECORD_DEFAULTS: i64 = 7;
+/// The id of the sets offered for harvest as an [`AuditEntity::Settings`] entity.
+pub const OAI_SETS: i64 = 8;
 
 impl AuditEntity {
     /// Every kind, in number order.
-    pub const ALL: [Self; 27] = [
+    pub const ALL: [Self; 28] = [
         Self::Hub,
         Self::Work,
         Self::Instance,
@@ -149,6 +154,7 @@ impl AuditEntity {
         Self::Donor,
         Self::GiftEntry,
         Self::Task,
+        Self::Report,
     ];
 
     /// The number `audit_entities.entity_kind` stores. Hub to Item keep the numbers of
@@ -183,6 +189,7 @@ impl AuditEntity {
             Self::Donor => 25,
             Self::GiftEntry => 26,
             Self::Task => 27,
+            Self::Report => 28,
         }
     }
 
@@ -338,6 +345,7 @@ fn one(entity: AuditEntity, id: i64) -> Touched {
 
 /// The entities `command` touched, given what it returned.
 #[must_use]
+#[expect(clippy::too_many_lines, reason = "one arm for each group of commands")]
 pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
     use AuditEntity as E;
     match command {
@@ -361,11 +369,26 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
                 .id(E::Instance, family.instance.0)
                 .or(Untouched::Bulk)
         }
-        WriteCommand::RecordReportRun(staff, _) | WriteCommand::SaveReport(staff, _) | WriteCommand::ChangeReportLibrary { owner: staff, .. } => one(E::StaffAccount, staff.0),
+        WriteCommand::RecordReportRun(staff, _) | WriteCommand::ChangeReportGroup { by: staff, .. } => one(E::StaffAccount, staff.0),
+        WriteCommand::SaveReport(staff, _) => Touches::default()
+            .id(E::StaffAccount, staff.0)
+            .maybe(E::Report, as_variant!(output, WriteOutput::ReportSaved).copied())
+            .or(Untouched::Bulk),
+        WriteCommand::ChangeReportLibrary { owner: staff, report_id, change } => {
+            use crate::reports::studio::LibraryChange as C;
+            let touched = Touches::default().id(E::StaffAccount, staff.0);
+            match change {
+                // What a person keeps for themselves changes nothing of the report.
+                C::Favorite(_) | C::Category(_) | C::Share { .. } => touched,
+                C::Give { .. } | C::Shelve(_) | C::Remove { .. } | C::Pin { .. } => touched.id(E::Report, *report_id),
+            }
+            .or(Untouched::Bulk)
+        }
         WriteCommand::ImportAuthorities(_)
         | WriteCommand::MigrateKohaAuthorities(_)
         | WriteCommand::MigrateKohaList(_)
         | WriteCommand::MigrateKohaLabelBatches(_)
+        | WriteCommand::BringReportGroups(_)
         | WriteCommand::MigrateKohaCardBatches(_)
         // The report of the switch names preferences and Koha's rules, which its own page
         // reads (koha-cutover.md, item 11a).
@@ -403,7 +426,10 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         | WriteCommand::LabelBatches(_)
         | WriteCommand::CardBatches(_)
         // Reading the catalog for a rule is nobody's decision.
-        | WriteCommand::QualityRules(QualityRulesCommand::Measure) => Touched::Nothing(Untouched::NoHistory),
+        | WriteCommand::QualityRules(QualityRulesCommand::Measure)
+        // What a search finds changes by itself all day: only the choices of people are the
+        // history of the sets.
+        | WriteCommand::OaiSets(OaiSetCommand::Refresh(_)) => Touched::Nothing(Untouched::NoHistory),
         // The book read is in its Item's History; opening and ending a session touch none.
         WriteCommand::ShelfInventory(_) => match as_variant!(output, WriteOutput::ShelfInventory) {
             Some(ShelfInventoryOutput::Read(reading, _)) => reading
@@ -418,6 +444,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::Appearance(_) => one(E::Settings, APPEARANCE),
         WriteCommand::AuthorTable(_) | WriteCommand::CatalogSettings(_) => one(E::Settings, CATALOG_SETTINGS),
         WriteCommand::OpacRules(_) => one(E::Settings, OPAC_SETTINGS),
+        WriteCommand::OaiSets(_) => one(E::Settings, OAI_SETS),
         WriteCommand::QualityRules(_) => one(E::Settings, QUALITY_SETTINGS),
         WriteCommand::RecordDefaults(_) => one(E::Settings, RECORD_DEFAULTS),
         WriteCommand::CirculationSettings(_) => one(E::Settings, CIRCULATION_SETTINGS),
@@ -439,7 +466,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         // The run is in the history of its task (tasks.md, item 5).
         // What a person asked for, and not what the server does every hour.
         WriteCommand::Tasks(TaskCommand::Ask { task, .. }) => one(E::Task, task.number()),
-        WriteCommand::Tasks(_) | WriteCommand::Photograph(_) => Touched::Nothing(Untouched::Run),
+        WriteCommand::Tasks(_) | WriteCommand::Photograph(_) | WriteCommand::MissedSearches(_) => Touched::Nothing(Untouched::Run),
     }
 }
 
@@ -467,8 +494,10 @@ fn staff(command: &StaffCommand, output: &WriteOutput) -> Touched {
             .id(E::StaffAccount, change.staff.0)
             .id(E::Branch, change.to)
             .or(Untouched::Run),
+        StaffCommand::ChangesSeen(_) => Touched::Nothing(Untouched::NoHistory),
         StaffCommand::Navigation(saved) => one(E::StaffAccount, saved.staff.0),
         StaffCommand::Preferences(saved) => one(E::StaffAccount, saved.staff.0),
+        StaffCommand::ListView(saved) => one(E::StaffAccount, saved.staff.0),
     }
 }
 
@@ -676,7 +705,10 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
             .id(E::Patron, id.0)
             .ids(E::Patron, guarantors.iter().filter_map(guarantor_patron))
             .or(Untouched::Run),
-        PatronCommand::ApplyRetention { .. } => Touched::Nothing(Untouched::Run),
+        // The count is of nobody.
+        PatronCommand::ApplyRetention { .. } | PatronCommand::CountSignIn { .. } => {
+            Touched::Nothing(Untouched::Run)
+        }
         PatronCommand::MigrateKoha(_)
         | PatronCommand::MigrateKohaCirculation(_)
         | PatronCommand::MigrateKohaAccounts(_)

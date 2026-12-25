@@ -681,7 +681,7 @@ In a summary, each number opens the rows it is made of: a cell, a value across, 
    The rows are read when the tab opens, at one instant as any run ("Report run"). When the collection changed since the report ran, the list has what there is now, and the report run again agrees with it.
 3. **Totals.** A total is of every row the filter lets in, and opens them. In a report that keeps only its first lines, or those that measure so much, it is of those lines: it opens their rows when all the lines are on the page, and otherwise the page says to show more lines per page.
 4. **Columns.** What a person knows such a row by, as the barcode, title, call number, and branch of an Item, and before them the groups when the number is of several lines. A column the account may not see is left out.
-5. **Patrons.** The rows of loans, holds, account lines, and notices have the name of the patron only for an account that sees patrons; without that permission they open with no name. A number of a report that uses a patron opens only with the permission, asked again at that moment. Each opening with personal data is in the History of the staff account as any run ("Patrons in a report", item 6).
+5. **Patrons.** The rows of loans, movements, holds, account lines, and notices have the name of the patron only for an account that sees patrons; without that permission they open with no name. A number of a report that uses a patron opens only with the permission, asked again at that moment. Each opening with personal data is in the History of the staff account as any run ("Patrons in a report", item 6).
 6. **It is a report.** **Open these rows in the blocks** opens the definition as blocks, not saved yet: a column more, another order, a name, and it stays in the library, with its files. What the summary asked of its rows is asked again. A personal value of a patron, such as the name in a group, is never written in the definition: it is one more question, and goes only as an answer, so a report that is kept or shared does not name who it was made for.
 7. **What has no list.** Lines of an instant each, as the time of a checkout, because a filter asks for days: no number of such a report is a button, and grouping by the day has them. The same goes for lines of an amount of Acquisitions, which is kept in parts of a cent and asked for in cents: two lines can show the same amount. A line of a date that is not in the calendar, which an import can bring, and a total of more lines than a definition can tell apart (its limits are in "Report definition"): the page says so and what to open instead.
 8. **What the page carries.** The definition that ran and the stored value of each group, because two values of a list can have one name. So the rows are those of the report on the screen, also when it was changed or is not saved, and they are read with what the account may read, whatever the page sends.
@@ -739,16 +739,16 @@ A list of Items, of patrons, or of records goes from a report to the tools that 
    | Owed by patrons | the sum of "Owed" ("Accounts in a report", item 4) | branch that made the line |
 
 3. **What a report shows here.** Of a summary with totals, the total of each measure; of a summary without groups, its one line; of rows, how many lines there are and the columns added up; of any other summary, how many lines there are. No line of a report is shown, only what it comes to.
-4. **Pinned by the library.** Whoever has the permission to configure the system pins one of their own saved reports to the page, up to 12, and removes any that is pinned. Everyone who opens the page sees the pinned ones after those of the product, by name. The choice is of the institution, so it asks for the permission of the other choices of the institution, besides the Studio.
+4. **Pinned by the library.** Whoever has the permission to configure the system pins a [report of the institution](#reports-of-the-institution) to the page, up to 12, and removes any that is pinned. A personal report is not offered: what everyone sees here is what everyone can open and mend, and its owner gives it to the institution first. Everyone who opens the page sees the pinned ones after those of the product, by name. The choice is of the institution, so it asks for the permission of the other choices of the institution, besides the Studio.
    - The pin holds the revision that was pinned. A later revision does not change the page; pinning the report again takes the page to its current revision.
-   - The pin does not depend on its author any more. When the author changes the report, the page stays at the revision pinned; when the account of the author is disabled, the report stays on the page and still opens; and whoever has the permission can remove it, author or not. A saved report cannot be deleted today; if one is, its pin goes with it.
+   - The pin does not depend on who made the report. When anyone changes it, the page stays at the revision pinned; when the account of its author is disabled, the report stays on the page and still opens; when the report is deleted, its pin goes with it.
    - Everyone who opens the page sees the title of a pinned report and can open it and read its blocks. Pinning says so. Each person's own permissions and report branches still decide what the numbers count, so two people can read different numbers.
-   - Removing one changes no report: it is still saved in the library of its author.
+   - Removing one changes no report: it is still among those of the institution.
 5. **What cannot be pinned**, with the reason: a report that asks something when it runs, because nobody is there to answer (a relative day, such as "the first day of this month", does it without asking); a report that reads personal data of a patron in any way, even in a filter; a statement in SQL; and a report that runs only in the form of before. It is checked where the report is offered, when it is pinned, in the writer, and again when the page is read, so a field that becomes personal later leaves the page.
 6. **No patron data.** Only totals, of reports that read no personal field. The route is not one of those that show patrons, and the boundary test opens it with a patron on loan. For the same reason a run for this page writes no line in the History; opening a report from it does, as any run.
 7. **What an account does not see.** A number about something the account may not read is not on the page; a list at the end says which and the permission it needs. The numbers of loans, movements, holds, patrons, and accounts are of the account's [report branches](#report-branches), which the page names once.
 8. **Cost.** The reports run one after the other in one of the two places for running reports. Once 5 seconds have passed no other starts: those left say so and can still be opened. A report that stops at its own deadline says why. When both places are taken, the page says so and keeps every button.
-9. **History.** Pinning and removing are lines of the History of the staff account, with the number and the revision of the report.
+9. **History.** Pinning and removing are lines of the History of the report and of the staff account, with the number and the revision of the report.
 
 ## Report files
 
@@ -765,16 +765,30 @@ The whole report as a file, from its result page, for an account that may export
 
 ## Ready reports
 
-> Status: `RS2-06` and `RS4-06`.
+> Status: `RS2-06`, `RS4-06`, `RS7-04`, and `RS5-04`.
 
-Reports the product brings written, on the page of templates (`/equipe/relatorios/estudio/modelos`). They are definitions of version 2, like one an operator writes.
+Reports the product brings written, on the page of templates (`/equipe/relatorios/estudio/modelos`), by what they are about. They are definitions of version 2, like one an operator writes, with no code of any library: what a library names is asked when the report runs. Each is offered to the accounts that may see what it shows.
 
 1. **Collection by class and content.** The fixed report of items 5 to 7, rebuilt: the Items not withdrawn, main classes down the side and kinds of content along the top, with totals. It has the same counts. What differs is the shape: a cell with no Item is 0, where the fixed report has no line, and what has no class or no content comes first, as in every report of the Studio. The fixed report stays on its page, because an account without the Studio opens it there.
 2. **Titles by author.** Each heading of an Agent with how many Works name it in any role, in the order of the headings. A Work that names it twice counts once (corpus `C-16`).
 3. **Publishers with the most titles.** The 50 publishers with the most Instances, the largest count first. An Instance with no publisher does not count (corpus `C-24`).
 4. **Checkouts, returns, renewals, and in-house uses by branch.** The fixed report of [circulation](#circulation), rebuilt: branches and patron categories down the side and each kind of movement along the top, for the days asked, with totals. It has the same counts for the account's report branches, and the renewals besides. A movement of nobody's category, as every in-house use, is in the line with no category. It is offered to whoever operates the desk.
 5. **Registered and active patrons by category.** The fixed report of patrons, rebuilt: each category with its patrons in the branches picked, and how many of them borrowed since the day asked, with totals. It has the same counts for the account's report branches, and a category without patrons shows zero. It is offered to whoever sees patrons. Both fixed reports stay on their page, for accounts without the Studio.
-6. **Opening one** saves a copy under its title in the operator's library and opens it where it runs. The copy is the operator's: it can be shared and downloaded, and a later version of the product does not change it. When the library already has a report with that title, or is full, nothing is saved and the page says so.
+6. **Every accepted entry of the [acceptance corpus](report-acceptance-corpus.md).** Besides `C-16` and `C-24` above:
+
+   | About | Ready reports, with their entry |
+   |---|---|
+   | Catalog | Works in a range of numbers (`C-02`), publications between two years (`C-23`) |
+   | Items | every Item, newest first (`C-01`), and in full (`C-17`), between two call numbers (`C-21`), with no barcode (`C-13`), not seen since a day (`C-14`), withdrawn (`C-07`) |
+   | Loans | checkouts of each day from Monday to Friday (`C-19`), titles by returned loans (`C-08`), the 20 and the 50 titles most on loan (`C-20`, `C-26`) |
+   | Loans, with the patron | open loans, with and without an additional field of the patron picked when it runs (`C-03`), overdue (`C-05`), due today (`C-25`), made today, all or of one material (`C-27`, `C-28`), returned (`C-09`), open and returned (`C-11`), the 200 latest renewals (`C-10`) |
+   | Patrons | by day of enrolment (`C-04`), the 10 with the most returned loans (`C-12`), the 50 who owe the most (`C-22`), the holds they placed themselves (`C-06`) |
+
+   `C-18` has no counterpart, because the core keeps no MARC record. `C-15` is the count of item 9.
+7. **Lost Items and what replacing them costs.** Each lost Item by owning branch, with when it was lost, the status the library names, its barcode, title, and replacement cost, the latest first, and the total of the costs. It is of the whole collection, as every report of the catalog.
+8. **Desk exceptions by reason.** Branches and reasons down the side, checkouts and renewals along the top, for the days asked, with totals ([below](#desk-exceptions-and-opac-sign-ins-in-a-report)). It is offered to whoever operates the desk.
+9. **Sign-ins to the OPAC by category.** How many times patrons signed in, by home branch and patron category, for the days asked, with the total. It is offered to whoever operates the desk.
+10. **Opening one** saves a copy under its title in the operator's library and opens it where it runs. The copy is the operator's: it can be shared and downloaded, and a later version of the product does not change it. When the library already has a report with that title, or is full, nothing is saved and the page says so.
 
 ## Report in the editor
 
@@ -1050,6 +1064,49 @@ A report in SQL asks whoever runs it, with the same fields, the same refusals, a
    - The patron who made a suggestion is a patron ("Patrons in a report"), with the permission, the declaration, and the note in the History of any other.
 5. **The report of funds of version 1.** A saved report of source 103 opens as a report of the funds, in the order of their codes. The budget, which was chosen beside the report, becomes its first question. The beginning of the code, which was also typed beside it, is not kept: it is a filter anyone can add to the report. Amounts are compared to the cent, where version 1 compared the millionths that nobody saw.
 6. **Not here.** The contacts of a vendor, which are people, and its addresses. What a patron wrote in a suggestion, personal data that a purchase does not need. Who created or decided something, which the History tells. The discount and the tax rate, whose effect is in the prices.
+
+## Desk exceptions and OPAC sign-ins in a report
+
+> Status: `RS5-04`. Entities `desk_exception` and `opac_sign_ins` of the report model; migration 291.
+
+What the fixed reports and the wizards of Koha leave to SQL: which rules the desk passes over, and whether the OPAC is being used.
+
+1. **A desk exception is one row:** the operation it was used in (a checkout or a renewal), when, the reason the library picked, the branch of the desk, the Item, and the staff account that opened it. One exception covers every situation of its operation ([desk exceptions](../circulation/desk-exceptions.md), item 13), so it counts once.
+2. **It never says for whom.** The patron and the note the desk wrote are not in the table: the note is free text about a person. Both stay in the History, for whoever may read it there.
+3. **An exception with no reason** is one written while the register was empty. It shows with no value, and "missing" finds it.
+4. **The account that opened it** is offered to an account with the "staff accounts" permission, as each colleague's work is not for everyone at the desk. A question about it shows no names to the others, and the report is refused when it runs, saying which permission it asks for.
+5. **Where it comes from.** The checkout and the renewal write the row in the same transaction as the operation. Migration 291 fills in those from before from the audit log, whose entry keeps the exception whole. A renewal logged before the desk was recorded takes the branch of its own row. An exception whose branch cannot be known is left out, and stays in the log. The exception of a checkout undone by mistake goes with it ([checkout](../circulation/checkout.md), item 38), and only the log keeps both.
+6. **Sign-ins to the OPAC are a count** (corpus `C-15`, Paulo, 2026-12-23): how many times patrons of a branch and of a category signed in on a day. No table says who, so no report can ([LGPD](../circulation/lgpd.md), item 33b). It starts counting with the version that brings it, because nothing recorded sign-ins before.
+7. **Who sees them.** Both need the permission to operate the desk and are limited to the account's report branches: the branch of the desk for an exception, the home branch of the patrons for a sign-in.
+8. **Lost Items need no entity of their own.** They are Items with "lost" set: the Item has the status, the day, the owning branch, and the replacement cost, and a test compares the ready report with the table.
+
+## Reports of the institution
+
+> Status: `RS6-01`. Basis: Koha's saved reports (`reports/guided_reports.pl`, `C4/Reports/Guided.pm`, tables `saved_sql` and `authorised_values` with `REPORT_GROUP` and `REPORT_SUBGROUP`). Migration @MIGRATION@.
+
+In Koha every saved report belongs to everyone who opens reports. Until here every report of the Studio belonged to one person, and another could only take a copy. A library needs both.
+
+1. **A report belongs to a person or to the institution.** A personal report is as before: only its owner opens and changes it, and shares copies. A report of the institution is listed to every account that opens the Studio, which runs it, copies it, and changes it, as `create_reports` allows in Koha. A run still asks the account for what the report reads: the branches granted to it, and the permission of each entity and field.
+2. **Moving.** The owner moves a report to the institution, with a title no other report of the institution has. It leaves the owner's reports, with its revisions; its copies in the hands of others go, as after any new revision, because everyone opens the original now. Nobody owns it after that: an account that is disabled takes no report of the institution with it. The way back is a copy: any account can take one for itself, and deleting the original is item 5.
+3. **Groups and subgroups.** The reports of the institution are listed by group and, inside it, by subgroup, two levels as in Koha. A report without a group is listed first. A group is a name the library writes, up to 60 characters, and no two of the same place are equal, letter case aside. A group is created when it is first used, and it can be renamed. Renaming one to a name that is there joins the two. One that no report uses is not in the filter of the list, and it stays offered until it is deleted. Deleting a group leaves its reports without one and deletes the subgroups inside it.
+4. **SQL reports.** One written in SQL is of the institution as any other, and only accounts with the SQL permission see it in the list, open it, or change it, the rule of the personal library.
+5. **Deleting.** Whoever changes a report of the institution can delete it, saying so in a second step. It stops existing for everyone, with its revisions. The History keeps that it existed, with its title.
+6. **Two people at once.** A change says the revision it started from. When someone saved in between, nothing is saved, the page says who is ahead and when that was saved, and what was typed stays.
+7. **History.** Every report has a History, read by the audit reader: created, each new revision, moved to the institution, put in a group, deleted. Each run is in the History of the account that ran it. The History of a report of the institution is for whoever opens it; that of a personal one is its owner's, and that of a deleted one is for every account with the Studio. It says who and when, and never the text of the report.
+8. **What comes from Koha.** The switch brings the groups and the subgroups with their names (`REPORT_GROUP`, `REPORT_SUBGROUP`, whose `lib_opac` is the code of the group above), so the library finds its shelves ready. The codes are read at the boundary and not kept. The SQL of the reports does not come (corpus, item 11), and what stays behind is on the [switch list](../migration/koha-left-behind.md).
+9. **Differences from Koha.** A report has an owner until it is given to everyone, so a draft does not crowd the list of the library. There are two levels with free names, without codes. Koha lets two people overwrite each other.
+10. **Limits.** The institution keeps up to 1,000 reports. A report keeps up to 100 revisions, as a personal one does. A title has up to 100 characters.
+11. **Screens.** All ask for the Studio permission, and none is in the hub of another area.
+
+| Address | What it is |
+|---|---|
+| `/equipe/relatorios/instituicao` | The list: search by title, by group, and by one's favorites; sorted by group, title, or last revision; 50 to a page |
+| `/equipe/relatorios/instituicao/{id}` | One report: who saved the current revision, its group, its deletion |
+| `/equipe/relatorios/instituicao/grupos` | The groups: another name, joining, deletion |
+| `/equipe/relatorios/estudio/{id}/instituicao` | Giving a report of one's own to the institution, reached from its revision history |
+| `/equipe/relatorios/estudio/{id}/alteracoes` | The History of a report |
+
+Running, editing, the revisions, and the copies are the pages of the Studio, the same for both kinds of report.
 
 ## Reporting Studio • first analytical surface
 

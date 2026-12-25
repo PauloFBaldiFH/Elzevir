@@ -3,7 +3,7 @@
 
 //! The declaration of personal data (docs/specs/circulation/lgpd.md, items 22 to 27).
 
-use crate::personal_data::{Anonymized, Movement, PersonalTable};
+use crate::personal_data::{Anonymized, AnonymousTable, Movement, PersonalTable};
 
 /// Every table that keeps data about a patron, in the declaration's order.
 pub const PERSONAL_TABLES: &[PersonalTable] = &[
@@ -747,5 +747,19 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
             "Every logged command that names the patron loses the patron's personal fields, and those of their loans and holds lose the patron; the rest of the command stays (items 5 and 35).",
         ),
         statement: None,
+    },
+];
+
+/// The tables of what the public does that keep nobody's data (item 27a).
+pub const ANONYMOUS_TABLES: &[AnonymousTable] = &[
+    AnonymousTable {
+        table: "missed_searches",
+        columns: &["day", "term", "searches"],
+        why: "What the public searched for and did not find: the words, the day and how many times. Nothing says who searched, from where or at what hour; words that look like a document, a phone or an e-mail address are never kept, and staff see a term only when it was searched twice or more (docs/specs/opac/searches-without-result.md).",
+    },
+    AnonymousTable {
+        table: "missed_search_noise",
+        columns: &["term", "day"],
+        why: "The words of the public that staff marked as noise, and the day of the mark. Nothing says who searched them, and because the words may be a name the mark expires like the counts, and the audit log never has the words (docs/specs/opac/searches-without-result.md, items 17 and 18).",
     },
 ];

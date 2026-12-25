@@ -131,14 +131,22 @@ pub struct ReportTemplates<'a> {
     pub csrf: &'a str,
     /// Why a ready report was not saved.
     pub refused: Option<&'static str>,
-    /// Ready reports: the name and the key of the title of each.
-    pub ready: Vec<(&'static str, &'static str)>,
+    /// Ready reports, by what they are about.
+    pub ready: Vec<ReadyGroup>,
     /// Institution branches in name order.
     pub branches: Vec<(i64, String)>,
     /// Available operational reports, with Studio paths and translation keys.
     pub operational: Vec<(&'static str, &'static str)>,
     /// Whether the operator may open SQL templates.
     pub can_sql: bool,
+}
+
+/// The ready reports about one subject.
+pub struct ReadyGroup {
+    /// The key of its name.
+    pub title: &'static str,
+    /// The name and the key of the title of each.
+    pub reports: Vec<(&'static str, &'static str)>,
 }
 
 /// Budget selector and direct order charges for permitted funds.
@@ -265,6 +273,8 @@ pub struct ReportStudio<'a> {
     pub mode: &'a str,
     /// Safe diagnostic message key.
     pub message: Option<&'static str>,
+    /// Why the report was not saved, when it takes more than a fixed sentence.
+    pub told: Option<String>,
     /// Line, column, and textarea caret offset of an unsupported SQL construct.
     pub sql_position: Option<(usize, usize, usize)>,
     /// Localized notes for the last authorized circulation preview only.
@@ -303,8 +313,10 @@ pub struct ReportHistory<'a> {
     pub asks: Vec<(String, Option<String>, String)>,
     /// Whether the block editor opens this revision, to change or copy it.
     pub edited_here: bool,
-    /// Revision number, mode and UTC save time.
-    pub revisions: &'a [(i64, String, String)],
+    /// Revision number, mode, UTC save time, and the login of who saved it.
+    pub revisions: Vec<(i64, String, String, Option<String>)>,
+    /// Whether it is of the institution, and not of the person who opened it.
+    pub of_institution: bool,
 }
 
 /// What the page of the Studio edits besides the reports in blocks of the catalog.

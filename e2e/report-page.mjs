@@ -68,7 +68,7 @@ db.prepare("INSERT INTO report_revisions (report_id, revision, mode, body) VALUE
     JSON.stringify({ version: 2, entity: "item", show: { summary } }),
   );
 });
-db.prepare("INSERT INTO report_definitions (id, owner, name, revision) VALUES (?, ?, 'Copies by branch', 1)").run(OLD + 20, author);
+db.prepare("INSERT INTO report_definitions (id, owner, name, revision) VALUES (?, NULL, 'Copies by branch', 1)").run(OLD + 20);
 db.prepare("INSERT INTO report_revisions (report_id, revision, mode, body) VALUES (?, 1, 'blocks', ?)").run(
   OLD + 20,
   JSON.stringify({
@@ -140,7 +140,7 @@ async function panel(name, page) {
   await page.setViewportSize(size);
   await page.getByRole("button", { name: "Remove from this page" }).press("Enter");
   await page.waitForURL(/\?removed=true$/);
-  assert.equal(await focused(), "The report left this page. It is still saved in the reports of its author.", name);
+  assert.equal(await focused(), "The report left this page. It is still among the reports of the institution.", name);
   assert.equal(await card("Copies by branch").count(), 0);
 }
 
