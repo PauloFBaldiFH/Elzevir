@@ -175,6 +175,17 @@ impl AddressChange {
             Self::DeleteKey { .. } => "reports.delete_key",
         }
     }
+
+    /// The permission the change needs: a key of one's own, that of running reports; what
+    /// anybody may read, that of the whole system; the rest, that of writing reports.
+    #[must_use]
+    pub const fn permission(&self) -> Permission {
+        match self {
+            Self::NewKey(_) | Self::DeleteKey { .. } => Permission::RunReports,
+            Self::Publish { public: true, .. } => Permission::System,
+            Self::Mark { .. } | Self::Publish { .. } => Permission::ReportStudio,
+        }
+    }
 }
 
 /// How a report is marked.
