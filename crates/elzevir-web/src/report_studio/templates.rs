@@ -151,6 +151,7 @@ fn offered(permissions: &BTreeSet<Permission>) -> Vec<ReadyGroup> {
                 .map(|ready| (ready.name, ready.title));
             ReadyGroup {
                 title: group.title(),
+                note: group.note(),
                 reports: reports.collect(),
             }
         })
@@ -220,7 +221,7 @@ async fn keep(
     };
     match tokio::task::spawn_blocking(move || reader.save_draft(operator, draft)).await {
         Ok(Ok(id)) => Ok(Saved::Own(id).address()),
-        Ok(Err(PreviewError::Refused)) => Err(StatusCode::CONFLICT),
+        Ok(Err(PreviewError::Refused | PreviewError::Told(_))) => Err(StatusCode::CONFLICT),
         _ => Err(StatusCode::SERVICE_UNAVAILABLE),
     }
 }
