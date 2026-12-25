@@ -151,6 +151,7 @@ fn offered(permissions: &BTreeSet<Permission>) -> Vec<ReadyGroup> {
                 .map(|ready| (ready.name, ready.title));
             ReadyGroup {
                 title: group.title(),
+                note: group.note(),
                 reports: reports.collect(),
             }
         })
