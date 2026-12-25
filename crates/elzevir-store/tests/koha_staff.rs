@@ -98,11 +98,12 @@ fn migrate(store: &ElzevirStore, plan: &KohaPlan) -> KohaStaffMigrated {
 }
 
 /// What the two desk accounts of [`dump`] get.
-const DESK: [Permission; 6] = [
+const DESK: [Permission; 7] = [
     Permission::StaffInterface,
     Permission::OperateDesk,
     Permission::CirculationBackOffice,
     Permission::DeskException,
+    Permission::OfflineOperations,
     Permission::ChooseDueDate,
     Permission::Holds,
 ];

@@ -11,7 +11,8 @@ use elzevir_app::patron_account::{
 };
 use elzevir_app::patrons::{
     MAX_NAME, MAX_SEARCH_ROWS, Patron, PatronCategory, PatronCommand, PatronDesk, PatronDeskError,
-    PatronFields, PatronOutput, PatronPage, PatronQuery, PatronRow, ReadingHistory,
+    PatronFields, PatronOutput, PatronPage, PatronQuery, PatronRow, PatronSuggestion,
+    ReadingHistory,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::{BranchId, Money};
@@ -192,6 +193,18 @@ const COUNT_WORDS_IN_SIGHT: &str = concat!(
      WHERE patron_names MATCH ?1 AND ",
     in_sight!("named.branch_id", "?2")
 );
+/// The patrons suggested while someone types (bar-suggestions.md, item 16): `?1` the words
+/// for the text index, `?2` the most rows, `?3` the branches in sight.
+const SUGGEST: &str = concat!(
+    "SELECT p.id, p.cardnumber, p.surname, coalesce(p.preferred_name, p.first_name),
+            (SELECT c.name FROM patron_categories c WHERE c.id = p.category_id),
+            (SELECT b.name FROM branches b
+             WHERE b.id = p.branch_id AND (SELECT count(*) FROM branches) > 1)
+     FROM patron_names JOIN patrons p ON p.id = patron_names.rowid
+     WHERE patron_names MATCH ?1 AND p.anonymized_at IS NULL AND ",
+    in_sight!("p.branch_id", "?3"),
+    " ORDER BY p.surname, coalesce(p.preferred_name, p.first_name), p.id LIMIT ?2"
+);
 
 /// The last step's filter, when no word begins with the typed text: the text inside a name
 /// or a searchable additional field. No index holds the middle of a word, so this step
@@ -239,18 +252,26 @@ const LONGEST_NAMES: usize = 2 * MAX_NAME + 1;
 /// so the operators of the index's language mean nothing here. Text too short to look for
 /// in names finds only a whole word of a searchable field (patron-attributes.md, item 14).
 fn typed_words(query: &PatronQuery) -> String {
-    let quoted = |word: &str| format!("\"{}\"", word.replace('"', "\"\""));
     match &query.name {
         None => format!("fields : {}", quoted(&query.cardnumber)),
-        Some(name) => name
-            // The index reads a zero byte as the end of the question.
-            .split(|c: char| c.is_whitespace() || c.is_control())
-            .filter(|word| !word.is_empty())
-            .take(MAX_SEARCH_WORDS)
-            .map(|word| format!("{}*", quoted(word)))
-            .collect::<Vec<_>>()
-            .join(" "),
+        Some(name) => beginnings(name),
     }
+}
+
+/// Every word of `text`, quoted, as the beginning of a word.
+fn beginnings(text: &str) -> String {
+    // The index reads a zero byte as the end of the question.
+    text.split(|c: char| c.is_whitespace() || c.is_control())
+        .filter(|word| !word.is_empty())
+        .take(MAX_SEARCH_WORDS)
+        .map(|word| format!("{}*", quoted(word)))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// `word` as text alone in the language of the index.
+fn quoted(word: &str) -> String {
+    format!("\"{}\"", word.replace('"', "\"\""))
 }
 
 /// One page of a step of the search by name, with the total it finds.
@@ -481,6 +502,38 @@ impl PatronDesk for ElzevirStore {
                     }
                     _ => Ok(named),
                 }
+            })
+            .map_err(unavailable)
+    }
+
+    fn suggest(
+        &self,
+        actor: StaffId,
+        text: &str,
+        limit: usize,
+    ) -> Result<Vec<PatronSuggestion>, PatronDeskError> {
+        let words = beginnings(text);
+        if words.is_empty() {
+            return Ok(Vec::new());
+        }
+        // The searchable fields stay out: a name would show without the word that found it.
+        let asked = format!("name : ({words})");
+        let limit = i64::try_from(limit).unwrap_or(i64::MAX);
+        self.readers()
+            .read(|c| {
+                let sight = crate::patron_sight::seen_by(c, actor)?;
+                let mut statement = c.prepare_cached(SUGGEST)?;
+                let rows = statement.query_map(params![asked, limit, sight], |row| {
+                    Ok(PatronSuggestion {
+                        id: PatronId(row.get(0)?),
+                        cardnumber: row.get(1)?,
+                        surname: row.get(2)?,
+                        first_name: row.get(3)?,
+                        category_name: row.get(4)?,
+                        branch_name: row.get(5)?,
+                    })
+                })?;
+                Ok::<_, StoreError>(rows.collect::<rusqlite::Result<Vec<_>>>()?)
             })
             .map_err(unavailable)
     }

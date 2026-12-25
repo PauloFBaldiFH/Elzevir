@@ -52,7 +52,7 @@ Item 29 of the SIP2 specification refuses them, for the same lack of identity.
   already there, and it waits.
 - `.koc` does not state its time zone: it is the library's, and the preview shows the
   first and the last time for a person to notice a wrong clock.
-- One migration.
+- Two migrations: the lines, and later the choices and the permission, so that no choice exists before it has an effect.
 
 ## Proof required
 

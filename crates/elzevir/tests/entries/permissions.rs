@@ -10,7 +10,7 @@ use elzevir_app::commands::{StaffCommand, WriteCommand};
 use elzevir_app::staff::{Permission, hash_password};
 use serde_json::Value;
 
-use super::{library, open, request, sign_in, start, status, stock, submit};
+use super::{every_module_on, library, open, request, sign_in, start, status, stock, submit};
 
 /// The registry's screens that open alone: no parameter and no selection of another screen.
 pub(super) fn screens() -> Vec<String> {
@@ -53,6 +53,7 @@ fn each_permission_opens_the_screens_on_record() {
     }
     store.shutdown().unwrap();
     stock(data.path());
+    every_module_on(data.path());
     let (server, address) = start(data.path());
     let accounts: Vec<(Permission, String)> = Permission::ALL
         .into_iter()

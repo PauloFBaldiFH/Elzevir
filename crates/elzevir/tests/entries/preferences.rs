@@ -312,7 +312,7 @@ fn each_account_reads_its_own_language() {
 }
 
 /// Saves the first choice of the library about its staff interface.
-fn choose(address: SocketAddr, cookie: &str, choice: &str, value: &str) {
+pub(super) fn choose(address: SocketAddr, cookie: &str, choice: &str, value: &str) {
     const CHOICES: &str = "/equipe/admin/escolhas";
     let page = request(address, "GET", CHOICES, cookie, "");
     let headers = format!("{cookie}Content-Type: application/x-www-form-urlencoded\r\n");

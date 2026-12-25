@@ -1530,7 +1530,17 @@ const MIGRATIONS: &[&str] = &[
     // 384: which screens of rules open at the branch of the session (staff-profiles.md, item
     // 61), columns added by `circulation_settings::add_opening_branch_columns`.
     "",
-    // 385: what on-site loans count for and become (policy-choices.md, items 73 and 74),
+    // 385: whether the search of patrons suggests while someone types (policy-choices.md,
+    // item 73), a column added by `circulation_settings::add_patron_suggestions_column` when
+    // missing.
+    "SELECT 1;",
+    // 386: the holds for each Item above which a queue is long (policy-choices.md, item 74), a
+    // column added by `circulation_settings::add_holds_per_item_column`.
+    "",
+    // 387: the permission of the offline desks (circulation/offline.md, item 28); their two
+    // choices are columns that `circulation_settings::add_offline_columns` adds when missing.
+    include_str!("offline_module.sql"),
+    // 388: what on-site loans count for and become (policy-choices.md, items 77 and 78),
     // columns added by `circulation_settings::add_on_site_loans_columns`.
     "",
 ];
@@ -1803,12 +1813,17 @@ const LIMITED_ITEM_FIELDS_VERSION: i64 = 376;
 const OWN_BRANCH_ITEMS_VERSION: i64 = 379;
 /// The migration of the page of the most used titles (W4-11).
 const POPULAR_VERSION: i64 = 382;
-
 /// The migration that adds the choices about the fees of holds.
 const HOLD_FEES_VERSION: i64 = 383;
+/// The migration of the suggestions in the search of patrons (W4-20).
+const PATRON_SUGGESTIONS_VERSION: i64 = 385;
+/// The migration that adds the holds for each Item above which a queue is long (W4-01).
+const HOLDS_PER_ITEM_VERSION: i64 = 386;
+/// The migration of the choices about offline desks.
+const OFFLINE_CHOICES_VERSION: i64 = 387;
 
 /// The migration of what on-site loans count for and become (W2-29).
-const ON_SITE_LOANS_VERSION: i64 = 385;
+const ON_SITE_LOANS_VERSION: i64 = 388;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2227,7 +2242,9 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
 }
 
 /// The columns of what a library of several branches chooses for its staff (staff-profiles.md,
-/// items 57 to 61), one arm for each migration, in order.
+/// items 57 to 61), and of the suggestions of patrons (bar-suggestions.md, item 16)
+/// and of when a hold queue is long (policy-choices.md, item 74), and of the desks without the
+/// server (items 75 and 76 there), one arm for each migration, in order.
 fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
     match version {
         SESSION_BRANCH_VERSION => {
@@ -2236,6 +2253,13 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
         OPENING_BRANCH_VERSION => {
             crate::circulation_settings::add_opening_branch_columns(connection)?;
         }
+        PATRON_SUGGESTIONS_VERSION => {
+            crate::circulation_settings::add_patron_suggestions_column(connection)?;
+        }
+        HOLDS_PER_ITEM_VERSION => {
+            crate::circulation_settings::add_holds_per_item_column(connection)?;
+        }
+        OFFLINE_CHOICES_VERSION => crate::circulation_settings::add_offline_columns(connection)?,
         _ => {}
     }
     add_portal_columns(connection, version)

@@ -27,10 +27,12 @@
    |---|---|
    | `key` | The stable key, in `snake_case` |
    | `starts_on` | Whether a library that never chose has it on |
-   | `hub` | The hub of the staff interface that belongs to the module alone |
+   | `hub` | The hub of the staff interface that belongs to the module alone, or `null` when its screens are in a hub of the system |
    | `sources` | The files and folders (ending in `/`) of the web crate that declare its routes |
    | `routes` | Every route of the module, as the router writes it |
    | `commands` | How the kinds of its commands in the audit log start, each ending in a dot |
+   | `choices` | How the keys of its choices start, each ending in a dot; left out when it has none |
+   | `permissions` | Its permissions; left out when it has none |
 
 5. A new module starts **off**. The repository starts **on**: it was in every
    library before the registry existed, and an update must not take it away.
@@ -101,10 +103,19 @@
 ## 7. What the repository does not have
 
 20. The repository has no scheduled task, report domain, API path, SIP2
-    message, choice, or permission of its own, so the registry has no field for
-    them yet. Each enters the registry with the first module that has one, with
-    its refusal and its test. An API path is a route, and item 9 already covers
-    it.
+    message, choice, or permission of its own. Each enters the registry with
+    the first module that has one, with its refusal and its test. An API path
+    is a route, and item 9 already covers it. The offline desks
+    ([offline circulation](../circulation/offline.md)) brought the first
+    choices, permission, and report field:
+    - A **choice** of a module that is off is not on the page of the choices nor
+      in the matrix. It keeps its value.
+    - A **permission** of a module that is off is not on the page of the
+      profiles. Whoever had it keeps it: saving a profile meanwhile takes
+      nothing away, so the module comes back as it was.
+    - A **field of the reports** that belongs to a module (`Field::module`) is
+      not offered while it is off, to a person or to the assistant. A report
+      that already uses it goes on working.
 
 ## 8. The choice of the library
 
@@ -130,7 +141,9 @@
 26. The change applies from the next request, with no restart. A module with an
     open obligation, such as a cash register not counted, refuses to be switched
     off and says how many and where. The repository has none: a draft waits for
-    nobody outside. The refusal enters with the first module that has one.
+    nobody outside. The offline desks were the first to have one: a line that
+    waits for a person, or that was not looked at yet. The writer counts again
+    when it switches, so a line that arrives after the preview counts too.
 
 ## 9. The portal and the harvesters
 

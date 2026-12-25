@@ -153,7 +153,8 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     branch_by_network,
                     branch_only_from_network,
                     loan_rules_at_session_branch,
-                    overdue_notices_at_session_branch
+                    overdue_notices_at_session_branch,
+                    patron_suggestions
                FROM staff_settings WHERE id = 1",
             [],
             |row| {
@@ -174,6 +175,7 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     branch_only_from_network: flag(row, 11)?,
                     loan_rules_at_session_branch: flag(row, 12)?,
                     overdue_notices_at_session_branch: flag(row, 13)?,
+                    patron_suggestions: flag(row, 14)?,
                 })
             },
         )
@@ -252,6 +254,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     kept_patron_reports, kept_reports, allow_hold_policy_override,
                     pass_expired_hold_on, print_slip_when_set_aside, several_titles, several_items,
                     hold_fee_mode, title_hold_fee,
+                    holds_per_item,
+                    offline_oldest_days, offline_payments,
                     on_site_counts_in_limit,
                     switch_on_site
                FROM circulation_settings WHERE id = 1",
@@ -399,8 +403,11 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     several_items: flag(row, 124)?,
                     hold_fee_mode: named(row, 125, HoldFeeMoment::from_koha)?,
                     title_hold_fee: named(row, 126, TitleHoldFee::from_koha)?,
-                    on_site_counts_in_limit: flag(row, 127)?,
-                    switch_on_site: flag(row, 128)?,
+                    holds_per_item: whole(row, 127)?,
+                    offline_oldest_days: whole(row, 128)?,
+                    offline_payments: flag(row, 129)?,
+                    on_site_counts_in_limit: flag(row, 130)?,
+                    switch_on_site: flag(row, 131)?,
                 })
             },
         )
