@@ -141,7 +141,13 @@ Tests of items 22 to 22d: `crates/elzevir-app/src/source_servers/reach.rs` (whic
 ## 5. The panel (`CC4-01`, `CC4-02`, `CC4-03`)
 
 23. Records of the same edition from several servers become one line, which says how many sources have it. Same edition means the same ISBN, ISSN or control number of the same agency and no contradiction in title or year. The most complete record represents the line, and the others can be opened.
-24. Completeness is a sum with its reasons in view: contributors, subjects, edition, language, extent, classification, description rules.
+   1. An ISBN counts in either form. A control number (`001`) counts only with its agency (`003`), and the number of the Library of Congress also when another library repeats it (`010`).
+   2. Titles contradict each other when they differ after case, accents and punctuation. A missing subtitle is not a difference. Years contradict each other when both records have one and none is the same.
+   3. What a record does not say contradicts nothing. A record with no number stays alone.
+   4. A record enters the first line that has one of its numbers and nothing that contradicts it. Records with the same number and different years are different lines.
+24. Completeness is a sum with its reasons in view: contributors, subjects, edition, language, extent, classification, description rules. Each contributor counts one point, up to three, each subject one, up to five, and each of the other five parts one, so the most is 13. The number and what it counts show beside each record.
+24a. **Order.** The lines go from the most complete to the least. They enter their place as the answers come. The line that has the focus never moves, and an answer moves no focus.
+24b. **What stays with each server.** Its line in the search keeps its total, what it left out, **Next page** and **Ask again**. A next page joins the same list, and an answer asked again takes the place of what that page had brought. The lines are kept with the drafts, for two hours, in memory.
 25. The chosen line shows its Work and its Instance, each beside what the library has: equal, only here, only there, or different.
 26. **Suggested Work.** The same identifier of Work is strong. The same main contributor, title and language is likely. The title alone is weak and is never preselected. Another language is another expression of the family, not the same Work. The reason is always shown, and no link happens without the cataloger.
 27. The cataloger brings **both**, **only the Instance** under the chosen Work, or **only the Work**. With an Instance, one box also opens an Item draft with an empty barcode.
@@ -149,6 +155,8 @@ Tests of items 22 to 22d: `crates/elzevir-app/src/source_servers/reach.rs` (whic
 29. Completing adds only the marked fields, erases nothing, goes through the block's own command with its `row_version`, and shows in the History.
 30. A Work brought alone keeps its source record and origin.
 31. The panel follows the [interaction patterns](../interface/interaction-patterns.md). `Esc` returns without discarding marks in silence.
+
+Tests of items 23 to 24b: `crates/elzevir-app/src/draft_lines/tests.rs` (what joins, the sum, and an answer asked again), `crates/elzevir-web/tests/staff_catalog/lines.rs` (the pieces the page receives) and `e2e/source-search.mjs` (the order, the focus and the keys in the browser).
 
 ## 6. BIBFRAME and last resorts (`CC5-01`, `CC5-02`)
 
