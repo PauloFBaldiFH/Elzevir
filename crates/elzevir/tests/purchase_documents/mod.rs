@@ -60,11 +60,10 @@ fn download(address: SocketAddr, session: &str, path: &str) -> (String, Vec<u8>)
         .windows(4)
         .position(|window| window == b"\r\n\r\n")
         .unwrap();
+    let (head, bytes) = answer.split_at(end);
     (
-        String::from_utf8(answer[..end].to_vec())
-            .unwrap()
-            .to_lowercase(),
-        answer[end + 4..].to_vec(),
+        String::from_utf8(head.to_vec()).unwrap().to_lowercase(),
+        bytes.iter().skip(4).copied().collect(),
     )
 }
 
