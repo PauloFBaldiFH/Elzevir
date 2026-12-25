@@ -208,6 +208,7 @@ mod modules;
 mod move_search;
 mod new_record;
 mod new_work;
+mod next_shelf;
 mod no_renewal;
 mod notice_center;
 mod notice_preview;
@@ -781,6 +782,8 @@ struct Shared {
     missed_book: OnceLock<Arc<dyn elzevir_app::missed_searches::MissedSearchBook>>,
     /// The most borrowed and most held titles, when they are counted.
     popular: OnceLock<Arc<elzevir_app::popular::PopularTitles>>,
+    /// The shelves the public walks along, when they are connected.
+    shelves: OnceLock<Arc<dyn elzevir_app::next_shelf::PublicShelves>>,
     /// The mistakes the public reports in the records, when they are connected.
     record_reports: OnceLock<Arc<dyn elzevir_app::record_reports::RecordReports>>,
     config: WebConfig,
@@ -832,6 +835,7 @@ impl Shared {
             missed: Arc::default(),
             missed_book: OnceLock::new(),
             popular: OnceLock::new(),
+            shelves: OnceLock::new(),
             record_reports: OnceLock::new(),
             config,
         }
@@ -2607,6 +2611,7 @@ fn content_routes() -> Router<AppState> {
         .merge(own_list_invitation::routes())
         .merge(opac_lists::routes())
         .merge(popular::routes())
+        .merge(next_shelf::routes())
         .merge(cite_page::routes())
         .route(
             "/equipe/conteudo",

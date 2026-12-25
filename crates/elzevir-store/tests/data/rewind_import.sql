@@ -1,3 +1,4 @@
+-- Undo migration 388 (the next shelf, whose column goes with `catalog_settings` below).
 -- Undo migration 387 (the permission and the choices of the offline desks).
 DROP INDEX offline_lines_by_file;
 ALTER TABLE circulation_settings DROP COLUMN offline_payments;
