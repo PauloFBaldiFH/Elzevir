@@ -20,10 +20,15 @@ impl Builder<'_> {
         if row.entity.stored.table() == Some("order_lines") {
             // The entity has the number of the status, not its word.
             let kept = format!("<> {}", LineStatus::Cancelled.code());
+            if let Charge::Cost { taxed } = charge {
+                return cost(&row.alias, self.fund_values.rounding, taxed);
+            }
             return line(&row.alias, &kept, self.fund_values, charge);
         }
         match charge {
             Charge::Ordered | Charge::Spent => self.of_fund(row, charge),
+            // Only of a line, which the model holds.
+            Charge::Cost { .. } => "0".to_owned(),
             Charge::Available => format!(
                 "({}.allocated - {} - {})",
                 row.alias,
@@ -85,14 +90,27 @@ fn line(alias: &str, kept: &str, values: FundValues, charge: Charge) -> String {
     } else {
         "excluded"
     };
-    let price = format!("{alias}.{price}_tax_{tax}");
-    // No price of a line is negative.
-    let price = match values.rounding {
-        PriceRounding::Exact => price,
-        PriceRounding::NearestCent => format!("(({price} + {CENT} / 2) / {CENT} * {CENT})"),
-    };
+    let price = rounded(format!("{alias}.{price}_tax_{tax}"), values.rounding);
     format!(
         "(CASE WHEN {alias}.received {counts} 0 AND {alias}.status {kept} \
          THEN {price} * {alias}.quantity ELSE 0 END)"
     )
+}
+
+/// What a line costs in all, as [`elzevir_domain::acquisitions::basket_totals::line_total`]
+/// has it.
+fn cost(alias: &str, rounding: PriceRounding, taxed: bool) -> String {
+    let tax = if taxed { "included" } else { "excluded" };
+    let paid = format!("{alias}.unit_tax_{tax}");
+    let estimated = format!("{alias}.estimated_tax_{tax}");
+    let one = format!("(CASE WHEN {paid} <> 0 THEN {paid} ELSE {estimated} END)");
+    format!("({} * {alias}.quantity)", rounded(one, rounding))
+}
+
+/// A price of one copy, as the library rounds it. No price of a line is negative.
+fn rounded(price: String, rounding: PriceRounding) -> String {
+    match rounding {
+        PriceRounding::Exact => price,
+        PriceRounding::NearestCent => format!("(({price} + {CENT} / 2) / {CENT} * {CENT})"),
+    }
 }

@@ -407,6 +407,8 @@ pub struct SubscriptionFigure {
     pub value: String,
     /// What completes it, such as a date.
     pub note: Option<String>,
+    /// The rows it is made of, for staff who read them all in reports.
+    pub rows: Option<FigureRows>,
 }
 
 /// What a subscription costs (docs/specs/serials/subscriptions.md, item 24.8).
@@ -415,7 +417,31 @@ pub struct SubscriptionCost {
     /// The order lines that pay for it, newest first; `None` when they cannot be read.
     pub lines: Option<Vec<SubscriptionOrderRow>>,
     /// Each year with what its lines cost, newest first.
-    pub years: Vec<(String, String)>,
+    pub years: Vec<SubscriptionYear>,
+}
+
+/// What the order lines of a subscription cost in a year.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubscriptionYear {
+    /// The year.
+    pub year: String,
+    /// What the year is of, in words, for its report and for who hears the page.
+    pub label: String,
+    /// The sum, with tax.
+    pub cost: String,
+    /// The lines it adds, for staff who read them in reports.
+    pub rows: Option<FigureRows>,
+}
+
+/// The rows a number of a page is made of, as a report that is not saved.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FigureRows {
+    /// The name of the report.
+    pub name: String,
+    /// What the rows are of.
+    pub about: String,
+    /// The report, in version 2 of the format.
+    pub definition: String,
 }
 
 /// An order line that pays for a subscription, on its page (orders.md, item 25; Koha:

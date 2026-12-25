@@ -354,6 +354,15 @@ pub trait ReportReader: kept::KeptReports {
     /// On storage failure.
     fn reports_to_pin(&self) -> Result<Vec<panel::Offered>, ReportError>;
 
+    /// The branches whose rows this operator reads in reports.
+    ///
+    /// # Errors
+    /// On storage failure.
+    fn granted_branches(
+        &self,
+        operator: crate::staff::StaffId,
+    ) -> Result<Vec<BranchId>, ReportError>;
+
     /// Assigned circulation desks available to this Studio operator.
     ///
     /// # Errors

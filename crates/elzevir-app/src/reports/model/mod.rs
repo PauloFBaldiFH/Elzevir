@@ -668,6 +668,12 @@ pub enum Charge {
     Spent,
     /// Given to the fund, and neither ordered nor spent.
     Available,
+    /// What an order line costs in all, whatever its fund is charged: the price paid, or the
+    /// estimate while there is none, times the copies (docs/specs/acquisitions/orders.md).
+    Cost {
+        /// With the tax.
+        taxed: bool,
+    },
 }
 
 /// The first entry of a list, in its order, with a number the product fixes.
@@ -837,9 +843,11 @@ pub struct Many {
 /// Whether what an entity is charged is asked of a fund, or of a line that is charged to one.
 #[cfg(test)]
 fn charged_to_a_fund(entity: &Entity, charge: Charge) -> bool {
-    let of_a_line = matches!(charge, Charge::Ordered | Charge::Spent)
-        && entity.stored.table() == Some("order_lines");
-    of_a_line || entity.stored.table() == Some("funds")
+    match entity.stored.table() {
+        Some("order_lines") => charge != Charge::Available,
+        Some("funds") => !matches!(charge, Charge::Cost { .. }),
+        _ => false,
+    }
 }
 
 /// What is wrong with a declaration, for the tests that hold the model together.
