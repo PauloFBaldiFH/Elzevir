@@ -5,7 +5,10 @@
 
 use askama::Template;
 
-use crate::{BasketChoice, BasketFact, BasketTotalsView, FundGroup, I18n, Notice, OrderLineItems};
+use crate::{
+    BasketChoice, BasketFact, BasketTotalsView, FundGroup, I18n, Notice, OrderLineItems,
+    PurchaseFilesLink,
+};
 
 /// The filters of the invoice list, as typed.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -486,6 +489,8 @@ pub struct StaffInvoice<'a> {
     pub lines: Option<InvoiceLinesView>,
     /// Where it receives lines, for an open invoice and staff with `receive`.
     pub receive: Option<String>,
+    /// Its documents, once it exists (docs/specs/acquisitions/purchase-documents.md).
+    pub documents: Option<PurchaseFilesLink>,
     /// The invoice's History, once it exists (docs/specs/catalog/history.md, section 8).
     pub history: Option<String>,
 }

@@ -203,6 +203,7 @@ pub mod previous_copy;
 pub mod print_settings;
 pub mod printing;
 pub mod profiles;
+pub mod purchase_files;
 pub mod purchase_suggestions;
 pub mod quality_rules;
 pub mod rdf;

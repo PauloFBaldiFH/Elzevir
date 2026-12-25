@@ -259,6 +259,7 @@ mod patron_sight;
 mod print_defaults;
 mod print_images;
 mod print_settings;
+mod purchase_files;
 mod purchase_suggestions;
 mod quality_rules;
 mod self_registration;
