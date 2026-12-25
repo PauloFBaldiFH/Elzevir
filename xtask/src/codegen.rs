@@ -152,10 +152,16 @@ fn all_files(root: &Path) -> Result<Vec<Generated>, String> {
 
 /// The declaration of personal data, validated and generated.
 fn personal_data(root: &Path) -> Result<Generated, String> {
-    let tables = crate::personal_data::read(&read_json(&root.join(crate::personal_data::JSON))?)?;
+    let json = read_json(&root.join(crate::personal_data::JSON))?;
+    let tables = crate::personal_data::read(&json)?;
+    let anonymous = crate::personal_data::read_anonymous(&json, &tables)?;
     Ok(Generated {
         name: "personal_data.rs".to_owned(),
-        source: crate::personal_data::generate(&tables, &header(crate::personal_data::JSON))?,
+        source: crate::personal_data::generate(
+            &tables,
+            &anonymous,
+            &header(crate::personal_data::JSON),
+        )?,
     })
 }
 

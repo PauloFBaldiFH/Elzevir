@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The public catalog pages: search and record (docs/specs/opac/search-and-record.md).
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use askama::Template;
@@ -314,6 +314,47 @@ impl SearchParams {
         asks.then_some(query)
     }
 
+    /// The search that decides what is in a set for harvest
+    /// (docs/specs/opac/oai-pmh.md, item 11b): the one the OPAC makes at `address`, and
+    /// `None` when the OPAC would ignore part of it, or lists the whole catalog, since
+    /// the set would then hold more than the library chose.
+    pub(crate) fn of_set(address: &str, repository: bool) -> Option<Self> {
+        let pairs: Vec<(String, String)> = serde_urlencoded::from_str(address).ok()?;
+        let params = Self::from_pairs(&pairs, repository);
+        let given = |name: &str| {
+            pairs
+                .iter()
+                .filter(|(key, value)| key == name && !value.trim().is_empty())
+                .map(|(_, value)| value.trim())
+                .collect::<BTreeSet<&str>>()
+        };
+        let whole = params.browse.is_none()
+            && given(FILTER_PARAM).len() == params.filters.len()
+            && params.rows == Rows::from_pairs(&pairs, true)
+            && [facets::YEAR_FROM_PARAM, facets::YEAR_TO_PARAM]
+                .iter()
+                .flat_map(|name| given(name))
+                .all(|year| YearRange::parse(Some(year), None).is_some())
+            && (params.scope == OpacScope::Repository
+                || given("escopo")
+                    .iter()
+                    .all(|scope| OpacScope::from_key(scope) == OpacScope::Catalog));
+        let query = params.set_query();
+        let narrows = !query.text.trim().is_empty()
+            || query.rows.is_some()
+            || !query.filters.is_empty()
+            || query.years.is_some();
+        (whole && narrows).then_some(params)
+    }
+
+    /// What the index is asked for a set: no order.
+    pub(crate) fn set_query(&self) -> SearchQuery<'_> {
+        SearchQuery {
+            sort: None,
+            ..self.query()
+        }
+    }
+
     /// What the index is asked, as the OPAC's search asks it (item 35), for the counts.
     fn query(&self) -> SearchQuery<'_> {
         // The panel counts the whole catalog while browsing.
@@ -329,6 +370,27 @@ impl SearchParams {
             sort: refined.sort,
             acquired: None,
             within: None,
+        }
+    }
+
+    /// Counts a search that found nothing, when only its words can be why: one row of words
+    /// in the whole catalog, with no filter, years or headings
+    /// (docs/specs/opac/searches-without-result.md, items 1 to 3).
+    fn count_missed(&self, state: &AppState) {
+        let only_words = self.scope == OpacScope::Catalog
+            && self.collection.is_none()
+            && self.browse.is_none()
+            && self.rows.later.is_empty()
+            && self.filters.is_empty()
+            && self.years.is_none()
+            && self.page <= 1;
+        if only_words {
+            let zone = &state.inner.config.time_zone;
+            // Whether it counted says nothing to the page.
+            let _ = state
+                .inner
+                .missed
+                .note(&self.rows.first.text, jiff::Timestamp::now(), zone);
         }
     }
 
@@ -445,6 +507,9 @@ pub(crate) async fn search(
         return unavailable();
     };
     let (headings, suggestion, library_pages, seen) = shown;
+    if results.total == 0 {
+        params.count_missed(&state);
+    }
     let (counts, codes) = &panel;
     let refined = Some(refinement(&state, &params, counts.as_ref(), codes));
     let mut page = results_page(&state, &results, &beside, refined, headings);
@@ -1240,7 +1305,7 @@ mod tests {
                 ..ItemStatus::default()
             },
         ];
-        let keys: std::collections::BTreeSet<_> = statuses.into_iter().map(status_key).collect();
+        let keys: BTreeSet<_> = statuses.into_iter().map(status_key).collect();
         assert_eq!(keys.len(), statuses.len());
         for key in keys {
             assert!(t.has(key), "{key}");

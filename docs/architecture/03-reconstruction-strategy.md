@@ -690,6 +690,7 @@ Order criteria, in this priority: (1) a failure that exposes data or denies what
 | 5 | **Evolution wave 4** | Reports, OPAC, and visible operations | 20 | Stable |
 | 6 | **Enabler U** | University libraries | 5 | After stable |
 | 7 | **Evolution wave 6** | Items reopened from Block B | 3 | After stable |
+| After the roadmap, the frontend review, and optimization | [**Permanent archive**](#permanent-archive-2026-12-24) | Fonds, files, and documents beside the catalog | 7 | After stable |
 | When its condition holds | **Conditional** | `X-01` to `X-04` | 4 | Conditional |
 | No date | **Horizon** | `H-01` to `H-03` | 3 | Horizon |
 | Beside waves 2 to 4 | **Report Studio** | Phases R1 to R4 of the new report engine (ADR 0027) | 29 | A2 for `RS4-01` to `RS4-05`, through `W2-19`; Stable for the rest |
@@ -1680,6 +1681,77 @@ Paulo approved the plan on 2026-12-22, with the seven choices recorded in [ADR 0
 
 **Points of contact.** `X-03` and `W4-17` keep what Elzevir's own servers still lack. `W3-10` uses this search: whichever of it and `CC3-01` comes second adapts to the first. The assistant and the capture station by photograph keep using the `DraftSource` port. `CC2-04` reuses the secret file of ADR 0028.
 
+#### Permanent archive (2026-12-24)
+
+> Status: **approved** by Paulo on 2026-12-24, after the study he asked for, read against `main` at `5b747f874`. The study is written in Portuguese and stays outside the repository; this section holds its decisions. No code exists yet, and each ADR below still needs his approval.
+
+A library that also keeps a permanent archive describes its fonds, series, files, and documents in Elzevir, as archives do today in AtoM, with one search for the public. The catalog does not change: an archival unit has no Instance and no Item, and an archive is not BIBFRAME.
+
+**When.** After the rest of this roadmap: the stable version and `U-05`, then the full review of the frontend, then the optimization work (Paulo, 2026-12-24). `U-05` comes first because both change the deposit and OAI-PMH. Nothing here holds the release candidate or the stable version.
+
+**Decisions.**
+
+1. **A domain of its own, beside the catalog.** Its tables follow a profile of RiC-O that covers NOBRADE, and its forms follow NOBRADE; outside Brazil the same model shows the names of ISAD(G). The BIBFRAME core gains no field. The whole RiC-O vocabulary is kept as extracted data, to check what is exported.
+2. **Permanent archive only.** Records in current and intermediate use, with their retention schedules and disposal, stay out.
+3. **On and visible in every installation.** Elzevir is a complete system, so the module does not come hidden. It has its own hub on the home and in the menu, and its own scope in the search bar of the staff and of the OPAC. The switch stays in Administration, as an administrative option and a way back. The module switch of pull request #1920 (`W7-01`, ADR 0038) has modules off by default; this module uses that mechanism and is the exception to that default.
+4. **A draft or a restricted unit stays protected in every public output**, with the module on, off, or on again. Every unit starts as a draft, and publishing is an act of its own, with its own permission.
+5. **Inheritance is computed when read, never copied.** The strongest restriction among a unit and everything above it wins, and doubt closes. An empty context (creator, history, custody) shows the one from above, marked as such.
+6. **What the public sees of a restricted unit** is that it exists, the reason, and the end date; it is hidden when its own title would reveal what is protected. When the term ends, the unit goes to a review list. Nothing opens by itself.
+7. **Names are shared with the catalog.** A creator is an authority like any other, and correcting a heading shows the fonds it reaches. A name found only in a restricted unit stays as text of that unit and does not become an authority, because every staff member sees the list of authorities.
+8. **One search box, one index more.** The archive has its own Tantivy index. A search over everything shows sections with their totals, not one mixed ranking.
+9. **Digital files are kept, checked, and exported.** Elzevir does not claim to be a trusted digital repository.
+10. **Names on screen.** The hub is `Arquivo permanente` and the public scope is `Fundos e documentos`, because `arquivo` already means a computer file in the pt-BR interface. A public archive with an archivist validates the module; Paulo chooses it before `AR-1`.
+
+**What changes in the interaction specification, §22 (`T-DOC-14`).**
+
+- Item 18: the ten hubs become eleven. The new one comes after Repository, in the teal of technical services.
+- Item 7: the staff scope is a fixed one, on every screen, as Repository's is, and not a scope of one hub.
+- Item 13 stays: no entry without a destination. The hub and the staff scope enter with `AR-1` and the public scope with `AR-2`. With nothing published, the public scope opens a page that says so and leads to the catalog.
+- Every staff account may consult the archive. Describing, restricting, seeing what is restricted, and publishing are permissions.
+
+**What serves and what is missing.**
+
+| Need | Today | Work |
+|---|---|---|
+| Names, subjects, places | `agents` and `subjects` serve | An archival profile for creators (ISAAR(CPF)); `authority_relations` accepts only `related` |
+| Bytes of the files | `repo_objects` has no owner and serves | `repo_deposits.instance_id` is required and unique; a deposit needs two kinds of owner |
+| Access | The OPAC visibility views are the pattern | Restriction that descends a tree; access per file beyond `public` and `staff` |
+| Labels and OAI-PMH | Both start from the Item or the Instance | Archival fields for labels; identifiers and a set for units |
+| Donations | `donors` can be erased on request or by term | A provenance record that is never erased |
+| Tree, containers, custody | Nothing | New, in a crate below `elzevir-app` for rules and formats |
+
+**Cards.** Each is a phase of several pull requests, detailed here before it opens. The study estimates 50 to 100 small pull requests in all.
+
+| # | Task | Depends on | Before code | Exit class |
+|---|---|---|---|---|
+| `AR-0` | Decisions: the ADRs, the interface rules, and one real fonds described on paper with an archivist | The order above; `W7-01` | `T-ADR-19`, `T-ADR-20`, `T-DOC-14`, `T-MED-06` | Not applicable: documents and measures |
+| `AR-1` | Description for the staff: hub, staff scope and index, tree, NOBRADE form, authorities, History, and permissions | `AR-0` | The archive that validates is chosen | N2, awaiting N4 |
+| `AR-2` | Restriction, publishing, the public pages, and the public scope | `AR-1` | — | N2, awaiting N4 |
+| `AR-3` | Coming from AtoM: its CSV, and EAD 2002 in and out, with preview and undo | `AR-2` | — | N2 |
+| `AR-4` | Entries, custody, containers, shelves, and their labels | `AR-1` | — | N2, awaiting N4 |
+| `AR-5` | Digital documents: the deposit with two kinds of owner, and access per file | `AR-2`, `U-05` | `T-ADR-21` | N2, awaiting N4 |
+| `AR-6` | Outputs: the finding aid in PDF, OAI-PMH, EAD 4, RiC-O, and EAC-CPF | `AR-2`, `W4-17` | — | N2 |
+
+| # | Done when |
+|---|---|
+| `AR-1` | A fonds of five levels is described with the keyboard alone and the seven required elements of NOBRADE are checked. A cycle, or a child above its parent, is refused with the reason. Nothing of the archive shows to the public |
+| `AR-2` | Restricting a series removes it and everything under it from every public output in the next answer, with the index late or up to date. One test walks every public route the web crate declares, with a draft and with a restricted unit, and again after the module is switched off and on; a new route with no rule makes it fail |
+| `AR-3` | An export of a disposable AtoM goes in and comes back, with the list of what did not fit. Everything enters as a restricted draft, since AtoM's CSV does not bring its rights records. 100,000 rows enter with eight desks at work, inside the desk budget |
+| `AR-4` | From a file one reaches its box and its origin, and back. Erasing a donor of the library changes no provenance |
+| `AR-5` | A full backup and restore passes with 100,000 digital files (today `MAX_OBJECTS` is 8,192). A restricted file is refused on every route |
+| `AR-6` | Each output is valid against its official schema and holds only what is public. A unit restricted after a harvest is answered as deleted |
+
+- **ADRs:** `T-ADR-19`, the archival domain beside the BIBFRAME core; `T-ADR-20`, access restriction across every output; `T-ADR-21`, a deposit with two kinds of owner. They take the next free number when written.
+- **Measure:** `T-MED-06`, the tree and the index with one million units, in Rust and with the project's SQLite. The study measured only a synthetic base outside Elzevir: restricting a section of 30,061 descendants wrote one row, and rewriting each descendant took 68 ms of the single writer.
+- **Session with people:** `T-N4-A`, an archivist does the whole work, from the entry to the public consultation.
+- **Parity:** there is no N3. None of the 296 tables of Koha 26.05 (`data/koha-26.05/tables.json`) is one of archival description. A disposable AtoM is the reference for import and export only.
+
+**Rules for every card.** Imports go in slices of 50, as [record batches](../specs/catalog/record-batches.md) do. New tables have no `WITHOUT ROWID`, no counter kept on a parent, and no physical deletion of a unit, which also leaves the way to Turso open. AtoM is AGPL-3.0: its documentation, column names, and exported files may be used, and nobody, agents included, reads or translates its code.
+
+**Before a library uses it in production:** the walk of `AR-2` passes; with one million units a public page answers with p95 under 100 ms; with the module on and empty, the OPAC answers as fast as before; switching it off removes the hub, the scopes, and the addresses, and switching it on again opens nothing that was a draft or restricted; `T-N4-A` was held; and the institution reviewed its reasons and terms of restriction with its own legal advice.
+
+**Reversal.** Switching the module off hides it and keeps the data. An import is undone by its batch. The rewind of a migration refuses while there is an archival unit.
+
 #### Points of contact with the universal import v4 track and the fronts in progress
 
 The import track keeps its own numbering and runs as a parallel lane beside waves 1 to 3 (G-06):
@@ -1717,7 +1789,7 @@ Three questions are kept apart. **Maturity** is the state of the product, answer
 | **Beta** | A real library may switch, with the project beside it | A2, `W3-01` and criteria B1 to B12 | `1.0.0-beta.N` |
 | **Release candidate** | The scope of the stable version is closed; only fixes enter | Waves 3, R and 4, `Q-01`, `T-E10`, `T-CONF-01` | `1.0.0-rc.N` |
 | **Stable** | Any library of the declared segments may adopt on its own | Criteria S1 to S12 | `1.0.0` |
-| After stable | New segments and the Block B items reopened | Enabler U, wave 6, conditional items | `1.x` |
+| After stable | New segments, the Block B items reopened, and the permanent archive | Enabler U, wave 6, conditional items, `AR-0` to `AR-6` | `1.x` |
 
 **A1.** (1) The 26 items of wave 1 are on `main` at their exit class. (2) The audit probes the wave fixes run inverted in CI. (3) No P0 finding of the audit is open. (4) `T-E8` is closed: the Koha reference and the oracle are on the same version, and the recorded scenarios were recorded again or checked. (5) The screen registry exists and `check-entries` fails for a page route without home, permission, name in both languages and return. (6) The choice registry and the single policy resolution exist, with the first choice wired at the desk, in the OPAC and in SIP2. (7) `T-DOC-01` to `T-DOC-04`, `T-DOC-10` and `T-ADR-01` are on `main`. (8) Session `T-N4-1` was held or has a date, and the exit report lists what still awaits N4. Performance at volume and the functional completeness of the desk are not A1 criteria: they enter with the Beta and with A2.
 

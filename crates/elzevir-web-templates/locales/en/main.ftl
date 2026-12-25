@@ -235,6 +235,17 @@ prefs-first-refused = Your first screen is “{ $screen }”, and your account n
 prefs-first-closed = Your first screen is “{ $screen }”, which your account cannot open now. The home opened in its place. Ask who keeps the staff accounts, or choose another first screen.
 prefs-first-gone = The first screen you had chosen no longer exists in this version. The home opened in its place. Choose another first screen.
 prefs-or = or
+# The columns and the order of one list (account-preferences.md, items 16 to 24).
+list-columns = Columns
+list-columns-hidden = { $count ->
+    [one] Columns ({ $count } left out)
+   *[other] Columns ({ $count } left out)
+}
+list-columns-show = Show these columns
+list-order-choice = Order of the list
+list-order-keep = Always open this list in the order it has now
+list-choices-hint = It is kept for your account alone, on any computer. A CSV file still brings every column.
+list-choices-save = Keep my choice
 map-title = System map
 map-filter = Find a screen by its name or what it is for
 map-filter-button = Find
@@ -1711,6 +1722,8 @@ call-digits-original = As printed in the table
 call-digits-three = Full PHA (up to 3 digits)
 call-digits-two = Short PHA (up to 2 digits)
 call-digits-help = Use these options with a local table. Short PHA changes A848d to A84d and keeps A72d. Check for shared shelf marks.
+call-digits-check = check the author table number
+call-digits-misfit = This number option is for PHA, but the library declared the selected table as { $system }. Choose “As printed in the table” to keep its numbers whole. The profile stays as saved until you change it.
 call-pha-invalid = The entry has more than three digits. Check the table and PHA profile.
 filing-personal = People and families
 filing-corporate = Organizations and meetings
@@ -2072,6 +2085,16 @@ draft-kept = Kept answer: the server sent it on { $when }.
 draft-again = Ask again
 draft-loosened = This server does not search by: { $fields }. The words were looked for in any field.
 draft-approve = ✓ Approve
+draft-library = In this catalog
+draft-tie-instance = Already in this catalog:
+draft-tie-work = Same title, author and language:
+draft-tie-language-unsaid = Same title and author, language not stated:
+draft-tie-language = Same title and author in another language:
+draft-tie-title = Same title only:
+draft-bring-instance = Only the Instance, in this Work
+draft-bring-expression = As another Work of this family
+draft-under-work = New Instance of the Work “{ $work }”, which does not change.
+draft-keys = Arrows walk the records. 1 brings the Work and the Instance, 2 only the Instance into the Work this catalog has.
 draft-from = Draft from
 draft-duplicate = This catalog already has ISBN
 draft-duplicate-open = Open its items
@@ -2994,7 +3017,9 @@ koha-left-group-set-up-again-do = Elzevir has them, but the switch does not brin
 koha-left-group-not-in-version = Not in this version of Elzevir
 koha-left-group-not-in-version-do = Consult them in the Koha copy the library keeps.
 koha-left-group-sql-reports = Saved SQL reports
-koha-left-group-sql-reports-do = None is brought; the last to run come first. See whether Elzevir's reports answer the ones in use, and keep the results you need.
+koha-left-group-sql-reports-do = None is brought; the last to run come first. Each one says where to go on with it in Elzevir. Before leaving Koha, compare the answers of the ones in use and keep the results you need.
+koha-left-group-sql-reports-open = Ready reports of Elzevir
+koha-left-group-sql-reports-texts = The SQL text of the reports is not kept here. Whoever has the copy of the database sees it with elzevir report-koha-switch --saved-sql.
 koha-left-group-notices = Notice texts of Koha
 koha-left-group-notices-do = None of these is brought: write again the ones the library changed.
 koha-left-group-value-lists = Lists of authorized values no step reads
@@ -3053,8 +3078,20 @@ koha-left-count-rows =
        *[other] { $count } rows
     }
 koha-left-counted = { $subject }: { $count }
-koha-left-report-run = "{ $name }": last run on { $day }
-koha-left-report-never = "{ $name }": never run
+koha-left-report-name = "{ $name }"
+koha-left-report-numbered = "{ $name }" (report { $number } in Koha)
+koha-left-report-run = { $report }: last run on { $day }
+koha-left-report-never = { $report }: never run
+koha-left-goes = { $line }. { $destination }
+koha-left-goes-ready = Ready report in Elzevir: "{ $title }"
+koha-left-goes-assemble = To assemble in Elzevir, with: { $entities }
+koha-left-goes-assemble-without = To assemble in Elzevir, with: { $entities }. Elzevir's reports have nothing for these Koha tables: { $tables }
+koha-left-goes-marc = No source: it reads the MARC record, and Elzevir does not keep records in MARC
+koha-left-goes-sign-ins = No source: Elzevir's reports count the sign-ins to the OPAC and do not say who signed in
+koha-left-goes-tables = No source: Elzevir's reports have nothing for these Koha tables: { $tables }
+koha-left-goes-unread = No source found: no table could be read in its text. See the text in Koha
+koha-left-texts = The saved SQL reports, with their text
+koha-left-texts-none = No saved SQL report.
 koha-left-notice-editable = { $module } { $code }: { koha-left-count-texts }; write it in Administration > Notices
 koha-left-notice-written = { $module } { $code }: { koha-left-count-texts }; Elzevir writes this text itself
 koha-left-notice-none = { $module } { $code }: { koha-left-count-texts }; Elzevir has no such notice
@@ -3169,6 +3206,10 @@ choice-automatic-renewal-notices-preferences = Yes, as each patron chose
 choice-automatic-renewal-notices-never = No, nobody gets it
 choice-patrons-control-automatic-renewal = May patrons turn the automatic renewal of their own loans on and off in the catalog's account page?
 choice-patrons-control-automatic-renewal-search = automatic renewal, patron account, opt out, AllowPatronToControlAutorenewal
+choice-staff-set-automatic-renewal = May the desk mark one loan to renew itself, when the rule does not?
+choice-staff-set-automatic-renewal-search = automatic, renewal, renew, mark, loan, desk, checkout, AllowSetAutomaticRenewal
+choice-renew-when-fine-is-paid = When the whole fine of a late loan is paid, is the loan renewed?
+choice-renew-when-fine-is-paid-search = renew, renewal, fine, pay, payment, late, overdue, write off, RenewAccruingItemWhenPaid
 choice-on-site-checkouts = Does the desk lend items to be used inside the library, due the same day?
 choice-on-site-checkouts-search = on-site, reading room, local use, inside the library, OnSiteCheckouts
 choice-record-local-use = When an item that is not on loan is returned, is it counted as used inside the library?
@@ -3216,6 +3257,8 @@ choice-renewal-debt-limit = Above what balance can a patron not renew?
 choice-renewal-debt-limit-search = debt, renewal, renew, limit, ceiling, owes, balance, fines, FineNoRenewals
 choice-debt-blocks-automatic-renewal = Does the automatic renewal refuse, before anything else, the loans of whoever owes more than the renewal limit? With "Yes" and no renewal limit, any debt refuses them. With "No", the limit still applies, after the date and the number of renewals.
 choice-debt-blocks-automatic-renewal-search = debt, fine, owes, limit, automatic, renewal, renew, block, FineNoRenewalsBlockAutoRenew
+choice-credits-lower-renewal-debt = Do unused credits lower the debt that stops a renewal? With "No", what the patron owes counts whole until the credit is used.
+choice-credits-lower-renewal-debt-search = debt, fine, credit, balance, owes, limit, renewal, renew, FineNoRenewalsIncludeCredits
 choice-hold-debt-limit = Above what debt can a patron not place holds in the OPAC and the API?
 choice-hold-debt-limit-search = debt, hold, limit, ceiling, owes, balance, OPAC, maxoutstanding
 choice-overdue-fine-cap = What is the most a patron may owe in overdue fines at one time?
@@ -3552,6 +3595,10 @@ choice-preview-next-services = With { $value }: applies from the next record ope
 choice-group-desk-search = Search at the desk
 choice-item-barcode-fallback-search = When no item has the code typed to lend, look for it in the catalog and offer the items found?
 choice-item-barcode-fallback-search-search = barcode, scan, search, catalog, title, words, keyword, desk, lend, itemBarcodeFallbackSearch
+choice-expired-patron-may-not = What may a patron whose enrolment has ended no longer do on their own? The desk goes on helping them.
+choice-expired-patron-may-not-search = enrolment, expired, ended, OPAC, hold, renew, renewal, block, BlockExpiredPatronOpacActions
+choice-expired-patron-may-not-hold = Place holds
+choice-expired-patron-may-not-renew = Renew loans, including the automatic renewal
 choice-enrolment-renewal-base = From when does a renewed enrolment count its new period?
 choice-enrolment-renewal-base-search = enrolment, membership, renew, period, expiry, BorrowerRenewalPeriodBase
 choice-enrolment-renewal-base-now = From the day of the renewal
@@ -4195,6 +4242,39 @@ hub-pending-health-troubles = { $count ->
    *[other] { $count } parts of the system need attention
 }
 
+## What an update changed (docs/specs/operations/what-changed.md)
+
+changes-title = What changed
+changes-intro = The staff screens and the library's choices that differ between two versions of Elzevir. A new choice does what its value says until someone changes it.
+changes-first = There is no earlier version to compare with. After the next update, this page shows what changed.
+changes-since = Compare with version
+changes-compare = Compare
+changes-between = From version { $since } to version { $version }, which is running now.
+changes-none = The two versions have the same screens and the same choices.
+changes-name = Name
+changes-place = Where
+changes-factory = Value it came with
+changes-new-choices = New choices
+changes-other-factory = Choices that come with another value now
+changes-new-screens = New screens
+changes-gone-choices = Choices that are gone
+changes-gone-screens = Screens that are gone
+changes-notice-title = Elzevir was updated to version { $version }
+changes-notice-screens = { $count ->
+    [one] 1 new screen.
+   *[other] { $count } new screens.
+}
+changes-notice-choices = { $count ->
+    [one] 1 new choice.
+   *[other] { $count } new choices.
+}
+changes-notice-gone = { $count ->
+    [one] 1 screen or choice is gone.
+   *[other] { $count } screens or choices are gone.
+}
+changes-notice-see = See what changed
+changes-notice-close = Close this notice
+
 ## The health of the system (docs/specs/operations/system-health.md)
 
 health-title = System health
@@ -4442,6 +4522,7 @@ renew-error-not-on-loan = This item is not on loan.
 renew-error-on-site = A loan inside the library is not renewed.
 renew-error-too-many = This loan has no renewals left.
 renew-error-suspended = The patron is suspended, and the library doesn't renew for a suspended patron.
+renew-error-expired = The enrolment has ended, and the patron renews only at the desk.
 checkout-why-overdue = { $count ->
     [1] The patron has 1 overdue loan.
    *[other] The patron has { $count } overdue loans.
@@ -4455,6 +4536,10 @@ renew-error-too-much-owing = The patron owes more than the limit for renewing.
 renew-error-on-hold = Someone is waiting for this item; it cannot be renewed.
 renew-error-changed = This loan changed since it was shown, so it was not renewed. Look at the patron’s loans again.
 renewal-rehearsal-too-many = More than 50 loans enter, and at most 50 are prepared at once. Renew them on the patron’s record.
+renew-error-automatic-expired = This loan renews itself, and the enrolment has ended.
+renew-error-automatic-too-late = This loan renews itself, and its time to renew has ended.
+renew-error-automatic-debt = This loan renews itself, and the patron owes more than the limit.
+renew-why-automatic-debt = This loan renews itself, and the patron owes { $amount }, more than the limit of { $limit }.
 renew-error-restricted = A restricted patron renews at the desk.
 renew-why-too-many = This loan was renewed { $count } times; the rule allows { $max }.
 renew-why-too-much-owing = The patron owes { $amount }; the limit for renewing is { $limit }.
@@ -5228,6 +5313,8 @@ checkout-barcode = Item barcode
 checkout-lend = Lend
 checkout-on-site = On site, due today
 loan-renews-from = renews from { $date }
+checkout-automatic-renewal = Renew automatically
+checkout-automatic-renewal-off = Renew automatically (the patron turned it off)
 loan-on-site = On site: due today, not renewed
 checkout-confirm = Confirm and lend
 code-list-title = Lend a list
@@ -6038,6 +6125,7 @@ trail-staff-report-branch-granted = { $login } now sees the loan reports of { $b
 trail-staff-report-branch-revoked = { $login } no longer sees the loan reports of { $branch }
 trail-staff-navigation = Own navigation changed
 trail-staff-preferences = Own preferences changed
+trail-staff-list-view = Own columns and order of a list changed
 trail-staff-active-branch = Active branch changed to { $branch }
 trail-staff-set-reach = Permissions limited to these branches: { $branches }
 trail-staff-set-reach-everywhere = Permissions hold at every branch
@@ -6220,6 +6308,7 @@ hold-error-unknown-branch = No such pickup branch.
 hold-error-unknown-hold = This patron has no such hold.
 hold-error-pickup = The item cannot be picked up at this branch.
 hold-error-restricted = The patron is suspended and cannot place holds.
+hold-error-expired = The enrolment has ended, and the library takes no hold from the patron on their own.
 hold-error-debt = The patron owes more than the limit for holds.
 hold-error-hold-limit = The patron has as many holds as allowed.
 hold-error-item-already = The patron already has a hold on this item.
@@ -6449,6 +6538,7 @@ notice-renewal-too-late = it is past the time allowed for automatic renewal.
 notice-renewal-too-soon = it is too soon to renew it.
 notice-renewal-too-many = you have reached the maximum number of renewals.
 notice-renewal-restricted = your registration is suspended.
+notice-renewal-expired = your enrolment has ended.
 notice-renewal-overdue = you have overdue items.
 notice-renewal-owing = you owe more than the library allows.
 notice-renewal-on-hold = another patron has a hold on it.
@@ -6963,6 +7053,7 @@ opac-hold-last-day-hint = If no copy is free by then, the hold ends by itself.
 opac-hold-last-day-past = The last day has already gone by; choose today or a later day.
 opac-hold-unknown = This hold was not found on your account.
 opac-hold-restricted = While a restriction holds, holds are placed at the library desk.
+opac-hold-expired = Your enrolment has ended. Renew it at the library desk to place holds here again.
 opac-hold-debt = You owe more than the limit for placing holds; please pay at the library desk.
 opac-hold-already = You already have a hold on this record.
 opac-hold-already-lent = You already have this title on loan; you can hold it again after you return it.
@@ -7036,8 +7127,10 @@ opac-renew-overdue = Overdue loans block renewals; please return them.
 opac-renew-owing = You owe more than the limit for renewing; please pay at the library desk.
 opac-renew-on-hold = Someone else is waiting for this item, so it cannot be renewed.
 opac-renew-too-soon = It is too soon to renew this loan.
+opac-renew-too-late = The time to renew this loan has ended; please return it or talk to the library desk.
 opac-renew-no-due-date = The library has no open day for a new due date; please ask at the desk.
 opac-renew-restricted = While a restriction holds, loans are renewed at the library desk.
+opac-renew-expired = Your enrolment has ended. Renew it at the library desk to renew loans here again.
 opac-owes = You owe { $amount }.
 opac-suspended = Your borrowing is suspended until { $date }.
 opac-suspended-lifted = Your borrowing is suspended; please talk to the library.
@@ -7539,6 +7632,10 @@ checkin-lost-fine-restored = The overdue fine stopped by the loss counts again.
 found-item-came-back-late = No money was given back: the item was lost for { $days } days, and the library gives nothing back from { $limit } days on (Administration, Debt and fines). To give it back anyway, refund the charge on the patron's account.
 found-item-paid-long-ago = No money was given back: the replacement was paid { $days } days ago, and the library gives it back only up to { $limit } days after the payment (Administration, Debt and fines). To give it back anyway, refund the charge on the patron's account.
 credits-paid-by-themselves = Credits paid { $amount } of what the patron owed.
+credits-renewed-loans = { $count ->
+    [one] That paid the fine of a late loan, and the loan was renewed.
+   *[other] That paid the fines of { $count } late loans, and the loans were renewed.
+}
 checkin-lost-fine-charged = The overdue fine up to today was charged: { $amount }.
 
 import-postgres-file = PostgreSQL dump (text or custom format)
@@ -15045,6 +15142,7 @@ tp-edition = Edition or local revision
 table-system-none = Not declared
 table-system-pha = PHA (Heloísa de Almeida Prado)
 table-system-cutter-sanborn = Cutter-Sanborn
+table-system-misfit = This version is declared as { $system }, and these profiles use a number option made for PHA: { $profiles }. Check the author table number in each profile. No profile is changed.
 tp-system = Notation system
 tp-system-hint = Say which system your copy follows. Elzevir records what you declare and does not check the table against the printed edition.
 tp-review = Review for publication

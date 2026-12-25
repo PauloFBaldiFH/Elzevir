@@ -1,0 +1,203 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/expired_patron.pl
+# hold	blocked	ends in	debt	answer
+# own	blocked	ends in	answer
+# renew	blocked	ends in	cron	too late	answer
+# debt	credits count	limit	owed	credit	cron	answer
+hold		-1	0	ok
+hold		-1	6	debt_limit
+own		-1	ok
+renew		-1	0	0	ok
+renew		-1	1	0	ok
+renew		-1	0	1	ok
+renew		-1	1	1	auto_too_late
+hold		0	0	ok
+hold		0	6	debt_limit
+own		0	ok
+renew		0	0	0	ok
+renew		0	1	0	ok
+renew		0	0	1	ok
+renew		0	1	1	auto_too_late
+hold		1	0	ok
+hold		1	6	debt_limit
+own		1	ok
+renew		1	0	0	ok
+renew		1	1	0	ok
+renew		1	0	1	ok
+renew		1	1	1	auto_too_late
+hold	hold	-1	0	expired
+hold	hold	-1	6	expired
+own	hold	-1	ok
+renew	hold	-1	0	0	ok
+renew	hold	-1	1	0	ok
+renew	hold	-1	0	1	ok
+renew	hold	-1	1	1	auto_too_late
+hold	hold	0	0	ok
+hold	hold	0	6	debt_limit
+own	hold	0	ok
+renew	hold	0	0	0	ok
+renew	hold	0	1	0	ok
+renew	hold	0	0	1	ok
+renew	hold	0	1	1	auto_too_late
+hold	hold	1	0	ok
+hold	hold	1	6	debt_limit
+own	hold	1	ok
+renew	hold	1	0	0	ok
+renew	hold	1	1	0	ok
+renew	hold	1	0	1	ok
+renew	hold	1	1	1	auto_too_late
+hold	renew	-1	0	ok
+hold	renew	-1	6	debt_limit
+own	renew	-1	card_expired
+renew	renew	-1	0	0	ok
+renew	renew	-1	1	0	auto_account_expired
+renew	renew	-1	0	1	ok
+renew	renew	-1	1	1	auto_account_expired
+hold	renew	0	0	ok
+hold	renew	0	6	debt_limit
+own	renew	0	ok
+renew	renew	0	0	0	ok
+renew	renew	0	1	0	ok
+renew	renew	0	0	1	ok
+renew	renew	0	1	1	auto_too_late
+hold	renew	1	0	ok
+hold	renew	1	6	debt_limit
+own	renew	1	ok
+renew	renew	1	0	0	ok
+renew	renew	1	1	0	ok
+renew	renew	1	0	1	ok
+renew	renew	1	1	1	auto_too_late
+hold	hold,renew	-1	0	expired
+hold	hold,renew	-1	6	expired
+own	hold,renew	-1	card_expired
+renew	hold,renew	-1	0	0	ok
+renew	hold,renew	-1	1	0	auto_account_expired
+renew	hold,renew	-1	0	1	ok
+renew	hold,renew	-1	1	1	auto_account_expired
+hold	hold,renew	0	0	ok
+hold	hold,renew	0	6	debt_limit
+own	hold,renew	0	ok
+renew	hold,renew	0	0	0	ok
+renew	hold,renew	0	1	0	ok
+renew	hold,renew	0	0	1	ok
+renew	hold,renew	0	1	1	auto_too_late
+hold	hold,renew	1	0	ok
+hold	hold,renew	1	6	debt_limit
+own	hold,renew	1	ok
+renew	hold,renew	1	0	0	ok
+renew	hold,renew	1	1	0	ok
+renew	hold,renew	1	0	1	ok
+renew	hold,renew	1	1	1	auto_too_late
+hold	renew , hold	-1	0	expired
+hold	renew , hold	-1	6	expired
+own	renew , hold	-1	card_expired
+renew	renew , hold	-1	0	0	ok
+renew	renew , hold	-1	1	0	auto_account_expired
+renew	renew , hold	-1	0	1	ok
+renew	renew , hold	-1	1	1	auto_account_expired
+hold	renew , hold	0	0	ok
+hold	renew , hold	0	6	debt_limit
+own	renew , hold	0	ok
+renew	renew , hold	0	0	0	ok
+renew	renew , hold	0	1	0	ok
+renew	renew , hold	0	0	1	ok
+renew	renew , hold	0	1	1	auto_too_late
+hold	renew , hold	1	0	ok
+hold	renew , hold	1	6	debt_limit
+own	renew , hold	1	ok
+renew	renew , hold	1	0	0	ok
+renew	renew , hold	1	1	0	ok
+renew	renew , hold	1	0	1	ok
+renew	renew , hold	1	1	1	auto_too_late
+hold	ill_request	-1	0	ok
+hold	ill_request	-1	6	debt_limit
+own	ill_request	-1	ok
+renew	ill_request	-1	0	0	ok
+renew	ill_request	-1	1	0	ok
+renew	ill_request	-1	0	1	ok
+renew	ill_request	-1	1	1	auto_too_late
+hold	ill_request	0	0	ok
+hold	ill_request	0	6	debt_limit
+own	ill_request	0	ok
+renew	ill_request	0	0	0	ok
+renew	ill_request	0	1	0	ok
+renew	ill_request	0	0	1	ok
+renew	ill_request	0	1	1	auto_too_late
+hold	ill_request	1	0	ok
+hold	ill_request	1	6	debt_limit
+own	ill_request	1	ok
+renew	ill_request	1	0	0	ok
+renew	ill_request	1	1	0	ok
+renew	ill_request	1	0	1	ok
+renew	ill_request	1	1	1	auto_too_late
+debt	0	0	0	0	0	ok
+debt	0	0	0	0	1	ok
+debt	0	0	0	1	0	ok
+debt	0	0	0	1	1	ok
+debt	0	0	0	7	0	ok
+debt	0	0	0	7	1	ok
+debt	0	0	5	0	0	ok
+debt	0	0	5	0	1	auto_too_much_owing
+debt	0	0	5	1	0	ok
+debt	0	0	5	1	1	auto_too_much_owing
+debt	0	0	5	7	0	ok
+debt	0	0	5	7	1	auto_too_much_owing
+debt	0	0	6	0	0	ok
+debt	0	0	6	0	1	auto_too_much_owing
+debt	0	0	6	1	0	ok
+debt	0	0	6	1	1	auto_too_much_owing
+debt	0	0	6	7	0	ok
+debt	0	0	6	7	1	auto_too_much_owing
+debt	0	5	0	0	0	ok
+debt	0	5	0	0	1	ok
+debt	0	5	0	1	0	ok
+debt	0	5	0	1	1	ok
+debt	0	5	0	7	0	ok
+debt	0	5	0	7	1	ok
+debt	0	5	5	0	0	ok
+debt	0	5	5	0	1	ok
+debt	0	5	5	1	0	ok
+debt	0	5	5	1	1	ok
+debt	0	5	5	7	0	ok
+debt	0	5	5	7	1	ok
+debt	0	5	6	0	0	too_much_owing
+debt	0	5	6	0	1	auto_too_much_owing
+debt	0	5	6	1	0	too_much_owing
+debt	0	5	6	1	1	auto_too_much_owing
+debt	0	5	6	7	0	too_much_owing
+debt	0	5	6	7	1	auto_too_much_owing
+debt	1	0	0	0	0	ok
+debt	1	0	0	0	1	ok
+debt	1	0	0	1	0	ok
+debt	1	0	0	1	1	ok
+debt	1	0	0	7	0	ok
+debt	1	0	0	7	1	ok
+debt	1	0	5	0	0	ok
+debt	1	0	5	0	1	auto_too_much_owing
+debt	1	0	5	1	0	ok
+debt	1	0	5	1	1	auto_too_much_owing
+debt	1	0	5	7	0	ok
+debt	1	0	5	7	1	ok
+debt	1	0	6	0	0	ok
+debt	1	0	6	0	1	auto_too_much_owing
+debt	1	0	6	1	0	ok
+debt	1	0	6	1	1	auto_too_much_owing
+debt	1	0	6	7	0	ok
+debt	1	0	6	7	1	ok
+debt	1	5	0	0	0	ok
+debt	1	5	0	0	1	ok
+debt	1	5	0	1	0	ok
+debt	1	5	0	1	1	ok
+debt	1	5	0	7	0	ok
+debt	1	5	0	7	1	ok
+debt	1	5	5	0	0	ok
+debt	1	5	5	0	1	ok
+debt	1	5	5	1	0	ok
+debt	1	5	5	1	1	ok
+debt	1	5	5	7	0	ok
+debt	1	5	5	7	1	ok
+debt	1	5	6	0	0	too_much_owing
+debt	1	5	6	0	1	auto_too_much_owing
+debt	1	5	6	1	0	ok
+debt	1	5	6	1	1	ok
+debt	1	5	6	7	0	ok
+debt	1	5	6	7	1	ok
