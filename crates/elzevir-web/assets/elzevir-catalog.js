@@ -2051,6 +2051,46 @@ document.addEventListener("change", (event) => {
   changeChoice(input.closest(".draft-station, .authority-station"), { server, asked: input.checked }, `[data-server="${server}"]`);
 });
 
+// Reads the record at the address pasted, and joins it to the lines of the search
+// (copy-cataloging.md, items 34 to 34d). Another reading takes the place of this one.
+const addressReadings = new WeakMap();
+async function readAddress(form) {
+  const station = stationOf(form);
+  const box = station?.querySelector(".draft-by-address");
+  if (!box) return;
+  const input = box.querySelector('input[name="address"]');
+  const answer = box.querySelector(".draft-answer");
+  const reading = {};
+  addressReadings.set(station, reading);
+  answer.textContent = box.dataset.waiting;
+  const params = new URLSearchParams({ address: input.value, search: station.dataset.search ?? "" });
+  let said = null;
+  let ok = false;
+  try {
+    const response = await fetch(`/equipe/acervo/fontes/endereco?${params}`, {
+      credentials: "same-origin",
+      headers: { Accept: "text/html" },
+    });
+    ok = response.ok;
+    if (ok || response.status === 422) said = await response.text();
+  } catch {
+    // Said below, as any other failure.
+  }
+  if (addressReadings.get(station) !== reading || !station.isConnected) return;
+  if (!ok) {
+    answer.textContent = said ?? box.dataset.failed;
+    if (said !== null) input.focus();
+    return;
+  }
+  // Server-rendered by Askama, which escapes every value.
+  answer.innerHTML = said;
+  const first = answer.querySelector(".draft-joined")?.content.querySelector(".draft-line")?.dataset.line;
+  joinLines(station, answer);
+  if (first && box.contains(document.activeElement)) {
+    station.querySelector(`.draft-lines [data-line="${CSS.escape(first)}"] [data-action="draft-approve"]`)?.focus();
+  }
+}
+
 function searchStation(form) {
   const station = stationOf(form);
   if (!station) return;
@@ -2263,6 +2303,9 @@ document.addEventListener("click", (event) => {
       case "draft-search":
         searchStation(form);
         break;
+      case "draft-address":
+        readAddress(form);
+        break;
       case "draft-stop":
         stopSearch(action.closest(".draft-station, .authority-station, .row-sources"));
         break;
@@ -2353,9 +2396,11 @@ document.addEventListener("keydown", (event) => {
   }
   if (stationOpen(form) && (event.key === "Escape" || event.key === "Enter")) {
     // The station is passing: Esc goes back to the form, Enter searches (items 2 and 3).
-    if (event.key === "Enter" && !event.target.closest(".draft-query input")) return;
+    const pasted = event.target.closest(".draft-by-address input");
+    if (event.key === "Enter" && !pasted && !event.target.closest(".draft-query input")) return;
     event.preventDefault();
     if (event.key === "Escape") toggleStation(form, false);
+    else if (pasted) readAddress(form);
     else searchStation(form);
     return;
   }
