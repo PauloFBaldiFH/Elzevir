@@ -113,8 +113,8 @@ pub struct KeptResult {
     pub ran_at: String,
     /// The login of who ran it, if the account is still there.
     pub ran_by: Option<String>,
-    /// How many lines it has.
-    pub lines: u64,
+    /// How many lines it has, for an account it opens for.
+    pub lines: Option<u64>,
     /// Whether it read a personal field of a patron.
     pub personal: bool,
     /// The first day it is no longer kept, when there is one.

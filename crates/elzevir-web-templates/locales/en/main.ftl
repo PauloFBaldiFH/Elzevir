@@ -9030,6 +9030,7 @@ report-kept-who = Run by
 report-kept-size = Lines
 report-kept-until = Kept until
 report-kept-no-limit = Somebody deletes it
+report-kept-not-yours = It reads what your account may not
 report-kept-is-emptied = Emptied: a patron in it was anonymized
 report-kept-about = Run at { $when } by { $who }. It does not change, and it is kept until { $until }.
 report-kept-about-no-limit = Run at { $when } by { $who }. It does not change, and it is kept until somebody deletes it.
