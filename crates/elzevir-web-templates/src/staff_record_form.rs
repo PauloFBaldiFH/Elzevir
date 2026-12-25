@@ -362,6 +362,8 @@ pub enum DraftOutcome {
         missing: u32,
         /// When it came, for an answer kept from an earlier search.
         kept: Option<String>,
+        /// The fields the server does not search by, in words.
+        loosened: Option<String>,
         /// The next page, when there is one.
         next_page: Option<u32>,
     },
@@ -369,6 +371,8 @@ pub enum DraftOutcome {
     Nothing {
         /// When it said so, for an answer kept from an earlier search.
         kept: Option<String>,
+        /// The fields the server does not search by, in words.
+        loosened: Option<String>,
     },
     /// No answer in time.
     NoResponse(String),

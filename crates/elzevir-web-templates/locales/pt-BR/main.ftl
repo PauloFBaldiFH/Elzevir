@@ -25,6 +25,11 @@ bar-hint-subscriptions = Título, ISSN ou número de chamada…
 bar-hint-orders = Título da obra pedida…
 bar-hint-contents = Palavras de uma notícia ou página…
 bar-advanced = Pesquisa avançada
+bar-suggestions = Sugestões
+bar-suggestions-count = { $count ->
+    [one] 1 sugestão. A seta para baixo escolhe.
+   *[other] { $count } sugestões. A seta para baixo escolhe uma.
+}
 bar-strip = O que as leituras fizeram
 bar-strip-count = Nesta sequência: { $done } feitas, { $refused } recusadas.
 bar-strip-failed = { $code }: o servidor não respondeu; leia de novo.
@@ -5589,6 +5594,7 @@ draft-missing = Registros que o servidor não enviou:
 draft-next = Próxima página
 draft-kept = Resposta guardada: o servidor a enviou em { $when }.
 draft-again = Perguntar de novo
+draft-loosened = Este servidor não busca por: { $fields }. As palavras foram procuradas em qualquer campo.
 draft-approve = ✓ Aprovar
 draft-from = Rascunho de
 authority-class-unknown = Escolha uma classe.

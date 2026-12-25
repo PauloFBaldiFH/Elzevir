@@ -5,6 +5,8 @@
 //! (English first, then Brazilian Portuguese; docs/architecture/04-decisions.md, §1 item 7).
 
 mod advanced_panel;
+mod bar_suggestions;
+pub use bar_suggestions::{BarSuggestion, BarSuggestions};
 mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
 mod report_editor;

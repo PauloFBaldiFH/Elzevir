@@ -36,6 +36,7 @@ mod authority_unrecorded;
 mod authority_unused;
 mod authority_works;
 mod bar_strip;
+mod bar_suggestions;
 mod basket_deletion;
 mod basket_group_order;
 mod basket_groups;
@@ -1865,6 +1866,7 @@ fn routes(state: AppState) -> Router {
         .route("/oai", get(oai::get).post(oai::post))
         .route("/sru", get(sru::get).post(sru::post))
         .route("/equipe/barra", get(staff_bar::bar))
+        .route(bar_suggestions::PATH, get(bar_suggestions::suggest))
         .route(
             "/equipe/busca",
             get(staff_bar::search).post(staff_bar::submit),
@@ -2838,6 +2840,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/prefetch.js", get(assets::prefetch_script))
         .route("/static/elzevir-theme.js", get(assets::theme_script))
         .route("/static/elzevir-staff.js", get(assets::staff_script))
+        .route("/static/elzevir-suggest.js", get(assets::suggest_script))
         .route(
             "/static/elzevir-assistant.js",
             get(assets::assistant_script),
