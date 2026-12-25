@@ -312,6 +312,20 @@ pub struct OverdueReport {
     pub notices: u64,
 }
 
+/// The Items on the hold shelf of a branch that passed to the next hold by themselves, to be
+/// told to the library (docs/specs/circulation/holds.md, item 18b.6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PassedOnReport {
+    /// The branch that has the Items.
+    pub branch: BranchId,
+    /// Its name.
+    pub library: String,
+    /// Its e-mail address.
+    pub email: Option<String>,
+    /// How many Items.
+    pub items: u64,
+}
+
 /// Reading the queue failed.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("notice queue unavailable: {0}")]
@@ -346,6 +360,15 @@ pub trait NoticeQueue: Send + Sync {
     ///
     /// When storage fails.
     fn overdue_reports(&self, today: Date) -> Result<Vec<OverdueReport>, NoticeQueueError>;
+
+    /// The Items that passed from an expired hold to the next one and that nobody read since,
+    /// by the branch that has them, for the branches not told since the day it happened
+    /// (docs/specs/circulation/holds.md, item 18b.6).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn passed_on_reports(&self) -> Result<Vec<PassedOnReport>, NoticeQueueError>;
 
     /// The oldest notices to a mobile number still pending, at most `limit`, each with the
     /// number in `to`, its Telegram chat, and the library's short text

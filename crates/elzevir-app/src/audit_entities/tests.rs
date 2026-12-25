@@ -245,7 +245,7 @@ fn a_periodic_run_and_a_patron_list_declare_why_they_touch_nothing() {
     let output = WriteOutput::Circulation(CirculationOutput::HoldsExpired {
         cancelled: 3,
         passed_on: vec![crate::holds::PassedOn {
-            hold: elzevir_domain::hold::HoldId(4),
+            hold: HoldId(4),
             patron: PatronId(5),
             item: ItemId(6),
         }],

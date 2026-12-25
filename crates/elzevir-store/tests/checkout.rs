@@ -110,6 +110,29 @@ fn add_patron(store: &ElzevirStore, central: BranchId, category: PatronCategoryI
     patron
 }
 
+/// The one record of the library.
+fn dom_casmurro() -> NewRecord {
+    NewRecord {
+        work_title: "Dom Casmurro".to_owned(),
+        work_description: elzevir_domain::statement::Description::default(),
+        hub: None,
+        relations: Vec::new(),
+        classification: None,
+        classification_scheme: None,
+        summary: None,
+        audience: None,
+        languages: Vec::new(),
+        contributions: Vec::new(),
+        subjects: Vec::new(),
+        items: RecordItems::default(),
+        source: None,
+        instance: NewInstance {
+            title: "Dom Casmurro".to_owned(),
+            ..NewInstance::default()
+        },
+    }
+}
+
 /// A library whose `elzevir.toml` sets `circulation`.
 fn library_with(dir: &tempfile::TempDir, circulation: CirculationFile) -> Library {
     let store = ElzevirStore::open(
@@ -158,25 +181,7 @@ fn library_with(dir: &tempfile::TempDir, circulation: CirculationFile) -> Librar
     let patron = add_patron(&store, central, category);
     let Ok(WriteOutput::Catalog(CatalogOutput::Record { instance, .. })) = submit(
         &store,
-        WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(NewRecord {
-            work_title: "Dom Casmurro".to_owned(),
-            work_description: elzevir_domain::statement::Description::default(),
-            hub: None,
-            relations: Vec::new(),
-            classification: None,
-            classification_scheme: None,
-            summary: None,
-            audience: None,
-            languages: Vec::new(),
-            contributions: Vec::new(),
-            subjects: Vec::new(),
-            items: RecordItems::default(),
-            source: None,
-            instance: NewInstance {
-                title: "Dom Casmurro".to_owned(),
-                ..NewInstance::default()
-            },
-        }))),
+        WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(dom_casmurro()))),
     ) else {
         panic!("no record");
     };

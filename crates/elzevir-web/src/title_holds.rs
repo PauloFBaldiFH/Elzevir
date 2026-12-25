@@ -444,6 +444,23 @@ async fn choose(
     answer
 }
 
+/// The patron the form means, when it is one and nothing else is refused; what is missing
+/// joins `shown`.
+async fn one_patron(
+    t: &I18n,
+    (patrons, actor): (Arc<dyn PatronDesk>, StaffId),
+    typed: Typed,
+    shown: &mut Shown,
+) -> Result<(Option<PatronId>, Typed), Box<Response>> {
+    let find = move || (patron_of(&*patrons, actor, &typed), typed);
+    let (found, typed) = match tokio::task::spawn_blocking(find).await {
+        Ok((Ok(found), typed)) => (found, typed),
+        Ok((Err(error), _)) => return Err(Box::new(crate::patrons::failed(&error))),
+        Err(_) => return Err(Box::new(StatusCode::SERVICE_UNAVAILABLE.into_response())),
+    };
+    Ok((shown.held_by(t, found), typed))
+}
+
 /// `POST /equipe/circulacao/reservar`: one record-level hold on each title for the patron,
 /// in order. Without `op=place` it is the page itself, for a form of titles that posts.
 ///
@@ -485,14 +502,11 @@ async fn place(
     shown
         .notices
         .extend(too_many(&state, &policy, titles.len()));
-    let actor = session.identity.id;
-    let find = move || (patron_of(&*patrons, actor, &typed), typed);
-    let (found, typed) = match tokio::task::spawn_blocking(find).await {
-        Ok((Ok(found), typed)) => (found, typed),
-        Ok((Err(error), _)) => return crate::patrons::failed(&error),
-        Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    let by = (patrons, session.identity.id);
+    let (patron, typed) = match one_patron(t, by, typed, &mut shown).await {
+        Ok(read) => read,
+        Err(response) => return *response,
     };
-    let patron = shown.held_by(t, found);
     // One title with Items chosen places a hold on each of them.
     let on_items = titles.len() == 1 && !typed.items.is_empty();
     if typed.items.len() > 1 && !(on_items && policy.several_items().value) {

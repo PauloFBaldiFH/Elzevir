@@ -1844,7 +1844,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "ExpireReservesAutoFillEmail",
         default: "",
-        field: None,
+        field: Some("[notices] passed_on_report_to"),
         secret: false,
         destination: SysprefDestination::Config,
     },

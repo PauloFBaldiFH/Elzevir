@@ -9,7 +9,8 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::loans::ScheduledRenewal;
 use elzevir_app::notices::{
-    NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, OverdueReport, PendingNotice, SuggestionHold,
+    NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, OverdueReport, PassedOnReport, PendingNotice,
+    SuggestionHold,
 };
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::auto_renewal::{AutoRenewal, AutoRenewalRefusal};
@@ -107,6 +108,23 @@ pub fn overdue_report_text(t: &I18n, report: &OverdueReport) -> (String, String)
     (
         said("notice-overdue-report-subject"),
         said("notice-overdue-report-body"),
+    )
+}
+
+/// The subject and the text of what a branch is told about the Items of its hold shelf that
+/// passed to the next hold (holds.md, item 18b.6).
+#[must_use]
+pub fn passed_on_report_text(t: &I18n, report: &PassedOnReport) -> (String, String) {
+    let said = |key| {
+        t.get_count_and_texts(
+            key,
+            ("count", report.items),
+            &[("library", &report.library)],
+        )
+    };
+    (
+        said("notice-passed-on-report-subject"),
+        said("notice-passed-on-report-body"),
     )
 }
 

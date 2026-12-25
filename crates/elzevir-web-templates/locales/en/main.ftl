@@ -6629,6 +6629,14 @@ notice-overdue-report-body =
     }
 
     To print: Circulation, Printed notices, at { $library }. The patrons are named there, and not in this message.
+notice-passed-on-report-subject = Holds passed to the next patron at { $library }: { $count }
+notice-passed-on-report-body =
+    { $count ->
+        [one] 1 item on the hold shelf of { $library } was not picked up in time and is now for the next hold in the queue.
+       *[other] { $count } items on the hold shelf of { $library } were not picked up in time and are now for the next holds in the queue.
+    }
+
+    They are still on the shelf under the name of the patron before. To see whose they are now and print the new slips: Circulation, Holds waiting for pickup. The patrons are named there, and not in this message.
 notice-items-left-out = { $count ->
     [one] - and 1 more item that does not fit on this form. Ask the library for the full list.
    *[other] - and { $count } more items that do not fit on this form. Ask the library for the full list.
