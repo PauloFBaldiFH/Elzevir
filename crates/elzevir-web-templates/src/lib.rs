@@ -144,6 +144,7 @@ mod staff_label_print;
 mod staff_label_range;
 mod staff_late_orders;
 mod staff_library_lists;
+mod staff_missed_searches;
 mod staff_navigation;
 mod staff_notice_center;
 mod staff_notice_rules;
@@ -417,6 +418,10 @@ pub use staff_late_orders::{LateOrderRow, LateVendorChoice, StaffLateOrders};
 pub use staff_library_lists::{
     LibraryListChoice, LibraryListEntryRow, LibraryListOption, LibraryListRow, ListSortChoice,
     StaffLibraryList, StaffLibraryListAdding, StaffLibraryLists,
+};
+pub use staff_missed_searches::{
+    MissedAuthorityGroup, MissedAuthorityPage, MissedAuthorityView, MissedNoisePage,
+    MissedPeriodView, MissedSearchesPage, MissedTermView, NoiseTermView,
 };
 pub use staff_navigation::{HubPlace, PinGroup, PinRow, StaffNavigation};
 pub use staff_notice_center::{NoticeRow, NoticeTab, RunRow, StaffNoticeCenter};
