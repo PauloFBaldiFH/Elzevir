@@ -123,6 +123,7 @@ async function walk(name, browser, base) {
     `${day} 10:05:00,Checkout,900399,000302`,
     `${day} 10:10:00,Payment,${CARD},5.00`,
     `${day} 10:15:00,Nothing,${CARD},000302`,
+    "",
   ].join("\n");
   await page.setInputFiles("input[name=arquivo]", {
     name: "desk.csv",
