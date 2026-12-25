@@ -4662,6 +4662,8 @@ trail-acquisitions-close-basket = Cesta fechada
 trail-acquisitions-reopen-basket = Cesta reaberta
 trail-acquisitions-delete-basket = Cesta apagada
 trail-acquisitions-mail-basket-order = Pedido enviado por e-mail
+trail-acquisitions-attach-document = Documento anexado
+trail-acquisitions-detach-document = Documento apagado
 trail-acquisitions-edit-basket-group = Grupo de cestas alterado
 trail-acquisitions-close-basket-group = Grupo de cestas fechado
 trail-acquisitions-reopen-basket-group = Grupo de cestas reaberto
@@ -11048,6 +11050,7 @@ bin-period-intro = O que foi apagado do catálogo espera na lixeira. Depois dest
 choice-bin-days = Por quanto tempo a lixeira guarda o que foi apagado, antes de listar para revisão?
 choice-bin-days-search = lixeira, apagado, dias, prazo, guarda, retenção, revisão, limpeza, cleanup_database, deleted-catalog
 choice-channel-catalog = no catálogo
+choice-channel-harvest = na coleta por outros catálogos
 bin-period-option-for-ever = Para sempre: nada é listado para revisão
 bin-period-option-days = Por um número de dias
 bin-period-number = Dias
@@ -12486,6 +12489,19 @@ harvest-sets-error-search = Nada foi salvo: o OPAC não faria esta busca inteira
 harvest-sets-error-many = Nada foi salvo: a biblioteca já tem { $limit } conjuntos, o máximo que guarda. Apague um antes.
 harvest-sets-error-gone = Nada foi salvo: alguém apagou este conjunto enquanto isso.
 harvest-sets-error-stale = Nada foi salvo: alguém mudou este conjunto enquanto isso. O que você digitou continua aqui; salve de novo para ficar com o seu.
+harvest-items-title = Exemplares na coleta
+choice-harvest-items = Enviar os exemplares junto com os registros que outros catálogos coletam?
+choice-harvest-items-search = coleta, oai, oai-pmh, exemplares, catálogo coletivo, compartilhar, 952, include_items, OAI-PMH:ConfFile
+harvest-items-no = Não: sai só a descrição de cada título
+harvest-items-yes = Sim: também cada exemplar que o público vê, com código de barras, unidade, localização, número de chamada, situação e nota pública. Nunca a nota da equipe, o preço nem quem vendeu ou doou
+harvest-items-records = { $count ->
+    [0] Nenhum registro do OPAC tem exemplares agora.
+    [one] 1 registro do OPAC tem exemplares agora.
+   *[other] { $count } registros do OPAC têm exemplares agora.
+}
+harvest-items-again = Quando isto muda, quem coleta os recebe de novo. O formato Dublin Core nunca leva exemplares.
+harvest-items-saved = Salvo. A próxima coleta já segue a escolha.
+harvest-items-error-stale = Nada foi salvo: alguém mudou as configurações do catálogo enquanto isso. A escolha abaixo é a que vale agora; escolha de novo e salve.
 
 # What the public does not see by rule (docs/specs/catalog/opac-visibility.md, items 18 to 21).
 opac-rules-title = O que o público não vê
@@ -14625,6 +14641,7 @@ basket-error-uncertain-price = O preço de uma linha está marcado como incerto.
 basket-error-nothing-to-order = Nenhuma linha é nova ou encomendada, então não há o que pedir.
 basket-error-no-orders-contact = O fornecedor não tem contato marcado para receber pedidos.
 basket-error-mail-address = O endereço para onde o pedido foi não é um endereço de e-mail.
+basket-error-has-documents = Uma cesta com documentos não é apagada. Apague antes os documentos, na página Documentos da cesta.
 invoice-error-number-missing = A nota fiscal precisa de um número.
 invoice-error-number-too-long = O número da nota fiscal tem de 1 a 100 caracteres.
 invoice-error-already-closed = Esta nota fiscal já está fechada.
@@ -14643,6 +14660,7 @@ invoice-error-merge-too-many = Junte no máximo 100 notas fiscais numa só de ca
 invoice-error-merge-vendors = As notas fiscais a juntar precisam ser todas do mesmo fornecedor.
 invoice-error-merge-states = As notas fiscais a juntar precisam estar todas abertas ou todas fechadas.
 invoice-error-has-lines = Uma nota fiscal com linhas recebidas não é apagada.
+invoice-error-has-documents = Uma nota fiscal com documentos não é apagada. Apague antes os documentos, na página Documentos da nota.
 invoice-merge-title = Juntar notas fiscais
 invoice-merge-kept = Mantida
 invoice-merge-keep = Manter esta
@@ -15106,6 +15124,39 @@ order-sheet-format-tab = Texto separado por tabulações (.tsv)
 order-sheet-download = Baixar a planilha
 order-sheet-yes = Sim
 order-sheet-no = Não
+purchase-files-link = { $count ->
+    [0] Documentos
+   *[other] Documentos ({ $count })
+}
+purchase-files-title = Documentos da compra
+purchase-files-back-invoice = Voltar à nota fiscal { $number }
+purchase-files-none = Nenhum documento ainda.
+purchase-files-name = Documento
+purchase-files-what = O que é
+purchase-files-size = Tamanho
+purchase-files-added = Anexado em
+purchase-files-new = Anexar um documento
+purchase-files-hint = Até 20 MB: PDF, imagem (PNG, JPEG, TIFF), documento de texto ou planilha (Word, Excel, OpenDocument), CSV, texto simples, XML ou assinatura digital (P7S). Só a equipe que abre esta página pode baixar; ele nunca aparece no OPAC.
+purchase-files-file = Arquivo
+purchase-files-description = O que é (opcional)
+purchase-files-attach = Anexar
+purchase-files-attached = Documento anexado.
+purchase-files-detached = Documento apagado.
+purchase-files-delete = Apagar
+purchase-files-delete-one = Apagar { $name }
+purchase-files-delete-warning = O documento sai desta página de vez. O registro dele no Histórico fica, sem o nome do arquivo.
+purchase-files-delete-confirm = Apagar este documento
+purchase-files-error-owner = Esta cesta ou nota fiscal não existe mais.
+purchase-files-error-unknown = Este documento não está mais aqui. Alguém pode já tê-lo apagado.
+purchase-files-error-empty = Nenhum arquivo foi enviado, ou o arquivo está vazio. Escolha o arquivo e envie de novo.
+purchase-files-error-too-large = O arquivo passa de 20 MB. Salve em um tamanho menor, ou divida, e envie de novo.
+purchase-files-error-type = Este tipo de arquivo não é aceito. Envie um PDF, uma imagem, um documento de texto, uma planilha, um XML ou uma assinatura digital.
+purchase-files-error-content = O conteúdo do arquivo não é o que o nome diz. Abra no programa de onde ele veio, salve de novo e envie.
+purchase-files-error-description = A descrição aceita até 255 caracteres, em uma linha.
+purchase-files-error-too-many = Há 100 documentos aqui, que é o limite. Apague um antes de anexar outro.
+purchase-files-error-already-here = Este mesmo arquivo já está na lista.
+purchase-files-error-no-room = O disco do servidor não tem espaço para o arquivo. Avise quem cuida do servidor.
+purchase-files-error-damaged = O arquivo guardado no servidor sumiu ou está danificado. Avise quem cuida do servidor: ele pode voltar de um backup.
 order-sheet-back-title = Trazer a planilha de volta
 order-sheet-back-file-title = Escolha o arquivo
 order-sheet-back-other = Trazer outro arquivo

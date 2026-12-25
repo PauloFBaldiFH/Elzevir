@@ -1,3 +1,7 @@
+-- Undo migration 368 (the documents of purchases).
+DROP TABLE purchase_files;
+-- Undo migration 367 (its column goes with `catalog_settings` below).
+DROP TRIGGER harvest_items_changed;
 -- Undo migration 366 (the reports that answer by address).
 DROP TABLE report_answers;
 DROP TABLE report_keys;
