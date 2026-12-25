@@ -1011,6 +1011,25 @@ pub trait LoanDesk: Send + Sync {
         command: CirculationCommand,
     ) -> Result<CirculationOutput, CirculationDeskError>;
 
+    /// Whether [`Self::circulate`] would take this checkout, writing nothing: a terminal has to
+    /// know before it says what the loan costs (docs/specs/circulation/sip2.md, item 26a).
+    ///
+    /// # Errors
+    ///
+    /// [`CirculationDeskError::Refused`] with the refusal it would give, or why storage failed.
+    fn would_lend(
+        &self,
+        actor: StaffId,
+        request: &CheckoutRequest,
+    ) -> Result<(), CirculationDeskError>;
+
+    /// Whether the desk would renew the loan of the Item at `now`, writing nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`CirculationDeskError::Refused`] with the refusal it would give, or why storage failed.
+    fn would_renew(&self, item: ItemId, now: &Zoned) -> Result<(), CirculationDeskError>;
+
     /// The patron renews their own loan on the OPAC; no staff member acts
     /// (docs/specs/opac/patron-account.md).
     ///

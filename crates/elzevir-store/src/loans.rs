@@ -662,18 +662,25 @@ fn write_loan(
     Ok((loan, before, hold_fee))
 }
 
-/// Applies `circ.checkout` inside the writer's transaction.
-///
-/// The rules that apply are those of the Item's holding branch before the loan, the
-/// patron's category and the Item's policy; the calendar is that branch's.
-///
-/// Koha: `C4::Circulation::CanBookBeIssued` and `C4::Circulation::AddIssue`.
-pub(crate) fn checkout(
+/// What a checkout read and decided before it writes anything.
+struct Checked {
+    rules: Vec<CirculationRule>,
+    item: Item,
+    scope: RuleScopeKey,
+    hold: (HoldItem, Option<ItemHold>),
+    check: CheckoutCheck,
+    due: Zoned,
+    shortened: Option<HighHolds>,
+    rental: RentalFees,
+}
+
+/// Whether `circ.checkout` would lend, writing nothing.
+pub(crate) fn would_lend(
     connection: &Connection,
-    (request, actor): (&CheckoutRequest, Option<i64>),
+    asked: (&CheckoutRequest, Option<i64>),
     policy: &CirculationPolicy,
-) -> Applied {
-    lend(connection, (request, actor), policy, None)
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    checked(connection, asked, policy, None).map(|_| ())
 }
 
 /// Stops at the rules that refuse the checkout. When it already happened, at a desk without a
@@ -729,13 +736,18 @@ fn past_the_rules(
     Ok(())
 }
 
-/// [`checkout`], or, with `past`, the record of one that already happened.
-pub(crate) fn lend(
+/// The check of a checkout, which only reads. `past` is the one of [`lend`].
+///
+/// The rules that apply are those of the Item's holding branch before the loan, the
+/// patron's category and the Item's policy; the calendar is that branch's.
+///
+/// Koha: `C4::Circulation::CanBookBeIssued`.
+fn checked(
     connection: &Connection,
     (request, actor): (&CheckoutRequest, Option<i64>),
     policy: &CirculationPolicy,
     past: Option<&mut Vec<PassedRule>>,
-) -> Applied {
+) -> Result<Checked, CommandFailed<WriteRefusal>> {
     let barcode = checked_barcode(&request.barcode)
         .ok_or_else(|| refused(CheckoutRefusal::UnknownBarcode))?;
     let mut item = find_item(connection, barcode)
@@ -812,10 +824,50 @@ pub(crate) fn lend(
     let until = due.as_ref().ok().map(|due| agreed_due(due, other, request));
     let period = until.as_ref().map(|until| (&request.at, until));
     let rental = ask_rental_fee(&mut check, &lent, period, policy);
-    let mut check = confirmed(connection, (request, actor), check)?;
-    let returned_from = return_first(connection, request, item.facts.on_loan, policy)?;
+    let check = confirmed(connection, (request, actor), check)?;
     let due = due.map_err(|_| refused(CheckoutRefusal::NoDueDate))?;
-    let due = shorten(chosen.unwrap_or(due), shortened, request, &mut check.alerts);
+    Ok(Checked {
+        due: chosen.unwrap_or(due),
+        rules,
+        item,
+        scope,
+        hold: (hold_item, answered),
+        check,
+        shortened,
+        rental,
+    })
+}
+
+/// Applies `circ.checkout` inside the writer's transaction.
+///
+/// Koha: `C4::Circulation::CanBookBeIssued` and `C4::Circulation::AddIssue`.
+pub(crate) fn checkout(
+    connection: &Connection,
+    (request, actor): (&CheckoutRequest, Option<i64>),
+    policy: &CirculationPolicy,
+) -> Applied {
+    lend(connection, (request, actor), policy, None)
+}
+
+/// [`checkout`], or, with `past`, the record of one that already happened.
+pub(crate) fn lend(
+    connection: &Connection,
+    (request, actor): (&CheckoutRequest, Option<i64>),
+    policy: &CirculationPolicy,
+    past: Option<&mut Vec<PassedRule>>,
+) -> Applied {
+    let Checked {
+        rules,
+        item,
+        scope,
+        hold: (hold_item, answered),
+        mut check,
+        due,
+        shortened,
+        rental,
+    } = checked(connection, (request, actor), policy, past)?;
+    let returned_from = return_first(connection, request, item.facts.on_loan, policy)?;
+    let due = shorten(due, shortened, request, &mut check.alerts);
     let agreed = Agreed {
         rules: &rules,
         item: &item,
