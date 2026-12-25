@@ -24,7 +24,7 @@ use rusqlite::types::Value;
 use super::studio;
 
 #[path = "../../../elzevir-app/src/reports/compiler/any_report.rs"]
-mod any_report;
+pub(super) mod any_report;
 
 /// Every way a value can be missing or odd: a Work without a Hub, a Hub without Works, no
 /// main entry, a role with no name, a status with no name, empty text, a day that is none.

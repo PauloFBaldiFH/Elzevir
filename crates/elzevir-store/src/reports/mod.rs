@@ -22,6 +22,8 @@ mod fund_orders;
 mod gifts;
 #[cfg(test)]
 mod hold_tests;
+#[cfg(test)]
+mod hostile_tests;
 pub(crate) mod library;
 #[cfg(test)]
 mod loan_tests;
