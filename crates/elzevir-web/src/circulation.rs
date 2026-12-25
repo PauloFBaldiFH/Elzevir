@@ -1575,7 +1575,7 @@ async fn told_after(
         Ok(Ok(CirculationOutput::CheckedOut(lent))) => {
             outcome.notices = checkout_notices(t, form.code().trim(), &lent);
             outcome.lent = Some(form.code().trim().to_owned());
-            outcome.on_site = keeps_on_site(state, on_site).await;
+            outcome.on_site = keeps_on_site(state, asked.2).await;
             outcome.codes.text = without(&form.codes, form.code());
             outcome.chosen_due = Some(chosen.after_checkout(&outcome.codes.text));
         }
