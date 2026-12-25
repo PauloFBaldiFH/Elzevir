@@ -476,6 +476,27 @@ fn suspended_holds(instance: &str, resumed: Option<u64>) {
     }
 }
 
+/// One source of drafts or of authorities answered.
+fn source_answered(instance: &str, event: Event) {
+    match event {
+        Event::DraftSourceAnswered {
+            position,
+            outcome,
+            millis,
+        } => {
+            tracing::info!(target: TARGET, institution = "local", instance, event = "drafts.answered", position, outcome, millis, "draft source answered");
+        }
+        Event::AuthoritySourceAnswered {
+            position,
+            outcome,
+            millis,
+        } => {
+            tracing::info!(target: TARGET, institution = "local", instance, event = "authorities.answered", position, outcome, millis, "authority source answered");
+        }
+        _ => {}
+    }
+}
+
 fn retention_failed(instance: &str) {
     tracing::warn!(target: TARGET, institution = "local", instance, event = "patrons.retention_failed", "retention run failed; retried next hour");
 }
@@ -559,19 +580,8 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::NoticesSent { by, sent, failed } => {
             tracing::info!(target: TARGET, institution = "local", instance, event = "notices.sent", by, sent, failed, "notices sent");
         }
-        Event::DraftSourceAnswered {
-            position,
-            outcome,
-            millis,
-        } => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "drafts.answered", position, outcome, millis, "draft source answered");
-        }
-        Event::AuthoritySourceAnswered {
-            position,
-            outcome,
-            millis,
-        } => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "authorities.answered", position, outcome, millis, "authority source answered");
+        Event::DraftSourceAnswered { .. } | Event::AuthoritySourceAnswered { .. } => {
+            source_answered(instance, event);
         }
         Event::NoticesSendFailed { by } => notices_send_failed(instance, by),
         Event::NoticeCopiesFailed { copies } => {

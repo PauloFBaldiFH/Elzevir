@@ -49,6 +49,8 @@ const authored = (isbn, year) => FOUND.replace("9780000000002", isbn).replace("s
 const EDITIONS = {
   9780000000019: authored("9780000000019", 2001),
   9780000000026: authored("9780000000026", 2015),
+  // With a subject that the first two do not have.
+  9780000000033: authored("9780000000033", 2019).replace("</record></recordData>", `<datafield tag="650" ind1=" " ind2="4"><subfield code="a">Pontes</subfield></datafield></record></recordData>`),
 };
 
 // Answers one request with the record of the number asked for.
@@ -149,6 +151,7 @@ async function walk(browser, base, password, silent, quick) {
   await oneLine(page, base, silent);
   silent.on("connection", found);
   await intoTheCatalog(page, base);
+  await besideTheStored(page, base);
   await page.close();
 }
 
@@ -191,7 +194,7 @@ async function oneLine(page, base, silent) {
 // another edition into it (items 26a to 27c; roadmap card CC4-02).
 async function intoTheCatalog(page, base) {
   const line = page.locator(".draft-line").first();
-  const bring = async (isbn, key) => {
+  const bring = async (isbn, key, items) => {
     await page.goto(`${base}/equipe/acervo`);
     await page.locator('[data-action="new-family"]').first().focus();
     await page.keyboard.press("Enter");
@@ -207,10 +210,17 @@ async function intoTheCatalog(page, base) {
     await page.locator(".draft-note").waitFor();
     const note = await page.locator(".draft-note").textContent();
     await page.waitForFunction(() => document.activeElement.closest(".record-form"));
+    const box = page.locator('[name="draft-items"]');
+    assert.equal(await box.isChecked(), false);
+    if (items) {
+      await box.focus();
+      await page.keyboard.press("Space");
+    }
     const stored = page.waitForResponse((answer) => answer.request().method() === "POST");
     await page.keyboard.press("Control+Enter");
     assert.equal((await stored).status(), 201);
     await page.locator(".draft-note").waitFor({ state: "detached" });
+    if (items) await page.waitForFunction(() => document.activeElement.closest("elz-item-grid"));
     return { library: library.join(" "), note };
   };
   const first = await bring("9780000000019", "1");
@@ -221,7 +231,7 @@ async function intoTheCatalog(page, base) {
     if (await page.locator(".card-instance").count()) break;
     await page.waitForTimeout(250);
   }
-  const second = await bring("9780000000026", "2");
+  const second = await bring("9780000000026", "2", true);
   assert.match(second.library, /Same title, author and language:\s*A ponte de pedra/);
   assert.match(second.note, /New Instance of the Work “A ponte de pedra”, which does not change\./);
   await page.goto(`${base}/equipe/acervo?q=ponte`);
@@ -229,6 +239,43 @@ async function intoTheCatalog(page, base) {
   await cards("instance").nth(1).waitFor({ state: "attached" });
   assert.equal(await cards("work").count(), 1, "one Work");
   assert.equal(await cards("instance").count(), 2, "with both editions");
+}
+
+// The two records side by side, and one part of the record found added to the stored Work
+// (items 25 to 25b and 29; roadmap card CC4-03).
+async function besideTheStored(page, base) {
+  await page.goto(`${base}/equipe/acervo`);
+  await page.locator('[data-action="new-family"]').first().focus();
+  await page.keyboard.press("Enter");
+  await page.locator('[data-action="draft-open"]').focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("9780000000033");
+  await page.keyboard.press("Enter");
+  await page.locator('[data-action="draft-compare"]').first().waitFor();
+  await page.locator('[data-action="draft-stop"]').waitFor({ state: "hidden" });
+  const focused = () => page.evaluate(() => document.activeElement.dataset.action ?? document.activeElement.className);
+  while ((await focused()) !== "draft-compare") await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  const shown = page.locator(".draft-comparison");
+  await shown.waitFor();
+  assert.equal(await focused(), "draft-comparison", "the comparison takes the focus");
+  const row = (label) => shown.locator("tbody tr").filter({ has: page.locator("th", { hasText: label }) });
+  assert.match(await row("Subjects").textContent(), /Pontes[\s\S]*can be added[\s\S]*Only in the record found/);
+  assert.match(await row("Contributions").textContent(), /Equal/);
+  await page.keyboard.press("Tab");
+  assert.equal(await page.evaluate(() => document.activeElement.value), "subjects");
+  await page.keyboard.press("Space");
+  // A mark not added yet is not lost in silence.
+  await page.keyboard.press("Escape");
+  await shown.getByText("Press Esc again to close").waitFor();
+  await shown.getByRole("button", { name: "Add the marked parts to the Work" }).focus();
+  await page.keyboard.press("Enter");
+  await shown.getByText("Added. What was stored before is still there.").waitFor();
+  assert.match(await row("Subjects").textContent(), /Pontes[\s\S]*Pontes[\s\S]*Equal/);
+  assert.equal(await shown.locator('[name="part"]').count(), 0, "nothing else to add");
+  await page.keyboard.press("Escape");
+  await shown.waitFor({ state: "detached" });
+  assert.equal(await focused(), "draft-compare", "and the focus goes back to the button");
 }
 
 // The screen of servers says who is left alone, and Try now ends it once the server answers
