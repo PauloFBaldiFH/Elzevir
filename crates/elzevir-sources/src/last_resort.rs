@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Open Library and Crossref, asked for one ISBN when no server had it
-//! (docs/specs/catalog/copy-cataloging.md, items 35 to 35d): one request at a time to each,
+//! The Brazilian Book Chamber, Open Library and Crossref, asked for one ISBN when no server
+//! had it (docs/specs/catalog/copy-cataloging.md, items 35 to 35e): one request at a time to each,
 //! a second apart, and none while one asks to be left alone.
 
 use std::sync::{Mutex, PoisonError};
@@ -25,7 +25,7 @@ const MOST_REST: Duration = Duration::from_hours(24);
 
 /// When each service may be asked again, for every search of the program.
 #[derive(Default)]
-pub(crate) struct Turns([Mutex<Turn>; 2]);
+pub(crate) struct Turns([Mutex<Turn>; BasicSource::ALL.len()]);
 
 /// The turn of one service. Whoever holds it is the one asking.
 #[derive(Default)]
@@ -61,7 +61,8 @@ impl Turn {
     }
 }
 
-/// What the services know of `isbn`: the second is asked only when the first gives nothing.
+/// What the services know of `isbn`: each is asked only when those before give nothing, and
+/// only when it can know it.
 pub(crate) fn basic_records(
     transport: &impl Transport,
     turns: &Turns,
@@ -69,6 +70,9 @@ pub(crate) fn basic_records(
 ) -> BasicAnswers {
     let mut answers = BasicAnswers::new();
     for (source, turn) in BasicSource::ALL.into_iter().zip(&turns.0) {
+        if !source.may_know(isbn) {
+            continue;
+        }
         let answer = asked(transport, turn, source, isbn);
         let found = matches!(answer, AtAddress::Found(_));
         answers.push((source, answer));
@@ -102,6 +106,8 @@ fn asked(
         Ok(answer) if (200..300).contains(&answer.status) => source
             .draft(isbn, &answer.body)
             .map_or(AtAddress::NoRecord, |draft| AtAddress::Found(vec![draft])),
+        // How `BrasilAPI` says that there is no such book.
+        Ok(answer) if answer.status == 404 => AtAddress::NoRecord,
         Ok(answer) => AtAddress::Status(answer.status),
         Err(TransportError::TooLarge) => AtAddress::NoRecord,
         Err(error) => AtAddress::NoResponse(no_answer(error, true, TIME_LIMIT)),
@@ -116,6 +122,7 @@ mod tests {
 
     /// What each service answers, and what was asked.
     struct Services {
+        chamber: (u16, &'static str),
         open_library: (u16, &'static str),
         crossref: (u16, &'static str),
         asked: Mutex<Vec<String>>,
@@ -124,6 +131,7 @@ mod tests {
     impl Services {
         fn new(open_library: (u16, &'static str), crossref: (u16, &'static str)) -> Self {
             Self {
+                chamber: (404, ""),
                 open_library,
                 crossref,
                 asked: Mutex::default(),
@@ -141,7 +149,9 @@ mod tests {
         ) -> Result<HttpAnswer, TransportError> {
             assert!(login.is_none() && !own_network);
             self.asked.lock().unwrap().push(url.to_owned());
-            let (status, body) = if url.starts_with("https://openlibrary.org/") {
+            let (status, body) = if url.starts_with("https://brasilapi.com.br/") {
+                self.chamber
+            } else if url.starts_with("https://openlibrary.org/") {
                 self.open_library
             } else {
                 assert!(url.starts_with("https://api.crossref.org/"), "{url}");
@@ -180,13 +190,36 @@ mod tests {
         assert_eq!(ask((500, ""), (404, "")), [(first, false), (second, false)]);
     }
 
+    /// Item 35e.
+    #[test]
+    fn a_book_of_brazil_is_asked_for_first_where_it_was_registered() {
+        let isbn = BasicIsbn::new("9788500000003").unwrap();
+        let ask = |chamber| {
+            let mut services = Services::new((200, "{}"), (200, FOUND));
+            services.chamber = chamber;
+            basic_records(&services, &Turns::default(), &isbn)
+        };
+        let found = ask((200, r#"{"title": "O rio"}"#));
+        assert!(
+            matches!(
+                found.as_slice(),
+                [(BasicSource::BrazilianBookChamber, AtAddress::Found(_))]
+            ),
+            "{found:?}"
+        );
+        let missing = ask((404, r#"{"message": "ISBN não encontrado"}"#));
+        assert_eq!(missing.len(), 3);
+        assert_eq!(missing[0].1, AtAddress::NoRecord);
+        assert_eq!(ask((500, ""))[0].1, AtAddress::Status(500));
+    }
+
     #[test]
     fn a_service_that_asks_for_less_is_left_alone() {
         let isbn = BasicIsbn::new("9780000000002").unwrap();
         let (services, turns) = (Services::new((429, ""), (200, "{}")), Turns::default());
         let first = basic_records(&services, &turns, &isbn);
         assert_eq!(first[0].1, AtAddress::Status(429));
-        let second = asked(&services, &turns.0[0], BasicSource::OpenLibrary, &isbn);
+        let second = asked(&services, &turns.0[1], BasicSource::OpenLibrary, &isbn);
         let AtAddress::NoResponse(NoAnswer::Paused { why, .. }) = second else {
             panic!("it is left alone: {second:?}");
         };
