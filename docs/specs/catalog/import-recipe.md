@@ -640,6 +640,22 @@ catalog.
    prints it as JSON. `--listed-from 100` with the same options prints the
    rows after the first hundred of each list. `--all` cannot go with
    `--approve` or `--patrons`: patrons stay page by page.
+7. **Staff.** The recipe page, and the page that follows a written one, have
+   the button "Review all the titles left" beside the review of the next
+   page (`POST /equipe/acervo/importar/{id}/receita/conferir`). It needs the
+   same permissions as writing. The review goes on in the server whether or
+   not the browser waits for it, and there is one at a time for each batch.
+   The button waits five seconds for it; then its page,
+   `GET /equipe/acervo/importar/{id}/receita/conferencia`, shows how many
+   rows were gone through and is read again every three seconds until the
+   review ends. The page shows what point 2 lists, the day of the last
+   automatic backup, that an import can be undone by its number, and the
+   lists 100 at a time (`?pagina=2`). With a refused title or copy it says
+   how many there are and that the recipe or the matching has to change;
+   otherwise, that every row can be written. It offers the review of the
+   next page. A review that stopped midway, and one that no longer says what
+   is left because rows were written or the set changed, say so. The
+   template shows titles of the source, never the cells of a listed row.
 
 ## When something fails
 

@@ -135,6 +135,7 @@ pub(crate) fn execute(
                 | BatchCommand::Movements(..)
                 | BatchCommand::RecipeWrite(..)
                 | BatchCommand::RecipeWhole(..)
+                | BatchCommand::LastRecipeWhole(..)
         )
         || matches!(&command, BatchCommand::PatronWrite(_, _, request)
             if matches!(request.document, Document::Catalog(_))))
@@ -220,9 +221,8 @@ fn execute_batch(
             let batch = load_revision(&id, revision)?;
             recipe_write::run(data_dir, operator, live, batches, batch, &request)
         }
-        BatchCommand::RecipeWhole(id, revision, request, from) => {
-            let batch = load_revision(&id, revision)?;
-            recipe_write::whole(data_dir, operator, batches, batch, &request, from)
+        command @ (BatchCommand::RecipeWhole(..) | BatchCommand::LastRecipeWhole(..)) => {
+            whole_command(data_dir, operator, batches, mixed_access, command)
         }
         command @ (BatchCommand::PatronRecipe(..)
         | BatchCommand::PatronPropose(..)
@@ -329,6 +329,28 @@ fn propose_recipe(
         .propose_recipe(batch, request)
         .map(BatchReply::Proposal)
         .map_err(BatchError::Invalid)
+}
+
+/// Reviews every row a recipe has still to write, or shows the last such
+/// review.
+fn whole_command(
+    data_dir: &Path,
+    operator: u64,
+    batches: Batches,
+    mixed_access: bool,
+    command: BatchCommand,
+) -> Result<BatchReply, BatchError> {
+    let load = |id: &str| load_for_access(&batches, id, mixed_access);
+    match command {
+        BatchCommand::RecipeWhole(id, revision, request, from) => {
+            let batch = current_batch(load(&id)?, revision)?;
+            recipe_write::whole(data_dir, operator, batches, batch, &request, from)
+        }
+        BatchCommand::LastRecipeWhole(id, from) => {
+            recipe_write::last(data_dir, operator, &batches, &load(&id)?, from)
+        }
+        _ => Err(BatchError::Missing("inaccessible batch".into())),
+    }
 }
 
 /// Rehearses a recipe's patron member, or reviews or writes its next page.

@@ -30,6 +30,7 @@ mod scratch;
 mod source_set;
 mod table_set;
 mod whole_review;
+pub(crate) use whole_review::Last;
 
 // Staging limits (docs/specs/catalog/import-recipe.md, Keeping preserved cells and
 // lineage, point 11): each operator may hold 10 batches and 4 GiB, and the library as a
