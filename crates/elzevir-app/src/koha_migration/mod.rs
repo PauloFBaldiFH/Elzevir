@@ -54,6 +54,7 @@ mod long_overdue;
 mod loss_charges;
 mod messages;
 mod notice_languages;
+mod oai_sets;
 mod opening_hours;
 mod order_claims;
 mod order_lines;
@@ -164,6 +165,7 @@ pub use lists::{
 pub use local_uses::KohaLocalUse;
 pub use loss_charges::KohaLossCharge;
 pub use messages::KohaMessage;
+pub use oai_sets::{KohaOaiSet, KohaSetRule, OaiSetLeftover, OaiSetsPlan};
 pub use overdue_rules::{KohaOverdueRule, OverdueLeftover, OverdueRulesRead};
 pub use policy_answers::KohaPolicyAnswer;
 pub use print_settings::{
@@ -796,6 +798,8 @@ pub struct KohaPlan {
     pub report_groups: Vec<crate::reports::institution::Shelf>,
     /// Those without a name, or in a group that is not there.
     pub report_groups_left: usize,
+    /// The OAI-PMH sets (oai-pmh.md, item 11j).
+    pub oai_sets: Vec<KohaOaiSet>,
     /// The servers records are copied from (copy-cataloging.md, item 9).
     pub source_servers: SourceServersRead,
     /// The acquisitions modules' letters (koha-cutover.md, item 9d).
@@ -939,7 +943,7 @@ pub fn plan_with(
     acquisitions(&tables.rows, &mut plan);
     lists::read(&tables.rows, zone, &mut plan);
     labels_and_cards(&tables.rows, &mut plan);
-    search_filters::read(&tables.rows, &mut plan);
+    kept_searches(&tables.rows, &mut plan);
     report_groups::read(&tables.rows, &mut plan);
     source_servers::read(&tables.rows, &mut plan);
     letters::read(&tables.rows, &mut plan);
@@ -977,6 +981,12 @@ fn acquisitions(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     baskets::read(rows, plan);
     order_lines::read(rows, plan);
     order_claims::read(rows, plan);
+}
+
+/// The searches the library keeps: the filters of the OPAC and the sets for harvest.
+fn kept_searches(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
+    search_filters::read(rows, plan);
+    oai_sets::read(rows, plan);
 }
 
 /// The layouts and batches of the labels and the patron cards, and how they are printed.
