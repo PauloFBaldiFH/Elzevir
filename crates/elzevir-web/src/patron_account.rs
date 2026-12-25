@@ -27,6 +27,7 @@ use elzevir_web_templates::{AccountRow, I18n, Notice, PatronSection};
 use crate::AppState;
 use crate::circulation::{Outcome, answer, money, now, ok, open, refusal_notices, refused};
 use crate::loan_refusals::{Setting, setting_source};
+use crate::patron_loans::paid_renewals;
 use crate::patrons::{clock, shown};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -291,24 +292,31 @@ async fn void_notices(
     })
 }
 
-/// The notices of using the credits waiting (account.md, item 40).
+/// Uses the credits waiting (account.md, item 40): what to say of it and of the loans that
+/// this renewed.
 async fn credit_notices(
+    (state, session): (&AppState, &ActiveSession),
     loans: &Arc<dyn LoanDesk>,
-    actor: StaffId,
     command: CirculationCommand,
-    t: &I18n,
 ) -> Result<Vec<Notice>, Response> {
-    Ok(match circulate(loans, actor, command, t).await? {
-        Ok(CirculationOutput::CreditsUsed(done)) => vec![ok(t.get_texts(
-            "account-credits-used",
-            &[
-                ("amount", &money(t, done.used)),
-                ("owed", &money(t, done.owed)),
-            ],
-        ))],
-        Ok(_) => Vec::new(),
-        Err(not_done) => not_done.notices,
-    })
+    let t = &state.inner.i18n;
+    Ok(
+        match circulate(loans, session.identity.id, command, t).await? {
+            Ok(CirculationOutput::CreditsUsed(done)) => {
+                let mut notices = vec![ok(t.get_texts(
+                    "account-credits-used",
+                    &[
+                        ("amount", &money(t, done.used)),
+                        ("owed", &money(t, done.owed)),
+                    ],
+                ))];
+                notices.extend(paid_renewals(state, session, done.renewals).await);
+                notices
+            }
+            Ok(_) => Vec::new(),
+            Err(not_done) => not_done.notices,
+        },
+    )
 }
 
 /// Whether credits wait on an account that owes, so that using them does something
@@ -389,7 +397,7 @@ async fn recorded(
     if form.use_credits {
         let at = now(state);
         let command = CirculationCommand::UseCredits(UseCredits { patron, desk, at });
-        outcome.notices = credit_notices(loans, actor, command, t).await?;
+        outcome.notices = credit_notices((state, session), loans, command).await?;
         return Ok(outcome);
     }
     let (Some(kind), Some(send)) = (form.kind, form.send) else {
@@ -426,6 +434,8 @@ async fn recorded(
                 ],
             )));
             outcome.receipt = Some(paid.credit.0);
+            let renewed = paid_renewals(state, session, paid.renewals).await;
+            outcome.notices.extend(renewed);
         }
         Ok(_) => {}
         Err(not_done) => {

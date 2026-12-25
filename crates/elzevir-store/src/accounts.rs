@@ -3,8 +3,9 @@
 
 use elzevir_app::accounts::{
     AccountLine, AccountLineId, AlreadyRecorded, CreditsUsed, LineKind, MAX_LINES_PER_PAYMENT,
-    MAX_VOID_NOTE_CHARS, ManualEntry, ManualEntryRefusal, ManualPosted, Paid, PayRefusal,
-    PaymentRequest, SendId, UseCredits, UseCreditsRefusal, VoidRefusal, VoidRequest, Voided,
+    MAX_VOID_NOTE_CHARS, ManualEntry, ManualEntryRefusal, ManualPosted, Paid, PaidRenewal,
+    PayRefusal, PaymentRequest, SendId, UseCredits, UseCreditsRefusal, VoidRefusal, VoidRequest,
+    Voided,
 };
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
@@ -341,18 +342,21 @@ pub(crate) fn recorded(
         .optional()
 }
 
-/// What a credit settled.
+/// What a credit did to the debits it was applied to.
 pub(crate) struct Settled {
-    /// The debits it paid, with what each took.
+    /// What each debit took.
     pub(crate) applied: Vec<(i64, Money)>,
-    /// What is left of it.
+    /// What is left of the credit.
     pub(crate) left: Money,
     /// The Items whose loss it settled whole.
     pub(crate) items: Vec<ItemId>,
+    /// The late loans it tried to renew.
+    pub(crate) renewals: Vec<PaidRenewal>,
 }
 
-/// Applies `credit`, of an amount, to `debits`, in their order, with one `APPLY` movement
-/// each.
+/// Applies `credit` to `debits`, in their order, with one `APPLY` movement each. The credit
+/// and each debit are up to date before the loan of a fine paid whole is renewed, because
+/// what the patron owes at that moment counts (renewal.md, item 6d).
 ///
 /// Koha: `Koha::Account::Line::apply`.
 pub(crate) fn settle(
@@ -364,11 +368,13 @@ pub(crate) fn settle(
     let at = now.to_string();
     let (applied, left) = apply_credit(amount, debits);
     let mut items = Vec::new();
+    let mut renewals = Vec::new();
     for (debit, Money(cancelled)) in &applied {
         connection.execute(
-            "UPDATE account_lines SET outstanding = outstanding - ?2, updated_at = ?3
-             WHERE id = ?1",
-            params![debit, cancelled, at],
+            "UPDATE account_lines SET updated_at = ?4,
+                    outstanding = outstanding + CASE id WHEN ?1 THEN -?3 ELSE ?3 END
+             WHERE id IN (?1, ?2)",
+            params![debit, credit, cancelled, at],
         )?;
         connection.execute(
             "INSERT INTO account_offsets (credit_id, debit_id, kind, amount, created_at)
@@ -376,11 +382,17 @@ pub(crate) fn settle(
             params![credit, debit, -cancelled, at],
         )?;
         items.extend(loss_settled(connection, (credit, *debit), (now, policy))?);
+        renewals.extend(crate::renewals::renew_paid(
+            connection,
+            (credit, *debit),
+            (now, policy),
+        )?);
     }
     Ok(Settled {
         applied,
         left,
         items,
+        renewals,
     })
 }
 
@@ -456,7 +468,6 @@ pub(crate) fn pay(
     let due = Money(chosen.iter().map(|(_, owed)| owed.0).sum());
     check_payment(request.amount, due).map_err(|error| refused(error.into()))?;
     let at = request.at.to_string();
-    let terms = (&request.at, policy);
     connection
         .execute(
             "INSERT INTO account_lines (patron_id, credit_type, amount, outstanding, branch_id,
@@ -481,35 +492,25 @@ pub(crate) fn pay(
             params![credit, -request.amount.0, at],
         )
         .map_err(storage)?;
-    let Settled {
-        applied,
-        mut left,
-        mut items,
-    } = settle(connection, (credit, request.amount), &chosen, terms).map_err(storage)?;
+    let terms = (&request.at, policy);
+    let mut settled =
+        settle(connection, (credit, request.amount), &chosen, terms).map_err(storage)?;
     // Koha's `pay` goes on to every other debit with what is left.
-    if left.0 > 0 {
+    if settled.left.0 > 0 {
         let others = owing(connection, request.patron, &[])
             .map_err(storage)?
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|(id, _)| !applied.iter().any(|(done, _)| done == id))
-            .collect::<Vec<_>>();
-        let rest = settle(connection, (credit, left), &others, terms).map_err(storage)?;
-        left = rest.left;
-        items.extend(rest.items);
+            .unwrap_or_default();
+        let rest = settle(connection, (credit, settled.left), &others, terms).map_err(storage)?;
+        settled.items.extend(rest.items);
+        settled.renewals.extend(rest.renewals);
     }
-    connection
-        .execute(
-            "UPDATE account_lines SET outstanding = ?2 WHERE id = ?1",
-            params![credit, -left.0],
-        )
-        .map_err(storage)?;
-    crate::account_messages::queue_receipt(connection, request, &applied, policy)
+    crate::account_messages::queue_receipt(connection, request, &settled.applied, policy)
         .map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::Paid(Paid {
         credit: AccountLineId(credit),
         owed: owed(connection, request.patron).map_err(storage)?,
-        items,
+        items: settled.items,
+        renewals: settled.renewals,
     })))
 }
 
@@ -645,7 +646,6 @@ pub(crate) fn reconcile(
     patron: PatronId,
     terms: (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<Option<CreditsUsed>> {
-    let at = terms.0.to_string();
     let credits: Vec<(i64, Money)> = connection
         .prepare_cached(
             "SELECT id, -outstanding FROM account_lines
@@ -656,24 +656,23 @@ pub(crate) fn reconcile(
         .collect::<rusqlite::Result<_>>()?;
     let mut used = 0;
     let (mut lines, mut items) = (Vec::new(), Vec::new());
+    let mut renewals = Vec::new();
     for (credit, waiting) in credits {
         let debts = owing(connection, patron, &[])?.unwrap_or_default();
         if debts.is_empty() {
             break;
         }
-        let Settled {
-            applied,
-            left,
-            items: settled,
-        } = settle(connection, (credit, waiting), &debts, terms)?;
-        items.extend(settled);
-        connection.execute(
-            "UPDATE account_lines SET outstanding = ?2, updated_at = ?3 WHERE id = ?1",
-            params![credit, -left.0, at],
-        )?;
-        used += waiting.0 - left.0;
+        let settled = settle(connection, (credit, waiting), &debts, terms)?;
+        used += waiting.0 - settled.left.0;
         lines.push(AccountLineId(credit));
-        lines.extend(applied.iter().map(|(debit, _)| AccountLineId(*debit)));
+        lines.extend(
+            settled
+                .applied
+                .iter()
+                .map(|(debit, _)| AccountLineId(*debit)),
+        );
+        items.extend(settled.items);
+        renewals.extend(settled.renewals);
     }
     if used == 0 {
         return Ok(None);
@@ -685,6 +684,7 @@ pub(crate) fn reconcile(
         lines,
         owed: owed(connection, patron)?,
         items,
+        renewals,
     }))
 }
 
