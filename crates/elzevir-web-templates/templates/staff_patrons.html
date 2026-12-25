@@ -12,6 +12,7 @@
   <button type="submit">{{ t.get("patrons-search") }}</button>
 </form>
 <p class="form-hint">{{ t.get("patrons-search-hint") }}</p>
+{% if let Some(text) = sees_only %}<p class="form-hint">{{ text }}</p>{% endif %}
 {% if !rows.is_empty() %}
 <div class="patron-list-page" data-zoom="{{ zoom }}" data-zoom-screen="patrons">
 <div class="patron-toolbar">

@@ -108,7 +108,9 @@ pub(crate) async fn duplicates(
         date_of_birth: fields.date_of_birth,
     };
     let reader = Arc::clone(desk);
-    let found = tokio::task::spawn_blocking(move || reader.possible_duplicates(&typed)).await;
+    let actor = session.identity.id;
+    let found =
+        tokio::task::spawn_blocking(move || reader.possible_duplicates(actor, &typed)).await;
     let found = match found {
         Ok(Ok(found)) => found,
         Ok(Err(error)) => return Err(failed(&error)),

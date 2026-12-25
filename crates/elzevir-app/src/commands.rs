@@ -358,6 +358,11 @@ enum AuditPayload<'a> {
         report_id: i64,
         favorite: bool,
     },
+    ReportPin {
+        report_id: i64,
+        revision: i64,
+        pinned: bool,
+    },
     ReportGiven {
         report_id: i64,
         revision: i64,
@@ -717,6 +722,10 @@ pub enum WriteRefusal {
         /// Where it was tried.
         branch: BranchId,
     },
+    /// The command names a patron of a branch whose patrons the staff account does not see
+    /// (docs/specs/operations/staff-profiles.md, item 42b).
+    #[error("this staff account does not see the patrons of branch {}", .0.0)]
+    PatronOutOfSight(BranchId),
     /// The login is already taken.
     #[error("login `{0}` is already in use")]
     LoginTaken(String),
@@ -1091,6 +1100,15 @@ impl WriteCommand {
             } => AuditPayload::ReportFavorite {
                 report_id: *report_id,
                 favorite: *favorite,
+            },
+            Self::ChangeReportLibrary {
+                report_id,
+                change: LibraryChange::Pin { revision, pinned },
+                ..
+            } => AuditPayload::ReportPin {
+                report_id: *report_id,
+                revision: *revision,
+                pinned: *pinned,
             },
             Self::ChangeReportLibrary {
                 report_id,
