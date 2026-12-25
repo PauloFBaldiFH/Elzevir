@@ -83,6 +83,7 @@
 /equipe/aquisicao/notas-fiscais/nova: invoices
 /equipe/aquisicao/orcamentos: budgets funds all_funds
 /equipe/aquisicao/pedidos-atrasados: receive
+/equipe/aquisicao/pendencias: budgets funds all_funds orders all_orders
 /equipe/aquisicao/sugestoes: purchase_suggestions
 /equipe/aquisicao/sugestoes/nova: purchase_suggestions
 /equipe/circulacao/aguardando: holds

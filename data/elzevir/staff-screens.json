@@ -136,6 +136,7 @@
     { "route": "/equipe/aquisicao/doadores", "patron_data": true, "hub": "acquisitions", "kind": "register", "access": "donors::keeps_donors", "name": "tool-donors", "words": ["donor", "doador"] },
     { "route": "/equipe/aquisicao/cestas", "hub": "acquisitions", "kind": "worklist", "access": "baskets::keeps_baskets", "name": "tool-baskets" },
     { "route": "/equipe/aquisicao/notas-fiscais", "hub": "acquisitions", "kind": "worklist", "access": "invoices::keeps_invoices", "name": "tool-invoices" },
+    { "route": "/equipe/aquisicao/pendencias", "hub": "acquisitions", "kind": "worklist", "access": "purchase_pendings::keeps_pendings", "name": "purchase-pendings-title", "words": ["pending", "funds", "limit", "uncertain", "pendências", "verba", "limite", "incerto"] },
     { "route": "/equipe/aquisicao/pedidos-atrasados", "hub": "acquisitions", "kind": "worklist", "access": "late_orders::checks_late_orders", "name": "tool-late-orders" },
     { "route": "/equipe/aquisicao/orcamentos", "hub": "acquisitions", "kind": "worklist", "access": "budgets::keeps_budgets", "name": "tool-budgets", "words": ["fund", "budget", "fundo", "verba", "orçamento"] },
     { "route": "/equipe/aquisicao/motivos", "hub": "administration", "kind": "register", "access": "staff_bar::works_suggestions", "name": "tool-suggestion-reasons" },
@@ -477,7 +478,11 @@
     { "screen": "/equipe/acervo/autoridades/sem-uso", "text": "hub-pending-unused-authorities", "count": "UnusedAuthorities" },
     { "screen": "/equipe/periodicos/vencimentos", "text": "hub-pending-expiring-subscriptions", "count": "ExpiringSubscriptions" },
     { "screen": "/equipe/aquisicao/sugestoes", "text": "hub-pending-suggestions", "count": "PendingSuggestions" },
-    { "screen": "/equipe/aquisicao/pedidos-atrasados", "text": "hub-pending-late-order-lines", "count": "LateOrderLines" }
+    { "screen": "/equipe/aquisicao/pedidos-atrasados", "text": "hub-pending-late-order-lines", "count": "LateOrderLines" },
+    { "screen": "/equipe/aquisicao/pendencias", "text": "hub-pending-funds-near-limit", "count": "FundsNearLimit" },
+    { "screen": "/equipe/aquisicao/pendencias", "text": "hub-pending-baskets-left-open", "count": "BasketsLeftOpen" },
+    { "screen": "/equipe/aquisicao/pendencias", "text": "hub-pending-uncertain-prices", "count": "UncertainPrices" },
+    { "screen": "/equipe/aquisicao/notas-fiscais", "text": "hub-pending-open-invoices", "count": "OpenInvoices" }
   ],
   "keys": [
     { "keys": "/", "label": "keys-focus-bar", "access": "staff_bar::any_staff" },

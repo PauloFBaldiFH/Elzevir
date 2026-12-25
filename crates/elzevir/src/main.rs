@@ -1083,6 +1083,7 @@ fn with_acquisitions(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_invoices(Arc::clone(store) as _)
         .with_late_orders(Arc::clone(store) as _)
         .with_purchase_fields(Arc::clone(store) as _)
+        .with_purchase_overview(Arc::clone(store) as _)
 }
 
 /// What the page of the system's health reads: the database and the indexes, the probe of a

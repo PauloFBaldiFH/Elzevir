@@ -293,6 +293,22 @@ hub-pending-late-order-lines = { $count ->
     [one] 1 linha de pedido atrasada
    *[other] { $count } linhas de pedido atrasadas
 }
+hub-pending-funds-near-limit = { $count ->
+    [one] 1 fundo perto do limite
+   *[other] { $count } fundos perto do limite
+}
+hub-pending-baskets-left-open = { $count ->
+    [one] 1 cesta aberta há mais de 30 dias
+   *[other] { $count } cestas abertas há mais de 30 dias
+}
+hub-pending-uncertain-prices = { $count ->
+    [one] 1 linha de pedido com preço incerto
+   *[other] { $count } linhas de pedido com preço incerto
+}
+hub-pending-open-invoices = { $count ->
+    [one] 1 nota fiscal aberta
+   *[other] { $count } notas fiscais abertas
+}
 hub-pending-shared-identifiers = { $count ->
     [one] 1 grupo de autoridades com o mesmo identificador
    *[other] { $count } grupos de autoridades com o mesmo identificador
@@ -13911,6 +13927,25 @@ late-order-error-other-vendor = Uma linha da reclamação está numa cesta de ou
 late-order-error-stale = A linha mudou desde que esta página foi aberta. Abra a lista de novo e tente outra vez.
 late-order-error-not-waiting = A linha não espera mais exemplares: a cesta foi reaberta, ou a linha foi recebida ou cancelada.
 late-order-error-not-yours = Você não pode gerenciar a cesta desta linha.
+purchase-pendings-title = O que espera nas compras
+purchase-pendings-back = Voltar a Aquisições
+purchase-pendings-funds = Fundos perto do limite
+purchase-pendings-funds-hint = Fundos de orçamentos ativos que passaram da porcentagem ou do valor de alerta, ou de 90% do que receberam quando não têm nenhum dos dois.
+purchase-pendings-baskets = Cestas que ficaram abertas
+purchase-pendings-baskets-hint = Cestas criadas há mais dias do que estes e ainda abertas, as mais antigas primeiro. As cestas permanentes ficam de fora, porque nunca são fechadas.
+purchase-pendings-prices = Preços incertos
+purchase-pendings-prices-hint = Linhas de pedido cujo preço ainda precisa ser confirmado. A cesta delas não pode ser fechada antes disso.
+purchase-pendings-days = Abertas há mais de, em dias
+purchase-pendings-days-refused = Os dias são um número inteiro de 0 a { $most }. A lista mostra { $days } dias.
+purchase-pendings-days-open = Dias aberta
+purchase-pendings-lines = Linhas
+purchase-pendings-why = Por que está aqui
+purchase-pendings-no-record = Registro apagado
+purchase-pendings-pages = Páginas da lista
+purchase-pendings-count = { $count ->
+    [one] 1 entrada
+   *[other] { $count } entradas
+}
 late-orders-title = Pedidos atrasados
 late-orders-hint = Linhas de cestas fechadas que ainda esperam exemplares. O atraso conta os dias desde o fechamento da cesta; os dias previstos filtram pela data prevista de entrega.
 late-orders-delay = Atraso em dias
@@ -15713,6 +15748,10 @@ order-line-warning-over-available = Esta linha custa mais do que resta no fundo 
 order-line-warning-over-percent = Com esta linha, o fundo passa de { $percent }% do que recebeu.
 order-line-warning-over-amount = Com esta linha, o fundo passa do valor de alerta de { $amount }.
 order-line-save-anyway = Salvar mesmo assim
+fund-view-title = O fundo e esta linha
+fund-view-line = Esta linha
+fund-view-left = Sobra depois desta linha: { $amount }
+fund-view-waiting = O custo desta linha aparece aqui quando a quantidade e os preços puderem ser lidos.
 order-line-items-title = Exemplares criados com a linha
 order-line-items-hint = A cesta cria os exemplares no pedido: um por exemplar encomendado, com a situação "encomendado" até o recebimento, cada um com estes campos.
 order-line-items-made = { $count ->
