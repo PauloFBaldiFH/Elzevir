@@ -1427,10 +1427,15 @@ const MIGRATIONS: &[&str] = &[
     include_str!("desk_counts.sql"),
     // 348: the terms marked as noise (searches-without-result.md, item 17).
     include_str!("missed_search_noise.sql"),
-    // 349: where a hold is picked up and its note (policy-choices.md, items 56 and 57), columns
+    // 349: the reports of the institution and their groups (reports.md, "Reports of the
+    // institution"), whose definitions `reports::library::institution::migrate` rebuilds.
+    include_str!("report_groups.sql"),
+    // 350: the column models of the baskets' spreadsheets (order-sheets.md, item 8).
+    include_str!("order_sheets.sql"),
+    // 351: where a hold is picked up and its note (policy-choices.md, items 56 and 57), columns
     // added by `shelf_pickup::add_columns`, `circulation_settings::add_hold_note_columns`.
     "",
-    // 350: the statuses whose Items fill no hold (holds.md, item 13).
+    // 352: the statuses whose Items fill no hold (holds.md, item 13).
     include_str!("statuses_without_holds.sql"),
 ];
 
@@ -1564,6 +1569,8 @@ const HOLD_CHANNEL_VERSION: i64 = 305;
 const LOAN_RENEWALS_VERSION: i64 = 338;
 /// The migration that keeps each desk exception (RS5-04).
 const DESK_COUNTS_VERSION: i64 = 347;
+/// The migration that gives the institution its reports (RS6-01).
+const INSTITUTION_REPORTS_VERSION: i64 = 349;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1664,7 +1671,7 @@ pub(crate) const TABLE_SYSTEM_VERSION: i64 = 341;
 /// The migration that adds the choices about an ended enrolment and about renewals.
 const RENEWAL_CHOICES_VERSION: i64 = 344;
 /// The migration that adds where a hold is picked up and its note.
-const HOLD_PLACES_VERSION: i64 = 349;
+const HOLD_PLACES_VERSION: i64 = 351;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1762,9 +1769,9 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
 
 /// The migrations that rebuild `notices`: for the decisions on purchase suggestions, for
 /// the alerts of new serial issues, for the end of an enrolment and for its renewal by the
-/// patron. The last rebuilds the register of batches, which the merges of records and the
-/// batches of patrons and of records point at.
-const NOTICE_REBUILDS: [i64; 7] = [
+/// patron. The last two rebuild the register of batches, which the merges of records and the
+/// batches of patrons and of records point at, and the definitions of the reports.
+const NOTICE_REBUILDS: [i64; 8] = [
     132,
     177,
     ENROLMENT_NOTICE_VERSION,
@@ -1772,6 +1779,7 @@ const NOTICE_REBUILDS: [i64; 7] = [
     PATRON_CHOICES_VERSION,
     RENEWED_NOTICE_VERSION,
     SUBSCRIPTION_BATCHES_VERSION,
+    INSTITUTION_REPORTS_VERSION,
 ];
 
 fn migrate_range(
@@ -1921,6 +1929,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         HOLD_CHANNEL_VERSION => crate::hold_channel::migrate(connection)?,
         LOAN_RENEWALS_VERSION => crate::loan_renewals::migrate(connection)?,
         DESK_COUNTS_VERSION => crate::desk_exceptions::migrate(connection)?,
+        INSTITUTION_REPORTS_VERSION => crate::reports::library::institution::migrate(connection)?,
         PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
         PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
         OWN_KEYS_VERSION => crate::ai_center::add_choice(connection, "own_keys")?,

@@ -10,6 +10,7 @@ pub use bar_suggestions::{BarSuggestion, BarSuggestions};
 mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
 mod report_editor;
+mod report_institution;
 mod report_run;
 mod report_statement;
 mod self_renewal;
@@ -109,6 +110,7 @@ mod staff_holds_to_pull;
 mod staff_host_parts;
 mod staff_koha_switch;
 mod staff_order_search;
+mod staff_order_sheets;
 mod staff_refusal;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
@@ -259,6 +261,10 @@ pub use relation_map::{
     Carries, RelationBlock, RelationColumn, RelationGroup, RelationLine, RelationMap, Tie,
 };
 pub use report_editor::ReportEditor;
+pub use report_institution::{
+    InstitutionReportRow, ReportGive, ReportGroupRow, ReportGroups, ReportOfAll, ReportShelf,
+    ReportsOfAll,
+};
 pub use report_run::{
     ChartJoint, ChartLine, ChartName, ChartPoint, ChartShape, ChartStrip, ReportAnswer, ReportCell,
     ReportHeading, ReportQuestion, ReportRun, ReportRunChart, ReportRunLines, ReportSend,
@@ -443,6 +449,9 @@ pub use staff_order_lines::{
     StaffOrderLineTransfer, TransferBasket, TransferVendor,
 };
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
+pub use staff_order_sheets::{
+    OrderSheetChoice, SheetColumnField, SheetModelRow, StaffSheetModel, StaffSheetModels,
+};
 pub use staff_outside_ages::{OutsideAgesCount, OutsideAgesRow, StaffOutsideAges};
 pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
 pub use staff_past_imports::{
