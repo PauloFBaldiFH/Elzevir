@@ -2622,6 +2622,56 @@ const PRINT_NOTICES_MAX_LINES: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.privacy.kept_patron_reports`.
+const KEPT_PATRON_REPORTS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.privacy.kept_patron_reports",
+    domain: ChoiceDomain::Circulation,
+    column: "kept_patron_reports",
+    value: ChoiceType::Options {
+        values: &[
+            "days_7", "days_15", "days_30", "days_60", "days_90", "days_180", "days_365",
+        ],
+        koha_default: "days_30",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-kept-patron-reports-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-privacy",
+    question: "choice-kept-patron-reports",
+    search_words: "choice-kept-patron-reports-search",
+    permission: ChoicePermission::PrivacyPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::PeriodicRun],
+};
+
+/// `circulation.privacy.kept_reports`.
+const KEPT_REPORTS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.privacy.kept_reports",
+    domain: ChoiceDomain::Circulation,
+    column: "kept_reports",
+    value: ChoiceType::Options {
+        values: &[
+            "no_limit", "days_30", "days_90", "days_365", "years_2", "years_5",
+        ],
+        koha_default: "no_limit",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: Some("cleanup_database.pl --reports"),
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-privacy",
+    question: "choice-kept-reports",
+    search_words: "choice-kept-reports-search",
+    permission: ChoicePermission::PrivacyPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::PeriodicRun],
+};
+
 /// `circulation.privacy.policy_consent`.
 const POLICY_CONSENT: ChoiceInfo = ChoiceInfo {
     key: "circulation.privacy.policy_consent",
@@ -3265,6 +3315,10 @@ pub enum ChoiceKey {
     EmailOverduesNoEmail,
     /// `circulation.printed_notices.print_notices_max_lines`.
     PrintNoticesMaxLines,
+    /// `circulation.privacy.kept_patron_reports`.
+    KeptPatronReports,
+    /// `circulation.privacy.kept_reports`.
+    KeptReports,
     /// `circulation.privacy.policy_consent`.
     PolicyConsent,
     /// `circulation.privacy.unsubscribe_reflection_days`.
@@ -3419,6 +3473,8 @@ impl ChoiceKey {
         Self::UpdateItemLostStatusWhenWriteoff,
         Self::EmailOverduesNoEmail,
         Self::PrintNoticesMaxLines,
+        Self::KeptPatronReports,
+        Self::KeptReports,
         Self::PolicyConsent,
         Self::UnsubscribeReflectionDays,
         Self::RenewalNotice,
@@ -3559,6 +3615,8 @@ impl ChoiceKey {
             Self::UpdateItemLostStatusWhenWriteoff => &UPDATE_ITEM_LOST_STATUS_WHEN_WRITEOFF,
             Self::EmailOverduesNoEmail => &EMAIL_OVERDUES_NO_EMAIL,
             Self::PrintNoticesMaxLines => &PRINT_NOTICES_MAX_LINES,
+            Self::KeptPatronReports => &KEPT_PATRON_REPORTS,
+            Self::KeptReports => &KEPT_REPORTS,
             Self::PolicyConsent => &POLICY_CONSENT,
             Self::UnsubscribeReflectionDays => &UNSUBSCRIBE_REFLECTION_DAYS,
             Self::RenewalNotice => &RENEWAL_NOTICE,

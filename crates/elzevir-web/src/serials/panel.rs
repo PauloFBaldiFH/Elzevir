@@ -6,11 +6,13 @@
 use elzevir_app::serial_issues::Issue;
 use elzevir_app::staff::Permission;
 use elzevir_app::subscription_expiry::expiry_of;
+use elzevir_app::subscription_figures::Figure;
 use elzevir_app::subscription_panel::{Attention, panel};
 use elzevir_web_templates::{SubscriptionFigure, SubscriptionPanel, SubscriptionSituation};
 use jiff::civil::Date;
 
 use super::claims::{claims_issues, vendor_url};
+use super::figures::Opened;
 use super::issues::receive_link;
 use super::renewal::{renew_link, warning_text};
 use super::subscription_page::{Read, end_text};
@@ -28,12 +30,14 @@ fn numbers(count: usize) -> [(&'static str, u64); 1] {
     [("count", u64::try_from(count).unwrap_or(u64::MAX))]
 }
 
-/// The panel of `found`, from `issues`, all of its issues, on `today`.
+/// The panel of `found`, from `issues`, all of its issues, on `today`. The numbers `opened` lets
+/// the staff member open lead to their rows.
 pub(super) fn drawn(
     state: &AppState,
     session: &ActiveSession,
     found: &Read,
     issues: &[Issue],
+    opened: &Opened<'_>,
     today: Date,
 ) -> SubscriptionPanel {
     let t = &state.inner.i18n;
@@ -63,6 +67,14 @@ pub(super) fn drawn(
         label: t.get(key),
         value,
         note,
+        rows: None,
+    };
+    let counted = |key: &str, count: usize, of: Figure, note: Option<String>| {
+        let figure = figure(key, count.to_string(), note);
+        let rows = (count > 0)
+            .then(|| opened.rows(of, &figure.label))
+            .flatten();
+        SubscriptionFigure { rows, ..figure }
     };
     let (expected, day) = subscription.expected.map_or_else(
         || (t.get("subscription-page-none-expected"), None),
@@ -75,14 +87,20 @@ pub(super) fn drawn(
     SubscriptionPanel {
         situation,
         figures: vec![
-            figure(
+            counted(
                 "subscription-panel-came",
-                panel.came.to_string(),
+                panel.came,
+                Figure::Came,
                 panel
                     .latest
                     .map(|day| t.get_with("subscription-panel-latest", "date", &shown(t, day))),
             ),
-            figure("subscription-panel-absent", panel.absent.to_string(), None),
+            counted(
+                "subscription-panel-absent",
+                panel.absent,
+                Figure::Absent,
+                None,
+            ),
             figure("subscription-page-expected", expected, day),
             figure("subscription-page-end", end_text(t, subscription), None),
         ],
