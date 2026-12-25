@@ -1,0 +1,25 @@
+# Temporary probe of what a cancelled run does with its summary job.
+name: cancel probe
+on:
+  push:
+    branches: [claude/project-thread-dokgah]
+permissions:
+  contents: read
+jobs:
+  part:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - run: sleep 600
+  summary-not-cancelled:
+    needs: part
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          RESULT: ${{ needs.part.result }}
+        run: test "$RESULT" = success
