@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::patron_fields::{MAX_OPTIONS, MAX_TEXT_VALUE, MAX_VALUES_PER_FIELD};
 use crate::patrons::MAX_NAME;
 use crate::purchase_files::PurchaseOwner;
-use crate::staff::StaffId;
+use crate::staff::{Permission, StaffId};
 
 /// Most fields of one place (item 1).
 pub const MAX_PURCHASE_FIELDS: usize = 50;
@@ -296,6 +296,17 @@ impl PurchaseFieldCommand {
             Self::Delete { place, .. } => Some(*place),
             Self::Fill { owner, .. } => Some(FieldPlace::of(*owner)),
             Self::BringKoha(_) => None,
+        }
+    }
+
+    /// Who works with the baskets or the invoices keeps their fields (purchase-fields.md,
+    /// items 3 and 6). Koha: `manage_additional_fields` with `order_manage` or
+    /// `edit_invoices`.
+    #[must_use]
+    pub const fn permission(&self) -> Permission {
+        match self.place() {
+            Some(FieldPlace::Invoice) => Permission::Invoices,
+            Some(FieldPlace::Basket) | None => Permission::Orders,
         }
     }
 
