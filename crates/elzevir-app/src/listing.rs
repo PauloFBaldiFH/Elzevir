@@ -8,18 +8,19 @@
 use std::num::NonZeroUsize;
 
 use elzevir_domain::catalog::{
-    AgentId, AgentKind, BranchId, HubId, InstanceId, ItemId, SubjectId, SubjectKind, SublocationId,
-    WorkId, isbn13,
+    AgentId, AgentKind, BranchId, HubId, IdentifierKind, InstanceId, ItemId, SubjectId,
+    SubjectKind, SublocationId, WorkId, isbn13,
 };
 use elzevir_domain::initial_articles;
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
 use crate::catalog::{CatalogReadError, ItemView, ShelfSignal};
+use crate::editing::is_issn;
 use crate::material::Material;
 use crate::opac::MAX_QUERY_CHARS;
 use crate::opac_rules::{Hiding, OpacSight};
-use crate::search::{SearchError, SearchIndex, SearchQuery, SearchScope};
+use crate::search::{SearchError, SearchIndex, SearchQuery, SearchScope, normalized_identifier};
 
 /// Families per page.
 pub const PAGE_SIZE: NonZeroUsize = match NonZeroUsize::new(30) {
@@ -465,6 +466,41 @@ pub fn scanned_isbn(text: &str) -> Option<String> {
             .chars()
             .all(|c| c.is_ascii_digit() || matches!(c, '-' | 'X' | 'x'));
     plain.then(|| isbn13(text)).flatten()
+}
+
+/// A number that names a publication, typed or read by itself (barcode-scan.md, item 5a).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PublicationNumber {
+    /// An ISBN, as 13 digits.
+    Isbn(String),
+    /// An ISSN, as eight characters without the hyphen.
+    Issn(String),
+}
+
+impl PublicationNumber {
+    /// The number that `text` is, with or without hyphens and spaces, when its check digit is
+    /// right; `None` for any other text. The one place this rule lives.
+    #[must_use]
+    pub fn read(text: &str) -> Option<Self> {
+        let plain = normalized_identifier(IdentifierKind::Issn, text.trim());
+        if let Some(isbn) = scanned_isbn(&plain) {
+            return Some(Self::Isbn(isbn));
+        }
+        is_issn(&plain).then_some(Self::Issn(plain))
+    }
+
+    /// Whether an identifier of a record is this number.
+    #[must_use]
+    pub fn is(&self, kind: IdentifierKind, value: &str) -> bool {
+        match self {
+            Self::Isbn(isbn) => {
+                kind == IdentifierKind::Isbn && isbn13(value).as_ref() == Some(isbn)
+            }
+            Self::Issn(issn) => {
+                kind == IdentifierKind::Issn && normalized_identifier(kind, value) == *issn
+            }
+        }
+    }
 }
 
 /// Decides what `query` is: a barcode first, then an ISBN, else text (bipe.md, items 3
@@ -937,6 +973,31 @@ mod tests {
     use crate::catalog::ItemStatus;
     use crate::search::{Filter, SearchHit};
     use elzevir_domain::catalog::PolicyId;
+
+    #[test]
+    fn a_number_of_a_publication_is_told_from_any_other_text() {
+        let book = PublicationNumber::Isbn("9780804429573".to_owned());
+        for text in ["0-8044-2957-x", " 080442957X ", "978 0 8044 2957 3"] {
+            assert_eq!(PublicationNumber::read(text), Some(book.clone()), "{text}");
+        }
+        let journal = PublicationNumber::read("0378-5955").unwrap();
+        assert_eq!(journal, PublicationNumber::Issn("03785955".to_owned()));
+        // A wrong digit, years, a call number, words.
+        for text in [
+            "9780804429574",
+            "0378-5956",
+            "1999-2003",
+            "869.3",
+            "",
+            "casmurro",
+        ] {
+            assert_eq!(PublicationNumber::read(text), None, "{text}");
+        }
+        assert!(book.is(IdentifierKind::Isbn, "0-8044-2957-X"));
+        assert!(!book.is(IdentifierKind::Issn, "9780804429573"));
+        assert!(journal.is(IdentifierKind::Issn, "0378-5955"));
+        assert!(!journal.is(IdentifierKind::Isbn, "0378-5955"));
+    }
 
     #[test]
     fn sort_keys_ignore_case_accents_and_punctuation() {
