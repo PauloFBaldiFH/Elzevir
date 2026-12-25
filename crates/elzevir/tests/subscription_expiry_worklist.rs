@@ -655,18 +655,6 @@ fn the_vendor_and_the_place_of_what_the_list_found_change_together() {
     }
 }
 
-/// Batch `number` as `session` sees it once the server has made or closed it.
-fn finished(address: SocketAddr, session: &str, number: u32) -> String {
-    let deadline = Instant::now() + Duration::from_secs(60);
-    loop {
-        let page = get(address, session, &format!("{BATCHES}/{number}"));
-        if !page.contains("Waits for") || Instant::now() > deadline {
-            return page;
-        }
-        std::thread::sleep(Duration::from_millis(200));
-    }
-}
-
 #[test]
 fn a_change_left_for_a_day_is_made_by_the_server_and_says_what_it_left() {
     let data = tempfile::tempdir().unwrap();
@@ -737,18 +725,33 @@ fn a_change_left_for_a_day_is_made_by_the_server_and_says_what_it_left() {
     db().execute_batch(
         "UPDATE operation_batches SET change = json_set(change, '$.on', '2026-01-01');
          UPDATE operation_batches SET author_id = NULL WHERE id = 3;
-         UPDATE subscriptions SET closed = 1, row_version = row_version + 1 WHERE id = 2;",
+         UPDATE subscriptions SET closed = 1, row_version = row_version + 1 WHERE id = 2;
+         INSERT INTO staff_permissions SELECT id, 'tasks' FROM staff_accounts
+             WHERE login = 'editor';",
     )
     .unwrap();
     let (_server, address) = start(data.path());
     let session = sign_in(address, "editor");
-    let made = finished(address, &session, 1);
+    // The task runs every hour; asked for here, it does the same now.
+    let tasks = "/equipe/admin/tarefas";
+    let token = csrf(&get(address, &session, tasks));
+    let ran = post(
+        address,
+        &session,
+        tasks,
+        &[("csrf", &token), ("tarefa", "22")],
+    );
+    assert!(
+        ran.contains("303 See Other") || ran.contains("200 OK"),
+        "{ran}"
+    );
+    let made = get(address, &session, &format!("{BATCHES}/1"));
     assert!(made.contains("2 subscriptions changed"), "{made}");
     assert!(made.contains("Boletim Antigo: it is closed."), "{made}");
     assert!(made.contains("Undo it in 2 subscriptions"), "{made}");
     let page = get(address, &session, one);
     assert!(page.contains("Papelaria Aurora"), "{page}");
-    let stopped = finished(address, &session, 3);
+    let stopped = get(address, &session, &format!("{BATCHES}/3"));
     assert!(
         stopped.contains("no longer has the permission"),
         "{stopped}"

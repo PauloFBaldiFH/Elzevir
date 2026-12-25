@@ -40,7 +40,7 @@ fn filled(data: &Path, subscription: i64, other: i64) {
              INSERT INTO order_line_subscriptions (line_id, subscription_id)
                  SELECT value, iif(value = 505, {other}, {subscription})
                  FROM json_each('[501, 502, 503, 504, 505]');
-             INSERT INTO staff_permissions SELECT id, value FROM staff_accounts,
+             INSERT INTO staff_permissions SELECT staff_accounts.id, value FROM staff_accounts,
                     json_each('[\"orders\", \"report_studio\"]')
                  WHERE login = 'periodicos';
              INSERT OR IGNORE INTO report_branch_grants (staff_id, branch_id)
@@ -128,7 +128,10 @@ fn a_subscription_s_numbers_are_those_of_the_reports_they_open() {
         assert_eq!([*came, *late], ["8", absent], "{planned:?}");
         for (number, form) in &numbers[..2] {
             let rows = opened(address, &reader, form);
-            let count = rows.split("autofocus>").nth(1).unwrap();
+            let count = rows
+                .split("<p role=\"status\" tabindex=\"-1\" autofocus>")
+                .nth(1)
+                .unwrap();
             let count = count.split('<').next().unwrap();
             assert!(
                 count.starts_with(&format!("{number} ")),
@@ -147,8 +150,14 @@ fn a_subscription_s_numbers_are_those_of_the_reports_they_open() {
     let page = get(address, &reader, &place);
     let (_, form) = &numbers(body(&page))[3];
     let rows = opened(address, &reader, form);
-    assert!(rows.contains("501") && rows.contains("502"), "{rows}");
-    assert!(!rows.contains("503") && !rows.contains("505"), "{rows}");
+    assert!(
+        rows.contains("<td>501</td>") && rows.contains("<td>502</td>"),
+        "{rows}"
+    );
+    assert!(
+        !rows.contains("<td>503</td>") && !rows.contains("<td>505</td>"),
+        "{rows}"
+    );
     assert!(rows.contains("Romance Fictício das Marés"), "{rows}");
 
     // Another session's token opens nothing.
@@ -178,6 +187,7 @@ fn a_subscription_s_numbers_are_those_of_the_reports_they_open() {
          DELETE FROM staff_permissions WHERE permission = 'orders';",
     )
     .unwrap();
+    let reader = sign_in(address, "periodicos");
     let page = get(address, &reader, &place);
     assert_eq!(numbers(body(&page)).len(), 2, "{page}");
 }
@@ -214,10 +224,10 @@ fn a_tab_of_suggestions_opens_as_a_report_with_the_same_rows() {
     let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
     let (_server, address) = start(data.path());
     let reader = sign_in(address, "periodicos");
-    let worklist = |query: &str| {
+    let worklist = |reader: &str, query: &str| {
         let page = get(
             address,
-            &reader,
+            reader,
             &format!("/equipe/aquisicao/sugestoes?{query}"),
         );
         assert_status(&page, 200);
@@ -229,26 +239,30 @@ fn a_tab_of_suggestions_opens_as_a_report_with_the_same_rows() {
         ("estado=pending&biblioteca=1", 1),
         ("estado=ordered", 2),
     ] {
-        let page = worklist(query);
+        let page = worklist(&reader, query);
         assert_eq!(page.matches("name=\"id\"").count(), count, "{query}");
         let numbers = numbers(&page);
         let [(_, form)] = numbers.as_slice() else {
             panic!("one report: {query}")
         };
         let rows = opened(address, &reader, form);
-        let shown = rows.split("autofocus>").nth(1).unwrap();
+        let shown = rows
+            .split("<p role=\"status\" tabindex=\"-1\" autofocus>")
+            .nth(1)
+            .unwrap();
         let shown = shown.split('<').next().unwrap();
         assert!(shown.starts_with(&format!("{count} ")), "{query}: {shown}");
     }
 
     // The order of the one with a line is there, for who may see orders.
-    let ordered = || numbers(&worklist("estado=ordered"))[0].1.clone();
+    let ordered = |reader: &str| numbers(&worklist(reader, "estado=ordered"))[0].1.clone();
     let basket: String = db
         .query_row("SELECT name FROM baskets WHERE id = 1", [], |row| {
             row.get(0)
         })
         .unwrap();
-    let rows = opened(address, &reader, &ordered());
+    let reader = sign_in(address, "periodicos");
+    let rows = opened(address, &reader, &ordered(&reader));
     assert!(
         rows.contains(&basket) && rows.contains("Pedido Sem Linha"),
         "{rows}"
@@ -258,7 +272,8 @@ fn a_tab_of_suggestions_opens_as_a_report_with_the_same_rows() {
         [],
     )
     .unwrap();
-    let rows = opened(address, &reader, &ordered());
+    let reader = sign_in(address, "periodicos");
+    let rows = opened(address, &reader, &ordered(&reader));
     assert!(
         !rows.contains(&basket) && rows.contains("Pedido Comprado"),
         "{rows}"
@@ -266,12 +281,13 @@ fn a_tab_of_suggestions_opens_as_a_report_with_the_same_rows() {
 
     // A search, an empty tab, and an account without the reports offer none.
     for query in ["estado=pending&fundo=nenhum", "estado=rejected"] {
-        assert!(numbers(&worklist(query)).is_empty(), "{query}");
+        assert!(numbers(&worklist(&reader, query)).is_empty(), "{query}");
     }
     db.execute(
         "DELETE FROM staff_permissions WHERE permission = 'report_studio'",
         [],
     )
     .unwrap();
-    assert!(numbers(&worklist("estado=pending")).is_empty());
+    let reader = sign_in(address, "periodicos");
+    assert!(numbers(&worklist(&reader, "estado=pending")).is_empty());
 }
