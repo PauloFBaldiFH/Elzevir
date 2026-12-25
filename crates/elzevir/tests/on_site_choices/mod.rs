@@ -37,11 +37,21 @@ fn choose(data: &Path, choice: ChoiceKey, value: ChoiceValue) {
 
 /// The desk's answer to reading the Item on the record of the patron, with `fields`.
 fn lend(address: SocketAddr, staff: &str, patron: i64, fields: &str) -> String {
+    desk(
+        address,
+        staff,
+        patron,
+        &format!("lend&barcode=0001{fields}"),
+    )
+}
+
+/// The desk's answer to `operation` on the record of the patron.
+fn desk(address: SocketAddr, staff: &str, patron: i64, operation: &str) -> String {
     let record = format!("/equipe/leitores/{patron}");
     let page = request(address, "GET", &record, staff, "");
     let token = csrf(&page);
     let headers = format!("{staff}Content-Type: application/x-www-form-urlencoded\r\n");
-    let body = format!("csrf={token}&op=lend&barcode=0001&desk=1{fields}");
+    let body = format!("csrf={token}&desk=1&op={operation}");
     request(
         address,
         "POST",
@@ -131,17 +141,17 @@ fn a_younger_patron_is_asked_about_or_refused_with_the_age() {
     let answers = [
         (
             "block",
-            "",
+            "lend&barcode=0001",
             "Next: lend another title. If the audience or the date of birth is wrong",
         ),
         (
             "confirmation",
-            "",
+            "lend&barcode=0001",
             "Next: confirm to lend it anyway, or lend another title.",
         ),
-        ("confirmation", "&confirm=1", "Lent until"),
+        ("confirmation", "confirm:0001", "Lent until"),
     ];
-    for (answer, fields, said) in answers {
+    for (answer, operation, said) in answers {
         choose(
             data.path(),
             ChoiceKey::YoungerThanAudience,
@@ -149,12 +159,12 @@ fn a_younger_patron_is_asked_about_or_refused_with_the_age() {
         );
         let (_server, address) = start(data.path());
         let staff = sign_in(address, "cir");
-        let page = lend(address, &staff, ana, fields);
-        assert!(page.contains(said), "{answer}{fields}: {page}");
+        let page = desk(address, &staff, ana, operation);
+        assert!(page.contains(said), "{answer} {operation}: {page}");
         assert_eq!(
             page.contains("The audience of this title starts at 18 years"),
-            fields.is_empty(),
-            "{answer}{fields}: {page}"
+            operation.starts_with("lend"),
+            "{answer} {operation}: {page}"
         );
     }
 }
