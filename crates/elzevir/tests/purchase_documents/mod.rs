@@ -6,6 +6,8 @@ use super::*;
 use elzevir_app::invoices::{InvoiceCommand, InvoiceHeader, InvoiceId, InvoiceOutput, Invoices};
 use elzevir_domain::acquisitions::invoice::InvoiceDraft;
 
+mod fields;
+
 const PDF: &[u8] = b"%PDF-1.7\n<script>fictional()</script>\n\xe2\x28\xa1\0end";
 
 /// Sends `bytes` named `name` to `page`, and answers with the whole response.

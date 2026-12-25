@@ -1103,7 +1103,7 @@ pub(crate) fn add_first_weekday_columns(connection: &Connection) -> rusqlite::Re
     Ok(())
 }
 
-/// Migration 375: the fields of an Item that a limited account changes (policy-choices.md,
+/// Migration 376: the fields of an Item that a limited account changes (policy-choices.md,
 /// item 68), empty at first.
 pub(crate) fn add_limited_item_fields_column(connection: &Connection) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(

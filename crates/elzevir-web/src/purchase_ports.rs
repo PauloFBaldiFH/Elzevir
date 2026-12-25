@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use axum::Router;
 
-use crate::{AppState, order_sheet_return, purchase_files};
+use crate::{AppState, order_sheet_return, purchase_fields, purchase_files};
 
 /// The ports of what a purchase keeps beside its order lines. Without one of them, its
 /// pages answer 404.
@@ -13,6 +13,8 @@ use crate::{AppState, order_sheet_return, purchase_files};
 pub(crate) struct PurchasePorts {
     /// The documents of baskets and invoices.
     pub(crate) files: Option<Arc<dyn elzevir_app::purchase_files::PurchaseFiles>>,
+    /// The fields the library creates for them.
+    pub(crate) fields: Option<Arc<dyn elzevir_app::purchase_fields::PurchaseFields>>,
 }
 
 /// The routes of the sheet that comes back and of what a purchase keeps.
@@ -20,4 +22,5 @@ pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .merge(order_sheet_return::routes())
         .merge(purchase_files::routes())
+        .merge(purchase_fields::routes())
 }
