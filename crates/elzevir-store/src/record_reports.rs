@@ -3,6 +3,7 @@
 //! (docs/specs/opac/record-reports.md).
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::koha_migration::{KohaTicket, KohaTicketsMigrated};
 use elzevir_app::record_reports::{
     MOST_OF_A_PATRON, MOST_OF_A_RECORD, MOST_UNNAMED, NewReport, PAGE, RecordReport,
     RecordReportCommand, RecordReportError, RecordReports, ReportId, ReportRefusal, ReportsPage,
@@ -37,6 +38,9 @@ pub(crate) fn apply(
         RecordReportCommand::Solve { report, solved, at } => {
             (solve(connection, *report, *solved, *at)?, *at)
         }
+        RecordReportCommand::MigrateKoha(tickets) => {
+            return migrate(connection, tickets).map(WriteOutput::RecordReportsMigrated);
+        }
     };
     connection
         .execute(
@@ -52,6 +56,44 @@ fn count(connection: &Connection, sql: &str, params: impl Params) -> Result<usiz
         .prepare_cached(sql)?
         .query_row(params, |row| row.get(0))?;
     Ok(usize::try_from(found).unwrap_or(0))
+}
+
+/// Keeps Koha's concerns that wait, whoever may report here and whatever their number: the
+/// library asked for them (item 19). One is the same when its record, its moment and its
+/// words are.
+fn migrate(connection: &Connection, tickets: &[KohaTicket]) -> Result<KohaTicketsMigrated, Failed> {
+    let storage = |error: rusqlite::Error| Failed::from(StoreError::from(error));
+    let mut done = KohaTicketsMigrated::default();
+    for ticket in tickets {
+        let Ok(instance) = crate::koha_circulation::instance(connection, ticket.biblionumber)?
+        else {
+            done.record_missing += 1;
+            continue;
+        };
+        let patron = match ticket.patron {
+            Some(number) => crate::koha_circulation::patron(connection, number)?.ok(),
+            None => None,
+        };
+        let kept = connection
+            .prepare_cached(
+                "INSERT INTO record_reports (instance_id, note, patron_id, reported_at)
+                 SELECT ?1, ?2, ?3, ?4
+                 WHERE NOT EXISTS (SELECT 1 FROM record_reports
+                                   WHERE instance_id = ?1 AND note = ?2 AND reported_at = ?4)",
+            )
+            .and_then(|mut insert| {
+                insert.execute(params![
+                    instance,
+                    ticket.text,
+                    patron,
+                    ticket.at.as_millisecond()
+                ])
+            })
+            .map_err(storage)?;
+        done.kept += kept;
+        done.again += 1 - kept;
+    }
+    Ok(done)
 }
 
 /// Keeps a report of the public, unless a limit is reached (item 7).

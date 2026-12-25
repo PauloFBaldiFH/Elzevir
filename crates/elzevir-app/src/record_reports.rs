@@ -110,6 +110,8 @@ pub enum RecordReportCommand {
         /// When.
         at: Timestamp,
     },
+    /// The switch: Koha's catalog concerns that wait (item 19).
+    MigrateKoha(Vec<crate::koha_migration::KohaTicket>),
 }
 
 impl RecordReportCommand {
@@ -120,6 +122,7 @@ impl RecordReportCommand {
             Self::Report(_) => "catalog.report_record",
             Self::Solve { solved: true, .. } => "catalog.solve_record_report",
             Self::Solve { solved: false, .. } => "catalog.reopen_record_report",
+            Self::MigrateKoha(_) => "catalog.migrate_koha_concerns",
         }
     }
 }

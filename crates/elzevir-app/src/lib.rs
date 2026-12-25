@@ -132,6 +132,7 @@ pub mod koha_migration;
 pub mod koha_opac_rules;
 pub mod koha_parity;
 pub mod koha_prefs;
+pub mod koha_public_pages;
 pub mod koha_switch_report;
 pub mod koha_types;
 pub mod koha_verify;
