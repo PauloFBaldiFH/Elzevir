@@ -212,6 +212,35 @@ fn a_title_never_becomes_markup_and_a_hidden_record_says_nothing() {
     assert!(!page.contains("application/ld+json") && !page.contains("alert(1)"));
 }
 
+#[test]
+fn the_site_map_lists_the_records_everyone_sees() {
+    let (_dir, store) = imported();
+    let store = Arc::new(store);
+    let index = following(&store);
+    let app = app(&store, &index);
+    let (status, map) = get(&app, HOST, "/sitemap.xml");
+    assert_eq!(status, StatusCode::OK);
+    let origin = format!("https://{HOST}");
+    assert!(
+        map.contains(&format!(
+            "<sitemap><loc>{origin}/sitemap/1</loc></sitemap>\n</sitemapindex>"
+        )),
+        "{map}"
+    );
+    let listed = |map: &str| map.matches("<url><loc>").count();
+    let (_, before) = get(&app, HOST, "/sitemap/1");
+    let first = format!("<url><loc>{origin}/record/1</loc><lastmod>2");
+    assert!(before.contains(&first), "{before}");
+    assert_eq!(listed(&before), 200);
+    update(&store, InstanceId(1), InstanceChange::OpacHidden(true));
+    let (_, after) = get(&app, HOST, "/sitemap/1");
+    assert!(!after.contains("/record/1<"), "{after}");
+    assert_eq!(listed(&after), listed(&before) - 1);
+    // Without a valid host there is no address to give.
+    let (status, _) = get(&app, "a/b", "/sitemap/1");
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
 /// One request of a program that asks for `accept`: the status, the headers and the body.
 fn asking(app: &Router, accept: &str, uri: &str) -> (StatusCode, HeaderMap, String) {
     let runtime = tokio::runtime::Builder::new_current_thread()

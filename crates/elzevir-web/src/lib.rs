@@ -112,6 +112,7 @@ mod discharge_check;
 mod discharge_class;
 mod discharge_requests;
 mod discharges;
+mod discovery;
 mod donors;
 mod draft_address;
 mod draft_comparing;
@@ -228,6 +229,7 @@ mod opac_reading_history;
 mod opac_rules;
 mod opac_search_suggestions;
 mod opac_self_renewal;
+mod opac_several_holds;
 mod opac_suggestions;
 mod order_cancel_reasons;
 mod order_file_page;
@@ -292,6 +294,8 @@ mod print_notices;
 mod print_preview;
 mod print_sheets;
 mod protocol_ports;
+mod purchase_files;
+mod purchase_ports;
 mod purchase_routes;
 mod purchase_suggestions;
 mod quality_rules;
@@ -356,6 +360,7 @@ mod suspension_reason;
 mod system_health;
 mod system_map;
 mod tasks;
+mod title_holds;
 mod titles_to_catalog;
 mod trail_lines;
 mod transfer_limits;
@@ -591,6 +596,8 @@ pub struct AppState {
     order_lines: Option<Arc<dyn elzevir_app::order_lines::OrderLines>>,
     /// Vendors' invoices (docs/specs/acquisitions/receiving.md, items 1 to 9).
     invoices: Option<Arc<dyn elzevir_app::invoices::Invoices>>,
+    /// What a purchase keeps beside its lines.
+    purchases: purchase_ports::PurchasePorts,
     /// Late order lines and their claims (docs/specs/acquisitions/late-orders.md).
     late_orders: Option<Arc<dyn elzevir_app::late_orders::LateOrders>>,
     /// The library's lists of Instances (docs/specs/opac/lists.md).
@@ -883,6 +890,7 @@ impl AppState {
             basket_groups: None,
             order_lines: None,
             invoices: None,
+            purchases: purchase_ports::PurchasePorts::default(),
             late_orders: None,
             library_lists: None,
             patron_lists: None,
@@ -2316,6 +2324,7 @@ fn appearance_routes() -> Router<AppState> {
         )
         .merge(language_settings::routes())
         .merge(form_settings::routes())
+        .merge(discovery::routes())
         .route(
             "/equipe/admin/aparencia/carrossel",
             post(carousel_settings::save),
@@ -2475,7 +2484,7 @@ fn basket_routes() -> Router<AppState> {
         )
         .merge(purchase_routes::basket_group_pages())
         .merge(order_sheet_models::routes())
-        .merge(order_sheet_return::routes())
+        .merge(purchase_ports::routes())
 }
 
 fn suggestion_routes() -> Router<AppState> {
@@ -2588,6 +2597,7 @@ fn content_routes() -> Router<AppState> {
         .merge(library_lists::routes())
         .merge(own_lists::routes())
         .merge(own_list_adding::routes())
+        .merge(opac_several_holds::routes())
         .merge(own_list_invitation::routes())
         .merge(opac_lists::routes())
         .merge(cite_page::routes())

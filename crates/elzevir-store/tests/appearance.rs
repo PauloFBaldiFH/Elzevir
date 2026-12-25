@@ -23,6 +23,7 @@ use elzevir_app::content_images::{ImageBytes, ImageId, unused_before};
 use elzevir_app::contents::{ContentCommand, ContentLibrary, ContentOutput};
 use elzevir_app::record_lists::ListId;
 use elzevir_app::staff::{Permission, StaffId};
+use elzevir_domain::discovery::{Discovery, LibraryDescription};
 use elzevir_domain::language::{Language, LanguageSelector, OpacLanguages};
 use elzevir_domain::written_forms::{AmountForm, DateForm, TimeForm, WrittenForms};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
@@ -377,6 +378,47 @@ fn the_written_forms_are_saved_over_the_version_read() {
         "UPDATE appearance SET date_form = 'metric'",
         "UPDATE appearance SET time_form = NULL",
         "UPDATE appearance SET amount_form = ''",
+    ] {
+        assert!(db.execute(sql, []).is_err(), "{sql}");
+    }
+}
+
+/// docs/specs/opac/found-by-search-engines.md, items 10 to 12.
+#[test]
+fn what_search_engines_are_told_is_saved_over_the_version_read() {
+    let (_dir, store, db) = institution();
+    let before = store.appearance().unwrap();
+    assert_eq!(before.discovery, Discovery::default());
+    assert!(before.discovery.engines);
+    let hidden = Discovery {
+        engines: false,
+        description: LibraryDescription::new("A biblioteca do bairro.").unwrap(),
+    };
+    let save = |actor, discovery: &Discovery, row_version| {
+        let discovery = discovery.clone();
+        let command = AppearanceCommand::Discovery {
+            discovery,
+            row_version,
+        };
+        AppearanceSettings::change(&store, actor, command)
+    };
+    assert!(matches!(
+        save(CLERK, &hidden, before.row_version),
+        Err(AppearanceError::Unavailable(_))
+    ));
+    assert_eq!(
+        save(ADMIN, &hidden, before.row_version),
+        Ok(AppearanceOutput::Done)
+    );
+    assert_eq!(store.appearance().unwrap().discovery, hidden);
+    assert_eq!(
+        save(ADMIN, &Discovery::default(), before.row_version),
+        Err(AppearanceError::Refused(AppearanceRefusal::Stale))
+    );
+    for sql in [
+        "UPDATE appearance SET search_engines = 2",
+        "UPDATE appearance SET description = ''",
+        "UPDATE appearance SET description = printf('%.*c', 301, 'x')",
     ] {
         assert!(db.execute(sql, []).is_err(), "{sql}");
     }

@@ -1,0 +1,643 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! `/equipe/circulacao/reservar`: the staff place a hold on each title selected in the
+//! catalog or in a library list, for one patron (docs/specs/circulation/holds.md, items 62
+//! to 66). The titles held leave the page; the refused ones stay with why.
+
+use std::sync::Arc;
+
+use axum::Form;
+use axum::extract::{Query, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::batch::{instances_of, selection};
+use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError};
+use elzevir_app::holds::{HoldLevel, HoldRequest};
+use elzevir_app::loans::LoanDesk;
+use elzevir_app::opac_lists::MAX_ADDING;
+use elzevir_app::patrons::{PatronDesk, PatronDeskError, PatronQuery};
+use elzevir_app::staff::{Permission, StaffId};
+use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
+use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::CirculationPolicy;
+use elzevir_web_templates::{
+    HoldItemChoice, HoldTitle, I18n, Notice, PatronPick, StaffTitleHolds, TitleHolding,
+};
+use jiff::civil::Date;
+
+use crate::circulation::{desk_at, desks, now, ok, open, refusal_notices, refused};
+use crate::opac_holds::item_label;
+use crate::own_list_adding::{Records, records};
+use crate::patron_holds::{Pickup, pickup_of_item};
+use crate::patrons::full_name;
+use crate::security::tokens_match;
+use crate::session::ActiveSession;
+use crate::{AppState, render};
+
+/// Where the titles are held.
+const HOLDING: &str = "/equipe/circulacao/reservar";
+
+/// The page.
+pub(crate) fn routes() -> axum::Router<AppState> {
+    use axum::routing::get;
+    axum::Router::new().route(HOLDING, get(form).post(place))
+}
+
+/// Whether the operator places holds for patrons, on a page of the desk.
+pub(crate) fn places_holds(state: &AppState, session: &ActiveSession) -> bool {
+    crate::staff_bar::circulates(state, session) && session.identity.can(Permission::Holds)
+}
+
+/// What the catalog and the lists offer the operator: nothing, one title at a time, or
+/// several, as the library chose. A choice that cannot be read offers one.
+pub(crate) async fn offered(state: &AppState, session: &ActiveSession) -> TitleHolding {
+    if !places_holds(state, session) {
+        return TitleHolding::Hidden;
+    }
+    match crate::policy_in_force::read(state).await {
+        Ok(policy) if policy.several_titles().value => TitleHolding::Several,
+        _ => TitleHolding::One,
+    }
+}
+
+/// What the page asks for, as typed, kept when something was refused.
+#[derive(Default)]
+struct Typed {
+    /// The card number, the CPF or the name.
+    patron: String,
+    /// The patron picked among the ones found.
+    picked: Option<PatronId>,
+    /// The Items chosen, once each and in order; none for the next one available.
+    items: Vec<ItemId>,
+    /// The words the patrons on the page were found by.
+    found_by: String,
+    pickup: String,
+    first: String,
+    last: String,
+    note: String,
+}
+
+impl Typed {
+    fn read(pairs: &[(String, String)]) -> Self {
+        let field = |wanted: &str| {
+            pairs
+                .iter()
+                .find(|(name, _)| name == wanted)
+                .map(|(_, value)| value.trim().to_owned())
+                .unwrap_or_default()
+        };
+        let mut items = Vec::new();
+        for (_, value) in pairs.iter().filter(|(name, _)| name == "exemplar") {
+            if let Ok(item) = value.trim().parse().map(ItemId)
+                && !items.contains(&item)
+            {
+                items.push(item);
+            }
+        }
+        Self {
+            items,
+            patron: field("leitor"),
+            picked: field("escolhido").parse().ok().map(PatronId),
+            found_by: field("buscado"),
+            pickup: field("pickup"),
+            first: field("first-day"),
+            last: field("last-day"),
+            note: field("note"),
+        }
+    }
+
+    /// Both days, each empty for none; `None` when one is no date.
+    fn days(&self) -> Option<(Option<Date>, Option<Date>)> {
+        let day = |typed: &str| match typed {
+            "" => Some(None),
+            typed => typed.parse::<Date>().ok().map(Some),
+        };
+        Some((day(&self.first)?, day(&self.last)?))
+    }
+}
+
+/// A title asked for, with the Items its holds are placed through.
+struct AskedTitle {
+    instance: InstanceId,
+    title: String,
+    /// The Items with a barcode.
+    items: Vec<Copy>,
+}
+
+/// An Item that may be held.
+struct Copy {
+    id: ItemId,
+    barcode: String,
+    /// How the staff tell it apart.
+    label: String,
+}
+
+impl AskedTitle {
+    fn shown(self, why: Option<String>) -> HoldTitle {
+        HoldTitle {
+            instance: self.instance.0,
+            title: self.title,
+            why,
+        }
+    }
+}
+
+/// The titles the request names, by `registro` and by the selected families (`head`), once
+/// each and in order: at most [`MAX_ADDING`]. A family brings every Instance it has.
+async fn asked(
+    state: &AppState,
+    pairs: &[(String, String)],
+) -> Result<Vec<InstanceId>, StatusCode> {
+    let mut asked = match records(pairs) {
+        Records::Asked(asked) => asked,
+        Records::Nothing => Vec::new(),
+        Records::Malformed => return Err(StatusCode::BAD_REQUEST),
+    };
+    let heads = selection(
+        pairs
+            .iter()
+            .filter(|(name, _)| name == "head")
+            .map(|(_, value)| value.as_str()),
+    );
+    if !heads.is_empty() {
+        let listing = Arc::clone(&state.inner.staff_ports.listing);
+        let found = tokio::task::spawn_blocking(move || instances_of(&*listing, &heads))
+            .await
+            .ok()
+            .and_then(Result::ok)
+            .ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
+        for instance in found {
+            if !asked.contains(&instance) {
+                asked.push(instance);
+            }
+        }
+    }
+    Ok(asked)
+}
+
+/// Reads the titles; one deleted since it was selected is left out.
+async fn titles(state: &AppState, asked: Vec<InstanceId>) -> Result<Vec<AskedTitle>, StatusCode> {
+    let worker = state.clone();
+    tokio::task::spawn_blocking(move || {
+        let (catalog, t) = (&worker.inner.opac.catalog, &worker.inner.i18n);
+        let codes = catalog.codes()?;
+        let mut titles = Vec::with_capacity(asked.len());
+        for instance in asked {
+            let Some(view) = catalog.instance(instance)? else {
+                continue;
+            };
+            let items = catalog.items(instance)?;
+            titles.push(AskedTitle {
+                instance,
+                title: view.title,
+                items: items
+                    .into_iter()
+                    .filter_map(|item| {
+                        let label = item_label(t, &codes, &item);
+                        item.barcode.map(|barcode| Copy {
+                            id: item.id,
+                            barcode,
+                            label,
+                        })
+                    })
+                    .collect(),
+            });
+        }
+        Ok::<_, elzevir_app::catalog::CatalogReadError>(titles)
+    })
+    .await
+    .ok()
+    .and_then(Result::ok)
+    .ok_or(StatusCode::SERVICE_UNAVAILABLE)
+}
+
+/// Who the holds are for.
+enum For {
+    /// This patron.
+    One(PatronId),
+    /// Nobody yet: the operator picks one of these.
+    Pick(Vec<PatronPick>),
+    /// Nobody, and why.
+    Nobody(&'static str),
+}
+
+/// Finds the patron: the one picked among those the same words found, the one whose card
+/// number was typed, or the ones found, for the operator to pick. A name never chooses by
+/// itself, even when it finds one patron only. A patron `actor` does not see is answered as
+/// nobody, also when a page kept from before names them
+/// (docs/specs/operations/staff-profiles.md, item 42b).
+fn patron_of(
+    patrons: &dyn PatronDesk,
+    actor: StaffId,
+    typed: &Typed,
+) -> Result<For, PatronDeskError> {
+    if let Some(picked) = typed
+        .picked
+        .filter(|_| typed.patron.is_empty() || typed.patron == typed.found_by)
+    {
+        let found = patrons.patron(picked)?.is_some();
+        return Ok(if found && patrons.out_of_sight(actor, picked)?.is_none() {
+            For::One(picked)
+        } else {
+            For::Nobody("title-holds-patron-unknown")
+        });
+    }
+    let Some(query) = PatronQuery::parse(&typed.patron) else {
+        return Ok(For::Nobody("title-holds-patron-missing"));
+    };
+    let found = patrons.search(actor, &query)?;
+    Ok(match found.as_slice() {
+        [] => For::Nobody("title-holds-patron-unknown"),
+        [one] if one.cardnumber == typed.patron => For::One(one.id),
+        _ => For::Pick(
+            found
+                .into_iter()
+                .map(|row| PatronPick {
+                    id: row.id.0,
+                    name: full_name(&row.surname, row.first_name.as_deref()),
+                    detail: format!("{} · {}", row.cardnumber, row.category_name),
+                    chosen: false,
+                })
+                .collect(),
+        ),
+    })
+}
+
+/// The patron being served at this session, to be picked without typing, while the account
+/// sees them.
+async fn served(session: &ActiveSession, patrons: Arc<dyn PatronDesk>) -> Vec<PatronPick> {
+    let Some(serving) = session.serving else {
+        return Vec::new();
+    };
+    let actor = session.identity.id;
+    let read = tokio::task::spawn_blocking(move || match patrons.out_of_sight(actor, serving)? {
+        Some(_) => Ok(None),
+        None => patrons.patron(serving),
+    })
+    .await;
+    let Ok(Ok(Some(patron))) = read else {
+        return Vec::new();
+    };
+    vec![PatronPick {
+        id: patron.id.0,
+        name: full_name(&patron.fields.surname, patron.fields.first_name.as_deref()),
+        detail: patron.fields.cardnumber,
+        chosen: true,
+    }]
+}
+
+/// What a page shows besides the titles.
+#[derive(Default)]
+struct Shown {
+    notices: Vec<Notice>,
+    picks: Vec<PatronPick>,
+    /// The Items of the only title, when it has more than one.
+    items: Vec<HoldItemChoice>,
+    /// The patron whose holds were placed.
+    held_for: Option<PatronId>,
+}
+
+impl Shown {
+    /// The one patron found, when nothing refuses the hold yet; what the page says otherwise.
+    fn held_by(&mut self, t: &I18n, found: For) -> Option<PatronId> {
+        match found {
+            For::One(patron) if self.notices.is_empty() => Some(patron),
+            For::One(_) => None,
+            For::Pick(picks) => {
+                self.picks = picks;
+                self.notices.push(refused(t.get("title-holds-pick")));
+                None
+            }
+            For::Nobody(why) => {
+                self.notices.push(refused(t.get(why)));
+                None
+            }
+        }
+    }
+}
+
+/// The page for `titles`.
+async fn page(
+    state: &AppState,
+    session: &ActiveSession,
+    policy: &CirculationPolicy,
+    (titles, shown): (Vec<HoldTitle>, Shown),
+    typed: Typed,
+) -> Response {
+    let t = &state.inner.i18n;
+    let of_item = pickup_of_item(policy.default_pickup().value);
+    // A form that came back keeps the branch it named.
+    let named = typed.pickup.parse().ok().map(BranchId);
+    let at = desk_at(state, session, named).await;
+    let desks = match desks(state, at).await {
+        Ok(desks) => desks,
+        Err(response) => return response,
+    };
+    crate::patron_login::no_store(render(&StaffTitleHolds {
+        t,
+        csrf: &session.csrf,
+        titles,
+        notices: shown.notices,
+        record_url: shown
+            .held_for
+            .map(|patron| format!("/equipe/leitores/{}?secao=reservas", patron.0)),
+        found_by: typed.patron.clone(),
+        patron: typed.patron,
+        picks: shown.picks,
+        items: shown.items,
+        several_items: policy.several_items().value,
+        pickup_of_item: of_item.map(|(value, name)| (value, t.get(name))),
+        from_item: named.is_none() && of_item.is_some(),
+        desks,
+        may_start_later: policy.holds_for_later_day().value,
+        first_day: typed.first,
+        last_day: typed.last,
+        note: typed.note,
+    }))
+}
+
+/// The Items of the only title of `titles`, with the ones `chosen`: nothing to choose with
+/// several titles, or with one Item only.
+fn choosable(titles: &[AskedTitle], chosen: &[ItemId]) -> Vec<HoldItemChoice> {
+    let [title] = titles else { return Vec::new() };
+    if title.items.len() < 2 {
+        return Vec::new();
+    }
+    let choice = |item: &Copy| HoldItemChoice {
+        id: item.id.0,
+        label: item.label.clone(),
+        chosen: chosen.contains(&item.id),
+        why: None,
+    };
+    title.items.iter().map(choice).collect()
+}
+
+/// Why the library takes no hold on so many titles at once, when it does not.
+fn too_many(state: &AppState, policy: &CirculationPolicy, titles: usize) -> Option<Notice> {
+    let t = &state.inner.i18n;
+    if titles > 1 && !policy.several_titles().value {
+        return Some(refused(t.get("title-holds-one-at-a-time")));
+    }
+    let most = u64::try_from(MAX_ADDING).unwrap_or(u64::MAX);
+    (titles > MAX_ADDING).then(|| refused(t.get_numbers("title-holds-too-many", &[("most", most)])))
+}
+
+/// `GET /equipe/circulacao/reservar`: the titles selected, who they are for and what the
+/// holds ask for; after the holds were placed (`feitas`), how many.
+async fn form(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(pairs): Query<Vec<(String, String)>>,
+) -> Response {
+    let (session, patrons, _) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    if !session.identity.can(Permission::Holds) {
+        return crate::refusal::lacks(&[Permission::Holds]);
+    }
+    let number = |wanted: &str| -> Option<u32> {
+        let (_, value) = pairs.iter().find(|(name, _)| name == wanted)?;
+        value.parse().ok()
+    };
+    let mut shown = Shown::default();
+    if let (Some(placed), Some(patron)) = (number("feitas"), number("leitor")) {
+        shown.held_for = Some(PatronId(i64::from(patron)));
+        let count = [("count", u64::from(placed))];
+        shown.notices.push(ok(state
+            .inner
+            .i18n
+            .get_numbers("title-holds-placed", &count)));
+    }
+    choose(&state, (session, patrons), &pairs, shown).await
+}
+
+/// The page to choose the patron for the titles of `pairs`.
+async fn choose(
+    state: &AppState,
+    (session, patrons): (ActiveSession, Arc<dyn PatronDesk>),
+    pairs: &[(String, String)],
+    mut shown: Shown,
+) -> Response {
+    let read = async {
+        let policy = crate::policy_in_force::read(state).await?;
+        let titles = titles(state, asked(state, pairs).await?).await?;
+        Ok::<_, StatusCode>((policy, titles))
+    };
+    let (policy, mut titles) = match read.await {
+        Ok(read) => read,
+        Err(status) => return status.into_response(),
+    };
+    if let Some(notice) = too_many(state, &policy, titles.len()) {
+        shown.notices.push(notice);
+        titles.clear();
+    }
+    let refusal = shown.notices.iter().any(|notice| notice.refused);
+    if !titles.is_empty() {
+        shown.picks = served(&session, patrons).await;
+        shown.items = choosable(&titles, &[]);
+    }
+    let titles = titles.into_iter().map(|title| title.shown(None)).collect();
+    let mut answer = page(state, &session, &policy, (titles, shown), Typed::default()).await;
+    if refusal && answer.status() == StatusCode::OK {
+        *answer.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
+    }
+    answer
+}
+
+/// `POST /equipe/circulacao/reservar`: one record-level hold on each title for the patron,
+/// in order. Without `op=place` it is the page itself, for a form of titles that posts.
+///
+/// Koha: `reserve/placerequest.pl` with several `biblionumber`s
+async fn place(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(pairs): Form<Vec<(String, String)>>,
+) -> Response {
+    let (session, patrons, loans) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    if !session.identity.can(Permission::Holds) {
+        return crate::refusal::lacks(&[Permission::Holds]);
+    }
+    let named = |wanted: &str| pairs.iter().find(|(name, _)| name == wanted);
+    if !named("csrf").is_some_and(|(_, token)| tokens_match(&session.csrf, token)) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    if named("op").is_none_or(|(_, op)| op != "place") {
+        return choose(&state, (session, patrons), &pairs, Shown::default()).await;
+    }
+    let read = async {
+        let policy = crate::policy_in_force::read(&state).await?;
+        let titles = titles(&state, asked(&state, &pairs).await?).await?;
+        Ok::<_, StatusCode>((policy, titles))
+    };
+    let (policy, titles) = match read.await {
+        Ok(read) => read,
+        Err(status) => return status.into_response(),
+    };
+    let typed = Typed::read(&pairs);
+    let (Some(days), Some(pickup)) = (typed.days(), Pickup::read(&typed.pickup)) else {
+        return (StatusCode::BAD_REQUEST, "unknown field").into_response();
+    };
+    let t = &state.inner.i18n;
+    let mut shown = Shown::default();
+    shown
+        .notices
+        .extend(too_many(&state, &policy, titles.len()));
+    let actor = session.identity.id;
+    let find = move || (patron_of(&*patrons, actor, &typed), typed);
+    let (found, typed) = match tokio::task::spawn_blocking(find).await {
+        Ok((Ok(found), typed)) => (found, typed),
+        Ok((Err(error), _)) => return crate::patrons::failed(&error),
+        Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    };
+    let patron = shown.held_by(t, found);
+    // One title with Items chosen places a hold on each of them.
+    let on_items = titles.len() == 1 && !typed.items.is_empty();
+    if typed.items.len() > 1 && !(on_items && policy.several_items().value) {
+        return (StatusCode::BAD_REQUEST, "one item at a time").into_response();
+    }
+    let mut items = choosable(&titles, &typed.items);
+    let Some(patron) = patron else {
+        shown.items = items;
+        let titles = titles.into_iter().map(|title| title.shown(None)).collect();
+        return unplaced(&state, &session, &policy, (titles, shown), typed).await;
+    };
+    let desk = desk_at(&state, &session, None).await;
+    let wanted = Wanted {
+        patron,
+        pickup,
+        days,
+        note: typed.note.clone(),
+        desk,
+    };
+    let by = (&session, &loans);
+    let (mut left, mut done) = (Vec::new(), 0_usize);
+    for title in titles {
+        if on_items {
+            done = on_each_item(&state, by, &wanted, (&title, &typed.items), &mut items).await;
+            if done < typed.items.len() {
+                left.push(title.shown(None));
+            }
+            continue;
+        }
+        let through = title.items.first().map(|item| item.barcode.clone());
+        match placed(&state, by, &wanted, (through, HoldLevel::Record)).await {
+            Ok(()) => done += 1,
+            Err(why) => left.push(title.shown(Some(why))),
+        }
+    }
+    if left.is_empty() {
+        let address = format!("{HOLDING}?feitas={done}&leitor={}", patron.0);
+        return Redirect::to(&address).into_response();
+    }
+    let numbers = [("count", u64::try_from(done).unwrap_or(u64::MAX))];
+    let said = if on_items {
+        shown.items = items;
+        "opac-hold-items-placed"
+    } else {
+        "title-holds-some"
+    };
+    shown.notices.push(refused(t.get_numbers(said, &numbers)));
+    shown.held_for = Some(patron);
+    unplaced(&state, &session, &policy, (left, shown), typed).await
+}
+
+/// The page again, with what was typed, after a refusal.
+async fn unplaced(
+    state: &AppState,
+    session: &ActiveSession,
+    policy: &CirculationPolicy,
+    shown: (Vec<HoldTitle>, Shown),
+    typed: Typed,
+) -> Response {
+    let mut answer = page(state, session, policy, shown, typed).await;
+    if answer.status() == StatusCode::OK {
+        *answer.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
+    }
+    answer
+}
+
+/// What is wanted of every title.
+struct Wanted {
+    patron: PatronId,
+    pickup: Pickup,
+    days: (Option<Date>, Option<Date>),
+    note: String,
+    desk: Option<BranchId>,
+}
+
+/// One Item-level hold on each Item `chosen` of `title`, in order; how many were placed. The
+/// Items held leave `items`, and the others stay chosen, each with why.
+///
+/// Koha: `reserve/placerequest.pl` with several `checkitem`
+async fn on_each_item(
+    state: &AppState,
+    by: (&ActiveSession, &Arc<dyn LoanDesk>),
+    wanted: &Wanted,
+    (title, chosen): (&AskedTitle, &[ItemId]),
+    items: &mut Vec<HoldItemChoice>,
+) -> usize {
+    let mut done = 0;
+    for id in chosen {
+        let through = title.items.iter().find(|item| item.id == *id);
+        let through = through.map(|item| item.barcode.clone());
+        match placed(state, by, wanted, (through, HoldLevel::Item)).await {
+            Ok(()) => {
+                done += 1;
+                items.retain(|item| item.id != id.0);
+            }
+            Err(why) => {
+                if let Some(item) = items.iter_mut().find(|item| item.id == id.0) {
+                    item.why = Some(why);
+                }
+            }
+        }
+    }
+    done
+}
+
+/// Places one hold through the barcode given, or says why not; a title without an Item to
+/// name it by takes none.
+async fn placed(
+    state: &AppState,
+    (session, loans): (&ActiveSession, &Arc<dyn LoanDesk>),
+    wanted: &Wanted,
+    (barcode, level): (Option<String>, HoldLevel),
+) -> Result<(), String> {
+    let t = &state.inner.i18n;
+    let Some(barcode) = barcode else {
+        return Err(t.get("title-holds-no-item"));
+    };
+    let Ok(pickup) = wanted.pickup.branch(state, &barcode, wanted.desk).await else {
+        return Err(t.get("circulation-busy"));
+    };
+    let (from, until) = wanted.days;
+    let command = CirculationCommand::PlaceHold(HoldRequest {
+        exception: None,
+        patron: wanted.patron,
+        barcode,
+        level,
+        pickup,
+        from,
+        until,
+        note: Some(wanted.note.clone()),
+        at: now(state),
+        by_patron: false,
+    });
+    let (actor, loans) = (session.identity.id, Arc::clone(loans));
+    match tokio::task::spawn_blocking(move || loans.circulate(actor, command)).await {
+        Ok(Ok(_)) => Ok(()),
+        Ok(Err(CirculationDeskError::Refused(refusal))) => {
+            let said: Vec<String> = refusal_notices(t, &refusal)
+                .into_iter()
+                .map(|notice| notice.text)
+                .collect();
+            Err(said.join(" "))
+        }
+        Ok(Err(CirculationDeskError::Busy | CirculationDeskError::Unavailable(_))) | Err(_) => {
+            Err(t.get("circulation-busy"))
+        }
+    }
+}

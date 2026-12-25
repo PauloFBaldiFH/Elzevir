@@ -36,7 +36,7 @@ pub(crate) fn routes() -> Router<AppState> {
 }
 
 /// The records a request asks to save, once read.
-enum Records {
+pub(crate) enum Records {
     /// None: "Save selected to a list" with nothing checked.
     Nothing,
     /// A value that is not a record number, or more than [`MAX_ADDING`] records; no page
@@ -47,7 +47,7 @@ enum Records {
 }
 
 /// Reads the repeated `registro` of `pairs`.
-fn records(pairs: &[(String, String)]) -> Records {
+pub(crate) fn records(pairs: &[(String, String)]) -> Records {
     let mut asked: Vec<InstanceId> = Vec::new();
     for (_, value) in pairs.iter().filter(|(name, _)| name == "registro") {
         let Ok(id) = value.trim().parse() else {

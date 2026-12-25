@@ -1,3 +1,10 @@
+-- Undo migration 370 (holds on several titles or Items in one step).
+ALTER TABLE circulation_settings DROP COLUMN several_items;
+ALTER TABLE circulation_settings DROP COLUMN several_titles;
+-- Undo migration 369 (what the library tells search engines, whose columns go with
+-- `appearance` below).
+-- Undo migration 368 (the documents of purchases).
+DROP TABLE purchase_files;
 -- Undo migration 367 (its column goes with `catalog_settings` below).
 DROP TRIGGER harvest_items_changed;
 -- Undo migration 366 (the reports that answer by address).
