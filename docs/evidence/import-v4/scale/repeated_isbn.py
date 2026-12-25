@@ -7,6 +7,9 @@ Usage: python3 repeated_isbn.py ELZEVIR
 Each case imports 1,100 fictional titles, two pages, into a new library in a
 temporary folder. The result is TSV: the rows that share the ISBN, the records
 in the catalog at the end, and what stopped the import, if anything did.
+
+Before the first delivery of ADR 0048 the three cases gave 1,100 and 1,099
+records and a refused page. Now they give 1,099, 1,099 and 1,098.
 """
 
 import csv

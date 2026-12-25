@@ -140,22 +140,29 @@ pub(crate) fn open_pages(
 ) -> Result<BatchId, StoreError> {
     let going_on = match pages {
         None => None,
-        Some(pages) => tx
-            .connection()
-            .query_row_cached(
-                "SELECT i.batch_id FROM import_batches i
-                 JOIN operation_batches b ON b.id = i.batch_id
-                 WHERE i.staged = ?1 AND i.selection = ?2 AND b.finished_at IS NULL
-                   AND b.undone_at IS NULL",
-                params![pages.batch, pages.selection],
-                |row| row.get(0),
-            )
-            .optional()?,
+        Some(pages) => by_pages(tx.connection(), pages)?,
     };
     match going_on {
         Some(batch) => Ok(BatchId(batch)),
         None => open(tx, source, pages, whole(pages, records), entered_at(tx)?),
     }
+}
+
+/// The import whose pages `pages` goes on with, when an earlier page began it.
+pub(crate) fn by_pages(
+    connection: &Connection,
+    pages: &Checkpoint,
+) -> Result<Option<i64>, StoreError> {
+    Ok(connection
+        .query_row_cached(
+            "SELECT i.batch_id FROM import_batches i
+             JOIN operation_batches b ON b.id = i.batch_id
+             WHERE i.staged = ?1 AND i.selection = ?2 AND b.finished_at IS NULL
+               AND b.undone_at IS NULL",
+            params![pages.batch, pages.selection],
+            |row| row.get(0),
+        )
+        .optional()?)
 }
 
 /// How many records the whole import has.
