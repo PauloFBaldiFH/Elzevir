@@ -110,4 +110,6 @@ pub struct OpacRulesPage<'a> {
     pub who_reports: Option<crate::WhoReportsView>,
     /// The page of the most used titles, when they are counted.
     pub popular: Option<OnOrderView>,
+    /// The next shelf, when the shelves are connected.
+    pub shelf: Option<crate::NextShelfView>,
 }

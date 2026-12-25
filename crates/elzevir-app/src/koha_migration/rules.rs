@@ -280,6 +280,7 @@ impl KohaPlan {
                 .iter()
                 .chain(&self.rules_of_preferences)
                 .chain(&self.rules_of_categories)
+                .chain(&self.rules_of_item_types)
                 .cloned()
                 .collect(),
             transfer_limits: self.transfer_limits.clone(),
@@ -296,6 +297,7 @@ impl KohaPlan {
     pub fn rule_item_types(&self) -> std::collections::BTreeSet<String> {
         self.rules
             .iter()
+            .chain(&self.rules_of_item_types)
             .filter_map(|rule| rule.item_type.clone())
             .chain(
                 self.transfer_limits

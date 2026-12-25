@@ -121,6 +121,7 @@ fn renewal_and_hold(data: &Path, patron: PatronId) {
             confirmed: false,
             exception: None,
             keep_loan_period: false,
+            later_in_list: false,
             chosen_due: None,
             at: at.clone(),
             automatic_renewal: false,

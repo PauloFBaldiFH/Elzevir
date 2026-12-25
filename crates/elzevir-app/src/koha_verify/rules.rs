@@ -79,12 +79,13 @@ pub(super) fn rules(plan: &KohaPlan, found: &Footprint) -> TableCheck {
         check.explain(Cause::Rule(RuleLeftover::FinesOff), &rule.id.to_string());
     }
     let mut seen = BTreeSet::new();
-    // Not rows of the dump: what the switch made of a preference or of a category
-    // (item 18).
+    // Not rows of the dump: what the switch made of a preference, of a category or of an
+    // item type (item 18).
     for rule in plan
         .rules_of_preferences
         .iter()
         .chain(&plan.rules_of_categories)
+        .chain(&plan.rules_of_item_types)
     {
         let key = rule_key(rule);
         match found.rules.get(&key) {

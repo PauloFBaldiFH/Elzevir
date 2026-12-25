@@ -227,7 +227,8 @@ pub enum PendingRule {
     /// it its effect. No kind is pending for it any more; switch reports stored before
     /// still name it.
     WaitingHoldCancellation,
-    /// Hold, expired hold and rental charges, which need a fee policy: evolution item W2-33.
+    /// Hold, expired hold and rental charges, until evolution item W2-33 gave them their
+    /// effect. No kind is pending for it any more; switch reports stored before still name it.
     Fees,
 }
 
@@ -289,13 +290,16 @@ pub const fn rule_effect(kind: RuleKind) -> RuleEffect {
         | K::PatronMaxonsiteissueqty
         | K::Processingreturn
         | K::Renewalperiod
+        | K::Rentaldiscount
+        | K::RentalFee
+        | K::RentalFeeDaily
+        | K::RentalFeeHourly
         | K::Renewalsallowed
         | K::Reservesallowed
         | K::Returnbranch
         | K::SuspensionChargeperiod
         | K::WaitingHoldCancellation => RuleEffect::Decides,
         K::Note => RuleEffect::Note,
-        K::Rentaldiscount => RuleEffect::StoredWithoutEffect(PendingRule::Fees),
         // `recall_overdue_fine` has a reader in the fine calculation, but no recall ever
         // happens, so it changes nothing (Pass 3, document 10, section 3).
         K::RecallsAllowed
@@ -340,6 +344,9 @@ pub const fn charges_or_blocks(kind: RuleKind) -> bool {
             | K::Processingreturn
             | K::RecallOverdueFine
             | K::Rentaldiscount
+            | K::RentalFee
+            | K::RentalFeeDaily
+            | K::RentalFeeHourly
             | K::SuspensionChargeperiod
     )
 }
@@ -473,18 +480,18 @@ mod tests {
     }
 
     #[test]
-    fn the_declared_effects_count_44_shown_1_stored_and_12_hidden() {
+    fn the_declared_effects_count_48_shown_and_12_hidden() {
         let effects: Vec<RuleEffect> = RuleKind::ALL
             .iter()
             .map(|kind| rule_effect(*kind))
             .collect();
         let count = |wanted: fn(&RuleEffect) -> bool| effects.iter().filter(|e| wanted(e)).count();
-        assert_eq!(effects.len(), 58);
-        assert_eq!(count(|e| matches!(e, RuleEffect::Decides)), 44);
+        assert_eq!(effects.len(), 61);
+        assert_eq!(count(|e| matches!(e, RuleEffect::Decides)), 48);
         assert_eq!(count(|e| matches!(e, RuleEffect::Note)), 1);
         assert_eq!(
             count(|e| matches!(e, RuleEffect::StoredWithoutEffect(_))),
-            1
+            0
         );
         assert_eq!(count(|e| matches!(e, RuleEffect::Hidden(_))), 12);
     }

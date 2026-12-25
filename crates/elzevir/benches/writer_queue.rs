@@ -313,6 +313,7 @@ fn checkout(library: &Library, patron: PatronId, barcode: &str) -> WriteCommand 
         confirmed: true,
         exception: None,
         keep_loan_period: false,
+        later_in_list: false,
         chosen_due: None,
         automatic_renewal: false,
         at: now(),

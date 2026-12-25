@@ -278,6 +278,36 @@
       "consumers": ["desk"]
     },
     {
+      "key": "circulation.debt.confirm_rental_fee",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["RentalFeesCheckoutConfirmation"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-debt-and-fines",
+      "question": "choice-confirm-rental-fee",
+      "search_words": "choice-confirm-rental-fee-search",
+      "permission": "money_policy",
+      "sensitivity": "money",
+      "consumers": ["desk", "sip2"]
+    },
+    {
+      "key": "circulation.debt.list_asks_debt_once",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["IssuingInProcess"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-debt-and-fines",
+      "question": "choice-list-asks-debt-once",
+      "search_words": "choice-list-asks-debt-once-search",
+      "permission": "money_policy",
+      "sensitivity": "money",
+      "consumers": ["desk"]
+    },
+    {
       "key": "circulation.debt.charge_lost_items",
       "type": "boolean",
       "koha_default": true,
@@ -610,6 +640,22 @@
       "permission": "money_policy",
       "sensitivity": "money",
       "consumers": ["desk", "sip2", "periodic_run"]
+    },
+    {
+      "key": "circulation.closed_days.rental_skips_closed_days",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-rental-skips-closed-days-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-closed-days",
+      "question": "choice-rental-skips-closed-days",
+      "search_words": "choice-rental-skips-closed-days-search",
+      "permission": "money_policy",
+      "sensitivity": "money",
+      "consumers": ["desk", "opac", "api", "sip2", "periodic_run"]
     },
     {
       "key": "circulation.closed_days.suspensions_calendar",
@@ -1943,6 +1989,28 @@
       "group": "opac-rules-title",
       "question": "choice-popular-titles",
       "search_words": "choice-popular-titles-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
+      "key": "catalog.portal.next_shelf",
+      "type": "option_set",
+      "options": ["shown", "branch", "location", "collection"],
+      "koha_default": "shown,branch,location,collection",
+      "koha_each": {
+        "shown": "OPACShelfBrowser",
+        "branch": "ShelfBrowserUsesHomeBranch",
+        "location": "ShelfBrowserUsesLocation",
+        "collection": "ShelfBrowserUsesCcode"
+      },
+      "exceptions": [],
+      "koha_origin": ["OPACShelfBrowser", "ShelfBrowserUsesHomeBranch", "ShelfBrowserUsesLocation", "ShelfBrowserUsesCcode"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "opac-rules-title",
+      "question": "choice-next-shelf",
+      "search_words": "choice-next-shelf-search",
       "permission": "catalog_policy",
       "sensitivity": "ordinary",
       "consumers": ["opac"]

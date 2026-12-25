@@ -212,6 +212,7 @@ impl Library {
             on_site: false,
             confirmed: true,
             exception: None,
+            later_in_list: false,
             chosen_due: None,
             keep_loan_period: false,
             automatic_renewal: false,
