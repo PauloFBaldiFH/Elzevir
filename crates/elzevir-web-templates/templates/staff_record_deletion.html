@@ -1,0 +1,25 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("delete-records-title") }}{% endblock %}
+{% block content %}
+<div class="report-studio delete-form">
+<h1>{{ t.get("delete-records-title") }}</h1>
+{% if let Some(gone) = gone %}<p>{{ gone }}</p>{% endif %}
+{% if let Some(confirm) = confirm %}
+<form method="post" action="{{ action }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="records" value="{{ records }}">
+  <section class="delete-going" aria-labelledby="delete-going-title">
+    <h2 id="delete-going-title">{{ t.get("delete-block-going") }}</h2>
+    <ul>{% for line in going %}<li>{{ line }}</li>{% endfor %}</ul>
+    {% for line in also %}<p>{{ line }}</p>{% endfor %}
+  </section>
+  {% if let Some(question) = question %}<fieldset class="move-emptied">
+    <legend>{{ question.legend }}</legend>
+    {% for answer in question.answers %}<label><input type="radio" name="emptied" value="{{ answer.value }}" required{% if loop.first %} autofocus{% endif %}> {{ answer.label }}</label>
+    {% endfor %}
+  </fieldset>{% endif %}
+  <p><button type="submit">{{ confirm }}</button></p>
+</form>
+{% endif %}
+{% include "staff_families_kept.html" %}
+</div>
+{% endblock %}
