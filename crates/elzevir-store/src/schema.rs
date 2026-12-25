@@ -1473,7 +1473,7 @@ const MIGRATIONS: &[&str] = &[
     // by `circulation_settings::add_hold_override_column`,
     // `circulation_settings::add_pass_on_columns`, `circulation_settings::add_print_slip_column`.
     "",
-    // 364: holds on several titles or Items in one step (policy-choices.md, items 62 and 63),
+    // 364: holds on several titles or Items in one step (policy-choices.md, items 65 and 66),
     // columns added by `circulation_settings::add_several_titles_column`,
     // `circulation_settings::add_several_items_column`.
     "",
