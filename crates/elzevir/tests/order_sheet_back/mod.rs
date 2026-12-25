@@ -156,26 +156,9 @@ fn holds(page: &str, facts: &[&str]) {
     }
 }
 
-/// The whole journey: the sheet goes out, is changed, and comes back; nothing is written
-/// before the confirmation, and sending it twice writes nothing twice.
-#[test]
-fn a_sheet_goes_out_and_comes_back() {
-    let desk = Desk::open();
-    let (address, buyer) = (desk.address, desk.buyer.as_str());
-    let link = format!("href=\"{}\"", desk.back);
-    holds(&get(address, buyer, &desk.basket), &[&link]);
-    let sheet = format!("{}/planilha?formato=semicolon", desk.basket);
-    let went = get(address, buyer, &sheet);
-    let before = desk.lines();
-
-    // As it went out, it changes nothing.
-    let same = desk.preview(body(&went).as_bytes());
-    holds(
-        &same,
-        &["2 rows change nothing.", "There is nothing to write."],
-    );
-
-    let mut lines: Vec<String> = rows(&went).into_iter().map(str::to_owned).collect();
+/// The sheet as the purchasing office sends it back.
+fn returned(went: &str) -> String {
+    let mut lines: Vec<String> = rows(went).into_iter().map(str::to_owned).collect();
     let (first, count) = (lines[1].clone(), lines[0].split(';').count());
     // Three copies at 1,234.56 with the marks of another country, and another title.
     lines[1] = first
@@ -208,7 +191,51 @@ fn a_sheet_goes_out_and_comes_back() {
         row(&[("Copies", "9")]),
     ];
     lines.extend(added);
-    let file = lines.join("\r\n");
+    lines.join("\r\n")
+}
+
+/// Someone else orders six copies of the line that the sheet added.
+fn order_six(desk: &Desk) {
+    let path = "/equipe/aquisicao/linhas/3";
+    let form = get(desk.address, &desk.buyer, path);
+    let changed = post(
+        desk.address,
+        &desk.buyer,
+        path,
+        &[
+            ("csrf", &desk.token),
+            ("row_version", &hidden(&form, "row_version")),
+            ("fund", "1"),
+            ("quantity", "6"),
+            ("fund_confirmed", "1"),
+            ("list_price", "10.50"),
+            ("discount", ""),
+            ("tax_rate", ""),
+        ],
+    );
+    assert_status(&changed, 303);
+}
+
+/// The whole journey: the sheet goes out, is changed, and comes back; nothing is written
+/// before the confirmation, and sending it twice writes nothing twice.
+#[test]
+fn a_sheet_goes_out_and_comes_back() {
+    let desk = Desk::open();
+    let (address, buyer) = (desk.address, desk.buyer.as_str());
+    let link = format!("href=\"{}\"", desk.back);
+    holds(&get(address, buyer, &desk.basket), &[&link]);
+    let sheet = format!("{}/planilha?formato=semicolon", desk.basket);
+    let went = get(address, buyer, &sheet);
+    let before = desk.lines();
+
+    // As it went out, it changes nothing.
+    let same = desk.preview(body(&went).as_bytes());
+    holds(
+        &same,
+        &["2 rows change nothing.", "There is nothing to write."],
+    );
+
+    let file = returned(&went);
     let preview = desk.preview(file.as_bytes());
     holds(
         &preview,
@@ -265,24 +292,7 @@ fn a_sheet_goes_out_and_comes_back() {
             .replace(";4;", ";5;")
             .as_bytes(),
     );
-    let line = format!("/equipe/aquisicao/linhas/{}", 3);
-    let form = get(address, buyer, &line);
-    let changed = post(
-        address,
-        buyer,
-        &line,
-        &[
-            ("csrf", &desk.token),
-            ("row_version", &hidden(&form, "row_version")),
-            ("fund", "1"),
-            ("quantity", "6"),
-            ("fund_confirmed", "1"),
-            ("list_price", "10.50"),
-            ("discount", ""),
-            ("tax_rate", ""),
-        ],
-    );
-    assert_status(&changed, 303);
+    order_six(&desk);
     let left = desk.confirm(&stale, &[("row", "3"), ("past_limits", "1")]);
     holds(&left, &["Lines changed: 0.", "Row 3, Contos Fictícios:"]);
     assert_eq!(desk.lines()[1].1, 6);
