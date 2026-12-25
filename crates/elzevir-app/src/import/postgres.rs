@@ -8,6 +8,7 @@ use std::io::{BufRead, Cursor, Read};
 use serde::Serialize;
 use thiserror::Error;
 
+use super::declared_keys::DeclaredKeys;
 use super::preview::MAX_IMPORT_FILE_BYTES;
 
 #[path = "postgres_archive.rs"]
@@ -36,6 +37,9 @@ pub struct TableInventory {
     pub nulls: u64,
     /// Zero-length fields distinct from nulls.
     pub empty: u64,
+    /// Primary and foreign keys the dump declares.
+    #[serde(skip)]
+    pub(super) keys: DeclaredKeys,
 }
 
 /// The tables of one dump and what it holds besides them.

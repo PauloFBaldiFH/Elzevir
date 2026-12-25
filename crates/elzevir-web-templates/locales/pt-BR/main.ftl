@@ -5284,6 +5284,19 @@ opac-self-renewal-debt = Você não pode renovar a inscrição aqui: a dívida �
 opac-self-renewal-no-later-day = Renovar agora não daria mais tempo à sua inscrição. Fale com a biblioteca.
 opac-hold-place = Reservar
 opac-save-record = Salvar registro
+opac-cite = Citar
+opac-cite-list = Citar estes títulos
+opac-cite-title = Citar
+opac-cite-back = Voltar ao registro
+opac-cite-back-list = Voltar à lista
+opac-cite-copy-all = Copiar todas
+opac-cite-copy-failed = O navegador não deixou copiar o texto. Selecione-o e copie à mão.
+opac-cite-check = Feita a partir do registro da biblioteca. Confira com a obra antes de entregar o seu texto.
+opac-cite-files = Arquivos para gerenciadores de referências
+opac-cite-left-out = { $count ->
+    [one] 1 título da lista ficou sem referência, porque o registro está incompleto.
+   *[other] { $count } títulos da lista ficaram sem referência, porque os registros estão incompletos.
+}
 opac-hold-hint = O primeiro exemplar que ficar livre é separado para você na biblioteca escolhida; avisamos quando estiver à sua espera.
 opac-hold-choose-hint = A biblioteca pede que você escolha o exemplar. Ele é separado para você na biblioteca escolhida quando ficar livre; avisamos quando estiver à sua espera.
 opac-hold-which = Qual exemplar
@@ -6275,6 +6288,11 @@ import-propose-parent = Aponta para
 import-propose-by = Decidido por
 import-propose-by-you = Você
 import-propose-by-values = Os valores
+import-propose-by-source = O dump
+import-propose-primary = Chaves primárias declaradas pelo dump
+import-propose-declared = declarada pelo dump
+import-propose-disagreements = O dump e os valores discordam
+import-propose-disagreements-help = O dump declara que estas colunas apontam para uma tabela, e os valores apontam para outra. Escolha a certa ou deixe sem decidir.
 import-propose-with-orphans = Referências com linhas que não encontram nada. Declare-as no texto da receita se confirmar.
 import-propose-orphans = Linhas que não encontram nada
 import-propose-orphan-values = Valores que não encontram nada

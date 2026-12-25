@@ -7003,6 +7003,19 @@ opac-self-renewal-debt = You cannot renew your enrolment here: { $owed } is owed
 opac-self-renewal-no-later-day = Renewing now would not give your enrolment more time. Please talk to the library.
 opac-hold-place = Place a hold
 opac-save-record = Save record
+opac-cite = Cite
+opac-cite-list = Cite these titles
+opac-cite-title = Cite
+opac-cite-back = Back to the record
+opac-cite-back-list = Back to the list
+opac-cite-copy-all = Copy all
+opac-cite-copy-failed = The browser did not let the text be copied. Select it and copy it by hand.
+opac-cite-check = Made from the library's record. Check it against the work before you hand in your text.
+opac-cite-files = Files for reference managers
+opac-cite-left-out = { $count ->
+    [one] 1 title of the list has no reference, because its record is incomplete.
+   *[other] { $count } titles of the list have no reference, because their records are incomplete.
+}
 opac-hold-hint = The first copy to come free is set aside for you at the library you choose; we let you know when it is waiting.
 opac-hold-choose-hint = The library asks you to choose the item. It is set aside for you at the library you choose when it comes free; we let you know when it is waiting.
 opac-hold-which = Which item
@@ -7865,6 +7878,11 @@ import-propose-parent = Refers to
 import-propose-by = Decided by
 import-propose-by-you = You
 import-propose-by-values = The values
+import-propose-by-source = The dump
+import-propose-primary = Primary keys declared by the dump
+import-propose-declared = declared by the dump
+import-propose-disagreements = The dump and the values disagree
+import-propose-disagreements-help = The dump declares that these columns refer to one table, and their values point to another. Choose the right one, or leave it undecided.
 import-propose-with-orphans = References with rows that match nothing. Declare them in the recipe text if you confirm them.
 import-propose-orphans = Rows that match nothing
 import-propose-orphan-values = Values that match nothing
