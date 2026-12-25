@@ -1434,6 +1434,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::patron_cards::prints_patron_cards,
     },
     Screen {
+        route: "/equipe/leitores/quitacoes",
+        name_key: "discharge-requests-title",
+        hub: "patrons",
+        kind: "worklist",
+        from: None,
+        words: &["quitação", "consta", "clearance", "certidão"],
+        allowed: crate::discharge_requests::answers,
+    },
+    Screen {
         route: "/equipe/leitores/vencimentos",
         name_key: "ending-title",
         hub: "patrons",
@@ -3679,6 +3688,13 @@ pub(crate) const PENDING: &[PendingEntry] = &[
         allowed: crate::patron_details::reviews_requests,
     },
     PendingEntry {
+        route: "/equipe/leitores/quitacoes",
+        text_key: "hub-pending-discharge-requests",
+        hub: "patrons",
+        count: Count::DischargeRequests,
+        allowed: crate::discharge_requests::answers,
+    },
+    PendingEntry {
         route: "/equipe/leitores/vencimentos",
         text_key: "hub-pending-enrolments-ending",
         hub: "patrons",
@@ -3844,6 +3860,7 @@ pub(crate) const PATRON_DATA_ROUTES: &[&str] = &[
     "/equipe/leitores/{id}/contagens",
     "/equipe/leitores/alteracoes",
     "/equipe/leitores/carteirinhas",
+    "/equipe/leitores/quitacoes",
     "/equipe/leitores/vencimentos",
     "/equipe/leitores/lotes/novo",
     "/equipe/leitores/lotes/{id}",

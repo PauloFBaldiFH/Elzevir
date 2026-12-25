@@ -352,6 +352,10 @@ hub-pending-erasure-requests = { $count ->
     [one] 1 request to erase data
    *[other] { $count } requests to erase data
 }
+hub-pending-discharge-requests = { $count ->
+    [one] 1 request for a discharge
+   *[other] { $count } requests for a discharge
+}
 tool-import = Import records
 tool-holds-to-pull = Holds to pull
 tool-holds-waiting = Holds waiting for pickup
@@ -3432,6 +3436,9 @@ choice-lost-status-when-writeoff-search = lost, written off, write-off, status, 
 choice-group-discharges = Discharge
 choice-use-discharge = Does the library issue the statement that a patron owes nothing?
 choice-use-discharge-search = discharge, clearance, statement, owes nothing, certificate, leaving, useDischarge
+choice-discharge-on-date-at-once = Is a statement "on the date" that the patron asks for issued at once, without waiting for a person?
+choice-discharge-on-date-at-once-search = discharge, clearance, request, automatic, at once, account
+choice-discharge-on-date-at-once-no-origin = Koha has no preference for this: every request there waits for a person.
 choice-group-return-claims = Returns the patron claims
 choice-claim-returned-charge-fee = When a patron says a book on loan was already returned, is the loss of the book charged at once?
 choice-claim-returned-charge-fee-search = claim, returned, already returned, lost, charge, fee, replacement, ClaimReturnedChargeFee
@@ -7066,6 +7073,9 @@ trail-circ-settle-return-claim-brought = Return the patron claimed: the patron b
 trail-circ-issue-discharge = Discharge issued, on the date
 trail-circ-close-with-discharge = Discharge issued and record closed
 trail-circ-reverse-discharge = Discharge reversed
+trail-circ-ask-discharge = Discharge requested
+trail-circ-withdraw-discharge-request = Request for a discharge withdrawn by the patron
+trail-circ-decline-discharge-request = Request for a discharge declined
 trail-circ-mark-loan-notes = { $state ->
     [on] Patron’s note about the loan marked as seen
    *[off] Patron’s note about the loan marked as not seen
@@ -7616,6 +7626,72 @@ discharge-paper-on-date = We state that { $name } had, on { $date }, no loans an
 discharge-paper-closing = We state that { $name } had, on { $date }, no loans and no debts with this library, and that their enrolment was closed on that day.
 discharge-paper-issued = Issued on { $date }.
 discharge-paper-id-number = ID number: { $number }
+discharge-paper-check = Check this statement at { $address }
+discharge-paper-check-on-site = Check this statement on the library's website, at /nada-consta
+discharges-asked-by-patron = Asked by the patron on { $date }
+discharges-asked-at-desk-by = Recorded at the desk by { $login } on { $date }
+discharges-asked-at-desk = Recorded at the desk on { $date }
+discharges-asked = Request recorded. Whoever issues discharges answers it.
+discharges-asked-already = The patron already has a request waiting, made on { $date }. Nothing changed.
+discharges-not-waiting = This request no longer waits: the patron withdrew it, or it was answered at another desk.
+discharges-request-title = Request that waits
+discharges-request-hint = Issuing below the statement that was asked for answers the request. If it cannot be issued, decline it.
+discharges-request-waits = Whoever issues discharges answers it.
+discharges-decline-reason = Why it is declined (the patron reads it)
+discharges-decline = Decline the request
+discharges-declined = Request declined. The patron reads the reason on their account.
+discharges-ask-title = Request the discharge
+discharges-ask-hint = Your account does not issue discharges. Record the request in the patron's name, and whoever issues them answers it.
+discharges-ask-kind = Which statement
+discharges-ask-closing-hint = The patron is leaving the library. When it is issued, the holds are cancelled and the record is closed.
+discharges-ask = Record the request
+discharge-requests-title = Requests for a discharge
+discharge-requests-hint = The patrons who asked for the statement that they owe nothing, the oldest first. Open the patron to issue it or to decline the request.
+discharge-requests-none = No request waits.
+discharge-requests-range = Requests { $first } to { $last } of { $total }
+discharge-requests-kind = Statement
+discharge-requests-asked = Request
+discharge-requests-ready = Nothing. It can be issued.
+opac-discharge-title = Discharge
+opac-discharge-intro = A statement from the library that you have no loans and owe nothing.
+opac-discharge-closed = Your record was closed on { $date }, with a discharge. If you are coming back to the library, talk to the staff at the desk.
+opac-discharge-waiting = You asked for the statement "{ $kind }" on { $date }. The request waits for the library's answer.
+opac-discharge-withdraw = Withdraw the request
+opac-discharge-withdrawn = You withdrew the request.
+opac-discharge-declined = On { $date } the library declined your request for the statement "{ $kind }" for this reason:
+opac-discharge-stopped = The library issues the statement only to a patron with no loans and no debt. What stops it now:
+opac-discharge-stopped-next = Return the items and pay the debt at the library, and then ask here. See the details in
+opac-discharge-on-date = On the date
+opac-discharge-on-date-hint = To enrol again, renew a grant or for an administrative process. It says that today you have no loans and owe nothing. You go on using the library.
+opac-discharge-ask-on-date = Ask for the statement on the date
+opac-discharge-closing = Closing
+opac-discharge-closing-hint = For those who are leaving: graduation, transfer, moving away. When the library issues it, your holds are cancelled, your enrolment ends and you can no longer borrow.
+opac-discharge-closing-confirm = I am leaving the library
+opac-discharge-ask-closing = Ask for the closing statement
+opac-discharge-closing-unconfirmed = Nothing was asked. To ask for the closing statement, check "I am leaving the library" and send it again.
+opac-discharge-asked = Your request was sent to the library.
+opac-discharge-issued-now = Your statement was issued. Print it below.
+opac-discharge-asked-already = You already have a request waiting, made on { $date }. Nothing changed.
+opac-discharge-refused = The request was not sent: you have a loan or a debt. See below what stops it.
+opac-discharge-not-offered = The library does not issue discharges here now. Ask at the desk.
+opac-discharge-not-waiting = This request no longer waits: the library already answered it, or you withdrew it.
+opac-discharge-reversed = The library reversed this statement on { $date }, and its code no longer holds.
+discharge-check-title = Check a discharge
+discharge-check-hint = Type the code printed at the foot of the statement: 16 letters and digits.
+discharge-check-code = Code
+discharge-check-do = Check
+discharge-check-confirmed = Confirmed.
+discharge-check-on-date = On { $date }, this patron had no loans and no debts with the library.
+discharge-check-closing = On { $date }, this patron had no loans and no debts with the library, and their enrolment was closed.
+discharge-check-initials = Initials of the name
+discharge-check-branch = Library
+discharge-check-compare = Compare the initials, the day and the library with the paper you received.
+discharge-check-not-confirmed = Not confirmed.
+discharge-check-not-confirmed-next = Compare the code with the paper and try again. If it is still not confirmed, talk to the library that issued it.
+discharge-check-wait = Too many codes were not confirmed. Wait { $minutes ->
+    [one] 1 minute
+   *[other] { $minutes } minutes
+} and try again.
 claims-list-title = Books to look for that patrons say they returned
 claims-list-intro = Books on loan that a patron says are already back. They are in the order of the shelves, and no patron is named.
 claims-list-intro-branch = Books on loan that a patron says are already back, and that should be at { $branch }. They are in the order of the shelves, and no patron is named. To see another branch, change it in the header.

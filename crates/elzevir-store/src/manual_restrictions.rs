@@ -185,7 +185,9 @@ pub(crate) fn merge_history(
          WHERE e.entity_kind = ?3 AND e.entity_id = ?2
            AND l.kind IN ('circ.restrict', 'circ.lift_manual_restriction',
                           'circ.issue_discharge', 'circ.close_with_discharge',
-                          'circ.reverse_discharge')",
+                          'circ.reverse_discharge', 'circ.ask_discharge',
+                          'circ.withdraw_discharge_request',
+                          'circ.decline_discharge_request')",
         params![keeper.0, merged.0, AuditEntity::Patron.number()],
     )?;
     Ok(())

@@ -1,0 +1,33 @@
+{# The requests for the statement that a patron owes nothing (docs/specs/circulation/discharge.md, item 21a). #}
+{% extends "staff_base.html" %}
+{% block scope %}leitores{% endblock %}
+{% block title %}{{ t.get("discharge-requests-title") }}{% endblock %}
+{% block content %}
+<div class="registries">
+<h1>{{ t.get("discharge-requests-title") }}</h1>
+<p class="form-hint">{{ t.get("discharge-requests-hint") }}</p>
+<p class="muted" role="status">{{ status }}</p>
+{% if !rows.is_empty() %}
+<table class="waiting-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("patron-name") }}</th>
+    <th scope="col">{{ t.get("patron-cardnumber") }}</th>
+    <th scope="col">{{ t.get("discharge-requests-kind") }}</th>
+    <th scope="col">{{ t.get("discharge-requests-asked") }}</th>
+    <th scope="col">{{ t.get("discharges-stopped-title") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr><td><a href="{{ row.url }}"{% if loop.first %} autofocus{% endif %}>{{ row.name }}</a></td><td>{{ row.cardnumber }}</td><td>{{ row.kind }}</td><td>{{ row.asked }}</td><td>{% if row.stopped.is_empty() %}{{ t.get("discharge-requests-ready") }}{% else %}{{ row.stopped }}{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% if previous_url.is_some() || next_url.is_some() %}
+<nav class="patron-pages" aria-label="{{ t.get("waiting-pages") }}">
+  {% if let Some(url) = previous_url %}<a href="{{ url }}" rel="prev">{{ t.get("waiting-previous") }}</a>{% endif %}
+  {% if let Some(url) = next_url %}<a href="{{ url }}" rel="next">{{ t.get("waiting-next") }}</a>{% endif %}
+</nav>
+{% endif %}
+</div>
+{% endblock %}
