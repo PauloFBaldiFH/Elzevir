@@ -138,7 +138,7 @@ pub(crate) async fn panel(
         Err(_) => return Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
     };
     let t = &state.inner.i18n;
-    let signs_in = state.accounts.is_some() && patron.has_password;
+    let signs_in = state.has_accounts() && patron.has_password;
     let (page_text, previous, next) = pages(t, id, &earlier);
     Ok(Some(MessagesPanel {
         open: open

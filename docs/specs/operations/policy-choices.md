@@ -1135,9 +1135,17 @@
     `circulation.loans.keep_on_site` (Koha: `OnSiteCheckoutAutoCheck`, off),
     empty at first, with no key in the file; the switch from Koha saves it. Its
     effect is in [checkout](../circulation/checkout.md), item 23c.
+83. **Who enters the OPAC, in the group "OPAC"** (evolution roadmap item
+    `W4-18`, group 1). Migration 395 adds two columns to
+    `opac_account_settings`, empty at first:
+    `opac.portal.public_catalog` (Koha: `OpacPublic`, yes) and
+    `opac.portal.patron_accounts` (Koha: `opacuserlogin`, yes), both of the
+    permission system. Turning either off shows in the preview how many
+    patrons sign in and how many could not. Their effect is in
+    [closed catalog](../opac/closed-catalog.md).
 
-83. **The Items of each branch, in the group "Staff and access"** (evolution
-    roadmap item `R-02`, third part). Migration 395 adds the column
+84. **The Items of each branch, in the group "Staff and access"** (evolution
+    roadmap item `R-02`, third part). Migration 396 adds the column
     `branches_kept_apart` to `staff_settings`, empty at first:
     `staff.accounts.branches_kept_apart` (Koha: `IndependentBranches`, no).
     It needs the system permission, has no key in the file, and is saved by

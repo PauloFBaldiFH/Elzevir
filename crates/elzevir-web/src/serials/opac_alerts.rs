@@ -58,7 +58,7 @@ pub(crate) enum Reader {
 impl Reader {
     /// The reader of this request.
     pub(crate) fn of(state: &AppState, headers: &HeaderMap) -> Self {
-        if state.accounts.is_none() || state.serial_alerts.is_none() {
+        if !state.has_accounts() || state.serial_alerts.is_none() {
             return Self::Nobody;
         }
         current_patron(state, headers).map_or(Self::Visitor, |session| {

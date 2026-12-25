@@ -124,7 +124,8 @@ fn named<T>(
 pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
     Ok(connection
         .query_row(
-            "SELECT patron_details, approve_details, password_change, maintenance, row_version
+            "SELECT patron_details, approve_details, password_change, maintenance, row_version,
+                    public_catalog, patron_accounts
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -134,6 +135,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     password_change: flag(row, 2)?,
                     maintenance: flag(row, 3)?,
                     row_version: row.get(4)?,
+                    public_catalog: flag(row, 5)?,
+                    patron_accounts: flag(row, 6)?,
                 })
             },
         )

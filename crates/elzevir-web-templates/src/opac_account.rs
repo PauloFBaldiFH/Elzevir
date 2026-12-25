@@ -9,6 +9,8 @@ use crate::{AccountRow, HoldSuspensionAction, I18n, OwnRenewalOffer};
 /// What the "Patron account" panel shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PatronPanel {
+    /// The OPAC has no accounts (docs/specs/opac/closed-catalog.md, item 9): no panel.
+    Absent,
     /// Patron accounts are not connected: the disabled placeholder.
     Soon,
     /// The sign-in form.

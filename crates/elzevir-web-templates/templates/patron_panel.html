@@ -1,7 +1,8 @@
 {# The "Patron account" panel of the OPAC (docs/specs/opac/patron-account.md). #}
-<section class="panel patron-login" aria-labelledby="login-title">
+{% match panel %}{% when PatronPanel::Absent %}{% when _ %}<section class="panel patron-login" aria-labelledby="login-title">
   <p class="eyebrow">{{ t.get("opac-account") }}</p>
   {% match panel %}
+  {% when PatronPanel::Absent %}
   {% when PatronPanel::Soon %}
   <h2 id="login-title">{{ t.get("opac-login-title") }}</h2>
   <p class="muted">{{ t.get("opac-login-hint") }}</p>
@@ -14,6 +15,7 @@
   {% when PatronPanel::SignIn with { csrf, card, error, back, recovery, registration } %}
   <h2 id="login-title">{{ t.get("opac-login-title") }}</h2>
   <p class="muted">{{ t.get("opac-login-hint") }}</p>
+  {% if !t.portal().public_catalog %}<p>{{ t.get("opac-closed-sign-in") }}</p>{% endif %}
   {% let sign_in = t.site_blocks().opac_sign_in %}{% for html in sign_in %}<div class="content-body site-block sign-in-block">{{ html|safe }}</div>{% endfor %}
   {% if let Some(key) = error %}<p class="login-error" role="alert">{{ t.get(key) }}</p>{% endif %}
   <form class="patron-login-form" method="post" action="/conta/entrar">
@@ -33,4 +35,4 @@
     <form method="post" action="/conta/sair"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="quiet">{{ t.get("opac-sign-out") }}</button></form>
   </div>
   {% endmatch %}
-</section>
+</section>{% endmatch %}
