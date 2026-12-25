@@ -4,6 +4,7 @@
 
 use elzevir_domain::catalog::{BatchId, InstanceId};
 use jiff::Timestamp;
+use jiff::civil::Date;
 
 use super::register::ImportSource;
 use super::undoing::ImportObstacle;
@@ -138,4 +139,12 @@ pub trait PastImportReader: Send + Sync {
     ///
     /// When storage fails.
     fn would_undo_import(&self, batch: BatchId) -> Result<WouldUndo, CatalogReadError>;
+
+    /// The imports that began up to the day `until`, in UTC, and may still be undone or keep
+    /// something, the oldest first (item 38).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn kept_imports(&self, until: Date) -> Result<Vec<BatchId>, CatalogReadError>;
 }
