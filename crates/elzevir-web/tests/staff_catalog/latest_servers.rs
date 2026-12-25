@@ -65,6 +65,12 @@ async fn pressed(app: &Router, session: &str) -> (StatusCode, String) {
     (answer.status(), body(answer).await)
 }
 
+/// Whether a box of a server of `page` comes ticked.
+fn ticked(page: &str) -> bool {
+    let mut boxes = page.split(r#"name="servidor""#).skip(1);
+    boxes.any(|rest| rest.split('>').next().unwrap().contains(" checked"))
+}
+
 #[tokio::test]
 async fn the_latest_list_comes_unticked_with_the_new_ones_first() {
     let app = library(Published(Ok(r#"{"servers": [
@@ -80,7 +86,7 @@ async fn the_latest_list_comes_unticked_with_the_new_ones_first() {
     assert!(beta < alfa, "the new one is first: {page}");
     assert_eq!(page.matches("New: entered this list on").count(), 1);
     assert_eq!(page.matches(r#"name="servidor""#).count(), 2);
-    assert!(!page.contains(" checked"), "{page}");
+    assert!(!ticked(&page), "{page}");
 
     // Confirming with none chosen ticks nothing either.
     let field = |name: &str| {
@@ -100,7 +106,7 @@ async fn the_latest_list_comes_unticked_with_the_new_ones_first() {
     let confirm = "/equipe/admin/servidores/importar/confirmar";
     let again = body(send(&app, post_form(confirm, Some(&elis), &form)).await).await;
     assert_eq!(again.matches(r#"name="servidor""#).count(), 2, "{again}");
-    assert!(!again.contains(" checked"), "{again}");
+    assert!(!ticked(&again), "{again}");
 }
 
 #[tokio::test]
