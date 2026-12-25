@@ -339,7 +339,11 @@ fn a_name_is_found_by_the_beginning_of_its_words_whatever_the_accents() {
     let found = |typed: &str| -> Vec<String> {
         let page = library
             .store
-            .search_page(&PatronQuery::parse(typed).unwrap(), 0)
+            .search_page(
+                elzevir_app::staff::StaffId(0),
+                &PatronQuery::parse(typed).unwrap(),
+                0,
+            )
             .unwrap();
         assert_eq!(page.total, page.rows.len() as u64);
         page.rows.into_iter().map(|row| row.cardnumber).collect()
@@ -372,7 +376,10 @@ fn what_is_typed_is_never_read_as_a_command_of_the_index() {
     let found = |typed: &str| {
         library
             .store
-            .search(&PatronQuery::parse(typed).unwrap())
+            .search(
+                elzevir_app::staff::StaffId(0),
+                &PatronQuery::parse(typed).unwrap(),
+            )
             .unwrap()
             .len()
     };
@@ -418,7 +425,10 @@ fn a_common_name_shows_every_patron_in_pages_with_the_total() {
     }
     let query = PatronQuery::parse("conceicao").unwrap();
     let page = |offset| {
-        let page = library.store.search_page(&query, offset).unwrap();
+        let page = library
+            .store
+            .search_page(elzevir_app::staff::StaffId(0), &query, offset)
+            .unwrap();
         let first = page.rows.first().map(|row| row.cardnumber.clone());
         (page.total, page.rows.len(), first)
     };
