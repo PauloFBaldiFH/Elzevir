@@ -419,6 +419,7 @@ async fn recorded(
         at: now(state),
         send: Some(send),
         register: None,
+        terminal: None,
     });
     match circulate(loans, actor, command, t).await? {
         Ok(CirculationOutput::Paid(paid)) => {

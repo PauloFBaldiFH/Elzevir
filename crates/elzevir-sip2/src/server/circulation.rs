@@ -389,7 +389,7 @@ fn renewal(
 
 /// Runs `command` as the terminal's staff account; a refusal is an answer, a failure of
 /// storage is not.
-fn circulate(
+pub(crate) fn circulate(
     session: &Session<'_>,
     command: CirculationCommand,
 ) -> Result<Result<CirculationOutput, CirculationRefusal>, Unavailable> {
