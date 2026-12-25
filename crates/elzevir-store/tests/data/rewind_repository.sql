@@ -1,4 +1,4 @@
--- Undo migration 342 (the Works with no Instance, in an index of their own).
+-- Undo migration 348 (the Works with no Instance, in an index of their own).
 DROP TRIGGER lone_work_contributor_renamed;
 DROP TRIGGER lone_work_contributor_removed;
 DROP TRIGGER lone_work_contributor_changed;
@@ -10,6 +10,26 @@ DROP TRIGGER lone_work_removed;
 DROP TRIGGER lone_work_retitled;
 DROP TRIGGER lone_work_stored;
 DROP TABLE lone_work_changes;
+-- Undo migration 347 (the desk exceptions and the sign-ins to the OPAC).
+DROP TABLE opac_sign_ins;
+DROP TABLE desk_exceptions;
+-- Undo migration 346 (how each staff account sees each list).
+DROP TABLE staff_list_hidden_columns;
+DROP TABLE staff_list_views;
+-- Undo migration 345 (what each account saw of what changed).
+DROP TRIGGER staff_account_starts_at_version;
+DROP TABLE staff_changes_seen;
+-- Undo migration 344 (the choices about an ended enrolment and about renewals).
+ALTER TABLE circulation_settings DROP COLUMN renew_when_fine_is_paid;
+ALTER TABLE circulation_settings DROP COLUMN staff_set_automatic_renewal;
+ALTER TABLE circulation_settings DROP COLUMN expired_patron_may_not;
+ALTER TABLE circulation_settings DROP COLUMN credits_lower_renewal_debt;
+-- Undo migration 343 (what the public searched for and did not find).
+DROP TABLE missed_searches;
+-- Undo migration 342 (the sets offered for harvest).
+DROP TABLE oai_sets_read;
+DROP TABLE oai_set_records;
+DROP TABLE oai_sets;
 -- Undo migration 341 (one column: `author_table_versions` is dropped below).
 -- Undo migration 340 (what each version of the installation had).
 DROP TABLE release_entries;

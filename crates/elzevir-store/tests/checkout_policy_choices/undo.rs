@@ -81,10 +81,16 @@ fn differences(before: &[String], after: &[String]) -> Vec<String> {
     rows
 }
 
-fn lend_as(
+fn lend_as(library: &Library, actor: Option<i64>, whom: (PatronId, &str)) -> CheckedOut {
+    lend_by(library, actor, whom, None)
+}
+
+/// [`lend_as`], through this exception.
+fn lend_by(
     library: &Library,
     actor: Option<i64>,
     (patron, barcode): (PatronId, &str),
+    exception: Option<DeskException>,
 ) -> CheckedOut {
     let command = WriteCommand::Circulation(CirculationCommand::Checkout(CheckoutRequest {
         patron,
@@ -92,10 +98,11 @@ fn lend_as(
         desk: library.annex,
         on_site: false,
         confirmed: true,
-        exception: None,
+        exception,
         keep_loan_period: false,
         chosen_due: None,
         at: format!("{LENT_AT}[America/Sao_Paulo]").parse().unwrap(),
+        automatic_renewal: false,
     }));
     let done = match actor {
         Some(actor) => library.store.submit_as(actor, command),
@@ -203,8 +210,17 @@ fn undoing_leaves_everything_as_before_the_checkout() {
 
     // From the middle of the queue, a lost Item, and a notice that has not gone out.
     let before = everything(&dir);
-    let lent = lend_as(&library, None, (caio, "0003"));
+    let lent = lend_by(
+        &library,
+        None,
+        (caio, "0003"),
+        Some(written("the last copy")),
+    );
     assert_eq!(library.read::<i64>("SELECT count(*) FROM notice_items"), 1);
+    assert_eq!(
+        library.read::<i64>("SELECT count(*) FROM desk_exceptions"),
+        1
+    );
     assert_ne!(everything(&dir), before);
     let undone = undo(&library, (caio, "0003"), &lent).unwrap();
     assert_eq!(undone.hold, Some(second.hold));

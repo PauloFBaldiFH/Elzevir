@@ -577,11 +577,29 @@ stands alone.
 6. Migration 341 adds the column. Versions saved earlier have no declaration.
    Snapshot verification (section 16) compares it with the audit record.
    Images from before the migration stay valid.
-7. The declaration changes no lookup, number, profile or saved Item. Warning
-   about a digit rule that does not fit the declared system is part 2.
-## 22. The neighbors on the shelf (CN-12)
+7. The declaration changes no lookup, number, profile or saved Item. Section 21
+   gives the advice about a digit rule that does not fit it.
 
-Section 21 belongs to CN-05.
+## 21. Advice about the number rule (CN-05 part 2)
+
+1. The two PHA number options ("PHA digits per profile") were made for
+   PHA. A profile *misfits* when it reads a section whose selected version is
+   declared as another system and uses either option. "As printed in the
+   table" fits every system. A version without a declaration, the startup
+   file, and a layout that reads no table have nothing to compare.
+2. This is advice. It never blocks saving, publishing or rolling back, never
+   changes a profile, and generation keeps using the saved rule until a person
+   changes it.
+3. It appears where the choice is made: beside the number option of the saved
+   profile, with a mark on the profile's closed heading. The inspection of the
+   section, the question before publishing and the question before a rollback
+   name the affected profiles.
+4. The advice states the declared system, the option at issue, and what to
+   check. Assistive technology reads it with the button that confirms.
+5. The item grid does not repeat it: the cataloger cannot change the profile
+   there, and the preview already shows the resulting number.
+
+## 22. The neighbors on the shelf (CN-12)
 
 The preview of **one** call number shows where it would stand: the saved Item right before
 it, the number itself, and the saved Item right after it, with their titles.

@@ -106,6 +106,45 @@ pub(crate) fn read(json: &Value) -> Result<Vec<Table>, String> {
     Ok(read)
 }
 
+/// A table of what the public does that keeps nobody's data, and why (item 27a).
+pub(crate) struct Anonymous {
+    name: String,
+    columns: Vec<String>,
+    why: String,
+}
+
+/// Reads and validates the tables declared as without personal data: each with every column
+/// and a reason, and none of them also declared with data of a patron.
+pub(crate) fn read_anonymous(json: &Value, tables: &[Table]) -> Result<Vec<Anonymous>, String> {
+    let entries = json
+        .get("without_personal_data")
+        .and_then(Value::as_array)
+        .ok_or_else(|| format!("{JSON}: `without_personal_data` must be an array"))?;
+    let mut seen: BTreeSet<String> = tables.iter().map(|table| table.name.clone()).collect();
+    entries
+        .iter()
+        .map(|entry| {
+            let name = identifier(entry, "table")?;
+            let columns = identifiers(entry, "columns", &name, false)?;
+            if columns.is_empty() {
+                return Err(format!("{JSON}: table `{name}`: name its columns"));
+            }
+            if !seen.insert(name.clone()) {
+                return Err(format!("{JSON}: table `{name}` is declared twice"));
+            }
+            let why = entry
+                .get("why")
+                .and_then(Value::as_str)
+                .filter(|why| !why.trim().is_empty())
+                .ok_or_else(|| {
+                    format!("{JSON}: table `{name}`: say `why` it holds no personal data")
+                })?
+                .to_owned();
+            Ok(Anonymous { name, columns, why })
+        })
+        .collect()
+}
+
 fn table(entry: &Value) -> Result<Table, String> {
     let name = identifier(entry, "table")?;
     let context = |problem: &str| format!("{JSON}: table `{name}`: {problem}");
@@ -261,12 +300,16 @@ fn is_identifier(text: &str) -> bool {
 }
 
 /// The generated module.
-pub(crate) fn generate(tables: &[Table], header: &str) -> Result<String, String> {
+pub(crate) fn generate(
+    tables: &[Table],
+    anonymous: &[Anonymous],
+    header: &str,
+) -> Result<String, String> {
     let fmt = |e: std::fmt::Error| e.to_string();
     let mut out = header.to_owned();
     out.push_str(
         "//! The declaration of personal data (docs/specs/circulation/lgpd.md, items 22 to 27).\n\n\
-         use crate::personal_data::{Anonymized, Movement, PersonalTable};\n\n\
+         use crate::personal_data::{AnonymousTable, Anonymized, Movement, PersonalTable};\n\n\
          /// Every table that keeps data about a patron, in the declaration's order.\n\
          pub const PERSONAL_TABLES: &[PersonalTable] = &[\n",
     );
@@ -292,6 +335,18 @@ pub(crate) fn generate(tables: &[Table], header: &str) -> Result<String, String>
             table.treatment,
             table.why,
             table.statement(),
+        )
+        .map_err(fmt)?;
+    }
+    out.push_str(
+        "];\n\n/// The tables of what the public does that keep nobody's data (item 27a).\n\
+         pub const ANONYMOUS_TABLES: &[AnonymousTable] = &[\n",
+    );
+    for table in anonymous {
+        writeln!(
+            out,
+            "AnonymousTable {{ table: {:?}, columns: &{:?}, why: {:?} }},",
+            table.name, table.columns, table.why
         )
         .map_err(fmt)?;
     }
@@ -336,6 +391,26 @@ mod tests {
             tables[0].statement().unwrap(),
             "UPDATE n SET to_address = NULL WHERE patron_id = ?1"
         );
+    }
+
+    #[test]
+    fn a_table_without_personal_data_says_its_columns_and_why() {
+        let read = |entry: &str| {
+            let json: Value =
+                serde_json::from_str(&format!(r#"{{"without_personal_data":[{entry}]}}"#)).unwrap();
+            read_anonymous(&json, &[]).map(|tables| tables.len())
+        };
+        let whole = r#"{"table":"m","columns":["day"],"why":"only counts"}"#;
+        assert_eq!(read(whole), Ok(1));
+        for entry in [
+            r#"{"table":"m","columns":[],"why":"only counts"}"#,
+            r#"{"table":"m","columns":["day"],"why":" "}"#,
+            r#"{"table":"m","why":"only counts"}"#,
+            &format!("{whole},{whole}"),
+        ] {
+            assert!(read(entry).is_err(), "{entry}");
+        }
+        assert!(read_anonymous(&Value::Null, &[]).is_err());
     }
 
     #[test]

@@ -225,6 +225,7 @@ impl Library {
                 exception: None,
                 keep_loan_period: false,
                 chosen_due: None,
+                automatic_renewal: false,
                 at: zoned("2026-12-01T10:00:00"),
             })),
         ) else {

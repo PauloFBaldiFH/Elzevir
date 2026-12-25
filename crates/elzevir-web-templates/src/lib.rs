@@ -51,6 +51,7 @@ mod photo_subjects;
 pub use covers::{ChoiceRow, CoverRow, LinkRow, StaffCoverChoices, StaffCovers};
 pub use photo_subjects::{PhotoSubject, StaffPhotoSubjects};
 mod link_lines;
+mod list_choices;
 pub use link_lines::{LinkLines, TitleLine};
 mod drawn_cover;
 mod sketched_cover;
@@ -182,6 +183,7 @@ mod staff_transfers;
 mod staff_undo;
 mod staff_vendors;
 mod staff_waiting_holds;
+mod staff_what_changed;
 mod subscription_batches;
 
 pub use advanced_panel::{
@@ -211,6 +213,7 @@ pub use contents::{
     StaffContentForm, StaffContentPage, StaffContents, VersionLine,
 };
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection, NoticeLanguageChoice};
+pub use list_choices::{ListChoices, ListColumn};
 pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
 pub use markdown::{markdown_excerpt, markdown_html};
 pub use opac_account::{
@@ -414,7 +417,7 @@ pub use staff_label_range::StaffLabelRange;
 pub use staff_late_orders::{LateOrderRow, LateVendorChoice, StaffLateOrders};
 pub use staff_library_lists::{
     LibraryListChoice, LibraryListEntryRow, LibraryListOption, LibraryListRow, ListSortChoice,
-    StaffLibraryList, StaffLibraryLists,
+    StaffLibraryList, StaffLibraryListAdding, StaffLibraryLists,
 };
 pub use staff_navigation::{HubPlace, PinGroup, PinRow, StaffNavigation};
 pub use staff_notice_center::{NoticeRow, NoticeTab, RunRow, StaffNoticeCenter};
@@ -442,11 +445,11 @@ pub use staff_past_imports::{
     PastImport, PastImportLeft, PastImportListed, PastImportProgress, PastImportUndo, PastImports,
 };
 pub use staff_patrons::{
-    AccountRow, AnonymizeSection, AsideForm, CategoryLine, CategoryMoveView, ChosenDueField,
-    CodeList, DeleteSection, DependentView, DeskFound, DeskFoundItem, DeskOption, DuplicateRow,
-    DuplicatesView, EnrolmentEnding, EntryTyped, ExtraInput, FieldRule, FirstCategoryView,
-    GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, LentNowRow, ListedCode,
-    LoanCountLine, LoanLine, Notice, PasswordSection, PatronClaims, PatronFieldForm,
+    AccountRow, AnonymizeSection, AsideForm, AutomaticRenewalBox, CategoryLine, CategoryMoveView,
+    ChosenDueField, CodeList, DeleteSection, DependentView, DeskFound, DeskFoundItem, DeskOption,
+    DuplicateRow, DuplicatesView, EnrolmentEnding, EntryTyped, ExtraInput, FieldRule,
+    FirstCategoryView, GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, LentNowRow,
+    ListedCode, LoanCountLine, LoanLine, Notice, PasswordSection, PatronClaims, PatronFieldForm,
     PatronFormRules, PatronFormValues, PatronHeader, PatronLine, PatronWarnings, ReductionTyped,
     RestrictionLift, RestrictionRow, RestrictionTyped, SheetChoices, SheetLineView, SheetResult,
     SituationAction, SituationRow, SlipLine, SlipSection, StaffChargeReduction, StaffCheckin,
@@ -533,6 +536,7 @@ pub use staff_vendors::{
     VendorCurrency, VendorForm, VendorRow, VendorSubscriptions,
 };
 pub use staff_waiting_holds::{StaffWaitingHolds, WaitingGroupView, WaitingRowView};
+pub use staff_what_changed::{ChangeRow, ChangesNotice, StaffWhatChanged};
 pub use subscription_batches::{
     StaffSubscriptionBatch, StaffSubscriptionBatchNew, StaffSubscriptionBatches,
     SubscriptionBatchForm, SubscriptionBatchLine, SubscriptionBatchPreview, SubscriptionBatchValue,
@@ -1731,6 +1735,8 @@ pub struct StaffHome<'a> {
     pub instead: Option<String>,
     /// The notes of the board, newest first; with no news either, the welcome note.
     pub notes: Vec<BoardCard>,
+    /// What an update changed, for who answers for a policy and did not see it yet.
+    pub changes: Option<ChangesNotice>,
     /// What arrived of what this operator ordered, before everything else on the board.
     pub arrivals: Option<ArrivalsCard>,
     /// Anti-forgery token of the session.

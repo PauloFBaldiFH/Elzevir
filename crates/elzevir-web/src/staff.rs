@@ -60,6 +60,7 @@ pub(crate) async fn home(
             .then_some(crate::personal_nav::PATH),
         notes,
         arrivals,
+        changes: crate::what_changed::notice(&state, &session).await,
         csrf: &session.csrf,
         news: shown.news,
         pages: shown.pages,
@@ -204,7 +205,10 @@ pub(crate) async fn log_in(
             .await;
             let branch = crate::active_branch::starting(&state, identity.id).await;
             let preferences = crate::staff_preferences::starting(&state, identity.id).await;
-            return start_session(&state, identity, branch, &preferences);
+            let staff = identity.id;
+            let response = start_session(&state, identity, branch, &preferences);
+            crate::list_views::load(&state, staff).await;
+            return response;
         }
         Ok((Err(LoginRefused::InvalidCredentials), staff)) => {
             let refusal = SignInRefused {

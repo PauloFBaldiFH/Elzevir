@@ -5,7 +5,7 @@ use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal, Rule
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::desk_statuses::DeskMoment;
 use elzevir_app::loans::{
-    CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanId, RecentLoan,
+    CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanId, MovementKind, RecentLoan,
     checked_barcode,
 };
 use elzevir_app::staff::Permission;
@@ -231,16 +231,16 @@ fn held_for_another(answered: Option<ItemHold>, patron: PatronId) -> Option<Held
         })
 }
 
-/// Stores the loan, queues the checkout notice from `rules_branch`, the branch whose rules
-/// the loan follows (Koha's `CircControl`), and moves the Item to the desk's branch and
-/// finds it if it was lost (Koha: `AddIssue` and `SendCirculationAlert`). Returns with the
-/// loan what it found, to undo it.
+/// Stores the loan with the exception it was made through, queues the checkout notice from
+/// `rules_branch`, the branch whose rules the loan follows (Koha's `CircControl`), and moves
+/// the Item to the desk's branch and finds it if it was lost (Koha: `AddIssue` and
+/// `SendCirculationAlert`). Returns with the loan what it found, to undo it.
 fn record_loan(
     connection: &Connection,
     (item, rules_branch): (i64, BranchId),
     request: &CheckoutRequest,
     due: &impl std::fmt::Display,
-    (auto_renew, policy): (bool, &CirculationPolicy),
+    (auto_renew, policy, actor): (bool, &CirculationPolicy, Option<i64>),
 ) -> rusqlite::Result<(LoanId, BeforeCheckout)> {
     let mut before = crate::undo_checkout::before(connection, item, request.patron)?;
     connection.execute(
@@ -257,6 +257,9 @@ fn record_loan(
         ],
     )?;
     let loan = LoanId(connection.last_insert_rowid());
+    let used = (MovementKind::Checkout, item, request.desk.0);
+    let at = request.at.to_string();
+    crate::desk_exceptions::note(connection, request.exception.as_ref(), used, &at, actor)?;
     let due = due.to_string();
     let lent = DeskItem {
         item,
@@ -515,6 +518,20 @@ fn standing(
     ))
 }
 
+/// Whether the checkout marks the loan to renew itself: by the desk's box, where the library
+/// offers it, or by the rule (docs/specs/circulation/automatic-renewal.md, item 1).
+///
+/// Koha: `C4::Circulation::AddIssue`.
+fn renews_itself(
+    request: &CheckoutRequest,
+    policy: &CirculationPolicy,
+    rules: &[CirculationRule],
+    scope: &RuleScopeKey,
+) -> bool {
+    (request.automatic_renewal && policy.staff_set_automatic_renewal().value)
+        || elzevir_domain::auto_renewal::marks_loan(rules, scope)
+}
+
 /// Applies `circ.checkout` inside the writer's transaction.
 ///
 /// The rules that apply are those of the Item's holding branch before the loan, the
@@ -600,13 +617,13 @@ pub(crate) fn checkout(
     }
     .map_err(|_| refused(CheckoutRefusal::NoDueDate))?;
     let due = shorten(chosen.unwrap_or(due), shortened, request, &mut check.alerts);
-    let auto_renew = elzevir_domain::auto_renewal::marks_loan(&rules, &scope);
+    let auto_renew = renews_itself(request, policy, &rules, &scope);
     let (loan, mut before) = record_loan(
         connection,
         (item.id, item.holding_branch),
         request,
         &due,
-        (auto_renew, policy),
+        (auto_renew, policy, actor),
     )
     .map_err(storage)?;
     let until = policy.holds_counted_until(request.at.date());
