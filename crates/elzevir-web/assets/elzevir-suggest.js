@@ -1,23 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Suggestions under the top bar's field while someone types
-// (docs/specs/interface/bar-suggestions.md). They never touch the text, the focus or what
-// Enter does: only an arrow key marks a suggestion, and any other key of the text takes the
-// mark away, so a barcode reader, which types and presses Enter, always sends its reading.
+// Suggestions while someone types (docs/specs/interface/bar-suggestions.md), under any field
+// that says where to ask for them in `data-suggest`: the top bar's and the OPAC's.
+// They never touch the text, the focus or what Enter does: only an arrow key marks a
+// suggestion, and any other key of the text takes the mark away, so a barcode reader, which
+// types and presses Enter, always sends its reading.
 (() => {
   "use strict";
-  // The scopes with something to suggest; the server answers nothing for the others.
-  const SCOPES = ["acervo", "autoridades"];
   const SHORTEST = 3;
   // A pause in the typing. A barcode reader ends its reading long before it.
   const PAUSE = 180;
   let timer = 0;
   let asking = null;
   let marked = -1;
+  // The field of the list, one at a time: leaving it closes the list.
+  let current = null;
 
-  const field = () => document.getElementById("bar-query");
+  const suggests = (target) => target instanceof HTMLInputElement && target.dataset.suggest !== undefined;
+  const field = () => current;
+  const holderOf = (input) => input?.closest(".search-field");
   const list = () => document.getElementById("bar-suggestions");
   const options = () => [...(list()?.querySelectorAll('[role="option"]') ?? [])];
-  const scope = () => document.querySelector('#staff-bar input[name="escopo"]:checked')?.value ?? "";
+  const scope = () => document.querySelector('.topbar input[name="escopo"]:checked')?.value ?? "";
+  // The bar suggests in some scopes only; the server answers nothing for the others.
+  const inScope = (input) => {
+    const scopes = input.dataset.suggestScopes;
+    return scopes === undefined || scopes.split(" ").includes(scope());
+  };
 
   const announce = (text) => {
     let region = document.getElementById("bar-suggestions-said");
@@ -26,8 +34,9 @@
       region.id = "bar-suggestions-said";
       region.className = "visually-hidden";
       region.setAttribute("role", "status");
-      field()?.closest(".search-field")?.append(region);
     }
+    const holder = holderOf(field());
+    if (holder && region.parentElement !== holder) holder.append(region);
     region.textContent = text;
   };
   const mark = (place) => {
@@ -62,22 +71,23 @@
     input.setAttribute("aria-autocomplete", "list");
     input.setAttribute("aria-controls", "bar-suggestions");
     input.setAttribute("aria-expanded", "true");
-    input.closest(".search-field")?.append(drawn);
+    holderOf(input)?.append(drawn);
     announce(drawn.dataset.announced ?? "");
   };
 
-  const ask = async (text) => {
+  const ask = async (input, text) => {
     const request = new AbortController();
     asking = request;
     try {
-      const asked = new URLSearchParams({ escopo: scope(), q: text });
-      const response = await fetch(`/equipe/barra/sugestoes?${asked}`, {
+      const asked = new URLSearchParams({ q: text });
+      if (input.dataset.suggestScopes !== undefined) asked.set("escopo", scope());
+      const response = await fetch(`${input.dataset.suggest}?${asked}`, {
         credentials: "same-origin",
         signal: request.signal,
       });
       const html = response.status === 200 ? await response.text() : "";
       // Only the answer to what is in the field now counts.
-      if (asking !== request || document.activeElement !== field()) return;
+      if (asking !== request || document.activeElement !== input) return;
       close();
       if (html) show(html);
     } catch {
@@ -88,24 +98,28 @@
 
   document.addEventListener("input", (event) => {
     const input = event.target;
-    if (!(input instanceof HTMLInputElement) || input.id !== "bar-query") return;
+    if (!suggests(input)) return;
+    if (current !== input) {
+      close();
+      current = input;
+    }
     clearTimeout(timer);
     asking?.abort();
     asking = null;
     // What was marked answered another text.
     if (marked >= 0) mark(-1);
     const text = input.value.trim();
-    if (!SCOPES.includes(scope()) || [...text].length < SHORTEST || !/\p{L}/u.test(text)) {
+    if (!inScope(input) || [...text].length < SHORTEST || !/\p{L}/u.test(text)) {
       close();
       return;
     }
-    if (!event.isComposing) timer = setTimeout(() => ask(text), PAUSE);
+    if (!event.isComposing) timer = setTimeout(() => ask(input, text), PAUSE);
   });
-  // Before the other keys of the bar: the list, when it is there, is what Esc closes first.
+  // Before the other keys of the page: the list, when it is there, is what Esc closes first.
   window.addEventListener(
     "keydown",
     (event) => {
-      if (!(event.target instanceof HTMLInputElement) || event.target.id !== "bar-query") return;
+      if (!suggests(event.target) || event.target !== current) return;
       if (event.key === "Enter") {
         const chosen = options()[marked];
         close();
@@ -117,7 +131,9 @@
       const found = options();
       if (found.length === 0 || event.altKey || event.ctrlKey || event.metaKey) return;
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        // The arrows may also belong to a list of the page, which waits while this one is open.
         event.preventDefault();
+        event.stopImmediatePropagation();
         // The place after the last is the text itself, with nothing marked.
         const places = found.length + 1;
         const next = (marked + 1 + (event.key === "ArrowDown" ? 1 : places - 1)) % places;
@@ -137,10 +153,10 @@
     if (event.target instanceof Element && event.target.closest("#bar-suggestions")) event.preventDefault();
   });
   document.addEventListener("focusout", (event) => {
-    if (event.target === field()) close();
+    if (current && event.target === current) close();
   });
   document.addEventListener("submit", (event) => {
-    if (event.target instanceof Element && event.target.matches("form.search-row")) close();
+    if (event.target instanceof Element && event.target.contains(current)) close();
   });
   document.addEventListener("change", (event) => {
     if (event.target instanceof HTMLInputElement && event.target.name === "escopo") close();

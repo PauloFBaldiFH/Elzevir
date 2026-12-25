@@ -6222,6 +6222,10 @@ trail-rules-about = Circulation rules
 trail-rules-back = Back to the circulation rules
 trail-catalog-settings-about = Catalog settings
 trail-catalog-settings-back = Back to the catalog settings
+trail-harvest-sets-about = Harvest by other catalogs
+trail-harvest-sets-added = Set “{ $name }” ({ $spec }) added, with the search { $search }
+trail-harvest-sets-changed = Set “{ $name }” ({ $spec }) saved, with the search { $search }
+trail-harvest-sets-deleted = Set “{ $name }” deleted
 trail-opac-rules-about = What the public does not see
 trail-opac-rules-back = Back to the rules
 trail-opac-rules-save = { $count ->
@@ -6996,6 +7000,19 @@ opac-self-renewal-debt = You cannot renew your enrolment here: { $owed } is owed
 opac-self-renewal-no-later-day = Renewing now would not give your enrolment more time. Please talk to the library.
 opac-hold-place = Place a hold
 opac-save-record = Save record
+opac-cite = Cite
+opac-cite-list = Cite these titles
+opac-cite-title = Cite
+opac-cite-back = Back to the record
+opac-cite-back-list = Back to the list
+opac-cite-copy-all = Copy all
+opac-cite-copy-failed = The browser did not let the text be copied. Select it and copy it by hand.
+opac-cite-check = Made from the library's record. Check it against the work before you hand in your text.
+opac-cite-files = Files for reference managers
+opac-cite-left-out = { $count ->
+    [one] 1 title of the list has no reference, because its record is incomplete.
+   *[other] { $count } titles of the list have no reference, because their records are incomplete.
+}
 opac-hold-hint = The first copy to come free is set aside for you at the library you choose; we let you know when it is waiting.
 opac-hold-choose-hint = The library asks you to choose the item. It is set aside for you at the library you choose when it comes free; we let you know when it is waiting.
 opac-hold-which = Which item
@@ -11985,6 +12002,58 @@ catalog-settings-saved = Catalog settings saved.
 catalog-settings-error-stale = Someone changed the catalog settings meanwhile. Review them and save again.
 catalog-settings-error-format = Choose one of the formats.
 
+# The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i).
+harvest-sets-title = Harvest by other catalogs
+harvest-sets-hint = A set is a part of the catalog that another library or a portal can copy on its own, such as a digital collection. Each one follows a search of the OPAC: what enters or leaves the search enters or leaves the set. What the public does not see is in no set.
+harvest-sets-address = Other catalogs harvest from this address:
+harvest-sets-off = Nobody can harvest now: the harvest server is off in the server's configuration (the [oai] section of elzevir.toml). The sets are kept and start to be offered when it is turned on.
+harvest-sets-total = { $count ->
+        [0] No set yet. Without sets, only the whole catalog is offered.
+        [one] { $count } set
+       *[other] { $count } sets
+    }
+harvest-sets-new = New set
+harvest-sets-one = Set { $name }
+harvest-sets-back = Back to the sets
+harvest-sets-name = Name
+harvest-sets-spec = Code of the set (setSpec)
+harvest-sets-spec-hint = The other catalogs ask for the set by this code. Use letters without accents, digits, hyphen and underscore; a colon puts one set inside another, as in theses:law. Changing it interrupts whoever already harvests the set.
+harvest-sets-source = What is in it
+harvest-sets-other = Another search, written in the next field
+harvest-sets-source-saved = Saved searches
+harvest-sets-search = Another search of the OPAC
+harvest-sets-source-hint = Choose from the list, or leave “Another search” and paste the address of a search made in the OPAC. A saved search that the OPAC cannot make whole is not in the list.
+harvest-sets-description = Description (optional)
+harvest-sets-description-hint = For whoever harvests: what the set has and for whom it is.
+harvest-sets-now = Records now
+harvest-sets-count = { $count ->
+        [0] No record
+        [one] { $count } record
+       *[other] { $count } records
+    }
+harvest-sets-stopped = The OPAC no longer makes this search whole, so the set stopped following the catalog. Open it and choose again.
+harvest-sets-preview = See how many records
+harvest-sets-previewed = { $count ->
+        [0] Not saved yet. No record would be in this set now.
+        [one] Not saved yet. { $count } record would be in this set now.
+       *[other] Not saved yet. { $count } records would be in this set now.
+    }
+harvest-sets-see = See them in the OPAC
+harvest-sets-saved = Set saved. The next harvest already has it.
+harvest-sets-deleted = Set deleted. Its records stay in the catalog.
+harvest-sets-delete = Delete this set
+harvest-sets-delete-warning = The other catalogs can no longer ask for this set, and the protocol has no way to tell them. No record is deleted from the catalog.
+harvest-sets-delete-confirm = Delete the set
+harvest-sets-error-spec = Nothing was saved: the code has 1 to { $limit } characters, only letters without accents, digits and - _ . ! ~ * ' ( ), with a colon between levels.
+harvest-sets-error-taken = Nothing was saved: another set already has the code { $spec }. Choose another.
+harvest-sets-error-name = Nothing was saved: the name has 1 to { $limit } characters.
+harvest-sets-error-description = Nothing was saved: the description has { $given } characters, and the most is { $limit }.
+harvest-sets-error-empty = Nothing was saved: say what is in the set. Choose from the list, or write another search.
+harvest-sets-error-search = Nothing was saved: the OPAC would not make this search whole, or it finds the entire catalog, so the set would have more than you chose. Choose from the list, or make the search in the OPAC and paste its address.
+harvest-sets-error-many = Nothing was saved: the library already has { $limit } sets, the most it keeps. Delete one first.
+harvest-sets-error-gone = Nothing was saved: someone deleted this set meanwhile.
+harvest-sets-error-stale = Nothing was saved: someone changed this set meanwhile. What you typed is still here; save again to keep yours.
+
 # What the public does not see by rule (docs/specs/catalog/opac-visibility.md, items 18 to 21).
 opac-rules-title = What the public does not see
 opac-rules-intro = Items that match any rule marked here leave the OPAC, the API and the search by other libraries. The staff still sees and circulates them.
@@ -14560,6 +14629,90 @@ cancel-reasons-name = Name of the reason
 cancel-reasons-new = New reason
 cancel-reasons-saved = Saved.
 cancel-reasons-link = Reasons for cancelling orders
+order-sheet-title = Spreadsheet of the lines
+order-sheet-hint = Every line that is not cancelled, one a row. Cancelled lines stay out.
+order-sheet-model = Columns
+order-sheet-standard = Standard columns
+order-sheet-format = Kind of file
+order-sheet-format-model = The one of the columns chosen
+order-sheet-format-xlsx = Excel (.xlsx)
+order-sheet-format-ods = OpenDocument (.ods)
+order-sheet-format-semicolon = Text separated by semicolons (.csv)
+order-sheet-format-comma = Text separated by commas (.csv)
+order-sheet-format-tab = Text separated by tabs (.tsv)
+order-sheet-download = Download the spreadsheet
+order-sheet-yes = Yes
+order-sheet-no = No
+order-sheet-models-title = Column models for spreadsheets
+order-sheet-models-hint = Which columns the spreadsheet of a basket has, in which order and under which headings, such as those your purchasing office asks for. Everyone who works with baskets can choose a model.
+order-sheet-models-empty = No models yet. The standard columns are always offered.
+order-sheet-models-back = Back to the models
+order-sheet-model-new = New column model
+order-sheet-model-record = Column model
+order-sheet-model-name = Name of the model
+order-sheet-model-saved = The model is saved.
+order-sheet-model-deleted = The model is deleted.
+order-sheet-model-delete = Delete the model
+order-sheet-model-delete-hint = Files already downloaded stay as they are.
+order-sheet-column = Column
+order-sheet-columns = Columns in the file
+order-sheet-position = Position
+order-sheet-heading = Heading of your own
+order-sheet-position-of = Position of the column { $column }
+order-sheet-heading-of = Heading of your own for the column { $column }
+order-sheet-columns-hint = Give a number to each column the file has: 1 comes first. A column without a number stays out, and its heading is not kept. Leave the heading empty to use the name of the column.
+order-sheet-error-name = The name of the model takes 1 to 100 characters.
+order-sheet-error-name-taken = Another model already has this name. Choose another one.
+order-sheet-error-no-columns = The model has no column. Give a position to at least one.
+order-sheet-error-repeated-column = The column { $column } is there twice.
+order-sheet-error-position = The position of the column { $column } is not a whole number from 1 on.
+order-sheet-error-heading = The heading of the column { $column } takes at most 100 characters.
+order-sheet-error-repeated-heading = The heading of the column { $column } is already the heading of another column. Give it one of its own.
+order-sheet-error-unknown = This model was deleted.
+order-sheet-error-stale = Someone changed this model after you opened it. Open it again to see how it is now, then make your change.
+order-sheet-column-line = Order line number
+order-sheet-column-status = Status
+order-sheet-column-created = Created on
+order-sheet-column-title = Title
+order-sheet-column-author = Author
+order-sheet-column-publisher = Publisher
+order-sheet-column-published = Date of publication
+order-sheet-column-edition = Edition
+order-sheet-column-series = Series
+order-sheet-column-isbn = ISBN
+order-sheet-column-quantity = Copies
+order-sheet-column-received = Copies received
+order-sheet-column-fund = Fund code
+order-sheet-column-fund-name = Fund name
+order-sheet-column-budget = Budget
+order-sheet-column-currency = Currency
+order-sheet-column-list-price = List price
+order-sheet-column-discount = Discount (%)
+order-sheet-column-tax-rate = Tax rate (%)
+order-sheet-column-replacement = Replacement price
+order-sheet-column-unit = Unit price
+order-sheet-column-retail-included = Retail price with tax
+order-sheet-column-retail-excluded = Retail price without tax
+order-sheet-column-estimated-included = Estimated cost with tax
+order-sheet-column-estimated-excluded = Estimated cost without tax
+order-sheet-column-tax-value = Tax on the line
+order-sheet-column-total = Total with tax
+order-sheet-column-uncertain = Uncertain price
+order-sheet-column-expected = Expected on
+order-sheet-column-note = Note for staff
+order-sheet-column-vendor-note = Note for the vendor
+order-sheet-column-basket = Basket number
+order-sheet-column-basket-name = Basket name
+order-sheet-column-contract = Contract
+order-sheet-column-contract-number = Contract number
+order-sheet-column-billing = Billing branch
+order-sheet-column-delivery = Delivery branch
+order-sheet-column-group = Basket group
+order-sheet-column-group-billing = Billing branch of the group
+order-sheet-column-group-delivery = Delivery place of the group
+order-sheet-column-vendor = Vendor
+order-sheet-column-vendor-account = Account number at the vendor
+order-sheet-column-vendor-address = Address of the vendor
 order-search-link = Search order lines
 order-search-title = Order lines
 order-search-hint = Find the lines of every basket by title, ISBN, vendor, basket, fund, status or the day ordered. Every criterion given must hold; cancelled lines show only when the status asks for them.
