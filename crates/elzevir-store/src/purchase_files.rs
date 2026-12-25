@@ -219,14 +219,17 @@ impl PurchaseFileRegister for ElzevirStore {
 
     fn change_files(
         &self,
-        actor: StaffId,
+        actor: Option<StaffId>,
         command: PurchaseFileCommand,
     ) -> Result<(), PurchaseFilesError> {
-        let pending = self
-            .submit_as(actor.0, WriteCommand::PurchaseFiles(command))
-            .map_err(|error| match error {
-                SubmitError::Busy | SubmitError::Closed => unavailable(&error),
-            })?;
+        let command = WriteCommand::PurchaseFiles(command);
+        let pending = match actor {
+            Some(actor) => self.submit_as(actor.0, command),
+            None => self.submit(command),
+        }
+        .map_err(|error| match error {
+            SubmitError::Busy | SubmitError::Closed => unavailable(&error),
+        })?;
         match pending.wait() {
             Ok(WriteOutput::PurchaseFiles) => Ok(()),
             Ok(_) => Err(PurchaseFilesError::Unavailable(

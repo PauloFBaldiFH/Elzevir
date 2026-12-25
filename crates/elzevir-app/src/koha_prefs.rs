@@ -254,6 +254,9 @@ pub struct PrefsReport {
     /// Koha's `OPACAcquisitionDetails` as the catalog's choice, when the dump has it
     /// (docs/specs/acquisitions/orders.md, item 24a).
     pub opac_on_order: Option<bool>,
+    /// Who may report a mistake in a record, from Koha's `OpacCatalogConcerns`, when the dump
+    /// has it (docs/specs/opac/record-reports.md, item 18).
+    pub record_reports: Option<crate::record_reports::WhoReports>,
     /// Koha's `OPACNoResultsFound`, the HTML shown under a search that found nothing, when
     /// it is set (docs/specs/opac/searches-without-result.md, item 26).
     pub no_results: Option<String>,
@@ -1036,6 +1039,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         auto_barcode: koha_auto_barcode(values.get("autoBarcode").trim()),
         new_item_place: new_item_place(&values),
         opac_on_order: opac_on_order(&values),
+        record_reports: record_reports(&values),
         no_results: Some(values.get(crate::koha_migration::NO_RESULTS))
             .filter(|html| !html.trim().is_empty())
             .map(str::to_owned),
@@ -1107,6 +1111,19 @@ fn hiding(values: &Values) -> crate::koha_opac_rules::KohaHiding {
 fn opac_on_order(values: &Values) -> Option<bool> {
     let name = "OPACAcquisitionDetails";
     values.has(name).then(|| koha_yes(values.get(name)))
+}
+
+/// Who could report a mistake in Koha's OPAC: patrons signed in, or nobody.
+fn record_reports(values: &Values) -> Option<crate::record_reports::WhoReports> {
+    use crate::record_reports::WhoReports;
+    let name = "OpacCatalogConcerns";
+    values.has(name).then(|| {
+        if koha_yes(values.get(name)) {
+            WhoReports::Patrons
+        } else {
+            WhoReports::Nobody
+        }
+    })
 }
 
 /// The key of the catalog's choice whose Koha preference is `name`, if any.

@@ -2231,9 +2231,8 @@
       "nota": "The mode \"browse\" walks through authors, subjects, titles and series in alphabetical order, with how many editions each has, for everyone (advanced-search.md, item 58)."
     },
     "OpacCatalogConcerns": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "The card lets the public point out an error in a record, which becomes a task of the cataloger."
+      "destino": "escolha",
+      "nota": "`catalog.portal.record_reports` of data/elzevir/policy-choices.json (docs/specs/opac/record-reports.md, item 1), set under Administration > What the public does not see; the switch saves `patrons` when Koha had it on."
     },
     "OpacCloud": {
       "destino": "interface",

@@ -217,6 +217,7 @@ pub mod record_defaults;
 pub mod record_duplicates;
 pub mod record_lists;
 pub mod record_merge;
+pub mod record_reports;
 pub mod record_use;
 pub mod registries;
 pub mod renewal_rehearsal;

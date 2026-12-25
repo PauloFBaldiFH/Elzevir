@@ -13,6 +13,7 @@ use super::*;
 
 mod loan_notes;
 mod policy_consent;
+mod record_reports;
 
 const ACCOUNT: &str = "/conta";
 const HOLDS: &str = "/api/v1/patron/holds";
