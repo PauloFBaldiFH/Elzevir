@@ -80,7 +80,7 @@ async fn part(state: &AppState, choice: &Choice, after: ItemId) -> Option<Part> 
     let slot = state.search_slot().await;
     let work = move || {
         let _slot = slot;
-        let params = CatalogParams::from_pairs(&choice.pairs)
+        let params = CatalogParams::from_pairs(&choice.pairs, reading.has_repository())
             .narrowed(&reading)
             .ok()?;
         let index = &*reading.inner.opac.index;

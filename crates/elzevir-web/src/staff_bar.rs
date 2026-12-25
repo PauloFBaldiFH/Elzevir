@@ -349,8 +349,9 @@ fn last(pairs: &[(String, String)], name: &str) -> String {
 
 /// On the catalog the bar is row 1 of the advanced search: its text, its field when not
 /// "any", and the rest of the search as hidden fields (advanced-search.md, items 12 and 14).
-fn catalog_search(pairs: &[(String, String)], t: &I18n) -> BarSearch {
-    let catalog = CatalogParams::from_pairs(pairs);
+fn catalog_search(pairs: &[(String, String)], state: &AppState) -> BarSearch {
+    let t = &state.inner.i18n;
+    let catalog = CatalogParams::from_pairs(pairs, state.has_repository());
     let asked = catalog.listing();
     let first = &asked.rows.first;
     BarSearch {
@@ -498,7 +499,7 @@ fn header_of<'a>(
             (crate::staff_preferences::PATH, "prefs-title"),
         ]),
         search: if chosen == Some(CATALOG_SCOPE) || chosen == Some(REPOSITORY_SCOPE) {
-            catalog_search(pairs, &state.inner.i18n)
+            catalog_search(pairs, state)
         } else {
             BarSearch::default()
         },
@@ -757,6 +758,15 @@ fn unescaped(value: &str) -> String {
         .replace("&#38;", "&")
 }
 
+/// The scope called `key`; that of a module that is off is unknown
+/// (docs/specs/operations/modules.md, item 18).
+fn scope_named(state: &AppState, key: &str) -> Option<&'static ScopeEntry> {
+    SCOPES
+        .iter()
+        .find(|entry| entry.key == key)
+        .filter(|entry| entry.key != REPOSITORY_SCOPE || state.has_repository())
+}
+
 /// `GET /equipe/busca?escopo=&q=`: sends the search to the screen of its scope. An unknown
 /// scope is a bad request; a scope this operator may not use is refused.
 pub(crate) async fn search(
@@ -768,18 +778,18 @@ pub(crate) async fn search(
     let Some(session) = current_session(&state, &headers) else {
         return Redirect::to("/equipe/login").into_response();
     };
-    let Some(entry) = SCOPES.iter().find(|entry| entry.key == escopo) else {
+    let Some(entry) = scope_named(&state, &escopo) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
     if !(entry.allowed)(&state, &session) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    dispatch(entry, pairs)
+    dispatch(entry, pairs, state.has_repository())
 }
 
 /// Sends the search to the screen of its scope: the destination of `GET /equipe/busca`,
 /// and of the header's form in a search scope.
-fn dispatch(entry: &ScopeEntry, pairs: Vec<(String, String)>) -> Response {
+fn dispatch(entry: &ScopeEntry, pairs: Vec<(String, String)>, repository: bool) -> Response {
     let query = last(&pairs, "q");
     let (target, parameter) = entry.target;
     // On the catalog the bar is row 1 of the advanced search and carries the rest of it
@@ -788,7 +798,7 @@ fn dispatch(entry: &ScopeEntry, pairs: Vec<(String, String)>) -> Response {
     // stage 5, item 15).
     if entry.key == CATALOG_SCOPE || entry.key == REPOSITORY_SCOPE {
         let pairs = scoped(pairs, entry.key == REPOSITORY_SCOPE);
-        let catalog = CatalogParams::from_pairs(&pairs);
+        let catalog = CatalogParams::from_pairs(&pairs, repository);
         let asked = catalog.listing();
         if !asked.kept().is_empty() {
             return Redirect::to(&asked.url()).into_response();
@@ -824,7 +834,7 @@ pub(crate) async fn submit(
     }
     let pairs: Vec<(String, String)> = pairs.into_iter().filter(|(key, _)| key != "csrf").collect();
     let escopo = last(&pairs, "escopo");
-    let Some(entry) = SCOPES.iter().find(|entry| entry.key == escopo) else {
+    let Some(entry) = scope_named(&state, &escopo) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
     let code = last(&pairs, "q");
@@ -841,7 +851,7 @@ pub(crate) async fn submit(
             .into_iter()
             .filter(|(key, _)| !ReturnChoice::owns(key))
             .collect();
-        return dispatch(entry, pairs);
+        return dispatch(entry, pairs, state.has_repository());
     }
     if code.is_empty() {
         return Redirect::to(entry.target.0).into_response();
