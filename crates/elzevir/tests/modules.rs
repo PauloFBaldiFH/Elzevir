@@ -17,7 +17,7 @@ use std::sync::Arc;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
-use elzevir_app::cash::{CashCommand, CashDesk as _, CashOutput, RegisterDetails};
+use elzevir_app::cash::{CashCommand, CashDesk as _, CashOutput, CashRegisterId, RegisterDetails};
 use elzevir_app::catalog::CatalogReader as _;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteRefusal};
 use elzevir_app::memory::{MemoryProbe, MemoryReport};
@@ -202,9 +202,8 @@ fn open_register(store: &ElzevirStore, actor: StaffId) {
         float: Money(0),
     };
     let added = store.change_cash(actor, CashCommand::AddRegister { desk, register });
-    let CashOutput::Register(register) = added.unwrap() else {
-        panic!("no register");
-    };
+    let register = CashRegisterId(1);
+    assert_eq!(added.unwrap(), CashOutput::Register(register));
     let float = Money(0);
     let open = CashCommand::Open {
         desk,

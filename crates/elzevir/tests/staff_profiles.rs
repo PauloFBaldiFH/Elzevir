@@ -433,7 +433,7 @@ fn each_permission_explains_itself_and_the_page_asks_for_a_choice() {
          INSERT INTO staff_profile_permissions VALUES
              (7, 'staff_interface'), (7, 'operate_desk'), (7, 'anonymize_patrons');
          -- The permission of a module shows only while the module is on.
-         INSERT INTO module_settings VALUES ('offline', 1, 1);",
+         INSERT INTO module_settings VALUES ('offline', 1, 1), ('cash', 1, 1);",
     )
     .unwrap();
     drop(db);

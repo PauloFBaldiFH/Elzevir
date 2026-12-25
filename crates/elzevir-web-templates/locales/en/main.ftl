@@ -5891,7 +5891,6 @@ patron-methods-new = New method
 patron-methods-add = Add
 patron-methods-remove = Remove
 patron-methods-saved = Payment methods saved.
-patron-methods-is-cash = This is cash: the money goes into the drawer of the cash register
 patron-methods-mark-cash = Mark as cash
 patron-methods-unmark-cash = Not cash
 patron-methods-cash = Cash, goes into the drawer

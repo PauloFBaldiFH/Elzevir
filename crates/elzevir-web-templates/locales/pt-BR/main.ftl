@@ -4091,7 +4091,6 @@ patron-methods-new = Nova forma
 patron-methods-add = Incluir
 patron-methods-remove = Retirar da lista
 patron-methods-saved = Formas de pagamento salvas.
-patron-methods-is-cash = É dinheiro em espécie: entra na gaveta do caixa
 patron-methods-mark-cash = Marcar como dinheiro
 patron-methods-unmark-cash = Não é dinheiro
 patron-methods-cash = Dinheiro, entra na gaveta

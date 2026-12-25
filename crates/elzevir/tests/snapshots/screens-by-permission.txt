@@ -23,11 +23,12 @@
 /equipe/acervo/registros/lote: cataloguing
 /equipe/acervo/registros/lotes: cataloguing
 /equipe/acervo/registros/modelos: cataloguing
-/equipe/admin: system tasks circulation_policy money_policy privacy_policy notices_policy catalog_policy catalog_servers staff_accounts purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive cataloguing circulation_back_office edit_patrons serial_settings
+/equipe/admin: system tasks circulation_policy money_policy privacy_policy notices_policy catalog_policy catalog_servers staff_accounts purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive cataloguing circulation_back_office cash_registers edit_patrons serial_settings
 /equipe/admin/aparencia: opac_appearance
 /equipe/admin/aparencia/historico: opac_appearance
 /equipe/admin/avisos: notices_policy
 /equipe/admin/cadastros: cataloguing
+/equipe/admin/caixas: cash_registers
 /equipe/admin/calendario: circulation_policy
 /equipe/admin/catalogo: catalog_policy
 /equipe/admin/catalogo/historico: catalog_policy
@@ -91,6 +92,7 @@
 /equipe/circulacao/alegacoes: operate_desk
 /equipe/circulacao/atrasados: operate_desk
 /equipe/circulacao/avisos: operate_desk
+/equipe/circulacao/caixa: cash_sessions
 /equipe/circulacao/central-de-avisos: operate_desk
 /equipe/circulacao/devolucao: operate_desk
 /equipe/circulacao/exemplar: circulation_back_office
@@ -149,7 +151,7 @@
 /equipe/modulo/aquisicoes: purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive basket_groups gifts
 /equipe/modulo/autoridades: everyone
 /equipe/modulo/catalogo: everyone
-/equipe/modulo/circulacao: cataloguing fast_cataloging operate_desk offline_operations circulation_back_office holds
+/equipe/modulo/circulacao: cataloguing fast_cataloging operate_desk offline_operations circulation_back_office holds cash_sessions
 /equipe/modulo/leitores: operate_desk see_patrons edit_patrons anonymize_patrons
 /equipe/modulo/periodicos: create_subscriptions edit_subscriptions delete_subscriptions receive_issues claim_issues renew_subscriptions check_expiry routing_lists
 /equipe/modulo/portal: opac_appearance news_and_pages
