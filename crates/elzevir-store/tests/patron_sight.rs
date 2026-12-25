@@ -192,7 +192,7 @@ impl Network {
     }
 
     fn update(&self, patron: usize, to: usize) -> PatronCommand {
-        let patron = self.patrons[patron];
+        let patron = *self.patrons.get(patron).unwrap();
         let stored = self.store.patron(patron).unwrap().unwrap();
         PatronCommand::Update(Box::new(PatronUpdate {
             patron,
@@ -200,7 +200,7 @@ impl Network {
             category_notices: false,
             checked_on: None,
             fields: PatronFields {
-                branch: self.branches[to],
+                branch: *self.branches.get(to).unwrap(),
                 ..stored.fields
             },
         }))

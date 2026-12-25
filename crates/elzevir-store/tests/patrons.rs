@@ -421,7 +421,13 @@ fn a_search_pages_by_fifty_and_counts_every_match() {
     assert_eq!(page(100).rows.len(), 20);
     assert_eq!(page(100).total, 120);
     assert!(page(200).rows.is_empty());
-    assert_eq!(store.search(&query).unwrap().len(), 50);
+    assert_eq!(
+        store
+            .search(elzevir_app::staff::StaffId(0), &query)
+            .unwrap()
+            .len(),
+        50
+    );
     // A first page that is not full counts what it shows.
     assert_eq!(
         store
@@ -468,7 +474,10 @@ fn an_exact_card_number_or_cpf_wins_over_part_of_another_patrons_name() {
     };
     let found = |text: &str| -> Vec<String> {
         store
-            .search(&PatronQuery::parse(text).unwrap())
+            .search(
+                elzevir_app::staff::StaffId(0),
+                &PatronQuery::parse(text).unwrap(),
+            )
             .unwrap()
             .into_iter()
             .map(|row| row.cardnumber)
@@ -502,7 +511,7 @@ fn a_search_finds_card_numbers_cpfs_and_parts_of_names_and_views_are_logged() {
     add(&store, bruno).unwrap();
     let found = |text: &str| -> Vec<String> {
         store
-            .search(&PatronQuery::parse(text).unwrap())
+            .search(StaffId(0), &PatronQuery::parse(text).unwrap())
             .unwrap()
             .into_iter()
             .map(|row| row.cardnumber)
