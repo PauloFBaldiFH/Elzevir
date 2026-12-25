@@ -99,6 +99,7 @@
 /equipe/circulacao/limites: circulation_policy
 /equipe/circulacao/motivos: circulation_back_office
 /equipe/circulacao/notas: circulation_back_office
+/equipe/circulacao/offline: offline_operations
 /equipe/circulacao/registro-minimo: cataloguing fast_cataloging
 /equipe/circulacao/renovacao: operate_desk
 /equipe/circulacao/reservar: none
@@ -148,7 +149,7 @@
 /equipe/modulo/aquisicoes: purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive basket_groups gifts
 /equipe/modulo/autoridades: everyone
 /equipe/modulo/catalogo: everyone
-/equipe/modulo/circulacao: cataloguing fast_cataloging operate_desk circulation_back_office holds
+/equipe/modulo/circulacao: cataloguing fast_cataloging operate_desk offline_operations circulation_back_office holds
 /equipe/modulo/leitores: operate_desk see_patrons edit_patrons anonymize_patrons
 /equipe/modulo/periodicos: create_subscriptions edit_subscriptions delete_subscriptions receive_issues claim_issues renew_subscriptions check_expiry routing_lists
 /equipe/modulo/portal: opac_appearance news_and_pages
