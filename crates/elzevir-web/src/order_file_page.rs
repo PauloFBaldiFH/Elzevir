@@ -618,6 +618,7 @@ async fn make_record(
                 LineOutput::Removed(_)
                 | LineOutput::Cancelled(_)
                 | LineOutput::CancelReasonChanged
+                | LineOutput::SheetModelChanged
                 | LineOutput::Transferred(_)
                 | LineOutput::Duplicated(_)
                 | LineOutput::Switched(_),
