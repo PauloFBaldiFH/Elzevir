@@ -33,6 +33,7 @@ use crate::hold_days::{HoldDaysRules, RequiredHoldDays, counted_until};
 use crate::hold_end::{DefaultHoldEnd, HoldEndUnit};
 use crate::hold_pickup::MovableStatuses;
 use crate::holds_to_pull::PullLoss;
+use crate::kept_for::KeptFor;
 use crate::loan_counts::LoanCountFields;
 use crate::lost_item::LostSettings;
 use crate::notice::{NoticeSettings, OverdueRestrictionEnd};
@@ -228,6 +229,8 @@ pub struct CirculationRow {
     pub holds_for_later_day: Option<bool>,
     /// `circulation.holds.patron_notes` (Koha: `OpacHoldNotes`).
     pub patron_hold_notes: Option<bool>,
+    /// `circulation.holds.terminal_holds_wait` (Koha: `HoldsNeedProcessingSIP`).
+    pub terminal_holds_wait: Option<bool>,
     /// `circulation.holds.patrons_choose_later_day` (Koha: `OPACAllowHoldDateInFuture`).
     pub patrons_choose_later_day: Option<bool>,
     /// `circulation.holds.required_days` (Koha: `OPACMandatoryHoldDates`).
@@ -373,6 +376,10 @@ pub struct CirculationRow {
     pub category_change_by_age: Option<bool>,
     /// `circulation.privacy.policy_consent` (Koha: `PrivacyPolicyConsent`).
     pub policy_consent: Option<PolicyConsent>,
+    /// `circulation.privacy.kept_patron_reports`.
+    pub kept_patron_reports: Option<KeptFor>,
+    /// `circulation.privacy.kept_reports` (Koha: `cleanup_database.pl --reports`).
+    pub kept_reports: Option<KeptFor>,
     /// `circulation.privacy.unsubscribe_reflection_days` (Koha:
     /// `UnsubscribeReflectionDelay`).
     pub unsubscribe_reflection_days: Option<u32>,
@@ -478,6 +485,7 @@ impl CirculationRow {
         default_hold_end_unit: None,
         holds_for_later_day: None,
         patron_hold_notes: None,
+        terminal_holds_wait: None,
         patrons_choose_later_day: None,
         required_hold_days: None,
         count_holds_days_ahead: None,
@@ -537,6 +545,8 @@ impl CirculationRow {
         fee_on_category_change: None,
         category_change_by_age: None,
         policy_consent: None,
+        kept_patron_reports: None,
+        kept_reports: None,
         unsubscribe_reflection_days: None,
         change_staff_password: None,
         loan_count_fields: None,
@@ -649,6 +659,7 @@ pub struct CirculationPolicy {
     default_hold_end_unit: Resolved<HoldEndUnit>,
     holds_for_later_day: Resolved<bool>,
     patron_hold_notes: Resolved<bool>,
+    terminal_holds_wait: Resolved<bool>,
     patrons_choose_later_day: Resolved<bool>,
     required_hold_days: Resolved<RequiredHoldDays>,
     count_holds_days_ahead: Resolved<u32>,
@@ -699,6 +710,8 @@ pub struct CirculationPolicy {
     fee_on_category_change: Resolved<bool>,
     category_change_by_age: Resolved<bool>,
     policy_consent: Resolved<PolicyConsent>,
+    kept_patron_reports: Resolved<KeptFor>,
+    kept_reports: Resolved<KeptFor>,
     unsubscribe_reflection_days: Resolved<u32>,
     change_staff_password: Resolved<bool>,
     loan_count_fields: Resolved<LoanCountFields>,
@@ -790,6 +803,20 @@ const fn default_service_idle() -> ServiceIdle {
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => ServiceIdle::Minutes15,
+    }
+}
+
+/// The registry's own default for how long the result of a report is kept.
+const fn default_kept(choice: ChoiceKey) -> KeptFor {
+    match choice.info().value {
+        ChoiceType::Options { koha_default, .. } => match KeptFor::from_name(koha_default) {
+            Some(value) => value,
+            None => KeptFor::Days30,
+        },
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::WholeNumber { .. }
+        | ChoiceType::OptionSet { .. } => KeptFor::Days30,
     }
 }
 
@@ -1402,6 +1429,10 @@ impl CirculationPolicy {
                 row.saved(row.patron_hold_notes),
                 koha_boolean(ChoiceKey::PatronNotes),
             ),
+            terminal_holds_wait: saved_or_koha(
+                row.saved(row.terminal_holds_wait),
+                koha_boolean(ChoiceKey::TerminalHoldsWait),
+            ),
             patrons_choose_later_day: saved_or_koha(
                 row.saved(row.patrons_choose_later_day),
                 koha_boolean(ChoiceKey::PatronsChooseLaterDay),
@@ -1535,6 +1566,14 @@ impl CirculationPolicy {
             ),
             // Koha installs the preference empty: disabled.
             policy_consent: saved_or_koha(row.saved(row.policy_consent), PolicyConsent::NotAsked),
+            kept_patron_reports: saved_or_koha(
+                row.saved(row.kept_patron_reports),
+                default_kept(ChoiceKey::KeptPatronReports),
+            ),
+            kept_reports: saved_or_koha(
+                row.saved(row.kept_reports),
+                default_kept(ChoiceKey::KeptReports),
+            ),
             unsubscribe_reflection_days: saved_or_koha(
                 row.saved(row.unsubscribe_reflection_days),
                 koha_whole_number(ChoiceKey::UnsubscribeReflectionDays),
@@ -2082,6 +2121,19 @@ impl CirculationPolicy {
         self.policy_consent
     }
 
+    /// For how long a result with something personal of a patron is kept.
+    #[must_use]
+    pub const fn kept_patron_reports(&self) -> Resolved<KeptFor> {
+        self.kept_patron_reports
+    }
+
+    /// For how long any other result of a report is kept (Koha: `cleanup_database.pl
+    /// --reports`, never deleted).
+    #[must_use]
+    pub const fn kept_reports(&self) -> Resolved<KeptFor> {
+        self.kept_reports
+    }
+
     /// How many days after refusing the policy, or asking for their data to be erased, a
     /// patron may change their mind before the account is closed; zero, the default, for
     /// never (Koha: `UnsubscribeReflectionDelay`, empty).
@@ -2412,6 +2464,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn patron_hold_notes(&self) -> Resolved<bool> {
         self.patron_hold_notes
+    }
+
+    /// Whether an Item a hold is waiting for, returned at a self-service terminal, is set
+    /// aside only when the staff read it in (Koha: `HoldsNeedProcessingSIP`, off).
+    #[must_use]
+    pub const fn terminal_holds_wait(&self) -> Resolved<bool> {
+        self.terminal_holds_wait
     }
 
     /// Whether patrons may too, where the staff may (Koha: `OPACAllowHoldDateInFuture`, off).

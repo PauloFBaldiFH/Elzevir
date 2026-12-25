@@ -251,6 +251,19 @@ pub struct PartChange {
     pub values: Option<(String, String)>,
 }
 
+/// What was done with a report that has personal data of patrons.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ReadHow {
+    /// It was opened on the screen, just run or kept before.
+    Opened,
+    /// It left as a file.
+    Downloaded,
+    /// Its result was kept.
+    Kept,
+    /// Its patrons were sent to a tool, by its name in the Studio.
+    SentTo(String),
+}
+
 /// Whose report was opened with personal data of patrons.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OpenedReport {
@@ -379,16 +392,14 @@ pub enum What {
         /// The branches' numbers; `None` is every branch.
         branches: Option<Vec<i64>>,
     },
-    /// A report with personal data of patrons was opened or downloaded.
-    OpenedPatrons {
+    /// Personal data of patrons in a report was read.
+    ReadPatrons {
         /// Whose report it was.
         report: OpenedReport,
         /// The personal fields it read, by their names in the report model.
         fields: Vec<String>,
-        /// Whether it left as a file.
-        file: bool,
-        /// The tool its patrons were sent to, by its name in the Studio.
-        sent_to: Option<String>,
+        /// What was done with it.
+        how: ReadHow,
     },
     /// Policy choices were saved (`Some`) or emptied back to the file or Koha's default
     /// (`None`), in the order the command gives them (policy-choices.md, item 21).
@@ -697,19 +708,41 @@ fn report_line(entry: &TrailEntry) -> Option<What> {
             name: command.get("name")?.as_str()?.to_owned(),
         });
     }
+    if matches!(&*entry.kind, "reports.keep" | "reports.delete_result") {
+        let command = serde_json::from_str::<Value>(&entry.command).ok()?;
+        let report = command.get("report_id")?.as_i64()?;
+        let fields: Vec<String> = (command.get("patron_fields"))
+            .and_then(|fields| serde_json::from_value(fields.clone()).ok())
+            .unwrap_or_default();
+        return Some(if fields.is_empty() {
+            What::Named {
+                kind: entry.kind.clone(),
+                name: report.to_string(),
+            }
+        } else {
+            What::ReadPatrons {
+                report: OpenedReport::Own(report),
+                fields,
+                how: ReadHow::Kept,
+            }
+        });
+    }
     if entry.kind != "reports.run" {
         return None;
     }
     let run = serde_json::from_str::<crate::reports::studio::Run>(&entry.command).ok()?;
-    (!run.patron_fields.is_empty()).then(|| What::OpenedPatrons {
+    (!run.patron_fields.is_empty()).then(|| What::ReadPatrons {
         report: match run.saved {
             Some(saved) => OpenedReport::Own(saved.report_id),
             None if run.unsaved => OpenedReport::Unsaved,
             None => OpenedReport::Received,
         },
         fields: run.patron_fields,
-        file: run.download.is_some(),
-        sent_to: run.sent_to,
+        how: match run.sent_to {
+            Some(tool) => ReadHow::SentTo(tool),
+            None if run.download.is_some() => ReadHow::Downloaded,
+            None => ReadHow::Opened,
+        },
     })
 }
 

@@ -54,6 +54,7 @@ fn the_overdue_row_renews_where_koha_renews() {
             other_overdue: other_overdue == "1",
             balance: Money(0),
             on_hold: false,
+            left_out: None,
             now: now.clone(),
         };
         let answer = match can_renew(&facts, &policy.renewal(), staff_override == "1") {

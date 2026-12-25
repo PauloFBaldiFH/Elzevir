@@ -25,7 +25,8 @@
 //! budget is about: a 95th percentile under 50 ms with 8 desks and a batch in progress.
 //! The results and what they decide are in `docs/performance/t-med-01-writer-queue.md`.
 //! Run with `cargo bench -p elzevir --bench writer_queue`, and one load alone with its name
-//! at the end, such as `-- "change of 20,000 patrons"`.
+//! at the end, such as `-- "change of 20,000 patrons"`. `ELZEVIR_BENCH_WINDOW=1024` runs it
+//! with imports free to fill the queue, as they did before `StoreConfig::bulk_window`.
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -89,6 +90,19 @@ const MERGE_ITEMS: usize = 200;
 const IMPORT_COPIES: usize = 50;
 /// How long the desk waits before asking again after "busy".
 const RETRY: Duration = Duration::from_millis(10);
+
+/// The store's settings, with another `bulk_window` when `ELZEVIR_BENCH_WINDOW` gives one:
+/// 1024 is the whole queue, as it was before the window.
+fn settings() -> StoreConfig {
+    let window = std::env::var("ELZEVIR_BENCH_WINDOW")
+        .ok()
+        .map(|places| places.parse().unwrap());
+    let default = StoreConfig::default();
+    StoreConfig {
+        bulk_window: window.unwrap_or(default.bulk_window),
+        ..default
+    }
+}
 
 /// What runs beside the desks.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -603,7 +617,7 @@ fn library() -> Library {
     let directory = tempfile::tempdir().unwrap();
     let store = ElzevirStore::open(
         &directory.path().join("elzevir.db"),
-        &StoreConfig::default(),
+        &settings(),
         ElzevirHandler,
     )
     .unwrap();

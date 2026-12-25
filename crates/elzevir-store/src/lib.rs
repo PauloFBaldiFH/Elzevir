@@ -283,6 +283,7 @@ mod import_past;
 mod import_register;
 mod import_shared;
 mod import_undo;
+mod no_renewal;
 mod patron_list_privacy;
 mod patron_lists;
 mod patron_loan_log;
@@ -323,6 +324,7 @@ mod serial_alert_queue;
 mod serial_alerts;
 mod shelf;
 mod shelf_pickup;
+mod shelf_rules;
 mod situation;
 mod spine_labels;
 mod staff_accounts;
@@ -352,6 +354,7 @@ mod vendors;
 mod versioned;
 mod waiting_holds;
 mod what_changed;
+mod window;
 mod worklist;
 mod write_refusals;
 mod writer;
@@ -477,8 +480,10 @@ impl<H: CommandHandler> Store<H> {
         self.writer.submit(Some(actor), command)
     }
 
-    /// Queues `command`, waiting while the queue is full. For batch work (an import) that
-    /// runs on its own thread and should slow down to the writer's pace instead of failing.
+    /// Queues `command`, waiting while [`StoreConfig::bulk_window`] such commands are in the
+    /// queue or while the queue is full. For batch work (an import) that runs on its own
+    /// thread and should slow down to the writer's pace instead of failing, and that leaves
+    /// the queue short for the desk.
     /// Must not be called from async code: it blocks the thread.
     ///
     /// # Errors

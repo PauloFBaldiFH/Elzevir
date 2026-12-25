@@ -11,6 +11,7 @@ mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
 mod report_editor;
 mod report_institution;
+mod report_kept;
 mod report_run;
 mod report_statement;
 mod self_renewal;
@@ -237,7 +238,7 @@ pub use contents::{
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection, NoticeLanguageChoice};
 pub use list_choices::{ListChoices, ListColumn};
 pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
-pub use markdown::{markdown_excerpt, markdown_html};
+pub use markdown::{markdown_excerpt, markdown_html, with_words};
 pub use opac_account::{
     HoldDayField, HoldGivingUp, HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView,
     OpacHoldForm, OpacHoldPickup, OpacHoldRow, OpacLoan, OpacLogin, OpacNote, OpacNotice,
@@ -285,6 +286,7 @@ pub use report_institution::{
     InstitutionReportRow, ReportGive, ReportGroupRow, ReportGroups, ReportOfAll, ReportShelf,
     ReportsOfAll,
 };
+pub use report_kept::{KeptList, KeptRow, ReportKept};
 pub use report_run::{
     ChartJoint, ChartLine, ChartName, ChartPoint, ChartShape, ChartStrip, ReportAnswer, ReportCell,
     ReportHeading, ReportQuestion, ReportRun, ReportRunChart, ReportRunLines, ReportSend,
@@ -424,8 +426,8 @@ pub use staff_item_grid::{
 };
 pub use staff_item_move::{ItemMoveDialog, MoveChoice, MoveRecord};
 pub use staff_item_status::{
-    DeskStatusLine, DeskStatusPart, ItemStatusView, StaffHoldReasons, StaffItemStatus,
-    StaffStatusNames, StatusForm, StatusKindNames,
+    DeskStatusLine, DeskStatusPart, ItemStatusView, NoRenewalPart, ShelfRuleLine, ShelfRulePart,
+    StaffHoldReasons, StaffItemStatus, StaffStatusNames, StatusForm, StatusKindNames,
 };
 pub use staff_items_found::{FoundItemLine, ItemColumn, StaffItemsFound};
 pub use staff_koha_switch::{
@@ -447,8 +449,8 @@ pub use staff_library_lists::{
     StaffLibraryList, StaffLibraryListAdding, StaffLibraryLists,
 };
 pub use staff_missed_searches::{
-    MissedAuthorityGroup, MissedAuthorityPage, MissedAuthorityView, MissedNoisePage,
-    MissedPeriodView, MissedSearchesPage, MissedTermView, NoiseTermView,
+    MissedAuthorityGroup, MissedAuthorityPage, MissedAuthorityView, MissedKeptView,
+    MissedNoisePage, MissedPeriodView, MissedSearchesPage, MissedTermView, NoiseTermView,
 };
 pub use staff_modules::{ModuleSwitchForm, ModuleView, ModulesPage};
 pub use staff_navigation::{HubPlace, PinGroup, PinRow, StaffNavigation};
@@ -459,7 +461,7 @@ pub use staff_notice_rules::{
     StaffPrintNotices,
 };
 pub use staff_opac_rules::{
-    OnOrderView, OpacExemptCategory, OpacRuleGroup, OpacRuleOption, OpacRulesPage,
+    MissedDaysView, OnOrderView, OpacExemptCategory, OpacRuleGroup, OpacRuleOption, OpacRulesPage,
 };
 pub use staff_order_file::{
     OrderFileBatch, OrderFileChosen, OrderFileMade, OrderFileRecord, StaffOrderFile,
@@ -527,7 +529,9 @@ pub use staff_record_form::{
     RelationOption, RelatorList, StartOption,
 };
 pub use staff_record_merge::{ComparedRow, ComparedValue, MergedSide, RecordMergeDialog};
-pub use staff_refusal::{OpacBusy, StaffBranchRefused, StaffBusy, StaffNotFound, StaffRefusal};
+pub use staff_refusal::{
+    OpacBusy, OpacMaintenance, StaffBranchRefused, StaffBusy, StaffNotFound, StaffRefusal,
+};
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
     CsvOptions, DailyReturns, FundParameters, GuidedReport, OpenLoans, ReadyGroup, ReportChart,
@@ -671,6 +675,11 @@ pub struct SiteBlocks {
     pub day: String,
     /// The OPAC's patron sign-in panel.
     pub opac_sign_in: Vec<String>,
+    /// The blocks of the page the OPAC answers with while it is closed for maintenance.
+    pub opac_maintenance: Vec<String>,
+    /// Under a search of the OPAC that found nothing, before the words searched take their
+    /// place in it (`with_words`).
+    pub opac_no_results: Vec<String>,
     /// The staff sign-in page.
     pub staff_sign_in: Vec<String>,
 }
@@ -1389,6 +1398,9 @@ pub struct OpacResults<'a> {
     pub headings: Option<HeadingsView>,
     /// A corrected search, when this one found nothing (item 60).
     pub suggestion: Option<Suggestion>,
+    /// What the library says to who found nothing
+    /// (docs/specs/opac/searches-without-result.md, item 23), as safe HTML.
+    pub no_results: Vec<String>,
     /// The headings to see, when the words are a variant form of them
     /// (docs/specs/opac/search-and-record.md, item 27).
     pub see: Vec<SeeLine>,
