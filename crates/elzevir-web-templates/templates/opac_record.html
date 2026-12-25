@@ -1,8 +1,20 @@
 {% extends "base.html" %}
 {% block title %}{{ title }}{% endblock %}
-{% block head %}<script type="module" src="/static/elzevir-cords.js"></script>{% endblock %}
+{% block head %}{# docs/specs/opac/found-by-search-engines.md, items 1 to 6. #}
+  {% if !told.description.is_empty() %}<meta name="description" content="{{ told.description }}">
+  <meta property="og:description" content="{{ told.description }}">{% endif %}
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{{ title }}">
+  <meta property="og:site_name" content="{{ t.site_name() }}">
+  {% if let Some(address) = told.address %}<link rel="canonical" href="{{ address }}">
+  <meta property="og:url" content="{{ address }}">{% endif %}
+  {% if let Some(image) = told.image %}<meta property="og:image" content="{{ image }}">{% endif %}
+  {# Its writer leaves no `<` in it. #}
+  <script type="application/ld+json">{{ told.json_ld|safe }}</script>
+  <script type="module" src="/static/elzevir-cords.js"></script>{% endblock %}
 {% block content %}
 <article class="record opac-canvas opac-cards">
+  <span class="Z3988" title="{{ told.coins }}"></span>
   <div class="record-toolbar" role="toolbar" aria-label="{{ t.get("record-toolbar") }}">
     <h1 class="record-crumb">{{ title }}</h1>
     <span class="record-tools">

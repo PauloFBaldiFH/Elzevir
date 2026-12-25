@@ -1295,6 +1295,9 @@ pub struct ResultLine {
     /// What the OPAC says of its copies on the way (docs/specs/acquisitions/orders.md, item
     /// 24a), read when it has no copy.
     pub on_the_way: Option<String>,
+    /// What a reference manager reads of it, as `COinS`
+    /// (docs/specs/opac/found-by-search-engines.md, item 7).
+    pub coins: String,
     /// Whether the row has "Save to a list" (docs/specs/opac/lists.md, item 19).
     pub saving: bool,
     /// Whether the row has a checkbox, for what the page does with the titles selected.
@@ -1565,12 +1568,30 @@ pub struct OnlineLink<'a> {
     pub notes: Vec<&'a str>,
 }
 
+/// What a record page tells search engines, the previews of a shared link and reference
+/// managers (docs/specs/opac/found-by-search-engines.md, items 1 to 9).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RecordTold {
+    /// The record in a sentence or two; empty when there is nothing to say.
+    pub description: String,
+    /// The record's own address, whatever address it was read at.
+    pub address: Option<String>,
+    /// The address of its cover.
+    pub image: Option<String>,
+    /// The record as JSON-LD, safe inside a `<script>`.
+    pub json_ld: String,
+    /// The record as `COinS`.
+    pub coins: String,
+}
+
 /// A record page around an already rendered body.
 #[derive(Template)]
 #[template(path = "opac_record.html")]
 pub struct OpacRecord<'a> {
     /// Interface texts.
     pub t: &'a I18n,
+    /// What it tells the programs that read it.
+    pub told: RecordTold,
     /// The Instance, for the links that save the record.
     pub id: i64,
     /// The stable page of the Instance's published digital deposit, when it has one.

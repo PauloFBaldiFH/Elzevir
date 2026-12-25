@@ -45,6 +45,7 @@ pub const SECTIONS: &[&str] = &[
     "serial_alerts",
     "routing_lists",
     "card_batches",
+    "report_results",
     "guarantors",
     "guarantees",
     "detail_request",
