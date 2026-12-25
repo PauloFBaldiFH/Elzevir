@@ -2842,6 +2842,7 @@ patron-error-unknown = That patron no longer exists.
 patron-error-other-branch = This account does not see the patrons of that branch. Choose one of its own branches, or ask for the permission "See patrons of other branches".
 patron-sight-only = This account sees only the patrons of: { $branches }. Patrons of other branches do not show in the search.
 patron-sight-nobody = This account works at no branch, so it sees no patrons. Ask who manages staff accounts to choose where it works.
+patron-sight-elsewhere = A patron of { $branch }
 patron-sight-refused-title = A patron of another branch
 patron-sight-refused = This patron is enrolled at { $branch }, and this account does not see the patrons of that branch. Nothing was opened or changed.
 patron-sight-next = Ask someone at that branch to serve the patron, or ask who manages staff accounts for the permission "See patrons of other branches".

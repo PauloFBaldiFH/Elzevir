@@ -8,7 +8,7 @@
 {% if off %}<p class="codes-alert" role="status">{{ t.get("loan-notes-off") }}</p>{% endif %}
 <form method="get" action="{{ path }}" class="waiting-filter">
   <label>{{ t.get("loan-notes-which") }} <select name="mostrar"><option value="">{{ t.get("loan-notes-new") }}</option><option value="todas"{% if all %} selected{% endif %}>{{ t.get("loan-notes-all") }}</option></select></label>
-  <label>{{ t.get("loan-notes-branch") }} <select name="biblioteca"><option value="">{{ t.get("loan-notes-every-branch") }}</option>{% for branch in branches %}<option value="{{ branch.id }}"{% if branch.selected %} selected{% endif %}>{{ branch.name }}</option>{% endfor %}</select></label>
+  <label>{{ t.get("loan-notes-branch") }} <select name="biblioteca">{% if every %}<option value="">{{ t.get("loan-notes-every-branch") }}</option>{% endif %}{% for branch in branches %}<option value="{{ branch.id }}"{% if branch.selected %} selected{% endif %}>{{ branch.name }}</option>{% endfor %}</select></label>
   <button type="submit">{{ t.get("loan-notes-filter") }}</button>
 </form>
 <p class="muted">{{ status }}</p>

@@ -23,6 +23,7 @@ use serde::Deserialize;
 
 use super::subscriptions::{LIST, sees_subscriptions};
 use crate::AppState;
+use crate::patron_sight::Elsewhere;
 use crate::patrons::shown;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -57,6 +58,8 @@ pub(crate) async fn subscription_block(
     if !offered && patrons.is_empty() {
         return None;
     }
+    let named = patrons.iter().map(|patron| patron.patron).collect();
+    let elsewhere = Elsewhere::among(state, session, named).await.ok()?;
     let t = &state.inner.i18n;
     let zone = &state.inner.config.time_zone;
     // The patron's page needs the circulation permission (interface §18.1).
@@ -70,11 +73,15 @@ pub(crate) async fn subscription_block(
         patrons: sees_patrons(session).then(|| {
             patrons
                 .into_iter()
-                .map(|patron| AlertPatronRow {
-                    href: opens.then(|| format!("/equipe/leitores/{}", patron.patron.0)),
-                    name: patron.name,
-                    card: patron.card,
-                    asked_on: shown(t, patron.asked_at.to_zoned(zone.clone()).date()),
+                .map(|patron| {
+                    let url = format!("/equipe/leitores/{}", patron.patron.0);
+                    let (name, url) = elsewhere.person(patron.patron, patron.name, url);
+                    AlertPatronRow {
+                        href: url.filter(|_| opens),
+                        name,
+                        card: elsewhere.card(patron.patron, patron.card),
+                        asked_on: shown(t, patron.asked_at.to_zoned(zone.clone()).date()),
+                    }
                 })
                 .collect()
         }),
