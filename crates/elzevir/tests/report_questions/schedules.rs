@@ -231,7 +231,7 @@ fn among_the_tasks(db: &rusqlite::Connection, sender: &Who, recipient: &Who) {
     let schedules = |who: &Who| {
         let page = who.get("/equipe/admin/tarefas");
         assert_status(&page, 200);
-        assert!(!page.contains("name=\"tarefa\" value=\"22\""), "{page}");
+        assert!(!page.contains("name=\"tarefa\" value=\"23\""), "{page}");
         page.split("id=\"reports\"").nth(1).unwrap().to_owned()
     };
     let mine = schedules(sender);
