@@ -103,11 +103,11 @@ pub(crate) async fn send_order(
         Ok(prepared) => prepared,
         Err(refused) => return refusal(stored, refused).await,
     };
-    let text = text.unwrap_or_else(|| built_in_text(t, NoticeTextKind::Order));
+    let text = text.unwrap_or_else(|| built_in_text(state.library_texts(), NoticeTextKind::Order));
     let written: Vec<String> = prepared
         .lines
         .iter()
-        .map(|line| mail_line(t, line))
+        .map(|line| mail_line(state.library_texts(), line))
         .collect();
     let message = prepared.message(&text, &written);
     let to = message.to.email.clone();

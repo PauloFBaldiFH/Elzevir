@@ -216,6 +216,7 @@ mod opac_hosts;
 mod opac_language;
 mod opac_lists;
 mod opac_loan_note;
+mod opac_maintenance;
 mod opac_on_order;
 mod opac_password_change;
 mod opac_privacy;
@@ -2021,6 +2022,10 @@ fn layered(routes: Router<AppState>, state: AppState) -> Router {
             state.clone(),
             opac_password_change::gate,
         ))
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            opac_maintenance::gate,
+        ))
         // Inside the header's layer, so the pages it writes get the header too.
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
@@ -2817,6 +2822,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-cords.js", get(assets::cords_script))
         .route("/static/elzevir-pile.js", get(assets::pile_script))
         .route("/static/elzevir-shelf.js", get(assets::shelf_script))
+        .route("/static/elzevir-sound.js", get(assets::sound_script))
         .route("/static/elzevir-items.js", get(assets::items_script))
         .route("/static/elzevir-covers.js", get(assets::covers_script))
         .route(
@@ -2931,28 +2937,7 @@ fn admin_routes() -> Router<AppState> {
             "/equipe/admin/troca-koha/aceite",
             post(koha_switch::preview::accept),
         )
-        .route(
-            "/equipe/admin/avisos",
-            get(notice_rules::notices).post(notice_rules::set_overdue_rule),
-        )
-        .route("/equipe/admin/avisos/textos", post(notice_rules::set_text))
-        .route(
-            "/equipe/admin/avisos/textos/previa",
-            post(notice_rules::preview_text),
-        )
-        .route(
-            "/equipe/admin/avisos/textos-curtos",
-            post(notice_rules::set_short_text),
-        )
-        .route(
-            "/equipe/admin/avisos/textos-curtos/previa",
-            post(notice_rules::preview_short_text),
-        )
-        .route("/equipe/admin/avisos/teste", post(notice_rules::send_test))
-        .route(
-            "/equipe/admin/avisos/vencimento",
-            post(notice_rules::set_due_notices),
-        )
+        .merge(notice_rules::routes())
         .route(
             "/equipe/admin/cadastros",
             get(registries::registries).post(registries::change_registry),

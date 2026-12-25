@@ -220,6 +220,17 @@ prefs-view-hint = O cadastro do leitor, a lista de leitores e o catálogo. Alt+Z
 prefs-view-standard = Cada tela como de costume
 prefs-view-compact = Abrir compactas
 prefs-view-full = Abrir completas
+prefs-language = Língua da área da equipe
+prefs-language-library = A da biblioteca ({ $language })
+prefs-language-hint = Muda só o que a sua conta lê. O que vai para leitores e fornecedores, em papel ou por e-mail, continua na língua da biblioteca.
+prefs-sound = Sons do balcão
+prefs-sound-none = Sem som
+prefs-sound-attention = Só para o que pede atenção
+prefs-sound-every = Para o que pede atenção, e outro para o que deu certo
+prefs-sound-hint = Para quem lê códigos de barras sem olhar para a tela. O que o som diz está sempre escrito também.
+prefs-sound-try = Ouvir os sons
+prefs-sound-played = Primeiro o do que deu certo, depois o de atenção. Se você não ouviu nada, confira o volume deste computador.
+prefs-sound-blocked = Este navegador não deixou a página tocar som. Permita o som para este endereço nas configurações do navegador.
 prefs-save = Salvar minhas preferências
 prefs-saved = Suas preferências foram salvas.
 prefs-changed = Suas preferências foram salvas em outra janela ou em outro computador depois que esta página abriu. O que você escolheu continua aqui: salve de novo para pôr no lugar da outra.
@@ -1573,6 +1584,9 @@ choice-approve-details-search = leitor, conta, dados, aprovar, automático, equi
 choice-password-change = O leitor conectado pode trocar a própria senha no OPAC?
 choice-password-change-search = leitor, conta, senha, trocar, opac, OpacPasswordChange
 
+choice-group-portal = OPAC
+choice-opac-maintenance = O OPAC está fechado para manutenção?
+choice-opac-maintenance-search = opac, portal, fechado, fechar, manutenção, atualização, fora do ar, OpacMaintenance
 choice-group-staff-access = Equipe e acesso
 choice-protect-system-accounts = Só quem tem a permissão de sistema pode mudar as contas e os perfis que têm essa permissão?
 choice-protect-system-accounts-search = equipe, conta, perfil, permissão, senha, administrador, sistema, superbibliotecário, ProtectSuperlibrarianPrivileges
@@ -2552,6 +2566,12 @@ hub-pending-health-troubles = { $count ->
     [one] 1 parte do sistema precisa de atenção
    *[other] { $count } partes do sistema precisam de atenção
 }
+
+## O OPAC fechado para manutenção (docs/specs/opac/maintenance.md)
+
+opac-maintenance-title = Fechado para manutenção
+opac-maintenance-text = O catálogo da biblioteca está fechado para manutenção e volta logo. Seus empréstimos e suas reservas não mudam. Se precisar de algo agora, fale com a biblioteca.
+home-opac-closed = O OPAC está fechado
 
 ## O que uma atualização mudou (docs/specs/operations/what-changed.md)
 
@@ -9709,6 +9729,7 @@ contents-place-hint = O rodapé, os lugares de entrada e a busca sem resultado m
 contents-place-opac-home = Início do OPAC, abaixo do mural
 contents-place-opac-footer = Rodapé de todas as páginas do OPAC
 contents-place-opac-sign-in = Entrada do leitor no OPAC
+contents-place-opac-maintenance = OPAC fechado para manutenção
 contents-place-opac-no-results = Busca do OPAC sem resultado
 contents-place-staff-home = Início da equipe, abaixo do mural
 contents-place-staff-sign-in = Página de entrada da equipe

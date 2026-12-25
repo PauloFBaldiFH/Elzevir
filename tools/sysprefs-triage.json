@@ -2400,9 +2400,8 @@
       "nota": "The patron signs in with the card number (patron-account.md, item 5). Accepting the e-mail or the ID number, with the label that matches, becomes a choice of the group of the OPAC."
     },
     "OpacMaintenance": {
-      "destino": "planejada",
-      "item": "W4-07",
-      "nota": "While the program is updated the OPAC does not answer. A page that says so comes with the update that warns people first."
+      "destino": "escolha",
+      "nota": "`opac.portal.maintenance` of data/elzevir/policy-choices.json (docs/specs/opac/maintenance.md), set under Administration > Policy choices. The switch does not bring an OPAC that Koha kept closed; it brings the text of OpacMaintenanceNotice."
     },
     "OPACMandatoryHoldDates": {
       "destino": "escolha",
@@ -3499,14 +3498,12 @@
       "nota": "The words searched are not marked, and the editions that answered the search are (listing.md, item 13). A record is also found by the stem of a word or a variant form of a name, which marking the typed text would hide."
     },
     "StaffInterfaceLanguages": {
-      "destino": "planejada",
-      "item": "W4-08",
-      "nota": "The staff interface has one language for everyone. Each account keeps its own with this card."
+      "destino": "interface",
+      "nota": "Each account reads the staff interface in the language it chooses on \"My preferences\", among all those the interface is written in, and starts in the library's, the one of elzevir.toml (docs/specs/interface/account-preferences.md, items 27 to 29)."
     },
     "StaffLangSelectorMode": {
-      "destino": "planejada",
-      "item": "W4-08",
-      "nota": "The staff interface has one language for everyone. Each account keeps its own with this card."
+      "destino": "interface",
+      "nota": "The language is chosen on \"My preferences\", in the menu of the account, and follows it to any computer (docs/specs/interface/account-preferences.md, item 27), so no place on the page is set aside for a selector."
     },
     "StaffLoginLibraryBasedOnIP": {
       "destino": "planejada",

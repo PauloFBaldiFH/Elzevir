@@ -133,6 +133,9 @@ pub enum BlockPlace {
     OpacFooter,
     /// The OPAC's patron sign-in panel (Koha `OpacLoginInstructions`).
     OpacSignIn,
+    /// The page the OPAC answers with while the library keeps it closed (Koha
+    /// `OpacMaintenanceNotice`).
+    OpacMaintenance,
     /// Under a search of the OPAC that found nothing (Koha `OPACNoResultsFound`), where
     /// [`SEARCHED_WORDS`] stands for what was searched.
     OpacNoResults,
@@ -147,10 +150,11 @@ pub enum BlockPlace {
 
 impl BlockPlace {
     /// Every place, in the order the form offers them.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::OpacHome,
         Self::OpacFooter,
         Self::OpacSignIn,
+        Self::OpacMaintenance,
         Self::OpacNoResults,
         Self::StaffHome,
         Self::StaffSignIn,
@@ -164,6 +168,7 @@ impl BlockPlace {
             Self::OpacHome => "opac_home",
             Self::OpacFooter => "opac_footer",
             Self::OpacSignIn => "opac_sign_in",
+            Self::OpacMaintenance => "opac_maintenance",
             Self::OpacNoResults => "opac_no_results",
             Self::StaffHome => "staff_home",
             Self::StaffSignIn => "staff_sign_in",
@@ -188,6 +193,7 @@ impl BlockPlace {
             }
             "opaccredits" => Some(Self::OpacFooter),
             "OpacLoginInstructions" => Some(Self::OpacSignIn),
+            "OpacMaintenanceNotice" => Some(Self::OpacMaintenance),
             "IntranetmainUserblock" => Some(Self::StaffHome),
             "StaffLoginInstructions" => Some(Self::StaffSignIn),
             "RoutingListNote" => Some(Self::RoutingSlip),
@@ -199,9 +205,11 @@ impl BlockPlace {
     #[must_use]
     pub const fn audience(self) -> ContentAudience {
         match self {
-            Self::OpacHome | Self::OpacFooter | Self::OpacSignIn | Self::OpacNoResults => {
-                ContentAudience::Opac
-            }
+            Self::OpacHome
+            | Self::OpacFooter
+            | Self::OpacSignIn
+            | Self::OpacMaintenance
+            | Self::OpacNoResults => ContentAudience::Opac,
             Self::StaffHome | Self::StaffSignIn | Self::RoutingSlip => ContentAudience::Staff,
         }
     }
@@ -217,9 +225,11 @@ impl BlockPlace {
             Self::StaffHome => BlockBranches::Any,
             Self::RoutingSlip => BlockBranches::Chosen,
             Self::OpacHome => BlockBranches::Reader,
-            Self::OpacFooter | Self::OpacSignIn | Self::OpacNoResults | Self::StaffSignIn => {
-                BlockBranches::Every
-            }
+            Self::OpacFooter
+            | Self::OpacSignIn
+            | Self::OpacMaintenance
+            | Self::OpacNoResults
+            | Self::StaffSignIn => BlockBranches::Every,
         }
     }
 }
@@ -233,7 +243,11 @@ impl BlockPlace {
         match self {
             Self::OpacHome | Self::StaffHome => &BlockType::ALL,
             Self::OpacFooter => &[BlockType::Text, BlockType::Links],
-            Self::OpacSignIn | Self::OpacNoResults | Self::StaffSignIn | Self::RoutingSlip => &[],
+            Self::OpacSignIn
+            | Self::OpacMaintenance
+            | Self::OpacNoResults
+            | Self::StaffSignIn
+            | Self::RoutingSlip => &[],
         }
     }
 
@@ -1591,6 +1605,10 @@ mod tests {
         assert_eq!(
             BlockPlace::from_koha("RoutingListNote"),
             Some(BlockPlace::RoutingSlip)
+        );
+        assert_eq!(
+            BlockPlace::from_koha("OpacMaintenanceNotice"),
+            Some(BlockPlace::OpacMaintenance)
         );
         assert_eq!(BlockPlace::from_koha("opacheader"), None);
         assert_eq!(BlockPlace::StaffSignIn.audience(), ContentAudience::Staff);

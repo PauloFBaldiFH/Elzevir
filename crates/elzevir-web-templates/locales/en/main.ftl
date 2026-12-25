@@ -227,6 +227,17 @@ prefs-view-hint = The patron record, the patron list and the catalog. Alt+Z stil
 prefs-view-standard = Each screen as usual
 prefs-view-compact = Open compact
 prefs-view-full = Open full
+prefs-language = Language of the staff interface
+prefs-language-library = The library's ({ $language })
+prefs-language-hint = It changes only what your account reads. What goes to patrons and vendors, on paper or by e-mail, stays in the library's language.
+prefs-sound = Sounds of the desk
+prefs-sound-none = No sound
+prefs-sound-attention = Only for what needs attention
+prefs-sound-every = For what needs attention, and another for what went well
+prefs-sound-hint = For who reads barcodes without looking at the screen. What a sound says is always written too.
+prefs-sound-try = Try the sounds
+prefs-sound-played = First the one for what went well, then the one for attention. If you heard nothing, check the volume of this computer.
+prefs-sound-blocked = This browser did not let the page make a sound. Allow sound for this address in the browser's settings.
 prefs-save = Save my preferences
 prefs-saved = Your preferences were saved.
 prefs-changed = Your preferences were saved in another window or on another computer after this page opened. What you chose is still here: save again to put it in place of the other.
@@ -3311,6 +3322,9 @@ choice-approve-details-search = patron, account, details, approve, automatic, st
 choice-password-change = May signed-in patrons change their own password in the OPAC?
 choice-password-change-search = patron, account, password, change, opac, OpacPasswordChange
 
+choice-group-portal = OPAC
+choice-opac-maintenance = Is the OPAC closed for maintenance?
+choice-opac-maintenance-search = opac, closed, maintenance, update, offline, OpacMaintenance
 choice-group-staff-access = Staff and access
 choice-protect-system-accounts = May only who has the system permission change the accounts and profiles that have it?
 choice-protect-system-accounts-search = staff, account, profile, permission, password, administrator, system, superlibrarian, ProtectSuperlibrarianPrivileges
@@ -4288,6 +4302,12 @@ hub-pending-health-troubles = { $count ->
     [one] 1 part of the system needs attention
    *[other] { $count } parts of the system need attention
 }
+
+## The OPAC closed for maintenance (docs/specs/opac/maintenance.md)
+
+opac-maintenance-title = Closed for maintenance
+opac-maintenance-text = The library's catalog is closed for maintenance and comes back soon. Your loans and holds are not affected. If you need something now, talk to the library.
+home-opac-closed = The OPAC is closed
 
 ## What an update changed (docs/specs/operations/what-changed.md)
 
@@ -9715,6 +9735,7 @@ contents-place-hint = The footer, the sign-in places and the search without a re
 contents-place-opac-home = OPAC home, under the noticeboard
 contents-place-opac-footer = Foot of every OPAC page
 contents-place-opac-sign-in = OPAC patron sign-in
+contents-place-opac-maintenance = OPAC while closed for maintenance
 contents-place-opac-no-results = OPAC search without a result
 contents-place-staff-home = Staff home, under the noticeboard
 contents-place-staff-sign-in = Staff sign-in page
