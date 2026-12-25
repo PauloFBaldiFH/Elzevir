@@ -269,7 +269,9 @@ impl Title {
     #[must_use]
     pub fn of(outcome: &Outcome, on_match: OnMatch) -> Self {
         match (outcome, on_match) {
-            (Outcome::New, _) | (Outcome::Matched { .. }, OnMatch::Create) => Self::Creates,
+            // The record of an earlier row of the page is not stored yet either.
+            (Outcome::New | Outcome::Repeats { .. }, _)
+            | (Outcome::Matched { .. }, OnMatch::Create) => Self::Creates,
             (
                 Outcome::Imported { instance }
                 | Outcome::Differs { instance, .. }
