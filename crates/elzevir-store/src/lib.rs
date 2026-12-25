@@ -400,6 +400,8 @@ pub struct Store<H: CommandHandler> {
     circulation: elzevir_domain::policy::CirculationFile,
     /// The file's values about the patron's account in the OPAC.
     opac: elzevir_domain::opac_policy::OpacFile,
+    /// Which modules are on, the same switches the writer asks.
+    modules: elzevir_app::modules::ModuleSwitches,
 }
 
 impl<H: CommandHandler> Store<H> {
@@ -420,6 +422,7 @@ impl<H: CommandHandler> Store<H> {
             duplicate_records: _,
             circulation: _,
             opac: _,
+            modules: _,
         } = self;
         drop(readers);
         writer.shutdown()
@@ -447,6 +450,7 @@ impl<H: CommandHandler> Store<H> {
             duplicate_records: versioned::Versioned::default(),
             circulation: config.circulation,
             opac: config.opac,
+            modules: config.modules.clone(),
         })
     }
 
@@ -494,6 +498,13 @@ impl<H: CommandHandler> Store<H> {
     /// How the write queue has been since the store opened.
     pub(crate) fn queue(&self) -> &writer::QueueWatch {
         self.writer.watch()
+    }
+
+    /// Which modules are on: a copy reads the same switches as the writer
+    /// (docs/specs/operations/modules.md, item 7).
+    #[must_use]
+    pub fn module_switches(&self) -> elzevir_app::modules::ModuleSwitches {
+        self.modules.clone()
     }
 
     /// The read-only connection pool.

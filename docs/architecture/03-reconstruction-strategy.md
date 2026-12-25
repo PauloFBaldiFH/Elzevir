@@ -1318,7 +1318,7 @@ Koha migration, pull request slices, and lane:
 
 | # | Koha migration | Pull requests | Database migration |
 |---|---|---|---|
-| `W7-01` | None. The report of the switch says which modules the library used, with counts | 3: registry and router ([modules.md](../specs/operations/modules.md)); writer, tasks, reports, and API; switch screen, refusals, and the repository moved | One |
+| `W7-01` | None. The report of the switch says which modules the library used, with counts | 3: registry and router ([modules.md](../specs/operations/modules.md)); writer, exports, and filters (tasks, reports, and the API enter the registry with the first module that has them, item 20 of the specification); switch screen, refusals, and the repository moved | One |
 | `W6-02` | None. The report says how many lines wait in Koha's queue | 3: lines and both files; applying and contradictions; screens and scenarios | One |
 | `W7-02` | `cash_registers`, `cash_register_actions` as sessions "not counted", `accountlines.register_id` | 4: registers and sessions; the line and what is expected; closing and movements; report and switch | One |
 | `W6-01` | `courses`, `course_instructors`, `course_items`, `course_reserves`, with the **stored** values as the Item's own | 5: overlay and scenarios; courses and lists; OPAC and API; end and counts; switch | One |
