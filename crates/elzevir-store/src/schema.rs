@@ -1492,7 +1492,10 @@ const MIGRATIONS: &[&str] = &[
     // columns added by `circulation_settings::add_several_titles_column`,
     // `circulation_settings::add_several_items_column`.
     "",
-    // 371: what was confirmed to be written at once from a staged set (import-recipe.md,
+    // 371: the first day of the week (policy-choices.md, item 67), columns added by
+    // `circulation_settings::add_first_weekday_columns` when missing.
+    "SELECT 1;",
+    // 372: what was confirmed to be written at once from a staged set (import-recipe.md,
     // "Confirming everything at once").
     include_str!("recipe_confirmations.sql"),
 ];
@@ -1751,6 +1754,8 @@ const HARVEST_ITEMS_VERSION: i64 = 367;
 const DISCOVERY_VERSION: i64 = 369;
 /// The migration that adds holds on several titles or Items in one step.
 const SEVERAL_HOLDS_VERSION: i64 = 370;
+/// The migration of the first day of the week (W4-08).
+const FIRST_WEEKDAY_VERSION: i64 = 371;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2152,6 +2157,9 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
         SEVERAL_HOLDS_VERSION => {
             crate::circulation_settings::add_several_titles_column(connection)?;
             crate::circulation_settings::add_several_items_column(connection)?;
+        }
+        FIRST_WEEKDAY_VERSION => {
+            crate::circulation_settings::add_first_weekday_columns(connection)?;
         }
         _ => {}
     }

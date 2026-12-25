@@ -1,6 +1,9 @@
--- Undo migration 371 (what was confirmed to be written at once from a staged set).
+-- Undo migration 372 (what was confirmed to be written at once from a staged set).
 DROP TABLE IF EXISTS recipe_confirmation_changes;
 DROP TABLE IF EXISTS recipe_confirmations;
+-- Undo migration 371 (the first day of the week; the accounts' column goes with
+-- `staff_preferences` below).
+ALTER TABLE staff_settings DROP COLUMN first_weekday;
 -- Undo migration 370 (holds on several titles or Items in one step).
 ALTER TABLE circulation_settings DROP COLUMN several_items;
 ALTER TABLE circulation_settings DROP COLUMN several_titles;
