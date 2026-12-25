@@ -90,6 +90,14 @@ The task has two parts, each in its own PR:
     4. desk rejection: `Issue failed : <motivo>`, with Koha reason name (`TOO_MANY`, `NOT_FOR_LOAN`, `WTHDRAWN`, `RESTRICTED`, `DEBT`, `EXPIRED`, `DEBARRED`);
     5. confirmation requested: checked out to the same patron renews (under the [renewal](renewal.md) rule, as Koha's `AddIssue` calls `AddRenewal`), with `Item already checked out to you: renewing item.`, renewal `Y`, and the new due date. If renewal is refused, `Issue failed : NO_MORE_RENEWALS` (`NO_RENEWAL_FOR_ONSITE_CHECKOUTS` for on-site checkout). Another patron's hold: `Item is reserved for another patron upon return.` or, if set aside or in transit for it, `Item is on hold for another patron.`. Debt: `Outstanding Fines block issue`. Other: `Item cannot be issued: <motivo>`.
     Successful checkout returns the due date, `desensitize` `Y`, and magnetic media `N`.
+
+    **26a. The fee of the loan** ([fees of loans](rental-fees.md)):
+    1. A loan with a fixed fee is answered with `BV` (the amount after the discount, with two decimals), `BH` (the currency) and `BT` `06` (rental), when the loan is made and when it is refused after the borrower was checked (steps 4 and 5). A blocked patron, and an Item on loan to someone else, are answered without it.
+    2. The terminal says in `BO` what the patron answered. With `Y` the loan is made and charged. With `N`, or no `BO`, the loan is refused and the screen says nothing of its own, so the terminal shows the fee and may ask again with `Y`. Koha also takes any other value as an acceptance.
+    3. What refuses the loan for another reason is said first, whatever `BO` says.
+    4. Where the library asks before lending with a fee (`circulation.debt.confirm_rental_fee`), only `Y` passes.
+    5. The fee by the day or by the hour is charged as at the desk and the terminal says nothing of it, before or after, because Koha does the same. A library that charges by time should tell its patrons in another way.
+    6. An Item already on loan to the same patron is renewed, and its fee follows the same steps.
 27. **Check-in** (`09`) at the terminal branch desk (`AP`, if present, does not change the desk):
     - unknown barcode: reject with alert `99` and `Invalid Item`. Withdrawn item: alert `99` and `Item withdrawn, return not allowed`; where the library takes withdrawn items back ([desk exceptions](desk-exceptions.md), item 25), it is checked in with alert `99`. Lost item where the library refuses its return (item 26): alert `99` and `Item lost, return not allowed`, on loan or not. No loan: reject with `Item not checked out`;
     - checked in: `AA` with the previous borrower's card, `AQ` (home branch), `AJ`, and `CS`;
@@ -107,10 +115,12 @@ The task has two parts, each in its own PR:
     - When the system has no room for more commands after some loan was renewed, the ones left are in `BN`: `96` would make the terminal send the message again and renew twice what is renewed. With none renewed yet, the answer is `96`.
 
     Recorded by `tools/koha-parity/sip_renew_all.pl`, through Koha's own message handlers, in `crates/elzevir/tests/data/koha-sip2-renew-all-oracle.tsv` (Koha 26.05.06, 2026-12-23, 23 patrons and an unknown card, with the `23` and the `63` of each) and compared in `crates/elzevir/tests/sip2_renew_all/mod.rs`. `63` is recorded only for the patrons who owe nothing: Koha counts there the charges with something to pay, and Elzevir always says 0 (item 23), a gap left to the roadmap item that completes SIP2 (`W4-16`).
+
+    **28b. The fee of the renewal**: as in item 26a, with `BV`, `BH`, `BT` and `BO`, but the fee is only said when the renewal is allowed. The choice of asking before lending does not reach a renewal, as in Koha. `65` renews each loan by the same rule: a loan with a fixed fee the patron did not accept is in `BN`, and `66` has no field to say the fee, so the terminal asks for that loan with `29`.
 29. Messages with "no block" (`no_block`) are treated like other messages. Elzevir does not accept offline transactions.
 30. Each processed message is logged with event `sip2.message`: terminal, code, and outcome without passwords, card numbers, or barcodes.
 
-**Deviations** ([known deviations](../../known-deviations.md)): greeting says `Elzevir`, branches are given by name because the core has no branch codes, no checkout fees (`BV` in `12` and `30`), messages in item 13, no comment on a restriction a rule made (item 21a), a return date that cannot be right in item 27, and offline transactions in item 29.
+**Deviations** ([known deviations](../../known-deviations.md)): greeting says `Elzevir`, branches are given by name because the core has no branch codes, messages in item 13, no comment on a restriction a rule made (item 21a), a return date that cannot be right in item 27, and offline transactions in item 29.
 
 ## 2. Origin in Koha
 

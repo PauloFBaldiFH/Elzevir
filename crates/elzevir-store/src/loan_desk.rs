@@ -3,12 +3,15 @@
 //! commands (interface §18.3).
 
 use elzevir_app::accounts::{AccountLine, AccountLineId, CreditReceipt};
-use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
+use elzevir_app::circulation_rules::{
+    CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
+};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::hold_reasons::CancellationReason;
 use elzevir_app::holds::{HoldHistory, PatronHold, PickupChoices};
 use elzevir_app::loans::{
-    DuePreview, LoanDesk, PatronLoan, RecentLoan, RenewRequest, Renewed, ScheduledRenewal,
+    CheckoutRequest, DuePreview, LoanDesk, PatronLoan, RecentLoan, RenewRefusal, RenewRequest,
+    Renewed, ScheduledRenewal,
 };
 use elzevir_app::restrictions::{HeldRestriction, RestrictionType};
 use elzevir_app::staff::StaffId;
@@ -482,6 +485,43 @@ impl LoanDesk for ElzevirStore {
         wait(self.submit_as(actor.0, WriteCommand::Circulation(command)))
     }
 
+    fn would_lend(
+        &self,
+        actor: StaffId,
+        request: &CheckoutRequest,
+    ) -> Result<(), CirculationDeskError> {
+        let checked = self
+            .readers()
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                Ok::<_, rusqlite::Error>(crate::loans::would_lend(
+                    c,
+                    (request, Some(actor.0)),
+                    &policy,
+                ))
+            })
+            .map_err(|error| unavailable(&error))?;
+        checked.map_err(failed)
+    }
+
+    fn would_renew(&self, item: ItemId, now: &Zoned) -> Result<(), CirculationDeskError> {
+        let checked = self
+            .readers()
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::renewals::staff_renewal(c, &read_rules(c)?, item.0, (now, &policy))
+            })
+            .map_err(|error| unavailable(&error))?;
+        let refusal = match checked {
+            Some(Ok(())) => return Ok(()),
+            Some(Err(refusal)) => RenewRefusal::Refused(refusal),
+            None => RenewRefusal::NotOnLoan,
+        };
+        Err(CirculationDeskError::Refused(CirculationRefusal::Renew(
+            refusal,
+        )))
+    }
+
     fn renew_own(
         &self,
         patron: PatronId,
@@ -533,9 +573,16 @@ pub(crate) fn wait(
     match pending.wait() {
         Ok(WriteOutput::Circulation(output)) => Ok(output),
         Ok(_) => Err(unavailable(&"the writer answered with another result")),
-        Err(CommandFailed::Rejected(WriteRefusal::Circulation(refusal))) => {
-            Err(CirculationDeskError::Refused(refusal))
+        Err(failure) => Err(failed(failure)),
+    }
+}
+
+/// The refusal of a command of the desk, or why storage failed.
+fn failed(failure: CommandFailed<WriteRefusal>) -> CirculationDeskError {
+    match failure {
+        CommandFailed::Rejected(WriteRefusal::Circulation(refusal)) => {
+            CirculationDeskError::Refused(refusal)
         }
-        Err(failure) => Err(unavailable(&failure)),
+        failure => unavailable(&failure),
     }
 }
