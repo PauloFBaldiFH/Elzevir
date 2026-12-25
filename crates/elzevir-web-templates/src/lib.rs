@@ -9,6 +9,7 @@ mod bar_suggestions;
 pub use bar_suggestions::{BarSuggestion, BarSuggestions};
 mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
+mod report_delivery;
 mod report_editor;
 mod report_institution;
 mod report_kept;
@@ -292,6 +293,9 @@ pub use record_reports::{
 pub use relation_map::{
     Carries, RelationBlock, RelationColumn, RelationGroup, RelationLine, RelationMap, Tie,
 };
+pub use report_delivery::{
+    DestinationForm, DestinationRow, ReportDestinations, ReportsSent, ScheduleSends, SentRow,
+};
 pub use report_editor::ReportEditor;
 pub use report_institution::{
     InstitutionReportRow, ReportAddress, ReportGive, ReportGroupRow, ReportGroups, ReportKeys,
@@ -373,9 +377,9 @@ pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{
     ActiveFilter, AuthorityLine, BatchChoices, BlockOffer, CompactMeta, Cord, DepositSegment,
     DigitalFiles, FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine,
-    ListAdding, LoneWorkLine, LoneWorksLine, PhotoSubjects, PillInstance, PillLine, SavedListLink,
-    SavedSearchLink, ScanLine, SignalCountLine, StaffCatalog, StaffItemPill, StaffLendServed,
-    WorkLine, WorkListLink,
+    ListAdding, LoneWorkLine, LoneWorksLine, OwnItemsSwitch, PhotoSubjects, PillInstance, PillLine,
+    SavedListLink, SavedSearchLink, ScanLine, SignalCountLine, StaffCatalog, StaffItemPill,
+    StaffLendServed, WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{
     Choice, LossPart, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
@@ -574,8 +578,9 @@ pub use staff_shelf_inventory::{
     StaffShelfSessions,
 };
 pub use staff_source_servers::{
-    ChosenServer, ImportedServer, KeptServer, SearchedServers, ServerAction, ServerChoice,
-    ServerConflict, ServerForm, ServerHealth, ServerImportPage, ServerIndex, ServerLink,
+    ChosenServer, DiscoveredServers, DiscoveryAction, DiscoveryTab, ImportedServer, KeptServer,
+    LeftOutServer, SearchedServers, ServerAction, ServerChoice, ServerConflict,
+    ServerDiscoveryPage, ServerForm, ServerHealth, ServerImportPage, ServerIndex, ServerLink,
     ServerPreview, ServerRow, ServerTab, ServerTestResult, ServerTestStep, SourceChoice,
     SourceChoiceAnswer, SourceServerPage, SourceServersPage, SourceSlot, StationSources,
 };
@@ -1829,6 +1834,8 @@ pub struct StaffLogin<'a> {
     pub csrf: &'a str,
     /// Login typed before a failed attempt, to refill the field.
     pub login: &'a str,
+    /// The branches to choose from, where the library asks for one; the chosen is marked.
+    pub branches: &'a [BarBranch],
     /// Message key of the error to show, if any.
     pub error: Option<&'static str>,
     /// How long to wait before the next attempt, already in words, after `error`
@@ -2054,6 +2061,7 @@ mod tests {
             t: &t,
             csrf: "token",
             login: "<script>",
+            branches: &[],
             error: Some("staff-login-invalid"),
             wait: None,
         }

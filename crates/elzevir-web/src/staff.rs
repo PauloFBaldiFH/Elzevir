@@ -12,9 +12,10 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::identity::{IdentityProvider, Proof};
 use elzevir_app::staff::{LoginRefused, Permission, SignInRefused, SignedIn, StaffIdentity};
 use elzevir_app::staff_preferences::Preferences;
-use elzevir_web_templates::{PendingChip, StaffHome, StaffLogin};
+use elzevir_web_templates::{BarBranch, PendingChip, StaffHome, StaffLogin};
 use serde::Deserialize;
 
+use crate::active_branch::Start;
 use crate::patron_card::forget_zooms;
 use crate::security::{random_token, tokens_match};
 use crate::session::ActiveSession;
@@ -136,7 +137,15 @@ pub(crate) async fn memory(State(state): State<AppState>, headers: HeaderMap) ->
 
 /// `GET /equipe/login`: the sign-in form with a fresh anti-forgery token.
 pub(crate) async fn login_form(State(state): State<AppState>) -> Response {
-    login_page(&state, "", None, StatusCode::OK)
+    let asked = crate::active_branch::asked(&state).await;
+    login_page(&state, ("", &asked), None, StatusCode::OK)
+}
+
+/// The address of the computer that made the request. No forwarding header is trusted: it is
+/// the connection's own address.
+pub(crate) fn origin(parts: &Parts) -> Origin {
+    let peer = parts.extensions.get::<ConnectInfo<SocketAddr>>()?;
+    Some(peer.0.ip().to_canonical())
 }
 
 /// Fields posted by the sign-in form.
@@ -145,6 +154,9 @@ pub(crate) struct LoginForm {
     login: String,
     password: String,
     csrf: String,
+    /// The branch chosen, where the library asks for it (staff-profiles.md, item 59).
+    #[serde(default)]
+    unidade: String,
 }
 
 /// `POST /equipe/login`.
@@ -160,27 +172,23 @@ pub(crate) async fn log_in(
     if expected.is_empty() || !tokens_match(&expected, &form.csrf) {
         return (StatusCode::FORBIDDEN, "invalid form token").into_response();
     }
-    let from = origin(&parts);
-    let refused = match check_password(&state, (&form.login, form.password), from).await {
-        Ok(identity) => {
-            // Brings what another process saved, such as the switch from Koha.
-            crate::access_limits::refresh(&state).await;
-            let staff = identity.id;
-            let signed_in = SignedIn {
-                staff,
-                origin: from,
-            };
-            record_accepted(&state, signed_in).await;
-            let branch = crate::active_branch::starting(&state, identity.id).await;
-            let preferences = crate::staff_preferences::starting(&state, identity.id).await;
-            let response = start_session(&state, identity, branch, &preferences);
-            crate::list_views::load(&state, staff).await;
-            return response;
-        }
+    let mut asked = crate::active_branch::asked(&state).await;
+    for branch in &mut asked {
+        branch.selected = branch.id.to_string() == form.unidade;
+    }
+    let chosen = asked.iter().find(|branch| branch.selected).map(|b| b.id);
+    let fields = (form.login.as_str(), asked.as_slice());
+    if chosen.is_none() && !asked.is_empty() {
+        let error = Some(("staff-login-branch-needed", None));
+        return login_page(&state, fields, error, StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let origin = origin(&parts);
+    let refused = match check_password(&state, (&form.login, form.password), origin).await {
+        Ok(identity) => return signed_in(&state, identity, (chosen, fields), origin).await,
         Err(refused) => refused,
     };
     let (key, wait) = match refused {
-        PasswordRefused::Waiting(left) => return wait_page(&state, &form.login, left),
+        PasswordRefused::Waiting(left) => return wait_page(&state, fields, left),
         PasswordRefused::Wrong(wait) => ("staff-login-invalid", wait),
         PasswordRefused::NotStaff => ("staff-login-not-staff", None),
         PasswordRefused::Disabled => ("staff-login-disabled", None),
@@ -189,19 +197,40 @@ pub(crate) async fn log_in(
     let wait = wait.map(|wait| wait_text(&state, wait));
     login_page(
         &state,
-        &form.login,
+        fields,
         Some((key, wait.as_deref())),
         StatusCode::UNAUTHORIZED,
     )
 }
 
-/// Where a request comes from. No forwarding header is trusted: the origin is the
-/// connection's own address.
-pub(crate) fn origin(parts: &Parts) -> Origin {
-    parts
-        .extensions
-        .get::<ConnectInfo<SocketAddr>>()
-        .map(|peer| peer.0.ip().to_canonical())
+/// Starts the session of an account whose password was accepted, at the branch `chosen` in
+/// the form, or says why it does not start there (item 58).
+async fn signed_in(
+    state: &AppState,
+    identity: StaffIdentity,
+    (chosen, fields): (Option<i64>, (&str, &[BarBranch])),
+    origin: Origin,
+) -> Response {
+    // Brings what another process saved, such as the switch from Koha.
+    crate::access_limits::refresh(state).await;
+    let staff = identity.id;
+    let start = crate::active_branch::starting(state, staff, chosen, origin).await;
+    let branch = match start {
+        Start::At(branch) => branch,
+        Start::BeyondReach => {
+            let error = Some(("staff-login-branch-beyond", None));
+            return login_page(state, fields, error, StatusCode::FORBIDDEN);
+        }
+        Start::OtherNetwork => {
+            let error = Some(("staff-login-other-network", None));
+            return login_page(state, fields, error, StatusCode::FORBIDDEN);
+        }
+    };
+    record_accepted(state, SignedIn { staff, origin }).await;
+    let preferences = crate::staff_preferences::starting(state, staff).await;
+    let response = start_session(state, identity, branch, &preferences);
+    crate::list_views::load(state, staff).await;
+    response
 }
 
 /// Why a login and its password were not accepted.
@@ -327,11 +356,11 @@ fn wait_seconds(wait: Duration) -> u64 {
 }
 
 /// The answer to an attempt refused without checking the password (spec, item 22).
-fn wait_page(state: &AppState, login: &str, left: Duration) -> Response {
+fn wait_page(state: &AppState, fields: (&str, &[BarBranch]), left: Duration) -> Response {
     let wait = wait_text(state, left);
     let mut response = login_page(
         state,
-        login,
+        fields,
         Some(("staff-login-waiting", Some(&wait))),
         StatusCode::TOO_MANY_REQUESTS,
     );
@@ -399,9 +428,10 @@ fn start_session(
     response
 }
 
+/// The sign-in page with the login typed and, where the library asks, the branches.
 fn login_page(
     state: &AppState,
-    login: &str,
+    (login, branches): (&str, &[BarBranch]),
     error: Option<(&'static str, Option<&str>)>,
     status: StatusCode,
 ) -> Response {
@@ -412,6 +442,7 @@ fn login_page(
         t: &state.inner.i18n,
         csrf: &csrf,
         login,
+        branches,
         error: error.map(|(key, _)| key),
         wait: error.and_then(|(_, wait)| wait),
     });

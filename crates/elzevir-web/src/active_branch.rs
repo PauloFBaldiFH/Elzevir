@@ -1,18 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The active branch of a staff session (interface §22 item 2;
-//! docs/specs/operations/staff-profiles.md, items 50 to 55): which branch the session is at,
-//! the header's menu that changes it, and the record of each change.
+//! docs/specs/operations/staff-profiles.md, items 50 to 60): where a session starts, which
+//! branch it is at, the header's menu that changes it, and the record of each change.
 
 use std::collections::BTreeMap;
+use std::net::IpAddr;
 use std::sync::Arc;
 
 use axum::Form;
 use axum::extract::State;
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::StatusCode;
+use axum::http::request::Parts;
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::staff::{ActiveBranchChanged, ActiveBranchError, Permission, StaffId};
 use elzevir_app::staff_profiles::Reach;
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::staff_policy::StaffPolicy;
+use elzevir_domain::work_network::{Candidate, StartingRules};
 use elzevir_web_templates::{BarBranch, I18n, StaffBranchRefused};
 use serde::Deserialize;
 
@@ -150,16 +154,138 @@ fn at(chosen: Option<i64>, ids: &[i64]) -> Option<i64> {
         .or_else(|| ids.first().copied())
 }
 
-/// Where a new session of `staff` starts: the branch the account chose last, read from the
-/// record of changes (item 51). Whether it still exists is asked when it is used.
-pub(crate) async fn starting(state: &AppState, staff: StaffId) -> Option<i64> {
-    let record = state.active_branches.clone()?;
-    // Without the record the session starts at the first branch: the sign-in goes on.
-    tokio::task::spawn_blocking(move || record.last(staff))
-        .await
-        .ok()
-        .and_then(Result::ok)
-        .flatten()
+/// The library's choices about where a session starts (items 58 and 59); Koha's defaults when
+/// they cannot be read.
+fn session_choices(state: &AppState) -> StaffPolicy {
+    state
+        .circulation_settings
+        .as_ref()
+        .and_then(|settings| settings.policies_in_force().ok())
+        .map_or_else(StaffPolicy::koha_defaults, |policies| policies.staff)
+}
+
+const fn starting_rules(policy: &StaffPolicy) -> StartingRules {
+    StartingRules {
+        by_network: policy.branch_by_network().value,
+        only_from_network: policy.branch_only_from_network().value,
+    }
+}
+
+/// The branches the sign-in page asks to choose from (item 59); empty when the library does
+/// not ask, or has only one.
+pub(crate) async fn asked(state: &AppState) -> Vec<BarBranch> {
+    let read = {
+        let state = state.clone();
+        tokio::task::spawn_blocking(move || {
+            if !session_choices(&state).ask_branch().value {
+                return Vec::new();
+            }
+            let codes = state.inner.opac.catalog.codes().unwrap_or_default();
+            codes.branches
+        })
+    };
+    let branches = read.await.unwrap_or_default();
+    if branches.len() < 2 {
+        return Vec::new();
+    }
+    let named = branches.into_iter().map(|branch| BarBranch {
+        id: branch.id.0,
+        name: branch.name,
+        selected: false,
+    });
+    named.collect()
+}
+
+/// Where a new session starts, or why it does not (items 51, 58 and 59).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Start {
+    /// At this branch; `None` when the account has none to be at.
+    At(Option<i64>),
+    /// The branch chosen at the sign-in is beyond the account's reach.
+    BeyondReach,
+    /// The computer is not on the network of the branch chosen, or of any the account has.
+    OtherNetwork,
+}
+
+/// Where a new session of `staff` starts, from a computer at `origin`: at the branch `asked`
+/// at the sign-in, or else the one the account chose last, read from the record of changes,
+/// unless the network of the computer says another.
+pub(crate) async fn starting(
+    state: &AppState,
+    staff: StaffId,
+    asked: Option<i64>,
+    origin: Option<IpAddr>,
+) -> Start {
+    let state = state.clone();
+    let read = tokio::task::spawn_blocking(move || {
+        // Without the record the session starts at the first branch: the sign-in goes on.
+        let last = || {
+            let record = state.active_branches.as_ref()?;
+            record.last(staff).ok().flatten()
+        };
+        let wanted = asked.or_else(last);
+        let Ok(codes) = state.inner.opac.catalog.codes() else {
+            return Start::At(wanted);
+        };
+        let reach = match &state.staff_profiles {
+            // A reach that cannot be read offers no branch, as on every page.
+            Some(profiles) => match profiles.reach(staff) {
+                Ok(reach) => reach,
+                Err(_) => return Start::At(wanted),
+            },
+            None => Reach::Everywhere,
+        };
+        let offered: Vec<Candidate<'_>> = codes
+            .branches
+            .iter()
+            .filter(|branch| reach.covers(branch.id))
+            .map(|branch| (branch.id.0, codes.work_networks.get(&branch.id)))
+            .collect();
+        let rules = starting_rules(&session_choices(&state));
+        start(rules, &offered, (asked, wanted), origin)
+    });
+    read.await.unwrap_or(Start::At(asked))
+}
+
+/// Of the branches `offered` to an account, where its session starts: `wanted` is the branch
+/// `asked` at the sign-in or, without one, the last chosen. A branch chosen now and not
+/// allowed is refused; one from another day gives way to one that is.
+fn start(
+    rules: StartingRules,
+    offered: &[Candidate<'_>],
+    (asked, wanted): (Option<i64>, Option<i64>),
+    origin: Option<IpAddr>,
+) -> Start {
+    if let Some(asked) = asked {
+        match offered.iter().find(|branch| branch.0 == asked) {
+            None => return Start::BeyondReach,
+            Some(branch) if !rules.may_be_at(*branch, origin) => return Start::OtherNetwork,
+            Some(_) => {}
+        }
+    }
+    match rules.starting(offered, wanted, origin) {
+        None if !offered.is_empty() => Start::OtherNetwork,
+        // The first branch by default is no choice of the account's own (item 53).
+        first if wanted.is_none() && first == offered.first().map(|branch| branch.0) => {
+            Start::At(None)
+        }
+        branch => Start::At(branch),
+    }
+}
+
+/// Whether the library lets a computer at `origin` work at `branch` (item 58).
+async fn from_its_network(state: &AppState, branch: i64, origin: Option<IpAddr>) -> bool {
+    let state = state.clone();
+    let read = tokio::task::spawn_blocking(move || {
+        let rules = starting_rules(&session_choices(&state));
+        if !rules.only_from_network {
+            return Some(true);
+        }
+        let networks = state.inner.opac.catalog.codes().ok()?.work_networks;
+        Some(rules.may_be_at((branch, networks.get(&BranchId(branch))), origin))
+    });
+    // Networks that cannot be read keep the session where it is.
+    read.await.ok().flatten().unwrap_or(false)
 }
 
 /// The header's change of branch.
@@ -177,12 +303,13 @@ pub(crate) struct ChangeForm {
 /// goes back to the screen the operator was on (item 52).
 pub(crate) async fn change(
     State(state): State<AppState>,
-    headers: HeaderMap,
+    parts: Parts,
     Form(form): Form<ChangeForm>,
 ) -> Response {
+    let headers = &parts.headers;
     let (Some(id), Some(session)) = (
-        cookie(&headers, SESSION_COOKIE),
-        current_session(&state, &headers),
+        cookie(headers, SESSION_COOKIE),
+        current_session(&state, headers),
     ) else {
         return Redirect::to("/equipe/login").into_response();
     };
@@ -202,7 +329,12 @@ pub(crate) async fn change(
         // Already there: nothing changes and nothing is written.
         return Redirect::to(back).into_response();
     }
-    if offered.iter().any(|branch| branch.id == form.unidade) {
+    if let Some(branch) = offered.iter().find(|branch| branch.id == form.unidade) {
+        if !from_its_network(&state, branch.id, crate::staff::origin(&parts)).await {
+            let t = &state.inner.i18n;
+            let fact = t.get_with("active-branch-other-network", "branch", &branch.name);
+            return refused(&state, fact, &offered, back);
+        }
         let change = ActiveBranchChanged {
             staff: session.identity.id,
             // A session still at the first branch by default left no choice of its own.
@@ -288,6 +420,39 @@ mod tests {
         assert_eq!(at(Some(2), &[3, 1, 2]), Some(2));
         assert_eq!(at(Some(9), &[3, 1, 2]), Some(3));
         assert_eq!(at(Some(9), &[]), None);
+    }
+
+    #[test]
+    fn a_branch_chosen_at_the_sign_in_is_refused_and_one_from_another_day_gives_way() {
+        let network = elzevir_domain::work_network::WorkNetwork::parse("10.2.0.*")
+            .unwrap()
+            .unwrap();
+        let strict = StartingRules {
+            by_network: true,
+            only_from_network: true,
+        };
+        let offered = [(1, None), (2, Some(&network))];
+        let elsewhere = Some(IpAddr::from([10, 9, 0, 1]));
+        let asked = |branch, origin| start(strict, &offered, (branch, branch), origin);
+        assert_eq!(asked(Some(2), elsewhere), Start::OtherNetwork);
+        assert_eq!(asked(Some(3), elsewhere), Start::BeyondReach);
+        let there = Some(IpAddr::from([10, 2, 0, 1]));
+        assert_eq!(asked(Some(2), there), Start::At(Some(2)));
+        let last = |offered: &[Candidate<'_>]| start(strict, offered, (None, Some(2)), elsewhere);
+        assert_eq!(last(&offered), Start::At(Some(1)));
+        assert_eq!(last(&offered[1..]), Start::OtherNetwork);
+        // The first branch by default is left unsaid, so that the record of the first change
+        // names no earlier choice.
+        assert_eq!(
+            start(strict, &offered, (None, None), elsewhere),
+            Start::At(None)
+        );
+        assert_eq!(
+            start(strict, &offered, (None, None), there),
+            Start::At(Some(2))
+        );
+        // An account with no branch to be at still signs in, as before.
+        assert_eq!(last(&[]), Start::At(None));
     }
 
     #[test]

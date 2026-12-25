@@ -7,16 +7,23 @@
 
 mod check;
 mod directory;
+mod latest;
 mod refresh;
 mod robots;
+mod run;
 mod starting;
 
 use std::collections::{BTreeMap, BTreeSet};
 
 pub use check::{MOST_SEARCHES, Reservation, Useless, Verdict, check};
 pub use directory::{MAX_PAGE_SERVERS, read_directory};
+pub use latest::{LATEST_LIST, LatestList, LatestProblem, newcomers};
 pub use refresh::{Asked, MOST_MISSED, Refreshed, RoundDoubtful, refresh};
 pub use robots::may_read;
+pub use run::{
+    Discovered, Discoveries, DiscoveryCommand, MAX_COUNTRIES, NextStep, Outcome, PAUSE, Progress,
+    RunState, read_countries, take_step,
+};
 pub use starting::{
     Evidence, StartingList, read_starting_list, starting_list, write_starting_list,
 };
@@ -67,7 +74,7 @@ pub struct Published {
 }
 
 /// A server, whatever the names and the places it was published under (item 37).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Candidate {
     /// The server.
     pub entry: ServerEntry,
@@ -131,13 +138,22 @@ pub fn gather(published: Vec<Published>, known: &[ServerEntry]) -> Vec<Candidate
 /// `candidate` with the name of its library, or with its host when it is of several.
 fn named(mut candidate: Candidate) -> Candidate {
     let mut names = candidate.names.iter();
-    let name = match (names.next(), names.next(), &candidate.entry.access) {
-        (Some(name), None, _) => name.clone(),
-        (_, _, ServerAccess::Z3950(z3950)) => z3950.host.clone(),
-        (_, _, ServerAccess::Sru(sru)) => host_of(&sru.url).to_owned(),
+    let name = match (names.next(), names.next()) {
+        (Some(name), None) => name.chars().take(MAX_NAME_CHARS).collect(),
+        _ => shared_name(&candidate.entry),
     };
-    candidate.entry.name = name.chars().take(MAX_NAME_CHARS).collect();
+    candidate.entry.name = name;
     candidate
+}
+
+/// The name of a server that several libraries share: its host.
+#[must_use]
+pub fn shared_name(entry: &ServerEntry) -> String {
+    let host = match &entry.access {
+        ServerAccess::Z3950(z3950) => &z3950.host,
+        ServerAccess::Sru(sru) => host_of(&sru.url),
+    };
+    host.chars().take(MAX_NAME_CHARS).collect()
 }
 
 /// The host of an address, with its port.

@@ -191,6 +191,7 @@ fn dispatch(
             reports::schedules::change(tx, *by, changed)
         }
         WriteCommand::NoteReportSchedule(note) => reports::schedules::note(tx, note),
+        WriteCommand::ReportDelivery(command) => reports::deliveries::apply(tx, command),
         WriteCommand::SaveReport(owner, draft) => reports::save(tx, *owner, draft),
         WriteCommand::ImportMovements(cmd) => crate::movement_import::apply(tx, cmd),
         WriteCommand::ImportRecipe(page) => crate::recipe_catalog::write(tx, page),
@@ -269,10 +270,7 @@ fn dispatch(
         WriteCommand::CardBatches(command) => crate::card_batches::apply(tx, command),
         WriteCommand::Budgets(command) => crate::budgets::apply(tx, command),
         WriteCommand::Tasks(command) => crate::task_runs::apply(tx, command),
-        WriteCommand::Photograph(ask) => {
-            crate::what_changed::record(tx, ask).map_err(StoreError::from)?;
-            Ok(WriteOutput::Photographed)
-        }
+        WriteCommand::Photograph(ask) => crate::what_changed::apply(tx, ask),
         WriteCommand::Subscriptions(command) => crate::subscriptions::apply(tx, command),
         WriteCommand::Issues(command) => crate::serial_issues::apply(tx, command),
         WriteCommand::PurchaseSuggestions(command) => purchase_suggestions::apply(tx, command),
