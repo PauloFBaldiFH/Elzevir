@@ -614,7 +614,7 @@ struct Agreed<'a> {
 
 /// Writes the loan and charges its fees, fills the hold it answers and charges that hold's
 /// fee.
-fn lend(
+fn write_loan(
     connection: &Connection,
     (request, actor): (&CheckoutRequest, Option<i64>),
     agreed: &Agreed<'_>,
@@ -817,7 +817,7 @@ pub(crate) fn lend(
         auto_renew: renews_itself(request, policy, &rules, &scope),
     };
     let (loan, before, hold_fee) =
-        lend(connection, (request, actor), &agreed, policy).map_err(storage)?;
+        write_loan(connection, (request, actor), &agreed, policy).map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::CheckedOut(
         CheckedOut {
             loan,
