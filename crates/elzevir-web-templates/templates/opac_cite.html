@@ -1,0 +1,29 @@
+{# "Cite": the ABNT reference of a record or of a list (docs/specs/catalog/citation-and-interchange.md, items 13 to 18). #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("opac-cite-title") }}{% if let Some(name) = list %}: {{ name }}{% endif %}{% endblock %}
+{% block content %}
+<p class="contents-back"><a href="{{ back }}">{% if list.is_some() %}{{ t.get("opac-cite-back-list") }}{% else %}{{ t.get("opac-cite-back") }}{% endif %}</a></p>
+<h1>{{ t.get("opac-cite-title") }}{% if let Some(name) = list %}: {{ name }}{% endif %}</h1>
+{% if references.is_empty() %}<p class="muted">{{ t.get("opac-list-empty") }}</p>{% else %}
+<section class="opac-cite" aria-labelledby="cite-reference-title">
+  <h2 id="cite-reference-title">{{ t.get("card-reference") }}</h2>
+  {# The words of the format are Portuguese in every language of the interface. #}
+  <div class="opac-cite-references" id="cite-references" lang="pt">{% for reference in references %}
+    <p class="card-reference">{{ reference.before }}{% if !reference.title.is_empty() %}<strong>{{ reference.title }}</strong>{% endif %}{{ reference.after }}</p>{% endfor %}
+  </div>
+  {# Without the script the reader selects the text; the button would do nothing. #}
+  <p class="opac-cite-copy"><button type="button" class="tool-btn" data-copy="cite-references" hidden>{% if list.is_some() %}{{ t.get("opac-cite-copy-all") }}{% else %}{{ t.get("card-copy") }}{% endif %}</button>
+  <span role="status" aria-live="polite" data-copied="{{ t.get("card-copied") }}" data-failed="{{ t.get("opac-cite-copy-failed") }}"></span></p>
+  <p class="muted">{{ t.get("opac-cite-check") }}</p>
+</section>{% endif %}
+{% if let Some(text) = self.left_out_text() %}<p class="muted">{{ text }}</p>{% endif %}
+{% if let Some(files) = files %}{% if !references.is_empty() %}<section class="opac-cite" aria-labelledby="cite-files-title">
+  <h2 id="cite-files-title">{{ t.get("opac-cite-files") }}</h2>
+  <p class="card-buttons">
+    <a class="tool-btn" href="{{ files }}?format=ris" download>RIS</a>
+    <a class="tool-btn" href="{{ files }}?format=bibtex" download>BibTeX</a>
+    <a class="tool-btn" href="{{ files }}?format=mods" download>MODS</a>
+    <a class="tool-btn" href="{{ files }}?format=dc" download>Dublin Core</a>
+  </p>
+</section>{% endif %}{% endif %}
+{% endblock %}

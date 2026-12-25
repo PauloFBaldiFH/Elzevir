@@ -11,6 +11,7 @@ use std::io::{BufRead, Write};
 use serde::{Deserialize, Serialize};
 
 use super::batches::MAX_SOURCE_MEMBERS;
+use super::declared_keys::{DeclaredKeys, MemberReference};
 use super::inspection::{SelectedTable, mariadb_tables, write_mariadb_tables};
 use super::postgres;
 use super::preview::MAX_IMPORT_FILE_BYTES;
@@ -63,6 +64,9 @@ pub struct DumpTable {
     /// Whether some `INSERT` has no column names to go by.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub unnamed: bool,
+    /// Primary and foreign keys the dump declares for it.
+    #[serde(flatten)]
+    pub keys: DeclaredKeys,
 }
 
 /// What a dump holds, without any value.
@@ -101,6 +105,14 @@ pub struct Extraction {
     pub nulls: u64,
     /// Empty texts, written blank too.
     pub empty: u64,
+    /// Declared primary key, by position in the member, when every column of
+    /// it was written.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub primary_key: Option<Vec<usize>>,
+    /// Declared foreign keys, when every table and column they name was
+    /// written to the same set.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub foreign_keys: Vec<MemberReference>,
 }
 
 /// Lists the tables of a dump.
@@ -119,6 +131,7 @@ pub fn list(input: impl BufRead, reader: DumpReader) -> Result<DumpTables, Strin
                     rows: table.rows,
                     partial: BTreeSet::new(),
                     unnamed: false,
+                    keys: table.keys,
                 })
                 .collect();
             (tables, inventory.large_objects)
@@ -229,7 +242,49 @@ pub fn extract<W: Write>(
         DumpReader::PostgresCopy => copy_rows(input, &mut writers, &mut left)?,
         DumpReader::SqlValues => value_rows(input, &mut writers, &mut left)?,
     }
-    writers.into_iter().map(TableWriter::finish).collect()
+    let mut written = writers
+        .into_iter()
+        .map(TableWriter::finish)
+        .collect::<Result<Vec<_>, _>>()?;
+    for (extraction, choice) in written.iter_mut().zip(choices) {
+        let keys = &find(listed, &choice.table)?.keys;
+        extraction.primary_key = keys
+            .primary
+            .as_ref()
+            .and_then(|columns| positions(listed, choice, columns));
+        extraction.foreign_keys = keys
+            .foreign
+            .iter()
+            .filter_map(|reference| {
+                let parent = choices.iter().position(|c| c.table == reference.table)?;
+                Some(MemberReference {
+                    columns: positions(listed, choice, &reference.columns)?,
+                    member: parent + 1,
+                    key: positions(listed, choices.get(parent)?, &reference.key)?,
+                })
+            })
+            .collect();
+    }
+    Ok(written)
+}
+
+/// Where `columns` are in the member of `choice`, when all were written.
+fn positions(listed: &DumpTables, choice: &TableChoice, columns: &[String]) -> Option<Vec<usize>> {
+    let table = find(listed, &choice.table).ok()?;
+    let written: Vec<_> = table
+        .columns
+        .iter()
+        .filter(|column| !choice.leave_out.contains(column))
+        .collect();
+    columns
+        .iter()
+        .map(|column| {
+            written
+                .iter()
+                .position(|name| *name == column)
+                .map(|p| p + 1)
+        })
+        .collect()
 }
 
 fn copy_rows<W: Write>(
@@ -328,6 +383,8 @@ impl<'t, W: Write> TableWriter<'t, W> {
                 rows: 0,
                 nulls: 0,
                 empty: 0,
+                primary_key: None,
+                foreign_keys: Vec::new(),
             },
         }
     }

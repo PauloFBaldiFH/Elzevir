@@ -12,6 +12,8 @@ use std::io::{self, BufRead, BufReader, ErrorKind, Read};
 
 use flate2::read::ZlibDecoder;
 
+use crate::import::declared_keys;
+
 use super::{
     Inventory, InventoryError, MAX_HEADER, MAX_LINE, MAX_TABLES, Place, TableInventory, count_row,
     identifier, parse_copy, text,
@@ -392,6 +394,13 @@ fn contents(source: &mut Source<impl Read>, compression: Compression) -> Result<
                 };
                 if contents.rows.insert(id, rows).is_some() {
                     return Err("repeated entry in the table of contents".into());
+                }
+            }
+            "CONSTRAINT" | "FK CONSTRAINT" => {
+                if let Some((table, key)) = declared_keys::altered(&definition)
+                    && let Some(table) = contents.tables.get_mut(&table)
+                {
+                    table.keys.add(key);
                 }
             }
             _ => {}
