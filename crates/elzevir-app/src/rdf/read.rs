@@ -389,7 +389,7 @@ impl Reader<'_> {
             inventory_number: None,
             branch,
             branch_name,
-            policy: String::new(),
+            policy: None,
             call_number: None,
             sublocation: None,
             collection: None,
@@ -454,9 +454,9 @@ impl Reader<'_> {
                     }
                 }
                 "usageAndAccessPolicy"
-                    if item.policy.is_empty() && labelled(object, "UsePolicy").is_some() =>
+                    if item.policy.is_none() && labelled(object, "UsePolicy").is_some() =>
                 {
-                    item.policy = labelled(object, "UsePolicy").unwrap_or_default();
+                    item.policy = labelled(object, "UsePolicy");
                 }
                 "usageAndAccessPolicy" if coded(object, "AccessPolicy").is_some() => {
                     if let Some(("restricted", number)) = coded(object, "AccessPolicy") {

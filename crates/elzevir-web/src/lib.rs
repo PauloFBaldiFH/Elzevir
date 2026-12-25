@@ -295,6 +295,7 @@ mod record_batch_words;
 mod record_batches;
 mod record_batches_done;
 mod record_comparing;
+mod record_data;
 mod record_defaults;
 mod record_deletion;
 mod record_duplicates;
@@ -1885,6 +1886,7 @@ fn routes(state: AppState) -> Router {
         .merge(repository_staff::routes(&state))
         .route("/record/{id}", get(opac::record))
         .merge(koha_addresses::routes())
+        .merge(record_data::routes())
         .route("/oai", get(oai::get).post(oai::post))
         .route("/sru", get(sru::get).post(sru::post))
         .route("/equipe/barra", get(staff_bar::bar))
