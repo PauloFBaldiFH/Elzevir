@@ -2,6 +2,8 @@
 //! The patron port on SQLite: commands through the writer, reads through the pool
 //! (docs/specs/circulation/patrons.md, items 10 to 14).
 
+use std::collections::BTreeMap;
+
 use elzevir_app::circulation_rules::DueNoticeOwner;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::patron_account::{
@@ -403,6 +405,25 @@ impl PatronDesk for ElzevirStore {
                 crate::patron_sight::out_of_sight(c, &sight, id)
             })
             .map_err(unavailable)
+    }
+
+    fn elsewhere(
+        &self,
+        actor: StaffId,
+        patrons: &[PatronId],
+    ) -> Result<BTreeMap<PatronId, BranchId>, PatronDeskError> {
+        self.readers()
+            .read(|c| {
+                let sight = crate::patron_sight::sight(c, actor.0)?;
+                let mut found = BTreeMap::new();
+                for patron in patrons {
+                    if let Some(home) = crate::patron_sight::out_of_sight(c, &sight, *patron)? {
+                        found.insert(*patron, home);
+                    }
+                }
+                Ok(found)
+            })
+            .map_err(|error: StoreError| unavailable(error))
     }
 
     fn search_page(
