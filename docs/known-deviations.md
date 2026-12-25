@@ -425,10 +425,10 @@ date: 2026-12-19
 
 Koha's discharge cancels the holds and restricts the patron, and leaves the enrolment with the end it had, sometimes years ahead. In Elzevir the closing also ends the enrolment, on the day of the statement; one that had already ended keeps its day. The time the library keeps the data of a patron who left then counts from the closing. Reversing the closing gives the former end back, unless the enrolment was renewed since. The holds and the restriction are the same as Koha's in the 27 recorded cases ([discharge](specs/circulation/discharge.md), items 13 to 15).
 
-## DEV-0030: The server refuses the pickup branch that the hold form closes
+## DEV-0031: The server refuses the pickup branch that the hold form closes
 
 ```deviation
-id: DEV-0030
+id: DEV-0031
 area: reservas
 koha: opac-reserve.pl
 scenarios: crates/elzevir-domain/tests/data/koha-shelf-pickup-oracle.tsv
