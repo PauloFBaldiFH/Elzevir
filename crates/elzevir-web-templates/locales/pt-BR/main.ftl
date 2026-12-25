@@ -5860,7 +5860,7 @@ draft-address-gone = O site não tem registro nesse endereço.
 draft-address-refused = O site não entregou o registro (HTTP { $status }).
 draft-address-no-record = O que está nesse endereço não é um registro de livro que o Elzevir saiba ler. Busque acima pelo ISBN ou pelo título.
 draft-last = Procurar um registro básico
-draft-last-hint = Nenhum servidor tinha este ISBN. A Open Library e o Crossref talvez saibam o título, o autor, a editora e a data. Nenhuma biblioteca catalogou esses registros, então cada campo precisa ser conferido com o livro em mãos. Só o ISBN é enviado.
+draft-last-hint = Nenhum servidor tinha este ISBN. A Câmara Brasileira do Livro, para livros do Brasil, a Open Library e o Crossref talvez saibam o título, o autor, a editora e a data. Nenhuma biblioteca catalogou esses registros, então cada campo precisa ser conferido com o livro em mãos. Só o ISBN é enviado.
 draft-last-isbn = Esse não é um ISBN válido. Confira o número no campo ISBN, acima.
 draft-last-nothing = não tem este ISBN.
 draft-last-failed = Os serviços não foram consultados. Tente de novo.
@@ -6717,6 +6717,28 @@ import-recipe-changed-source = Mudou na origem
 import-recipe-refused-rows = Linhas que não podem ser gravadas; por isso esta página não pode ser confirmada
 import-recipe-confirm = Gravar esta página
 import-recipe-next = Revisar a próxima página
+import-recipe-whole-review = Revisar todos os títulos que faltam
+import-recipe-whole-help = Você também pode revisar todos os títulos que faltam antes de gravar a primeira página. A revisão lê todas as linhas, não grava nada e lista as que não podem ser gravadas. Uma fonte com um milhão de títulos leva alguns minutos.
+import-recipe-whole-title = Revisão de todos os títulos que faltam
+import-recipe-whole-going = Revisando…
+import-recipe-whole-interrupted = A revisão parou antes do fim. Nada foi gravado. Abra a receita e revise de novo.
+import-recipe-whole-stale = Esta revisão não mostra mais o que falta: linhas foram gravadas ou o conjunto mudou depois dela, ou outra pessoa a fez. Abra a receita e revise de novo.
+import-recipe-whole-nothing-written = Nada foi gravado.
+import-recipe-whole-ready = Todas as linhas podem ser gravadas.
+import-recipe-whole-refused = { $count ->
+    [one] 1 linha não pode ser gravada. Corrija a receita ou mude o casamento e revise de novo.
+   *[other] { $count } linhas não podem ser gravadas. Corrija a receita ou mude o casamento e revise de novo.
+  }
+import-recipe-whole-backup = Última cópia de segurança automática: { $last }
+import-recipe-whole-no-backup = Nenhuma cópia de segurança automática foi feita ainda. Faça uma antes de gravar.
+import-recipe-whole-undo = O que uma importação grava pode ser desfeito depois, pelo número da importação.
+import-recipe-whole-shown = Cada lista mostra as posições { $first } a { $last }.
+import-recipe-whole-refused-rows = Linhas que não podem ser gravadas
+import-recipe-whole-items-refused-rows = Linhas de exemplar que não podem ser gravadas
+import-recipe-whole-kept = Colunas preservadas guardadas com os registros
+import-recipe-whole-again = Revisar de novo todos os títulos com esta escolha
+import-recipe-whole-spread = Registros novos de toda a fonte
+import-recipe-whole-spread-title = Título
 import-recipe-items = Exemplares
 import-recipe-items-on-subject = Os exemplares estão descritos nas linhas da tabela principal, nas colunas de exemplar acima.
 import-recipe-item-columns = Destino de cada coluna da tabela de exemplares
