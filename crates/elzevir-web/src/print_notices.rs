@@ -460,8 +460,9 @@ pub(crate) async fn print_notices(
     let Some(queue) = state.notices.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let Ok(Ok(pending)) = tokio::task::spawn_blocking(move || queue.pending_prints(PAGE)).await
-    else {
+    let actor = session.identity.id;
+    let read = tokio::task::spawn_blocking(move || queue.pending_prints(actor, PAGE)).await;
+    let Ok(Ok(pending)) = read else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;

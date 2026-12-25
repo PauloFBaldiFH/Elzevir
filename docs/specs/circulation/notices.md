@@ -70,7 +70,7 @@
 
 ### Printed notices
 
-31. The "Printed notices" screen (`/equipe/circulacao/avisos`, with circulation permission) shows up to 200 pending print notices, oldest first. Each shows patron name and address, and the subject and text from item 20, the same as email, in the server language.
+31. The "Printed notices" screen (`/equipe/circulacao/avisos`, with circulation permission) shows up to 200 pending print notices, oldest first. Each shows patron name and address, and the subject and text from item 20, the same as email, in the server language. What an account sees of patrons of other branches is in [staff profiles](../operations/staff-profiles.md), item 42c.
 32. When the browser prints the page, it removes header and buttons and puts one notice on each sheet.
 33. "Mark as sent" marks only the notices the page displayed as sent (`circ.mark_notice`, which now requires circulation permission). A notice that arrived later stays pending. Koha: `gather_print_notices.pl` gathers pending print notices in a file and marks them sent.
 33a. **A limit of lines, for a preprinted form.** The choice "How many items does a printed overdue notice list at most?" (`circulation.printed_notices.print_notices_max_lines`, Koha: `PrintNoticesMaxLines`) cuts the list of a printed overdue notice to that many items, the longest overdue first. Zero, the default as in Koha, lists them all. It counts when the notice is printed, so it also holds for notices queued before the choice, and the queue keeps every item: raising the limit brings them back until the notice is marked as sent.

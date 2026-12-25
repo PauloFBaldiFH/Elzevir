@@ -2,6 +2,7 @@
 //! Asks the questions of a saved report and runs it on the report engine
 //! (docs/specs/operations/reports.md, "Report questions" and "Report run").
 
+pub(crate) mod address;
 mod asked;
 pub(super) mod files;
 pub(super) mod kept;

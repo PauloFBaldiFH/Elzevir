@@ -518,3 +518,168 @@ fn a_change_moves_the_datestamp() {
     assert!(after.datestamp >= before.datestamp);
     assert_eq!(store.earliest().unwrap().unwrap().as_str().len(), 20);
 }
+
+/// Two copies of one record, one of them hidden from the public by a rule; the other has
+/// what only the staff may read.
+fn copies(store: &ElzevirStore, instance: InstanceId) {
+    use elzevir_app::catalog::{ItemData, NewItem};
+    use elzevir_app::codes::{CodeTable, NamedCode};
+    use elzevir_app::opac_rules::{ItemRule, OpacRulesCommand, RuleStatus};
+    use elzevir_domain::catalog::Money;
+
+    let submit = |command| store.submit(command).unwrap().wait().unwrap();
+    for (table, name) in [
+        (CodeTable::Branch, "Unidade do Cais"),
+        (CodeTable::ItemType, "Livros"),
+    ] {
+        submit(WriteCommand::Catalog(CatalogCommand::NameCodes(vec![
+            NamedCode {
+                table,
+                code: name.to_owned(),
+                name: name.to_owned(),
+            },
+        ])));
+    }
+    for (barcode, lost) in [("CAIS-1", 0), ("CAIS-2", 1)] {
+        let mut item = ItemData::new("Unidade do Cais", "Livros");
+        item.barcode = Some(barcode.to_owned());
+        item.call_number = Some("869.1 F225".to_owned());
+        item.price = Some(Money(4321));
+        item.replacement_price = Some(Money(8765));
+        item.notes.staff = Some("Doado por pessoa sigilosa".to_owned());
+        item.notes.public = Some("Com encarte".to_owned());
+        item.status.lost = lost;
+        submit(WriteCommand::Catalog(CatalogCommand::AddItem(Box::new(
+            NewItem { instance, item },
+        ))));
+    }
+    submit(WriteCommand::OpacRules(OpacRulesCommand::Save {
+        rules: vec![ItemRule::Status {
+            status: RuleStatus::Lost,
+            number: None,
+        }],
+        hide_emptied_records: None,
+        exempt_categories: Vec::new(),
+        row_version: 1,
+    }));
+}
+
+fn choose_items(store: &ElzevirStore, on: bool) {
+    use elzevir_app::catalog_settings::{
+        CatalogChoice, CatalogSettingsCommand, CatalogSettingsStore,
+    };
+    let command = CatalogSettingsCommand::Choose {
+        choice: CatalogChoice::HarvestItems(on),
+        row_version: store.catalog_settings().unwrap().row_version,
+    };
+    store
+        .submit(WriteCommand::CatalogSettings(command))
+        .unwrap()
+        .wait()
+        .unwrap();
+}
+
+/// The library's choice (oai-pmh.md, item 15a): each Item the public sees goes out, with
+/// what helps to find it and nothing that is the staff's.
+#[test]
+fn the_items_go_out_only_when_the_library_chooses_it() {
+    let (_dir, store) = imported();
+    let store = Arc::new(store);
+    let (app, _) = app(&store, empty_index(), 50);
+    let instance = first_instance(&store);
+    copies(&store, instance);
+    let identifier = format!("biblioteca.example:{}", instance.0);
+    let sent = |format| {
+        let asked = [
+            ("verb", "GetRecord"),
+            ("identifier", identifier.as_str()),
+            ("metadataPrefix", format),
+        ];
+        get(&app, &asked)
+    };
+    let formats = ["oai_dc", "marc21", "marcxml", "bibframe"];
+    let before = formats.map(sent);
+    for answer in &before {
+        assert!(!answer.contains("CAIS-1"), "{answer}");
+    }
+
+    choose_items(&store, true);
+    for format in formats {
+        let answer = sent(format);
+        assert_eq!(answer.contains("CAIS-1"), format != "oai_dc", "{answer}");
+        for kept in ["CAIS-2", "sigilosa", "43.21", "87.65"] {
+            assert!(!answer.contains(kept), "{format}, {kept}: {answer}");
+        }
+        if format != "oai_dc" {
+            for part in ["869.1 F225", "Com encarte", "Unidade do Cais"] {
+                assert!(answer.contains(part), "{format}, {part}: {answer}");
+            }
+        }
+    }
+    choose_items(&store, false);
+    for (format, before) in formats.into_iter().zip(before) {
+        let metadata = |answer: &str| answer.split_once("<metadata>").unwrap().1.to_owned();
+        assert_eq!(metadata(&sent(format)), metadata(&before), "{format}");
+    }
+}
+
+/// While the Items go out, what changes them changes the record (item 15b).
+#[test]
+fn the_datestamp_follows_the_items_only_while_they_go_out() {
+    use elzevir_app::oai::{OaiCatalog, OaiSetEditor};
+    const OLD: &str = "2001-01-01T00:00:00Z";
+    let (dir, store) = imported();
+    let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let instance = first_instance(&store);
+    copies(&store, instance);
+    // The rules move the date by themselves, whatever the choice.
+    connection
+        .execute_batch("DELETE FROM opac_item_rules")
+        .unwrap();
+    let run = |sql: &str| connection.execute(sql, []).unwrap();
+    let age = || {
+        run(&format!(
+            "UPDATE instance_datestamps SET changed_at = '{OLD}'"
+        ))
+    };
+    let moved = || store.header(instance).unwrap().unwrap().datestamp.as_str() != OLD;
+    let old = || -> i64 {
+        connection
+            .query_row(
+                "SELECT count(*) FROM instance_datestamps WHERE changed_at = ?1",
+                [OLD],
+                |row| row.get(0),
+            )
+            .unwrap()
+    };
+    let with_items: i64 = connection
+        .query_row("SELECT count(DISTINCT instance_id) FROM items", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(
+        store.records_with_items().unwrap(),
+        u64::try_from(with_items).unwrap()
+    );
+
+    let all = i64::try_from(age()).unwrap();
+    run("UPDATE items SET damaged = 1 WHERE barcode = 'CAIS-1'");
+    assert!(!moved());
+
+    // Turning it on reaches the records with Items and no other; saving it again, none.
+    choose_items(&store, true);
+    assert!(moved());
+    assert_eq!(old(), all - with_items);
+    age();
+    choose_items(&store, true);
+    assert_eq!(old(), all);
+
+    run("UPDATE items SET last_seen = '2026-12-25', damaged = 1 WHERE barcode = 'CAIS-1'");
+    assert!(!moved());
+    run("UPDATE items SET damaged = 0 WHERE barcode = 'CAIS-1'");
+    assert!(moved());
+    assert_eq!(old(), all - 1);
+    age();
+    choose_items(&store, false);
+    assert_eq!(old(), all - with_items);
+}

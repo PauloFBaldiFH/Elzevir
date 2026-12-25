@@ -142,6 +142,29 @@ fn a_whole_result_reaches_the_batch_and_the_labels_in_its_order() {
 }
 
 #[test]
+fn a_result_over_the_limit_of_a_page_says_how_many_are_not_there() {
+    let data = sharing_accounts();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    shelve(&db, 50_010);
+    permit(&db, "cataloguing");
+    let (_server, addr) = start(data.path());
+    let sender = sign_in(addr, "sender");
+    let all = json!({
+        "version": 2, "entity": "item", "show": {"rows": {"columns": [{"field": "barcode"}]}}
+    });
+    assert_status(&keep(addr, &sender, "All of them", &all), 303);
+    let page = send(addr, &sender, &format!("{STUDIO}/1/rodar"), "");
+    let batch = press(addr, &sender, &page, "item-batch");
+    assert_status(&batch, 200);
+    let left = "The report has 50010 Items, and 10 of them are not here.";
+    assert!(batch.contains(left), "{batch}");
+    let parts = sent(&batch, "list");
+    assert_eq!(parts.len(), 50);
+    let numbers = parts.iter().map(|part| part[0].lines().count());
+    assert_eq!(numbers.sum::<usize>(), 50_000);
+}
+
+#[test]
 fn what_is_listed_first_and_the_rows_of_a_number_go_too() {
     let data = sharing_accounts();
     let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();

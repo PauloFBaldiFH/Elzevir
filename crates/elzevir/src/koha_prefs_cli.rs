@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 
 use clap::Args;
-use elzevir_app::koha_prefs::{ListReview, PrefsReport, prefs_config, read_preferences};
+use elzevir_app::koha_prefs::{ListReview, OAI_FILE, PrefsReport, prefs_config, read_preferences};
 use elzevir_app::koha_switch_report::PreferenceLine;
 
 /// `elzevir import-koha-prefs`.
@@ -45,6 +45,12 @@ pub(crate) fn report(report: &PrefsReport, lines: &[PreferenceLine]) -> String {
     if report.oai_to_review {
         text.push(
             "OAI-PMH was on in Koha: [oai] is written turned off; check it and set enabled = true"
+                .to_owned(),
+        );
+    }
+    if lines.iter().any(|line| line.name == OAI_FILE) {
+        text.push(
+            "OAI-PMH:ConfFile names a file the dump does not have: if it sent the items (include_items), choose it under Administration > Harvest by other catalogs"
                 .to_owned(),
         );
     }

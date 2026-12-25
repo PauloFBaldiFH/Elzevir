@@ -238,6 +238,10 @@ pub struct CirculationRow {
     pub pass_expired_hold_on: Option<bool>,
     /// `circulation.holds.print_slip_when_set_aside` (Koha: `HoldsAutoFillPrintSlip`).
     pub print_slip_when_set_aside: Option<bool>,
+    /// `circulation.holds.several_titles` (Koha: `DisplayMultiPlaceHold`).
+    pub several_titles: Option<bool>,
+    /// `circulation.holds.several_items` (Koha: `DisplayMultiItemHolds`).
+    pub several_items: Option<bool>,
     /// `circulation.holds.patrons_choose_later_day` (Koha: `OPACAllowHoldDateInFuture`).
     pub patrons_choose_later_day: Option<bool>,
     /// `circulation.holds.required_days` (Koha: `OPACMandatoryHoldDates`).
@@ -496,6 +500,8 @@ impl CirculationRow {
         terminal_holds_wait: None,
         pass_expired_hold_on: None,
         print_slip_when_set_aside: None,
+        several_titles: None,
+        several_items: None,
         patrons_choose_later_day: None,
         required_hold_days: None,
         count_holds_days_ahead: None,
@@ -673,6 +679,8 @@ pub struct CirculationPolicy {
     terminal_holds_wait: Resolved<bool>,
     pass_expired_hold_on: Resolved<bool>,
     print_slip_when_set_aside: Resolved<bool>,
+    several_titles: Resolved<bool>,
+    several_items: Resolved<bool>,
     patrons_choose_later_day: Resolved<bool>,
     required_hold_days: Resolved<RequiredHoldDays>,
     count_holds_days_ahead: Resolved<u32>,
@@ -1457,6 +1465,14 @@ impl CirculationPolicy {
             print_slip_when_set_aside: saved_or_koha(
                 row.saved(row.print_slip_when_set_aside),
                 koha_boolean(ChoiceKey::PrintSlipWhenSetAside),
+            ),
+            several_titles: saved_or_koha(
+                row.saved(row.several_titles),
+                koha_boolean(ChoiceKey::SeveralTitles),
+            ),
+            several_items: saved_or_koha(
+                row.saved(row.several_items),
+                koha_boolean(ChoiceKey::SeveralItems),
             ),
             patrons_choose_later_day: saved_or_koha(
                 row.saved(row.patrons_choose_later_day),
@@ -2517,6 +2533,20 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn print_slip_when_set_aside(&self) -> Resolved<bool> {
         self.print_slip_when_set_aside
+    }
+
+    /// Whether holds are placed on several titles in one step, from the results or a list
+    /// (Koha: `DisplayMultiPlaceHold`, on).
+    #[must_use]
+    pub const fn several_titles(&self) -> Resolved<bool> {
+        self.several_titles
+    }
+
+    /// Whether holds are placed on several Items of a title in one step (Koha:
+    /// `DisplayMultiItemHolds`, off).
+    #[must_use]
+    pub const fn several_items(&self) -> Resolved<bool> {
+        self.several_items
     }
 
     /// Whether patrons may too, where the staff may (Koha: `OPACAllowHoldDateInFuture`, off).

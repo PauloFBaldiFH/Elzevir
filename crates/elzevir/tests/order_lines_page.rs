@@ -40,6 +40,7 @@ use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 mod order_line_from_source;
 mod order_on_the_way;
 mod order_sheet_back;
+mod purchase_documents;
 mod sru_stand_in;
 mod subscription_figures;
 

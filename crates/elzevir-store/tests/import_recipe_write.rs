@@ -750,3 +750,115 @@ fn staff_exports_write_preserved_cells_and_lineage_and_public_ones_leave_them_ou
     assert_eq!(read(&again).fields, read(&file).fields);
     elsewhere.shutdown().unwrap();
 }
+
+/// Titles that share an ISBN, next to each other and far apart, with others and one that has
+/// none.
+const REPEATED: [&str; 9] = [
+    "1,Dom Casmurro,9780306406157",
+    "2,Iracema,9781234567897",
+    "3,Dom Casmurro (2),9780306406157",
+    "4,Sem ISBN,",
+    "5,Helena,9788535902778",
+    "6,Iracema (2),9781234567897",
+    "7,Dom Casmurro (3),9780306406157",
+    "8,Dom Casmurro (4),9780306406157",
+    "9,Sem ISBN,",
+];
+
+/// Writes [`REPEATED`] in pages of `size` and returns, for each row, the title of its record.
+fn written_in_pages(library: &Library, size: usize, choice: Choice) -> Vec<String> {
+    let all = rows(&recipe(), &REPEATED);
+    for (page, part) in all.chunks(size).enumerate() {
+        let from = page * size;
+        let window = checkpoint("repeated", from, from + part.len(), all.len());
+        let (review, page) = library
+            .review(library.operator, "origin-a", choice, part.to_vec(), window)
+            .unwrap();
+        assert_eq!(review.counts.refused, 0, "pages of {size}");
+        library.write(page).unwrap();
+    }
+    library
+        .db()
+        .prepare(
+            "SELECT k.external_id || ' ' || i.title FROM import_identities k
+             JOIN instances i ON i.id = k.instance_id
+             WHERE k.entity = 'instance' ORDER BY k.external_id",
+        )
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+/// ADR 0048, item 4: where a page ends changes nothing.
+#[test]
+fn rows_that_share_an_isbn_give_the_same_catalog_whatever_the_page() {
+    let instances = |library: &Library| -> i64 {
+        library
+            .db()
+            .query_row("SELECT count(*) FROM instances", [], |row| row.get(0))
+            .unwrap()
+    };
+    let first = |row: &str, title: &str| format!(r#"[["id","{row}"]] {title}"#);
+    for size in [1, 4, 9] {
+        let library = library();
+        assert_eq!(
+            written_in_pages(&library, size, keep()),
+            [
+                first("1", "Dom Casmurro"),
+                first("2", "Iracema"),
+                first("3", "Dom Casmurro"),
+                first("4", "Sem ISBN"),
+                first("5", "Helena"),
+                first("6", "Iracema"),
+                first("7", "Dom Casmurro"),
+                first("8", "Dom Casmurro"),
+                first("9", "Sem ISBN"),
+            ],
+            "pages of {size}"
+        );
+        assert_eq!(instances(&library), 5, "pages of {size}");
+
+        // Undone, the shared records go with the numbers of every row.
+        loop {
+            let undo = CatalogCommand::Import(ImportCommand::Undo {
+                batch: BatchId(1),
+                at: jiff::Timestamp::UNIX_EPOCH,
+            });
+            let answer = library.store.submit(WriteCommand::Catalog(undo)).unwrap();
+            match answer.wait().unwrap() {
+                WriteOutput::Catalog(CatalogOutput::Import(ImportStep::Undone(slice))) => {
+                    assert!(slice.left.is_empty(), "pages of {size}");
+                    if slice.finished {
+                        break;
+                    }
+                }
+                other => panic!("{other:?}"),
+            }
+        }
+        assert_eq!(instances(&library), 0, "pages of {size}");
+    }
+}
+
+/// ADR 0048, item 4: asked for a record for each row, repeated identifiers stop nothing.
+#[test]
+fn a_record_for_each_row_is_not_refused_for_what_the_import_itself_wrote() {
+    let create = Choice {
+        on_match: OnMatch::Create,
+        ..keep()
+    };
+    for size in [1, 3, 9] {
+        let library = library();
+        let titles = written_in_pages(&library, size, create);
+        let expected: Vec<String> = REPEATED
+            .iter()
+            .map(|line| {
+                let mut cells = line.split(',');
+                let id = cells.next().unwrap();
+                format!(r#"[["id","{id}"]] {}"#, cells.next().unwrap())
+            })
+            .collect();
+        assert_eq!(titles, expected, "pages of {size}");
+    }
+}

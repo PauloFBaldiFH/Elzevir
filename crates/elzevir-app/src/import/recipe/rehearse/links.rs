@@ -7,7 +7,7 @@
 //! goes near the catalog; the write preview reads catalog evidence.
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::{Budget, Key, RehearsalError, Target, Tuple};
 pub use crate::import::recipe::link_values::{
@@ -18,7 +18,7 @@ use crate::import::recipe::links::{LinkMapping, LinkShape};
 use crate::import::recipe::{Column, ForeignKey, Recipe};
 
 /// The first refused link row of a mapping.
-#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RefusedLink {
     /// 1-based member the row belongs to.
     pub member: usize,

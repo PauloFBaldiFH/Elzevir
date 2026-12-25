@@ -9,8 +9,11 @@
 use std::fmt::Debug;
 use std::path::PathBuf;
 
+use elzevir_app::reports::address::{
+    AddressChange, ByAddress, ReportAddresses, Validity, not_public,
+};
 use elzevir_app::reports::compiler::{Filled, Given, columns};
-use elzevir_app::reports::definition::open;
+use elzevir_app::reports::definition::{Checked, open};
 use elzevir_app::reports::kept::{Answered, Keep, KeptReports, MOST_KEPT};
 use elzevir_app::reports::model::EntityId;
 use elzevir_app::reports::run::DEADLINE;
@@ -18,6 +21,7 @@ use elzevir_app::reports::studio::{Draft, LibraryChange};
 use elzevir_app::reports::{ReportReader, run as app_run, sql as app_sql};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::acquisitions::totals::FundValues;
+use jiff::Timestamp;
 use rusqlite::Connection;
 
 use super::compiler_tests::any_report;
@@ -422,12 +426,25 @@ fn drawn(choices: &mut Choices, about: &[EntityId]) -> any_report::Drawn {
 
 /// The same for reports in blocks.
 fn blocks(libraries: &Libraries, account: StaffId, about: &[EntityId]) -> (usize, Vec<String>) {
+    blocks_that(libraries, account, about, |_| true)
+}
+
+/// The same for those of 300 that are like this.
+fn blocks_that(
+    libraries: &Libraries,
+    account: StaffId,
+    about: &[EntityId],
+    asked: impl Fn(&Checked) -> bool,
+) -> (usize, Vec<String>) {
     let mut choices = Choices(1);
     let mut answered = 0;
     let mut differ = Vec::new();
     for _ in 0..300 {
         let any_report::Drawn { body, answers } = drawn(&mut choices, about);
         let report = open(&body.to_string()).unwrap();
+        if !asked(&report) {
+            continue;
+        }
         let [plain, changed] = libraries.over_both(|mut library| {
             let filled = Filled {
                 report: &report,
@@ -486,6 +503,7 @@ fn kept(
                     ran_on: TODAY,
                     answered: Answered::default(),
                     whole,
+                    by_address: None,
                 };
                 let id = store.keep_result(BOTH, keep).unwrap();
                 let listed = store.kept_results(account, report, TODAY).unwrap();
@@ -507,6 +525,81 @@ fn kept(
         .map(|((body, plain), (_, changed))| format!("{body}\n{plain}\n{changed}"))
         .collect();
     (opened[0] / 2, opened[1] / 2, differ)
+}
+
+/// What `account` finds at the address of many reports after [`BOTH`] had an answer there, and
+/// again after an answer of its own: how many of its own there are over the two libraries, and
+/// what differs.
+fn by_address(libraries: &Libraries, account: StaffId, about: &[EntityId]) -> (usize, Vec<String>) {
+    let mut answered = 0;
+    let [plain, changed] = libraries.paths.each_ref().map(|path| {
+        let store = ElzevirStore::open(path, &StoreConfig::default(), ElzevirHandler).unwrap();
+        let mut choices = Choices(1);
+        let report = of_everyone(&store);
+        let mark = AddressChange::Mark {
+            report_id: report,
+            validity: Some(Validity::Days7),
+        };
+        store.change_address(BOTH, mark).unwrap();
+        let mut found = Vec::new();
+        for at in 0..200 {
+            let any_report::Drawn { body, answers } = drawn(&mut choices, about);
+            let definition = open(&body.to_string()).unwrap();
+            let asked = format!("{at:064}");
+            let runs = |account| {
+                let filled = Filled {
+                    report: &definition,
+                    answers: &answers,
+                    today: TODAY,
+                    funds: FundValues::default(),
+                };
+                let whole = store
+                    .read_whole(account, filled)
+                    .map_err(|error| error.to_string())?;
+                let lines = whole.lines.clone();
+                let keep = Keep {
+                    report_id: report,
+                    revision: 1,
+                    name: "Of everyone".to_owned(),
+                    body: body.to_string(),
+                    ran_on: TODAY,
+                    answered: Answered::default(),
+                    whole,
+                    by_address: Some(ByAddress {
+                        asked: asked.clone(),
+                        key: None,
+                    }),
+                };
+                store.keep_result(account, keep).unwrap();
+                Ok::<_, String>(lines)
+            };
+            let finds = || {
+                let mut addressed = store.addressed(report, Some(account)).unwrap().unwrap();
+                addressed.draft.body = body.to_string();
+                store
+                    .kept_answer(&addressed, &asked, Timestamp::UNIX_EPOCH, TODAY)
+                    .map(|page| page.and_then(|page| page.content))
+            };
+            let _another_answer = runs(BOTH);
+            let of_another = finds();
+            let own = runs(account);
+            let again = finds();
+            if let Ok(lines) = &own {
+                let again = again.as_ref().unwrap().as_ref().unwrap();
+                assert_eq!(&again.lines, lines, "{body}");
+                answered += 1;
+            }
+            found.push((body, format!("{of_another:?} {own:?} {again:?}")));
+        }
+        found
+    });
+    let differ = plain
+        .into_iter()
+        .zip(changed)
+        .filter(|(plain, changed)| plain != changed)
+        .map(|((body, plain), (_, changed))| format!("{body}\n{plain}\n{changed}"))
+        .collect();
+    (answered / 2, differ)
 }
 
 /// A report of the institution, which every account of these runs.
@@ -539,6 +632,31 @@ fn no_kept_result_tells_what_another_branch_has() {
         assert!(differ.is_empty(), "{} differ, {}", differ.len(), differ[0]);
     }
     let (.., differ) = kept(&libraries, BOTH, &EntityId::ALL);
+    assert!(differ.len() > 2);
+}
+
+#[test]
+fn no_answer_by_address_tells_what_another_branch_has() {
+    let libraries = libraries(OF_THE_WEST);
+    for account in [EAST, DESK] {
+        let (answered, differ) = by_address(&libraries, account, &EntityId::ALL);
+        assert!(answered > 50, "{answered}");
+        assert!(differ.is_empty(), "{} differ, {}", differ.len(), differ[0]);
+    }
+    let (_, differ) = by_address(&libraries, BOTH, &EntityId::ALL);
+    assert!(differ.len() > 2);
+}
+
+#[test]
+fn no_report_that_can_be_public_tells_who_a_patron_is() {
+    let libraries = libraries(OF_PEOPLE);
+    // It answers as the administrator who marked it, who sees everything.
+    let public = |report: &Checked| not_public(report).is_none();
+    let (answered, differ) = blocks_that(&libraries, BOTH, &ABOUT_PEOPLE, public);
+    assert!(answered > 50, "{answered}");
+    assert!(differ.is_empty(), "{} differ, {}", differ.len(), differ[0]);
+    let others = |report: &Checked| not_public(report).is_some();
+    let (_, differ) = blocks_that(&libraries, BOTH, &ABOUT_PEOPLE, others);
     assert!(differ.len() > 2);
 }
 

@@ -10,6 +10,8 @@ use elzevir_app::{
 
 use elzevir_store::repository::MetadataStore;
 use std::time::{Duration, UNIX_EPOCH};
+const DAY: i64 = 86_400;
+
 fn store(path: &Path, max: u64, floor: u64) -> FsObjectStore {
     FsObjectStore::new(path, crate::lock_data(path).unwrap(), max, floor).unwrap()
 }
@@ -73,7 +75,6 @@ fn chunked_install_limits_and_verified_no_clobber() {
 
 #[test]
 fn observed_grace_survives_reopens_and_active_transfers_exclude_maintenance() {
-    const DAY: i64 = 86_400;
     let dir = tempfile::tempdir().unwrap();
     let meta = MetadataStore::open(&dir.path().join("elzevir.db")).unwrap();
     let mut fs = store(dir.path(), 100, 0);
@@ -190,6 +191,57 @@ fn a_retained_backup_pins_bytes_across_a_catalog_restore() {
         1
     );
     assert_eq!(fs.maintain(&metadata, 18 * 86_400, true).unwrap().orphan, 1);
+}
+
+/// The documents of purchases share the storage (docs/specs/acquisitions/purchase-documents.md,
+/// item 10): a library with nothing else there keeps them in its backups, and maintenance
+/// forgets them only after the register does.
+#[test]
+fn a_document_of_a_purchase_is_backed_up_and_outlives_maintenance() {
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    let path = d.join("elzevir.db");
+    catalog(d);
+    let mut fs = store(d, 1024, 0);
+    let installed = fs.install(&mut &b"%PDF-order"[..], None, 1).unwrap();
+    let info = installed.info();
+    // Only the register matters here, so the invoice itself is left out.
+    let connection = rusqlite::Connection::open(&path).unwrap();
+    connection
+        .pragma_update(None, "foreign_keys", false)
+        .unwrap();
+    connection
+        .execute(
+            "INSERT INTO repo_objects (sha256, bytes, created_at, last_verified_at, integrity)
+             VALUES (?1, ?2, 1, 1, 'ok')",
+            rusqlite::params![info.hash.0, i64::try_from(info.bytes).unwrap()],
+        )
+        .unwrap();
+    connection
+        .execute(
+            "INSERT INTO purchase_files
+                 (invoice_id, name, description, media_type, object_hash, added_at)
+             VALUES (1, 'nota.pdf', '', 'application/pdf', ?1, 1)",
+            [info.hash.0],
+        )
+        .unwrap();
+    drop(installed);
+    let snapshot = d.join("snapshot.sqlite");
+    elzevir_store::snapshot_offline(&path, &snapshot).unwrap();
+    let kept = elzevir_store::repository::backup::snapshot_objects(&snapshot, 10).unwrap();
+    assert_eq!(kept, [info]);
+    assert!(elzevir_store::repository::backup::snapshot_contains_objects(&snapshot).unwrap());
+    let metadata = MetadataStore::open(&path).unwrap();
+    assert!(metadata.retains(info.hash).unwrap());
+    fs.maintain(&metadata, 0, true).unwrap();
+    assert_eq!(fs.maintain(&metadata, 30 * DAY, true).unwrap().orphan, 0);
+    assert_eq!(fs.integrity(info), Integrity::Ok);
+    connection
+        .execute("DELETE FROM purchase_files", [])
+        .unwrap();
+    assert_eq!(fs.maintain(&metadata, 31 * DAY, true).unwrap().observed, 1);
+    assert_eq!(fs.maintain(&metadata, 38 * DAY, true).unwrap().orphan, 1);
+    assert_eq!(fs.integrity(info), Integrity::Missing);
 }
 
 fn catalog(d: &Path) {

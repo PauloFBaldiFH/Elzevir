@@ -561,7 +561,7 @@ A definition is what the author of a block report wrote. Format version 2, read 
 
 `elzevir_app::reports::compiler` turns a checked definition, the answers to its questions, and what the account may read into two SQL statements and their values: one reads the lines of the report, page by page, and one counts them all. It is a pure function.
 
-1. **What the statement is made of.** Every name in it (table, column, relation) comes from the report model, and its shape comes from the structure of the definition. Every value, whether written in the definition or answered at run time, is a parameter. Headings and the names of questions are not in the statement. A property test draws any report the model allows, changes every value, heading, and answer in it, and finds the same statement; a fuzz target does it from any text.
+1. **What the statement is made of.** Every name in it (table, column, relation) comes from the report model, and its shape comes from the structure of the definition. Every value, whether written in the definition or answered at run time, is a parameter. Headings and the names of questions are not in the statement. A property test draws any report the model allows, changes every value, heading, and answer in it, and finds the same statement; a fuzz target does it from any text, also for a report with the values of a field as columns and for one that is kept.
 2. **Answers.** One list of values for each question, in the order of the questions, each value of the kind the question asks for. A question that takes one answer refuses none or several. A question that takes several accepts none, and then no row passes its test.
 3. **A list of values is one parameter**, whatever its size. A pasted list of 1,000 barcodes neither changes the statement nor meets the database's limit on parameters.
 4. **Relations.** Each relation is joined once, however many fields use it. A relation that may lead nowhere never removes a row: the Item of a Work without a Hub stays, with the Hub's fields empty.
@@ -1148,6 +1148,29 @@ A statistic of last month cannot be read again next year: the loans went on, and
 | `/equipe/relatorios/estudio/{id}/guardados` | `POST` runs the report and keeps its result |
 | `/equipe/relatorios/estudio/{id}/guardados/{result}` | One kept result; `POST` asks for another page or a file |
 | `/equipe/relatorios/estudio/{id}/guardados/{result}/apagar` | `POST` deletes it |
+
+## Reports by address
+
+> Status: `RS6-06`. Basis: Koha's `svc/report` and `opac/svc/report`, the columns `public` and `cache_expiry` of `saved_sql`, and the preference `SvcMaxReportRows`. Migration @MIGRATION@, which doc 03 did not foresee: the mark, the keys, and what a kept result answers.
+
+A page of the library's site shows the books that arrived this month; a spreadsheet of the city hall reads the loans of the year. In Koha every saved report answers at an address, to whoever signs in with a password, and one marked public answers anybody.
+
+1. **The mark.** A report of the institution answers by address once it is marked for it, on its page, with a validity: 5 or 15 minutes, 1 or 6 hours, 1 day, or 7 days. Whoever changes the reports of the institution marks it. A report not marked does not answer, and a personal one cannot be marked.
+2. **The address.** `GET /api/v1/reports/{id}` gives the whole result as the JSON of the [report files](#report-files), item 4: `version`, `title`, `columns`, `rows`, `total`, and `totals`. Each question is a parameter with its name after `q.`, as in the form of the page, repeated for several values. The header `Last-Modified` says when the report ran. It is declared in the [API contract](../opac/api.md), item 18.
+3. **Keys.** A program does not type a password. Whoever runs reports creates keys for their own account, on a page of the reports: a name, and a validity of 30, 90, or 365 days. The key is shown once, only its SHA-256 is kept, and it goes in the header `Authorization: Bearer`. It opens the reports by address and nothing else of Elzevir. An account has up to 10, sees the day each was last used, and deletes any at once. A key stops with the account, and when the account may no longer run reports.
+4. **What it reads.** What its account reads at that moment: the same branches, funds, and permissions as on the page. A report with a personal field answers only a key of an account with the permission, and never the public.
+5. **The public.** An administrator (permission **system**) can mark a report as public, when none of its columns, tests, or orders reads a personal field, and it does not list something of one patron on each line (a patron, a loan, a hold, a line of an account): without a name it is still data of a person. Totals of them can be public. It then answers without a key, with the branches and funds of the administrator who marked it, which the page says before. It stops answering the public when that account loses the permission or is disabled, when a new revision reads what cannot be public, and when somebody who changes the reports of the institution takes the mark away.
+6. **Within the validity** the answer is the result kept from the last run with the same answers, the same revision, and the same branches and funds; after it, the report runs again and the new result takes the place of the old one. These are [kept results](#kept-results) in everything: the validity of the library, the emptying when a patron leaves, and the permission asked again. They are listed on the page of the report as kept by address, and are not among the 100 that people keep. A report has up to 20 of them, and the oldest goes for a new one.
+7. **Limits.** Those of a kept result, 10,000 lines and 4 MB of text, and those of any run, in time and at once. The public has one run at a time in the whole server, so nobody outside takes the place of the staff. A refusal is an error of the API: `not_found`, `unauthorized`, `forbidden`, `bad_request` with the name of the question, `too_large`, `too_slow`, and `busy`.
+8. **History.** Marking and taking the mark away are in the History of the report; creating and deleting a key, in that of the account. A run is noted as on the page, and so is each answer with a personal field, also when it comes from the kept result. The others are not noted one by one, because a page of a site asks every minute.
+9. **From Koha.** Its marks do not come, because the SQL they are on does not (corpus, item 11).
+10. **Differences from Koha.** No report answers without being marked. A program uses a key that opens only this and ends, where Koha takes the password of an account. The lines are 10,000 and not the 10 that the preference starts with, and the answer says how many there are. A public report cannot have the data of a patron, where Koha publishes whatever the SQL reads.
+
+| Address | What it is |
+|---|---|
+| `/equipe/relatorios/instituicao/{id}/endereco` | `POST` marks a report, or takes the mark away |
+| `/equipe/relatorios/chaves` | The keys of one's own account: the list, a new one, deletion |
+| `/api/v1/reports/{id}` | The result |
 
 ## Reporting Studio • first analytical surface
 

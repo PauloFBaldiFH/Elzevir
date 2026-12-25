@@ -14,10 +14,12 @@ use elzevir_app::import::recipe::{
     Column, Decision, Engine, Format, Mapping, Member, Reader, Recipe, Source, VERSION_ITEMS,
     item_write::{ItemChoice, ItemRefusal},
     project::{ProjectedRow, Projector},
-    write::{Choice, Lineage, OnMatch, Page, Review},
+    write::{Choice, Lineage, OnMatch, Outcome, Page, Review},
 };
 use elzevir_app::staff::{Permission, StaffId};
-use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig, review_recipe_page};
+use elzevir_store::{
+    ElzevirHandler, ElzevirStore, RecipeReviewer, StoreConfig, review_recipe_page,
+};
 
 const DIGEST: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
@@ -348,4 +350,65 @@ fn a_barcode_stored_after_the_review_refuses_the_page() {
     let refused = library.write(stale).unwrap_err();
     assert!(refused.contains("recipe page changed"), "{refused}");
     assert_eq!(library.items().len(), 2);
+}
+
+/// ADR 0048, item 4: the copies of a title that repeats an ISBN go to the record of the earlier
+/// one, on the same page as on a later one.
+#[test]
+fn copies_of_a_repeated_title_go_to_the_earlier_record() {
+    let library = library();
+    let again = "3,Dom Casmurro,9780306406157,CA-003,Central,Central,Normal";
+    let (review, page) = library.review("origin-a", keep(), &[BOOKS[0], BOOKS[1], again], false);
+    assert_eq!((review.counts.new, review.counts.matched), (2, 1));
+    library.write(page).unwrap();
+    let stored = library.items();
+    let of = |code: &str| {
+        stored
+            .iter()
+            .find(|(_, barcode)| barcode.as_deref() == Some(code))
+            .map(|(instance, _)| *instance)
+    };
+    assert_eq!(stored.len(), 3);
+    assert!(of("CA-001").is_some());
+    assert_eq!(of("CA-001"), of("CA-003"));
+    assert_ne!(of("CA-001"), of("CA-002"));
+    assert_eq!(library.origins(), 3);
+}
+
+/// ADR 0048, item 3: a copy that a later page would refuse is refused in the review of
+/// everything, before the first page is written.
+#[test]
+fn a_barcode_repeated_on_another_page_is_refused_before_anything_is_written() {
+    let library = library();
+    let plan = recipe();
+    let projector = Projector::new(&plan).unwrap();
+    let items = ItemChoice {
+        mapped: projector.item_fields(),
+        allow_missing_barcode: false,
+        member_sha256: None,
+    };
+    let lines = [
+        BOOKS[0],
+        BOOKS[1],
+        "3,Helena,9788535902778,CA-001,Central,Central,Normal",
+    ];
+    let all = rows(&lines);
+    let mut reviewer = RecipeReviewer::open(
+        &library.dir.path().join("elzevir.db"),
+        library.operator.0,
+        "origin-a",
+        (keep(), projector.targets().to_vec(), Some(items)),
+    )
+    .unwrap();
+    let mut refused = Vec::new();
+    for (at, row) in all.chunks(1).enumerate() {
+        let mut window = checkpoint("origin-a", lines.len());
+        window.page.committed = at;
+        window.page.end = at + 1;
+        let page = reviewer.page(row, &window).unwrap();
+        assert_eq!(page.outcomes, [Outcome::New]);
+        refused.push(page.review.items.unwrap().counts.refused);
+    }
+    assert_eq!(refused, [0, 0, 1]);
+    assert_eq!(library.items(), []);
 }

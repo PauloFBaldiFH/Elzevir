@@ -366,6 +366,13 @@ struct CatalogPage {
     /// Create a record even when a row matches a stored one.
     #[arg(long, requires = "write")]
     create_anyway: bool,
+    /// Review every row that is still to be written, and write nothing.
+    #[arg(long, requires = "write", conflicts_with_all = ["patrons", "approve"])]
+    all: bool,
+    /// Show the rows the last review with `--all` listed after this many; it
+    /// shows a hundred of each list.
+    #[arg(long, requires = "all", value_name = "ROWS", default_value_t = 0)]
+    listed_from: u64,
     /// Accept Items without a barcode; they stay without one. The review's
     /// stamp covers this choice, so `--approve` repeats it.
     #[arg(long, requires = "write")]
@@ -378,6 +385,7 @@ impl CatalogPage {
         matches!(self.matching, RecipeMatch::Default)
             && !self.create_anyway
             && !self.without_barcode
+            && !self.all
     }
 }
 
@@ -454,10 +462,13 @@ impl RecipeArgs {
             approval: self.approve,
             allow_missing_barcode: self.catalog.without_barcode,
         };
-        Ok((
-            self.owner,
-            BatchCommand::RecipeWrite(self.id, self.revision, Box::new(request)),
-        ))
+        let request = Box::new(request);
+        let command = if self.catalog.all {
+            BatchCommand::RecipeWhole(self.id, self.revision, request, self.catalog.listed_from)
+        } else {
+            BatchCommand::RecipeWrite(self.id, self.revision, request)
+        };
+        Ok((self.owner, command))
     }
 }
 
@@ -658,6 +669,9 @@ fn print_reply(reply: BatchReply) -> Result<(), String> {
         BatchReply::RecipeWrite(review) => {
             serde_json::to_writer(std::io::stdout().lock(), &review).map_err(|e| e.to_string())
         }
+        BatchReply::RecipeWhole(review) => {
+            serde_json::to_writer(std::io::stdout().lock(), &review).map_err(|e| e.to_string())
+        }
         BatchReply::PatronRecipe(review) => {
             serde_json::to_writer(std::io::stdout().lock(), &review).map_err(|e| e.to_string())
         }
@@ -728,6 +742,7 @@ fn print_reply(reply: BatchReply) -> Result<(), String> {
         BatchReply::Cancelled
         | BatchReply::List(_)
         | BatchReply::Library(_)
+        | BatchReply::LastRecipeWhole(_)
         | BatchReply::Order(_) => Ok(()),
     }
 }

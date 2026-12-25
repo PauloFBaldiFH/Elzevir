@@ -487,7 +487,7 @@ fn a_reader_saves_titles_to_a_list_after_signing_in() {
 
     // Each result and the record page lead to "Save to a list" (item 19).
     let results = get(address, "/search?q=fictional", "");
-    assert!(results.contains("form=\"opac-save-selected\""), "{results}");
+    assert!(results.contains("form=\"opac-picked\""), "{results}");
     assert!(results.contains("action=\"/conta/listas/adicionar\""));
     assert!(results.contains("href=\"/conta/listas/adicionar?registro=1\""));
     assert!(get(address, "/record/2", "").contains("href=\"/conta/listas/adicionar?registro=2\""));

@@ -7,6 +7,7 @@ use std::ops::ControlFlow;
 use elzevir_app::circulation_settings::Impact;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::reports::ReportError;
+use elzevir_app::reports::address::{Addressed, ByAddress, MOST_ANSWERS};
 use elzevir_app::reports::compiler::{Filled, Query, may_read};
 use elzevir_app::reports::definition;
 use elzevir_app::reports::institution::ReportRefusal;
@@ -21,6 +22,7 @@ use elzevir_domain::acquisitions::totals::FundValues;
 use elzevir_domain::kept_for::KeptFor;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
+use jiff::Timestamp;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::{Deserialize, Serialize};
@@ -252,18 +254,22 @@ pub(crate) fn keep(
     }
     let kept: i64 = db
         .query_row(
-            "SELECT count(*) FROM report_results WHERE report_id = ?1",
+            "SELECT count(*) FROM report_results r WHERE report_id = ?1
+             AND NOT EXISTS (SELECT 1 FROM report_answers a WHERE a.result_id = r.id)",
             [keep.report_id],
             |row| row.get(0),
         )
         .map_err(StoreError::from)?;
-    if count(kept) >= MOST_KEPT as u64 {
+    if keep.by_address.is_none() && count(kept) >= MOST_KEPT as u64 {
         let most = MOST_KEPT;
         return Err(CommandFailed::Rejected(
             ReportRefusal::ManyKept { most }.into(),
         ));
     }
     let id = insert(db, operator, keep).map_err(StoreError::from)?;
+    if let Some(by_address) = &keep.by_address {
+        answers(db, id, keep, by_address).map_err(StoreError::from)?;
+    }
     // Somebody may have left between the run and now: nothing of theirs is kept.
     let patrons = &whole.patrons;
     let named: BTreeSet<_> = patrons.named.iter().map(|patron| patron.0).collect();
@@ -283,6 +289,89 @@ pub(crate) fn keep(
         return Err(refused());
     }
     Ok(WriteOutput::ReportResultKept(id))
+}
+
+/// Notes what a result answers. It takes the place of the one that answered the same, and of
+/// the oldest when the report has too many.
+fn answers(db: &Connection, id: i64, keep: &Keep, by_address: &ByAddress) -> rusqlite::Result<()> {
+    let ByAddress { asked, key } = by_address;
+    db.execute(
+        "INSERT INTO report_answers (result_id, asked) VALUES (?1, ?2)",
+        params![id, asked],
+    )?;
+    db.execute(
+        "DELETE FROM report_results WHERE id IN (
+             SELECT old.id FROM report_results old
+             JOIN report_answers a ON a.result_id = old.id
+             JOIN report_results new ON new.id = ?1
+             WHERE old.report_id = new.report_id AND old.id < new.id AND a.asked = ?2
+               AND old.branches IS new.branches AND old.funds IS new.funds)",
+        params![id, asked],
+    )?;
+    db.execute(
+        "DELETE FROM report_results WHERE id IN (
+             SELECT r.id FROM report_results r JOIN report_answers a ON a.result_id = r.id
+             WHERE r.report_id = ?1 ORDER BY r.id DESC LIMIT -1 OFFSET ?2)",
+        params![
+            keep.report_id,
+            i64::try_from(MOST_ANSWERS).unwrap_or(i64::MAX)
+        ],
+    )?;
+    if let Some(key) = key {
+        db.execute(
+            "UPDATE report_keys SET last_run_on = ?2 WHERE id = ?1",
+            params![key.0, keep.ran_on.to_string()],
+        )?;
+    }
+    Ok(())
+}
+
+/// The whole result kept since an instant for what was asked, as its account may read it. One
+/// read with other branches or funds is another answer.
+pub(super) fn answer(
+    db: &mut Connection,
+    addressed: &Addressed,
+    (asked, since): (&str, Timestamp),
+    periods: Periods,
+    today: Date,
+    lines: (u64, u64),
+) -> Result<Option<KeptPage>, OpenError> {
+    let failed = |error: rusqlite::Error| OpenError::Unavailable(error.to_string());
+    let (operator, draft) = (addressed.operator, &addressed.draft);
+    let granted = granted(db, operator, false).map_err(|error| match error {
+        RunError::Unavailable(why) => OpenError::Unavailable(why),
+        _ => OpenError::Unknown,
+    })?;
+    let branches = listed(granted.branches.iter().map(|branch| &branch.0));
+    let funds = listed(granted.funds.iter().map(|fund| &fund.0));
+    let since = since.strftime("%Y-%m-%dT%H:%M:%SZ").to_string();
+    let kept: Option<i64> = db
+        .query_row(
+            "SELECT r.id FROM report_results r JOIN report_answers a ON a.result_id = r.id
+             WHERE r.report_id = ?1 AND r.revision = ?2 AND a.asked = ?3 AND r.ran_at > ?4
+               AND coalesce(r.branches, ?5) = ?5 AND coalesce(r.funds, ?6) = ?6
+             ORDER BY r.id DESC LIMIT 1",
+            params![draft.id, draft.revision, asked, since, branches, funds],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(failed)?;
+    let Some(id) = kept else {
+        return Ok(None);
+    };
+    match page(
+        db,
+        operator,
+        (draft.id, ResultId(id)),
+        periods,
+        today,
+        lines,
+    ) {
+        Ok(page) => Ok(Some(page)),
+        // The library keeps results for less than the report answers.
+        Err(OpenError::Unknown) => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 
 fn insert(db: &Connection, operator: StaffId, keep: &Keep) -> rusqlite::Result<i64> {
@@ -342,7 +431,8 @@ fn unreadable(error: serde_json::Error) -> rusqlite::Error {
 
 /// The columns of a result in a list, with who ran it as the last.
 const LISTED: &str = "SELECT r.id, r.ran_at, a.login, r.lines, r.personal <> '[]', r.ran_on,
-                             r.emptied_at IS NOT NULL, r.ran_by, r.revision
+                             r.emptied_at IS NOT NULL, r.ran_by, r.revision,
+                             EXISTS (SELECT 1 FROM report_answers a WHERE a.result_id = r.id)
                       FROM report_results r LEFT JOIN staff_accounts a ON a.id = r.ran_by";
 
 /// A result, with the number of who ran it, unless its validity is over.
@@ -369,6 +459,7 @@ fn result(
         lines: Some(count(row.get(3)?)),
         personal,
         until,
+        by_address: row.get(9)?,
         emptied: row.get(6)?,
     };
     Ok(Some((kept, row.get(7)?)))
@@ -594,6 +685,12 @@ pub(crate) fn forget_patron(db: &Connection, patron: PatronId) -> rusqlite::Resu
         .query_map([patron.0], |row| row.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     for result in results {
+        // One that no person kept has nobody to tell.
+        let answer = "DELETE FROM report_results WHERE id = ?1
+                      AND EXISTS (SELECT 1 FROM report_answers WHERE result_id = ?1)";
+        if db.execute(answer, [result])? > 0 {
+            continue;
+        }
         for sql in [
             "UPDATE report_results SET content = NULL, branches = NULL, funds = NULL,
                     emptied_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?1",

@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::account_messages::PaymentAbout;
 use crate::notice_center::{DailyRun, NoticeAsk, NoticesPage};
+use crate::staff::StaffId;
 
 /// `notices.id`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -325,12 +326,17 @@ pub trait NoticeQueue: Send + Sync {
     /// When storage fails.
     fn pending_emails(&self, limit: usize) -> Result<Vec<PendingNotice>, NoticeQueueError>;
 
-    /// The oldest printed notices still pending, at most `limit`.
+    /// The oldest printed notices still pending, at most `limit`,
+    /// among the patrons `actor` sees (docs/specs/operations/staff-profiles.md, item 42b).
     ///
     /// # Errors
     ///
     /// When storage fails.
-    fn pending_prints(&self, limit: usize) -> Result<Vec<PendingNotice>, NoticeQueueError>;
+    fn pending_prints(
+        &self,
+        actor: StaffId,
+        limit: usize,
+    ) -> Result<Vec<PendingNotice>, NoticeQueueError>;
 
     /// The overdue notices of `today` still to be printed for want of an e-mail address, by
     /// branch, for the branches not told yet; none when the library chose not to be told
@@ -359,12 +365,13 @@ pub trait NoticeQueue: Send + Sync {
     fn telegram_offset(&self) -> Result<i64, NoticeQueueError>;
 
     /// The notices of the patrons of record that `ask` wants, a page at a time, the newest
-    /// first (docs/specs/circulation/notices.md, items 41 to 44).
+    /// first (docs/specs/circulation/notices.md, items 41 to 44),
+    /// among the patrons `actor` sees (docs/specs/operations/staff-profiles.md, item 42b).
     ///
     /// # Errors
     ///
     /// When storage fails.
-    fn center(&self, ask: &NoticeAsk) -> Result<NoticesPage, NoticeQueueError>;
+    fn center(&self, actor: StaffId, ask: &NoticeAsk) -> Result<NoticesPage, NoticeQueueError>;
 
     /// When each daily run of circulation last went through (docs/specs/circulation/notices.md,
     /// item 48).

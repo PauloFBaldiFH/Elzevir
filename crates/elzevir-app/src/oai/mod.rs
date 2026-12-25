@@ -5,6 +5,7 @@
 //! Koha: `Koha::OAI::Server::Repository` and the verbs under `Koha::OAI::Server`.
 
 mod dublin_core;
+mod items;
 mod request;
 mod response;
 mod sets;
@@ -98,6 +99,13 @@ pub trait OaiCatalog: RecordSource + Send + Sync {
         limit: usize,
     ) -> Result<Vec<OaiHeader>, OaiUnavailable>;
 
+    /// Whether the library chose to send the Items with the records (item 15a).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn sends_items(&self) -> Result<bool, OaiUnavailable>;
+
     /// Every set, by its `setSpec`.
     ///
     /// # Errors
@@ -116,11 +124,11 @@ pub trait OaiCatalog: RecordSource + Send + Sync {
     ) -> Result<BTreeMap<InstanceId, Vec<String>>, OaiUnavailable>;
 }
 
-/// The tag of Koha's Items, left out of the records (`include_items` off, item 15).
+/// The tag of Koha's Items.
 const ITEMS: Tag = Tag::new(*b"952");
 
-/// The MARC record of `instance`, as the export writes it, without the Items; `None`
-/// when it does not exist.
+/// The MARC record of `instance`, as the export writes it, `with_items` or without them
+/// (items 15 and 15a); `None` when it does not exist.
 ///
 /// # Errors
 ///
@@ -129,10 +137,13 @@ const ITEMS: Tag = Tag::new(*b"952");
 pub fn marc(
     catalog: &dyn OaiCatalog,
     instance: InstanceId,
+    with_items: bool,
 ) -> Result<Option<Record>, OaiRecordError> {
     match public_marc_record(catalog, instance, &Limits::default()) {
         Ok(record) => Ok(record.map(|mut record| {
-            record.fields.retain(|field| field.tag() != ITEMS);
+            record
+                .fields
+                .retain(|field| with_items || field.tag() != ITEMS);
             record
         })),
         Err(RecordExportError::Read(error)) => Err(OaiUnavailable(error.to_string()).into()),
@@ -141,8 +152,8 @@ pub fn marc(
 }
 
 /// `instance` as BIBFRAME, the `rdf:RDF` element that goes in a response (item 16a): the
-/// record the export writes, without what the public does not see. `None` when it does not
-/// exist.
+/// record the export writes, without what the public does not see, `with_items` or without
+/// them (item 15a). `None` when it does not exist.
 ///
 /// # Errors
 ///
@@ -151,6 +162,7 @@ pub fn bibframe(
     catalog: &dyn OaiCatalog,
     instance: InstanceId,
     base: &IriBase,
+    with_items: bool,
 ) -> Result<Option<String>, OaiUnavailable> {
     let unavailable = |error: CatalogReadError| OaiUnavailable(error.to_string());
     let Some(stored) = stored_record(catalog, instance).map_err(unavailable)? else {
@@ -161,9 +173,13 @@ pub fn bibframe(
     let mut links = catalog.instance_links(instance).map_err(unavailable)?;
     links.hosts = harvested(catalog, links.hosts)?;
     links.parts = harvested(catalog, links.parts)?;
-    // The Items stay out, as they do in the MARC formats, and so do the summary holdings,
-    // whose notes are the staff's.
-    let graph = record_graph(&stored, &[], &covers, deposit.as_ref(), &links, base);
+    let items = if with_items {
+        items::shown(catalog, instance).map_err(unavailable)?
+    } else {
+        Vec::new()
+    };
+    // The summary holdings stay out: their notes are the staff's.
+    let graph = record_graph(&stored, &items, &covers, deposit.as_ref(), &links, base);
     Ok(Some(rdf_xml_element(
         &graph,
         MetadataFormat::Bibframe.schema(),

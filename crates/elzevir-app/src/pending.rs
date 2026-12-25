@@ -8,6 +8,7 @@ use jiff::Timestamp;
 use crate::enrolments_ending::EndingReader;
 use crate::outside_ages::OutsideAgesReader;
 use crate::overdue_loans::OverdueReader;
+use crate::staff::StaffId;
 
 /// The desk's pending work. Only counts: no patron is named.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -31,13 +32,14 @@ pub struct PendingError(pub String);
 /// Counts the desk's pending work.
 pub trait PendingReader: Send + Sync {
     /// The counts at `now`, at `branch` (the session's active branch, interface §22
-    /// item 14) or at every branch. The notices to print are the library's: their queue
-    /// lists every branch.
+    /// item 14) or at every branch. The notices to print are those of the patrons `actor`
+    /// sees, whatever the branch (docs/specs/operations/staff-profiles.md, item 42b).
     ///
     /// # Errors
     /// [`PendingError`] when storage fails.
     fn pending(
         &self,
+        actor: StaffId,
         now: Timestamp,
         branch: Option<BranchId>,
     ) -> Result<PendingCounts, PendingError>;
@@ -69,12 +71,13 @@ pub struct CirculationWork {
 /// permission for the waiting holds), so the port itself names no patron.
 pub trait CirculationPending: Send + Sync {
     /// The counts at `now`, at `branch` or at every branch, each equal to its list opened
-    /// at the same branch. The notices to print are the library's.
+    /// at the same branch. The notices to print are those of the patrons `actor` sees.
     ///
     /// # Errors
     /// [`PendingError`] when storage fails.
     fn circulation_work(
         &self,
+        actor: StaffId,
         now: &jiff::Zoned,
         branch: Option<BranchId>,
     ) -> Result<CirculationWork, PendingError>;
@@ -96,11 +99,12 @@ pub struct PatronsWork {
 /// The Patrons domain's reading port for the hub page. The page shows the count only to
 /// staff who review the requests; the port names no patron.
 pub trait PatronsPending: Send + Sync {
-    /// The counts now.
+    /// The counts now, of the patrons `actor` sees
+    /// (docs/specs/operations/staff-profiles.md, item 42b).
     ///
     /// # Errors
     /// [`PendingError`] when storage fails.
-    fn patrons_work(&self) -> Result<PatronsWork, PendingError>;
+    fn patrons_work(&self, actor: StaffId) -> Result<PatronsWork, PendingError>;
 }
 
 /// Every reading port of pending work the staff pages use: the home's counts and each

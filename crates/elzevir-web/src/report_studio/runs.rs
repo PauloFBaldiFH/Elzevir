@@ -94,6 +94,7 @@ pub(super) fn display(RecentRun { at, run, can_open }: RecentRun) -> StudioRun {
             Operation::Summary => "studio-summary-title",
             Operation::Full => "studio-run-full",
             Operation::Kept => "studio-run-kept",
+            Operation::Address => "studio-run-address",
         },
         download: run.download.map(|format| match format {
             Download::Csv => "CSV",

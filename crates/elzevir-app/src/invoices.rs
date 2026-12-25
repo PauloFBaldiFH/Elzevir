@@ -261,6 +261,9 @@ pub enum InvoiceChangeRefusal {
     /// The invoice has received lines, so it is not deleted (item 5); how many.
     #[error("the invoice has {0} received lines")]
     HasLines(u32),
+    /// The invoice has documents, so it is not deleted (purchase-documents.md, item 7).
+    #[error("the invoice has {0} documents")]
+    HasDocuments(u32),
     /// The line does not wait to be received, or the copies are out of range (items 11
     /// and 12).
     #[error(transparent)]
@@ -354,6 +357,7 @@ impl InvoiceChangeRefusal {
             Self::ReasonTaken => "adjustment-reasons-error-taken",
             Self::UnknownReason(_) => "adjustment-reasons-error-unknown",
             Self::HasLines(_) => "invoice-error-has-lines",
+            Self::HasDocuments(_) => "invoice-error-has-documents",
             Self::Receipt(refusal) => refusal.message_key(),
             Self::UnknownLine(_) => "receipt-error-unknown-line",
             Self::LineStale => "receipt-error-line-stale",

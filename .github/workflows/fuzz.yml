@@ -30,3 +30,30 @@ jobs:
         with:
           name: fuzz-artifacts
           path: fuzz/artifacts/
+
+  reports:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install nightly --profile minimal
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-fuzz
+      - name: Start from the reports the editor makes
+        run: |
+          mkdir -p fuzz/corpus/report_compiler
+          jq -c '.[].definition' e2e/report-definitions.json | split -l 1 -a 4 - fuzz/corpus/report_compiler/
+      - name: Fuzz the definition, the compiler, and the statements of a report
+        working-directory: fuzz
+        env:
+          SECONDS_EACH: ${{ inputs.seconds || 600 }}
+        run: |
+          for target in report_compiler report_statement guided_report; do
+            cargo +nightly fuzz run --target x86_64-unknown-linux-gnu "$target" -- -max_total_time="$SECONDS_EACH" -max_len=16384 -rss_limit_mb=2048
+          done
+      - name: Keep crashing inputs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-artifacts-reports
+          path: fuzz/artifacts/

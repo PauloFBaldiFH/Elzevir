@@ -6,6 +6,7 @@
 <p class="vendors-back"><a class="currency-link" href="/equipe/aquisicao/notas-fiscais">{{ t.get("invoices-back") }}</a></p>
 <h1>{{ heading }}</h1>
 {% if let Some(url) = history %}<p class="entity-history-link"><a href="{{ url }}">{{ t.get("trail-item-link") }}</a></p>{% endif %}
+{% if let Some(link) = documents %}<p class="entity-history-link"><a href="{{ link.href }}">{{ link.text }}</a></p>{% endif %}
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
 {% if !facts.is_empty() %}
 <dl class="basket-facts">

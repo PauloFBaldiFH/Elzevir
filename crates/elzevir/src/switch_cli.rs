@@ -244,6 +244,26 @@ pub(crate) fn refuse_used_directory(store: &ElzevirStore, data_dir: &Path) -> Re
     Ok(())
 }
 
+/// What the order lines are needed for: their claims, which find them by Koha number, and
+/// the invoices with what is kept with them.
+fn migrate_after_lines(
+    store: &Arc<ElzevirStore>,
+    (args, lock): (&SwitchFromKohaArgs, &Arc<crate::InstitutionLock>),
+    plan: &KohaPlan,
+    report: &mut Vec<String>,
+) -> Result<(), String> {
+    let claims = crate::koha_order_claims_cli::migrate(store, plan)
+        .map_err(|e| format!("order line claims: {e}"))?;
+    report.push(crate::koha_order_claims_cli::report(plan, &claims));
+    report.push(crate::koha_invoices_cli::run(store, plan).map_err(|e| format!("invoices: {e}"))?);
+    let files = (args.data_dir.as_path(), Arc::clone(lock));
+    report.push(
+        crate::koha_invoice_files_cli::run(store, files, plan)
+            .map_err(|e| format!("files of invoices: {e}"))?,
+    );
+    Ok(())
+}
+
 /// The covers, the vendors, the serial patterns, the purchase suggestions, the saved searches and the
 /// digital files, after the catalog (items 9 and 9a).
 fn migrate_files(
@@ -319,11 +339,7 @@ fn migrate_files(
     let (lines, lines_read) = crate::koha_order_lines_cli::migrate(store, plan)
         .map_err(|e| format!("order lines: {e}"))?;
     report.push(crate::koha_order_lines_cli::report(&lines, &lines_read));
-    // After the lines, which the claims find by Koha number.
-    let claims = crate::koha_order_claims_cli::migrate(store, plan)
-        .map_err(|e| format!("order line claims: {e}"))?;
-    report.push(crate::koha_order_claims_cli::report(plan, &claims));
-    report.push(crate::koha_invoices_cli::run(store, plan).map_err(|e| format!("invoices: {e}"))?);
+    migrate_after_lines(store, (args, &lock), plan, report)?;
     // Last of acquisitions: the texts name what the steps above brought.
     let library = crate::koha_contents_cli::library(crate::koha_contents_cli::language(
         args.lang.as_deref(),

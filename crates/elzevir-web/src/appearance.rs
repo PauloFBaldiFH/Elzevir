@@ -18,7 +18,9 @@ use elzevir_app::carousel::HomeCarousel;
 use elzevir_app::content_images::{ImageBytes, ImageError, ImageId};
 use elzevir_app::staff::Permission;
 use elzevir_domain::written_forms::WrittenForms;
-use elzevir_web_templates::{Brand, ContentChoice, LanguagesOffered, StaffAppearance};
+use elzevir_web_templates::{
+    Brand, ContentChoice, DiscoveryGroup, LanguagesOffered, StaffAppearance,
+};
 use serde::Deserialize;
 
 use crate::content_media::{Sent, sent};
@@ -66,6 +68,7 @@ pub(crate) fn refresh(state: &AppState, settings: &dyn AppearanceSettings) {
 fn shown(state: &AppState, appearance: &Appearance) {
     state.inner.i18n.set_brand(brand(appearance));
     state.show_forms(appearance.forms);
+    state.inner.i18n.set_discovery(appearance.discovery.clone());
     state.inner.carousel.set_home(appearance.carousel);
     state.offer_languages(appearance.languages.clone(), appearance.language_selector);
 }
@@ -126,6 +129,8 @@ pub(crate) struct Shown {
     pub(crate) languages: Option<LanguagesOffered>,
     /// How dates, times and amounts are written, as chosen; `None` shows the ones in use.
     pub(crate) forms: Option<WrittenForms>,
+    /// What search engines are told, as typed; `None` shows what they are told now.
+    pub(crate) discovery: Option<DiscoveryGroup>,
 }
 
 impl Shown {
@@ -143,6 +148,7 @@ impl Shown {
             background: None,
             languages: None,
             forms: None,
+            discovery: None,
         }
     }
 }
@@ -199,6 +205,9 @@ pub(crate) async fn page(
             &shown.languages.unwrap_or_else(|| t.languages_offered()),
         ),
         forms: crate::form_settings::group(t, shown.forms.unwrap_or_else(|| t.forms())),
+        discovery: shown
+            .discovery
+            .unwrap_or_else(|| crate::discovery::group(t.discovery())),
         row_version: shown.row_version,
         notice,
         refused: refused.map(|(_, message)| message),
@@ -239,6 +248,7 @@ pub(crate) async fn form(
         Some("icone") => Some(t.get("appearance-icon-saved")),
         Some("sem-icone") => Some(t.get("appearance-icon-removed")),
         Some("idiomas") => Some(t.get("appearance-languages-saved")),
+        Some("buscadores") => Some(t.get("appearance-discovery-saved")),
         Some("formas") => Some(t.get("appearance-forms-saved")),
         Some("carrossel") => Some(t.get("appearance-carousel-saved")),
         _ => None,
@@ -281,6 +291,7 @@ pub(crate) async fn save(
         background: None,
         languages: None,
         forms: None,
+        discovery: None,
     };
     let checked = match (
         LibraryName::new(&fields.name),
@@ -683,6 +694,7 @@ mod tests {
             languages: None,
             language_selector: LanguageSelector::default(),
             forms: WrittenForms::default(),
+            discovery: elzevir_domain::discovery::Discovery::default(),
             row_version: 3,
         };
         assert_eq!(

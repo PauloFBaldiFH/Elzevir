@@ -301,6 +301,18 @@ pub fn may_read(
     access: Access<'_>,
     funds: FundValues,
 ) -> Result<(), CompileError> {
+    let answers = any_answers(report);
+    let filled = Filled {
+        report,
+        answers: &answers,
+        today: Date::default(),
+        funds,
+    };
+    compile(filled, access).map(|_| ())
+}
+
+/// An answer of the right kind to each question, to look at a report without running it.
+pub(super) fn any_answers(report: &Checked) -> Vec<Vec<Given>> {
     let any = |(_, asked): (_, Asked)| {
         vec![match asked.answer {
             Answer::Text => Given::Text(String::new()),
@@ -309,14 +321,7 @@ pub fn may_read(
             Answer::Amount => Given::Amount(Money(0)),
         }]
     };
-    let answers: Vec<_> = report.questions().map(any).collect();
-    let filled = Filled {
-        report,
-        answers: &answers,
-        today: Date::default(),
-        funds,
-    };
-    compile(filled, access).map(|_| ())
+    report.questions().map(any).collect()
 }
 
 /// Where the compiler learns what an account may read. Always the model for a block report,

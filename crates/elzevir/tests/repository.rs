@@ -1321,7 +1321,7 @@ fn the_marc_export_writes_the_deposit_page_once_across_a_round_trip() {
     assert!(locators(&bytes).is_empty());
     // OAI-PMH and SRU read the same record: Dublin Core gains the page and the media type
     // (item 27).
-    let marc = elzevir_app::oai::marc(&addressed, InstanceId(1))
+    let marc = elzevir_app::oai::marc(&addressed, InstanceId(1), false)
         .unwrap()
         .unwrap();
     let dc = elzevir_app::oai::dublin_core(&marc);
@@ -1333,7 +1333,7 @@ fn the_marc_export_writes_the_deposit_page_once_across_a_round_trip() {
     // BIBFRAME has it as an Item of its own, the only one (oai-pmh.md, item 16a).
     let base = elzevir_app::rdf::IriBase::new("https://library.example/bibframe")
         .with_server("https://library.example");
-    let rdf = elzevir_app::oai::bibframe(&addressed, InstanceId(1), &base)
+    let rdf = elzevir_app::oai::bibframe(&addressed, InstanceId(1), &base, false)
         .unwrap()
         .unwrap();
     assert!(

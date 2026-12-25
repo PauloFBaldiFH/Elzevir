@@ -1,14 +1,14 @@
 # ADR 0048: Confirming a whole recipe import at once
 
-- **Status:** proposed on 2026-12-25. It needs Paulo's own approval; merging
-  this file is not that approval, and no code is written before it.
-- **Would change:** point 5 of [ADR 0016](0016-recipe-catalog-write.md)
+- **Status:** accepted (Paulo, 2026-12-25), with the four deliveries in this
+  order. Proposed the same day in PR #1976.
+- **Changes:** point 5 of [ADR 0016](0016-recipe-catalog-write.md)
   (one page of 1,024 rows for each confirmation), and one case more in point 4
   (rows of the source with the same identifier). The other points stay.
 - **Builds on:** the [measurements of step 6b](../evidence/import-v4/scale/README.md),
   [undoing an import](../specs/catalog/undoing-an-import.md) and
   [ADR 0017](0017-import-preserved-data-and-lineage.md) (lineage).
-- **Specification it would change:** [import recipe](../specs/catalog/import-recipe.md),
+- **Specification it changes:** [import recipe](../specs/catalog/import-recipe.md),
   "Writing a recipe".
 
 ## Context
@@ -31,7 +31,7 @@ recipe reach the catalog. At scale it has three problems.
 
 **A result that depends on where a page ends.** Two rows of the source can
 have the same ISBN. A page compares its rows with the catalog, and not with
-each other. Run on 2026-12-25 with 1,100 fictional titles matched by ISBN
+each other. Run on 2026-12-25, before this decision, with 1,100 fictional titles matched by ISBN
 ([script](../evidence/import-v4/scale/repeated_isbn.py)):
 
 | Rows with the same ISBN | Result |
@@ -173,10 +173,11 @@ undone.**
 - **Import into a copy of the database and swap it.** The loans made meanwhile
   would be lost.
 
-## Deliveries, once approved
+## Deliveries
 
-1. Rows of the source compared with each other (item 4), page by page.
-2. The review of everything, on the command line and in Staff.
+1. Rows of the source compared with each other (item 4), page by page. Done:
+   the script now gives one record in the three lines of the table.
+2. The review of everything, on the command line and in Staff. Done.
 3. The confirmation and the writing in parts on the command line, with the
    size of a part measured beside the desk, and the failure tests of 6c.
 4. The same in Staff: progress, "Stop", going on and the final report.

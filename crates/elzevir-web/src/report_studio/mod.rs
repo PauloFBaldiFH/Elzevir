@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Staff-only preview of bounded analytical projections.
 
+mod address;
 mod asks;
 mod assisted;
 #[expect(
@@ -20,6 +21,7 @@ mod lines;
 mod model_tests;
 mod panel;
 mod questions;
+pub(crate) use questions::address::report as by_address;
 mod runs;
 #[cfg(test)]
 mod samples;
@@ -1037,6 +1039,7 @@ fn library_routes() -> axum::Router<AppState> {
 pub(crate) fn routes() -> axum::Router<AppState> {
     use axum::routing::get;
     axum::Router::new()
+        .merge(address::routes())
         .merge(institution::routes())
         .merge(questions::kept::routes())
         .route(

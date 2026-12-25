@@ -13,6 +13,7 @@ use elzevir_domain::patron::PatronId;
 
 use crate::circulation_rules::CirculationCommand;
 use crate::commands::WriteCommand;
+use crate::notices::NoticeId;
 use crate::password_recovery::RecoveryCommand;
 use crate::patron_enrolment::EnrolmentCommand;
 use crate::patrons::PatronCommand;
@@ -29,6 +30,8 @@ pub struct Named<'a> {
     /// By a card number, current or former. Nobody the account sees with this number is
     /// answered as nobody with this number.
     pub card: Option<&'a str>,
+    /// The patron a notice is to.
+    pub notice: Option<NoticeId>,
     /// The home branch the command gives a patron.
     pub placed_at: Option<BranchId>,
 }
@@ -114,12 +117,16 @@ fn patrons(command: &PatronCommand) -> Named<'_> {
         PatronCommand::Erasure(command) => Named::patron(command.patron()),
         PatronCommand::AnswerPolicy(answer) => Named::patron(answer.patron),
         PatronCommand::CloseAccount(close) => Named::patron(close.patron),
+        // The lists of notices name only patrons the account sees.
+        PatronCommand::ViewNotices { patrons } => Named {
+            patrons: patrons.clone(),
+            ..Named::default()
+        },
         // Whoever is serving a patron who moved to another branch may still end the service.
         PatronCommand::EndService(_)
         // These record that a list of the branch's work was read.
         | PatronCommand::ViewWaitingHolds { .. }
         | PatronCommand::ViewHoldQueue { .. }
-        | PatronCommand::ViewNotices { .. }
         // Many patrons at once: part 2 of roadmap item R-02 asks patron by patron.
         | PatronCommand::ImportSheet(_)
         | PatronCommand::Batch(_)
@@ -171,6 +178,11 @@ fn circulation(command: &CirculationCommand) -> Named<'_> {
             StaffRestrictionCommand::Lift(lift) => one(lift.patron),
             StaffRestrictionCommand::ChangeType(_) => Named::default(),
         },
+        CirculationCommand::MarkNotice { notice, .. }
+        | CirculationCommand::ResendNotice { notice } => Named {
+            notice: Some(*notice),
+            ..Named::default()
+        },
         // The work of a branch on the Items it has at hand, whoever they are for.
         CirculationCommand::Checkin(_)
         | CirculationCommand::Renew(_)
@@ -182,10 +194,8 @@ fn circulation(command: &CirculationCommand) -> Named<'_> {
         | CirculationCommand::ActOnWaitingHolds(_)
         | CirculationCommand::CollectWaitingHold(_)
         | CirculationCommand::MoveHold(_)
-        // Many patrons at once, and a notice by its number: part 2 of roadmap item R-02.
+        // Many patrons at once: the third pull request of roadmap item R-02's lists.
         | CirculationCommand::DischargeClass(_)
-        | CirculationCommand::MarkNotice { .. }
-        | CirculationCommand::ResendNotice { .. }
         // Settings of the institution, and what the server or the Koha switch does.
         | CirculationCommand::SetRules(_)
         | CirculationCommand::SetStartingRules { .. }

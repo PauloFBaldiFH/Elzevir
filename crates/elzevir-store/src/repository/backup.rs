@@ -5,43 +5,52 @@ use elzevir_app::repository::{ObjectHash, ObjectInfo};
 use rusqlite::{Connection, OpenFlags, params};
 use std::path::Path;
 
-/// Whether the verified snapshot includes retained repository versions.
+/// The query that lists the hashes `source` retains: those of every version and those of
+/// the documents of purchases (docs/specs/acquisitions/purchase-documents.md, item 10).
+/// `None` for a snapshot from before the repository.
+fn retained(source: &Connection) -> Result<Option<&'static str>, StoreError> {
+    let has = |table: &str| {
+        source.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?1)",
+            [table],
+            |row| row.get::<_, bool>(0),
+        )
+    };
+    Ok(match (has("repo_versions")?, has("purchase_files")?) {
+        (false, _) => None,
+        (true, false) => Some("SELECT DISTINCT object_hash FROM repo_versions"),
+        (true, true) => Some(
+            "SELECT object_hash FROM repo_versions UNION SELECT object_hash FROM purchase_files",
+        ),
+    })
+}
+
+/// Whether the verified snapshot includes files the storage must keep.
 ///
 /// # Errors
 /// The snapshot cannot be inspected.
 pub fn snapshot_contains_objects(snapshot: &Path) -> Result<bool, StoreError> {
     let source = crate::schema::open_reader(snapshot)?;
-    let available: bool = source.query_row(
-        "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE name='repo_versions')",
-        [],
-        |row| row.get(0),
-    )?;
-    if !available {
+    let Some(retained) = retained(&source)? else {
         return Ok(false);
-    }
-    Ok(
-        source.query_row("SELECT EXISTS(SELECT 1 FROM repo_versions)", [], |row| {
-            row.get(0)
-        })?,
-    )
+    };
+    Ok(source.query_row(&format!("SELECT EXISTS({retained})"), [], |row| row.get(0))?)
 }
 
-/// Unique objects referenced by any version in an immutable database snapshot,
+/// Unique objects referenced by any version or document of a purchase in an immutable database snapshot,
 /// in digest order. Enforces the archive writer's manifest budget before allocation grows.
 ///
 /// # Errors
 /// Fails on a broken reference, invalid size, unreadable schema or excessive inventory.
 pub fn snapshot_objects(snapshot: &Path, limit: usize) -> Result<Vec<ObjectInfo>, StoreError> {
     let source = crate::schema::open_reader(snapshot)?;
-    let version: i64 = source.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-    if version < 62 {
+    let Some(retained) = retained(&source)? else {
         return Ok(Vec::new());
-    }
-    let mut query = source.prepare(
-        "SELECT v.object_hash,o.bytes
-        FROM (SELECT DISTINCT object_hash FROM repo_versions) v
+    };
+    let mut query = source.prepare(&format!(
+        "SELECT v.object_hash,o.bytes FROM ({retained}) v
         LEFT JOIN repo_objects o ON o.sha256=v.object_hash ORDER BY v.object_hash",
-    )?;
+    ))?;
     let mut rows = query.query([])?;
     let mut objects = Vec::new();
     while let Some(row) = rows.next()? {
@@ -70,8 +79,10 @@ pub fn snapshot_objects(snapshot: &Path, limit: usize) -> Result<Vec<ObjectInfo>
 /// An unreadable snapshot or a failed index transaction prevents backup publication.
 pub fn pin_backup(snapshot: &Path, index: &Path, id: &str, local: bool) -> Result<(), StoreError> {
     let source = crate::schema::open_reader(snapshot)?;
-    let mut hashes =
-        source.prepare("SELECT DISTINCT object_hash FROM repo_versions ORDER BY object_hash")?;
+    let Some(retained) = retained(&source)? else {
+        return Ok(());
+    };
+    let mut hashes = source.prepare(&format!("{retained} ORDER BY object_hash"))?;
     let mut rows = hashes.query([])?;
     let mut index = Connection::open(index)?;
     index.execute_batch(

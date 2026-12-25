@@ -19,6 +19,7 @@ use crate::password_recovery::{RecoveryCommand, RecoveryOutput};
 use crate::patron_details::DetailsCommand;
 use crate::patron_enrolment::{EnrolmentCommand, EnrolmentOutput};
 use crate::patrons::{CategoryChange, PatronOutput};
+use crate::purchase_files::{PurchaseFileCommand, PurchaseOwner};
 use crate::registries::{RegistryChange, RegistryEntry};
 use crate::serial_alerts::{SerialAlertChange, SerialAlertCommand};
 use crate::serial_issues::IssueCommand;
@@ -221,6 +222,14 @@ pub(super) fn basket(command: &BasketCommand, output: &WriteOutput) -> Touched {
         | BasketCommand::RecordOrderMail { id, .. } => one(E::Basket, id.0),
         BasketCommand::Delete(deletion) => one(E::Basket, deletion.id.0),
         BasketCommand::MigrateKoha(_) => Touched::Nothing(Untouched::Bulk),
+    }
+}
+
+/// A document of a purchase, in the history of the basket or invoice it is attached to.
+pub(super) fn purchase_file(command: &PurchaseFileCommand) -> Touched {
+    match command.owner() {
+        PurchaseOwner::Basket(id) => one(E::Basket, id.0),
+        PurchaseOwner::Invoice(id) => one(E::Invoice, id.0),
     }
 }
 

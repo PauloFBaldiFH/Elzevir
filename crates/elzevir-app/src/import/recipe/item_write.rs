@@ -3,12 +3,12 @@
 //! catalog showed (spec `import-recipe.md`, Writing items, points 1 to 3;
 //! ADR 0018). As for title rows, the store gathers what it saw and the
 //! decision is here, with no I/O, so preview and writer decide alike.
-use std::collections::BTreeSet;
+use std::collections::HashSet;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::project::ProjectedItem;
-use super::write::{OnMatch, Outcome, SAMPLE};
+use super::write::{OnMatch, Outcome, SAMPLE, Short, short};
 use crate::catalog::CodeLists;
 use crate::import::sheet::resolve_item;
 use crate::items::ItemFields;
@@ -51,7 +51,7 @@ pub enum Title {
 }
 
 /// Why an Item row cannot be written.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(tag = "reason", rename_all = "snake_case")]
 pub enum ItemRefusal {
     /// Its title row is refused.
@@ -113,8 +113,9 @@ pub struct ItemBatch {
     /// Item fields the recipe maps, in form order.
     mapped: Vec<&'static str>,
     allow_missing_barcode: bool,
-    identities: BTreeSet<String>,
-    barcodes: BTreeSet<String>,
+    /// By digest, since the review of a whole source holds every copy of it.
+    identities: HashSet<Short>,
+    barcodes: HashSet<Short>,
 }
 
 impl ItemBatch {
@@ -132,8 +133,8 @@ impl ItemBatch {
         Self {
             mapped,
             allow_missing_barcode,
-            identities: BTreeSet::new(),
-            barcodes: BTreeSet::new(),
+            identities: HashSet::new(),
+            barcodes: HashSet::new(),
         }
     }
 
@@ -146,7 +147,7 @@ impl ItemBatch {
         title: Title,
     ) -> ItemOutcome {
         let refused = ItemOutcome::Refused;
-        if !self.identities.insert(item.external_id.clone()) {
+        if !self.identities.insert(short(&item.external_id)) {
             return refused(ItemRefusal::RepeatedIdentity);
         }
         if title == Title::Refused {
@@ -161,7 +162,7 @@ impl ItemBatch {
             }
         };
         if let Some(barcode) = &fields.barcode
-            && !self.barcodes.insert(barcode.clone())
+            && !self.barcodes.insert(short(barcode))
         {
             return refused(ItemRefusal::RepeatedBarcode);
         }
@@ -236,7 +237,7 @@ fn differs(field: &str, read: &ItemFields, stored: &ItemFields) -> bool {
 }
 
 /// Item outcome counts for a preview.
-#[derive(Serialize, Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq, Eq)]
 pub struct ItemCounts {
     /// Item rows that create an Item.
     pub new: u64,
@@ -262,6 +263,15 @@ impl ItemCounts {
         };
         *count += 1;
     }
+
+    /// Adds another page.
+    pub(super) const fn absorb(&mut self, next: &Self) {
+        self.new += next.new;
+        self.imported += next.imported;
+        self.differs += next.differs;
+        self.matched += next.matched;
+        self.refused += next.refused;
+    }
 }
 
 impl Title {
@@ -269,7 +279,9 @@ impl Title {
     #[must_use]
     pub fn of(outcome: &Outcome, on_match: OnMatch) -> Self {
         match (outcome, on_match) {
-            (Outcome::New, _) | (Outcome::Matched { .. }, OnMatch::Create) => Self::Creates,
+            // The record of an earlier row of the page is not stored yet either.
+            (Outcome::New | Outcome::Repeats { .. }, _)
+            | (Outcome::Matched { .. }, OnMatch::Create) => Self::Creates,
             (
                 Outcome::Imported { instance }
                 | Outcome::Differs { instance, .. }
@@ -305,21 +317,21 @@ impl ItemChoice {
 }
 
 /// An Item row the preview lists by number, with no cell values.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct ItemListed {
     /// Logical row of the member that describes it, counting the header
     /// as 1.
     pub row: u64,
     /// For `differs`, the mapped fields whose values differ.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub fields: Vec<&'static str>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fields: Vec<String>,
     /// For `refused`, why.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub refusal: Option<ItemRefusal>,
 }
 
 /// What confirming one page would do to its Items.
-#[derive(Serialize, Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq, Eq)]
 pub struct ItemReview {
     /// Outcome counts.
     pub counts: ItemCounts,
@@ -343,7 +355,7 @@ impl ItemReview {
         match outcome {
             ItemOutcome::Differs { fields, .. } => self.differs.push(ItemListed {
                 row: item.row,
-                fields: fields.clone(),
+                fields: fields.iter().map(ToString::to_string).collect(),
                 refusal: None,
             }),
             ItemOutcome::Refused(refusal) => self.refused.push(ItemListed {

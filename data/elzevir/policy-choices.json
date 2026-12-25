@@ -1164,6 +1164,36 @@
       "consumers": ["opac", "api"]
     },
     {
+      "key": "circulation.holds.several_items",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["DisplayMultiItemHolds"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-several-items",
+      "search_words": "choice-several-items-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac"]
+    },
+    {
+      "key": "circulation.holds.several_titles",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["DisplayMultiPlaceHold"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-several-titles",
+      "search_words": "choice-several-titles-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac"]
+    },
+    {
       "key": "circulation.holds.print_slip_when_set_aside",
       "type": "boolean",
       "koha_default": false,
@@ -1760,6 +1790,22 @@
       "permission": "catalog_policy",
       "sensitivity": "ordinary",
       "consumers": ["catalog", "periodic_run"]
+    },
+    {
+      "key": "catalog.portal.harvest_items",
+      "type": "boolean",
+      "koha_default": false,
+      "koha_empty": false,
+      "exceptions": [],
+      "koha_origin": ["OAI-PMH:ConfFile"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "harvest-sets-title",
+      "question": "choice-harvest-items",
+      "search_words": "choice-harvest-items-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["harvest"]
     },
     {
       "key": "catalog.portal.opac_on_order",

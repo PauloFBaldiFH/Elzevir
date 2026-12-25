@@ -29,6 +29,8 @@ mod row_index;
 mod scratch;
 mod source_set;
 mod table_set;
+mod whole_review;
+pub(crate) use whole_review::Last;
 
 // Staging limits (docs/specs/catalog/import-recipe.md, Keeping preserved cells and
 // lineage, point 11): each operator may hold 10 batches and 4 GiB, and the library as a
@@ -550,6 +552,7 @@ impl Batches {
         item_index::remove(&dir)?;
         link_index::remove(&dir)?;
         row_index::remove(&dir)?;
+        whole_review::remove(&dir)?;
         if dir.entries().map_err(io_error)?.count() != 1 {
             return Err("unexpected batch files prevented cleanup".into());
         }
@@ -796,6 +799,10 @@ fn size(dir: &Dir) -> Result<u64, String> {
         }
         if name == link_index::DIRECTORY {
             length = length.saturating_add(link_index::size(dir)?);
+            continue;
+        }
+        if name == whole_review::DIRECTORY {
+            length = length.saturating_add(whole_review::size(dir)?);
             continue;
         }
         if let Some(index) = row_index::named(&name) {

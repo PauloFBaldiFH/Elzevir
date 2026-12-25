@@ -187,13 +187,13 @@ pub(crate) async fn search(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
+    let actor = session.identity.id;
     let query = PatronQuery::parse(&params.q);
     let page = params.page();
     let offset = (page - 1) * MAX_SEARCH_ROWS;
     let PatronPage { rows, total } = match query.clone() {
         None => PatronPage::default(),
         Some(query) => {
-            let actor = session.identity.id;
             match tokio::task::spawn_blocking(move || desk.search_page(actor, &query, offset)).await
             {
                 Ok(Ok(found)) => found,
@@ -213,7 +213,7 @@ pub(crate) async fn search(
     }
     let can_manage = session.identity.can(Permission::EditPatrons);
     let detail_requests = match state.details.clone().filter(|_| can_manage) {
-        Some(details) => match tokio::task::spawn_blocking(move || details.waiting()).await {
+        Some(details) => match tokio::task::spawn_blocking(move || details.waiting(actor)).await {
             Ok(Ok(waiting)) => waiting.len() as u64,
             Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
         },
@@ -224,7 +224,7 @@ pub(crate) async fn search(
         Err(status) => return status.into_response(),
     };
     let registrations = if can_manage {
-        crate::waiting_registrations::opening_count(&state)
+        crate::waiting_registrations::opening_count(&state, &session)
             .await
             .unwrap_or(0)
     } else {

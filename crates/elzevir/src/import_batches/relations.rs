@@ -4,6 +4,7 @@ use super::{
     Batch, Batches, CANCEL_READ, HashInput, MANIFEST, READER_LOCK, RECIPE, RECIPE_NEXT,
     RELATION_LOCK, SOURCE, State, create_file, io_error, item_index, link_index, load_json,
     lock_file, read_file, remove_if_present, row_index, scratch, source_set, sync_dir,
+    whole_review,
 };
 use cap_std::fs::Dir;
 use elzevir_app::import::batches::{
@@ -17,9 +18,13 @@ use elzevir_app::import::recipe::convert::Staged;
 use elzevir_app::import::recipe::link_values::LinkRows;
 use elzevir_app::import::recipe::patron_rows::{PatronProjector, PatronRow, ProjectedPatron};
 use elzevir_app::import::recipe::patron_write::PAGE_ROWS;
-use elzevir_app::import::recipe::project::{Copies, ProjectionError, Projector, Window};
+use elzevir_app::import::recipe::project::{
+    Copies, LeftOutItems, ProjectionError, Projector, Window,
+};
 use elzevir_app::import::recipe::propose::{Declared, propose_declared};
 use elzevir_app::import::recipe::propose_patrons::propose_patrons;
+use elzevir_app::import::recipe::whole::{Decided, Gather, Whole};
+use elzevir_app::import::recipe::write::WriteRequest;
 use elzevir_app::import::recipe::{
     Document, Engine, PatronRecipe, Reader, Recipe as ImportRecipe, RecipeError, rehearse,
 };
@@ -380,82 +385,74 @@ impl Batches {
         let limit = self.spill_limit()?;
         let set_sha256 = batch.sha256.clone();
         self.review_unread(batch, |directory, sources| {
-            let subject = RecipeRows::new(
-                sources,
-                (&set_sha256, projector.recipe_sha256(), &recipe.engine),
-                projector.subject(),
-            )?;
-            let index = subject.index(directory, row_index::CATALOG, limit, || {
-                source_set::verify(sources, ActiveSource::open(directory, 0)?)?;
-                if rehearse_members(recipe, directory, sources)?.offerable() {
-                    Ok(None)
-                } else {
-                    Err("the recipe is not offerable for writing".into())
-                }
-            })?;
-            if committed >= index.rows {
-                return Err(ProjectionError::Range.to_string());
-            }
-            let mut limit = limit.saturating_sub(row_index::size(directory, row_index::CATALOG)?);
-            let mut copies = match projector.item_member() {
-                Some(item) => {
-                    if !item_index::current(directory, projector)? {
-                        item_index::build(
-                            directory,
-                            limit,
-                            projector,
-                            member_rows(directory, sources, item.member())?,
-                            member_rows(directory, sources, projector.subject())?,
-                        )?;
-                        // The link index shares what the quota left.
-                        limit = limit.saturating_sub(item_index::size(directory)?);
-                    }
-                    Some((item, item_index::page(directory, committed)?))
-                }
-                None => None,
-            };
-            let left_out_items = match copies {
-                Some(_) => item_index::left_out(directory)?,
-                None => None,
-            };
-            let members = &recipe.source.members;
-            let mut links = if projector.reads_other_members() {
-                if !link_index::current(directory, projector, members)? {
-                    link_index::build(directory, limit, projector, members, |number| {
-                        let member = number
-                            .checked_sub(1)
-                            .and_then(|index| members.get(index))
-                            .ok_or("the recipe names a member it does not have")?;
-                        member_rows(directory, sources, member)
-                    })?;
-                }
-                Some(link_index::page(directory, committed)?)
-            } else {
-                None
-            };
-            let (first, rows) = subject.page(directory, &index, committed)?;
-            projector
-                .window_from(
-                    first,
-                    rows,
-                    committed,
-                    |index, row| match copies.as_mut() {
-                        Some((item, page)) => page.copies(item, index, row),
-                        None => Ok(Copies::Rows(Vec::new())),
-                    },
-                    |index, _| {
-                        Ok(links
-                            .as_mut()
-                            .map_or(LinkRows::Rows(Vec::new()), |page| page.rows(index)))
-                    },
-                )
-                .map(|window| Window {
-                    total: index.rows,
-                    left_out_items,
-                    ..window
-                })
-                .map_err(|error| error.to_string())
+            RecipePages::open(
+                (directory, sources, &set_sha256),
+                (projector, recipe),
+                limit,
+                committed,
+            )?
+            .window(committed)
         })
+    }
+
+    /// Goes through every page a recipe has still to write (ADR 0048, item
+    /// 1): `decide` says what the writer would do to each one. The sum and
+    /// the listed rows are kept beside the batch under `asked`, in place of
+    /// the review before, and the sum is returned with its digest.
+    pub(crate) fn recipe_whole(
+        self,
+        batch: Batch,
+        projector: &Projector<'_>,
+        committed: usize,
+        (asked, request): (&str, &WriteRequest),
+        mut decide: impl FnMut(&Window) -> Result<Decided, String>,
+    ) -> Result<Box<SourceReview<(Whole, String)>>, String> {
+        let limit = self.spill_limit()?;
+        let set_sha256 = batch.sha256.clone();
+        let revision = batch.revision;
+        self.review_unread(batch, |directory, sources| {
+            let mut kept = whole_review::Writer::create(directory, limit)?;
+            let indexed = index_sizes(directory)?;
+            let pages = RecipePages::open(
+                (directory, sources, &set_sha256),
+                (projector, &request.recipe),
+                limit,
+                committed,
+            )?;
+            // An index built now takes its room from the review.
+            kept.spend(index_sizes(directory)?.saturating_sub(indexed))?;
+            let mut gather = Gather::new(committed, pages.index.rows);
+            let mut next = committed;
+            while next < pages.index.rows {
+                let window = pages.window(next)?;
+                if window.end <= next {
+                    return Err("a page of the recipe has no row".into());
+                }
+                next = window.end;
+                let lists = gather
+                    .add(&window.rows, decide(&window)?)
+                    .map_err(|error| error.to_string())?;
+                kept.add(&lists)?;
+                kept.went(next - committed, pages.index.rows - committed)?;
+            }
+            let (whole, digest) = gather.finish().ok_or("the recipe has no row to review")?;
+            kept.finish((asked, revision, request), whole, digest)
+        })
+    }
+
+    /// What the last review of everything was asked, or how far it is.
+    pub(crate) fn last_whole(&self, batch: &Batch) -> Result<whole_review::Last, String> {
+        whole_review::last(&self.batch_dir(&batch.id)?)
+    }
+
+    /// The kept answer to `asked`, showing the listed rows after `from`.
+    pub(crate) fn kept_whole(
+        &self,
+        batch: &Batch,
+        asked: &str,
+        from: u64,
+    ) -> Result<Option<(Whole, String)>, String> {
+        whole_review::load(&self.batch_dir(&batch.id)?, asked, from)
     }
 
     /// Checks and rehearses a recipe for a set captured for patrons (spec
@@ -981,6 +978,120 @@ impl<'a> RecipeRows<'a> {
             .map_err(|error| error.to_string())?
             .map(|row| row.map(|row| row.cells));
         Ok((first, rows))
+    }
+}
+
+/// Bytes the indexes of a batch take.
+fn index_sizes(directory: &Dir) -> Result<u64, String> {
+    Ok(row_index::size(directory, row_index::CATALOG)?
+        .saturating_add(item_index::size(directory)?)
+        .saturating_add(link_index::size(directory)?))
+}
+
+/// The pages of the member a complete recipe writes, with the copies and
+/// links of each title.
+struct RecipePages<'a> {
+    directory: &'a Dir,
+    projector: &'a Projector<'a>,
+    subject: RecipeRows<'a>,
+    index: row_index::RowIndex,
+    left_out_items: Option<LeftOutItems>,
+}
+
+impl<'a> RecipePages<'a> {
+    /// Rehearses the recipe and builds each index beside the batch that is
+    /// missing or was built from another recipe or member. `committed` rows
+    /// are written already, and there has to be one more.
+    fn open(
+        (directory, sources, set_sha256): (&'a Dir, &'a SourceSet, &str),
+        (projector, recipe): (&'a Projector<'a>, &ImportRecipe),
+        limit: u64,
+        committed: usize,
+    ) -> Result<Self, String> {
+        let subject = RecipeRows::new(
+            sources,
+            (set_sha256, projector.recipe_sha256(), &recipe.engine),
+            projector.subject(),
+        )?;
+        let index = subject.index(directory, row_index::CATALOG, limit, || {
+            source_set::verify(sources, ActiveSource::open(directory, 0)?)?;
+            if rehearse_members(recipe, directory, sources)?.offerable() {
+                Ok(None)
+            } else {
+                Err("the recipe is not offerable for writing".into())
+            }
+        })?;
+        if committed >= index.rows {
+            return Err(ProjectionError::Range.to_string());
+        }
+        let mut limit = limit.saturating_sub(row_index::size(directory, row_index::CATALOG)?);
+        let mut left_out_items = None;
+        if let Some(item) = projector.item_member() {
+            if !item_index::current(directory, projector)? {
+                item_index::build(
+                    directory,
+                    limit,
+                    projector,
+                    member_rows(directory, sources, item.member())?,
+                    member_rows(directory, sources, projector.subject())?,
+                )?;
+                // The link index shares what the quota left.
+                limit = limit.saturating_sub(item_index::size(directory)?);
+            }
+            left_out_items = item_index::left_out(directory)?;
+        }
+        let members = &recipe.source.members;
+        if projector.reads_other_members() && !link_index::current(directory, projector, members)? {
+            link_index::build(directory, limit, projector, members, |number| {
+                let member = number
+                    .checked_sub(1)
+                    .and_then(|index| members.get(index))
+                    .ok_or("the recipe names a member it does not have")?;
+                member_rows(directory, sources, member)
+            })?;
+        }
+        Ok(Self {
+            directory,
+            projector,
+            subject,
+            index,
+            left_out_items,
+        })
+    }
+
+    /// The page after `committed` data rows.
+    fn window(&self, committed: usize) -> Result<Window, String> {
+        let mut copies = match self.projector.item_member() {
+            Some(item) => Some((item, item_index::page(self.directory, committed)?)),
+            None => None,
+        };
+        let mut links = if self.projector.reads_other_members() {
+            Some(link_index::page(self.directory, committed)?)
+        } else {
+            None
+        };
+        let (first, rows) = self.subject.page(self.directory, &self.index, committed)?;
+        self.projector
+            .window_from(
+                first,
+                rows,
+                committed,
+                |index, row| match copies.as_mut() {
+                    Some((item, page)) => page.copies(item, index, row),
+                    None => Ok(Copies::Rows(Vec::new())),
+                },
+                |index, _| {
+                    Ok(links
+                        .as_mut()
+                        .map_or(LinkRows::Rows(Vec::new()), |page| page.rows(index)))
+                },
+            )
+            .map(|window| Window {
+                total: self.index.rows,
+                left_out_items: self.left_out_items.clone(),
+                ..window
+            })
+            .map_err(|error| error.to_string())
     }
 }
 

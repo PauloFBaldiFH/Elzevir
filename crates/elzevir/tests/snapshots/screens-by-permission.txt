@@ -97,6 +97,7 @@
 /equipe/circulacao/notas: circulation_back_office
 /equipe/circulacao/registro-minimo: cataloguing fast_cataloging
 /equipe/circulacao/renovacao: operate_desk
+/equipe/circulacao/reservar: none
 /equipe/circulacao/restricoes: circulation_back_office
 /equipe/circulacao/separar: circulation_back_office
 /equipe/circulacao/situacoes: circulation_back_office

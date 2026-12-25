@@ -11,6 +11,8 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::reports::ReportReader;
+use elzevir_app::reports::address::{Marked, NotPublic, Validity, not_public};
+use elzevir_app::reports::definition;
 use elzevir_app::reports::institution::{
     Group, GroupChange, GroupId, InstitutionReport, ReportRefusal, Shelf, group_name,
 };
@@ -18,8 +20,8 @@ use elzevir_app::reports::studio::{History, LibraryChange, PreviewError, Revisio
 use elzevir_app::reports::{ReportError, search_text};
 use elzevir_app::staff::{Permission, StaffAccount};
 use elzevir_web_templates::{
-    I18n, InstitutionReportRow, Notice, ReportGive, ReportGroupRow, ReportGroups, ReportOfAll,
-    ReportShelf, ReportsOfAll,
+    I18n, InstitutionReportRow, Notice, ReportAddress, ReportGive, ReportGroupRow, ReportGroups,
+    ReportOfAll, ReportShelf, ReportsOfAll,
 };
 use serde::{Deserialize, Serialize};
 
@@ -47,15 +49,15 @@ pub(super) fn routes() -> Router<AppState> {
         )
 }
 
-fn page_of(id: i64) -> String {
+pub(super) fn page_of(id: i64) -> String {
     format!("{LIST}/{id}")
 }
 
 /// Who asks, and what answers.
-struct Opened {
-    session: ActiveSession,
-    account: StaffAccount,
-    reader: Arc<dyn ReportReader>,
+pub(super) struct Opened {
+    pub(super) session: ActiveSession,
+    pub(super) account: StaffAccount,
+    pub(super) reader: Arc<dyn ReportReader>,
 }
 
 impl Opened {
@@ -79,14 +81,14 @@ impl Opened {
     }
 
     /// The same, for the list, which an account that only runs reports opens as well.
-    async fn to_run(state: &AppState, headers: &HeaderMap) -> Result<Self, Response> {
+    pub(super) async fn to_run(state: &AppState, headers: &HeaderMap) -> Result<Self, Response> {
         let who = run_access(state, headers).await;
         who.and_then(|who| Self::with(state, who))
             .map_err(|refused| *refused)
     }
 
     /// The same, for a form that carries the token of the session.
-    async fn to_change(
+    pub(super) async fn to_change(
         state: &AppState,
         headers: &HeaderMap,
         csrf: &str,
@@ -99,7 +101,7 @@ impl Opened {
     }
 
     /// Whether a form came from the session's own page.
-    fn sent(&self, csrf: &str) -> bool {
+    pub(super) fn sent(&self, csrf: &str) -> bool {
         tokens_match(&self.session.csrf, csrf)
     }
 
@@ -112,7 +114,7 @@ impl Opened {
         self.account.permissions.contains(&Permission::ReportSql)
     }
 
-    async fn read<T: Send + 'static>(
+    pub(super) async fn read<T: Send + 'static>(
         &self,
         read: impl FnOnce(&dyn ReportReader) -> Result<T, ReportError> + Send + 'static,
     ) -> Result<T, Response> {
@@ -166,7 +168,7 @@ pub(crate) async fn may_read(
 }
 
 /// What to say of a change that was not made, or the answer when there is nothing to say.
-fn told(t: &I18n, failed: PreviewError) -> Result<Notice, Box<Response>> {
+pub(super) fn told(t: &I18n, failed: PreviewError) -> Result<Notice, Box<Response>> {
     match failed {
         PreviewError::Told(refusal) => Ok(refused(why(t, &refusal))),
         PreviewError::Refused => Ok(refused(t.get("report-all-refused"))),
@@ -186,16 +188,20 @@ pub(super) fn why(t: &I18n, refusal: &ReportRefusal) -> String {
         ReportRefusal::ManyKept { most } => {
             t.get_with("report-kept-many", "most", &most.to_string())
         }
+        ReportRefusal::ManyKeys { most } => {
+            t.get_with("report-key-many", "most", &most.to_string())
+        }
+        ReportRefusal::NotPublic(why) => why_not_public(t, *why),
         ReportRefusal::Full { most } => t.get_with("report-all-full", "most", &most.to_string()),
     }
 }
 
-fn shown(status: StatusCode, html: Response) -> Response {
+pub(super) fn shown(status: StatusCode, html: Response) -> Response {
     (status, [(header::CACHE_CONTROL, "no-store")], html).into_response()
 }
 
 /// What a page with a notice answers: a refusal is one for the browser as well.
-fn status_of(notice: Option<&Notice>) -> StatusCode {
+pub(super) fn status_of(notice: Option<&Notice>) -> StatusCode {
     match notice {
         Some(notice) if notice.refused => StatusCode::UNPROCESSABLE_ENTITY,
         _ => StatusCode::OK,
@@ -423,7 +429,7 @@ async fn one(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<i
 }
 
 /// The page of a report, with what was typed when a change was refused.
-async fn show_one(
+pub(super) async fn show_one(
     state: &AppState,
     opened: &Opened,
     id: i64,
@@ -443,10 +449,10 @@ async fn show_one(
                 .find(|report| report.saved.0 == id)
                 .and_then(|report| report.shelf);
             let kept = reader.kept_results(account, id, today)?.len();
-            Ok((shelf, reader.report_groups()?, kept))
+            Ok((shelf, reader.report_groups()?, kept, reader.marked(id)?))
         })
         .await;
-    let (shelf, groups, kept) = match read {
+    let (shelf, groups, kept, marked) = match read {
         Ok(read) => read,
         Err(response) => return response,
     };
@@ -473,9 +479,57 @@ async fn show_one(
                 .get_numbers("report-all-delete-kept", &kept)
         }),
         shelf: ReportShelf::new(group, subgroup, &names(&groups), unsaved),
+        address: address_of(&state.inner.i18n, opened, &history, marked),
         notice: notice.as_ref(),
     };
     shown(status_of(notice.as_ref()), render(&page).into_response())
+}
+
+/// What the page of a report says of its address, when the engine reads the report.
+fn address_of(
+    t: &I18n,
+    opened: &Opened,
+    history: &History,
+    marked: Option<Marked>,
+) -> Option<ReportAddress> {
+    if history.selected.mode != "blocks" {
+        return None;
+    }
+    let report = definition::open_in(&history.selected.body, &|named| {
+        Some(t.get(questions::word(named)))
+    })
+    .ok()?;
+    let administers = (opened.account.permissions).contains(&Permission::System);
+    Some(ReportAddress {
+        validities: (Validity::ALL.into_iter())
+            .map(|validity| {
+                let minutes = validity.minutes();
+                let chosen = marked
+                    .as_ref()
+                    .is_some_and(|marked| marked.validity == validity);
+                (minutes, t.get(&format!("report-address-{minutes}")), chosen)
+            })
+            .collect(),
+        parameters: (report.questions())
+            .map(|(question, asked)| {
+                let label = question.title.clone();
+                let label = label.unwrap_or_else(|| questions::label(t, asked));
+                (questions::field_of(question), label)
+            })
+            .collect(),
+        marked: marked.is_some(),
+        public_by: marked.and_then(|marked| marked.public_by),
+        closed: not_public(&report).map(|why| why_not_public(t, why)),
+        administers,
+    })
+}
+
+/// Why a report stays closed to the public.
+fn why_not_public(t: &I18n, why: NotPublic) -> String {
+    match why {
+        NotPublic::Field(field) => t.get_with("report-address-personal", "field", &t.get(field)),
+        NotPublic::Lines(entity) => t.get_with("report-address-lines", "entity", &t.get(entity)),
+    }
 }
 
 /// Who saved a revision, and when.

@@ -4278,6 +4278,8 @@ function showSelection() {
   if (labelBatch) labelBatch.href = `/equipe/etiquetas/lotes/adicionar?${heads}`;
   const labelPrint = bar.querySelector("a.selection-label-print");
   if (labelPrint) labelPrint.href = `/equipe/etiquetas/impressao?${heads}`;
+  const holds = bar.querySelector("a.selection-title-holds");
+  if (holds) holds.href = `/equipe/circulacao/reservar?${heads}`;
 }
 
 document.addEventListener("click", (event) => {

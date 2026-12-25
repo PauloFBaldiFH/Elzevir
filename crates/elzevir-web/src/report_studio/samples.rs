@@ -5,6 +5,7 @@
 
 use elzevir_app::reports;
 use elzevir_app::reports::definition::Definition;
+use elzevir_app::reports::ready::READY;
 use serde_json::{Value, json};
 
 #[path = "../../../elzevir-app/src/reports/compiler/any_report.rs"]
@@ -188,6 +189,15 @@ fn held(definition: &Value) -> bool {
         && (summary.get("chart")).is_none_or(|chart| only(chart, &["draw", "measure", "series"]))
 }
 
+/// The reports the product brings written, with every entry of the corpus that is built.
+fn ready() -> impl Iterator<Item = (String, Value)> {
+    READY.iter().map(|ready| {
+        let written = ready.written(|key| format!("Title of {key}")).unwrap();
+        let body = canonical(serde_json::from_str(&written).unwrap());
+        (format!("ready {}", ready.name), body)
+    })
+}
+
 /// Reports drawn with choices that are the same each time, without those the editor refuses.
 fn drawn() -> impl Iterator<Item = (String, Value)> {
     let mut seed = 2026_u32;
@@ -215,6 +225,7 @@ fn the_browser_test_opens_every_kind_of_report() {
         .map(|(name, body)| (name.to_owned(), body))
         .chain([("odd".to_owned(), odd())])
         .chain(templates)
+        .chain(ready())
         .chain(drawn());
     let lines: Vec<_> = all
         .map(|(name, body)| json!({"name": name, "definition": canonical(body)}).to_string())

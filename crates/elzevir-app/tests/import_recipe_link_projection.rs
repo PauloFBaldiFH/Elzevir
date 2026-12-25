@@ -10,7 +10,9 @@
 use elzevir_app::catalog::{AuthorityLink, NewRecord};
 use elzevir_app::import::recipe::project::{PAGE_LINKS, ProjectedRow, ProjectionError, Projector};
 use elzevir_app::import::recipe::rehearse::{LinkRefusal, RefusedLink};
-use elzevir_app::import::recipe::write::{Choice, Outcome, Refusal, Seen, classify, differences};
+use elzevir_app::import::recipe::write::{
+    Choice, Earlier, Outcome, Refusal, Seen, classify, differences,
+};
 use elzevir_app::import::recipe::{Engine, Recipe};
 use elzevir_domain::catalog::{AgentKind, AuthorityLinkKind, SubjectKind};
 use serde_json::{Value, json};
@@ -222,6 +224,7 @@ fn a_refused_link_row_refuses_the_title_with_its_member_row_and_reason() {
             },
             Choice::default_for(["Work.title"]),
             &["Work.title".to_owned()],
+            &Earlier::default(),
         );
         assert_eq!(
             outcome,

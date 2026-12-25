@@ -275,6 +275,12 @@ impl OaiSetStore for ElzevirStore {
 }
 
 impl OaiSetEditor for ElzevirStore {
+    fn records_with_items(&self) -> Result<u64, OaiUnavailable> {
+        self.readers()
+            .read(crate::harvest_items::records)
+            .map_err(|error: rusqlite::Error| unavailable(error))
+    }
+
     fn change_oai_sets(
         &self,
         actor: StaffId,

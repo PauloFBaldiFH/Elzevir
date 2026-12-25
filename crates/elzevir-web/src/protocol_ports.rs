@@ -18,7 +18,7 @@ pub(crate) struct ProtocolPorts {
     pub sets: Option<Arc<dyn OaiSetEditor>>,
     /// SRU, at `/sru`.
     pub sru: Option<SruServer>,
-    /// The records as other programs read them, for a record as data.
+    /// The records as other programs read them, for a record as data and the site map.
     pub public_records: Option<Arc<dyn OaiCatalog>>,
 }
 
@@ -45,7 +45,8 @@ impl AppState {
     }
 
     /// Connects the records the programs of others read at the addresses of the OPAC
-    /// (docs/specs/opac/record-as-data.md). Without them no record answers as data.
+    /// (docs/specs/opac/record-as-data.md and docs/specs/opac/found-by-search-engines.md, item
+    /// 14). Without them no record answers as data and there is no site map.
     #[must_use]
     pub fn with_public_records(mut self, records: Arc<dyn OaiCatalog>) -> Self {
         self.protocols.public_records = Some(records);

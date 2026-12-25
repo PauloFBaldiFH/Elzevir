@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 366: the last discovery of servers to copy records from
+-- 371: the last discovery of servers to copy records from
 -- (docs/specs/catalog/copy-cataloging.md, items 41 to 41e), one line, and what it found.
 -- Another discovery takes its place.
 CREATE TABLE IF NOT EXISTS server_discovery (

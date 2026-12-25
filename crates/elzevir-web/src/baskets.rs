@@ -26,7 +26,7 @@ use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{
     BasketChoice, BasketClosing, BasketDeleting, BasketFact, BasketForm, BasketRow,
     BasketTotalsView, BasketUsersForm, I18n, Notice, OrderLineRow, OrderSheetChoice,
-    OrderVendorRow, StaffBasket, StaffOrderVendors, StaffVendorBaskets,
+    OrderVendorRow, PurchaseFilesLink, StaffBasket, StaffOrderVendors, StaffVendorBaskets,
 };
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -490,6 +490,7 @@ struct Page {
     deleting: Option<BasketDeleting>,
     send_order: Option<String>,
     history: Option<String>,
+    documents: Option<PurchaseFilesLink>,
     lines: Option<Vec<OrderLineRow>>,
     sheet: Option<OrderSheetChoice>,
     new_line: Option<String>,
@@ -514,6 +515,7 @@ fn basket_response(state: &AppState, session: &ActiveSession, page: Page) -> Res
         deleting: page.deleting,
         send_order: page.send_order,
         history: page.history,
+        documents: page.documents,
         lines: page.lines,
         sheet: page.sheet,
         new_line: page.new_line,
@@ -589,6 +591,7 @@ async fn new_page(
         deleting: None,
         send_order: None,
         history: None,
+        documents: None,
         sheet: None,
         lines: None,
         new_line: None,
@@ -749,6 +752,20 @@ fn facts(
     facts
 }
 
+/// What basket page `page` offers beside the lines: the spreadsheet, which `comes_back`
+/// when lines may change, and the documents.
+async fn beside(
+    state: &AppState,
+    opened: &Opened,
+    stored: &StoredBasket,
+    page: &str,
+    comes_back: bool,
+) -> Result<(Option<OrderSheetChoice>, Option<PurchaseFilesLink>), Box<Response>> {
+    let sheet = crate::order_sheets::choice(state, &opened.session, page, comes_back).await?;
+    let owner = elzevir_app::purchase_files::PurchaseOwner::Basket(stored.id);
+    Ok((sheet, crate::purchase_files::link(state, owner).await?))
+}
+
 /// The page of `stored`, with `posted` in its header form and `refusal` explained.
 pub(crate) async fn basket_page_of(
     state: &AppState,
@@ -830,10 +847,9 @@ pub(crate) async fn basket_page_of(
         && state.order_mail.is_some()
         && lines.as_ref().is_some_and(|lines| !lines.is_empty()))
     .then(|| crate::basket_order_mail::send_order_of(stored.id));
-    let comes_back = new_line.is_some();
-    let sheet = match crate::order_sheets::choice(state, &opened.session, &action, comes_back).await
+    let (sheet, documents) = match beside(state, opened, &stored, &action, new_line.is_some()).await
     {
-        Ok(sheet) => sheet,
+        Ok(beside) => beside,
         Err(response) => return *response,
     };
     let page = Page {
@@ -851,6 +867,7 @@ pub(crate) async fn basket_page_of(
             "/equipe/aquisicao/cestas/{}/historico",
             stored.id.0
         )),
+        documents,
         lines,
         sheet,
         new_line,

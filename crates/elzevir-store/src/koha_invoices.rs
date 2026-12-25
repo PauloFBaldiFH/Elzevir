@@ -10,7 +10,7 @@
 use std::collections::BTreeMap;
 
 use elzevir_app::commands::WriteRefusal;
-use elzevir_app::invoices::{InvoiceOutput, InvoiceSwitched};
+use elzevir_app::invoices::{InvoiceId, InvoiceOutput, InvoiceSwitched};
 use elzevir_app::koha_migration::{KohaInvoice, KohaInvoiceAdjustment};
 use elzevir_app::koha_verify::{FoundAdjustment, FoundInvoice};
 use elzevir_domain::acquisitions::adjustment::Adjustment;
@@ -232,6 +232,30 @@ fn amount(row: &rusqlite::Row<'_>, index: usize) -> rusqlite::Result<Option<Amou
             })
         })
         .transpose()
+}
+
+impl crate::ElzevirStore {
+    /// The invoices the switch brought, by Koha's `invoiceid`, for their files
+    /// (purchase-documents.md, item 12).
+    ///
+    /// # Errors
+    /// The database could not be read.
+    pub fn koha_invoice_numbers(&self) -> Result<BTreeMap<String, InvoiceId>, StoreError> {
+        self.readers()
+            .read(|connection| {
+                connection
+                    .prepare(
+                        "SELECT k.koha_key, i.id
+                         FROM koha_keys k JOIN invoices i ON i.id = k.local_id
+                         WHERE k.kind = ?1",
+                    )?
+                    .query_map([INVOICE_KEY], |row| {
+                        Ok((row.get(0)?, InvoiceId(row.get(1)?)))
+                    })?
+                    .collect::<rusqlite::Result<_>>()
+            })
+            .map_err(StoreError::from)
+    }
 }
 
 /// The invoices the switch brought, by Koha's `invoiceid`, for `verify-koha` (item 21).

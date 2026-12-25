@@ -109,7 +109,7 @@ fn status(t: &I18n, hold: &PatronHold) -> String {
 }
 
 /// A hold refusal told to the patron.
-const fn refusal_key(refusal: &HoldRefused) -> &'static str {
+pub(crate) const fn refusal_key(refusal: &HoldRefused) -> &'static str {
     match refusal {
         // Setting aside is the desk's; its refusals never reach a patron.
         HoldRefused::UnknownPatron
@@ -176,12 +176,24 @@ struct Record {
     pickups: Vec<PickupChoice>,
     any_item: bool,
     items: Vec<HoldItemChoice>,
+    /// Whether the patron may choose several of them.
+    several_items: bool,
     /// Each Item of the record with its barcode, to place an Item hold.
     barcodes: Vec<(ItemId, Option<String>)>,
     /// What the library lets and makes the patron say about the days.
     days: HoldDaysRules,
     /// Whether the library lets the patron write a note.
     notes: bool,
+}
+
+impl Record {
+    /// The barcode an Item of the record is held by.
+    fn barcode_of(&self, wanted: ItemId) -> Option<String> {
+        self.barcodes
+            .iter()
+            .find(|(item, _)| *item == wanted)
+            .and_then(|(_, barcode)| barcode.clone())
+    }
 }
 
 fn read_record(
@@ -225,8 +237,11 @@ fn read_record(
             .map(|item| HoldItemChoice {
                 id: item.id.0,
                 label: item_label(t, &codes, item),
+                chosen: false,
+                why: None,
             })
             .collect(),
+        several_items: false,
         any_item,
         barcodes: page
             .items
@@ -292,7 +307,7 @@ pub(crate) fn suggested_record(
 
 /// How the patron tells an Item apart on the hold form, as Koha's form lists it: its
 /// policy, home branch, call number, barcode and, while lent, the day it is due.
-fn item_label(t: &I18n, codes: &CodeLists, item: &ItemView) -> String {
+pub(crate) fn item_label(t: &I18n, codes: &CodeLists, item: &ItemView) -> String {
     let mut parts: Vec<String> = [
         name_of(&codes.policies, item.policy),
         name_of(&codes.branches, item.home_branch),
@@ -320,7 +335,7 @@ fn form_page(
     session: &Live<PatronIdentity>,
     id: InstanceId,
     record: Record,
-    refused: Option<(&'static str, Typed)>,
+    refused: Option<(String, Typed)>,
 ) -> Response {
     let t = &state.inner.i18n;
     let (error, typed) = refused.unzip();
@@ -334,7 +349,8 @@ fn form_page(
         pickups: record.pickups,
         any_item: record.any_item,
         items: record.items,
-        error: error.map(|key| t.get(key)),
+        several_items: record.several_items,
+        error,
         today: now(state).date().to_string(),
         first_day: record.days.may_start_later.then_some(HoldDayField {
             required: record.days.start_required,
@@ -365,7 +381,10 @@ async fn opened(
     let read =
         tokio::task::spawn_blocking(move || read_record(&worker, &identity, InstanceId(id), takes));
     match read.await {
-        Ok(Ok(Some(record))) => Ok(record),
+        Ok(Ok(Some(mut record))) => {
+            record.several_items = policy.several_items().value && record.items.len() > 1;
+            Ok(record)
+        }
         Ok(Ok(None)) => Err(StatusCode::NOT_FOUND.into_response()),
         Ok(Err(())) | Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
     }
@@ -390,35 +409,60 @@ async fn hold_form(
 }
 
 /// Fields of the hold form.
-#[derive(Deserialize)]
 struct HoldFields {
     csrf: String,
-    pickup: i64,
-    /// The Item chosen; empty or absent for the next Item available.
-    #[serde(default)]
-    item: String,
-    /// The last day the patron still wants it; empty or absent for none (holds.md, item 9a).
-    #[serde(default)]
-    last_day: String,
-    /// The day the hold enters the queue; empty or absent for today (holds.md, item 3b).
-    #[serde(default)]
-    first_day: String,
-    /// What the patron wrote for the library (holds.md, item 7a).
-    #[serde(default)]
-    note: String,
+    pickup: BranchId,
+    /// The Items chosen, once each and in order; none for the next Item available.
+    items: Vec<ItemId>,
+    /// The day the hold enters the queue (holds.md, item 3b), the last day the patron still
+    /// wants it (item 9a) and what they wrote for the library (item 7a).
+    typed: Typed,
+}
+
+impl HoldFields {
+    /// Reads the posted form; `None` for one no page sends.
+    fn read(pairs: &[(String, String)]) -> Option<Self> {
+        let field = |wanted: &str| {
+            pairs
+                .iter()
+                .find(|(name, _)| name == wanted)
+                .map_or("", |(_, value)| value.as_str())
+        };
+        let mut items = Vec::new();
+        for (_, value) in pairs.iter().filter(|(name, _)| name == "item") {
+            let value = value.trim();
+            if value.is_empty() {
+                continue;
+            }
+            let item = ItemId(value.parse().ok()?);
+            if !items.contains(&item) {
+                items.push(item);
+            }
+        }
+        Some(Self {
+            csrf: field("csrf").to_owned(),
+            pickup: BranchId(field("pickup").parse().ok()?),
+            items,
+            typed: Typed {
+                first: field("first_day").trim().to_owned(),
+                last: field("last_day").trim().to_owned(),
+                note: field("note").to_owned(),
+            },
+        })
+    }
 }
 
 /// The days and the note as typed, kept when the hold was refused.
 #[derive(Default)]
-struct Typed {
-    first: String,
-    last: String,
-    note: String,
+pub(crate) struct Typed {
+    pub(crate) first: String,
+    pub(crate) last: String,
+    pub(crate) note: String,
 }
 
 impl Typed {
     /// Both days, each empty for none; `None` when one is no date.
-    fn read(&self) -> Option<(Option<Date>, Option<Date>)> {
+    pub(crate) fn read(&self) -> Option<(Option<Date>, Option<Date>)> {
         let day = |typed: &str| match typed {
             "" => Some(None),
             typed => typed.parse::<Date>().ok().map(Some),
@@ -432,8 +476,11 @@ async fn place_hold(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<i64>,
-    Form(form): Form<HoldFields>,
+    Form(pairs): Form<Vec<(String, String)>>,
 ) -> Response {
+    let Some(form) = HoldFields::read(&pairs) else {
+        return StatusCode::UNPROCESSABLE_ENTITY.into_response();
+    };
     let Some(desk) = state.loans.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
@@ -447,43 +494,37 @@ async fn place_hold(
         Ok(record) => record,
         Err(response) => return response,
     };
-    let typed = Typed {
-        first: form.first_day.trim().to_owned(),
-        last: form.last_day.trim().to_owned(),
-        note: form.note,
-    };
-    let Some((from, until)) = typed.read() else {
+    let Some((from, until)) = form.typed.read() else {
         return (StatusCode::BAD_REQUEST, "invalid date").into_response();
     };
-    let asked = match form.item.trim() {
-        "" => record
+    if form.items.len() > 1 {
+        return place_on_items(&state, &session, (id, record), form, (from, until)).await;
+    }
+    let (chosen, typed) = (form.items.first(), form.typed);
+    let t = &state.inner.i18n;
+    if chosen.is_none() && record.several_items && !record.any_item {
+        let why = t.get("opac-hold-items-choose");
+        return refused_form(&state, &session, id, record, (why, typed));
+    }
+    let asked = match chosen {
+        None => record
             .barcode
             .clone()
             .map(|barcode| (barcode, HoldLevel::Record)),
-        chosen => chosen.parse().ok().and_then(|chosen| {
-            record
-                .barcodes
-                .iter()
-                .find(|(item, _)| *item == ItemId(chosen))
-                .and_then(|(_, barcode)| barcode.clone())
-                .map(|barcode| (barcode, HoldLevel::Item))
-        }),
+        Some(chosen) => record
+            .barcode_of(*chosen)
+            .map(|barcode| (barcode, HoldLevel::Item)),
     };
     let Some((barcode, level)) = asked else {
-        return refused_form(
-            &state,
-            &session,
-            id,
-            record,
-            ("opac-hold-unavailable", typed),
-        );
+        let why = t.get("opac-hold-unavailable");
+        return refused_form(&state, &session, id, record, (why, typed));
     };
     let command = CirculationCommand::PlaceHold(HoldRequest {
         exception: None,
         patron: session.identity.id,
         barcode,
         level,
-        pickup: BranchId(form.pickup),
+        pickup: form.pickup,
         from,
         until,
         note: Some(typed.note.clone()),
@@ -493,10 +534,63 @@ async fn place_hold(
     match tokio::task::spawn_blocking(move || desk.patron_hold(command)).await {
         Ok(Ok(_)) => Redirect::to("/conta?aviso=reserva#holds-title").into_response(),
         Ok(Err(CirculationDeskError::Refused(CirculationRefusal::Hold(refusal)))) => {
-            refused_form(&state, &session, id, record, (refusal_key(&refusal), typed))
+            let why = t.get(refusal_key(&refusal));
+            refused_form(&state, &session, id, record, (why, typed))
         }
         Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
+}
+
+/// One Item-level hold on each Item chosen, in order, where the library lets the patron
+/// choose several (spec, item 23c). The Items held leave the form; the others stay
+/// checked, each with why.
+///
+/// Koha: `opac/opac-reserve.pl` and `reserve/placerequest.pl` with several `checkitem`
+async fn place_on_items(
+    state: &AppState,
+    session: &Live<PatronIdentity>,
+    (id, record): (i64, Record),
+    form: HoldFields,
+    (from, until): (Option<Date>, Option<Date>),
+) -> Response {
+    if !record.several_items {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let t = &state.inner.i18n;
+    let mut left = Vec::new();
+    for item in &form.items {
+        let request = record.barcode_of(*item).map(|barcode| HoldRequest {
+            exception: None,
+            patron: session.identity.id,
+            barcode,
+            level: HoldLevel::Item,
+            pickup: form.pickup,
+            from,
+            until,
+            note: Some(form.typed.note.clone()),
+            at: now(state),
+            by_patron: true,
+        });
+        if let Err(why) = crate::opac_several_holds::placed(state, request).await {
+            left.push((*item, t.get(why)));
+        }
+    }
+    if left.is_empty() {
+        return Redirect::to("/conta?aviso=reservas#holds-title").into_response();
+    }
+    let mut record = record;
+    let held = |id: i64| {
+        form.items.contains(&ItemId(id)) && !left.iter().any(|(item, _)| *item == ItemId(id))
+    };
+    record.items.retain(|item| !held(item.id));
+    for item in &mut record.items {
+        let why = left.iter().find(|(left, _)| *left == ItemId(item.id));
+        item.why = why.map(|(_, why)| why.clone());
+        item.chosen = why.is_some();
+    }
+    let done = u64::try_from(form.items.len() - left.len()).unwrap_or(u64::MAX);
+    let said = t.get_numbers("opac-hold-items-placed", &[("count", done)]);
+    refused_form(state, session, id, record, (said, form.typed))
 }
 
 fn refused_form(
@@ -504,7 +598,7 @@ fn refused_form(
     session: &Live<PatronIdentity>,
     id: i64,
     record: Record,
-    why: (&'static str, Typed),
+    why: (String, Typed),
 ) -> Response {
     let mut response = form_page(state, session, InstanceId(id), record, Some(why));
     *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;

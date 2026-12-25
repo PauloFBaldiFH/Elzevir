@@ -11,6 +11,11 @@
   <script src="/static/htmx.min.js" defer></script>
   <script src="/static/prefetch.js" defer></script>
   <script src="/static/elzevir-opac.js" defer></script>
+  {#- docs/specs/opac/found-by-search-engines.md, items 11 and 17. -#}
+  {%- if !t.discovery().engines %}
+  <meta name="robots" content="noindex,nofollow">{% endif %}
+  {%- block search_engine %}
+  <link rel="search" type="application/opensearchdescription+xml" title="{{ t.site_name() }}" href="/opensearch.xml">{% endblock %}
   {% block shell_head %}<script src="/static/elzevir-suggest.js" defer></script>{% endblock %}
   {% block head %}{% endblock %}
 </head>

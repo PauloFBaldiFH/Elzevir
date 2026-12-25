@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::order_cancellations::LineCancel;
 use elzevir_app::order_lines::LineId;
+use elzevir_app::purchase_files::PurchaseOwner;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::vendors::{ContractId, VendorId};
 use elzevir_domain::acquisitions::basket::{
@@ -101,6 +102,11 @@ fn delete(
 ) -> Checked<BasketOutput> {
     let connection = tx.connection();
     let current = current(connection, deletion.id, deletion.row_version, manager)?;
+    let documents = crate::purchase_files::count(connection, PurchaseOwner::Basket(deletion.id))
+        .map_err(storage)?;
+    if documents > 0 {
+        return Err(refused(BasketChangeRefusal::HasDocuments(documents)));
+    }
     let mut lines = Vec::new();
     for (line, row_version) in lines_to_cancel(connection, deletion.id)? {
         let cancel = LineCancel {

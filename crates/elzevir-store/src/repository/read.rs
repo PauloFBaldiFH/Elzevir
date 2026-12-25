@@ -223,14 +223,16 @@ impl r::RepositoryRead for MetadataStore {
 }
 
 impl MetadataStore {
-    /// Whether any version, including withdrawn or superseded versions, retains this hash.
+    /// Whether any version, including withdrawn or superseded versions, or a document of a
+    /// purchase retains this hash.
     ///
     /// # Errors
     /// The metadata database cannot be queried.
     pub fn retains(&self, hash: r::ObjectHash) -> r::Result<bool> {
         self.0.readers().read(|c| {
             c.query_row(
-                "SELECT EXISTS(SELECT 1 FROM repo_versions WHERE object_hash=?1)",
+                "SELECT EXISTS(SELECT 1 FROM repo_versions WHERE object_hash=?1)
+                     OR EXISTS(SELECT 1 FROM purchase_files WHERE object_hash=?1)",
                 [hash.0],
                 |row| row.get(0),
             )

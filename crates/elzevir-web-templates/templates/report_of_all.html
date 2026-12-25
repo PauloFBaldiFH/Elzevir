@@ -17,6 +17,33 @@
 <div class="currency-fields">{% include "report_shelf_fields.html" %}</div>
 <div class="currency-buttons"><button type="submit">{{ t.get("registries-save") }}</button></div>
 </form>
+<section id="endereco" aria-labelledby="report-address-title">
+<h2 id="report-address-title">{{ t.get("report-address-title") }}</h2>
+{% if let Some(address) = address %}<p class="form-hint">{{ t.get("report-address-hint") }}</p>
+<form class="studio-bar" method="post" action="/equipe/relatorios/instituicao/{{ id }}/endereco">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="marcar">
+<label>{{ t.get("report-address-validity") }}
+<select name="validade"><option value="">{{ t.get("report-address-off") }}</option>
+{% for (minutes, words, chosen) in address.validities %}<option value="{{ minutes }}"{% if *chosen %} selected{% endif %}>{{ words }}</option>
+{% endfor %}</select></label>
+<button type="submit">{{ t.get("registries-save") }}</button></form>
+{% if address.marked %}<p>{{ t.get("report-address-is") }} <code>GET /api/v1/reports/{{ id }}</code></p>
+{% if !address.parameters.is_empty() %}<p>{{ t.get("report-address-parameters") }}</p>
+<ul>{% for (name, label) in address.parameters %}<li><code>{{ name }}</code> · {{ label }}</li>{% endfor %}</ul>{% endif %}
+<p>{{ t.get("report-address-key") }} <a href="/equipe/relatorios/chaves">{{ t.get("report-keys-title") }}</a></p>
+{% if let Some(who) = address.public_by %}<p>{{ t.get_with("report-address-public-by", "who", who) }}</p>
+<form method="post" action="/equipe/relatorios/instituicao/{{ id }}/endereco">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="fechar">
+<button type="submit">{{ t.get("report-address-close") }}</button></form>
+{% else if let Some(why) = address.closed %}<p>{{ why }}</p>
+{% else if address.administers %}<details><summary>{{ t.get("report-address-open") }}</summary>
+<p>{{ t.get("report-address-open-about") }}</p>
+<form method="post" action="/equipe/relatorios/instituicao/{{ id }}/endereco">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="publicar">
+<button type="submit">{{ t.get("report-address-open-now") }}</button></form></details>
+{% else %}<p>{{ t.get("report-address-administrator") }}</p>{% endif %}{% endif %}
+{% else %}<p>{{ t.get("report-address-sql") }}</p>{% endif %}
+</section>
 <details><summary>{{ t.get("report-all-delete") }}</summary>
 <p>{{ t.get("report-all-delete-about") }}</p>
 {% if let Some(kept) = kept %}<p>{{ kept }}</p>{% endif %}

@@ -40,7 +40,8 @@ pub(crate) async fn waiting(
     let Some(erasures) = state.erasures.clone().filter(|_| answers(state, session)) else {
         return Ok(None);
     };
-    match tokio::task::spawn_blocking(move || erasures.waiting()).await {
+    let actor = session.identity.id;
+    match tokio::task::spawn_blocking(move || erasures.waiting(actor)).await {
         Ok(Ok(found)) => Ok(Some(found)),
         Ok(Err(_)) | Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE),
     }

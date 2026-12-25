@@ -160,6 +160,9 @@ fn choose(
              WHERE id = 1 AND row_version = ?2",
             params![days.map(KeptDays::get), row_version],
         ),
+        CatalogChoice::HarvestItems(on) => {
+            crate::harvest_items::choose(connection, on, row_version)
+        }
     }
     .map_err(StoreError::from)?;
     if changed == 0 {
@@ -287,7 +290,7 @@ impl CatalogSettingsStore for ElzevirStore {
             .read(|c| {
                 c.query_row(
                     "SELECT auto_barcode, row_version, bin_days, bin_auto_purge, opac_on_order,
-                            missed_search_days
+                            missed_search_days, harvest_items
                      FROM catalog_settings WHERE id = 1",
                     [],
                     |row| {
@@ -313,6 +316,7 @@ impl CatalogSettingsStore for ElzevirStore {
                             missed_search_days: row
                                 .get::<_, Option<u16>>(5)?
                                 .and_then(KeptDays::new),
+                            harvest_items: row.get(6)?,
                         })
                     },
                 )

@@ -1276,6 +1276,33 @@ fn the_migration_of_the_written_forms_keeps_what_was_chosen_when_it_runs_again()
 }
 
 #[test]
+fn the_migration_of_the_search_engines_keeps_what_was_chosen_when_it_runs_again() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    let (before, version) = (DISCOVERY_VERSION - 1, DISCOVERY_VERSION);
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, before, false).unwrap();
+    migrate_range(&mut connection, before, version, false).unwrap();
+    let kept = |connection: &Connection| -> (bool, Option<String>) {
+        connection
+            .query_row(
+                "SELECT search_engines, description FROM appearance WHERE id = 1",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap()
+    };
+    assert_eq!(kept(&connection), (true, None));
+    connection
+        .execute(
+            "UPDATE appearance SET search_engines = 0, description = 'Do bairro.'",
+            [],
+        )
+        .unwrap();
+    migrate_range(&mut connection, before, version, false).unwrap();
+    assert_eq!(kept(&connection), (false, Some("Do bairro.".to_owned())));
+}
+
+#[test]
 fn migration_190_gives_the_order_permissions_to_administration_holders_and_runs_again() {
     let mut connection = Connection::open_in_memory().unwrap();
     migrate_range(&mut connection, 0, 60, true).unwrap();

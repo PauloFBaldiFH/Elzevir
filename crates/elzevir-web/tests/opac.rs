@@ -690,10 +690,16 @@ async fn the_api_publishes_its_contract() {
             let uri = path.replace("{id}", "1").replace("{item}", "1");
             let (status, _, body) = call(&app, &method.to_uppercase(), &uri).await;
             assert_ne!(status, StatusCode::METHOD_NOT_ALLOWED, "{method} {uri}");
+            // This server has no patrons and no reports, so there a route may find nothing.
             assert!(
-                status != StatusCode::NOT_FOUND || path.contains("/patron/"),
+                status != StatusCode::NOT_FOUND
+                    || path.contains("/patron/")
+                    || path == "/api/v1/reports/{id}",
                 "{method} {uri}: {body}"
             );
+            // A route refuses a method it lacks, and the unknown-route answer refuses none.
+            let (status, _, body) = call(&app, "PATCH", &uri).await;
+            assert_eq!(status, StatusCode::METHOD_NOT_ALLOWED, "{uri}: {body}");
         }
     }
 }

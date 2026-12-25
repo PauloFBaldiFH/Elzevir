@@ -429,6 +429,7 @@ fn hold_routes() -> axum::Router<AppState> {
             get(crate::waiting_holds::waiting_holds).post(crate::waiting_holds::act),
         )
         .merge(crate::hold_queue::routes())
+        .merge(crate::title_holds::routes())
 }
 
 /// The statuses of an Item, their names and what the desk changes by itself.
@@ -937,7 +938,7 @@ async fn beside(
         messages,
         loans,
         claims,
-        sent_notices: crate::notice_center::patron_rows(state, id).await,
+        sent_notices: crate::notice_center::patron_rows(state, session.identity.id, id).await,
         serial_alerts,
         routing_lists,
     })

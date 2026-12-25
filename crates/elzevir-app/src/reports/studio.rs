@@ -428,6 +428,8 @@ pub enum Operation {
     Full,
     /// A result that was kept, without a new run.
     Kept,
+    /// The whole result, at the address of the report.
+    Address,
 }
 
 /// File types available for prepared Studio results.

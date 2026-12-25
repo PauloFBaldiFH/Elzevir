@@ -21,9 +21,8 @@
       "nota": "See docs/specs/acquisitions/orders.md, item 3."
     },
     "AcqEnableFiles": {
-      "destino": "planejada",
-      "item": "W4-14",
-      "nota": "Attaching the invoice and the papers of the purchase comes with the public-sector purchasing process, stored out of reach of any public address."
+      "destino": "interface",
+      "nota": "Always there, for baskets too: who may manage the basket or change the invoice attaches its papers, out of reach of any public address (purchase-documents.md). The files do not grow the database as Koha's do, so there is nothing to turn off."
     },
     "AcqItemSetSubfieldsWhenReceiptIsCancelled": {
       "destino": "config",
@@ -1015,14 +1014,12 @@
       "nota": "The facet and the filter by branch use the home branch of the item (search.md, item 3a). Where the item is now matters to a network that moves its collection."
     },
     "DisplayMultiItemHolds": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "One hold at a time, on the chosen copy or on any. Several copies at once, for a class, becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.several_items` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 67), set under Administration."
     },
     "DisplayMultiPlaceHold": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Holds are placed title by title. Several titles from the results in one step becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.several_titles` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 23b), set under Administration."
     },
     "DisplayOPACiconsXSLT": {
       "destino": "interface",
@@ -2120,9 +2117,8 @@
       "nota": "The sets are always as recent as the OPAC's search, with the Items, and there is nothing to turn on or to schedule (oai-pmh.md, item 11d)."
     },
     "OAI-PMH:ConfFile": {
-      "destino": "planejada",
-      "item": "W4-17",
-      "nota": "It is a file with more formats and with items in the records. The server offers `oai_dc`, `marc21`, `marcxml` and BIBFRAME (oai-pmh.md, item 10). Sending the items comes with the screen of the sets."
+      "destino": "escolha",
+      "nota": "It is a file with more formats and with items in the records. The server offers `oai_dc`, `marc21`, `marcxml` and BIBFRAME (oai-pmh.md, item 10), and whether the items go out is `catalog.portal.harvest_items` of data/elzevir/policy-choices.json (oai-pmh.md, item 15a), set under Administration > Harvest by other catalogs. The dump has the address of the file, not the file, so the switch asks the library to choose."
     },
     "OAI-PMH:DeletedRecord": {
       "destino": "fixo",

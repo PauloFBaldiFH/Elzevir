@@ -1,6 +1,6 @@
 # REST API for the public catalog and patron account (v0)
 
-> Status: v0, task 4.7. Implemented: 4.7a (items 1 to 7, catalog and contract) and 4.7b (items 8 to 17, patron account with tokens). Based on [doc 03](../../architecture/03-reconstruction-strategy.md), Phase 4, task 4.7, [search and record](search-and-record.md), the [patron account](patron-account.md), and [OPAC visibility](../catalog/opac-visibility.md). Reference: Koha's `api/v1` (`api/v1/swagger/swagger.yaml`, `Koha/REST/V1/Auth.pm`). Task criterion: **OpenAPI contract published and tested**.
+> Status: v0, task 4.7. Implemented: 4.7a (items 1 to 7, catalog and contract), 4.7b (items 8 to 17, patron account with tokens), and `RS6-06` (item 18, reports of the library). Based on [doc 03](../../architecture/03-reconstruction-strategy.md), Phase 4, task 4.7, [search and record](search-and-record.md), the [patron account](patron-account.md), and [OPAC visibility](../catalog/opac-visibility.md). Reference: Koha's `api/v1` (`api/v1/swagger/swagger.yaml`, `Koha/REST/V1/Auth.pm`). Task criterion: **OpenAPI contract published and tested**.
 
 An app, a municipal website, or another library's dashboard reads the public catalog and, with a patron token, the patron's account as JSON. The API is outside the parity list (CLAUDE.md, "Koha parity"). It has its own design using JSON from the BIBFRAME model, with no copies of Koha paths or objects, which expose `biblio` columns and MARC tags (the golden rule in [ARCHITECTURE_VISION](../../ARCHITECTURE_VISION.md)). It takes these ideas from Koha: public routes separate from staff, a published and validated contract, and one token per client.
 
@@ -20,10 +20,11 @@ An app, a municipal website, or another library's dashboard reads the public cat
    - `unauthorized` (401): missing token, expired token, or rejected card number and password;
    - `locked` (429): the card number is locked because of attempts (item 13);
    - `refused` (409): circulation rejected the request, with `reason` (item 17);
-   - `unavailable` (503): catalog, index, or circulation failed.
+   - `forbidden` (403), `too_large` and `too_slow` (422), and `busy` (429): only of a report (item 18), whose `bad_request` also has `question`;
+   - `unavailable` (503): catalog, index, circulation, or the reports failed.
    An unknown route under `/api/v1` returns `not_found` in JSON instead of the OPAC 404 page.
 4. Dates are `AAAA-MM-DD` in the library time zone. Monetary values are in integer cents as in the core (`Money`).
-5. No CORS yet, so a browser on another domain cannot read the API. A server client or app can read it.
+5. No CORS, so a browser on another domain cannot read the API. A server client or app can read it. The answer of a public report (item 18) is the exception, with `Access-Control-Allow-Origin: *`: it is for the pages of the library's site, takes no cookie, and has nothing of a person.
 
 ### Public catalog (4.7a)
 
@@ -54,6 +55,10 @@ An app, a municipal website, or another library's dashboard reads the public cat
 17. `POST /api/v1/patron/loans/{item}/renewal` renews the patron's own loan under server circulation rules ([renewal](../circulation/renewal.md)): **200** with the new due date, or `refused` with `reason` among `on_site`, `left_out` (the library does not renew Items like this one), `too_many`, `overdue`, `owing`, `on_hold`, `too_soon`, `too_late` (the loan renews itself, and its rule ended that), `no_due_date`, `restricted`, `expired` (the enrolment ended and the library leaves such patrons to the desk, [policy choices](../operations/policy-choices.md), item 53), and `no_loan`. Look for `{item}` among the patron's own loans. An Item they do not have gives `not_found`.
 17b. `PUT /api/v1/patron/loans/{item}/note` with `{"text": "…"}` writes or changes the patron's note about their own loan, and removes it with an empty text (**204**), as in OPAC ([notes about loans](../circulation/loan-notes.md), items 2, 3 and 10). `refused` has `not_allowed` when the library takes no notes and `too_long` above 500 characters. An Item they do not have on loan, or have for use in the library, gives `not_found`. An unreadable body gives `bad_request`.
 
+### Reports of the library
+
+18. `GET /api/v1/reports/{id}` gives the result of a report the library marked for it ([report studio](../operations/reports.md#reports-by-address)): `version`, `title`, `columns` (the headings), `rows` (each line as a list of texts, numbers, and `null`), `total`, and `totals` (what the columns come to, when the report has totals). The questions of the report are parameters, `q.` and the name of each. `Last-Modified` says when it ran, which is up to its validity ago. A report for the staff takes `Authorization: Bearer <key>` with a key made in Elzevir by an account that runs reports, and the answer carries `Cache-Control: no-store`; one marked public takes none. Besides the errors of item 3: `unauthorized` for a missing, unknown, or ended key, `forbidden` (403) when the account of the key may not read what the report reads, `bad_request` with `question`, the name of the parameter that is missing or wrong, `too_large` (422) for more than 10,000 lines or 4 MB, `too_slow` (422), and `busy` (429). With a key, a report that is not marked is `not_found`. Without one, every number that is not of a public report is `unauthorized`, so the answer never says what exists.
+
 ## 2. Edge cases
 
 - `GET /api/v1/instances/abc` and `/api/v1/instances/99999999999999999999`: `not_found`.
@@ -65,3 +70,4 @@ An app, a municipal website, or another library's dashboard reads the public cat
 - 4.7a: the OpenAPI document is valid JSON, version 3.0.3, and each path in it responds without a route-level 404. Each example test response runs through a minimal schema checker (types, `required`, `properties`, `items`, `nullable`, `enum`, `$ref`) using the document schema. No router route under `/api/v1` is outside the document.
 - Search with hidden Instance, hidden record, checked-out (with `due`) and lost item, invalid `id` and unknown route.
 - 4.7b, end to end on the real server, with each response passing the same schema checker: token issued, used, and ended; missing token and forged token; invalid body; account without CPF; debit from overdue check-in; accepted and rejected renewal (`too_many`); another patron's Item (`not_found`); OPAC session does not accept the token; hold placed, repeated (`already_held`), listed and cancelled; API attempts also lock in OPAC.
+- `RS6-06`, on the real server: a report not marked, marked, and public; the key shown once, used, and deleted; the same answer within the validity and a new one after it; a missing, wrong, and unknown parameter; a key without the permission of a field; the History of an answer with a personal field.

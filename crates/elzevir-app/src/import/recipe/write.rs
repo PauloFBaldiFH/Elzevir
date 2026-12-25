@@ -3,11 +3,12 @@
 //! catalog showed (spec `import-recipe.md`, Writing a recipe, points 4 and
 //! 5; ADR 0016). The store gathers what it saw for each row; the decision
 //! itself is here, with no I/O, so preview and writer decide alike.
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 use elzevir_domain::catalog::{IdentifierKind, MatchRule};
 use elzevir_domain::statement::{Description, Resource, Statement, Value};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest as _, Sha256};
 
 use super::item_write::{ItemChoice, ItemReview};
 use super::project::{LeftOutTitleLink, ProjectedRow, SYSTEM};
@@ -126,16 +127,63 @@ pub enum Seen {
     },
     /// The identity is unknown; Instances sharing a match key, in order.
     Unbound {
-        /// Stored Instances with one of the row's keys.
+        /// Stored Instances with one of the row's keys. Under
+        /// [`OnMatch::Create`], those this import created are left out:
+        /// they are rows of the same source, and each row gets its record.
         candidates: Vec<i64>,
     },
 }
 
+/// The rows of a page that create a record, by the keys later rows are
+/// matched by. With it, a row that repeats an identifier of the source has
+/// the same outcome wherever a page ends (ADR 0048, item 4).
+#[derive(Debug, Clone, Default)]
+pub struct Earlier {
+    /// By digest, since the review of a whole source holds every key of it.
+    /// All are of the one rule of a [`Choice`].
+    created: HashMap<Short, u64>,
+}
+
+/// The first half of a SHA-256, enough to tell the values of a source apart
+/// in a fraction of their size.
+pub(super) type Short = [u8; 16];
+
+/// The [`Short`] digest of a value.
+pub(super) fn short(value: &str) -> Short {
+    let mut short = Short::default();
+    for (to, from) in short.iter_mut().zip(Sha256::digest(value.as_bytes())) {
+        *to = from;
+    }
+    short
+}
+
+impl Earlier {
+    /// Notes one decided row. Only a record this page creates is not in the
+    /// catalog yet; under [`OnMatch::Create`] no row is tied to another.
+    pub fn add(&mut self, row: &ProjectedRow, outcome: &Outcome, choice: Choice) {
+        if matches!(outcome, Outcome::New) && choice.on_match == OnMatch::Keep {
+            for key in choice.keys(&row.record) {
+                self.created.entry(short(&key.key)).or_insert(row.row);
+            }
+        }
+    }
+
+    /// The earlier rows that share a key with `row`, in order.
+    fn sharing(&self, row: &ProjectedRow, choice: Choice) -> BTreeSet<u64> {
+        choice
+            .keys(&row.record)
+            .iter()
+            .filter_map(|key| self.created.get(&short(&key.key)).copied())
+            .collect()
+    }
+}
+
 /// Why a row cannot be written.
-#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Refusal {
-    /// Its identifier matches more than one stored Instance.
+    /// Its identifier matches more than one record, stored or created by an
+    /// earlier row of the page.
     Ambiguous,
     /// The item member has more copies of it than one page writes.
     TooManyCopies,
@@ -146,7 +194,7 @@ pub enum Refusal {
 /// Why an already imported row now differs (spec `import-recipe.md`,
 /// Keeping preserved cells and lineage, point 4). Nothing is overwritten in
 /// either case.
-#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Change {
     /// The source row reads as it did when imported: the record was edited.
@@ -182,6 +230,12 @@ pub enum Outcome {
         /// The stored Instance.
         instance: i64,
     },
+    /// An identifier match with an earlier row of the page, which creates a
+    /// record; the row identity is bound to that record.
+    Repeats {
+        /// Logical row that creates the record.
+        row: u64,
+    },
     /// The row cannot be written.
     Refused {
         /// Why.
@@ -196,7 +250,13 @@ pub enum Outcome {
 /// than one page writes, or with a refused link row, is refused whatever
 /// the catalog showed.
 #[must_use]
-pub fn classify(row: &ProjectedRow, seen: &Seen, choice: Choice, targets: &[String]) -> Outcome {
+pub fn classify(
+    row: &ProjectedRow,
+    seen: &Seen,
+    choice: Choice,
+    targets: &[String],
+    earlier: &Earlier,
+) -> Outcome {
     if row.too_many_items {
         return Outcome::Refused {
             reason: Refusal::TooManyCopies,
@@ -235,16 +295,21 @@ pub fn classify(row: &ProjectedRow, seen: &Seen, choice: Choice, targets: &[Stri
             }
         }
         // Candidates only count under a rule.
-        Seen::Unbound { candidates } => match (choice.rule, candidates.as_slice()) {
-            (None, _) | (Some(_), []) => Outcome::New,
-            (Some(_), [instance]) => Outcome::Matched {
-                instance: *instance,
-            },
-            (Some(_), _) => Outcome::Refused {
-                reason: Refusal::Ambiguous,
-                link: None,
-            },
-        },
+        Seen::Unbound { .. } if choice.rule.is_none() => Outcome::New,
+        Seen::Unbound { candidates } => {
+            let mut repeated = earlier.sharing(row, choice).into_iter();
+            match (candidates.as_slice(), repeated.next(), repeated.next()) {
+                ([], None, _) => Outcome::New,
+                ([instance], None, _) => Outcome::Matched {
+                    instance: *instance,
+                },
+                ([], Some(row), None) => Outcome::Repeats { row },
+                _ => Outcome::Refused {
+                    reason: Refusal::Ambiguous,
+                    link: None,
+                },
+            }
+        }
     }
 }
 
@@ -350,7 +415,7 @@ fn statements(description: &Description, property: &str) -> BTreeSet<String> {
 }
 
 /// Outcome counts for a preview, with what version 1 leaves out.
-#[derive(Serialize, Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq, Eq)]
 pub struct Counts {
     /// Rows that create a record.
     pub new: u64,
@@ -358,7 +423,8 @@ pub struct Counts {
     pub imported: u64,
     /// Rows already imported whose values differ.
     pub differs: u64,
-    /// Rows matched by identifier.
+    /// Rows matched by identifier, to a stored record or to that of an
+    /// earlier row.
     pub matched: u64,
     /// Rows that cannot be written.
     pub refused: u64,
@@ -378,10 +444,21 @@ impl Counts {
             Outcome::New => &mut self.new,
             Outcome::Imported { .. } => &mut self.imported,
             Outcome::Differs { .. } => &mut self.differs,
-            Outcome::Matched { .. } => &mut self.matched,
+            Outcome::Matched { .. } | Outcome::Repeats { .. } => &mut self.matched,
             Outcome::Refused { .. } => &mut self.refused,
         };
         *count += 1;
+    }
+
+    /// Adds another page of the same member; the columns and members left
+    /// out are those of the recipe, the same on every page.
+    pub(super) const fn absorb(&mut self, next: &Self) {
+        self.new += next.new;
+        self.imported += next.imported;
+        self.differs += next.differs;
+        self.matched += next.matched;
+        self.refused += next.refused;
+        self.blank += next.blank;
     }
 }
 
@@ -389,12 +466,12 @@ impl Counts {
 pub const SAMPLE: usize = 5;
 
 /// A row the preview lists by number, with no cell values.
-#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct Listed {
     /// Logical row, counting the header as 1.
     pub row: u64,
     /// For `differs`, the mapped targets whose values differ.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub properties: Vec<String>,
     /// For `differs`, which side changed, when that is known.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -410,7 +487,7 @@ pub struct Listed {
 /// One `preserve` column in a page review: its header and how many
 /// non-blank cells the page keeps (spec `import-recipe.md`, Keeping
 /// preserved cells and lineage, point 5).
-#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct Kept {
     /// The column's header, as read.
     pub header: String,
@@ -420,7 +497,7 @@ pub struct Kept {
 
 /// The links one link mapping gives the titles of a page (spec
 /// `import-recipe.md`, Writing links, point 9).
-#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct PageLinks {
     /// 1-based place in `mapping.links`.
     pub index: usize,
@@ -428,7 +505,7 @@ pub struct PageLinks {
     pub links: u64,
     /// Link rows of the page's titles left out for a confirmed orphan
     /// reference (ADR 0022).
-    #[serde(skip_serializing_if = "is_zero_u64")]
+    #[serde(default, skip_serializing_if = "is_zero_u64")]
     pub left_out: u64,
     /// The first of them.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -444,7 +521,7 @@ fn is_zero_u64(count: &u64) -> bool {
 }
 
 /// What confirming one page would do.
-#[derive(Serialize, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, PartialEq, Eq)]
 pub struct Review {
     /// Rows committed before this page, its end and the member's total.
     pub page: joint_catalog::Page,
@@ -466,7 +543,7 @@ pub struct Review {
     pub items: Option<ItemReview>,
     /// Per link mapping, in order, the links of the page; empty for a
     /// recipe without link mappings.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub links: Vec<PageLinks>,
 }
 
@@ -521,7 +598,10 @@ impl Review {
             Outcome::New if self.sample.len() < SAMPLE => self.sample.push(row.record.clone()),
             _ => {}
         }
-        if matches!(outcome, Outcome::New | Outcome::Matched { .. }) {
+        if matches!(
+            outcome,
+            Outcome::New | Outcome::Matched { .. } | Outcome::Repeats { .. }
+        ) {
             for [header, _] in &row.preserved {
                 match self
                     .preserved
@@ -667,7 +747,7 @@ impl std::fmt::Debug for Page {
 
 /// A request to review, or with `approval` to confirm, the next page of a
 /// recipe (spec `import-recipe.md`, Writing a recipe, points 5 and 6).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct WriteRequest {
     /// The recipe to write; it is rehearsed again before anything is read.
     pub recipe: super::Recipe,
@@ -676,6 +756,7 @@ pub struct WriteRequest {
     /// What a match leads to.
     pub on_match: OnMatch,
     /// The stamp of the reviewed page, which confirms it.
+    #[serde(skip)]
     pub approval: Option<String>,
     /// Whether staff accept Items without a barcode (spec
     /// `import-recipe.md`, Writing items, point 1).

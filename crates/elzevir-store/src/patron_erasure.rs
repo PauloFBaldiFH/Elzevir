@@ -9,6 +9,7 @@ use elzevir_app::patron_erasure::{
     OwnErasure, checked_answer,
 };
 use elzevir_app::patrons::{PatronCommand, PatronOutput, PatronRefusal};
+use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::patron::PatronId;
 use jiff::Timestamp;
@@ -137,16 +138,20 @@ fn at(second: i64) -> Timestamp {
 }
 
 /// The requests that wait, oldest first.
-pub(crate) fn requests(connection: &Connection) -> rusqlite::Result<Vec<ErasureRequest>> {
+pub(crate) fn requests(
+    connection: &Connection,
+    sight: Option<&str>,
+) -> rusqlite::Result<Vec<ErasureRequest>> {
     // From the requests, which are few, as `patron_details::requests` reads its own.
     let mut statement = connection.prepare_cached(&format!(
         "SELECT p.id, coalesce(p.preferred_name, p.first_name), p.surname, p.cardnumber, r.asked_at, {OBSTACLES}
          FROM patron_erasure_requests r CROSS JOIN patrons p ON p.id = r.patron_id
          WHERE r.answered_at IS NULL AND p.anonymized_at IS NULL
+           AND (?1 IS NULL OR p.branch_id IN (SELECT value FROM json_each(?1)))
          ORDER BY r.asked_at, p.id"
     ))?;
     statement
-        .query_map([], |row| {
+        .query_map([sight], |row| {
             let first: Option<String> = row.get(1)?;
             let surname: String = row.get(2)?;
             Ok(ErasureRequest {
@@ -228,9 +233,12 @@ impl ErasureRequests for ElzevirStore {
         }
     }
 
-    fn waiting(&self) -> Result<Vec<ErasureRequest>, PatronAccountError> {
+    fn waiting(&self, actor: StaffId) -> Result<Vec<ErasureRequest>, PatronAccountError> {
         self.readers()
-            .read(requests)
-            .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
+            .read(|c| {
+                let sight = crate::patron_sight::seen_by(c, actor)?;
+                Ok(requests(c, sight.as_deref())?)
+            })
+            .map_err(|error: StoreError| PatronAccountError(error.to_string()))
     }
 }

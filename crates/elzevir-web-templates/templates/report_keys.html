@@ -1,0 +1,34 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("report-keys-title") }}{% endblock %}
+{% block content %}
+<div class="report-studio">
+<nav><a href="/equipe/relatorios/instituicao">{{ t.get("report-all-title") }}</a></nav>
+<h1>{{ t.get("report-keys-title") }}</h1>
+<p>{{ t.get("report-keys-about") }}</p>
+{% if let Some(notice) = notice %}<p id="report-key-notice" class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% if let Some(made) = made %}<p><label>{{ t.get("report-key-made-label") }}
+<input class="report-key" readonly autofocus size="64" value="{{ made }}"></label></p>{% endif %}
+{% if rows.is_empty() %}<p>{{ t.get("report-keys-none") }}</p>{% else %}
+<div class="studio-table"><table class="report-lines">
+<thead><tr><th scope="col">{{ t.get("report-key-name") }}</th><th scope="col">{{ t.get("report-key-made-on") }}</th><th scope="col">{{ t.get("report-key-until") }}</th><th scope="col">{{ t.get("report-key-last-run") }}</th><th scope="col">{{ t.get("studio-actions") }}</th></tr></thead>
+<tbody>{% for (id, name, made_on, until, last_run_on) in rows %}<tr>
+<th scope="row">{{ name }}</th><td>{{ made_on }}</td><td>{{ until }}</td><td>{{ last_run_on }}</td>
+<td><details><summary>{{ t.get("report-key-delete") }}<span class="visually-hidden"> · {{ name }}</span></summary>
+<p>{{ t.get("report-key-delete-about") }}</p>
+<form method="post" action="/equipe/relatorios/chaves">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="apagar">
+<input type="hidden" name="chave" value="{{ id }}"><input type="hidden" name="nome" value="{{ name }}">
+<button type="submit">{{ t.get("report-key-delete-now") }}<span class="visually-hidden"> · {{ name }}</span></button></form></details></td>
+</tr>{% endfor %}</tbody></table></div>{% endif %}
+<form class="currency-form" method="post" action="/equipe/relatorios/chaves" data-unsaved="{{ unsaved }}" aria-labelledby="report-key-new-title">
+<h2 id="report-key-new-title">{{ t.get("report-key-new") }}</h2>
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="criar">
+<div class="currency-fields"><label>{{ t.get("report-key-name") }}
+<input name="nome" required maxlength="60" value="{{ name }}"{% if unsaved %} aria-invalid="true" aria-describedby="report-key-notice" autofocus{% endif %}></label>
+<label>{{ t.get("report-key-days") }}
+<select name="dias">{% for (days, words, chosen) in days %}<option value="{{ days }}"{% if *chosen %} selected{% endif %}>{{ words }}</option>{% endfor %}</select></label></div>
+<p class="form-hint">{{ t.get("report-key-new-hint") }}</p>
+<div class="currency-buttons"><button type="submit">{{ t.get("report-key-create") }}</button></div>
+</form>
+</div>
+{% endblock %}

@@ -31,7 +31,8 @@ use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
     ActiveFilter, AdvancedPanel, CoverLink, DigitalFile, FacetLink, FamilyLine, HeadingsView, I18n,
     IconText, ItemLine, OnlineLink, OpacHome, OpacNotFound, OpacRecord, OpacRecordBody,
-    OpacResults, OpacWithdrawn, RecentCard, ResultLine, ResultsPanel, url_encode, with_words,
+    OpacResults, OpacWithdrawn, PickedTitles, RecentCard, ResultLine, ResultsPanel, url_encode,
+    with_words,
 };
 
 use crate::catalog::family_line;
@@ -515,7 +516,8 @@ pub(crate) async fn search(
     }
     let (counts, codes) = &panel;
     let refined = Some(refinement(&state, &params, counts.as_ref(), codes));
-    let mut page = results_page(&state, &results, &beside, refined, headings);
+    let holding = crate::opac_several_holds::offered(&state).await;
+    let mut page = results_page(&state, &results, &beside, refined, (headings, holding));
     page.suggestion = suggestion;
     page.library_pages = library_pages;
     page.see = crate::see_references::lines(&state.inner.i18n, &params.rows.first.text, &seen);
@@ -680,6 +682,7 @@ pub(crate) fn result_line(row: &ResultRow, beside: &BesideRows) -> ResultLine {
         on_the_way: beside.on_the_way.get(&row.hit.instance.0).cloned(),
         coins: crate::found_by::row_coins(&row.hit),
         saving: false,
+        picking: false,
     }
 }
 
@@ -688,16 +691,21 @@ fn results_page<'a>(
     results: &'a ResultsPage,
     beside: &BesideRows,
     refinement: Option<Refinement>,
-    headings: Option<HeadingsView>,
+    (headings, holding): (Option<HeadingsView>, bool),
 ) -> OpacResults<'a> {
     let scope = results.scope;
-    // Patron lists hold catalog records (docs/specs/opac/lists.md, item 19).
-    let saving = state.keeps_patron_lists() && scope == OpacScope::Catalog;
+    // Patron lists and holds are of catalog records (docs/specs/opac/lists.md, item 19).
+    let of_catalog = scope == OpacScope::Catalog;
+    let picked = PickedTitles {
+        saving: state.keeps_patron_lists() && of_catalog,
+        holding: holding && of_catalog,
+    };
     let rows = results
         .rows
         .iter()
         .map(|row| ResultLine {
-            saving,
+            saving: picked.saving,
+            picking: picked.any(),
             ..result_line(row, beside)
         })
         .collect();
@@ -762,7 +770,7 @@ fn results_page<'a>(
             no_results(t, results)
         },
         see: Vec::new(),
-        saving,
+        picked,
     }
 }
 

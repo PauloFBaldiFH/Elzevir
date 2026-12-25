@@ -130,6 +130,10 @@ where
         self.source.headers(from_id, from, until, set, limit)
     }
 
+    fn sends_items(&self) -> Result<bool, OaiUnavailable> {
+        self.source.sends_items()
+    }
+
     fn oai_sets(&self) -> Result<Vec<OaiSet>, OaiUnavailable> {
         self.source.oai_sets()
     }

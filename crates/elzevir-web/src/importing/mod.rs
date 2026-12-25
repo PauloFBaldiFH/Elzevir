@@ -46,6 +46,7 @@ mod recipe_columns;
 mod recipe_links;
 mod recipe_patrons;
 mod recipe_propose;
+mod recipe_whole;
 mod recipes;
 mod registration;
 mod relations;
@@ -64,6 +65,8 @@ pub(crate) struct Imports {
     port: Arc<dyn BatchPort>,
     portuguese: I18n,
     receipts: Mutex<VecDeque<SavedReceipt>>,
+    /// The reviews of everything a recipe has still to write.
+    reviewing: recipe_whole::Reviewing,
 }
 
 impl Imports {
@@ -72,6 +75,7 @@ impl Imports {
             port,
             portuguese: I18n::import_portuguese()?,
             receipts: Mutex::default(),
+            reviewing: recipe_whole::Reviewing::default(),
         })
     }
 
@@ -349,6 +353,14 @@ fn recipe_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/importar/{id}/receita/gravar",
             post(recipes::write).layer(DefaultBodyLimit::max(1024 * 1024)),
+        )
+        .route(
+            "/equipe/acervo/importar/{id}/receita/conferir",
+            post(recipe_whole::start).layer(DefaultBodyLimit::max(1024 * 1024)),
+        )
+        .route(
+            "/equipe/acervo/importar/{id}/receita/conferencia",
+            get(recipe_whole::show),
         )
         .route(
             "/equipe/acervo/importar/{id}/receita/leitores",
@@ -848,6 +860,8 @@ async fn change(
             | BatchReply::DumpTables(_)
             | BatchReply::Recipe(_)
             | BatchReply::RecipeWrite(_)
+            | BatchReply::RecipeWhole(_)
+            | BatchReply::LastRecipeWhole(_)
             | BatchReply::PatronRecipe(_)
             | BatchReply::Proposal(_)
             | BatchReply::PatronWrite(_)

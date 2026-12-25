@@ -27,17 +27,17 @@ use serde_json::{Value, json};
 use crate::reports::patron_tests::{self, DESK, EAST};
 use crate::{ElzevirHandler, ElzevirStore, StoreConfig};
 
-const TODAY: Date = date(2024, 3, 15);
+pub(super) const TODAY: Date = date(2024, 3, 15);
 const ADA: PatronId = PatronId(1);
-const RUI: PatronId = PatronId(3);
+pub(super) const RUI: PatronId = PatronId(3);
 
-struct Library {
+pub(super) struct Library {
     _dir: tempfile::TempDir,
-    db: Connection,
-    store: ElzevirStore,
+    pub(super) db: Connection,
+    pub(super) store: ElzevirStore,
 }
 
-fn library() -> Library {
+pub(super) fn library() -> Library {
     let (dir, db) = patron_tests::library();
     let path = dir.path().join("elzevir.db");
     let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
@@ -48,17 +48,17 @@ fn library() -> Library {
     }
 }
 
-fn patrons() -> Value {
+pub(super) fn patrons() -> Value {
     json!({"version": 2, "entity": "patron",
            "show": {"rows": {"columns": [{"field": "id"}, {"field": "surname"}]}}})
 }
 
-fn branches() -> Value {
+pub(super) fn branches() -> Value {
     json!({"version": 2, "entity": "branch",
            "show": {"rows": {"columns": [{"field": "name"}]}}})
 }
 
-fn answered() -> Answered {
+pub(super) fn answered() -> Answered {
     Answered {
         shown: vec![("Surname".to_owned(), vec!["Fictional".to_owned()])],
         typed: vec![("q.surname".to_owned(), "Fictional".to_owned())],
@@ -66,7 +66,7 @@ fn answered() -> Answered {
 }
 
 impl Library {
-    fn save(&self, name: &str, body: &Value) -> i64 {
+    pub(super) fn save(&self, name: &str, body: &Value) -> i64 {
         let draft = Draft {
             id: 0,
             revision: 0,
@@ -77,7 +77,7 @@ impl Library {
         self.store.save_draft(StaffId(EAST), draft).unwrap()
     }
 
-    fn give(&self, report: i64, name: &str) {
+    pub(super) fn give(&self, report: i64, name: &str) {
         let give = LibraryChange::Give {
             revision: 1,
             name: name.to_owned(),
@@ -88,7 +88,7 @@ impl Library {
             .unwrap();
     }
 
-    fn whole(&self, body: &Value) -> Result<Whole, KeepError> {
+    pub(super) fn whole(&self, body: &Value) -> Result<Whole, KeepError> {
         let report = open(&body.to_string()).unwrap();
         let filled = Filled {
             report: &report,
@@ -119,6 +119,7 @@ impl Library {
             ran_on,
             answered: answered(),
             whole,
+            by_address: None,
         };
         self.store.keep_result(StaffId(EAST), keep)
     }
@@ -131,13 +132,13 @@ impl Library {
         (self.store).kept_page(StaffId(who), (report, id), TODAY, (0, 50))
     }
 
-    fn listed(&self, report: i64, today: Date) -> Vec<KeptResult> {
+    pub(super) fn listed(&self, report: i64, today: Date) -> Vec<KeptResult> {
         (self.store)
             .kept_results(StaffId(EAST), report, today)
             .unwrap()
     }
 
-    fn patrons(&self, command: PatronCommand) -> PatronOutput {
+    pub(super) fn patrons(&self, command: PatronCommand) -> PatronOutput {
         let command = WriteCommand::Patrons(command);
         match self.store.submit(command).unwrap().wait().unwrap() {
             WriteOutput::Patrons(output) => output,

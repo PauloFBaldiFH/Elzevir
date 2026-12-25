@@ -56,7 +56,7 @@ pub use joint_catalog::{
 #[cfg(any(test, feature = "ready-database"))]
 mod ready_database;
 mod recipe_catalog;
-pub use recipe_catalog::review_recipe_page;
+pub use recipe_catalog::{RecipeReviewer, review_recipe_page};
 mod recipe_patrons;
 pub use recipe_patrons::{recipe_patron_access, recipe_patron_cursor, review_recipe_patron_page};
 mod age_moves;
@@ -138,6 +138,7 @@ pub use staff_profiles::Standing;
 mod error;
 mod export;
 mod expression;
+mod harvest_items;
 mod history;
 mod hold_cancellation_notice;
 mod hold_cancellation_requests;
@@ -258,6 +259,7 @@ mod patron_sight;
 mod print_defaults;
 mod print_images;
 mod print_settings;
+mod purchase_files;
 mod purchase_suggestions;
 mod quality_rules;
 mod self_registration;

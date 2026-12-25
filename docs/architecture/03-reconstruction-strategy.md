@@ -644,7 +644,7 @@ The 2026-11-28 revision adds independent authority and patron imports to the uni
 | 6d | Authorized pilot with one library's copy, on Paulo's machine or the oracle VM, with reports free of personal data. Paulo names the library and gets its authorization. Exit N4. |
 | 6e | Optional AI that proposes a reviewable recipe from column names and counts. Decided after the pilot. |
 
-Paulo approved the split of step 6 into 6a to 6e, in this order, on 2026-12-25. Confirming a whole import at once, instead of page by page, is proposed in [ADR 0048](../adr/0048-confirming-a-whole-recipe-import.md) and waits for his approval.
+Paulo approved the split of step 6 into 6a to 6e, in this order, on 2026-12-25. Confirming a whole import at once, beside page by page, is [ADR 0048](../adr/0048-confirming-a-whole-recipe-import.md), which he approved on the same day, in four deliveries.
 
 ### Evolution roadmap (v7.5 audit)
 
@@ -1319,7 +1319,7 @@ Koha migration, pull request slices, and lane:
 | # | Koha migration | Pull requests | Database migration |
 |---|---|---|---|
 | `W7-01` | None. The report of the switch says which modules the library used, with counts | 3: registry and router ([modules.md](../specs/operations/modules.md)); writer, exports, and filters (tasks, reports, and the API enter the registry with the first module that has them, item 20 of the specification); switch screen with its History, the portal and the harvesters following the choice; on `main` with the third. The refusal for open obligations enters with the first module that has one | One |
-| `W6-02` | None. The report says how many lines wait in Koha's queue | 3: lines and both files; applying and contradictions; screens and scenarios | One |
+| `W6-02` | None. The report says how many lines wait in Koha's queue | 3: lines and both files ([offline.md](../specs/circulation/offline.md)), with the recording of the oracle; applying and contradictions; screens and scenarios | One |
 | `W7-02` | `cash_registers`, `cash_register_actions` as sessions "not counted", `accountlines.register_id` | 4: registers and sessions; the line and what is expected; closing and movements; report and switch | One |
 | `W6-01` | `courses`, `course_instructors`, `course_items`, `course_reserves`, with the **stored** values as the Item's own | 5: overlay and scenarios; courses and lists; OPAC and API; end and counts; switch | One |
 | `W6-03` | `illrequests` with attributes, comments, and batches; patrons of `ILLPartnerCode` as partners | 7: partners; request and queue; temporary Item; lending ours; OPAC, notices, and cost; switch and report; ISO 18626 | Two |

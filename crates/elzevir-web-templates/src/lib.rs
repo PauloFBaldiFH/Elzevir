@@ -76,9 +76,11 @@ mod loan_notes;
 mod markdown;
 mod opac_account;
 pub use harvest_sets::{
-    HarvestSetField, HarvestSetPage, HarvestSetRow, HarvestSetsPage, HarvestSource, HarvestSources,
+    HarvestItemsView, HarvestSetField, HarvestSetPage, HarvestSetRow, HarvestSetsPage,
+    HarvestSource, HarvestSources,
 };
 pub use home_carousel::{CarouselCover, HomeCarouselView};
+mod found_by;
 mod opac_cite;
 mod opac_lists;
 mod opac_routing_lists;
@@ -127,6 +129,7 @@ mod staff_host_parts;
 mod staff_koha_switch;
 mod staff_order_search;
 mod staff_order_sheets;
+mod staff_purchase_files;
 mod staff_refusal;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
@@ -200,6 +203,7 @@ mod staff_subscription_form;
 mod staff_subscription_history;
 mod staff_subscription_renew;
 mod staff_tasks;
+mod staff_title_holds;
 mod staff_titles_to_catalog;
 mod staff_trail;
 mod staff_transfers;
@@ -236,21 +240,22 @@ pub use contents::{
     StaffContentForm, StaffContentPage, StaffContents, VersionLine,
 };
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection, NoticeLanguageChoice};
+pub use found_by::{DiscoveryGroup, OpenSearch, SiteMap, SiteMapIndex, SiteMapRecord};
 pub use list_choices::{ListChoices, ListColumn};
 pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
 pub use markdown::{markdown_excerpt, markdown_html, with_words};
 pub use opac_account::{
-    HoldDayField, HoldGivingUp, HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView,
-    OpacHoldForm, OpacHoldPickup, OpacHoldRow, OpacLoan, OpacLogin, OpacNote, OpacNotice,
-    OpacPasswordAsk, OpacPasswordChange, OpacPasswordNew, OpacPolicy, OpacPrivacy,
-    OpacRegistration, OpacRelative, OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure,
-    PrivacyMonth, RegistrationStep, RegistrationValues,
+    HoldDayField, HoldGivingUp, HoldItemChoice, HoldTitle, NewPasswordStep, OpacAccount,
+    OpacGuarantorView, OpacHoldForm, OpacHoldPickup, OpacHoldRow, OpacLoan, OpacLogin, OpacNote,
+    OpacNotice, OpacPasswordAsk, OpacPasswordChange, OpacPasswordNew, OpacPolicy, OpacPrivacy,
+    OpacRegistration, OpacRelative, OpacSeveralHolds, OwnPasswordStep, PatronPanel, PickupChoice,
+    PrivacyErasure, PrivacyMonth, RegistrationStep, RegistrationValues,
 };
 pub use opac_cite::{CitedReference, OpacCite};
 pub use opac_lists::{
     AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,
-    OpacLists, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow, OwnListSharing, RemovableTitle,
-    SharedWith,
+    OpacLists, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow, OwnListSharing, PickedTitles,
+    RemovableTitle, SharedWith,
 };
 pub use opac_routing_lists::{OpacRoutingLists, OpacRoutingRow, PatronRoutingRow};
 pub use opac_serial_alerts::{
@@ -283,8 +288,8 @@ pub use relation_map::{
 };
 pub use report_editor::ReportEditor;
 pub use report_institution::{
-    InstitutionReportRow, ReportGive, ReportGroupRow, ReportGroups, ReportOfAll, ReportShelf,
-    ReportsOfAll,
+    InstitutionReportRow, ReportAddress, ReportGive, ReportGroupRow, ReportGroups, ReportKeys,
+    ReportOfAll, ReportShelf, ReportsOfAll,
 };
 pub use report_kept::{KeptList, KeptRow, ReportKept};
 pub use report_run::{
@@ -409,8 +414,9 @@ pub use staff_import::{
     ImportReceipt, ImportRule, ImportSample, ImportUpload, ImportView, JunctionMapping,
     LibraryBatchRow, PatronChoiceView, PatronPartView, PatronProposalView, PatronRecipeView,
     PatronWriteView, PostgresTable, ProposalView, RecipeColumnView, RecipeFinding, RecipeItemsView,
-    RecipeLinkView, RecipeStepView, RecipeView, RecipeWriteItems, RecipeWriteView, RecordBlocks,
-    RefusedLinkRow, RefusedTitle, RelationView, RelationsView, SourceMemberRow,
+    RecipeLinkView, RecipeStepView, RecipeView, RecipeWholeEnded, RecipeWholeState,
+    RecipeWholeView, RecipeWriteItems, RecipeWriteView, RecordBlocks, RefusedLinkRow, RefusedTitle,
+    RelationView, RelationsView, ReviewExtent, SourceMemberRow,
 };
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_orders::InstanceOrdersDialog;
@@ -507,6 +513,7 @@ pub use staff_print_settings::{
 pub use staff_profiles::{
     MemberView, PermissionBox, ProfileView, StaffProfilesPage, UndecidedView,
 };
+pub use staff_purchase_files::{PurchaseFileRow, PurchaseFilesLink, StaffPurchaseFiles};
 pub use staff_quality_rules::{
     IncompleteMenu, IncompleteOption, MissingMark, QualityEntity, QualityGroup, QualityOption,
     QualityRulesPage, QualitySuggestion,
@@ -570,6 +577,7 @@ pub use staff_subscription_form::{
 pub use staff_subscription_history::StaffSubscriptionHistory;
 pub use staff_subscription_renew::{RenewSuggestionFields, StaffSubscriptionRenew};
 pub use staff_tasks::{RunLine, StaffTaskRuns, StaffTasks, TaskIndex, TaskRow};
+pub use staff_title_holds::{PatronPick, StaffTitleHolds, TitleHolding};
 pub use staff_titles_to_catalog::{TitleToCatalogView, TitlesToCatalogPage};
 pub use staff_trail::{StaffEntityTrail, StaffPatronTrail, TrailChange, TrailLine};
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
@@ -591,6 +599,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
 
 use askama::Template;
+use elzevir_domain::discovery::Discovery;
 use elzevir_domain::language::{Language, LanguageSelector, OpacLanguages};
 use elzevir_domain::written_forms::{DateForm, TimeForm, WrittenForms};
 use fluent_bundle::concurrent::FluentBundle;
@@ -637,6 +646,8 @@ struct Site {
     languages: RwLock<LanguagesOffered>,
     // How the library writes dates, times and amounts (docs/specs/opac/written-forms.md).
     forms: RwLock<WrittenForms>,
+    // What it tells search engines (docs/specs/opac/found-by-search-engines.md, item 10).
+    discovery: RwLock<Discovery>,
     brand: RwLock<Brand>,
     // Whether the institution has the repository, which adds the Repository scope to the
     // OPAC bar on every page (docs/specs/repository/deposit.md, stage 5, item 4).
@@ -656,6 +667,7 @@ impl Site {
                 selector: LanguageSelector::default(),
             }),
             forms: RwLock::default(),
+            discovery: RwLock::default(),
             brand: RwLock::default(),
             repository: AtomicBool::default(),
             public_lists: AtomicBool::default(),
@@ -958,6 +970,27 @@ impl I18n {
             .forms
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = forms;
+    }
+
+    /// What the library tells search engines now.
+    #[must_use]
+    pub fn discovery(&self) -> Discovery {
+        // A writer that panicked left a whole value behind: the next change replaces it.
+        self.site
+            .discovery
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Tells search engines what `discovery` says from now on, on every page
+    /// (docs/specs/opac/found-by-search-engines.md, item 10).
+    pub fn set_discovery(&self, discovery: Discovery) {
+        *self
+            .site
+            .discovery
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = discovery;
     }
 
     /// The library's form of a date for the scripts, which write some in the browser; none
@@ -1300,9 +1333,10 @@ pub struct ResultLine {
     /// What a reference manager reads of it, as `COinS`
     /// (docs/specs/opac/found-by-search-engines.md, item 7).
     pub coins: String,
-    /// Whether the row has "Save to a list" and a checkbox for "Save selected to a list"
-    /// (docs/specs/opac/lists.md, item 19).
+    /// Whether the row has "Save to a list" (docs/specs/opac/lists.md, item 19).
     pub saving: bool,
+    /// Whether the row has a checkbox, for what the page does with the titles selected.
+    pub picking: bool,
 }
 
 impl ResultLine {
@@ -1413,9 +1447,8 @@ pub struct OpacResults<'a> {
     /// The library's pages with the search's words, above the results
     /// (docs/specs/interface/page-builder.md, item 34).
     pub library_pages: Vec<FoundPage>,
-    /// Whether the rows can be saved to a patron's lists (docs/specs/opac/lists.md,
-    /// item 19).
-    pub saving: bool,
+    /// What the page does with the rows selected.
+    pub picked: PickedTitles,
 }
 
 /// "You searched for X; see Y" (docs/specs/opac/search-and-record.md, item 27).
@@ -1960,6 +1993,7 @@ mod tests {
             include_str!("../templates/staff_waiting_holds.html"),
             include_str!("../templates/staff_hold_queues.html"),
             include_str!("../templates/staff_hold_queue.html"),
+            include_str!("../templates/staff_title_holds.html"),
             include_str!("../templates/staff_notice_center.html"),
             include_str!("../templates/staff_notice_rules.html"),
             include_str!("../templates/staff_print_notices.html"),
@@ -1970,18 +2004,22 @@ mod tests {
             include_str!("../templates/opac_login.html"),
             include_str!("../templates/opac_account.html"),
             include_str!("../templates/opac_hold.html"),
+            include_str!("../templates/opac_several_holds.html"),
+            include_str!("../templates/opac_picked.html"),
             include_str!("../templates/zoom_toggle.html"),
         ];
-        let mut missing = Vec::new();
-        for source in templates {
-            for chunk in source.split("t.get(\"").skip(1) {
-                let key = chunk.split('"').next().unwrap();
-                if !t.has(key) {
-                    missing.push(key.to_owned());
-                }
-            }
-        }
+        let missing = missing_keys(&t, &templates);
         assert!(missing.is_empty(), "missing Fluent keys: {missing:?}");
+    }
+
+    /// The `t.get("...")` keys of `templates` that `t` has no message for.
+    fn missing_keys<'a>(t: &I18n, templates: &[&'a str]) -> Vec<&'a str> {
+        templates
+            .iter()
+            .flat_map(|source| source.split("t.get(\"").skip(1))
+            .filter_map(|chunk| chunk.split('"').next())
+            .filter(|key| !t.has(key))
+            .collect()
     }
 
     #[test]

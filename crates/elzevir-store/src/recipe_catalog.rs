@@ -15,14 +15,16 @@ use elzevir_app::{
     commands::{WriteOutput, WriteRefusal},
     import::{
         independent::fingerprint,
-        joint_catalog::Checkpoint,
+        joint_catalog::{Checkpoint, Page as Window},
         recipe::{
-            item_write::{ItemChoice, ItemOutcome, ItemReview},
+            item_write::{ItemBatch, ItemChoice, ItemOutcome, ItemReview},
             link_values::{HeadingRow, LinkRefusal},
             project::{ProjectedRow, SYSTEM},
             rehearse::RefusedLink,
+            whole::Decided,
             write::{
-                Choice, Counts, Lineage, OnMatch, Outcome, Page, Refusal, Review, Seen, classify,
+                Choice, Counts, Earlier, Lineage, OnMatch, Outcome, Page, Refusal, Review, Seen,
+                classify,
             },
         },
         register::{ImportSource, ImportWay},
@@ -33,7 +35,11 @@ use elzevir_domain::{
     statement::EntityKind,
 };
 use rusqlite::{Connection, OptionalExtension, params};
-use std::{collections::BTreeSet, num::NonZeroUsize, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    num::NonZeroUsize,
+    path::Path,
+};
 
 // A sibling file keeps the lineage writer apart without turning this
 // module into a directory.
@@ -45,7 +51,14 @@ mod lineage;
 const UNAVAILABLE: &str = "recipe catalog observation unavailable";
 
 /// What the catalog showed for one row.
-fn seen(c: &Connection, origin: &str, row: &ProjectedRow, choice: Choice) -> Result<Seen, String> {
+///
+/// `own` is the import being written, whose records are no candidates.
+fn seen(
+    c: &Connection,
+    (origin, own): (&str, Option<i64>),
+    row: &ProjectedRow,
+    choice: Choice,
+) -> Result<Seen, String> {
     let mut bound = c
         .prepare_cached(
             "SELECT instance_id FROM import_identities
@@ -84,11 +97,19 @@ fn seen(c: &Connection, origin: &str, row: &ProjectedRow, choice: Choice) -> Res
     }
     let mut candidates = BTreeSet::new();
     let mut q = c
-        .prepare_cached("SELECT instance_id FROM match_keys WHERE rule=?1 AND key=?2")
+        .prepare_cached(
+            "SELECT instance_id FROM match_keys
+             WHERE rule=?1 AND key=?2 AND NOT EXISTS (
+                 SELECT 1 FROM import_batch_rows r
+                 WHERE r.batch_id=?3 AND r.instance_id=match_keys.instance_id
+                   AND r.entity_kind=3 AND r.entity_id=r.instance_id AND r.created=1)",
+        )
         .map_err(|_| UNAVAILABLE)?;
     for key in choice.keys(&row.record) {
         let ids = q
-            .query_map(params![key.rule.code(), key.key], |r| r.get::<_, i64>(0))
+            .query_map(params![key.rule.code(), key.key, own], |r| {
+                r.get::<_, i64>(0)
+            })
             .and_then(Iterator::collect::<Result<Vec<_>, _>>)
             .map_err(|_| UNAVAILABLE)?;
         candidates.extend(ids);
@@ -195,12 +216,20 @@ struct Observed {
     stamp: String,
 }
 
+/// What the rows decided so far leave for the ones after them.
+#[derive(Default)]
+struct Before {
+    earlier: Earlier,
+    copies: Option<ItemBatch>,
+}
+
 /// Every row's outcome and the stamp over what was read.
 fn observe(
     c: &Connection,
     plan: Plan<'_>,
     rows: &[ProjectedRow],
     checkpoint: &Checkpoint,
+    before: &mut Before,
 ) -> Result<Observed, String> {
     let Plan {
         origin,
@@ -211,6 +240,12 @@ fn observe(
     if !choice.is_valid() {
         return Err("invalid recipe matching".into());
     }
+    // Whoever asks for a record for each row gets one also for the rows that
+    // repeat an identifier, on this page or on one already written.
+    let own = match choice.on_match {
+        OnMatch::Create => import_register::by_pages(c, checkpoint).map_err(|_| UNAVAILABLE)?,
+        OnMatch::Keep => None,
+    };
     let mut identities = BTreeSet::new();
     let mut observed = Vec::with_capacity(rows.len());
     let mut outcomes = Vec::with_capacity(rows.len());
@@ -218,8 +253,8 @@ fn observe(
         if !identities.insert(&row.external_id) {
             return Err("duplicate recipe row identity".into());
         }
-        let seen = seen(c, origin, row, choice)?;
-        let mut outcome = classify(row, &seen, choice, targets);
+        let seen = seen(c, (origin, own), row, choice)?;
+        let mut outcome = classify(row, &seen, choice, targets, &before.earlier);
         let creates = match outcome {
             Outcome::New => true,
             Outcome::Matched { .. } => choice.on_match != OnMatch::Keep,
@@ -231,13 +266,14 @@ fn observe(
                 link: Some(link),
             };
         }
+        before.earlier.add(row, &outcome, choice);
         outcomes.push(outcome);
         observed.push(seen);
     }
     let stamp = match items {
         // A page without Items keeps the stamp it had before Items existed.
         None => fingerprint(&(
-            "recipe-catalog-v1",
+            "recipe-catalog-v3",
             origin,
             choice,
             targets,
@@ -246,10 +282,11 @@ fn observe(
             checkpoint,
         )),
         Some(item_choice) => {
+            let batch = before.copies.get_or_insert_with(|| item_choice.batch());
             let (decided, seen_items) =
-                items::decide(c, origin, (item_choice, choice.on_match), rows, &outcomes)?;
+                items::decide(c, origin, (batch, choice.on_match), rows, &outcomes)?;
             let stamp = fingerprint(&(
-                "recipe-catalog-v2",
+                "recipe-catalog-v4",
                 (origin, choice, targets, rows, observed, checkpoint),
                 (item_choice, seen_items, &decided),
             ));
@@ -266,6 +303,102 @@ fn observe(
         outcomes,
         stamp,
     })
+}
+
+/// The review of the decided rows of one page.
+fn review_of(plan: Plan<'_>, rows: &[ProjectedRow], observed: &Observed, page: Window) -> Review {
+    let mut review = Review {
+        page,
+        choice: plan.choice,
+        counts: Counts::default(),
+        differs: Vec::new(),
+        refused: Vec::new(),
+        sample: Vec::new(),
+        preserved: Vec::new(),
+        items: plan.items.map(|_| ItemReview::default()),
+        links: Vec::new(),
+    };
+    for ((row, outcome), copies) in rows.iter().zip(&observed.outcomes).zip(&observed.items) {
+        review.add(row, outcome);
+        if let Some(listed) = review.items.as_mut() {
+            for (projected, item) in row.items.iter().zip(copies) {
+                listed.add(projected, item);
+            }
+        }
+    }
+    review
+}
+
+/// Reviews the pages a recipe has still to write one after the other, as the
+/// writer would find them had it written the ones before (ADR 0048, items 1
+/// to 4). Nothing is written, and each page is read in a snapshot of its own,
+/// so that a long review does not keep the log of the database from shrinking.
+pub struct RecipeReviewer {
+    pool: ReadPool,
+    actor: i64,
+    origin: String,
+    choice: Choice,
+    targets: Vec<String>,
+    items: Option<ItemChoice>,
+    before: Before,
+    begun: bool,
+}
+
+impl RecipeReviewer {
+    /// A reviewer that has seen no page yet.
+    /// # Errors
+    /// Reports a catalog that cannot be read.
+    pub fn open(
+        path: &Path,
+        actor: i64,
+        origin: &str,
+        (choice, targets, items): (Choice, Vec<String>, Option<ItemChoice>),
+    ) -> Result<Self, String> {
+        Ok(Self {
+            pool: ReadPool::open(path, NonZeroUsize::MIN).map_err(|_| UNAVAILABLE)?,
+            actor,
+            origin: origin.to_owned(),
+            choice,
+            targets,
+            items,
+            before: Before::default(),
+            begun: false,
+        })
+    }
+
+    /// Decides the next page.
+    /// # Errors
+    /// As [`review_recipe_page`]. Only the first page has to start at the
+    /// cursor: the ones before it were not written.
+    pub fn page(
+        &mut self,
+        rows: &[ProjectedRow],
+        checkpoint: &Checkpoint,
+    ) -> Result<Decided, String> {
+        let first = !std::mem::replace(&mut self.begun, true);
+        let (actor, before) = (self.actor, &mut self.before);
+        let plan = Plan {
+            origin: &self.origin,
+            choice: self.choice,
+            targets: &self.targets,
+            items: self.items.as_ref(),
+        };
+        self.pool.read(|c| {
+            let tx = c.unchecked_transaction().map_err(|_| UNAVAILABLE)?;
+            if !crate::elzevir::mixed_permissions(&tx, actor).map_err(|_| UNAVAILABLE)? {
+                return Err("inaccessible batch".into());
+            }
+            if first {
+                crate::joint_catalog::verify_window(&tx, Some(checkpoint), rows.len())?;
+            }
+            let observed = observe(&tx, plan, rows, checkpoint, before)?;
+            Ok(Decided {
+                review: review_of(plan, rows, &observed, checkpoint.page),
+                outcomes: observed.outcomes,
+                items: observed.items,
+            })
+        })
+    }
 }
 
 /// Reviews one page in a single read snapshot.
@@ -296,27 +429,8 @@ pub fn review_recipe_page(
                 targets: &targets,
                 items: items.as_ref(),
             };
-            let observed = observe(&tx, plan, &rows, &checkpoint)?;
-            let mut review = Review {
-                page: checkpoint.page,
-                choice,
-                counts: Counts::default(),
-                differs: Vec::new(),
-                refused: Vec::new(),
-                sample: Vec::new(),
-                preserved: Vec::new(),
-                items: items.as_ref().map(|_| ItemReview::default()),
-                links: Vec::new(),
-            };
-            for ((row, outcome), copies) in rows.iter().zip(&observed.outcomes).zip(&observed.items)
-            {
-                review.add(row, outcome);
-                if let Some(listed) = review.items.as_mut() {
-                    for (projected, item) in row.items.iter().zip(copies) {
-                        listed.add(projected, item);
-                    }
-                }
-            }
+            let observed = observe(&tx, plan, &rows, &checkpoint, &mut Before::default())?;
+            let review = review_of(plan, &rows, &observed, checkpoint.page);
             Ok((
                 review,
                 Page {
@@ -337,6 +451,35 @@ fn refused(reason: &str) -> CommandFailed<WriteRefusal> {
     catalog::refused(CatalogRefusal::ImportConflict(reason.into()))
 }
 
+/// The outcomes of a page's rows and copies, read again: the page is refused
+/// when they are not the ones reviewed, or when one cannot be written.
+fn as_reviewed(c: &Connection, page: &Page) -> Result<Observed, CommandFailed<WriteRefusal>> {
+    let changed = || refused("recipe page changed");
+    crate::joint_catalog::verify_window(c, Some(&page.checkpoint), page.rows.len())
+        .map_err(|_| changed())?;
+    let observed = observe(
+        c,
+        Plan::of(page),
+        &page.rows,
+        &page.checkpoint,
+        &mut Before::default(),
+    )
+    .map_err(|_| changed())?;
+    if observed.stamp != page.stamp {
+        return Err(changed());
+    }
+    let mut copies = observed.items.iter().flatten();
+    if observed
+        .outcomes
+        .iter()
+        .any(|outcome| matches!(outcome, Outcome::Refused { .. }))
+        || copies.any(|item| matches!(item, ItemOutcome::Refused(_)))
+    {
+        return Err(refused("recipe page has refused rows"));
+    }
+    Ok(observed)
+}
+
 /// Writes one reviewed page: new records, row identities, Items and the
 /// cursor.
 pub(crate) fn write(
@@ -351,33 +494,19 @@ pub(crate) fn write(
     if !allowed || page.rows.is_empty() {
         return Err(CommandFailed::Rejected(WriteRefusal::AuthorityImport));
     }
-    let changed = || refused("recipe page changed");
-    crate::joint_catalog::verify_window(c, Some(&page.checkpoint), page.rows.len())
-        .map_err(|_| changed())?;
     let Observed {
         outcomes,
         items: decided,
-        stamp,
-    } = observe(c, Plan::of(page), &page.rows, &page.checkpoint).map_err(|_| changed())?;
-    if stamp != page.stamp {
-        return Err(changed());
-    }
-    if outcomes
-        .iter()
-        .any(|outcome| matches!(outcome, Outcome::Refused { .. }))
-        || decided
-            .iter()
-            .flatten()
-            .any(|item| matches!(item, ItemOutcome::Refused(_)))
-    {
-        return Err(refused("recipe page has refused rows"));
-    }
+        ..
+    } = as_reviewed(c, page)?;
     let activity = lineage::open(c, tx.actor(), page)?;
     let source = ImportSource::new(ImportWay::Recipe, None, Some(&page.origin));
     let pages = Some(&page.checkpoint);
     let batch = import_register::open_pages(tx, &source, pages, page.rows.len())?;
     let (mut created, mut bound) = (0, 0);
     let mut instances = Vec::with_capacity(page.rows.len());
+    // The records created so far, by the row a later one names.
+    let mut by_row = BTreeMap::new();
     for (row, outcome) in page.rows.iter().zip(outcomes) {
         let instance = match (outcome, page.choice.on_match) {
             (Outcome::Imported { instance } | Outcome::Differs { instance, .. }, _) => {
@@ -393,9 +522,19 @@ pub(crate) fn write(
                 import_register::bound(tx, batch, InstanceId(instance), block)?;
                 instance
             }
+            (Outcome::Repeats { row: earlier }, _) => {
+                let instance = *by_row
+                    .get(&earlier)
+                    .ok_or_else(|| refused("missing earlier row"))?;
+                let block = record_bin::entity(EntityKind::Instance, instance);
+                import_register::bound(tx, batch, InstanceId(instance), block)?;
+                instance
+            }
             (Outcome::New | Outcome::Matched { .. }, _) => {
                 created += 1;
-                create(tx, page, row, batch)?
+                let instance = create(tx, page, row, batch)?;
+                by_row.insert(row.row, instance);
+                instance
             }
         };
         c.execute(

@@ -76,6 +76,9 @@ pub struct StaffLibraryList<'a> {
     pub csrf: &'a str,
     /// Where the page posts.
     pub action: String,
+    /// Whether holds are placed on several of its titles at once
+    /// (docs/specs/circulation/holds.md, item 62).
+    pub holding: bool,
     /// The list's name as stored.
     pub heading: String,
     /// What the last change did.

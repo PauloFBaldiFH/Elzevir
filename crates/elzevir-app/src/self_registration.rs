@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::patron_account::PatronAccountError;
 use crate::patrons::{PatronFields, PatronRefusal, ReadingHistory};
+use crate::staff::StaffId;
 
 /// What the person typed, with where the library puts them (item 36).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -273,12 +274,14 @@ pub trait SelfRegistrations: Send + Sync {
     fn withdraw(&self, key_hash: String) -> Result<(), PatronAccountError>;
 
     /// The patrons in `category`, the one new patrons wait in, at most [`WAITING_PAGE`]
-    /// after skipping `offset`, the oldest registration first (item 40a).
+    /// after skipping `offset`, the oldest registration first (item 40a),
+    /// among the patrons `actor` sees (docs/specs/operations/staff-profiles.md, item 42b).
     ///
     /// # Errors
     /// [`PatronAccountError`] when storage fails.
     fn waiting_patrons(
         &self,
+        actor: StaffId,
         category: PatronCategoryId,
         offset: usize,
     ) -> Result<WaitingPage, PatronAccountError>;
@@ -288,7 +291,11 @@ pub trait SelfRegistrations: Send + Sync {
     ///
     /// # Errors
     /// [`PatronAccountError`] when storage fails.
-    fn waiting_count(&self, category: PatronCategoryId) -> Result<u64, PatronAccountError>;
+    fn waiting_count(
+        &self,
+        actor: StaffId,
+        category: PatronCategoryId,
+    ) -> Result<u64, PatronAccountError>;
 }
 
 #[cfg(test)]

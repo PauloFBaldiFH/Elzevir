@@ -538,6 +538,14 @@ member.
    the identity to the new one. A row whose identifier matches more than
    one stored Instance is refused; a page that holds a refused row cannot
    be confirmed, and choosing no matching writes those rows as new.
+   Rows of the source are matched with each other in the same way
+   ([ADR 0048](../../adr/0048-confirming-a-whole-recipe-import.md), item 4):
+   a row whose identifier an earlier row already brought is `matched` to the
+   record of that row, and its copies go there. Which titles share a record
+   does not depend on where a page ends. A row that shares its identifiers
+   with two records, stored or created by earlier rows, is refused. "Create
+   anyway" gives each row its own record, and the records that this import
+   created never make a row ambiguous.
 5. **Preview.** For each row the preview gives one outcome:
    - `new`: it will be created;
    - `imported`: its identity is known and every mapped property has the
@@ -596,6 +604,58 @@ member.
     removed with the batch. Without it, each page of a member of a million
     rows would read the million rows again
     ([measurements](../../evidence/import-v4/scale/README.md)).
+
+## Reviewing everything at once
+
+Delivery 2 of [ADR 0048](../../adr/0048-confirming-a-whole-recipe-import.md):
+one review of every row that is still to be written. It writes nothing in the
+catalog.
+
+1. **What it covers.** The rows from the cursor to the end of the member,
+   page by page, with the rules of "Writing a recipe". Each page is decided
+   with the pages before it in mind: a row that shares an identifier with a
+   row of an earlier page is `matched`, and a copy whose barcode or key was
+   already seen is refused, as they would be with those pages written. The
+   counts are therefore the sum of what the pages then do, if nothing else
+   changes the catalog meanwhile.
+2. **What it answers.** The counts of a page, added up, for titles, copies
+   and links; the preserved columns with their cells, and the members that
+   are not kept; the first records; and ten more, `spread`, the first new
+   record after the middle of each tenth of the rows.
+3. **Lists.** The titles and the copies that differ or are refused, all of
+   them, by number and reason and never with cells. An answer shows 100 of
+   each list. `listed_from` says how many come before those shown.
+4. **What is kept.** The sum and the four lists stay beside the batch, so
+   further rows are shown without reading the source again. They name the
+   question: person, batch and revision, recipe, member, matching choice,
+   the choice for Items without a barcode, and first row. Another question,
+   or another version of Elzevir, is reviewed again. The next review takes
+   the place of the last one. The sum holds the records shown, which are
+   cells of the source, so it counts against the staging quota and is
+   removed with the batch. A review that was interrupted leaves nothing to
+   show.
+5. **Stamp.** It covers the question and the outcome of every row and copy.
+   Nothing accepts it yet; the confirmation is delivery 3.
+6. **CLI.** `elzevir import recipe --write --all ...` reviews everything and
+   prints it as JSON. `--listed-from 100` with the same options prints the
+   rows after the first hundred of each list. `--all` cannot go with
+   `--approve` or `--patrons`: patrons stay page by page.
+7. **Staff.** The recipe page, and the page that follows a written one, have
+   the button "Review all the titles left" beside the review of the next
+   page (`POST /equipe/acervo/importar/{id}/receita/conferir`). It needs the
+   same permissions as writing. The review goes on in the server whether or
+   not the browser waits for it, and there is one at a time for each batch.
+   The button waits five seconds for it; then its page,
+   `GET /equipe/acervo/importar/{id}/receita/conferencia`, shows how many
+   rows were gone through and is read again every three seconds until the
+   review ends. The page shows what point 2 lists, the day of the last
+   automatic backup, that an import can be undone by its number, and the
+   lists 100 at a time (`?pagina=2`). With a refused title or copy it says
+   how many there are and that the recipe or the matching has to change;
+   otherwise, that every row can be written. It offers the review of the
+   next page. A review that stopped midway, and one that no longer says what
+   is left because rows were written or the set changed, say so. The
+   template shows titles of the source, never the cells of a listed row.
 
 ## When something fails
 

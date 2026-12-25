@@ -297,3 +297,80 @@ fn a_set_that_cannot_be_is_refused_with_its_reason() {
     assert_eq!(store.sets().unwrap().len(), 1);
     store.shutdown().unwrap();
 }
+
+/// The choice of sending the Items: its reach, its undo and its History (items 15a, 15b).
+#[test]
+fn sending_the_items_is_chosen_undone_and_told_in_the_history() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let clerk = desk(address, "balcao");
+    let desk = desk(address, "chefe");
+    let items = format!("{LIST}/exemplares");
+    let marked = |page: &str, value: &str| {
+        page.contains(&format!("name=\"exemplares\" value=\"{value}\" checked"))
+    };
+
+    let page = desk.get(LIST);
+    assert!(marked(&page, "nao") && !marked(&page, "sim"), "{page}");
+    assert!(
+        page.contains("1 record of the OPAC has items now."),
+        "{page}"
+    );
+    assert!(!page.contains("value=\"desfazer\""), "{page}");
+
+    let version = |page: &str| {
+        let (_, form) = page.split_once("id=\"exemplares\"").unwrap();
+        let (_, rest) = form.split_once("name=\"row_version\" value=\"").unwrap();
+        rest.split_once('"').unwrap().0.to_owned()
+    };
+    let first = version(&page);
+    let saved = desk.post(
+        &items,
+        &format!("row_version={first}&exemplares=sim&acao=salvar"),
+    );
+    assert!(
+        saved.contains(&format!("{LIST}?feito=exemplares")),
+        "{saved}"
+    );
+    let page = desk.get(&format!("{LIST}?feito=exemplares"));
+    assert!(marked(&page, "sim"), "{page}");
+    assert!(
+        page.contains("The next harvest already follows it."),
+        "{page}"
+    );
+
+    // Another person's version: refused, over what is kept now.
+    let stale = desk.post(
+        &items,
+        &format!("row_version={first}&exemplares=nao&acao=salvar"),
+    );
+    assert!(has_status(&stale, 422), "{stale}");
+    assert!(stale.contains("someone changed the catalog settings meanwhile"));
+    assert!(marked(&stale, "sim"), "{stale}");
+
+    let undone = desk.post(
+        &items,
+        &format!("row_version={}&acao=desfazer", version(&page)),
+    );
+    assert!(has_status(&undone, 303), "{undone}");
+    assert!(marked(&desk.get(LIST), "nao"));
+    assert!(has_status(
+        &desk.post(&items, "row_version=1&acao=outra"),
+        400
+    ));
+
+    let history = desk.get("/equipe/admin/catalogo/historico");
+    assert!(
+        history.contains("Send the items with the records that other catalogs harvest?"),
+        "{history}"
+    );
+    let forged = Desk {
+        csrf: "other".to_owned(),
+        session: desk.session.clone(),
+        address,
+    };
+    let body = "row_version=1&exemplares=sim&acao=salvar";
+    assert!(has_status(&forged.post(&items, body), 403));
+    assert!(has_status(&clerk.post(&items, body), 403));
+}

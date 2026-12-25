@@ -23,6 +23,7 @@ use elzevir_app::holds::{HoldCancellation, HoldId};
 use elzevir_app::koha_migration::KohaDischarge;
 use elzevir_app::patron_batches::BatchId;
 use elzevir_app::restrictions::RestrictionId;
+use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::discharge::{
     CODE_BYTES, DischargeCode, DischargeFacts, DischargeKind, discharge_obstacles,
@@ -478,10 +479,17 @@ impl Discharges for ElzevirStore {
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 
-    fn waiting(&self, page: usize) -> Result<WaitingDischarges, CirculationDeskError> {
+    fn waiting(
+        &self,
+        actor: StaffId,
+        page: usize,
+    ) -> Result<WaitingDischarges, CirculationDeskError> {
         self.readers()
-            .read(|c| requests::waiting(c, page))
-            .map_err(|error: rusqlite::Error| unavailable(&error))
+            .read(|c| {
+                let sight = crate::patron_sight::seen_by(c, actor)?;
+                Ok(requests::waiting(c, sight.as_deref(), page)?)
+            })
+            .map_err(|error: StoreError| unavailable(&error))
     }
 
     fn confirm(
@@ -526,4 +534,13 @@ impl Discharges for ElzevirStore {
             _ => Err(unavailable(&"the writer answered with another result")),
         }
     }
+}
+
+/// How many requests [`Discharges::waiting`] lists over all its pages, for the counts that
+/// open the list.
+pub(crate) fn waiting_count(
+    connection: &Connection,
+    sight: Option<&str>,
+) -> rusqlite::Result<usize> {
+    requests::count(connection, sight)
 }

@@ -121,6 +121,15 @@ pub enum ReportRefusal {
         /// How many there can be.
         most: usize,
     },
+    /// The account has as many keys as it can.
+    #[error("the account already has {most} keys")]
+    ManyKeys {
+        /// How many there can be.
+        most: usize,
+    },
+    /// The report reads what the public may not.
+    #[error("the report cannot be public")]
+    NotPublic(super::address::NotPublic),
 }
 
 #[cfg(test)]

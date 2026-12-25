@@ -1,0 +1,44 @@
+{# Holds on the titles selected, for one patron (docs/specs/circulation/holds.md, items 62 to 66). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("title-holds") }}{% endblock %}
+{% block content %}
+<div class="registries title-holds">
+<p class="vendors-back"><a class="currency-link" href="/equipe/acervo">{{ t.get("title-holds-back") }}</a></p>
+<h1>{{ t.get("title-holds") }}</h1>
+{% for notice in notices %}<p class="codes-alert {% if notice.refused %}codes-refused{% else %}codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if let Some(url) = record_url %}<p><a class="currency-link" href="{{ url }}">{{ t.get("title-holds-record") }}</a></p>{% endif %}
+{% if titles.is_empty() %}<p class="form-hint">{{ t.get("title-holds-none") }}</p>{% else %}
+<form class="currency-form" method="post" action="/equipe/circulacao/reservar" aria-labelledby="title-holds-titles">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2 id="title-holds-titles">{{ t.get("title-holds-titles") }}</h2>
+  <ul class="opac-list-adding-titles">{% for line in titles %}
+    <li><input type="hidden" name="registro" value="{{ line.instance }}"><a class="currency-link" href="/equipe/acervo/instancia/{{ line.instance }}">{{ line.title }}</a>{% if let Some(why) = line.why %} <span class="opac-hold-why">{{ why }}</span>{% endif %}</li>{% endfor %}
+  </ul>
+  {% if !items.is_empty() %}<fieldset>
+    <legend>{% if several_items %}{{ t.get("opac-hold-which-several") }}{% else %}{{ t.get("opac-hold-which") }}{% endif %}</legend>
+    {% if several_items %}<p class="form-hint">{{ t.get("opac-hold-none-is-next") }}</p>{% else %}<label><input type="radio" name="exemplar" value=""{% if none_chosen() %} checked{% endif %}> {{ t.get("opac-hold-next-available") }}</label>{% endif %}
+    {% for item in items %}<label><input type="{% if several_items %}checkbox{% else %}radio{% endif %}" name="exemplar" value="{{ item.id }}"{% if item.chosen %} checked{% endif %}> {{ item.label }}{% if let Some(why) = item.why %} <span class="opac-hold-why">{{ why }}</span>{% endif %}</label>
+    {% endfor %}
+  </fieldset>{% endif %}
+  <div class="currency-fields">
+    <label class="currency-field"><span>{{ t.get("title-holds-patron") }}</span>
+      <input type="text" name="leitor" value="{{ patron }}" maxlength="100" autocomplete="off" aria-describedby="title-holds-patron-hint"{% if picks.is_empty() %} autofocus{% endif %}>
+      <span class="form-hint" id="title-holds-patron-hint">{{ t.get("title-holds-patron-hint") }}</span></label>
+  </div>
+  {% if !picks.is_empty() %}<input type="hidden" name="buscado" value="{{ found_by }}">
+  <fieldset>
+    <legend>{{ t.get("title-holds-for") }}</legend>
+    {% for pick in picks %}<label><input type="radio" name="escolhido" value="{{ pick.id }}"{% if pick.chosen %} checked{% endif %}{% if loop.first %} autofocus{% endif %}> {{ pick.name }} <span class="muted">{{ pick.detail }}</span></label>
+    {% endfor %}
+  </fieldset>{% endif %}
+  <div class="currency-fields">
+    <label class="currency-field"><span>{{ t.get("holds-pickup-label") }}</span>
+      <select name="pickup">{% if let Some((value, name)) = pickup_of_item %}<option value="{{ value }}"{% if from_item %} selected{% endif %}>{{ name }}</option>{% endif %}{% for desk in desks %}<option value="{{ desk.id }}"{% if desk.selected && !from_item %} selected{% endif %}>{{ desk.name }}</option>{% endfor %}</select></label>
+    {% if may_start_later %}<label class="currency-field"><span>{{ t.get("holds-first-day") }}</span><input type="date" name="first-day" value="{{ first_day }}"></label>
+    {% endif %}<label class="currency-field"><span>{{ t.get("holds-last-day") }}</span><input type="date" name="last-day" value="{{ last_day }}"></label>
+    <label class="currency-field"><span>{{ t.get("holds-note") }}</span><textarea name="note" rows="2" maxlength="1000">{{ note }}</textarea></label>
+  </div>
+  <div class="currency-buttons"><button type="submit" name="op" value="place">{{ t.get("title-holds-place") }}</button></div>
+</form>{% endif %}
+</div>
+{% endblock %}

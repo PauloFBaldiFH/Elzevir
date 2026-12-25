@@ -2,7 +2,7 @@
 
 # Elzevir privacy policy
 
-Version of 2026-12-24. It describes Elzevir as published in this repository.
+Version of 2026-12-25. It describes Elzevir as published in this repository.
 
 Elzevir is a library system that each library installs on its own computer or server. This policy keeps two things apart:
 
@@ -29,6 +29,7 @@ Everything below is stored in the installation's data folder, on the computer wh
 | Library use | Current loans and holds, fines and payments, suspensions, statements that the patron owed nothing, purchase suggestions, lists, alerts and routing lists. |
 | Reading history | Returned loans and ended holds linked to the patron, **only if the patron chose to keep a reading history**. Otherwise they are kept without the patron's name. |
 | Donors | For who gave books to the library: name and, if the library fills them in, address, e-mail, phone and notes. A donor who is a patron is kept as a link to the patron record, with nothing copied. |
+| Documents of purchases | The files staff attach to an order or an invoice, such as the invoice itself or a contract. They may name a vendor's people, with identity numbers and signatures. Elzevir does not read what is inside, and only staff of the acquisitions open them. |
 | Messages | The language the patron asked for them in, if any, the notices sent to the patron, the address each one went to and, if the patron linked it, their Telegram chat. |
 | Staff | Each staff member's login, permissions and the changes they made. |
 | Change log | Who changed what and when. It includes each time staff opened a patron's record, and their loans and holds while they are open. Once a loan or hold ends, its lines lose the patron the next day, **unless the patron chose to keep a reading history**. It also keeps the network address of failed staff sign-ins. |
@@ -105,6 +106,7 @@ Some protection depends on the library:
 - **Reading history:** until the patron erases it, or for the number of days the library sets (`reading_history_days`). Both also apply to the change log: at once when the patron erases it.
 - **Patron record:** until the library anonymizes it. The library can have that done a number of days after enrolment expires (`anonymize_expired_days`). Both periods are off when Elzevir is installed, so the library needs to set them.
 - **Donors:** until the library erases their name and contact, which it can also have done a number of days after the donor was registered (`donor_days`, off when Elzevir is installed). The library keeps only the number the donor had.
+- **Documents of purchases:** until staff delete them. Then nobody opens them in Elzevir, and the file leaves the disk when the library runs the repository maintenance.
 - **Fines and payments:** kept as the library's financial record, without the name after anonymization.
 - **Searches without a result:** 180 days.
 - **Change log:** kept with the database, with no time limit. Staff with circulation permission can see a patron's lines in the record's History, and each viewing is logged. Loans and holds leave it as described above. Anonymizing the patron removes their personal details from the log and closes that History.

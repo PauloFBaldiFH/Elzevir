@@ -54,6 +54,28 @@ const BIN_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Catalog],
 };
 
+/// `catalog.portal.harvest_items`.
+const HARVEST_ITEMS: ChoiceInfo = ChoiceInfo {
+    key: "catalog.portal.harvest_items",
+    domain: ChoiceDomain::Catalog,
+    column: "harvest_items",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OAI-PMH:ConfFile"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "harvest-sets-title",
+    question: "choice-harvest-items",
+    search_words: "choice-harvest-items-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Harvest],
+};
+
 /// `catalog.portal.missed_search_days`.
 const MISSED_SEARCH_DAYS: ChoiceInfo = ChoiceInfo {
     key: "catalog.portal.missed_search_days",
@@ -2193,6 +2215,48 @@ const REQUIRED_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac, Channel::Api],
 };
 
+/// `circulation.holds.several_items`.
+const SEVERAL_ITEMS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.several_items",
+    domain: ChoiceDomain::Circulation,
+    column: "several_items",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["DisplayMultiItemHolds"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-several-items",
+    search_words: "choice-several-items-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `circulation.holds.several_titles`.
+const SEVERAL_TITLES: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.several_titles",
+    domain: ChoiceDomain::Circulation,
+    column: "several_titles",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["DisplayMultiPlaceHold"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-several-titles",
+    search_words: "choice-several-titles-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
 /// `circulation.holds.terminal_holds_wait`.
 const TERMINAL_HOLDS_WAIT: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.terminal_holds_wait",
@@ -3210,6 +3274,10 @@ pub enum ChoiceKey {
     RenewWhenCopiesFillHolds,
     /// `circulation.holds.required_days`.
     RequiredDays,
+    /// `circulation.holds.several_items`.
+    SeveralItems,
+    /// `circulation.holds.several_titles`.
+    SeveralTitles,
     /// `circulation.holds.terminal_holds_wait`.
     TerminalHoldsWait,
     /// `circulation.holds.total_holds_limit`.
@@ -3290,7 +3358,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 131] = [
+    pub const ALL: [Self; 133] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -3384,6 +3452,8 @@ impl ChoiceKey {
         Self::PrintSlipWhenSetAside,
         Self::RenewWhenCopiesFillHolds,
         Self::RequiredDays,
+        Self::SeveralItems,
+        Self::SeveralTitles,
         Self::TerminalHoldsWait,
         Self::TotalHoldsLimit,
         Self::UpdateItemWhenLostFromHoldList,
@@ -3524,6 +3594,8 @@ impl ChoiceKey {
             Self::PrintSlipWhenSetAside => &PRINT_SLIP_WHEN_SET_ASIDE,
             Self::RenewWhenCopiesFillHolds => &RENEW_WHEN_COPIES_FILL_HOLDS,
             Self::RequiredDays => &REQUIRED_DAYS,
+            Self::SeveralItems => &SEVERAL_ITEMS,
+            Self::SeveralTitles => &SEVERAL_TITLES,
             Self::TerminalHoldsWait => &TERMINAL_HOLDS_WAIT,
             Self::TotalHoldsLimit => &TOTAL_HOLDS_LIMIT,
             Self::UpdateItemWhenLostFromHoldList => &UPDATE_ITEM_WHEN_LOST_FROM_HOLD_LIST,
@@ -3579,6 +3651,8 @@ pub enum CatalogChoiceKey {
     BinAutoPurge,
     /// `catalog.bin.bin_days`.
     BinDays,
+    /// `catalog.portal.harvest_items`.
+    HarvestItems,
     /// `catalog.portal.missed_search_days`.
     MissedSearchDays,
     /// `catalog.portal.opac_on_order`.
@@ -3587,9 +3661,10 @@ pub enum CatalogChoiceKey {
 
 impl CatalogChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::BinAutoPurge,
         Self::BinDays,
+        Self::HarvestItems,
         Self::MissedSearchDays,
         Self::OpacOnOrder,
     ];
@@ -3600,6 +3675,7 @@ impl CatalogChoiceKey {
         match self {
             Self::BinAutoPurge => &BIN_AUTO_PURGE,
             Self::BinDays => &BIN_DAYS,
+            Self::HarvestItems => &HARVEST_ITEMS,
             Self::MissedSearchDays => &MISSED_SEARCH_DAYS,
             Self::OpacOnOrder => &OPAC_ON_ORDER,
         }

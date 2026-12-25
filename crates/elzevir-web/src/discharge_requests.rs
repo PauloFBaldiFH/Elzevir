@@ -52,7 +52,8 @@ pub(crate) async fn list(
         return StatusCode::NOT_FOUND.into_response();
     };
     let page = params.pagina.trim().parse().unwrap_or(1).max(1);
-    let read = tokio::task::spawn_blocking(move || discharges.waiting(page)).await;
+    let actor = session.identity.id;
+    let read = tokio::task::spawn_blocking(move || discharges.waiting(actor, page)).await;
     let Ok(Ok(found)) = read else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };

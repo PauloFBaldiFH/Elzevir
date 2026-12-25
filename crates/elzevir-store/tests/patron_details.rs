@@ -162,10 +162,17 @@ fn a_request_waits_and_a_second_replaces_it() {
             ),
         ]
     );
-    let all = library.store.waiting().unwrap();
+    let all = library.store.waiting(StaffId(0)).unwrap();
     assert_eq!(all.len(), 1);
     // The Patrons hub page counts the list's requests, naming no one (§22 item 19).
-    assert_eq!(library.store.patrons_work().unwrap().detail_requests, 1);
+    assert_eq!(
+        library
+            .store
+            .patrons_work(StaffId(0))
+            .unwrap()
+            .detail_requests,
+        1
+    );
     assert_eq!(all[0].name, "Ana Ávila");
     assert_eq!(all[0].cardnumber, "100");
 }
@@ -261,8 +268,15 @@ fn denying_deletes_the_request() {
         panic!("not denied");
     };
     assert_eq!(library.fields().first_name.as_deref(), Some("Ana"));
-    assert!(library.store.waiting().unwrap().is_empty());
-    assert_eq!(library.store.patrons_work().unwrap().detail_requests, 0);
+    assert!(library.store.waiting(StaffId(0)).unwrap().is_empty());
+    assert_eq!(
+        library
+            .store
+            .patrons_work(StaffId(0))
+            .unwrap()
+            .detail_requests,
+        0
+    );
     assert_eq!(
         library.count(
             "SELECT count(*) FROM audit_log WHERE kind = 'patrons.deny_details' AND actor = 7"
@@ -279,7 +293,7 @@ fn the_library_may_approve_at_once() {
         DetailsOutput::Applied(library.ana)
     );
     assert_eq!(library.fields().first_name.as_deref(), Some("Aninha"));
-    assert!(library.store.waiting().unwrap().is_empty());
+    assert!(library.store.waiting(StaffId(0)).unwrap().is_empty());
 }
 
 #[test]
@@ -314,5 +328,5 @@ fn the_log_keeps_field_names_and_anonymizing_deletes_the_request() {
         library.count("SELECT count(*) FROM patron_detail_requests"),
         0
     );
-    assert!(library.store.waiting().unwrap().is_empty());
+    assert!(library.store.waiting(StaffId(0)).unwrap().is_empty());
 }

@@ -16,6 +16,7 @@ use elzevir_app::content_images::{ImageBytes, ImageId};
 use elzevir_app::contents::ContentRefusal;
 use elzevir_app::record_lists::ListId;
 use elzevir_app::staff::StaffId;
+use elzevir_domain::discovery::{Discovery, LibraryDescription};
 use elzevir_domain::language::{Language, LanguageSelector, OpacLanguages};
 use elzevir_domain::written_forms::{AmountForm, DateForm, TimeForm, WrittenForms};
 use rusqlite::types::Type;
@@ -116,17 +117,28 @@ pub(crate) fn apply(
             save_forms(connection, *forms, *row_version)?;
             AppearanceOutput::Done
         }
+        AppearanceCommand::Discovery {
+            discovery,
+            row_version,
+        } => {
+            save_discovery(connection, discovery, *row_version)?;
+            AppearanceOutput::Done
+        }
         AppearanceCommand::MigrateKohaName(name) => {
-            connection
-                .execute(
-                    "UPDATE appearance SET name = ?1, row_version = row_version + 1 WHERE id = 1",
-                    params![name.as_str()],
-                )
-                .map_err(StoreError::from)?;
+            name_from_koha(connection, name)?;
             AppearanceOutput::Done
         }
     };
     Ok(WriteOutput::Appearance(output))
+}
+
+/// Names the library as Koha named it, over any version of the appearance.
+fn name_from_koha(connection: &Connection, name: &LibraryName) -> Result<(), StoreError> {
+    connection.execute(
+        "UPDATE appearance SET name = ?1, row_version = row_version + 1 WHERE id = 1",
+        params![name.as_str()],
+    )?;
+    Ok(())
 }
 
 /// Keeps an image sent to the appearance page with those of news and pages.
@@ -294,6 +306,34 @@ fn save_forms(
     Ok(())
 }
 
+/// Saves what the library tells search engines over the version the person read
+/// (docs/specs/opac/found-by-search-engines.md, item 12).
+fn save_discovery(
+    connection: &Connection,
+    discovery: &Discovery,
+    row_version: i64,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let changed = connection
+        .execute(
+            "UPDATE appearance SET search_engines = ?1, description = ?2,
+                                   row_version = row_version + 1
+             WHERE id = 1 AND row_version = ?3",
+            params![
+                discovery.engines,
+                discovery
+                    .description
+                    .as_ref()
+                    .map(LibraryDescription::as_str),
+                row_version
+            ],
+        )
+        .map_err(StoreError::from)?;
+    if changed == 0 {
+        return Err(refused(AppearanceRefusal::Stale));
+    }
+    Ok(())
+}
+
 /// The languages a row keeps, or `None` for a list this program does not write.
 fn stored_languages(tags: &str) -> Option<OpacLanguages> {
     let list: Option<Vec<Language>> = tags.split(',').map(Language::from_tag).collect();
@@ -372,6 +412,21 @@ const FORM_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
+/// The columns of what the library tells search engines
+/// (docs/specs/opac/found-by-search-engines.md, item 12).
+const DISCOVERY_COLUMNS: [(&str, &str); 2] = [
+    (
+        "search_engines",
+        "ALTER TABLE appearance ADD COLUMN search_engines INTEGER NOT NULL DEFAULT 1
+             CHECK (search_engines IN (0, 1))",
+    ),
+    (
+        "description",
+        "ALTER TABLE appearance ADD COLUMN description TEXT
+             CHECK (length(description) BETWEEN 1 AND 300)",
+    ),
+];
+
 /// Adds the columns of the background and the icon.
 pub(crate) fn add_background_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_columns(connection, &BACKGROUND_COLUMNS)
@@ -385,6 +440,11 @@ pub(crate) fn add_language_columns(connection: &Connection) -> rusqlite::Result<
 /// Adds the columns of how dates, times and amounts are written.
 pub(crate) fn add_form_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_columns(connection, &FORM_COLUMNS)
+}
+
+/// Adds the columns of what the library tells search engines.
+pub(crate) fn add_discovery_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_columns(connection, &DISCOVERY_COLUMNS)
 }
 
 /// Adds each of `columns` that the row lacks, so that a step run again on a schema that
@@ -451,6 +511,13 @@ fn appearance(row: &Row<'_>) -> rusqlite::Result<Appearance> {
             time: TimeForm::from_name(&row.get::<_, String>(15)?).ok_or_else(|| invalid(15))?,
             amount: AmountForm::from_name(&row.get::<_, String>(16)?).ok_or_else(|| invalid(16))?,
         },
+        discovery: Discovery {
+            engines: row.get(17)?,
+            description: match row.get::<_, Option<String>>(18)? {
+                Some(text) => LibraryDescription::new(&text).map_err(|_| invalid(18))?,
+                None => None,
+            },
+        },
     })
 }
 
@@ -462,7 +529,7 @@ impl AppearanceSettings for ElzevirStore {
                     "SELECT name, logo_id, accent, row_version, carousel_model, carousel_list_id,
                             carousel_count, carousel_moves, background, background_image_id,
                             background_image_shown, icon_id, opac_languages, language_selector,
-                            date_form, time_form, amount_form
+                            date_form, time_form, amount_form, search_engines, description
                      FROM appearance WHERE id = 1",
                     [],
                     appearance,

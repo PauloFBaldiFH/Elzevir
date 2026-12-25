@@ -33,9 +33,18 @@ Koha, use the [Koha cutover](specs/migration/koha-cutover.md).
 4. Check **Destination of each column**, and rehearse until the page says
    **Recipe ready for import**. A rehearsal reads every row and writes
    nothing.
-5. Under **Write to catalog**, review the page and confirm it. Each page has
-   up to 1,024 titles. Patrons come after the titles.
-6. Look up a few titles that you know, with their copies.
+5. Under **Write to catalog**, choose how titles are matched. For a large
+   source, press **Review all the titles left** first: it reads every row,
+   writes nothing, counts what is new, repeated or refused, and lists each
+   refused title by its row, so that none turns up when half of the catalog
+   is already written. On the command line it is
+   `elzevir import recipe --write --all`.
+6. Review each page and confirm it. Titles that share an ISBN become one
+   record, with the description of the first and the copies of all. If the
+   old system gave the same ISBN to different books, choose not to match by
+   identifier before the first page: afterwards the choice cannot change.
+   Each page has up to 1,024 titles. Patrons come after the titles.
+7. Look up a few titles that you know, with their copies.
 
 The same steps on the command line are `elzevir import stage-set`,
 `tables`, `table-set`, `propose` and `recipe`; `--help` shows the options.
@@ -48,7 +57,7 @@ The same steps on the command line are `elzevir import stage-set`,
 | The disk filled up | Free some space and confirm the same page again. Nothing of it was written. |
 | A backup from before was restored | Review the next page. The import goes on from where the backup was. |
 | The backup was restored on another machine | Stage the same files again, with the same origin, and go through the pages from the first. Titles that are already there are counted as imported and not repeated. |
-| A page is refused because an ISBN is ambiguous | Titles of the source share that ISBN. Undo the import, stage the same files again and choose, on the first page, not to match by identifier. Each title then becomes a record of its own. |
+| A page is refused because an ISBN is ambiguous | Two records of the catalog have that ISBN. Merge them when they are the same edition, or correct the wrong one, and review the page again. |
 | The import was a mistake | Open **See the imports already made, or undo one** and undo it. A title that is on loan or was edited since stays, and the list says why. |
 
 A staged set that nobody touches is removed after some days, and the page of

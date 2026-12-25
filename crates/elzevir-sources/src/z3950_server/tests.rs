@@ -109,6 +109,10 @@ impl OaiCatalog for Empty {
         Ok(Vec::new())
     }
 
+    fn sends_items(&self) -> Result<bool, OaiUnavailable> {
+        Ok(false)
+    }
+
     fn oai_sets(&self) -> Result<Vec<OaiSet>, OaiUnavailable> {
         Ok(Vec::new())
     }

@@ -8,7 +8,7 @@ use elzevir_app::{
     catalog::{CatalogCommand, CatalogOutput},
     commands::{WriteOutput, WriteRefusal},
     import::recipe::{
-        item_write::{Holder, ItemBatch, ItemChoice, ItemOutcome, SeenItem, Title, barcode},
+        item_write::{Holder, ItemBatch, ItemOutcome, SeenItem, Title, barcode},
         project::{ITEM_SYSTEM, ProjectedItem, ProjectedRow, SYSTEM},
         write::{OnMatch, Outcome},
     },
@@ -85,12 +85,11 @@ fn fields(r: &Row<'_>) -> rusqlite::Result<ItemFields> {
 pub(super) fn decide(
     c: &Connection,
     origin: &str,
-    (choice, on_match): (&ItemChoice, OnMatch),
+    (batch, on_match): (&mut ItemBatch, OnMatch),
     rows: &[ProjectedRow],
     outcomes: &[Outcome],
 ) -> Result<(Vec<Vec<ItemOutcome>>, Vec<SeenItem>), String> {
     let codes = crate::items::code_lists(c).map_err(|_| UNAVAILABLE)?;
-    let mut batch: ItemBatch = choice.batch();
     let mut decided = Vec::with_capacity(rows.len());
     let mut observed = Vec::new();
     for (row, outcome) in rows.iter().zip(outcomes) {

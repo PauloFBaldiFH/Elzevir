@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i; evolution roadmap
 // item W4-17). Reached and used by keyboard from the Administration page, the focus on the
-// answer or on the field to correct below the fixed header, and nothing typed lost without
-// asking.
+// answer or on the field to correct below the fixed header, nothing typed lost without
+// asking, and the choice of sending the Items saved and taken back.
 //
 // Usage: node harvest-sets.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -117,6 +117,20 @@ async function walk(browser, base) {
   await page.waitForURL(`${base}${LIST}?feito=apagado`);
   assert.match((await focus(page)).text, /^Set deleted\./);
   assert.equal(asked.length, 1);
+
+  // Whether the Items go along (item 15a): the arrows choose, and the answer says so.
+  await page.locator('[name="exemplares"][value="nao"]').focus();
+  await page.keyboard.press("ArrowDown");
+  assert.ok(await page.isChecked('[name="exemplares"][value="sim"]'));
+  await press('button[value="salvar"]');
+  await page.waitForURL(`${base}${LIST}?feito=exemplares`);
+  answer = await focus(page);
+  assert.match(answer.text, /^Saved\. The next harvest already follows it\./);
+  assert.ok(answer.seen, "no header over the answer");
+  assert.ok(await page.isChecked('[name="exemplares"][value="sim"]'));
+  await press('button[value="desfazer"]');
+  await page.waitForFunction(() => document.querySelector('[name="exemplares"][value="nao"]')?.checked);
+  assert.match((await focus(page)).text, /^Saved\./);
   await page.close();
 }
 

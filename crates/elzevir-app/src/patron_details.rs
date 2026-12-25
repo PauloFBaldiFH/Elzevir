@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::patron_account::PatronAccountError;
 use crate::patrons::{PatronField, PatronFields, PatronRefusal};
+use crate::staff::StaffId;
 
 /// The fields a patron may ask to change, in the order the form shows them (item 48).
 pub const OPAC_FIELDS: [PatronField; 8] = [
@@ -236,11 +237,12 @@ pub trait DetailRequests: Send + Sync {
         approve: bool,
     ) -> Result<Result<DetailsOutput, PatronRefusal>, PatronAccountError>;
 
-    /// Every request that waits, oldest first.
+    /// Every request that waits, oldest first,
+    /// among the patrons `actor` sees (docs/specs/operations/staff-profiles.md, item 42b).
     ///
     /// # Errors
     /// [`PatronAccountError`] when storage fails.
-    fn waiting(&self) -> Result<Vec<DetailRequest>, PatronAccountError>;
+    fn waiting(&self, actor: StaffId) -> Result<Vec<DetailRequest>, PatronAccountError>;
 }
 
 #[cfg(test)]

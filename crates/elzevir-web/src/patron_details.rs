@@ -298,8 +298,9 @@ pub(crate) async fn list(
         Err(response) => return response,
     };
     let edits = manages(&session);
+    let actor = session.identity.id;
     let requests = match state.details.clone().filter(|_| edits) {
-        Some(details) => match tokio::task::spawn_blocking(move || details.waiting()).await {
+        Some(details) => match tokio::task::spawn_blocking(move || details.waiting(actor)).await {
             Ok(Ok(found)) => Some(found),
             Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
         },

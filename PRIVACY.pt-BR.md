@@ -2,7 +2,7 @@
 
 # Política de privacidade do Elzevir
 
-Versão de 24/12/2026. Ela descreve o Elzevir publicado neste repositório.
+Versão de 25/12/2026. Ela descreve o Elzevir publicado neste repositório.
 
 O Elzevir é um sistema de bibliotecas que cada biblioteca instala no próprio computador ou servidor. Esta política separa duas coisas:
 
@@ -29,6 +29,7 @@ Tudo o que está abaixo fica na pasta de dados da instalação, no computador em
 | Uso da biblioteca | Empréstimos e reservas atuais, multas e pagamentos, suspensões, declarações de que o leitor nada devia, sugestões de compra, listas, alertas e listas de circulação de periódicos. |
 | Histórico de leitura | Empréstimos devolvidos e reservas encerradas ligados ao leitor, **somente se o leitor escolheu manter o histórico**. Caso contrário, ficam sem o nome dele. |
 | Doadores | De quem doou livros à biblioteca: nome e, se a biblioteca preencher, endereço, e-mail, telefone e observações. O doador que é leitor fica como uma ligação com o cadastro de leitor, sem cópia de nada. |
+| Documentos das compras | Os arquivos que a equipe anexa a um pedido ou a uma nota fiscal, como a própria nota ou um contrato. Eles podem citar pessoas do fornecedor, com números de documentos e assinaturas. O Elzevir não lê o que há dentro, e só a equipe de aquisições os abre. |
 | Mensagens | A língua em que o leitor pediu os avisos, se pediu, os avisos enviados a ele, o endereço de cada um e, se o leitor fez a ligação, a conversa dele no Telegram. |
 | Equipe | O login de cada pessoa da equipe, as permissões e as alterações que ela fez. |
 | Registro de alterações | Quem mudou o quê e quando. Inclui cada vez que a equipe abriu o cadastro de um leitor, e os empréstimos e reservas dele enquanto estão em aberto. Quando um empréstimo ou reserva termina, suas linhas perdem o nome do leitor no dia seguinte, **a menos que ele tenha escolhido manter o histórico de leitura**. Também guarda o endereço de rede das tentativas de entrada da equipe que falharam. |
@@ -105,6 +106,7 @@ Parte da proteção depende da biblioteca:
 - **Histórico de leitura:** até o leitor apagá-lo, ou pelo número de dias que a biblioteca definir (`reading_history_days`). Os dois valem também para o registro de alterações: na hora, quando é o leitor que apaga.
 - **Cadastro do leitor:** até a biblioteca anonimizá-lo. Ela pode programar isso para alguns dias depois do vencimento do cadastro (`anonymize_expired_days`). Os dois prazos vêm desligados na instalação, então a biblioteca precisa defini-los.
 - **Doadores:** até a biblioteca apagar o nome e o contato, o que também pode ser programado para alguns dias depois do registro do doador (`donor_days`, desligado na instalação). A biblioteca guarda só o número que o doador tinha.
+- **Documentos das compras:** até a equipe apagá-los. Depois disso ninguém os abre no Elzevir, e o arquivo sai do disco quando a biblioteca roda a manutenção do repositório.
 - **Multas e pagamentos:** ficam como registro financeiro da biblioteca, sem o nome depois da anonimização.
 - **Buscas sem resultado:** 180 dias.
 - **Registro de alterações:** fica junto do banco de dados, sem prazo. A equipe com permissão de circulação pode ver as linhas de um leitor no Histórico do cadastro, e cada consulta fica registrada. Os empréstimos e as reservas saem dali como descrito acima. Anonimizar o leitor retira do registro os dados pessoais dele e fecha esse Histórico.

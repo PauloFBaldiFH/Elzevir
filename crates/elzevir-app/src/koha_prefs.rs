@@ -459,6 +459,10 @@ fn privacy(values: &mut Values) -> Vec<(&'static str, Setting)> {
     settings
 }
 
+/// Koha's preference with the address of the file that gives the formats of OAI-PMH, and
+/// says whether the Items go out in each.
+pub const OAI_FILE: &str = "OAI-PMH:ConfFile";
+
 /// `[oai]`, turned off for review, when Koha had the repository on.
 fn oai(values: &mut Values) -> Option<Vec<(&'static str, Setting)>> {
     if !is_on(values.get("OAI-PMH")) {
@@ -1499,7 +1503,12 @@ fn legacy(values: &Values, report: &mut PrefsReport) -> String {
             if syspref.is_none_or(|syspref| syspref.default != value) {
                 report.lines.push(PreferenceLine {
                     name: name.to_owned(),
-                    fate: PreferenceFate::Choice(key.to_owned()),
+                    // The dump has where the file is, not what it says of the Items.
+                    fate: if name == OAI_FILE {
+                        PreferenceFate::FieldRefuses(key.to_owned())
+                    } else {
+                        PreferenceFate::Choice(key.to_owned())
+                    },
                 });
             } else {
                 report.at_default += 1;
@@ -2515,6 +2524,26 @@ mod tests {
         assert_eq!(table(&config.toml)["oai"], expected.into());
         assert!(config.report.oai_to_review);
         assert_eq!(config.report.placed.len(), 6);
+    }
+
+    #[test]
+    fn the_file_of_the_formats_is_left_for_the_library_to_decide() {
+        let key = "catalog.portal.harvest_items";
+        for (value, fate) in [
+            (
+                "/etc/koha/oai.yaml",
+                Some(PreferenceFate::FieldRefuses(key.to_owned())),
+            ),
+            ("", None),
+        ] {
+            let preferences = [KohaPreference {
+                name: OAI_FILE.to_owned(),
+                value: value.to_owned(),
+            }];
+            let mut report = PrefsReport::default();
+            legacy(&Values::new(&preferences), &mut report);
+            assert_eq!(report.lines.into_iter().map(|line| line.fate).next(), fate);
+        }
     }
 
     #[test]

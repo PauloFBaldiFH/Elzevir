@@ -72,7 +72,7 @@
     {% endfor %}
     </tbody>
   </table>
-  <div class="currency-buttons"><button type="submit" class="tool-btn">{{ t.get("library-list-remove") }}</button></div>
+  <div class="currency-buttons"><button type="submit" class="tool-btn">{{ t.get("library-list-remove") }}</button>{% if holding %}<button type="submit" class="tool-btn" formaction="/equipe/circulacao/reservar">{{ t.get("title-holds-selection") }}</button>{% endif %}</div>
 </form>
 {% if previous.is_some() || next.is_some() %}
 <nav class="library-list-pages" aria-label="{{ t.get("library-list-pages") }}">

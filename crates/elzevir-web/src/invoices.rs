@@ -21,8 +21,9 @@ use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::invoice::{InvoiceDraft, InvoiceRefusal, number_key};
 use elzevir_web_templates::{
-    BasketChoice, BasketFact, I18n, InvoiceButton, InvoiceDuplicate, InvoiceFilterView,
-    InvoiceForm, InvoiceRow, Notice, StaffInvoice, StaffInvoices, VendorSubscriptions,
+    AdjustmentsView, BasketChoice, BasketFact, I18n, InvoiceButton, InvoiceDuplicate,
+    InvoiceFilterView, InvoiceForm, InvoiceLinesView, InvoiceRow, Notice, PurchaseFilesLink,
+    StaffInvoice, StaffInvoices, VendorSubscriptions,
 };
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -550,6 +551,7 @@ pub(crate) const fn refused_field(refusal: InvoiceChangeRefusal) -> &'static str
         | InvoiceChangeRefusal::MergeVendors
         | InvoiceChangeRefusal::MergeStates
         | InvoiceChangeRefusal::HasLines(_)
+        | InvoiceChangeRefusal::HasDocuments(_)
         | InvoiceChangeRefusal::UnknownLine(_)
         | InvoiceChangeRefusal::LineStale
         | InvoiceChangeRefusal::AlreadyReceived
@@ -581,6 +583,33 @@ pub(crate) struct Page {
     pub(crate) duplicates: Vec<StoredInvoice>,
     /// An adjustment's form as typed, shown again after a refusal.
     pub(crate) adjustment: Option<crate::invoice_adjustments::Typed>,
+}
+
+/// What the page shows of an invoice that exists, below its header.
+#[derive(Default)]
+struct Parts {
+    adjustments: Option<AdjustmentsView>,
+    lines: Option<InvoiceLinesView>,
+    documents: Option<PurchaseFilesLink>,
+}
+
+/// The parts of `stored`, none for a new invoice; `typed` is an adjustment's form shown
+/// again.
+async fn parts(
+    state: &AppState,
+    opened: &Opened,
+    stored: Option<&StoredInvoice>,
+    typed: Option<&crate::invoice_adjustments::Typed>,
+) -> Result<Parts, Box<Response>> {
+    let Some(stored) = stored else {
+        return Ok(Parts::default());
+    };
+    let owner = elzevir_app::purchase_files::PurchaseOwner::Invoice(stored.id);
+    Ok(Parts {
+        adjustments: Some(crate::invoice_adjustments::view(state, opened, stored, typed).await?),
+        lines: Some(crate::invoice_lines::view(state, opened, stored).await?),
+        documents: crate::purchase_files::link(state, owner).await?,
+    })
 }
 
 /// The page with `posted` in its form; a stored invoice's own values when none.
@@ -634,23 +663,9 @@ pub(crate) async fn page(
         action: format!("{}/{suffix}", invoice_page(stored.id)),
         row_version: stored.row_version,
     };
-    let adjustments = match stored {
-        Some(stored) => {
-            match crate::invoice_adjustments::view(state, opened, stored, page.adjustment.as_ref())
-                .await
-            {
-                Ok(view) => Some(view),
-                Err(response) => return *response,
-            }
-        }
-        None => None,
-    };
-    let lines = match stored {
-        Some(stored) => match crate::invoice_lines::view(state, opened, stored).await {
-            Ok(view) => Some(view),
-            Err(response) => return *response,
-        },
-        None => None,
+    let parts = match parts(state, opened, stored, page.adjustment.as_ref()).await {
+        Ok(parts) => parts,
+        Err(response) => return *response,
     };
     let is_open = stored.is_some_and(|stored| stored.state.closed_on().is_none());
     let response = render(&StaffInvoice {
@@ -679,8 +694,9 @@ pub(crate) async fn page(
             .filter(|_| identity.can(Permission::DeleteInvoices))
             .map(|stored| button("apagar", stored)),
         history: stored.map(|stored| format!("{}/historico", invoice_page(stored.id))),
-        adjustments,
-        lines,
+        documents: parts.documents,
+        adjustments: parts.adjustments,
+        lines: parts.lines,
         receive: stored
             .filter(|_| is_open && identity.can(Permission::ReceiveOrders))
             .map(|stored| crate::invoice_receiving::receiving_page(stored.id)),

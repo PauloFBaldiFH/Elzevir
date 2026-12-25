@@ -4,7 +4,8 @@
 <div class="report-studio">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a>
 {% if writes %}<a href="/equipe/relatorios/estudio">{{ t.get("studio-title") }}</a>
-<a href="/equipe/relatorios/instituicao/grupos">{{ t.get("report-groups-title") }}</a>{% endif %}</nav>
+<a href="/equipe/relatorios/instituicao/grupos">{{ t.get("report-groups-title") }}</a>{% endif %}
+<a href="/equipe/relatorios/chaves">{{ t.get("report-keys-title") }}</a></nav>
 <h1>{{ t.get("report-all-title") }}</h1>
 <p>{% if writes %}{{ t.get("report-all-about") }}{% else %}{{ t.get("report-all-about-run") }}{% endif %}</p>
 {% if any %}

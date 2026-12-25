@@ -9,12 +9,19 @@
 )]
 
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
+use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::discharges::Discharges;
+use elzevir_app::notices::{NoticeId, NoticeQueue};
+use elzevir_app::patron_details::DetailRequests;
 use elzevir_app::patron_enrolment::EnrolmentCommand;
+use elzevir_app::patron_erasure::ErasureRequests;
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronDesk, PatronDeskError, PatronFields, PatronOutput,
     PatronQuery, PatronRefusal, PatronUpdate, ReadingHistory, TypedPerson,
 };
+use elzevir_app::pending::PatronsPending;
+use elzevir_app::self_registration::SelfRegistrations;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{ProfileCommand, Reach, StaffProfiles};
 use elzevir_domain::catalog::BranchId;
@@ -24,7 +31,7 @@ use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 
 struct Network {
-    _dir: tempfile::TempDir,
+    dir: tempfile::TempDir,
     store: ElzevirStore,
     manager: StaffId,
     desk: StaffId,
@@ -151,7 +158,7 @@ fn network() -> Network {
         id
     });
     let network = Network {
-        _dir: dir,
+        dir,
         store,
         manager,
         desk,
@@ -362,4 +369,89 @@ fn the_permission_shows_every_branch_and_the_reach_alone_does_not() {
         .store
         .apply(seer, PatronCommand::View(theirs))
         .unwrap();
+}
+
+#[test]
+fn a_notice_to_a_patron_of_another_branch_is_neither_listed_nor_marked() {
+    let network = network();
+    let database = rusqlite::Connection::open(network.dir.path().join("elzevir.db")).unwrap();
+    for (patron, branch) in network.patrons.iter().zip(network.branches) {
+        database
+            .execute(
+                "INSERT INTO notices
+                     (patron_id, kind, level, branch_id, transport, day, created_at)
+                 VALUES (?1, 'OVERDUE', 1, ?2, 'print', '2026-06-15', '2026-06-15T09:00:00')",
+                [patron.0, branch.0],
+            )
+            .unwrap();
+    }
+    let queue = |actor| network.store.pending_prints(actor, 10).unwrap().len();
+    assert_eq!((queue(network.manager), queue(network.desk)), (3, 1));
+    let first: i64 = database
+        .query_row("SELECT min(id) FROM notices", [], |row| row.get(0))
+        .unwrap();
+    let resend = |notice| {
+        network
+            .store
+            .submit_as(
+                network.desk.0,
+                WriteCommand::Circulation(CirculationCommand::ResendNotice {
+                    notice: NoticeId(notice),
+                }),
+            )
+            .unwrap()
+            .wait()
+    };
+    assert!(matches!(
+        resend(first + 1),
+        Err(CommandFailed::Rejected(WriteRefusal::PatronOutOfSight(_)))
+    ));
+    assert!(!matches!(
+        resend(first),
+        Err(CommandFailed::Rejected(WriteRefusal::PatronOutOfSight(_)))
+    ));
+}
+
+#[test]
+fn what_patrons_of_another_branch_asked_for_is_neither_listed_nor_counted() {
+    let network = network();
+    let database = rusqlite::Connection::open(network.dir.path().join("elzevir.db")).unwrap();
+    for patron in network.patrons {
+        database
+            .execute_batch(&format!(
+                "INSERT INTO patron_detail_requests (patron_id, changes, asked_at)
+                     VALUES ({id}, '{{\"phone\":\"5555\"}}', 1764590400);
+                 INSERT INTO patron_erasure_requests (patron_id, asked_at)
+                     VALUES ({id}, 1764590400);
+                 INSERT INTO patron_discharges (patron_id, kind, requested_at)
+                     VALUES ({id}, 'on_date', '2026-06-01T10:00:00-03:00[America/Sao_Paulo]');",
+                id = patron.0,
+            ))
+            .unwrap();
+    }
+    let store = &network.store;
+    for (actor, seen) in [(network.manager, 3), (network.desk, 1)] {
+        let listed = [
+            DetailRequests::waiting(store, actor).unwrap().len(),
+            ErasureRequests::waiting(store, actor).unwrap().len(),
+            Discharges::waiting(store, actor, 1).unwrap().rows.len(),
+        ];
+        assert_eq!(listed, [seen; 3]);
+        let counted = store.patrons_work(actor).unwrap();
+        assert_eq!(
+            (
+                counted.detail_requests,
+                counted.erasure_requests,
+                counted.discharge_requests
+            ),
+            (seen as u64, seen as u64, seen as u64)
+        );
+        // Those who registered themselves wait in a category of their own.
+        let waiting = store.waiting_patrons(actor, network.category, 0).unwrap();
+        assert_eq!((waiting.rows.len(), waiting.total), (seen, seen as u64));
+        assert_eq!(
+            store.waiting_count(actor, network.category).unwrap(),
+            seen as u64
+        );
+    }
 }

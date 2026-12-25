@@ -10,6 +10,7 @@ use elzevir_app::reports::model::CodeList;
 use elzevir_app::reports::questions::{MAX_VALUES, Mistake, read};
 use elzevir_app::reports::{ReportError, ReportReader, sql};
 use elzevir_app::staff::Permission;
+use elzevir_domain::acquisitions::amount::DecimalMark;
 use elzevir_web_templates::{I18n, ReportAnswer, ReportQuestion};
 
 use super::super::lines;
@@ -41,35 +42,11 @@ impl Questions {
         report: &Runs,
         permissions: &BTreeSet<Permission>,
     ) -> Result<Self, ReportError> {
-        let lists = |named: Vec<CodeList>| {
-            if named.is_empty() {
-                Ok(Vec::new())
-            } else {
-                reader.list_choices(named)
-            }
-        };
         let questions = match report {
-            Runs::Blocks(report) => {
-                let offered = offers(
-                    t,
-                    report,
-                    lists(lists_of(report, permissions))?,
-                    permissions,
-                );
-                (report.questions().zip(offered))
-                    .map(|((question, asked), offered)| Asking {
-                        name: question.name.clone(),
-                        label: (question.title.clone()).unwrap_or_else(|| label(t, asked)),
-                        answer: asked.answer,
-                        several: asked.several,
-                        offered,
-                        of: None,
-                    })
-                    .collect()
-            }
+            Runs::Blocks(report) => return Self::of(t, reader, report, permissions),
             Runs::Sql(query) => {
                 let choices = || (query.questions.iter()).map(|asks| picks(asks, permissions));
-                let offered = offering(t, choices(), lists(named(choices()))?);
+                let offered = offering(t, choices(), choices_of(reader, named(choices()))?);
                 (query.questions.iter().zip(offered))
                     .map(|(question, offered)| Asking {
                         name: question.name.clone(),
@@ -85,6 +62,33 @@ impl Questions {
         Ok(Self(questions))
     }
 
+    /// The same, of a report of blocks.
+    pub(super) fn of(
+        t: &I18n,
+        reader: &dyn ReportReader,
+        report: &Checked,
+        permissions: &BTreeSet<Permission>,
+    ) -> Result<Self, ReportError> {
+        let lists = choices_of(reader, lists_of(report, permissions))?;
+        let offered = offers(t, report, lists, permissions);
+        let questions = (report.questions().zip(offered))
+            .map(|((question, asked), offered)| Asking {
+                name: question.name.clone(),
+                label: (question.title.clone()).unwrap_or_else(|| label(t, asked)),
+                answer: asked.answer,
+                several: asked.several,
+                offered,
+                of: None,
+            })
+            .collect();
+        Ok(Self(questions))
+    }
+
+    /// The field of the form with the answers of each.
+    pub(super) fn fields(&self) -> impl Iterator<Item = String> {
+        self.0.iter().map(|asking| field(&asking.name))
+    }
+
     pub(in super::super) fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
@@ -95,7 +99,18 @@ impl Questions {
         t: &I18n,
         typed: &Typed,
     ) -> Result<Vec<Vec<Given>>, Vec<Option<Mistake>>> {
-        let read: Vec<_> = self.0.iter().map(|asking| asking.read(t, typed)).collect();
+        self.read_marked(decimal_mark(t), typed)
+    }
+
+    /// The same, with the decimal mark told apart from the language.
+    pub(super) fn read_marked(
+        &self,
+        mark: DecimalMark,
+        typed: &Typed,
+    ) -> Result<Vec<Vec<Given>>, Vec<Option<Mistake>>> {
+        let read: Vec<_> = (self.0.iter())
+            .map(|asking| asking.read(mark, typed))
+            .collect();
         if read.iter().all(Result::is_ok) {
             Ok(read.into_iter().flatten().collect())
         } else {
@@ -146,14 +161,14 @@ impl Asking {
         picked.unwrap_or_else(|| value.trim().to_owned())
     }
 
-    fn read(&self, t: &I18n, typed: &Typed) -> Result<Vec<Given>, Mistake> {
+    fn read(&self, mark: DecimalMark, typed: &Typed) -> Result<Vec<Given>, Mistake> {
         let field = field(&self.name);
         let typed: Vec<_> = values(typed, &field).collect();
         let offered = self.offered.as_deref();
         let numbers: Option<Vec<_>> =
             offered.map(|offered| offered.iter().map(|(number, _)| *number).collect());
         let takes = (self.answer, self.several);
-        let given = read(takes, &typed, numbers.as_deref(), decimal_mark(t))?;
+        let given = read(takes, &typed, numbers.as_deref(), mark)?;
         let (Some(question), Some(offered)) = (&self.of, offered) else {
             return Ok(given);
         };
@@ -239,6 +254,15 @@ fn of_blocks(asked: &Asked, permissions: &BTreeSet<Permission>) -> Picks {
 /// The same for a question of a statement, whose column it names.
 fn picks(question: &sql::Question, permissions: &BTreeSet<Permission>) -> Picks {
     (question.listed()).map(|list| (list.choice, list.field.exposure.open_to(permissions)))
+}
+
+/// What the library has in these lists.
+fn choices_of(reader: &dyn ReportReader, lists: Vec<CodeList>) -> Result<Vec<Offer>, ReportError> {
+    if lists.is_empty() {
+        Ok(Vec::new())
+    } else {
+        reader.list_choices(lists)
+    }
 }
 
 fn named(choices: impl Iterator<Item = Picks>) -> Vec<CodeList> {

@@ -368,6 +368,12 @@ pub enum BatchCommand {
     Recipe(String, u64, Box<super::recipe::Recipe>),
     /// Review, or with a stamp confirm, the next page a recipe writes.
     RecipeWrite(String, u64, Box<super::recipe::write::WriteRequest>),
+    /// Review every row a recipe has still to write; a number above zero
+    /// shows the rows that review listed after that many.
+    RecipeWhole(String, u64, Box<super::recipe::write::WriteRequest>, u64),
+    /// Show the last review of every row, with the rows it listed after that
+    /// many, without reading the source.
+    LastRecipeWhole(String, u64),
     /// Check and rehearse a recipe against a set captured for patrons.
     PatronRecipe(String, u64, Box<super::recipe::PatronRecipe>),
     /// Propose a patron draft for a set captured for patrons, then rehearse
@@ -480,6 +486,10 @@ pub enum BatchReply {
     Recipe(Box<SourceReview<RecipeReview>>),
     /// The next page a recipe writes, or the page it just wrote.
     RecipeWrite(Box<super::recipe::write::PageReview>),
+    /// Everything a recipe has still to write.
+    RecipeWhole(Box<super::recipe::whole::WholeReview>),
+    /// The last review of everything a recipe had to write.
+    LastRecipeWhole(super::recipe::whole::LastReview),
     /// A patron-set recipe's rehearsal against the source set.
     PatronRecipe(Box<SourceReview<PatronRecipeReview>>),
     /// A catalog draft proposed for the source set.

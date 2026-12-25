@@ -708,6 +708,13 @@ fn report_line(entry: &TrailEntry) -> Option<What> {
             name: command.get("name")?.as_str()?.to_owned(),
         });
     }
+    if matches!(&*entry.kind, "reports.new_key" | "reports.delete_key") {
+        let command = serde_json::from_str::<Value>(&entry.command).ok()?;
+        return Some(What::Named {
+            kind: entry.kind.clone(),
+            name: command.get("name")?.as_str()?.to_owned(),
+        });
+    }
     if matches!(&*entry.kind, "reports.keep" | "reports.delete_result") {
         let command = serde_json::from_str::<Value>(&entry.command).ok()?;
         let report = command.get("report_id")?.as_i64()?;

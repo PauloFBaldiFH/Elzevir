@@ -94,7 +94,10 @@ fn a_request_that_cannot_be_met_is_refused_and_one_made_before_a_debt_goes_on_wa
         library.issue(ana, 11),
         Err(DischargeRefusal::Obstacles(owing.clone()))
     );
-    let list = library.store.waiting(1).unwrap();
+    let list = library
+        .store
+        .waiting(elzevir_app::staff::StaffId(0), 1)
+        .unwrap();
     assert_eq!((list.total, list.rows.len()), (1, 1));
     assert_eq!(
         (list.rows[0].cardnumber.as_str(), &list.rows[0].obstacles),
@@ -236,7 +239,14 @@ fn a_merge_keeps_one_request_waiting_and_a_patron_only_asks_and_withdraws() {
         },
     )));
     assert_eq!(library.waits(kept), Some(stays));
-    assert_eq!(library.store.waiting(1).unwrap().total, 1);
+    assert_eq!(
+        library
+            .store
+            .waiting(elzevir_app::staff::StaffId(0), 1)
+            .unwrap()
+            .total,
+        1
+    );
     // What the patron sends goes with no staff member, and is never an issue.
     let sent = library
         .store
@@ -260,8 +270,14 @@ fn the_list_goes_page_by_page_from_the_oldest_and_the_hub_counts_it_all() {
         library.ask(*patron, DischargeKind::OnDate, 10).unwrap();
     }
     let (first, second) = (
-        library.store.waiting(1).unwrap(),
-        library.store.waiting(2).unwrap(),
+        library
+            .store
+            .waiting(elzevir_app::staff::StaffId(0), 1)
+            .unwrap(),
+        library
+            .store
+            .waiting(elzevir_app::staff::StaffId(0), 2)
+            .unwrap(),
     );
     assert_eq!(first.total, people.len());
     assert_eq!(
@@ -272,6 +288,10 @@ fn the_list_goes_page_by_page_from_the_oldest_and_the_hub_counts_it_all() {
         (first.rows[0].patron, second.rows[0].patron),
         (people[0], people[REQUESTS_PER_PAGE])
     );
-    let counted = library.store.patrons_work().unwrap().discharge_requests;
+    let counted = library
+        .store
+        .patrons_work(elzevir_app::staff::StaffId(0))
+        .unwrap()
+        .discharge_requests;
     assert_eq!(usize::try_from(counted).unwrap(), people.len());
 }

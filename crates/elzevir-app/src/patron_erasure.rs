@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::patron_account::PatronAccountError;
 use crate::patrons::PatronRefusal;
+use crate::staff::StaffId;
 
 /// Most characters of the reason for declining.
 pub const MAX_ANSWER: usize = 500;
@@ -174,11 +175,12 @@ pub trait ErasureRequests: Send + Sync {
         command: ErasureCommand,
     ) -> Result<Result<ErasureOutput, PatronRefusal>, PatronAccountError>;
 
-    /// The requests that wait, oldest first.
+    /// The requests that wait, oldest first,
+    /// among the patrons `actor` sees (docs/specs/operations/staff-profiles.md, item 42b).
     ///
     /// # Errors
     /// [`PatronAccountError`] when storage fails.
-    fn waiting(&self) -> Result<Vec<ErasureRequest>, PatronAccountError>;
+    fn waiting(&self, actor: StaffId) -> Result<Vec<ErasureRequest>, PatronAccountError>;
 }
 
 #[cfg(test)]

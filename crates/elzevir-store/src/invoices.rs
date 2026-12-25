@@ -15,6 +15,7 @@ use elzevir_app::invoices::{
     InvoiceHeader, InvoiceId, InvoiceOutput, InvoicePage, Invoices, InvoicesError, MAX_MERGED,
     StoredInvoice,
 };
+use elzevir_app::purchase_files::PurchaseOwner;
 use elzevir_app::staff::StaffId;
 use elzevir_app::suggestion_cost::FundChoice;
 use elzevir_app::vendors::VendorId;
@@ -76,6 +77,11 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &InvoiceCommand) -> Checked<Write
             let lines = crate::order_receipts::lines_of_invoice(connection, *id)?;
             if lines > 0 {
                 return Err(refused(InvoiceChangeRefusal::HasLines(lines)));
+            }
+            let documents = crate::purchase_files::count(connection, PurchaseOwner::Invoice(*id))
+                .map_err(storage)?;
+            if documents > 0 {
+                return Err(refused(InvoiceChangeRefusal::HasDocuments(documents)));
             }
             // Its adjustments go with it, by the foreign key's cascade (item 5).
             connection
@@ -306,6 +312,7 @@ fn merge(
     edit(connection, actor, id, &stays, header)?;
     for other in others.keys() {
         crate::order_receipts::move_lines(connection, *other, id)?;
+        crate::purchase_files::move_to_invoice(connection, *other, id).map_err(storage)?;
         connection
             .execute(
                 "UPDATE invoice_adjustments SET invoice_id = ?1, row_version = row_version + 1

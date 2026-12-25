@@ -33,7 +33,7 @@
   {% else %}
   <div class="opac-results-head">
   <p class="muted">{{ count_text() }}</p>
-  {% if saving %}<form id="opac-save-selected" class="opac-save-selected" method="get" action="/conta/listas/adicionar"><button type="submit" class="quiet">{{ t.get("opac-list-save-selected") }}</button></form>{% endif %}
+  {% include "opac_picked.html" %}
   </div>
   <ol class="results opac-cards">
     {% for row in rows %}
