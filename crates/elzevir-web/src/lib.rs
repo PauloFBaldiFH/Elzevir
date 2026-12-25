@@ -752,6 +752,8 @@ struct Shared {
     staff_sign_ins: staff_sign_in::SignInGuard,
     /// Whether accounts that chose nothing hear the sounds of the desk.
     desk_sounds: std::sync::atomic::AtomicBool,
+    /// The day their weeks start on, 0 for Sunday.
+    first_weekday: std::sync::atomic::AtomicU8,
     /// The home carousel's titles, kept until the index commits
     /// (docs/specs/opac/cover-carousel.md, item 4).
     carousel: elzevir_app::carousel::Carousel,
@@ -802,6 +804,7 @@ impl Shared {
             discharge_checks: patron_login::Attempts::of(discharge_check::MOST_WRONG),
             staff_sign_ins: staff_sign_in::SignInGuard::default(),
             desk_sounds: std::sync::atomic::AtomicBool::new(false),
+            first_weekday: std::sync::atomic::AtomicU8::new(0),
             carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
             missed: Arc::default(),
             missed_book: OnceLock::new(),

@@ -632,9 +632,8 @@
       "nota": "See docs/specs/acquisitions/budgets.md, item 19."
     },
     "CalendarFirstDayOfWeek": {
-      "destino": "planejada",
-      "item": "W4-08",
-      "nota": "The calendar starts on Sunday (calendar.md, item 11), the use in Brazil. Starting on Monday is a preference of each person."
+      "destino": "escolha",
+      "nota": "`staff.interface.first_weekday` of data/elzevir/policy-choices.json (docs/specs/interface/account-preferences.md, item 31), set under Administration > Policy choices; the switch saves what Koha had. It is what the accounts start with: each may choose another day."
     },
     "CancelOrdersInClosedBaskets": {
       "destino": "fixo",

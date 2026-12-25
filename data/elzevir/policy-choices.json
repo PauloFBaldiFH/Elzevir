@@ -2159,6 +2159,22 @@
       "consumers": ["desk"]
     },
     {
+      "key": "staff.interface.first_weekday",
+      "type": "options",
+      "options": ["0", "1", "2", "3", "4", "5", "6"],
+      "koha_default": "0",
+      "exceptions": [],
+      "koha_origin": ["CalendarFirstDayOfWeek"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-staff-interface",
+      "question": "choice-first-weekday",
+      "search_words": "choice-first-weekday-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "staff.accounts.limited_item_fields",
       "type": "option_set",
       "options": ["home_branch", "holding_branch", "policy", "location", "collection", "call_number", "copy_number", "inventory_number", "price", "replacement_price", "acquired_on", "lost", "damaged", "withdrawn", "not_for_loan", "restricted", "public_note", "staff_note"],
