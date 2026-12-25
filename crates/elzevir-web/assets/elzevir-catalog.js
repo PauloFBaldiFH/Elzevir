@@ -1152,14 +1152,14 @@ export function filled(scope) {
 }
 
 function createBody(form) {
-  if (form.dataset.create !== "family") return { changes: filled(form) };
+  // The server keeps the draft's MARC; the page only names it (estacao-de-captura.md, item 14).
+  const draft = form.querySelector(".draft-note")?.dataset.draft;
+  if (form.dataset.create !== "family") return { changes: filled(form), ...(draft && { draft }) };
   const part = (name) => form.querySelector(`[data-part="${name}"]`);
   const body = { work: filled(part("work")), instance: filled(part("instance")) };
   // "+ Work" names how the new Work stands to the stored one (criacao.md, item 24).
   const relation = form.querySelector('input[name="relation"]:checked');
   if (relation) body.relation = relation.value;
-  // The server keeps the draft's MARC; the page only names it (estacao-de-captura.md, item 14).
-  const draft = form.querySelector(".draft-note")?.dataset.draft;
   if (draft) body.draft = draft;
   return body;
 }
@@ -1426,6 +1426,32 @@ function placeBelowFamily(panel) {
   else document.getElementById("families")?.before(panel);
 }
 
+// A draft whose Work the catalog has: only its Instance goes under that Work, or it is
+// another Work of the same family (copy-cataloging.md, items 27b and 27c).
+async function bringDraft(button) {
+  const { draft, work, beside, family } = button.dataset;
+  const query = `rascunho=${encodeURIComponent(draft)}`;
+  await openNew(work
+    ? `/equipe/acervo/obra/${encodeURIComponent(work)}/nova-instancia?${query}`
+    : `/equipe/acervo/instancia/${encodeURIComponent(beside)}/nova-obra?${query}`, placeBelowFamily);
+  const form = newPanel()?.querySelector(".record-form");
+  if (form && family) form.dataset.family = family;
+}
+
+// 1 brings the Work and the Instance of the record in focus, and 2 only the Instance under
+// the Work that is likely the same (copy-cataloging.md, item 27a).
+function bringByNumber(event) {
+  const line = event.target.closest(".draft-line");
+  if (!line || event.ctrlKey || event.altKey || event.metaKey) return false;
+  const wanted = event.key === "1"
+    ? event.target.closest(".draft")?.querySelector('[data-action="draft-approve"]') ?? line.querySelector('[data-action="draft-approve"]')
+    : event.key === "2" && line.querySelector('[data-action="draft-instance"][data-likely]');
+  if (!wanted) return false;
+  event.preventDefault();
+  wanted.click();
+  return true;
+}
+
 // "+ Authority" links an authority to the Work in focus, or to the family's first Work
 // (autoridades.md); the form names that Work.
 function linkAuthority(button) {
@@ -1509,8 +1535,9 @@ async function submitNew(form, options = {}) {
     // Nothing is pending any more: the panel goes before the page moves.
     form.dataset.initial = JSON.stringify(snapshot(form));
     expectItems(answer.instance);
-    if (options.family) {
-      goTo(options.family);
+    const family = options.family ?? form.dataset.family;
+    if (family) {
+      goTo(family);
     } else if (form.dataset.create === "family") {
       remember(PREVIOUS, String(answer.instance));
       if (answer.family) location.assign(answer.family);
@@ -1597,7 +1624,7 @@ document.addEventListener("click", (event) => {
     const instance = form.querySelector('[data-part="instance"]');
     submitNew(form, {
       endpoint: `/equipe/acervo/obra/${encodeURIComponent(button.dataset.work)}/instancias`,
-      body: { changes: instance ? filled(instance) : [] },
+      body: { ...createBody(form), work: undefined, instance: undefined, changes: instance ? filled(instance) : [] },
       family: button.dataset.family,
     });
   }
@@ -1641,7 +1668,7 @@ function toggleStation(form, open) {
 function walkDrafts(form, event) {
   const station = stationOf(form);
   // What is inside a closed list of sources is not a stop.
-  const stops = [...station.querySelectorAll('[data-action="draft-approve"], .draft-others summary, [data-action="draft-again"], [data-action="draft-more"]')]
+  const stops = [...station.querySelectorAll('[data-action="draft-approve"], [data-action="draft-instance"], [data-action="draft-expression"], .draft-others summary, [data-action="draft-again"], [data-action="draft-more"]')]
     .filter((stop) => stop.checkVisibility());
   const at = stops.indexOf(event.target);
   if (at < 0 && !(event.key === "ArrowDown" && event.target.closest(".draft-query input"))) return;
@@ -2131,6 +2158,10 @@ document.addEventListener("click", (event) => {
       case "draft-again":
         askAgain(action);
         break;
+      case "draft-instance":
+      case "draft-expression":
+        bringDraft(action);
+        break;
       case "draft-approve":
         if (action.dataset.draft) approveDraft(action.dataset.draft);
         break;
@@ -2193,6 +2224,7 @@ document.addEventListener("keydown", (event) => {
     else searchStation(form);
     return;
   }
+  if (stationOpen(form) && bringByNumber(event)) return;
   if (stationOpen(form) && (event.key === "ArrowDown" || event.key === "ArrowUp")) return walkDrafts(form, event);
   if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
     event.preventDefault();
