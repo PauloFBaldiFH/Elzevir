@@ -10,6 +10,7 @@ use jiff::Timestamp;
 use crate::catalog::{NewRecord, OriginalRecord, RecordItems};
 use crate::marc_mapping::{MappingError, marc_to_bibframe};
 use crate::rdf::ForeignRecord;
+use crate::record_address::{AtAddress, RecordAddress};
 use crate::source_search::{AskedServer, Listener, NoAnswer, Stop, gathered, one_by_one};
 use crate::source_servers::{ServerId, ServerRecords};
 
@@ -439,6 +440,13 @@ pub trait DraftSource: Send + Sync {
         page: u32,
     ) -> Option<SourceResult> {
         self.search_one(server, query, page)
+    }
+
+    /// What is at `address`, the address of one record of any catalog (docs/specs/catalog/
+    /// copy-cataloging.md, item 34). `None` when this source reads none.
+    fn record_at(&self, address: &RecordAddress) -> Option<AtAddress> {
+        let _ = address;
+        None
     }
 
     /// Asks every server in use for page `page` of `query`, and tells `hear` each answer as
