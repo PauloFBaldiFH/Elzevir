@@ -110,6 +110,8 @@ pub struct SourceServersPage<'a> {
     pub csrf: &'a str,
     /// What the last change did, or why it was refused.
     pub notice: Option<Notice>,
+    /// Whether the discovery of other servers is offered.
+    pub discovery: bool,
     /// How many public servers are new, when any is.
     pub newcomers: Option<String>,
     /// Whether the focus starts on the notice, because no row takes it.
@@ -428,6 +430,76 @@ pub struct ServerPreview {
     pub list: String,
     /// Whether the new ones come ticked. Those that come with Elzevir do not.
     pub ticked: bool,
+}
+
+/// What the discovery can be told to do.
+pub struct DiscoveryAction {
+    /// The value sent.
+    pub value: &'static str,
+    /// The words of the button.
+    pub text: String,
+}
+
+/// One kind of result of a discovery.
+pub struct DiscoveryTab {
+    /// Its name, with how many servers.
+    pub label: String,
+    /// Its address.
+    pub url: String,
+    /// Whether it is shown.
+    pub current: bool,
+}
+
+/// A server that was found and cannot enter the list.
+pub struct LeftOutServer {
+    /// Its name.
+    pub name: String,
+    /// Its address, with the databases.
+    pub address: String,
+    /// The day of the test.
+    pub day: String,
+    /// Why, and what to do.
+    pub why: String,
+}
+
+/// One page of the servers a discovery found.
+pub struct DiscoveredServers {
+    /// How many there are, and the page.
+    pub count: String,
+    /// The servers to choose from.
+    pub choose: Vec<ImportedServer>,
+    /// The servers to choose from, as the confirmation sends them.
+    pub list: String,
+    /// The servers that cannot enter.
+    pub left_out: Vec<LeftOutServer>,
+    /// The page before.
+    pub previous: Option<String>,
+    /// The page after.
+    pub next: Option<String>,
+}
+
+/// `GET /equipe/admin/servidores/descobrir`.
+#[derive(Template)]
+#[template(path = "staff_server_discovery.html")]
+pub struct ServerDiscoveryPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// Why nothing started.
+    pub refused: Option<String>,
+    /// The countries typed, or those of the last discovery.
+    pub countries: String,
+    /// How far the last discovery went; none when there was none.
+    pub lines: Vec<String>,
+    /// What it can be told to do now.
+    pub action: Option<DiscoveryAction>,
+    /// Whether it is going on.
+    pub running: bool,
+    /// The kinds of result.
+    pub tabs: Vec<DiscoveryTab>,
+    /// The results of the kind shown.
+    pub results: Option<DiscoveredServers>,
 }
 
 /// `GET /equipe/admin/servidores/importar`.

@@ -156,6 +156,10 @@ pub(super) fn registry(kind: &str, change: &RegistryChange) -> What {
             prefix: Some(_), ..
         } => done("prefix"),
         RegistryChange::BarcodePrefix { prefix: None, .. } => done("no_prefix"),
+        RegistryChange::WorkNetwork {
+            network: Some(_), ..
+        } => done("network"),
+        RegistryChange::WorkNetwork { network: None, .. } => done("no_network"),
         RegistryChange::NewItemPlace { place: Some(_), .. }
         | RegistryChange::KohaNewItemPlace { .. } => done("new_item_place"),
         RegistryChange::NewItemPlace { place: None, .. } => done("no_new_item_place"),
