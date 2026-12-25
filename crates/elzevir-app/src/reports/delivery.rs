@@ -387,16 +387,6 @@ impl DeliveryCommand {
             Self::Address(..) => "reports.own_address",
         }
     }
-
-    /// The permission it needs: where the results of the library go is a matter of the
-    /// system; the rest is of who runs reports.
-    #[must_use]
-    pub const fn permission(&self) -> Permission {
-        match self {
-            Self::Note(_) | Self::Address(..) => Permission::RunReports,
-            Self::Change(..) => Permission::System,
-        }
-    }
 }
 
 /// A result sent to an account, on its own page.
