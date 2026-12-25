@@ -1,0 +1,174 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Reviewing every title a recipe has still to write, in Staff (ADR 0048,
+//! items 1 to 3; spec `import-recipe.md`, "Reviewing everything at once").
+use super::*;
+use elzevir_app::import::recipe::Recipe;
+use std::fmt::Write as _;
+
+const ISBN: &str = "9780306406157";
+
+/// A staff member before a staged set with its recipe.
+struct Desk {
+    address: SocketAddr,
+    cookie: String,
+    token: String,
+    url: String,
+    /// The recipe in canonical form, encoded for a form.
+    recipe: String,
+}
+
+impl Desk {
+    fn new(address: SocketAddr, cookie: &str, (id, recipe): (String, String)) -> Self {
+        let url = format!("{IMPORT}/{id}");
+        let page = request(address, "GET", &url, &format!("Cookie: {cookie}\r\n"), "");
+        let canonical = Recipe::parse(recipe.as_bytes())
+            .unwrap()
+            .canonical()
+            .unwrap();
+        Self {
+            address,
+            cookie: cookie.to_owned(),
+            token: csrf(&page).to_owned(),
+            url,
+            recipe: elzevir_web_templates::url_encode(&String::from_utf8(canonical).unwrap()),
+        }
+    }
+
+    fn post(&self, route: &str, extra: &str) -> String {
+        let (token, recipe) = (&self.token, &self.recipe);
+        form(
+            self.address,
+            &format!("{}/receita/{route}", self.url),
+            &self.cookie,
+            &format!("csrf={token}&revision=1&recipe={recipe}{extra}"),
+        )
+    }
+
+    fn page(&self) -> String {
+        format!("{}/receita/conferencia", self.url)
+    }
+
+    /// The review's page, read again while it goes on, as the browser does.
+    fn read(&self, query: &str) -> String {
+        let deadline = Instant::now() + Duration::from_mins(1);
+        loop {
+            let page = request(
+                self.address,
+                "GET",
+                &format!("{}{query}", self.page()),
+                &format!("Cookie: {}\r\n", self.cookie),
+                "",
+            );
+            if !page.contains("hx-trigger") {
+                return page;
+            }
+            assert!(Instant::now() < deadline, "the review does not end");
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+
+    /// Reviews everything and reads what it found.
+    fn review(&self, extra: &str) -> String {
+        let answer = self.post("conferir", extra);
+        assert_status(&answer, 303);
+        assert_eq!(header(&answer, "location"), self.page());
+        self.read("")
+    }
+}
+
+#[test]
+fn staff_review_every_title_left_before_writing_one() {
+    let dir = tempfile::tempdir().unwrap();
+    account(dir.path());
+    let source = writable_source(dir.path()).unwrap();
+    let (_server, address) = start(dir.path());
+    let desk = Desk::new(address, &sign_in(address, "bia"), source);
+    let t = elzevir_web_templates::I18n::english().unwrap();
+
+    // The recipe offers it beside the page by page writing.
+    let rehearsal = form(
+        address,
+        &format!("{}/receita", desk.url),
+        &desk.cookie,
+        &format!("csrf={}&revision=1&recipe={}", desk.token, desk.recipe),
+    );
+    assert!(rehearsal.contains(&format!("formaction=\"{}/receita/conferir\"", desk.url)));
+
+    // Who may not see the source set neither starts nor reads a review.
+    let ana = sign_in(address, "ana");
+    let home = request(address, "GET", IMPORT, &format!("Cookie: {ana}\r\n"), "");
+    let start = format!("{}/receita/conferir", desk.url);
+    let fields = format!("csrf={}&revision=1&recipe={}", csrf(&home), desk.recipe);
+    assert_status(&form(address, &start, &ana, &fields), 403);
+    let cookie = format!("Cookie: {ana}\r\n");
+    assert_status(&request(address, "GET", &desk.page(), &cookie, ""), 403);
+    let stale = format!("csrf=stale&revision=1&recipe={}", desk.recipe);
+    assert_status(&form(address, &start, &desk.cookie, &stale), 403);
+    // It confirms nothing, so it takes no stamp.
+    assert_status(&desk.post("conferir", "&approval=0000"), 422);
+
+    // With none asked, its page leads to the set.
+    let nothing = desk.read("");
+    assert_status(&nothing, 303);
+    assert_eq!(header(&nothing, "location"), desk.url);
+
+    let review = desk.review("");
+    assert_status(&review, 200);
+    assert_eq!(header(&review, "cache-control"), "no-store");
+    assert!(review.contains(&t.get("import-recipe-whole-title")));
+    assert!(review.contains(&t.get("import-recipe-whole-ready")));
+    assert!(review.contains(&t.get("import-recipe-whole-nothing-written")));
+    assert!(review.contains("Dom Casmurro") && review.contains("Iracema"));
+    assert!(review.contains("<th scope=\"row\">id</th><td>2</td>"));
+    assert!(approval(&review).is_none());
+    assert_eq!(recipe_imports(dir.path()), (Vec::new(), 0));
+
+    // Once a page is written, the review no longer says what is left.
+    let page = desk.post("gravar", "");
+    let stamp = approval(&page).unwrap();
+    let written = desk.post("gravar", &format!("&approval={stamp}"));
+    assert!(written.contains(&t.get("import-recipe-written")));
+    assert!(desk.read("").contains(&t.get("import-recipe-whole-stale")));
+}
+
+#[test]
+fn staff_page_through_the_titles_that_cannot_be_written() {
+    let dir = tempfile::tempdir().unwrap();
+    account(dir.path());
+    // Two records with the same ISBN make each title that has it ambiguous.
+    let twice = format!("id,titulo,isbn\n1,Iracema,{ISBN}\n2,Ubirajara,{ISBN}\n");
+    let twice = writable_rows(dir.path(), &twice).unwrap();
+    let mut many = "id,titulo,isbn\n".to_owned();
+    for id in 101..=250 {
+        writeln!(many, "{id},Obra {id},{ISBN}").unwrap();
+    }
+    let many = writable_rows(dir.path(), &many).unwrap();
+    let (_server, address) = start(dir.path());
+    let bia = sign_in(address, "bia");
+    let first = Desk::new(address, &bia, twice);
+    let page = first.post("gravar", "&create=on");
+    let stamp = approval(&page).unwrap();
+    assert_status(
+        &first.post("gravar", &format!("&create=on&approval={stamp}")),
+        200,
+    );
+
+    let desk = Desk::new(address, &bia, many);
+    let t = elzevir_web_templates::I18n::english().unwrap();
+    let review = desk.review("");
+    let refused = t.get_numbers("import-recipe-whole-refused", &[("count", 150)]);
+    assert!(review.contains(&refused), "{review}");
+    assert!(!review.contains(&t.get("import-recipe-whole-ready")));
+    let row = |number: u32| format!("<tr><th scope=\"row\">{number}</th>");
+    assert!(review.contains(&row(2)) && review.contains(&row(101)));
+    assert!(!review.contains(&row(102)));
+    assert!(review.contains("?pagina=2\" rel=\"next\""));
+    let rest = desk.read("?pagina=2");
+    assert!(rest.contains(&row(102)) && rest.contains(&row(151)));
+    assert!(!rest.contains(&row(101)));
+    assert!(rest.contains("?pagina=1\" rel=\"prev\"") && !rest.contains("rel=\"next\""));
+
+    // Another matching is another review, in place of the first.
+    let review = desk.review("&match=none");
+    assert!(review.contains(&t.get("import-recipe-whole-ready")));
+}
