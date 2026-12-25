@@ -1429,7 +1429,7 @@ pub(crate) fn add_hold_fee_columns(connection: &Connection) -> rusqlite::Result<
     add_missing(connection, &HOLD_FEE_COLUMNS)
 }
 
-/// The choices about the fees of loans (migration 384; policy-choices.md, item 72), empty at
+/// The choices about the fees of loans (migration 384; policy-choices.md, item 79), empty at
 /// first.
 const RENTAL_FEE_COLUMNS: [(&str, &str); 3] = [
     (

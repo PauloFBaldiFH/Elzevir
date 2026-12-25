@@ -1527,7 +1527,7 @@ const MIGRATIONS: &[&str] = &[
     // 383: the choices about the fees of holds (policy-choices.md, item 71), columns added by
     // `circulation_settings::add_hold_fee_columns`.
     "",
-    // 384: the choices about the fees of loans (policy-choices.md, item 72), columns added by
+    // 384: the choices about the fees of loans (policy-choices.md, item 79), columns added by
     // `circulation_settings::add_rental_fee_columns`.
     "",
 ];
