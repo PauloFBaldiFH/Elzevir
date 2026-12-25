@@ -1890,6 +1890,7 @@ async function askServers(station, params, refine) {
   station.querySelector(".draft-query-error").hidden = true;
   station.dataset.asked = params.toString();
   station.querySelector(".draft-lines")?.replaceChildren();
+  offerLast(station);
   delete station.dataset.search;
   status.textContent = state.dataset.waiting;
   stop.hidden = false;
@@ -1952,6 +1953,7 @@ async function askServers(station, params, refine) {
     focusDrafts(station);
   }
   stop.hidden = true;
+  if (!stopped) offerLast(station, params);
 }
 
 // Asks one server: the next page of its answer, or one just added to the choice.
@@ -2051,23 +2053,20 @@ document.addEventListener("change", (event) => {
   changeChoice(input.closest(".draft-station, .authority-station"), { server, asked: input.checked }, `[data-server="${server}"]`);
 });
 
-// Reads the record at the address pasted, and joins it to the lines of the search
-// (copy-cataloging.md, items 34 to 34d). Another reading takes the place of this one.
-const addressReadings = new WeakMap();
-async function readAddress(form) {
-  const station = stationOf(form);
-  const box = station?.querySelector(".draft-by-address");
-  if (!box) return;
-  const input = box.querySelector('input[name="address"]');
+// Brings what is outside the list of servers, from `path`, to the lines of the search
+// (copy-cataloging.md, items 34 to 35d). Another request from the same `box` takes the place
+// of this one, and a refusal gives the focus to `input`.
+const outsideRequests = new WeakMap();
+async function bringOutside(station, box, path, params, input) {
   const answer = box.querySelector(".draft-answer");
-  const reading = {};
-  addressReadings.set(station, reading);
+  const request = {};
+  outsideRequests.set(box, request);
   answer.textContent = box.dataset.waiting;
-  const params = new URLSearchParams({ address: input.value, search: station.dataset.search ?? "" });
+  params.set("search", station.dataset.search ?? "");
   let said = null;
   let ok = false;
   try {
-    const response = await fetch(`/equipe/acervo/fontes/endereco?${params}`, {
+    const response = await fetch(`/equipe/acervo/fontes/${path}?${params}`, {
       credentials: "same-origin",
       headers: { Accept: "text/html" },
     });
@@ -2076,7 +2075,7 @@ async function readAddress(form) {
   } catch {
     // Said below, as any other failure.
   }
-  if (addressReadings.get(station) !== reading || !station.isConnected) return;
+  if (outsideRequests.get(box) !== request || !station.isConnected) return;
   if (!ok) {
     answer.textContent = said ?? box.dataset.failed;
     if (said !== null) input.focus();
@@ -2084,11 +2083,35 @@ async function readAddress(form) {
   }
   // Server-rendered by Askama, which escapes every value.
   answer.innerHTML = said;
-  const first = answer.querySelector(".draft-joined")?.content.querySelector(".draft-line")?.dataset.line;
+  const first = answer.querySelector(".draft-joined")?.content.querySelector(".draft-line:not([data-gone])")?.dataset.line;
   joinLines(station, answer);
   if (first && box.contains(document.activeElement)) {
     station.querySelector(`.draft-lines [data-line="${CSS.escape(first)}"] [data-action="draft-approve"]`)?.focus();
   }
+}
+
+function readAddress(form) {
+  const station = stationOf(form);
+  const box = station?.querySelector(".draft-by-address");
+  const input = box?.querySelector('input[name="address"]');
+  if (input) bringOutside(station, box, "endereco", new URLSearchParams({ address: input.value }), input);
+}
+
+function askLast(form) {
+  const station = stationOf(form);
+  const box = station?.querySelector(".draft-last");
+  const input = station?.querySelector('.draft-query input[name="isbn"]');
+  if (box) bringOutside(station, box, "ultimo-recurso", new URLSearchParams({ isbn: box.dataset.isbn }), input);
+}
+
+// The basic record is offered only after a search by ISBN that found nothing.
+function offerLast(station, params) {
+  const box = station.querySelector(".draft-last");
+  if (!box) return;
+  const isbn = params?.get("isbn") ?? "";
+  box.hidden = !isbn || station.querySelector(".draft-lines")?.childElementCount > 0;
+  box.dataset.isbn = isbn;
+  box.querySelector(".draft-answer").replaceChildren();
 }
 
 function searchStation(form) {
@@ -2305,6 +2328,9 @@ document.addEventListener("click", (event) => {
         break;
       case "draft-address":
         readAddress(form);
+        break;
+      case "draft-last":
+        askLast(form);
         break;
       case "draft-stop":
         stopSearch(action.closest(".draft-station, .authority-station, .row-sources"));

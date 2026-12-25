@@ -227,6 +227,17 @@ prefs-view-hint = The patron record, the patron list and the catalog. Alt+Z stil
 prefs-view-standard = Each screen as usual
 prefs-view-compact = Open compact
 prefs-view-full = Open full
+prefs-language = Language of the staff interface
+prefs-language-library = The library's ({ $language })
+prefs-language-hint = It changes only what your account reads. What goes to patrons and vendors, on paper or by e-mail, stays in the library's language.
+prefs-sound = Sounds of the desk
+prefs-sound-none = No sound
+prefs-sound-attention = Only for what needs attention
+prefs-sound-every = For what needs attention, and another for what went well
+prefs-sound-hint = For who reads barcodes without looking at the screen. What a sound says is always written too.
+prefs-sound-try = Try the sounds
+prefs-sound-played = First the one for what went well, then the one for attention. If you heard nothing, check the volume of this computer.
+prefs-sound-blocked = This browser did not let the page make a sound. Allow sound for this address in the browser's settings.
 prefs-save = Save my preferences
 prefs-saved = Your preferences were saved.
 prefs-changed = Your preferences were saved in another window or on another computer after this page opened. What you chose is still here: save again to put it in place of the other.
@@ -2035,6 +2046,13 @@ draft-address-not-public = Not asked: the address is inside a private network, a
 draft-address-gone = The site has no record at this address.
 draft-address-refused = The site did not give the record (HTTP { $status }).
 draft-address-no-record = What is at this address is not a record of a book that Elzevir can read. Search by the ISBN or the title above.
+draft-last = Look for a basic record
+draft-last-hint = No server had this ISBN. Open Library and Crossref may know its title, author, publisher and date. No library cataloged those records, so each field has to be checked with the book in hand. Only the ISBN is sent.
+draft-last-isbn = That is not a valid ISBN. Check the number in the ISBN field above.
+draft-last-nothing = does not have this ISBN.
+draft-last-failed = The services were not asked. Try again.
+draft-basic-source = { $name }, basic record
+draft-basic = This is a basic record, which no library cataloged: check each field with the book in hand, and add the subjects and the classification.
 draft-search = Search
 draft-back = ← Back
 draft-waiting = Searching…
@@ -3311,6 +3329,9 @@ choice-approve-details-search = patron, account, details, approve, automatic, st
 choice-password-change = May signed-in patrons change their own password in the OPAC?
 choice-password-change-search = patron, account, password, change, opac, OpacPasswordChange
 
+choice-group-portal = OPAC
+choice-opac-maintenance = Is the OPAC closed for maintenance?
+choice-opac-maintenance-search = opac, closed, maintenance, update, offline, OpacMaintenance
 choice-group-staff-access = Staff and access
 choice-protect-system-accounts = May only who has the system permission change the accounts and profiles that have it?
 choice-protect-system-accounts-search = staff, account, profile, permission, password, administrator, system, superlibrarian, ProtectSuperlibrarianPrivileges
@@ -4288,6 +4309,12 @@ hub-pending-health-troubles = { $count ->
     [one] 1 part of the system needs attention
    *[other] { $count } parts of the system need attention
 }
+
+## The OPAC closed for maintenance (docs/specs/opac/maintenance.md)
+
+opac-maintenance-title = Closed for maintenance
+opac-maintenance-text = The library's catalog is closed for maintenance and comes back soon. Your loans and holds are not affected. If you need something now, talk to the library.
+home-opac-closed = The OPAC is closed
 
 ## What an update changed (docs/specs/operations/what-changed.md)
 
@@ -9715,10 +9742,12 @@ contents-none-areas = No area entries yet. An area entry is a text shown in a fi
 contents-new-block-title = New area entry
 contents-edit-block-title = Edit area entry
 contents-field-place = Place
-contents-place-hint = The footer and the sign-in places show only blocks for every branch.
+contents-place-hint = The footer, the sign-in places and the search without a result show only blocks for every branch. In a block for the search without a result, {"{words}"} becomes what the visitor searched, in the text or in the address of a link.
 contents-place-opac-home = OPAC home, under the noticeboard
 contents-place-opac-footer = Foot of every OPAC page
 contents-place-opac-sign-in = OPAC patron sign-in
+contents-place-opac-maintenance = OPAC while closed for maintenance
+contents-place-opac-no-results = OPAC search without a result
 contents-place-staff-home = Staff home, under the noticeboard
 contents-place-staff-sign-in = Staff sign-in page
 contents-place-routing-slip = Routing slip of serials
@@ -10213,6 +10242,25 @@ staff-report-branch-gone = A branch on the form no longer exists; the other chan
 missed-title = Searches without a result
 missed-intro = What the public searched for in the online catalog and did not find. A term here may be a book to buy, another name for a subject you have, or noise.
 missed-limits = Nobody who searched is recorded. Terms searched only once, and numbers that look like documents or phones, are never shown. A search of the last quarter of an hour may not be here yet, and is lost if the power fails.
+missed-kept = Everything is kept for { $value } and then deleted.
+missed-kept-nothing = The library chose not to keep these searches: nothing is counted.
+missed-kept-change = Change the period
+choice-missed-search-days = For how many days are the searches of the public without a result kept?
+choice-missed-search-days-search = opac, portal, search, nothing found, no result, terms, days, period, keep, retention, privacy
+choice-missed-search-days-no-origin = Koha has no preference for this: it does not count the searches that find nothing.
+missed-days-hint = From 0 to 365. Zero counts nothing and deletes what there was. The terms marked as noise are forgotten in the same period.
+missed-days-none = no days, nothing counted
+missed-days-unsaved = nothing saved (180 days, from Elzevir)
+missed-days-source-default = In force: { $value }, from Elzevir. The library saved no period.
+missed-days-source-library = In force: { $value }, saved by the library.
+missed-days-preview = { $count ->
+    [0] nothing kept today is past that period.
+    [one] 1 term has searches or a mark past that period, which would be deleted.
+   *[other] { $count } terms have searches or a mark past that period, which would be deleted.
+}
+missed-days-saved = Saved. The list already follows it, and what is past the period is deleted within a quarter of an hour.
+missed-days-reset = Go back to 180 days
+missed-days-error-days = Nothing was saved: type a number of days from 0 to { $most }.
 missed-period = Period
 missed-period-days = Last { $days } days
 missed-total = { $count ->
@@ -10245,7 +10293,7 @@ missed-counted-again = Counted again from now on: { $term }.
 missed-pages = Pages of the searches without a result
 missed-back = Searches without a result
 missed-noise-title = Terms marked as noise
-missed-noise-intro = These terms are not counted. Each mark ends after 180 days, because a term may be somebody’s name; if it is still searched, it comes back to the list.
+missed-noise-intro = These terms are not counted. Each mark is kept for { $value } at most, because a term may be somebody’s name; if it is still searched, it comes back to the list.
 missed-noise-total = { $count ->
     [0] No term is marked as noise.
     [one] 1 term

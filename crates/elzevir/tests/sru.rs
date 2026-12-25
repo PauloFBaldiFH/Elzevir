@@ -11,6 +11,8 @@
 #[path = "common/bin.rs"]
 mod bin;
 mod common;
+#[path = "common/staff_side.rs"]
+mod staff_side;
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -388,6 +390,36 @@ fn records_come_in_marcxml_with_the_items_or_dublin_core() {
     assert!(v2.contains(
         "<sru:recordXMLEscaping>string</sru:recordXMLEscaping><sru:recordData>&lt;record"
     ));
+}
+
+/// docs/specs/catalog/opac-visibility.md, item 11a; DEV-0032.
+#[test]
+fn what_is_the_staffs_in_an_item_is_never_sent() {
+    let catalog = Catalog::new();
+    let (_, barcode, kept) = staff_side::record_with_staff_side(&catalog.store);
+    catalog.reindex();
+    let (app, _) = catalog.app();
+    for schema in ["marcxml", "dc"] {
+        let sent = search(
+            &app,
+            &format!("dc.barcode={barcode}"),
+            &[("recordSchema", schema)],
+        );
+        assert_eq!(total(&sent), 1);
+        for text in &kept {
+            assert!(!sent.contains(text), "{schema}, {text}: {sent}");
+        }
+        if schema == "marcxml" {
+            assert!(sent.contains(barcode) && sent.contains("Com encarte"));
+            for item in sent.split("tag=\"952\"").skip(1) {
+                let item = item.split("</datafield>").next().unwrap();
+                for &code in staff_side::STAFFS {
+                    let code = format!("code=\"{}\"", char::from(code));
+                    assert!(!item.contains(&code), "{code}: {item}");
+                }
+            }
+        }
+    }
 }
 
 #[test]
