@@ -384,8 +384,9 @@ pub use staff_card_dialog::{CardDialog, CardView};
 pub use staff_card_print::StaffCardPrint;
 pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_cash::{
-    CashChoice, CashCountRow, CashFact, CashKeptRow, CashMovementRow, CashOption, CashPage,
-    CashRegisterPage, CashRegistersPage, CashRow, CashSessionPage, CashTakingsRow, CashTyped,
+    CashChoice, CashCountRow, CashFact, CashKeptRow, CashKindRow, CashMovementRow, CashOption,
+    CashPage, CashRegisterPage, CashRegistersPage, CashRow, CashSessionPage, CashSummaryPage,
+    CashTakingsRow, CashTyped, CashUseRow, CashUsesPage,
 };
 pub use staff_catalog::{
     ActiveFilter, AuthorityLine, BatchChoices, BlockOffer, CompactMeta, Cord, DepositSegment,

@@ -202,11 +202,19 @@ fn the_registers_are_kept_by_who_may_and_only_while_the_module_is_on() {
     for (person, desk_page, kept_page) in [(&all, 200, 200), (&desk, 200, 403), (&lends, 403, 403)]
     {
         assert_status(&person.get(DESK), desk_page);
-        assert_status(&person.get("/equipe/circulacao/caixa/1"), desk_page);
+        for path in ["", "/usos", "/historico"] {
+            assert_status(&person.get(&format!("{DESK}/1{path}")), desk_page);
+        }
         assert_status(&person.get(KEPT), kept_page);
     }
-    assert_status(&all.get("/equipe/circulacao/caixa/9"), 404);
-    assert_status(&all.get("/equipe/circulacao/caixa/sessoes/9"), 404);
+    for nobody in ["9", "sessoes/9"] {
+        for path in ["", "/historico"] {
+            assert_status(&all.get(&format!("{DESK}/{nobody}{path}")), 404);
+        }
+    }
+    assert_status(&all.get(&format!("{DESK}/9/usos")), 404);
+    assert_status(&all.get(&format!("{DESK}/sessoes/9/resumo")), 404);
+    says(&all.get(KEPT), &["/equipe/circulacao/caixa/1/usos"]);
 
     // A refusal keeps what was typed; each change says what it did.
     let page = all.get(KEPT);
@@ -338,6 +346,13 @@ fn a_day_at_the_register_is_opened_paid_into_counted_and_closed() {
     let open = desk.get(session);
     says(&open, &["Open: it takes payments"]);
     never(&open, &["Received and given back", "name=\"contado\""]);
+    never(&open, &["Summary to print", "What the money was for"]);
+    let early = desk.get(&format!("{session}/resumo"));
+    assert_status(&early, 303);
+    says(
+        &desk.get(&location(&early)),
+        &["exists only after the count"],
+    );
     let page = desk.done(
         register,
         &format!("csrf={token}&acao=contar&sessao=1&contado=24"),
@@ -372,7 +387,59 @@ fn a_day_at_the_register_is_opened_paid_into_counted_and_closed() {
         &["the register is closed", "Troco errado", "Closed on"],
     );
     never(&page, &["name=\"contado\""]);
+    says(&page, &["What the money was for", "Manual"]);
+
+    // The summary to print: every figure of the page, and no patron.
+    let summary = desk.get(&format!("{session}/resumo"));
+    says(
+        &summary,
+        &[
+            "This is not a fiscal document",
+            "Expected in the drawer",
+            "1.00 missing",
+            "Troco errado",
+            "Banco",
+            "Dinheiro",
+            "What the money was for",
+            "Use 1 of Balcão",
+        ],
+    );
+    never(
+        &summary,
+        &["Fict", "<form method=\"post\" action=\"/equipe/circ"],
+    );
+    // The uses, and what was done at each one and at the register.
+    let uses = desk.get(&format!("{register}/usos"));
+    says(
+        &uses,
+        &["Uses of Balcão", "1 use,", session, "24.00", "1.00 missing"],
+    );
+    let history = desk.get(&format!("{session}/historico"));
+    says(
+        &history,
+        &[
+            "Use 1 of Balcão",
+            "Opened with 20.00",
+            "5.00 taken out: Banco",
+            "Counted 24.00",
+            "Closed with the difference: Troco errado",
+            "history-desk",
+            session,
+        ],
+    );
+    never(&history, &["Other change"]);
+    let history = desk.get(&format!("{register}/historico"));
+    says(
+        &history,
+        &[
+            "Cash register Balcão",
+            "Added as Balcão, with 20.00",
+            "Opened with 20.00",
+        ],
+    );
+    never(&history, &["Other change"]);
     assert_status(&all.switch(false), 303);
+    assert_status(&all.get(&format!("{session}/resumo")), 404);
     assert_status(&all.get(DESK), 404);
 }
 

@@ -1,0 +1,16 @@
+{# The uses of a cash register (docs/specs/circulation/cash-register.md, item 41). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get_with("cash-uses-of", "name", register) }}{% endblock %}
+{% block content %}
+<div class="registries cash">
+<p class="back-link"><a href="/equipe/circulacao/caixa">{{ t.get("cash-title") }}</a> · <a href="{{ register_url }}">{{ t.get("cash-go-register") }}</a></p>
+<h1 tabindex="-1"{% if rows.is_empty() %} autofocus{% endif %}>{{ t.get_with("cash-uses-of", "name", register) }}</h1>
+<p class="muted">{{ total }}</p>
+{% if !rows.is_empty() %}<div class="table-scroll"><table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("cash-use") }}</th><th scope="col">{{ t.get("cash-opened-by") }}</th><th scope="col">{{ t.get("cash-state") }}</th><th scope="col">{{ t.get("cash-counted") }}</th><th scope="col">{{ t.get("cash-difference") }}</th></tr></thead>
+  <tbody>{% for row in rows %}<tr><th scope="row"><a href="{{ row.href }}"{% if loop.first %} autofocus{% endif %}>{{ row.number }}</a></th><td>{{ row.opened }}</td><td>{{ row.state }}</td><td class="account-money">{% if let Some(counted) = row.counted %}{{ counted }}{% endif %}</td><td>{% if let Some(difference) = row.difference %}{{ difference }}{% endif %}</td></tr>
+  {% endfor %}</tbody>
+</table></div>{% endif %}
+{% if previous.is_some() || next.is_some() %}<nav class="duplicate-pages" aria-label="{{ t.get("cash-uses-pages") }}">{% if let Some(previous) = previous %}<a href="{{ previous }}" rel="prev">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if let Some(next) = next %}<a href="{{ next }}" rel="next">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>{% endif %}
+</div>
+{% endblock %}

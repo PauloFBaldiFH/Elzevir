@@ -241,6 +241,7 @@ impl<'a> Words<'a> {
                 said(&[("batch", &number.to_string())]),
                 self.of_batch(number, undone),
             ),
+            What::Cash(command) => (crate::cash::logged(t, &command), Vec::new()),
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
             what @ (What::Reports { .. }
             | What::ActiveBranch { .. }

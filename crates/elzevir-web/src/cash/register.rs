@@ -32,7 +32,7 @@ pub(super) fn address(register: CashRegisterId) -> String {
 }
 
 /// The register `number`, for who works at its branch.
-async fn of_reach(
+pub(super) async fn of_reach(
     state: &AppState,
     session: &ActiveSession,
     drawers: &Drawers,

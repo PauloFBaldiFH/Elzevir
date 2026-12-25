@@ -3,10 +3,13 @@
 
 use elzevir_app::cash::{
     ByAt, CashCount, CashMovement, CashRegister, CashRegisterId, CashSession, CashSessionId,
-    MethodTakings, RegisterDetails, SessionState,
+    CashUse, CashUses, KindTakings, MethodTakings, RegisterDetails, SessionState, USES_PAGE_SIZE,
 };
+use elzevir_domain::account::DebitType;
 use elzevir_domain::cash::{CashEntry, expected as should_have};
 use elzevir_domain::catalog::{BranchId, Money};
+use std::collections::BTreeMap;
+
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 
 const REGISTERS: &str = "SELECT r.id, r.branch_id, r.name, r.description, r.float, r.is_default,
@@ -146,6 +149,117 @@ fn takings(
         .collect()
 }
 
+/// What the money was for (item 40). A payment is divided as it was when it was received: a
+/// credit left over and spent another day changes no session. A void takes back that same
+/// division, and a payout is of the charge that was refunded.
+///
+/// Koha: `Koha::Cash::Register::Cashup::summary`
+fn kinds(connection: &Connection, session: CashSessionId) -> rusqlite::Result<Vec<KindTakings>> {
+    let pieces: Vec<(i64, i64, Option<String>, i64)> = connection
+        .prepare_cached(
+            "WITH lines AS MATERIALIZED (
+                 SELECT l.id, l.amount, l.debit_type FROM cash_session_lines c
+                 JOIN account_lines l ON l.id = c.line_id WHERE c.session_id = ?1),
+             credits AS MATERIALIZED (
+                 SELECT l.id, l.amount, l.debit_type, coalesce(o.credit_id, l.id) AS credit
+                 FROM lines l LEFT JOIN account_offsets o
+                     ON l.debit_type IS NOT NULL AND o.debit_id = l.id AND o.kind = 'APPLY')
+             SELECT c.id, c.amount, p.debit_type,
+                    CASE c.debit_type WHEN 'PAYOUT' THEN c.amount ELSE -p.amount END
+             FROM credits c JOIN account_lines made ON made.id = c.credit
+             LEFT JOIN (SELECT o.credit_id, o.amount, o.created_at, d.debit_type
+                        FROM account_offsets o JOIN account_lines d ON d.id = o.debit_id
+                        WHERE o.kind = 'APPLY' AND d.debit_type NOT IN ('VOID', 'PAYOUT')
+                          AND o.credit_id IN (SELECT credit FROM credits)) p
+                 ON p.credit_id = c.credit AND p.created_at = made.created_at",
+        )?
+        .query_map([session.0], |row| {
+            Ok((
+                row.get(0)?,
+                row.get(1)?,
+                row.get(2)?,
+                row.get::<_, Option<i64>>(3)?.unwrap_or(0),
+            ))
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    // By the code of the charge; the empty one, which no charge has, is money for none.
+    let mut kinds: BTreeMap<String, KindTakings> = BTreeMap::new();
+    let mut add = |code: Option<String>, amount: i64, cents: i64| {
+        if cents == 0 {
+            return;
+        }
+        let kind = code.as_deref().and_then(DebitType::from_code);
+        let of = kinds
+            .entry(kind.map_or("", DebitType::code).to_owned())
+            .or_insert(KindTakings {
+                kind,
+                received: Money(0),
+                given_back: Money(0),
+            });
+        let side = if amount < 0 {
+            &mut of.received
+        } else {
+            &mut of.given_back
+        };
+        side.0 += cents;
+    };
+    let mut left: BTreeMap<i64, (i64, i64)> = BTreeMap::new();
+    for (line, amount, code, cents) in pieces {
+        left.entry(line).or_insert((amount, amount.abs())).1 -= cents;
+        add(code, amount, cents);
+    }
+    for (amount, cents) in left.into_values() {
+        add(None, amount, cents);
+    }
+    let without = kinds.remove("");
+    Ok(kinds.into_values().chain(without).collect())
+}
+
+/// The uses of a register, the latest first (item 41).
+pub(super) fn uses(
+    connection: &Connection,
+    register: CashRegisterId,
+    offset: usize,
+) -> rusqlite::Result<CashUses> {
+    let total: i64 = connection
+        .prepare_cached("SELECT count(*) FROM cash_sessions WHERE register_id = ?1")?
+        .query_row([register.0], |row| row.get(0))?;
+    // An offset past what the database counts is past every use.
+    let offset = i64::try_from(offset).unwrap_or(i64::MAX);
+    let limit = i64::try_from(USES_PAGE_SIZE).unwrap_or(i64::MAX);
+    let uses = connection
+        .prepare_cached(
+            "SELECT s.id, s.state, o.login, s.opened_at, c.login, s.closed_at, s.expected,
+                    (SELECT n.counted FROM cash_counts n WHERE n.session_id = s.id
+                     ORDER BY n.number DESC LIMIT 1)
+             FROM cash_sessions s
+             LEFT JOIN staff_accounts o ON o.id = s.opened_by
+             LEFT JOIN staff_accounts c ON c.id = s.closed_by
+             WHERE s.register_id = ?1 ORDER BY s.id DESC LIMIT ?2 OFFSET ?3",
+        )?
+        .query_map(params![register.0, limit, offset], |row| {
+            let closed: Option<String> = row.get(5)?;
+            Ok(CashUse {
+                id: CashSessionId(row.get(0)?),
+                state: state(&row.get::<_, String>(1)?),
+                opened: by_at(row, 2)?,
+                closed: closed.map(|_| by_at(row, 4)).transpose()?,
+                expected: row.get::<_, Option<i64>>(6)?.map(Money),
+                counted: row.get::<_, Option<i64>>(7)?.map(Money),
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(CashUses {
+        uses,
+        total: usize::try_from(total).unwrap_or(0),
+    })
+}
+
+/// The state stored; the table's own check allows no other name.
+fn state(stored: &str) -> SessionState {
+    SessionState::parse(stored).unwrap_or(SessionState::Closed)
+}
+
 fn movements(
     connection: &Connection,
     session: CashSessionId,
@@ -196,17 +310,16 @@ pub(super) fn session(
              WHERE s.id = ?1",
         )?
         .query_row(params![id.0], |row| {
-            let state: String = row.get(2)?;
             let closed: Option<String> = row.get(7)?;
             Ok(CashSession {
                 id,
                 register: CashRegisterId(row.get(0)?),
                 branch: BranchId(row.get(1)?),
-                // The table's own check allows no other name.
-                state: SessionState::parse(&state).unwrap_or(SessionState::Closed),
+                state: state(&row.get::<_, String>(2)?),
                 float: Money(row.get(3)?),
                 opened: by_at(row, 4)?,
                 takings: Vec::new(),
+                kinds: Vec::new(),
                 movements: Vec::new(),
                 counts: Vec::new(),
                 expected: row.get::<_, Option<i64>>(6)?.map(Money),
@@ -219,6 +332,9 @@ pub(super) fn session(
         return Ok(None);
     };
     found.takings = takings(connection, id)?;
+    if found.state != SessionState::Open {
+        found.kinds = kinds(connection, id)?;
+    }
     found.movements = movements(connection, id)?;
     found.counts = counts(connection, id)?;
     Ok(Some(found))

@@ -1,29 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! One use of a register: what was counted, what was expected, and closing it
-//! (docs/specs/circulation/cash-register.md, items 8 to 13 and 39).
+//! (docs/specs/circulation/cash-register.md, items 8 to 13, 39 and 40).
 
 use axum::Form;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
+use elzevir_app::accounts::LineKind;
 use elzevir_app::cash::{
     CashCommand, CashError, CashOutput, CashSession, CashSessionId, SessionState,
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::Money;
 use elzevir_web_templates::{
-    CashCountRow, CashFact, CashSessionPage, CashTakingsRow, CashTyped, I18n, Notice,
+    CashCountRow, CashFact, CashKindRow, CashSessionPage, CashSummaryPage, CashTakingsRow,
+    CashTyped, I18n, Notice,
 };
 use serde::Deserialize;
 
 use super::words::{by_at, difference, fact, movement, said, who};
 use super::{Drawers, answered, failed, found, go, notice, opened, register, stored_moment, with};
-use crate::AppState;
 use crate::active_branch::within_reach;
 use crate::circulation::{money, ok, refused};
-use crate::patron_account::typed_amount;
+use crate::patron_account::{label_key, typed_amount};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
+use crate::{AppState, render};
 
 const NEEDED: Permission = Permission::CashSessions;
 
@@ -49,7 +51,7 @@ pub(super) fn after_count(
 }
 
 /// The session `number`, for who works at its branch.
-async fn of_reach(
+pub(super) async fn of_reach(
     state: &AppState,
     session: &ActiveSession,
     drawers: &Drawers,
@@ -102,32 +104,97 @@ async fn page(
         t,
         csrf: &session.csrf,
         url: address(read.id),
-        title: t.get_texts(
-            "cash-session",
-            &[
-                ("number", &read.id.0.to_string()),
-                ("register", &register.details.name),
-            ],
-        ),
+        title: title(t, read, &register.details.name),
         notice,
         facts: facts(t, read),
         takings: counted.then(|| takings(t, read)),
         movements: read.movements.iter().map(|one| movement(t, one)).collect(),
-        counts: read
-            .counts
-            .iter()
-            .map(|count| CashCountRow {
-                when: stored_moment(t, &count.done.at),
-                counted: money(t, count.counted),
-                who: who(t, &count.done),
-            })
-            .collect(),
+        kinds: kinds(t, read),
+        counts: counts(t, read),
         asks: (read.state == SessionState::Counted).then_some(read.counts.len()),
         typed: typed.unwrap_or_default(),
         warns,
         register_url: register::address(read.register),
     };
     answered(&page, warns)
+}
+
+fn title(t: &I18n, read: &CashSession, register: &str) -> String {
+    let number = read.id.0.to_string();
+    t.get_texts(
+        "cash-session-named",
+        &[("number", &number), ("name", register)],
+    )
+}
+
+/// `GET /equipe/circulacao/caixa/sessoes/{session}/resumo`: the summary to print, which has
+/// no name of a patron. While the session takes money there is none, because it would say
+/// what the count should find.
+///
+/// Koha: `modals/cashup_summary.inc`, `Koha::Cash::Register::Cashup::summary`
+pub(super) async fn summary(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(number): Path<i64>,
+) -> Response {
+    let (session, drawers) = match opened(&state, &headers, NEEDED) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let read = match of_reach(&state, &session, &drawers, number).await {
+        Ok(read) => read,
+        Err(response) => return response,
+    };
+    let t = &state.inner.i18n;
+    if read.state == SessionState::Open {
+        let said = refused(t.get("cash-summary-not-counted"));
+        return go(&state, (&headers, &session), &address(read.id), said);
+    }
+    let register = match found(&drawers, read.register).await {
+        Ok(Some(register)) => register,
+        Ok(None) => return StatusCode::NOT_FOUND.into_response(),
+        Err(error) => return failed(&error, NEEDED),
+    };
+    let within = crate::active_branch::branches(&state, &session).await;
+    render(&CashSummaryPage {
+        t,
+        back: address(read.id),
+        title: title(t, &read, &register.details.name),
+        branch: within
+            .into_iter()
+            .find(|branch| branch.id == read.branch.0)
+            .map_or_else(String::new, |branch| branch.name),
+        facts: facts(t, &read),
+        takings: takings(t, &read),
+        kinds: kinds(t, &read),
+        movements: read.movements.iter().map(|one| movement(t, one)).collect(),
+        counts: counts(t, &read),
+    })
+}
+
+fn counts(t: &I18n, read: &CashSession) -> Vec<CashCountRow> {
+    read.counts
+        .iter()
+        .map(|count| CashCountRow {
+            when: stored_moment(t, &count.done.at),
+            counted: money(t, count.counted),
+            who: who(t, &count.done),
+        })
+        .collect()
+}
+
+fn kinds(t: &I18n, read: &CashSession) -> Vec<CashKindRow> {
+    read.kinds
+        .iter()
+        .map(|of| CashKindRow {
+            what: match of.kind {
+                Some(kind) => t.get(&label_key(LineKind::Debit(kind))),
+                None => t.get("cash-kind-none"),
+            },
+            received: money(t, of.received),
+            given_back: money(t, of.given_back),
+        })
+        .collect()
 }
 
 fn facts(t: &I18n, read: &CashSession) -> Vec<CashFact> {

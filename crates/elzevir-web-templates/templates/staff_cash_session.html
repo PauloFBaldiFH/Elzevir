@@ -6,6 +6,7 @@
 <p class="back-link"><a href="/equipe/circulacao/caixa">{{ t.get("cash-title") }}</a> · <a href="{{ register_url }}">{{ t.get("cash-go-register") }}</a></p>
 <h1 tabindex="-1"{% if asks.is_none() %} autofocus{% endif %}>{{ title }}</h1>
 {% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<p class="print-hide">{% if takings.is_some() %}<a href="{{ url }}/resumo">{{ t.get("cash-summary-link") }}</a> · {% endif %}<a href="{{ url }}/historico">{{ t.get("trail-patron-title") }}</a></p>
 <dl class="card-summary">{% for fact in facts %}<div class="summary-row"><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>{% endfor %}</dl>
 {% if let Some(after) = asks %}
 <form method="post" action="{{ url }}" class="content-form" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
@@ -42,6 +43,14 @@
   <tbody>{% for row in takings %}<tr><th scope="row">{{ row.method }}</th><td>{{ row.in_drawer }}</td><td class="account-money">{{ row.received }}</td><td class="account-money">{{ row.given_back }}</td></tr>
   {% endfor %}</tbody>
 </table></div>{% endif %}
+</section>{% endif %}
+{% if !kinds.is_empty() %}<section aria-labelledby="cash-kinds">
+<h2 id="cash-kinds">{{ t.get("cash-kinds") }}</h2>
+<div class="table-scroll"><table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("cash-kind") }}</th><th scope="col">{{ t.get("cash-received") }}</th><th scope="col">{{ t.get("cash-given-back") }}</th></tr></thead>
+  <tbody>{% for row in kinds %}<tr><th scope="row">{{ row.what }}</th><td class="account-money">{{ row.received }}</td><td class="account-money">{{ row.given_back }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
 </section>{% endif %}
 <section aria-labelledby="cash-movements">
 <h2 id="cash-movements">{{ t.get("cash-movements") }}</h2>

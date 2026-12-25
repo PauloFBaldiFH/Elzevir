@@ -7,6 +7,7 @@
 <h1 tabindex="-1"{% if session.is_some() || !opens %} autofocus{% endif %}>{{ name }}</h1>
 {% if !description.is_empty() %}<p class="muted">{{ description }}</p>{% endif %}
 {% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<p><a href="{{ url }}/usos">{{ t.get("cash-uses") }}</a> · <a href="{{ url }}/historico">{{ t.get("trail-patron-title") }}</a></p>
 {% if let Some(url) = waiting_url %}<p><a href="{{ url }}">{{ t.get("cash-last-waiting") }}</a></p>{% endif %}
 {% if session.is_some() %}
 <dl class="card-summary">{% for fact in facts %}<div class="summary-row"><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>{% endfor %}</dl>

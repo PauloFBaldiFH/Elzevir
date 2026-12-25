@@ -430,6 +430,33 @@ const APPEARANCE: Kept = Kept {
     back: "trail-appearance-back",
 };
 
+/// A cash register. The uses of it have a History each.
+const CASH_REGISTER: Kept = Kept {
+    entity: AuditEntity::CashRegister,
+    access: crate::cash::operates,
+    scope: "",
+    page: |id| format!("{}/{id}", crate::cash::PATH),
+    address: |id| format!("{}/{id}/historico", crate::cash::PATH),
+    about: "trail-cash-register-about",
+    // A register is archived and never deleted.
+    gone: "trail-cash-register-about",
+    list: crate::cash::PATH,
+    back: "cash-go-register",
+};
+
+/// One use of a cash register.
+const CASH_SESSION: Kept = Kept {
+    entity: AuditEntity::CashSession,
+    access: crate::cash::operates,
+    scope: "",
+    page: |id| format!("{}/sessoes/{id}", crate::cash::PATH),
+    address: |id| format!("{}/sessoes/{id}/historico", crate::cash::PATH),
+    about: "cash-session-named",
+    gone: "cash-session-named",
+    list: crate::cash::PATH,
+    back: "trail-cash-session-back",
+};
+
 /// The registries of branches, shelving places, collections and policies.
 const REGISTRIES: &str = "/equipe/admin/cadastros";
 
@@ -828,6 +855,21 @@ pub(crate) async fn report(
         Ok(()) => history(&state, &headers, id, query.page(), &REPORT).await,
         Err(response) => response,
     }
+}
+
+/// The History of a cash register, or of one use of it, for who works at its branch, which
+/// the caller has asked (docs/specs/circulation/cash-register.md, item 42).
+pub(crate) async fn of_cash(
+    state: &AppState,
+    headers: &HeaderMap,
+    of: crate::cash::Logged,
+    query: &TrailQuery,
+) -> Response {
+    let (id, kept) = match of {
+        crate::cash::Logged::Register(register) => (register.0, CASH_REGISTER),
+        crate::cash::Logged::Session(session) => (session.0, CASH_SESSION),
+    };
+    history(state, headers, id, query.page(), &kept).await
 }
 
 /// What the page read.

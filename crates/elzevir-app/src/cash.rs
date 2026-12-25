@@ -2,6 +2,7 @@
 //! The cash registers of the desks, and each use of one, from the money put in at the start
 //! to the count at the end (docs/specs/circulation/cash-register.md, items 1 to 30).
 
+use elzevir_domain::account::DebitType;
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::policy::{MoneyLimit, Source};
 use serde::{Deserialize, Serialize};
@@ -13,6 +14,8 @@ use crate::staff::{Permission, StaffId};
 pub const MAX_NAME_CHARS: usize = 100;
 /// Most characters of a register's description, and of a reason.
 pub const MAX_TEXT_CHARS: usize = 500;
+/// Uses of a register on one page of its list.
+pub const USES_PAGE_SIZE: usize = 50;
 
 /// A cash register.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -463,6 +466,43 @@ pub struct MethodTakings {
     pub given_back: Money,
 }
 
+/// What came in and went out for one kind of charge (item 40).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KindTakings {
+    /// What was charged; `None` for money that paid no charge when it was received.
+    pub kind: Option<DebitType>,
+    /// What was received.
+    pub received: Money,
+    /// What was handed back, as payouts and voids.
+    pub given_back: Money,
+}
+
+/// A use of a register in the list of its uses (item 41).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CashUse {
+    /// Which session.
+    pub id: CashSessionId,
+    /// Where it is.
+    pub state: SessionState,
+    /// Who opened it, and when.
+    pub opened: ByAt,
+    /// Who closed it, and when.
+    pub closed: Option<ByAt>,
+    /// The last count.
+    pub counted: Option<Money>,
+    /// What should be in the drawer; `None` before the first count.
+    pub expected: Option<Money>,
+}
+
+/// A page of the uses of a register, the latest first.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CashUses {
+    /// Those of the page.
+    pub uses: Vec<CashUse>,
+    /// How many the register has.
+    pub total: usize,
+}
+
 /// A session as the staff see it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CashSession {
@@ -480,6 +520,9 @@ pub struct CashSession {
     pub opened: ByAt,
     /// What came in and went out by each method.
     pub takings: Vec<MethodTakings>,
+    /// What came in and went out for each kind of charge; empty while the session takes
+    /// money.
+    pub kinds: Vec<KindTakings>,
     /// The money put in and taken out, in order.
     pub movements: Vec<CashMovement>,
     /// The counts, in order.
@@ -545,6 +588,14 @@ pub trait CashDesk: Send + Sync {
     ///
     /// [`CashError::Unavailable`] when storage fails.
     fn session(&self, session: CashSessionId) -> Result<Option<CashSession>, CashError>;
+
+    /// The uses of `register`, the latest first, from the one at `offset`, at most
+    /// [`USES_PAGE_SIZE`].
+    ///
+    /// # Errors
+    ///
+    /// [`CashError::Unavailable`] when storage fails.
+    fn uses(&self, register: CashRegisterId, offset: usize) -> Result<CashUses, CashError>;
 
     /// Applies `command` for the staff account `actor`. Blocking.
     ///

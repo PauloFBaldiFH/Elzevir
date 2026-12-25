@@ -13,8 +13,8 @@ use elzevir_app::accounts::{
 };
 use elzevir_app::cash::{
     CashCommand, CashDesk, CashError, CashOutput, CashRefusal, CashRegister, CashRegisterId,
-    CashSession, CashSessionId, MovementWay, NoCashSession, RegisterChange, RegisterDetails,
-    SessionState,
+    CashSession, CashSessionId, CashUses, MovementWay, NoCashSession, RegisterChange,
+    RegisterDetails, SessionState, USES_PAGE_SIZE,
 };
 use elzevir_app::catalog::{CatalogCommand, CatalogReader};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, CirculationRefusal};
@@ -34,7 +34,7 @@ use elzevir_app::patrons::{
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_data::module::Module;
 use elzevir_data::policy_choice::ChoiceKey;
-use elzevir_domain::account::{ManualKind, PaymentKind, Reduction, RefundTo};
+use elzevir_domain::account::{DebitType, ManualKind, PaymentKind, Reduction, RefundTo};
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::patron::{Enrolment, PatronId};
 use elzevir_domain::policy::{MoneyLimit, Source};
@@ -624,6 +624,69 @@ fn a_void_is_in_the_session_of_its_payment_while_it_takes_money_and_then_in_toda
         by,
         [(Some("Dinheiro"), 1_000, 400), (Some("Cartão"), 500, 0)]
     );
+}
+
+/// What the money of a session was for: each charge, what came in, and what went back.
+fn kinds(session: &CashSession) -> Vec<(Option<DebitType>, i64, i64)> {
+    let each = session.kinds.iter();
+    each.map(|of| (of.kind, of.received.0, of.given_back.0))
+        .collect()
+}
+
+/// Item 40: the division is that of the day, whatever the account does later.
+#[test]
+fn the_summary_says_what_the_money_was_for_and_does_not_change_later() {
+    let library = library();
+    let first = library.open(0).unwrap();
+    let wrong = library
+        .pay(library.asked(1_000, Some(library.card)))
+        .unwrap();
+    library.void(wrong).unwrap();
+    let paid = library.pay(library.asked(9_000, Some(library.cash)));
+    library.refund(700, RefundTo::Patron, 1).unwrap();
+    assert_eq!(kinds(&library.session(first)), []);
+    assert_eq!(library.count(first, 8_300, 0), Ok(Money(0)));
+    let closed = library.session(first);
+    assert_eq!(kinds(&closed), [(Some(DebitType::Manual), 10_000, 1_700)]);
+    assert_eq!(total(&closed), 8_300);
+
+    // Another day the payment is voided: what it paid goes back there, and here nothing
+    // changes.
+    let second = library.open(9_000).unwrap();
+    library.void(paid.unwrap()).unwrap();
+    assert_eq!(library.count(second, 0, 0), Ok(Money(0)));
+    let second = library.session(second);
+    assert_eq!(kinds(&second), [(Some(DebitType::Manual), 0, 9_000)]);
+    assert_eq!(library.session(first), closed);
+}
+
+/// Item 41.
+#[test]
+fn the_uses_of_a_register_are_listed_the_latest_first_a_page_at_a_time() {
+    let library = library();
+    let other = library.add("Infantil").unwrap();
+    let uses = |register, offset| library.store.uses(register, offset).unwrap();
+    assert_eq!(uses(other, 0), CashUses::default());
+    for _ in 0..USES_PAGE_SIZE {
+        let session = library.open(100).unwrap();
+        assert_eq!(library.count(session, 100, 0), Ok(Money(0)));
+    }
+    let last = library.open(100).unwrap();
+    assert_eq!(library.count(last, 90, 0), Ok(Money(-10)));
+    let page = uses(library.register, 0);
+    assert_eq!(
+        (page.uses.len(), page.total),
+        (USES_PAGE_SIZE, USES_PAGE_SIZE + 1)
+    );
+    let first = page.uses.first().unwrap();
+    assert_eq!((first.id, first.state), (last, SessionState::Counted));
+    assert_eq!(first.counted, Some(Money(90)));
+    assert_eq!((first.expected, &first.closed), (Some(Money(100)), &None));
+    let next = uses(library.register, USES_PAGE_SIZE);
+    assert_eq!((next.uses.len(), next.total), (1, USES_PAGE_SIZE + 1));
+    assert!(next.uses.first().unwrap().closed.is_some());
+    assert_eq!(uses(library.register, usize::MAX).uses, []);
+    assert_eq!(uses(other, 0).total, 0);
 }
 
 /// Items 15, 16, 19 and 20, and edge case 3.
