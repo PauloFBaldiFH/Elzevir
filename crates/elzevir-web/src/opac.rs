@@ -1036,12 +1036,16 @@ fn rendered_record(
     let t = &state.inner.i18n;
     // The notes are read with the Items, since they change without the record's version.
     let notes = catalog.item_notes(id).map_err(drop)?;
+    let walks = crate::next_shelf::offered(state);
     let lines = |items: &[ItemView]| -> Vec<ItemLine> {
         items
             .iter()
             .map(|item| {
                 let note = notes.get(&item.id).and_then(|notes| notes.public.clone());
-                item_line(t, item, &codes, note)
+                let shelf = walks
+                    .then(|| crate::next_shelf::address(id, item))
+                    .flatten();
+                item_line(t, item, &codes, note, shelf)
             })
             .collect()
     };
@@ -1171,7 +1175,13 @@ fn notes(notes: &[(NoteKind, String)], keep: impl Fn(NoteKind) -> bool) -> Vec<&
 }
 
 /// One Item, with names in place of codes (exemplares.md, item 29).
-fn item_line(t: &I18n, item: &ItemView, codes: &CodeLists, note: Option<String>) -> ItemLine {
+fn item_line(
+    t: &I18n,
+    item: &ItemView,
+    codes: &CodeLists,
+    note: Option<String>,
+    shelf_page: Option<String>,
+) -> ItemLine {
     let state = item.state();
     // The staff card's signal, except that a lost Item reads as lost, as its status
     // text does, even while on loan.
@@ -1184,6 +1194,7 @@ fn item_line(t: &I18n, item: &ItemView, codes: &CodeLists, note: Option<String>)
         branch: codes.branch(item.home_branch).to_owned(),
         location: item.location.map(|id| codes.location(id).to_owned()),
         call_number: item.call_number.clone(),
+        shelf: shelf_page,
         available: state.is_available(),
         status: status_text(t, item),
         icon: signal_icon(shelf),

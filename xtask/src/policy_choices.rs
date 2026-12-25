@@ -375,6 +375,46 @@ fn whole_number(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<Strin
     ))
 }
 
+/// `koha_each`, for a set each option of which is a yes or no preference of Koha: the
+/// preference of each option, in the order of `koha_origin`. The default is what Koha
+/// installs on.
+fn yes_or_no_default<'a>(
+    value: &'a Value,
+    each: &Value,
+    at: &str,
+    koha_defaults: &[&str],
+) -> Result<&'a str, String> {
+    let options = strings(value, "options", at)?;
+    let origin = strings(value, "koha_origin", at)?;
+    let named = |option: &str| each.get(option).and_then(Value::as_str);
+    if each
+        .as_object()
+        .is_none_or(|each| each.len() != options.len())
+        || !options
+            .iter()
+            .copied()
+            .map(named)
+            .eq(origin.iter().copied().map(Some))
+    {
+        return Err(format!(
+            "{JSON}: {at}: `koha_each` names the preference of each option, in the order of `koha_origin`"
+        ));
+    }
+    let on: Vec<&str> = options
+        .iter()
+        .zip(koha_defaults)
+        .filter(|(_, koha)| **koha == "1")
+        .map(|(option, _)| *option)
+        .collect();
+    let default = text(value, "koha_default", at)?;
+    if default != on.join(",") {
+        return Err(format!(
+            "{JSON}: {at}: `koha_default` is {default:?}, but Koha installs {on:?} on"
+        ));
+    }
+    Ok(default)
+}
+
 /// Any of a closed list of values; Koha's `multiple` preferences, stored as the names
 /// joined by commas, Koha's default among them. Koha joins the columns of its field
 /// preferences by bars.
@@ -399,7 +439,10 @@ fn option_set(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String,
             "{JSON}: {at}: `options` names one to 24 different values, each a word of ASCII letters and digits"
         ));
     }
-    let default = same_default(value, at, koha_defaults)?;
+    let default = match value.get("koha_each") {
+        Some(each) => yes_or_no_default(value, each, at, koha_defaults)?,
+        None => same_default(value, at, koha_defaults)?,
+    };
     // Names Koha lists that Elzevir always applies, such as a surname nobody may leave out:
     // no option of the choice, so they do not count in its default. So are the columns that
     // are part of an option's field, such as the city of an address.
