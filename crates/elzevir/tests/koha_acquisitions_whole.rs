@@ -262,3 +262,54 @@ fn the_files_of_koha_s_invoices_come_with_them() {
         .join(hash);
     assert_eq!(std::fs::read(object).unwrap(), b"%PDF-1.7");
 }
+
+/// The additional fields of Koha's baskets and invoices come with their values, once
+/// (docs/specs/acquisitions/purchase-fields.md, items 16 and 17).
+#[test]
+fn the_additional_fields_of_koha_s_baskets_and_invoices_come_with_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let (data, dump) = (path(dir.path(), "data"), path(dir.path(), "dump.sql"));
+    let fields = "CREATE TABLE `additional_fields` (`id` int(11) NOT NULL, `tablename` varchar(255) \
+         NOT NULL, `name` varchar(255) NOT NULL, `authorised_value_category` varchar(32), \
+         `searchable` tinyint(1) NOT NULL, `repeatable` tinyint(1) NOT NULL);\n\
+         INSERT INTO `additional_fields` VALUES (1,'aqbasket','Process',NULL,1,0),\
+         (2,'aqinvoices','Commitment',NULL,1,0),(3,'aqorders','Room',NULL,0,0);\n\
+         CREATE TABLE `additional_field_values` (`id` int(11) NOT NULL, `field_id` int(11) \
+         NOT NULL, `record_table` varchar(255) NOT NULL, `record_id` varchar(80) NOT NULL, \
+         `value` varchar(255) NOT NULL);\n\
+         INSERT INTO `additional_field_values` VALUES \
+         (1,1,'aqbasket','1','23000.1/2027'),(2,2,'aqinvoices','1','2027NE1'),\
+         (3,2,'aqinvoices','99','2027NE9'),(4,3,'aqorders','1','Children');\n";
+    std::fs::write(&dump, format!("{RECORDING}\n{fields}")).unwrap();
+    let mut args = vec!["switch-from-koha", "--rehearsal", "--data-dir", &data];
+    args.extend(CURRENCIES);
+    args.push(&dump);
+    let switch = elzevir(&args);
+    let report = text(&switch.stdout);
+    assert!(switch.status.success(), "{report}{}", text(&switch.stderr));
+    has_lines(
+        &report,
+        &[
+            "fields of baskets and invoices: 2 created, 0 already here; 2 values brought",
+            "values left out: 1: their basket or invoice did not come",
+        ],
+    );
+    assert!(!report.contains("2027NE"), "a value in {report}");
+    let database = rusqlite::Connection::open(Path::new(&data).join("elzevir.db")).unwrap();
+    let kept: Vec<String> = database
+        .prepare(
+            "SELECT f.name || ': ' || v.text || ' ' || coalesce(i.number, b.id > 0)
+             FROM purchase_field_values v JOIN purchase_fields f ON f.id = v.field_id
+             LEFT JOIN invoices i ON i.id = v.invoice_id
+             LEFT JOIN baskets b ON b.id = v.basket_id ORDER BY v.id",
+        )
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(
+        kept,
+        ["Process: 23000.1/2027 1", "Commitment: 2027NE1 NF-FIC-I1"]
+    );
+}

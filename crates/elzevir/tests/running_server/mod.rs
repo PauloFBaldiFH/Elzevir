@@ -81,9 +81,31 @@ pub(crate) fn request(
     })
 }
 
+/// Windows answers this when every local port is in use or still closing (`WSAENOBUFS`).
+const NO_LOCAL_PORT: i32 = 10_055;
+
+/// Opens a connection. Each request opens its own, so a test that walks every address can
+/// use up the local ports of Windows, which come back within minutes of being closed. Only
+/// that answer is waited out; every other refusal fails the test at once.
+fn connect(address: SocketAddr) -> TcpStream {
+    let deadline = Instant::now() + Duration::from_mins(4);
+    loop {
+        match TcpStream::connect_timeout(&address, Duration::from_secs(5)) {
+            Err(error)
+                if cfg!(windows)
+                    && error.raw_os_error() == Some(NO_LOCAL_PORT)
+                    && Instant::now() < deadline =>
+            {
+                std::thread::sleep(Duration::from_secs(1));
+            }
+            answer => return answer.unwrap(),
+        }
+    }
+}
+
 /// Sends one request and reads its answer.
 fn send(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
-    let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap();
+    let mut stream = connect(address);
     stream
         .set_read_timeout(Some(Duration::from_secs(20)))
         .unwrap();

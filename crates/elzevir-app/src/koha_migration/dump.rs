@@ -360,6 +360,10 @@ pub(super) enum Table {
     UploadedFiles,
     /// `misc_files`, the files of invoices (purchase-documents.md, item 12).
     InvoiceFiles,
+    /// `additional_fields` (purchase-fields.md, item 16).
+    AdditionalFields,
+    /// `additional_field_values`.
+    AdditionalFieldValues,
     /// `subscription_frequencies` (frequencies-and-patterns.md, item 21).
     SerialFrequencies,
     /// `subscription_numberpatterns` (frequencies-and-patterns.md, item 21).
@@ -1030,6 +1034,17 @@ impl Table {
                 "file_content",
                 "date_uploaded",
             ],
+            Self::AdditionalFields => &[
+                "id",
+                "tablename",
+                "name",
+                "authorised_value_category",
+                "searchable",
+                "repeatable",
+            ],
+            Self::AdditionalFieldValues => {
+                &["id", "field_id", "record_table", "record_id", "value"]
+            }
             Self::Invoices => &[
                 "invoiceid",
                 "invoicenumber",
@@ -1132,6 +1147,7 @@ impl Table {
                 | Self::VendorContacts
                 | Self::VendorAliases
                 | Self::Contracts
+                | Self::AdditionalFields
                 | Self::Letters
                 | Self::BasketGroups
                 | Self::PrintTemplates
@@ -1217,6 +1233,8 @@ impl Table {
             | Self::BasketGroups
             | Self::ListShares
             | Self::ReturnClaims
+            | Self::AdditionalFields
+            | Self::AdditionalFieldValues
             | Self::OaiSets
             | Self::Letters => "id",
         }
@@ -1358,6 +1376,16 @@ impl KohaTables {
     }
 }
 
+/// Whether the value of an additional field is said to be of something other than a basket or
+/// an invoice.
+fn of_no_purchase(cells: &[(&str, Option<Vec<u8>>)]) -> bool {
+    cells.iter().any(|(column, value)| {
+        *column == "record_table"
+            && (value.as_deref())
+                .is_some_and(|value| !matches!(value, b"" | b"aqbasket" | b"aqinvoices"))
+    })
+}
+
 impl Target for KohaTables {
     type Table = Table;
     type Column = &'static str;
@@ -1422,6 +1450,8 @@ impl Target for KohaTables {
             "aqcontract" => Some(Table::Contracts),
             "aqinvoices" => Some(Table::Invoices),
             "misc_files" => Some(Table::InvoiceFiles),
+            "additional_fields" => Some(Table::AdditionalFields),
+            "additional_field_values" => Some(Table::AdditionalFieldValues),
             "aqinvoice_adjustments" => Some(Table::InvoiceAdjustments),
             "letter" => Some(Table::Letters),
             "aqbasket" => Some(Table::Baskets),
@@ -1487,6 +1517,11 @@ impl Target for KohaTables {
     }
 
     fn push(&mut self, table: Table, offset: u64, mut cells: Row) -> Result<(), DumpError> {
+        // Of the additional fields' values only those of purchases come; the rest never
+        // counts to the limit. An older Koha does not say the table.
+        if table == Table::AdditionalFieldValues && of_no_purchase(&cells) {
+            return Ok(());
+        }
         // Of `statistics` only the in-house uses come; the rest never counts to the limit.
         if table == Table::Statistics
             && !cells
