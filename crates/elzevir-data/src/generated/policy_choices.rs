@@ -2127,6 +2127,28 @@ const REQUIRED_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac, Channel::Api],
 };
 
+/// `circulation.holds.terminal_holds_wait`.
+const TERMINAL_HOLDS_WAIT: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.terminal_holds_wait",
+    domain: ChoiceDomain::Circulation,
+    column: "terminal_holds_wait",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["HoldsNeedProcessingSIP"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-terminal-holds-wait",
+    search_words: "choice-terminal-holds-wait-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Sip2],
+};
+
 /// `circulation.holds.total_holds_limit`.
 const TOTAL_HOLDS_LIMIT: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.total_holds_limit",
@@ -3044,6 +3066,8 @@ pub enum ChoiceKey {
     RenewWhenCopiesFillHolds,
     /// `circulation.holds.required_days`.
     RequiredDays,
+    /// `circulation.holds.terminal_holds_wait`.
+    TerminalHoldsWait,
     /// `circulation.holds.total_holds_limit`.
     TotalHoldsLimit,
     /// `circulation.holds.update_item_when_lost_from_hold_list`.
@@ -3116,7 +3140,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 124] = [
+    pub const ALL: [Self; 125] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -3207,6 +3231,7 @@ impl ChoiceKey {
         Self::PickupWhereOnShelf,
         Self::RenewWhenCopiesFillHolds,
         Self::RequiredDays,
+        Self::TerminalHoldsWait,
         Self::TotalHoldsLimit,
         Self::UpdateItemWhenLostFromHoldList,
         Self::AutomaticRenewalBase,
@@ -3340,6 +3365,7 @@ impl ChoiceKey {
             Self::PickupWhereOnShelf => &PICKUP_WHERE_ON_SHELF,
             Self::RenewWhenCopiesFillHolds => &RENEW_WHEN_COPIES_FILL_HOLDS,
             Self::RequiredDays => &REQUIRED_DAYS,
+            Self::TerminalHoldsWait => &TERMINAL_HOLDS_WAIT,
             Self::TotalHoldsLimit => &TOTAL_HOLDS_LIMIT,
             Self::UpdateItemWhenLostFromHoldList => &UPDATE_ITEM_WHEN_LOST_FROM_HOLD_LIST,
             Self::AutomaticRenewalBase => &AUTOMATIC_RENEWAL_BASE,

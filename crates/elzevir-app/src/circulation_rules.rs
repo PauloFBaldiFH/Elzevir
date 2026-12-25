@@ -112,6 +112,12 @@ pub enum CirculationCommand {
     /// Changes a rule of the status an Item gets when it passes the desk
     /// (docs/specs/circulation/lost-items.md, item 2a).
     ChangeDeskStatus(crate::desk_statuses::DeskStatusChange),
+    /// Changes a rule of where an Item is kept once it passes the desk
+    /// (docs/specs/circulation/lost-items.md, item 2b).
+    ChangeShelfRule(crate::shelf_rules::ShelfRuleChange),
+    /// Changes the list of what an Item has when its loan is not renewed
+    /// (docs/specs/circulation/renewal.md, item 9b).
+    ChangeNoRenewal(crate::no_renewal::NoRenewalChange),
     /// Places a hold (docs/specs/circulation/holds.md).
     PlaceHold(HoldRequest),
     /// Cancels a hold (docs/specs/circulation/holds.md).
@@ -373,6 +379,8 @@ impl CirculationCommand {
             Self::SetTransferLimits(_) => "circ.set_transfer_limits",
             Self::SetLossCharge(_) => "circ.set_loss_charge",
             Self::ChangeDeskStatus(_) => "circ.change_desk_status",
+            Self::ChangeShelfRule(_) => "circ.change_shelf_rule",
+            Self::ChangeNoRenewal(_) => "circ.change_no_renewal",
             Self::ChangeStatusName(_) => "circ.change_status_name",
             Self::PlaceHold(_) => "circ.place_hold",
             Self::CancelHold(_) => "circ.cancel_hold",
@@ -591,6 +599,10 @@ pub enum CirculationOutput {
     LossChargeSet,
     /// A rule of the status an Item gets at the desk was changed.
     DeskStatusChanged,
+    /// A rule of where an Item is kept was changed.
+    ShelfRuleChanged,
+    /// The list of the Items whose loans are not renewed was changed.
+    NoRenewalChanged,
     /// A hold was placed.
     HoldPlaced(HoldPlaced),
     /// A hold was cancelled.
@@ -822,6 +834,12 @@ pub enum CirculationRefusal {
     /// A rule of the status an Item gets at the desk was refused.
     #[error(transparent)]
     DeskStatus(#[from] crate::desk_statuses::DeskStatusRefusal),
+    /// A rule of where an Item is kept was refused.
+    #[error(transparent)]
+    ShelfRule(#[from] crate::shelf_rules::ShelfRuleRefusal),
+    /// A change of the list of the Items whose loans are not renewed was refused.
+    #[error(transparent)]
+    NoRenewal(#[from] crate::no_renewal::NoRenewalRefusal),
     /// The register of payment methods was not changed.
     #[error(transparent)]
     PaymentMethod(#[from] crate::patron_payment_methods::PaymentMethodRefusal),
@@ -907,6 +925,8 @@ impl CirculationRefusal {
             Self::UseCredits(refusal) => refusal.message_key(),
             Self::LossCharge(refusal) => refusal.message_key(),
             Self::DeskStatus(refusal) => refusal.message_key(),
+            Self::ShelfRule(refusal) => refusal.message_key(),
+            Self::NoRenewal(refusal) => refusal.message_key(),
             Self::PaymentMethod(refusal) => refusal.message_key(),
             Self::Hold(refusal) => refusal.message_key(),
             Self::Transfer(refusal) => refusal.message_key(),

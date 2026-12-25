@@ -290,6 +290,7 @@ fn record_loan(
         before.settled = crate::undo_checkout::settled(&found);
     }
     crate::desk_statuses::pass(connection, DeskMoment::CheckOut, item)?;
+    crate::shelf_rules::pass(connection, DeskMoment::CheckOut, item)?;
     Ok((loan, before))
 }
 

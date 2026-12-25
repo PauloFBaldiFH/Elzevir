@@ -1448,6 +1448,13 @@ const MIGRATIONS: &[&str] = &[
     // (maintenance.md, items 1 and 3), a column added by
     // `circulation_settings::add_maintenance_column`.
     include_str!("maintenance_blocks.sql"),
+    // 356: where an Item is kept once it passes the desk (lost-items.md, item 2b).
+    include_str!("shelf_rules.sql"),
+    // 357: whether a hold filled at a terminal waits for the staff (policy-choices.md, item 59),
+    // added by `circulation_settings::add_terminal_holds_column`.
+    "",
+    // 358: what an Item has when its loan is not renewed (renewal.md, item 9b).
+    include_str!("items_without_renewal.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1690,6 +1697,8 @@ const HOLD_PLACES_VERSION: i64 = 351;
 const MISSED_DAYS_VERSION: i64 = 353;
 /// The migration of the language and the sound of each staff account (W4-08).
 const STAFF_LANGUAGE_VERSION: i64 = 354;
+/// The migration that adds whether a hold filled at a terminal waits for the staff.
+const TERMINAL_HOLDS_VERSION: i64 = 357;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2075,6 +2084,9 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
         MISSED_DAYS_VERSION => crate::missed_searches::add_days_column(connection)?,
         STAFF_LANGUAGE_VERSION => {
             crate::staff_preferences::add_language_and_sound(connection)?;
+        }
+        TERMINAL_HOLDS_VERSION => {
+            crate::circulation_settings::add_terminal_holds_column(connection)?;
         }
         _ => {}
     }
