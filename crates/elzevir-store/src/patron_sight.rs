@@ -7,6 +7,7 @@ use std::collections::BTreeSet;
 
 use elzevir_app::commands::{WriteCommand, WriteRefusal};
 use elzevir_app::notices::NoticeId;
+use elzevir_app::patron_batches::BatchId;
 use elzevir_app::patron_sight::{Named, named};
 use elzevir_app::patrons::PatronRefusal;
 use elzevir_app::staff::{Permission, StaffId};
@@ -69,6 +70,58 @@ pub(crate) fn out_of_sight(
     Ok(home.filter(|branch| !sight.covers(*branch)))
 }
 
+/// Whether `actor` does not see `patron`; the read that asks answers as if nobody were there.
+pub(crate) fn hides(
+    connection: &Connection,
+    actor: Option<i64>,
+    patron: PatronId,
+) -> Result<bool, StoreError> {
+    let Some(actor) = actor else {
+        return Ok(false);
+    };
+    Ok(out_of_sight(connection, &sight(connection, actor)?, patron)?.is_some())
+}
+
+/// The patrons card numbers `found`, without those `actor` does not see: a search never says
+/// that somebody is elsewhere.
+pub(crate) fn only_seen(
+    connection: &Connection,
+    actor: StaffId,
+    mut found: Vec<Option<PatronId>>,
+) -> Result<Vec<Option<PatronId>>, StoreError> {
+    let sight = sight(connection, actor.0)?;
+    for answer in &mut found {
+        if let Some(patron) = *answer
+            && out_of_sight(connection, &sight, patron)?.is_some()
+        {
+            *answer = None;
+        }
+    }
+    Ok(found)
+}
+
+/// The home branch of a patron of `batch`, or of the class it is, that `sight` does not
+/// cover; the undoing of a batch gives back to all of them or to nobody.
+fn batch_out_of_sight(
+    connection: &Connection,
+    sight: &Reach,
+    batch: BatchId,
+) -> Result<Option<BranchId>, StoreError> {
+    let homes: Vec<i64> = connection
+        .prepare_cached(
+            "SELECT DISTINCT p.branch_id FROM patrons p WHERE p.id IN (
+                 SELECT patron_id FROM patron_batch_rows WHERE batch_id = ?1
+                 UNION ALL SELECT patron_id FROM patron_discharges WHERE batch_id = ?1)
+             ORDER BY p.branch_id",
+        )?
+        .query_map([batch.0], |row| row.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(homes
+        .into_iter()
+        .map(BranchId)
+        .find(|home| !sight.covers(*home)))
+}
+
 /// The patron of `notice`.
 fn addressee(connection: &Connection, notice: NoticeId) -> Result<Option<PatronId>, StoreError> {
     Ok(connection
@@ -114,6 +167,11 @@ pub(crate) fn check(
         .transpose()?
         .flatten()
         && let Some(branch) = out_of_sight(connection, &sight, patron)?
+    {
+        return Err(refused(branch));
+    }
+    if let Some(batch) = named.batch
+        && let Some(branch) = batch_out_of_sight(connection, &sight, batch)?
     {
         return Err(refused(branch));
     }

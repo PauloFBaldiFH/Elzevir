@@ -8,24 +8,36 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+use elzevir_app::card_batches::{CardBatchCommand, CardBatches};
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
 use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::discharges::Discharges;
+use elzevir_app::donors::{DonorCommand, DonorName, DonorQuery, Donors};
 use elzevir_app::notices::{NoticeId, NoticeQueue};
+use elzevir_app::patron_batches::{
+    BatchId, Choice, PatronBatchCommand, PatronBatches, PatronChange, PatronFilter,
+};
 use elzevir_app::patron_details::DetailRequests;
 use elzevir_app::patron_enrolment::EnrolmentCommand;
 use elzevir_app::patron_erasure::ErasureRequests;
+use elzevir_app::patron_sheet::{
+    ExpiryUpdate, LineOutcome, LineRefusal, Matchpoint, SheetImport, SheetOptions, SheetReport,
+    read,
+};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronDesk, PatronDeskError, PatronFields, PatronOutput,
     PatronQuery, PatronRefusal, PatronUpdate, ReadingHistory, TypedPerson,
 };
 use elzevir_app::pending::PatronsPending;
+use elzevir_app::purchase_suggestions::PurchaseSuggestions;
 use elzevir_app::self_registration::SelfRegistrations;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{ProfileCommand, Reach, StaffProfiles};
+use elzevir_domain::acquisitions::donor::{Donor, DonorIdentity};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::guarantor::{GuaranteeRule, Guarantor};
+use elzevir_domain::mobile_number::NumberDefaults;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
@@ -369,6 +381,191 @@ fn the_permission_shows_every_branch_and_the_reach_alone_does_not() {
         .store
         .apply(seer, PatronCommand::View(theirs))
         .unwrap();
+}
+
+/// What the desk's lists answer about the patrons of the three branches.
+fn cards() -> Vec<String> {
+    ["C1", "C2", "C3", "C9"].map(str::to_owned).to_vec()
+}
+
+#[test]
+fn a_batch_takes_only_the_patrons_in_sight_and_is_undone_whole_or_not_at_all() {
+    let network = network();
+    let [here, there, _] = network.patrons;
+    let change = PatronChange::Expires(date(2028, 1, 31));
+    let preview = |choice| {
+        network
+            .store
+            .preview(network.desk, &choice, &change, date(2026, 6, 15))
+            .unwrap()
+            .unwrap()
+    };
+    let by_card = preview(Choice::Cards(cards()));
+    assert_eq!(by_card.changing, [here]);
+    assert_eq!(by_card.not_found, ["C2", "C3", "C9"]);
+    let by_filter = preview(Choice::Filter(PatronFilter {
+        category: Some(network.category),
+        ..PatronFilter::default()
+    }));
+    assert_eq!(by_filter.changing, [here]);
+    let ticked = preview(Choice::Patrons(vec![here, there]));
+    assert_eq!((ticked.changing, ticked.gone), (vec![here], 1));
+
+    // The manager's batch over two branches; the desk neither adds to it nor undoes it.
+    let at = jiff::Timestamp::UNIX_EPOCH;
+    let answer = sent(
+        &network.store,
+        WriteCommand::Patrons(PatronCommand::Batch(PatronBatchCommand::Open {
+            asked: 2,
+            change: change.clone(),
+            at,
+        })),
+    );
+    let WriteOutput::Patrons(PatronOutput::Batch(opened)) = answer else {
+        panic!("expected a batch, got {answer:?}")
+    };
+    let batch = opened.batch;
+    let slice = |batch: BatchId, patrons| {
+        PatronCommand::Batch(PatronBatchCommand::Change {
+            batch,
+            patrons,
+            last: true,
+            at,
+        })
+    };
+    let [_, sul, _] = network.branches;
+    assert_eq!(network.unseen(slice(batch, vec![here, there])), Some(sul));
+    sent(
+        &network.store,
+        WriteCommand::Patrons(slice(batch, vec![here, there])),
+    );
+    let undo = PatronCommand::Batch(PatronBatchCommand::Undo { batch, at });
+    assert_eq!(network.unseen(undo), Some(sul));
+    // Nor does it send its patrons to a branch it does not see.
+    let away = PatronCommand::Batch(PatronBatchCommand::Open {
+        asked: 1,
+        change: PatronChange::Branch(sul),
+        at,
+    });
+    assert_eq!(network.unseen(away), Some(sul));
+}
+
+#[test]
+fn a_card_number_of_another_branch_is_nobodys_on_every_list() {
+    let network = network();
+    let (store, desk) = (&network.store, network.desk);
+    let [here, there, _] = network.patrons;
+    assert_eq!(
+        store.patrons_by_card(desk, &cards()).unwrap(),
+        [Some(here), None, None, None]
+    );
+    assert_eq!(
+        store.patrons_by_card(network.manager, &cards()).unwrap()[..3],
+        network.patrons.map(Some)
+    );
+    let printed = store.card_data(desk, &[here, there]).unwrap();
+    let shown: Vec<bool> = printed.iter().map(Option::is_some).collect();
+    assert_eq!(shown, [true, false]);
+    let add = WriteCommand::CardBatches(CardBatchCommand::Create {
+        description: None,
+        patrons: vec![here, there],
+    });
+    let refused = store.submit_as(desk.0, add).unwrap().wait();
+    assert!(matches!(
+        refused,
+        Err(CommandFailed::Rejected(WriteRefusal::PatronOutOfSight(_)))
+    ));
+
+    assert!(store.card_holder(desk, "C1").unwrap().is_some());
+    assert_eq!(store.card_holder(desk, "C2").unwrap(), None);
+    let class = store.class_preview(desk, &cards()).unwrap();
+    assert_eq!(class.can.len() + class.cannot.len(), 1);
+    assert_eq!(class.not_found, ["C2", "C3", "C9"]);
+}
+
+#[test]
+fn a_donor_who_is_a_patron_is_named_only_in_sight() {
+    let network = network();
+    let store = &network.store;
+    for card in ["C1", "C2"] {
+        sent(
+            store,
+            WriteCommand::Donors(DonorCommand::Add {
+                donor: Donor {
+                    identity: DonorIdentity::Cardholder(card.to_owned()),
+                    notes: String::new(),
+                },
+                same_name: false,
+                today: date(2026, 6, 15),
+            }),
+        );
+    }
+    let named = |names_for| {
+        let page = store
+            .donors(&DonorQuery {
+                names_for,
+                ..DonorQuery::default()
+            })
+            .unwrap();
+        let known = |line: &elzevir_app::donors::DonorLine| line.name != DonorName::Patron;
+        page.lines.iter().filter(|line| known(line)).count()
+    };
+    assert_eq!(named(Some(network.manager)), 2);
+    assert_eq!(named(Some(network.desk)), 1);
+    assert_eq!(named(None), 0);
+}
+
+#[test]
+fn a_sheet_line_of_another_branch_is_refused_and_the_others_go_on() {
+    let network = network();
+    let sheet = "cardnumber,surname,branchcode,categorycode\n\
+                 C1,Modelo,Norte,Estudante\n\
+                 C2,Modelo,Norte,Estudante\n\
+                 C8,Nova,Sul,Estudante\n\
+                 C9,Nova,Norte,Estudante\n";
+    let read = read(
+        sheet.as_bytes(),
+        &std::collections::BTreeMap::new(),
+        &NumberDefaults::default(),
+    )
+    .unwrap();
+    let import = SheetImport {
+        options: SheetOptions {
+            matchpoint: Matchpoint::Cardnumber,
+            overwrite: true,
+            overwrite_passwords: false,
+            preserve: Vec::new(),
+            preserve_fields: false,
+            expiry: ExpiryUpdate::Kept,
+        },
+        lines: read.lines,
+        refused: read.refused,
+        at: date(2026, 6, 15).to_zoned(jiff::tz::TimeZone::UTC).unwrap(),
+        confirm: true,
+    };
+    let done = network
+        .store
+        .submit_as(
+            network.desk.0,
+            WriteCommand::Patrons(PatronCommand::ImportSheet(Box::new(import))),
+        )
+        .unwrap()
+        .wait()
+        .unwrap();
+    let WriteOutput::Patrons(PatronOutput::SheetImported(SheetReport { lines, .. })) = done else {
+        panic!("expected a report, got {done:?}")
+    };
+    let outcomes: Vec<LineOutcome> = lines.into_iter().map(|(_, outcome)| outcome).collect();
+    let elsewhere = LineOutcome::Refused(LineRefusal::OtherBranch);
+    assert_eq!(
+        outcomes,
+        [
+            LineOutcome::Overwritten,
+            elsewhere.clone(),
+            elsewhere,
+            LineOutcome::Imported
+        ]
+    );
 }
 
 #[test]
