@@ -225,6 +225,7 @@ fn restriction(held: HeldRestriction) -> Restriction {
             None,
         ),
         RestrictionCause::Staff(placed) => ("staff", placed.patron_text),
+        RestrictionCause::Closing(_) => ("closing", None),
     };
     Restriction {
         kind,
