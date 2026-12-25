@@ -7,6 +7,7 @@
 
 mod check;
 mod directory;
+mod latest;
 mod refresh;
 mod robots;
 mod starting;
@@ -15,6 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub use check::{MOST_SEARCHES, Reservation, Useless, Verdict, check};
 pub use directory::{MAX_PAGE_SERVERS, read_directory};
+pub use latest::{LATEST_LIST, LatestList, LatestProblem, newcomers};
 pub use refresh::{Asked, MOST_MISSED, Refreshed, RoundDoubtful, refresh};
 pub use robots::may_read;
 pub use starting::{
