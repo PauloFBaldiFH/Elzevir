@@ -653,7 +653,7 @@ pub enum Charge {
     /// Given to the fund, and neither ordered nor spent.
     Available,
     /// What an order line costs in all, whatever its fund is charged: the price paid, or the
-    /// estimate while there is none, times the copies (docs/specs/acquisitions/baskets.md).
+    /// estimate while there is none, times the copies (docs/specs/acquisitions/orders.md).
     Cost {
         /// With the tax.
         taxed: bool,
