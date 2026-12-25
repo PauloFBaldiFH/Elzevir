@@ -4,7 +4,8 @@
 //! Bucket files hold copies of source values, so they live beside the staged
 //! original with the same permissions, count against the staging quota while
 //! they exist, and are removed when the inspection ends, on error too, by the
-//! next analysis and when the batches are opened after a crash.
+//! next analysis and when the batches are opened after a crash. The tables of a
+//! dump wait in the same place until they become a set (ADR 0047).
 
 use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
 
@@ -37,11 +38,31 @@ impl<'a> KeyScratch<'a> {
         })
     }
 
+    /// Creates the file of the table at `place`.
+    pub(super) fn write_table(&self, place: usize) -> io::Result<std::fs::File> {
+        let mut options = private_options();
+        options.write(true).create_new(true);
+        let file = self.directory()?.open_with(table(place), &options)?;
+        Ok(file.into_std())
+    }
+
+    /// Opens the file of the table at `place`.
+    pub(super) fn read_table(&self, place: usize) -> io::Result<std::fs::File> {
+        let mut options = private_options();
+        options.read(true);
+        let file = self.directory()?.open_with(table(place), &options)?;
+        Ok(file.into_std())
+    }
+
     fn directory(&self) -> io::Result<&Dir> {
         self.directory
             .as_ref()
             .ok_or_else(|| io::Error::other("scratch closed"))
     }
+}
+
+fn table(place: usize) -> String {
+    format!("table-{place:02}")
 }
 
 fn name(bucket: usize) -> String {
