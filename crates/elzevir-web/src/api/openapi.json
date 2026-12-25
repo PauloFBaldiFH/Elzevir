@@ -710,6 +710,135 @@
         }
       }
     },
+    "/api/v1/reports/{id}": {
+      "get": {
+        "operationId": "report",
+        "summary": "The whole result of a report the library marked for it, for a key or for anybody.",
+        "tags": [
+          "reports"
+        ],
+        "security": [
+          {
+            "reportKey": []
+          },
+          {}
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The number of the report.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "The answers to the questions of the report, each as a parameter named q. and the name of the question, repeated for several values. The page of the report lists the names.",
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The result, up to its validity old.",
+            "headers": {
+              "Last-Modified": {
+                "description": "When the report ran.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A question without its answer, a wrong answer, or a parameter that is no question.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No key, or an unknown or ended one, and the report is not public.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account of the key may not read what the report reads.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such report answers by address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The result has more than 10,000 lines or 4 MB, or takes too long to read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many reports run now. Ask again in a moment.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The reports failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/patron/tokens": {
       "post": {
         "operationId": "issueToken",
@@ -1746,8 +1875,16 @@
               "refused",
               "unavailable",
               "method_not_allowed",
-              "policy_not_accepted"
+              "policy_not_accepted",
+              "forbidden",
+              "too_large",
+              "too_slow",
+              "busy"
             ]
+          },
+          "question": {
+            "type": "string",
+            "description": "The parameter of a report that is missing, wrong, or no question."
           }
         },
         "additionalProperties": false
@@ -2730,6 +2867,51 @@
           }
         },
         "additionalProperties": false
+      },
+      "ReportResult": {
+        "type": "object",
+        "required": [
+          "version",
+          "title",
+          "columns",
+          "rows",
+          "total"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "description": "A text, a number, or null."
+              }
+            }
+          },
+          "total": {
+            "type": "integer",
+            "description": "How many lines there are."
+          },
+          "totals": {
+            "type": "array",
+            "items": {
+              "description": "A text, a number, or null."
+            },
+            "description": "What the columns come to, when the report has totals."
+          }
+        },
+        "additionalProperties": false
       }
     },
     "securitySchemes": {
@@ -2737,6 +2919,11 @@
         "type": "http",
         "scheme": "bearer",
         "description": "A token from POST /api/v1/patron/tokens."
+      },
+      "reportKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "A key made in Elzevir by an account that runs reports."
       }
     }
   }

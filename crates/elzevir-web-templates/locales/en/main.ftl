@@ -1153,6 +1153,11 @@ browse-pages = Pages of headings
 browse-previous = Previous
 browse-next = Next
 did-you-mean = Did you mean:
+lone-works-found = { $count ->
+    [one] One Work with no Instance yet
+   *[other] { $count } Works with no Instance yet
+}
+lone-works-more = Type more words to see the others.
 see-reference = You searched for “{ $typed }”; see
 see-reference-adopted = “{ $typed }” is also a heading of its own:
 see-reference-agent = ({ $count ->
@@ -4464,6 +4469,7 @@ health-search-late = The search is behind, and may not find what was changed lat
 health-index = What the search holds
 health-index-about = What each search has, against what the database has.
 health-index-records = Records
+health-index-lone-works = Works with no Instance
 health-index-authorities = Authorities
 health-index-subscriptions = Subscriptions
 health-index-acquisitions = Acquisitions
@@ -6307,6 +6313,12 @@ trail-reports-group = Group of reports changed
 trail-reports-keep = Kept a result of report { $name }
 trail-reports-keep-patrons = Kept a result of { $report } with patron data: { $fields }
 trail-reports-delete-result = Deleted a kept result of report { $name }
+trail-reports-address = Report answers by address
+trail-reports-address-off = Report no longer answers by address
+trail-reports-public = Report made public by address
+trail-reports-public-off = Report no longer public by address
+trail-reports-new-key = Created the report key "{ $name }"
+trail-reports-delete-key = Deleted the report key "{ $name }"
 trail-report-about = History of the report "{ $name }"
 trail-report-gone = History of report { $number }, which was deleted
 trail-report-back = Back to the report
@@ -6419,6 +6431,8 @@ trail-acquisitions-close-basket = Basket closed
 trail-acquisitions-reopen-basket = Basket reopened
 trail-acquisitions-delete-basket = Basket deleted
 trail-acquisitions-mail-basket-order = Order sent by e-mail
+trail-acquisitions-attach-document = Document attached
+trail-acquisitions-detach-document = Document deleted
 trail-acquisitions-edit-basket-group = Basket group changed
 trail-acquisitions-close-basket-group = Basket group closed
 trail-acquisitions-reopen-basket-group = Basket group reopened
@@ -9140,6 +9154,7 @@ report-kept-keep = Keep this result
 report-kept-keep-about = Runs the whole report again with the same answers and keeps what it gives, as a record of today.
 report-kept-when = Run at
 report-kept-who = Run by
+report-kept-by-address = { $who }, by address
 report-kept-size = Lines
 report-kept-until = Kept until
 report-kept-no-limit = Somebody deletes it
@@ -9176,6 +9191,50 @@ report-subgroup = Subgroup
 report-group-any = Any group
 report-group-none = No group
 report-group-invalid = A name takes up to 60 characters in one line, and a subgroup needs a group.
+report-address-title = Result by address
+report-address-hint = A program or a page of the library's site can read the result of this report by itself. While an answer is within its validity, the report does not run again.
+report-address-validity = Give the same answer again for
+report-address-off = Does not answer by address
+report-address-5 = 5 minutes
+report-address-15 = 15 minutes
+report-address-60 = 1 hour
+report-address-360 = 6 hours
+report-address-1440 = 1 day
+report-address-10080 = 7 days
+report-address-is = It answers in JSON at
+report-address-parameters = Its questions go in the address as parameters:
+report-address-key = Whoever asks sends a key, and reads what the account of the key may read.
+report-address-public-by = Public: it answers anybody, without a key, with the branches and funds of { $who }, who marked it.
+report-address-close = Stop answering the public
+report-address-open = Make it public
+report-address-open-about = It will answer anybody, without a key, with the branches and funds your account has for reports. It stops if your account is disabled or loses the permission of the system.
+report-address-open-now = Answer the public
+report-address-personal = It cannot be public, because it reads personal data of patrons: { $field }.
+report-address-lines = It cannot be public, because each line of it is about one person: { $entity }. A report that only counts or adds them can.
+report-address-administrator = Only an administrator (permission of the system) makes a report public.
+report-address-sql = A report written in SQL, or one that only opens in the editor, does not answer by address. Save it in blocks to mark it.
+report-keys-title = Report keys
+report-keys-about = A key lets a program read, by address, the marked reports your account may run. It opens nothing else of Elzevir, and stops if your account does.
+report-keys-none = Your account has no key.
+report-key-name = Name
+report-key-made-on = Created on
+report-key-until = Works until
+report-key-last-run = Last run asked with it
+report-key-never = None yet
+report-key-new = New key
+report-key-new-hint = Give it the name of what will use it, such as the site or the spreadsheet.
+report-key-days = How long it works
+report-key-days-of = { $days } days
+report-key-create = Create key
+report-key-made = The key was created. Copy it now: it is not shown again.
+report-key-made-label = The key
+report-key-invalid = No key was created: a name takes 1 to { $most } characters in one line, and the time is one of those offered.
+report-key-many = No key was created: your account has { $most }, the most it can have. Delete one that is not used.
+report-key-delete = Delete
+report-key-delete-about = Whatever uses this key stops reading the reports at once.
+report-key-delete-now = Delete the key
+report-key-deleted = The key was deleted.
+report-key-gone = This key had already been deleted.
 report-shelf-title = Where it stands
 report-shelf-hint = Pick a group that is there or write a new one. Without a group, the report is listed first.
 report-groups-title = Groups of reports
@@ -9215,6 +9274,7 @@ studio-run-page = Live page
 studio-run-count = Full count
 studio-run-full = All matching rows
 studio-run-kept = Kept result
+studio-run-address = Answer by address
 studio-run-report = Run report
 studio-run-result = Result
 studio-run-none = No line passes the filter of this report with these answers.
@@ -10285,7 +10345,7 @@ staff-profile-gone = That profile or account no longer exists.
 staff-profile-last-administrator = No account would keep the staff profiles and accounts permission with access to the staff interface.
 staff-permission-staff_interface = Staff interface
 staff-permission-assistant = Assistant: ask about the catalog in your own words
-staff-permission-system = System: Koha switch report, previous copies and the AI Center
+staff-permission-system = System: Koha switch report, previous copies, reports for the public, and the AI Center
 staff-permission-tasks = Automatic tasks: what the server does by itself, and running one now
 staff-permission-circulation_policy = Circulation policy: loan, renewal and hold rules, calendar and transfer limits
 staff-permission-money_policy = Money and patron blocks: fines, fees, suspensions, debt limits and exception reasons
@@ -11080,6 +11140,7 @@ bin-period-intro = What was deleted from the catalog waits in the bin. After thi
 choice-bin-days = For how long does the bin keep what was deleted, before listing it for review?
 choice-bin-days-search = bin, trash, deleted, days, period, retention, review, purge, cleanup_database, deleted-catalog
 choice-channel-catalog = in the catalog
+choice-channel-harvest = in the harvest by other catalogs
 bin-period-option-for-ever = For ever: nothing is listed for review
 bin-period-option-days = For a number of days
 bin-period-number = Days
@@ -12409,6 +12470,57 @@ catalog-settings-saved = Catalog settings saved.
 catalog-settings-error-stale = Someone changed the catalog settings meanwhile. Review them and save again.
 catalog-settings-error-format = Choose one of the formats.
 
+# The modules (docs/specs/operations/modules.md, items 21 to 26).
+modules-title = Modules
+modules-intro = A module is a part of the system that a library may not want. Switched off, it leaves every menu, page and address, as if it had never been here. Nothing is deleted: switched on again, it shows what it had.
+modules-back = Back to the modules
+modules-is-on = On
+modules-is-off = Off
+modules-never-changed = As every library starts.
+modules-chosen = Chosen by the library.
+modules-ask-off = Switch off…
+modules-ask-on = Switch on…
+modules-do-off = Switch off: { $module }
+modules-do-on = Switch on: { $module }
+modules-cancel = Cancel
+modules-heading-off = Before switching off
+modules-heading-on = Before switching on
+modules-kept = Nothing is deleted. Backups, and the rules about how long data is kept, go on as before.
+modules-switched-off = The module “{ $module }” is off.
+modules-switched-on = The module “{ $module }” is on.
+modules-error-stale = Someone switched this module after you opened the page. Read how it is now and decide again.
+modules-error-already-on = This module was already on.
+modules-error-already-off = This module was already off.
+trail-modules-off = Module “{ $module }” switched off
+trail-modules-on = Module “{ $module }” switched on
+module-repository = Digital repository
+module-repository-about = The files the library keeps or publishes, such as theses, photographs and documents.
+module-repository-off = { $published ->
+        [0] No published deposit leaves the portal.
+        [one] 1 published deposit leaves the portal, with its files, and its address stops answering.
+       *[other] { $published } published deposits leave the portal, with their files, and their addresses stop answering.
+    }
+module-repository-on = { $published ->
+        [0] There is no published deposit to show in the portal.
+        [one] 1 published deposit comes back to the portal, with its files, at the address it had.
+       *[other] { $published } published deposits come back to the portal, with their files, at the addresses they had.
+    }
+module-repository-holds = In all, the repository keeps { $drafts ->
+        [one] 1 draft
+       *[other] { $drafts } drafts
+    } and { $files ->
+        [one] 1 file
+       *[other] { $files } files
+    }.
+module-repository-records-off = { $records ->
+        [one] 1 record leaves the portal too, because the public has nothing else to use in it.
+       *[other] { $records } records leave the portal too, because the public has nothing else to use in them.
+    }
+module-repository-records-on = { $records ->
+        [one] 1 record comes back to the portal with its deposit.
+       *[other] { $records } records come back to the portal with their deposits.
+    }
+
 # The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i).
 harvest-sets-title = Harvest by other catalogs
 harvest-sets-hint = A set is a part of the catalog that another library or a portal can copy on its own, such as a digital collection. Each one follows a search of the OPAC: what enters or leaves the search enters or leaves the set. What the public does not see is in no set.
@@ -12460,6 +12572,19 @@ harvest-sets-error-search = Nothing was saved: the OPAC would not make this sear
 harvest-sets-error-many = Nothing was saved: the library already has { $limit } sets, the most it keeps. Delete one first.
 harvest-sets-error-gone = Nothing was saved: someone deleted this set meanwhile.
 harvest-sets-error-stale = Nothing was saved: someone changed this set meanwhile. What you typed is still here; save again to keep yours.
+harvest-items-title = Items in the harvest
+choice-harvest-items = Send the items with the records that other catalogs harvest?
+choice-harvest-items-search = harvest, oai, oai-pmh, items, copies, union catalog, share, 952, include_items, OAI-PMH:ConfFile
+harvest-items-no = No: only the description of each title goes out
+harvest-items-yes = Yes: also each item the public sees, with barcode, branch, location, call number, situation and public note. Never the staff note, the price or who sold or donated it
+harvest-items-records = { $count ->
+    [0] No record of the OPAC has items now.
+    [one] 1 record of the OPAC has items now.
+   *[other] { $count } records of the OPAC have items now.
+}
+harvest-items-again = When this changes, whoever harvests receives them again. The Dublin Core format never carries items.
+harvest-items-saved = Saved. The next harvest already follows it.
+harvest-items-error-stale = Nothing was saved: someone changed the catalog settings meanwhile. The choice below is the one in force now; choose again and save.
 
 # What the public does not see by rule (docs/specs/catalog/opac-visibility.md, items 18 to 21).
 opac-rules-title = What the public does not see
@@ -14596,6 +14721,7 @@ basket-error-uncertain-price = A line's price is marked uncertain. Confirm the p
 basket-error-nothing-to-order = No line is new or ordered, so there is nothing to order.
 basket-error-no-orders-contact = The vendor has no contact marked to receive orders.
 basket-error-mail-address = The address the order went to does not read as an e-mail address.
+basket-error-has-documents = A basket with documents is not deleted. Delete its documents first, on the Documents page of the basket.
 invoice-error-number-missing = The invoice needs a number.
 invoice-error-number-too-long = The invoice's number takes 1 to 100 characters.
 invoice-error-already-closed = This invoice is closed already.
@@ -14614,6 +14740,7 @@ invoice-error-merge-too-many = Merge at most 100 invoices into one at a time.
 invoice-error-merge-vendors = The invoices to merge must all be from the same vendor.
 invoice-error-merge-states = The invoices to merge must be all open or all closed.
 invoice-error-has-lines = An invoice with received lines is not deleted.
+invoice-error-has-documents = An invoice with documents is not deleted. Delete its documents first, on the Documents page of the invoice.
 invoice-merge-title = Merge invoices
 invoice-merge-kept = Kept
 invoice-merge-keep = Keep this one
@@ -15077,6 +15204,39 @@ order-sheet-format-tab = Text separated by tabs (.tsv)
 order-sheet-download = Download the spreadsheet
 order-sheet-yes = Yes
 order-sheet-no = No
+purchase-files-link = { $count ->
+    [0] Documents
+   *[other] Documents ({ $count })
+}
+purchase-files-title = Documents of the purchase
+purchase-files-back-invoice = Back to invoice { $number }
+purchase-files-none = No document yet.
+purchase-files-name = Document
+purchase-files-what = What it is
+purchase-files-size = Size
+purchase-files-added = Attached
+purchase-files-new = Attach a document
+purchase-files-hint = Up to 20 MB: PDF, image (PNG, JPEG, TIFF), text document or spreadsheet (Word, Excel, OpenDocument), CSV, plain text, XML or digital signature (P7S). Only staff who open this page can download it; it never shows on the OPAC.
+purchase-files-file = File
+purchase-files-description = What it is (optional)
+purchase-files-attach = Attach
+purchase-files-attached = Document attached.
+purchase-files-detached = Document deleted.
+purchase-files-delete = Delete
+purchase-files-delete-one = Delete { $name }
+purchase-files-delete-warning = The document leaves this page for good. Its record in the History stays, without the file's name.
+purchase-files-delete-confirm = Delete this document
+purchase-files-error-owner = This basket or invoice no longer exists.
+purchase-files-error-unknown = This document is no longer here. Someone may have deleted it already.
+purchase-files-error-empty = No file was sent, or the file is empty. Choose the file and send it again.
+purchase-files-error-too-large = The file is over 20 MB. Save it in a smaller size, or split it, and send it again.
+purchase-files-error-type = This type of file is not accepted. Send a PDF, an image, a text document, a spreadsheet, an XML or a digital signature.
+purchase-files-error-content = The content of the file is not what its name says. Open it in the program it came from, save it again and send it.
+purchase-files-error-description = The description takes up to 255 characters, in one line.
+purchase-files-error-too-many = There are 100 documents here, which is the limit. Delete one before attaching another.
+purchase-files-error-already-here = This very file is already on the list.
+purchase-files-error-no-room = The server's disk has no room for the file. Tell whoever takes care of the server.
+purchase-files-error-damaged = The file kept on the server is missing or damaged. Tell whoever takes care of the server: it can come back from a backup.
 order-sheet-back-title = Bring the spreadsheet back
 order-sheet-back-file-title = Choose the file
 order-sheet-back-other = Bring another file

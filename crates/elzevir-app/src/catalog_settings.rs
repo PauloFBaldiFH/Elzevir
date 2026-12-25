@@ -30,6 +30,11 @@ pub enum CatalogChoice {
     /// How many days the searches of the public without a result are kept
     /// (docs/specs/opac/searches-without-result.md, item 19).
     MissedSearchDays(Option<KeptDays>),
+    /// Whether the Items go out with the records that others harvest
+    /// (docs/specs/opac/oai-pmh.md, item 15a).
+    ///
+    /// Koha: `include_items` of the file named by `OAI-PMH:ConfFile`.
+    HarvestItems(bool),
 }
 
 impl CatalogChoice {
@@ -41,6 +46,7 @@ impl CatalogChoice {
             Self::BinAutoPurge(_) => CatalogChoiceKey::BinAutoPurge,
             Self::OpacOnOrder(_) => CatalogChoiceKey::OpacOnOrder,
             Self::MissedSearchDays(_) => CatalogChoiceKey::MissedSearchDays,
+            Self::HarvestItems(_) => CatalogChoiceKey::HarvestItems,
         }
     }
 
@@ -52,6 +58,7 @@ impl CatalogChoice {
             CatalogChoiceKey::BinAutoPurge => Self::BinAutoPurge(false),
             CatalogChoiceKey::OpacOnOrder => Self::OpacOnOrder(false),
             CatalogChoiceKey::MissedSearchDays => Self::MissedSearchDays(None),
+            CatalogChoiceKey::HarvestItems => Self::HarvestItems(false),
         }
     }
 }
@@ -108,6 +115,8 @@ pub struct CatalogSettings {
     /// How many days the searches without a result are kept; `None` until the library
     /// chooses.
     pub missed_search_days: Option<KeptDays>,
+    /// Whether the Items go out with the records that others harvest.
+    pub harvest_items: bool,
     /// Its version, for an edit.
     pub row_version: i64,
 }

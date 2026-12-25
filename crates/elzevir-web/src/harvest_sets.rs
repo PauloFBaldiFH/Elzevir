@@ -7,8 +7,12 @@ use std::sync::Arc;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Form, Router};
+use elzevir_app::catalog_settings::{
+    CatalogChoice, CatalogChoiceKey, CatalogSettingsCommand, CatalogSettingsError,
+    CatalogSettingsRefusal, last_choice,
+};
 use elzevir_app::oai::{
     MAX_SET_DESCRIPTION, MAX_SET_NAME, MAX_SETS, MAX_SPEC, OaiSet, OaiSetCommand, OaiSetEditor,
     OaiSetError, OaiSetFields, OaiSetId, OaiSetRefusal,
@@ -17,8 +21,8 @@ use elzevir_app::search::{Facet, SearchQuery, SearchScope};
 use elzevir_app::staff::Permission;
 use elzevir_app::trail::SetDone;
 use elzevir_web_templates::{
-    HarvestSetField, HarvestSetPage, HarvestSetRow, HarvestSetsPage, HarvestSource, HarvestSources,
-    I18n,
+    HarvestItemsView, HarvestSetField, HarvestSetPage, HarvestSetRow, HarvestSetsPage,
+    HarvestSource, HarvestSources, I18n,
 };
 use serde::Deserialize;
 
@@ -37,6 +41,7 @@ pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/equipe/admin/coleta", get(list))
         .route("/equipe/admin/coleta/novo", get(new).post(add))
+        .route("/equipe/admin/coleta/exemplares", post(choose_items))
         .route("/equipe/admin/coleta/{id}", get(show).post(change))
 }
 
@@ -239,22 +244,118 @@ struct ListQuery {
     feito: Option<String>,
 }
 
+/// The form of the choice of sending the Items (item 15a); `None` without the settings.
+fn items_choice(state: &AppState, port: &Port) -> Result<Option<HarvestItemsView>, Unread> {
+    let Some(store) = &state.catalog_settings else {
+        return Ok(None);
+    };
+    let settings = store.catalog_settings().map_err(|_| Unread)?;
+    let changes = store.choice_changes().map_err(|_| Unread)?;
+    let records = port.records_with_items().map_err(|_| Unread)?;
+    let t = &state.inner.i18n;
+    Ok(Some(HarvestItemsView {
+        row_version: settings.row_version,
+        on: settings.harvest_items,
+        records: counted(t, "harvest-items-records", records),
+        last: last_choice(&changes, CatalogChoiceKey::HarvestItems)
+            .map(|last| crate::bin_period::last_text(t, &last)),
+    }))
+}
+
+/// The fields of the choice of sending the Items.
+#[derive(Deserialize)]
+struct ItemsPosted {
+    #[serde(default)]
+    csrf: String,
+    #[serde(default)]
+    row_version: i64,
+    /// `sim` or `nao`.
+    #[serde(default)]
+    exemplares: String,
+    /// The button: `salvar` or `desfazer`.
+    #[serde(default)]
+    acao: String,
+}
+
+/// `POST /equipe/admin/coleta/exemplares`: saves the choice, or undoes its last change.
+async fn choose_items(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(posted): Form<ItemsPosted>,
+) -> Response {
+    let (session, _) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let Some(store) = state.catalog_settings.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    if !tokens_match(&session.csrf, &posted.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let actor = session.identity.id;
+    let saved = tokio::task::spawn_blocking(move || {
+        let choice = match (posted.acao.as_str(), posted.exemplares.as_str()) {
+            ("salvar", "sim") => CatalogChoice::HarvestItems(true),
+            ("salvar", "nao") => CatalogChoice::HarvestItems(false),
+            // What the last change replaced: another change since raised the version.
+            ("desfazer", _) => {
+                match last_choice(&store.choice_changes()?, CatalogChoiceKey::HarvestItems) {
+                    Some(last) => last.before,
+                    None => return Ok(false),
+                }
+            }
+            _ => return Ok(false),
+        };
+        let command = CatalogSettingsCommand::Choose {
+            choice,
+            row_version: posted.row_version,
+        };
+        store.change(actor, command).map(|()| true)
+    })
+    .await;
+    match saved {
+        Ok(Ok(true)) => Redirect::to(&format!("{LIST}?feito=exemplares")).into_response(),
+        Ok(Ok(false)) => StatusCode::BAD_REQUEST.into_response(),
+        Ok(Err(CatalogSettingsError::Refused(CatalogSettingsRefusal::Stale))) => {
+            let text = state.inner.i18n.get("harvest-items-error-stale");
+            let page = listed(&state, &headers, Some((text, true))).await;
+            (StatusCode::UNPROCESSABLE_ENTITY, page).into_response()
+        }
+        _ => unavailable(),
+    }
+}
+
 /// `GET /equipe/admin/coleta`.
 async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
     Query(query): Query<ListQuery>,
 ) -> Response {
-    let port = match open(&state, &headers) {
-        Ok((_, port)) => port,
+    let t = &state.inner.i18n;
+    let notice = match query.feito.as_deref() {
+        Some("salvo") => Some((t.get("harvest-sets-saved"), false)),
+        Some("apagado") => Some((t.get("harvest-sets-deleted"), false)),
+        Some("sumiu") => Some((t.get("harvest-sets-error-gone"), true)),
+        Some("exemplares") => Some((t.get("harvest-items-saved"), false)),
+        _ => None,
+    };
+    listed(&state, &headers, notice).await
+}
+
+/// The list, saying `notice` above it.
+async fn listed(state: &AppState, headers: &HeaderMap, notice: Option<(String, bool)>) -> Response {
+    let (session, port) = match open(state, headers) {
+        Ok(opened) => opened,
         Err(response) => return *response,
     };
     let worker = state.clone();
-    let read = move || -> Result<Vec<HarvestSetRow>, Unread> {
+    let read = move || -> Result<(Vec<HarvestSetRow>, Option<HarvestItemsView>), Unread> {
         let t = &worker.inner.i18n;
         let sets = port.sets().map_err(|_| Unread)?;
         let sources = sources(&worker)?;
-        sets.into_iter()
+        let rows: Result<Vec<_>, Unread> = sets
+            .into_iter()
             .map(|OaiSet { id, fields, .. }| {
                 let now = count(&worker, &fields.search)?;
                 Ok(HarvestSetRow {
@@ -267,20 +368,17 @@ async fn list(
                     spec: fields.spec,
                 })
             })
-            .collect()
+            .collect();
+        Ok((rows?, items_choice(&worker, &port)?))
     };
-    let Ok(Ok(rows)) = tokio::task::spawn_blocking(read).await else {
+    let Ok(Ok((rows, items))) = tokio::task::spawn_blocking(read).await else {
         return unavailable();
     };
     let t = &state.inner.i18n;
-    let notice = match query.feito.as_deref() {
-        Some("salvo") => Some((t.get("harvest-sets-saved"), false)),
-        Some("apagado") => Some((t.get("harvest-sets-deleted"), false)),
-        Some("sumiu") => Some((t.get("harvest-sets-error-gone"), true)),
-        _ => None,
-    };
     render(&HarvestSetsPage {
         t,
+        csrf: &session.csrf,
+        items,
         address: state
             .protocols
             .oai

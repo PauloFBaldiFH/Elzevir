@@ -22,6 +22,15 @@ pub struct ModuleInfo {
 }
 
 impl Module {
+    /// The module of the stable key `key`.
+    #[must_use]
+    pub fn from_key(key: &str) -> Option<Self> {
+        MODULES
+            .iter()
+            .find(|info| info.key == key)
+            .map(|info| info.module)
+    }
+
     /// The module that `route`, as the router writes it, belongs to.
     #[must_use]
     pub fn of_route(route: &str) -> Option<Self> {
