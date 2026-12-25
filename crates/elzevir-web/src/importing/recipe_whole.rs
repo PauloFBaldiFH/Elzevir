@@ -2,7 +2,8 @@
 //! The review of every row a recipe has still to write, in Staff (ADR 0048,
 //! items 1 to 3; spec `import-recipe.md`, "Reviewing everything at once").
 //! It goes on in the server whether or not the browser waits for it, and its
-//! page is read again until it ends.
+//! page is read again until it ends. Once confirmed, everything is written the
+//! same way (items 5 to 11).
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -11,15 +12,17 @@ use axum::extract::{Form, Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::import::batches::{BatchCommand, BatchError, BatchReply};
+use elzevir_app::import::recipe::confirm::{ConfirmedReport, RowStop, Said, Standing};
 use elzevir_app::import::recipe::whole::{EndedReview, LISTED, LastReview, Whole};
-use elzevir_app::import::recipe::write::PageReview;
+use elzevir_app::import::recipe::write::{OnMatch, PageReview};
 use elzevir_web_templates::{
-    I18n, ImportView, RecipeWholeEnded, RecipeWholeState, RecipeWholeView, ReviewExtent,
+    I18n, ImportView, RecipeAgain, RecipeWholeEnded, RecipeWholeState, RecipeWholeView,
+    ReviewExtent, WholeConfirmed, WholeWriting,
 };
 use serde::Deserialize;
 
 use super::recipe_links::link_roles;
-use super::recipes::{present_page, write_submission};
+use super::recipes::{matching_name, present_page, write_submission};
 use super::{AppState, ImportSession, join, tokens_match};
 use crate::patrons::shown;
 use crate::tasks;
@@ -32,7 +35,7 @@ const WAIT: Duration = Duration::from_secs(5);
 #[derive(Clone, Default)]
 pub(super) struct Reviewing(Arc<Mutex<BTreeMap<String, Option<BatchError>>>>);
 
-enum Standing {
+enum Work {
     /// None goes on.
     Quiet,
     GoingOn,
@@ -60,15 +63,15 @@ impl Reviewing {
     }
 
     /// How the review of `batch` stands; a failure is told once.
-    fn standing(&self, batch: &str) -> Standing {
+    fn standing(&self, batch: &str) -> Work {
         let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         match all.remove(batch) {
-            None => Standing::Quiet,
+            None => Work::Quiet,
             Some(None) => {
                 all.insert(batch.to_owned(), None);
-                Standing::GoingOn
+                Work::GoingOn
             }
-            Some(Some(failure)) => Standing::Failed(failure),
+            Some(Some(failure)) => Work::Failed(failure),
         }
     }
 }
@@ -84,6 +87,29 @@ pub(super) async fn start(
     Path(id): Path<String>,
     Form(form): Form<Vec<(String, String)>>,
 ) -> Response {
+    begin(&state, &session, id, form, false).await
+}
+
+/// Writes everything the review with the stamp in the form went through, or
+/// goes on with it, and shows its page.
+pub(super) async fn confirm(
+    State(state): State<AppState>,
+    session: ImportSession,
+    Path(id): Path<String>,
+    Form(form): Form<Vec<(String, String)>>,
+) -> Response {
+    begin(&state, &session, id, form, true).await
+}
+
+/// Reviews everything that is left or, with the stamp of that review,
+/// writes it.
+async fn begin(
+    state: &AppState,
+    session: &ImportSession,
+    id: String,
+    form: Vec<(String, String)>,
+    writes: bool,
+) -> Response {
     let csrf = form
         .iter()
         .find(|(key, _)| key == "csrf")
@@ -91,14 +117,14 @@ pub(super) async fn start(
     if !session.can_inventory_sources()
         || !csrf.is_some_and(|csrf| tokens_match(&session.active.csrf, csrf))
     {
-        return session.error(&state, StatusCode::FORBIDDEN, "import-forbidden", None);
+        return session.error(state, StatusCode::FORBIDDEN, "import-forbidden", None);
     }
     let form = match write_submission(form) {
-        Ok(form) if form.request.approval.is_none() => form,
+        Ok(form) if form.request.approval.is_some() == writes => form,
         Ok(_) => {
-            return session.failure(&state, BatchError::Invalid("invalid recipe form".into()));
+            return session.failure(state, BatchError::Invalid("invalid recipe form".into()));
         }
-        Err(error) => return session.failure(&state, BatchError::Invalid(error)),
+        Err(error) => return session.failure(state, BatchError::Invalid(error)),
     };
     let reviewing = session.imports.reviewing.clone();
     if reviewing.start(&id) {
@@ -120,6 +146,29 @@ pub(super) async fn start(
     Redirect::to(&address(&id)).into_response()
 }
 
+/// The button that stops the writing.
+#[derive(Debug, Deserialize)]
+pub(super) struct StopForm {
+    #[serde(default)]
+    csrf: String,
+}
+
+/// Stops the confirmed import before its next part and shows its page.
+pub(super) async fn stop(
+    State(state): State<AppState>,
+    session: ImportSession,
+    Path(id): Path<String>,
+    Form(form): Form<StopForm>,
+) -> Response {
+    if !session.can_inventory_sources() || !tokens_match(&session.active.csrf, &form.csrf) {
+        return session.error(&state, StatusCode::FORBIDDEN, "import-forbidden", None);
+    }
+    match session.run(BatchCommand::StopRecipe(id.clone())).await {
+        Ok(_) => Redirect::to(&address(&id)).into_response(),
+        Err(error) => session.failure(&state, error),
+    }
+}
+
 /// The page of the lists asked for, from 1.
 #[derive(Debug, Deserialize)]
 pub(super) struct PageQuery {
@@ -138,9 +187,9 @@ pub(super) async fn show(
     }
     // Asked before reading: one that ends in between shows as going on once more.
     let going_on = match session.imports.reviewing.standing(&id) {
-        Standing::Failed(failure) => return session.failure(&state, failure),
-        Standing::GoingOn => true,
-        Standing::Quiet => false,
+        Work::Failed(failure) => return session.failure(&state, failure),
+        Work::GoingOn => true,
+        Work::Quiet => false,
     };
     let page = query.pagina.unwrap_or(1).max(1);
     let listed = u64::try_from(LISTED).unwrap_or(u64::MAX);
@@ -162,6 +211,9 @@ pub(super) async fn show(
     };
     let shown = match (going_on, last) {
         (true, LastReview::Midway(done, of)) => RecipeWholeState::GoingOn { done, of },
+        (true, LastReview::Ended(ended)) if let Some(at) = written(&ended) => {
+            RecipeWholeState::Writing(at)
+        }
         // Its first pages are not read yet, or it is about to end.
         (true, _) => RecipeWholeState::GoingOn { done: 0, of: 0 },
         (false, LastReview::Midway(..)) => RecipeWholeState::Interrupted,
@@ -171,6 +223,19 @@ pub(super) async fn show(
         (false, LastReview::Ended(ended)) => {
             let t = session.translations(&state);
             let backup = backup(&state, t).await;
+            let ended = match confirmed(t, &id, page, *ended) {
+                Ok(Confirmation::Came(confirmed)) => {
+                    let view = RecipeWholeView {
+                        url: address(&id),
+                        batch: id,
+                        state: RecipeWholeState::Confirmed(confirmed),
+                    };
+                    let view = ImportView::RecipeWhole(view);
+                    return session.page(&state, view, StatusCode::OK, None, None);
+                }
+                Ok(Confirmation::None(ended)) => ended,
+                Err(error) => return session.failure(&state, error),
+            };
             match present(t, id.clone(), page, *ended) {
                 Ok(Some(mut found)) => {
                     found.backup = backup;
@@ -215,6 +280,7 @@ fn present(
         revision,
         request,
         review,
+        confirmed: _,
     } = ended;
     let Some(found) = review else {
         return Ok(None);
@@ -225,14 +291,20 @@ fn present(
     let whole = found.review;
     let confirmable = whole.confirmable();
     let (longest, refused) = lengths(&whole);
-    let listed = u64::try_from(LISTED).unwrap_or(u64::MAX);
-    let url = address(&batch);
-    let to = |page: u64| format!("{url}?pagina={page}");
+    let (shown, previous_url, next_url) = paging(t, &batch, page, longest);
     let spread = whole
         .spread
         .into_iter()
         .map(|one| (one.row, one.record.work_title))
         .collect();
+    let counts = &whole.review.counts;
+    // A record for each row is one also for the rows that match.
+    let created = match request.on_match {
+        OnMatch::Keep => counts.new,
+        OnMatch::Create => counts.new + counts.matched,
+    };
+    let confirm =
+        confirmable.then(|| t.get_numbers("import-recipe-whole-confirm", &[("count", created)]));
     let mut write = present_page(
         batch,
         revision,
@@ -258,19 +330,12 @@ fn present(
         } else {
             t.get_numbers("import-recipe-whole-refused", &[("count", refused)])
         },
+        confirm,
         backup: None,
-        shown: (longest > listed).then(|| {
-            t.get_numbers(
-                "import-recipe-whole-shown",
-                &[
-                    ("first", (page - 1).saturating_mul(listed) + 1),
-                    ("last", page.saturating_mul(listed)),
-                ],
-            )
-        }),
+        shown,
         spread,
-        previous_url: (page > 1).then(|| to(page - 1)),
-        next_url: (page < longest.div_ceil(listed)).then(|| to(page + 1)),
+        previous_url,
+        next_url,
     }))
 }
 
@@ -284,4 +349,118 @@ fn lengths(whole: &Whole) -> (u64, u64) {
         refused += items.counts.refused;
     }
     (longest, refused)
+}
+
+/// How far a confirmed import that is being written is.
+fn written(ended: &EndedReview) -> Option<WholeWriting> {
+    let confirmation = &ended.confirmed.as_ref()?.confirmation;
+    let count = |rows: usize| u64::try_from(rows).unwrap_or(u64::MAX);
+    (confirmation.standing == Standing::Writing).then(|| WholeWriting {
+        done: count(confirmation.committed),
+        of: count(confirmation.total),
+    })
+}
+
+enum Confirmation {
+    /// The review was not confirmed.
+    None(Box<EndedReview>),
+    /// What came of it.
+    Came(Box<WholeConfirmed>),
+}
+
+/// Shapes what came of a confirmed import that is not being written now.
+fn confirmed(
+    t: &I18n,
+    batch: &str,
+    page: u64,
+    mut ended: EndedReview,
+) -> Result<Confirmation, BatchError> {
+    let (Some(review), Some(report)) = (&ended.review, ended.confirmed.take()) else {
+        return Ok(Confirmation::None(Box::new(ended)));
+    };
+    let ConfirmedReport {
+        confirmation: at,
+        changes,
+    } = report;
+    let request = &ended.request;
+    let unreadable = || BatchError::Unavailable("cannot write the canonical recipe".into());
+    let canonical = request.recipe.canonical().map_err(|_| unreadable())?;
+    let count = |rows: usize| u64::try_from(rows).unwrap_or(u64::MAX);
+    let far = |key: &str, row: u64| {
+        let numbers = [
+            ("done", count(at.committed)),
+            ("of", count(at.total)),
+            ("row", row),
+        ];
+        t.get_numbers(key, &numbers)
+    };
+    let standing = match at.standing {
+        Standing::Done => t.get("import-recipe-whole-done"),
+        Standing::Asked => far("import-recipe-whole-asked", 0),
+        Standing::Writing => far("import-recipe-whole-broken", 0),
+        Standing::Row(stopped) => far(
+            match stopped.why {
+                RowStop::Deleted => "import-recipe-whole-row-deleted",
+                RowStop::Refused => "import-recipe-whole-row-refused",
+            },
+            stopped.row,
+        ),
+    };
+    let (shown, previous_url, next_url) = paging(t, batch, page, at.changed);
+    Ok(Confirmation::Came(Box::new(WholeConfirmed {
+        standing,
+        done: at.standing == Standing::Done,
+        goes_on: matches!(at.standing, Standing::Asked | Standing::Writing),
+        review_again: matches!(at.standing, Standing::Row(_)),
+        import: at
+            .import
+            .map(|number| (number, format!("{}/{number}", crate::past_imports::PATH))),
+        changed: (at.changed > 0)
+            .then(|| t.get_numbers("import-recipe-whole-changed", &[("count", at.changed)])),
+        changes: changes
+            .iter()
+            .map(|one| (one.row, one.item_row, said_key(one.said), said_key(one.was)))
+            .collect(),
+        again: RecipeAgain {
+            revision: ended.revision,
+            canonical: String::from_utf8(canonical).map_err(|_| unreadable())?,
+            matching: matching_name(request.matching),
+            create: request.on_match == OnMatch::Create,
+            without_barcode: request.allow_missing_barcode,
+            stamp: review.stamp.clone(),
+        },
+        shown,
+        previous_url,
+        next_url,
+    })))
+}
+
+const fn said_key(said: Said) -> &'static str {
+    match said {
+        Said::New => "import-recipe-whole-as-new",
+        Said::Imported => "import-recipe-whole-as-imported",
+        Said::Differs => "import-recipe-whole-as-differs",
+        Said::Matched => "import-recipe-whole-as-matched",
+    }
+}
+
+/// Which rows of lists whose longest has `longest` are on `page`, when there
+/// are more than one shows, and the addresses of the pages beside it.
+fn paging(
+    t: &I18n,
+    batch: &str,
+    page: u64,
+    longest: u64,
+) -> (Option<String>, Option<String>, Option<String>) {
+    let listed = u64::try_from(LISTED).unwrap_or(u64::MAX);
+    let to = |page: u64| format!("{}?pagina={page}", address(batch));
+    let positions = [
+        ("first", (page - 1).saturating_mul(listed) + 1),
+        ("last", page.saturating_mul(listed).min(longest)),
+    ];
+    (
+        (longest > listed).then(|| t.get_numbers("import-recipe-whole-shown", &positions)),
+        (page > 1).then(|| to(page - 1)),
+        (page < longest.div_ceil(listed)).then(|| to(page + 1)),
+    )
 }

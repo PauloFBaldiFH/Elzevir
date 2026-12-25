@@ -8,7 +8,7 @@ use crate::{
     CommandFailed, ReadPool, WriteTx,
     authority_matching::{self, Usage},
     catalog::{self, HeadingSource},
-    import_register, record_bin,
+    import_register, recipe_confirm, record_bin,
 };
 use elzevir_app::{
     catalog::{AuthorityLink, CatalogCommand, CatalogOutput, CatalogRefusal},
@@ -17,6 +17,7 @@ use elzevir_app::{
         independent::fingerprint,
         joint_catalog::{Checkpoint, Page as Window},
         recipe::{
+            confirm::{ChangedRow, judge},
             item_write::{ItemBatch, ItemChoice, ItemOutcome, ItemReview},
             link_values::{HeadingRow, LinkRefusal},
             project::{ProjectedRow, SYSTEM},
@@ -442,6 +443,7 @@ pub fn review_recipe_page(
                     stamp: observed.stamp,
                     lineage,
                     items,
+                    confirmed: None,
                 },
             ))
         })
@@ -451,20 +453,28 @@ fn refused(reason: &str) -> CommandFailed<WriteRefusal> {
     catalog::refused(CatalogRefusal::ImportConflict(reason.into()))
 }
 
-/// The outcomes of a page's rows and copies, read again: the page is refused
-/// when they are not the ones reviewed, or when one cannot be written.
-fn as_reviewed(c: &Connection, page: &Page) -> Result<Observed, CommandFailed<WriteRefusal>> {
-    let changed = || refused("recipe page changed");
+fn changed() -> CommandFailed<WriteRefusal> {
+    refused("recipe page changed")
+}
+
+/// What a page's rows and copies are now.
+fn observed_now(c: &Connection, page: &Page) -> Result<Observed, CommandFailed<WriteRefusal>> {
     crate::joint_catalog::verify_window(c, Some(&page.checkpoint), page.rows.len())
         .map_err(|_| changed())?;
-    let observed = observe(
+    observe(
         c,
         Plan::of(page),
         &page.rows,
         &page.checkpoint,
         &mut Before::default(),
     )
-    .map_err(|_| changed())?;
+    .map_err(|_| changed())
+}
+
+/// The same for a page confirmed by itself, which is refused when they are
+/// not the ones reviewed, or when one cannot be written.
+fn as_reviewed(c: &Connection, page: &Page) -> Result<Observed, CommandFailed<WriteRefusal>> {
+    let observed = observed_now(c, page)?;
     if observed.stamp != page.stamp {
         return Err(changed());
     }
@@ -478,6 +488,35 @@ fn as_reviewed(c: &Connection, page: &Page) -> Result<Observed, CommandFailed<Wr
         return Err(refused("recipe page has refused rows"));
     }
     Ok(observed)
+}
+
+/// What happens to a page whose turn came.
+enum Turn {
+    /// It is written: what its rows are now, and the ones that changed since
+    /// the person confirmed them.
+    Write(Observed, Vec<ChangedRow>),
+    /// Nothing is written: a row stops the confirmed import, or nobody is
+    /// writing it any more. The confirmation says which.
+    Stopped,
+}
+
+/// Judges a page when its turn comes.
+fn turn(tx: &WriteTx<'_>, page: &Page) -> Result<Turn, CommandFailed<WriteRefusal>> {
+    let c = tx.connection();
+    let Some(confirmed) = &page.confirmed else {
+        return Ok(Turn::Write(as_reviewed(c, page)?, Vec::new()));
+    };
+    if !recipe_confirm::writing(c, confirmed.confirmation, tx.actor())? {
+        return Ok(Turn::Stopped);
+    }
+    let now = observed_now(c, page)?;
+    match judge(&page.rows, &confirmed.said, &now.outcomes, &now.items) {
+        Ok(changed) => Ok(Turn::Write(now, changed)),
+        Err(at) => {
+            recipe_confirm::stopped(c, confirmed.confirmation, at)?;
+            Ok(Turn::Stopped)
+        }
+    }
 }
 
 /// Writes one reviewed page: new records, row identities, Items and the
@@ -494,11 +533,14 @@ pub(crate) fn write(
     if !allowed || page.rows.is_empty() {
         return Err(CommandFailed::Rejected(WriteRefusal::AuthorityImport));
     }
+    let Turn::Write(observed, changed) = turn(tx, page)? else {
+        return Ok(WriteOutput::RecipeStopped);
+    };
     let Observed {
         outcomes,
         items: decided,
         ..
-    } = as_reviewed(c, page)?;
+    } = observed;
     let activity = lineage::open(c, tx.actor(), page)?;
     let source = ImportSource::new(ImportWay::Recipe, None, Some(&page.origin));
     let pages = Some(&page.checkpoint);
@@ -561,6 +603,10 @@ pub(crate) fn write(
     lineage::close(c, activity, page)?;
     import_register::close_pages(tx, batch, pages, page.rows.len())?;
     advance(c, &page.checkpoint)?;
+    if let Some(confirmed) = &page.confirmed {
+        let page = page.checkpoint.page;
+        recipe_confirm::wrote(c, confirmed.confirmation, page, &changed)?;
+    }
     Ok(WriteOutput::RecipeImported {
         created,
         bound,

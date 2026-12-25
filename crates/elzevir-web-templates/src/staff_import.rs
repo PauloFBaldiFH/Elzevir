@@ -471,7 +471,10 @@ impl RecipeWholeView {
     /// Whether the page is read again until the review ends.
     #[must_use]
     pub const fn going_on(&self) -> bool {
-        matches!(self.state, RecipeWholeState::GoingOn { .. })
+        matches!(
+            self.state,
+            RecipeWholeState::GoingOn { .. } | RecipeWholeState::Writing(_)
+        )
     }
 }
 
@@ -486,10 +489,65 @@ pub enum RecipeWholeState {
     },
     /// It stopped before its end.
     Interrupted,
+    /// It was confirmed, and is being written.
+    Writing(WholeWriting),
+    /// It was confirmed, and is no longer being written.
+    Confirmed(Box<WholeConfirmed>),
     /// Rows were written, or the set changed, since it was made.
     Stale,
     /// It ended.
     Ended(Box<RecipeWholeEnded>),
+}
+
+/// A confirmed import that is being written.
+pub struct WholeWriting {
+    /// Rows written.
+    pub done: u64,
+    /// Rows in all.
+    pub of: u64,
+}
+
+/// What a form sends to go on with a recipe: the same recipe and choices.
+pub struct RecipeAgain {
+    /// Reviewed revision.
+    pub revision: u64,
+    /// Canonical recipe.
+    pub canonical: String,
+    /// The operator's matching pick.
+    pub matching: &'static str,
+    /// Whether a match creates a new record anyway.
+    pub create: bool,
+    /// Whether staff accept Items without a barcode.
+    pub without_barcode: bool,
+    /// The stamp of the review.
+    pub stamp: String,
+}
+
+/// A confirmed import that ended or stopped.
+pub struct WholeConfirmed {
+    /// How it stands, in words.
+    pub standing: String,
+    /// Whether it went to its end.
+    pub done: bool,
+    /// Whether the same confirmation goes on.
+    pub goes_on: bool,
+    /// Whether the rest has to be reviewed again.
+    pub review_again: bool,
+    /// The number and the page of the import.
+    pub import: Option<(i64, String)>,
+    /// How many titles and copies were not what the review said, in words.
+    pub changed: Option<String>,
+    /// Those rows: of the title, of the copy, and the translated keys of what
+    /// the review said and of what each one was.
+    pub changes: Vec<(u64, Option<u64>, &'static str, &'static str)>,
+    /// What the forms send.
+    pub again: RecipeAgain,
+    /// Which rows are shown, when there are more.
+    pub shown: Option<String>,
+    /// The page of the list before this one.
+    pub previous_url: Option<String>,
+    /// The page of the list after this one.
+    pub next_url: Option<String>,
 }
 
 /// What a review of everything found.
@@ -498,6 +556,8 @@ pub struct RecipeWholeEnded {
     pub write: RecipeWriteView,
     /// Whether everything can be written, in words.
     pub verdict: String,
+    /// The button that writes everything, when it may be pressed.
+    pub confirm: Option<String>,
     /// When the last backup was made, or that there is none.
     pub backup: Option<String>,
     /// Which rows of each list are shown, when there are more.

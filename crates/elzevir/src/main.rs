@@ -1103,6 +1103,7 @@ fn with_acquisitions(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_invoices(Arc::clone(store) as _)
         .with_late_orders(Arc::clone(store) as _)
         .with_purchase_fields(Arc::clone(store) as _)
+        .with_purchase_overview(Arc::clone(store) as _)
 }
 
 /// What the page of the system's health reads: the database and the indexes, the probe of a
@@ -1589,8 +1590,7 @@ fn serve_controlled(
         drop(works);
         // The run holds the store; it ends with the server, or is dropped with the runtime.
         runs.iter().for_each(tokio::task::JoinHandle::abort);
-        drop(indexer);
-        drop(listeners);
+        drop((indexer, listeners));
         // The protocol servers' records, the list of servers and the index, which asks what the
         // public may not see, hold the store too.
         drop((catalog, sources, index));

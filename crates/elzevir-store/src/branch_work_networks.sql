@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 379: the network the computers of a branch are on (docs/specs/operations/staff-profiles.md,
+-- 380: the network the computers of a branch are on (docs/specs/operations/staff-profiles.md,
 -- item 57), as `WorkNetwork` writes it. A table beside `branches`, not a column, so the step
 -- can run again for fixtures that rebuild an older schema.
 CREATE TABLE IF NOT EXISTS branch_work_networks (
