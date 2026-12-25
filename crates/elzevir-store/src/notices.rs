@@ -17,6 +17,7 @@ use elzevir_app::notices::{
     NoticeQueue, NoticeQueueError, OverdueReport, PendingNotice, PlacedHoldAbout, SerialIssueAbout,
     SuggestionAbout, SuggestionHold,
 };
+use elzevir_app::staff::StaffId;
 use elzevir_app::tasks::Task;
 use elzevir_domain::auto_renewal::AutoRenewal;
 use elzevir_domain::calendar::Calendar;
@@ -585,6 +586,7 @@ pub(crate) fn mark(
 fn pending(
     connection: &Connection,
     transport: Transport,
+    sight: Option<&str>,
     limit: usize,
 ) -> rusqlite::Result<Vec<PendingNotice>> {
     // Only the constant goes into the text; every value is bound.
@@ -623,12 +625,13 @@ fn pending(
            AND (n.kind <> 'HOLD_REMINDER' OR EXISTS (
                 SELECT 1 FROM notice_items x JOIN holds h ON {STILL_WAITS}
                  WHERE x.notice_id = n.id))
+           AND (?3 IS NULL OR p.branch_id IN (SELECT value FROM json_each(?3)))
          ORDER BY n.id LIMIT ?1"
     ))?;
     let limit = i64::try_from(limit).unwrap_or(i64::MAX);
     let offered = crate::notice_languages::offered(connection)?;
     let notices = statement
-        .query_map(params![limit, transport.as_str()], |row| {
+        .query_map(params![limit, transport.as_str(), sight], |row| {
             let first: Option<String> = row.get(2)?;
             let surname: String = row.get(3)?;
             let kind: String = row.get(11)?;
@@ -916,21 +919,26 @@ fn notice_items(connection: &Connection, notice: NoticeId) -> rusqlite::Result<V
 impl NoticeQueue for ElzevirStore {
     fn pending_emails(&self, limit: usize) -> Result<Vec<PendingNotice>, NoticeQueueError> {
         self.readers()
-            .read(|c| pending(c, Transport::Email, limit))
+            .read(|c| pending(c, Transport::Email, None, limit))
             .map_err(|error| NoticeQueueError(error.to_string()))
     }
 
-    fn pending_prints(&self, limit: usize) -> Result<Vec<PendingNotice>, NoticeQueueError> {
+    fn pending_prints(
+        &self,
+        actor: StaffId,
+        limit: usize,
+    ) -> Result<Vec<PendingNotice>, NoticeQueueError> {
         self.readers()
             .read(|c| {
                 let most = crate::policy::circulation_policy(c, &self.circulation)?
                     .print_notices_max_lines()
                     .value;
-                let mut notices = pending(c, Transport::Print, limit)?;
+                let sight = crate::patron_sight::seen_by(c, actor)?;
+                let mut notices = pending(c, Transport::Print, sight.as_deref(), limit)?;
                 for notice in &mut notices {
                     shorten(notice, most);
                 }
-                Ok::<_, rusqlite::Error>(notices)
+                Ok::<_, StoreError>(notices)
             })
             .map_err(|error| NoticeQueueError(error.to_string()))
     }
@@ -946,7 +954,7 @@ impl NoticeQueue for ElzevirStore {
 
     fn pending_mobiles(&self, limit: usize) -> Result<Vec<PendingNotice>, NoticeQueueError> {
         self.readers()
-            .read(|c| pending(c, Transport::Mobile, limit))
+            .read(|c| pending(c, Transport::Mobile, None, limit))
             .map_err(|error| NoticeQueueError(error.to_string()))
     }
 
@@ -956,10 +964,13 @@ impl NoticeQueue for ElzevirStore {
             .map_err(|error| NoticeQueueError(error.to_string()))
     }
 
-    fn center(&self, ask: &NoticeAsk) -> Result<NoticesPage, NoticeQueueError> {
+    fn center(&self, actor: StaffId, ask: &NoticeAsk) -> Result<NoticesPage, NoticeQueueError> {
         self.readers()
-            .read(|c| crate::notice_center::center(c, ask))
-            .map_err(|error| NoticeQueueError(error.to_string()))
+            .read(|c| {
+                let sight = crate::patron_sight::seen_by(c, actor)?;
+                Ok(crate::notice_center::center(c, sight.as_deref(), ask)?)
+            })
+            .map_err(|error: StoreError| NoticeQueueError(error.to_string()))
     }
 
     fn runs(&self) -> Result<Vec<DailyRun>, NoticeQueueError> {

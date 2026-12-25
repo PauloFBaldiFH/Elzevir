@@ -8,6 +8,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::assistant::guide::{DeskCount, DeskCounts, Place};
 use elzevir_app::import::independent::Class;
+use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{HubLink, HubSection, StaffHub};
 use futures_util::future::join_all;
@@ -191,7 +192,12 @@ struct Counts {
 
 impl Counts {
     /// Reads the ports `lines` need; a failed reading is no count.
-    async fn read(lines: &[&PendingEntry], state: &AppState, branch: Option<BranchId>) -> Self {
+    async fn read(
+        lines: &[&PendingEntry],
+        state: &AppState,
+        actor: StaffId,
+        branch: Option<BranchId>,
+    ) -> Self {
         let Some(reader) = state.pending.clone() else {
             return Self::default();
         };
@@ -214,9 +220,9 @@ impl Counts {
         let now = jiff::Timestamp::now().to_zoned(state.inner.config.time_zone.clone());
         tokio::task::spawn_blocking(move || Self {
             circulation: circulation
-                .then(|| reader.circulation_work(&now, branch).ok())
+                .then(|| reader.circulation_work(actor, &now, branch).ok())
                 .flatten(),
-            patrons: patrons.then(|| reader.patrons_work().ok()).flatten(),
+            patrons: patrons.then(|| reader.patrons_work(actor).ok()).flatten(),
             branch,
         })
         .await
@@ -273,7 +279,9 @@ async fn count(
         Count::LoanNotes => at_branch(counts.circulation.map(|work| work.loan_notes)),
         Count::NoticesToPrint => own(counts.circulation.map(|work| work.notices_to_print)),
         Count::DetailRequests => own(counts.patrons.map(|work| work.detail_requests)),
-        Count::SelfRegistrations => own(crate::waiting_registrations::opening_count(state).await),
+        Count::SelfRegistrations => {
+            own(crate::waiting_registrations::opening_count(state, session).await)
+        }
         Count::ErasureRequests => own(counts.patrons.map(|work| work.erasure_requests)),
         Count::DischargeRequests => own(counts.patrons.map(|work| work.discharge_requests)),
         // The list is always the active branch's, so its address names none.
@@ -322,7 +330,7 @@ async fn pending(hub: &str, state: &AppState, session: &ActiveSession) -> Vec<Hu
         .filter(|line| line.hub == hub && (line.allowed)(state, session))
         .collect();
     let branch = crate::active_branch::active(state, session).await;
-    let counts = Counts::read(&lines, state, branch).await;
+    let counts = Counts::read(&lines, state, session.identity.id, branch).await;
     let t = &state.inner.i18n;
     // Together, so the page waits for the slowest count and not for their sum.
     let found = join_all(
@@ -369,7 +377,7 @@ pub(crate) async fn desk_counts(state: &AppState, session: &ActiveSession) -> De
         };
     }
     let branch = crate::active_branch::active(state, session).await;
-    let counts = Counts::read(&lines, state, branch).await;
+    let counts = Counts::read(&lines, state, session.identity.id, branch).await;
     let named = crate::active_branch::branches(state, session)
         .await
         .into_iter()

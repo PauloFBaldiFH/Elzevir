@@ -79,6 +79,10 @@ pub enum CatalogCommand {
     /// Adds an Instance, without Items, to an existing Work
     /// (docs/specs/catalog/record-creation.md).
     AddInstance(Box<NewInstanceOfWork>),
+    /// Adds the Work of the record alone, with no Instance: what the record says of its
+    /// Instance stays out, and the source record stays in the audit log
+    /// (docs/specs/catalog/copy-cataloging.md, items 27e and 30).
+    AddWork(Box<NewRecord>),
     /// Adds a Work and its first Instance as another expression of a stored Work, in that
     /// Work's Hub, creating the Hub when it has none (docs/specs/catalog/
     /// record-creation.md, items 23 to 28).
@@ -1394,6 +1398,11 @@ pub enum CatalogOutput {
         work: WorkId,
         /// The new Instance.
         instance: InstanceId,
+    },
+    /// A Work was added with no Instance.
+    WorkAdded {
+        /// The Work.
+        work: WorkId,
     },
     /// A Work was added as another expression in a Hub.
     ExpressionAdded {

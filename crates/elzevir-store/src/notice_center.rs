@@ -40,8 +40,13 @@ pub(crate) fn transport_at(row: &Row<'_>, column: usize) -> rusqlite::Result<Tra
     Transport::from_name(&name).ok_or_else(|| unreadable(column, "no such transport"))
 }
 
-/// One page of the notices `ask` wants, with the count of each state.
-pub(crate) fn center(connection: &Connection, ask: &NoticeAsk) -> rusqlite::Result<NoticesPage> {
+/// One page of the notices `ask` wants, of the patrons of the branches in `sight`
+/// (`patron_sight::branches`), with the count of each state.
+pub(crate) fn center(
+    connection: &Connection,
+    sight: Option<&str>,
+    ask: &NoticeAsk,
+) -> rusqlite::Result<NoticesPage> {
     let from = if ask.patron.is_some() {
         OF_PATRON
     } else {
@@ -50,24 +55,26 @@ pub(crate) fn center(connection: &Connection, ask: &NoticeAsk) -> rusqlite::Resu
     let patron = ask.patron.map(|patron| patron.0);
     let channel = ask.channel.map(Transport::as_str);
     Ok(NoticesPage {
-        counts: counts(connection, from, (patron, channel))?,
-        lines: lines(connection, from, (patron, channel), ask)?,
+        counts: counts(connection, from, (patron, channel, sight))?,
+        lines: lines(connection, from, (patron, channel, sight), ask)?,
     })
 }
 
 fn counts(
     connection: &Connection,
     from: &'static str,
-    (patron, channel): (Option<i64>, Option<&str>),
+    (patron, channel, sight): (Option<i64>, Option<&str>, Option<&str>),
 ) -> rusqlite::Result<[usize; 4]> {
     let mut counts = [0; 4];
     // Only the constants above go into the text; every value is bound.
     let mut statement = connection.prepare_cached(&format!(
         "SELECT n.status, n.transport, count(*) {from}
            AND (?2 IS NULL OR n.transport = ?2)
+           AND (?3 IS NULL OR n.patron_id IN (SELECT id FROM patrons WHERE branch_id IN
+                    (SELECT value FROM json_each(?3))))
          GROUP BY n.status, n.transport"
     ))?;
-    let mut rows = statement.query(params![patron, channel])?;
+    let mut rows = statement.query(params![patron, channel, sight])?;
     while let Some(row) = rows.next()? {
         let status: String = row.get(0)?;
         let state = NoticeState::of(&status, transport_at(row, 1)?)
@@ -95,7 +102,7 @@ const fn stored(state: NoticeState) -> (&'static str, Option<bool>) {
 fn lines(
     connection: &Connection,
     from: &'static str,
-    (patron, channel): (Option<i64>, Option<&str>),
+    (patron, channel, sight): (Option<i64>, Option<&str>, Option<&str>),
     ask: &NoticeAsk,
 ) -> rusqlite::Result<Vec<NoticeLine>> {
     let (status, paper) = ask.state.map(stored).unzip();
@@ -110,6 +117,8 @@ fn lines(
                  AND (?2 IS NULL OR n.transport = ?2)
                  AND (?3 IS NULL OR n.status = ?3)
                  AND (?4 IS NULL OR (n.transport = 'print') = ?4)
+                 AND (?7 IS NULL OR n.patron_id IN (SELECT id FROM patrons WHERE branch_id IN
+                          (SELECT value FROM json_each(?7))))
                ORDER BY n.id DESC LIMIT ?5 OFFSET ?6) x
          JOIN patrons p ON p.id = x.patron_id
          JOIN branches b ON b.id = x.branch_id
@@ -117,7 +126,15 @@ fn lines(
     ))?;
     let found = statement
         .query_map(
-            params![patron, channel, status, paper.flatten(), limit, offset],
+            params![
+                patron,
+                channel,
+                status,
+                paper.flatten(),
+                limit,
+                offset,
+                sight
+            ],
             line,
         )?
         .collect::<rusqlite::Result<Vec<_>>>()?;

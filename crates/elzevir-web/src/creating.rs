@@ -8,7 +8,7 @@ use axum::extract::{Path, State};
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
 use elzevir_app::catalog::{InstanceChange, NewInstance, NewInstanceOfWork, WorkChange};
-use elzevir_app::creating::{new_instance, new_part};
+use elzevir_app::creating::{new_instance, new_part, new_record};
 use elzevir_app::drafts::approved;
 use elzevir_app::editing::{Edit, FieldError};
 use elzevir_app::host_editing::NewPart;
@@ -100,6 +100,48 @@ pub(crate) async fn create_family(
         Edit::NewPart(Box::new(NewPart { record, hosts }))
     };
     apply(&state, &session, edit).await
+}
+
+/// A new Work with no Instance as the screen sends it.
+#[derive(Deserialize)]
+pub(crate) struct NewWorkAlone {
+    changes: Vec<FormChange<WorkChange>>,
+    /// The key of the draft the Work comes from.
+    #[serde(default)]
+    draft: Option<String>,
+    /// "Create anyway": the possible duplicates were seen.
+    #[serde(default)]
+    confirmed: bool,
+}
+
+/// `POST /equipe/acervo/obras` (docs/specs/catalog/copy-cataloging.md, item 27e).
+pub(crate) async fn create_work(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<NewWorkAlone>,
+) -> Response {
+    let session = match authorize(&state, &headers) {
+        Ok(session) => session,
+        Err(status) => return status.into_response(),
+    };
+    let made = work_changes(body.changes).and_then(|work| new_record(work, Vec::new()));
+    let mut record = match made {
+        Ok(record) => record,
+        Err(errors) => return invalid(&state, &errors),
+    };
+    if !body.confirmed
+        && let Some(duplicates) =
+            crate::duplicates::refused(&state, Created::Work(Box::new(record.clone()))).await
+    {
+        return duplicates;
+    }
+    if let Some(key) = &body.draft {
+        record.source = match from_draft(&state, key, &mut record.instance) {
+            Ok(source) => source,
+            Err(refused) => return *refused,
+        };
+    }
+    apply(&state, &session, Edit::NewWork(Box::new(record))).await
 }
 
 /// Gives `instance` the origin of the draft kept under `key`, and the source record: as it

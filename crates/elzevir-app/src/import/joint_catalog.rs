@@ -5,14 +5,14 @@ use super::{
     preview::{self, PreviewError},
 };
 use crate::{catalog::NewRecord, koha_types::TypeTranslations};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 #[path = "joint_catalog_relational.rs"]
 mod relational;
 pub use relational::{PageRows, RelationalMapping};
 
 /// Source-key window of a resumable catalog run.
-#[derive(Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Page {
     /// Descriptions committed before this window.
     pub committed: usize,
