@@ -20,6 +20,9 @@ use crate::editing::family_page;
 pub(crate) enum Created {
     /// A new family (item 31).
     Family(Box<NewRecord>),
+    /// A Work with no Instance, which only a Work repeats
+    /// (docs/specs/catalog/copy-cataloging.md, item 27e).
+    Work(Box<NewRecord>),
     /// An Instance of a known Work, or a Work beside a stored one (item 30).
     Instance(Box<NewInstance>),
 }
@@ -45,7 +48,9 @@ pub(crate) async fn look_up(state: &AppState, created: Created) -> Vec<Candidate
             lone: lone.as_deref(),
         };
         match &created {
-            Created::Family(record) => candidates(sources, Creating::Family(record)),
+            Created::Family(record) | Created::Work(record) => {
+                candidates(sources, Creating::Family(record))
+            }
             Created::Instance(instance) => candidates(sources, Creating::Instance(instance)),
         }
     })
