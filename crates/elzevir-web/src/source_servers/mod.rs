@@ -52,6 +52,10 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/admin/servidores/novo", get(new).post(add))
         .route("/equipe/admin/servidores/exportar", get(transfer::export))
         .route(
+            "/equipe/admin/servidores/lista-inicial",
+            get(transfer::starting),
+        )
+        .route(
             "/equipe/admin/servidores/importar",
             get(transfer::form)
                 .merge(post(transfer::preview).layer(DefaultBodyLimit::max(transfer::MAX_UPLOAD))),
