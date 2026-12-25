@@ -195,7 +195,7 @@ fn a_kept_result_opens_as_it_was_after_the_library_changed() {
     assert_eq!(result.ran_by.as_deref(), Some("east"));
     assert_eq!(
         (result.lines, result.revision, result.personal),
-        (2, 1, true)
+        (Some(2), 1, true)
     );
     assert_eq!(result.until, Some(date(2024, 4, 14)));
     let content = page.content.unwrap();
@@ -248,15 +248,23 @@ fn a_kept_result_asks_for_what_the_run_asked_and_for_the_same_branches() {
         ),
         "{refused:?}"
     );
+    // The list does not say how many lines it has, for how many patrons there are is theirs.
+    let lines_for_desk = || {
+        let listed = (library.store).kept_results(StaffId(DESK), report, TODAY);
+        listed.unwrap()[0].lines
+    };
+    assert_eq!(lines_for_desk(), None);
     let grant = |sql: &str| library.db.execute_batch(sql).unwrap();
     grant("INSERT INTO staff_permissions (staff_id, permission) VALUES (8, 'see_patrons')");
     assert!(library.open_as(DESK, report, id).is_ok());
+    assert_eq!(lines_for_desk(), Some(3));
     grant("UPDATE report_branch_grants SET branch_id = 2 WHERE staff_id = 8");
     let east = vec!["East".to_owned()];
     assert_eq!(
         library.open_as(DESK, report, id),
         Err(OpenError::Branches(east))
     );
+    assert_eq!(lines_for_desk(), None);
     grant("INSERT INTO report_branch_grants (staff_id, branch_id) VALUES (8, 1)");
     assert!(
         library.open_as(DESK, report, id).is_ok(),
