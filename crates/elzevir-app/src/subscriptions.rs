@@ -252,7 +252,7 @@ pub enum SubscriptionCommand {
         /// The batch, as it would be made now.
         batch: crate::subscription_batches::NewSubscriptionBatch,
         /// The day.
-        on: jiff::civil::Date,
+        on: Date,
     },
     /// A batch that waits for its day is called off (item 17).
     CallOffSeveral {
@@ -270,7 +270,7 @@ pub enum SubscriptionCommand {
         /// Whether it renews; refused when it does not.
         renewal: bool,
         /// Today in the library's time zone.
-        today: jiff::civil::Date,
+        today: Date,
         /// When.
         at: jiff::Timestamp,
     },

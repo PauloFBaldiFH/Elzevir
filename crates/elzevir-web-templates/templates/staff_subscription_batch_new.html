@@ -17,7 +17,13 @@
     <input type="hidden" name="lista" value="{{ listed }}">
     {% for (name, value) in preview.again %}<input type="hidden" name="{{ name }}" value="{{ value }}">
     {% endfor %}<button type="submit" name="acao" value="gravar" class="tool-btn tool-primary">{{ button }}</button>
-    <fieldset class="batch-options">
+  </form>
+  {# A form of its own, so that Enter in the day never makes the change now. #}
+  <form method="post" action="/equipe/periodicos/assinaturas/lotes/nova">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="lista" value="{{ listed }}">
+    {% for (name, value) in preview.again %}<input type="hidden" name="{{ name }}" value="{{ value }}">
+    {% endfor %}<fieldset class="batch-options">
       <legend>{{ t.get("subscription-batch-later") }}</legend>
       <p id="batch-day-hint" class="muted">{{ t.get("subscription-batch-later-hint") }}</p>
       <div class="worklist-filter"><label>{{ t.get("subscription-batch-day") }}
