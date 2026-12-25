@@ -1090,7 +1090,7 @@ const HOLD_END_COLUMNS: [(&str, &str); 3] = [
 /// was asked for (holds.md, item 9a). No hold of before has one.
 pub(crate) fn add_hold_end_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &HOLD_END_COLUMNS)?;
-    add_hold_day(
+    add_hold_column(
         connection,
         "wanted_until",
         "ALTER TABLE holds ADD COLUMN wanted_until TEXT",
@@ -1176,15 +1176,30 @@ const LATER_HOLD_COLUMNS: [(&str, &str); 5] = [
 /// the queue (holds.md, item 3b). Every hold of before is in it already.
 pub(crate) fn add_later_hold_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &LATER_HOLD_COLUMNS)?;
-    add_hold_day(
+    add_hold_column(
         connection,
         "starts_on",
         "ALTER TABLE holds ADD COLUMN starts_on TEXT",
     )
 }
 
-/// Adds the day `name` to the holds with `statement`, unless it is already there.
-fn add_hold_day(connection: &Connection, name: &str, statement: &str) -> rusqlite::Result<()> {
+/// The notes the patrons write on their holds (migration 351; policy-choices.md, item 57),
+/// empty at first.
+const PATRON_NOTE_COLUMNS: [(&str, &str); 1] = [(
+    "patron_notes",
+    "ALTER TABLE circulation_settings ADD COLUMN patron_notes INTEGER
+         CHECK (patron_notes IN (0, 1))",
+)];
+
+/// Migration 351: adds the column of the choice above, and to each hold its note (holds.md,
+/// item 7a). No hold of before has one.
+pub(crate) fn add_hold_note_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &PATRON_NOTE_COLUMNS)?;
+    add_hold_column(connection, "note", "ALTER TABLE holds ADD COLUMN note TEXT")
+}
+
+/// Adds the column `name` to the holds with `statement`, unless it is already there.
+fn add_hold_column(connection: &Connection, name: &str, statement: &str) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
         "SELECT EXISTS (SELECT 1 FROM pragma_table_info('holds') WHERE name = ?1)",
         [name],
@@ -1215,7 +1230,10 @@ pub(crate) fn add_long_overdue_column(connection: &Connection) -> rusqlite::Resu
 }
 
 /// Adds each of `columns` that `circulation_settings` lacks.
-fn add_missing(connection: &Connection, columns: &[(&str, &str)]) -> rusqlite::Result<()> {
+pub(crate) fn add_missing(
+    connection: &Connection,
+    columns: &[(&str, &str)],
+) -> rusqlite::Result<()> {
     for (column, sql) in columns.iter().copied() {
         let present: bool = connection.query_row(
             "SELECT EXISTS (SELECT 1 FROM pragma_table_info('circulation_settings')
@@ -1292,6 +1310,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::FillHoldsAtCheckin => "fill_holds_at_checkin",
         ChoiceKey::HoldsOnDamagedItems => "holds_on_damaged_items",
         ChoiceKey::HoldsOnOwnLoans => "holds_on_own_loans",
+        ChoiceKey::PickupWhereOnShelf => "pickup_where_on_shelf",
         ChoiceKey::PickupSkipsClosedDays => "pickup_skips_closed_days",
         ChoiceKey::ExpireHoldsOnClosedDays => "expire_holds_on_closed_days",
         ChoiceKey::DebtBlocksAutomaticRenewal => "debt_blocks_automatic_renewal",
@@ -1303,6 +1322,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::DefaultEndAfter => "default_end_after",
         ChoiceKey::DefaultEndUnit => "default_end_unit",
         ChoiceKey::LaterDay => "later_day",
+        ChoiceKey::PatronNotes => "patron_notes",
         ChoiceKey::PatronsChooseLaterDay => "patrons_choose_later_day",
         ChoiceKey::RequiredDays => "required_days",
         ChoiceKey::CountDaysAhead => "count_days_ahead",

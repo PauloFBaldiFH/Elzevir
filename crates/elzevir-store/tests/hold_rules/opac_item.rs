@@ -134,6 +134,7 @@ fn an_item_the_patron_could_not_hold_forces_no_choice() {
         HoldChoices {
             any_item: true,
             items: vec![library.item_id("000A")],
+            closed: Vec::new(),
         }
     );
     assert_eq!(library.hold(asks, "000A", HoldLevel::Record, true), Ok(1));

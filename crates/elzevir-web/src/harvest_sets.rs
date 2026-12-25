@@ -114,7 +114,7 @@ fn found_at(search: &str) -> String {
 /// How many records the public finds with `search` now; `None` when the portal does not
 /// read all of it, and the set follows the catalog no more.
 fn count(state: &AppState, search: &str) -> Result<Option<u64>, Unread> {
-    let Some(params) = SearchParams::of_set(search, state.repository.is_some()) else {
+    let Some(params) = SearchParams::of_set(search, state.modules.repository().is_some()) else {
         return Ok(None);
     };
     let found = state
@@ -136,7 +136,7 @@ fn sources(state: &AppState) -> Result<Vec<HarvestSources>, Unread> {
         label,
         chosen: false,
     };
-    let digital = match &state.repository {
+    let digital = match state.modules.repository() {
         Some(access) => access.port.collections().map_err(|_| Unread)?,
         None => Vec::new(),
     };
@@ -199,7 +199,8 @@ fn sources(state: &AppState) -> Result<Vec<HarvestSources>, Unread> {
             saved
                 .into_iter()
                 .filter(|saved| {
-                    SearchParams::of_set(&saved.address, state.repository.is_some()).is_some()
+                    SearchParams::of_set(&saved.address, state.modules.repository().is_some())
+                        .is_some()
                 })
                 .map(|saved| of(&saved.address, saved.name))
                 .collect(),

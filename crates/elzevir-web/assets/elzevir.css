@@ -3240,6 +3240,10 @@ main:has(.content-reading) { max-width: 46rem; }
 .catalog-card-by span { white-space: nowrap; }
 .card-notice { margin: 10px 0 0; padding: 8px 10px; border-radius: 6px; background: var(--elzevir-color-warning-bg); color: var(--elzevir-color-warning-text); font-size: 0.82rem; line-height: 1.4; overflow-wrap: anywhere; }
 .card-reference { margin: 0; padding: 0.7rem 0.9rem; border-left: 3px solid var(--elzevir-color-border); background: var(--work-bg); line-height: 1.45; overflow-wrap: anywhere; }
+.opac-cite { max-width: 72ch; margin: 1rem 0; }
+.opac-cite-references { display: grid; gap: 0.7rem; }
+.opac-cite-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.opac-cite-copy [hidden] { display: none; }
 .card-copied { min-height: 1.2em; margin: 10px 0 0; font-size: 0.82rem; color: var(--text-muted); }
 .export-menu .menu-link { display: block; width: 100%; padding: 5px 8px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 0.8rem; font-weight: 600; text-align: left; cursor: pointer; }
 .export-menu .menu-link:hover { background: var(--work-bg); }
