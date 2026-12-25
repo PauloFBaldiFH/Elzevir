@@ -85,6 +85,7 @@ fn a_loan_that_renews_itself_is_renewed_by_hand_where_koha_renews_it() {
             automatic: (marked == "1" && on == "1").then(|| at(5)),
             balance: Money(debt.parse::<i64>().unwrap() * 100),
             on_hold: false,
+            left_out: None,
             now: at(15),
         };
         let decided = match can_renew(&facts, &policy.renewal(), staff == "1") {

@@ -41,6 +41,30 @@ pub struct WaitingHold {
     pub asked_to_cancel: bool,
 }
 
+/// A hold that took the Item of an expired one by itself, until someone reads the Item
+/// (holds.md, item 18b).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PassedOnHold {
+    /// Which hold.
+    pub hold: HoldId,
+    /// Its patron.
+    pub patron: PatronId,
+    /// The patron's surname.
+    pub surname: String,
+    /// The patron's first name.
+    pub first_name: Option<String>,
+    /// The Instance's title.
+    pub title: String,
+    /// The barcode of the Item; `None` when it has none.
+    pub barcode: Option<String>,
+    /// The name of the branch whose hold shelf has the Item.
+    pub at: String,
+    /// The name of the pickup branch, when the Item is to be sent there.
+    pub send_to: Option<String>,
+    /// The day the Item passed to this hold.
+    pub since: Date,
+}
+
 /// The four groups of the list, in the order the page shows them (holds.md, item 26).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum WaitingGroup {

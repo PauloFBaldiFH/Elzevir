@@ -46,7 +46,7 @@ pub(crate) fn check_actor(tx: &WriteTx<'_>, command: &WriteCommand) -> Result<()
                     branch,
                 }))
             }
-            _ => Ok(()),
+            _ => crate::patron_sight::check(tx, actor, &granted, command),
         },
         Standing::Active(granted) => Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(
             command.lacking(&granted),

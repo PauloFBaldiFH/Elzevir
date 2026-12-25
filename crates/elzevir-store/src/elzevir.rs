@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 use elzevir_app::circulation_settings::CirculationSettingsStore as _;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::{Permission, StaffAccount, StaffDirectory, StaffDirectoryError, StaffId};
+use elzevir_data::module::Module;
 use rusqlite::{ErrorCode, OptionalExtension, params};
 
 use crate::purchase_suggestions;
@@ -69,11 +70,22 @@ impl CommandHandler for ElzevirHandler {
         command.audit_payload()
     }
 
+    fn alone(command: &WriteCommand) -> bool {
+        command.writes_a_page()
+    }
+
     fn apply(
         &mut self,
         tx: &WriteTx<'_>,
         command: &WriteCommand,
     ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+        // Before anything is read: a command of a module that is off is refused to anyone
+        // (docs/specs/operations/modules.md, item 15).
+        if let Some(module) = Module::of_command(command.kind())
+            && !tx.modules().is_on(module)
+        {
+            return Err(CommandFailed::Rejected(WriteRefusal::ModuleOff(module)));
+        }
         crate::staff_profiles::check_actor(tx, command)?;
         let output = dispatch(tx, command)?;
         // Every command goes into the history of what it touched
@@ -170,6 +182,10 @@ fn dispatch(
             reports::institution::change_group(tx, *by, *group, change)
         }
         WriteCommand::RecordReportRun(operator, run) => reports::record_run(tx, *operator, run),
+        WriteCommand::KeepReportResult(operator, keep) => reports::kept::keep(tx, *operator, keep),
+        WriteCommand::DeleteReportResult(by, report_id, result) => {
+            reports::kept::delete(tx, *by, *report_id, *result)
+        }
         WriteCommand::SaveReport(owner, draft) => reports::save(tx, *owner, draft),
         WriteCommand::ImportMovements(cmd) => crate::movement_import::apply(tx, cmd),
         WriteCommand::ImportRecipe(page) => crate::recipe_catalog::write(tx, page),
@@ -219,6 +235,7 @@ fn dispatch(
         WriteCommand::AuthorTable(command) => crate::author_tables::apply(tx, command),
         WriteCommand::CatalogSettings(command) => crate::catalog_settings::apply(tx, command),
         WriteCommand::OpacRules(command) => crate::opac_rules::apply(tx, command),
+        WriteCommand::Modules(command) => crate::module_settings::apply(tx, command),
         WriteCommand::OaiSets(command) => crate::oai_sets::apply(tx, command),
         WriteCommand::QualityRules(command) => crate::quality_rules::apply(tx, command),
         WriteCommand::RecordDefaults(command) => crate::record_defaults::apply(tx, command),

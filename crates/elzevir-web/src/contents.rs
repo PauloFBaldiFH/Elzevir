@@ -78,6 +78,8 @@ const fn place_key(place: BlockPlace) -> &'static str {
         BlockPlace::OpacHome => "contents-place-opac-home",
         BlockPlace::OpacFooter => "contents-place-opac-footer",
         BlockPlace::OpacSignIn => "contents-place-opac-sign-in",
+        BlockPlace::OpacMaintenance => "contents-place-opac-maintenance",
+        BlockPlace::OpacNoResults => "contents-place-opac-no-results",
         BlockPlace::StaffHome => "contents-place-staff-home",
         BlockPlace::StaffSignIn => "contents-place-staff-sign-in",
         BlockPlace::RoutingSlip => "contents-place-routing-slip",
@@ -1731,8 +1733,8 @@ pub(crate) async fn preview(
     .into_response()
 }
 
-/// The page policy of the live preview's frame: the editor's own pages may frame it and
-/// nothing else may (page-builder.md, item 24).
+/// The page policy of the live preview's frame and of the slip of a hold: the server's own
+/// pages may frame them and nothing else may (page-builder.md, item 24; holds.md, item 50a).
 const FRAME_POLICY: &str = "default-src 'self'; frame-ancestors 'self'; form-action 'self'";
 
 /// `GET /equipe/conteudo/previa/quadro`: the empty page of the live preview, with the
@@ -1746,6 +1748,12 @@ pub(crate) async fn preview_frame(State(state): State<AppState>, headers: Header
         t: &state.inner.i18n,
     })
     .into_response();
+    framed_by_own_pages(&mut response);
+    response
+}
+
+/// Lets the server's own pages, and nothing else, show the response in a frame.
+pub(crate) fn framed_by_own_pages(response: &mut Response) {
     let framed = response.headers_mut();
     framed.insert(
         header::CONTENT_SECURITY_POLICY,
@@ -1755,7 +1763,6 @@ pub(crate) async fn preview_frame(State(state): State<AppState>, headers: Header
         header::X_FRAME_OPTIONS,
         HeaderValue::from_static("SAMEORIGIN"),
     );
-    response
 }
 
 pub(crate) async fn apply(

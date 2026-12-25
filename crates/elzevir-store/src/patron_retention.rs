@@ -8,6 +8,7 @@ use elzevir_app::commands::WriteRefusal;
 use elzevir_app::patrons::{PatronOutput, Retention, RetentionApplied};
 use elzevir_app::tasks::Task;
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::CirculationPolicy;
 use jiff::Span;
 use jiff::civil::Date;
 use rusqlite::Connection;
@@ -48,6 +49,7 @@ pub(crate) fn before(today: Date, days: u32) -> Option<String> {
 /// Item 13 to 15, once a day: the same day again does nothing.
 pub(crate) fn apply(
     connection: &Connection,
+    policy: &CirculationPolicy,
     today: Date,
     retention: Retention,
 ) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
@@ -62,6 +64,8 @@ pub(crate) fn apply(
     // Items 35 to 38: the log, whether or not the library set a period.
     applied.log_lines = crate::patron_loan_log::apply(connection, kept_from.as_deref())?;
     crate::patron_loan_log::count_switched(connection)?;
+    applied.report_results = crate::reports::library::kept::purge(connection, policy, today)
+        .map_err(StoreError::from)?;
     if let Some(cutoff) = kept_from {
         // Item 13: the stored moments start with the library's day, so the first ten
         // characters compare as dates.

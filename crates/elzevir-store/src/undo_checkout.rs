@@ -63,7 +63,7 @@ pub(crate) fn whole_hold(connection: &Connection, hold: HoldId) -> rusqlite::Res
     connection.query_row(
         "SELECT instance_id, item_id, pickup_id, priority, placed_on, created_at, item_level,
                 found, waiting_since, expires_on, suspended, suspended_until,
-                channel, starts_on, wanted_until, note
+                channel, starts_on, wanted_until, note, passed_on
          FROM holds WHERE id = ?1",
         [hold.0],
         |row| {
@@ -86,6 +86,7 @@ pub(crate) fn whole_hold(connection: &Connection, hold: HoldId) -> rusqlite::Res
                 starts_on: row.get(13)?,
                 wanted_until: row.get(14)?,
                 note: row.get(15)?,
+                passed_on: row.get(16)?,
             })
         },
     )
@@ -304,10 +305,10 @@ fn give_back(
     connection.execute(
         "INSERT INTO holds (id, patron_id, instance_id, item_id, pickup_id, priority, placed_on,
                             created_at, item_level, found, waiting_since, expires_on, suspended,
-                            suspended_until, channel, starts_on, wanted_until, note)
+                            suspended_until, channel, starts_on, wanted_until, note, passed_on)
          VALUES (CASE WHEN NOT EXISTS (SELECT 1 FROM holds WHERE id = ?1) THEN ?1 END,
                  ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
-                 ?18)",
+                 ?18, ?19)",
         params![
             hold.id.0,
             patron.0,
@@ -327,6 +328,7 @@ fn give_back(
             hold.starts_on,
             hold.wanted_until,
             hold.note,
+            hold.passed_on,
         ],
     )?;
     let id = HoldId(connection.last_insert_rowid());

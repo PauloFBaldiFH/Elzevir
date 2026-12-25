@@ -4,10 +4,11 @@
 
 use std::sync::Arc;
 
-use axum::Form;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use axum::routing::{get, post};
+use axum::{Form, Router};
 use elzevir_app::circulation_rules::{
     CirculationDeskError, CirculationRefusal, NoticeChange, NoticeRules, OverdueNoticeRule,
     RuleBook,
@@ -38,6 +39,21 @@ use crate::short_notices::built_in_short_text;
 use crate::{AppState, render};
 
 const PATH: &str = "/equipe/admin/avisos";
+
+/// The notices screen and what its forms send.
+pub(crate) fn routes() -> Router<AppState> {
+    Router::new()
+        .route(PATH, get(notices).post(set_overdue_rule))
+        .route("/equipe/admin/avisos/textos", post(set_text))
+        .route("/equipe/admin/avisos/textos/previa", post(preview_text))
+        .route("/equipe/admin/avisos/textos-curtos", post(set_short_text))
+        .route(
+            "/equipe/admin/avisos/textos-curtos/previa",
+            post(preview_short_text),
+        )
+        .route("/equipe/admin/avisos/teste", post(send_test))
+        .route("/equipe/admin/avisos/vencimento", post(set_due_notices))
+}
 
 /// The session and the rule book, for who may change the notices
 /// (docs/specs/operations/staff-profiles.md, item 43d).

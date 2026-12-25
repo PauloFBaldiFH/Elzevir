@@ -14,7 +14,10 @@ use elzevir_app::record_bin::{
     MissingLink, MissingPlace, Restore, RestoreDeletion, RestoreRefusal, Restored, RestoredItems,
     Unfit,
 };
-use elzevir_domain::catalog::{BranchId, HubId, InstanceId, ItemId, Vocabulary, WorkId};
+use elzevir_domain::catalog::{
+    BranchId, HubId, InstanceId, ItemId, SublocationId, Vocabulary, WorkId,
+};
+use elzevir_domain::shelf_rule::Standing;
 use elzevir_domain::statement::{Description, EntityKind, EntityRef};
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -26,6 +29,7 @@ use crate::catalog::{
     exists, insert_identifiers, insert_links, insert_notes, link_languages, link_relations,
     optional_term, record_changed, refused, reindex,
 };
+use crate::shelf_rules::note_passing;
 use crate::statements::store_description;
 use crate::{CommandFailed, StoreError, WriteTx};
 
@@ -933,6 +937,8 @@ pub(super) struct Places {
     pub(super) holding: i64,
     pub(super) policy: i64,
     pub(super) sublocation: Option<i64>,
+    /// The place it only passes through, and its own.
+    pub(super) passing: Option<(i64, Option<i64>)>,
     pub(super) collection: Option<i64>,
 }
 
@@ -956,17 +962,25 @@ pub(super) fn places(
     let Some(policy) = policy else {
         return Ok(Err(MissingPlace::Policy(item.policy.name.clone())));
     };
-    let mut sublocation = None;
-    if let Some(named) = &item.sublocation {
+    let mut shelf = |named: Option<&Named<SublocationId>>| {
+        let Some(named) = named else {
+            return Ok::<_, StoreError>(None);
+        };
         let registry = Registry::Sublocation(home);
-        sublocation = fitting::place(connection, registry, named, |id| id.0, since)?;
-        if sublocation.is_none() {
+        let found = fitting::place(connection, registry, named, |id| id.0, since)?;
+        if found.is_none() {
             unfits.add(Unfit::SublocationMissing {
                 item: item.id,
                 name: named.name.clone(),
             });
         }
-    }
+        Ok(found)
+    };
+    let sublocation = shelf(item.sublocation.as_ref())?;
+    let own = match &item.passing {
+        Some(passing) => Some(shelf(passing.own.as_ref())?),
+        None => None,
+    };
     let mut collection = None;
     if let Some(named) = &item.collection {
         let registry = Registry::Collection(home);
@@ -982,7 +996,9 @@ pub(super) fn places(
         home,
         holding,
         policy,
-        sublocation,
+        // An Item whose place of passage is gone is at its own.
+        sublocation: sublocation.or_else(|| own.flatten()),
+        passing: sublocation.zip(own),
         collection,
     }))
 }
@@ -1039,6 +1055,13 @@ fn restore_item(
         .map_err(storage)?;
     let subject = entity(EntityKind::Item, item.id.0);
     progress.link(subject, &item.description, &[]);
+    if let Some((at, own)) = places.passing {
+        let passing = Standing::Passing {
+            at: SublocationId(at),
+            own: own.map(SublocationId),
+        };
+        note_passing(connection, item.id.0, passing).map_err(storage)?;
+    }
     relink_item(connection, item, &mut progress.unfits)?;
     leave_bin(connection, subject)?;
     progress.restored.items.push(item.id);

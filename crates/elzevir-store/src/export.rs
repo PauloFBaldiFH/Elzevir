@@ -14,6 +14,7 @@ use elzevir_app::export::{
 use elzevir_app::rdf::HeldItem;
 use elzevir_app::repository::{DepositId, DigitalCollectionId, FileId};
 use elzevir_app::subscriptions::SubscriptionId;
+use elzevir_data::module::Module;
 use elzevir_domain::catalog::{
     AgentKind, AuthorityLinkKind, BranchId, HubId, IdentifierKind, InstanceId, ItemId, Money,
     NoteKind, SubjectKind, WorkId,
@@ -53,6 +54,10 @@ impl RecordSource for ElzevirStore {
     }
 
     fn deposit(&self, instance: InstanceId) -> Result<Option<ExportedDeposit>, CatalogReadError> {
+        // Its address would lead nowhere (docs/specs/operations/modules.md, item 17).
+        if !self.module_switches().is_on(Module::Repository) {
+            return Ok(None);
+        }
         self.readers()
             .read(|c| exported_deposit(c, instance))
             .map_err(|e| CatalogReadError(e.to_string()))

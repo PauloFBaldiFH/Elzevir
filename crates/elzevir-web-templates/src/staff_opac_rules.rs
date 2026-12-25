@@ -54,6 +54,26 @@ pub struct OnOrderView {
     pub last: Option<String>,
 }
 
+/// For how many days the searches of the public without a result are kept
+/// (docs/specs/opac/searches-without-result.md, items 19 to 22).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MissedDaysView {
+    /// The version of the catalog settings the form edits.
+    pub row_version: i64,
+    /// The days in the field.
+    pub days: u16,
+    /// The most it takes.
+    pub most: u16,
+    /// The period in force and whose choice it is.
+    pub source: String,
+    /// Whether the library saved one, which it may take back.
+    pub saved: bool,
+    /// What the days in the field would delete, when asked.
+    pub preview: Option<String>,
+    /// The last change, which can be undone.
+    pub last: Option<String>,
+}
+
 /// `GET /equipe/admin/visibilidade`.
 #[derive(Template)]
 #[template(path = "staff_opac_rules.html")]
@@ -84,4 +104,6 @@ pub struct OpacRulesPage<'a> {
     pub refused: Option<String>,
     /// The choice of showing the copies on the way, when orders are kept.
     pub on_order: Option<OnOrderView>,
+    /// The period of the searches without a result, when they are counted.
+    pub missed_days: Option<MissedDaysView>,
 }

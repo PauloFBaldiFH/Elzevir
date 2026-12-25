@@ -11,14 +11,14 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::patrons::{PatronCommand, PatronDesk};
 use elzevir_app::staff::Permission;
 use elzevir_app::waiting_holds::{
-    PageOf, ROWS_PER_PAGE, WaitingGroup, WaitingHold, WaitingPage, page_of,
+    PageOf, PassedOnHold, ROWS_PER_PAGE, WaitingGroup, WaitingHold, WaitingPage, page_of,
 };
 use elzevir_domain::catalog::BranchId;
 use jiff::civil::Date;
 use serde::Deserialize;
 
 use elzevir_web_templates::{
-    DeskOption, I18n, Notice, StaffWaitingHolds, WaitingGroupView, WaitingRowView,
+    DeskOption, I18n, Notice, PassedOnView, StaffWaitingHolds, WaitingGroupView, WaitingRowView,
 };
 
 use crate::circulation::unavailable;
@@ -77,11 +77,12 @@ pub(crate) fn sees_waiting_holds(session: &ActiveSession) -> bool {
     session.identity.can(Permission::Holds)
 }
 
-/// What the page read: the branches, the page or the last page's number, and the
-/// library's cancellation reasons.
+/// What the page read: the branches, the page or the last page's number, the holds that took
+/// an Item by themselves, and the library's cancellation reasons.
 type Read = (
     Vec<elzevir_app::catalog::Named<BranchId>>,
     PageOf,
+    Vec<PassedOnHold>,
     Vec<elzevir_app::hold_reasons::CancellationReason>,
 );
 
@@ -144,17 +145,24 @@ async fn show(
             return Ok(None);
         }
         let holds = loans.waiting_holds(chosen).map_err(unavailable)?;
+        let passed_on = loans.passed_on_holds(chosen).map_err(unavailable)?;
         let page = match page_of(holds.clone(), now, asked) {
             PageOf::PastTheEnd(last) if clamp => page_of(holds, now, last),
             page => page,
         };
         if let PageOf::Shown(shown) = &page {
             // The opening is logged before the names leave the server (holds.md, item 30).
+            let mut named = shown.patrons();
+            for hold in &passed_on {
+                if !named.contains(&hold.patron) {
+                    named.push(hold.patron);
+                }
+            }
             patrons.apply(
                 actor,
                 PatronCommand::ViewWaitingHolds {
                     branch: chosen,
-                    patrons: shown.patrons(),
+                    patrons: named,
                 },
             )?;
         }
@@ -162,11 +170,12 @@ async fn show(
         Ok::<Option<Read>, elzevir_app::patrons::PatronDeskError>(Some((
             codes.branches,
             page,
+            passed_on,
             reasons,
         )))
     })
     .await;
-    let (branches, page, reasons) = match read {
+    let (branches, page, passed_on, reasons) = match read {
         Ok(Ok(Some(read))) => read,
         Ok(Ok(None)) => return (StatusCode::NOT_FOUND, "no such branch").into_response(),
         Ok(Err(error)) => return failed(&error),
@@ -202,6 +211,12 @@ async fn show(
         range: range(t, &page),
         previous_url: (page.page > 1).then(|| page_url(chosen, page.page - 1)),
         next_url: (page.page < page.pages).then(|| page_url(chosen, page.page + 1)),
+        passed_on_heading: t
+            .get_numbers("waiting-passed-on", &[("count", number(passed_on.len()))]),
+        passed_on: passed_on
+            .into_iter()
+            .map(|hold| passed_on_view(t, hold))
+            .collect(),
         groups: groups(t, page),
     })
 }
@@ -288,16 +303,37 @@ fn row_view(t: &I18n, hold: WaitingHold) -> WaitingRowView {
         hold: hold.hold.0,
         slip_url: crate::hold_slip::url(hold.hold.0),
         patron: full_name(&hold.surname, hold.first_name.as_deref()),
-        patron_url: format!(
-            "/equipe/leitores/{}?secao=reservas#holds-title",
-            hold.patron.0
-        ),
+        patron_url: patron_url(hold.patron.0),
         title: hold.title,
         barcode: hold.barcode.unwrap_or_else(|| "—".to_owned()),
         pickup: hold.pickup,
         since: day(t, hold.waiting_since),
         last_day: day(t, hold.last_day),
     }
+}
+
+fn passed_on_view(t: &I18n, hold: PassedOnHold) -> PassedOnView {
+    PassedOnView {
+        slip_url: hold
+            .send_to
+            .is_none()
+            .then(|| crate::hold_slip::url(hold.hold.0)),
+        patron: full_name(&hold.surname, hold.first_name.as_deref()),
+        patron_url: patron_url(hold.patron.0),
+        title: hold.title,
+        barcode: hold.barcode.unwrap_or_else(|| "—".to_owned()),
+        at: hold.at,
+        next: hold.send_to.map_or_else(
+            || t.get("waiting-passed-on-shelf"),
+            |branch| t.get_with("waiting-passed-on-send", "branch", &branch),
+        ),
+        since: shown(t, hold.since),
+    }
+}
+
+/// The holds on the patron's record.
+fn patron_url(patron: i64) -> String {
+    format!("/equipe/leitores/{patron}?secao=reservas#holds-title")
 }
 
 #[cfg(test)]

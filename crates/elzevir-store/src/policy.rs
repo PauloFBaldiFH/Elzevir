@@ -22,6 +22,7 @@ use elzevir_domain::hold_days::RequiredHoldDays;
 use elzevir_domain::hold_end::HoldEndUnit;
 use elzevir_domain::hold_pickup::MovableStatuses;
 use elzevir_domain::holds_to_pull::PullLoss;
+use elzevir_domain::kept_for::KeptFor;
 use elzevir_domain::loan_counts::LoanCountFields;
 use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::notice_email::NoticeEmail;
@@ -120,7 +121,7 @@ fn named<T>(
 pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
     Ok(connection
         .query_row(
-            "SELECT patron_details, approve_details, password_change, row_version
+            "SELECT patron_details, approve_details, password_change, maintenance, row_version
                FROM opac_account_settings WHERE id = 1",
             [],
             |row| {
@@ -128,7 +129,8 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
                     patron_details: flag(row, 0)?,
                     approve_details: flag(row, 1)?,
                     password_change: flag(row, 2)?,
-                    row_version: row.get(3)?,
+                    maintenance: flag(row, 3)?,
+                    row_version: row.get(4)?,
                 })
             },
         )
@@ -142,7 +144,7 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
     Ok(connection
         .query_row(
             "SELECT protect_system_accounts, record_sign_ins, row_version,
-                    wrong_passwords_before_wait, session_minutes
+                    wrong_passwords_before_wait, session_minutes, desk_sounds
                FROM staff_settings WHERE id = 1",
             [],
             |row| {
@@ -152,6 +154,7 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     row_version: row.get(2)?,
                     wrong_passwords_before_wait: row.get(3)?,
                     session_minutes: row.get(4)?,
+                    desk_sounds: flag(row, 5)?,
                 })
             },
         )
@@ -226,7 +229,9 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     count_days_ahead, later_day_blocks_renewal, expired_patron_may_not,
                     credits_lower_renewal_debt, staff_set_automatic_renewal,
                     renew_when_fine_is_paid, discharge_on_date_at_once, pickup_where_on_shelf,
-                    patron_notes
+                    patron_notes, terminal_holds_wait,
+                    kept_patron_reports, kept_reports, allow_hold_policy_override,
+                    pass_expired_hold_on, print_slip_when_set_aside
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -362,6 +367,12 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     discharge_on_date_at_once: flag(row, 114)?,
                     pickup_where_on_shelf: flag(row, 115)?,
                     patron_hold_notes: flag(row, 116)?,
+                    terminal_holds_wait: flag(row, 117)?,
+                    kept_patron_reports: named(row, 118, KeptFor::from_name)?,
+                    kept_reports: named(row, 119, KeptFor::from_name)?,
+                    allow_hold_policy_override: flag(row, 120)?,
+                    pass_expired_hold_on: flag(row, 121)?,
+                    print_slip_when_set_aside: flag(row, 122)?,
                 })
             },
         )

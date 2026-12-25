@@ -106,7 +106,7 @@ pub(crate) async fn print(
             return Ok(None);
         };
         Ok(Some(printer.receipt(&receipt(
-            &i18n.inner.i18n,
+            i18n.library_texts(),
             &patron,
             &read,
         ))))

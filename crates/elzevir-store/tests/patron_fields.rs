@@ -582,7 +582,10 @@ fn the_search_finds_searchable_values_only() {
     let found = |typed: &str| {
         library
             .store
-            .search(&PatronQuery::parse(typed).unwrap())
+            .search(
+                elzevir_app::staff::StaffId(0),
+                &PatronQuery::parse(typed).unwrap(),
+            )
             .unwrap()
             .into_iter()
             .map(|row| row.id)

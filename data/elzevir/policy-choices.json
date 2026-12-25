@@ -383,6 +383,21 @@
       "consumers": ["desk", "sip2"]
     },
     {
+      "key": "circulation.desk_blocks.allow_hold_policy_override",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["AllowHoldPolicyOverride"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-desk-blocks",
+      "question": "choice-allow-hold-policy-override",
+      "search_words": "choice-allow-hold-policy-override-search",
+      "permission": "money_policy",
+      "sensitivity": "patron_block",
+      "consumers": ["desk"]
+    },
+    {
       "key": "circulation.desk_blocks.lost_item_checkout",
       "type": "options",
       "options": ["confirm", "alert", "nothing"],
@@ -1149,6 +1164,51 @@
       "consumers": ["opac", "api"]
     },
     {
+      "key": "circulation.holds.print_slip_when_set_aside",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["HoldsAutoFillPrintSlip"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-print-slip-when-set-aside",
+      "search_words": "choice-print-slip-when-set-aside-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
+      "key": "circulation.holds.pass_expired_hold_on",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["ExpireReservesAutoFill"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-pass-expired-hold-on",
+      "search_words": "choice-pass-expired-hold-on-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["periodic_run"]
+    },
+    {
+      "key": "circulation.holds.terminal_holds_wait",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["HoldsNeedProcessingSIP"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-terminal-holds-wait",
+      "search_words": "choice-terminal-holds-wait-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["sip2"]
+    },
+    {
       "key": "circulation.enrolment.expired_patron_may_not",
       "type": "option_set",
       "options": ["hold", "renew"],
@@ -1621,6 +1681,55 @@
       ]
     },
     {
+      "key": "circulation.privacy.kept_patron_reports",
+      "type": "options",
+      "options": [
+        "days_7",
+        "days_15",
+        "days_30",
+        "days_60",
+        "days_90",
+        "days_180",
+        "days_365"
+      ],
+      "koha_default": "days_30",
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-kept-patron-reports-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-privacy",
+      "question": "choice-kept-patron-reports",
+      "search_words": "choice-kept-patron-reports-search",
+      "permission": "privacy_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "periodic_run"]
+    },
+    {
+      "key": "circulation.privacy.kept_reports",
+      "type": "options",
+      "options": [
+        "no_limit",
+        "days_30",
+        "days_90",
+        "days_365",
+        "years_2",
+        "years_5"
+      ],
+      "koha_default": "no_limit",
+      "exceptions": [],
+      "koha_origin": [],
+      "koha_job": "cleanup_database.pl --reports",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-privacy",
+      "question": "choice-kept-reports",
+      "search_words": "choice-kept-reports-search",
+      "permission": "privacy_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "periodic_run"]
+    },
+    {
       "key": "catalog.bin.bin_days",
       "type": "whole_number",
       "koha_default": "0",
@@ -1666,6 +1775,22 @@
       "permission": "catalog_policy",
       "sensitivity": "ordinary",
       "consumers": ["opac"]
+    },
+    {
+      "key": "catalog.portal.missed_search_days",
+      "type": "whole_number",
+      "koha_default": "180",
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-missed-search-days-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "opac-rules-title",
+      "question": "choice-missed-search-days",
+      "search_words": "choice-missed-search-days-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac", "periodic_run"]
     },
     {
       "key": "circulation.desk_search.item_barcode_fallback_search",
@@ -1866,6 +1991,21 @@
       "consumers": ["opac"]
     },
     {
+      "key": "opac.portal.maintenance",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["OpacMaintenance"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-portal",
+      "question": "choice-opac-maintenance",
+      "search_words": "choice-opac-maintenance-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
       "key": "staff.accounts.protect_system_accounts",
       "type": "boolean",
       "koha_default": true,
@@ -1953,6 +2093,21 @@
       "group": "choice-group-staff-access",
       "question": "choice-session-minutes",
       "search_words": "choice-session-minutes-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
+      "key": "staff.interface.desk_sounds",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["AudioAlerts"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-staff-interface",
+      "question": "choice-desk-sounds",
+      "search_words": "choice-desk-sounds-search",
       "permission": "system",
       "sensitivity": "ordinary",
       "consumers": ["desk"]

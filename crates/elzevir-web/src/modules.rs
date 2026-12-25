@@ -8,7 +8,7 @@ use axum::extract::{MatchedPath, Request, State};
 use axum::http::{StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse as _, Response};
-use elzevir_app::modules::ModuleSwitches;
+use elzevir_app::modules::{ModuleSettings, ModuleSwitches};
 use elzevir_app::repository::{PublicRepository, RepositoryDesk};
 use elzevir_data::module::Module;
 
@@ -20,6 +20,8 @@ pub(crate) struct Modules {
     switches: ModuleSwitches,
     repository: Option<repository::Access>,
     desk: Option<repository_staff::Desk>,
+    /// Where the library switches them.
+    pub(crate) settings: Option<Arc<dyn ModuleSettings>>,
 }
 
 impl Modules {
@@ -44,10 +46,29 @@ impl Modules {
 }
 
 impl AppState {
+    /// Whether the library has a digital repository now.
+    pub(crate) fn has_repository(&self) -> bool {
+        self.modules.repository_is_on()
+    }
+
     /// The switches of this server, shared with every copy of the state.
     #[must_use]
     pub fn module_switches(&self) -> ModuleSwitches {
         self.modules.switches.clone()
+    }
+
+    /// Asks `switches` which modules are on: the store's, so that pages and commands agree.
+    #[must_use]
+    pub fn with_module_switches(mut self, switches: ModuleSwitches) -> Self {
+        self.modules.switches = switches;
+        self
+    }
+
+    /// Lets the staff switch the modules (docs/specs/operations/modules.md, item 21).
+    #[must_use]
+    pub fn with_module_settings(mut self, settings: Arc<dyn ModuleSettings>) -> Self {
+        self.modules.settings = Some(settings);
+        self
     }
 
     /// Attach staff repository operations to the institution's existing writer.

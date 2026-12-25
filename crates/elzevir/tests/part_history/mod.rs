@@ -50,6 +50,7 @@ fn held_and_paid(data: &Path, ana: i64) -> (i64, i64, i64) {
     )) = submit(
         &store,
         WriteCommand::Circulation(CirculationCommand::PlaceHold(HoldRequest {
+            exception: None,
             patron: PatronId(ana),
             barcode: "0001".to_owned(),
             level: HoldLevel::Record,

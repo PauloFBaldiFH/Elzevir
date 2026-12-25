@@ -137,7 +137,11 @@ impl Library {
     /// The rows a search finds.
     fn found(&self, text: &str) -> Vec<PatronRow> {
         self.store
-            .search_page(&PatronQuery::parse(text).unwrap(), 0)
+            .search_page(
+                elzevir_app::staff::StaffId(0),
+                &PatronQuery::parse(text).unwrap(),
+                0,
+            )
             .unwrap()
             .rows
     }
@@ -264,14 +268,17 @@ fn the_account_and_the_duplicates_know_it() {
         date_of_birth: None,
     };
     for first in ["bia", "josé"] {
-        let found = library.store.possible_duplicates(&typed(first)).unwrap();
+        let found = library
+            .store
+            .possible_duplicates(elzevir_app::staff::StaffId(0), &typed(first))
+            .unwrap();
         assert_eq!(found.total, 1, "{first}");
         assert_eq!(found.patrons[0].first_name.as_deref(), Some("Bia"));
     }
     assert_eq!(
         library
             .store
-            .possible_duplicates(&typed("ana"))
+            .possible_duplicates(elzevir_app::staff::StaffId(0), &typed("ana"))
             .unwrap()
             .total,
         0

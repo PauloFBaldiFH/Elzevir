@@ -243,6 +243,8 @@ pub struct CheckedIn {
     /// What the check-in did to the "not for loan" status
     /// (docs/specs/circulation/lost-items.md, item 2a).
     pub status: Option<crate::desk_statuses::StatusMove>,
+    /// What it did to the location (docs/specs/circulation/lost-items.md, item 2b).
+    pub place: Option<crate::shelf_rules::ShelfMove>,
 }
 
 /// Why a checkin did not happen.
@@ -471,6 +473,7 @@ impl RenewRefusal {
             Self::UnknownBarcode => "checkout-error-unknown-barcode",
             Self::NotOnLoan => "renew-error-not-on-loan",
             Self::Refused(RenewalRefusal::OnSite) => "renew-error-on-site",
+            Self::Refused(RenewalRefusal::LeftOut { .. }) => "renew-error-left-out",
             Self::Refused(RenewalRefusal::TooMany { .. }) => "renew-error-too-many",
             Self::Refused(RenewalRefusal::Restricted { .. }) => "renew-error-suspended",
             Self::Refused(RenewalRefusal::Overdue { .. }) => "renew-error-overdue",
@@ -851,6 +854,18 @@ pub trait LoanDesk: Send + Sync {
         &self,
         branch: Option<BranchId>,
     ) -> Result<Vec<crate::waiting_holds::WaitingHold>, CirculationDeskError>;
+
+    /// The holds that took the Item of an expired one by themselves and whose Item nobody
+    /// read since, on the hold shelf of `branch` or of every branch, the oldest first
+    /// (docs/specs/circulation/holds.md, item 18b).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn passed_on_holds(
+        &self,
+        branch: Option<BranchId>,
+    ) -> Result<Vec<crate::waiting_holds::PassedOnHold>, CirculationDeskError>;
 
     /// Every title with holds in its queue, in no particular order
     /// (docs/specs/circulation/holds.md, item 52).

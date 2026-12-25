@@ -31,7 +31,7 @@ use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
     ActiveFilter, AdvancedPanel, CoverLink, DigitalFile, FacetLink, FamilyLine, HeadingsView, I18n,
     IconText, ItemLine, OnlineLink, OpacHome, OpacNotFound, OpacRecord, OpacRecordBody,
-    OpacResults, OpacWithdrawn, RecentCard, ResultLine, ResultsPanel, url_encode,
+    OpacResults, OpacWithdrawn, RecentCard, ResultLine, ResultsPanel, url_encode, with_words,
 };
 
 use crate::catalog::family_line;
@@ -70,6 +70,8 @@ pub(crate) struct RenderedRecord {
     online: bool,
     /// Whether everyone sees it; no when rendered for a patron the rules do not hold for.
     public: bool,
+    /// What it tells the programs that read it.
+    told: crate::found_by::Told,
 }
 
 /// An Instance's id and the language its record was rendered in.
@@ -675,6 +677,7 @@ pub(crate) fn result_line(row: &ResultRow, beside: &BesideRows) -> ResultLine {
             .and_then(ShownCover::sketch)
             .map(|sketch| sketch.as_str().to_owned()),
         on_the_way: beside.on_the_way.get(&row.hit.instance.0).cloned(),
+        coins: crate::found_by::row_coins(&row.hit),
         saving: false,
     }
 }
@@ -698,6 +701,7 @@ fn results_page<'a>(
         })
         .collect();
     let t = &state.inner.i18n;
+    let browsing = headings.is_some();
     let chosen = results.collection.as_ref().map(|value| value.id);
     let link = |value: &CollectionValue, url: String| FacetLink {
         // A collection deleted since it was chosen has no name left.
@@ -751,9 +755,32 @@ fn results_page<'a>(
         library_pages: Vec::new(),
         headings,
         suggestion: None,
+        no_results: if browsing {
+            Vec::new()
+        } else {
+            no_results(t, results)
+        },
         see: Vec::new(),
         saving,
     }
+}
+
+/// The most of the words searched that the library's text repeats.
+const REPEATED_WORDS: usize = 200;
+
+/// What the library says under a search of the catalog that found nothing, with the words
+/// searched in it (docs/specs/opac/searches-without-result.md, items 23 to 25).
+fn no_results(t: &I18n, results: &ResultsPage) -> Vec<String> {
+    let nothing = results.total == 0 && !results.query.is_empty();
+    if !nothing || results.scope != OpacScope::Catalog {
+        return Vec::new();
+    }
+    let words: String = results.query.chars().take(REPEATED_WORDS).collect();
+    t.site_blocks()
+        .opac_no_results
+        .iter()
+        .map(|html| with_words(html, &words))
+        .collect()
 }
 
 /// `GET /record/{id}`.
@@ -817,8 +844,10 @@ pub(crate) async fn record_page(
         Ok(Ok(Some((record, items, family, deposit, blocks, sight)))) => {
             let (covers, hosts, links, subscriptions, on_the_way) = blocks;
             let t = &state.inner.i18n;
+            let origin = crate::catalog::request_origin(&state, headers);
             let page = render(&OpacRecord {
                 t,
+                told: record.told.at(origin.as_deref(), id, covers.first()),
                 title: &record.title,
                 work_id: record.work.0,
                 work_fields: &record.work_fields,
@@ -1022,6 +1051,7 @@ fn rendered_record(
         head,
         online: elzevir_app::description::has_online_access(&page.instance.electronic_locations),
         public: page.instance.is_public(),
+        told: crate::found_by::Told::of(&page.instance),
     });
     if let Some(version) = version {
         cache.put(id, t.language(), version, Arc::clone(&record));

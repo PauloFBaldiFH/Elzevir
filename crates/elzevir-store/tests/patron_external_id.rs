@@ -137,7 +137,11 @@ impl Library {
     fn found(&self, text: &str) -> Vec<String> {
         let page = self
             .store
-            .search_page(&PatronQuery::parse(text).unwrap(), 0)
+            .search_page(
+                elzevir_app::staff::StaffId(0),
+                &PatronQuery::parse(text).unwrap(),
+                0,
+            )
             .unwrap();
         assert_eq!(page.total, page.rows.len() as u64);
         page.rows.into_iter().map(|row| row.cardnumber).collect()

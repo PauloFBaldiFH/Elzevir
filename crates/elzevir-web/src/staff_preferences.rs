@@ -5,6 +5,7 @@
 //! screen passes its own access test at each sign-in.
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -13,8 +14,10 @@ use axum::routing::get;
 use axum::{Form, Router};
 use elzevir_app::staff::StaffId;
 use elzevir_app::staff_preferences::{
-    Density, OpeningView, Preferences, PreferencesError, PreferencesSaved, StoredPreferences,
+    Density, OpeningView, Preferences, PreferencesError, PreferencesSaved, Sound,
+    StoredPreferences, sound_in_force,
 };
+use elzevir_domain::language::Language;
 use elzevir_web_templates::StaffPreferences;
 use serde::Deserialize;
 
@@ -22,7 +25,7 @@ use crate::patron_card::forget_zooms;
 use crate::personal_nav::{name_of, offered, pinnable, screens_by_hub};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
-use crate::staff::current_session;
+use crate::staff::{SESSION_COOKIE, cookie, current_session};
 use crate::{AppState, render};
 
 /// The page's address.
@@ -93,12 +96,42 @@ pub(crate) fn why_home(state: &AppState, session: &ActiveSession) -> Option<Stri
     })
 }
 
-/// What the page's root element says for the style sheet (item 10), with its leading space.
-pub(crate) const fn root_attributes(preferences: &Preferences) -> &'static str {
-    match preferences.density {
+/// The language the signed-in account chose; `None` for the library's (item 27). It is read
+/// before any route runs, so it does not count as a request of the session.
+pub(crate) fn language_of(state: &AppState, headers: &HeaderMap) -> Option<Language> {
+    let id = cookie(headers, SESSION_COOKIE)?;
+    state.inner.sessions.language(&id)
+}
+
+/// What the desk says by sound to the account (items 25 and 31).
+pub(crate) fn sound(state: &AppState, preferences: &Preferences) -> Sound {
+    let with_sounds = state.inner.desk_sounds.load(Ordering::Relaxed);
+    sound_in_force(preferences.sound, with_sounds)
+}
+
+/// What the page's root element says for the style sheet (item 10) and for the sounds of
+/// the desk (item 25), with its leading space.
+pub(crate) fn root_attributes(preferences: &Preferences, sound: Sound) -> String {
+    let density = match preferences.density {
         Some(Density::Compact) => r#" data-density="compact""#,
         Some(Density::Roomy) => r#" data-density="roomy""#,
         None => "",
+    };
+    match sound {
+        Sound::Silence => density.to_owned(),
+        Sound::Attention | Sound::Every => {
+            format!(r#"{density} data-sound="{}""#, sound.as_str())
+        }
+    }
+}
+
+/// The script of the sounds, for the pages of an account that hears them.
+pub(crate) const fn sound_script(sound: Sound) -> &'static str {
+    match sound {
+        Sound::Silence => "",
+        Sound::Attention | Sound::Every => {
+            r#"<script type="module" src="/static/elzevir-sound.js"></script>"#
+        }
     }
 }
 
@@ -150,6 +183,13 @@ fn drawn<'a>(
         groups: screens_by_hub(state, session),
         density: chosen.density.map_or("", Density::as_str),
         opening_view: chosen.opening_view.map_or("", OpeningView::as_str),
+        languages: Language::ALL
+            .into_iter()
+            .map(|one| (one.tag(), one.own_name(), chosen.language == Some(one)))
+            .collect(),
+        library_language: state.library_language().own_name(),
+        sound: chosen.sound.map_or("", Sound::as_str),
+        library_sounds: state.inner.desk_sounds.load(Ordering::Relaxed),
     }
 }
 
@@ -165,6 +205,10 @@ struct Sent {
     linhas: String,
     #[serde(default)]
     vista: String,
+    #[serde(default)]
+    lingua: String,
+    #[serde(default)]
+    som: String,
     /// Present on "Back to the standard".
     padrao: Option<String>,
 }
@@ -180,6 +224,8 @@ impl Sent {
             first_screen: (!self.tela.is_empty()).then(|| self.tela.clone()),
             density: chosen(&self.linhas, Density::parse)?,
             opening_view: chosen(&self.vista, OpeningView::parse)?,
+            language: chosen(&self.lingua, Language::from_tag)?,
+            sound: chosen(&self.som, Sound::parse)?,
         })
     }
 }
