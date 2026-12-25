@@ -5901,13 +5901,15 @@ found-item-paid-long-ago = Nenhum valor foi devolvido: a reposição foi paga h�
 credits-paid-by-themselves = Os créditos pagaram { $amount } do que o leitor devia.
 checkin-lost-fine-charged = A multa até hoje foi cobrada: { $amount }.
 
-import-postgres-file = Dump textual do PostgreSQL
+import-postgres-file = Dump do PostgreSQL (texto ou formato custom)
 import-postgres-inventory = Inventariar tabelas PostgreSQL
 import-pg-table = Tabela de origem
 import-pg-columns = Colunas do COPY
 import-pg-rows = Linhas
 import-pg-nulls = Campos nulos
 import-pg-empty = Campos vazios
+import-pg-large-objects = Objetos grandes não lidos
+import-pg-large-objects-help = São arquivos guardados dentro do banco, como capas ou cópias digitais, e não linhas de tabela.
 
 import-source-set = Conjunto de fontes
 import-source-files = Arquivos da mesma instalação de origem
