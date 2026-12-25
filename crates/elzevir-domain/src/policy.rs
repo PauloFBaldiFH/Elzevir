@@ -432,6 +432,8 @@ pub struct CirculationRow {
     pub update_item_when_lost_from_hold_list: Option<u32>,
     /// `circulation.discharges.use_discharge` (Koha: `useDischarge`).
     pub use_discharge: Option<bool>,
+    /// `circulation.discharges.discharge_on_date_at_once`.
+    pub discharge_on_date_at_once: Option<bool>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -552,6 +554,7 @@ impl CirculationRow {
         can_mark_holds_to_pull_as_lost: None,
         update_item_when_lost_from_hold_list: None,
         use_discharge: None,
+        discharge_on_date_at_once: None,
         row_version: 0,
     };
 
@@ -695,6 +698,7 @@ pub struct CirculationPolicy {
     settled_loss: SettledLossChoices,
     pull_loss: PullLossChoices,
     use_discharge: Resolved<bool>,
+    discharge_on_date_at_once: Resolved<bool>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -1473,6 +1477,10 @@ impl CirculationPolicy {
                 row.saved(row.use_discharge),
                 koha_boolean(ChoiceKey::UseDischarge),
             ),
+            discharge_on_date_at_once: saved_or_koha(
+                row.saved(row.discharge_on_date_at_once),
+                koha_boolean(ChoiceKey::DischargeOnDateAtOnce),
+            ),
             print_notices_max_lines: saved_or_koha(
                 row.saved(row.print_notices_max_lines),
                 koha_whole_number(ChoiceKey::PrintNoticesMaxLines),
@@ -2162,6 +2170,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn use_discharge(&self) -> Resolved<bool> {
         self.use_discharge
+    }
+
+    /// Whether a request "on the date" is issued without waiting for a person (discharge.md,
+    /// item 22).
+    #[must_use]
+    pub const fn discharge_on_date_at_once(&self) -> Resolved<bool> {
+        self.discharge_on_date_at_once
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).

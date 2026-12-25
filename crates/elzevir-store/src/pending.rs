@@ -280,6 +280,11 @@ impl PatronsPending for ElzevirStore {
                 Ok(PatronsWork {
                     detail_requests: length(&crate::patron_details::requests(c, None)?),
                     erasure_requests: length(&crate::patron_erasure::requests(c)?),
+                    discharge_requests: count(
+                        c,
+                        "SELECT count(*) FROM patron_discharges
+                         WHERE issued_at IS NULL AND closed_at IS NULL",
+                    )?,
                 })
             })
             .map_err(|error: rusqlite::Error| PendingError(error.to_string()))
