@@ -191,3 +191,103 @@ fn a_subscription_s_numbers_are_those_of_the_reports_they_open() {
     let page = get(address, &reader, &place);
     assert_eq!(numbers(body(&page)).len(), 2, "{page}");
 }
+
+/// Three pending suggestions, one of them without a branch and one archived, and two ordered,
+/// one with its line. No patron is known for any, as after an anonymization.
+fn suggested(data: &Path) {
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO suggestions (id, title, status, branch_id, archived, suggested_on)
+                 SELECT value ->> 0, value ->> 1, value ->> 2, value ->> 3, value ->> 4,
+                    '2026-03-0' || (value ->> 0)
+                 FROM json_each('[
+                    [1, \"Pedido Um\", \"pending\", 1, 0],
+                    [2, \"Pedido Dois\", \"pending\", null, 0],
+                    [3, \"Pedido Arquivado\", \"pending\", 1, 1],
+                    [4, \"Pedido Comprado\", \"ordered\", 1, 0],
+                    [5, \"Pedido Sem Linha\", \"ordered\", 1, 0]]');
+             INSERT INTO order_line_suggestions (line_id, suggestion_id) VALUES (501, 4);
+             INSERT INTO staff_permissions SELECT id, 'purchase_suggestions' FROM staff_accounts
+                 WHERE login = 'periodicos';",
+        )
+        .unwrap();
+}
+
+#[test]
+fn a_tab_of_suggestions_opens_as_a_report_with_the_same_rows() {
+    let data = tempfile::tempdir().unwrap();
+    let (_, instance) = library(data.path());
+    let [ours, theirs] = subscriptions(data.path(), instance);
+    filled(data.path(), ours, theirs);
+    suggested(data.path());
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    let (_server, address) = start(data.path());
+    let reader = sign_in(address, "periodicos");
+    let worklist = |reader: &str, query: &str| {
+        let page = get(
+            address,
+            reader,
+            &format!("/equipe/aquisicao/sugestoes?{query}"),
+        );
+        assert_status(&page, 200);
+        body(&page).to_owned()
+    };
+    for (query, count) in [
+        ("estado=pending", 2),
+        ("estado=pending&arquivadas=1", 3),
+        ("estado=pending&biblioteca=1", 1),
+        ("estado=ordered", 2),
+    ] {
+        let page = worklist(&reader, query);
+        assert_eq!(page.matches("name=\"id\"").count(), count, "{query}");
+        let numbers = numbers(&page);
+        let [(_, form)] = numbers.as_slice() else {
+            panic!("one report: {query}")
+        };
+        let rows = opened(address, &reader, form);
+        let shown = rows
+            .split("<p role=\"status\" tabindex=\"-1\" autofocus>")
+            .nth(1)
+            .unwrap();
+        let shown = shown.split('<').next().unwrap();
+        assert!(shown.starts_with(&format!("{count} ")), "{query}: {shown}");
+    }
+
+    // The order of the one with a line is there, for who may see orders.
+    let ordered = |reader: &str| numbers(&worklist(reader, "estado=ordered"))[0].1.clone();
+    let basket: String = db
+        .query_row("SELECT name FROM baskets WHERE id = 1", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    let reader = sign_in(address, "periodicos");
+    let rows = opened(address, &reader, &ordered(&reader));
+    assert!(
+        rows.contains(&basket) && rows.contains("Pedido Sem Linha"),
+        "{rows}"
+    );
+    db.execute(
+        "DELETE FROM staff_permissions WHERE permission = 'orders'",
+        [],
+    )
+    .unwrap();
+    let reader = sign_in(address, "periodicos");
+    let rows = opened(address, &reader, &ordered(&reader));
+    assert!(
+        !rows.contains(&basket) && rows.contains("Pedido Comprado"),
+        "{rows}"
+    );
+
+    // A search, an empty tab, and an account without the reports offer none.
+    for query in ["estado=pending&fundo=nenhum", "estado=rejected"] {
+        assert!(numbers(&worklist(&reader, query)).is_empty(), "{query}");
+    }
+    db.execute(
+        "DELETE FROM staff_permissions WHERE permission = 'report_studio'",
+        [],
+    )
+    .unwrap();
+    let reader = sign_in(address, "periodicos");
+    assert!(numbers(&worklist(&reader, "estado=pending")).is_empty());
+}

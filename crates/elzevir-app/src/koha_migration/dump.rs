@@ -373,6 +373,12 @@ pub(super) enum Table {
     Suggestions,
     /// `search_filters`, the saved search filters (advanced-search.md, item 57).
     SearchFilters,
+    /// `oai_sets`, the OAI-PMH sets (oai-pmh.md, item 11j).
+    OaiSets,
+    /// `oai_sets_descriptions`, the paragraphs of each set.
+    OaiSetDescriptions,
+    /// `oai_sets_mappings`, the rules of each set.
+    OaiSetMappings,
     /// `z3950servers` (copy-cataloging.md, item 9).
     RecordServers,
     /// `z3950servers_branches`, only for whether a server has rows there.
@@ -979,6 +985,17 @@ impl Table {
             Self::RoutingLists => &["routingid", "borrowernumber", "ranking", "subscriptionid"],
             Self::Suggestions => SUGGESTIONS,
             Self::SearchFilters => SEARCH_FILTERS,
+            Self::OaiSets => &["id", "spec", "name"],
+            Self::OaiSetDescriptions => &["set_id", "description"],
+            Self::OaiSetMappings => &[
+                "set_id",
+                "rule_order",
+                "rule_operator",
+                "marcfield",
+                "marcsubfield",
+                "operator",
+                "marcvalue",
+            ],
             Self::RecordServers => RECORD_SERVERS,
             Self::RecordServerBranches => &["server_id"],
             Self::Budgets => BUDGETS,
@@ -1087,6 +1104,9 @@ impl Table {
                 | Self::SerialPatterns
                 | Self::Subscriptions
                 | Self::SearchFilters
+                | Self::OaiSets
+                | Self::OaiSetDescriptions
+                | Self::OaiSetMappings
                 | Self::RecordServers
                 | Self::RecordServerBranches
                 | Self::Budgets
@@ -1139,6 +1159,7 @@ impl Table {
             Self::SerialAlerts => "alertid",
             Self::RoutingLists => "routingid",
             Self::SearchFilters => "search_filter_id",
+            Self::OaiSetDescriptions | Self::OaiSetMappings => "set_id",
             Self::RecordServers => "servername",
             Self::RecordServerBranches => "server_id",
             Self::Budgets => "budget_period_id",
@@ -1178,6 +1199,7 @@ impl Table {
             | Self::BasketGroups
             | Self::ListShares
             | Self::ReturnClaims
+            | Self::OaiSets
             | Self::Letters => "id",
         }
     }
@@ -1328,6 +1350,9 @@ impl Target for KohaTables {
             "subscriptionroutinglist" => Some(Table::RoutingLists),
             "suggestions" => Some(Table::Suggestions),
             "search_filters" => Some(Table::SearchFilters),
+            "oai_sets" => Some(Table::OaiSets),
+            "oai_sets_descriptions" => Some(Table::OaiSetDescriptions),
+            "oai_sets_mappings" => Some(Table::OaiSetMappings),
             "z3950servers" => Some(Table::RecordServers),
             "z3950servers_branches" => Some(Table::RecordServerBranches),
             "aqbudgetperiods" => Some(Table::Budgets),
