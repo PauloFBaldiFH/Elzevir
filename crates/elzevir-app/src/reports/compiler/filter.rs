@@ -36,7 +36,9 @@ impl Builder<'_> {
             Filter::Some(list) => {
                 let row = self.follow(from, &list.of.steps);
                 let mut rows = self.list(list.of.many, &row);
-                format!("(EXISTS (SELECT 1 {}))", self.belonging(&mut rows, list))
+                let some = format!("(EXISTS (SELECT 1 {}))", self.belonging(&mut rows, list));
+                self.lose(&rows);
+                some
             }
         }
     }

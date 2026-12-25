@@ -47,6 +47,19 @@ struct Fresh {
     _directory: TempDir,
 }
 
+/// The store's settings, with another `bulk_window` when `ELZEVIR_BENCH_WINDOW` gives one:
+/// 1024 is the whole queue, as it was before the window.
+fn settings() -> StoreConfig {
+    let window = std::env::var("ELZEVIR_BENCH_WINDOW")
+        .ok()
+        .map(|places| places.parse().unwrap());
+    let default = StoreConfig::default();
+    StoreConfig {
+        bulk_window: window.unwrap_or(default.bulk_window),
+        ..default
+    }
+}
+
 fn whole_import(criterion: &mut Criterion) {
     let export = without_barcodes(STAFF_EXPORT);
     let file = export.repeat(COPIES);
@@ -126,7 +139,7 @@ fn fresh(export: &[u8]) -> Fresh {
     let directory = tempfile::tempdir().unwrap();
     let store = ElzevirStore::open(
         &directory.path().join("elzevir.db"),
-        &StoreConfig::default(),
+        &settings(),
         ElzevirHandler,
     )
     .unwrap();
