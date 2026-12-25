@@ -239,6 +239,14 @@ async function sends(name, page) {
   await records.getByRole("button", { name: "Change 1 record" }).waitFor();
   await records.close();
 
+  // Titles go to a list of the library, made on the way.
+  const listed = await press(page.getByRole("button", { name: "Add to a library list" }), "1 record of the report is ready to go.");
+  await listed.getByText("1 title", { exact: true }).waitFor();
+  await listed.getByLabel("Name", { exact: true }).fill(`From a report ${Date.now()}`);
+  await listed.keyboard.press("Enter");
+  await listed.getByText("The list was saved.").waitFor();
+  await listed.close();
+
   // Patrons go to the batch that changes them, which opens with them chosen.
   await page.goto(`${base}/equipe/relatorios/estudio/${OLD + 22}/rodar`);
   await page.locator("main").getByRole("button", { name: "Run report" }).click();
