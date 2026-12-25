@@ -20,6 +20,7 @@ mod marc_input;
 pub mod mixed;
 pub mod movements;
 pub mod ordering;
+pub mod past;
 pub mod patron;
 pub mod postgres;
 pub mod preview;

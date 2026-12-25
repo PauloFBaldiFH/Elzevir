@@ -6,7 +6,7 @@ A hold placed on an Instance whose Item stands on the shelf waits until someone 
 
 ## 1. Behaviour
 
-1. **The holds the list looks at** (Koha: `circ/pendingreserves.pl`). A hold counts when it is in the queue (not set aside), not suspended, and placed between the first and the last day of the list, both included. The first day is 2 days before today and the last day is today, in the library time zone (`HoldsToPullStartDate` empty and `ConfirmFutureHolds` 0, Koha's defaults); the staff can change both on the page.
+1. **The holds the list looks at** (Koha: `circ/pendingreserves.pl`). A hold counts when it is in the queue (not set aside), not suspended, and placed between the first and the last day of the list, both included. A hold for a later day ([holds](holds.md), item 3b) counts by that day and not by the one it was placed on. The first day is 2 days before today (`HoldsToPullStartDate` empty, Koha's default) and the last day is today, or as many days ahead as the library counts such holds (`circulation.holds.count_days_ahead`; Koha: `ConfirmFutureHolds`), in the library time zone; the staff can change both on the page.
 2. **Items that can fill them** (Koha: `Koha::Holds::get_items_that_can_fill`, `Koha::Items::filter_by_for_hold`). An Item of a counted hold's Instance can fill it when the hold asks for any Item of the Instance, or the hold asks for this Item, and the Item:
    1. is not on loan;
    2. is not lost, not withdrawn, and has "not for loan" 0 (a negative value, "ordered", does not count either);
