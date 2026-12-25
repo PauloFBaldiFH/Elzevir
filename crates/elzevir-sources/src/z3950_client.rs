@@ -6,7 +6,7 @@ use std::io::{self, Read, Write};
 use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 
-use elzevir_app::drafts::{DraftField, ReceivedRecord, is_unimarc};
+use elzevir_app::drafts::{DraftField, FoundRecord, ReceivedRecord, is_unimarc};
 use elzevir_app::server_test::TestStep;
 use elzevir_app::source_health::Sign;
 use elzevir_app::source_search::{NoAnswer, limit_of};
@@ -410,7 +410,7 @@ fn marc_record(bytes: &[u8], unimarc: bool, charset: RecordCharset) -> Option<Re
         return ReceivedRecord::unimarc(&record, charset);
     }
     to_utf8(&mut record, charset).then_some(ReceivedRecord {
-        record,
+        record: FoundRecord::Marc(record),
         original: None,
     })
 }
