@@ -247,6 +247,42 @@ pub enum SubscriptionCommand {
         /// When.
         at: jiff::Timestamp,
     },
+    /// A batch is left for a day to come (subscription-batches.md, item 16).
+    PlanSeveral {
+        /// The batch, as it would be made now.
+        batch: crate::subscription_batches::NewSubscriptionBatch,
+        /// The day.
+        on: Date,
+    },
+    /// A batch that waits for its day is called off (item 17).
+    CallOffSeveral {
+        /// The batch.
+        batch: BatchId,
+        /// Whether it renews; refused when it does not.
+        renewal: bool,
+        /// When.
+        at: jiff::Timestamp,
+    },
+    /// The day of a batch came: it is made in the name of who left it (item 18).
+    MakePlanned {
+        /// The batch.
+        batch: BatchId,
+        /// Whether it renews; refused when it does not.
+        renewal: bool,
+        /// Today in the library's time zone.
+        today: Date,
+        /// When.
+        at: jiff::Timestamp,
+    },
+    /// The day of a batch came and it cannot be made (item 19).
+    StopPlanned {
+        /// The batch.
+        batch: BatchId,
+        /// Why.
+        why: crate::subscription_batches::Stopped,
+        /// When.
+        at: jiff::Timestamp,
+    },
     /// A Koha subscription from the switch, without an expected issue (item 25).
     MigrateKoha {
         /// What it becomes, with Koha's numbers and codes.
@@ -274,6 +310,10 @@ impl SubscriptionCommand {
             Self::ChangeSeveral(batch) if batch.change.renews() => "subscriptions.renew_batch",
             Self::ChangeSeveral(_) => "subscriptions.change_batch",
             Self::UndoSeveral { .. } => "subscriptions.undo_batch",
+            Self::PlanSeveral { .. } => "subscriptions.plan_batch",
+            Self::CallOffSeveral { .. } => "subscriptions.call_off_batch",
+            Self::MakePlanned { .. } => "subscriptions.make_planned_batch",
+            Self::StopPlanned { .. } => "subscriptions.stop_planned_batch",
         }
     }
 }
@@ -436,6 +476,12 @@ pub enum SubscriptionRefusal {
     /// No such batch of subscriptions, or not of the kind asked.
     #[error("no such batch of subscriptions")]
     UnknownBatch,
+    /// A batch left for today, for a day past, or for more than a year ahead (item 16 there).
+    #[error("a batch waits for a day to come, within a year")]
+    BatchDay,
+    /// The batch does not wait for a day: it was made or called off (item 17 there).
+    #[error("the batch does not wait any more")]
+    BatchNotWaiting,
     /// The batch was undone before (subscription-batches.md, item 13).
     #[error("the batch was already undone")]
     BatchUndone,
@@ -470,6 +516,8 @@ impl SubscriptionRefusal {
             Self::BatchSize => "subscription-batch-size",
             Self::BatchChangesNothing => "subscription-batch-nothing",
             Self::UnknownBatch => "subscription-batch-unknown",
+            Self::BatchDay => "subscription-batch-bad-day",
+            Self::BatchNotWaiting => "subscription-batch-not-waiting",
             Self::BatchUndone => "subscription-batch-undone-before",
         }
     }
