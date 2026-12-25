@@ -34,8 +34,6 @@ use crate::oai::{OaiSetCommand, OaiSetId, OaiSetRefusal};
 use crate::opac_rules::{OpacRulesCommand, OpacRulesRefusal};
 use crate::patron_messages::MessageCommand;
 use crate::patrons::{CategoryChange, PatronCommand, PatronOutput, PatronRefusal};
-use crate::purchase_fields::FieldPlace;
-use crate::purchase_files::PurchaseOwner;
 use crate::purchase_suggestions::{SuggestionCommand, SuggestionOutput, SuggestionRefusal};
 use crate::quality_rules::{QualityRulesCommand, QualityRulesRefusal};
 use crate::record_defaults::{RecordDefaultsCommand, RecordDefaultsRefusal};
@@ -1515,8 +1513,8 @@ impl WriteCommand {
             // Koha: `acquisition.order_manage` (orders.md, item 4).
             Self::Baskets(_) | Self::OrderLines(_) => Permission::Orders,
             Self::Invoices(command) => invoice_permission(command),
-            Self::PurchaseFiles(command) => purchase_files_permission(command),
-            Self::PurchaseFields(command) => purchase_fields_permission(command),
+            Self::PurchaseFiles(command) => command.permission(),
+            Self::PurchaseFields(command) => command.permission(),
             // Koha: `acquisition.order_manage`, which `moddeliverydate.pl` asks; the writer
             // then checks the basket (late-orders.md, item 6).
             Self::LateOrders(command) if command.changes_a_delivery_date() => Permission::Orders,
@@ -2085,28 +2083,6 @@ const fn catalog_permission(command: &CatalogCommand) -> Permission {
         | CatalogCommand::UndoMerge(_)
         | CatalogCommand::TellApart(_) => Permission::MergeRecords,
         _ => Permission::Cataloguing,
-    }
-}
-
-/// Who may change the purchase may change its documents (purchase-documents.md, item 2).
-/// Koha: any acquisitions permission, on `invoice-files.pl`.
-const fn purchase_files_permission(
-    command: &crate::purchase_files::PurchaseFileCommand,
-) -> Permission {
-    match command.owner() {
-        PurchaseOwner::Basket(_) => Permission::Orders,
-        PurchaseOwner::Invoice(_) => Permission::Invoices,
-    }
-}
-
-/// Who works with the baskets or the invoices keeps their fields (purchase-fields.md, items
-/// 3 and 6). Koha: `manage_additional_fields` with `order_manage` or `edit_invoices`.
-const fn purchase_fields_permission(
-    command: &crate::purchase_fields::PurchaseFieldCommand,
-) -> Permission {
-    match command.place() {
-        Some(FieldPlace::Invoice) => Permission::Invoices,
-        Some(FieldPlace::Basket) | None => Permission::Orders,
     }
 }
 
