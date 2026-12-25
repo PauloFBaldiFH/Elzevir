@@ -22,7 +22,7 @@ use elzevir_domain::acquisitions::basket_group::{Delivery, GroupDraft, GroupRefu
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{
     BasketChoice, BasketFact, BasketGroupForm, BasketGroupRow, GroupActions, GroupBasketLink, I18n,
-    Notice, StaffBasketGroup, StaffBasketGroups,
+    Notice, OrderSheetChoice, StaffBasketGroup, StaffBasketGroups,
 };
 use serde::Deserialize;
 
@@ -461,6 +461,7 @@ struct GroupView {
     facts: Vec<BasketFact>,
     baskets: Vec<GroupBasketLink>,
     actions: Option<GroupActions>,
+    sheet: Option<OrderSheetChoice>,
 }
 
 fn group_response(state: &AppState, opened: &Opened, view: GroupView, refusal: bool) -> Response {
@@ -476,6 +477,7 @@ fn group_response(state: &AppState, opened: &Opened, view: GroupView, refusal: b
         facts: view.facts,
         baskets: view.baskets,
         actions: view.actions,
+        sheet: view.sheet,
         print_on_close: state.printer.is_some(),
     });
     if refusal && response.status() == StatusCode::OK {
@@ -506,6 +508,7 @@ async fn new_page(
         facts: Vec::new(),
         baskets: Vec::new(),
         actions: None,
+        sheet: None,
         vendor,
     };
     group_response(state, opened, view, problem.is_some())
@@ -635,7 +638,8 @@ async fn group_page_of(
         delete: format!("{page}/apagar"),
     });
     let refusal = posted.is_some();
-    let view = if stored.closed {
+    let (id, closed) = (stored.id, stored.closed);
+    let view = if closed {
         closed_view(
             t,
             opened,
@@ -657,10 +661,22 @@ async fn group_page_of(
             facts: Vec::new(),
             baskets: Vec::new(),
             actions,
+            sheet: None,
             vendor,
         })
     };
-    match view {
+    // A closed group's lines go to a spreadsheet (order-sheets.md, item 1).
+    let sheet = if closed {
+        crate::order_sheets::choice(state, &opened.session, &group_page(id)).await
+    } else {
+        Ok(None)
+    };
+    match view.and_then(|view| {
+        Ok(GroupView {
+            sheet: sheet?,
+            ..view
+        })
+    }) {
         Ok(view) => group_response(state, opened, view, refusal),
         Err(response) => *response,
     }
@@ -721,6 +737,7 @@ async fn closed_view(
             })
             .collect(),
         actions,
+        sheet: None,
         vendor,
     })
 }

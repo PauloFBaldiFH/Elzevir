@@ -32,6 +32,19 @@ The archives were written by `pg_dump` 17.10 from a PostgreSQL 16 server:
 - `consumers.dump`: the rows of `native-relational-copy.sql` and
   `movements-copy.sql`, in text columns.
 
+Two texts written by `pg_restore` 17.10 on 2026-12-25 prove the text reader
+(step 6a.3) against the same readings. Only the token of `\restrict`, which
+is random, was replaced.
+
+- `restored.sql`: `pg_restore -f` of `stored.dump`, whole.
+- `biblivre-statements.sql`: `pg_restore -f` of `biblivre_teste.dump` with
+  its 61 COPY blocks emptied (functions, triggers, sequences and indexes stay).
+  The test puts the archive's rows back in their blocks and reads the result.
+
+The original text, 1.4 MB, was read here too, by both
+commands of delivery 6a.1: `elzevir import inventory` gives the same report
+for the text and for the archive.
+
 The tests are `import::postgres::archive::tests` and
 `import_postgres_archive` in `elzevir-app`, and
 `staff_import::postgres_archive` in `elzevir`.
