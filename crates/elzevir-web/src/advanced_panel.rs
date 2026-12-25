@@ -395,7 +395,8 @@ pub(crate) async fn count(
     let index = std::sync::Arc::clone(&state.inner.opac.index);
     let reading = state.clone();
     let counted = tokio::task::spawn_blocking(move || {
-        let params = CatalogParams::from_pairs(&pairs).narrowed(&reading)?;
+        let params =
+            CatalogParams::from_pairs(&pairs, reading.has_repository()).narrowed(&reading)?;
         index
             .facets(&params.asked(), SearchScope::Staff)
             .map_err(drop)
