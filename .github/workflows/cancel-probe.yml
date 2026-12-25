@@ -4,17 +4,21 @@ on:
   push:
     branches: [claude/project-thread-dokgah]
 permissions:
-  contents: read
+  actions: write
 jobs:
   part:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [1]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - run: sleep 600
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/cancel"
+          sleep 300
   summary-not-cancelled:
     needs: part
     if: ${{ !cancelled() }}
