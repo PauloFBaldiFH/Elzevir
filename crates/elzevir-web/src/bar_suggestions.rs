@@ -28,7 +28,7 @@ pub(crate) const PATH: &str = "/equipe/barra/sugestoes";
 /// Fewer characters than this suggest nothing (item 3).
 const SHORTEST: usize = 3;
 
-/// Titles suggested in the Catalog scope (item 2).
+/// Titles suggested in the Catalog scope and in the OPAC (items 2 and 13).
 const TITLES: usize = 5;
 
 /// Instances read to fill the titles: those of one Work count once.
@@ -71,7 +71,7 @@ impl Source {
 
 /// The text to look for; `None` when it is too short or has no letter, as a barcode, a card
 /// number and an ISBN (item 3).
-fn searchable(typed: &str) -> Option<String> {
+pub(crate) fn searchable(typed: &str) -> Option<String> {
     let text: String = typed.trim().chars().take(MAX_LOOKUP).collect();
     (text.chars().count() >= SHORTEST && text.chars().any(char::is_alphabetic)).then_some(text)
 }
@@ -111,7 +111,11 @@ fn entries(state: &AppState, source: Source, text: &str) -> Option<Vec<BarSugges
     let authorities = &state.inner.staff_ports.suggestions;
     let mut entries = Vec::new();
     if source == Source::Catalog {
-        entries.extend(titles(state, text)?.into_iter().map(title));
+        entries.extend(
+            titles(state, text, SearchScope::Staff)?
+                .into_iter()
+                .map(title),
+        );
         let agents = authorities.agents(text, AUTHORS).ok()?;
         entries.extend(agents.into_iter().map(|found| agent(t, found)));
     } else {
@@ -123,8 +127,9 @@ fn entries(state: &AppState, source: Source, text: &str) -> Option<Vec<BarSugges
     Some(entries)
 }
 
-/// The records with a title in which every word typed starts a word, one per Work.
-fn titles(state: &AppState, text: &str) -> Option<Vec<SearchHit>> {
+/// The records `scope` sees with a title in which every word typed starts a word, one per
+/// Work.
+pub(crate) fn titles(state: &AppState, text: &str, scope: SearchScope) -> Option<Vec<SearchHit>> {
     let index = Arc::clone(&state.inner.opac.index);
     let words = FieldQuery::Term(FieldTerm {
         field: SearchField::Title,
@@ -137,7 +142,7 @@ fn titles(state: &AppState, text: &str) -> Option<Vec<SearchHit>> {
         rows: Some(&words),
         ..SearchQuery::words("")
     };
-    let mut hits = index.search(&asked, SearchScope::Staff, 0, HITS).ok()?.hits;
+    let mut hits = index.search(&asked, scope, 0, HITS).ok()?.hits;
     let mut seen = BTreeSet::new();
     hits.retain(|hit| seen.insert(hit.work.0));
     hits.truncate(TITLES);

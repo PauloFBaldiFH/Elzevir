@@ -529,7 +529,7 @@ pub(crate) async fn search(
 
 /// What a patron the rules do not hold for sees is not the public's: no cache keeps it
 /// (docs/specs/catalog/opac-visibility.md, item 28).
-fn kept_by_no_cache(answer: Response, sight: OpacSight) -> Response {
+pub(crate) fn kept_by_no_cache(answer: Response, sight: OpacSight) -> Response {
     match sight {
         OpacSight::Public => answer,
         OpacSight::Exempt => crate::patron_login::no_store(answer),
