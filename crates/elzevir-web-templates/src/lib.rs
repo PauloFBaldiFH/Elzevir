@@ -15,7 +15,13 @@ mod report_statement;
 mod self_renewal;
 mod staff_invoices;
 mod staff_repository;
-pub use staff_discharges::{DischargeRow, StaffDischarges, StoppedBy};
+pub use opac_discharges::{
+    DischargeAnswer, OpacDischargeCheck, OpacDischargeRow, OpacDischargeWaiting, OpacDischarges,
+};
+pub use staff_discharge_requests::{DischargeRequestRow, StaffDischargeRequests};
+pub use staff_discharges::{
+    DischargeRequested, DischargeRow, DischargeWork, StaffDischarges, StoppedBy,
+};
 pub use staff_invoices::{
     AdjustmentView, AdjustmentsView, AwaitingRow, FundReceivedRow, InvoiceButton, InvoiceDuplicate,
     InvoiceFilterView, InvoiceForm, InvoiceLineRow, InvoiceLinesView, InvoiceRow, MergeRow,
@@ -112,6 +118,7 @@ mod staff_order_search;
 mod staff_refusal;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
+mod opac_discharges;
 mod patron_sections;
 mod relation_map;
 mod staff_account;
@@ -121,6 +128,7 @@ mod staff_card_batches;
 mod staff_card_designs;
 mod staff_card_print;
 mod staff_claims_to_look_for;
+mod staff_discharge_requests;
 mod staff_discharges;
 mod staff_enrolments_ending;
 mod staff_expiry_worklist;
@@ -144,6 +152,7 @@ mod staff_label_print;
 mod staff_label_range;
 mod staff_late_orders;
 mod staff_library_lists;
+mod staff_missed_searches;
 mod staff_navigation;
 mod staff_notice_center;
 mod staff_notice_rules;
@@ -373,14 +382,14 @@ pub use staff_holds_to_pull::{PullItemView, PullRowView, StaffHoldsToPull};
 pub use staff_host_parts::{HostChoiceDialog, HostPartView, HostPartsDialog};
 pub use staff_hub_series::{HubSeriesDialog, SeriesWorkView};
 pub use staff_import::{
-    AlternativeOption, AlternativesView, BiblivreForm, FieldMapping, ImportBatchLink, ImportChoice,
-    ImportColumn, ImportColumns, ImportDetail, ImportDraft, ImportMatching, ImportPage,
-    ImportPreview, ImportReceipt, ImportRule, ImportSample, ImportUpload, ImportView,
-    JunctionMapping, LibraryBatchRow, PatronChoiceView, PatronPartView, PatronProposalView,
-    PatronRecipeView, PatronWriteView, PostgresTable, ProposalView, RecipeColumnView,
-    RecipeFinding, RecipeItemsView, RecipeLinkView, RecipeStepView, RecipeView, RecipeWriteItems,
-    RecipeWriteView, RecordBlocks, RefusedLinkRow, RefusedTitle, RelationView, RelationsView,
-    SourceMemberRow,
+    AlternativeOption, AlternativesView, BiblivreForm, DumpColumnRow, DumpOffer, DumpSources,
+    DumpTableRow, DumpTablesView, FieldMapping, ImportBatchLink, ImportChoice, ImportColumn,
+    ImportColumns, ImportDetail, ImportDraft, ImportMatching, ImportPage, ImportPreview,
+    ImportReceipt, ImportRule, ImportSample, ImportUpload, ImportView, JunctionMapping,
+    LibraryBatchRow, PatronChoiceView, PatronPartView, PatronProposalView, PatronRecipeView,
+    PatronWriteView, PostgresTable, ProposalView, RecipeColumnView, RecipeFinding, RecipeItemsView,
+    RecipeLinkView, RecipeStepView, RecipeView, RecipeWriteItems, RecipeWriteView, RecordBlocks,
+    RefusedLinkRow, RefusedTitle, RelationView, RelationsView, SourceMemberRow,
 };
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_orders::InstanceOrdersDialog;
@@ -418,6 +427,10 @@ pub use staff_late_orders::{LateOrderRow, LateVendorChoice, StaffLateOrders};
 pub use staff_library_lists::{
     LibraryListChoice, LibraryListEntryRow, LibraryListOption, LibraryListRow, ListSortChoice,
     StaffLibraryList, StaffLibraryListAdding, StaffLibraryLists,
+};
+pub use staff_missed_searches::{
+    MissedAuthorityGroup, MissedAuthorityPage, MissedAuthorityView, MissedNoisePage,
+    MissedPeriodView, MissedSearchesPage, MissedTermView, NoiseTermView,
 };
 pub use staff_navigation::{HubPlace, PinGroup, PinRow, StaffNavigation};
 pub use staff_notice_center::{NoticeRow, NoticeTab, RunRow, StaffNoticeCenter};
@@ -482,12 +495,12 @@ pub use staff_record_duplicates::{
 };
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
 pub use staff_record_form::{
-    AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,
-    DraftNote, DraftOutcome, DraftStation, FormCell, FormColumn, FormField, FormInput, FormOption,
-    FormPart, FormSection, History, HistoryLine, IdentifierChip, ImpactLine, ImpactNote,
-    ImportOriginPanel, JoinedLine, JoinedLines, JoinedRecord, LibraryNote, LibraryOffer,
-    NewRecordForm, OriginLine, RecordForm, RelationChoice, RelationOption, RelatorList,
-    StartOption,
+    AuthorityApproval, AuthorityNote, AuthorityStation, BesideRow, ColumnKind, ComparedBlock,
+    DraftAnswer, DraftComparison, DraftLine, DraftNote, DraftOutcome, DraftStation, FormCell,
+    FormColumn, FormField, FormInput, FormOption, FormPart, FormSection, History, HistoryLine,
+    IdentifierChip, ImpactLine, ImpactNote, ImportOriginPanel, JoinedLine, JoinedLines,
+    JoinedRecord, LibraryNote, LibraryOffer, NewRecordForm, OriginLine, RecordForm, RelationChoice,
+    RelationOption, RelatorList, StartOption,
 };
 pub use staff_record_merge::{ComparedRow, ComparedValue, MergedSide, RecordMergeDialog};
 pub use staff_refusal::{OpacBusy, StaffBranchRefused, StaffBusy, StaffNotFound, StaffRefusal};

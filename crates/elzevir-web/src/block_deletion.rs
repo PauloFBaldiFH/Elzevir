@@ -423,6 +423,8 @@ pub(crate) fn line(t: &I18n, obstacle: &Obstacle, page: Option<&str>) -> Obstacl
             format!("/equipe/aquisicao/linhas/{id}"),
             "delete-block-open-order",
         )),
+        // With the repository off its page is not there (modules.md, item 12).
+        KeptFor::Deposit if !t.repository() => None,
         KeptFor::Deposit => Some((
             format!("/equipe/acervo/instancia/{}/deposito", obstacle.block.id),
             "delete-block-open-deposit",
@@ -598,6 +600,7 @@ mod tests {
     #[test]
     fn every_reason_has_a_text_and_says_where_it_is_solved() {
         let t = I18n::english().unwrap();
+        t.set_repository(true);
         let item = |reason, by| KeptFor::Item {
             item: ItemId(4),
             label: "000123".to_owned(),

@@ -127,6 +127,7 @@
 /equipe/leitores/lotes/novo: edit_patrons
 /equipe/leitores/novo: edit_patrons
 /equipe/leitores/planilha: edit_patrons
+/equipe/leitores/quitacoes: none
 /equipe/leitores/vencimentos: edit_patrons
 /equipe/listas: public_lists
 /equipe/mapa: everyone
@@ -152,6 +153,7 @@
 /equipe/periodicos/receber: receive_issues
 /equipe/periodicos/reclamacoes: claim_issues
 /equipe/periodicos/vencimentos: check_expiry
+/equipe/portal/buscas-sem-resultado: news_and_pages
 /equipe/preferencias: everyone
 /equipe/relatorios: everyone
 /equipe/relatorios/devolucoes: operate_desk

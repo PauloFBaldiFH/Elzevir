@@ -107,8 +107,11 @@ mod desk_registration;
 mod desk_search;
 mod desk_statuses;
 mod detail_lines;
+mod discharge_check;
+mod discharge_requests;
 mod discharges;
 mod donors;
+mod draft_comparing;
 mod draft_station;
 mod due_notices;
 mod duplicates;
@@ -189,6 +192,8 @@ mod loan_notes;
 mod loan_ports;
 mod loan_refusals;
 mod manual_entry;
+mod missed_searches;
+mod modules;
 mod move_search;
 mod new_record;
 mod new_work;
@@ -198,6 +203,7 @@ mod notice_rules;
 mod oai;
 mod opac;
 mod opac_account;
+mod opac_discharges;
 mod opac_ended_holds;
 mod opac_hold_pickup;
 mod opac_holds;
@@ -346,7 +352,7 @@ mod waiting_registrations;
 mod what_changed;
 
 use elzevir_domain::call_number::AuthorTable;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use askama::Template;
@@ -532,8 +538,7 @@ pub struct AppState {
     photos: PhotoStation,
     assistant: AssistantStation,
     capture_writer: Option<Arc<dyn elzevir_app::capture_confirmation::CaptureWriter>>,
-    repository: Option<repository::Access>,
-    desk: Option<repository_staff::Desk>,
+    modules: modules::Modules,
     imports: Option<Arc<importing::Imports>>,
     patrons: Option<Arc<dyn elzevir_app::patrons::PatronDesk>>,
     loans: Option<Arc<dyn elzevir_app::loans::LoanDesk>>,
@@ -712,6 +717,8 @@ struct Shared {
     /// How many searches count their facets at once (see [`AppState::search_slot`]).
     search_slots: Arc<tokio::sync::Semaphore>,
     attempts: patron_login::Attempts,
+    /// Codes of discharges not confirmed, by the visitor's address.
+    discharge_checks: patron_login::Attempts,
     /// Refused staff sign-ins and their waits (staff-profiles.md, items 21 to 26).
     staff_sign_ins: staff_sign_in::SignInGuard,
     /// The home carousel's titles, kept until the index commits
@@ -720,6 +727,8 @@ struct Shared {
     /// What the public searched for and did not find, until the server writes it
     /// (docs/specs/opac/searches-without-result.md, item 9).
     missed: Arc<elzevir_app::missed_searches::MissedSearches>,
+    /// What the server wrote of it, once connected.
+    missed_book: OnceLock<Arc<dyn elzevir_app::missed_searches::MissedSearchBook>>,
     config: WebConfig,
 }
 
@@ -758,9 +767,11 @@ impl Shared {
                 std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get),
             ))),
             attempts: patron_login::Attempts::default(),
+            discharge_checks: patron_login::Attempts::of(discharge_check::MOST_WRONG),
             staff_sign_ins: staff_sign_in::SignInGuard::default(),
             carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
             missed: Arc::default(),
+            missed_book: OnceLock::new(),
             config,
         }
     }
@@ -821,8 +832,7 @@ impl AppState {
             photos: PhotoStation::default(),
             assistant: AssistantStation::default(),
             capture_writer: None,
-            repository: None,
-            desk: None,
+            modules: modules::Modules::default(),
             patrons: None,
             loans: None,
             item_statuses: None,
@@ -914,25 +924,6 @@ impl AppState {
         }
     }
 
-    /// Attach staff repository operations to the institution's existing writer.
-    #[must_use]
-    pub fn with_repository_desk(
-        mut self,
-        port: Arc<dyn elzevir_app::repository::RepositoryDesk>,
-    ) -> Self {
-        self.desk = Some(repository_staff::Desk::new(port));
-        self
-    }
-    /// Connect public deposit pages and downloads for this institution.
-    #[must_use]
-    pub fn with_repository(
-        mut self,
-        port: Arc<dyn elzevir_app::repository::PublicRepository>,
-    ) -> Self {
-        self.repository = Some(repository::Access::new(port));
-        self.inner.i18n.set_repository(true);
-        self
-    }
     /// Connects the prepared imports for this institution.
     ///
     /// # Errors
@@ -1266,6 +1257,23 @@ impl AppState {
     ) -> Self {
         self.late_orders = Some(late_orders);
         self
+    }
+
+    /// Connects what the public searched for and did not find
+    /// (docs/specs/opac/searches-without-result.md). Without it the page answers 404.
+    #[must_use]
+    pub fn with_missed_searches(
+        self,
+        book: Arc<dyn elzevir_app::missed_searches::MissedSearchBook>,
+    ) -> Self {
+        // Connected once, when the server starts; a second one changes nothing.
+        self.inner.missed_book.get_or_init(|| book);
+        self
+    }
+
+    /// What the public searched for and did not find, when it is connected.
+    fn missed_book(&self) -> Option<&Arc<dyn elzevir_app::missed_searches::MissedSearchBook>> {
+        self.inner.missed_book.get()
     }
 
     /// Connects the library's lists (docs/specs/opac/lists.md). Without it their pages
@@ -1836,6 +1844,8 @@ fn account_pages() -> Router<AppState> {
     opac_password_change::routes()
         .merge(opac_self_renewal::routes())
         .merge(opac_privacy::routes())
+        .merge(opac_discharges::routes())
+        .route(discharge_check::PATH, get(discharge_check::page))
         .merge(policy_consent::routes())
         .route(
             "/conta/historico/exportar",
@@ -1988,6 +1998,12 @@ fn item_grid_routes() -> Router<AppState> {
 /// gets its header, and every answer gets the page headers.
 fn layered(routes: Router<AppState>, state: AppState) -> Router {
     routes
+        // Closest to the routes: an address of a module that is off then passes through
+        // the rest like one that never existed.
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            modules::gate,
+        ))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             policy_consent::gate,
@@ -2721,9 +2737,11 @@ fn block_routes() -> Router<AppState> {
         .merge(record_duplicates::routes())
         .merge(bin_pages::routes())
         .merge(titles_to_catalog::routes())
+        .merge(missed_searches::routes())
         .merge(desk_records::routes())
         .merge(record_defaults::routes())
         .merge(undoing::routes())
+        .merge(draft_comparing::routes())
         .merge(family_deletion::routes())
         .merge(record_deletion::routes())
         .route(

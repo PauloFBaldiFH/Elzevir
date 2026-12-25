@@ -30,16 +30,22 @@ A search that finds nothing says one of three things: the library does not have 
 
 ### The screen and its three actions (part 2)
 
-12. The page "Searches without a result" is in the Portal hub. Its text is written with that part.
+12. **The page "Searches without a result"** (`/equipe/portal/buscas-sem-resultado`) is in the Portal hub, for whoever holds **news and pages**, the permission of whoever keeps the portal. It lists the terms of item 7 with how many searches, on how many days and the last of them, the most searched first, 50 a page, with the true total. The period is the last 30 days, 90 or everything that is kept, with 90 as it opens; the period and the page are in the address.
+13. **What it finds today.** Beside each term the page says how many records the same search finds now, as the public sees them. A term that finds something was solved since then, by a book bought or a term added, and stays on the list until its days go: the count is of the past.
+14. **What is not in it.** The page says that a search made in the last quarter of an hour may not be there yet, that a power failure loses those, and that words searched only once and numbers that look like documents are never shown.
+15. **Suggest a purchase**, for whoever holds the purchase suggestions, opens the staff's form of a [suggestion](../acquisitions/suggestions.md) with the term as its title, or as its ISBN when it is one. Nothing is saved until the form is.
+16. **Lead to an authority**, for whoever catalogs, opens a page that finds agents and subjects by the start of the words of their headings, the first 25 of each class, with how many there are. Choosing one adds the term to its **search terms** ([authorities](../catalog/authorities.md)): who searches those words finds its records from then on. It is the same edit as in the authority's block, with its History and its undo, and it is refused when somebody changed the authority meanwhile, when it has no room for another term, and when the term is already there.
+17. **Noise** takes the term off the list and stops counting it. The page says so with "Count again" beside it, and the noise page lists the terms marked, with the day. **The mark also expires**, 180 days after it was made: a term is noise often because it is somebody's name, and a mark that stayed would be the name kept for ever. After that a term still searched comes back to the list.
+18. **The log says who marked and when, never the words**, for the same reason: `opac.mark_missed_noise` and `opac.count_missed_again` are logged with an empty payload. There is no entity with a History here. The purchase suggestion and the authority keep theirs.
 
 ### The period and the text of the page (part 3)
 
-13. The period as a choice, and Koha's `OPACNoResultsFound`, are written with that part.
+19. The period as a choice, and Koha's `OPACNoResultsFound`, are written with that part.
 
 ## 2. Privacy
 
-14. **Declared.** `data/elzevir/personal-data.json` declares the table under `without_personal_data`, with every column and the reason ([LGPD](../circulation/lgpd.md), item 27a). A store test fails when the table gains a column, so nobody adds a patron or an hour without a new decision.
-15. **What is left to chance, said plainly.** A reader who types their own name twice, more than ten minutes apart, makes a term that staff can see. It is a name with no patron behind it: nothing says that whoever searched is that person. The period deletes it, and so does marking it as noise (part 2).
+20. **Declared.** `data/elzevir/personal-data.json` declares both tables under `without_personal_data`, with every column and the reason ([LGPD](../circulation/lgpd.md), item 27a). A store test fails when one gains a column, so nobody adds a patron or an hour without a new decision.
+21. **What is left to chance, said plainly.** A reader who types their own name twice, more than ten minutes apart, makes a term that staff can see. It is a name with no patron behind it: nothing says that whoever searched is that person. The period deletes it, and so does marking it as noise (item 17).
 
 ## 3. Origin in Koha
 
@@ -66,5 +72,6 @@ Outside parity areas.
 ## 7. Tests
 
 - Unit: the form that is kept; the fictional ID numbers, phones, cards and addresses that are not; the day in the library's time zone; the same words within ten minutes; the limit of a day; what could not be written waits.
-- Store: a term is shown from its second search on; the row has only the day, the words and the count; the logged command is empty; the limit of a day holds after the server starts again; the period.
+- Store: a term is shown from its second search on; the row has only the day, the words and the count; the logged command is empty; the limit of a day holds after the server starts again; the period; noise, its expiry and its empty log.
+- Page: who opens it and who does not; the period and the pages; what each term finds today; the three actions, with the permission each asks for; noise and counting again.
 - Web: which searches count and which do not, over a real index; the counts are written when the server stops.
