@@ -227,7 +227,7 @@ fn found(library: &Library, text: &str) -> Vec<PatronId> {
     let query = PatronQuery::parse(text).unwrap();
     library
         .store
-        .search(&query)
+        .search(elzevir_app::staff::StaffId(0), &query)
         .unwrap()
         .into_iter()
         .map(|row| row.id)

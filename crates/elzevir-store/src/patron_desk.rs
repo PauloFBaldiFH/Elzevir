@@ -23,7 +23,7 @@ use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::{OptionalExtension, Row, params};
 
-use crate::{CommandFailed, ElzevirStore, SubmitError};
+use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError};
 
 fn unavailable(error: impl std::fmt::Display) -> PatronDeskError {
     PatronDeskError::Unavailable(error.to_string())
@@ -144,24 +144,55 @@ const EXACT_IDS: &str = "SELECT id FROM patrons WHERE cardnumber = ?1
                          UNION SELECT id FROM patrons WHERE cpf = ?2
                          UNION SELECT id FROM patrons WHERE external_id = ?1";
 
-/// One patron the first step found, by row id; `?1` the id.
-const EXACT_ROW: &str = search_row!("p.id = ?1", "");
+/// The patrons of the branches the account sees (staff-profiles.md, item 42b): `$branches` a
+/// JSON list of them, or null for every branch.
+macro_rules! in_sight {
+    ($branch:literal, $branches:literal) => {
+        concat!(
+            "(",
+            $branches,
+            " IS NULL OR ",
+            $branch,
+            " IN (SELECT value FROM json_each(",
+            $branches,
+            ")))"
+        )
+    };
+}
+
+/// One patron the first step found, by row id: `?1` the id, `?2` the branches in sight.
+const EXACT_ROW: &str = search_row!(
+    concat!("p.id = ?1 AND ", in_sight!("p.branch_id", "?2")),
+    ""
+);
 
 /// One page of the second step, when the first found nobody: the patrons whose words begin
 /// with the typed ones (item 52). `?1` the words for the text index, `?2` the most rows,
-/// `?3` the rows skipped. The page is chosen on the names alone, so a name half the library
+/// `?3` the rows skipped, `?4` the branches in sight. The page is chosen on the names alone, so a name half the library
 /// has does not count the loans and holds of every patron who has it.
 const SEARCH_WORDS: &str = search_row!(
-    "p.id IN (SELECT named.id FROM patron_names JOIN patrons named
+    concat!(
+        "p.id IN (SELECT named.id FROM patron_names JOIN patrons named
                      ON named.id = patron_names.rowid
-              WHERE patron_names MATCH ?1
-              ORDER BY named.surname, coalesce(named.preferred_name, named.first_name),
-                       named.id LIMIT ?2 OFFSET ?3)",
+              WHERE patron_names MATCH ?1 AND ",
+        in_sight!("named.branch_id", "?4"),
+        " ORDER BY named.surname, coalesce(named.preferred_name, named.first_name),
+                       named.id LIMIT ?2 OFFSET ?3)"
+    ),
     " ORDER BY p.surname, coalesce(p.preferred_name, p.first_name), p.id"
 );
 
-/// How many patrons the second step finds in all; `?1` the words for the text index.
-const COUNT_WORDS: &str = "SELECT count(*) FROM patron_names WHERE patron_names MATCH ?1";
+/// How many patrons the second step finds in all; `?1` the words for the text index, `?2`
+/// null, for an account that sees every branch: the index alone answers.
+const COUNT_WORDS: &str =
+    "SELECT count(*) FROM patron_names WHERE patron_names MATCH ?1 AND ?2 IS NULL";
+
+/// [`COUNT_WORDS`] of the branches in sight, `?2`.
+const COUNT_WORDS_IN_SIGHT: &str = concat!(
+    "SELECT count(*) FROM patron_names JOIN patrons named ON named.id = patron_names.rowid
+     WHERE patron_names MATCH ?1 AND ",
+    in_sight!("named.branch_id", "?2")
+);
 
 /// The last step's filter, when no word begins with the typed text: the text inside a name
 /// or a searchable additional field. No index holds the middle of a word, so this step
@@ -181,15 +212,18 @@ macro_rules! inside_filter {
     };
 }
 
-/// One page of the last step: `?2` the most rows, `?3` the rows skipped.
+/// One page of the last step: `?2` the most rows, `?3` the rows skipped, `?4` the branches in
+/// sight.
 const SEARCH_INSIDE: &str = search_row!(
-    inside_filter!(),
+    concat!(in_sight!("p.branch_id", "?4"), " AND ", inside_filter!()),
     " ORDER BY p.surname, coalesce(p.preferred_name, p.first_name), p.id LIMIT ?2 OFFSET ?3"
 );
 
-/// How many patrons the last step finds in all.
+/// How many patrons the last step finds in all; `?2` the branches in sight.
 const COUNT_INSIDE: &str = concat!(
     "SELECT count(*) FROM patrons p WHERE p.anonymized_at IS NULL AND ",
+    in_sight!("p.branch_id", "?2"),
+    " AND ",
     inside_filter!()
 );
 
@@ -225,17 +259,18 @@ fn named_page(
     c: &rusqlite::Connection,
     (page, count): (&str, &str),
     text: &str,
+    sight: Option<&str>,
     offset: usize,
 ) -> rusqlite::Result<PatronPage> {
     let limit = i64::try_from(MAX_SEARCH_ROWS).unwrap_or(i64::MAX);
     let skipped = i64::try_from(offset).unwrap_or(i64::MAX);
-    let rows = search_rows(c, page, params![text, limit, skipped])?;
+    let rows = search_rows(c, page, params![text, limit, skipped, sight])?;
     // A first page that is not full holds every match: no count to run.
     let total = if offset == 0 && rows.len() < MAX_SEARCH_ROWS {
         rows.len() as u64
     } else {
         c.prepare_cached(count)?
-            .query_row([text], |row| row.get::<_, i64>(0))?
+            .query_row(params![text, sight], |row| row.get::<_, i64>(0))?
             // A count is never negative.
             .unsigned_abs()
     };
@@ -323,6 +358,9 @@ impl PatronDesk for ElzevirStore {
             Err(CommandFailed::Rejected(WriteRefusal::Patrons(refusal))) => {
                 Err(PatronDeskError::Refused(refusal))
             }
+            Err(CommandFailed::Rejected(WriteRefusal::PatronOutOfSight(branch))) => Err(
+                PatronDeskError::Refused(elzevir_app::patrons::PatronRefusal::OtherBranch(branch)),
+            ),
             Err(failure) => Err(unavailable(failure)),
         }
     }
@@ -357,8 +395,22 @@ impl PatronDesk for ElzevirStore {
             .map_err(unavailable)
     }
 
+    fn out_of_sight(
+        &self,
+        actor: StaffId,
+        id: PatronId,
+    ) -> Result<Option<BranchId>, PatronDeskError> {
+        self.readers()
+            .read(|c| {
+                let sight = crate::patron_sight::sight(c, actor.0)?;
+                crate::patron_sight::out_of_sight(c, &sight, id)
+            })
+            .map_err(unavailable)
+    }
+
     fn search_page(
         &self,
+        actor: StaffId,
         query: &PatronQuery,
         offset: usize,
     ) -> Result<PatronPage, PatronDeskError> {
@@ -371,13 +423,16 @@ impl PatronDesk for ElzevirStore {
             .map(contains);
         self.readers()
             .read(|c| {
+                let sight = crate::patron_sight::sight(c, actor.0)?;
+                let sight = crate::patron_sight::branches(&sight);
+                let sight = sight.as_deref();
                 let ids = c
                     .prepare_cached(EXACT_IDS)?
                     .query_map(params![query.cardnumber, cpf], |row| row.get::<_, i64>(0))?
                     .collect::<rusqlite::Result<Vec<_>>>()?;
                 let mut exact = Vec::with_capacity(ids.len());
                 for id in ids {
-                    exact.extend(search_rows(c, EXACT_ROW, params![id])?);
+                    exact.extend(search_rows(c, EXACT_ROW, params![id, sight])?);
                 }
                 if !exact.is_empty() {
                     // The order the second step's `ORDER BY` gives: byte order of the
@@ -395,12 +450,14 @@ impl PatronDesk for ElzevirStore {
                         .skip(offset)
                         .take(MAX_SEARCH_ROWS)
                         .collect();
-                    return Ok::<_, rusqlite::Error>(PatronPage { rows, total });
+                    return Ok::<_, StoreError>(PatronPage { rows, total });
                 }
-                let named = named_page(c, (SEARCH_WORDS, COUNT_WORDS), &words, offset)?;
+                let count = sight.map_or(COUNT_WORDS, |_| COUNT_WORDS_IN_SIGHT);
+                let named = named_page(c, (SEARCH_WORDS, count), &words, sight, offset)?;
                 match &inside {
                     Some(inside) if named.total == 0 => {
-                        named_page(c, (SEARCH_INSIDE, COUNT_INSIDE), inside, offset)
+                        named_page(c, (SEARCH_INSIDE, COUNT_INSIDE), inside, sight, offset)
+                            .map_err(StoreError::from)
                     }
                     _ => Ok(named),
                 }
@@ -472,10 +529,15 @@ impl PatronDesk for ElzevirStore {
 
     fn possible_duplicates(
         &self,
+        actor: StaffId,
         typed: &elzevir_app::patrons::TypedPerson,
     ) -> Result<elzevir_app::patrons::PossibleDuplicates, PatronDeskError> {
         self.readers()
-            .read(|c| crate::self_registration::desk_duplicates(c, typed))
+            .read(|c| {
+                let sight = crate::patron_sight::sight(c, actor.0)?;
+                crate::self_registration::desk_duplicates(c, typed, &sight)
+                    .map_err(StoreError::from)
+            })
             .map_err(unavailable)
     }
 
@@ -767,7 +829,10 @@ mod tests {
                 .collect::<Result<_, _>>()
                 .unwrap()
         };
-        for steps in [plan(EXACT_IDS, &[&"V1", &"V1"]), plan(EXACT_ROW, &[&1])] {
+        for steps in [
+            plan(EXACT_IDS, &[&"V1", &"V1"]),
+            plan(EXACT_ROW, &[&1, &"[1]"]),
+        ] {
             assert!(
                 steps.iter().all(|step| !step.starts_with("SCAN")),
                 "{steps:?}"

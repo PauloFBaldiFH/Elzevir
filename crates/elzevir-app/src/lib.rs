@@ -192,6 +192,7 @@ pub mod patron_lists;
 pub mod patron_messages;
 pub mod patron_payment_methods;
 pub mod patron_sheet;
+pub mod patron_sight;
 pub mod patrons;
 pub mod pending;
 pub mod policy;

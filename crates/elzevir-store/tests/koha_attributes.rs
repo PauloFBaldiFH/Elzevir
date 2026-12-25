@@ -212,7 +212,10 @@ fn a_named_type_gives_the_external_identifiers_and_no_field() {
     );
     let holders = |store: &ElzevirStore| -> Vec<String> {
         store
-            .search(&PatronQuery::parse("Escola A").unwrap())
+            .search(
+                elzevir_app::staff::StaffId(0),
+                &PatronQuery::parse("Escola A").unwrap(),
+            )
             .unwrap()
             .into_iter()
             .map(|row| row.cardnumber)

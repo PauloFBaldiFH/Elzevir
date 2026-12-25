@@ -13,6 +13,7 @@ use elzevir_app::self_registration::{
     Known, REQUEST_LIFE, Registered, RegistrationOffer, RegistrationRequest, SelfRegistration,
     SelfRegistrations, WAITING_PAGE, WaitingPage, WaitingPatron, may_be, same_person,
 };
+use elzevir_app::staff_profiles::Reach;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use jiff::Timestamp;
@@ -201,9 +202,11 @@ fn possible_duplicate(
 pub(crate) fn desk_duplicates(
     connection: &Connection,
     typed: &TypedPerson,
+    sight: &Reach,
 ) -> rusqlite::Result<PossibleDuplicates> {
     let mut statement = connection.prepare_cached(
-        "SELECT id, cardnumber, surname, first_name, date_of_birth, preferred_name FROM patrons
+        "SELECT id, cardnumber, surname, first_name, date_of_birth, preferred_name, branch_id
+         FROM patrons
          WHERE anonymized_at IS NULL
          ORDER BY surname, coalesce(preferred_name, first_name), cardnumber",
     )?;
@@ -232,6 +235,9 @@ pub(crate) fn desk_duplicates(
         });
         if !same_person(on_file, typed) && !called.is_some_and(|called| same_person(called, typed))
         {
+            continue;
+        }
+        if !sight.covers(BranchId(row.get(6)?)) {
             continue;
         }
         found.total += 1;

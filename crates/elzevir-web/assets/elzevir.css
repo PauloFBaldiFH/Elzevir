@@ -2585,6 +2585,14 @@ button.quiet { border: 1px solid var(--elzevir-color-border-strong); background:
 #studio-columns .studio-column[hidden] {display:none}
 .report-studio textarea, .report-studio pre {width:100%; box-sizing:border-box; font:1rem/1.5 monospace; overflow:auto}
 .report-studio textarea {padding:.75rem}
+.panel-cards {list-style:none; margin:1rem 0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr)); gap:1rem}
+.panel-cards > li {display:flex; flex-direction:column; gap:.6rem; min-width:0; padding:1rem; border:1px solid var(--elzevir-color-border); border-radius:.5rem}
+.panel-cards :is(h2,p,dl,dd) {margin:0; overflow-wrap:anywhere}
+.panel-cards h2 {font-size:1rem}
+.panel-cards dl {display:grid; gap:.4rem}
+.panel-cards dl > div {display:flex; flex-direction:column-reverse}
+.panel-cards dd {font-size:1.75rem; line-height:1.2; font-variant-numeric:tabular-nums}
+.panel-cards form {margin-block-start:auto}
 .report-questions > div, .report-questions > fieldset {margin-block:1rem}
 .report-questions > div > label {display:block; margin-block-end:.35rem}
 .report-questions select {font:inherit; padding:.6rem; border:1px solid var(--elzevir-color-border); border-radius:.4rem}

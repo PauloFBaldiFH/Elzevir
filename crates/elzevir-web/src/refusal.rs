@@ -153,7 +153,7 @@ fn busy(t: &I18n, path: &str, wanted: &Wanted) -> Option<Response> {
 }
 
 /// One sentence as an alert paragraph, for a refused part of a page.
-fn alert(sentence: &str) -> String {
+pub(crate) fn alert(sentence: &str) -> String {
     format!(
         r#"<p class="codes-alert codes-refused" role="alert">{}</p>"#,
         askama::filters::escape(sentence, askama::filters::Html)

@@ -298,11 +298,19 @@ fn cli_rehearses_reviews_then_writes_a_patron_page() {
         ElzevirHandler,
     )
     .unwrap();
-    let found = store.search(&PatronQuery::parse("C-100").unwrap()).unwrap();
+    let found = store
+        .search(
+            elzevir_app::staff::StaffId(0),
+            &PatronQuery::parse("C-100").unwrap(),
+        )
+        .unwrap();
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].surname, "Lima Ficticia");
     let by_cpf = store
-        .search(&PatronQuery::parse("111.444.777-35").unwrap())
+        .search(
+            elzevir_app::staff::StaffId(0),
+            &PatronQuery::parse("111.444.777-35").unwrap(),
+        )
         .unwrap();
     assert_eq!(by_cpf.len(), 1);
     store.shutdown().unwrap();
