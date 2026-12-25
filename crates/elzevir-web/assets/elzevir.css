@@ -1798,6 +1798,8 @@ a.card-works { text-decoration: none; }
 .call-place li span { font-family: monospace; }
 .call-profiles { margin-block: 2rem; }
 .call-profiles summary { padding: 8px 0; cursor: pointer; font-weight: 600; }
+.digits-misfit { margin: 4px 0; padding: 4px 8px; border-radius: 6px; background: var(--elzevir-color-warning-bg); color: var(--elzevir-color-warning-text); }
+.digits-misfit[hidden] { display: none; }
 .call-profile { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap: 12px; }
 .call-profile output { white-space: pre-wrap; overflow-wrap: anywhere; font-family: monospace; }
 .call-profile output:not(:empty) { border-inline-start: 3px solid var(--inst-accent); padding: 8px; }
