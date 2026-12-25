@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Paying and writing off what a patron owes (docs/specs/circulation/account.md).
 
+use crate::cash::{CashRegisterId, NoCashSession};
 use crate::loans::{RenewRefusal, Renewed};
+use crate::patron_payment_methods::PaymentMethodId;
 use elzevir_domain::account::{
     CreditType, DebitType, ManualKind, PaymentKind, PaymentRefusal, Reduction,
 };
@@ -76,7 +78,11 @@ pub struct PaymentRequest {
     /// The method the payment was received in, when the staff say (item 51); only a payment
     /// has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub method: Option<crate::patron_payment_methods::PaymentMethodId>,
+    pub method: Option<PaymentMethodId>,
+    /// The cash register the money enters, where the library keeps one
+    /// (docs/specs/circulation/cash-register.md, item 14).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub register: Option<CashRegisterId>,
     /// The form this request came from; none when it came from no form, as in the replay
     /// of a day of Koha.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -147,6 +153,9 @@ pub enum PayRefusal {
     /// A write-off, a replacement or a compensation receives no money, so it has no method.
     #[error("only a payment has a payment method")]
     NothingReceived,
+    /// The money has no session of a cash register to go into.
+    #[error(transparent)]
+    NoSession(#[from] NoCashSession),
     /// The amount does not fit what is owed.
     #[error(transparent)]
     Amount(#[from] PaymentRefusal),
@@ -172,6 +181,7 @@ impl PayRefusal {
                 ..
             } => "account-error-method-required-none",
             Self::NothingReceived => "account-error-nothing-received",
+            Self::NoSession(refusal) => refusal.message_key(),
             Self::Amount(PaymentRefusal::NotPositive) => "account-error-not-positive",
             Self::Amount(PaymentRefusal::OverDue { .. }) => "account-error-over-due",
             Self::AlreadyRecorded(_) => "account-error-form-used",
@@ -195,6 +205,10 @@ pub struct VoidRequest {
     pub desk: BranchId,
     /// When, in the library's time zone.
     pub at: Zoned,
+    /// The cash register of the desk, for a payment whose session is over
+    /// (docs/specs/circulation/cash-register.md, item 18).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub register: Option<CashRegisterId>,
 }
 
 /// A void that happened.
@@ -226,6 +240,9 @@ pub enum VoidRefusal {
     /// The note is longer than [`MAX_VOID_NOTE_CHARS`].
     #[error("the note is too long")]
     NoteTooLong,
+    /// The payment was in a drawer, and no session is open to take it out of.
+    #[error(transparent)]
+    NoSession(#[from] NoCashSession),
 }
 
 impl VoidRefusal {
@@ -237,6 +254,7 @@ impl VoidRefusal {
             Self::UnknownLine | Self::NotACredit => "account-error-not-voidable",
             Self::AlreadyVoid => "account-error-already-void",
             Self::NoteTooLong => "account-error-note-too-long",
+            Self::NoSession(refusal) => refusal.message_key(),
         }
     }
 }
@@ -384,6 +402,13 @@ pub struct ReduceCharge {
     pub at: Zoned,
     /// The form this came from.
     pub send: SendId,
+    /// The method the money of a refund was handed back in, when the staff say
+    /// (docs/specs/circulation/cash-register.md, item 38).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<PaymentMethodId>,
+    /// The cash register it came out of.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub register: Option<CashRegisterId>,
 }
 
 impl ReduceCharge {
@@ -446,6 +471,12 @@ pub enum ReduceRefusal {
         /// The most it may be.
         most: Money,
     },
+    /// The method is not in the list: another account removed it meanwhile.
+    #[error("no such payment method")]
+    UnknownMethod,
+    /// The money has no session of a cash register to come out of.
+    #[error(transparent)]
+    NoSession(#[from] NoCashSession),
     /// The form was sent before and its credit is on the account.
     #[error("this form was already recorded")]
     AlreadyRecorded(Box<AlreadyRecorded>),
@@ -462,6 +493,8 @@ impl ReduceRefusal {
             Self::Reason(reason) => reason.message_key(),
             Self::MoreThanOwed { .. } => "account-reduce-error-owed",
             Self::MoreThanGiven { .. } => "account-reduce-error-given",
+            Self::UnknownMethod => "account-error-unknown-method",
+            Self::NoSession(refusal) => refusal.message_key(),
             Self::AlreadyRecorded(_) => "account-error-form-used",
         }
     }

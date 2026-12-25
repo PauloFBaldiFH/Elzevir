@@ -753,6 +753,10 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::OverdueNoticesAtSessionBranch => {
             boolean(policies.staff.overdue_notices_at_session_branch())
         }
+        ChoiceKey::RequestsOfOwnBranches => boolean(policies.staff.requests_of_own_branches()),
+        ChoiceKey::TransfersNeedEveryBranch => {
+            boolean(policies.staff.transfers_need_every_branch())
+        }
         ChoiceKey::DeskSounds => boolean(policies.staff.desk_sounds()),
         ChoiceKey::OwnBranchItems => boolean(policies.staff.own_branch_items()),
         ChoiceKey::PatronSuggestions => boolean(policies.staff.patron_suggestions()),

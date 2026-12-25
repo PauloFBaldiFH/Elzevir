@@ -10,7 +10,7 @@
 
 use elzevir_app::card_batches::{CardBatchCommand, CardBatches};
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
-use elzevir_app::circulation_rules::CirculationCommand;
+use elzevir_app::circulation_rules::{CirculationCommand, CirculationRefusal};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::discharges::Discharges;
 use elzevir_app::donors::{DonorCommand, DonorName, DonorQuery, Donors};
@@ -18,7 +18,7 @@ use elzevir_app::notices::{NoticeId, NoticeQueue};
 use elzevir_app::patron_batches::{
     BatchId, Choice, PatronBatchCommand, PatronBatches, PatronChange, PatronFilter,
 };
-use elzevir_app::patron_details::DetailRequests;
+use elzevir_app::patron_details::{DetailRequests, DetailsCommand};
 use elzevir_app::patron_enrolment::EnrolmentCommand;
 use elzevir_app::patron_erasure::ErasureRequests;
 use elzevir_app::patron_sheet::{
@@ -34,6 +34,7 @@ use elzevir_app::purchase_suggestions::PurchaseSuggestions;
 use elzevir_app::self_registration::SelfRegistrations;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{ProfileCommand, Reach, StaffProfiles};
+use elzevir_app::transfers::{TransferRefusal, TransferRequest};
 use elzevir_domain::acquisitions::donor::{Donor, DonorIdentity};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::guarantor::{GuaranteeRule, Guarantor};
@@ -352,15 +353,16 @@ fn a_guarantor_of_another_branch_stays_and_a_new_one_is_refused() {
     );
 }
 
-#[test]
-fn the_permission_shows_every_branch_and_the_reach_alone_does_not() {
-    let network = network();
+/// An account of the first branch only that may see the patrons of every branch.
+fn seer(network: &Network) -> StaffId {
     let seer = account(
         &network.store,
         "rede",
         &[
             Permission::StaffInterface,
             Permission::OperateDesk,
+            Permission::SeePatrons,
+            Permission::EditPatrons,
             Permission::SeeOtherBranchPatrons,
         ],
     );
@@ -372,6 +374,13 @@ fn the_permission_shows_every_branch_and_the_reach_alone_does_not() {
             ProfileCommand::SetReach { staff: seer, reach },
         )
         .unwrap();
+    seer
+}
+
+#[test]
+fn the_permission_shows_every_branch_and_the_reach_alone_does_not() {
+    let network = network();
+    let seer = seer(&network);
     let query = PatronQuery::parse("modelo").unwrap();
     let found = network.store.search_page(seer, &query, 0).unwrap();
     assert_eq!(found.total, 3);
@@ -651,4 +660,115 @@ fn what_patrons_of_another_branch_asked_for_is_neither_listed_nor_counted() {
             seen as u64
         );
     }
+}
+
+/// Item 42d: with the library's choice, seeing a patron of another branch is not deciding
+/// what they asked for (Koha: `IndependentBranchesPatronModifications`).
+#[test]
+fn the_changes_asked_for_at_another_branch_wait_for_an_account_of_that_branch() {
+    let mut network = network();
+    network.desk = seer(&network);
+    let database = rusqlite::Connection::open(network.dir.path().join("elzevir.db")).unwrap();
+    for patron in network.patrons {
+        database
+            .execute(
+                "INSERT INTO patron_detail_requests (patron_id, changes, asked_at)
+                 VALUES (?1, '{\"phone\":\"5555\"}', 1764590400)",
+                [patron.0],
+            )
+            .unwrap();
+    }
+    let seen = |actor| {
+        let listed = DetailRequests::waiting(&network.store, actor).unwrap();
+        let counted = network.store.patrons_work(actor).unwrap().detail_requests;
+        assert_eq!(listed.len() as u64, counted);
+        counted
+    };
+    assert_eq!((seen(network.manager), seen(network.desk)), (3, 3));
+
+    database
+        .execute("UPDATE staff_settings SET requests_of_own_branches = 1", [])
+        .unwrap();
+    // An account of every branch loses nothing; the record of the other patron still opens.
+    assert_eq!((seen(network.manager), seen(network.desk)), (3, 1));
+    let [own, south, east] = network.patrons;
+    let sul = network.branches.get(1).copied();
+    let deny = |patron| PatronCommand::Details(DetailsCommand::Deny(patron));
+    let approve = PatronCommand::Details(DetailsCommand::Approve(south));
+    assert_eq!(network.unseen(approve), sul);
+    assert_eq!(network.unseen(deny(south)), sul);
+    assert_eq!(network.unseen(network.update(1, 1)), None);
+    assert_eq!(network.unseen(deny(own)), None);
+    assert_eq!((seen(network.manager), seen(network.desk)), (2, 0));
+    let everywhere = account(
+        &network.store,
+        "cadastro",
+        &[Permission::StaffInterface, Permission::EditPatrons],
+    );
+    network
+        .store
+        .submit_as(everywhere.0, WriteCommand::Patrons(deny(east)))
+        .unwrap()
+        .wait()
+        .unwrap();
+}
+
+/// Item 42d (Koha: `IndependentBranchesTransfers`): the refusal comes before anything is
+/// looked up, so an unknown barcode tells the two apart.
+#[test]
+fn only_an_account_of_every_branch_sends_items_when_the_library_chooses() {
+    let network = network();
+    let [from, to, _] = network.branches;
+    let send = |actor: StaffId| {
+        let request = TransferRequest {
+            barcode: "no such item".to_owned(),
+            from,
+            to,
+            ignore_hold: false,
+            at: "2026-11-20T15:00:00-03:00[America/Sao_Paulo]"
+                .parse()
+                .unwrap(),
+        };
+        let done = network
+            .store
+            .submit_as(
+                actor.0,
+                WriteCommand::Circulation(CirculationCommand::Transfer(request)),
+            )
+            .unwrap()
+            .wait();
+        match done {
+            Err(CommandFailed::Rejected(WriteRefusal::Circulation(
+                CirculationRefusal::Transfer(refusal),
+            ))) => refusal,
+            other => panic!("expected a refused transfer, got {other:?}"),
+        }
+    };
+    let logistics = [
+        Permission::StaffInterface,
+        Permission::OperateDesk,
+        Permission::CirculationBackOffice,
+    ];
+    let everywhere = account(&network.store, "logistica", &logistics);
+    let limited = account(&network.store, "malote", &logistics);
+    network
+        .store
+        .change(
+            network.manager,
+            ProfileCommand::SetReach {
+                staff: limited,
+                reach: Reach::Only([from].into()),
+            },
+        )
+        .unwrap();
+    assert_eq!(send(limited), TransferRefusal::UnknownBarcode);
+    rusqlite::Connection::open(network.dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "UPDATE staff_settings SET transfers_need_every_branch = 1",
+            [],
+        )
+        .unwrap();
+    assert_eq!(send(limited), TransferRefusal::OnlyEveryBranch);
+    assert_eq!(send(everywhere), TransferRefusal::UnknownBarcode);
 }

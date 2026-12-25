@@ -49,6 +49,8 @@ pub(super) fn asked(
         desk: library.central,
         at: AT.parse().unwrap(),
         send: SendId::parse(&format!("{form:064x}")).unwrap(),
+        register: None,
+        method: None,
     }
 }
 

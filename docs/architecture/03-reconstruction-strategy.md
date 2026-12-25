@@ -1320,7 +1320,7 @@ Koha migration, pull request slices, and lane:
 |---|---|---|---|
 | `W7-01` | None. The report of the switch says which modules the library used, with counts | 3: registry and router ([modules.md](../specs/operations/modules.md)); writer, exports, and filters (tasks, reports, and the API enter the registry with the first module that has them, item 20 of the specification); switch screen with its History, the portal and the harvesters following the choice; on `main` with the third. The refusal for open obligations enters with the first module that has one | One |
 | `W6-02` | None. The report says how many lines wait in Koha's queue | 3: lines and both files ([offline.md](../specs/circulation/offline.md)), with the recording of the oracle; applying and contradictions; screens, module, and choices; on `main` with the third, at N3 for the due date and N2, awaiting N4, for the rest | Two: the lines with the second, the choices and the permission with the third, so that no choice exists before it has an effect |
-| `W7-02` | `cash_registers`, `cash_register_actions` as sessions "not counted", `accountlines.register_id` | 4: registers and sessions; the line and what is expected; closing and movements; report and switch | One |
+| `W7-02` | `cash_registers`, `cash_register_actions` as sessions "not counted", `accountlines.register_id` | 4 ([cash-register.md](../specs/circulation/cash-register.md)): registers, sessions, the line and what is expected, with the recording of the oracle; module, permissions, choices, and the screens of the day; count, closing, and the printed summary; report and switch | Two: the tables with the first, the choices and the permissions with the second |
 | `W6-01` | `courses`, `course_instructors`, `course_items`, `course_reserves`, with the **stored** values as the Item's own | 5: overlay and scenarios; courses and lists; OPAC and API; end and counts; switch | One |
 | `W6-03` | `illrequests` with attributes, comments, and batches; patrons of `ILLPartnerCode` as partners | 7: partners; request and queue; temporary Item; lending ours; OPAC, notices, and cost; switch and report; ISO 18626 | Two |
 | `H-01a` | `recalls`: open ones as holds that ask for the return; five kinds of rule | 4: scenarios and rules; the act; fine, notices, and OPAC; switch | One |
@@ -1648,15 +1648,15 @@ Paulo approved the plan on 2026-12-22, with the seven choices recorded in [ADR 0
 | `CC2-03`, merged | Import and export of lists, and Koha's `z3950servers` in the switch | `CC2-01` | — | N3 for the migration; N2 for the rest |
 | `CC2-04`, merged | Passwords and settings per server | `CC2-02` | — | N3 for the query; N2 for the rest |
 | `CC3-01`, merged | One search as one job, with limits, answers as they arrive, and Stop | `CC2-01` | — | N2, awaiting N4 |
-| `CC3-02` | Automatic pause, pace per provider, and the health of the servers | `CC3-01` | — | N2 |
-| `CC3-03` | Kept answers, the search fields Koha has and Elzevir lacks, and the profile of each server | `CC3-01` | — | N3 for the query; N2 for the rest |
-| `CC4-01` | Repeated results joined and ordered by completeness | `CC3-01` | — | N2, awaiting N4 |
-| `CC4-02` | The suggested Work, and only the Instance | `CC4-01` | — | N2, awaiting N4 |
-| `CC4-03` | Comparison, completing fields, only the Work, and the Item draft | `CC4-02` | — | N2, awaiting N4 |
-| `CC5-01` | RDF/XML read, and BIBFRAME over SRU | `CC4-02` | — | N2 |
-| `CC5-02` | A record by its address; Open Library and Crossref as last resorts | `CC5-01` | — | N2 |
-| `CC6-01` | The command that collects, normalizes and tests, and the starting list | `CC2-03`, `CC3-02` | Paulo sees the list of servers it will ask | N2 |
-| `CC6-02` | Discovery from the screen, with pause, resumption and review | `CC6-01` | — | N2, awaiting N4 |
+| `CC3-02`, merged | Automatic pause, pace per provider, and the health of the servers | `CC3-01` | — | N2 |
+| `CC3-03`, merged | Kept answers, the search fields Koha has and Elzevir lacks, and the profile of each server | `CC3-01` | — | N3 for the query; N2 for the rest |
+| `CC4-01`, merged | Repeated results joined and ordered by completeness | `CC3-01` | — | N2, awaiting N4 |
+| `CC4-02`, merged | The suggested Work, and only the Instance | `CC4-01` | — | N2, awaiting N4 |
+| `CC4-03`, merged | Comparison, completing fields, only the Work, and the Item draft | `CC4-02` | — | N2, awaiting N4 |
+| `CC5-01`, merged | RDF/XML read, and BIBFRAME over SRU | `CC4-02` | — | N2 |
+| `CC5-02`, merged | A record by its address; Open Library and Crossref as last resorts | `CC5-01` | — | N2 |
+| `CC6-01`, merged | The command that collects, normalizes and tests, and the starting list | `CC2-03`, `CC3-02` | Paulo sees the list of servers it will ask | N2 |
+| `CC6-02`, merged | Discovery from the screen, with pause, resumption and review | `CC6-01` | — | N2, awaiting N4 |
 
 | # | Accepted when |
 |---|---|
@@ -1677,7 +1677,9 @@ Paulo approved the plan on 2026-12-22, with the seven choices recorded in [ADR 0
 | `CC6-01` | The same input gives the same file; no test uses the network; a server that finds everything or nothing is refused. |
 | `CC6-02` | A restart in the middle resumes where it stopped; nothing enters use without a mark. |
 
-**Migrations.** Five, numbered in the common queue: the servers (`CC2-01`), their logins (`CC2-04`), their health and the exceptions of the library's own network (`CC3-02`), and the origin of a Work (`CC4-03`).
+**Migrations.** Six, numbered in the common queue: the servers (`CC2-01`, 267), their logins (`CC2-04`, 299), their health and the exceptions of the library's own network (`CC3-02`, 318 and 330), the index of the Works with no Instance (`CC4-03`, 365), and the last discovery (`CC6-02`, 381).
+
+**Added on the way** (Paulo, 2026-12-25): the ISBN agency of Brazil among the last resorts, and a starting list that the workflow `public-servers.yml` refreshes every month and a library can read between two versions ([copy cataloging](../specs/catalog/copy-cataloging.md), items 35e and 40b to 40f). The addresses of the old directories are not asked yet.
 
 **Points of contact.** `X-03` and `W4-17` keep what Elzevir's own servers still lack. `W3-10` uses this search: whichever of it and `CC3-01` comes second adapts to the first. The assistant and the capture station by photograph keep using the `DraftSource` port. `CC2-04` reuses the secret file of ADR 0028.
 

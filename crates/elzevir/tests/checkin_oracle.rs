@@ -465,6 +465,7 @@ fn credit(
             at: zoned(at),
             method: None,
             send: None,
+            register: None,
         }),
     ) else {
         panic!("the {kind:?} failed");

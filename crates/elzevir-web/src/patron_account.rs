@@ -390,6 +390,7 @@ async fn recorded(
             note: (!note.is_empty()).then(|| note.to_owned()),
             desk,
             at: now(state),
+            register: None,
         });
         outcome.notices = void_notices(loans, actor, command, t).await?;
         return Ok(outcome);
@@ -417,6 +418,7 @@ async fn recorded(
         desk,
         at: now(state),
         send: Some(send),
+        register: None,
     });
     match circulate(loans, actor, command, t).await? {
         Ok(CirculationOutput::Paid(paid)) => {

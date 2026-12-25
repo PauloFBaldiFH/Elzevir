@@ -1549,14 +1549,23 @@ const MIGRATIONS: &[&str] = &[
     // 390: what on-site loans count for and become (policy-choices.md, items 77 and 78),
     // columns added by `circulation_settings::add_on_site_loans_columns`.
     "",
-    // 391: who uses the library on site and the box kept (policy-choices.md, items 80 and
-    // 81), columns added by `circulation_settings::add_on_site_use_columns`.
+    // 391: what an account of some branches does not do for the others (staff-profiles.md, item
+    // 42d), columns added by `circulation_settings::add_own_branch_columns`.
     "",
-    // 392: what the desk does with a Work for older people (policy-choices.md, item
-    // 82), a column added by `circulation_settings::add_younger_than_audience_column`.
+    // 392: the ways to the full text (full-text.md, item 10), columns that
+    // `full_text::add_columns_of_full_text` adds when missing.
+    "SELECT 1;",
+    // 393: the cash registers and their sessions (circulation/cash-register.md, items 1 to 27);
+    // which payment methods are cash is a column that `cash::add_columns` adds when missing.
+    include_str!("cash_registers.sql"),
+    // 394: who uses the library on site and the box kept (policy-choices.md, items 81 and
+    // 82), columns added by `circulation_settings::add_on_site_use_columns`.
     "",
-    // 393: the question of a title the patron had before (policy-choices.md, items 83 and
-    // 84), columns added by `circulation_settings::add_previous_loan_columns`.
+    // 395: what the desk does with a Work for older people (policy-choices.md, item
+    // 83), a column added by `circulation_settings::add_younger_than_audience_column`.
+    "",
+    // 396: the question of a title the patron had before (policy-choices.md, items 84 and
+    // 85), columns added by `circulation_settings::add_previous_loan_columns`.
     "",
 ];
 
@@ -1698,6 +1707,8 @@ const KEPT_REPORTS_VERSION: i64 = 359;
 const SESSION_BRANCH_VERSION: i64 = 380;
 /// The migration of the branch the screens of rules open at (R-02).
 const OPENING_BRANCH_VERSION: i64 = 384;
+/// The migration of what is kept to the branches of an account (R-02).
+const OWN_BRANCH_VERSION: i64 = 391;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1842,12 +1853,16 @@ const NEXT_SHELF_VERSION: i64 = 388;
 const RENTAL_FEES_VERSION: i64 = 389;
 /// The migration of what on-site loans count for and become (W2-29).
 const ON_SITE_LOANS_VERSION: i64 = 390;
+/// The migration of the ways to the full text (W4-11).
+const FULL_TEXT_VERSION: i64 = 392;
+/// The migration of the cash registers (W7-02).
+const CASH_REGISTERS_VERSION: i64 = 393;
 /// The migration of who uses the library on site and the box kept (W2-29).
-const ON_SITE_USE_VERSION: i64 = 391;
+const ON_SITE_USE_VERSION: i64 = 394;
 /// The migration of the age the audience of a Work starts at (W2-29).
-const YOUNGER_THAN_AUDIENCE_VERSION: i64 = 392;
+const YOUNGER_THAN_AUDIENCE_VERSION: i64 = 395;
 /// The migration of the question of a title the patron had before (W2-29).
-const PREVIOUS_LOAN_VERSION: i64 = 393;
+const PREVIOUS_LOAN_VERSION: i64 = 396;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2293,6 +2308,7 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
             crate::circulation_settings::add_holds_per_item_column(connection)?;
         }
         OFFLINE_CHOICES_VERSION => crate::circulation_settings::add_offline_columns(connection)?,
+        OWN_BRANCH_VERSION => crate::circulation_settings::add_own_branch_columns(connection)?,
         _ => {}
     }
     add_portal_columns(connection, version)
@@ -2304,12 +2320,13 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     match version {
         POPULAR_VERSION => crate::popular::add_choice(connection)?,
         NEXT_SHELF_VERSION => crate::next_shelf::add_choice(connection)?,
+        FULL_TEXT_VERSION => crate::full_text::add_columns_of_full_text(connection)?,
         _ => {}
     }
     add_fee_choice_columns(connection, version)
 }
 
-/// The columns of the choices about the fees of holds and loans.
+/// The columns of the choices about the fees of holds and loans, and of the payment methods.
 fn add_fee_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
     if version == HOLD_FEES_VERSION {
         crate::circulation_settings::add_hold_fee_columns(connection)?;
@@ -2336,6 +2353,9 @@ fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), 
     }
     if version == RENTAL_FEES_VERSION {
         crate::circulation_settings::add_rental_fee_columns(connection)?;
+    }
+    if version == CASH_REGISTERS_VERSION {
+        crate::cash::add_columns(connection)?;
     }
     Ok(())
 }

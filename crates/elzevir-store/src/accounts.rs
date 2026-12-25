@@ -8,6 +8,7 @@ use elzevir_app::accounts::{
     Voided,
 };
 use elzevir_app::audit_entities::AuditEntity;
+use elzevir_app::cash::NoCashSession;
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_domain::account::{
@@ -21,6 +22,8 @@ use jiff::Zoned;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::cash::lines as session_lines;
+use crate::cash::lines::{NoPlace, Place};
 use crate::catalog::exists;
 use crate::loss_settled::loss_settled;
 use crate::{CommandFailed, StoreError};
@@ -407,13 +410,25 @@ const fn refused_payment(refusal: PayRefusal) -> CommandFailed<WriteRefusal> {
     CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Pay(refusal)))
 }
 
-/// The name of the method the money was received in, which may be `required` (account.md,
-/// item 54).
+/// The place of a line in a session of a cash register, or the refusal as this command says
+/// it (docs/specs/circulation/cash-register.md, item 24).
+pub(crate) fn placed(
+    found: Result<Option<Place>, NoPlace>,
+    refused: impl FnOnce(NoCashSession) -> CommandFailed<WriteRefusal>,
+) -> Result<Option<Place>, CommandFailed<WriteRefusal>> {
+    found.map_err(|error| match error {
+        NoPlace::Refused(refusal) => refused(refusal),
+        NoPlace::Storage(error) => error.into(),
+    })
+}
+
+/// The name of the method the money was received in and whether it is cash; a method may be
+/// `required` (account.md, item 54).
 fn method_stated(
     connection: &Connection,
     request: &PaymentRequest,
     required: Resolved<bool>,
-) -> Result<Option<String>, CommandFailed<WriteRefusal>> {
+) -> Result<Option<(String, bool)>, CommandFailed<WriteRefusal>> {
     let refused = refused_payment;
     let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
     Ok(match request.method {
@@ -428,7 +443,7 @@ fn method_stated(
             return Err(refused(PayRefusal::NothingReceived));
         }
         Some(method) => Some(
-            crate::patron_payment_methods::name(connection, method)
+            crate::patron_payment_methods::stated(connection, method)
                 .map_err(storage)?
                 .ok_or_else(|| refused(PayRefusal::UnknownMethod))?,
         ),
@@ -478,6 +493,15 @@ pub(crate) fn receive_payment(
         return Err(refused(PayRefusal::UnknownLine));
     }
     let method = method_stated(connection, request, method_required)?;
+    let place = if request.kind == PaymentKind::Payment {
+        let is_cash = method.as_ref().map(|(_, is_cash)| *is_cash);
+        placed(
+            session_lines::place(connection, (request.register, request.desk), is_cash),
+            |refusal| refused(refusal.into()),
+        )?
+    } else {
+        None
+    };
     let chosen = owing(connection, request.patron, &request.lines)
         .map_err(storage)?
         .ok_or_else(|| refused(PayRefusal::UnknownLine))?;
@@ -496,7 +520,7 @@ pub(crate) fn receive_payment(
                 request.desk.0,
                 at,
                 request.send.as_ref().map(SendId::as_str),
-                method
+                method.map(|(name, _)| name)
             ],
         )
         .map_err(storage)?;
@@ -508,6 +532,7 @@ pub(crate) fn receive_payment(
             params![credit, -request.amount.0, at],
         )
         .map_err(storage)?;
+    session_lines::keep(connection, credit, place).map_err(storage)?;
     let terms = (&request.at, policy);
     let mut settled =
         settle(connection, (credit, request.amount), &chosen, terms).map_err(storage)?;
@@ -754,6 +779,14 @@ fn voidable(
 pub(crate) fn void(connection: &Connection, request: &VoidRequest) -> Applied {
     let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
     let credit_amount = voidable(connection, request)?;
+    let place = placed(
+        session_lines::place_of_void(connection, request.line.0, (request.register, request.desk)),
+        |refusal| {
+            CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Void(
+                refusal.into(),
+            )))
+        },
+    )?;
     let void = void_credit(
         connection,
         (request.line.0, request.patron.0, credit_amount),
@@ -761,6 +794,7 @@ pub(crate) fn void(connection: &Connection, request: &VoidRequest) -> Applied {
         &request.at.to_string(),
     )
     .map_err(storage)?;
+    session_lines::keep(connection, void, place).map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::Voided(
         Voided {
             void: AccountLineId(void),

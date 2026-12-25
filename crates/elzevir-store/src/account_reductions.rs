@@ -13,7 +13,9 @@ use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
 use rusqlite::{Connection, OptionalExtension, params};
 
-use crate::accounts::{owed, recorded, settle};
+use crate::accounts::{owed, placed, recorded, settle};
+use crate::cash::lines as session_lines;
+use crate::cash::lines::Place;
 use crate::catalog::exists;
 use crate::{CommandFailed, StoreError};
 
@@ -167,16 +169,52 @@ pub(crate) fn reduce(
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
     let request = request.checked().map_err(refused)?;
     let charge = checked(connection, &request)?;
-    post(connection, &request, charge, policy)
+    let handed = handed(connection, &request)?;
+    post(connection, &request, (charge, handed), policy)
         .map(|reduced| WriteOutput::Circulation(CirculationOutput::Reduced(reduced)))
         .map_err(|error| CommandFailed::from(StoreError::from(error)))
+}
+
+/// How the money of a refund leaves: by which method, and out of which session of a cash
+/// register (docs/specs/circulation/cash-register.md, items 14 and 38).
+#[derive(Default)]
+struct Handed {
+    method: Option<String>,
+    place: Option<Place>,
+}
+
+/// Nothing leaves but by a refund handed to the patron.
+fn handed(
+    connection: &Connection,
+    request: &ReduceCharge,
+) -> Result<Handed, CommandFailed<WriteRefusal>> {
+    if request.reduction != Reduction::Refund(RefundTo::Patron) {
+        return Ok(Handed::default());
+    }
+    let method = request
+        .method
+        .map(|method| {
+            crate::patron_payment_methods::stated(connection, method)
+                .map_err(StoreError::from)?
+                .ok_or_else(|| refused(ReduceRefusal::UnknownMethod))
+        })
+        .transpose()?;
+    let is_cash = method.as_ref().map(|(_, is_cash)| *is_cash);
+    let place = placed(
+        session_lines::place(connection, (request.register, request.desk), is_cash),
+        |refusal| refused(refusal.into()),
+    )?;
+    Ok(Handed {
+        method: method.map(|(name, _)| name),
+        place,
+    })
 }
 
 /// Writes the lines and movements of a reduction that may be made.
 fn post(
     connection: &Connection,
     request: &ReduceCharge,
-    charge: Reducible,
+    (charge, leaving): (Reducible, Handed),
     policy: &CirculationPolicy,
 ) -> rusqlite::Result<Reduced> {
     let (at, amount) = (request.at.to_string(), request.amount);
@@ -222,8 +260,9 @@ fn post(
     if handed {
         connection.execute(
             "INSERT INTO account_lines (patron_id, debit_type, amount, outstanding, item_id,
-                                        branch_id, note, created_at, updated_at)
-             SELECT patron_id, ?2, ?3, ?3, item_id, ?4, ?5, ?6, ?6
+                                        branch_id, note, created_at, updated_at,
+                                        payment_method)
+             SELECT patron_id, ?2, ?3, ?3, item_id, ?4, ?5, ?6, ?6, ?7
              FROM account_lines WHERE id = ?1",
             params![
                 request.line.0,
@@ -231,10 +270,12 @@ fn post(
                 amount.0,
                 request.desk.0,
                 request.reason,
-                at
+                at,
+                leaving.method
             ],
         )?;
         let line = connection.last_insert_rowid();
+        session_lines::keep(connection, line, leaving.place)?;
         offset(None, Some(line), "CREATE", amount.0)?;
         settle(connection, credited, &[(line, amount)], terms)?;
         payout = Some(AccountLineId(line));

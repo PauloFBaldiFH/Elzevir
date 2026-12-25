@@ -131,6 +131,7 @@ mod family_deletion;
 mod form_sections;
 mod form_settings;
 mod found_by;
+mod full_text;
 mod fund_form;
 mod fund_uses;
 mod funds;
@@ -785,6 +786,8 @@ struct Shared {
     popular: OnceLock<Arc<elzevir_app::popular::PopularTitles>>,
     /// The shelves the public walks along, when they are connected.
     shelves: OnceLock<Arc<dyn elzevir_app::next_shelf::PublicShelves>>,
+    /// The ways to the full text (docs/specs/opac/full-text.md).
+    full_text: std::sync::RwLock<Arc<elzevir_app::full_text::FullText>>,
     /// The mistakes the public reports in the records, when they are connected.
     record_reports: OnceLock<Arc<dyn elzevir_app::record_reports::RecordReports>>,
     config: WebConfig,
@@ -837,6 +840,7 @@ impl Shared {
             missed_book: OnceLock::new(),
             popular: OnceLock::new(),
             shelves: OnceLock::new(),
+            full_text: std::sync::RwLock::default(),
             record_reports: OnceLock::new(),
             config,
         }
@@ -2613,6 +2617,7 @@ fn content_routes() -> Router<AppState> {
         .merge(opac_lists::routes())
         .merge(popular::routes())
         .merge(next_shelf::routes())
+        .merge(full_text::routes())
         .merge(cite_page::routes())
         .route(
             "/equipe/conteudo",

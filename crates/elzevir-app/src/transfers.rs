@@ -148,6 +148,10 @@ pub enum TransferRefusal {
     /// (Koha: `NotAllowed`).
     #[error("a transfer limit forbids this")]
     NotAllowed,
+    /// The library lets only an account that works at every branch send Items (Koha:
+    /// `IndependentBranchesTransfers`; docs/specs/operations/staff-profiles.md, item 42d).
+    #[error("only an account of every branch sends items to another")]
+    OnlyEveryBranch,
 }
 
 impl TransferRefusal {
@@ -161,6 +165,7 @@ impl TransferRefusal {
             Self::Withdrawn => "transfer-error-withdrawn",
             Self::NoTransfer => "transfer-error-none",
             Self::NotAllowed => "transfer-error-not-allowed",
+            Self::OnlyEveryBranch => "transfer-error-only-every-branch",
         }
     }
 }
