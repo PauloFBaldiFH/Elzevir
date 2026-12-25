@@ -152,6 +152,7 @@
 /equipe/periodicos/receber: receive_issues
 /equipe/periodicos/reclamacoes: claim_issues
 /equipe/periodicos/vencimentos: check_expiry
+/equipe/portal/buscas-sem-resultado: news_and_pages
 /equipe/preferencias: everyone
 /equipe/relatorios: everyone
 /equipe/relatorios/devolucoes: operate_desk
@@ -159,3 +160,4 @@
 /equipe/relatorios/estudio: report_studio
 /equipe/relatorios/estudio/assistente: none
 /equipe/relatorios/estudio/modelos: report_studio
+/equipe/relatorios/instituicao: report_studio

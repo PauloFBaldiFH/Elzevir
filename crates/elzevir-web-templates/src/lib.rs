@@ -10,6 +10,7 @@ pub use bar_suggestions::{BarSuggestion, BarSuggestions};
 mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
 mod report_editor;
+mod report_institution;
 mod report_run;
 mod report_statement;
 mod self_renewal;
@@ -144,6 +145,7 @@ mod staff_label_print;
 mod staff_label_range;
 mod staff_late_orders;
 mod staff_library_lists;
+mod staff_missed_searches;
 mod staff_navigation;
 mod staff_notice_center;
 mod staff_notice_rules;
@@ -258,6 +260,10 @@ pub use relation_map::{
     Carries, RelationBlock, RelationColumn, RelationGroup, RelationLine, RelationMap, Tie,
 };
 pub use report_editor::ReportEditor;
+pub use report_institution::{
+    InstitutionReportRow, ReportGive, ReportGroupRow, ReportGroups, ReportOfAll, ReportShelf,
+    ReportsOfAll,
+};
 pub use report_run::{
     ChartJoint, ChartLine, ChartName, ChartPoint, ChartShape, ChartStrip, ReportAnswer, ReportCell,
     ReportHeading, ReportQuestion, ReportRun, ReportRunChart, ReportRunLines, ReportSend,
@@ -418,6 +424,10 @@ pub use staff_late_orders::{LateOrderRow, LateVendorChoice, StaffLateOrders};
 pub use staff_library_lists::{
     LibraryListChoice, LibraryListEntryRow, LibraryListOption, LibraryListRow, ListSortChoice,
     StaffLibraryList, StaffLibraryListAdding, StaffLibraryLists,
+};
+pub use staff_missed_searches::{
+    MissedAuthorityGroup, MissedAuthorityPage, MissedAuthorityView, MissedNoisePage,
+    MissedPeriodView, MissedSearchesPage, MissedTermView, NoiseTermView,
 };
 pub use staff_navigation::{HubPlace, PinGroup, PinRow, StaffNavigation};
 pub use staff_notice_center::{NoticeRow, NoticeTab, RunRow, StaffNoticeCenter};

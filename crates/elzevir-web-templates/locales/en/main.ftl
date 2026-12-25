@@ -6142,6 +6142,13 @@ trail-reports-run-own = report { $number }
 trail-reports-run-received = a report shared by a colleague
 trail-reports-run-unsaved = a report not saved yet
 trail-reports-save = Report saved
+trail-reports-give = Given to the institution as "{ $name }"
+trail-reports-shelve = Put in another group
+trail-reports-remove = Deleted for everyone: "{ $name }"
+trail-reports-group = Group of reports changed
+trail-report-about = History of the report "{ $name }"
+trail-report-gone = History of report { $number }, which was deleted
+trail-report-back = Back to the report
 trail-catalog-create-branch = Branch added: { $name }
 trail-catalog-create-policy = Circulation policy added: { $name }
 trail-catalog-change-registry-create = Added: { $name }
@@ -8661,6 +8668,47 @@ studio-library-added = Report added to favorites.
 studio-library-removed = Report removed from favorites.
 studio-library-skipped = An additional change was not sent. Check the list before trying again.
 studio-library-error = Could not update the report. Please try again.
+report-all-title = Reports of the institution
+report-all-about = Everyone who opens the Report Studio opens, runs, and changes these reports. Each account still sees only what its own permissions let it see.
+report-all-empty = The institution has no report yet. Give it one of yours, from its revision history, in the
+report-all-count = { $total ->
+    [one] 1 report. Page { $page } of { $pages }.
+   *[other] { $total } reports. Page { $page } of { $pages }.
+ }
+report-all-open = Details
+report-all-saved-by = Revision { $number }, saved by { $who } at { $when } (UTC).
+report-all-saved = Revision { $number }, saved at { $when } (UTC).
+report-all-delete = Delete this report
+report-all-delete-about = It stops existing for everyone, with all its revisions. Copies already made stay with whoever made them. The History keeps its title.
+report-all-delete-now = Delete for everyone
+report-all-refused = Nothing was changed: the report or the group is not there any more, or your account may not change it. Open the page again to see how it stands.
+report-all-behind = Nothing was saved: { $who } saved a newer revision at { $when } (UTC). Open the current revision and make your change there.
+report-all-taken = Nothing was saved: another report has this title. Choose another one.
+report-all-full = Nothing was saved: there can be { $most } reports here, and all are in use. Delete one first.
+report-group = Group
+report-subgroup = Subgroup
+report-group-any = Any group
+report-group-none = No group
+report-group-invalid = A name takes up to 60 characters in one line, and a subgroup needs a group.
+report-shelf-title = Where it stands
+report-shelf-hint = Pick a group that is there or write a new one. Without a group, the report is listed first.
+report-groups-title = Groups of reports
+report-groups-about = Giving a group the name of another joins the two.
+report-groups-empty = There is no group yet. One is created when a report is put in it.
+report-group-count = { $count ->
+    [0] No reports
+    [one] 1 report
+   *[other] { $count } reports
+ }
+report-group-rename = Rename
+report-group-delete = Delete
+report-group-delete-about = Its reports stay, with no group. The subgroups inside it are deleted too.
+report-group-delete-now = Delete the group
+report-give-title = Give to the institution
+report-give-about = The report leaves yours, with its revisions, and becomes everyone's. Whoever opens the Report Studio can run it, change it, and delete it. To keep one for yourself, make a copy.
+report-give-name = Write a title of up to 100 characters.
+report-give-now = Give to everyone
+studio-saved-by = Saved by
 studio-received = Shared with me
 studio-sharing = Share this revision
 studio-sharing-note = Review the title and definition before sharing. The recipient can save a private copy. Revoking access or saving a new revision prevents future opens. Copies already made stay with the recipient.
@@ -9903,6 +9951,72 @@ staff-report-branches-keep = Keep them
 staff-report-branches-saved = Report branches saved: { $granted } granted, { $revoked } revoked.
 staff-report-branch-own = This account cannot grant a report branch to itself. Another account that manages staff accounts must do it.
 staff-report-branch-gone = A branch on the form no longer exists; the other changes were saved.
+
+## What the public searched for and did not find (docs/specs/opac/searches-without-result.md)
+missed-title = Searches without a result
+missed-intro = What the public searched for in the online catalog and did not find. A term here may be a book to buy, another name for a subject you have, or noise.
+missed-limits = Nobody who searched is recorded. Terms searched only once, and numbers that look like documents or phones, are never shown. A search of the last quarter of an hour may not be here yet, and is lost if the power fails.
+missed-period = Period
+missed-period-days = Last { $days } days
+missed-total = { $count ->
+    [0] No term was searched twice without a result in this period.
+    [one] 1 term
+   *[other] { $count } terms
+}
+missed-term = What was searched
+missed-searches = Searches
+missed-days = On how many days
+missed-last = Last day
+missed-now = Finds today
+missed-now-count = { $count ->
+    [0] Nothing
+    [one] 1 record
+   *[other] { $count } records
+}
+missed-now-unknown = Could not check
+missed-actions = Actions
+missed-suggest = Suggest a purchase
+missed-suggest-of = Suggest a purchase: { $term }
+missed-authority = Lead to an authority
+missed-authority-of = Lead to an authority: { $term }
+missed-noise = Noise
+missed-noise-of = Noise: { $term }
+missed-noise-done = Marked as noise, and no longer counted: { $term }.
+missed-count-again = Count again
+missed-count-again-of = Count again: { $term }
+missed-counted-again = Counted again from now on: { $term }.
+missed-pages = Pages of the searches without a result
+missed-back = Searches without a result
+missed-noise-title = Terms marked as noise
+missed-noise-intro = These terms are not counted. Each mark ends after 180 days, because a term may be somebody’s name; if it is still searched, it comes back to the list.
+missed-noise-total = { $count ->
+    [0] No term is marked as noise.
+    [one] 1 term
+   *[other] { $count } terms
+}
+missed-marked = Marked on
+missed-authority-title = Lead a term to an authority
+missed-authority-intro = Who searches for “{ $term }” will find the records of the authority you choose. The term is added to its search terms and is not shown to the public.
+missed-authority-search = Start of the name of the subject, person or organization
+missed-authority-find = Find
+missed-authority-subjects = { $total ->
+    [0] No subject found
+   *[other] Subjects: { $shown } of { $total }
+}
+missed-authority-agents = { $total ->
+    [0] No person or organization found
+   *[other] People and organizations: { $shown } of { $total }
+}
+missed-authority-name = Name
+missed-authority-works = Works
+missed-authority-works-count = { $count }
+missed-authority-choose = Choose
+missed-authority-choose-of = Choose { $heading }
+missed-authority-done = Term added to the authority: { $term }. The search finds it in a few moments.
+missed-authority-known = Nothing changed: this authority already has this term. The search may need a few moments to find it.
+missed-authority-full = Nothing changed: this authority already has 50 search terms, the most it can have. Remove one in its record first.
+missed-authority-changed = Nothing changed: somebody edited this authority at the same moment. Choose it again.
+missed-authority-gone = Nothing changed: this authority is no longer in the catalog. Look for it again.
 
 ## Guarantors (docs/specs/circulation/guarantors.md)
 guarantors-title = Guarantors

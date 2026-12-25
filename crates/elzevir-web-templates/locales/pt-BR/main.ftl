@@ -4444,6 +4444,13 @@ trail-reports-run-own = o relatório { $number }
 trail-reports-run-received = um relatório compartilhado por um colega
 trail-reports-run-unsaved = um relatório ainda não salvo
 trail-reports-save = Relatório salvo
+trail-reports-give = Entregue à instituição como “{ $name }”
+trail-reports-shelve = Posto em outro grupo
+trail-reports-remove = Apagado para todos: “{ $name }”
+trail-reports-group = Grupo de relatórios alterado
+trail-report-about = Histórico do relatório “{ $name }”
+trail-report-gone = Histórico do relatório { $number }, que foi apagado
+trail-report-back = Voltar ao relatório
 trail-catalog-create-branch = Unidade cadastrada: { $name }
 trail-catalog-create-policy = Política de circulação cadastrada: { $name }
 trail-catalog-change-registry-create = Cadastrada: { $name }
@@ -7071,6 +7078,47 @@ studio-library-added = Relatório adicionado aos favoritos.
 studio-library-removed = Relatório retirado dos favoritos.
 studio-library-skipped = Uma alteração adicional não foi enviada. Confira a lista antes de tentar novamente.
 studio-library-error = Não foi possível atualizar o relatório. Tente novamente.
+report-all-title = Relatórios da instituição
+report-all-about = Quem abre o Estúdio de relatórios abre, executa e altera estes relatórios. Cada conta continua vendo só o que as suas permissões deixam.
+report-all-empty = A instituição ainda não tem relatórios. Entregue um dos seus, pelo histórico de revisões dele, no
+report-all-count = { $total ->
+    [one] 1 relatório. Página { $page } de { $pages }.
+   *[other] { $total } relatórios. Página { $page } de { $pages }.
+ }
+report-all-open = Detalhes
+report-all-saved-by = Revisão { $number }, gravada por { $who } em { $when } (UTC).
+report-all-saved = Revisão { $number }, gravada em { $when } (UTC).
+report-all-delete = Apagar este relatório
+report-all-delete-about = Ele deixa de existir para todos, com todas as revisões. As cópias já feitas ficam com quem as fez. O Histórico guarda o título.
+report-all-delete-now = Apagar para todos
+report-all-refused = Nada foi alterado: o relatório ou o grupo não existe mais, ou a sua conta não pode alterá-lo. Abra a página de novo para ver como está.
+report-all-behind = Nada foi gravado: { $who } gravou uma revisão mais nova em { $when } (UTC). Abra a revisão atual e faça a sua alteração nela.
+report-all-taken = Nada foi gravado: outro relatório já tem este título. Escolha outro.
+report-all-full = Nada foi gravado: cabem { $most } relatórios aqui, e todos os lugares estão em uso. Apague um primeiro.
+report-group = Grupo
+report-subgroup = Subgrupo
+report-group-any = Qualquer grupo
+report-group-none = Sem grupo
+report-group-invalid = Um nome tem até 60 caracteres em uma linha, e um subgrupo precisa de um grupo.
+report-shelf-title = Onde ele fica
+report-shelf-hint = Escolha um grupo que já existe ou escreva um novo. Sem grupo, o relatório aparece primeiro na lista.
+report-groups-title = Grupos de relatórios
+report-groups-about = Dar a um grupo o nome de outro junta os dois.
+report-groups-empty = Ainda não há grupos. Um grupo é criado quando um relatório é posto nele.
+report-group-count = { $count ->
+    [0] Nenhum relatório
+    [one] 1 relatório
+   *[other] { $count } relatórios
+ }
+report-group-rename = Renomear
+report-group-delete = Apagar
+report-group-delete-about = Os relatórios dele ficam, sem grupo. Os subgrupos dentro dele também são apagados.
+report-group-delete-now = Apagar o grupo
+report-give-title = Entregar à instituição
+report-give-about = O relatório sai dos seus, com as revisões, e passa a ser de todos. Quem abre o Estúdio de relatórios pode executá-lo, alterá-lo e apagá-lo. Para ficar com um só seu, faça uma cópia.
+report-give-name = Escreva um título de até 100 caracteres.
+report-give-now = Entregar a todos
+studio-saved-by = Gravada por
 studio-received = Compartilhados comigo
 studio-sharing = Compartilhar esta revisão
 studio-sharing-note = Confira o título e a definição antes de compartilhar. O destinatário pode salvar uma cópia privada. Revogar o acesso ou salvar uma nova revisão impede novas aberturas. As cópias já feitas ficam com o destinatário.
@@ -9897,6 +9945,72 @@ staff-report-branches-keep = Manter
 staff-report-branches-saved = Unidades de relatório salvas: { $granted } concedidas, { $revoked } revogadas.
 staff-report-branch-own = Esta conta não pode conceder unidade de relatório a si mesma. Outra conta que gerencia contas da equipe precisa fazer isso.
 staff-report-branch-gone = Uma unidade do formulário não existe mais; as outras mudanças foram salvas.
+
+## O que o público procurou e não achou (docs/specs/opac/searches-without-result.md)
+missed-title = Buscas sem resultado
+missed-intro = O que o público procurou no catálogo e não achou. Um termo daqui pode ser um livro a comprar, outro nome de um assunto que a biblioteca tem, ou ruído.
+missed-limits = Não fica registrado quem procurou. Termos procurados uma única vez e números que parecem documento ou telefone nunca aparecem. Uma busca do último quarto de hora pode ainda não estar aqui, e se perde se faltar energia.
+missed-period = Período
+missed-period-days = Últimos { $days } dias
+missed-total = { $count ->
+    [0] Nenhum termo foi procurado duas vezes sem resultado neste período.
+    [one] 1 termo
+   *[other] { $count } termos
+}
+missed-term = O que foi procurado
+missed-searches = Buscas
+missed-days = Em quantos dias
+missed-last = Último dia
+missed-now = Acha hoje
+missed-now-count = { $count ->
+    [0] Nada
+    [one] 1 registro
+   *[other] { $count } registros
+}
+missed-now-unknown = Não foi possível conferir
+missed-actions = Ações
+missed-suggest = Sugerir compra
+missed-suggest-of = Sugerir compra: { $term }
+missed-authority = Levar a uma autoridade
+missed-authority-of = Levar a uma autoridade: { $term }
+missed-noise = Ruído
+missed-noise-of = Ruído: { $term }
+missed-noise-done = Marcado como ruído, e não é mais contado: { $term }.
+missed-count-again = Voltar a contar
+missed-count-again-of = Voltar a contar: { $term }
+missed-counted-again = Volta a ser contado a partir de agora: { $term }.
+missed-pages = Páginas das buscas sem resultado
+missed-back = Buscas sem resultado
+missed-noise-title = Termos marcados como ruído
+missed-noise-intro = Estes termos não são contados. Cada marca termina depois de 180 dias, porque um termo pode ser o nome de alguém; se ainda for procurado, ele volta à lista.
+missed-noise-total = { $count ->
+    [0] Nenhum termo está marcado como ruído.
+    [one] 1 termo
+   *[other] { $count } termos
+}
+missed-marked = Marcado em
+missed-authority-title = Levar um termo a uma autoridade
+missed-authority-intro = Quem procurar “{ $term }” vai achar os registros da autoridade que você escolher. O termo entra nos termos de busca dela e não aparece para o público.
+missed-authority-search = Começo do nome do assunto, da pessoa ou da organização
+missed-authority-find = Procurar
+missed-authority-subjects = { $total ->
+    [0] Nenhum assunto encontrado
+   *[other] Assuntos: { $shown } de { $total }
+}
+missed-authority-agents = { $total ->
+    [0] Nenhuma pessoa ou organização encontrada
+   *[other] Pessoas e organizações: { $shown } de { $total }
+}
+missed-authority-name = Nome
+missed-authority-works = Obras
+missed-authority-works-count = { $count }
+missed-authority-choose = Escolher
+missed-authority-choose-of = Escolher { $heading }
+missed-authority-done = Termo incluído na autoridade: { $term }. A busca o encontra em alguns instantes.
+missed-authority-known = Nada mudou: esta autoridade já tem este termo. A busca pode levar alguns instantes para achá-lo.
+missed-authority-full = Nada mudou: esta autoridade já tem 50 termos de busca, o máximo. Retire um no registro dela antes.
+missed-authority-changed = Nada mudou: alguém editou esta autoridade no mesmo momento. Escolha-a de novo.
+missed-authority-gone = Nada mudou: esta autoridade não está mais no catálogo. Procure-a de novo.
 
 ## Fiadores
 guarantors-title = Fiadores

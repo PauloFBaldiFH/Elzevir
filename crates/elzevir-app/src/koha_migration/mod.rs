@@ -60,6 +60,7 @@ mod overdue_rules;
 mod place_names;
 pub(crate) mod policy_answers;
 mod print_settings;
+mod report_groups;
 mod restrictions;
 mod return_claims;
 mod rules;
@@ -768,6 +769,10 @@ pub struct KohaPlan {
     pub uploads: Vec<KohaUpload>,
     /// The search filters (advanced-search.md, item 57).
     pub search_filters: Vec<KohaSearchFilter>,
+    /// The groups and subgroups of Koha's saved reports, by name.
+    pub report_groups: Vec<crate::reports::institution::Shelf>,
+    /// Those without a name, or in a group that is not there.
+    pub report_groups_left: usize,
     /// The servers records are copied from (copy-cataloging.md, item 9).
     pub source_servers: SourceServersRead,
     /// The acquisitions modules' letters (koha-cutover.md, item 9d).
@@ -908,12 +913,9 @@ pub fn plan_with(
     suggestions::read(&tables.rows, &mut plan);
     acquisitions(&tables.rows, &mut plan);
     lists::read(&tables.rows, zone, &mut plan);
-    print_settings::read(&tables.rows, &mut plan);
-    label_layouts::read(&tables.rows, &mut plan);
-    card_layouts::read(&tables.rows, &mut plan);
-    label_batches::read(&tables.rows, &mut plan);
-    card_batches::read(&tables.rows, &mut plan);
+    labels_and_cards(&tables.rows, &mut plan);
     search_filters::read(&tables.rows, &mut plan);
+    report_groups::read(&tables.rows, &mut plan);
     source_servers::read(&tables.rows, &mut plan);
     letters::read(&tables.rows, &mut plan);
     notice_languages::read(&tables.rows, &mut plan);
@@ -929,6 +931,15 @@ pub fn plan_with(
     guarantors::read(&tables.rows, &mut plan);
     long_overdue::read(&tables.rows, &mut plan);
     Ok(plan)
+}
+
+/// What the labels and the cards are printed with, and the batches to print.
+fn labels_and_cards(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
+    print_settings::read(rows, plan);
+    label_layouts::read(rows, plan);
+    card_layouts::read(rows, plan);
+    label_batches::read(rows, plan);
+    card_batches::read(rows, plan);
 }
 
 /// The tables of the acquisitions module. The orders name the vendors and the funds.
