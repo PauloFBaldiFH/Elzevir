@@ -359,6 +359,14 @@ fn recipe_routes() -> Router<AppState> {
             post(recipe_whole::start).layer(DefaultBodyLimit::max(1024 * 1024)),
         )
         .route(
+            "/equipe/acervo/importar/{id}/receita/confirmar",
+            post(recipe_whole::confirm).layer(DefaultBodyLimit::max(1024 * 1024)),
+        )
+        .route(
+            "/equipe/acervo/importar/{id}/receita/parar",
+            post(recipe_whole::stop),
+        )
+        .route(
             "/equipe/acervo/importar/{id}/receita/conferencia",
             get(recipe_whole::show),
         )
@@ -861,7 +869,9 @@ async fn change(
             | BatchReply::Recipe(_)
             | BatchReply::RecipeWrite(_)
             | BatchReply::RecipeWhole(_)
+            | BatchReply::RecipeConfirmed(_)
             | BatchReply::LastRecipeWhole(_)
+            | BatchReply::RecipeStopping
             | BatchReply::PatronRecipe(_)
             | BatchReply::Proposal(_)
             | BatchReply::PatronWrite(_)

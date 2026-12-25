@@ -1,0 +1,6 @@
+{# A fund's money before and after a line (docs/specs/acquisitions/fund-in-view.md, items 1 to 4). #}
+<div id="order-line-fund-figures" class="order-line-fund-figures{% if overdrawn %} order-line-fund-overdrawn{% endif %}">
+<p>{{ summary }}</p>
+{% if !facts.is_empty() %}<dl class="basket-facts">{% for fact in facts %}<div><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>{% endfor %}</dl>{% endif %}
+{% for warning in warnings %}<p class="order-line-fund-warning"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#circ-alert"></use></svg>{{ warning }}</p>{% endfor %}
+</div>

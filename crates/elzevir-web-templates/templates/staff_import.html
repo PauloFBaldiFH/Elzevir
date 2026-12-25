@@ -376,6 +376,29 @@
     <p><a href="{{ whole.url }}">{{ t.get("past-import-refresh") }}</a></p>
     {% when RecipeWholeState::Interrupted %}
     <p class="form-alert" role="alert">{{ t.get("import-recipe-whole-interrupted") }}</p>
+    {% when RecipeWholeState::Writing with (writing) %}
+    <p><label for="import-whole-progress">{{ t.get("import-recipe-whole-writing") }}</label> <progress id="import-whole-progress" max="{{ writing.of }}" value="{{ writing.done }}"></progress> {{ writing.done }} / {{ writing.of }}</p>
+    <p><a href="{{ whole.url }}">{{ t.get("past-import-refresh") }}</a></p>
+    <form method="post" action="/equipe/acervo/importar/{{ whole.batch }}/receita/parar">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit">{{ t.get("import-recipe-whole-stop") }}</button>
+      <p class="form-hint">{{ t.get("import-recipe-whole-stop-hint") }}</p>
+    </form>
+    {% when RecipeWholeState::Confirmed with (confirmed) %}
+    <p {% if confirmed.done %}role="status"{% else %}class="form-alert" role="alert"{% endif %}>{{ confirmed.standing }}</p>
+    {% if let Some((number, url)) = confirmed.import %}<p><a href="{{ url }}">{{ t.get("import-recipe-whole-import") }} {{ number }}</a></p>{% endif %}
+    {% if confirmed.goes_on || confirmed.review_again %}{% let again = &confirmed.again %}<form method="post" action="/equipe/acervo/importar/{{ whole.batch }}/receita/{% if confirmed.goes_on %}confirmar{% else %}conferir{% endif %}">
+      {% include "staff_import_recipe_again.html" %}
+      {% if confirmed.goes_on %}<input type="hidden" name="approval" value="{{ again.stamp }}">
+      <button type="submit">{{ t.get("import-recipe-whole-go-on") }}</button>{% else %}<button type="submit">{{ t.get("import-recipe-whole-review") }}</button>{% endif %}
+    </form>{% endif %}
+    {% if let Some(changed) = confirmed.changed %}<p>{{ changed }}</p>
+    {% if let Some(shown) = confirmed.shown %}<p>{{ shown }}</p>{% endif %}
+    <table><caption>{{ t.get("import-recipe-whole-changes") }}</caption>
+    <thead><tr><th scope="col">{{ t.get("import-recipe-row") }}</th><th scope="col">{{ t.get("import-recipe-whole-item-row") }}</th><th scope="col">{{ t.get("import-recipe-whole-said") }}</th><th scope="col">{{ t.get("import-recipe-whole-was") }}</th></tr></thead>
+    <tbody>{% for (row, item, said, was) in confirmed.changes %}<tr><th scope="row">{{ row }}</th><td>{% if let Some(item) = item %}{{ item }}{% endif %}</td><td>{{ t.get(said) }}</td><td>{{ t.get(was) }}</td></tr>{% endfor %}</tbody></table>
+    {% let previous_url = &confirmed.previous_url %}{% let next_url = &confirmed.next_url %}
+    {% include "patron_batch_pages.html" %}{% endif %}
     {% when RecipeWholeState::Stale %}
     <p class="form-alert" role="alert">{{ t.get("import-recipe-whole-stale") }}</p>
     {% when RecipeWholeState::Ended with (ended) %}
@@ -391,6 +414,15 @@
     <tbody>{% for (row, title) in ended.spread %}<tr><th scope="row">{{ row }}</th><td>{{ title }}</td></tr>{% endfor %}</tbody></table>{% endif %}
     {% let previous_url = &ended.previous_url %}{% let next_url = &ended.next_url %}
     {% include "patron_batch_pages.html" %}
+    {% if let Some(button) = ended.confirm %}<form method="post" action="/equipe/acervo/importar/{{ write.batch }}/receita/confirmar">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ write.revision }}">
+      <input type="hidden" name="recipe" value="{{ write.canonical }}"><input type="hidden" name="match" value="{{ write.matching }}">
+      {% if write.create %}<input type="hidden" name="create" value="on">{% endif %}
+      {% if write.without_barcode %}<input type="hidden" name="without_barcode" value="on">{% endif %}
+      <input type="hidden" name="approval" value="{{ write.stamp }}">
+      <button type="submit">{{ button }}</button>
+      <p class="form-hint">{{ t.get("import-recipe-whole-confirm-hint") }}</p>
+    </form>{% endif %}
     <form method="post" action="/equipe/acervo/importar/{{ write.batch }}/receita/gravar">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ write.revision }}">
       <input type="hidden" name="recipe" value="{{ write.canonical }}"><input type="hidden" name="match" value="{{ write.matching }}">

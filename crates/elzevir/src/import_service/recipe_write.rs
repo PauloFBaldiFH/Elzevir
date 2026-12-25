@@ -2,7 +2,6 @@
 //! Review and confirm the pages a complete recipe writes to the catalog
 //! (spec `import-recipe.md`, Writing a recipe; ADR 0016).
 use super::{Batch, BatchError, BatchReply, Batches, LiveStore, registration};
-use crate::import_batches::Last;
 use elzevir_app::{
     commands::{WriteCommand, WriteOutput},
     import::{
@@ -12,7 +11,7 @@ use elzevir_app::{
             Recipe,
             item_write::ItemChoice,
             project::{Projector, Window},
-            whole::{EndedReview, LastReview, Whole, WholeReview},
+            whole::{Whole, WholeReview},
             write::{
                 Choice, Lineage, Page as WritePage, PageReview, Review, WriteRequest, Written,
             },
@@ -23,21 +22,21 @@ use elzevir_store::RecipeReviewer;
 use std::path::{Path, PathBuf};
 
 /// What a request asks, read from its recipe and its choices.
-struct Asked<'a> {
-    actor: i64,
-    id: String,
-    projector: Projector<'a>,
-    choice: Choice,
-    items: Option<ItemChoice>,
+pub(super) struct Asked<'a> {
+    pub(super) actor: i64,
+    pub(super) id: String,
+    pub(super) projector: Projector<'a>,
+    pub(super) choice: Choice,
+    pub(super) items: Option<ItemChoice>,
     /// Names the batch, the recipe and the matching in the page cursor.
-    selection: String,
+    pub(super) selection: String,
     /// Data rows written already.
-    committed: usize,
-    db: PathBuf,
+    pub(super) committed: usize,
+    pub(super) db: PathBuf,
 }
 
 impl<'a> Asked<'a> {
-    fn of(
+    pub(super) fn of(
         data: &Path,
         operator: u64,
         batch: &Batch,
@@ -89,7 +88,7 @@ impl<'a> Asked<'a> {
 
     /// Names what a review of everything answers: who asks, what is read, how
     /// it is matched and where it starts.
-    fn question(&self, batch: &Batch) -> Result<String, BatchError> {
+    pub(super) fn question(&self, batch: &Batch) -> Result<String, BatchError> {
         fingerprint(&(
             "recipe-catalog-whole-v1",
             self.actor,
@@ -273,7 +272,7 @@ pub(super) fn whole(
 
 /// The kept review that answers what was asked, with the rows it listed
 /// after the first `from` of each list.
-fn kept(
+pub(super) fn kept(
     batches: &Batches,
     batch: &Batch,
     asked: &Asked<'_>,
@@ -287,38 +286,10 @@ fn kept(
         .transpose()
 }
 
-/// The last review of everything of the batch, whatever it was asked.
-pub(super) fn last(
-    data: &Path,
-    operator: u64,
-    batches: &Batches,
-    batch: &Batch,
-    from: u64,
-) -> Result<BatchReply, BatchError> {
-    let last = match batches.last_whole(batch).map_err(BatchError::Unavailable)? {
-        Last::Absent => LastReview::Absent,
-        Last::Midway(done, total) => LastReview::Midway(done, total),
-        Last::Ended(revision, request) => {
-            let review = match Asked::of(data, operator, batch, &request) {
-                Ok(asked) => kept(batches, batch, &asked, from)?,
-                // Rows were written with another recipe or matching since.
-                Err(BatchError::Conflict(_)) => None,
-                Err(error) => return Err(error),
-            };
-            LastReview::Ended(Box::new(EndedReview {
-                revision,
-                request: *request,
-                review,
-            }))
-        }
-    };
-    Ok(BatchReply::LastRecipeWhole(last))
-}
-
 /// What a written page records about its import (spec `import-recipe.md`,
 /// Keeping preserved cells and lineage, point 1). The clock is read here,
 /// at the boundary.
-fn lineage(projector: &Projector<'_>, recipe: &Recipe) -> Result<Lineage, BatchError> {
+pub(super) fn lineage(projector: &Projector<'_>, recipe: &Recipe) -> Result<Lineage, BatchError> {
     let subject = projector.subject();
     let engine = serde_json::to_string(&serde_json::json!({
         "recipe": recipe.version,

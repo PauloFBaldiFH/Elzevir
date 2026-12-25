@@ -180,4 +180,6 @@ undone.**
 2. The review of everything, on the command line and in Staff. Done.
 3. The confirmation and the writing in parts on the command line, with the
    size of a part measured beside the desk, and the failure tests of 6c.
-4. The same in Staff: progress, "Stop", going on and the final report.
+   Done: a part has 64 titles, with a checkout waiting 33 ms at the 95th
+   percentile ([T-MED-01](../performance/t-med-01-writer-queue.md)).
+4. The same in Staff: progress, "Stop", going on and the final report. Done.
