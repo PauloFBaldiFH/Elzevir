@@ -237,9 +237,12 @@ fn value_type(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String,
 /// among them.
 fn options(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, String> {
     let values = strings(value, "options", at)?;
-    // Koha's own names, which are words of ASCII letters and digits (`noFinesWhenClosed`).
+    // Koha's own names, which are words of ASCII letters and digits (`noFinesWhenClosed`),
+    // a weekday's being its number.
     let named = |name: &&str| {
-        name.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+        name.chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphanumeric())
             && name
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')

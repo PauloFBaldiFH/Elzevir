@@ -1076,6 +1076,33 @@ pub(crate) fn add_desk_sounds_column(connection: &Connection) -> rusqlite::Resul
     )
 }
 
+/// The day the calendars start their weeks on, of the library and of each account (migration
+/// 371; policy-choices.md, item 67), empty at first.
+pub(crate) fn add_first_weekday_columns(connection: &Connection) -> rusqlite::Result<()> {
+    for (table, sql) in [
+        (
+            "staff_settings",
+            "ALTER TABLE staff_settings ADD COLUMN first_weekday TEXT
+                 CHECK (first_weekday IN ('0', '1', '2', '3', '4', '5', '6'))",
+        ),
+        (
+            "staff_preferences",
+            "ALTER TABLE staff_preferences ADD COLUMN first_weekday TEXT
+                 CHECK (first_weekday IN ('0', '1', '2', '3', '4', '5', '6'))",
+        ),
+    ] {
+        let present: bool = connection.query_row(
+            "SELECT EXISTS (SELECT 1 FROM pragma_table_info(?1) WHERE name = 'first_weekday')",
+            [table],
+            |row| row.get(0),
+        )?;
+        if !present {
+            connection.execute_batch(sql)?;
+        }
+    }
+    Ok(())
+}
+
 /// What is done to a scanned barcode (migration 325; policy-choices.md, item 49), empty at
 /// first.
 const BARCODE_FILTER_COLUMNS: [(&str, &str); 1] = [(
@@ -1464,6 +1491,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::WrongPasswordsBeforeWait => "wrong_passwords_before_wait",
         ChoiceKey::SessionMinutes => "session_minutes",
         ChoiceKey::DeskSounds => "desk_sounds",
+        ChoiceKey::FirstWeekday => "first_weekday",
         ChoiceKey::OverduesBlockCheckout => "overdues_block_checkout",
         ChoiceKey::RestrictionBlocksRenewing => "restriction_blocks_renewing",
         ChoiceKey::BlockWithdrawnReturns => "block_withdrawn_returns",
