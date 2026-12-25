@@ -75,6 +75,8 @@ pub enum Task {
     RemoteCopy,
     /// The last backup opened aside, to prove that it can be restored (item 24).
     RestoreRehearsal,
+    /// The batches of subscriptions whose day came.
+    SubscriptionBatches,
 }
 
 impl Task {
@@ -91,6 +93,7 @@ impl Task {
         Self::LongOverdue,
         Self::ReturnClaims,
         Self::LateIssues,
+        Self::SubscriptionBatches,
         Self::AccountClosing,
         Self::AgeMoves,
         Self::Retention,
@@ -129,6 +132,7 @@ impl Task {
             Self::Backup => "backup",
             Self::RemoteCopy => "remote_copy",
             Self::RestoreRehearsal => "restore_rehearsal",
+            Self::SubscriptionBatches => "serials.batches",
         }
     }
 
@@ -163,6 +167,7 @@ impl Task {
             Self::AgeMoves => 19,
             Self::ReturnClaims => 20,
             Self::RestoreRehearsal => 21,
+            Self::SubscriptionBatches => 22,
         }
     }
 
@@ -187,6 +192,7 @@ impl Task {
             | Self::AccountClosing
             | Self::AgeMoves
             | Self::UnusedImages
+            | Self::SubscriptionBatches
             | Self::Covers => Cadence::Hourly,
             Self::AutoRenewals
             | Self::OverdueNotices
@@ -628,7 +634,7 @@ mod tests {
         let names: BTreeSet<&str> = Task::ALL.iter().map(|task| task.as_str()).collect();
         assert_eq!(names.len(), Task::ALL.len());
         // The last variant: a task added after it has to be listed.
-        assert_eq!(Task::ALL.len(), Task::RestoreRehearsal as usize + 1);
+        assert_eq!(Task::ALL.len(), Task::SubscriptionBatches as usize + 1);
     }
 
     #[test]
