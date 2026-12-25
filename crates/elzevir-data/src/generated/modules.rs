@@ -29,4 +29,5 @@ pub static MODULES: &[ModuleInfo] = &[ModuleInfo {
         "/repository/{deposit}",
         "/repository/{deposit}/files/{file}/versions/{seq}",
     ],
+    commands: &["repository."],
 }];
