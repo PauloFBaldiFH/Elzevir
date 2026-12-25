@@ -163,6 +163,9 @@ pub enum LineRefusal {
     AttributeRepeated,
     /// A unique value another patron holds.
     AttributeTaken,
+    /// The line, or the patron it matches, is of a branch whose patrons the account does not
+    /// see (staff-profiles.md, item 42c).
+    OtherBranch,
 }
 
 impl LineRefusal {
@@ -182,6 +185,7 @@ impl LineRefusal {
             Self::AttributeValue => ("patron_attribute_invalid_value", "patron_attributes"),
             Self::AttributeRepeated => ("patron_attribute_non_repeatable", "patron_attributes"),
             Self::AttributeTaken => ("patron_attribute_unique_id_constraint", "patron_attributes"),
+            Self::OtherBranch => ("other_branch", "branchcode"),
         }
     }
 }

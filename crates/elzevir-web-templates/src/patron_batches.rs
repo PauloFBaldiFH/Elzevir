@@ -173,9 +173,9 @@ pub struct PatronBatchPreview {
 /// One patron of a preview or of a batch.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PatronBatchRow {
-    /// Address of the record.
-    pub url: String,
-    /// "Surname, First name".
+    /// Address of the record; none for a patron the account does not see.
+    pub url: Option<String>,
+    /// "Surname, First name", or the words that stand for who is of another branch.
     pub name: String,
     /// Card number.
     pub cardnumber: String,

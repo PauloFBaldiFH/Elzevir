@@ -377,7 +377,7 @@ fn the_printing_defaults_start_as_the_factory_design_and_sheet() {
 
 #[test]
 fn card_numbers_find_current_and_replaced_cards_but_never_anonymized_patrons() {
-    let (_dir, store, db, _staff) = institution();
+    let (_dir, store, db, staff) = institution();
     db.execute_batch(
         "INSERT INTO patron_former_cards (patron_id, cardnumber, replaced_on)
              VALUES (6, 'OLD-6', '2026-06-01'), (5, 'OLD-5', '2026-06-01');",
@@ -392,14 +392,14 @@ fn card_numbers_find_current_and_replaced_cards_but_never_anonymized_patrons() {
         .map(str::to_owned)
         .to_vec();
     assert_eq!(
-        store.patrons_by_card(&numbers).unwrap(),
+        store.patrons_by_card(staff, &numbers).unwrap(),
         [Some(RUI), Some(RUI), None, Some(EVA), None, None, None]
     );
 }
 
 #[test]
 fn a_print_reads_what_a_card_may_print_of_each_patron() {
-    let (_dir, store, db, _staff) = institution();
+    let (_dir, store, db, staff) = institution();
     db.execute_batch(
         "INSERT INTO patron_fields (id, name, kind, repeatable, is_unique, required,
                                     opac_shown, searchable)
@@ -419,7 +419,7 @@ fn a_print_reads_what_a_card_may_print_of_each_patron() {
         .wait()
         .unwrap();
     let read = store
-        .card_data(&[LIA, EVA, PatronId(99), RUI, LIA])
+        .card_data(staff, &[LIA, EVA, PatronId(99), RUI, LIA])
         .unwrap();
     let lia = PatronCardData {
         given_name: Some("Lia".to_owned()),

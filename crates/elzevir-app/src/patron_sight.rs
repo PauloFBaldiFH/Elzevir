@@ -11,10 +11,13 @@ use elzevir_domain::catalog::BranchId;
 use elzevir_domain::guarantor::Guarantor;
 use elzevir_domain::patron::PatronId;
 
+use crate::card_batches::CardBatchCommand;
 use crate::circulation_rules::CirculationCommand;
 use crate::commands::WriteCommand;
+use crate::discharge_classes::DischargeClassCommand;
 use crate::notices::NoticeId;
 use crate::password_recovery::RecoveryCommand;
+use crate::patron_batches::{BatchId, PatronBatchCommand, PatronChange};
 use crate::patron_enrolment::EnrolmentCommand;
 use crate::patrons::PatronCommand;
 use crate::purchase_suggestions::SuggestionCommand;
@@ -34,6 +37,8 @@ pub struct Named<'a> {
     pub card: Option<&'a str>,
     /// The patron a notice is to.
     pub notice: Option<NoticeId>,
+    /// Every patron of a batch, or of a class of discharges.
+    pub batch: Option<BatchId>,
     /// The home branch the command gives a patron.
     pub placed_at: Option<BranchId>,
 }
@@ -49,6 +54,13 @@ impl Named<'_> {
             ..Self::default()
         }
     }
+
+    fn batch(batch: BatchId) -> Self {
+        Self {
+            batch: Some(batch),
+            ..Self::default()
+        }
+    }
 }
 
 /// The patrons `command` names. A command read by an Item's barcode, such as a check-in,
@@ -59,6 +71,11 @@ pub fn named(command: &WriteCommand) -> Named<'_> {
         patrons(command)
     } else if let WriteCommand::Circulation(command) = command {
         circulation(command)
+    } else if let WriteCommand::CardBatches(
+        CardBatchCommand::Create { patrons, .. } | CardBatchCommand::Add { patrons, .. },
+    ) = command
+    {
+        Named::every(patrons)
     } else if let WriteCommand::RoutingLists(RoutingListCommand {
         change: RoutingChange::Add(patrons),
         ..
@@ -68,6 +85,7 @@ pub fn named(command: &WriteCommand) -> Named<'_> {
     } else if let WriteCommand::PurchaseSuggestions(SuggestionCommand::Create(new)) = command {
         new.patron.map_or_else(Named::default, Named::patron)
     } else {
+        // A donor by card number asks where the number is read (docs/specs/acquisitions).
         Named::default()
     }
 }
@@ -135,11 +153,23 @@ fn patrons(command: &PatronCommand) -> Named<'_> {
         PatronCommand::ViewWaitingHolds { patrons, .. }
         | PatronCommand::ViewHoldQueue { patrons, .. }
         | PatronCommand::ViewNotices { patrons } => Named::every(patrons),
+        PatronCommand::Batch(command) => match command {
+            PatronBatchCommand::Open { change, .. } => match change {
+                PatronChange::Branch(branch) => Named {
+                    placed_at: Some(*branch),
+                    ..Named::default()
+                },
+                PatronChange::Expires(_)
+                | PatronChange::Category(_)
+                | PatronChange::Field(_) => Named::default(),
+            },
+            PatronBatchCommand::Change { patrons, .. } => Named::every(patrons),
+            PatronBatchCommand::Undo { batch, .. } => Named::batch(*batch),
+        },
         // Whoever is serving a patron who moved to another branch may still end the service.
         PatronCommand::EndService(_)
-        // Many patrons at once: part 2 of roadmap item R-02 asks patron by patron.
+        // Each line asks on its own, and one refused does not stop the others.
         | PatronCommand::ImportSheet(_)
-        | PatronCommand::Batch(_)
         // Not a patron yet.
         | PatronCommand::SelfRegister(_)
         | PatronCommand::RegistrationRequest(_)
@@ -188,6 +218,11 @@ fn circulation(command: &CirculationCommand) -> Named<'_> {
             StaffRestrictionCommand::Lift(lift) => one(lift.patron),
             StaffRestrictionCommand::ChangeType(_) => Named::default(),
         },
+        CirculationCommand::DischargeClass(command) => match command {
+            DischargeClassCommand::Open { .. } => Named::default(),
+            DischargeClassCommand::Issue { patrons, .. } => Named::every(patrons),
+            DischargeClassCommand::Reverse { class, .. } => Named::batch(*class),
+        },
         CirculationCommand::MarkNotice { notice, .. }
         | CirculationCommand::ResendNotice { notice } => Named {
             notice: Some(*notice),
@@ -204,8 +239,6 @@ fn circulation(command: &CirculationCommand) -> Named<'_> {
         | CirculationCommand::ActOnWaitingHolds(_)
         | CirculationCommand::CollectWaitingHold(_)
         | CirculationCommand::MoveHold(_)
-        // Many patrons at once: the third pull request of roadmap item R-02's lists.
-        | CirculationCommand::DischargeClass(_)
         // Settings of the institution, and what the server or the Koha switch does.
         | CirculationCommand::SetRules(_)
         | CirculationCommand::SetStartingRules { .. }
