@@ -116,6 +116,10 @@ pub struct StaffRow {
     pub branch_by_network: Option<bool>,
     /// `staff.accounts.branch_only_from_network` (Koha: `StaffLoginRestrictLibraryByIP`).
     pub branch_only_from_network: Option<bool>,
+    /// `staff.accounts.loan_rules_at_session_branch` (Koha: `DefaultToLoggedInLibraryCircRules`).
+    pub loan_rules_at_session_branch: Option<bool>,
+    /// `staff.accounts.overdue_notices_at_session_branch` (Koha: `DefaultToLoggedInLibraryOverdueTriggers`).
+    pub overdue_notices_at_session_branch: Option<bool>,
     /// `staff.interface.desk_sounds` (Koha: `AudioAlerts`).
     pub desk_sounds: Option<bool>,
     /// `staff.interface.first_weekday` (Koha: `CalendarFirstDayOfWeek`).
@@ -139,6 +143,8 @@ impl StaffRow {
         ask_branch: None,
         branch_by_network: None,
         branch_only_from_network: None,
+        loan_rules_at_session_branch: None,
+        overdue_notices_at_session_branch: None,
         desk_sounds: None,
         first_weekday: None,
         limited_item_fields: None,
@@ -178,6 +184,8 @@ pub struct StaffPolicy {
     ask_branch: Resolved<bool>,
     branch_by_network: Resolved<bool>,
     branch_only_from_network: Resolved<bool>,
+    loan_rules_at_session_branch: Resolved<bool>,
+    overdue_notices_at_session_branch: Resolved<bool>,
     desk_sounds: Resolved<bool>,
     first_weekday: Resolved<FirstWeekday>,
     limited_item_fields: Resolved<ItemFields>,
@@ -211,6 +219,14 @@ impl StaffPolicy {
             branch_only_from_network: row.saved_or(
                 row.branch_only_from_network,
                 koha_boolean(ChoiceKey::BranchOnlyFromNetwork),
+            ),
+            loan_rules_at_session_branch: row.saved_or(
+                row.loan_rules_at_session_branch,
+                koha_boolean(ChoiceKey::LoanRulesAtSessionBranch),
+            ),
+            overdue_notices_at_session_branch: row.saved_or(
+                row.overdue_notices_at_session_branch,
+                koha_boolean(ChoiceKey::OverdueNoticesAtSessionBranch),
             ),
             desk_sounds: row.saved_or(row.desk_sounds, koha_boolean(ChoiceKey::DeskSounds)),
             first_weekday: row.saved_or(row.first_weekday, koha_first_weekday()),
@@ -274,6 +290,20 @@ impl StaffPolicy {
     #[must_use]
     pub const fn branch_only_from_network(&self) -> Resolved<bool> {
         self.branch_only_from_network
+    }
+
+    /// Whether the loan rules open at the branch the session is at
+    /// (Koha: `DefaultToLoggedInLibraryCircRules`, off).
+    #[must_use]
+    pub const fn loan_rules_at_session_branch(&self) -> Resolved<bool> {
+        self.loan_rules_at_session_branch
+    }
+
+    /// Whether the overdue notices open at the branch the session is at
+    /// (Koha: `DefaultToLoggedInLibraryOverdueTriggers`, off).
+    #[must_use]
+    pub const fn overdue_notices_at_session_branch(&self) -> Resolved<bool> {
+        self.overdue_notices_at_session_branch
     }
 
     /// Whether the accounts that chose nothing hear the sounds of the desk

@@ -1524,7 +1524,13 @@ const MIGRATIONS: &[&str] = &[
     // 382: whether the OPAC has the page of the most used titles (showcases-of-use.md, item
     // 5), a column that `popular::add_choice` adds when missing.
     "SELECT 1;",
-    // 383: the holds for each Item above which a queue is long (policy-choices.md, item 71), a
+    // 383: the choices about the fees of holds (policy-choices.md, item 71), columns added by
+    // `circulation_settings::add_hold_fee_columns`.
+    "",
+    // 384: which screens of rules open at the branch of the session (staff-profiles.md, item
+    // 61), columns added by `circulation_settings::add_opening_branch_columns`.
+    "",
+    // 385: the holds for each Item above which a queue is long (policy-choices.md, item 73), a
     // column added by `circulation_settings::add_holds_per_item_column`.
     "",
 ];
@@ -1665,6 +1671,8 @@ const INSTITUTION_REPORTS_VERSION: i64 = 349;
 const KEPT_REPORTS_VERSION: i64 = 359;
 /// The migration of the network of each branch and of where a session starts (R-02).
 const SESSION_BRANCH_VERSION: i64 = 380;
+/// The migration of the branch the screens of rules open at (R-02).
+const OPENING_BRANCH_VERSION: i64 = 384;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1795,8 +1803,10 @@ const LIMITED_ITEM_FIELDS_VERSION: i64 = 376;
 const OWN_BRANCH_ITEMS_VERSION: i64 = 379;
 /// The migration of the page of the most used titles (W4-11).
 const POPULAR_VERSION: i64 = 382;
+/// The migration that adds the choices about the fees of holds.
+const HOLD_FEES_VERSION: i64 = 383;
 /// The migration that adds the holds for each Item above which a queue is long (W4-01).
-const HOLDS_PER_ITEM_VERSION: i64 = 383;
+const HOLDS_PER_ITEM_VERSION: i64 = 385;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2215,11 +2225,14 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
 }
 
 /// The columns of what a library of several branches chooses for its staff (staff-profiles.md,
-/// items 57 to 60), and of when a hold queue is long (policy-choices.md, item 71).
+/// items 57 to 61) and of when a hold queue is long (policy-choices.md, item 71), one arm for each migration, in order.
 fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
     match version {
         SESSION_BRANCH_VERSION => {
             crate::circulation_settings::add_session_branch_columns(connection)?;
+        }
+        OPENING_BRANCH_VERSION => {
+            crate::circulation_settings::add_opening_branch_columns(connection)?;
         }
         HOLDS_PER_ITEM_VERSION => {
             crate::circulation_settings::add_holds_per_item_column(connection)?;
@@ -2233,6 +2246,14 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
 fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
     if version == POPULAR_VERSION {
         crate::popular::add_choice(connection)?;
+    }
+    add_fee_choice_columns(connection, version)
+}
+
+/// The columns of the choices about the fees of holds and loans.
+fn add_fee_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
+    if version == HOLD_FEES_VERSION {
+        crate::circulation_settings::add_hold_fee_columns(connection)?;
     }
     Ok(())
 }

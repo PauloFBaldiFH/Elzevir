@@ -2,7 +2,7 @@
 //! Lending an Item to a patron and taking it back (docs/specs/circulation/checkout.md,
 //! docs/specs/circulation/check-in.md).
 
-use elzevir_domain::catalog::{BranchId, ItemId, Money};
+use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money};
 use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome};
 use elzevir_domain::checkout::{Alert, Confirm, Impossible};
 use elzevir_domain::patron::PatronId;
@@ -78,6 +78,8 @@ pub struct CheckedOut {
     /// Who had the Item, when the checkout returned it first (Koha: `AddIssue` calls
     /// `AddReturn`).
     pub returned_from: Option<PatronId>,
+    /// The fee of the hold this checkout answered, charged now (hold-fees.md, item 6).
+    pub hold_fee: Option<Money>,
 }
 
 /// Why a checkout did not happen.
@@ -796,9 +798,22 @@ pub trait LoanDesk: Send + Sync {
     fn hold_choices(
         &self,
         patron: PatronId,
-        instance: elzevir_domain::catalog::InstanceId,
+        instance: InstanceId,
         today: Date,
     ) -> Result<Option<elzevir_domain::hold::HoldChoices>, CirculationDeskError>;
+
+    /// What a hold of the patron on the title would cost; `None` when nothing is charged,
+    /// or when the patron or the record is unknown (hold-fees.md, item 5).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn hold_fees(
+        &self,
+        patron: PatronId,
+        instance: InstanceId,
+        today: Date,
+    ) -> Result<Option<elzevir_domain::hold_fee::HoldFees>, CirculationDeskError>;
 
     /// The patron's ended holds, the latest first (docs/specs/circulation/holds.md,
     /// item 25).
@@ -883,7 +898,7 @@ pub trait LoanDesk: Send + Sync {
     /// When storage fails.
     fn title_queue(
         &self,
-        instance: elzevir_domain::catalog::InstanceId,
+        instance: InstanceId,
     ) -> Result<Option<crate::hold_queue::TitleQueue>, CirculationDeskError>;
 
     /// What the slip of a hold set aside says; `None` when the hold is not set aside

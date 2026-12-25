@@ -450,6 +450,10 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::AskBranch => rows.staff.ask_branch.is_some(),
         ChoiceKey::BranchByNetwork => rows.staff.branch_by_network.is_some(),
         ChoiceKey::BranchOnlyFromNetwork => rows.staff.branch_only_from_network.is_some(),
+        ChoiceKey::LoanRulesAtSessionBranch => rows.staff.loan_rules_at_session_branch.is_some(),
+        ChoiceKey::OverdueNoticesAtSessionBranch => {
+            rows.staff.overdue_notices_at_session_branch.is_some()
+        }
         ChoiceKey::DeskSounds => rows.staff.desk_sounds.is_some(),
         ChoiceKey::FirstWeekday => rows.staff.first_weekday.is_some(),
         ChoiceKey::LimitedItemFields => rows.staff.limited_item_fields.is_some(),
@@ -491,6 +495,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::PassExpiredHoldOn => row.pass_expired_hold_on.is_some(),
         ChoiceKey::PrintSlipWhenSetAside => row.print_slip_when_set_aside.is_some(),
         ChoiceKey::SeveralTitles => row.several_titles.is_some(),
+        ChoiceKey::HoldFeeMode => row.hold_fee_mode.is_some(),
+        ChoiceKey::TitleHoldFee => row.title_hold_fee.is_some(),
         ChoiceKey::HoldsPerItem => row.holds_per_item.is_some(),
         ChoiceKey::SeveralItems => row.several_items.is_some(),
         ChoiceKey::PatronNotes => row.patron_hold_notes.is_some(),

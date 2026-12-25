@@ -20,6 +20,8 @@ use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
 use elzevir_domain::hold::HoldPickup;
 use elzevir_domain::hold_days::RequiredHoldDays;
 use elzevir_domain::hold_end::HoldEndUnit;
+use elzevir_domain::hold_fee::HoldFeeMoment;
+use elzevir_domain::hold_fee::TitleHoldFee;
 use elzevir_domain::hold_pickup::MovableStatuses;
 use elzevir_domain::holds_to_pull::PullLoss;
 use elzevir_domain::item_fields::ItemFields;
@@ -149,7 +151,9 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     first_weekday, limited_item_fields, own_branch_items,
                     ask_branch,
                     branch_by_network,
-                    branch_only_from_network
+                    branch_only_from_network,
+                    loan_rules_at_session_branch,
+                    overdue_notices_at_session_branch
                FROM staff_settings WHERE id = 1",
             [],
             |row| {
@@ -168,6 +172,8 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     ask_branch: flag(row, 9)?,
                     branch_by_network: flag(row, 10)?,
                     branch_only_from_network: flag(row, 11)?,
+                    loan_rules_at_session_branch: flag(row, 12)?,
+                    overdue_notices_at_session_branch: flag(row, 13)?,
                 })
             },
         )
@@ -245,6 +251,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     patron_notes, terminal_holds_wait,
                     kept_patron_reports, kept_reports, allow_hold_policy_override,
                     pass_expired_hold_on, print_slip_when_set_aside, several_titles, several_items,
+                    hold_fee_mode, title_hold_fee,
                     holds_per_item
                FROM circulation_settings WHERE id = 1",
             [],
@@ -389,7 +396,9 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     print_slip_when_set_aside: flag(row, 122)?,
                     several_titles: flag(row, 123)?,
                     several_items: flag(row, 124)?,
-                    holds_per_item: whole(row, 125)?,
+                    hold_fee_mode: named(row, 125, HoldFeeMoment::from_koha)?,
+                    title_hold_fee: named(row, 126, TitleHoldFee::from_koha)?,
+                    holds_per_item: whole(row, 127)?,
                 })
             },
         )
