@@ -32,7 +32,7 @@ pub(crate) const PATRON_IDLE: Duration = Duration::from_mins(30);
 /// Refusals in a row that lock a card (spec, item 7).
 const MAX_FAILURES: u32 = 5;
 /// How long the refusals count, and how long a card stays locked.
-const WINDOW: Duration = Duration::from_mins(15);
+pub(crate) const WINDOW: Duration = Duration::from_mins(15);
 /// Most cards followed at once, so that random card numbers cannot fill memory.
 const MAX_FOLLOWED: usize = 10_000;
 
@@ -79,6 +79,13 @@ impl Default for Attempts {
 }
 
 impl Attempts {
+    /// Counts that start the wait at the `wrong`th refusal.
+    pub(crate) fn of(wrong: u32) -> Self {
+        let attempts = Self::default();
+        attempts.wait_after(wrong);
+        attempts
+    }
+
     /// Starts the wait at the `wrong`th refusal; the counts already kept go on.
     pub(crate) fn wait_after(&self, wrong: u32) {
         self.most.store(wrong, Ordering::Relaxed);

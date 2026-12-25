@@ -245,6 +245,8 @@ pub(crate) async fn account(
     };
     let routing_lists = crate::serials::routing_patron::account_link(&state, patron).await;
     let privacy = crate::policy_consent::on_account(&state, patron).await;
+    let offered = policy.use_discharge().value;
+    let discharges = crate::opac_discharges::link(&state, patron, offered).await;
     let t = &state.inner.i18n;
     let own_renewal = crate::opac_self_renewal::offer(&state, patron).await;
     let renewable = matches!(own_renewal, Some(OwnRenewalOffer::Open(_)));
@@ -311,6 +313,7 @@ pub(crate) async fn account(
             .then_some("/conta/senha/trocar"),
         suggestions: crate::opac_suggestions::offers(&state, standing)
             .then_some("/conta/sugestoes"),
+        discharges,
         lists: state.patron_lists.is_some().then_some("/conta/listas"),
         serial_alerts: serial_alerts_link(&state),
         routing_lists,

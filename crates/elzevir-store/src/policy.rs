@@ -222,7 +222,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     can_mark_holds_to_pull_as_lost, update_item_when_lost_from_hold_list,
                     default_pickup, use_discharge, default_end, default_end_after,
                     default_end_unit, later_day, patrons_choose_later_day, required_days,
-                    count_days_ahead, later_day_blocks_renewal
+                    count_days_ahead, later_day_blocks_renewal,
+                    discharge_on_date_at_once
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -348,6 +349,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     required_hold_days: named(row, 107, RequiredHoldDays::from_name)?,
                     count_holds_days_ahead: whole(row, 108)?,
                     later_day_blocks_renewal: flag(row, 109)?,
+                    discharge_on_date_at_once: flag(row, 110)?,
                 })
             },
         )
