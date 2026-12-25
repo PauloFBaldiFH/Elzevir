@@ -1,6 +1,6 @@
 # Suggestions while typing
 
-Status: roadmap item `W4-20`, second and third parts, the OPAC included. Basis: Pass 3, document 31, section 3 (S-BAR-08); the measure [`T-MED-04`](../../performance/t-med-04-suggestions.md).
+Status: roadmap item `W4-20`, second and third parts. Basis: Pass 3, document 31, section 3 (S-BAR-08); the measure [`T-MED-04`](../../performance/t-med-04-suggestions.md).
 
 ## In the top bar
 
@@ -25,8 +25,15 @@ The bar shows, under its field, titles, agents and subjects that begin with what
 14. **Only what the same visitor's search finds** ([opac-visibility.md](../catalog/opac-visibility.md), items 7 and 26 to 28). A hidden record is not suggested, nor an agent or a subject that only hidden records carry. A patron of an exempt category is suggested what they find, and no cache keeps that answer. The first twelve agents and the first twelve subjects that match are looked at, so when the public finds nothing by any of them, the rest is left to `Enter`.
 15. **Choosing** a title opens its record; an agent or a subject opens the search for the records that carry it. The rest is as in the bar: items 3 to 6 and 8 to 11. What is suggested is no search made: it counts nowhere, not even among the [searches without result](../opac/searches-without-result.md).
 
-Koha suggests patrons while someone types (`PatronAutoComplete`). Elzevir does not bring that to the bar, where a patron's name could show on any screen and to accounts without the permission; it belongs to the search of the Patrons module, which comes next.
-
 Koha's OPAC suggests nothing while someone types, so nothing comes with the switch and there is no choice to make.
 
-Tests: `crates/elzevir-web/src/bar_suggestions.rs` (scopes and texts that suggest nothing), `crates/elzevir/tests/entries/suggestions.rs` (through the server: titles, agents, subjects, variant forms, terms only for searching, no patron; the OPAC, without what is hidden), `crates/elzevir/tests/opac_rules.rs` (no rule is given away, and what an exempt patron is suggested), `e2e/bar-suggestions.mjs` (keyboard, last answer, a simulated barcode reader in and out of the operation scopes).
+## In the search of patrons
+
+16. **Where.** Only in the search field of the Patrons module, for who may search patrons there ([patrons.md](../circulation/patrons.md), item 10). Without the permission, or when the library turns it off, the server answers nothing. The choice is `staff.interface.patron_suggestions`, on at first, in the group "Staff interface" of the [policy choices](../operations/policy-choices.md) (item 71).
+17. **What.** Up to ten patrons, in the order of the list. Every word typed starts a word of the name, the preferred name too, with case and accents ignored. Each one shows name, card number, category and, in a library with more than one branch, the branch, which the list below shows as well, and nothing else. A searchable additional field finds a patron only with `Enter`: here the name would appear without the word that found it. The middle of a word is also left to `Enter`, because no index holds it. An account limited to some branches is suggested only the patrons it sees ([staff profiles](../operations/staff-profiles.md), item 42b), as in the list, and nothing says that others exist.
+18. **Choosing** opens the patron's record, which is recorded as every opening is (patrons.md, item 12), and needs what that opening needs. What is typed and what is suggested are not recorded, as the list itself is not. Anonymized patrons are never suggested.
+19. **The rest is as in the bar:** items 3 to 6 and 9 to 11. A card that is read is sent whole, and with the list closed `↓` still goes to the first patron found.
+
+Koha suggests patrons while someone types in the patron search and the checkout of its header (`PatronAutoComplete`, on at first): from the third character, up to ten, with card number, date of birth, address and branch. Elzevir does not bring that to the bar, where a patron's name could show on any screen and to accounts without the permission, and where a card is read. Date of birth and address stay on the record, where the opening is recorded: the patron list leaves them out for the same reason.
+
+Tests: `crates/elzevir-store/tests/patron_names.rs` (who is suggested, by name alone; a patron of a branch out of sight, in `entries/suggestions.rs`), `crates/elzevir-web/src/bar_suggestions.rs` (scopes and texts that suggest nothing), `crates/elzevir/tests/entries/suggestions.rs` (through the server: titles, agents, subjects, variant forms, terms only for searching, no patron; the OPAC, without what is hidden; the search of patrons, for who may see them), `crates/elzevir/tests/opac_rules.rs` (no rule is given away, and what an exempt patron is suggested), `e2e/bar-suggestions.mjs` (keyboard, last answer, a simulated barcode reader in and out of the operation scopes), `e2e/patron-search-keys.mjs` (the list over the patrons found).

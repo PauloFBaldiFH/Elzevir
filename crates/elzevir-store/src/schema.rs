@@ -1521,6 +1521,10 @@ const MIGRATIONS: &[&str] = &[
     include_str!("branch_work_networks.sql"),
     // 381: the last discovery of servers to copy records from (copy-cataloging.md, item 41).
     include_str!("server_discovery.sql"),
+    // 382: whether the search of patrons suggests while someone types (policy-choices.md,
+    // item 71), a column added by `circulation_settings::add_patron_suggestions_column` when
+    // missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1787,6 +1791,8 @@ const RECORD_REPORTS_VERSION: i64 = 374;
 const LIMITED_ITEM_FIELDS_VERSION: i64 = 376;
 /// The migration of the Items of one's own branch in the catalog (W4-08).
 const OWN_BRANCH_ITEMS_VERSION: i64 = 379;
+/// The migration of the suggestions in the search of patrons (W4-20).
+const PATRON_SUGGESTIONS_VERSION: i64 = 382;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2205,10 +2211,13 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
 }
 
 /// The columns of what a library of several branches chooses for its staff (staff-profiles.md,
-/// items 57 to 60).
+/// items 57 to 60), and of the suggestions of patrons (bar-suggestions.md, item 16).
 fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
     if version == SESSION_BRANCH_VERSION {
         crate::circulation_settings::add_session_branch_columns(connection)?;
+    }
+    if version == PATRON_SUGGESTIONS_VERSION {
+        crate::circulation_settings::add_patron_suggestions_column(connection)?;
     }
     Ok(())
 }

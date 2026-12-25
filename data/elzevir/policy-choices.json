@@ -2266,6 +2266,21 @@
       "permission": "system",
       "sensitivity": "ordinary",
       "consumers": ["desk"]
+    },
+    {
+      "key": "staff.interface.patron_suggestions",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["PatronAutoComplete"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-staff-interface",
+      "question": "choice-patron-suggestions",
+      "search_words": "choice-patron-suggestions-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
     }
   ]
 }

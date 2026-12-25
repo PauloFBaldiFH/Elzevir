@@ -1,3 +1,5 @@
+-- Undo migration 382 (the suggestions in the search of patrons).
+ALTER TABLE staff_settings DROP COLUMN patron_suggestions;
 -- Undo migration 381 (the last discovery of servers to copy records from).
 DROP TABLE discovered_servers;
 DROP TABLE server_discovery;

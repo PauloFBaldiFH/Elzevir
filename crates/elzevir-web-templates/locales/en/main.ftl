@@ -3441,6 +3441,8 @@ choice-limited-item-fields-public_note = Public note
 choice-limited-item-fields-staff_note = Staff note
 choice-own-branch-items = Does the catalog show only the items of the branch where the person is, for the accounts that chose nothing about it?
 choice-own-branch-items-search = catalog, search, results, items, branch, local, own, FilterSearchResultsByLoggedInBranch
+choice-patron-suggestions = Does the search of patrons suggest names while someone types?
+choice-patron-suggestions-search = patron, search, name, suggestion, autocomplete, typing, PatronAutoComplete
 
 choice-group-desk-blocks = Desk blocks and exceptions
 choice-allow-fine-override = Above the checkout debt limit, may someone with the desk exception permission lend anyway, giving a reason?

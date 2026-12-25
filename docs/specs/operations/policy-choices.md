@@ -1028,6 +1028,12 @@
     `staff_settings`, empty at first: `staff.interface.own_branch_items`
     (Koha: `FilterSearchResultsByLoggedInBranch`, no). The rest is as in item
     61. Its effect is in [listing](../catalog/listing.md), item 23b.
+71. **Suggestions in the search of patrons, in the group "Staff interface"**
+    (evolution roadmap item `W4-20`). Migration 382 adds one column to
+    `staff_settings`, empty at first: `staff.interface.patron_suggestions`
+    (Koha: `PatronAutoComplete`, yes). It holds for every account. Its effect
+    is in [suggestions while typing](../interface/bar-suggestions.md), items
+    16 to 19.
 
 70. **Where a staff session starts, in the group "Staff and access"** (evolution
     roadmap item `R-02`, third part). Migration 380 adds three columns to

@@ -2025,6 +2025,12 @@ mod tests {
                 ChoiceValue::Boolean(true),
             ),
             (
+                "PatronAutoComplete",
+                "0",
+                ChoiceKey::PatronSuggestions,
+                ChoiceValue::Boolean(false),
+            ),
+            (
                 "OnSiteCheckouts",
                 "1",
                 ChoiceKey::OnSiteCheckouts,

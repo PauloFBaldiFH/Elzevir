@@ -738,6 +738,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::BranchOnlyFromNetwork => boolean(policies.staff.branch_only_from_network()),
         ChoiceKey::DeskSounds => boolean(policies.staff.desk_sounds()),
         ChoiceKey::OwnBranchItems => boolean(policies.staff.own_branch_items()),
+        ChoiceKey::PatronSuggestions => boolean(policies.staff.patron_suggestions()),
         ChoiceKey::FirstWeekday => {
             named_by(policies.staff.first_weekday(), FirstWeekday::koha_name)
         }

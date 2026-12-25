@@ -1170,6 +1170,24 @@ pub(crate) fn add_own_branch_items_columns(connection: &Connection) -> rusqlite:
     Ok(())
 }
 
+/// Whether the search of the Patrons module suggests patrons (migration 382;
+/// policy-choices.md, item 71), empty at first.
+pub(crate) fn add_patron_suggestions_column(connection: &Connection) -> rusqlite::Result<()> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('staff_settings')
+                         WHERE name = 'patron_suggestions')",
+        [],
+        |row| row.get(0),
+    )?;
+    if present {
+        return Ok(());
+    }
+    connection.execute_batch(
+        "ALTER TABLE staff_settings ADD COLUMN patron_suggestions INTEGER
+             CHECK (patron_suggestions IN (0, 1));",
+    )
+}
+
 /// What is done to a scanned barcode (migration 325; policy-choices.md, item 49), empty at
 /// first.
 const BARCODE_FILTER_COLUMNS: [(&str, &str); 1] = [(
@@ -1564,6 +1582,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::FirstWeekday => "first_weekday",
         ChoiceKey::LimitedItemFields => "limited_item_fields",
         ChoiceKey::OwnBranchItems => "own_branch_items",
+        ChoiceKey::PatronSuggestions => "patron_suggestions",
         ChoiceKey::OverduesBlockCheckout => "overdues_block_checkout",
         ChoiceKey::RestrictionBlocksRenewing => "restriction_blocks_renewing",
         ChoiceKey::BlockWithdrawnReturns => "block_withdrawn_returns",

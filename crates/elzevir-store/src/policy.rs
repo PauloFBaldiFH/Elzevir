@@ -149,7 +149,8 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     first_weekday, limited_item_fields, own_branch_items,
                     ask_branch,
                     branch_by_network,
-                    branch_only_from_network
+                    branch_only_from_network,
+                    patron_suggestions
                FROM staff_settings WHERE id = 1",
             [],
             |row| {
@@ -168,6 +169,7 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     ask_branch: flag(row, 9)?,
                     branch_by_network: flag(row, 10)?,
                     branch_only_from_network: flag(row, 11)?,
+                    patron_suggestions: flag(row, 12)?,
                 })
             },
         )
