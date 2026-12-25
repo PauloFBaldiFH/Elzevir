@@ -1,9 +1,12 @@
--- Undo migration 377 (who gets the results of a schedule).
+-- Undo migration 378 (who gets the results of a schedule).
 DROP TABLE report_deliveries;
 DROP TABLE report_sent_empty;
 DROP TABLE report_recipients;
 DROP TABLE report_account_mail;
 DROP TABLE report_destinations;
+-- Undo migration 377 (what was confirmed to be written at once from a staged set).
+DROP TABLE IF EXISTS recipe_confirmation_changes;
+DROP TABLE IF EXISTS recipe_confirmations;
 -- Undo migration 376 (the fields of an Item a limited account changes).
 ALTER TABLE staff_settings DROP COLUMN limited_item_fields;
 -- Undo migration 375 (the library's own fields on purchases).

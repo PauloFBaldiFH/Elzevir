@@ -149,7 +149,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'inventory_sessions', 'inventory_readings', 'label_batches', 'label_batch_entries', 'label_print_defaults', 'print_images', 'catalog_settings', 'call_number_profiles', 'circulation_settings', 'opac_account_settings', 'staff_settings', 'desk_exception_reasons', 'branch_barcode_prefixes', 'branch_new_item_places', 'card_designs', 'card_printed_fields', 'card_batches', 'card_batch_entries', 'card_print_defaults',
                             'budgets', 'funds', 'fund_users', 'suggestion_costs',
                             'control_numbers', 'host_keys', 'instance_hosts',
-                            'part_keys', 'instance_parts', 'work_link_keys', 'instance_link_keys', 'import_catalog_cursors', 'import_activities', 'import_source_rows', 'deleted_items',
+                            'part_keys', 'instance_parts', 'work_link_keys', 'instance_link_keys', 'import_catalog_cursors', 'recipe_confirmations', 'recipe_confirmation_changes', 'import_activities', 'import_source_rows', 'deleted_items',
                             'deleted_instances', 'deleted_works', 'deleted_hubs', 'deleted_instance_files', 'operation_batches', 'record_batches', 'record_batch_rows', 'import_batches', 'import_batch_rows', 'import_batch_made', 'call_batches', 'call_batch_rows', 'kept_call_numbers', 'spine_labels', 'record_merges', 'records_apart', 'authority_merge_undo', 'authority_merge_works', 'last_renamings', 'last_saves', 'serial_alerts', 'routing_lists', 'routing_list_patrons')
          ORDER BY name",
     )?;

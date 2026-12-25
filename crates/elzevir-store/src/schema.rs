@@ -1507,7 +1507,10 @@ const MIGRATIONS: &[&str] = &[
     // 376: the fields of an Item a limited account changes (policy-choices.md, item 68), a
     // column added by `circulation_settings::add_limited_item_fields_column`.
     "",
-    // 377: who gets the results of a schedule (reports.md, "Delivery of a report").
+    // 377: what was confirmed to be written at once from a staged set (import-recipe.md,
+    // "Confirming everything at once").
+    include_str!("recipe_confirmations.sql"),
+    // 378: who gets the results of a schedule (reports.md, "Delivery of a report").
     include_str!("report_deliveries.sql"),
 ];
 
