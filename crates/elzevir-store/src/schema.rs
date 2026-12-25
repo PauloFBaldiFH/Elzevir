@@ -1558,7 +1558,10 @@ const MIGRATIONS: &[&str] = &[
     // 393: the cash registers and their sessions (circulation/cash-register.md, items 1 to 27);
     // which payment methods are cash is a column that `cash::add_columns` adds when missing.
     include_str!("cash_registers.sql"),
-    // 394: the permissions of the cash register (circulation/cash-register.md, item 32); its two
+    // 394: who uses the library on site and the box kept (policy-choices.md, items 81 and
+    // 82), columns added by `circulation_settings::add_on_site_use_columns`.
+    "",
+    // 395: the permissions of the cash register (circulation/cash-register.md, item 32); its two
     // choices are columns that `circulation_settings::add_cash_columns` adds when missing.
     include_str!("cash_module.sql"),
 ];
@@ -1851,8 +1854,10 @@ const ON_SITE_LOANS_VERSION: i64 = 390;
 const FULL_TEXT_VERSION: i64 = 392;
 /// The migration of the cash registers (W7-02).
 const CASH_REGISTERS_VERSION: i64 = 393;
+/// The migration of who uses the library on site and the box kept (W2-29).
+const ON_SITE_USE_VERSION: i64 = 394;
 /// The migration of the choices about the cash register.
-const CASH_CHOICES_VERSION: i64 = 394;
+const CASH_CHOICES_VERSION: i64 = 395;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2328,8 +2333,12 @@ fn add_fee_choice_columns(connection: &Connection, version: i64) -> Result<(), S
 /// The columns of what the library chooses for the loans of its desk
 /// (docs/specs/circulation/checkout.md).
 fn add_loan_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
-    if version == ON_SITE_LOANS_VERSION {
-        crate::circulation_settings::add_on_site_loans_columns(connection)?;
+    match version {
+        ON_SITE_LOANS_VERSION => {
+            crate::circulation_settings::add_on_site_loans_columns(connection)?;
+        }
+        ON_SITE_USE_VERSION => crate::circulation_settings::add_on_site_use_columns(connection)?,
+        _ => {}
     }
     if version == RENTAL_FEES_VERSION {
         crate::circulation_settings::add_rental_fee_columns(connection)?;

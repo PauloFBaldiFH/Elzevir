@@ -3370,6 +3370,10 @@ choice-renew-when-fine-is-paid = When the whole fine of a late loan is paid, is 
 choice-renew-when-fine-is-paid-search = renew, renewal, fine, pay, payment, late, overdue, write off, RenewAccruingItemWhenPaid
 choice-on-site-checkouts = Does the desk lend items to be used inside the library, due the same day?
 choice-on-site-checkouts-search = on-site, reading room, local use, inside the library, OnSiteCheckouts
+choice-keep-on-site = After an on-site loan, does the desk keep "On site" checked for the next item of the same patron?
+choice-keep-on-site-search = on-site, reading room, checked, box, keep, next item, OnSiteCheckoutAutoCheck
+choice-on-site-when-blocked = May someone who cannot borrow still use an item inside the library? With "Yes", an on-site loan goes ahead whatever would refuse a usual one, and the desk is told why.
+choice-on-site-when-blocked-search = on-site, reading room, inside the library, blocked, suspended, debt, expired, not for loan, OnSiteCheckoutsForce
 choice-switch-on-site = When a patron borrows the item they are using inside the library, does the on-site loan end and the usual one start in one step? With "No", the desk returns it first.
 choice-switch-on-site-search = on-site, reading room, inside the library, take home, switch, change, regular loan, SwitchOnSiteCheckouts
 choice-on-site-counts-in-limit = Does an item lent for use inside the library count toward the loan limit? With "No", only the limit of on-site loans counts it.
@@ -5689,6 +5693,7 @@ checkout-confirm-rental-fee = This loan has a fee of { $amount }, added to the p
 loan-next-confirm-rental-fee = To lend it, tell the patron the amount and confirm.
 checkout-alert-returned = Another patron had this item; it was returned first.
 checkout-alert-switched-from-on-site = It was on loan for use inside the library; that loan ended and this one took its place.
+checkout-alert-on-site-anyway = Lent for use inside the library even so: { $reason }
 checkout-alert-shortened = Loan shortened to { $days ->
     [one] 1 day
    *[other] { $days } days

@@ -1464,6 +1464,26 @@ pub(crate) fn add_on_site_loans_columns(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &ON_SITE_LOANS_COLUMNS)
 }
 
+/// Who uses the library on site and the box kept (migration 394;
+/// policy-choices.md, items 81 and 82), empty at first.
+const ON_SITE_USE_COLUMNS: [(&str, &str); 2] = [
+    (
+        "on_site_when_blocked",
+        "ALTER TABLE circulation_settings ADD COLUMN on_site_when_blocked INTEGER
+             CHECK (on_site_when_blocked IN (0, 1))",
+    ),
+    (
+        "keep_on_site",
+        "ALTER TABLE circulation_settings ADD COLUMN keep_on_site INTEGER
+             CHECK (keep_on_site IN (0, 1))",
+    ),
+];
+
+/// Migration 394: adds the columns above.
+pub(crate) fn add_on_site_use_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &ON_SITE_USE_COLUMNS)
+}
+
 /// Whether holds are placed on several Items of a title in one step (migration 370; policy-choices.md, item 66), empty at first.
 const SEVERAL_ITEMS_COLUMNS: [(&str, &str); 1] = [(
     "several_items",
@@ -1554,7 +1574,7 @@ pub(crate) fn add_rental_fee_columns(connection: &Connection) -> rusqlite::Resul
     add_missing(connection, &RENTAL_FEE_COLUMNS)
 }
 
-/// The choices about the cash register (migration 394; policy-choices.md, items 81 and 82),
+/// The choices about the cash register (migration 395; policy-choices.md, items 84 and 85),
 /// empty at first.
 const CASH_COLUMNS: [(&str, &str); 2] = [
     (
@@ -1569,7 +1589,7 @@ const CASH_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 394: adds the columns of the choices above.
+/// Migration 395: adds the columns of the choices above.
 pub(crate) fn add_cash_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &CASH_COLUMNS)
 }
@@ -1708,6 +1728,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::HoldsPerItem => "holds_per_item",
         ChoiceKey::OnSiteCountsInLimit => "on_site_counts_in_limit",
         ChoiceKey::SwitchOnSite => "switch_on_site",
+        ChoiceKey::OnSiteWhenBlocked => "on_site_when_blocked",
+        ChoiceKey::KeepOnSite => "keep_on_site",
         ChoiceKey::SeveralItems => "several_items",
         ChoiceKey::OfflineOldestDays => "offline_oldest_days",
         ChoiceKey::OfflinePayments => "offline_payments",

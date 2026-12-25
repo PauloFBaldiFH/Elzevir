@@ -506,6 +506,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::HoldsPerItem => row.holds_per_item.is_some(),
         ChoiceKey::OnSiteCountsInLimit => row.on_site_counts_in_limit.is_some(),
         ChoiceKey::SwitchOnSite => row.switch_on_site.is_some(),
+        ChoiceKey::OnSiteWhenBlocked => row.on_site_when_blocked.is_some(),
+        ChoiceKey::KeepOnSite => row.keep_on_site.is_some(),
         ChoiceKey::SeveralItems => row.several_items.is_some(),
         ChoiceKey::OfflineOldestDays => row.offline_oldest_days.is_some(),
         ChoiceKey::OfflinePayments => row.offline_payments.is_some(),

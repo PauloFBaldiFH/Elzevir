@@ -207,6 +207,10 @@ pub(crate) async fn lend(
         .push(if lent == 0 { refused(count) } else { ok(count) });
     outcome.codes.text = kept.join("\n");
     outcome.chosen_due = Some(lending.chosen.after_checkout(&outcome.codes.text));
+    // The box goes with the codes still to lend, as the chosen date does.
+    if outcome.codes.text.is_empty() {
+        outcome.on_site = crate::circulation::keeps_on_site(state, lending.on_site).await;
+    }
     outcome
 }
 

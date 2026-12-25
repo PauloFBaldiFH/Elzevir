@@ -210,6 +210,9 @@ pub(crate) fn rows(
                         Alert::SwitchedFromOnSite => {
                             item_alert(t, t.get("checkout-alert-switched-from-on-site"))
                         }
+                        Alert::OnSiteAnyway(reason) => {
+                            item_alert(t, crate::loan_refusals::on_site_anyway(t, reason))
+                        }
                         Alert::LoanShortened(shortened) => {
                             item_alert(t, shortened_text(t, "checkout-alert-shortened", shortened))
                         }

@@ -206,6 +206,20 @@ pub(crate) fn impossible(t: &I18n, reason: &Impossible, sources: &Sources<'_>) -
     }
 }
 
+/// What an on-site loan went past, told once it is made (checkout.md, item 23b).
+pub(crate) fn on_site_anyway(t: &I18n, reason: &Impossible) -> String {
+    let names = Names::default();
+    // Only the fact is said, which names no rule.
+    let sources = Sources {
+        names: &names,
+        may_change_rules: false,
+        may_change_choices: false,
+        may_open_exception: false,
+    };
+    let fact = impossible(t, reason, &sources).fact;
+    t.get_with("checkout-alert-on-site-anyway", "reason", &fact)
+}
+
 /// How the Item answers another patron's hold.
 const fn held_key(held: HeldFor) -> &'static str {
     match held {

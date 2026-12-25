@@ -823,6 +823,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::HoldsPerItem => whole(policy.holds_per_item()),
         ChoiceKey::OnSiteCountsInLimit => boolean(policy.on_site_counts_in_limit()),
         ChoiceKey::SwitchOnSite => boolean(policy.switch_on_site()),
+        ChoiceKey::OnSiteWhenBlocked => boolean(policy.on_site_when_blocked()),
+        ChoiceKey::KeepOnSite => boolean(policy.keep_on_site()),
         ChoiceKey::SeveralItems => boolean(policy.several_items()),
         ChoiceKey::OfflineOldestDays => whole(policy.offline_oldest_days()),
         ChoiceKey::OfflinePayments => boolean(policy.offline_payments()),

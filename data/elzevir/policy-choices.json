@@ -171,6 +171,36 @@
       "consumers": ["desk", "sip2"]
     },
     {
+      "key": "circulation.loans.on_site_when_blocked",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["OnSiteCheckoutsForce"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-loans-and-due-dates",
+      "question": "choice-on-site-when-blocked",
+      "search_words": "choice-on-site-when-blocked-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
+      "key": "circulation.loans.keep_on_site",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["OnSiteCheckoutAutoCheck"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-loans-and-due-dates",
+      "question": "choice-keep-on-site",
+      "search_words": "choice-keep-on-site-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "circulation.loans.record_local_use",
       "type": "boolean",
       "koha_default": false,

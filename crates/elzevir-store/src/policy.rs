@@ -262,7 +262,10 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     offline_oldest_days, offline_payments, rental_skips_closed_days,
                     confirm_rental_fee, list_asks_debt_once,
                     on_site_counts_in_limit,
-                    switch_on_site, difference_closed_alone, require_cash_session
+                    switch_on_site,
+                    on_site_when_blocked,
+                    keep_on_site,
+                    difference_closed_alone, require_cash_session
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -416,8 +419,10 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     list_asks_debt_once: flag(row, 132)?,
                     on_site_counts_in_limit: flag(row, 133)?,
                     switch_on_site: flag(row, 134)?,
-                    difference_closed_alone: row.get::<_, Option<i64>>(135)?.map(money_limit),
-                    require_cash_session: flag(row, 136)?,
+                    on_site_when_blocked: flag(row, 135)?,
+                    keep_on_site: flag(row, 136)?,
+                    difference_closed_alone: row.get::<_, Option<i64>>(137)?.map(money_limit),
+                    require_cash_session: flag(row, 138)?,
                 })
             },
         )

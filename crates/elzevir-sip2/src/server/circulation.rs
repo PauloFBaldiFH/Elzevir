@@ -12,13 +12,14 @@ use elzevir_app::circulation_rules::{
 use elzevir_app::holds::HoldAside;
 use elzevir_app::loans::{
     CheckinRefusal, CheckinRequest, CheckoutRefusal, CheckoutRequest, RenewRefusal, RenewRequest,
-    ReturnDate,
+    Renewed as RenewedLoan, ReturnDate,
 };
 use elzevir_app::self_check::SelfCheckItem;
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::{BranchId, ItemId, Money};
 use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome};
 use elzevir_domain::checkout::{Confirm, HeldFor, Impossible};
 use elzevir_domain::hold::HoldMatch;
+use elzevir_domain::patron::PatronId;
 use elzevir_domain::renewal::RenewalRefusal;
 use jiff::Zoned;
 use jiff::civil::DateTime;
@@ -28,8 +29,8 @@ use super::{Session, Unavailable};
 use crate::request::{Checkin, Checkout, ItemInformation, Renew, RenewAll};
 use crate::response::{
     CheckedOut, CheckinItem, CheckinResponse, CheckoutRefused, CheckoutResponse, CirculationStatus,
-    ItemInformationResponse, KnownItem, RenewAllResponse, RenewRefused, RenewResponse, Renewed,
-    RenewedAll, Response,
+    Fee, ItemInformationResponse, KnownItem, RenewAllResponse, RenewRefused, RenewResponse,
+    Renewed, RenewedAll, Response,
 };
 
 /// A moment as Koha keeps a due date: cut to the minute, in the library's time zone.
@@ -136,10 +137,13 @@ pub(crate) fn checkout(
         Some(_) => item_by(session, asked.item.as_deref())?,
         None => None,
     };
-    let outcome = match (&found, &item) {
-        (None, _) => Err(refused(false, "", "Invalid Patron")),
-        (Some(_), None) => Err(refused(true, "", "Invalid Item")),
-        (Some(found), Some(item)) => lend(session, found, item, now)?,
+    let (outcome, fee) = match (&found, &item) {
+        (None, _) => (Err(refused(false, "", "Invalid Patron")), None),
+        (Some(_), None) => (Err(refused(true, "", "Invalid Item")), None),
+        (Some(found), Some(item)) => {
+            let answer = FeeAnswer::of(asked.fee_acknowledged.as_deref());
+            lend(session, found, (item, answer), now)?
+        }
     };
     Ok(Response::Checkout(CheckoutResponse {
         now: now.datetime(),
@@ -147,28 +151,96 @@ pub(crate) fn checkout(
         patron_id: asked.patron.clone().unwrap_or_default(),
         item_id: asked.item.clone().unwrap_or_default(),
         outcome,
-        fee: None,
+        fee: fee.map(|fee| rental(session, fee)),
     }))
+}
+
+/// What the terminal says the patron answered to the fee (`BO`).
+///
+/// Koha: `C4::SIP::ILS::Transaction` (`fee_ack`, `N` when the terminal says nothing).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FeeAnswer {
+    /// `Y`.
+    Accepted,
+    /// `N`, or nothing said.
+    Refused,
+    /// Anything else, which Koha takes as an answer that is not `N`.
+    Other,
+}
+
+impl FeeAnswer {
+    fn of(sent: Option<&str>) -> Self {
+        match sent {
+            Some("Y") => Self::Accepted,
+            None | Some("" | "0" | "N") => Self::Refused,
+            Some(_) => Self::Other,
+        }
+    }
+}
+
+/// The fixed fee of lending the Item to the patron at the terminal, or of renewing it. The
+/// fee by day or hour is charged without a word of it, as in Koha (sip2.md, item 26a).
+///
+/// Koha: `C4::Circulation::GetIssuingCharges`.
+fn fixed_fee(
+    session: &Session<'_>,
+    patron: PatronId,
+    barcode: &str,
+    now: &Zoned,
+) -> Result<Option<Money>, Unavailable> {
+    let desk = session.terminal.unit;
+    let preview = session
+        .desk
+        .loans
+        .due_preview(patron, desk, Some(barcode), now)
+        .map_err(|_| Unavailable)?;
+    Ok(preview.and_then(|preview| preview.rental.fixed))
+}
+
+/// The fields of a fee, of the type `06`, rental.
+fn rental(session: &Session<'_>, fee: Money) -> Fee {
+    Fee {
+        amount: format!("{}.{:02}", fee.0 / 100, fee.0 % 100),
+        currency: session.desk.currency.clone(),
+        fee_type: Some("06".to_owned()),
+        transaction_id: None,
+    }
 }
 
 fn refused(patron_known: bool, title: &str, message: &str) -> CheckoutRefused {
     CheckoutRefused {
+        screen_message: Some(message.to_owned()),
+        ..not_accepted(patron_known, title, None)
+    }
+}
+
+/// A checkout that waits for the patron to accept its fee: Koha gives no reason of its own,
+/// and the terminal reads it in the fee.
+fn not_accepted(
+    patron_known: bool,
+    title: &str,
+    screen_message: Option<String>,
+) -> CheckoutRefused {
+    CheckoutRefused {
         title: title.to_owned(),
         patron_known,
-        screen_message: Some(message.to_owned()),
+        screen_message,
         print_line: None,
     }
 }
 
+/// What a checkout answers, with its fee when Koha would say it.
+type Lent = (Result<CheckedOut, CheckoutRefused>, Option<Money>);
+
 fn lend(
     session: &Session<'_>,
     found: &FoundPatron,
-    item: &SelfCheckItem,
+    (item, answer): (&SelfCheckItem, FeeAnswer),
     now: &Zoned,
-) -> Result<Result<CheckedOut, CheckoutRefused>, Unavailable> {
+) -> Result<Lent, Unavailable> {
     let title = item.title.as_str();
     if let Some(message) = patron_refusal(found) {
-        return Ok(Err(refused(true, title, &message)));
+        return Ok((Err(refused(true, title, &message)), None));
     }
     let borrower = session
         .desk
@@ -176,46 +248,63 @@ fn lend(
         .borrower(item.id)
         .map_err(|_| Unavailable)?;
     if borrower.is_some_and(|borrower| borrower != found.patron.id) {
-        return Ok(Err(refused(
-            true,
-            title,
-            "Item checked out to another patron",
-        )));
+        let message = "Item checked out to another patron";
+        return Ok((Err(refused(true, title, message)), None));
     }
-    let request = |confirmed| {
-        CirculationCommand::Checkout(CheckoutRequest {
-            patron: found.patron.id,
-            barcode: item.barcode.clone(),
-            desk: session.terminal.unit,
-            on_site: false,
-            confirmed,
-            // A terminal never opens a desk exception (desk-exceptions.md, item 3).
-            exception: None,
-            keep_loan_period: false,
-            later_in_list: false,
-            chosen_due: None,
-            automatic_renewal: false,
-            at: now.clone(),
-        })
+    let fee = fixed_fee(session, found.patron.id, &item.barcode, now)?;
+    // The fee stops the loan only once nothing else does, so it is checked before.
+    let stops = fee.is_some() && answer == FeeAnswer::Refused;
+    let request = |confirmed| CheckoutRequest {
+        patron: found.patron.id,
+        barcode: item.barcode.clone(),
+        desk: session.terminal.unit,
+        on_site: false,
+        confirmed,
+        // A terminal never opens a desk exception (desk-exceptions.md, item 3).
+        exception: None,
+        keep_loan_period: false,
+        later_in_list: false,
+        chosen_due: None,
+        automatic_renewal: false,
+        at: now.clone(),
+    };
+    let ask = |confirmed| {
+        let request = request(confirmed);
+        if stops {
+            let checked = session
+                .desk
+                .loans
+                .would_lend(session.staff.id, &request)
+                .map(|()| None);
+            return answered(checked);
+        }
+        Ok(circulate(session, CirculationCommand::Checkout(request))?.map(Some))
     };
     let mut screen_message = None;
-    let mut answer = circulate(session, request(false))?;
-    if let Err(CirculationRefusal::Checkout(CheckoutRefusal::NeedsConfirmation(confirms))) = &answer
-    {
-        match confirmation_refusal(confirms) {
-            Err(message) => return Ok(Err(refused(true, title, &message))),
+    let mut done = ask(false)?;
+    if let Err(CirculationRefusal::Checkout(CheckoutRefusal::NeedsConfirmation(confirms))) = &done {
+        match confirmation_refusal(confirms, answer) {
+            // A renewal that could not be made is said before what waits for an answer, as
+            // Koha says what is impossible before what needs a confirmation.
+            Err(message) if borrower.is_some() => {
+                let refused = renew_as_checkout(session, (item, true), title, message, now)?;
+                return Ok((refused, fee));
+            }
+            Err(message) => return Ok((Err(not_accepted(true, title, message)), fee)),
             Ok(message) => {
                 screen_message = message;
                 if borrower.is_some() {
                     // Koha's AddIssue renews a loan the patron already has.
-                    return renew_as_checkout(session, item, title, screen_message, now);
+                    let renewed =
+                        renew_as_checkout(session, (item, stops), title, screen_message, now)?;
+                    return Ok((renewed, fee));
                 }
-                answer = circulate(session, request(true))?;
+                done = ask(true)?;
             }
         }
     }
-    Ok(match answer {
-        Ok(CirculationOutput::CheckedOut(loan)) => Ok(CheckedOut {
+    let outcome = match done {
+        Ok(Some(CirculationOutput::CheckedOut(loan))) => Ok(CheckedOut {
             renewal: borrower.is_some(),
             magnetic_media: false,
             desensitize: true,
@@ -226,52 +315,76 @@ fn lend(
             media_type: None,
             properties: None,
         }),
+        Ok(None) => Err(not_accepted(true, title, screen_message)),
         Ok(_) => Err(refused(true, title, "Checkout failed")),
         Err(refusal) => Err(refused(true, title, &checkout_message(&refusal))),
-    })
+    };
+    Ok((outcome, fee))
 }
 
-/// A checkout of an Item the patron already has: a renewal, answered as a checkout.
+/// A checkout of an Item the patron already has: a renewal, answered as a checkout. With a
+/// fee the patron did not accept (`stops`), it is only checked.
 ///
 /// Koha: `C4::Circulation::AddIssue` (`AddRenewal` for the same borrower) and
 /// `CanBookBeIssued` (`NO_MORE_RENEWALS`, `NO_RENEWAL_FOR_ONSITE_CHECKOUTS`).
 fn renew_as_checkout(
     session: &Session<'_>,
-    item: &SelfCheckItem,
+    (item, stops): (&SelfCheckItem, bool),
     title: &str,
     screen_message: Option<String>,
     now: &Zoned,
 ) -> Result<Result<CheckedOut, CheckoutRefused>, Unavailable> {
+    Ok(
+        match renewal(session, (item.id, &item.barcode), stops, now)? {
+            Ok(None) => Err(not_accepted(true, title, screen_message)),
+            Ok(Some(renewed)) => Ok(CheckedOut {
+                renewal: true,
+                magnetic_media: false,
+                desensitize: true,
+                title: title.to_owned(),
+                due: Some(minute(&renewed.due)),
+                screen_message,
+                print_line: None,
+                media_type: None,
+                properties: None,
+            }),
+            Err(CirculationRefusal::Renew(RenewRefusal::Refused(RenewalRefusal::OnSite))) => {
+                Err(refused(
+                    true,
+                    title,
+                    "Issue failed : NO_RENEWAL_FOR_ONSITE_CHECKOUTS",
+                ))
+            }
+            Err(_) => Err(refused(true, title, "Issue failed : NO_MORE_RENEWALS")),
+        },
+    )
+}
+
+/// Renews the loan at the terminal's desk, or only checks that it would be renewed, which
+/// answers `None`.
+fn renewal(
+    session: &Session<'_>,
+    (item, barcode): (ItemId, &str),
+    stops: bool,
+    now: &Zoned,
+) -> Result<Result<Option<RenewedLoan>, CirculationRefusal>, Unavailable> {
+    if stops {
+        return answered(session.desk.loans.would_renew(item, now).map(|()| None));
+    }
     let command = CirculationCommand::Renew(RenewRequest {
-        barcode: item.barcode.clone(),
+        barcode: barcode.to_owned(),
         override_limit: false,
         exception: None,
-        desk: None,
+        desk: Some(session.terminal.unit),
         at: now.clone(),
         by_patron: None,
         as_shown: None,
     });
-    Ok(match circulate(session, command)? {
-        Ok(CirculationOutput::Renewed(renewed)) => Ok(CheckedOut {
-            renewal: true,
-            magnetic_media: false,
-            desensitize: true,
-            title: title.to_owned(),
-            due: Some(minute(&renewed.due)),
-            screen_message,
-            print_line: None,
-            media_type: None,
-            properties: None,
-        }),
-        Err(CirculationRefusal::Renew(RenewRefusal::Refused(RenewalRefusal::OnSite))) => {
-            Err(refused(
-                true,
-                title,
-                "Issue failed : NO_RENEWAL_FOR_ONSITE_CHECKOUTS",
-            ))
-        }
-        Ok(_) | Err(_) => Err(refused(true, title, "Issue failed : NO_MORE_RENEWALS")),
-    })
+    match circulate(session, command)? {
+        Ok(CirculationOutput::Renewed(renewed)) => Ok(Ok(Some(renewed))),
+        Ok(_) => Err(Unavailable),
+        Err(refusal) => Ok(Err(refusal)),
+    }
 }
 
 /// Runs `command` as the terminal's staff account; a refusal is an answer, a failure of
@@ -280,7 +393,13 @@ fn circulate(
     session: &Session<'_>,
     command: CirculationCommand,
 ) -> Result<Result<CirculationOutput, CirculationRefusal>, Unavailable> {
-    match session.desk.loans.circulate(session.staff.id, command) {
+    answered(session.desk.loans.circulate(session.staff.id, command))
+}
+
+fn answered<T>(
+    done: Result<T, CirculationDeskError>,
+) -> Result<Result<T, CirculationRefusal>, Unavailable> {
+    match done {
         Ok(output) => Ok(Ok(output)),
         Err(CirculationDeskError::Refused(refusal)) => Ok(Err(refusal)),
         Err(CirculationDeskError::Busy | CirculationDeskError::Unavailable(_)) => Err(Unavailable),
@@ -288,12 +407,17 @@ fn circulate(
 }
 
 /// What the confirmations of a checkout do at a terminal: the message of the one that
-/// blocks it, or the message to show while it goes on.
+/// blocks it, or the message to show while it goes on. A fee the library wants confirmed
+/// blocks it with no message of its own, unless the patron accepted it.
 ///
 /// Koha: `C4::SIP::ILS::Transaction::Checkout::do_checkout`.
-fn confirmation_refusal(confirms: &[Confirm]) -> Result<Option<String>, String> {
+fn confirmation_refusal(
+    confirms: &[Confirm],
+    answer: FeeAnswer,
+) -> Result<Option<String>, Option<String>> {
     let mut message = None;
     let mut blocked = None;
+    let mut fee = false;
     for confirm in confirms {
         match confirm {
             Confirm::Renew => {
@@ -301,20 +425,27 @@ fn confirmation_refusal(confirms: &[Confirm]) -> Result<Option<String>, String> 
             }
             Confirm::Held(held) => blocked = Some(held_message(*held).to_owned()),
             Confirm::IssuedToAnother => {
-                return Err(
+                return Err(Some(
                     "Item already checked out to another patron.  Please return item for check-in."
                         .to_owned(),
-                );
+                ));
             }
-            Confirm::Debt(_) => return Err("Outstanding Fines block issue".to_owned()),
+            Confirm::Debt(_) => return Err(Some("Outstanding Fines block issue".to_owned())),
+            Confirm::RentalFee { .. } => fee = answer != FeeAnswer::Accepted,
             // The resubmitted checkout takes the shorter due date (high-holds.md, item 14).
             Confirm::HighHolds { .. } => {
                 message = Some("Loan period reduced for high-demand item".to_owned());
             }
-            other => return Err(format!("Item cannot be issued: {}", other.koha_key())),
+            other => {
+                return Err(Some(format!("Item cannot be issued: {}", other.koha_key())));
+            }
         }
     }
-    blocked.map_or(Ok(message), Err)
+    match (blocked, fee) {
+        (Some(blocked), _) => Err(Some(blocked)),
+        (None, true) => Err(message),
+        (None, false) => Ok(message),
+    }
 }
 
 /// What a terminal says of an Item held for another patron, which it never lends, whatever
@@ -345,8 +476,9 @@ fn checkout_message(refusal: &CirculationRefusal) -> String {
             }
         }
         CirculationRefusal::Checkout(CheckoutRefusal::NeedsConfirmation(confirms)) => {
-            confirmation_refusal(confirms)
+            confirmation_refusal(confirms, FeeAnswer::Accepted)
                 .err()
+                .flatten()
                 .unwrap_or_else(|| "Checkout failed".to_owned())
         }
         _ => "Checkout failed".to_owned(),
@@ -566,16 +698,17 @@ pub(crate) fn renew(
         item_id: asked.item.clone().unwrap_or_default(),
         title: asked.title.clone().unwrap_or_default(),
     };
-    let respond = |outcome, message: Option<String>| {
+    let answer = |outcome, message: Option<String>, fee: Option<Money>| {
         Response::Renew(RenewResponse {
             now: now.datetime(),
             institution: session.terminal.institution.clone(),
             outcome,
-            fee: None,
+            fee: fee.map(|fee| rental(session, fee)),
             screen_message: message,
             print_line: None,
         })
     };
+    let respond = |outcome, message| answer(outcome, message, None);
     let Some(found) = find(session, asked.patron.as_deref(), now)? else {
         return Ok(respond(
             Err(asked_ids()),
@@ -603,43 +736,43 @@ pub(crate) fn renew(
         item_id: loan.barcode.clone(),
         title: loan.title.clone(),
     };
-    Ok(match renew_loan(session, &loan.barcode, now)? {
-        Ok(CirculationOutput::Renewed(renewed)) => respond(
-            Ok(Renewed {
-                patron_id: card,
-                item_id: loan.barcode.clone(),
-                title: loan.title.clone(),
-                due: Some(minute(&renewed.due)),
-                magnetic_media: false,
-                desensitize: false,
-                media_type: String::new(),
-                properties: None,
-            }),
-            None,
-        ),
-        Ok(_) => respond(Err(refused_item), None),
-        Err(refusal) => respond(Err(refused_item), Some(renewal_message(&refusal))),
-    })
+    let fee = fixed_fee(session, found.patron.id, &loan.barcode, now)?;
+    let refuses = FeeAnswer::of(asked.fee_acknowledged.as_deref()) == FeeAnswer::Refused;
+    let stops = fee.is_some() && refuses;
+    Ok(
+        match renewal(session, (loan.item, &loan.barcode), stops, now)? {
+            Ok(Some(renewed)) => answer(
+                Ok(Renewed {
+                    patron_id: card,
+                    item_id: loan.barcode.clone(),
+                    title: loan.title.clone(),
+                    due: Some(minute(&renewed.due)),
+                    magnetic_media: false,
+                    desensitize: false,
+                    media_type: String::new(),
+                    properties: None,
+                }),
+                None,
+                fee,
+            ),
+            // It waits for the patron to accept the fee, which is all the terminal is told.
+            Ok(None) => answer(Err(refused_item), None, fee),
+            Err(refusal) => respond(Err(refused_item), Some(renewal_message(&refusal))),
+        },
+    )
 }
 
-/// Renews the loan of `barcode` for message `29` or `65`: the same command, and so the same
-/// refusals, as the desk and the patron's account (docs/specs/circulation/renewal.md, item
-/// 21).
-fn renew_loan(
+/// Renews one loan of the patron, or only checks it when it has a fee and the patron
+/// `refuses` fees.
+fn renew_unless_fee(
     session: &Session<'_>,
-    barcode: &str,
+    patron: PatronId,
+    (item, barcode): (ItemId, &str),
+    refuses: bool,
     now: &Zoned,
-) -> Result<Result<CirculationOutput, CirculationRefusal>, Unavailable> {
-    let command = CirculationCommand::Renew(RenewRequest {
-        barcode: barcode.to_owned(),
-        override_limit: false,
-        exception: None,
-        desk: Some(session.terminal.unit),
-        at: now.clone(),
-        by_patron: None,
-        as_shown: None,
-    });
-    circulate(session, command)
+) -> Result<Result<Option<RenewedLoan>, CirculationRefusal>, Unavailable> {
+    let stops = refuses && fixed_fee(session, patron, barcode, now)?.is_some();
+    renewal(session, (item, barcode), stops, now)
 }
 
 /// `65`: each loan of the patron on its own, the latest lent first.
@@ -667,10 +800,12 @@ pub(crate) fn renew_all(
     if found.standing.blocked() {
         return Ok(respond(None, Some("Renewals not allowed.")));
     }
+    let refuses = FeeAnswer::of(asked.fee_acknowledged.as_deref()) == FeeAnswer::Refused;
     let mut all = RenewedAll::default();
     for loan in found.latest_first() {
-        let renewed = match renew_loan(session, &loan.barcode, now) {
-            Ok(answer) => matches!(answer, Ok(CirculationOutput::Renewed(_))),
+        let item = (loan.item, loan.barcode.as_str());
+        let renewed = match renew_unless_fee(session, found.patron.id, item, refuses, now) {
+            Ok(answer) => matches!(answer, Ok(Some(_))),
             // `96` would make the terminal ask again and renew twice what is renewed.
             Err(Unavailable) if !all.renewed.is_empty() => false,
             Err(unavailable) => return Err(unavailable),
@@ -715,7 +850,6 @@ fn renewal_message(refusal: &CirculationRefusal) -> String {
 
 #[cfg(test)]
 mod tests {
-    use elzevir_domain::catalog::Money;
     use elzevir_domain::checkout::{Owed, Passed};
     use elzevir_domain::policy::Source;
 
@@ -737,8 +871,8 @@ mod tests {
                 passed,
             });
             assert_eq!(
-                confirmation_refusal(&[debt]),
-                Err("Outstanding Fines block issue".to_owned())
+                confirmation_refusal(&[debt], FeeAnswer::Accepted),
+                Err(Some("Outstanding Fines block issue".to_owned()))
             );
         }
     }
@@ -765,7 +899,7 @@ mod tests {
             origin: Source::KohaDefault,
         };
         assert_eq!(
-            confirmation_refusal(&[shortened]),
+            confirmation_refusal(&[shortened], FeeAnswer::Refused),
             Ok(Some(koha.to_owned()))
         );
     }

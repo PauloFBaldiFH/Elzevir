@@ -1,6 +1,9 @@
--- Undo migration 394 (the permissions and the choices of the cash register).
+-- Undo migration 395 (the permissions and the choices of the cash register).
 ALTER TABLE circulation_settings DROP COLUMN require_cash_session;
 ALTER TABLE circulation_settings DROP COLUMN difference_closed_alone;
+-- Undo migration 394 (who uses the library on site and the box kept).
+ALTER TABLE circulation_settings DROP COLUMN keep_on_site;
+ALTER TABLE circulation_settings DROP COLUMN on_site_when_blocked;
 -- Undo migration 393 (the cash registers and their sessions).
 DROP TABLE cash_session_lines;
 DROP TABLE cash_movements;
