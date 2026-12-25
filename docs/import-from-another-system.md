@@ -38,7 +38,8 @@ Koha, use the [Koha cutover](specs/migration/koha-cutover.md).
    writes nothing, counts what is new, repeated or refused, and lists each
    refused title by its row, so that none turns up when half of the catalog
    is already written. On the command line it is
-   `elzevir import recipe --write --all`.
+   `elzevir import recipe --write --all`, and the same command with
+   `--approve` and the stamp it printed writes everything at once.
 6. Review each page and confirm it. Titles that share an ISBN become one
    record, with the description of the first and the copies of all. If the
    old system gave the same ISBN to different books, choose not to match by
@@ -54,6 +55,7 @@ The same steps on the command line are `elzevir import stage-set`,
 | What happened | What to do |
 |---|---|
 | The power went out, or the command was stopped | Open the recipe again and review the next page. A page is written whole or not at all, so nothing is missing and nothing is repeated. |
+| An import of everything stopped midway | Give the same command again. It goes on where it stopped. When it says that a row stopped it, review everything that is left again: that row changed in the catalog since. |
 | The disk filled up | Free some space and confirm the same page again. Nothing of it was written. |
 | A backup from before was restored | Review the next page. The import goes on from where the backup was. |
 | The backup was restored on another machine | Stage the same files again, with the same origin, and go through the pages from the first. Titles that are already there are counted as imported and not repeated. |

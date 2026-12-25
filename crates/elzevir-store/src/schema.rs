@@ -1507,6 +1507,9 @@ const MIGRATIONS: &[&str] = &[
     // 376: the fields of an Item a limited account changes (policy-choices.md, item 68), a
     // column added by `circulation_settings::add_limited_item_fields_column`.
     "",
+    // 377: what was confirmed to be written at once from a staged set (import-recipe.md,
+    // "Confirming everything at once").
+    include_str!("recipe_confirmations.sql"),
 ];
 
 /// The migration that creates `match_keys`.

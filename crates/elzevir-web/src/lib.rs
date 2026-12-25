@@ -398,7 +398,7 @@ pub use access::{
 pub use catalog::StaffPorts;
 pub use oai::{OaiEvent, OaiRepository};
 pub use opac::OpacPorts;
-pub use print_notices::{notice_text, overdue_report_text};
+pub use print_notices::{notice_text, overdue_report_text, passed_on_report_text};
 pub use release_inventory::release_inventory;
 pub use report_studio::{ScheduledRound, run_scheduled_reports, scheduled_reports_due};
 pub use serials::patterns::late_numbering;

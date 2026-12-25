@@ -1,3 +1,6 @@
+-- Undo migration 377 (what was confirmed to be written at once from a staged set).
+DROP TABLE IF EXISTS recipe_confirmation_changes;
+DROP TABLE IF EXISTS recipe_confirmations;
 -- Undo migration 376 (the fields of an Item a limited account changes).
 ALTER TABLE staff_settings DROP COLUMN limited_item_fields;
 -- Undo migration 375 (the library's own fields on purchases).

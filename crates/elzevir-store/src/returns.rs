@@ -533,16 +533,11 @@ pub(crate) fn checkin_with(
     let lost_found =
         received(connection, &rules, (item.id, found), request, circulation).map_err(storage)?;
     record_transfer(connection, done.destination, transfer, item.id, request).map_err(storage)?;
-    let not_on_loan = done.loan == LoanOutcome::NotOnLoan;
-    let repeats = if not_on_loan {
-        repeated(connection, item.id, (returned, request)).map_err(storage)?
+    let (repeats, local_use) = if done.loan == LoanOutcome::NotOnLoan {
+        not_on_loan(connection, item.id, (returned, request, circulation)).map_err(storage)?
     } else {
-        None
+        (None, false)
     };
-    let local_use = not_on_loan && repeats.is_none() && circulation.record_local_use().value;
-    if local_use {
-        note_local_use(connection, item.id, request).map_err(storage)?;
-    }
     let hold = hold
         .map(|found| revert_waiting(connection, found, request.desk, item.instance, circulation))
         .transpose()
@@ -571,6 +566,21 @@ pub(crate) fn checkin_with(
             place,
         },
     )))
+}
+
+/// The return this reading of an Item not on loan repeats, or whether it counts as a use
+/// inside the library.
+fn not_on_loan(
+    connection: &Connection,
+    item: i64,
+    (returned, request, circulation): (&Zoned, &CheckinRequest, &CirculationPolicy),
+) -> rusqlite::Result<(Option<Zoned>, bool)> {
+    let repeats = repeated(connection, item, (returned, request))?;
+    let local_use = repeats.is_none() && circulation.record_local_use().value;
+    if local_use {
+        note_local_use(connection, item, request)?;
+    }
+    Ok((repeats, local_use))
 }
 
 /// The staff read the Item, so the hold it passed to by itself leaves the list of those to see
