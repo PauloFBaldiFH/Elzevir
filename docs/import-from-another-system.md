@@ -1,0 +1,59 @@
+# Bringing a library in from another system
+
+A guide for the person who moves a library's catalog and patrons into
+Elzevir from tables: a database dump, or spreadsheets exported by the old
+system. For a file of MARC records, use the ordinary catalog import. For
+Koha, use the [Koha cutover](specs/migration/koha-cutover.md).
+
+## Before you start
+
+- **Work on a copy.** Never point anything at the old system while it is in
+  use. A dump or an export is a copy, and Elzevir only reads it.
+- **Make a backup of Elzevir** with `elzevir backup now`, and check it with
+  `elzevir backup verify`. Titles can be undone afterwards; a backup also
+  covers everything else.
+- **Check the free space.** The catalog grows by about 3 KB for each title
+  with two copies, so 100,000 titles take about 300 MB. Add three times the
+  size of the source for the staged set, and room for a backup.
+- **Pick a quiet hour for the large pages.** The desk keeps working during an
+  import, but the confirmation of a page of 1,024 titles with their copies
+  can make a loan wait up to about a third of a second.
+
+## Step by step
+
+1. In the staff import area, choose the files, type the origin and press
+   **Stage source set**. The origin is part of each title's identity, so
+   write it the same way every time.
+2. When the file is a database dump, press **See the tables of the dump**,
+   mark the tables and mark what stays out under **Columns to leave out**,
+   such as passwords. Then press **Make a source set with these tables**.
+   The new set offers to delete the dump; do it once you have what you need.
+3. Press **Propose recipe**. Choose what is in doubt. Where the dump declares
+   a key, the page says so.
+4. Check **Destination of each column**, and rehearse until the page says
+   **Recipe ready for import**. A rehearsal reads every row and writes
+   nothing.
+5. Under **Write to catalog**, review the page and confirm it. Each page has
+   up to 1,024 titles. Patrons come after the titles.
+6. Look up a few titles that you know, with their copies.
+
+The same steps on the command line are `elzevir import stage-set`,
+`tables`, `table-set`, `propose` and `recipe`; `--help` shows the options.
+
+## When something goes wrong
+
+| What happened | What to do |
+|---|---|
+| The power went out, or the command was stopped | Open the recipe again and review the next page. A page is written whole or not at all, so nothing is missing and nothing is repeated. |
+| The disk filled up | Free some space and confirm the same page again. Nothing of it was written. |
+| A backup from before was restored | Review the next page. The import goes on from where the backup was. |
+| The backup was restored on another machine | Stage the same files again, with the same origin, and go through the pages from the first. Titles that are already there are counted as imported and not repeated. |
+| A page is refused because an ISBN is ambiguous | Titles of the source share that ISBN. Undo the import, stage the same files again and choose, on the first page, not to match by identifier. Each title then becomes a record of its own. |
+| The import was a mistake | Open **See the imports already made, or undo one** and undo it. A title that is on loan or was edited since stays, and the list says why. |
+
+A staged set that nobody touches is removed after some days, and the page of
+the set says when. What was already written stays.
+
+How long each step takes is in the
+[measurements](evidence/import-v4/scale/README.md), and the exact rules are in
+the [specification](specs/catalog/import-recipe.md).
