@@ -14,6 +14,7 @@ use elzevir_web_templates::{HubLink, HubSection, StaffHub};
 use futures_util::future::join_all;
 
 use crate::generated::staff_screens::{HUBS, PENDING, SCOPES, SCREENS};
+use crate::purchase_pendings::{self, List};
 use crate::screens::{Count, HubEntry, PendingEntry, Screen};
 use crate::session::ActiveSession;
 use crate::staff::current_session;
@@ -291,6 +292,16 @@ async fn count(
         Count::GrownPatrons => own(crate::outside_ages::opening_count(state, session).await),
         Count::PendingSuggestions => own(crate::suggestion_worklist::opening_count(state).await),
         Count::LateOrderLines => own(crate::late_orders::opening_count(state).await),
+        Count::FundsNearLimit => {
+            purchase_pendings::opening_count(state, session, List::Funds).await
+        }
+        Count::BasketsLeftOpen => {
+            purchase_pendings::opening_count(state, session, List::Baskets).await
+        }
+        Count::UncertainPrices => {
+            purchase_pendings::opening_count(state, session, List::Prices).await
+        }
+        Count::OpenInvoices => crate::invoices::open_count(state).await,
         Count::ExpiringSubscriptions => crate::serials::expiry::expiring(state)
             .await
             .map(|(count, href)| (count, Some(href))),
@@ -304,6 +315,7 @@ async fn count(
             .map(|count| (count, Some(crate::incomplete::any_url()))),
         Count::TitlesToCatalog => own(crate::titles_to_catalog::opening_count(state).await),
         Count::DeskRecords => own(crate::desk_records::opening_count(state).await),
+        Count::RecordReports => own(crate::record_reports::opening_count(state).await),
         Count::SharedIdentifiers => crate::authority_duplicates::identifier_count(state)
             .await
             .map(|(count, href)| (count, Some(href))),
@@ -440,6 +452,10 @@ mod tests {
             Count::GrownPatrons,
             Count::PendingSuggestions,
             Count::LateOrderLines,
+            Count::FundsNearLimit,
+            Count::BasketsLeftOpen,
+            Count::UncertainPrices,
+            Count::OpenInvoices,
             Count::ExpiringSubscriptions,
             Count::SharedIdentifiers,
             Count::UnrecordedHeadings,

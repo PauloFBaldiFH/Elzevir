@@ -16,7 +16,7 @@ use elzevir_app::notices::{
 };
 use elzevir_app::serial_claims::{ClaimMail, ClaimMessage, Recipient};
 use elzevir_store::ElzevirStore;
-use elzevir_web::{notice_text, overdue_report_text};
+use elzevir_web::{notice_text, overdue_report_text, passed_on_report_text};
 use elzevir_web_templates::I18n;
 use jiff::tz::TimeZone;
 use lettre::address::Envelope;
@@ -70,6 +70,9 @@ pub(crate) struct MailSettings {
     /// The library's own mailbox, which gets a hidden copy of each notice sent; none when
     /// absent (item 18d).
     pub(crate) notice_copy_to: Option<Address>,
+    /// Who is told of the Items that passed from an expired hold to the next one; the branch
+    /// that has them when absent (holds.md, item 18b.6).
+    pub(crate) passed_on_report_to: Option<Mailbox>,
 }
 
 impl std::fmt::Debug for MailSettings {
@@ -85,12 +88,13 @@ impl std::fmt::Debug for MailSettings {
             .field("return_path", &self.return_path)
             .field("overdue_report_to", &self.overdue_report_to)
             .field("notice_copy_to", &self.notice_copy_to)
+            .field("passed_on_report_to", &self.passed_on_report_to)
             .finish_non_exhaustive()
     }
 }
 
 impl MailSettings {
-    fn transport(&self) -> Result<SmtpTransport, lettre::transport::smtp::Error> {
+    pub(crate) fn transport(&self) -> Result<SmtpTransport, lettre::transport::smtp::Error> {
         let builder = match self.security {
             Security::Tls => SmtpTransport::relay(&self.host)?,
             Security::StartTls => SmtpTransport::starttls_relay(&self.host)?,
@@ -110,7 +114,7 @@ impl MailSettings {
     /// not into the message.
     ///
     /// Koha: `Koha::Email::send_or_die`
-    fn send(
+    pub(crate) fn send(
         &self,
         transport: &SmtpTransport,
         message: &Message,
@@ -422,54 +426,98 @@ fn send_copy(
 }
 
 /// Tells each branch, once a day, how many of its overdue notices of `today` wait on paper
-/// because their patrons have no e-mail address: to the address the library set, else to
-/// the branch's, else to the library's reply address, and with none of them the branch is
-/// not told (notices.md, items 33d to 33f). How many messages were sent and how many failed,
-/// or `None` when the storage or the server could not be reached.
+/// because their patrons have no e-mail address (notices.md, items 33d to 33f), and how many
+/// Items of its hold shelf passed to the next hold (holds.md, item 18b.6). How many messages
+/// were sent and how many failed, or `None` when the storage or the server could not be
+/// reached.
 ///
 /// Koha: `misc/cronjobs/overdue_notices.pl` (`EmailOverduesNoEmail`,
-/// `AddressForFailedOverdueNotices`).
+/// `AddressForFailedOverdueNotices`) and `C4::Reserves::_koha_notify_hold_changed`
+/// (`ExpireReservesAutoFillEmail`).
 fn send_reports(
     store: &ElzevirStore,
     settings: &MailSettings,
     t: &I18n,
-    today: jiff::civil::Date,
+    day: jiff::civil::Date,
 ) -> Option<(u64, u64)> {
+    let mut reports = Vec::new();
+    for report in store.overdue_reports(day).ok()? {
+        let branch = report.branch;
+        reports.push(BranchReport {
+            text: overdue_report_text(t, &report),
+            to: settings.overdue_report_to.clone(),
+            branch: report.email,
+            told: CirculationCommand::MarkOverdueReport { branch, day },
+        });
+    }
+    for report in store.passed_on_reports().ok()? {
+        let branch = report.branch;
+        reports.push(BranchReport {
+            text: passed_on_report_text(t, &report),
+            to: settings.passed_on_report_to.clone(),
+            branch: report.email,
+            told: CirculationCommand::MarkPassedOnReport { branch, day },
+        });
+    }
     let (mut sent, mut failed) = (0, 0);
-    for report in store.overdue_reports(today).ok()? {
-        let branch = report.email.as_deref().and_then(|text| text.parse().ok());
-        let Some(to) = settings
-            .overdue_report_to
-            .clone()
-            .or(branch)
-            .or_else(|| settings.reply_to.clone())
-        else {
-            continue;
-        };
-        let transport = settings.transport().ok()?;
-        match deliver_to(
-            &transport,
-            settings,
-            overdue_report_text(t, &report),
-            (to.into(), None),
-        ) {
-            Delivery::Done(NoticeOutcome::Sent) => sent += 1,
-            Delivery::Done(_) => failed += 1,
-            Delivery::Later => return None,
-        }
-        let marked = store
-            .submit(WriteCommand::Circulation(
-                CirculationCommand::MarkOverdueReport {
-                    branch: report.branch,
-                    day: today,
-                },
-            ))
-            .map(elzevir_store::Pending::wait);
-        if !matches!(marked, Ok(Ok(_))) {
-            return None;
+    for report in reports {
+        match tell_branch(store, settings, report)? {
+            Told::Sent => sent += 1,
+            Told::Failed => failed += 1,
+            Told::NoAddress => {}
         }
     }
     Some((sent, failed))
+}
+
+/// What one branch is to be told.
+struct BranchReport {
+    /// The subject and the text.
+    text: (String, String),
+    /// The address the library set for this kind of report.
+    to: Option<Mailbox>,
+    /// The branch's own address.
+    branch: Option<String>,
+    /// What records that the branch was told.
+    told: CirculationCommand,
+}
+
+/// What became of a report.
+enum Told {
+    /// It went out.
+    Sent,
+    /// The server refused it.
+    Failed,
+    /// The branch has nowhere to be told.
+    NoAddress,
+}
+
+/// Sends `report` to the address the library set, else to the branch's, else to the
+/// library's reply address, and records that the branch was told. `None` when the storage
+/// or the server could not be reached.
+fn tell_branch(
+    store: &ElzevirStore,
+    settings: &MailSettings,
+    report: BranchReport,
+) -> Option<Told> {
+    let branch = report.branch.as_deref().and_then(|text| text.parse().ok());
+    let Some(to) = report.to.or(branch).or_else(|| settings.reply_to.clone()) else {
+        return Some(Told::NoAddress);
+    };
+    let transport = settings.transport().ok()?;
+    let Delivery::Done(outcome) = deliver_to(&transport, settings, report.text, (to.into(), None))
+    else {
+        return None;
+    };
+    let told = if outcome == NoticeOutcome::Sent {
+        Told::Sent
+    } else {
+        Told::Failed
+    };
+    let marked = store
+        .submit(WriteCommand::Circulation(report.told))
+        .map(elzevir_store::Pending::wait);
+    matches!(marked, Ok(Ok(_))).then_some(told)
 }
 
 /// Sends up to [`BATCH`] pending notices and records each outcome; how many were sent, how
@@ -578,7 +626,7 @@ pub(crate) async fn run(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use elzevir_app::notices::OverdueReport;
     use elzevir_app::notices::{NoticeAbout, NoticeId, NoticeItem};
@@ -767,7 +815,7 @@ mod tests {
 
     /// A mail server that answers one session, refusing the recipient when `refuse` is set,
     /// and hands back what it was given: who from, who to and the message.
-    fn mail_server(refuse: bool) -> (u16, std::thread::JoinHandle<String>) {
+    pub(crate) fn mail_server(refuse: bool) -> (u16, std::thread::JoinHandle<String>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         let server = std::thread::spawn(move || {
@@ -811,7 +859,7 @@ mod tests {
         (port, server)
     }
 
-    fn settings(port: u16) -> MailSettings {
+    pub(crate) fn settings(port: u16) -> MailSettings {
         MailSettings {
             from: "Biblioteca <biblioteca@example.org>".parse().unwrap(),
             host: "127.0.0.1".to_owned(),
@@ -822,6 +870,7 @@ mod tests {
             return_path: None,
             overdue_report_to: None,
             notice_copy_to: None,
+            passed_on_report_to: None,
         }
     }
 
@@ -923,6 +972,107 @@ mod tests {
             send_reports(&store, &library(port), &t, today),
             Some((0, 0))
         );
+    }
+
+    /// holds.md, item 18b.6, from the storage to the mail server: the branch that has the
+    /// Items is told of each once, with how many and no name; while the server cannot be
+    /// reached the message waits, for the next day too.
+    #[test]
+    fn a_branch_is_told_once_of_the_holds_passed_on() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("library.db");
+        let store = ElzevirStore::open(
+            &path,
+            &elzevir_store::StoreConfig::default(),
+            elzevir_store::ElzevirHandler,
+        )
+        .unwrap();
+        let database = rusqlite::Connection::open(&path).unwrap();
+        database
+            .execute_batch(
+                "INSERT INTO branches (id, name, email)
+                 VALUES (1, 'Anexo', 'anexo@example.org'), (2, 'Central', 'central@example.org');
+                 INSERT INTO patron_categories (id, name, enrolment_months)
+                 VALUES (1, 'Adulto', 12);
+                 INSERT INTO patrons (id, cardnumber, surname, branch_id, category_id, enrolled,
+                                      expires)
+                 VALUES (1, '1', 'Fictícia', 1, 1, '2026-01-31', '2027-01-31');
+                 INSERT INTO works (id, title) VALUES (1, 'Obra fictícia');
+                 INSERT INTO instances (id, work_id, title) VALUES (1, 1, 'Obra fictícia');
+                 INSERT INTO circulation_policies (id, name) VALUES (1, 'Livros');
+                 INSERT INTO items (id, instance_id, barcode, home_branch, holding_branch,
+                                    policy_id)
+                 VALUES (1, 1, '0001', 1, 1, 1), (2, 1, '0002', 1, 1, 1),
+                        (3, 1, '0003', 1, 1, 1);",
+            )
+            .unwrap();
+        // Both wait at "Central": one passed on by the run, the other set aside by the staff.
+        let hold = |item: i64, found: &str, passed_on: Option<&str>| {
+            database
+                .execute(
+                    "INSERT INTO holds (patron_id, instance_id, item_id, pickup_id, placed_on,
+                                        created_at, priority, found, passed_on)
+                     VALUES (1, 1, ?1, 2, '2026-11-01', '2026-11-01T10:00:00Z', 0, ?2, ?3)",
+                    (item, found, passed_on),
+                )
+                .unwrap();
+        };
+        let run = |day: u8| format!("2026-11-{day}T06:00:00-03:00[America/Sao_Paulo]");
+        hold(1, "W", Some(&run(19)));
+        hold(2, "W", None);
+        let day = |day| jiff::civil::date(2026, 11, day);
+        let t = I18n::portuguese().unwrap();
+        let waiting = |store: &ElzevirStore| {
+            let reports = store.passed_on_reports().unwrap();
+            reports
+                .into_iter()
+                .map(|report| (report.library, report.items))
+                .collect::<Vec<_>>()
+        };
+        let central = ("Central".to_owned(), 1);
+        assert_eq!(waiting(&store), std::slice::from_ref(&central));
+        // Nobody listens on the port: tried again later.
+        let nobody = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = nobody.local_addr().unwrap().port();
+        drop(nobody);
+        assert_eq!(send_reports(&store, &settings(port), &t, day(19)), None);
+        assert_eq!(waiting(&store), std::slice::from_ref(&central));
+
+        let (port, server) = mail_server(false);
+        assert_eq!(
+            send_reports(&store, &settings(port), &t, day(20)),
+            Some((1, 0))
+        );
+        let seen = server.join().unwrap();
+        assert!(seen.contains("RCPT TO:<central@example.org>"), "{seen}");
+        assert!(!seen.contains("Fict"), "nobody is named: {seen}");
+        assert_eq!(waiting(&store), []);
+
+        // Another day, another Item: only the new one, at the address the library set.
+        hold(3, "W", Some(&run(21)));
+        assert_eq!(waiting(&store), [central]);
+        let (port, server) = mail_server(true);
+        let library = MailSettings {
+            passed_on_report_to: address("reservas@example.org"),
+            ..settings(port)
+        };
+        assert_eq!(send_reports(&store, &library, &t, day(21)), Some((0, 1)));
+        let seen = server.join().unwrap();
+        assert!(seen.contains("RCPT TO:<reservas@example.org>"), "{seen}");
+        assert_eq!(send_reports(&store, &library, &t, day(21)), Some((0, 0)));
+
+        // To be picked up at "Central" and still at "Anexo", which has to send it.
+        database
+            .execute_batch(
+                "INSERT INTO items (id, instance_id, barcode, home_branch, holding_branch,
+                                    policy_id)
+                 VALUES (4, 1, '0004', 1, 1, 1);
+                 INSERT INTO transfers (item_id, from_branch, to_branch, reason, sent_at)
+                 VALUES (4, 1, 2, 'Reserve', '2026-11-22T06:00:00-03:00[America/Sao_Paulo]');",
+            )
+            .unwrap();
+        hold(4, "T", Some(&run(22)));
+        assert_eq!(waiting(&store), [("Anexo".to_owned(), 1)]);
     }
 
     /// Gives `text` to `lettre`'s reader of addresses.

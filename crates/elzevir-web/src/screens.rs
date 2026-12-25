@@ -123,6 +123,14 @@ pub(crate) enum Count {
     PendingSuggestions,
     /// Acquisitions: late order lines.
     LateOrderLines,
+    /// Acquisitions: funds of active budgets near their limit or past it.
+    FundsNearLimit,
+    /// Acquisitions: baskets still open after 30 days.
+    BasketsLeftOpen,
+    /// Acquisitions: order lines whose price is uncertain.
+    UncertainPrices,
+    /// Acquisitions: invoices still open; the line opens the list with only them.
+    OpenInvoices,
     /// Serials: open subscriptions ending in the next 30 days or already past; the line
     /// opens the worklist with that period filled in.
     ExpiringSubscriptions,
@@ -138,6 +146,8 @@ pub(crate) enum Count {
     IncompleteRecords,
     /// Catalog: titles received on an order that wait for cataloging.
     TitlesToCatalog,
+    /// Catalog: mistakes the public reported that wait.
+    RecordReports,
     /// Catalog: minimal records of the desk that wait for a review.
     DeskRecords,
     /// Catalog: deletions past the period the bin keeps them; the line opens the bin with

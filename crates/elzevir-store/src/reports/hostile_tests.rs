@@ -6,7 +6,7 @@
 //! blocks or in SQL, has to answer the same over both, or refuse in the same words: an answer
 //! that differs carries a secret, however it got there.
 
-use std::fmt::Debug;
+use std::fmt::{Debug, Display};
 use std::path::PathBuf;
 
 use elzevir_app::reports::address::{
@@ -14,14 +14,18 @@ use elzevir_app::reports::address::{
 };
 use elzevir_app::reports::compiler::{Filled, Given, columns};
 use elzevir_app::reports::definition::{Checked, open};
+use elzevir_app::reports::delivery::Recipients;
 use elzevir_app::reports::kept::{Answered, Keep, KeptReports, MOST_KEPT, Origin};
 use elzevir_app::reports::model::EntityId;
 use elzevir_app::reports::run::DEADLINE;
+use elzevir_app::reports::schedule::{
+    Days, Ended, NoteSchedule, Plan, ReportSchedules, ScheduleChange, ScheduleRun, Weekdays, When,
+};
 use elzevir_app::reports::studio::{Draft, LibraryChange};
 use elzevir_app::reports::{ReportReader, run as app_run, sql as app_sql};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::acquisitions::totals::FundValues;
-use jiff::Timestamp;
+use jiff::{Timestamp, ToSpan};
 use rusqlite::Connection;
 
 use super::compiler_tests::any_report;
@@ -517,13 +521,7 @@ fn kept(
         }
         found
     });
-    assert_eq!(plain.len(), changed.len());
-    let differ = plain
-        .into_iter()
-        .zip(changed)
-        .filter(|(plain, changed)| plain != changed)
-        .map(|((body, plain), (_, changed))| format!("{body}\n{plain}\n{changed}"))
-        .collect();
+    let differ = differences(plain, changed);
     (opened[0] / 2, opened[1] / 2, differ)
 }
 
@@ -593,13 +591,94 @@ fn by_address(libraries: &Libraries, account: StaffId, about: &[EntityId]) -> (u
         }
         found
     });
-    let differ = plain
-        .into_iter()
-        .zip(changed)
-        .filter(|(plain, changed)| plain != changed)
-        .map(|((body, plain), (_, changed))| format!("{body}\n{plain}\n{changed}"))
-        .collect();
+    let differ = differences(plain, changed);
     (answered / 2, differ)
+}
+
+/// The reports with what was found of each that is not the same over both libraries.
+fn differences<T: Display>(plain: Vec<(T, String)>, changed: Vec<(T, String)>) -> Vec<String> {
+    assert_eq!(plain.len(), changed.len());
+    (plain.into_iter().zip(changed))
+        .filter(|((_, plain), (_, changed))| plain != changed)
+        .map(|((body, plain), (_, changed))| format!("{body}\n{plain}\n{changed}"))
+        .collect()
+}
+
+/// What `account` sees of a schedule of [`BOTH`] after it ran each of many reports, on the page
+/// of the report and on that of the tasks of the server: how many times it says how many lines
+/// there were, how many it does not, and what differs.
+fn scheduled(
+    libraries: &Libraries,
+    account: StaffId,
+    about: &[EntityId],
+) -> (usize, usize, Vec<String>) {
+    let mut told = [0, 0];
+    let [plain, changed] = libraries.paths.each_ref().map(|path| {
+        let store = ElzevirStore::open(path, &StoreConfig::default(), ElzevirHandler).unwrap();
+        let mut choices = Choices(1);
+        let report = of_everyone(&store);
+        let plan = Plan {
+            name: "Every day".to_owned(),
+            when: When {
+                days: Days::OfWeek(Weekdays::from_bits(0x7f).unwrap()),
+                at: jiff::civil::time(6, 0, 0, 0),
+            },
+            typed: Vec::new(),
+            to: Recipients::default(),
+        };
+        let new = ScheduleChange::Make(plan);
+        store
+            .change_schedule(BOTH, report, new, Timestamp::UNIX_EPOCH)
+            .unwrap();
+        let schedule = store.schedules(BOTH, report).unwrap().remove(0).id;
+        let mut found = Vec::new();
+        for ran in 1..=200_i64 {
+            let any_report::Drawn { body, answers } = drawn(&mut choices, about);
+            let definition = open(&body.to_string()).unwrap();
+            let filled = Filled {
+                report: &definition,
+                answers: &answers,
+                today: TODAY,
+                funds: FundValues::default(),
+            };
+            let Ok(whole) = store.read_whole(BOTH, filled) else {
+                continue;
+            };
+            let day = TODAY + ran.days();
+            let claim = NoteSchedule {
+                schedule,
+                day,
+                at: Timestamp::UNIX_EPOCH,
+                run: ScheduleRun::Claim,
+            };
+            assert!(store.note_schedule(claim).unwrap());
+            let keep = Keep {
+                report_id: report,
+                revision: 1,
+                name: "Of everyone".to_owned(),
+                body: body.to_string(),
+                ran_on: TODAY,
+                answered: Answered::default(),
+                whole,
+                origin: Origin::Schedule(schedule),
+            };
+            store.keep_result(BOTH, keep).unwrap();
+            let of_report = store.schedules(account, report).unwrap().remove(0);
+            let of_tasks = store.every_schedule(account).unwrap();
+            let mut of_tasks =
+                (of_tasks.into_iter()).filter(|listed| listed.schedule.id == schedule);
+            let of_tasks = of_tasks.next().unwrap().schedule;
+            let ended = of_report.last.unwrap().ended;
+            assert_eq!(of_tasks.last.unwrap().ended, ended);
+            let Ended::Kept { lines, .. } = &ended else {
+                panic!("{ended:?}")
+            };
+            told[usize::from(lines.is_none())] += 1;
+            found.push((body, format!("{ended:?}")));
+        }
+        found
+    });
+    (told[0] / 2, told[1] / 2, differences(plain, changed))
 }
 
 /// A report of the institution, which every account of these runs.
@@ -644,6 +723,18 @@ fn no_answer_by_address_tells_what_another_branch_has() {
         assert!(differ.is_empty(), "{} differ, {}", differ.len(), differ[0]);
     }
     let (_, differ) = by_address(&libraries, BOTH, &EntityId::ALL);
+    assert!(differ.len() > 2);
+}
+
+#[test]
+fn no_schedule_tells_what_another_branch_has() {
+    let libraries = libraries(OF_THE_WEST);
+    for account in [EAST, DESK] {
+        let (told, untold, differ) = scheduled(&libraries, account, &EntityId::ALL);
+        assert!(told > 30 && untold > 20, "{told} {untold}");
+        assert!(differ.is_empty(), "{} differ, {}", differ.len(), differ[0]);
+    }
+    let (.., differ) = scheduled(&libraries, BOTH, &EntityId::ALL);
     assert!(differ.len() > 2);
 }
 

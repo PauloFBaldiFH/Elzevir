@@ -1499,6 +1499,28 @@ const MIGRATIONS: &[&str] = &[
     include_str!("report_schedules.sql"),
     // 373: what the desks did while the server was out (circulation/offline.md, item 17).
     include_str!("offline_lines.sql"),
+    // 374: the mistakes the public reports in the records (record-reports.md); who may
+    // report is a column that `record_reports::add_choice` adds when missing.
+    include_str!("record_reports.sql"),
+    // 375: the library's own fields on baskets and invoices (purchase-fields.md).
+    include_str!("purchase_fields.sql"),
+    // 376: the fields of an Item a limited account changes (policy-choices.md, item 68), a
+    // column added by `circulation_settings::add_limited_item_fields_column`.
+    "",
+    // 377: what was confirmed to be written at once from a staged set (import-recipe.md,
+    // "Confirming everything at once").
+    include_str!("recipe_confirmations.sql"),
+    // 378: who gets the results of a schedule (reports.md, "Delivery of a report").
+    include_str!("report_deliveries.sql"),
+    // 379: whether the catalog shows only the Items of the session's branch
+    // (policy-choices.md, item 69), columns added by
+    // `circulation_settings::add_own_branch_items_columns` when missing.
+    "SELECT 1;",
+    // 380: the network of each branch and where a staff session starts (staff-profiles.md, items
+    // 57 to 60), the choices as columns `circulation_settings::add_session_branch_columns` adds.
+    include_str!("branch_work_networks.sql"),
+    // 381: the last discovery of servers to copy records from (copy-cataloging.md, item 41).
+    include_str!("server_discovery.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1635,6 +1657,8 @@ const DESK_COUNTS_VERSION: i64 = 347;
 const INSTITUTION_REPORTS_VERSION: i64 = 349;
 /// The migration of the results of reports that are kept (RS6-03).
 const KEPT_REPORTS_VERSION: i64 = 359;
+/// The migration of the network of each branch and of where a session starts (R-02).
+const SESSION_BRANCH_VERSION: i64 = 380;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1757,6 +1781,12 @@ const DISCOVERY_VERSION: i64 = 369;
 const SEVERAL_HOLDS_VERSION: i64 = 370;
 /// The migration of the first day of the week (W4-08).
 const FIRST_WEEKDAY_VERSION: i64 = 371;
+/// The migration of the mistakes the public reports (W4-11).
+const RECORD_REPORTS_VERSION: i64 = 374;
+/// The migration that adds the fields of an Item a limited account changes.
+const LIMITED_ITEM_FIELDS_VERSION: i64 = 376;
+/// The migration of the Items of one's own branch in the catalog (W4-08).
+const OWN_BRANCH_ITEMS_VERSION: i64 = 379;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2162,7 +2192,23 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
         FIRST_WEEKDAY_VERSION => {
             crate::circulation_settings::add_first_weekday_columns(connection)?;
         }
-        _ => {}
+        RECORD_REPORTS_VERSION => crate::record_reports::add_choice(connection)?,
+        LIMITED_ITEM_FIELDS_VERSION => {
+            crate::circulation_settings::add_limited_item_fields_column(connection)?;
+        }
+        OWN_BRANCH_ITEMS_VERSION => {
+            crate::circulation_settings::add_own_branch_items_columns(connection)?;
+        }
+        _ => add_network_choice_columns(connection, version)?,
+    }
+    Ok(())
+}
+
+/// The columns of what a library of several branches chooses for its staff (staff-profiles.md,
+/// items 57 to 60).
+fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
+    if version == SESSION_BRANCH_VERSION {
+        crate::circulation_settings::add_session_branch_columns(connection)?;
     }
     Ok(())
 }

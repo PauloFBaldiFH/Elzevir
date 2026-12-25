@@ -141,6 +141,7 @@ active-branch-choose = Trabalhar em:
 active-branch-refused-title = A unidade não foi trocada
 active-branch-unknown = A unidade número { $number } não existe; pode ter acabado de ser apagada.
 active-branch-beyond-reach = Esta conta não trabalha em { $branch }.
+active-branch-other-network = { $branch } só pode ser usada pelos computadores dela, e este computador não está na rede dessa unidade.
 active-branch-stays = Esta sessão continua em { $branch }.
 active-branch-choose-again = Escolha outra unidade no cabeçalho, ou volte à tela em que estava.
 active-branch-back = Voltar à tela em que estava
@@ -226,6 +227,12 @@ prefs-language-hint = Muda só o que a sua conta lê. O que vai para leitores e 
 prefs-week = Primeiro dia da semana
 prefs-week-library = Como a biblioteca escolheu ({ $day })
 prefs-week-hint = Onde começam as semanas do calendário da biblioteca. Não muda nenhum dia fechado nem prazo.
+prefs-items = Exemplares mostrados no acervo
+prefs-items-library-all = Como a biblioteca escolheu (de todas as unidades)
+prefs-items-library-own = Como a biblioteca escolheu (só da sua unidade)
+prefs-items-all = De todas as unidades
+prefs-items-own = Só da unidade em que você está
+prefs-items-hint = Nenhum título deixa de aparecer: cada um diz quantos exemplares tem em outras unidades. Um código de barras lido mostra o exemplar, de qualquer unidade.
 prefs-sound = Sons do balcão
 prefs-sound-library-none = Como a biblioteca escolheu (sem som)
 prefs-sound-library-every = Como a biblioteca escolheu (com sons)
@@ -292,6 +299,22 @@ hub-pending-suggestions = { $count ->
 hub-pending-late-order-lines = { $count ->
     [one] 1 linha de pedido atrasada
    *[other] { $count } linhas de pedido atrasadas
+}
+hub-pending-funds-near-limit = { $count ->
+    [one] 1 fundo perto do limite
+   *[other] { $count } fundos perto do limite
+}
+hub-pending-baskets-left-open = { $count ->
+    [one] 1 cesta aberta há mais de 30 dias
+   *[other] { $count } cestas abertas há mais de 30 dias
+}
+hub-pending-uncertain-prices = { $count ->
+    [one] 1 linha de pedido com preço incerto
+   *[other] { $count } linhas de pedido com preço incerto
+}
+hub-pending-open-invoices = { $count ->
+    [one] 1 nota fiscal aberta
+   *[other] { $count } notas fiscais abertas
 }
 hub-pending-shared-identifiers = { $count ->
     [one] 1 grupo de autoridades com o mesmo identificador
@@ -751,6 +774,11 @@ staff-login-title = Entrar na área da equipe
 staff-login-user = Conta
 staff-login-password = Senha
 staff-login-submit = Entrar
+staff-login-branch = Unidade
+staff-login-branch-choose = Escolha uma unidade
+staff-login-branch-needed = Escolha a unidade em que você vai trabalhar.
+staff-login-branch-beyond = Esta conta não trabalha na unidade escolhida. Escolha outra unidade ou fale com quem cuida das contas da equipe.
+staff-login-other-network = A biblioteca só deixa trabalhar em uma unidade pelos computadores dela, e este computador não está na rede da unidade. Use um computador da unidade ou peça a quem administra o sistema que confira a rede da unidade.
 staff-login-welcome = Boas-vindas à área da equipe
 staff-login-welcome-lead = Entre para catalogar, emprestar e cuidar do acervo.
 staff-login-invalid = Conta ou senha inválidas.
@@ -1606,6 +1634,12 @@ choice-wrong-passwords-before-wait = Depois de quantas senhas erradas seguidas a
 choice-wrong-passwords-before-wait-search = senha, errada, tentativas, entrada, login, espera, bloqueio, equipe, leitor, FailedLoginAttempts
 choice-session-minutes = Depois de quantos minutos sem uso a sessão da equipe termina? Zero vale dez.
 choice-session-minutes-search = sessão, minutos, tempo, parada, entrada, equipe, balcão, timeout
+choice-ask-branch = Cada pessoa precisa escolher, ao entrar, a unidade em que vai trabalhar?
+choice-ask-branch-search = unidade, biblioteca, escolher, perguntar, entrada, login, sessão, equipe, ForceLibrarySelection
+choice-branch-by-network = A sessão da equipe começa na unidade da rede em que o computador está? A rede de cada unidade fica em Unidades e políticas.
+choice-branch-by-network-search = unidade, biblioteca, rede, endereço, IP, computador, entrada, login, sessão, equipe, StaffLoginLibraryBasedOnIP
+choice-branch-only-from-network = Uma unidade que tem rede só pode ser usada pelos computadores dela? O computador em que o Elzevir roda é sempre aceito.
+choice-branch-only-from-network-search = unidade, biblioteca, rede, endereço, IP, computador, restringir, entrada, login, sessão, equipe, StaffLoginRestrictLibraryByIP
 choice-group-staff-interface = Interface da equipe
 choice-desk-sounds = O balcão responde a cada leitura com um som, para as contas que não escolheram nada sobre isso?
 choice-desk-sounds-search = som, sons, áudio, alerta, bipe, silêncio, código de barras, balcão, AudioAlerts
@@ -1618,6 +1652,28 @@ choice-first-weekday-3 = Quarta-feira
 choice-first-weekday-4 = Quinta-feira
 choice-first-weekday-5 = Sexta-feira
 choice-first-weekday-6 = Sábado
+choice-limited-item-fields = Quais campos do exemplar pode mudar uma conta que só tem a permissão de mudar alguns campos de exemplares? Sem nada marcado, todos.
+choice-limited-item-fields-search = exemplares, campos, limitada, restrita, lote, permissão, localização, situação, SubfieldsToAllowForRestrictedBatchmod, SubfieldsToAllowForRestrictedEditing
+choice-limited-item-fields-home_branch = Unidade de origem
+choice-limited-item-fields-holding_branch = Unidade atual
+choice-limited-item-fields-policy = Política de circulação
+choice-limited-item-fields-location = Localização na estante
+choice-limited-item-fields-collection = Coleção
+choice-limited-item-fields-call_number = Número de chamada
+choice-limited-item-fields-copy_number = Número do exemplar
+choice-limited-item-fields-inventory_number = Tombo
+choice-limited-item-fields-price = Preço
+choice-limited-item-fields-replacement_price = Preço de reposição
+choice-limited-item-fields-acquired_on = Data de aquisição
+choice-limited-item-fields-lost = Perdido
+choice-limited-item-fields-damaged = Danificado
+choice-limited-item-fields-withdrawn = Retirado
+choice-limited-item-fields-not_for_loan = Não circula
+choice-limited-item-fields-restricted = Restrito
+choice-limited-item-fields-public_note = Nota pública
+choice-limited-item-fields-staff_note = Nota interna
+choice-own-branch-items = O acervo mostra só os exemplares da unidade em que a pessoa está, para as contas que não escolheram nada sobre isso?
+choice-own-branch-items-search = acervo, busca, resultados, exemplares, unidade, filial, local, própria, FilterSearchResultsByLoggedInBranch
 
 choice-group-desk-blocks = Impedimentos e exceções no balcão
 choice-allow-fine-override = Acima do teto de dívida para empréstimo, quem tem a permissão de exceção no balcão pode emprestar mesmo assim, dando um motivo?
@@ -4584,6 +4640,17 @@ trail-reports-pause-schedule = Pausou uma programação
 trail-reports-resume-schedule = Retomou uma programação
 trail-reports-delete-schedule = Apagou uma programação
 trail-reports-scheduled-run = O servidor executou um relatório na hora programada
+trail-reports-delivered = { $to }: { $how }
+trail-reports-delivered-patrons = { $to }: { $how }. Dados de leitores no resultado: { $fields }
+trail-reports-own-address = Mudou o endereço para os resultados dos relatórios
+trail-reports-new-destination = Criou o destino “{ $name }”, sem dados pessoais
+trail-reports-new-destination-personal = Criou o destino “{ $name }”, marcado para dados pessoais
+trail-reports-change-destination = Alterou o destino “{ $name }”, sem dados pessoais
+trail-reports-change-destination-personal = Alterou o destino “{ $name }”, marcado para dados pessoais
+trail-reports-delete-destination = Apagou o destino “{ $name }”
+trail-report-destination-about = Histórico do destino “{ $name }”
+trail-report-destination-gone = Histórico do destino { $number }, que foi apagado
+trail-report-destination-back = Voltar aos destinos
 trail-report-about = Histórico do relatório “{ $name }”
 trail-report-gone = Histórico do relatório { $number }, que foi apagado
 trail-report-back = Voltar ao relatório
@@ -4595,6 +4662,8 @@ trail-catalog-change-registry-delete = Apagada
 trail-catalog-change-registry-contact = Contato alterado
 trail-catalog-change-registry-prefix = Prefixo do código de barras definido
 trail-catalog-change-registry-no-prefix = Prefixo do código de barras retirado
+trail-catalog-change-registry-network = Rede da unidade definida
+trail-catalog-change-registry-no-network = Rede da unidade retirada
 trail-catalog-change-registry-new-item-place = Localização dos exemplares novos definida
 trail-catalog-change-registry-no-new-item-place = Localização dos exemplares novos retirada
 trail-circ-set-rules = Regras de circulação alteradas
@@ -4699,6 +4768,11 @@ trail-acquisitions-delete-basket = Cesta apagada
 trail-acquisitions-mail-basket-order = Pedido enviado por e-mail
 trail-acquisitions-attach-document = Documento anexado
 trail-acquisitions-detach-document = Documento apagado
+trail-acquisitions-add-field = Campo das compras criado
+trail-acquisitions-edit-field = Campo das compras alterado
+trail-acquisitions-delete-field = Campo das compras apagado
+trail-acquisitions-fill-fields = Campos da biblioteca preenchidos
+trail-acquisitions-migrate-koha-fields = Campos das compras trazidos do Koha
 trail-acquisitions-edit-basket-group = Grupo de cestas alterado
 trail-acquisitions-close-basket-group = Grupo de cestas fechado
 trail-acquisitions-reopen-basket-group = Grupo de cestas reaberto
@@ -4855,6 +4929,14 @@ notice-overdue-report-body =
     }
 
     Para imprimir: Circulação, Avisos impressos. Unidade: { $library }. Os nomes dos leitores aparecem lá, e não nesta mensagem.
+notice-passed-on-report-subject = Reservas que passaram ao próximo leitor, { $library }: { $count }
+notice-passed-on-report-body =
+    { $count ->
+        [one] 1 exemplar da estante de reservas da unidade { $library } não foi retirado no prazo e agora é da próxima reserva da fila.
+       *[other] { $count } exemplares da estante de reservas da unidade { $library } não foram retirados no prazo e agora são das próximas reservas da fila.
+    }
+
+    Eles continuam na estante com o nome do leitor anterior. Para ver de quem são agora e imprimir os novos recibos: Circulação, Reservas aguardando retirada. Os nomes dos leitores aparecem lá, e não nesta mensagem.
 notice-items-left-out = { $count ->
     [one] - e mais 1 exemplar que não cabe neste formulário. Peça a lista completa à biblioteca.
    *[other] - e mais { $count } exemplares que não cabem neste formulário. Peça a lista completa à biblioteca.
@@ -5282,6 +5364,7 @@ opac-privacy-kept-messages = Mensagens para você e sobre você
 opac-privacy-kept-batches = O que a biblioteca mudou no seu cadastro junto com o de outros leitores
 opac-privacy-kept-telegram-links = Conversas do Telegram ligadas a você
 opac-privacy-kept-suggestions = Suas sugestões de compra
+opac-privacy-kept-record-reports = Erros que você apontou em registros do catálogo
 opac-privacy-kept-lists = Listas que você mantém ou que foram compartilhadas com você
 opac-privacy-kept-serial-alerts = Alertas de fascículos novos que você pediu
 opac-privacy-kept-routing-lists = Listas de circulação que citam você
@@ -6684,6 +6767,34 @@ import-recipe-changed-source = Mudou na origem
 import-recipe-refused-rows = Linhas que não podem ser gravadas; por isso esta página não pode ser confirmada
 import-recipe-confirm = Gravar esta página
 import-recipe-next = Revisar a próxima página
+import-recipe-whole-confirm = { $count ->
+    [0] Gravar tudo: nenhum título novo, só as ligações com os registros existentes
+    [one] Gravar tudo: 1 título novo
+   *[other] Gravar tudo: { $count } títulos novos
+  }
+import-recipe-whole-confirm-hint = A gravação é feita em partes pequenas enquanto a biblioteca trabalha, e você pode sair da página. Um título que mudou no catálogo nesse meio tempo não é gravado por cima e aparece na lista do fim.
+import-recipe-whole-writing = Gravando…
+import-recipe-whole-stop = Parar
+import-recipe-whole-stop-hint = O que já foi gravado fica, e você pode continuar depois ou desfazer.
+import-recipe-whole-done = Tudo foi gravado.
+import-recipe-whole-asked = A importação foi parada depois de { $done } de { $of } títulos. O que já foi gravado fica.
+import-recipe-whole-broken = A importação parou sozinha depois de { $done } de { $of } títulos. O que já foi gravado fica.
+import-recipe-whole-row-deleted = A importação parou depois de { $done } de { $of } títulos. O registro da linha { $row } foi apagado depois da revisão. Revise de novo o que falta.
+import-recipe-whole-row-refused = A importação parou depois de { $done } de { $of } títulos. A linha { $row } não pode mais ser gravada. Revise de novo o que falta.
+import-recipe-whole-go-on = Continuar
+import-recipe-whole-import = Importação
+import-recipe-whole-changed = { $count ->
+    [one] 1 linha não era mais o que a revisão dizia quando chegou a vez dela. A lista diz o que ela era.
+   *[other] { $count } linhas não eram mais o que a revisão dizia quando chegou a vez delas. A lista diz o que cada uma era.
+  }
+import-recipe-whole-changes = Linhas que mudaram depois da revisão
+import-recipe-whole-item-row = Linha do exemplar
+import-recipe-whole-said = Na revisão
+import-recipe-whole-was = Na gravação
+import-recipe-whole-as-new = Nova
+import-recipe-whole-as-imported = Já importada, sem mudança
+import-recipe-whole-as-differs = Já importada, com diferenças
+import-recipe-whole-as-matched = Casada
 import-recipe-whole-review = Revisar todos os títulos que faltam
 import-recipe-whole-help = Você também pode revisar todos os títulos que faltam antes de gravar a primeira página. A revisão lê todas as linhas, não grava nada e lista as que não podem ser gravadas. Uma fonte com um milhão de títulos leva alguns minutos.
 import-recipe-whole-title = Revisão de todos os títulos que faltam
@@ -7738,6 +7849,81 @@ report-schedule-lines = { $lines ->
     [one] { $lines } linha
    *[other] { $lines } linhas
 }
+
+# Delivery of a report (reports.md, "Delivery of a report").
+report-delivery-title = Quem recebe o resultado
+report-delivery-hint = Quem você escolher encontra o resultado no Elzevir, ou o recebe por e-mail, e só enquanto as permissões da conta deixarem. Ele fica em
+report-delivery-accounts = Contas
+report-delivery-destinations = Destinos
+report-delivery-not-personal = só resultados sem dados pessoais
+report-delivery-account-lost = uma conta que não executa mais este relatório
+report-delivery-no-mail = Para enviar a quem não tem conta, a biblioteca precisa de um servidor de e-mail, na parte de avisos do arquivo de configuração.
+report-delivery-no-export = Para enviar a quem não tem conta, a sua conta precisa da permissão de baixar relatórios. Peça a quem cuida das contas da equipe.
+report-delivery-no-destination = Ainda não há destino fora das contas. Quem administra o sistema é quem cria.
+report-delivery-empty = Enviar também quando não tiver nenhuma linha
+report-delivery-many = Escolha até { $most } contas e { $most } destinos.
+report-delivery-became = { $to }: { $how } ({ $when })
+report-delivery-waiting = esperando para sair
+report-delivery-shown = pode abrir no Elzevir
+report-delivery-told = recebeu uma mensagem com o link
+report-delivery-sent = recebeu uma mensagem com o arquivo
+report-delivery-account = não entregue: a conta está desativada ou não executa mais este relatório
+report-delivery-permission = não entregue: a conta não tem permissão para ver algo do resultado
+report-delivery-reach = não entregue: o resultado é de filiais ou fundos que a conta não tem
+report-delivery-unmarked = não entregue: o resultado tem dados pessoais, e o destino não está marcado para eles. Quem administra o sistema pode marcar
+report-delivery-export = não entregue: a conta da programação não tem permissão para baixar relatórios
+report-delivery-large = não entregue: o arquivo passa dos 5 MB de uma mensagem. Peça menos, como um período mais curto
+report-delivery-gone = não entregue: o resultado foi apagado ou esvaziado antes
+report-delivery-no-mail-server = não entregue: a biblioteca não tem servidor de e-mail
+report-delivery-mail = a mensagem não saiu em um dia inteiro de tentativas: confira o endereço
+report-sent-title = Resultados enviados para mim
+report-sent-about = Os resultados das programações que incluem a sua conta, enquanto estiverem guardados.
+report-sent-none = Nada foi enviado para você, ou já não está guardado.
+report-sent-report = Relatório
+report-sent-ran-at = Executado em
+report-sent-lines = Resultado
+report-sent-until = Guardado até
+report-sent-from = Enviado por
+report-sent-closed = Suas permissões não abrem mais este resultado
+report-sent-emptied = Esvaziado: um leitor que estava nele saiu da biblioteca
+report-sent-mail = Avisar por e-mail
+report-sent-mail-hint = Cada resultado enviado para você também gera uma mensagem. Quando ele tem algo pessoal de um leitor, a mensagem leva só o link, que pede para entrar. Deixe vazio para não receber nenhuma.
+report-sent-no-mail = A biblioteca não tem servidor de e-mail, então por enquanto nenhuma mensagem sai. Os resultados ficam aqui do mesmo jeito.
+report-sent-not-an-address = Isto não é um endereço de e-mail. Escreva um como nome@example.org, ou deixe vazio.
+report-sent-address-set = O endereço foi salvo.
+report-sent-address-gone = Você não recebe mais mensagens. Os resultados continuam aqui.
+report-destinations-title = Destinos dos relatórios
+report-destinations-about = Pessoas e setores sem conta no Elzevir que recebem resultados por e-mail, como a secretaria de uma escola. Quem cria uma programação escolhe desta lista e não digita endereço.
+report-destinations-no-mail = A biblioteca não tem servidor de e-mail, então por enquanto nada sai para estes endereços. Ele é definido na parte de avisos do arquivo de configuração.
+report-destinations-none = Ainda não há nenhum destino.
+report-destination-name = Nome
+report-destination-email = Endereço de e-mail
+report-destination-data = Dados pessoais
+report-destination-personal = Pode receber dados pessoais de leitores
+report-destination-personal-hint = Marque só quando a biblioteca puder compartilhar esses dados com quem lê este endereço. Os dados vão em um arquivo, e o Elzevir não consegue recolher nem esvaziar um arquivo já enviado, nem quando um leitor pede para ser esquecido.
+report-destination-not-marked = Não recebe
+report-destination-marked = Recebe
+report-destination-marked-by = Recebe (marcado por { $who })
+report-destination-change = Alterar
+report-destination-delete = Apagar
+report-destination-delete-about = As programações que incluem este destino não enviam mais nada para ele.
+report-destination-delete-now = Apagar o destino
+report-destination-new = Novo destino
+report-destination-create = Criar o destino
+report-destination-made = O destino foi criado.
+report-destination-changed = O destino foi salvo.
+report-destination-deleted = O destino foi apagado.
+report-destination-gone = Nada mudou: este destino foi alterado ou apagado em outra janela. A lista abaixo está em dia.
+report-destination-invalid = Escreva um nome de até { $most } caracteres e um endereço de e-mail como nome@example.org.
+report-destination-taken = Outro destino já tem este nome. Escreva outro.
+report-destination-many = Já há { $most } destinos, o máximo possível. Apague um deles para criar outro.
+report-mail-ran = O relatório “{ $title }” foi executado em { $day } e tem { $lines }.
+report-mail-file = O resultado está no arquivo em anexo.
+report-mail-open = Para abrir no Elzevir, com a sua conta: { $link }
+report-mail-place = Ele está no Elzevir, em Relatórios, “Resultados enviados para mim”.
+report-mail-only-link = Ele tem dados pessoais de leitores e por isso não vai nesta mensagem.
+report-mail-personal = O arquivo tem dados pessoais de leitores. Não repasse, e apague quando não precisar mais dele.
+report-mail-from = Enviado pelo Elzevir porque { $login } escolheu você para receber este relatório. Para não receber mais, peça a essa pessoa.
 report-key-deleted = A chave foi apagada.
 report-key-gone = Esta chave já tinha sido apagada.
 report-shelf-title = Onde ele fica
@@ -9504,6 +9690,9 @@ history-told-apart = Marcado como registro diferente
 history-listed-again = Voltou à lista de possíveis duplicados
 history-items-purged = Exemplares apagados para sempre da lixeira: { $items }
 history-item-moved = Exemplar movido para outro registro
+history-mistake-reported = O público apontou um erro
+history-report-solved = Um erro apontado pelo público foi marcado como resolvido
+history-report-reopened = Um erro apontado pelo público foi reaberto
 history-cataloging-finished = Catalogação dada como pronta
 history-created-at-desk = Criado no balcão, como registro mínimo
 history-desk-record-shown = Registro mínimo revisado: mostrado ao público
@@ -9886,6 +10075,13 @@ items-column-price = Preço
 items-found = Exemplares em lista
 items-found-hint = Uma linha para cada exemplar, com as mesmas palavras e filtros do acervo. Os números dos menus contam títulos.
 items-found-as-items = Ver como exemplares
+own-items-only = Mostrar só os exemplares da minha unidade
+own-items-all = Mostrar os exemplares de todas as unidades
+staff-items-none-here = Nenhum na sua unidade
+staff-items-elsewhere = { $count ->
+    [one] +1 em outra unidade
+   *[other] +{ $count } em outras unidades
+}
 items-found-as-titles = Ver como títulos
 items-found-words = Palavras
 items-found-acquired-from = Adquirido de
@@ -9974,6 +10170,8 @@ registries-email = E-mail
 registries-url = Página web
 registries-barcode-prefix = Prefixo de código de barras
 registries-barcode-prefix-hint = De 1 a 10 letras ou dígitos, sem acentos nem espaços, que iniciam os códigos de barras desta unidade quando os códigos automáticos usam o formato unidade, ano e mês. Deixe vazio para nenhum.
+registries-network = Rede dos computadores
+registries-network-hint = Os endereços dos computadores desta unidade, como 192.168.1.*, separados por espaços. Por eles a sessão da equipe pode começar na unidade (Administração, Escolhas da política, Equipe e acesso). Deixe vazio para nenhum.
 registries-new-item-place = Localização dos exemplares novos
 registries-new-item-place-none = Nenhuma: cada exemplar novo recebe a sua
 registries-new-item-place-hint = Um exemplar novo salvo sem localização vai para esta, como “Em processamento”. A localização dada ao exemplar tem preferência, e os exemplares já salvos não mudam.
@@ -9983,6 +10181,7 @@ registries-error-in-use = Este cadastro está em uso. Mova primeiro o que faz re
 registries-error-unknown = Essa linha não existe mais.
 registries-error-prefix = Informe um prefixo de código de barras de 1 a 10 letras ou dígitos, sem acentos, espaços nem hífens.
 registries-error-prefix-taken = Outra unidade já tem esse prefixo de código de barras (maiúsculas e minúsculas contam como iguais).
+registries-error-network = Informe endereços de rede como 192.168.1.* ou 192.168.1.20, separados por espaços, no máximo 16.
 import-mixed-review = Revisar dependências da fonte
 import-mixed-plan = Mapeamento SQL misto (JSON)
 import-mixed-catalog = Catálogo
@@ -10492,6 +10691,7 @@ staff-permission-currencies = Moedas e câmbio
 staff-permission-vendors = Fornecedores e seus contatos
 staff-permission-contracts = Contratos dos fornecedores
 staff-permission-labels_and_cards = Etiquetas e carteirinhas: folhas, impressoras e layouts
+staff-permission-change_item_fields = Mudar alguns campos de exemplares: em Lotes de exemplares, os que a biblioteca escolheu
 staff-permission-delete_items = Apagar exemplares, um por vez ou por lista
 staff-permission-delete_records = Apagar instâncias, obras e hubs, e restaurar o que foi apagado
 staff-permission-purge_bin = Apagar para sempre o que está na lixeira (não pode ser desfeito)
@@ -10563,6 +10763,7 @@ staff-permission-about-currencies = Abre Moedas: o câmbio que os novos pedidos 
 staff-permission-about-vendors = Abre Fornecedores e Formas de pagamento: cria, altera e apaga fornecedores e seus contatos.
 staff-permission-about-contracts = Na página do fornecedor, cria, altera e apaga os contratos.
 staff-permission-about-labels_and_cards = Abre as folhas, os ajustes de impressora, os desenhos e as imagens de etiquetas e carteirinhas. Imprimir etiquetas de exemplares pede catalogação.
+staff-permission-about-change_item_fields = Em Lotes de exemplares, muda os campos escolhidos em Administração, Escolhas de política, grupo Equipe e acesso, e nada mais do catálogo. As situações também pedem a retaguarda da circulação. Quem cataloga não precisa dela.
 staff-permission-about-delete_items = Apaga um exemplar no catálogo, ou muitos em Lotes de exemplares. Anda junto com a catalogação. Exemplares apagados vão para a lixeira, de onde esta permissão também os restaura.
 staff-permission-about-delete_records = Apaga um registro inteiro do catálogo, com os exemplares, e restaura da lixeira o que foi apagado. Anda junto com a catalogação.
 staff-permission-about-purge_bin = Apaga para sempre o que está na lixeira do catálogo. Anda junto com apagar registros. Risco: os registros não podem ser recuperados.
@@ -11979,6 +12180,50 @@ sources-choice-failed = A escolha não foi guardada, porque o sistema não respo
 sources-import = Importar uma lista
 sources-export-json = Exportar a lista (JSON)
 sources-export-csv = Exportar para planilha (CSV)
+sources-discovery-title = Descobrir servidores
+sources-discovery-about = O Elzevir lê os diretórios em que as bibliotecas publicam os seus servidores e testa cada um com até três buscas, um servidor por vez. Leva horas e continua em segundo plano, também depois de fechar e abrir o Elzevir. Nenhum servidor entra na lista sem você escolher.
+sources-discovery-progress = Andamento
+sources-discovery-running = Em andamento. Você pode sair desta página.
+sources-discovery-paused = Parada por enquanto. O que ela achou está guardado.
+sources-discovery-finished = Terminada.
+sources-discovery-pages = { $read } de { $all } páginas de diretórios lidas.
+sources-discovery-pages-failed = { $count ->
+        [one] 1 página não respondeu, e os servidores dela faltam aqui.
+       *[other] { $count } páginas não responderam, e os servidores delas faltam aqui.
+    }
+sources-discovery-servers = { $tested } de { $all } servidores testados.
+sources-discovery-limited = Só servidores de: { $countries }.
+sources-discovery-pause = Parar por enquanto
+sources-discovery-resume = Continuar
+sources-discovery-refresh = Mostrar o andamento agora
+sources-discovery-found = O que ela achou
+sources-discovery-tabs = Tipos de resultado
+sources-discovery-tab-usable = Dá para usar ({ $count })
+sources-discovery-tab-password = Pedem senha ({ $count })
+sources-discovery-tab-moved = Mudaram ({ $count })
+sources-discovery-tab-useless = Não aceitos ({ $count })
+sources-discovery-tab-failed = Não funcionaram ({ $count })
+sources-discovery-count = { $count ->
+        [0] Ainda não há aqui servidor que falte na lista.
+        [one] 1 servidor que falta na lista.
+       *[other] { $count } servidores que faltam na lista. Página { $page } de { $pages }.
+    }
+sources-discovery-confirm = Incluir os marcados na lista
+sources-discovery-tested-on = Testado em
+sources-discovery-slow = Funciona, mas levou mais de 5 segundos para responder.
+sources-discovery-unsteady = Funcionou uma vez e depois parou de responder. Teste de novo antes de usar.
+sources-discovery-libraries = Publicado para { $count } bibliotecas.
+sources-discovery-password = Recusou quem não conhece: “{ $said }”. Próximo passo: peça um login a essa biblioteca e inclua o servidor com ele.
+sources-discovery-moved = Responde em outro endereço: { $address }. Próximo passo: inclua um servidor com esse endereço.
+sources-discovery-finds-anything = Acha registros para uma palavra que nenhum registro tem, então não dá para confiar nas respostas.
+sources-discovery-finds-nothing = Não achou nada para palavras que qualquer catálogo tem.
+sources-discovery-start-title = Começar
+sources-discovery-again-title = Começar de novo
+sources-discovery-start-hint = Escreva os países que interessam à biblioteca, e a descoberta fica mais curta. Um servidor cujo endereço não diz o país só é testado quando este campo está vazio. Começar de novo apaga os resultados acima; a lista de servidores não muda.
+sources-discovery-countries = Países, com duas letras cada
+sources-discovery-countries-refused = “{ $part }” não é um país, por isso nada começou. Próximo passo: escreva duas letras para cada um, como BR, PT, até 20.
+sources-discovery-start = Descobrir
+sources-discovery-again = Descobrir de novo
 sources-starting-title = Servidores públicos
 sources-starting-about = O Elzevir traz uma lista de bibliotecas que deixam copiar os seus registros. Nenhuma está em uso: você vê a lista e escolhe.
 sources-starting-see = Ver os servidores públicos
@@ -12768,6 +13013,64 @@ opac-on-the-way = { $count ->
 }
 
 ## O que espera o catalogador (docs/specs/catalog/quality-rules.md, seção 5).
+opac-report-link = Apontar um erro
+opac-report-title = Apontar um erro neste registro
+opac-report-intro = Alguma coisa está errada nesta página, como o autor, o título, o assunto ou a descrição? Conte para a biblioteca, e quem cuida do catálogo vai conferir.
+opac-report-label = O que está errado?
+opac-report-hint = Até { $most } caracteres. Diga o que está errado e, se souber, o que é o certo. Não escreva dados pessoais, como telefone ou documento.
+opac-report-named = Dizer à biblioteca quem eu sou, para ela poder me perguntar
+opac-report-send = Enviar
+opac-report-sent = Obrigado. A biblioteca recebeu a sua mensagem e vai conferir o registro.
+opac-report-back = Voltar ao registro
+opac-report-error-off = Nada foi enviado: a biblioteca não recebe mais estas mensagens por aqui. Fale no balcão.
+opac-report-error-record = Nada foi enviado: este registro não está mais no catálogo.
+opac-report-error-short = Nada foi enviado: escreva pelo menos { $least } caracteres.
+opac-report-error-long = Nada foi enviado: o texto passa de { $most } caracteres. Encurte e envie de novo.
+opac-report-error-record-full = Nada foi enviado: várias pessoas já apontaram erros neste registro, e a biblioteca ainda vai conferir. Obrigado por avisar.
+opac-report-error-too-many = Nada foi enviado: há mensagens demais esperando a biblioteca. Tente de novo em alguns dias, ou avise no balcão.
+record-reports-title = Erros apontados pelo público
+record-reports-intro = O que visitantes e leitores disseram que está errado em um registro, do mais antigo ao mais novo. Abra o registro, corrija o que for preciso e marque a linha como resolvida. Uma linha resolvida é apagada depois de 180 dias.
+record-reports-off = Ninguém pode apontar um erro agora: a escolha está desligada.
+record-reports-choice = Mudar quem pode apontar
+record-reports-total = { $count ->
+        [0] Nenhum erro esperando
+        [one] 1 erro esperando
+       *[other] { $count } erros esperando
+    }
+record-reports-total-all = { $count ->
+        [0] Nenhum erro apontado
+        [one] 1 erro apontado, contando os resolvidos
+       *[other] { $count } erros apontados, contando os resolvidos
+    }
+record-reports-show-all = Mostrar também os resolvidos
+record-reports-show-waiting = Mostrar só os que esperam
+record-reports-record = Registro
+record-reports-text = O que a pessoa escreveu
+record-reports-sent = Enviado em
+record-reports-action = Ação
+record-reports-named = Enviado por um leitor que se identificou. Quem trabalha com leitores pode ver quem é.
+record-reports-named-open = Abrir a ficha do leitor que enviou
+record-reports-solved-on = Resolvido em { $day }
+record-reports-solve = Resolvido
+record-reports-solve-of = Resolvido: { $title }
+record-reports-reopen = Reabrir
+record-reports-reopen-of = Reabrir: { $title }
+record-reports-solved-done = Marcado como resolvido.
+record-reports-reopened-done = Voltou a esperar na lista.
+record-reports-gone = Nada mudou: esta linha já não estava como você viu. Alguém a marcou antes, ou o registro foi apagado.
+record-reports-pages = Páginas dos erros apontados
+choice-record-reports = Quem pode apontar um erro em um registro do OPAC?
+choice-record-reports-search = opac, portal, erro, errado, apontar, correção, registro, mensagem, OpacCatalogConcerns
+record-reports-option-nobody = Ninguém: o OPAC não oferece
+record-reports-option-patrons = Leitores que entraram na conta
+record-reports-option-anyone = Qualquer pessoa que lê o registro, sem entrar na conta. Um campo escondido e limites barram os programas
+record-reports-value-nobody = ninguém
+record-reports-value-patrons = leitores que entraram na conta
+record-reports-value-anyone = qualquer pessoa
+hub-pending-record-reports = { $count ->
+        [one] 1 erro apontado pelo público
+       *[other] { $count } erros apontados pelo público
+    }
 to-catalog-title = Títulos recebidos a catalogar
 to-catalog-intro = O primeiro exemplar de cada um destes títulos chegou por um pedido, uma doação ou uma permuta, e o registro pode ainda estar tão curto quanto foi escrito na chegada. O título sai sozinho quando o registro tem tudo o que a biblioteca espera, ou quando você diz que a catalogação está pronta.
 to-catalog-total = { $count ->
@@ -13786,6 +14089,25 @@ late-order-error-other-vendor = Uma linha da reclamação está numa cesta de ou
 late-order-error-stale = A linha mudou desde que esta página foi aberta. Abra a lista de novo e tente outra vez.
 late-order-error-not-waiting = A linha não espera mais exemplares: a cesta foi reaberta, ou a linha foi recebida ou cancelada.
 late-order-error-not-yours = Você não pode gerenciar a cesta desta linha.
+purchase-pendings-title = O que espera nas compras
+purchase-pendings-back = Voltar a Aquisições
+purchase-pendings-funds = Fundos perto do limite
+purchase-pendings-funds-hint = Fundos de orçamentos ativos que passaram da porcentagem ou do valor de alerta, ou de 90% do que receberam quando não têm nenhum dos dois.
+purchase-pendings-baskets = Cestas que ficaram abertas
+purchase-pendings-baskets-hint = Cestas criadas há mais dias do que estes e ainda abertas, as mais antigas primeiro. As cestas permanentes ficam de fora, porque nunca são fechadas.
+purchase-pendings-prices = Preços incertos
+purchase-pendings-prices-hint = Linhas de pedido cujo preço ainda precisa ser confirmado. A cesta delas não pode ser fechada antes disso.
+purchase-pendings-days = Abertas há mais de, em dias
+purchase-pendings-days-refused = Os dias são um número inteiro de 0 a { $most }. A lista mostra { $days } dias.
+purchase-pendings-days-open = Dias aberta
+purchase-pendings-lines = Linhas
+purchase-pendings-why = Por que está aqui
+purchase-pendings-no-record = Registro apagado
+purchase-pendings-pages = Páginas da lista
+purchase-pendings-count = { $count ->
+    [one] 1 entrada
+   *[other] { $count } entradas
+}
 late-orders-title = Pedidos atrasados
 late-orders-hint = Linhas de cestas fechadas que ainda esperam exemplares. O atraso conta os dias desde o fechamento da cesta; os dias previstos filtram pela data prevista de entrega.
 late-orders-delay = Atraso em dias
@@ -14866,6 +15188,7 @@ invoice-error-merge-vendors = As notas fiscais a juntar precisam ser todas do me
 invoice-error-merge-states = As notas fiscais a juntar precisam estar todas abertas ou todas fechadas.
 invoice-error-has-lines = Uma nota fiscal com linhas recebidas não é apagada.
 invoice-error-has-documents = Uma nota fiscal com documentos não é apagada. Apague antes os documentos, na página Documentos da nota.
+invoice-error-fields-differ = Estas notas têm valores diferentes em um campo da biblioteca que aceita um só, ou mais valores do que ele aceita. Abra a página Campos da biblioteca de cada nota, deixe o valor certo e junte de novo.
 invoice-merge-title = Juntar notas fiscais
 invoice-merge-kept = Mantida
 invoice-merge-keep = Manter esta
@@ -15360,6 +15683,58 @@ purchase-files-error-content = O conteúdo do arquivo não é o que o nome diz. 
 purchase-files-error-description = A descrição aceita até 255 caracteres, em uma linha.
 purchase-files-error-too-many = Há 100 documentos aqui, que é o limite. Apague um antes de anexar outro.
 purchase-files-error-already-here = Este mesmo arquivo já está na lista.
+purchase-fields-title = Campos da biblioteca nas compras
+purchase-fields-hint = Crie os campos de que as suas compras precisam, como o número do processo ou o do empenho. Eles são preenchidos na página de cada cesta ou nota fiscal.
+purchase-fields-back = Voltar aos campos
+purchase-fields-of-baskets = Campos das cestas
+purchase-fields-of-invoices = Campos das notas fiscais
+purchase-fields-none = Nenhum campo ainda.
+purchase-fields-unsaved = O que você digitou neste formulário não foi salvo. Sair mesmo assim?
+purchase-field-new = Novo campo
+purchase-field-record = Campo das compras
+purchase-field-name = Nome do campo
+purchase-field-kind = O que ele guarda
+purchase-field-kind-text = Texto
+purchase-field-kind-date = Data
+purchase-field-kind-list = Escolha de uma lista
+purchase-field-repeatable = Vários valores
+purchase-field-repeatable-hint = Aceita vários valores
+purchase-field-searchable = Entra na busca
+purchase-field-searchable-hint = A busca encontra as compras por ele
+purchase-field-used = Compras que o preenchem
+purchase-field-options = Opções da lista
+purchase-field-options-hint = Só para uma escolha de lista. Um nome novo muda a opção em todas as compras que a têm. Esvazie uma opção para apagá-la.
+purchase-field-option = Opção
+purchase-field-new-options = Novas opções, uma por linha
+purchase-field-saved = O campo foi salvo.
+purchase-field-deleted = O campo foi apagado.
+purchase-field-delete = Apagar o campo
+purchase-field-delete-hint = Nenhuma compra preenche este campo. Apagar não tem volta.
+purchase-field-delete-confirm = Apagar o campo
+purchase-field-error-stale = Alguém mudou isto enquanto você digitava. Abra a página de novo para ver como está agora e depois faça a sua mudança.
+purchase-field-error-unknown = Este campo não existe mais. Veja de novo a lista de campos.
+purchase-field-error-name = O nome do campo tem de 1 a 256 caracteres, em uma linha.
+purchase-field-error-name-taken = Outro campo da mesma lista já tem este nome. Digite outro.
+purchase-field-error-too-many = Já existem 50 campos, o máximo desta lista. Apague um que nenhuma compra preencha.
+purchase-field-error-options = Uma lista tem de 1 a 200 opções, todas diferentes, cada uma com até 256 caracteres.
+purchase-field-error-kind-in-use = Já há compras que preenchem este campo, então o que ele guarda não muda. Crie outro campo.
+purchase-field-error-has-repeats = Alguma compra tem mais de um valor neste campo. Deixe um só valor nela antes de pedir valor único.
+purchase-field-error-option-in-use = Alguma compra tem a opção que você apagou. Mude antes essa compra, ou dê outro nome à opção.
+purchase-field-error-in-use = { $count ->
+    [one] Uma compra preenche este campo, por isso ele não é apagado. Esvazie antes o campo nela.
+   *[other] { $count } compras preenchem este campo, por isso ele não é apagado. Esvazie antes o campo nelas.
+}
+purchase-field-error-value = O campo marcado não aceita o que foi digitado. Um texto tem até 255 caracteres, uma data precisa de dia, mês e ano, e uma lista só aceita as suas opções.
+purchase-field-error-one-value = O campo marcado aceita um valor só.
+purchase-field-error-too-many-values = O campo marcado aceita no máximo 20 valores.
+purchase-filling-title = Campos da biblioteca
+purchase-filling-hint = Deixe vazio o que não se aplica. Em um campo que aceita vários valores, outra caixa vazia aparece depois de salvar.
+purchase-filling-none = A biblioteca ainda não tem campos aqui.
+purchase-filling-choose = Sem escolha
+purchase-filling-link = { $filled ->
+    [0] Preencher os campos da biblioteca
+   *[other] Campos da biblioteca ({ $filled } de { $count } preenchidos)
+}
 purchase-files-error-no-room = O disco do servidor não tem espaço para o arquivo. Avise quem cuida do servidor.
 purchase-files-error-damaged = O arquivo guardado no servidor sumiu ou está danificado. Avise quem cuida do servidor: ele pode voltar de um backup.
 order-sheet-back-title = Trazer a planilha de volta
@@ -15491,6 +15866,7 @@ order-search-field-title = Título
 order-search-field-isbn = ISBN
 order-search-field-vendor = Fornecedor
 order-search-field-basket = Nome ou número da cesta
+order-search-field-own = Campos da biblioteca, como o número do processo
 order-search-field-from = Pedido desde
 order-search-field-to = Pedido até
 order-search-any-fund = Qualquer fundo
@@ -15534,6 +15910,10 @@ order-line-warning-over-available = Esta linha custa mais do que resta no fundo 
 order-line-warning-over-percent = Com esta linha, o fundo passa de { $percent }% do que recebeu.
 order-line-warning-over-amount = Com esta linha, o fundo passa do valor de alerta de { $amount }.
 order-line-save-anyway = Salvar mesmo assim
+fund-view-title = O fundo e esta linha
+fund-view-line = Esta linha
+fund-view-left = Sobra depois desta linha: { $amount }
+fund-view-waiting = O custo desta linha aparece aqui quando a quantidade e os preços puderem ser lidos.
 order-line-items-title = Exemplares criados com a linha
 order-line-items-hint = A cesta cria os exemplares no pedido: um por exemplar encomendado, com a situação "encomendado" até o recebimento, cada um com estes campos.
 order-line-items-made = { $count ->
@@ -16125,6 +16505,9 @@ item-batches-error-nothing = Escolha ao menos um campo para alterar.
 item-batches-error-no-mode = O campo "{ $field }" tem texto; escolha Substituir pelo texto ou Acrescentar ao final.
 item-batches-error-no-text = O campo "{ $field }" precisa de um texto para substituir ou acrescentar.
 item-batches-error-no-moment = A alteração chegou sem o momento. Envie de novo pelo formulário.
+item-batches-error-not-for-account = Sua conta muda só os campos que a biblioteca escolheu, e "{ $field }" não é um deles. Nada foi alterado. Fale com quem cataloga, ou peça a mudança da escolha em Administração, Escolhas de política.
+item-batches-limited = Sua conta muda só estes campos dos exemplares, escolhidos pela biblioteca.
+item-batches-limited-none = A biblioteca não deixou nenhum campo para a sua conta neste formulário. Os campos são escolhidos em Administração, Escolhas de política.
 item-batches-result = Resultado
 item-batches-result-summary = { $changed ->
     [0] 0 alterados

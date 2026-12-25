@@ -33,6 +33,10 @@ pub(crate) fn migrate(store: &ElzevirStore, prefs: &PrefsReport) -> Result<(), S
         let choice = CatalogChoice::OpacOnOrder(on);
         WriteCommand::CatalogSettings(CatalogSettingsCommand::MigrateKohaChoice(choice))
     });
+    let reports = prefs.record_reports.map(|who| {
+        let choice = CatalogChoice::RecordReports(who);
+        WriteCommand::CatalogSettings(CatalogSettingsCommand::MigrateKohaChoice(choice))
+    });
     set_languages(store, &prefs.languages)?;
     // Whatever the row's version: the switch runs before anyone saves a choice here.
     let choices = (!prefs.policy_choices.is_empty()).then(|| {
@@ -50,6 +54,7 @@ pub(crate) fn migrate(store: &ElzevirStore, prefs: &PrefsReport) -> Result<(), S
         .into_iter()
         .chain(format)
         .chain(on_order)
+        .chain(reports)
         .chain(choices)
         .chain(new_items)
     {
@@ -201,6 +206,16 @@ pub(crate) fn report(prefs: &PrefsReport) -> String {
         text.push_str(&info.koha_origin.join(", "));
         text.push('\n');
     }
+    if let Some(who) = prefs.record_reports {
+        let info = CatalogChoice::RecordReports(who).key().info();
+        text.push_str("policy choices: ");
+        text.push_str(info.key);
+        text.push_str(" = ");
+        text.push_str(who.as_str());
+        text.push_str(" from ");
+        text.push_str(&info.koha_origin.join(", "));
+        text.push('\n');
+    }
     if !prefs.appearance_review.is_empty() {
         text.push_str("appearance: not carried over, pick the logo and color in Elzevir: ");
         text.push_str(&prefs.appearance_review.join(", "));
@@ -221,6 +236,7 @@ mod tests {
             auto_barcode: Some(elzevir_domain::barcode::AutoBarcode::BranchYearMonth),
             new_item_place: Some("PROC".to_owned()),
             opac_on_order: Some(true),
+            record_reports: Some(elzevir_app::record_reports::WhoReports::Patrons),
             languages: KohaLanguages::read(|name| match name {
                 "OPACLanguages" => "pt-BR,en,fr-FR",
                 "opaclanguagesdisplay" => "1",
@@ -247,6 +263,7 @@ mod tests {
              branches: new items start at the shelving location of NewItemsDefaultLocation\n\
              policy choices: circulation.due_date.return_before_expiry = yes from ReturnBeforeExpiry\n\
              policy choices: catalog.portal.opac_on_order = yes from OPACAcquisitionDetails\n\
+             policy choices: catalog.portal.record_reports = patrons from OpacCatalogConcerns\n\
              appearance: not carried over, pick the logo and color in Elzevir: OPACUserCSS, OPACUserJS\n"
         );
         let unset = report(&PrefsReport::default());

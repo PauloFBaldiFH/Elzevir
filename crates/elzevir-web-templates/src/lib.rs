@@ -9,6 +9,7 @@ mod bar_suggestions;
 pub use bar_suggestions::{BarSuggestion, BarSuggestions};
 mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
+mod report_delivery;
 mod report_editor;
 mod report_institution;
 mod report_kept;
@@ -130,12 +131,15 @@ mod staff_host_parts;
 mod staff_koha_switch;
 mod staff_order_search;
 mod staff_order_sheets;
+mod staff_purchase_fields;
 mod staff_purchase_files;
+mod staff_purchase_overview;
 mod staff_refusal;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
 mod opac_discharges;
 mod patron_sections;
+mod record_reports;
 mod relation_map;
 mod staff_account;
 mod staff_call_audit;
@@ -284,8 +288,14 @@ pub use purchase_suggestions::{
     SuggestionHolder, SuggestionInput, SuggestionInputKind, WorklistLine, WorklistReader,
     WorklistTab,
 };
+pub use record_reports::{
+    OpacReport, OpacReportStep, RecordReportRow, StaffRecordReports, WhoReportsView,
+};
 pub use relation_map::{
     Carries, RelationBlock, RelationColumn, RelationGroup, RelationLine, RelationMap, Tie,
+};
+pub use report_delivery::{
+    DestinationForm, DestinationRow, ReportDestinations, ReportsSent, ScheduleSends, SentRow,
 };
 pub use report_editor::ReportEditor;
 pub use report_institution::{
@@ -368,9 +378,9 @@ pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{
     ActiveFilter, AuthorityLine, BatchChoices, BlockOffer, CompactMeta, Cord, DepositSegment,
     DigitalFiles, FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine,
-    ListAdding, LoneWorkLine, LoneWorksLine, PhotoSubjects, PillInstance, PillLine, SavedListLink,
-    SavedSearchLink, ScanLine, SignalCountLine, StaffCatalog, StaffItemPill, StaffLendServed,
-    WorkLine, WorkListLink,
+    ListAdding, LoneWorkLine, LoneWorksLine, OwnItemsSwitch, PhotoSubjects, PillInstance, PillLine,
+    SavedListLink, SavedSearchLink, ScanLine, SignalCountLine, StaffCatalog, StaffItemPill,
+    StaffLendServed, WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{
     Choice, LossPart, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
@@ -415,10 +425,11 @@ pub use staff_import::{
     ImportColumns, ImportDetail, ImportDraft, ImportMatching, ImportPage, ImportPreview,
     ImportReceipt, ImportRule, ImportSample, ImportUpload, ImportView, JunctionMapping,
     LibraryBatchRow, PatronChoiceView, PatronPartView, PatronProposalView, PatronRecipeView,
-    PatronWriteView, PostgresTable, ProposalView, RecipeColumnView, RecipeFinding, RecipeItemsView,
-    RecipeLinkView, RecipeStepView, RecipeView, RecipeWholeEnded, RecipeWholeState,
-    RecipeWholeView, RecipeWriteItems, RecipeWriteView, RecordBlocks, RefusedLinkRow, RefusedTitle,
-    RelationView, RelationsView, ReviewExtent, SourceMemberRow,
+    PatronWriteView, PostgresTable, ProposalView, RecipeAgain, RecipeColumnView, RecipeFinding,
+    RecipeItemsView, RecipeLinkView, RecipeStepView, RecipeView, RecipeWholeEnded,
+    RecipeWholeState, RecipeWholeView, RecipeWriteItems, RecipeWriteView, RecordBlocks,
+    RefusedLinkRow, RefusedTitle, RelationView, RelationsView, ReviewExtent, SourceMemberRow,
+    WholeConfirmed, WholeWriting,
 };
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_orders::InstanceOrdersDialog;
@@ -515,7 +526,14 @@ pub use staff_print_settings::{
 pub use staff_profiles::{
     MemberView, PermissionBox, ProfileView, StaffProfilesPage, UndecidedView,
 };
+pub use staff_purchase_fields::{
+    FieldBox, FilledField, PurchaseFieldRow, PurchaseFieldSection, StaffPurchaseField,
+    StaffPurchaseFields, StaffPurchaseFilling,
+};
 pub use staff_purchase_files::{PurchaseFileRow, PurchaseFilesLink, StaffPurchaseFiles};
+pub use staff_purchase_overview::{
+    OrderLineFund, PendingCell, PendingColumn, PendingTab, StaffPurchasePendings,
+};
 pub use staff_quality_rules::{
     IncompleteMenu, IncompleteOption, MissingMark, QualityEntity, QualityGroup, QualityOption,
     QualityRulesPage, QualitySuggestion,
@@ -565,8 +583,9 @@ pub use staff_shelf_inventory::{
     StaffShelfSessions,
 };
 pub use staff_source_servers::{
-    ChosenServer, ImportedServer, KeptServer, SearchedServers, ServerAction, ServerChoice,
-    ServerConflict, ServerForm, ServerHealth, ServerImportPage, ServerIndex, ServerLink,
+    ChosenServer, DiscoveredServers, DiscoveryAction, DiscoveryTab, ImportedServer, KeptServer,
+    LeftOutServer, SearchedServers, ServerAction, ServerChoice, ServerConflict,
+    ServerDiscoveryPage, ServerForm, ServerHealth, ServerImportPage, ServerIndex, ServerLink,
     ServerPreview, ServerRow, ServerTab, ServerTestResult, ServerTestStep, SourceChoice,
     SourceChoiceAnswer, SourceServerPage, SourceServersPage, SourceSlot, StationSources,
 };
@@ -1655,6 +1674,9 @@ pub struct OpacRecord<'a> {
     /// Where a reader suggests buying this title, while suggestions are on
     /// (docs/specs/acquisitions/suggestions.md, items 8 and 14).
     pub suggest_url: Option<String>,
+    /// The form that reports a mistake in the record, while the library takes reports
+    /// (docs/specs/opac/record-reports.md, item 2).
+    pub report_url: Option<String>,
     /// The record's family as the canvas draws it (search-and-record.md, item 21).
     pub family: Option<FamilyLine>,
     /// Public Works of the family the canvas leaves out.
@@ -1817,6 +1839,8 @@ pub struct StaffLogin<'a> {
     pub csrf: &'a str,
     /// Login typed before a failed attempt, to refill the field.
     pub login: &'a str,
+    /// The branches to choose from, where the library asks for one; the chosen is marked.
+    pub branches: &'a [BarBranch],
     /// Message key of the error to show, if any.
     pub error: Option<&'static str>,
     /// How long to wait before the next attempt, already in words, after `error`
@@ -2042,6 +2066,7 @@ mod tests {
             t: &t,
             csrf: "token",
             login: "<script>",
+            branches: &[],
             error: Some("staff-login-invalid"),
             wait: None,
         }

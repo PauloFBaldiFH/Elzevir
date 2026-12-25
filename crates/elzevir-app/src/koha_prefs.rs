@@ -254,6 +254,9 @@ pub struct PrefsReport {
     /// Koha's `OPACAcquisitionDetails` as the catalog's choice, when the dump has it
     /// (docs/specs/acquisitions/orders.md, item 24a).
     pub opac_on_order: Option<bool>,
+    /// Who may report a mistake in a record, from Koha's `OpacCatalogConcerns`, when the dump
+    /// has it (docs/specs/opac/record-reports.md, item 18).
+    pub record_reports: Option<crate::record_reports::WhoReports>,
     /// Koha's `OPACNoResultsFound`, the HTML shown under a search that found nothing, when
     /// it is set (docs/specs/opac/searches-without-result.md, item 26).
     pub no_results: Option<String>,
@@ -950,8 +953,9 @@ fn serials(values: &mut Values) -> Vec<(&'static str, Setting)> {
 }
 
 /// `[notices]`: where answers and returned mail go (notices.md, items 18a and 18b), and the
-/// report of overdue notices on paper (item 33e), and who gets a copy of them (item 18d). An
-/// address that does not read as one stays in `[koha_legacy]`.
+/// reports to the staff of overdue notices on paper (item 33e) and of holds passed on
+/// (holds.md, item 18b.6), and who gets a copy of the notices (item 18d). An address that does
+/// not read as one stays in `[koha_legacy]`.
 fn notices(values: &mut Values) -> Option<Section> {
     let mut settings = Vec::new();
     for (name, key) in [
@@ -959,6 +963,7 @@ fn notices(values: &mut Values) -> Option<Section> {
         ("ReturnpathDefault", "email_return_path"),
         ("AddressForFailedOverdueNotices", "overdue_report_to"),
         ("NoticeBcc", "notice_copy_to"),
+        ("ExpireReservesAutoFillEmail", "passed_on_report_to"),
     ] {
         let address = values.get(name).trim();
         if elzevir_domain::acquisitions::vendor::Contact::accepts_email(address) {
@@ -1036,6 +1041,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         auto_barcode: koha_auto_barcode(values.get("autoBarcode").trim()),
         new_item_place: new_item_place(&values),
         opac_on_order: opac_on_order(&values),
+        record_reports: record_reports(&values),
         no_results: Some(values.get(crate::koha_migration::NO_RESULTS))
             .filter(|html| !html.trim().is_empty())
             .map(str::to_owned),
@@ -1109,6 +1115,19 @@ fn opac_on_order(values: &Values) -> Option<bool> {
     values.has(name).then(|| koha_yes(values.get(name)))
 }
 
+/// Who could report a mistake in Koha's OPAC: patrons signed in, or nobody.
+fn record_reports(values: &Values) -> Option<crate::record_reports::WhoReports> {
+    use crate::record_reports::WhoReports;
+    let name = "OpacCatalogConcerns";
+    values.has(name).then(|| {
+        if koha_yes(values.get(name)) {
+            WhoReports::Patrons
+        } else {
+            WhoReports::Nobody
+        }
+    })
+}
+
 /// The key of the catalog's choice whose Koha preference is `name`, if any.
 fn catalog_choice_of(name: &str) -> Option<&'static str> {
     elzevir_data::policy_choice::CatalogChoiceKey::ALL
@@ -1146,6 +1165,9 @@ fn policy_choices(
     elzevir_data::policy_choice::ChoiceKey::ALL
         .into_iter()
         .filter_map(|choice| {
+            if choice == elzevir_data::policy_choice::ChoiceKey::LimitedItemFields {
+                return Some((Choice(choice), limited_item_fields(values)?));
+            }
             let name = choice
                 .info()
                 .koha_origin
@@ -1154,6 +1176,63 @@ fn policy_choices(
             Some((Choice(choice), choice_value(choice, name, values)?))
         })
         .collect()
+}
+
+/// The field of an Item each subfield of `952` holds, in Koha's own framework.
+const ITEM_SUBFIELDS: [(&str, &str); 18] = [
+    ("952$a", "home_branch"),
+    ("952$b", "holding_branch"),
+    ("952$y", "policy"),
+    ("952$c", "location"),
+    ("952$8", "collection"),
+    ("952$o", "call_number"),
+    ("952$t", "copy_number"),
+    ("952$i", "inventory_number"),
+    ("952$g", "price"),
+    ("952$v", "replacement_price"),
+    ("952$d", "acquired_on"),
+    ("952$1", "lost"),
+    ("952$4", "damaged"),
+    ("952$0", "withdrawn"),
+    ("952$7", "not_for_loan"),
+    ("952$5", "restricted"),
+    ("952$z", "public_note"),
+    ("952$x", "staff_note"),
+];
+
+/// The fields a limited account changes (docs/specs/catalog/item-batches.md, item 44).
+/// Koha has a list for the batch form and another for one Item, and an empty list limits
+/// nothing; Elzevir has one list for both, so it takes the fields that every list Koha
+/// filled allows. `None`, so that the report says it was not brought, when those lists
+/// leave no field Elzevir has: an empty choice would open every field.
+///
+/// Koha: `tools/batchMod.pl` and `cataloguing/additem.pl`, `split ' '` of each preference.
+fn limited_item_fields(values: &Values) -> Option<crate::circulation_settings::ChoiceValue> {
+    use crate::circulation_settings::{ChoiceValue, OptionSet};
+    let [batch, single] = [
+        "SubfieldsToAllowForRestrictedBatchmod",
+        "SubfieldsToAllowForRestrictedEditing",
+    ];
+    if !values.has(batch) && !values.has(single) {
+        return None;
+    }
+    let lists: Vec<Vec<&str>> = [batch, single]
+        .into_iter()
+        .map(|name| values.get(name).split_whitespace().collect())
+        .filter(|list: &Vec<&str>| !list.is_empty())
+        .collect();
+    if lists.is_empty() {
+        return Some(ChoiceValue::OptionSet(OptionSet::EMPTY));
+    }
+    let fields: Vec<&str> = ITEM_SUBFIELDS
+        .iter()
+        .filter(|(subfield, _)| lists.iter().all(|list| list.contains(subfield)))
+        .map(|(_, field)| *field)
+        .collect();
+    if fields.is_empty() {
+        return None;
+    }
+    OptionSet::of(fields).map(ChoiceValue::OptionSet)
 }
 
 /// Koha's columns, joined by bars, as fields of the patron form
@@ -1647,6 +1726,33 @@ fn string(text: &str) -> String {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_limited_account_keeps_to_the_fields_both_lists_of_koha_allow() {
+        use crate::circulation_settings::ChoiceValue;
+        let brought = |batch: &str, single: &str| {
+            let dump = preferences(&[
+                ("SubfieldsToAllowForRestrictedBatchmod", batch),
+                ("SubfieldsToAllowForRestrictedEditing", single),
+            ]);
+            limited_item_fields(&Values::new(&dump.preferences)).map(|value| match value {
+                ChoiceValue::OptionSet(set) => set.names(),
+                other => panic!("{other:?}"),
+            })
+        };
+        assert_eq!(brought("", ""), Some(Vec::new()));
+        assert_eq!(
+            brought("952$c 952$x", ""),
+            Some(vec!["staff_note", "location"])
+        );
+        assert_eq!(
+            brought("952$c 952$x", "952$x  952$7"),
+            Some(vec!["staff_note"])
+        );
+        // Nothing in common, or only what Elzevir has no field for: not brought.
+        assert_eq!(brought("952$c", "952$x"), None);
+        assert_eq!(brought("952$p 995$f", ""), None);
+    }
+
     fn rows(rows: &[(&str, &str)]) -> Vec<KohaPreference> {
         rows.iter()
             .map(|(name, value)| KohaPreference {
@@ -1764,6 +1870,7 @@ mod tests {
             ("ReturnpathDefault", "devolvidos@example.org"),
             ("AddressForFailedOverdueNotices", "avisos@example.org"),
             ("NoticeBcc", "copias@example.org"),
+            ("ExpireReservesAutoFillEmail", "reservas@example.org"),
         ]));
         let toml = table(&config.toml);
         assert_eq!(
@@ -1800,14 +1907,15 @@ mod tests {
                 "email_reply_to = \"atendimento@example.org\"\n\
                  email_return_path = \"devolvidos@example.org\"\n\
                  overdue_report_to = \"avisos@example.org\"\n\
-                 notice_copy_to = \"copias@example.org\""
+                 notice_copy_to = \"copias@example.org\"\n\
+                 passed_on_report_to = \"reservas@example.org\""
             )
             .into()
         );
         assert_eq!(toml["catalog"]["auto_barcode"], "incremental".into());
         assert_eq!(toml["serials"]["staff_issue_count"], 10.into());
         assert_eq!(toml["opac"]["serial_issue_count"], 100.into());
-        assert_eq!(config.report.placed.len(), 25);
+        assert_eq!(config.report.placed.len(), 26);
         assert!(!toml.contains_key("koha_legacy"));
     }
 
@@ -1909,6 +2017,12 @@ mod tests {
                 "1",
                 ChoiceKey::FirstWeekday,
                 word("1"),
+            ),
+            (
+                "FilterSearchResultsByLoggedInBranch",
+                "1",
+                ChoiceKey::OwnBranchItems,
+                ChoiceValue::Boolean(true),
             ),
             (
                 "OnSiteCheckouts",

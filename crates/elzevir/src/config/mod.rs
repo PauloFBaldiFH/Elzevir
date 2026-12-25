@@ -397,6 +397,9 @@ struct Notices {
     /// The library's mailbox that gets a hidden copy of each notice sent by e-mail; none when
     /// absent (item 18d; Koha: `NoticeBcc`).
     notice_copy_to: Option<String>,
+    /// Who is told of the Items that passed from an expired hold to the next one; the branch
+    /// that has them when absent (holds.md, item 18b.6; Koha: `ExpireReservesAutoFillEmail`).
+    passed_on_report_to: Option<String>,
     /// The library's Telegram bot; off when absent (message-preferences.md, item 25).
     telegram: Option<Telegram>,
     /// The `WhatsApp` gateway; off when absent (message-preferences.md, item 20).
@@ -499,18 +502,18 @@ impl Sms {
 }
 
 /// The library's addresses in `[notices]`: for answers, for returned mail, for the report of
-/// overdue notices on paper and for the copies of notices.
+/// overdue notices on paper, for the copies of notices and for the report of holds passed on.
 type Addresses = (
     Option<Mailbox>,
     Option<Address>,
     Option<Mailbox>,
     Option<Address>,
+    Option<Mailbox>,
 );
 
 impl Notices {
-    /// The reply address, the return address, the one for the report of overdue notices on
-    /// paper and the one for the copies, or which one is not an e-mail address. They stand
-    /// in `[notices]`, and not with the mail server, so that the switch from Koha can write
+    /// The [`Addresses`], or which one is not an e-mail address. They stand in `[notices]`,
+    /// and not with the mail server, so that the switch from Koha can write
     /// them before the library fills in its server.
     fn addresses(&self) -> Result<Addresses, String> {
         fn read<A: std::str::FromStr>(
@@ -529,6 +532,7 @@ impl Notices {
             read("email_return_path", self.email_return_path.as_deref())?,
             read("overdue_report_to", self.overdue_report_to.as_deref())?,
             read("notice_copy_to", self.notice_copy_to.as_deref())?,
+            read("passed_on_report_to", self.passed_on_report_to.as_deref())?,
         ))
     }
 
@@ -538,7 +542,7 @@ impl Notices {
         &self,
         path: &Path,
     ) -> Result<(Option<MailSettings>, NumberDefaults, Vec<Channel>), String> {
-        let (reply_to, return_path, overdue_report_to, notice_copy_to) = self
+        let (reply_to, return_path, overdue_report_to, notice_copy_to, passed_on_report_to) = self
             .addresses()
             .map_err(|e| format!("{}: notices: {e}", path.display()))?;
         let mail = match &self.email {
@@ -547,6 +551,7 @@ impl Notices {
                 return_path,
                 overdue_report_to,
                 notice_copy_to,
+                passed_on_report_to,
                 ..section
                     .settings()
                     .map_err(|e| format!("{}: notices.email: {e}", path.display()))?
@@ -668,6 +673,7 @@ impl Email {
             return_path: None,
             overdue_report_to: None,
             notice_copy_to: None,
+            passed_on_report_to: None,
         })
     }
 }
@@ -1493,7 +1499,8 @@ mod tests {
         let addresses = "[notices]\nemail_reply_to = \"Atendimento <atendimento@example.org>\"\n\
                          email_return_path = \"devolvidos@example.org\"\n\
                          overdue_report_to = \"avisos@example.org\"\n\
-                         notice_copy_to = \"copias@example.org\"\n";
+                         notice_copy_to = \"copias@example.org\"\n\
+                         passed_on_report_to = \"reservas@example.org\"\n";
         // The switch from Koha writes them before there is a mail server.
         assert!(read(addresses).unwrap().is_none());
         let server = "[notices.email]\nfrom = \"b@example.org\"\nhost = \"h\"\n";
@@ -1514,14 +1521,20 @@ mod tests {
             mail.notice_copy_to.unwrap().to_string(),
             "copias@example.org"
         );
+        assert_eq!(
+            mail.passed_on_report_to.unwrap().to_string(),
+            "reservas@example.org"
+        );
         let plain = read(server).unwrap().unwrap();
         assert!(plain.reply_to.is_none() && plain.return_path.is_none());
         assert!(plain.overdue_report_to.is_none() && plain.notice_copy_to.is_none());
+        assert!(plain.passed_on_report_to.is_none());
         for name in [
             "email_reply_to",
             "email_return_path",
             "overdue_report_to",
             "notice_copy_to",
+            "passed_on_report_to",
         ] {
             let refused = read(&format!("[notices]\n{name} = \"nobody\"\n")).unwrap_err();
             assert!(refused.contains(&format!("notices: {name}")), "{refused}");

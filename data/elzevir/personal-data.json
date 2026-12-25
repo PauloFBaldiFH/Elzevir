@@ -352,6 +352,15 @@
       "anonymize": "unlink"
     },
     {
+      "table": "record_reports",
+      "links": ["patron_id"],
+      "personal": [],
+      "other": ["id", "instance_id", "note", "reported_at", "solved_at"],
+      "export": ["record_reports"],
+      "movement": {"patron_id": "requests"},
+      "anonymize": "unlink"
+    },
+    {
       "table": "donors",
       "links": ["patron_id"],
       "personal": ["name", "address", "email", "phone", "notes"],

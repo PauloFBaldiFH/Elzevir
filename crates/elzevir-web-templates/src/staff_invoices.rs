@@ -491,6 +491,8 @@ pub struct StaffInvoice<'a> {
     pub receive: Option<String>,
     /// Its documents, once it exists (docs/specs/acquisitions/purchase-documents.md).
     pub documents: Option<PurchaseFilesLink>,
+    /// The link that fills the library's own fields, for who may.
+    pub fields: Option<PurchaseFilesLink>,
     /// The invoice's History, once it exists (docs/specs/catalog/history.md, section 8).
     pub history: Option<String>,
 }

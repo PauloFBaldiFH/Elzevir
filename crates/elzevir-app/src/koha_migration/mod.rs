@@ -14,6 +14,7 @@ use elzevir_domain::language::Language;
 use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults, NumberKind};
 use elzevir_domain::patron::{Enrolment, MAX_ENROLMENT_MONTHS, PatronCategoryId};
 use elzevir_domain::self_renewal::{MAX_DAYS, MAX_QUESTIONS, MAX_TEXT, SelfRenewal};
+use elzevir_domain::work_network::WorkNetwork;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
@@ -64,6 +65,7 @@ mod overdue_rules;
 mod place_names;
 pub(crate) mod policy_answers;
 mod print_settings;
+mod purchase_fields;
 mod report_groups;
 mod restrictions;
 mod return_claims;
@@ -177,6 +179,7 @@ pub use print_settings::{
     KohaAdjustment, KohaPrintBatch, KohaProfileRow, KohaSheet, KohaTemplateRow, KohaUnit, LeftOut,
     LeftOutRow, PrintSettingsRead, profile_column, template_column,
 };
+pub use purchase_fields::{KohaPurchaseField, koha_field_place};
 use restrictions::RestrictionTypes;
 pub use return_claims::KohaClaim;
 pub use rules::{
@@ -238,6 +241,10 @@ pub struct KohaBranch {
     pub email: Option<String>,
     /// `branchurl`.
     pub url: Option<String>,
+    /// `branchip`, written as the Elzevir writes a network; none when it cannot be read as
+    /// addresses.
+    #[serde(default)]
+    pub network: Option<String>,
 }
 
 /// A Koha patron category (`categories`), by its code.
@@ -779,6 +786,8 @@ pub struct KohaPlan {
     pub invoices: KohaInvoiceRows,
     /// The files of invoices (purchase-documents.md, item 12).
     pub invoice_files: KohaInvoiceFiles,
+    /// The additional fields of baskets and invoices (purchase-fields.md, item 16).
+    pub purchase_fields: Vec<KohaPurchaseField>,
     /// The lists that come, by Koha number (lists.md, items 30 to 35).
     pub lists: Vec<KohaList>,
     /// What reading the lists fitted or left out (lists.md, item 36).
@@ -1065,6 +1074,9 @@ fn branch(row: &Row) -> Option<KohaBranch> {
         phone: text(row, "branchphone"),
         email: text(row, "branchemail"),
         url: text(row, "branchurl"),
+        network: text(row, "branchip")
+            .and_then(|typed| WorkNetwork::parse(&typed).ok().flatten())
+            .map(|network| network.to_string()),
         code,
     })
 }

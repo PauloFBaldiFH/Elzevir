@@ -16,8 +16,10 @@ use crate::catalog::{
 };
 use crate::commands::WriteCommand;
 use crate::import::register::{ImportCommand, ImportStep};
+use crate::order_lines::LineCommand;
 use crate::record_batches::RecordBatchCommand;
 use crate::record_duplicates::TellApart;
+use crate::record_reports::RecordReportCommand;
 
 /// Most entries a history shows; older ones are left out.
 pub const HISTORY_LIMIT: usize = 100;
@@ -375,6 +377,13 @@ pub enum Change {
     /// It said the title, received on an order, is cataloged
     /// (docs/specs/catalog/quality-rules.md, item 26).
     CatalogingFinished,
+    /// The public reported a mistake (docs/specs/opac/record-reports.md, item 16).
+    MistakeReported,
+    /// A cataloger said that a report of a mistake is solved, or that it waits again.
+    ReportSolved {
+        /// Solved, or waiting again.
+        solved: bool,
+    },
     /// It created the record at the desk (docs/specs/circulation/desk-record.md, item 2).
     CreatedAtDesk,
     /// It said the record of the desk was reviewed, and whether the public sees it (item
@@ -440,9 +449,8 @@ fn change_of(command: &WriteCommand) -> Change {
         WriteCommand::Catalog(command) => command,
         // An order line that brought its record (docs/specs/acquisitions/orders.md,
         // item 12).
-        WriteCommand::OrderLines(crate::order_lines::LineCommand::AddWithRecord { .. }) => {
-            return Change::Created;
-        }
+        WriteCommand::OrderLines(LineCommand::AddWithRecord { .. }) => return Change::Created,
+        WriteCommand::RecordReports(command) => return reported(command),
         _ => return Change::Other,
     };
     if let Some(source) = copied_from(command) {
@@ -545,6 +553,14 @@ fn linked_fields(linking: &RecordLinking) -> Vec<Part> {
         })
         .map(|field| Part::Field(field.to_owned()))
         .collect()
+}
+
+/// What a mistake the public reported says in the history of its record.
+fn reported(command: &RecordReportCommand) -> Change {
+    match command {
+        RecordReportCommand::Report(_) => Change::MistakeReported,
+        RecordReportCommand::Solve { solved, .. } => Change::ReportSolved { solved: *solved },
+    }
 }
 
 /// What a command of a batch of records did.

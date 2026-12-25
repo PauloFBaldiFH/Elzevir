@@ -148,6 +148,7 @@ active-branch-choose = Work at:
 active-branch-refused-title = The branch was not changed
 active-branch-unknown = Branch number { $number } does not exist; it may have just been deleted.
 active-branch-beyond-reach = This account does not work at { $branch }.
+active-branch-other-network = { $branch } can be worked at only from its own computers, and this computer is not on its network.
 active-branch-stays = This session stays at { $branch }.
 active-branch-choose-again = Choose another branch in the header, or go back to the screen you were on.
 active-branch-back = Back to the screen you were on
@@ -233,6 +234,12 @@ prefs-language-hint = It changes only what your account reads. What goes to patr
 prefs-week = First day of the week
 prefs-week-library = As the library chose ({ $day })
 prefs-week-hint = Where the weeks of the library's calendar start. It changes no closed day and no due date.
+prefs-items = Items shown in the catalog
+prefs-items-library-all = As the library chose (of every branch)
+prefs-items-library-own = As the library chose (only of your branch)
+prefs-items-all = Of every branch
+prefs-items-own = Only of the branch you are at
+prefs-items-hint = No title is left out: each one says how many items it has in other branches. A barcode you read shows its item, whatever its branch.
 prefs-sound = Sounds of the desk
 prefs-sound-library-none = As the library chose (no sound)
 prefs-sound-library-every = As the library chose (with sounds)
@@ -299,6 +306,22 @@ hub-pending-suggestions = { $count ->
 hub-pending-late-order-lines = { $count ->
     [one] 1 late order line
    *[other] { $count } late order lines
+}
+hub-pending-funds-near-limit = { $count ->
+    [one] 1 fund near its limit
+   *[other] { $count } funds near their limit
+}
+hub-pending-baskets-left-open = { $count ->
+    [one] 1 basket open for more than 30 days
+   *[other] { $count } baskets open for more than 30 days
+}
+hub-pending-uncertain-prices = { $count ->
+    [one] 1 order line with an uncertain price
+   *[other] { $count } order lines with an uncertain price
+}
+hub-pending-open-invoices = { $count ->
+    [one] 1 open invoice
+   *[other] { $count } open invoices
 }
 hub-pending-shared-identifiers = { $count ->
     [one] 1 group of authorities with the same identifier
@@ -431,6 +454,11 @@ staff-login-title = Staff sign in
 staff-login-user = Username
 staff-login-password = Password
 staff-login-submit = Sign in
+staff-login-branch = Branch
+staff-login-branch-choose = Choose a branch
+staff-login-branch-needed = Choose the branch where you will work.
+staff-login-branch-beyond = This account does not work at the branch chosen. Choose another branch, or ask whoever manages staff accounts.
+staff-login-other-network = The library lets a branch be worked at only from its own computers, and this computer is not on the network of the branch. Use a computer of the branch, or ask whoever administers the system to check the network of the branch.
 staff-login-welcome = Welcome to the staff area
 staff-login-welcome-lead = Sign in to catalog, lend and look after the collection.
 staff-login-invalid = Invalid username or password.
@@ -1582,6 +1610,9 @@ history-told-apart = Marked as not the same record
 history-listed-again = Listed again as a possible duplicate
 history-items-purged = Items deleted for good from the bin: { $items }
 history-item-moved = Item moved to another record
+history-mistake-reported = The public reported a mistake
+history-report-solved = A mistake reported by the public was marked as solved
+history-report-reopened = A mistake reported by the public was reopened
 history-cataloging-finished = Cataloging said to be done
 history-created-at-desk = Created at the desk, as a minimal record
 history-desk-record-shown = Minimal record reviewed: shown to the public
@@ -1963,6 +1994,13 @@ items-column-price = Price
 items-found = Items as a list
 items-found-hint = One line for each item, with the same words and filters as the catalog. The numbers in the menus count titles.
 items-found-as-items = See as items
+own-items-only = Show only the items of my branch
+own-items-all = Show the items of every branch
+staff-items-none-here = None in your branch
+staff-items-elsewhere = { $count ->
+    [one] +1 in another branch
+   *[other] +{ $count } in other branches
+}
 items-found-as-titles = See as titles
 items-found-words = Words
 items-found-acquired-from = Acquired from
@@ -2195,6 +2233,8 @@ registries-email = E-mail
 registries-url = Web page
 registries-barcode-prefix = Barcode prefix
 registries-barcode-prefix-hint = 1 to 10 letters or digits, without accents or spaces, that start this branch's barcodes when automatic barcodes use the branch, year and month format. Leave it empty for none.
+registries-network = Network of the computers
+registries-network-hint = The addresses of this branch's computers, such as 192.168.1.*, separated by spaces. A staff session can start at the branch by them (Administration, Policy choices, Staff and access). Leave it empty for none.
 registries-new-item-place = Location of new items
 registries-new-item-place-none = None: each new item gets its own
 registries-new-item-place-hint = A new item saved without a location goes to this one, such as "Processing". A location given to the item wins, and items already saved do not change.
@@ -2205,6 +2245,7 @@ registries-error-in-use = It is in use, so it stays. Move what uses it first.
 registries-error-unknown = That row no longer exists.
 registries-error-prefix = Type a barcode prefix of 1 to 10 letters or digits, without accents, spaces or dashes.
 registries-error-prefix-taken = Another branch already has this barcode prefix (case is ignored).
+registries-error-network = Type network addresses such as 192.168.1.* or 192.168.1.20, separated by spaces, 16 at most.
 
 # Prepared import
 import-title = Import catalog records
@@ -3360,6 +3401,12 @@ choice-wrong-passwords-before-wait = After how many wrong passwords in a row mus
 choice-wrong-passwords-before-wait-search = password, wrong, attempts, sign-in, login, wait, lock, staff, patron, FailedLoginAttempts
 choice-session-minutes = After how many minutes without use does a staff session end? Zero is ten.
 choice-session-minutes-search = session, minutes, time, idle, sign-in, staff, desk, timeout
+choice-ask-branch = Must each person choose the branch where they will work when signing in?
+choice-ask-branch-search = branch, library, choose, ask, sign-in, login, session, staff, ForceLibrarySelection
+choice-branch-by-network = Does a staff session start at the branch whose network the computer is on? The network of each branch is in Branches and policies.
+choice-branch-by-network-search = branch, library, network, address, IP, computer, sign-in, login, session, staff, StaffLoginLibraryBasedOnIP
+choice-branch-only-from-network = May a branch that has a network be worked at only from its own computers? The computer where Elzevir runs is always accepted.
+choice-branch-only-from-network-search = branch, library, network, address, IP, computer, restrict, sign-in, login, session, staff, StaffLoginRestrictLibraryByIP
 choice-group-staff-interface = Staff interface
 choice-desk-sounds = Does the desk answer each reading with a sound, for the accounts that chose nothing about it?
 choice-desk-sounds-search = sound, audio, alert, beep, silence, barcode, desk, AudioAlerts
@@ -3372,6 +3419,28 @@ choice-first-weekday-3 = Wednesday
 choice-first-weekday-4 = Thursday
 choice-first-weekday-5 = Friday
 choice-first-weekday-6 = Saturday
+choice-limited-item-fields = Which fields of an Item may an account change that has only the permission to change some fields of Items? With nothing marked, every field.
+choice-limited-item-fields-search = items, fields, limited, restricted, batch, permission, location, status, SubfieldsToAllowForRestrictedBatchmod, SubfieldsToAllowForRestrictedEditing
+choice-limited-item-fields-home_branch = Home branch
+choice-limited-item-fields-holding_branch = Current branch
+choice-limited-item-fields-policy = Circulation policy
+choice-limited-item-fields-location = Shelving location
+choice-limited-item-fields-collection = Collection
+choice-limited-item-fields-call_number = Call number
+choice-limited-item-fields-copy_number = Copy number
+choice-limited-item-fields-inventory_number = Accession number
+choice-limited-item-fields-price = Price
+choice-limited-item-fields-replacement_price = Replacement price
+choice-limited-item-fields-acquired_on = Acquisition date
+choice-limited-item-fields-lost = Lost
+choice-limited-item-fields-damaged = Damaged
+choice-limited-item-fields-withdrawn = Withdrawn
+choice-limited-item-fields-not_for_loan = Not for loan
+choice-limited-item-fields-restricted = Restricted
+choice-limited-item-fields-public_note = Public note
+choice-limited-item-fields-staff_note = Staff note
+choice-own-branch-items = Does the catalog show only the items of the branch where the person is, for the accounts that chose nothing about it?
+choice-own-branch-items-search = catalog, search, results, items, branch, local, own, FilterSearchResultsByLoggedInBranch
 
 choice-group-desk-blocks = Desk blocks and exceptions
 choice-allow-fine-override = Above the checkout debt limit, may someone with the desk exception permission lend anyway, giving a reason?
@@ -6333,6 +6402,17 @@ trail-reports-pause-schedule = Paused a schedule
 trail-reports-resume-schedule = Resumed a schedule
 trail-reports-delete-schedule = Deleted a schedule
 trail-reports-scheduled-run = The server ran a report on its schedule
+trail-reports-delivered = { $to }: { $how }
+trail-reports-delivered-patrons = { $to }: { $how }. Patron data in the result: { $fields }
+trail-reports-own-address = Changed the address for the results of reports
+trail-reports-new-destination = Created the destination "{ $name }", without personal data
+trail-reports-new-destination-personal = Created the destination "{ $name }", marked for personal data
+trail-reports-change-destination = Changed the destination "{ $name }", without personal data
+trail-reports-change-destination-personal = Changed the destination "{ $name }", marked for personal data
+trail-reports-delete-destination = Deleted the destination "{ $name }"
+trail-report-destination-about = History of the destination “{ $name }”
+trail-report-destination-gone = History of destination { $number }, which was deleted
+trail-report-destination-back = Back to the destinations
 trail-report-about = History of the report "{ $name }"
 trail-report-gone = History of report { $number }, which was deleted
 trail-report-back = Back to the report
@@ -6344,6 +6424,8 @@ trail-catalog-change-registry-delete = Deleted
 trail-catalog-change-registry-contact = Contact details changed
 trail-catalog-change-registry-prefix = Barcode prefix set
 trail-catalog-change-registry-no-prefix = Barcode prefix removed
+trail-catalog-change-registry-network = Network of the branch set
+trail-catalog-change-registry-no-network = Network of the branch removed
 trail-catalog-change-registry-new-item-place = Location of new items set
 trail-catalog-change-registry-no-new-item-place = Location of new items removed
 trail-circ-set-rules = Circulation rules changed
@@ -6448,6 +6530,11 @@ trail-acquisitions-delete-basket = Basket deleted
 trail-acquisitions-mail-basket-order = Order sent by e-mail
 trail-acquisitions-attach-document = Document attached
 trail-acquisitions-detach-document = Document deleted
+trail-acquisitions-add-field = Field of purchases created
+trail-acquisitions-edit-field = Field of purchases changed
+trail-acquisitions-delete-field = Field of purchases deleted
+trail-acquisitions-fill-fields = Fields of the library filled
+trail-acquisitions-migrate-koha-fields = Fields of purchases brought from Koha
 trail-acquisitions-edit-basket-group = Basket group changed
 trail-acquisitions-close-basket-group = Basket group closed
 trail-acquisitions-reopen-basket-group = Basket group reopened
@@ -6601,6 +6688,14 @@ notice-overdue-report-body =
     }
 
     To print: Circulation, Printed notices, at { $library }. The patrons are named there, and not in this message.
+notice-passed-on-report-subject = Holds passed to the next patron at { $library }: { $count }
+notice-passed-on-report-body =
+    { $count ->
+        [one] 1 item on the hold shelf of { $library } was not picked up in time and is now for the next hold in the queue.
+       *[other] { $count } items on the hold shelf of { $library } were not picked up in time and are now for the next holds in the queue.
+    }
+
+    They are still on the shelf under the name of the patron before. To see whose they are now and print the new slips: Circulation, Holds waiting for pickup. The patrons are named there, and not in this message.
 notice-items-left-out = { $count ->
     [one] - and 1 more item that does not fit on this form. Ask the library for the full list.
    *[other] - and { $count } more items that do not fit on this form. Ask the library for the full list.
@@ -7028,6 +7123,7 @@ opac-privacy-kept-messages = Messages to you and about you
 opac-privacy-kept-batches = What the library changed in your record together with those of other patrons
 opac-privacy-kept-telegram-links = Telegram chats linked to you
 opac-privacy-kept-suggestions = Your purchase suggestions
+opac-privacy-kept-record-reports = Mistakes you reported in records of the catalog
 opac-privacy-kept-lists = Lists you keep or that are shared with you
 opac-privacy-kept-serial-alerts = Alerts of new issues you asked for
 opac-privacy-kept-routing-lists = Routing lists that name you
@@ -8280,6 +8376,34 @@ import-recipe-changed-source = Changed in the source
 import-recipe-refused-rows = Rows that cannot be written, so this page cannot be confirmed
 import-recipe-confirm = Write this page
 import-recipe-next = Review the next page
+import-recipe-whole-confirm = { $count ->
+    [0] Write everything: no new title, only the links to the records that exist
+    [one] Write everything: 1 new title
+   *[other] Write everything: { $count } new titles
+  }
+import-recipe-whole-confirm-hint = It is written in small parts while the library works, and you may leave the page. A title that changed in the catalog meanwhile is not written over, and is listed at the end.
+import-recipe-whole-writing = Writing…
+import-recipe-whole-stop = Stop
+import-recipe-whole-stop-hint = What was written stays, and you can go on afterwards or undo it.
+import-recipe-whole-done = Everything was written.
+import-recipe-whole-asked = The import was stopped after { $done } of { $of } titles. What was written stays.
+import-recipe-whole-broken = The import stopped by itself after { $done } of { $of } titles. What was written stays.
+import-recipe-whole-row-deleted = The import stopped after { $done } of { $of } titles. The record of row { $row } was deleted since the review. Review what is left again.
+import-recipe-whole-row-refused = The import stopped after { $done } of { $of } titles. Row { $row } can no longer be written. Review what is left again.
+import-recipe-whole-go-on = Go on
+import-recipe-whole-import = Import
+import-recipe-whole-changed = { $count ->
+    [one] 1 row was not what the review said when its turn came. The list says what it was.
+   *[other] { $count } rows were not what the review said when their turn came. The list says what each one was.
+  }
+import-recipe-whole-changes = Rows that changed since the review
+import-recipe-whole-item-row = Item row
+import-recipe-whole-said = In the review
+import-recipe-whole-was = When written
+import-recipe-whole-as-new = New
+import-recipe-whole-as-imported = Already imported, unchanged
+import-recipe-whole-as-differs = Already imported, different
+import-recipe-whole-as-matched = Matched
 import-recipe-whole-review = Review all the titles left
 import-recipe-whole-help = You can also review all the titles that are left before writing the first page. That reads every row, writes nothing, and lists the ones that cannot be written. A source with a million titles takes a few minutes.
 import-recipe-whole-title = Review of all the titles left
@@ -9334,6 +9458,81 @@ report-schedule-lines = { $lines ->
     [one] { $lines } line
    *[other] { $lines } lines
 }
+
+# Delivery of a report (reports.md, "Delivery of a report").
+report-delivery-title = Who gets the result
+report-delivery-hint = Whoever you pick finds the result in Elzevir, or gets it by e-mail, and only while the permissions of their account let them see it. They have it under
+report-delivery-accounts = Accounts
+report-delivery-destinations = Destinations
+report-delivery-not-personal = only results without personal data
+report-delivery-account-lost = an account that no longer runs this report
+report-delivery-no-mail = To send to somebody without an account, the library needs a mail server, in the notices section of the configuration file.
+report-delivery-no-export = To send to somebody without an account, your account needs the permission to download reports. Ask whoever keeps the staff accounts.
+report-delivery-no-destination = No destination outside the accounts was created yet. An administrator creates them.
+report-delivery-empty = Send it also when it has no lines
+report-delivery-many = Pick up to { $most } accounts and { $most } destinations.
+report-delivery-became = { $to }: { $how } ({ $when })
+report-delivery-waiting = waiting to go
+report-delivery-shown = can open it in Elzevir
+report-delivery-told = got a message with the link
+report-delivery-sent = got a message with the file
+report-delivery-account = not delivered: the account is disabled or no longer runs this report
+report-delivery-permission = not delivered: the account has no permission to see something in the result
+report-delivery-reach = not delivered: the result is of branches or funds that the account does not have
+report-delivery-unmarked = not delivered: the result has personal data, and the destination is not marked for it. An administrator can mark it
+report-delivery-export = not delivered: the account of the schedule has no permission to download reports
+report-delivery-large = not delivered: the file is over the 5 MB of a message. Ask for less, such as a shorter period
+report-delivery-gone = not delivered: the result was deleted or emptied first
+report-delivery-no-mail-server = not delivered: the library has no mail server
+report-delivery-mail = the message did not go in a whole day of tries: check the address
+report-sent-title = Results sent to me
+report-sent-about = The results of the schedules that name your account, for as long as they are kept.
+report-sent-none = Nothing was sent to you, or it is no longer kept.
+report-sent-report = Report
+report-sent-ran-at = Ran at
+report-sent-lines = Result
+report-sent-until = Kept until
+report-sent-from = Sent by
+report-sent-closed = Your permissions no longer open it
+report-sent-emptied = Emptied: a patron in it left the library
+report-sent-mail = Tell me by e-mail
+report-sent-mail-hint = Each result sent to you also gives you a message. With something personal of a patron in it, the message has only the link, which asks you to sign in. Leave it empty to get none.
+report-sent-no-mail = The library has no mail server, so no message goes for now. The results are here all the same.
+report-sent-not-an-address = This is not an e-mail address. Write one like name@example.org, or leave it empty.
+report-sent-address-set = The address was saved.
+report-sent-address-gone = You no longer get messages. The results are still here.
+report-destinations-title = Destinations of reports
+report-destinations-about = People and offices without an account in Elzevir that get results by e-mail, such as the secretary of a school. Whoever creates a schedule picks from this list and types no address.
+report-destinations-no-mail = The library has no mail server, so nothing goes to these addresses for now. It is set in the notices section of the configuration file.
+report-destinations-none = No destination was created yet.
+report-destination-name = Name
+report-destination-email = E-mail address
+report-destination-data = Personal data
+report-destination-personal = May get personal data of patrons
+report-destination-personal-hint = Mark it only when the library may share this data with whoever reads this address. The data goes in a file, and Elzevir cannot take back or empty a file that was sent, not even when a patron asks to be forgotten.
+report-destination-not-marked = Does not get it
+report-destination-marked = Gets it
+report-destination-marked-by = Gets it (marked by { $who })
+report-destination-change = Change
+report-destination-delete = Delete
+report-destination-delete-about = The schedules that name it send nothing more to it.
+report-destination-delete-now = Delete the destination
+report-destination-new = New destination
+report-destination-create = Create the destination
+report-destination-made = The destination was created.
+report-destination-changed = The destination was saved.
+report-destination-deleted = The destination was deleted.
+report-destination-gone = Nothing changed: this destination was changed or deleted in another window. The list below is up to date.
+report-destination-invalid = Write a name of up to { $most } characters and an e-mail address like name@example.org.
+report-destination-taken = Another destination has this name. Write another.
+report-destination-many = There are { $most } destinations already, the most there can be. Delete one of them to create another.
+report-mail-ran = The report “{ $title }” ran on { $day } and has { $lines }.
+report-mail-file = The result is in the attached file.
+report-mail-open = To open it in Elzevir, with your account: { $link }
+report-mail-place = It is in Elzevir, under Reports, “Results sent to me”.
+report-mail-only-link = It has personal data of patrons, so it is not in this message.
+report-mail-personal = The file has personal data of patrons. Do not pass it on, and delete it when you no longer need it.
+report-mail-from = Sent by Elzevir because { $login } picked you to get this report. To stop, ask them.
 report-key-deleted = The key was deleted.
 report-key-gone = This key had already been deleted.
 report-shelf-title = Where it stands
@@ -10498,6 +10697,7 @@ staff-permission-currencies = Currencies and exchange rates
 staff-permission-vendors = Vendors and their contacts
 staff-permission-contracts = Vendors' contracts
 staff-permission-labels_and_cards = Labels and patron cards: sheets, printers and designs
+staff-permission-change_item_fields = Change some fields of Items: in Item batches, the ones the library chose
 staff-permission-delete_items = Delete Items, one at a time or from a list
 staff-permission-delete_records = Delete Instances, Works and Hubs, and restore what was deleted
 staff-permission-purge_bin = Delete for good what is in the bin (cannot be undone)
@@ -10569,6 +10769,7 @@ staff-permission-about-currencies = Opens Currencies: the exchange rates that ne
 staff-permission-about-vendors = Opens Vendors and Payment methods: adds, changes and deletes vendors and their contacts.
 staff-permission-about-contracts = On a vendor's page, adds, changes and deletes the contracts.
 staff-permission-about-labels_and_cards = Opens the sheets, printer adjustments, designs and images of labels and cards. Printing Item labels needs cataloging.
+staff-permission-about-change_item_fields = In Item batches, changes the fields chosen in Administration, Policy choices, group Staff and access, and nothing else of the catalog. Statuses also need the back office of circulation. Who catalogs does not need it.
 staff-permission-about-delete_items = Deletes an Item in the catalog, or many in Item batches. Goes together with cataloging. Deleted Items go to the bin, from which this permission also restores them.
 staff-permission-about-delete_records = Deletes a whole record from the catalog, with its Items, and restores from the bin what was deleted. Goes together with cataloging.
 staff-permission-about-purge_bin = Deletes for good what is in the bin of the catalog. Goes together with deleting records. Risk: the records cannot be recovered.
@@ -11985,6 +12186,50 @@ sources-choice-failed = The choice was not kept, because the system did not answ
 sources-import = Import a list
 sources-export-json = Export the list (JSON)
 sources-export-csv = Export for a spreadsheet (CSV)
+sources-discovery-title = Discover servers
+sources-discovery-about = Elzevir reads the directories where libraries publish their servers and tests each one with up to three searches, one server at a time. It takes hours and goes on in the background, also after Elzevir is closed and opened again. No server enters the list until you choose it.
+sources-discovery-progress = Progress
+sources-discovery-running = Going on. You can leave this page.
+sources-discovery-paused = Stopped for now. What it found is kept.
+sources-discovery-finished = Finished.
+sources-discovery-pages = { $read } of { $all } pages of directories read.
+sources-discovery-pages-failed = { $count ->
+        [one] 1 page did not answer, and its servers are missing here.
+       *[other] { $count } pages did not answer, and their servers are missing here.
+    }
+sources-discovery-servers = { $tested } of { $all } servers tested.
+sources-discovery-limited = Only servers of: { $countries }.
+sources-discovery-pause = Stop for now
+sources-discovery-resume = Go on
+sources-discovery-refresh = Show the progress now
+sources-discovery-found = What it found
+sources-discovery-tabs = Kinds of result
+sources-discovery-tab-usable = Can be used ({ $count })
+sources-discovery-tab-password = Need a password ({ $count })
+sources-discovery-tab-moved = Moved ({ $count })
+sources-discovery-tab-useless = Not accepted ({ $count })
+sources-discovery-tab-failed = Did not work ({ $count })
+sources-discovery-count = { $count ->
+        [0] No server here yet that the list lacks.
+        [one] 1 server that the list lacks.
+       *[other] { $count } servers that the list lacks. Page { $page } of { $pages }.
+    }
+sources-discovery-confirm = Add the ones ticked to the list
+sources-discovery-tested-on = Tested on
+sources-discovery-slow = It works, but took more than 5 seconds to answer.
+sources-discovery-unsteady = It worked once and then stopped answering. Test it again before using it.
+sources-discovery-libraries = Published for { $count } libraries.
+sources-discovery-password = It refused who it does not know: “{ $said }”. Next step: ask that library for a login and add the server with it.
+sources-discovery-moved = It answers at another address: { $address }. Next step: add a server with that address.
+sources-discovery-finds-anything = It finds records for a word that no record has, so its answers cannot be trusted.
+sources-discovery-finds-nothing = It found nothing for words that any catalog has.
+sources-discovery-start-title = Start
+sources-discovery-again-title = Start again
+sources-discovery-start-hint = Write the countries that interest the library, and the discovery is shorter. A server whose address does not say its country is tested only when this field is empty. Starting again erases the results above; the list of servers does not change.
+sources-discovery-countries = Countries, two letters each
+sources-discovery-countries-refused = “{ $part }” is not a country, so nothing started. Next step: write two letters for each one, such as BR, PT, up to 20.
+sources-discovery-start = Discover
+sources-discovery-again = Discover again
 sources-starting-title = Public servers
 sources-starting-about = Elzevir comes with a list of libraries that let others copy their records. None of them is in use: you see the list and choose.
 sources-starting-see = See the public servers
@@ -12767,6 +13012,64 @@ opac-on-the-way = { $count ->
 }
 
 ## What waits for the cataloger (docs/specs/catalog/quality-rules.md, section 5).
+opac-report-link = Report a mistake
+opac-report-title = Report a mistake in this record
+opac-report-intro = Is something wrong on this page, such as the author, the title, the subject or the description? Tell the library, and whoever looks after the catalog will check it.
+opac-report-label = What is wrong?
+opac-report-hint = Up to { $most } characters. Say what is wrong and, if you know, what is right. Do not write personal data, such as phone numbers or documents.
+opac-report-named = Tell the library who I am, so that it can ask me about it
+opac-report-send = Send
+opac-report-sent = Thank you. The library received your message and will check the record.
+opac-report-back = Back to the record
+opac-report-error-off = Nothing was sent: the library no longer takes these messages here. Ask at the desk.
+opac-report-error-record = Nothing was sent: this record is no longer in the catalog.
+opac-report-error-short = Nothing was sent: write at least { $least } characters.
+opac-report-error-long = Nothing was sent: the text is longer than { $most } characters. Shorten it and send again.
+opac-report-error-record-full = Nothing was sent: several people already reported mistakes in this record, and the library has yet to check them. Thank you for telling us.
+opac-report-error-too-many = Nothing was sent: too many messages are waiting for the library. Try again in a few days, or tell someone at the desk.
+record-reports-title = Mistakes reported by the public
+record-reports-intro = What visitors and patrons said is wrong in a record, the oldest first. Open the record, correct what has to be corrected, and mark the line as solved. A solved line is deleted after 180 days.
+record-reports-off = Nobody can report a mistake now: the choice is off.
+record-reports-choice = Change who can report
+record-reports-total = { $count ->
+        [0] No mistake waiting
+        [one] 1 mistake waiting
+       *[other] { $count } mistakes waiting
+    }
+record-reports-total-all = { $count ->
+        [0] No mistake reported
+        [one] 1 mistake reported, counting the solved ones
+       *[other] { $count } mistakes reported, counting the solved ones
+    }
+record-reports-show-all = Show the solved ones too
+record-reports-show-waiting = Show only those waiting
+record-reports-record = Record
+record-reports-text = What the person wrote
+record-reports-sent = Sent on
+record-reports-action = Action
+record-reports-named = Sent by a patron who said who they are. Whoever works with patrons can see who.
+record-reports-named-open = Open the record of the patron who sent it
+record-reports-solved-on = Solved on { $day }
+record-reports-solve = Solved
+record-reports-solve-of = Solved: { $title }
+record-reports-reopen = Reopen
+record-reports-reopen-of = Reopen: { $title }
+record-reports-solved-done = Marked as solved.
+record-reports-reopened-done = It waits on the list again.
+record-reports-gone = Nothing changed: this line was no longer as you saw it. Someone marked it before you, or the record was deleted.
+record-reports-pages = Pages of the mistakes reported
+choice-record-reports = Who can report a mistake in a record of the OPAC?
+choice-record-reports-search = opac, portal, mistake, error, wrong, report, correction, record, concern, OpacCatalogConcerns
+record-reports-option-nobody = Nobody: the OPAC does not offer it
+record-reports-option-patrons = Patrons signed in to their account
+record-reports-option-anyone = Anyone who reads the record, without signing in. A hidden field and limits keep programs out
+record-reports-value-nobody = nobody
+record-reports-value-patrons = patrons signed in
+record-reports-value-anyone = anyone
+hub-pending-record-reports = { $count ->
+        [one] 1 mistake reported by the public
+       *[other] { $count } mistakes reported by the public
+    }
 to-catalog-title = Titles received to catalog
 to-catalog-intro = The first copy of each of these titles came on an order, as a gift or in an exchange, and its record may still be as short as it was written then. A title leaves by itself when its record has everything the library expects, or when you say its cataloging is done.
 to-catalog-total = { $count ->
@@ -13785,6 +14088,25 @@ late-order-error-other-vendor = A line of the claim is in a basket of another ve
 late-order-error-stale = The line changed since this page was opened. Open the list again and try once more.
 late-order-error-not-waiting = The line is no longer waiting for copies: its basket was reopened, or it was received or cancelled.
 late-order-error-not-yours = You may not manage this line's basket.
+purchase-pendings-title = What waits in purchasing
+purchase-pendings-back = Back to Acquisitions
+purchase-pendings-funds = Funds near their limit
+purchase-pendings-funds-hint = Funds of active budgets that passed their warning percentage or amount, or 90% of what they were given when they have neither.
+purchase-pendings-baskets = Baskets left open
+purchase-pendings-baskets-hint = Baskets created more than this many days ago and still open, the oldest first. Standing baskets are left out, since they are never closed.
+purchase-pendings-prices = Uncertain prices
+purchase-pendings-prices-hint = Order lines whose price still has to be confirmed. Their basket cannot be closed until then.
+purchase-pendings-days = Open for more than, in days
+purchase-pendings-days-refused = The days are a whole number from 0 to { $most }. The list shows { $days } days.
+purchase-pendings-days-open = Days open
+purchase-pendings-lines = Lines
+purchase-pendings-why = Why it is here
+purchase-pendings-no-record = Record deleted
+purchase-pendings-pages = Pages of the list
+purchase-pendings-count = { $count ->
+    [one] 1 entry
+   *[other] { $count } entries
+}
 late-orders-title = Late orders
 late-orders-hint = Lines of closed baskets still waiting for copies. The delay counts days since the basket was closed; the expected days filter by the expected delivery date.
 late-orders-delay = Delay in days
@@ -14862,6 +15184,7 @@ invoice-error-merge-vendors = The invoices to merge must all be from the same ve
 invoice-error-merge-states = The invoices to merge must be all open or all closed.
 invoice-error-has-lines = An invoice with received lines is not deleted.
 invoice-error-has-documents = An invoice with documents is not deleted. Delete its documents first, on the Documents page of the invoice.
+invoice-error-fields-differ = These invoices have different values in a field of the library that takes only one, or more values than it takes. Open the page Fields of the library of each invoice, leave there the value that is right, and merge again.
 invoice-merge-title = Merge invoices
 invoice-merge-kept = Kept
 invoice-merge-keep = Keep this one
@@ -15356,6 +15679,58 @@ purchase-files-error-content = The content of the file is not what its name says
 purchase-files-error-description = The description takes up to 255 characters, in one line.
 purchase-files-error-too-many = There are 100 documents here, which is the limit. Delete one before attaching another.
 purchase-files-error-already-here = This very file is already on the list.
+purchase-fields-title = Fields of the library on purchases
+purchase-fields-hint = Create the fields your purchases need, such as the number of the process or of the commitment. They are filled on the page of each basket or invoice.
+purchase-fields-back = Back to the fields
+purchase-fields-of-baskets = Fields of baskets
+purchase-fields-of-invoices = Fields of invoices
+purchase-fields-none = No fields yet.
+purchase-fields-unsaved = What you typed on this form is not saved. Leave anyway?
+purchase-field-new = New field
+purchase-field-record = Field of purchases
+purchase-field-name = Field name
+purchase-field-kind = What it holds
+purchase-field-kind-text = Text
+purchase-field-kind-date = Date
+purchase-field-kind-list = Choice from a list
+purchase-field-repeatable = Several values
+purchase-field-repeatable-hint = Takes several values
+purchase-field-searchable = Found in the search
+purchase-field-searchable-hint = Purchases are found by it in the search
+purchase-field-used = Purchases that fill it
+purchase-field-options = Options of the list
+purchase-field-options-hint = Only for a choice from a list. A new label changes the option on every purchase that has it. Empty an option to delete it.
+purchase-field-option = Option
+purchase-field-new-options = New options, one a line
+purchase-field-saved = The field was saved.
+purchase-field-deleted = The field was deleted.
+purchase-field-delete = Delete the field
+purchase-field-delete-hint = No purchase fills this field. Deleting it cannot be undone.
+purchase-field-delete-confirm = Delete the field
+purchase-field-error-stale = Someone changed this while you were typing. Open the page again to see how it is now, and then make your change.
+purchase-field-error-unknown = This field no longer exists. Look at the list of fields again.
+purchase-field-error-name = A field name has 1 to 256 characters, in one line.
+purchase-field-error-name-taken = Another field of the same list already has this name. Type another one.
+purchase-field-error-too-many = There are already 50 fields, the most this list takes. Delete one that no purchase fills.
+purchase-field-error-options = A list has from 1 to 200 options, all different, each with up to 256 characters.
+purchase-field-error-kind-in-use = Purchases already fill this field, so what it holds does not change. Create another field.
+purchase-field-error-has-repeats = Some purchase has more than one value in this field. Leave one value there before asking for a single one.
+purchase-field-error-option-in-use = Some purchase has the option you deleted. Change that purchase first, or give the option a new label.
+purchase-field-error-in-use = { $count ->
+    [one] One purchase fills this field, so it is not deleted. Empty the field there first.
+   *[other] { $count } purchases fill this field, so it is not deleted. Empty the field there first.
+}
+purchase-field-error-value = The marked field does not take what was typed. A text has up to 255 characters, a date needs day, month and year, and a list takes only its options.
+purchase-field-error-one-value = The marked field takes only one value.
+purchase-field-error-too-many-values = The marked field takes at most 20 values.
+purchase-filling-title = Fields of the library
+purchase-filling-hint = Leave empty what does not apply. In a field that takes several values, an empty box appears after you save.
+purchase-filling-none = The library has no fields here yet.
+purchase-filling-choose = No choice
+purchase-filling-link = { $filled ->
+    [0] Fill the fields of the library
+   *[other] Fields of the library ({ $filled } of { $count } filled)
+}
 purchase-files-error-no-room = The server's disk has no room for the file. Tell whoever takes care of the server.
 purchase-files-error-damaged = The file kept on the server is missing or damaged. Tell whoever takes care of the server: it can come back from a backup.
 order-sheet-back-title = Bring the spreadsheet back
@@ -15487,6 +15862,7 @@ order-search-field-title = Title
 order-search-field-isbn = ISBN
 order-search-field-vendor = Vendor
 order-search-field-basket = Basket name or number
+order-search-field-own = Fields of the library, such as the process number
 order-search-field-from = Ordered from
 order-search-field-to = Ordered until
 order-search-any-fund = Any fund
@@ -15530,6 +15906,10 @@ order-line-warning-over-available = This line costs more than the fund has left 
 order-line-warning-over-percent = With this line, the fund passes { $percent }% of what it was given.
 order-line-warning-over-amount = With this line, the fund passes its warning amount of { $amount }.
 order-line-save-anyway = Save anyway
+fund-view-title = The fund and this line
+fund-view-line = This line
+fund-view-left = Left after this line: { $amount }
+fund-view-waiting = What this line costs shows here once its copies and prices can be read.
 order-line-items-title = Items made with the line
 order-line-items-hint = The basket makes its Items when ordering: one per copy, on order until received, each with these fields.
 order-line-items-made = { $count ->
@@ -16115,6 +16495,9 @@ item-batches-error-nothing = Choose at least one field to change.
 item-batches-error-no-mode = The field "{ $field }" has a text; choose Replace with the text or Add to the end.
 item-batches-error-no-text = The field "{ $field }" needs a text to replace or add.
 item-batches-error-no-moment = The change came without its moment. Send it again from the form.
+item-batches-error-not-for-account = Your account changes only the fields the library chose, and "{ $field }" is not one of them. Nothing was changed. Ask who catalogs, or ask for the choice to change in Administration, Policy choices.
+item-batches-limited = Your account changes only these fields of the Items, chosen by the library.
+item-batches-limited-none = The library left no field for your account in this form. The fields are chosen in Administration, Policy choices.
 item-batches-result = Result
 item-batches-result-summary = { $changed } changed, { $unchanged } unchanged, { $refused } refused, { $missing } not found
 item-batches-outcome = Result

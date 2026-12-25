@@ -6,6 +6,7 @@
     "catalog.portal.harvest_items": false,
     "catalog.portal.missed_search_days": "180",
     "catalog.portal.opac_on_order": false,
+    "catalog.portal.record_reports": "nobody",
     "circulation.account_messages.password_change_email": true,
     "circulation.account_messages.payment_receipt_email": false,
     "circulation.account_messages.welcome_email": false,
@@ -134,11 +135,16 @@
     "opac.account.password_change": true,
     "opac.account.patron_details": true,
     "opac.portal.maintenance": false,
+    "staff.accounts.ask_branch": false,
+    "staff.accounts.branch_by_network": true,
+    "staff.accounts.branch_only_from_network": false,
+    "staff.accounts.limited_item_fields": "",
     "staff.accounts.protect_system_accounts": true,
     "staff.accounts.record_sign_ins": false,
     "staff.accounts.session_minutes": "1d",
     "staff.accounts.wrong_passwords_before_wait": "",
     "staff.interface.desk_sounds": false,
-    "staff.interface.first_weekday": "0"
+    "staff.interface.first_weekday": "0",
+    "staff.interface.own_branch_items": false
   }
 }

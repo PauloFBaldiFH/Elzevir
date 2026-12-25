@@ -24,6 +24,7 @@ pub use patrons::{
 };
 
 pub mod clean;
+pub mod confirm;
 pub mod convert;
 pub mod item_write;
 pub mod link_keys;

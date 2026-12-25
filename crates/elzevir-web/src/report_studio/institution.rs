@@ -87,6 +87,19 @@ impl Opened {
             .map_err(|refused| *refused)
     }
 
+    /// The same, for whoever keeps the destinations of the institution.
+    pub(super) async fn to_administer(
+        state: &AppState,
+        headers: &HeaderMap,
+    ) -> Result<Self, Response> {
+        let who = super::super::reports::staff_access(state, headers).await;
+        let who = who.map_err(|refused| *refused)?;
+        if !who.1.permissions.contains(&Permission::System) {
+            return Err(StatusCode::FORBIDDEN.into_response());
+        }
+        Self::with(state, who).map_err(|refused| *refused)
+    }
+
     /// The same, for a form that carries the token of the session.
     pub(super) async fn to_change(
         state: &AppState,
@@ -193,6 +206,10 @@ pub(super) fn why(t: &I18n, refusal: &ReportRefusal) -> String {
         }
         ReportRefusal::ManyKeys { most } => {
             t.get_with("report-key-many", "most", &most.to_string())
+        }
+        ReportRefusal::TakenDestination => t.get("report-destination-taken"),
+        ReportRefusal::ManyDestinations { most } => {
+            t.get_with("report-destination-many", "most", &most.to_string())
         }
         ReportRefusal::NotPublic(why) => why_not_public(t, *why),
         ReportRefusal::Full { most } => t.get_with("report-all-full", "most", &most.to_string()),

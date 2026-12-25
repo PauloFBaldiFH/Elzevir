@@ -13,6 +13,7 @@ use elzevir_app::order_lines::{
     LineOrder, LineOutput, LinesError, OrderLines, StoredLine, SubscriptionOrder,
     SuggestionToOrder,
 };
+use elzevir_app::purchase_overview::{FundInView, FundQuestion};
 use elzevir_app::purchase_suggestions::SuggestionId;
 use elzevir_app::staff::StaffId;
 use elzevir_app::subscriptions::SubscriptionId;
@@ -26,7 +27,9 @@ use elzevir_domain::acquisitions::order_line::{LinePrices, LineStatus, LineTerms
 use elzevir_domain::acquisitions::order_price::{FormPrices, OrderingPrices, Taxed};
 use elzevir_domain::acquisitions::purchasing::Purchasing;
 use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
-use elzevir_domain::acquisitions::totals::{FundValues, LineCost, LineState, Price, PriceRounding};
+use elzevir_domain::acquisitions::totals::{
+    Balance, FundValues, LineCost, LineState, Price, PriceRounding, line_charge, warnings,
+};
 use elzevir_domain::catalog::InstanceId;
 use jiff::civil::Date;
 use rusqlite::types::{Type, Value};
@@ -378,6 +381,23 @@ struct Priced {
     prices: LinePrices,
 }
 
+impl Priced {
+    /// What the line would add to its fund, ordered.
+    fn cost(&self) -> LineCost {
+        let estimated = self.prices.stored.estimated;
+        LineCost {
+            fund: self.fund,
+            quantity: i64::from(self.terms.quantity),
+            state: LineState::Ordered,
+            estimated: Price {
+                tax_included: Some(estimated.included.millionths()),
+                tax_excluded: Some(estimated.excluded.millionths()),
+            },
+            unit: Price::default(),
+        }
+    }
+}
+
 /// The line `order` checked against its basket and priced now; `before` is the stored
 /// line an edit changes, whose fund and currency stay even when no longer offered.
 fn priced(
@@ -437,17 +457,7 @@ fn check_limits(
     let FundCheck::Warn { include_tax } = check else {
         return Ok(());
     };
-    let estimated = line.prices.stored.estimated;
-    let adding = LineCost {
-        fund: line.fund,
-        quantity: i64::from(line.terms.quantity),
-        state: LineState::Ordered,
-        estimated: Price {
-            tax_included: Some(estimated.included.millionths()),
-            tax_excluded: Some(estimated.excluded.millionths()),
-        },
-        unit: Price::default(),
-    };
+    let adding = line.cost();
     let values = FundValues {
         include_tax,
         rounding,
@@ -458,6 +468,62 @@ fn check_limits(
         Some(warned) => Err(refused(LineChangeRefusal::FundWarned(warned))),
         None => Ok(()),
     }
+}
+
+/// The fund `question` names, before and after its line, as `staff` may use it: read, and
+/// refused, as saving the line would (docs/specs/acquisitions/fund-in-view.md, items 1 to
+/// 4).
+pub(crate) fn fund_in_view(
+    connection: &Connection,
+    staff: StaffId,
+    question: &FundQuestion,
+) -> Checked<FundInView> {
+    let manager = Manager::read(connection, Some(staff.0))?;
+    let before = question
+        .edited
+        .map(|(line, version)| current(connection, line, version, manager.as_ref()))
+        .transpose()?;
+    let new_line = if before.is_some() {
+        None
+    } else {
+        let (basket, closed) = basket_facts(connection, question.basket, manager.as_ref())?;
+        if closed {
+            return Err(refused(LineChangeRefusal::BasketClosed));
+        }
+        Some(basket)
+    };
+    check_fund(
+        connection,
+        Some(staff.0),
+        question.fund,
+        before.as_ref().map(|line| line.fund),
+    )?;
+    let basket = new_line
+        .as_ref()
+        .or_else(|| before.as_ref().map(|line| &line.basket));
+    let line = match (basket, &question.order) {
+        (Some(basket), Some(order)) => {
+            let rounding = question.values.rounding;
+            let actor = Some(staff.0);
+            Some(priced(connection, actor, basket, order, before.as_ref(), rounding)?.cost())
+        }
+        _ => None,
+    };
+    let limits = order_line_funds::thresholds(connection, question.fund)
+        .map_err(storage)?
+        .ok_or_else(|| refused(LineChangeRefusal::UnknownFund(question.fund)))?;
+    let edited = question.edited.map(|(line, _)| line);
+    let own = order_line_funds::own_totals(connection, question.fund, question.values, edited)
+        .map_err(storage)?;
+    let adding = line.map(|cost| {
+        line_charge(&cost, question.values).map_or(Balance::ZERO, |(charge, _)| charge)
+    });
+    Ok(FundInView {
+        allocated: limits.allocated,
+        own,
+        line: adding,
+        warnings: warnings(limits, own, adding.unwrap_or(Balance::ZERO)),
+    })
 }
 
 /// Refuses a fund that does not exist, and a new one whose budget is inactive or locked
@@ -672,10 +738,13 @@ const SELECT_LINE: &str = "SELECT l.id, l.row_version, l.basket_id, l.instance_i
      LEFT JOIN instances i ON i.id = l.instance_id
      LEFT JOIN deleted_instances d ON d.id = l.deleted_instance_id";
 
+/// The amount in column `at`, kept in millionths.
+pub(crate) fn amount(row: &Row<'_>, at: usize) -> Result<Amount, rusqlite::Error> {
+    Amount::from_millionths(row.get(at)?).map_err(|e| conversion(at, &e))
+}
+
 fn line_row(row: &Row<'_>) -> Result<StoredLine, rusqlite::Error> {
-    let amount = |at: usize| -> Result<Amount, rusqlite::Error> {
-        Amount::from_millionths(row.get(at)?).map_err(|e| conversion(at, &e))
-    };
+    let amount = |at: usize| amount(row, at);
     let typed = |at: usize| -> Result<Option<Amount>, rusqlite::Error> {
         row.get::<_, Option<i64>>(at)?
             .map(|value| Amount::from_millionths(value).map_err(|e| conversion(at, &e)))

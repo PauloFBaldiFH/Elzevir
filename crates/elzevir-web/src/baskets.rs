@@ -491,6 +491,7 @@ struct Page {
     send_order: Option<String>,
     history: Option<String>,
     documents: Option<PurchaseFilesLink>,
+    fields: Option<PurchaseFilesLink>,
     lines: Option<Vec<OrderLineRow>>,
     sheet: Option<OrderSheetChoice>,
     new_line: Option<String>,
@@ -516,6 +517,7 @@ fn basket_response(state: &AppState, session: &ActiveSession, page: Page) -> Res
         send_order: page.send_order,
         history: page.history,
         documents: page.documents,
+        fields: page.fields,
         lines: page.lines,
         sheet: page.sheet,
         new_line: page.new_line,
@@ -592,6 +594,7 @@ async fn new_page(
         send_order: None,
         history: None,
         documents: None,
+        fields: None,
         sheet: None,
         lines: None,
         new_line: None,
@@ -752,18 +755,47 @@ fn facts(
     facts
 }
 
+/// What a basket's page offers beside the lines.
+struct Beside {
+    sheet: Option<OrderSheetChoice>,
+    documents: Option<PurchaseFilesLink>,
+    own: crate::purchase_fields::OnPage,
+}
+
 /// What basket page `page` offers beside the lines: the spreadsheet, which `comes_back`
-/// when lines may change, and the documents.
+/// when lines may change, the documents and the library's own fields, which `manage` fills.
 async fn beside(
     state: &AppState,
     opened: &Opened,
     stored: &StoredBasket,
     page: &str,
-    comes_back: bool,
-) -> Result<(Option<OrderSheetChoice>, Option<PurchaseFilesLink>), Box<Response>> {
+    (manage, comes_back): (bool, bool),
+) -> Result<Beside, Box<Response>> {
     let sheet = crate::order_sheets::choice(state, &opened.session, page, comes_back).await?;
     let owner = elzevir_app::purchase_files::PurchaseOwner::Basket(stored.id);
-    Ok((sheet, crate::purchase_files::link(state, owner).await?))
+    Ok(Beside {
+        sheet,
+        documents: crate::purchase_files::link(state, owner).await?,
+        own: crate::purchase_fields::on_page(state, owner, manage).await?,
+    })
+}
+
+/// The form of the staff who may manage the basket too.
+fn users_form(stored: &StoredBasket, offered: &Offered, action: &str) -> BasketUsersForm {
+    BasketUsersForm {
+        action: format!("{action}/usuarios"),
+        row_version: stored.row_version,
+        staff: offered
+            .staff
+            .iter()
+            .filter(|(id, _)| Some(*id) != stored.creator)
+            .map(|(id, login)| BasketChoice {
+                value: id.0.to_string(),
+                label: login.clone(),
+                selected: stored.users.contains(id),
+            })
+            .collect(),
+    }
 }
 
 /// The page of `stored`, with `posted` in its header form and `refusal` explained.
@@ -788,7 +820,7 @@ pub(crate) async fn basket_page_of(
     if let Some(refusal) = refusal {
         notices.push(refused(t.get(refusal.message_key())));
     }
-    let facts = facts(t, &stored, &vendor, &offered, &state.inner.config.time_zone);
+    let mut facts = facts(t, &stored, &vendor, &offered, &state.inner.config.time_zone);
     let manage = manages(&opened.session, &stored);
     let action = basket_page(stored.id);
     let (form, users, managed_by) = if manage {
@@ -809,20 +841,7 @@ pub(crate) async fn basket_page_of(
         if let Some(refusal) = refusal {
             refused_field(refusal).clone_into(&mut form.refused_field);
         }
-        let users = BasketUsersForm {
-            action: format!("{action}/usuarios"),
-            row_version: stored.row_version,
-            staff: offered
-                .staff
-                .iter()
-                .filter(|(id, _)| Some(*id) != stored.creator)
-                .map(|(id, login)| BasketChoice {
-                    value: id.0.to_string(),
-                    label: login.clone(),
-                    selected: stored.users.contains(id),
-                })
-                .collect(),
-        };
+        let users = users_form(&stored, &offered, &action);
         (Some(form), Some(users), None)
     } else {
         let creator = login_of(t, &offered, stored.creator);
@@ -847,11 +866,12 @@ pub(crate) async fn basket_page_of(
         && state.order_mail.is_some()
         && lines.as_ref().is_some_and(|lines| !lines.is_empty()))
     .then(|| crate::basket_order_mail::send_order_of(stored.id));
-    let (sheet, documents) = match beside(state, opened, &stored, &action, new_line.is_some()).await
-    {
+    let changes = (manage, new_line.is_some());
+    let beside = match beside(state, opened, &stored, &action, changes).await {
         Ok(beside) => beside,
         Err(response) => return *response,
     };
+    facts.extend(beside.own.facts);
     let page = Page {
         heading: stored.basket.name.clone(),
         vendor,
@@ -867,9 +887,10 @@ pub(crate) async fn basket_page_of(
             "/equipe/aquisicao/cestas/{}/historico",
             stored.id.0
         )),
-        documents,
+        documents: beside.documents,
+        fields: beside.own.link,
         lines,
-        sheet,
+        sheet: beside.sheet,
         new_line,
         totals,
     };

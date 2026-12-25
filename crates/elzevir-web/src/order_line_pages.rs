@@ -16,6 +16,7 @@ use elzevir_app::order_lines::{
     FromSuggestion, FundCheck, FundWarned, LineChangeRefusal, LineCommand, LineId, LineOrder,
     LineOutput, LinesError, OrderLines, StoredLine,
 };
+use elzevir_app::purchase_overview::{FundInView, FundQuestion};
 use elzevir_app::purchase_suggestions::SuggestionId;
 use elzevir_app::source_servers::ServerId;
 use elzevir_app::subscriptions::SubscriptionId;
@@ -28,14 +29,15 @@ use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::order_line::{LineDraft, LineRefusal, LineStatus};
 use elzevir_domain::acquisitions::purchasing::Purchasing;
 use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
-use elzevir_domain::acquisitions::totals::{FundWarning, PriceRounding};
+use elzevir_domain::acquisitions::totals::{Balance, FundWarning, PriceRounding};
 use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::suggestion::SuggestionStatus;
 use elzevir_web_templates::{
     BasketFact, BasketSumsRow, BasketTotalsView, I18n, Notice, OrderLineCancelling,
-    OrderLineChoice, OrderLineDuplicate, OrderLineForm, OrderLineItems, OrderLineMove,
-    OrderLineRemoval, OrderLineRow, StaffOrderLine, StaffOrderLinePick, SuggestionChoice,
+    OrderLineChoice, OrderLineDuplicate, OrderLineForm, OrderLineFund, OrderLineItems,
+    OrderLineMove, OrderLineRemoval, OrderLineRow, StaffOrderLine, StaffOrderLinePick,
+    SuggestionChoice,
 };
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -574,6 +576,8 @@ fn form(t: &I18n, action: String, posted: &Posted, choices: &CostChoices) -> Ord
         duplicates: Vec::new(),
         confirmed: posted.confirmed,
         fund_warnings: Vec::new(),
+        fund_url: None,
+        fund_in_view: None,
         items: None,
     }
 }
@@ -755,15 +759,10 @@ async fn line_page(
     let changes =
         may_change(opened, basket) && line.is_none_or(|line| line.status == LineStatus::New);
     let mut form = changes.then(|| line_form(t, &shown, posted.as_ref(), &choices));
-    if let Some(form) = form.as_mut() {
-        form.record_draft = posted
-            .as_ref()
-            .and_then(|posted| posted.draft.as_deref())
-            .and_then(|key| order_line_source::shown(state, key));
-        match items_part(state, basket, line, posted.as_ref()).await {
-            Ok(items) => form.items = items,
-            Err(response) => return *response,
-        }
+    if let Some(form) = form.as_mut()
+        && let Err(response) = complete(state, opened, (basket, line), posted.as_ref(), form).await
+    {
+        return *response;
     }
     // The fund's warnings ask for a choice; nothing in the form is wrong.
     let warned = refusal.and_then(|refusal| refusal.warned);
@@ -866,6 +865,156 @@ pub(crate) async fn stored_line_page(
 ) -> Response {
     match stored_line(opened, &lines, id).await {
         Ok(shown) => line_page(state, opened, lines, shown, None, notices, None).await,
+        Err(response) => *response,
+    }
+}
+
+/// Fills in what a line's form reads besides its fields: the draft that describes its
+/// record, its Items' part and its fund's money.
+async fn complete(
+    state: &AppState,
+    opened: &Opened,
+    (basket, line): (&StoredBasket, Option<&StoredLine>),
+    posted: Option<&Posted>,
+    form: &mut OrderLineForm,
+) -> Result<(), Box<Response>> {
+    form.record_draft = posted
+        .and_then(|posted| posted.draft.as_deref())
+        .and_then(|key| order_line_source::shown(state, key));
+    form.items = items_part(state, basket, line, posted).await?;
+    form.fund_url = state
+        .purchases
+        .overview
+        .is_some()
+        .then(|| format!("{}/verba", form.action));
+    let stored = line.map(|line| Posted::of(&state.inner.i18n, line));
+    form.fund_in_view = match posted.or(stored.as_ref()) {
+        Some(fields) => fund_part(state, opened, basket.id, line.map(|line| line.id), fields).await,
+        None => None,
+    };
+    Ok(())
+}
+
+/// The money of the fund that `posted` chose, before and after its line
+/// (docs/specs/acquisitions/fund-in-view.md, items 1 to 4); `None` with no fund chosen, and
+/// when it cannot be read, since the form serves without it.
+async fn fund_part(
+    state: &AppState,
+    opened: &Opened,
+    basket: BasketId,
+    line: Option<LineId>,
+    posted: &Posted,
+) -> Option<OrderLineFund> {
+    let t = &state.inner.i18n;
+    let overview = state.purchases.overview.clone()?;
+    let fund = posted.fund.trim().parse().ok().map(FundId)?;
+    let order = posted.order(decimal_mark(t), include_tax(state));
+    let question = FundQuestion {
+        basket,
+        edited: line.zip(posted.row_version),
+        fund,
+        order: order.ok(),
+        values: state.inner.config.fund_values,
+    };
+    let staff = opened.session.identity.id;
+    let read = tokio::task::spawn_blocking(move || overview.fund_in_view(staff, &question));
+    match read.await.ok()? {
+        Ok(view) => Some(fund_figures(t, &view)),
+        Err(LinesError::Refused(refusal)) => Some(OrderLineFund {
+            facts: Vec::new(),
+            summary: t.get(refusal.message_key()),
+            overdrawn: false,
+            warnings: Vec::new(),
+        }),
+        Err(LinesError::Busy | LinesError::Unavailable(_)) => None,
+    }
+}
+
+/// `view` as the page says it.
+fn fund_figures(t: &I18n, view: &FundInView) -> OrderLineFund {
+    let fact = |key: &str, amount: Balance| BasketFact {
+        label: t.get(key),
+        value: balance_text(t, amount),
+    };
+    let mut facts = vec![
+        fact("funds-allocated", Balance::from(view.allocated)),
+        fact("funds-ordered", view.own.ordered),
+        fact("funds-spent", view.own.spent),
+        fact("funds-available", view.available()),
+    ];
+    facts.extend(view.line.map(|line| fact("fund-view-line", line)));
+    OrderLineFund {
+        facts,
+        summary: match view.left() {
+            Some(left) => t.get_with("fund-view-left", "amount", &balance_text(t, left)),
+            None => t.get("fund-view-waiting"),
+        },
+        overdrawn: view.left().is_some_and(|left| left < Balance::ZERO),
+        warnings: view.warnings.iter().map(|w| warning_text(t, *w)).collect(),
+    }
+}
+
+/// The routes that answer the fund's money while a line's form is filled.
+pub(crate) fn fund_routes() -> axum::Router<AppState> {
+    use axum::routing::post;
+    axum::Router::new()
+        .route(
+            "/equipe/aquisicao/cestas/{id}/linhas/nova/verba",
+            post(new_line_fund),
+        )
+        .route(
+            "/equipe/aquisicao/linhas/{id}/verba",
+            post(stored_line_fund),
+        )
+}
+
+/// The panel for `posted`, or an empty one.
+fn fund_answer(figures: Option<OrderLineFund>) -> Response {
+    figures.map_or_else(
+        || StatusCode::OK.into_response(),
+        |figures| render(&figures),
+    )
+}
+
+/// `POST /equipe/aquisicao/cestas/{id}/linhas/nova/verba`: the fund's money for the new
+/// line as the form has it. Nothing is written; it is a POST so that the form's token and
+/// notes stay out of the address.
+async fn new_line_fund(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(pairs): Form<Vec<(String, String)>>,
+) -> Response {
+    let (opened, _, basket) = match open_basket(&state, &headers, id).await {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    match posted_form(&opened, pairs) {
+        Ok(posted) => fund_answer(fund_part(&state, &opened, basket.id, None, &posted).await),
+        Err(response) => *response,
+    }
+}
+
+/// `POST /equipe/aquisicao/linhas/{id}/verba`: the same for a stored line, whose old cost
+/// counts as free.
+async fn stored_line_fund(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(pairs): Form<Vec<(String, String)>>,
+) -> Response {
+    let (opened, _, shown) = match open_line(&state, &headers, id).await {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let Shown::Stored { basket, line } = shown else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    match posted_form(&opened, pairs) {
+        Ok(posted) if posted.row_version.is_none() => StatusCode::BAD_REQUEST.into_response(),
+        Ok(posted) => {
+            fund_answer(fund_part(&state, &opened, basket.id, Some(line.id), &posted).await)
+        }
         Err(response) => *response,
     }
 }

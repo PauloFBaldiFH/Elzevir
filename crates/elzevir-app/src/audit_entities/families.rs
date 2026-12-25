@@ -19,6 +19,7 @@ use crate::password_recovery::{RecoveryCommand, RecoveryOutput};
 use crate::patron_details::DetailsCommand;
 use crate::patron_enrolment::{EnrolmentCommand, EnrolmentOutput};
 use crate::patrons::{CategoryChange, PatronOutput};
+use crate::purchase_fields::PurchaseFieldCommand;
 use crate::purchase_files::{PurchaseFileCommand, PurchaseOwner};
 use crate::registries::{RegistryChange, RegistryEntry};
 use crate::serial_alerts::{SerialAlertChange, SerialAlertCommand};
@@ -151,7 +152,8 @@ pub(super) fn source_server(command: &ServerCommand, output: &WriteOutput) -> To
                 ServerOutput::Moved
                 | ServerOutput::Removed
                 | ServerOutput::Marked
-                | ServerOutput::Heard,
+                | ServerOutput::Heard
+                | ServerOutput::Discovery,
             )
             | None => Touched::Nothing(Untouched::Run),
         },
@@ -160,7 +162,7 @@ pub(super) fn source_server(command: &ServerCommand, output: &WriteOutput) -> To
         | ServerCommand::Move { id, .. }
         | ServerCommand::Remove { id, .. } => one(E::SourceServer, id.0),
         ServerCommand::Mark { .. } => Touched::Nothing(Untouched::NoHistory),
-        ServerCommand::Heard(_) => Touched::Nothing(Untouched::Run),
+        ServerCommand::Heard(_) | ServerCommand::Discovery(_) => Touched::Nothing(Untouched::Run),
     }
 }
 
@@ -224,11 +226,27 @@ pub(super) fn basket(command: &BasketCommand, output: &WriteOutput) -> Touched {
     }
 }
 
-/// A document of a purchase, in the history of the basket or invoice it is attached to.
-pub(super) fn purchase_file(command: &PurchaseFileCommand) -> Touched {
-    match command.owner() {
+/// The basket or invoice a change is about.
+fn purchase(owner: PurchaseOwner) -> Touched {
+    match owner {
         PurchaseOwner::Basket(id) => one(E::Basket, id.0),
         PurchaseOwner::Invoice(id) => one(E::Invoice, id.0),
+    }
+}
+
+/// A document of a purchase, in the history of the basket or invoice it is attached to.
+pub(super) fn purchase_file(command: &PurchaseFileCommand) -> Touched {
+    purchase(command.owner())
+}
+
+/// The library's own fields: filling them is in the history of the basket or invoice.
+pub(super) fn purchase_field(command: &PurchaseFieldCommand) -> Touched {
+    match command {
+        PurchaseFieldCommand::Fill { owner, .. } => purchase(*owner),
+        PurchaseFieldCommand::Add(_)
+        | PurchaseFieldCommand::Edit { .. }
+        | PurchaseFieldCommand::Delete { .. } => Touched::Nothing(Untouched::NoHistory),
+        PurchaseFieldCommand::BringKoha(_) => Touched::Nothing(Untouched::Bulk),
     }
 }
 
@@ -525,6 +543,7 @@ pub(super) fn registry(change: &RegistryChange, output: &CatalogOutput) -> Touch
         RegistryChange::Rename { entry, .. } | RegistryChange::Delete(entry) => Some(*entry),
         RegistryChange::Contact { branch, .. }
         | RegistryChange::BarcodePrefix { branch, .. }
+        | RegistryChange::WorkNetwork { branch, .. }
         | RegistryChange::NewItemPlace { branch, .. } => Some(RegistryEntry::Branch(*branch)),
         RegistryChange::KohaNewItemPlace { .. } => return Touched::Nothing(Untouched::Bulk),
     };
