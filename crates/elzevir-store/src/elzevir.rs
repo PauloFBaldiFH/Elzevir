@@ -289,6 +289,10 @@ fn staff(
         StaffCommand::ActiveBranch(change) => active_branch(tx, change.to),
         StaffCommand::Navigation(saved) => crate::staff_navigation::save(tx, saved),
         StaffCommand::Preferences(saved) => crate::staff_preferences::save(tx, saved),
+        StaffCommand::ChangesSeen(seen) => {
+            crate::what_changed::see(tx, seen).map_err(StoreError::from)?;
+            Ok(WriteOutput::ChangesSeen)
+        }
     }
 }
 

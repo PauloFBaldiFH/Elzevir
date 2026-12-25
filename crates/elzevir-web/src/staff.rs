@@ -60,6 +60,7 @@ pub(crate) async fn home(
             .then_some(crate::personal_nav::PATH),
         notes,
         arrivals,
+        changes: crate::what_changed::notice(&state, &session).await,
         csrf: &session.csrf,
         news: shown.news,
         pages: shown.pages,

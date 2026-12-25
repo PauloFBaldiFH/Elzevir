@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What the running server tells of itself to the staff pages: its tasks
-//! (docs/specs/operations/tasks.md), its health (docs/specs/operations/system-health.md), and the
-//! mail server of its reports.
+//! (docs/specs/operations/tasks.md), its health (docs/specs/operations/system-health.md),
+//! its versions (docs/specs/operations/what-changed.md), and the mail server of its reports.
 
 use std::sync::Arc;
 
 use elzevir_app::reports::delivery::ReportMail;
 use elzevir_app::system_health::HealthReader;
 use elzevir_app::tasks::{TaskHistory, TaskRunner};
+use elzevir_app::what_changed::ReleaseHistory;
 
 use crate::{AppState, tasks};
 
@@ -21,6 +22,8 @@ pub(crate) struct ServerPorts {
     pub health: Option<Arc<dyn HealthReader>>,
     /// The mail server of the results of reports.
     pub report_mail: Option<Arc<dyn ReportMail>>,
+    /// What each version of this installation had.
+    pub versions: Option<Arc<dyn ReleaseHistory>>,
 }
 
 impl AppState {
@@ -48,6 +51,14 @@ impl AppState {
     #[must_use]
     pub fn with_report_mail(mut self, mail: Arc<dyn ReportMail>) -> Self {
         self.server.report_mail = Some(mail);
+        self
+    }
+
+    /// Connects what each version had. Without it the page of what changed answers 404 and
+    /// the staff home has no notice.
+    #[must_use]
+    pub fn with_versions(mut self, versions: Arc<dyn ReleaseHistory>) -> Self {
+        self.server.versions = Some(versions);
         self
     }
 }
