@@ -1,0 +1,20 @@
+{% extends "staff_base.html" %}
+{% block scope %}acervo{% endblock %}
+{% block title %}{{ t.get("past-imports-title") }}{% endblock %}
+{% block content %}
+<div class="registries record-batch">
+<h1>{{ t.get("past-imports-title") }}</h1>
+<p class="form-hint">{{ t.get("past-imports-hint") }}</p>
+<p class="form-hint">{{ t.get("past-imports-koha") }}</p>
+<p class="muted" role="status">{{ summary }}</p>
+{% if !rows.is_empty() %}
+<table>
+  <thead><tr><th scope="col">{{ t.get("past-imports-number") }}</th><th scope="col">{{ t.get("past-imports-from") }}</th><th scope="col">{{ t.get("past-imports-made") }}</th><th scope="col">{{ t.get("past-imports-state") }}</th></tr></thead>
+  <tbody>{% for row in rows %}<tr><th scope="row"><a href="{{ row.href }}"{% if loop.first %} autofocus{% endif %}>{{ row.number }}</a></th><td>{{ row.from }}</td><td>{{ row.who }}</td><td>{{ row.state }}</td></tr>
+  {% endfor %}</tbody>
+</table>
+{% include "patron_batch_pages.html" %}
+{% endif %}
+<p><a href="/equipe/acervo/importar">{{ t.get("import-title") }}</a></p>
+</div>
+{% endblock %}
