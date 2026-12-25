@@ -245,7 +245,7 @@ impl<'a> Words<'a> {
                 report,
                 fields,
                 how,
-            } => (read_patrons(t, report, &fields, how), Vec::new()),
+            } => (read_patrons(t, report, &fields, &how), Vec::new()),
             What::Authority(edited) => (authority_edited(t, &edited), Vec::new()),
         }
     }
@@ -347,7 +347,7 @@ impl<'a> Words<'a> {
 }
 
 /// Personal data of patrons read in a report, by the labels of the fields.
-fn read_patrons(t: &I18n, report: OpenedReport, fields: &[String], how: ReadHow) -> String {
+fn read_patrons(t: &I18n, report: OpenedReport, fields: &[String], how: &ReadHow) -> String {
     let patron = elzevir_app::reports::model::EntityId::Patron.entity();
     let fields: Vec<_> = (fields.iter())
         .map(|name| match patron.field(name) {
@@ -363,14 +363,20 @@ fn read_patrons(t: &I18n, report: OpenedReport, fields: &[String], how: ReadHow)
         OpenedReport::Received => t.get("trail-reports-run-received"),
         OpenedReport::Unsaved => t.get("trail-reports-run-unsaved"),
     };
-    t.get_texts(
-        match how {
-            ReadHow::Opened => "trail-reports-run-patrons",
-            ReadHow::Downloaded => "trail-reports-run-patrons-file",
-            ReadHow::Kept => "trail-reports-keep-patrons",
-        },
-        &[("report", &report), ("fields", &fields.join(", "))],
-    )
+    let fields = fields.join(", ");
+    let texts = [("report", &*report), ("fields", &fields)];
+    match how {
+        ReadHow::Opened => t.get_texts("trail-reports-run-patrons", &texts),
+        ReadHow::Downloaded => t.get_texts("trail-reports-run-patrons-file", &texts),
+        ReadHow::Kept => t.get_texts("trail-reports-keep-patrons", &texts),
+        ReadHow::SentTo(tool) => {
+            // A tool of an older version has only its name.
+            let tool = crate::report_studio::tool_label(tool)
+                .map_or_else(|| tool.clone(), |label| t.get(label));
+            let texts = [("report", &*report), ("fields", &fields), ("tool", &tool)];
+            t.get_texts("trail-reports-run-patrons-sent", &texts)
+        }
+    }
 }
 
 pub(crate) fn change(t: &I18n, change: &PartChange) -> TrailChange {
