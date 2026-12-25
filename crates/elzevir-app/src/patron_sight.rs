@@ -214,6 +214,7 @@ fn circulation(command: &CirculationCommand) -> Named<'_> {
         | CirculationCommand::QueueExpiryNotices { .. }
         | CirculationCommand::QueueHoldReminders { .. }
         | CirculationCommand::MarkOverdueReport { .. }
+        | CirculationCommand::MarkPassedOnReport { .. }
         | CirculationCommand::QueueAccountMessage { .. }
         | CirculationCommand::AutoRenew { .. } => Named::default(),
     }
