@@ -183,6 +183,9 @@ pub(super) fn why(t: &I18n, refusal: &ReportRefusal) -> String {
             t.get_texts("report-all-behind", &[("who", by), ("when", at)])
         }
         ReportRefusal::Taken => t.get("report-all-taken"),
+        ReportRefusal::ManyKept { most } => {
+            t.get_with("report-kept-many", "most", &most.to_string())
+        }
         ReportRefusal::Full { most } => t.get_with("report-all-full", "most", &most.to_string()),
     }
 }
@@ -432,16 +435,18 @@ async fn show_one(
         Err(response) => return response,
     };
     let (account, sql) = (opened.account.id, opened.sql());
+    let today = crate::patrons::today(state);
     let read = opened
         .read(move |reader| {
             let reports = reader.institution_reports(account, sql)?;
             let shelf = (reports.into_iter())
                 .find(|report| report.saved.0 == id)
                 .and_then(|report| report.shelf);
-            Ok((shelf, reader.report_groups()?))
+            let kept = reader.kept_results(account, id, today)?.len();
+            Ok((shelf, reader.report_groups()?, kept))
         })
         .await;
-    let (shelf, groups) = match read {
+    let (shelf, groups, kept) = match read {
         Ok(read) => read,
         Err(response) => return response,
     };
@@ -460,6 +465,13 @@ async fn show_one(
         revision: history.selected.revision,
         saved: last.map_or_else(String::new, |last| saved(&state.inner.i18n, last)),
         runs: questions::runs_here(&history.selected),
+        kept: (kept > 0).then(|| {
+            let kept = [("kept", kept as u64)];
+            state
+                .inner
+                .i18n
+                .get_numbers("report-all-delete-kept", &kept)
+        }),
         shelf: ReportShelf::new(group, subgroup, &names(&groups), unsaved),
         notice: notice.as_ref(),
     };

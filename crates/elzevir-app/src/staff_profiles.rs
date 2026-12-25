@@ -102,6 +102,20 @@ impl Reach {
             Self::Only(branches) => branches.contains(&branch),
         }
     }
+
+    /// The home branches whose patrons an account with this reach and the permissions
+    /// `granted` sees (item 42b). This is the whole rule: searches, records, lists and the
+    /// writer all ask it.
+    ///
+    /// Koha: `Koha::Patron::libraries_where_can_see_patrons`, without library groups.
+    #[must_use]
+    pub fn over_patrons(self, granted: &BTreeSet<Permission>) -> Self {
+        if granted.contains(&Permission::SeeOtherBranchPatrons) {
+            Self::Everywhere
+        } else {
+            self
+        }
+    }
 }
 
 /// The permissions of a profile that no person chose yet (item 44).

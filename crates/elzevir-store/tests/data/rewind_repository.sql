@@ -1,3 +1,14 @@
+-- Undo migration 361 (the permission to see the patrons of other branches).
+DELETE FROM staff_permissions WHERE permission = 'see_other_branch_patrons';
+DELETE FROM staff_profile_permissions WHERE permission = 'see_other_branch_patrons';
+-- Undo migration 360 (the reports on the manager's page).
+DROP TABLE report_pins;
+-- Undo migration 359 (the results of reports that are kept).
+DROP TABLE report_result_patrons;
+DROP TABLE report_result_lines;
+DROP TABLE report_results;
+ALTER TABLE circulation_settings DROP COLUMN kept_patron_reports;
+ALTER TABLE circulation_settings DROP COLUMN kept_reports;
 -- Undo migration 358 (what an Item has when its loan is not renewed).
 DROP TABLE items_without_renewal;
 -- Undo migration 357 (whether a hold filled at a terminal waits for the staff).

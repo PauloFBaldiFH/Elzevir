@@ -11,6 +11,7 @@ mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
 mod report_editor;
 mod report_institution;
+mod report_kept;
 mod report_run;
 mod report_statement;
 mod self_renewal;
@@ -284,10 +285,11 @@ pub use report_institution::{
     InstitutionReportRow, ReportGive, ReportGroupRow, ReportGroups, ReportOfAll, ReportShelf,
     ReportsOfAll,
 };
+pub use report_kept::{KeptList, KeptRow, ReportKept};
 pub use report_run::{
-    ChartJoint, ChartLine, ChartName, ChartPoint, ChartShape, ChartStrip, ReportAnswer, ReportCell,
-    ReportHeading, ReportQuestion, ReportRun, ReportRunChart, ReportRunLines, ReportSend,
-    ReportSendPart, ReportSent,
+    ChartJoint, ChartLine, ChartName, ChartPoint, ChartShape, ChartStrip, PanelCard, ReportAnswer,
+    ReportCell, ReportHeading, ReportPanel, ReportQuestion, ReportRun, ReportRunChart,
+    ReportRunLines, ReportSend, ReportSendPart, ReportSent,
 };
 pub use report_statement::{ReportStatement, SqlAsk, SqlColumn, SqlRelation};
 pub use self_renewal::{
@@ -1913,6 +1915,7 @@ mod tests {
             include_str!("../templates/staff_item_batches.html"),
             include_str!("../templates/staff_reports.html"),
             include_str!("../templates/report_templates.html"),
+            include_str!("../templates/report_panel.html"),
             include_str!("../templates/studio_guided.html"),
             include_str!("../templates/studio_circulation.html"),
             include_str!("../templates/report_table.html"),

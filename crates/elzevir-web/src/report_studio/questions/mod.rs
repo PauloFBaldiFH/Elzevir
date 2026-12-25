@@ -4,17 +4,19 @@
 
 mod asked;
 pub(super) mod files;
+pub(super) mod kept;
 mod numbers;
 mod sending;
 
 use std::sync::Arc;
 
 use axum::extract::rejection::FormRejection;
-use axum::extract::{Form, Path, State};
+use axum::extract::{Form, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::reports::compiler::{CompileError, Filled, Given};
 use elzevir_app::reports::definition::{self, Checked, Named};
+use elzevir_app::reports::kept::KeptResult;
 use elzevir_app::reports::questions::Mistake;
 use elzevir_app::reports::run::{self, Narrow, ReportPage, RunError};
 use elzevir_app::reports::sql::{self, SqlError};
@@ -23,7 +25,7 @@ use elzevir_app::reports::studio::{
 };
 use elzevir_app::reports::{ReportError, ReportReader};
 use elzevir_app::staff::{Permission, StaffId};
-use elzevir_web_templates::{CsvOptions, I18n, ReportRun, ReportRunLines};
+use elzevir_web_templates::{CsvOptions, I18n, KeptList, ReportRun, ReportRunLines};
 
 pub(super) use asked::{Questions, field_of, label, lists_of, offers};
 
@@ -108,12 +110,26 @@ pub(super) type Offer = Vec<(i64, String)>;
 /// What was answered: the values of each field of the form.
 pub(super) type Typed = Vec<(String, String)>;
 
+/// What was just done to a report, on the page it leads back to.
+#[derive(serde::Deserialize)]
+pub(super) struct Told {
+    /// One of its kept results was deleted.
+    apagado: Option<String>,
+}
+
 pub(super) async fn own(
     state: State<AppState>,
     headers: HeaderMap,
     Path(id): Path<i64>,
+    Query(told): Query<Told>,
 ) -> Response {
-    ask(state, headers, Saved::Own(id)).await
+    match open(&state, &headers, Saved::Own(id), None).await {
+        Ok(mut opened) => {
+            opened.deleted = told.apagado.is_some();
+            opened.page(&state, StatusCode::OK, &Vec::new(), Outcome::NotAsked)
+        }
+        Err(response) => *response,
+    }
 }
 
 pub(super) async fn run_own(
@@ -247,6 +263,12 @@ struct Opened {
     running: Running,
     saved: Saved,
     revision: i64,
+    /// Its text.
+    body: String,
+    /// What is kept of it today.
+    kept: Vec<KeptResult>,
+    /// Whether one of those was just deleted.
+    deleted: bool,
     /// Whether the account writes reports, and does not only run them.
     writes: bool,
     questions: Questions,
@@ -280,6 +302,7 @@ async fn open(
     let sql = account.permissions.contains(&Permission::ReportSql);
     let words = state.clone();
     let permissions = account.permissions.clone();
+    let today = crate::patrons::today(state);
     let loaded = tokio::task::spawn_blocking(move || {
         let draft = match unsaved {
             Some(draft) => Some(draft),
@@ -302,8 +325,13 @@ async fn open(
         let Some(report) = report else {
             return Ok(Some((draft, None)));
         };
+        let kept = match saved {
+            Saved::Own(id) => from.kept_results(operator, id, today)?,
+            // A copy of one's own keeps its results.
+            Saved::Received(..) | Saved::Unsaved | Saved::List => Vec::new(),
+        };
         let questions = Questions::load(&words.inner.i18n, from.as_ref(), &report, &permissions)?;
-        Ok::<_, ReportError>(Some((draft, Some((report, questions)))))
+        Ok::<_, ReportError>(Some((draft, Some((report, questions, kept)))))
     })
     .await;
     let (draft, report) = match loaded {
@@ -311,7 +339,7 @@ async fn open(
         Ok(Ok(None)) => return Err(refuse(StatusCode::NOT_FOUND)),
         _ => return Err(refuse(StatusCode::SERVICE_UNAVAILABLE)),
     };
-    let Some((report, questions)) = report else {
+    let Some((report, questions, kept)) = report else {
         // It adds up loans, patrons, or funds, or is a statement over a source of before, and
         // still runs in the form.
         let editor = format!("/equipe/relatorios/estudio?id={}", draft.id);
@@ -339,6 +367,9 @@ async fn open(
         },
         saved,
         revision: draft.revision,
+        body: draft.body,
+        kept,
+        deleted: false,
         writes,
         questions,
     })
@@ -527,6 +558,11 @@ impl Opened {
         matches!(recorded, Ok(Ok(())))
     }
 
+    /// Whether what it gives can be kept.
+    fn keeps(&self) -> bool {
+        matches!(self.running.report, Runs::Blocks(_))
+    }
+
     fn page(
         &self,
         state: &AppState,
@@ -563,10 +599,15 @@ impl Opened {
                 if let (Some(numbers), Some(blocks)) = (numbers, &self.running.blocks) {
                     numbers.place(t, &self.running.name, blocks, &mut shown);
                 }
+                shown.keep = match (self.saved, &self.running.report) {
+                    (Saved::Own(id), Runs::Blocks(_)) => Some(kept::list_of(id)),
+                    // Whose data a statement read is not known, so it could not leave with them.
+                    _ => None,
+                };
                 (Vec::new(), None, Some(shown))
             }
         };
-        let focus = refusal.is_none() && result.is_none();
+        let focus = refusal.is_none() && result.is_none() && !self.deleted;
         let questions = self.questions.shown(t, typed, &mistakes, focus);
         let page = ReportRun {
             t,
@@ -588,6 +629,14 @@ impl Opened {
             questions,
             refusal,
             result,
+            kept: match self.saved {
+                // A statement keeps nothing, though the report may have been of blocks before.
+                Saved::Own(id) if self.keeps() || !self.kept.is_empty() => Some(KeptList {
+                    rows: kept::rows(state, id, &self.kept),
+                    deleted: self.deleted,
+                }),
+                _ => None,
+            },
         };
         let head = [(header::CACHE_CONTROL, "no-store")];
         if part {

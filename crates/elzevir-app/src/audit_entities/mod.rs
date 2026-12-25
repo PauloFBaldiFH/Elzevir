@@ -339,6 +339,14 @@ fn guarantor_patron(guarantor: &Guarantor) -> Option<i64> {
     }
 }
 
+/// What an account did to a report.
+fn of_report(staff: crate::staff::StaffId, report: i64) -> Touched {
+    Touches::default()
+        .id(AuditEntity::StaffAccount, staff.0)
+        .id(AuditEntity::Report, report)
+        .or(Untouched::Bulk)
+}
+
 fn one(entity: AuditEntity, id: i64) -> Touched {
     Touches::default().id(entity, id).or(Untouched::Run)
 }
@@ -370,6 +378,8 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
                 .or(Untouched::Bulk)
         }
         WriteCommand::RecordReportRun(staff, _) | WriteCommand::ChangeReportGroup { by: staff, .. } => one(E::StaffAccount, staff.0),
+        WriteCommand::KeepReportResult(staff, keep) => of_report(*staff, keep.report_id),
+        WriteCommand::DeleteReportResult(staff, report_id, _) => of_report(*staff, *report_id),
         WriteCommand::SaveReport(staff, _) => Touches::default()
             .id(E::StaffAccount, staff.0)
             .maybe(E::Report, as_variant!(output, WriteOutput::ReportSaved).copied())
@@ -380,7 +390,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
             match change {
                 // What a person keeps for themselves changes nothing of the report.
                 C::Favorite(_) | C::Category(_) | C::Share { .. } => touched,
-                C::Give { .. } | C::Shelve(_) | C::Remove { .. } => touched.id(E::Report, *report_id),
+                C::Give { .. } | C::Shelve(_) | C::Remove { .. } | C::Pin { .. } => touched.id(E::Report, *report_id),
             }
             .or(Untouched::Bulk)
         }

@@ -123,6 +123,12 @@ pub enum Permission {
     ///
     /// Koha: the `borrowers.list_borrowers` permission.
     SeePatrons,
+    /// May see the patrons whose home branch is outside the branches where the account
+    /// works; an account that works at every branch sees every patron without it
+    /// (staff-profiles.md, item 42b). It opens nothing by itself.
+    ///
+    /// Koha: the `borrowers.view_borrower_infos_from_any_libraries` permission.
+    SeeOtherBranchPatrons,
     /// May register and edit patrons, their categories and additional fields, guarantors,
     /// the spreadsheet import, enrolment renewal, card batches and the requests waiting for
     /// staff (item 41).
@@ -362,7 +368,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 70] = [
+    pub const ALL: [Self; 71] = [
         Self::StaffInterface,
         Self::Assistant,
         Self::System,
@@ -416,6 +422,7 @@ impl Permission {
         Self::Discount,
         Self::Refund,
         Self::SeePatrons,
+        Self::SeeOtherBranchPatrons,
         Self::EditPatrons,
         Self::MergePatrons,
         Self::AnonymizePatrons,
@@ -468,6 +475,7 @@ impl Permission {
             Self::DeskException => "desk_exception",
             Self::ChooseDueDate => "choose_due_date",
             Self::SeePatrons => "see_patrons",
+            Self::SeeOtherBranchPatrons => "see_other_branch_patrons",
             Self::EditPatrons => "edit_patrons",
             Self::MergePatrons => "merge_patrons",
             Self::AnonymizePatrons => "anonymize_patrons",
@@ -545,6 +553,7 @@ impl Permission {
             "desk_exception" => Some(Self::DeskException),
             "choose_due_date" => Some(Self::ChooseDueDate),
             "see_patrons" => Some(Self::SeePatrons),
+            "see_other_branch_patrons" => Some(Self::SeeOtherBranchPatrons),
             "edit_patrons" => Some(Self::EditPatrons),
             "merge_patrons" => Some(Self::MergePatrons),
             "anonymize_patrons" => Some(Self::AnonymizePatrons),
@@ -630,6 +639,7 @@ impl Permission {
             ],
             Self::EditPatrons => &[
                 Self::SeePatrons,
+                Self::SeeOtherBranchPatrons,
                 Self::MergePatrons,
                 Self::AnonymizePatrons,
                 Self::PatronPrivacy,
