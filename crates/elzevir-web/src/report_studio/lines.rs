@@ -499,6 +499,7 @@ pub(super) fn shown(
         file,
         keep: None,
         sends: Vec::new(),
+        sends_note: None,
     }
 }
 

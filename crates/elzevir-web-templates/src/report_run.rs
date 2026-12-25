@@ -121,6 +121,8 @@ pub struct ReportRunLines {
     pub sizes: Vec<(u64, bool)>,
     /// The tools the whole of it can be sent to.
     pub sends: Vec<ReportSend>,
+    /// What sending does, or that no tool takes many of what it lists.
+    pub sends_note: Option<String>,
     /// How a CSV file starts out, for an account that may download the report.
     pub file: Option<CsvOptions>,
     /// Where the form goes to keep the whole result, where it can be kept.
@@ -253,8 +255,8 @@ pub struct ReportSent<'a> {
     pub in_parts: Option<String>,
     /// Where the tool takes them.
     pub action: &'a str,
-    /// Whether it takes a form that is posted, or its address.
-    pub posts: bool,
+    /// How it takes a form that is posted; nothing when it takes them in its address.
+    pub posts: Option<&'static str>,
     /// Each part.
     pub parts: Vec<ReportSendPart>,
 }
