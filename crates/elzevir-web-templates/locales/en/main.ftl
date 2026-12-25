@@ -8865,6 +8865,7 @@ studio-send-none-holds = Elzevir has no tool yet that changes many holds at once
 studio-send-note-patrons = Every patron of the report goes, not only those on this page. The tool opens in another tab, and nothing changes until you confirm there. The History of your account notes that you sent them.
 studio-send-record-batch = Change records in batch
 studio-send-library-list = Add to a library list
+studio-send-record-deletion = Delete records in batch
 studio-send-note-records = Every record of the report goes, not only those on this page. The tool opens in another tab, and nothing changes until you confirm there.
 studio-send-none = That tool does not take what this report lists. Run the report again and choose one of the tools it offers.
 studio-send-forbidden = “{ $tool }” needs a permission this account does not have: { $permission }. Whoever manages the staff accounts can give it.
@@ -10367,6 +10368,41 @@ delete-selection-left = { $count ->
     [one] The catalog stopped answering: 1 family was not tried, and is still selected.
    *[other] The catalog stopped answering: { $count } families were not tried, and are still selected.
 }
+delete-records-title = Delete the records of the report
+delete-records-confirm = { $count ->
+    [one] Delete 1 record
+   *[other] Delete { $count } records
+}
+delete-records-kept = { $count ->
+    [one] 1 record stays
+   *[other] { $count } records stay
+}
+delete-records-gone = { $count ->
+    [one] 1 record of the report is no longer in the catalog.
+   *[other] { $count } records of the report are no longer in the catalog.
+}
+delete-records-done = { $count ->
+    [0] No record was deleted
+    [one] 1 record sent to the bin
+   *[other] { $count } records sent to the bin
+}
+delete-records-stayed = { $count ->
+    [one] 1 record stayed
+   *[other] { $count } records stayed
+}
+delete-records-left = { $count ->
+    [one] The catalog stopped answering: 1 record was not tried. Run the report again to send it.
+   *[other] The catalog stopped answering: { $count } records were not tried. Run the report again to send them.
+}
+delete-records-changed = It changed since the preview. Run the report again before you delete it.
+delete-records-work-question = If a Work is left without Instances, what happens to it?
+delete-records-work-stays = It stays, without Instances
+delete-records-work-goes = It goes too, and its Hub stays
+delete-records-work-and-hub-go = It goes too, and so does a Hub left without Works
+delete-records-hub-question = If a Hub is left without Works, what happens to it?
+delete-records-hub-stays = It stays, without Works
+delete-records-hub-goes = It goes too
+delete-records-bin = Open the bin
 history-block-deleted = Deleted: { $block }
 
 # Undoing a change (docs/specs/catalog/undo.md)
