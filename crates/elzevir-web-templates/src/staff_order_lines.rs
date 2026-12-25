@@ -5,7 +5,10 @@
 use askama::Template;
 
 use crate::purchase_suggestions::SuggestionInputKind;
-use crate::{BasketFact, DraftOutcome, FundGroup, I18n, Notice, SuggestionChoice, SuggestionInput};
+use crate::{
+    BasketFact, DraftOutcome, FundGroup, I18n, Notice, OrderLineFund, SuggestionChoice,
+    SuggestionInput,
+};
 use crate::{ChoiceGroup, ContentChoice};
 
 /// A line of a basket as its page lists it.
@@ -192,6 +195,10 @@ pub struct OrderLineForm {
     pub confirmed: bool,
     /// The fund's warnings, with "Save anyway" (item 17).
     pub fund_warnings: Vec<String>,
+    /// Where the fund's money is asked for while the form is filled.
+    pub fund_url: Option<String>,
+    /// The chosen fund's money, before and after the line.
+    pub fund_in_view: Option<OrderLineFund>,
     /// The Items' fields, when the basket makes them on ordering (item 18).
     pub items: Option<OrderLineItems>,
 }

@@ -3749,6 +3749,12 @@ main:has(.call-audit) { max-width: 72rem; }
 .basket-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 10px 20px; margin: 8px 0 16px; padding: 12px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); }
 .basket-facts dt { font-size: 0.82rem; color: var(--elzevir-color-muted); }
 .basket-facts dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.order-line-fund-view { margin: 12px 0; }
+.order-line-fund-view h3 { margin: 0 0 4px; font-size: 1rem; }
+.order-line-fund-figures > p { margin: 0 0 6px; font-weight: 600; }
+.order-line-fund-overdrawn > p:first-child, .order-line-fund-warning { color: var(--elzevir-color-error); }
+.purchase-pending-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
+.purchase-pending-tabs [aria-current="page"] { font-weight: 700; text-decoration: underline; }
 .basket-lines { margin: 8px 0 20px; }
 .basket-lines h2 { margin: 0 0 8px; font-size: 1.1rem; }
 .order-line-remove { margin-top: 16px; }

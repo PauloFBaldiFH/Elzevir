@@ -644,7 +644,7 @@ The 2026-11-28 revision adds independent authority and patron imports to the uni
 | 6d | Authorized pilot with one library's copy, on Paulo's machine or the oracle VM, with reports free of personal data. Paulo names the library and gets its authorization. Exit N4. |
 | 6e | Optional AI that proposes a reviewable recipe from column names and counts. Decided after the pilot. |
 
-Paulo approved the split of step 6 into 6a to 6e, in this order, on 2026-12-25. Confirming a whole import at once, beside page by page, is [ADR 0048](../adr/0048-confirming-a-whole-recipe-import.md), which he approved on the same day, in four deliveries. The first three are done: rows of the source compared with each other, one review of everything, and one confirmation written in parts of 64 titles on the command line.
+Paulo approved the split of step 6 into 6a to 6e, in this order, on 2026-12-25. Confirming a whole import at once, beside page by page, is [ADR 0048](../adr/0048-confirming-a-whole-recipe-import.md), which he approved on the same day, in four deliveries, all done: rows of the source compared with each other, one review of everything, and one confirmation, written in parts of 64 titles, on the command line and in Staff.
 
 ### Evolution roadmap (v7.5 audit)
 

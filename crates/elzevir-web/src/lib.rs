@@ -298,6 +298,7 @@ mod print_sheets;
 mod protocol_ports;
 mod purchase_fields;
 mod purchase_files;
+mod purchase_pendings;
 mod purchase_ports;
 mod purchase_routes;
 mod purchase_suggestions;
