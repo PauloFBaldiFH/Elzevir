@@ -61,6 +61,7 @@ fn chosen() -> Preferences {
         language: Some(Language::English),
         sound: Some(Sound::Every),
         first_weekday: Some(FirstWeekday::Monday),
+        own_branch_items: Some(true),
     }
 }
 

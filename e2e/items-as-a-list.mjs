@@ -109,6 +109,40 @@ async function helped(page, from, says) {
   assert.ok(await from.evaluate((field) => field === document.activeElement), `${says}: the focus is back`);
 }
 
+/** The switch to the Items of one's own branch (docs/specs/catalog/listing.md, item 23b), by
+ * keyboard, with a second branch only while it is looked at. */
+async function checkOwnBranch(page, base, dir, name) {
+  const change = (sql) => {
+    const db = new DatabaseSync(join(dir, "elzevir.db"));
+    db.exec(sql);
+    db.close();
+  };
+  const own = page.locator("#own-items");
+  const elsewhere = page.locator(".items-elsewhere:visible");
+  await page.goto(`${base}/equipe/acervo?q=synthetic`);
+  await page.locator("a.facet-items").waitFor();
+  assert.equal(await own.count(), 0, `${name}: one branch has nothing to switch`);
+  change(`INSERT INTO branches (id, name) VALUES (2, 'Branch 2');
+    INSERT INTO items (instance_id, barcode, home_branch, holding_branch, policy_id) SELECT id, 'E' || id, 2, 2, 1 FROM instances`);
+  await page.reload();
+  const titles = await page.locator("ol.families > li.family").count();
+  assert.equal(await elsewhere.count(), 0, name);
+  for (const [says, others] of [["Show only the items of my branch", titles], ["Show the items of every branch", 0]]) {
+    assert.equal(await own.textContent(), says, name);
+    await own.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction((before) => document.querySelector("#own-items")?.textContent !== before, says);
+    assert.match(page.url(), /acervo\?q=synthetic#own-items$/, name);
+    assert.equal(await page.locator("ol.families > li.family").count(), titles, `${name}: no title is left out`);
+    assert.equal(await elsewhere.count(), others, name);
+    // Tab goes on from the switch, not from the top of the page.
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(() => document.activeElement?.id), "own-items", `${name}: the focus is at the switch`);
+  }
+  change("DELETE FROM items WHERE home_branch = 2; DELETE FROM branches WHERE id = 2");
+}
+
 async function checkCallNumbers(page, base, name) {
   const counted = (code) => page.locator(`[data-code="${code}"]`);
   const status = page.locator(".call-audit-status");
@@ -243,6 +277,7 @@ for (const name of browsers) {
     await page.click("form.login button[type=submit]");
     await page.waitForURL(`${base}/equipe`);
 
+    await checkOwnBranch(page, base, dir, name);
     // From the search of titles, by keyboard.
     await page.goto(`${base}/equipe/acervo?q=synthetic`);
     await page.locator("a.facet-items").focus();

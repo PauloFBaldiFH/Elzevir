@@ -12,6 +12,7 @@ use crate::catalog::CatalogReadError;
 use crate::circulation_rules::CirculationCommand;
 use crate::commands::WriteCommand;
 use crate::patrons::{PatronCommand, PatronFields, ReadingHistory};
+use crate::reports::delivery::Outcome;
 use crate::restrictions::StaffRestrictionCommand;
 use crate::return_claims::{ClaimSettlement, ReturnClaimCommand};
 
@@ -418,6 +419,16 @@ pub enum What {
         /// What was done with it.
         how: ReadHow,
     },
+    /// The result of a report was delivered to an account or a destination, or was not
+    /// (docs/specs/operations/reports.md, "Delivery of a report").
+    Delivered {
+        /// The login of the account or the name of the destination.
+        to: String,
+        /// What became of it.
+        outcome: Outcome,
+        /// The personal fields of patrons in it, by their names in the report model.
+        fields: Vec<String>,
+    },
     /// Policy choices were saved (`Some`) or emptied back to the file or Koha's default
     /// (`None`), in the order the command gives them (policy-choices.md, item 21).
     Chose {
@@ -725,6 +736,13 @@ fn staff_line(kind: &str, staff: &crate::commands::StaffCommand) -> Option<What>
     })
 }
 
+/// The personal fields of patrons that a logged command names.
+fn patron_fields(command: &Value) -> Vec<String> {
+    (command.get("patron_fields"))
+        .and_then(|fields| serde_json::from_value(fields.clone()).ok())
+        .unwrap_or_default()
+}
+
 /// The line of a report that read personal data of patrons
 /// (docs/specs/operations/reports.md, "Patrons in a report"). Any other run is a line of its
 /// kind.
@@ -739,7 +757,11 @@ fn report_line(entry: &TrailEntry) -> Option<What> {
     }
     if matches!(
         &*entry.kind,
-        "reports.new_key" | "reports.delete_key" | "reports.schedule" | "reports.change_schedule"
+        "reports.new_key"
+            | "reports.delete_key"
+            | "reports.schedule"
+            | "reports.change_schedule"
+            | "reports.delete_destination"
     ) {
         let command = serde_json::from_str::<Value>(&entry.command).ok()?;
         return Some(What::Named {
@@ -747,12 +769,30 @@ fn report_line(entry: &TrailEntry) -> Option<What> {
             name: command.get("name")?.as_str()?.to_owned(),
         });
     }
+    // Whether it is marked for personal data is told by the sentence.
+    if matches!(
+        &*entry.kind,
+        "reports.new_destination" | "reports.change_destination"
+    ) {
+        let command = serde_json::from_str::<Value>(&entry.command).ok()?;
+        let personal = command.get("personal")?.as_bool()?;
+        return Some(What::Named {
+            kind: format!("{}{}", entry.kind, if personal { "_personal" } else { "" }),
+            name: command.get("name")?.as_str()?.to_owned(),
+        });
+    }
+    if matches!(&*entry.kind, "reports.deliver" | "reports.not_delivered") {
+        let command = serde_json::from_str::<Value>(&entry.command).ok()?;
+        return Some(What::Delivered {
+            to: command.get("to")?.as_str()?.to_owned(),
+            outcome: Outcome::of_code(command.get("outcome")?.as_str()?)?,
+            fields: patron_fields(&command),
+        });
+    }
     if matches!(&*entry.kind, "reports.keep" | "reports.delete_result") {
         let command = serde_json::from_str::<Value>(&entry.command).ok()?;
         let report = command.get("report_id")?.as_i64()?;
-        let fields: Vec<String> = (command.get("patron_fields"))
-            .and_then(|fields| serde_json::from_value(fields.clone()).ok())
-            .unwrap_or_default();
+        let fields = patron_fields(&command);
         return Some(if fields.is_empty() {
             What::Named {
                 kind: entry.kind.clone(),

@@ -4,6 +4,7 @@
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::reports::ReportError;
+use elzevir_app::reports::delivery::{DestinationId, Recipients};
 use elzevir_app::reports::institution::ReportRefusal;
 use elzevir_app::reports::kept::ResultId;
 use elzevir_app::reports::schedule::{
@@ -17,7 +18,7 @@ use jiff::Timestamp;
 use rusqlite::types::Type;
 use rusqlite::{Connection, Row, params};
 
-use super::{kept, of_institution, sharing};
+use super::{deliveries, kept, of_institution, sharing};
 use crate::reports::run::{Granted, granted};
 use crate::reports::{count, failed};
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
@@ -42,6 +43,7 @@ pub(crate) fn change(
     if tx.actor() != Some(by.0) || !kept::runs(db, by, *report).map_err(StoreError::from)? {
         return Err(refused());
     }
+    let may_mind = minds(db, by, *report).map_err(StoreError::from)?;
     let since = at.to_string();
     let done = match change {
         ScheduleChange::Make(plan) => {
@@ -103,24 +105,37 @@ pub(crate) fn change(
         ScheduleChange::Pause(id) => db.execute(
             "UPDATE report_schedules SET paused = 1
              WHERE id = ?1 AND report_id = ?2 AND (staff_id = ?3 OR ?4) AND NOT paused",
-            params![id.0, report, by.0, minds(db, by, *report)?],
+            params![id.0, report, by.0, may_mind],
         ),
-        ScheduleChange::Delete(id) => db.execute(
-            "DELETE FROM report_schedules
-             WHERE id = ?1 AND report_id = ?2 AND (staff_id = ?3 OR ?4)",
-            params![id.0, report, by.0, minds(db, by, *report)?],
-        ),
+        ScheduleChange::Delete(id) => {
+            // A refusal below takes this back with the whole transaction.
+            deliveries::drop_waiting(db, *id).map_err(StoreError::from)?;
+            db.execute(
+                "DELETE FROM report_schedules
+                 WHERE id = ?1 AND report_id = ?2 AND (staff_id = ?3 OR ?4)",
+                params![id.0, report, by.0, may_mind],
+            )
+        }
     };
-    if done.map_err(StoreError::from)? == 1 {
-        Ok(WriteOutput::ReportLibraryChanged)
-    } else {
-        Err(refused())
+    if done.map_err(StoreError::from)? != 1 {
+        return Err(refused());
     }
+    let named = match change {
+        ScheduleChange::Make(plan) => Some((ScheduleId(db.last_insert_rowid()), &plan.to)),
+        ScheduleChange::Set(id, plan) => Some((*id, &plan.to)),
+        _ => None,
+    };
+    if let Some((schedule, to)) = named
+        && !deliveries::name(db, *report, schedule, to).map_err(StoreError::from)?
+    {
+        return Err(refused());
+    }
+    Ok(WriteOutput::ReportLibraryChanged)
 }
 
 /// Whether the account changes the reports of the institution and this is one of them, so that
 /// it sees, pauses, and deletes the schedules others made of it.
-fn minds(db: &Connection, account: StaffId, report: i64) -> Result<bool, StoreError> {
+pub(super) fn minds(db: &Connection, account: StaffId, report: i64) -> rusqlite::Result<bool> {
     Ok(of_institution(db, report)? && sharing::rights(db, account)?.is_some())
 }
 
@@ -188,7 +203,7 @@ pub(super) fn gave(
              ORDER BY result_id DESC LIMIT -1 OFFSET ?2)",
         params![schedule.0, i64::try_from(MOST_RESULTS).unwrap_or(i64::MAX)],
     )?;
-    Ok(())
+    deliveries::begin(db, id, schedule, lines)
 }
 
 const fn days(days: Days) -> (Option<u8>, Option<i8>) {
@@ -207,7 +222,12 @@ const LISTED: &str = "SELECT s.id, s.report_id, s.staff_id, a.login, s.name, s.w
                              s.month_day, s.at, s.answers, s.since, s.paused, s.ran_day, s.ran_at,
                              s.lines, s.stopped,
                              (SELECT max(result_id) FROM report_scheduled_results
-                              WHERE schedule_id = s.id)
+                              WHERE schedule_id = s.id),
+                             (SELECT json_group_array(staff_id) FROM report_recipients
+                              WHERE schedule_id = s.id AND staff_id IS NOT NULL),
+                             (SELECT json_group_array(destination_id) FROM report_recipients
+                              WHERE schedule_id = s.id AND destination_id IS NOT NULL),
+                             EXISTS (SELECT 1 FROM report_sent_empty WHERE schedule_id = s.id)
                       FROM report_schedules s JOIN staff_accounts a ON a.id = s.staff_id";
 
 fn wrong(column: usize, what: &str) -> rusqlite::Error {
@@ -225,6 +245,12 @@ where
     })
 }
 
+/// The numbers of a list the database made.
+fn numbers(row: &Row<'_>, column: usize) -> rusqlite::Result<Vec<i64>> {
+    let list: String = row.get(column)?;
+    serde_json::from_str(&list).map_err(|error| wrong(column, &error.to_string()))
+}
+
 fn schedule(row: &Row<'_>) -> rusqlite::Result<Schedule> {
     let weekdays = row.get::<_, Option<u8>>(5)?.and_then(Weekdays::from_bits);
     let month_day = row.get::<_, Option<i8>>(6)?.and_then(MonthDay::new);
@@ -240,6 +266,11 @@ fn schedule(row: &Row<'_>) -> rusqlite::Result<Schedule> {
         },
         typed: serde_json::from_str(&typed)
             .map_err(|error| wrong(8, &format!("answers that are not a list: {error}")))?,
+        to: Recipients {
+            accounts: numbers(row, 16)?.into_iter().map(StaffId).collect(),
+            destinations: numbers(row, 17)?.into_iter().map(DestinationId).collect(),
+            empty: row.get(18)?,
+        },
     };
     let last = if row.get::<_, Option<String>>(11)?.is_some() {
         let stopped: Option<String> = row.get(14)?;
@@ -296,7 +327,7 @@ impl ReportSchedules for ElzevirStore {
                 if !kept::runs(db, operator, report)? {
                     return Ok::<_, rusqlite::Error>(Vec::new());
                 }
-                let all = of_institution(db, report)? && sharing::rights(db, operator)?.is_some();
+                let all = minds(db, operator, report)?;
                 let mut listed = db.prepare_cached(&format!(
                     "{LISTED} WHERE s.report_id = ?1 AND (s.staff_id = ?2 OR ?3)
                      ORDER BY s.name COLLATE NOCASE, s.id"

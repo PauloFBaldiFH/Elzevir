@@ -30,6 +30,7 @@ mod desk_day_cli;
 mod desktop;
 mod diagnostic_logs;
 mod diagnostics;
+mod discovery_run;
 mod draft_search;
 mod due_notices_koha_cli;
 mod file_owner;
@@ -122,6 +123,7 @@ mod publish_cli;
 mod publishing;
 mod pull_koha_cli;
 mod release;
+mod report_mail;
 mod report_schedule_run;
 mod repository_cli;
 mod repository_fs;
@@ -820,6 +822,8 @@ struct OpacExtras {
     claims: Option<notice_mail::VendorMailer>,
     /// The mail server of baskets' orders, when the library has one.
     orders: Option<notice_mail::VendorMailer>,
+    /// The mail server of the results of reports, when the library has one.
+    reports: Option<report_mail::ReportMailer>,
 }
 
 impl OpacExtras {
@@ -843,6 +847,7 @@ impl OpacExtras {
             cover_finder: cover_finder::NetworkFinder::of(&loaded.covers),
             claims: notice_mail::VendorMailer::claims(loaded, instance),
             orders: notice_mail::VendorMailer::orders(loaded, instance),
+            reports: report_mail::ReportMailer::of(loaded, instance),
         }
     }
 
@@ -871,6 +876,10 @@ impl OpacExtras {
         };
         let state = match self.orders {
             Some(mail) => state.with_order_mail(Arc::new(mail)),
+            None => state,
+        };
+        let state = match self.reports {
+            Some(mail) => state.with_report_mail(Arc::new(mail)),
             None => state,
         };
         let Some((names, mail)) = self.registration else {
@@ -1225,7 +1234,7 @@ fn web_app(
         state.with_phone(Arc::new(notice_phone::Phone(phone)))
     };
     let state = extras.turn_on(state, store)?;
-    let state = draft_search::connect(state, sources, instance)?;
+    let state = draft_search::connect(state, store, sources, instance)?;
     let state = with_harvest_and_search(state, oai, sru);
     let state = ai.attach(state, store, (data_dir, &days, instance));
     Ok(WebRuntime {
@@ -1402,13 +1411,21 @@ impl Background {
     fn spawn(
         self,
         runtime: &tokio::runtime::Runtime,
-        (works, store): (&Arc<task_works::Works>, &Arc<ElzevirStore>),
+        (works, store, data_dir): (&Arc<task_works::Works>, &Arc<ElzevirStore>, &Path),
         texts: I18n,
         (instance, control): (&str, &shutdown::Control),
     ) -> Result<Vec<tokio::task::JoinHandle<()>>, String> {
         let t = Arc::new(texts.clone());
         let spoken = Arc::new(NoticeLanguages::of(texts)?);
         let mut runs = works.spawn(runtime);
+        // It waits for somebody to discover servers (docs/specs/catalog/copy-cataloging.md,
+        // item 41).
+        runs.push(runtime.spawn(discovery_run::run(
+            Arc::clone(store),
+            data_dir.to_owned(),
+            self.time_zone.clone(),
+            control.receiver(),
+        )));
         if let Some(mail) = self.mail {
             runs.push(runtime.spawn(notice_mail::run(
                 Arc::clone(store),
@@ -1546,7 +1563,8 @@ fn serve_controlled(
         )?;
         works.reports_by(Some(app.state.clone()));
         let missed = missed_searches_run::Keeper::new(&store, &app.state, &loaded, &instance);
-        let mut runs = background.spawn(&runtime, (&works, &store), app.state.texts(), ran_by)?;
+        let held = (&works, &store, data_dir.as_path());
+        let mut runs = background.spawn(&runtime, held, app.state.texts(), ran_by)?;
         runs.push(runtime.spawn(missed.clone().run(control.receiver())));
         let result = runtime.block_on(run_http(
             settings,
@@ -1561,8 +1579,7 @@ fn serve_controlled(
         drop(works);
         // The run holds the store; it ends with the server, or is dropped with the runtime.
         runs.iter().for_each(tokio::task::JoinHandle::abort);
-        drop(indexer);
-        drop(listeners);
+        drop((indexer, listeners));
         // The protocol servers' records, the list of servers and the index, which asks what the
         // public may not see, hold the store too.
         drop((catalog, sources, index));
