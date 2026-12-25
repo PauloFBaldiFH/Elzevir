@@ -5182,6 +5182,7 @@ opac-privacy-kept-lists = Listas que você mantém ou que foram compartilhadas c
 opac-privacy-kept-serial-alerts = Alertas de fascículos novos que você pediu
 opac-privacy-kept-routing-lists = Listas de circulação que citam você
 opac-privacy-kept-card-batches = Lotes de carteirinhas que citam você
+opac-privacy-kept-report-results = Resultados de relatórios da biblioteca em que você aparece
 opac-privacy-kept-guarantors = Seus fiadores
 opac-privacy-kept-guarantees = Leitores de quem você é fiador
 opac-privacy-kept-detail-request = Seu pedido de mudança de dados, aguardando
