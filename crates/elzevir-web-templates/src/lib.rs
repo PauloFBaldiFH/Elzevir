@@ -417,7 +417,7 @@ pub use staff_label_range::StaffLabelRange;
 pub use staff_late_orders::{LateOrderRow, LateVendorChoice, StaffLateOrders};
 pub use staff_library_lists::{
     LibraryListChoice, LibraryListEntryRow, LibraryListOption, LibraryListRow, ListSortChoice,
-    StaffLibraryList, StaffLibraryLists,
+    StaffLibraryList, StaffLibraryListAdding, StaffLibraryLists,
 };
 pub use staff_navigation::{HubPlace, PinGroup, PinRow, StaffNavigation};
 pub use staff_notice_center::{NoticeRow, NoticeTab, RunRow, StaffNoticeCenter};
@@ -488,8 +488,9 @@ pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,
     DraftNote, DraftOutcome, DraftStation, FormCell, FormColumn, FormField, FormInput, FormOption,
     FormPart, FormSection, History, HistoryLine, IdentifierChip, ImpactLine, ImpactNote,
-    ImportOriginPanel, NewRecordForm, OriginLine, RecordForm, RelationChoice, RelationOption,
-    RelatorList, StartOption,
+    ImportOriginPanel, JoinedLine, JoinedLines, JoinedRecord, LibraryNote, LibraryOffer,
+    NewRecordForm, OriginLine, RecordForm, RelationChoice, RelationOption, RelatorList,
+    StartOption,
 };
 pub use staff_record_merge::{ComparedRow, ComparedValue, MergedSide, RecordMergeDialog};
 pub use staff_refusal::{OpacBusy, StaffBranchRefused, StaffBusy, StaffNotFound, StaffRefusal};

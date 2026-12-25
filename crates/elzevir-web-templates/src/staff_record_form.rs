@@ -335,6 +335,8 @@ pub struct DraftNote {
     pub source: String,
     /// ISBNs of the draft the catalog already has, as 13 digits.
     pub duplicates: Vec<String>,
+    /// The title of the stored Work the new Instance goes under.
+    pub work: Option<String>,
 }
 
 /// One source's answer in the capture station (item 5).
@@ -345,6 +347,8 @@ pub struct DraftAnswer<'a> {
     pub t: &'a I18n,
     /// What the source answered.
     pub outcome: DraftOutcome,
+    /// Its drafts, joined with those of the other sources of the search.
+    pub joined: Option<JoinedLines>,
 }
 
 /// What one source answered, as the station shows it.
@@ -378,6 +382,77 @@ pub enum DraftOutcome {
     NoResponse(String),
     /// The source refused, with its message.
     Refused(String),
+}
+
+/// The lines of a search that an answer changed (copy-cataloging.md, items 23 to 24b).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JoinedLines {
+    /// The search, which the next pages name.
+    pub search: String,
+    /// The new lines and the ones with other records now.
+    pub lines: Vec<JoinedLine>,
+    /// The lines that went away.
+    pub gone: Vec<String>,
+}
+
+/// The records of one edition, from one source or more.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JoinedLine {
+    /// Its identifier in the page.
+    pub id: String,
+    /// The sum of its completeness, which puts it in order.
+    pub points: u32,
+    /// The most complete record.
+    pub best: JoinedRecord,
+    /// The others.
+    pub others: Vec<JoinedRecord>,
+    /// What the library already has of it.
+    pub library: Vec<LibraryNote>,
+    /// "N records from N sources", in the interface's language.
+    pub sources: String,
+}
+
+/// A stored record that a line may be, or belong to (copy-cataloging.md, items 26 to 28).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LibraryNote {
+    /// Fluent key of why it is here.
+    pub why_key: &'static str,
+    /// The title of the stored Instance.
+    pub title: String,
+    /// Its main contributor and date.
+    pub details: String,
+    /// The page of its family.
+    pub page: String,
+    /// What can be done with it.
+    pub offer: Option<LibraryOffer>,
+}
+
+/// Where a record can go in the library.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LibraryOffer {
+    /// Its Instance under a stored Work.
+    Instance {
+        /// The Work.
+        work: i64,
+        /// Whether title, contributor and language are the same, so that a key brings it.
+        likely: bool,
+    },
+    /// Another Work of the same family.
+    Expression {
+        /// An Instance of the stored Work.
+        beside: i64,
+    },
+}
+
+/// One record of a line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JoinedRecord {
+    /// What the list shows and approves.
+    pub draft: DraftLine,
+    /// The name of its source.
+    pub source: String,
+    /// The sum of its completeness and what it counts, in words.
+    pub completeness: String,
 }
 
 /// One draft in the station's list.
