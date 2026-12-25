@@ -135,7 +135,7 @@ async function run(name) {
     const cells = () => page.locator("main tbody tr:first-child > td").evaluateAll((all) => all.filter((cell) => cell.checkVisibility()).length);
     await page.goto(`${titles}?ordem=espera`);
     assert.ok(await oldest.isVisible());
-    assert.equal(await cells(), 4);
+    assert.equal(await cells(), 5);
     await page.locator("#colunas > summary").focus();
     await page.keyboard.press("Enter");
     await page.getByLabel(await oldest.textContent()).focus();
@@ -146,13 +146,13 @@ async function run(name) {
     await page.keyboard.press("Enter");
     await page.waitForURL(`${titles}?ordem=espera#colunas`);
     assert.equal(await oldest.count(), 0, `${name}: the heading left out is not announced`);
-    assert.equal(await cells(), 3, `${name}: its cells are left out too`);
+    assert.equal(await cells(), 4, `${name}: its cells are left out too`);
     await page.goto(titles);
     assert.equal(page.url(), `${titles}?ordem=espera`, `${name}: the kept order`);
     await page.locator("#colunas > summary").click();
     await page.getByRole("button", { name: "Back to the standard" }).click();
     await page.waitForURL(`${titles}?ordem=espera#colunas`);
-    assert.equal(await cells(), 4, `${name}: back to the standard`);
+    assert.equal(await cells(), 5, `${name}: back to the standard`);
 
     // From the list, which opens on its first title, Enter opens the queue.
     await page.goto(`${base}/equipe/circulacao/filas`);
