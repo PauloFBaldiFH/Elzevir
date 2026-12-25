@@ -1,5 +1,6 @@
 {# A serial subscription's page (docs/specs/serials/subscriptions.md, item 24). #}
 {% extends "staff_base.html" %}
+{% import "staff_figure_rows.html" as figures %}
 {% block scope %}{% endblock %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
@@ -20,7 +21,7 @@
   {% if panel.situation.is_empty() %}<p class="situation-clear">{{ t.get("subscription-situation-clear") }}</p>{% else %}<ul class="situation-list">{% for line in panel.situation %}
     <li class="situation-line {{ line.tone }}"><span class="situation-operation">{{ line.text }}</span>{% if let Some(more) = line.more %} <span>{{ more }}</span>{% endif %}{% if let Some((url, label)) = line.action %} <a class="situation-action" href="{{ url }}">{{ label }}</a>{% endif %}</li>{% endfor %}
   </ul>{% endif %}
-  <dl class="subscription-figures">{% for figure in panel.figures %}<div><dt>{{ figure.label }}</dt><dd><span class="subscription-figure">{{ figure.value }}</span>{% if let Some(note) = figure.note %} <span class="muted">{{ note }}</span>{% endif %}</dd></div>{% endfor %}</dl>
+  <dl class="subscription-figures">{% for figure in panel.figures %}<div><dt>{{ figure.label }}</dt><dd><span class="subscription-figure">{% call figures::figure(figure.value, figure.rows, figure.label, csrf, t) %}{% endcall %}</span>{% if let Some(note) = figure.note %} <span class="muted">{{ note }}</span>{% endif %}</dd></div>{% endfor %}</dl>
 </section>
 {# Zone 2, the actions (item 24.6). #}
 {% if receive_url.is_some() || panel.claim_url.is_some() || edit_url.is_some() || renew_url.is_some() || close.is_some() || routing.is_some() %}<div class="subscription-actions subscription-panel-actions">{% if let Some(url) = receive_url %}<a class="tool-btn tool-primary" href="{{ url }}">{{ t.get("issue-receive") }}</a>{% endif %}{% if let Some(url) = panel.claim_url %}<a class="tool-btn" href="{{ url }}">{{ t.get("subscription-claim") }}</a>{% endif %}{% if let Some(url) = renew_url %}<a class="tool-btn" href="{{ url }}">{{ t.get("subscription-renew") }}</a>{% endif %}{% if let Some(url) = edit_url %}<a class="tool-btn" href="{{ url }}">{{ t.get("subscription-page-edit") }}</a>{% endif %}{% if let Some((url, label)) = routing %}<a class="tool-btn" href="{{ url }}">{{ label }}</a>{% endif %}{% if let Some(button) = close %}<form method="post" action="{{ button.url }}" class="subscription-close">

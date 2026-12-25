@@ -1665,14 +1665,14 @@ a.card-works { text-decoration: none; }
 .record-defaults-values > div { display: grid; grid-template-columns: minmax(8rem, 14rem) 1fr; gap: 12px; padding: 4px 0; }
 .record-defaults-values dt { font-weight: 700; }
 .record-defaults-values dd { margin: 0; overflow-wrap: anywhere; }
-.draft-tools button, .draft-query button, .draft-by-address button, .draft-search-state button, .draft-source button { font: inherit; border: 1px solid var(--card-border); border-radius: 8px; padding: 5px 12px; background: transparent; color: var(--text-main); cursor: pointer; }
+.draft-tools button, .draft-query button, .draft-by-address button, .draft-last button, .draft-search-state button, .draft-source button { font: inherit; border: 1px solid var(--card-border); border-radius: 8px; padding: 5px 12px; background: transparent; color: var(--text-main); cursor: pointer; }
 .draft-query { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
 .draft-query label { display: flex; flex-direction: column; gap: 2px; font-size: 0.8rem; color: var(--text-muted); }
 .draft-query input { font: inherit; min-width: 0; width: 12rem; max-width: 100%; padding: 5px 8px; border: 1px solid var(--card-border); border-radius: 6px; background: var(--card-bg); color: var(--text-main); }
 .draft-more-fields { flex-basis: 100%; }
 .draft-more-fields summary { cursor: pointer; font-size: 0.8rem; color: var(--text-muted); }
 .draft-more-fields .draft-query { margin-block-start: 6px; }
-.draft-by-address { margin-block-start: 8px; }
+.draft-by-address, .draft-last { margin-block-start: 8px; }
 .draft-by-address summary { cursor: pointer; font-size: 0.8rem; color: var(--text-muted); }
 .draft-by-address label { display: inline-flex; flex-direction: column; gap: 2px; margin-block-start: 6px; font-size: 0.8rem; color: var(--text-muted); max-width: 100%; }
 .draft-by-address input { font: inherit; width: 32rem; max-width: 100%; padding: 5px 8px; border: 1px solid var(--card-border); border-radius: 6px; background: var(--card-bg); color: var(--text-main); }
@@ -4004,6 +4004,10 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 .subscription-figures dt { font-size: 0.85rem; color: var(--elzevir-color-muted); }
 .subscription-figures dd { display: grid; margin: 2px 0 0; }
 .subscription-figure { font-size: 1.15rem; font-weight: 700; overflow-wrap: anywhere; }
+/* A number that opens its rows: a link in all but the form that carries the report. */
+.figure-rows { display: inline; margin: 0; }
+.figure-rows button { min-block-size: 24px; min-inline-size: 24px; padding: 0; border: 0; background: none; color: var(--elzevir-color-primary); font: inherit; text-align: start; text-decoration: underline; cursor: pointer; }
+.figure-rows button:focus-visible { outline: 2px solid var(--elzevir-color-primary); outline-offset: 2px; }
 .subscription-panel-actions { margin: 14px 0 0; padding-top: 14px; border-top: 1px solid var(--elzevir-color-border); }
 .subscription-sections { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 14px 0 0; padding-top: 14px; border-top: 1px solid var(--elzevir-color-border); }
 .subscription-orders-table { width: 100%; border-collapse: collapse; }
