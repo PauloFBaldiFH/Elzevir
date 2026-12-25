@@ -1555,7 +1555,7 @@ const MIGRATIONS: &[&str] = &[
     // 392: the ways to the full text (full-text.md, item 10), columns that
     // `full_text::add_columns_of_full_text` adds when missing.
     "SELECT 1;",
-    // 394: the cash registers and their sessions (circulation/cash-register.md, items 1 to 27);
+    // 393: the cash registers and their sessions (circulation/cash-register.md, items 1 to 27);
     // which payment methods are cash is a column that `cash::add_columns` adds when missing.
     include_str!("cash_registers.sql"),
     // 394: who uses the library on site and the box kept (policy-choices.md, items 81 and
