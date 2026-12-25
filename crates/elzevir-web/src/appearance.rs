@@ -70,6 +70,7 @@ fn shown(state: &AppState, appearance: &Appearance) {
     state.show_forms(appearance.forms);
     state.inner.i18n.set_discovery(appearance.discovery.clone());
     state.inner.carousel.set_home(appearance.carousel);
+    state.open_full_text(&appearance.full_text);
     state.offer_languages(appearance.languages.clone(), appearance.language_selector);
 }
 
@@ -131,6 +132,8 @@ pub(crate) struct Shown {
     pub(crate) forms: Option<WrittenForms>,
     /// What search engines are told, as typed; `None` shows what they are told now.
     pub(crate) discovery: Option<DiscoveryGroup>,
+    /// The ways to the full text, as typed; `None` shows the ones in use.
+    pub(crate) full_text: Option<crate::full_text::Typed>,
 }
 
 impl Shown {
@@ -149,6 +152,7 @@ impl Shown {
             languages: None,
             forms: None,
             discovery: None,
+            full_text: None,
         }
     }
 }
@@ -208,6 +212,7 @@ pub(crate) async fn page(
         discovery: shown
             .discovery
             .unwrap_or_else(|| crate::discovery::group(t.discovery())),
+        full_text: crate::full_text::group(t, shown.full_text, &appearance.full_text),
         row_version: shown.row_version,
         notice,
         refused: refused.map(|(_, message)| message),
@@ -249,6 +254,7 @@ pub(crate) async fn form(
         Some("sem-icone") => Some(t.get("appearance-icon-removed")),
         Some("idiomas") => Some(t.get("appearance-languages-saved")),
         Some("buscadores") => Some(t.get("appearance-discovery-saved")),
+        Some("texto-completo") => Some(t.get("appearance-full-text-saved")),
         Some("formas") => Some(t.get("appearance-forms-saved")),
         Some("carrossel") => Some(t.get("appearance-carousel-saved")),
         _ => None,
@@ -292,6 +298,7 @@ pub(crate) async fn save(
         languages: None,
         forms: None,
         discovery: None,
+        full_text: None,
     };
     let checked = match (
         LibraryName::new(&fields.name),
@@ -695,6 +702,7 @@ mod tests {
             language_selector: LanguageSelector::default(),
             forms: WrittenForms::default(),
             discovery: elzevir_domain::discovery::Discovery::default(),
+            full_text: elzevir_app::full_text::FullText::default(),
             row_version: 3,
         };
         assert_eq!(

@@ -1552,6 +1552,9 @@ const MIGRATIONS: &[&str] = &[
     // 391: what an account of some branches does not do for the others (staff-profiles.md, item
     // 42d), columns added by `circulation_settings::add_own_branch_columns`.
     "",
+    // 392: the ways to the full text (full-text.md, item 10), columns that
+    // `full_text::add_columns_of_full_text` adds when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1838,6 +1841,8 @@ const NEXT_SHELF_VERSION: i64 = 388;
 const RENTAL_FEES_VERSION: i64 = 389;
 /// The migration of what on-site loans count for and become (W2-29).
 const ON_SITE_LOANS_VERSION: i64 = 390;
+/// The migration of the ways to the full text (W4-11).
+const FULL_TEXT_VERSION: i64 = 392;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2295,6 +2300,7 @@ fn add_portal_columns(connection: &Connection, version: i64) -> Result<(), Store
     match version {
         POPULAR_VERSION => crate::popular::add_choice(connection)?,
         NEXT_SHELF_VERSION => crate::next_shelf::add_choice(connection)?,
+        FULL_TEXT_VERSION => crate::full_text::add_columns_of_full_text(connection)?,
         _ => {}
     }
     add_fee_choice_columns(connection, version)

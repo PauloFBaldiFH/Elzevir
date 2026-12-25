@@ -1927,6 +1927,40 @@ fn the_migration_of_the_empty_search_keeps_what_follows_a_content() {
     assert!(days(366).is_err() && days(-1).is_err() && days(0).is_ok());
 }
 
+#[test]
+fn the_migration_of_the_full_text_keeps_what_was_chosen_when_it_runs_again() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    let (before, version) = (FULL_TEXT_VERSION - 1, FULL_TEXT_VERSION);
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, before, false).unwrap();
+    migrate_range(&mut connection, before, version, false).unwrap();
+    let kept = |connection: &Connection| -> [Option<String>; 5] {
+        connection
+            .query_row(
+                "SELECT proxy_address, proxy_sites, resolver_address, resolver_label,
+                        resolver_kinds
+                 FROM appearance WHERE id = 1",
+                [],
+                |row| {
+                    Ok([
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                    ])
+                },
+            )
+            .unwrap()
+    };
+    assert_eq!(kept(&connection), [const { None }; 5]);
+    connection
+        .execute("UPDATE appearance SET resolver_kinds = 'serial'", [])
+        .unwrap();
+    migrate_range(&mut connection, before, version, false).unwrap();
+    assert_eq!(kept(&connection)[4].as_deref(), Some("serial"));
+}
+
 /// A merge can put a new migration in the middle of the list without a conflict, which would
 /// give a number that libraries already ran to other SQL. Every entry from 229 on says its
 /// number, so the numbers written must follow one another up to the last entry.

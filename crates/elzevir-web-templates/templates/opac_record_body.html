@@ -88,13 +88,13 @@
 {% if !online.is_empty() %}
 <div class="field-row online-access">
   <span class="field-label">{{ t.get("opac-record-online") }}</span>
-  {% for location in online %}<span class="field-value">{% if location.link %}<a class="online-link" href="{{ location.address }}" rel="noopener noreferrer">{{ location.address }}</a>{% else %}{{ location.address }}{% endif %}</span>{% endfor %}
+  {% for location in online %}<span class="field-value">{% if location.link %}<a class="online-link" href="{% if let Some(through) = location.through %}{{ through }}{% else %}{{ location.address }}{% endif %}" rel="noopener noreferrer">{{ location.address }}</a>{% if location.through.is_some() %} <span class="muted">{{ t.get("opac-record-by-subscription") }}</span>{% endif %}{% else %}{{ location.address }}{% endif %}</span>{% endfor %}
 </div>
 {% endif %}
 {% if !related.is_empty() %}
 <div class="field-row related-resources">
   <span class="field-label">{{ t.get("opac-record-related") }}</span>
-  {% for location in related %}<span class="field-value">{% if location.link %}<a class="online-link" href="{{ location.address }}" rel="noopener noreferrer">{{ location.address }}</a>{% else %}{{ location.address }}{% endif %}{% for note in location.notes %} · {{ note }}{% endfor %}</span>{% endfor %}
+  {% for location in related %}<span class="field-value">{% if location.link %}<a class="online-link" href="{% if let Some(through) = location.through %}{{ through }}{% else %}{{ location.address }}{% endif %}" rel="noopener noreferrer">{{ location.address }}</a>{% if location.through.is_some() %} <span class="muted">{{ t.get("opac-record-by-subscription") }}</span>{% endif %}{% else %}{{ location.address }}{% endif %}{% for note in location.notes %} · {{ note }}{% endfor %}</span>{% endfor %}
 </div>
 {% endif %}
 {% endblock %}
