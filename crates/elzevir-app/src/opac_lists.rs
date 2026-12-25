@@ -9,9 +9,10 @@ use elzevir_domain::patron::PatronId;
 use elzevir_domain::record_list::{ListAct, ListSort, ListStanding, WhoMayChange, may};
 
 use elzevir_marc::Limits;
+use jiff::civil::Date;
 
 use crate::catalog::CatalogReader;
-use crate::citation::{CitationFormat, cite, cite_all};
+use crate::citation::{CitationFormat, Reference, abnt_read_on, cite, cite_all};
 use crate::export::{RecordExportError, RecordSource, public_marc_record};
 use crate::opac::{OpacError, ResultRow, with_availability};
 use crate::opac_rules::OpacSight;
@@ -235,6 +236,77 @@ pub fn list_file<S: RecordSource + ?Sized>(
         }
     }
     Ok(Some(cite_all(&cited, format)))
+}
+
+/// The ABNT references of a list's titles (item 7a).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListReferences {
+    /// The list's name.
+    pub name: String,
+    /// The references, in alphabetical order (NBR 6023, 9.1).
+    pub references: Vec<Reference>,
+    /// How many titles the reader sees whose record could not be written.
+    pub left_out: usize,
+}
+
+/// The references of list `id`, those of its titles that the OPAC shows, as read on
+/// `accessed`: a published list for anyone, or, when `patron` is given, one they own or
+/// share. `None` for a list the reader may not see. `deposit` gives the address of an
+/// Instance's published deposit, if any.
+///
+/// # Errors
+///
+/// When the lists, the index or the catalog cannot be read.
+pub fn list_references<S: RecordSource + ?Sized>(
+    lists: ReaderLists<'_>,
+    index: &dyn SearchIndex,
+    records: &S,
+    id: ListId,
+    limits: &Limits,
+    (deposit, accessed): (impl Fn(InstanceId) -> Option<String>, Date),
+) -> Result<Option<ListReferences>, OpacListError> {
+    let found = match lists {
+        ReaderLists::Published(lists) => lists
+            .library_list(id)?
+            .filter(|list| list.published)
+            .map(|list| (list.name, list.entries)),
+        ReaderLists::Patron(lists, patron) => lists
+            .patron_list(patron, id)?
+            .map(|list| (list.name, list.entries)),
+    };
+    let Some((name, entries)) = found else {
+        return Ok(None);
+    };
+    let asked = instances(&entries);
+    let shown = index.among(&asked, SearchScope::Public, None, 0, asked.len())?;
+    let mut references = Vec::with_capacity(shown.hits.len());
+    let mut left_out = 0;
+    for hit in shown.hits {
+        match public_marc_record(records, hit.instance, limits) {
+            Ok(Some(record)) => references.push(abnt_read_on(
+                &record,
+                deposit(hit.instance).as_deref(),
+                accessed,
+            )),
+            Ok(None) | Err(RecordExportError::Failure(_)) => left_out += 1,
+            Err(RecordExportError::Read(error)) => return Err(OpacError::Catalog(error).into()),
+        }
+    }
+    references.sort_by_cached_key(Reference::filing_key);
+    Ok(Some(ListReferences {
+        name,
+        references,
+        left_out,
+    }))
+}
+
+/// Whose lists a reader asks for.
+#[derive(Clone, Copy)]
+pub enum ReaderLists<'a> {
+    /// The library's published lists, for anyone.
+    Published(&'a dyn LibraryLists),
+    /// The lists a patron owns or shares.
+    Patron(&'a dyn PatronLists, PatronId),
 }
 
 /// One line of a patron's "My lists" (item 15).

@@ -2,7 +2,7 @@
 source: crates/elzevir-app/tests/citation.rs
 expression: "format!(\"{}\\n\\n{}\\n\", abnt(record).text(), catalog_card(record).text())"
 ---
-UNIVERSIDADE DE SÃO PAULO. Departamento de Economia. Economia aplicada: EA / [Universidade de Sao Paulo, Departamento de Economia; Fundacao Instituto de Pesquisas Economicas]. São Paulo: Departamento de Economia da Universidade de Sao Paulo : FIPE, 1997-.
+ECONOMIA APLICADA: EA / [Universidade de Sao Paulo, Departamento de Economia; Fundacao Instituto de Pesquisas Economicas]. São Paulo: Departamento de Economia da Universidade de Sao Paulo : FIPE, 1997- . ISSN 1413-8050.
 
 D47	Economia aplicada EA / [Universidade de Sao Paulo, Departamento de Economia; Fundacao Instituto de Pesquisas Economicas]. – São Paulo Departamento de Economia da Universidade de Sao Paulo : FIPE 1997-
 		Trimestral
