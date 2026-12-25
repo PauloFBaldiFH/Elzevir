@@ -34,11 +34,9 @@ impl<'a> Opened<'a> {
         let operator = session.identity.id;
         let branches = match state.reports.clone() {
             None => Vec::new(),
-            Some(reader) => {
-                tokio::task::spawn_blocking(move || reader.granted_branches(operator))
-                    .await
-                    .map_or_else(|_| Vec::new(), Result::unwrap_or_default)
-            }
+            Some(reader) => tokio::task::spawn_blocking(move || reader.granted_branches(operator))
+                .await
+                .map_or_else(|_| Vec::new(), Result::unwrap_or_default),
         };
         Self {
             session,

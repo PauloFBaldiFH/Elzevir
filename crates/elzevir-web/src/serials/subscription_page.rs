@@ -22,10 +22,10 @@ use elzevir_domain::serial::receiving::IssueState;
 use elzevir_domain::serial::subscription::{PreviewIssue, PreviewStart, Terms};
 use elzevir_web_templates::{I18n, StaffSubscription, SubscriptionFact, SubscriptionIssue};
 
+use super::figures::Opened;
 use super::frequencies::{frequency_name, rule_text};
 use super::patterns::{pattern_name, today};
 use super::subscriptions::{DELETED, LIST, Ports, number_of, open, state_chip};
-use super::figures::Opened;
 use super::{history, issues, panel, relations, renewal, titles};
 use crate::patrons::shown;
 use crate::security::tokens_match;

@@ -40,7 +40,7 @@ fn filled(data: &Path, subscription: i64, other: i64) {
              INSERT INTO order_line_subscriptions (line_id, subscription_id)
                  SELECT value, iif(value = 505, {other}, {subscription})
                  FROM json_each('[501, 502, 503, 504, 505]');
-             INSERT INTO staff_permissions SELECT id, value FROM staff_accounts,
+             INSERT INTO staff_permissions SELECT staff_accounts.id, value FROM staff_accounts,
                     json_each('[\"orders\", \"report_studio\"]')
                  WHERE login = 'periodicos';
              INSERT OR IGNORE INTO report_branch_grants (staff_id, branch_id)
@@ -82,7 +82,12 @@ fn opened(address: SocketAddr, session: &str, form: &[(String, String)]) -> Stri
     let fields: Vec<_> = (form.iter())
         .map(|(name, value)| (name.as_str(), value.as_str()))
         .collect();
-    let answer = post(address, session, "/equipe/relatorios/estudio/lista", &fields);
+    let answer = post(
+        address,
+        session,
+        "/equipe/relatorios/estudio/lista",
+        &fields,
+    );
     assert_status(&answer, 200);
     body(&answer).to_owned()
 }
@@ -123,9 +128,15 @@ fn a_subscription_s_numbers_are_those_of_the_reports_they_open() {
         assert_eq!([*came, *late], ["8", absent], "{planned:?}");
         for (number, form) in &numbers[..2] {
             let rows = opened(address, &reader, form);
-            let count = rows.split("autofocus>").nth(1).unwrap();
+            let count = rows
+                .split("<p role=\"status\" tabindex=\"-1\" autofocus>")
+                .nth(1)
+                .unwrap();
             let count = count.split('<').next().unwrap();
-            assert!(count.starts_with(&format!("{number} ")), "{number}: {count}");
+            assert!(
+                count.starts_with(&format!("{number} ")),
+                "{number}: {count}"
+            );
         }
         for (cost, form) in &numbers[2..] {
             let rows = opened(address, &reader, form);
@@ -139,8 +150,14 @@ fn a_subscription_s_numbers_are_those_of_the_reports_they_open() {
     let page = get(address, &reader, &place);
     let (_, form) = &numbers(body(&page))[3];
     let rows = opened(address, &reader, form);
-    assert!(rows.contains("501") && rows.contains("502"), "{rows}");
-    assert!(!rows.contains("503") && !rows.contains("505"), "{rows}");
+    assert!(
+        rows.contains("<td>501</td>") && rows.contains("<td>502</td>"),
+        "{rows}"
+    );
+    assert!(
+        !rows.contains("<td>503</td>") && !rows.contains("<td>505</td>"),
+        "{rows}"
+    );
     assert!(rows.contains("Romance Fictício das Marés"), "{rows}");
 
     // Another session's token opens nothing.
@@ -149,7 +166,12 @@ fn a_subscription_s_numbers_are_those_of_the_reports_they_open() {
     let fields: Vec<_> = (stolen.iter())
         .map(|(name, value)| (name.as_str(), value.as_str()))
         .collect();
-    let refused = post(address, &reader, "/equipe/relatorios/estudio/lista", &fields);
+    let refused = post(
+        address,
+        &reader,
+        "/equipe/relatorios/estudio/lista",
+        &fields,
+    );
     assert_status(&refused, 403);
     assert_eq!(csrf(body(&page)), form[0].1);
 
@@ -165,6 +187,7 @@ fn a_subscription_s_numbers_are_those_of_the_reports_they_open() {
          DELETE FROM staff_permissions WHERE permission = 'orders';",
     )
     .unwrap();
+    let reader = sign_in(address, "periodicos");
     let page = get(address, &reader, &place);
     assert_eq!(numbers(body(&page)).len(), 2, "{page}");
 }
