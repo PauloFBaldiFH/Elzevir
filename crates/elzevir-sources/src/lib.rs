@@ -45,7 +45,7 @@ pub use credentials::Credentials;
 pub use elzevir_app::source_servers::{RecordCharset, RecordSyntax, SruVersion};
 pub use job::Pace;
 pub use kept::KeptAnswers;
-pub use response::{MAX_RESPONSE_BYTES, ParsedResponse, parse};
+pub use response::{MAX_RESPONSE_BYTES, ParsedResponse, SentRecord, parse};
 pub use server_test::test_server;
 pub use z3950_client::{Dialer, Z3950Server, to_utf8};
 
@@ -727,7 +727,10 @@ fn retrieve(
             let records = records
                 .into_iter()
                 .filter_map(|record| {
-                    let received = ReceivedRecord::of_utf8(record);
+                    let received = match record {
+                        SentRecord::Marc(record) => ReceivedRecord::of_utf8(record),
+                        SentRecord::Rdf(document) => ReceivedRecord::bibframe(document),
+                    };
                     if received.is_none() {
                         skipped = skipped.saturating_add(1);
                     }
@@ -895,7 +898,7 @@ fn bibliographic(received: ReceivedRecord, origin: &str) -> Option<Draft> {
     reason = "the same reader type as `bibliographic`, which keeps the record"
 )]
 fn authority(received: ReceivedRecord, origin: &str) -> Option<AuthorityDraft> {
-    AuthorityDraft::of(&received.record, origin)
+    AuthorityDraft::of(received.record.marc()?, origin)
 }
 
 impl<T: Transport, D: Dialer> DraftSource for DraftSources<T, D> {

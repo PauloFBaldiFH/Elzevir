@@ -198,6 +198,7 @@ impl Library {
             pickup: self.branch,
             from: None,
             until: None,
+            note: None,
             at: AT.parse().unwrap(),
             by_patron: false,
         };

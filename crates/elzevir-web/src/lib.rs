@@ -81,6 +81,7 @@ mod circulation;
 mod circulation_choices;
 mod circulation_rules;
 mod citation;
+mod cite_page;
 mod claims_to_look_for;
 mod code_list;
 mod concepts;
@@ -2634,6 +2635,7 @@ fn content_routes() -> Router<AppState> {
         .merge(own_list_adding::routes())
         .merge(own_list_invitation::routes())
         .merge(opac_lists::routes())
+        .merge(cite_page::routes())
         .route(
             "/equipe/conteudo",
             get(contents::list).post(contents::create),
