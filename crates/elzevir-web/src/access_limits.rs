@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The library's choices about its staff accounts, handed to what counts refusals, keeps
 //! sessions and draws pages in memory (docs/specs/operations/policy-choices.md, items 48, 61,
-//! 67, 69 and 72).
+//! 67, 69 and 73).
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;

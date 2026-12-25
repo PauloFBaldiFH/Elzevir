@@ -1061,11 +1061,31 @@ pub(crate) fn add_sign_in_columns(connection: &Connection) -> rusqlite::Result<(
 /// Migration 380: where a staff session starts (staff-profiles.md, items 58 to 60), empty
 /// at first, so Koha's defaults hold and, with no network typed, nothing changes.
 pub(crate) fn add_session_branch_columns(connection: &Connection) -> rusqlite::Result<()> {
-    for column in [
-        "ask_branch",
-        "branch_by_network",
-        "branch_only_from_network",
-    ] {
+    add_staff_flags(
+        connection,
+        &[
+            "ask_branch",
+            "branch_by_network",
+            "branch_only_from_network",
+        ],
+    )
+}
+
+/// Migration 384: which screens of rules open at the branch the session is at
+/// (staff-profiles.md, item 61), empty at first, so they open at every branch as they did.
+pub(crate) fn add_opening_branch_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_staff_flags(
+        connection,
+        &[
+            "loan_rules_at_session_branch",
+            "overdue_notices_at_session_branch",
+        ],
+    )
+}
+
+/// Adds to `staff_settings` the yes-or-no columns it lacks.
+fn add_staff_flags(connection: &Connection, columns: &[&str]) -> rusqlite::Result<()> {
+    for column in columns {
         let present: bool = connection.query_row(
             "SELECT EXISTS (SELECT 1 FROM pragma_table_info('staff_settings') WHERE name = ?1)",
             [column],
@@ -1170,8 +1190,8 @@ pub(crate) fn add_own_branch_items_columns(connection: &Connection) -> rusqlite:
     Ok(())
 }
 
-/// Whether the search of the Patrons module suggests patrons (migration 384;
-/// policy-choices.md, item 72), empty at first.
+/// Whether the search of the Patrons module suggests patrons (migration 385;
+/// policy-choices.md, item 73), empty at first.
 pub(crate) fn add_patron_suggestions_column(connection: &Connection) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
         "SELECT EXISTS (SELECT 1 FROM pragma_table_info('staff_settings')
@@ -1601,6 +1621,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::AskBranch => "ask_branch",
         ChoiceKey::BranchByNetwork => "branch_by_network",
         ChoiceKey::BranchOnlyFromNetwork => "branch_only_from_network",
+        ChoiceKey::LoanRulesAtSessionBranch => "loan_rules_at_session_branch",
+        ChoiceKey::OverdueNoticesAtSessionBranch => "overdue_notices_at_session_branch",
         ChoiceKey::DeskSounds => "desk_sounds",
         ChoiceKey::FirstWeekday => "first_weekday",
         ChoiceKey::LimitedItemFields => "limited_item_fields",

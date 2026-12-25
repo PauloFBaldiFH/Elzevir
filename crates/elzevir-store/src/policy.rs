@@ -152,6 +152,8 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     ask_branch,
                     branch_by_network,
                     branch_only_from_network,
+                    loan_rules_at_session_branch,
+                    overdue_notices_at_session_branch,
                     patron_suggestions
                FROM staff_settings WHERE id = 1",
             [],
@@ -171,7 +173,9 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     ask_branch: flag(row, 9)?,
                     branch_by_network: flag(row, 10)?,
                     branch_only_from_network: flag(row, 11)?,
-                    patron_suggestions: flag(row, 12)?,
+                    loan_rules_at_session_branch: flag(row, 12)?,
+                    overdue_notices_at_session_branch: flag(row, 13)?,
+                    patron_suggestions: flag(row, 14)?,
                 })
             },
         )
