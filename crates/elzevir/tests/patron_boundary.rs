@@ -457,7 +457,7 @@ fn no_staff_page_names_a_patron_of_a_branch_out_of_sight() {
     assert_eq!(showing, awaiting, "pages that name a patron out of sight");
     // The record is refused in words, for reading and for a form made by hand.
     let record = request(address, "GET", "/equipe/leitores/1", &html, "");
-    assert!(record.starts_with("HTTP/1.1 403"), "{record}");
+    assert!(record.starts_with("HTTP/1.0 403"), "{record}");
     assert!(record.contains("Unidade Fictícia"), "{record}");
     let posted = request(
         address,
@@ -466,7 +466,7 @@ fn no_staff_page_names_a_patron_of_a_branch_out_of_sight() {
         &format!("{html}Content-Type: application/x-www-form-urlencoded\r\n"),
         &format!("csrf={token}"),
     );
-    assert!(posted.starts_with("HTTP/1.1 403"), "{posted}");
+    assert!(posted.starts_with("HTTP/1.0 403"), "{posted}");
     // The search says whose patrons it looked at, the same for somebody and for nobody.
     let search = |typed: &str| {
         let path = format!("/equipe/leitores?q={typed}");
