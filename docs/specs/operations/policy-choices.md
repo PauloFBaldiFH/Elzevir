@@ -1023,7 +1023,7 @@
     the permission `change_item_fields` and without cataloguing
     ([item batches](../catalog/item-batches.md), items 40 to 44). With nothing
     marked, they change every field, as in Koha.
-69. **The fee of a hold, in the group "Holds"** (evolution roadmap item `W2-33`).
+71. **The fee of a hold, in the group "Holds"** (evolution roadmap item `W2-33`).
     `circulation.holds.hold_fee_mode` (Koha: `HoldFeeMode`, `not_always`) says
     when the patron pays it, and `circulation.holds.title_hold_fee` (Koha:
     `TitleHoldFeeStrategy`, `highest`) which of the Items' fees a hold on the
