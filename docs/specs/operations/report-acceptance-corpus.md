@@ -69,6 +69,8 @@
    - C-01 and C-07 say whether the Item is on loan. C-17 says it too, with how many times the Item was lent, which counts every branch, and how many times those loans were renewed, which adds up the loans the account reads.
    - C-10 has the renewals Elzevir recorded from this version on, and of the earlier ones those that the audit log or the loan still tells ([renewal](../circulation/renewal.md), item 6c).
 
+13. **In R7**, every accepted entry is a [ready report](reports.md#ready-reports) an operator takes a copy of (`RS7-04`), with no local code and with the permissions it needs said. The [switch list](../migration/koha-left-behind.md#where-each-saved-report-goes) gives one destination to each of the 28 (`RS7-05`): the ready report for the twenty-six that are built, and no source, with the reason, for C-15 and C-18. A library's own texts differ from these, so the list compares what each one reads and asks, not its name.
+
 ## 3. What Koha's reporting module offers
 
 Checked in the reference source, not in a running Koha. "Today" is the Studio on `main` at `be7fbe82`.
