@@ -10,16 +10,28 @@ use elzevir_app::pending::{
     CirculationPending, CirculationWork, PatronsPending, PatronsWork, PendingCounts, PendingError,
     PendingReader,
 };
+use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::{BranchId, ItemId};
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp, Zoned};
 use rusqlite::Connection;
 
-use crate::ElzevirStore;
+use crate::{ElzevirStore, StoreError};
 
-fn count(connection: &Connection, sql: &str) -> rusqlite::Result<u64> {
-    let counted: i64 = connection.query_row(sql, [], |row| row.get(0))?;
+/// The notices the print queue (notices.rs, `pending`) has for `actor`, by its predicate and
+/// joins.
+fn to_print(connection: &Connection, actor: StaffId) -> Result<u64, StoreError> {
+    let sight = crate::patron_sight::seen_by(connection, actor)?;
+    let counted: i64 = connection
+        .prepare_cached(
+            "SELECT count(*) FROM notices n
+             JOIN patrons p ON p.id = n.patron_id
+             JOIN branches b ON b.id = n.branch_id
+             WHERE n.status = 'pending' AND n.transport = 'print'
+               AND (?1 IS NULL OR p.branch_id IN (SELECT value FROM json_each(?1)))",
+        )?
+        .query_row([sight], |row| row.get(0))?;
     Ok(u64::try_from(counted).unwrap_or(0))
 }
 
@@ -207,6 +219,7 @@ fn asked_to_cancel(connection: &Connection, branch: Option<BranchId>) -> rusqlit
 impl PendingReader for ElzevirStore {
     fn pending(
         &self,
+        actor: StaffId,
         now: Timestamp,
         branch: Option<BranchId>,
     ) -> Result<PendingCounts, PendingError> {
@@ -216,14 +229,10 @@ impl PendingReader for ElzevirStore {
                     overdue: overdue(c, now, branch)?,
                     waiting_holds: waiting(c, branch)?,
                     cancellation_requests: asked_to_cancel(c, branch)?,
-                    notices_to_print: count(
-                        c,
-                        "SELECT count(*) FROM notices
-                         WHERE status = 'pending' AND transport = 'print'",
-                    )?,
+                    notices_to_print: to_print(c, actor)?,
                 })
             })
-            .map_err(|error: rusqlite::Error| PendingError(error.to_string()))
+            .map_err(|error: StoreError| PendingError(error.to_string()))
     }
 }
 
@@ -236,6 +245,7 @@ fn length<T>(rows: &[T]) -> u64 {
 impl CirculationPending for ElzevirStore {
     fn circulation_work(
         &self,
+        actor: StaffId,
         now: &Zoned,
         branch: Option<BranchId>,
     ) -> Result<CirculationWork, PendingError> {
@@ -257,37 +267,29 @@ impl CirculationPending for ElzevirStore {
                     .unwrap_or(u64::MAX),
                     overdue: overdue(c, now.timestamp(), branch)?,
                     waiting_holds: waiting(c, branch)?,
-                    // The predicate and joins of the print queue (notices.rs, `pending`).
-                    notices_to_print: count(
-                        c,
-                        "SELECT count(*) FROM notices n
-                         JOIN patrons p ON p.id = n.patron_id
-                         JOIN branches b ON b.id = n.branch_id
-                         WHERE n.status = 'pending' AND n.transport = 'print'",
-                    )?,
+                    notices_to_print: to_print(c, actor)?,
                     loan_notes: crate::loan_notes::unseen(c, branch)?,
                     claimed_items: crate::return_claims::looked_for_count(c, branch)?,
                 })
             })
-            .map_err(|error: rusqlite::Error| PendingError(error.to_string()))
+            .map_err(|error: StoreError| PendingError(error.to_string()))
     }
 }
 
 impl PatronsPending for ElzevirStore {
-    fn patrons_work(&self) -> Result<PatronsWork, PendingError> {
+    fn patrons_work(&self, actor: StaffId) -> Result<PatronsWork, PendingError> {
         self.readers()
             .read(|c| {
+                let sight = crate::patron_sight::seen_by(c, actor)?;
+                let sight = sight.as_deref();
                 Ok(PatronsWork {
-                    detail_requests: length(&crate::patron_details::requests(c, None)?),
-                    erasure_requests: length(&crate::patron_erasure::requests(c)?),
-                    discharge_requests: count(
-                        c,
-                        "SELECT count(*) FROM patron_discharges
-                         WHERE issued_at IS NULL AND closed_at IS NULL",
-                    )?,
+                    detail_requests: length(&crate::patron_details::requests(c, None, sight)?),
+                    erasure_requests: length(&crate::patron_erasure::requests(c, sight)?),
+                    discharge_requests: u64::try_from(crate::discharges::waiting_count(c, sight)?)
+                        .unwrap_or(u64::MAX),
                 })
             })
-            .map_err(|error: rusqlite::Error| PendingError(error.to_string()))
+            .map_err(|error: StoreError| PendingError(error.to_string()))
     }
 }
 

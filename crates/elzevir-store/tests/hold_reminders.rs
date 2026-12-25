@@ -415,7 +415,14 @@ fn the_reminder_goes_as_the_patron_wants_or_on_one_paper() {
             "3 print - Central 2026-12-23 I3",
         ]
     );
-    assert_eq!(library.store.pending_prints(10).unwrap().len(), 2);
+    assert_eq!(
+        library
+            .store
+            .pending_prints(elzevir_app::staff::StaffId(0), 10)
+            .unwrap()
+            .len(),
+        2
+    );
     assert_eq!(library.store.pending_mobiles(10).unwrap().len(), 2);
 }
 
