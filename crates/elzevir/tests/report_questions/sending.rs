@@ -231,3 +231,154 @@ fn a_tool_is_offered_to_an_account_that_can_use_it() {
         403,
     );
 }
+
+fn enrol(db: &rusqlite::Connection, patrons: i64) {
+    db.execute_batch(
+        "INSERT INTO patron_categories (id, name, enrolment_months) VALUES (71, 'Adult', 12);
+         INSERT INTO report_branch_grants (staff_id, branch_id)
+            SELECT id, 71 FROM staff_accounts WHERE login = 'sender';
+         INSERT INTO staff_permissions (staff_id, permission)
+            SELECT id, 'staff_accounts' FROM staff_accounts WHERE login = 'other';",
+    )
+    .unwrap();
+    db.execute(
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1)
+         INSERT INTO patrons (id, cardnumber, surname, first_name, branch_id, category_id,
+                              enrolled, expires)
+         SELECT 5000 + i, 'P' || i, 'Fictional ' || i, 'Ada', 71, 71, '2024-01-01', '2030-01-01'
+         FROM n",
+        [patrons],
+    )
+    .unwrap();
+}
+
+#[test]
+fn patrons_reach_the_batch_and_the_cards_and_the_history_says_so() {
+    let data = sharing_accounts();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    shelve(&db, 1);
+    enrol(&db, 1200);
+    for permission in ["see_patrons", "edit_patrons"] {
+        permit(&db, permission);
+    }
+    let (_server, addr) = start(data.path());
+    let sender = sign_in(addr, "sender");
+    // No personal column: that they are a list of patrons is enough for the History.
+    let all = json!({
+        "version": 2, "entity": "patron",
+        "show": {"rows": {"columns": [{"field": "expires_on"}], "order": [{"by": "id", "descending": true}]}}
+    });
+    assert_status(&keep(addr, &sender, "Readers", &all), 303);
+    let page = send(addr, &sender, &format!("{STUDIO}/1/rodar"), "");
+    assert!(
+        page.contains("Every patron of the report goes") && !page.contains(r#"value="item-batch""#),
+        "{page}"
+    );
+
+    // As many as a batch of patrons takes at a time go together.
+    let batch = press(addr, &sender, &page, "patron-batch");
+    assert_status(&batch, 200);
+    assert!(
+        batch.contains("1200 patrons of the report are ready to go."),
+        "{batch}"
+    );
+    assert!(!batch.contains("Fictional") && batch.contains("Open with patrons 1 to 1200"));
+    let numbers = sent(&batch, "patrons").concat().concat();
+    let expected: Vec<_> = (5001..=6200).rev().map(|id: i64| id.to_string()).collect();
+    assert_eq!(numbers, expected.join(" "));
+    let to_batch = |fields: &str| {
+        let form = format!(
+            "csrf={}&way=patrons&patrons={}{fields}",
+            csrf(&batch),
+            numbers.replace(' ', "+")
+        );
+        let headers = format!("{sender}Content-Type: application/x-www-form-urlencoded\r\n");
+        request(addr, "POST", "/equipe/leitores/lotes/novo", &headers, &form)
+    };
+    // The tool opens with them chosen, and asks what to change.
+    let form = to_batch("");
+    assert_status(&form, 200);
+    assert!(
+        form.contains(r#"value="patrons" checked autofocus> 1200 patrons sent by another page"#),
+        "{form}"
+    );
+    assert!(!form.contains("role=\"alert\""));
+    db.execute("DELETE FROM patrons WHERE id = 5007", [])
+        .unwrap();
+    let preview = to_batch("&what=expires&expires=2031-01-01");
+    assert_status(&preview, 200);
+    assert!(preview.contains("Change 1199 patrons"), "{preview}");
+    assert!(preview.contains("1 patron was anonymized or deleted since, and is left out"));
+    let done = to_batch("&what=expires&expires=2031-01-01&seen=1199");
+    assert_status(&done, 303);
+    let sql = "SELECT count(*) FROM patrons WHERE expires = '2031-01-01'";
+    let changed: i64 = db.query_row(sql, [], |row| row.get(0)).unwrap();
+    assert_eq!(changed, 1199);
+
+    let cards = press(addr, &sender, &page, "patron-cards");
+    let parts = sent(&cards, "leitor");
+    assert_eq!(parts.iter().map(Vec::len).collect::<Vec<_>>(), [1000, 199]);
+    let asked = format!(
+        "/equipe/etiquetas/lotes/carteirinhas/adicionar?leitor={}",
+        parts[0].join("&leitor=")
+    );
+    let chooser = request(addr, "GET", &asked, &sender, "");
+    assert_status(&chooser, 200);
+    assert_eq!(chooser.matches(r#"name="leitor""#).count(), 1000);
+
+    let kept = super::patrons::logged(&db);
+    assert!(
+        kept[1].contains(r#""patron_fields":["id"],"sent_to":"patron-batch""#),
+        "{kept:?}"
+    );
+    let manager = sign_in(addr, "other");
+    let sql = "SELECT id FROM staff_accounts WHERE login = 'sender'";
+    let id: i64 = db.query_row(sql, [], |row| row.get(0)).unwrap();
+    let path = format!("/equipe/admin/perfis/contas/{id}/historico");
+    let trail = request(addr, "GET", &path, &manager, "");
+    for tool in ["Change patrons in batch", "Add to a card batch"] {
+        let line = format!("to “{tool}” with patron data: ");
+        assert_eq!(trail.matches(&line).count(), 1, "{tool}: {trail}");
+    }
+}
+
+#[test]
+fn a_tool_of_patrons_asks_for_its_permission_and_holds_have_none() {
+    let data = sharing_accounts();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    shelve(&db, 1);
+    enrol(&db, 2);
+    permit(&db, "see_patrons");
+    permit(&db, "holds");
+    db.execute(
+        "INSERT INTO holds (patron_id, instance_id, pickup_id, priority, placed_on, created_at)
+         SELECT 5001, instance_id, 71, 1, '2026-12-01',
+                '2026-12-01T10:00:00-03:00[America/Sao_Paulo]' FROM items",
+        [],
+    )
+    .unwrap();
+    let (_server, addr) = start(data.path());
+    let sender = sign_in(addr, "sender");
+    let list = |entity: &str| json!({"version": 2, "entity": entity, "show": {"rows": {"columns": [{"field": "id"}]}}});
+    assert_status(&keep(addr, &sender, "Readers", &list("patron")), 303);
+    assert_status(&keep(addr, &sender, "Holds", &list("hold")), 303);
+    let page = send(addr, &sender, &format!("{STUDIO}/1/rodar"), "");
+    assert!(
+        page.contains(r#"value="patron-cards""#) && !page.contains(r#"value="patron-batch""#),
+        "{page}"
+    );
+    let form = without_button(&page, "patron-cards");
+    let forged = format!("csrf={}&{form}&to=patron-batch", csrf(&page));
+    let refused = post(addr, &sender, &forged);
+    assert_status(&refused, 403);
+    assert!(
+        refused.contains("needs a permission this account does not have"),
+        "{refused}"
+    );
+    let holds = send(addr, &sender, &format!("{STUDIO}/2/rodar"), "");
+    assert!(
+        holds.contains("no tool yet that changes many holds at once")
+            && !holds.contains(r#"name="to""#),
+        "{holds}"
+    );
+}

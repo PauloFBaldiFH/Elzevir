@@ -386,6 +386,8 @@ pub enum What {
         fields: Vec<String>,
         /// Whether it left as a file.
         file: bool,
+        /// The tool its patrons were sent to, by its name in the Studio.
+        sent_to: Option<String>,
     },
     /// Policy choices were saved (`Some`) or emptied back to the file or Koha's default
     /// (`None`), in the order the command gives them (policy-choices.md, item 21).
@@ -641,6 +643,7 @@ fn report_line(entry: &TrailEntry) -> Option<What> {
         },
         fields: run.patron_fields,
         file: run.download.is_some(),
+        sent_to: run.sent_to,
     })
 }
 
