@@ -10,13 +10,15 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use elzevir_app::reports::definition::{self, Definition, MAX_TEXT};
+use elzevir_app::reports::institution::ReportRefusal;
 use elzevir_app::reports::studio::{self, Draft, PreviewError};
 use elzevir_app::reports::{ReportError, ReportReader};
 use elzevir_app::staff::{Permission, StaffAccount, StaffId};
 use elzevir_web_templates::{I18n, ReportEditor};
 use serde::Deserialize;
 
-use super::{Input, access, questions};
+use super::questions;
+use super::{Input, access, institution};
 use crate::security::tokens_match;
 use crate::{AppState, render};
 
@@ -199,7 +201,7 @@ async fn open(
         Ok(Ok(None)) => return StatusCode::NOT_FOUND.into_response(),
         _ => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
-    let Some(&(latest, _, _)) = history.revisions.first() else {
+    let Some(latest) = history.revisions.first().map(|last| last.number) else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let draft = history.selected;
@@ -314,7 +316,10 @@ pub(super) async fn keep(
             return Err(refusal);
         }
         (reader.save_draft(owner, draft.clone())).map_err(|error| match error {
-            PreviewError::Refused => {
+            PreviewError::Told(refusal) if of_all(reader.as_ref(), owner, sql, &draft) => {
+                Refusal::Told(refusal)
+            }
+            PreviewError::Refused | PreviewError::Told(_) => {
                 why(reader.as_ref(), owner, sql, &draft).unwrap_or(Refusal::Unavailable)
             }
             PreviewError::Unavailable => Refusal::Unavailable,
@@ -333,6 +338,8 @@ pub(super) enum Refusal {
     SameName,
     Revisions,
     Reports,
+    /// Of the institution, whose reports others save too: who is ahead, for one.
+    Told(ReportRefusal),
     Other,
     Unavailable,
 }
@@ -351,6 +358,12 @@ fn mistake(draft: &Draft) -> Option<Refusal> {
     } else {
         None
     }
+}
+
+/// Whether the report is of the institution.
+fn of_all(reader: &dyn ReportReader, owner: StaffId, sql: bool, draft: &Draft) -> bool {
+    let history = reader.history(owner, draft.id, None, sql);
+    matches!(history, Ok(Some(history)) if history.of_institution)
 }
 
 /// What in the library kept a sound report from being saved. The library says only that it
@@ -418,6 +431,7 @@ impl Refusal {
             Self::SameName => t.get("studio-editor-refused-same-name"),
             Self::Revisions => t.get("studio-editor-refused-revisions"),
             Self::Reports => with("studio-editor-refused-reports", &[("limit", MAX_REPORTS)]),
+            Self::Told(refusal) => institution::why(t, refusal),
             Self::Gone | Self::Other | Self::Unavailable => t.get("studio-editor-refused-other"),
         }
     }

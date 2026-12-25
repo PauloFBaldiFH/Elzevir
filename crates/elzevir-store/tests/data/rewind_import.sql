@@ -1,27 +1,32 @@
--- Undo migration 356 (the fields of an Item a limited account changes).
+-- Undo migration 358 (the fields of an Item a limited account changes).
 ALTER TABLE staff_settings DROP COLUMN limited_item_fields;
--- Undo migration 355 (holds on several titles or Items in one step).
+-- Undo migration 357 (holds on several titles or Items in one step).
 ALTER TABLE circulation_settings DROP COLUMN several_items;
 ALTER TABLE circulation_settings DROP COLUMN several_titles;
--- Undo migration 354 (the choices about holds at the desk).
+-- Undo migration 356 (the choices about holds at the desk).
 ALTER TABLE circulation_settings DROP COLUMN print_slip_when_set_aside;
 ALTER TABLE circulation_settings DROP COLUMN pass_expired_hold_on;
 ALTER TABLE holds DROP COLUMN passed_on;
 ALTER TABLE circulation_settings DROP COLUMN allow_hold_policy_override;
--- Undo migration 353 (what an Item has when its loan is not renewed).
+-- Undo migration 355 (what an Item has when its loan is not renewed).
 DROP TABLE items_without_renewal;
--- Undo migration 352 (whether a hold filled at a terminal waits for the staff).
+-- Undo migration 354 (whether a hold filled at a terminal waits for the staff).
 ALTER TABLE circulation_settings DROP COLUMN terminal_holds_wait;
--- Undo migration 351 (where an Item is kept once it passes the desk).
+-- Undo migration 353 (where an Item is kept once it passes the desk).
 DROP TABLE items_in_passing;
 DROP TABLE shelf_rules;
--- Undo migration 350 (the statuses whose Items fill no hold).
+-- Undo migration 352 (the statuses whose Items fill no hold).
 DROP TABLE statuses_without_holds;
--- Undo migration 349 (where a hold is picked up and its note).
+-- Undo migration 351 (where a hold is picked up and its note).
 ALTER TABLE circulation_settings DROP COLUMN patron_notes;
 ALTER TABLE holds DROP COLUMN note;
 ALTER TABLE patron_categories DROP COLUMN shelf_pickup_allowed;
 ALTER TABLE circulation_settings DROP COLUMN pickup_where_on_shelf;
+-- Undo migration 350 (the column models of the baskets' spreadsheets).
+DROP TABLE order_sheet_models;
+-- Undo migration 349 (the groups of the reports of the institution; its columns go with
+-- the reports below).
+DROP TABLE report_groups;
 -- Undo migration 348 (the terms marked as noise).
 DROP TABLE missed_search_noise;
 -- Undo migration 347 (the desk exceptions and the sign-ins to the OPAC).
