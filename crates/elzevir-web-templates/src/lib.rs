@@ -13,6 +13,7 @@ mod report_editor;
 mod report_institution;
 mod report_kept;
 mod report_run;
+mod report_schedules;
 mod report_statement;
 mod self_renewal;
 mod staff_invoices;
@@ -297,6 +298,7 @@ pub use report_run::{
     ReportCell, ReportHeading, ReportPanel, ReportQuestion, ReportRun, ReportRunChart,
     ReportRunLines, ReportSend, ReportSendPart, ReportSent,
 };
+pub use report_schedules::{ReportSchedules, ScheduleForm, ScheduleRow};
 pub use report_statement::{ReportStatement, SqlAsk, SqlColumn, SqlRelation};
 pub use self_renewal::{
     OpacSelfRenewal, OwnRenewalOffer, OwnRenewalStep, SelfRenewalForm, StaffSelfRenewal,

@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{I18n, Notice, NoticeTab};
+use crate::{I18n, Notice, NoticeTab, ScheduleRow};
 
 /// The list of the tasks.
 #[derive(Template)]
@@ -22,6 +22,8 @@ pub struct StaffTasks<'a> {
     pub behind: u64,
     /// The tasks.
     pub rows: Vec<TaskRow>,
+    /// The reports on a schedule, each with the name of a report the account opens.
+    pub schedules: Vec<(Option<String>, ScheduleRow)>,
     /// The search index, which follows each change and has no runs.
     pub index: TaskIndex,
 }

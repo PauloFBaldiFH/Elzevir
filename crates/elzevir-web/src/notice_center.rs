@@ -18,6 +18,7 @@ use elzevir_app::notice_center::{
 };
 use elzevir_app::notices::{NoticeFailure, NoticeId, NoticeQueue};
 use elzevir_app::patrons::{PatronCommand, PatronDesk, PatronDeskError};
+use elzevir_app::staff::StaffId;
 use elzevir_domain::notice::Transport;
 use elzevir_domain::notice_text::NoticeTextKind;
 use elzevir_domain::patron::PatronId;
@@ -213,18 +214,18 @@ struct Read {
 /// logs who was named before anything leaves the server (item 50).
 fn read(
     (queue, patrons): (&dyn NoticeQueue, &dyn PatronDesk),
-    actor: elzevir_app::staff::StaffId,
+    actor: StaffId,
     mut ask: NoticeAsk,
     mailed: bool,
 ) -> Result<Read, PatronDeskError> {
     let unavailable = |error: elzevir_app::notices::NoticeQueueError| {
         PatronDeskError::Unavailable(error.to_string())
     };
-    let mut page = queue.center(&ask).map_err(unavailable)?;
+    let mut page = queue.center(actor, &ask).map_err(unavailable)?;
     let pages = page.total(ask.state).div_ceil(ask.per_page).max(1);
     if ask.page > pages {
         ask.page = pages;
-        page = queue.center(&ask).map_err(unavailable)?;
+        page = queue.center(actor, &ask).map_err(unavailable)?;
     }
     if !page.lines.is_empty() {
         let patrons_shown = page.patrons();
@@ -249,7 +250,7 @@ fn read(
             ..ask
         };
         queue
-            .center(&by_mail)
+            .center(actor, &by_mail)
             .map_err(unavailable)?
             .total(Some(NoticeState::ToSend))
     };
@@ -550,7 +551,11 @@ fn run_row(t: &I18n, run: &DailyRun, (on, waiting_stay): (bool, bool), today: Da
 
 /// The patron's latest notices, for the record; none when they cannot be read, so the
 /// record still opens (item 49).
-pub(crate) async fn patron_rows(state: &AppState, patron: PatronId) -> Vec<NoticeRow> {
+pub(crate) async fn patron_rows(
+    state: &AppState,
+    actor: StaffId,
+    patron: PatronId,
+) -> Vec<NoticeRow> {
     let Some(queue) = state.notices.clone() else {
         return Vec::new();
     };
@@ -560,7 +565,7 @@ pub(crate) async fn patron_rows(state: &AppState, patron: PatronId) -> Vec<Notic
         per_page: ON_THE_RECORD,
         ..NoticeAsk::default()
     };
-    let Ok(Ok(page)) = tokio::task::spawn_blocking(move || queue.center(&ask)).await else {
+    let Ok(Ok(page)) = tokio::task::spawn_blocking(move || queue.center(actor, &ask)).await else {
         return Vec::new();
     };
     let t = &state.inner.i18n;

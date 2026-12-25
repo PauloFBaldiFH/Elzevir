@@ -23,6 +23,7 @@ use jiff::{Timestamp, Zoned};
 use serde::Deserialize;
 
 use crate::patrons::shown;
+use crate::report_studio::schedules;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
@@ -189,10 +190,15 @@ async fn show(
     ports: Ports,
     asked: Option<(Task, AskedRun)>,
 ) -> Response {
-    let Ok(Ok(all)) = tokio::task::spawn_blocking(move || All::read(&ports)).await else {
+    let now = now(state);
+    let (from, at, operator) = (state.clone(), now.clone(), session.identity.id);
+    let read = tokio::task::spawn_blocking(move || {
+        let all = All::read(&ports).ok()?;
+        Some((all, schedules::every(&from, operator, &at).ok()?))
+    });
+    let Ok(Some((all, schedules))) = read.await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    let now = now(state);
     let t = &state.inner.i18n;
     let notice = asked.map(|(task, ran)| {
         let next = all
@@ -212,6 +218,7 @@ async fn show(
         behind: all.behind(&now),
         rows: all.tasks.iter().map(|known| row(t, known, &now)).collect(),
         index: index_row(t, all.index),
+        schedules,
     });
     if refused && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
@@ -563,6 +570,7 @@ fn row(t: &I18n, known: &Known, now: &Zoned) -> TaskRow {
         },
         cadence: (!off).then(|| {
             t.get(match known.task.cadence() {
+                Cadence::EachMinute => "task-each-minute",
                 Cadence::Hourly => "task-hourly",
                 Cadence::Daily => "task-daily",
                 Cadence::Scheduled => "task-scheduled",
@@ -575,7 +583,9 @@ fn row(t: &I18n, known: &Known, now: &Zoned) -> TaskRow {
             // It follows the backup, and has no run of its own to ask for.
             && known.task != Task::RemoteCopy
             && !known.done_today(now)
-            && !known.runs(),
+            && !known.runs()
+            // Nor one that could only find what the last minute left.
+            && known.task.cadence() != Cadence::EachMinute,
     }
 }
 

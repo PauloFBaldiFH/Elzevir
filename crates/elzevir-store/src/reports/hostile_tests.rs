@@ -11,7 +11,7 @@ use std::path::PathBuf;
 
 use elzevir_app::reports::compiler::{Filled, Given, columns};
 use elzevir_app::reports::definition::open;
-use elzevir_app::reports::kept::{Answered, Keep, KeptReports, MOST_KEPT};
+use elzevir_app::reports::kept::{Answered, Keep, KeptReports, MOST_KEPT, Origin};
 use elzevir_app::reports::model::EntityId;
 use elzevir_app::reports::run::DEADLINE;
 use elzevir_app::reports::studio::{Draft, LibraryChange};
@@ -486,7 +486,7 @@ fn kept(
                     ran_on: TODAY,
                     answered: Answered::default(),
                     whole,
-                    by_address: None,
+                    origin: Origin::Person,
                 };
                 let id = store.keep_result(BOTH, keep).unwrap();
                 let listed = store.kept_results(account, report, TODAY).unwrap();

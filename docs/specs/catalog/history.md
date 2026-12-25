@@ -9,6 +9,7 @@
 1. Every command recorded in `audit_log` includes its application time in UTC (`YYYY-MM-DDTHH:MM:SSZ`), supplied by the database in the same transaction, alongside the author (`actor`) already stored.
 2. Each catalog command identifies the Works and Instances it touched in a dedicated table (`audit_entities`) written in the same transaction. A pure app-layer function (`history::touched`) supplies the association from the command and its result:
    - family created in the interface or imported: Work and Instance;
+   - Work created alone: Work;
    - new Instance of a Work: Work and Instance;
    - imported record or description replaced by import: Instance;
    - edit to Work: Work. Edit to Instance: Instance;
@@ -20,7 +21,7 @@
 ### Screen
 
 4. The focused Work or Instance block form, visible only to catalogers ([editing](editing.md), item 25), ends with a **History** button that shows and hides the list. On first use the screen reads `GET /equipe/acervo/obra/{id}/historico` or `.../instancia/{id}/historico` (no session: 401. No `cataloguing` permission: 403) and shows up to 100 rows newest first.
-5. Each row reports when (UTC from the server, displayed by the script in the viewer's time zone and format), who (account login, or "import or command line" without an account), and what: "Created", "Imported from file", "Changed:" with form labels for the edited parts in edit order (BIBFRAME properties by ontology label), "Description replaced", or the number of saved items.
+5. Each row reports when (UTC from the server, displayed by the script in the viewer's time zone and format), who (account login, or "import or command line" without an account), and what: "Created", "Copied from" with the name of the server ([copy cataloging](copy-cataloging.md), item 30), "Imported from file", "Changed:" with form labels for the edited parts in edit order (BIBFRAME properties by ontology label), "Description replaced", or the number of saved items.
 6. The changes for each command come from that command's JSON in `audit_log`. Commands this version cannot describe show "Other change" without error.
 
 ## 2. Source in Koha

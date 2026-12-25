@@ -1,12 +1,18 @@
--- Undo migration 374 (the choices about the fees of loans).
+-- Undo migration 376 (the choices about the fees of loans).
 ALTER TABLE circulation_settings DROP COLUMN list_asks_debt_once;
 ALTER TABLE circulation_settings DROP COLUMN confirm_rental_fee;
 ALTER TABLE circulation_settings DROP COLUMN rental_skips_closed_days;
--- Undo migration 373 (the choices about the fees of holds).
+-- Undo migration 375 (the choices about the fees of holds).
 ALTER TABLE circulation_settings DROP COLUMN title_hold_fee;
 ALTER TABLE circulation_settings DROP COLUMN hold_fee_mode;
--- Undo migration 372 (the fields of an Item a limited account changes).
+-- Undo migration 374 (the fields of an Item a limited account changes).
 ALTER TABLE staff_settings DROP COLUMN limited_item_fields;
+-- Undo migration 373 (what the desks did while the server was out).
+DROP TABLE offline_lines;
+DROP TABLE offline_files;
+-- Undo migration 372 (the reports on a schedule).
+DROP TABLE report_scheduled_results;
+DROP TABLE report_schedules;
 -- Undo migration 371 (the first day of the week; the accounts' column goes with
 -- `staff_preferences` below).
 ALTER TABLE staff_settings DROP COLUMN first_weekday;
