@@ -259,6 +259,7 @@ Every write is a typed writer command (`WriteCommand::Catalog`) recorded in `aud
 | Delete a block | `catalog.delete_block { block, read, with_items, emptied }`, after its preview; Items alone, `catalog.delete_items` | the image goes to `deleted_hubs`, `deleted_works`, `deleted_instances` or `deleted_items`, and the row goes out | out of export and of the index while in the bin |
 | Change a property in many records | `catalog.open_batch` and `catalog.change_batch`, in slices, after the preview ([record batches](specs/catalog/record-batches.md)) | what the edit of that field writes, `record_batches`, `record_batch_rows` | that of the edit of the field, in each record |
 | Undo a change of many records | `catalog.undo_batch`, in slices, by the number of the batch ([record batches](specs/catalog/record-batches.md#undoing-pr-3)) | what the edit of that field writes, `record_batches`, `record_batch_rows` | that of the change |
+| Undo an import | `catalog.undo_import`, in slices, by the number of the import ([undoing an import](specs/catalog/undoing-an-import.md#undoing)) | the bin, and what the import wrote over; `import_batches`, `import_batch_rows` | that of each record deleted or changed |
 | Keep a change of many records as a template | `catalog.change_template` ([record batches](specs/catalog/record-batches.md#templates-pr-4)) | `change_templates` | none |
 | Restore from the bin | `catalog.restore { entity, items }` | the row is written back from its image, with everything linked to it | eligible for export again, as it was |
 

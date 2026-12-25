@@ -15,7 +15,9 @@ use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::category_ages::AgeSide;
 use elzevir_domain::category_move::{CategoryMove, Decision, Questions, Taken};
 use elzevir_domain::patron::{PatronCategoryId, PatronFieldId, PatronFieldOptionId, PatronId};
-use elzevir_web_templates::{CategoryMoveView, I18n, PatronBatchField, PatronBatchForm};
+use elzevir_web_templates::{
+    CategoryMoveView, I18n, PatronBatchField, PatronBatchForm, PatronBatchSent,
+};
 use jiff::civil::Date;
 
 use crate::patrons::shown;
@@ -182,6 +184,9 @@ fn day_text(t: &I18n, stored: &str) -> String {
 /// What to change when the form marks nothing.
 const EXPIRES: &str = "expires";
 
+/// The way of the patrons another page sends by the numbers of their records (item 5).
+pub(crate) const SENT: &str = "patrons";
+
 /// The posted form of a new batch; the button of the preview adds `seen`.
 #[derive(Default)]
 pub(crate) struct NewForm {
@@ -190,6 +195,8 @@ pub(crate) struct NewForm {
     pub(crate) seen: Option<usize>,
     way: String,
     cards: String,
+    /// The numbers of the records another page sent.
+    patrons: String,
     category: String,
     branch: String,
     from: String,
@@ -220,6 +227,7 @@ impl NewForm {
                 "seen" => form.seen = value.parse().ok(),
                 "way" => form.way = value,
                 "cards" => form.cards = value,
+                "patrons" => form.patrons = value,
                 "category" => form.category = value,
                 "branch" => form.branch = value,
                 "from" => form.from = value,
@@ -245,6 +253,20 @@ impl NewForm {
         form
     }
 
+    /// The patrons another page sent, when it did; empty when one is not a number.
+    fn sent(&self) -> Option<Vec<PatronId>> {
+        (self.way == SENT).then(|| {
+            let numbers = self.patrons.split_whitespace();
+            let read: Result<_, _> = numbers.map(|one| one.parse().map(PatronId)).collect();
+            read.unwrap_or_default()
+        })
+    }
+
+    /// Whether another page sent the patrons and nobody chose yet what to change.
+    pub(crate) fn only_patrons(&self) -> bool {
+        self.what.is_empty() && self.sent().is_some_and(|patrons| !patrons.is_empty())
+    }
+
     /// The field marked, when the option marked is one.
     fn marked_field(&self) -> Option<PatronFieldId> {
         let number = self.what.strip_prefix("field-")?.parse().ok()?;
@@ -257,6 +279,7 @@ impl NewForm {
         let mut sent = vec![
             ("way", &self.way),
             ("cards", &self.cards),
+            ("patrons", &self.patrons),
             ("category", &self.category),
             ("branch", &self.branch),
             ("from", &self.from),
@@ -305,6 +328,15 @@ impl NewForm {
         let number = |text: &str| chosen(text).ok().flatten();
         PatronBatchForm {
             by_filter: self.way == "filter",
+            sent: (!self.patrons.is_empty()).then(|| {
+                let count = self.patrons.split_whitespace().count();
+                let numbers = [("count", crate::patron_batches::count(count))];
+                PatronBatchSent {
+                    label: t.get_numbers("patron-batch-by-sent", &numbers),
+                    patrons: self.patrons.clone(),
+                    chosen: self.way == SENT,
+                }
+            }),
             cards: self.cards.clone(),
             category: number(&self.category),
             branch: number(&self.branch),
@@ -375,6 +407,8 @@ impl NewForm {
                 ages: side(&self.ages).map_err(plain)?,
                 waiting,
             })
+        } else if let Some(patrons) = self.sent() {
+            Choice::Patrons(patrons)
         } else {
             Choice::Cards(typed_cards(&self.cards))
         };
