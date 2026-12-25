@@ -585,6 +585,9 @@ pub enum RestrictionLift {
     Kind(&'static str),
     /// One the staff placed: with a reason, on the page of the restrictions (item 22).
     Placed(i64),
+    /// The one of a closing: by reversing it, on the page of the statements
+    /// (docs/specs/circulation/discharge.md, item 14).
+    Reversal(i64),
 }
 
 /// The restrictions of a patron: the ones that hold, and the form that places one

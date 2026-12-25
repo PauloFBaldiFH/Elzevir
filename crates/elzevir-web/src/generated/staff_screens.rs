@@ -1350,7 +1350,7 @@ pub(crate) static SCREENS: &[Screen] = &[
         kind: "operation",
         from: None,
         words: &[],
-        allowed: crate::discharges::issues_discharges,
+        allowed: crate::discharges::works_with_discharges,
     },
     Screen {
         route: "/equipe/leitores/{id}/conta/debito",

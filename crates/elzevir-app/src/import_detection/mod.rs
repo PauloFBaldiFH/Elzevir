@@ -50,6 +50,8 @@ pub enum Evidence {
     ZipSignature,
     /// A gzip signature; nothing has been decompressed.
     GzipSignature,
+    /// A `pg_dump` custom or directory archive signature; nothing was read.
+    PostgresArchive,
     /// Saved worksheet values from a validated XLSX or ODS package.
     WorkbookSheet,
     /// The prefix does not establish a supported family.
@@ -119,6 +121,9 @@ pub fn detect_format(prefix: &[u8]) -> Detection {
     }
     if prefix.starts_with(b"\x1f\x8b\x08") {
         return found(ImportFormat::Unknown, Evidence::GzipSignature);
+    }
+    if prefix.starts_with(b"PGDMP") {
+        return found(ImportFormat::Unknown, Evidence::PostgresArchive);
     }
     let input = prefix
         .strip_prefix(b"\xef\xbb\xbf")
