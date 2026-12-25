@@ -7,7 +7,7 @@
 //! it. `cargo xtask codegen` turns it into [`PERSONAL_TABLES`]. These types are written by
 //! hand; the table is generated.
 
-pub use crate::generated::personal_data::PERSONAL_TABLES;
+pub use crate::generated::personal_data::{ANONYMOUS_TABLES, PERSONAL_TABLES};
 
 /// What anonymizing a patron does to the rows of a table that name them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,6 +56,17 @@ pub enum Movement {
     Donor,
     /// A circulation command in the audit log.
     Desk,
+}
+
+/// One table of what the public does that keeps nobody's data (item 27a).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AnonymousTable {
+    /// The table's name in the schema.
+    pub table: &'static str,
+    /// Every column of it; a new one needs a new decision.
+    pub columns: &'static [&'static str],
+    /// Why nothing in it names or leads to a person.
+    pub why: &'static str,
 }
 
 /// One table that keeps data about a patron.

@@ -129,8 +129,9 @@ impl ReportShelf for Shelf<'_> {
 
     fn shape(&self, report: &Checked) -> Result<ReportShape, ReportError> {
         let t = self.t;
-        let lists = self.reader.list_choices(questions::lists_of(report))?;
-        let offers = questions::offers(t, report, lists);
+        let may = &self.identity.permissions;
+        let lists = (self.reader).list_choices(questions::lists_of(report, may))?;
+        let offers = questions::offers(t, report, lists, may);
         let questions = (report.questions().zip(offers))
             .map(|((question, asked), offered)| {
                 let about = questions::label(t, asked);

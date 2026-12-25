@@ -44,6 +44,7 @@ fn other(id: i64, letter: char, holds_on_damaged_items: bool) -> ShelvedItem {
 fn a_loan_renews_when_the_other_copies_fill_the_queue_as_in_koha() {
     let waiting = |already_lent| WaitingPatron {
         patron: HoldPatron {
+            expired: false,
             branch: HERE,
             category: PatronCategoryId(1),
             suspended: false,

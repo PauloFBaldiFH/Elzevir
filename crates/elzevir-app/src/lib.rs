@@ -145,6 +145,7 @@ pub mod marc_mapping;
 pub mod matching;
 pub mod material;
 pub mod memory;
+pub mod missed_searches;
 pub mod notice_center;
 pub mod notices;
 pub mod oai;

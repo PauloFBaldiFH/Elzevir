@@ -184,6 +184,7 @@ mod late_orders;
 mod library_list_adding;
 mod library_lists;
 mod link_lines;
+mod list_views;
 mod loan_counts;
 mod loan_notes;
 mod loan_ports;
@@ -343,6 +344,7 @@ mod vendor_purchasing;
 mod vendors;
 mod waiting_holds;
 mod waiting_registrations;
+mod what_changed;
 
 use elzevir_domain::call_number::AuthorTable;
 use std::sync::Arc;
@@ -718,6 +720,9 @@ struct Shared {
     /// The home carousel's titles, kept until the index commits
     /// (docs/specs/opac/cover-carousel.md, item 4).
     carousel: elzevir_app::carousel::Carousel,
+    /// What the public searched for and did not find, until the server writes it
+    /// (docs/specs/opac/searches-without-result.md, item 9).
+    missed: Arc<elzevir_app::missed_searches::MissedSearches>,
     config: WebConfig,
 }
 
@@ -758,6 +763,7 @@ impl Shared {
             attempts: patron_login::Attempts::default(),
             staff_sign_ins: staff_sign_in::SignInGuard::default(),
             carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
+            missed: Arc::default(),
             config,
         }
     }
@@ -786,6 +792,12 @@ impl AppState {
             Arc::clone(&self.inner.staff),
             self.accounts.clone(),
         )
+    }
+
+    /// The counts of searches without a result, for the server to write.
+    #[must_use]
+    pub fn missed_searches(&self) -> Arc<elzevir_app::missed_searches::MissedSearches> {
+        Arc::clone(&self.inner.missed)
     }
 
     /// Number of unexpired staff sessions, for local operational confirmation only.
@@ -2030,6 +2042,7 @@ fn staff_session_routes() -> Router<AppState> {
         .route("/equipe/unidade", post(active_branch::change))
         .merge(service::routes())
         .merge(staff_preferences::routes())
+        .merge(list_views::routes())
         .route(
             personal_nav::PATH,
             get(personal_nav::page).post(personal_nav::save),
@@ -2874,6 +2887,7 @@ fn admin_routes() -> Router<AppState> {
         .merge(own_key::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
         .merge(tasks::routes())
         .merge(system_health::routes())
+        .merge(what_changed::routes())
         .merge(serial_routes())
         .merge(serials::batches::routes())
         .merge(serials::cover::routes())
