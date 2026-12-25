@@ -617,6 +617,7 @@ mod tests {
                 MatrixAnswer::AsksToConfirm,
                 MatrixAnswer::Allows,
                 MatrixAnswer::Allows,
+                MatrixAnswer::Allows,
                 MatrixAnswer::Blocks,
                 MatrixAnswer::OnlyWarns,
                 MatrixAnswer::Allows,
@@ -640,6 +641,7 @@ mod tests {
             block_lost_returns: Some(true),
             block_withdrawing_when: Some(WithdrawalBlocks::NONE.with(WithdrawalBlock::InTransit)),
             overdues_block_renewing: Some(OverduesBlockRenewing::BlockItem),
+            younger_than_audience: Some(elzevir_domain::audience::YoungerThanAudience::Block),
             row_version: 4,
             ..CirculationRow::EMPTY
         };
@@ -655,6 +657,7 @@ mod tests {
                 MatrixAnswer::NeedsException,
                 MatrixAnswer::OnlyWarns,
                 MatrixAnswer::AsksToConfirm,
+                MatrixAnswer::Blocks,
                 MatrixAnswer::Blocks,
                 MatrixAnswer::Blocks,
                 MatrixAnswer::Blocks,
