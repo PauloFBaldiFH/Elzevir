@@ -22,7 +22,8 @@ use elzevir_app::{
             project::{ProjectedRow, SYSTEM},
             rehearse::RefusedLink,
             write::{
-                Choice, Counts, Lineage, OnMatch, Outcome, Page, Refusal, Review, Seen, classify,
+                Choice, Counts, Earlier, Lineage, OnMatch, Outcome, Page, Refusal, Review, Seen,
+                classify,
             },
         },
         register::{ImportSource, ImportWay},
@@ -33,7 +34,11 @@ use elzevir_domain::{
     statement::EntityKind,
 };
 use rusqlite::{Connection, OptionalExtension, params};
-use std::{collections::BTreeSet, num::NonZeroUsize, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    num::NonZeroUsize,
+    path::Path,
+};
 
 // A sibling file keeps the lineage writer apart without turning this
 // module into a directory.
@@ -45,7 +50,14 @@ mod lineage;
 const UNAVAILABLE: &str = "recipe catalog observation unavailable";
 
 /// What the catalog showed for one row.
-fn seen(c: &Connection, origin: &str, row: &ProjectedRow, choice: Choice) -> Result<Seen, String> {
+///
+/// `own` is the import being written, whose records are no candidates.
+fn seen(
+    c: &Connection,
+    (origin, own): (&str, Option<i64>),
+    row: &ProjectedRow,
+    choice: Choice,
+) -> Result<Seen, String> {
     let mut bound = c
         .prepare_cached(
             "SELECT instance_id FROM import_identities
@@ -84,11 +96,19 @@ fn seen(c: &Connection, origin: &str, row: &ProjectedRow, choice: Choice) -> Res
     }
     let mut candidates = BTreeSet::new();
     let mut q = c
-        .prepare_cached("SELECT instance_id FROM match_keys WHERE rule=?1 AND key=?2")
+        .prepare_cached(
+            "SELECT instance_id FROM match_keys
+             WHERE rule=?1 AND key=?2 AND NOT EXISTS (
+                 SELECT 1 FROM import_batch_rows r
+                 WHERE r.batch_id=?3 AND r.instance_id=match_keys.instance_id
+                   AND r.entity_kind=3 AND r.entity_id=r.instance_id AND r.created=1)",
+        )
         .map_err(|_| UNAVAILABLE)?;
     for key in choice.keys(&row.record) {
         let ids = q
-            .query_map(params![key.rule.code(), key.key], |r| r.get::<_, i64>(0))
+            .query_map(params![key.rule.code(), key.key, own], |r| {
+                r.get::<_, i64>(0)
+            })
             .and_then(Iterator::collect::<Result<Vec<_>, _>>)
             .map_err(|_| UNAVAILABLE)?;
         candidates.extend(ids);
@@ -211,6 +231,13 @@ fn observe(
     if !choice.is_valid() {
         return Err("invalid recipe matching".into());
     }
+    // Whoever asks for a record for each row gets one also for the rows that
+    // repeat an identifier, on this page or on one already written.
+    let own = match choice.on_match {
+        OnMatch::Create => import_register::by_pages(c, checkpoint).map_err(|_| UNAVAILABLE)?,
+        OnMatch::Keep => None,
+    };
+    let mut earlier = Earlier::default();
     let mut identities = BTreeSet::new();
     let mut observed = Vec::with_capacity(rows.len());
     let mut outcomes = Vec::with_capacity(rows.len());
@@ -218,8 +245,8 @@ fn observe(
         if !identities.insert(&row.external_id) {
             return Err("duplicate recipe row identity".into());
         }
-        let seen = seen(c, origin, row, choice)?;
-        let mut outcome = classify(row, &seen, choice, targets);
+        let seen = seen(c, (origin, own), row, choice)?;
+        let mut outcome = classify(row, &seen, choice, targets, &earlier);
         let creates = match outcome {
             Outcome::New => true,
             Outcome::Matched { .. } => choice.on_match != OnMatch::Keep,
@@ -231,13 +258,14 @@ fn observe(
                 link: Some(link),
             };
         }
+        earlier.add(row, &outcome, choice);
         outcomes.push(outcome);
         observed.push(seen);
     }
     let stamp = match items {
         // A page without Items keeps the stamp it had before Items existed.
         None => fingerprint(&(
-            "recipe-catalog-v1",
+            "recipe-catalog-v3",
             origin,
             choice,
             targets,
@@ -249,7 +277,7 @@ fn observe(
             let (decided, seen_items) =
                 items::decide(c, origin, (item_choice, choice.on_match), rows, &outcomes)?;
             let stamp = fingerprint(&(
-                "recipe-catalog-v2",
+                "recipe-catalog-v4",
                 (origin, choice, targets, rows, observed, checkpoint),
                 (item_choice, seen_items, &decided),
             ));
@@ -378,6 +406,8 @@ pub(crate) fn write(
     let batch = import_register::open_pages(tx, &source, pages, page.rows.len())?;
     let (mut created, mut bound) = (0, 0);
     let mut instances = Vec::with_capacity(page.rows.len());
+    // The records created so far, by the row a later one names.
+    let mut by_row = BTreeMap::new();
     for (row, outcome) in page.rows.iter().zip(outcomes) {
         let instance = match (outcome, page.choice.on_match) {
             (Outcome::Imported { instance } | Outcome::Differs { instance, .. }, _) => {
@@ -393,9 +423,19 @@ pub(crate) fn write(
                 import_register::bound(tx, batch, InstanceId(instance), block)?;
                 instance
             }
+            (Outcome::Repeats { row: earlier }, _) => {
+                let instance = *by_row
+                    .get(&earlier)
+                    .ok_or_else(|| refused("missing earlier row"))?;
+                let block = record_bin::entity(EntityKind::Instance, instance);
+                import_register::bound(tx, batch, InstanceId(instance), block)?;
+                instance
+            }
             (Outcome::New | Outcome::Matched { .. }, _) => {
                 created += 1;
-                create(tx, page, row, batch)?
+                let instance = create(tx, page, row, batch)?;
+                by_row.insert(row.row, instance);
+                instance
             }
         };
         c.execute(
