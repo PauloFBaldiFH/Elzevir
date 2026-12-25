@@ -310,3 +310,55 @@ fn each_account_reads_its_own_language() {
     assert!(!home.contains("elzevir-sound.js"), "{home}");
     drop(server);
 }
+
+/// The library's choice of sounds holds for the accounts that chose nothing, from their next
+/// page on, and what an account chose wins, silence included (item 31).
+#[test]
+fn the_library_chooses_the_sounds_its_accounts_start_with() {
+    const CHOICES: &str = "/equipe/admin/escolhas";
+    const NO_SOUND: &str = "As the library chose (no sound)";
+    let data = tempfile::tempdir().unwrap();
+    with_accounts(data.path());
+    let (server, address) = start(data.path());
+    let (adm, new) = (sign_in(address, "adm"), sign_in(address, "new"));
+    let hears = |account: &str| {
+        let home = request(address, "GET", "/equipe", account, "");
+        let script = home.contains("elzevir-sound.js");
+        assert_eq!(script, home.contains("<html data-sound="), "{home}");
+        script
+    };
+    let page = request(address, "GET", PAGE, &new, "");
+    assert!(page.contains(NO_SOUND), "{page}");
+    assert!(!hears(&adm) && !hears(&new));
+
+    let page = request(address, "GET", CHOICES, &adm, "");
+    let headers = format!("{adm}Content-Type: application/x-www-form-urlencoded\r\n");
+    let body = format!(
+        "csrf={}&row_version=1&choice=staff.interface.desk_sounds&action=save&value=yes",
+        csrf(&page)
+    );
+    let chose = request(address, "POST", CHOICES, &headers, &body);
+    assert_eq!(status(&chose), "303", "{chose}");
+    assert!(hears(&adm) && hears(&new));
+    let page = request(address, "GET", PAGE, &new, "");
+    assert!(
+        page.contains("As the library chose (with sounds)"),
+        "{page}"
+    );
+
+    assert_eq!(status(&save(address, &new, "som=silence")), "303");
+    assert!(hears(&adm) && !hears(&new));
+    let page = request(address, "GET", PAGE, &new, "");
+    let silence = r#"<option value="silence" selected>No sound</option>"#;
+    assert!(page.contains(silence), "{page}");
+    drop(server);
+
+    // Both choices are kept after a restart.
+    let (server, address) = start(data.path());
+    let (adm, new) = (sign_in(address, "adm"), sign_in(address, "new"));
+    let after = |account: &str| {
+        request(address, "GET", "/equipe", account, "").contains("elzevir-sound.js")
+    };
+    assert!(after(&adm) && !after(&new));
+    drop(server);
+}
