@@ -424,6 +424,8 @@ pub struct ServerPreview {
     pub problems: Vec<KeptServer>,
     /// The servers that can enter, as the confirmation sends them.
     pub list: String,
+    /// Whether the new ones come ticked. Those that come with Elzevir do not.
+    pub ticked: bool,
 }
 
 /// `GET /equipe/admin/servidores/importar`.

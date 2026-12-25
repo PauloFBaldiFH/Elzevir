@@ -563,7 +563,7 @@ pub(crate) struct TcpDialer {
 }
 
 /// The test of one server from the screen (docs/specs/catalog/copy-cataloging.md, item 5).
-struct Tester {
+pub(crate) struct Tester {
     transport: HttpTransport,
     /// The data folder, where the passwords are.
     folder: PathBuf,

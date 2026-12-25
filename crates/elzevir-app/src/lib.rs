@@ -231,6 +231,7 @@ pub mod serial_claims;
 pub mod serial_issues;
 pub mod serial_items;
 pub mod serials;
+pub mod server_discovery;
 pub mod server_test;
 pub mod shelf_inventory;
 pub mod shelf_rules;
