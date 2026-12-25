@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+use elzevir_app::basic_records::{BasicAnswers, BasicIsbn, BasicSource};
 use elzevir_app::record_address::{AtAddress, RecordAddress};
 use elzevir_app::source_search::NoAnswer;
 
@@ -33,6 +34,19 @@ impl DraftSource for Site {
             "shut" => AtAddress::Status(403),
             _ => AtAddress::NoRecord,
         })
+    }
+
+    fn basic_records(&self, isbn: &BasicIsbn) -> BasicAnswers {
+        let known = r#"{"message": {"items": [{"title": ["The river"], "publisher": "Margem"}]}}"#;
+        let found = BasicSource::Crossref.draft(isbn, known.as_bytes());
+        vec![
+            (BasicSource::OpenLibrary, AtAddress::NoRecord),
+            // This made-up service knows only one book.
+            match found.filter(|_| *isbn == BasicIsbn::new("9780000000002").unwrap()) {
+                Some(found) => (BasicSource::Crossref, AtAddress::Found(vec![found])),
+                None => (BasicSource::Crossref, AtAddress::Status(429)),
+            },
+        ]
     }
 }
 
@@ -101,4 +115,37 @@ async fn the_record_at_an_address_joins_the_lines_of_the_search() {
     }
     let anyone = get("/equipe/acervo/fontes/endereco?address=x", None, None);
     assert_eq!(send(&app, anyone).await.status(), StatusCode::UNAUTHORIZED);
+}
+
+/// docs/specs/catalog/copy-cataloging.md, items 35 to 35d.
+#[tokio::test]
+async fn a_book_no_server_has_may_come_as_a_basic_record() {
+    let editor = Arc::new(common::Editor::default());
+    let app = router(state(editor).with_draft_sources(Arc::new(Site)));
+    let ana = signed_in(&app).await;
+    let ask = async |isbn: &str| {
+        let uri = format!("/equipe/acervo/fontes/ultimo-recurso?isbn={isbn}");
+        send(&app, get(&uri, Some(&ana), None)).await
+    };
+    let found = body(ask("0-00-000000-0").await).await;
+    assert!(found.contains("Crossref, basic record"), "{found}");
+    let key = piece(&found, "data-action=\"draft-approve\" data-draft=\"");
+    let uri = format!("/equipe/acervo/nova?rascunho={key}");
+    let form = body(send(&app, get(&uri, Some(&ana), None)).await).await;
+    assert!(form.contains("which no library cataloged"), "{form}");
+    assert!(form.contains("Margem"), "{form}");
+
+    let nothing = body(ask("9780000000019").await).await;
+    assert!(
+        nothing.contains("Open Library: does not have this ISBN."),
+        "{nothing}"
+    );
+    assert!(
+        nothing.contains("Crossref: ") && nothing.contains("HTTP 429"),
+        "{nothing}"
+    );
+    assert_eq!(
+        ask("river").await.status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
 }
