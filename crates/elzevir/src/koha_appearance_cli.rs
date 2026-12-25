@@ -13,6 +13,7 @@ use elzevir_app::circulation_settings::{ChoiceValue, CirculationSettingsCommand,
 use elzevir_app::commands::WriteCommand;
 use elzevir_app::koha_languages::KohaLanguages;
 use elzevir_app::koha_prefs::PrefsReport;
+use elzevir_app::koha_public_pages::KohaPublicPages;
 use elzevir_app::registries::RegistryChange;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::language::{Language, LanguageSelector};
@@ -46,6 +47,7 @@ pub(crate) fn migrate(store: &ElzevirStore, prefs: &PrefsReport) -> Result<(), S
         WriteCommand::CatalogSettings(CatalogSettingsCommand::MigrateKohaChoice(choice))
     });
     set_languages(store, &prefs.languages)?;
+    set_public_pages(store, &prefs.public_pages)?;
     // Whatever the row's version: the switch runs before anyone saves a choice here.
     let choices = (!prefs.policy_choices.is_empty()).then(|| {
         WriteCommand::CirculationSettings(CirculationSettingsCommand::MigrateKoha {
@@ -77,20 +79,52 @@ pub(crate) fn migrate(store: &ElzevirStore, prefs: &PrefsReport) -> Result<(), S
     Ok(())
 }
 
+fn save(store: &ElzevirStore, command: AppearanceCommand) -> Result<(), String> {
+    store
+        .submit(WriteCommand::Appearance(command))
+        .map_err(|e| e.to_string())?
+        .wait()
+        .map(drop)
+        .map_err(|e| e.to_string())
+}
+
+/// The version of the appearance now.
+fn row_version(store: &ElzevirStore) -> Result<i64, String> {
+    let kept = store.appearance().map_err(|e| e.to_string())?;
+    Ok(kept.row_version)
+}
+
+/// What Koha told search engines, and its link resolver, as the Appearance page saves them
+/// (docs/specs/opac/full-text.md, item 11).
+fn set_public_pages(store: &ElzevirStore, koha: &KohaPublicPages) -> Result<(), String> {
+    if let Some(discovery) = koha.discovery.clone() {
+        let row_version = row_version(store)?;
+        save(
+            store,
+            AppearanceCommand::Discovery {
+                discovery,
+                row_version,
+            },
+        )?;
+    }
+    if let Some(full_text) = koha.full_text.clone() {
+        let row_version = row_version(store)?;
+        save(
+            store,
+            AppearanceCommand::FullText {
+                full_text,
+                row_version,
+            },
+        )?;
+    }
+    Ok(())
+}
+
 /// Koha's languages of the OPAC and forms of dates, times and amounts, as the Appearance
 /// page saves them (docs/specs/opac/language.md, items 22 to 24).
 fn set_languages(store: &ElzevirStore, koha: &KohaLanguages) -> Result<(), String> {
-    let saved = |command: AppearanceCommand| {
-        store
-            .submit(WriteCommand::Appearance(command))
-            .map_err(|e| e.to_string())?
-            .wait()
-            .map_err(|e| e.to_string())
-    };
-    let row_version = || {
-        let kept = store.appearance().map_err(|e| e.to_string())?;
-        Ok::<i64, String>(kept.row_version)
-    };
+    let saved = |command| save(store, command);
+    let row_version = || row_version(store);
     if let Some((languages, selector)) = &koha.offered {
         saved(AppearanceCommand::Languages {
             languages: languages.clone(),
@@ -171,6 +205,7 @@ pub(crate) fn report(prefs: &PrefsReport) -> String {
         "appearance: Koha had no LibraryName; the bars show Elzevir's name\n".to_owned()
     };
     text.push_str(&languages_report(&prefs.languages));
+    text.push_str(&prefs.public_pages.report());
     if let Some(format) = prefs.auto_barcode {
         text.push_str("catalog settings: automatic barcodes \"");
         text.push_str(format.as_str());

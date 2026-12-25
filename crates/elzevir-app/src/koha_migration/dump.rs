@@ -384,6 +384,8 @@ pub(super) enum Table {
     RoutingLists,
     /// `suggestions`, the purchase suggestions (suggestions.md, item 29).
     Suggestions,
+    /// `tickets` (record-reports.md, item 19).
+    Tickets,
     /// `search_filters`, the saved search filters (advanced-search.md, item 57).
     SearchFilters,
     /// `oai_sets`, the OAI-PMH sets (oai-pmh.md, item 11j).
@@ -998,6 +1000,15 @@ impl Table {
             Self::SerialAlerts => &["alertid", "borrowernumber", "type", "externalid"],
             Self::RoutingLists => &["routingid", "borrowernumber", "ranking", "subscriptionid"],
             Self::Suggestions => SUGGESTIONS,
+            Self::Tickets => &[
+                "id",
+                "reporter_id",
+                "reported_date",
+                "title",
+                "body",
+                "resolved_date",
+                "biblio_id",
+            ],
             Self::SearchFilters => SEARCH_FILTERS,
             Self::OaiSets => &["id", "spec", "name"],
             Self::OaiSetDescriptions => &["set_id", "description"],
@@ -1238,7 +1249,8 @@ impl Table {
             | Self::AdditionalFields
             | Self::AdditionalFieldValues
             | Self::OaiSets
-            | Self::Letters => "id",
+            | Self::Letters
+            | Self::Tickets => "id",
         }
     }
 }
@@ -1436,6 +1448,7 @@ impl Target for KohaTables {
             "alert" => Some(Table::SerialAlerts),
             "subscriptionroutinglist" => Some(Table::RoutingLists),
             "suggestions" => Some(Table::Suggestions),
+            "tickets" => Some(Table::Tickets),
             "search_filters" => Some(Table::SearchFilters),
             "oai_sets" => Some(Table::OaiSets),
             "oai_sets_descriptions" => Some(Table::OaiSetDescriptions),

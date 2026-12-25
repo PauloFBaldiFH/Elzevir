@@ -775,9 +775,8 @@
       "nota": "Coce is a separate server that remembers the addresses of covers. The server looks for each cover once and keeps the address or the image (covers.md)."
     },
     "COinSinOPACResults": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "The card makes the public pages carry the data that search engines and reference managers read."
+      "destino": "fixo",
+      "nota": "Always on: every record and every result tells reference managers what it is (docs/specs/opac/found-by-search-engines.md, items 7 and 8). It is made with the page, so it costs nothing to leave out."
     },
     "CollapseFieldsPatronAddForm": {
       "destino": "escolha",
@@ -2387,14 +2386,12 @@
       "nota": "The copies of the edition are all on its page. A list that stops at a number would hide the copy that is on the shelf."
     },
     "OpacMetaDescription": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "The card makes the catalog easy to find in search engines, with what the pages tell them and what they may read."
+      "destino": "interface",
+      "nota": "The library describes itself to search engines on the page Appearance (docs/specs/opac/found-by-search-engines.md, items 10 to 12). The switch brings it, up to 300 characters (item 19)."
     },
     "OpacMetaRobots": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "The card makes the catalog easy to find in search engines, with what the pages tell them and what they may read."
+      "destino": "interface",
+      "nota": "Whether search engines may show the OPAC is chosen on the page Appearance (docs/specs/opac/found-by-search-engines.md, items 10 to 12). The switch brings a text that the library wrote; Koha's own, which hides every catalog, brings nothing (item 19)."
     },
     "OPACMySummaryHTML": {
       "destino": "planejada",
@@ -2427,9 +2424,8 @@
       "nota": "The staff list goes on as it is scrolled, and the OPAC shows 20 results a page with the true total (search-and-record.md, item 2)."
     },
     "OPACOpenURLItemTypes": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "The card brings the ways to reach the full text through the subscriptions of the institution, by proxy, and a link resolver is the other one."
+      "destino": "interface",
+      "nota": "The kinds of title the resolver is offered for are ticked on the page Appearance, by content and not by item type (full-text.md, item 8). The switch offers it for every kind and says so (item 12)."
     },
     "OPACOverDrive": {
       "destino": "fora-v1",
@@ -2558,9 +2554,8 @@
       "nota": "It draws and plays the opening notes of a work from field `031`. It serves only music collections, and drawing them needs a music engraving program inside the server."
     },
     "OPACShowOpenURL": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "The card brings the ways to reach the full text through the subscriptions of the institution, by proxy, and a link resolver is the other one."
+      "destino": "interface",
+      "nota": "The link resolver is set on the page Appearance, and is shown while it has an address (full-text.md, items 6 to 10). The switch brings the address when Koha showed it (item 11)."
     },
     "OpacShowRecentComments": {
       "destino": "fora-v1",
@@ -2688,19 +2683,16 @@
       "nota": "The OPAC shows what the library has. A search that finds nothing suggests the corrected words and a purchase, and mixing in books that are not here would send the reader to the shelf for nothing."
     },
     "OpenURLImageLocation": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "The card brings the ways to reach the full text through the subscriptions of the institution, by proxy, and a link resolver is the other one."
+      "destino": "fixo",
+      "nota": "The link has words. A picture from an address outside the library would tell that address who reads what at each visit, and says nothing to who does not see it (full-text.md, section 4)."
     },
     "OpenURLResolverURL": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "The card brings the ways to reach the full text through the subscriptions of the institution, by proxy, and a link resolver is the other one."
+      "destino": "interface",
+      "nota": "The address of the link resolver, on the page Appearance (full-text.md, item 6). The switch brings it when Koha showed the resolver (item 11)."
     },
     "OpenURLText": {
-      "destino": "planejada",
-      "item": "W4-11",
-      "nota": "The card brings the ways to reach the full text through the subscriptions of the institution, by proxy, and a link resolver is the other one."
+      "destino": "interface",
+      "nota": "The words of the link, on the page Appearance (full-text.md, item 6). The switch brings them with the address (item 11)."
     },
     "OrderPdfFormat": {
       "destino": "planejada",
