@@ -36,6 +36,7 @@ pub mod project;
 pub mod propose;
 pub mod propose_patrons;
 pub mod rehearse;
+pub mod whole;
 pub mod write;
 
 /// Format version of a recipe without Items.
