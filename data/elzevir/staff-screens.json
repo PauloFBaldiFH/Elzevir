@@ -326,6 +326,7 @@
     { "route": "/equipe/acervo/fontes-de-autoridade", "serves": "/equipe/acervo" },
     { "route": "/equipe/acervo/fontes-de-autoridade/{id}", "serves": "/equipe/acervo" },
     { "route": "/equipe/acervo/fontes", "serves": "/equipe/acervo/nova" },
+    { "route": "/equipe/acervo/fontes/endereco", "serves": "/equipe/acervo/nova" },
     { "route": "/equipe/acervo/fontes/{id}", "serves": "/equipe/acervo/nova" },
     { "route": "/equipe/acervo/captura/fotos", "serves": "/equipe/acervo/nova" },
     { "route": "/equipe/acervo/nova/obra-principal", "serves": "/equipe/acervo/nova" },

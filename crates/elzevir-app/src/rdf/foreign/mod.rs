@@ -116,6 +116,50 @@ pub fn foreign_record(nodes: &[Node]) -> Option<ForeignRecord> {
     })
 }
 
+/// What a document names and says is described at an address of its own (items 34a and 34b).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Elsewhere {
+    /// It describes an Instance with its Work, or neither.
+    Nothing,
+    /// The address of the Work of its Instance.
+    Work(String),
+    /// The addresses of the Instances of its Work.
+    Instances(Vec<String>),
+}
+
+/// What `nodes` leave to be read elsewhere.
+pub(crate) fn elsewhere(nodes: &[Node]) -> Elsewhere {
+    let cited = |node: &Node, name: &str| -> Vec<String> {
+        shape::values(node, name)
+            .filter_map(|object| match object {
+                Object::Iri(iri) => Some(iri.clone()),
+                Object::Node(node) => node.iri.clone(),
+                _ => None,
+            })
+            .collect()
+    };
+    let titled = |node: &Node| shape::values(node, "title").next().is_some();
+    match the_record(nodes) {
+        // A Work with no title is only named.
+        Some((_, Some(work))) if titled(work) => Elsewhere::Nothing,
+        Some((instance, _)) => cited(instance, "instanceOf")
+            .into_iter()
+            .next()
+            .map_or(Elsewhere::Nothing, Elsewhere::Work),
+        None => nodes
+            .iter()
+            .find(|node| shape::is_a(node, "Work"))
+            .map(|work| cited(work, "hasInstance"))
+            .filter(|instances| !instances.is_empty())
+            .map_or(Elsewhere::Nothing, Elsewhere::Instances),
+    }
+}
+
+/// Whether `node` is an Instance.
+pub(crate) fn is_instance(node: &Node) -> bool {
+    shape::is_a(node, "Instance")
+}
+
 /// The Instance the document is about and its Work (item 33a): the first Instance that no
 /// relation cites, nor its Work, or else the first one.
 fn the_record(nodes: &[Node]) -> Option<(&Node, Option<&Node>)> {
