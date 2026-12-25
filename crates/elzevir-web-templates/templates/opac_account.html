@@ -18,6 +18,7 @@
   <p><a href="/conta/privacidade">{{ t.get("opac-privacy") }}</a></p>
   {% if let Some(href) = policy %}<p><a href="{{ href }}">{{ t.get("opac-policy") }}</a></p>{% endif %}
   {% if let Some(href) = suggestions %}<p><a href="{{ href }}">{{ t.get("opac-account-suggestions") }}</a></p>{% endif %}
+  {% if let Some(href) = discharges %}<p><a href="{{ href }}">{{ t.get("opac-discharge-title") }}</a></p>{% endif %}
   {% if let Some(href) = lists %}<p><a href="{{ href }}">{{ t.get("opac-account-lists") }}</a></p>{% endif %}
   {% if let Some(href) = serial_alerts %}<p><a href="{{ href }}">{{ t.get("opac-account-serial-alerts") }}</a></p>{% endif %}
   {% if let Some(href) = routing_lists %}<p><a href="{{ href }}">{{ t.get("opac-account-routing-lists") }}</a></p>{% endif %}

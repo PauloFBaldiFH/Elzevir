@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What a discharge and its lifting leave on the record, step by step, against Koha's own
 //! code, recorded by `tools/koha-parity/discharges.pl` (docs/specs/circulation/discharge.md,
-//! items 12 to 18). Koha's one kind is the closing here.
+//! items 12 to 21). Koha's one kind is the closing here.
 
 use elzevir_app::restrictions::RestrictionCause;
 use elzevir_domain::suspension::SuspensionEnd;
@@ -146,7 +146,7 @@ fn state(library: &Library, patron: PatronId) -> [String; 2] {
 fn a_closing_and_its_reversal_leave_what_koha_leaves() {
     let library = library();
     let (mut case, mut patron, mut closing) = (String::new(), PatronId(0), None);
-    let (mut cases, mut steps, mut closed) = (0, 0, 0);
+    let (mut cases, mut steps, mut closed, mut asked) = (0, 0, 0, 0);
     for line in ORACLE.lines().filter(|line| !line.starts_with('#')) {
         let fields: Vec<&str> = line.split('\t').collect();
         let [of, step, done, _, _, holds, ended, restrictions, ends, ..] = fields[..] else {
@@ -161,7 +161,19 @@ fn a_closing_and_its_reversal_leave_what_koha_leaves() {
             closing = None;
         }
         match step {
-            "check" | "request" => {}
+            "check" => {}
+            "request" => match (library.ask(patron, DischargeKind::Closing, TODAY), done) {
+                (Ok(_), "yes") => asked += 1,
+                (Err(DischargeRefusal::Obstacles(_)), "no")
+                | (
+                    Err(
+                        DischargeRefusal::AskedAlready { .. }
+                        | DischargeRefusal::ClosedAlready { .. },
+                    ),
+                    "already",
+                ) => {}
+                (other, _) => panic!("{line}: {other:?}"),
+            },
             "lend" => lend(&library, patron, false),
             "discharge" => match (library.close(patron, TODAY), done) {
                 (Ok(id), "yes") => {
@@ -205,4 +217,5 @@ fn a_closing_and_its_reversal_leave_what_koha_leaves() {
         steps += 1;
     }
     assert_eq!((cases, steps, closed), (27, 68, 17));
+    assert!(asked > 0, "no request was recorded as accepted");
 }

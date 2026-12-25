@@ -215,6 +215,8 @@ pub struct DischargePaper {
     pub id_number: Option<String>,
     /// The code with its label; none on a statement that came from Koha.
     pub code: Option<String>,
+    /// Where anyone checks the code; none without one (discharge.md, item 20).
+    pub check: Option<String>,
     /// The patron's name alone, for a text of the library's own.
     pub patron: String,
     /// The day of the issue alone, likewise.
