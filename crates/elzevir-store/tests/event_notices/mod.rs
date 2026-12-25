@@ -73,6 +73,7 @@ impl Library {
             by_patron: true,
             from: None,
             until: None,
+            note: None,
         }))
         .is_ok()
     }

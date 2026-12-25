@@ -219,9 +219,14 @@ pub struct ProposalView {
     pub members: Vec<(usize, usize, String)>,
     /// Proposal number of the table that describes the titles.
     pub subject: usize,
-    /// Child and parent of each reference written into the draft, and
-    /// whether the operator chose it.
-    pub written: Vec<(String, String, bool)>,
+    /// Primary keys of the draft, all declared by the source.
+    pub primary: Vec<String>,
+    /// Child and parent of each reference written into the draft, and the
+    /// message that says who decided it.
+    pub written: Vec<(String, String, &'static str)>,
+    /// References for which the source declares one table and its values
+    /// point to another.
+    pub disagreements: Vec<AlternativesView>,
     /// Child, parent, orphan rows and distinct orphan values of each
     /// reference with orphans listed apart (ADR 0022).
     pub with_orphans: Vec<(String, String, u64, u64)>,
@@ -253,6 +258,8 @@ pub struct AlternativeOption {
     pub value: String,
     /// The parent key, as table and column names.
     pub parent: String,
+    /// Whether the source declares it; then there are no numbers to show.
+    pub declared: bool,
     /// Child rows whose value one parent row holds.
     pub matched: u64,
     /// Child rows whose value no parent row holds.

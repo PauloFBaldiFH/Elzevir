@@ -3,6 +3,8 @@
 
 use elzevir_domain::catalog::{AgentKind, AuthorityLinkKind, NamePartKind, SubjectKind};
 
+use elzevir_marc::Subfield;
+
 use super::{DataField, MappingError, Marc, text};
 use crate::catalog::{AuthorityLink, NamePart, NewContribution, NewSubject};
 
@@ -185,6 +187,45 @@ fn name_parts(kind: AgentKind, field: DataField<'_>, codes: &[u8], heading: &str
         start += text.chars().count() + 1;
     }
     parts
+}
+
+/// Where the parts of `heading` start, from the MARC field a source writes beside a name in
+/// BIBFRAME (`bflc:marcKey`), such as `1001 $aPrado, Lia,$d1950-`: tag, indicators and
+/// subfields. Empty when the key does not spell the heading.
+pub(crate) fn key_name_parts(key: &str, heading: &str) -> Vec<NamePart> {
+    let Some((start, rest)) = key.split_once('$') else {
+        return Vec::new();
+    };
+    let kind = match (start.get(1..3), start.get(3..4)) {
+        (Some("00"), Some("3")) => AgentKind::Family,
+        (Some("00"), _) => AgentKind::Person,
+        (Some("10"), _) => AgentKind::Organization,
+        (Some("11"), _) => AgentKind::Meeting,
+        _ => return Vec::new(),
+    };
+    let subfields: Vec<_> = rest
+        .split('$')
+        .filter_map(|part| {
+            let (code, value) = part.as_bytes().split_first()?;
+            Some(Subfield {
+                code: *code,
+                value: value.to_vec(),
+            })
+        })
+        .collect();
+    let field = DataField {
+        indicators: *b"  ",
+        subfields: &subfields,
+    };
+    let codes = [name_codes(kind), b"t"].concat();
+    let spelled = field
+        .raw_joined(&codes)
+        .and_then(|name| text::clean(name.as_bytes()));
+    if spelled.as_deref() == Some(heading) {
+        name_parts(kind, field, &codes, heading)
+    } else {
+        Vec::new()
+    }
 }
 
 /// What a name subfield is, by the kind of agent (MARC21 X00, X10, X11).

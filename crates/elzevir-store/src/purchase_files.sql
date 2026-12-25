@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 351: the documents of a purchase, on a basket or on an invoice
+-- 353: the documents of a purchase, on a basket or on an invoice
 -- (docs/specs/acquisitions/purchase-documents.md; Koha: `misc_files` with the table tag
 -- `aqinvoices`). The bytes stay in the digital repository's storage, named by
 -- `object_hash`; the portal reads `repo_versions` and never this table. Neither a basket

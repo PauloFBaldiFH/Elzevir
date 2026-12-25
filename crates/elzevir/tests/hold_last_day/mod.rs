@@ -9,7 +9,7 @@ const PAST: &str = "2020-01-31";
 const FAR: &str = "2999-12-31";
 
 /// A library whose only record has one Item and takes holds, and Ana's id.
-fn taking_holds(data: &Path) -> i64 {
+pub(super) fn taking_holds(data: &Path) -> i64 {
     let ana = library(data);
     stock(data);
     let store = open(data);

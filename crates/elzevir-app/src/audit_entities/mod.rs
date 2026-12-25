@@ -788,7 +788,7 @@ fn checked_in(request: &crate::loans::CheckinRequest, output: &CirculationOutput
         .maybe(
             AuditEntity::Hold,
             done.filter(|done| done.set_aside.is_some())
-                .and_then(|done| done.hold)
+                .and_then(|done| done.hold.as_ref())
                 .map(|hold| hold.found.hold().0),
         )
         .or(Untouched::Run)
