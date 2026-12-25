@@ -3394,6 +3394,26 @@ const OWN_BRANCH_ITEMS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `staff.interface.patron_suggestions`.
+const PATRON_SUGGESTIONS: ChoiceInfo = ChoiceInfo {
+    key: "staff.interface.patron_suggestions",
+    domain: ChoiceDomain::Staff,
+    column: "patron_suggestions",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PatronAutoComplete"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-interface",
+    question: "choice-patron-suggestions",
+    search_words: "choice-patron-suggestions-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// A policy choice of `circulation` or `opac` or `staff`, one per entry of the registry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ChoiceKey {
@@ -3685,11 +3705,13 @@ pub enum ChoiceKey {
     FirstWeekday,
     /// `staff.interface.own_branch_items`.
     OwnBranchItems,
+    /// `staff.interface.patron_suggestions`.
+    PatronSuggestions,
 }
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 144] = [
+    pub const ALL: [Self; 145] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -3834,6 +3856,7 @@ impl ChoiceKey {
         Self::DeskSounds,
         Self::FirstWeekday,
         Self::OwnBranchItems,
+        Self::PatronSuggestions,
     ];
 
     /// What the registry declares about this choice.
@@ -3987,6 +4010,7 @@ impl ChoiceKey {
             Self::DeskSounds => &DESK_SOUNDS,
             Self::FirstWeekday => &FIRST_WEEKDAY,
             Self::OwnBranchItems => &OWN_BRANCH_ITEMS,
+            Self::PatronSuggestions => &PATRON_SUGGESTIONS,
         }
     }
 

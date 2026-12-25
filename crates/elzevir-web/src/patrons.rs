@@ -248,6 +248,7 @@ pub(crate) async fn search(
     render(&StaffPatrons {
         t,
         query: &params.q,
+        suggests: crate::patron_suggestions::on(&state).then_some(crate::patron_suggestions::PATH),
         searched: query.is_some(),
         sees_only,
         total,

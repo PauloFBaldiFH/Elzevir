@@ -1,5 +1,7 @@
--- Undo migration 385 (the holds for each Item above which a queue is long).
+-- Undo migration 386 (the holds for each Item above which a queue is long).
 ALTER TABLE circulation_settings DROP COLUMN holds_per_item;
+-- Undo migration 385 (the suggestions in the search of patrons).
+ALTER TABLE staff_settings DROP COLUMN patron_suggestions;
 -- Undo migration 384 (which screens of rules open at the branch of the session).
 ALTER TABLE staff_settings DROP COLUMN overdue_notices_at_session_branch;
 ALTER TABLE staff_settings DROP COLUMN loan_rules_at_session_branch;

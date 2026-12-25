@@ -129,6 +129,8 @@ pub struct StaffRow {
     pub limited_item_fields: Option<ItemFields>,
     /// `staff.interface.own_branch_items` (Koha: `FilterSearchResultsByLoggedInBranch`).
     pub own_branch_items: Option<bool>,
+    /// `staff.interface.patron_suggestions` (Koha: `PatronAutoComplete`).
+    pub patron_suggestions: Option<bool>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -149,6 +151,7 @@ impl StaffRow {
         first_weekday: None,
         limited_item_fields: None,
         own_branch_items: None,
+        patron_suggestions: None,
         row_version: 0,
     };
 
@@ -190,6 +193,7 @@ pub struct StaffPolicy {
     first_weekday: Resolved<FirstWeekday>,
     limited_item_fields: Resolved<ItemFields>,
     own_branch_items: Resolved<bool>,
+    patron_suggestions: Resolved<bool>,
 }
 
 impl StaffPolicy {
@@ -234,6 +238,10 @@ impl StaffPolicy {
             own_branch_items: row.saved_or(
                 row.own_branch_items,
                 koha_boolean(ChoiceKey::OwnBranchItems),
+            ),
+            patron_suggestions: row.saved_or(
+                row.patron_suggestions,
+                koha_boolean(ChoiceKey::PatronSuggestions),
             ),
         }
     }
@@ -336,6 +344,13 @@ impl StaffPolicy {
         self.own_branch_items
     }
 
+    /// Whether the search of the Patrons module suggests patrons while someone types
+    /// (docs/specs/interface/bar-suggestions.md, item 16; Koha: `PatronAutoComplete`, yes).
+    #[must_use]
+    pub const fn patron_suggestions(&self) -> Resolved<bool> {
+        self.patron_suggestions
+    }
+
     /// How many wrong passwords in a row start a wait. Where Koha counts nothing, the usual
     /// number holds: a door that never slows a guess is not offered.
     #[must_use]
@@ -372,6 +387,7 @@ mod tests {
         assert_eq!(policy.record_sign_ins(), Resolved::koha_default(false));
         assert_eq!(policy.desk_sounds(), Resolved::koha_default(false));
         assert_eq!(policy.own_branch_items(), Resolved::koha_default(false));
+        assert_eq!(policy.patron_suggestions(), Resolved::koha_default(true));
     }
 
     #[test]

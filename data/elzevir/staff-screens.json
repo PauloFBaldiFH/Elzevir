@@ -336,6 +336,7 @@
     { "route": "/equipe/acervo/autoridades/exportar/arquivo", "serves": "/equipe/acervo/autoridades/exportar" },
     { "route": "/equipe/barra", "serves": "/equipe" },
     { "route": "/equipe/barra/sugestoes", "serves": "/equipe" },
+    { "route": "/equipe/leitores/sugestoes", "serves": "/equipe/leitores" },
     { "route": "/equipe/busca", "serves": "/equipe" },
     { "route": "/equipe/login", "serves": "/equipe" },
     { "route": "/equipe/ia/ajuda/{topic}", "serves": "/equipe" },

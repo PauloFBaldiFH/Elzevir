@@ -2790,9 +2790,8 @@
       "nota": "Does not require a locked account. See docs/specs/circulation/lgpd.md, item 14."
     },
     "PatronAutoComplete": {
-      "destino": "planejada",
-      "item": "W4-20",
-      "nota": "The patron is found after Enter, by name, card or document (patrons.md). Suggestions while typing come with this card."
+      "destino": "escolha",
+      "nota": "`staff.interface.patron_suggestions` of data/elzevir/policy-choices.json (docs/specs/interface/bar-suggestions.md, item 16), set under Administration > Policy choices; the switch saves what Koha had. The suggestions are only in the search of the Patrons module, never in the top bar."
     },
     "PatronDuplicateMatchingAddFields": {
       "destino": "fixo",

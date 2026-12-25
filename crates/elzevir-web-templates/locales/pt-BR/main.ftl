@@ -1678,6 +1678,8 @@ choice-limited-item-fields-public_note = Nota pública
 choice-limited-item-fields-staff_note = Nota interna
 choice-own-branch-items = O acervo mostra só os exemplares da unidade em que a pessoa está, para as contas que não escolheram nada sobre isso?
 choice-own-branch-items-search = acervo, busca, resultados, exemplares, unidade, filial, local, própria, FilterSearchResultsByLoggedInBranch
+choice-patron-suggestions = A busca de leitores sugere nomes enquanto se digita?
+choice-patron-suggestions-search = leitor, busca, nome, sugestão, autocompletar, digitar, PatronAutoComplete
 
 choice-group-desk-blocks = Impedimentos e exceções no balcão
 choice-allow-fine-override = Acima do teto de dívida para empréstimo, quem tem a permissão de exceção no balcão pode emprestar mesmo assim, dando um motivo?

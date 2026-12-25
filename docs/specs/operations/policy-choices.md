@@ -1032,7 +1032,6 @@
     `staff_settings`, empty at first: `staff.interface.own_branch_items`
     (Koha: `FilterSearchResultsByLoggedInBranch`, no). The rest is as in item
     61. Its effect is in [listing](../catalog/listing.md), item 23b.
-
 70. **Where a staff session starts, in the group "Staff and access"** (evolution
     roadmap item `R-02`, third part). Migration 380 adds three columns to
     `staff_settings`, empty at first:
@@ -1053,7 +1052,6 @@
     rule neither changes anything. Both move money, so a change states its
     reason. Their effect is in [hold fees](../circulation/hold-fees.md), items 3
     to 7.
-
 72. **The branch the screens of rules open at, in the group "Staff and access"**
     (evolution roadmap item `R-02`, third part). Migration 384 adds two columns
     to `staff_settings`, empty at first: `staff.accounts.loan_rules_at_session_branch`
@@ -1062,9 +1060,15 @@
     `DefaultToLoggedInLibraryOverdueTriggers`, no). They need the system
     permission, have no key in the file, and are saved by the switch from Koha.
     Their effect is in [staff profiles](staff-profiles.md), item 61.
+73. **Suggestions in the search of patrons, in the group "Staff interface"**
+    (evolution roadmap item `W4-20`). Migration 385 adds one column to
+    `staff_settings`, empty at first: `staff.interface.patron_suggestions`
+    (Koha: `PatronAutoComplete`, yes). It holds for every account. Its effect
+    is in [suggestions while typing](../interface/bar-suggestions.md), items
+    16 to 19.
 
-73. **When a hold queue is long, in the group "Holds"** (evolution roadmap item
-    `W4-01`). Migration 385 adds `circulation.holds.holds_per_item` (Koha:
+74. **When a hold queue is long, in the group "Holds"** (evolution roadmap item
+    `W4-01`). Migration 386 adds `circulation.holds.holds_per_item` (Koha:
     `HoldRatioDefault`, 3), empty at first: past that many holds for each Item
     in circulation, a queue calls for buying more. Zero counts as one. It has
     no key in the file, and the switch from Koha saves it. Its preview counts

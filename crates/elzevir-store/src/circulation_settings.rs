@@ -1191,6 +1191,24 @@ pub(crate) fn add_own_branch_items_columns(connection: &Connection) -> rusqlite:
     Ok(())
 }
 
+/// Whether the search of the Patrons module suggests patrons (migration 385;
+/// policy-choices.md, item 73), empty at first.
+pub(crate) fn add_patron_suggestions_column(connection: &Connection) -> rusqlite::Result<()> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('staff_settings')
+                         WHERE name = 'patron_suggestions')",
+        [],
+        |row| row.get(0),
+    )?;
+    if present {
+        return Ok(());
+    }
+    connection.execute_batch(
+        "ALTER TABLE staff_settings ADD COLUMN patron_suggestions INTEGER
+             CHECK (patron_suggestions IN (0, 1));",
+    )
+}
+
 /// What is done to a scanned barcode (migration 325; policy-choices.md, item 49), empty at
 /// first.
 const BARCODE_FILTER_COLUMNS: [(&str, &str); 1] = [(
@@ -1450,14 +1468,14 @@ pub(crate) fn add_hold_fee_columns(connection: &Connection) -> rusqlite::Result<
     add_missing(connection, &HOLD_FEE_COLUMNS)
 }
 
-/// How many holds for each Item a queue has before it is long (migration 385; policy-choices.md, item 73), empty at first.
+/// How many holds for each Item a queue has before it is long (migration 386; policy-choices.md, item 74), empty at first.
 const HOLDS_PER_ITEM_COLUMNS: [(&str, &str); 1] = [(
     "holds_per_item",
     "ALTER TABLE circulation_settings ADD COLUMN holds_per_item INTEGER
          CHECK (holds_per_item BETWEEN 0 AND 4294967295)",
 )];
 
-/// Migration 385: adds the column of the choice above.
+/// Migration 386: adds the column of the choice above.
 pub(crate) fn add_holds_per_item_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &HOLDS_PER_ITEM_COLUMNS)
 }
@@ -1623,6 +1641,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::FirstWeekday => "first_weekday",
         ChoiceKey::LimitedItemFields => "limited_item_fields",
         ChoiceKey::OwnBranchItems => "own_branch_items",
+        ChoiceKey::PatronSuggestions => "patron_suggestions",
         ChoiceKey::OverduesBlockCheckout => "overdues_block_checkout",
         ChoiceKey::RestrictionBlocksRenewing => "restriction_blocks_renewing",
         ChoiceKey::BlockWithdrawnReturns => "block_withdrawn_returns",
