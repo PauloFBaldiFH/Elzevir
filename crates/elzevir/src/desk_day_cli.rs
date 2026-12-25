@@ -463,6 +463,7 @@ fn hold(
             pickup: branch,
             from: None,
             until: None,
+            note: None,
             at,
             by_patron: false,
         }),

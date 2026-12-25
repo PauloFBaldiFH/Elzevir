@@ -34,6 +34,7 @@ mod high_holds;
 mod hold_closed_days;
 mod hold_days;
 mod hold_end;
+mod hold_notes;
 mod hold_subjects;
 mod holds;
 mod lost_items;
@@ -46,8 +47,10 @@ mod renew_when_paid;
 mod renewal_fines;
 mod renewal_rehearsal;
 mod several_copies;
+mod shelf_pickup;
 mod situation;
 mod staff_access;
+mod statuses_without_holds;
 mod undo;
 mod withdrawal;
 

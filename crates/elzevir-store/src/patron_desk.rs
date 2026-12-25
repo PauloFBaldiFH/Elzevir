@@ -420,7 +420,8 @@ impl PatronDesk for ElzevirStore {
                             c.self_renewal_after, c.self_renewal_debt,
                             c.self_renewal_questions, c.self_renewal_refusal,
                             c.age_from, c.age_to, c.next_category_id,
-                            c.long_overdue_spared
+                            c.long_overdue_spared,
+                            c.shelf_pickup_allowed
                      FROM patron_categories c ORDER BY c.name, c.id",
                 )?;
                 let rows = statement.query_map([], |row| {
@@ -452,6 +453,7 @@ impl PatronDesk for ElzevirStore {
                         ages: crate::category_ages::ages(row, 16)?,
                         fee: enrolment_fee(&fees, id),
                         long_overdue_spared: row.get(19)?,
+                        shelf_pickup_allowed: row.get("shelf_pickup_allowed")?,
                     })
                 })?;
                 rows.collect::<rusqlite::Result<Vec<_>>>()

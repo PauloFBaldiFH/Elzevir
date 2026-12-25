@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The fixed SQL dump grammar consumes ignored literals without collecting them.
 
+use super::declared_keys::{self, DeclaredKeys, Names};
 use super::koha_sql::MAX_SQL_COLUMNS;
 use std::collections::{BTreeSet, VecDeque};
 use std::io::{BufRead, Bytes};
 
 use super::koha_sql::{DumpError, DumpProblem, MAX_SQL_DDL_DEPTH, MAX_SQL_IDENTIFIER_BYTES};
 use super::koha_sql::{MAX_SQL_STATEMENT_BYTES, MAX_SQL_VALUE_BYTES};
+
+/// Most text kept of one column or constraint, to read the key it declares.
+const MAX_KEPT_DEFINITION: usize = 8 * 1024;
 
 pub(super) struct Lexer<R> {
     input: Bytes<R>,
@@ -409,26 +413,52 @@ impl<R: BufRead> Lexer<R> {
         Ok(())
     }
 
-    pub(super) fn definition_end(&mut self) -> Result<(), DumpError> {
+    /// Goes to the end of a definition and gives its text for the key it may
+    /// declare, with its literals empty and cut at [`MAX_KEPT_DEFINITION`].
+    fn definition_end(&mut self) -> Result<String, DumpError> {
         let mut depth = 0;
+        let mut kept = String::new();
+        let mut keep = |text: &str| {
+            if kept.len() < MAX_KEPT_DEFINITION {
+                kept.push_str(text);
+            }
+        };
         loop {
-            match self.head()? {
-                Some(b',' | b')') if depth == 0 => return Ok(()),
-                Some(quote @ (b'\'' | b'"' | b'`')) => self.quoted(quote, &mut None)?,
+            let start = self.offset;
+            let head = self.head()?;
+            if self.offset != start {
+                keep(" ");
+            }
+            match head {
+                Some(b',' | b')') if depth == 0 => return Ok(kept),
+                Some(b'`') => {
+                    let mut name = Some(Vec::new());
+                    self.quoted(b'`', &mut name)?;
+                    keep("`");
+                    keep(&String::from_utf8_lossy(&name.unwrap_or_default()));
+                    keep("`");
+                }
+                Some(quote @ (b'\'' | b'"')) => {
+                    self.quoted(quote, &mut None)?;
+                    keep("''");
+                }
                 Some(b'(') => {
                     depth += 1;
                     if depth > MAX_SQL_DDL_DEPTH {
                         return Err(self.error(DumpProblem::Limit("DDL depth")));
                     }
                     self.take()?;
+                    keep("(");
                 }
                 Some(b')') => {
                     depth -= 1;
                     self.take()?;
+                    keep(")");
                 }
                 None | Some(b';') => return Err(self.syntax("unterminated table definition")),
-                Some(_) => {
+                Some(byte) => {
                     self.take()?;
+                    keep(char::from(byte).encode_utf8(&mut [0; 4]));
                 }
             }
         }
@@ -437,6 +467,16 @@ impl<R: BufRead> Lexer<R> {
 
 impl<R: BufRead> Lexer<R> {
     pub(super) fn column_names(&mut self, definitions: bool) -> Result<Vec<String>, DumpError> {
+        Ok(self.columns(definitions)?.0)
+    }
+
+    /// The columns of a `CREATE TABLE` and the keys it declares.
+    pub(super) fn table_definition(&mut self) -> Result<(Vec<String>, DeclaredKeys), DumpError> {
+        self.columns(true)
+    }
+
+    fn columns(&mut self, definitions: bool) -> Result<(Vec<String>, DeclaredKeys), DumpError> {
+        let mut keys = DeclaredKeys::default();
         let mut columns = Vec::new();
         let mut found = BTreeSet::new();
         loop {
@@ -457,20 +497,28 @@ impl<R: BufRead> Lexer<R> {
                         | "fulltext"
                         | "spatial"
                 );
-            if !constraint {
+            if constraint {
+                let definition = self.definition_end()?;
+                if matches!(name.as_str(), "primary" | "foreign" | "constraint")
+                    && let Some(key) =
+                        declared_keys::constraint(&format!("{name} {definition}"), Names::MySql)
+                {
+                    keys.add(key);
+                }
+            } else {
                 if columns.len() == MAX_SQL_COLUMNS {
                     return Err(self.error(DumpProblem::Limit("columns")));
                 }
                 if !found.insert(name.clone()) {
                     return Err(self.error(DumpProblem::Duplicate("column")));
                 }
-                columns.push(name);
                 if definitions {
                     self.name(false)?;
+                    if declared_keys::is_primary(&self.definition_end()?) {
+                        keys.primary = Some(vec![name.clone()]);
+                    }
                 }
-            }
-            if definitions {
-                self.definition_end()?;
+                columns.push(name);
             }
             if !self.accept(b',')? {
                 break;
@@ -480,7 +528,7 @@ impl<R: BufRead> Lexer<R> {
         if columns.is_empty() {
             return Err(self.syntax("the table has no columns"));
         }
-        Ok(columns)
+        Ok((columns, keys))
     }
 
     pub(super) fn options(&mut self, quoted_options: bool) -> Result<(), DumpError> {

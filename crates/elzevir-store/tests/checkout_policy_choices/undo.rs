@@ -166,7 +166,11 @@ fn wants_notices(library: &Library, patron: PatronId) {
 }
 
 /// What a hold may have besides its place, by column.
-const HOLD_DATA: [(&str, &str); 2] = [("starts_on", "2026-11-19"), ("wanted_until", "2026-12-30")];
+const HOLD_DATA: [(&str, &str); 3] = [
+    ("starts_on", "2026-11-19"),
+    ("wanted_until", "2026-12-30"),
+    ("note", "Large print, please"),
+];
 
 fn hold_data(library: &Library, hold: HoldId) {
     let file = library.read::<String>("SELECT file FROM pragma_database_list");
@@ -511,7 +515,7 @@ fn the_snapshot_of_a_hold_knows_every_column() {
             "SELECT group_concat(name, ' ') FROM (
                  SELECT name FROM pragma_table_info('holds') ORDER BY name)"
         ),
-        "channel created_at expires_on found id instance_id item_id item_level patron_id \
+        "channel created_at expires_on found id instance_id item_id item_level note patron_id \
          pickup_id placed_on priority starts_on suspended suspended_until \
          waiting_since wanted_until"
     );

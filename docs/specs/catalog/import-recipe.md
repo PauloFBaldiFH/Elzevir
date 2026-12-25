@@ -320,7 +320,8 @@ in the evidence.
    proposes the draft with `K` as the subject, applies each `--choose` in
    order and prints the source review with `positions` (the staged
    position of each proposal member) and `proposal` (the draft,
-   `primary_candidates`, `unwritten`, `with_orphans` and `alternatives`).
+   `primary_candidates`, `unwritten`, `with_orphans` and `alternatives`,
+   and what the source declares, when it does).
    Each side of a choice is `member:column[+column...]` in proposal
    numbering, for example `--choose 3:2=1:1`. A refused choice refuses the
    command. Nothing is stored or rehearsed: the operator edits the
@@ -341,6 +342,42 @@ in the evidence.
    choices or an option not offered refuses the form, and nothing is
    stored.
 7. **Scope.** Key discovery, its weights and ADR 0022's bands do not change.
+
+## Keys the source declares
+
+Delivery 6a.4 of [ADR 0047](../../adr/0047-tables-of-a-dump-as-recipe-members.md)
+(Paulo, 2026-12-25). A set made from tables of a dump keeps the primary and
+foreign keys that the dump declares
+([universal-import-v4.md](universal-import-v4.md#declared-keys-6a4)). The
+catalog proposal uses them; a set of any other origin is proposed as before.
+
+1. **Primary keys** go into the draft of each member that has one
+   (`declared_primary` lists them). A key inferred from values is still only
+   offered.
+2. **Foreign keys** go into the draft as a `candidate` pair does, and
+   `declared` lists them as the source's own, when key discovery proposes
+   nothing for the same child columns or has the same parent among its
+   `candidate` pairs. A declared key also settles columns that the values
+   leave `ambiguous`, which are then not offered as alternatives. A reference
+   of a table to itself and a key of several columns are written too.
+3. **When they disagree.** If the `candidate` parents of the same columns do
+   not include the declared one, or the source declares several parents for
+   them, nothing is written. `disagreements` lists both sides, with the
+   evidence of the inferred ones, and the operator can choose any of them as
+   in "Choosing among alternatives", point 3.
+4. **Checked like any other.** A dump can declare a key that its rows break
+   (MyISAM tables, data loaded with the checks off), so the rehearsal checks
+   declared keys as it checks all. A declared reference with orphans is
+   written, stays listed in `with_orphans` when it is in the review band, and
+   is a violation until the operator confirms it or takes it out.
+5. **The recipe format does not change.** The draft carries no mark of who
+   declared a key; `chosen` still only says that a person chose.
+6. **Staff** shows the declared primary keys, says for each reference whether
+   the dump, the values or the operator decided it, and offers the
+   disagreements before the references in doubt.
+7. **Not covered.** The proposal for a set captured for patrons does not read
+   declared keys. A table with a single column shows no delimiter, takes no
+   part in a proposal, and its keys go with it.
 
 ## Column diagnosis and declared cleaning
 

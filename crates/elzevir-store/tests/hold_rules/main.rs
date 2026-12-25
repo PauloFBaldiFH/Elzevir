@@ -223,6 +223,7 @@ impl Library {
                 pickup: self.central,
                 from: None,
                 until: None,
+                note: None,
                 at: AT.parse().unwrap(),
                 by_patron,
             })),
