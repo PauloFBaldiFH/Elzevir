@@ -31,6 +31,7 @@ use crate::high_holds::{HighHoldsControl, HighHoldsSettings, IgnoredStatuses};
 use crate::hold::{HoldPickup, HoldSettings};
 use crate::hold_days::{HoldDaysRules, RequiredHoldDays, counted_until};
 use crate::hold_end::{DefaultHoldEnd, HoldEndUnit};
+use crate::hold_fee::{HoldFeeMoment, TitleHoldFee};
 use crate::hold_pickup::MovableStatuses;
 use crate::holds_to_pull::PullLoss;
 use crate::kept_for::KeptFor;
@@ -240,6 +241,10 @@ pub struct CirculationRow {
     pub print_slip_when_set_aside: Option<bool>,
     /// `circulation.holds.several_titles` (Koha: `DisplayMultiPlaceHold`).
     pub several_titles: Option<bool>,
+    /// `circulation.holds.hold_fee_mode` (Koha: `HoldFeeMode`).
+    pub hold_fee_mode: Option<HoldFeeMoment>,
+    /// `circulation.holds.title_hold_fee` (Koha: `TitleHoldFeeStrategy`).
+    pub title_hold_fee: Option<TitleHoldFee>,
     /// `circulation.holds.several_items` (Koha: `DisplayMultiItemHolds`).
     pub several_items: Option<bool>,
     /// `circulation.holds.patrons_choose_later_day` (Koha: `OPACAllowHoldDateInFuture`).
@@ -501,6 +506,8 @@ impl CirculationRow {
         pass_expired_hold_on: None,
         print_slip_when_set_aside: None,
         several_titles: None,
+        hold_fee_mode: None,
+        title_hold_fee: None,
         several_items: None,
         patrons_choose_later_day: None,
         required_hold_days: None,
@@ -680,6 +687,8 @@ pub struct CirculationPolicy {
     pass_expired_hold_on: Resolved<bool>,
     print_slip_when_set_aside: Resolved<bool>,
     several_titles: Resolved<bool>,
+    hold_fee_mode: Resolved<HoldFeeMoment>,
+    title_hold_fee: Resolved<TitleHoldFee>,
     several_items: Resolved<bool>,
     patrons_choose_later_day: Resolved<bool>,
     required_hold_days: Resolved<RequiredHoldDays>,
@@ -1109,6 +1118,34 @@ impl LostItemChoices {
     }
 }
 
+/// The value a new Koha installation has for `HoldFeeMode`, from the registry.
+const fn koha_hold_fee_mode() -> HoldFeeMoment {
+    match ChoiceKey::HoldFeeMode.info().value {
+        ChoiceType::Options { koha_default, .. } => match HoldFeeMoment::from_koha(koha_default) {
+            Some(value) => value,
+            None => HoldFeeMoment::Queue,
+        },
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::WholeNumber { .. }
+        | ChoiceType::OptionSet { .. } => HoldFeeMoment::Queue,
+    }
+}
+
+/// The value a new Koha installation has for `TitleHoldFeeStrategy`, from the registry.
+const fn koha_title_hold_fee() -> TitleHoldFee {
+    match ChoiceKey::TitleHoldFee.info().value {
+        ChoiceType::Options { koha_default, .. } => match TitleHoldFee::from_koha(koha_default) {
+            Some(value) => value,
+            None => TitleHoldFee::Highest,
+        },
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::WholeNumber { .. }
+        | ChoiceType::OptionSet { .. } => TitleHoldFee::Highest,
+    }
+}
+
 /// The value a new Koha installation has for `decreaseLoanHighHoldsControl`, from the
 /// registry.
 const fn koha_high_holds_control() -> HighHoldsControl {
@@ -1470,6 +1507,8 @@ impl CirculationPolicy {
                 row.saved(row.several_titles),
                 koha_boolean(ChoiceKey::SeveralTitles),
             ),
+            hold_fee_mode: saved_or_koha(row.saved(row.hold_fee_mode), koha_hold_fee_mode()),
+            title_hold_fee: saved_or_koha(row.saved(row.title_hold_fee), koha_title_hold_fee()),
             several_items: saved_or_koha(
                 row.saved(row.several_items),
                 koha_boolean(ChoiceKey::SeveralItems),
@@ -2540,6 +2579,19 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn several_titles(&self) -> Resolved<bool> {
         self.several_titles
+    }
+
+    /// When a hold is charged (Koha: `HoldFeeMode`, `not_always`).
+    #[must_use]
+    pub const fn hold_fee_mode(&self) -> Resolved<HoldFeeMoment> {
+        self.hold_fee_mode
+    }
+
+    /// Which fee a hold on the title has when its Items differ (Koha:
+    /// `TitleHoldFeeStrategy`, `highest`).
+    #[must_use]
+    pub const fn title_hold_fee(&self) -> Resolved<TitleHoldFee> {
+        self.title_hold_fee
     }
 
     /// Whether holds are placed on several Items of a title in one step (Koha:

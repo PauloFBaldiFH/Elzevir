@@ -1045,6 +1045,14 @@
     They need the system permission, have no key in the file, and are saved by
     the switch from Koha. Their effect is in [staff profiles](staff-profiles.md),
     items 57 to 60. With no network typed for any branch, nothing changes.
+71. **The fee of a hold, in the group "Holds"** (evolution roadmap item `W2-33`).
+    `circulation.holds.hold_fee_mode` (Koha: `HoldFeeMode`, `not_always`) says
+    when the patron pays it, and `circulation.holds.title_hold_fee` (Koha:
+    `TitleHoldFeeStrategy`, `highest`) which of the Items' fees a hold on the
+    title has. The amount is the circulation rule `hold_fee`, so with no such
+    rule neither changes anything. Both move money, so a change states its
+    reason. Their effect is in [hold fees](../circulation/hold-fees.md), items 3
+    to 7.
 
 ## 2. Koha origins
 

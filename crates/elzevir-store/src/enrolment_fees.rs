@@ -60,6 +60,8 @@ pub(crate) fn charge(
         kind: charge.debit(),
         amount,
         branch: Some(branch),
+        item: None,
+        note: None,
     };
     let line = crate::accounts::add_fee(connection, &fee, &tx.at()?.to_string())?;
     Ok(Some(Posted { amount, line }))

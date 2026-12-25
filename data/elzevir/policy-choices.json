@@ -1164,6 +1164,38 @@
       "consumers": ["opac", "api"]
     },
     {
+      "key": "circulation.holds.hold_fee_mode",
+      "type": "options",
+      "options": ["not_always", "any_time_is_placed", "any_time_is_collected"],
+      "koha_default": "not_always",
+      "exceptions": [],
+      "koha_origin": ["HoldFeeMode"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-hold-fee-mode",
+      "search_words": "choice-hold-fee-mode-search",
+      "permission": "money_policy",
+      "sensitivity": "money",
+      "consumers": ["desk", "opac", "api", "sip2"]
+    },
+    {
+      "key": "circulation.holds.title_hold_fee",
+      "type": "options",
+      "options": ["highest", "lowest", "most_common"],
+      "koha_default": "highest",
+      "exceptions": [],
+      "koha_origin": ["TitleHoldFeeStrategy"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-title-hold-fee",
+      "search_words": "choice-title-hold-fee-search",
+      "permission": "money_policy",
+      "sensitivity": "money",
+      "consumers": ["desk", "opac", "api"]
+    },
+    {
       "key": "circulation.holds.several_items",
       "type": "boolean",
       "koha_default": false,

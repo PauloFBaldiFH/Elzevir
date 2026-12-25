@@ -1408,6 +1408,27 @@ pub(crate) fn add_several_items_column(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &SEVERAL_ITEMS_COLUMNS)
 }
 
+/// The choices about the fees of holds (migration 383; policy-choices.md, item 71), empty at
+/// first.
+const HOLD_FEE_COLUMNS: [(&str, &str); 2] = [
+    (
+        "hold_fee_mode",
+        "ALTER TABLE circulation_settings ADD COLUMN hold_fee_mode TEXT
+             CHECK (hold_fee_mode IN ('not_always', 'any_time_is_placed',
+                                      'any_time_is_collected'))",
+    ),
+    (
+        "title_hold_fee",
+        "ALTER TABLE circulation_settings ADD COLUMN title_hold_fee TEXT
+             CHECK (title_hold_fee IN ('highest', 'lowest', 'most_common'))",
+    ),
+];
+
+/// Migration 383: adds the columns of the choices above.
+pub(crate) fn add_hold_fee_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &HOLD_FEE_COLUMNS)
+}
+
 /// Adds the column `name` to the holds with `statement`, unless it is already there.
 fn add_hold_column(connection: &Connection, name: &str, statement: &str) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -1534,6 +1555,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::DefaultEndUnit => "default_end_unit",
         ChoiceKey::LaterDay => "later_day",
         ChoiceKey::PatronNotes => "patron_notes",
+        ChoiceKey::HoldFeeMode => "hold_fee_mode",
+        ChoiceKey::TitleHoldFee => "title_hold_fee",
         ChoiceKey::SeveralItems => "several_items",
         ChoiceKey::SeveralTitles => "several_titles",
         ChoiceKey::PrintSlipWhenSetAside => "print_slip_when_set_aside",

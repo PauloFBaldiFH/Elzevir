@@ -13,7 +13,7 @@ const STAFF: &str = "/equipe/circulacao/reservar";
 
 /// One record with three Items, where a patron may keep two holds on it, and whether the
 /// library lets several Items be chosen.
-fn three_items(data: &Path, several: bool) -> i64 {
+pub(super) fn three_items(data: &Path, several: bool) -> i64 {
     let ana = library(data);
     stock(data);
     let store = open(data);
