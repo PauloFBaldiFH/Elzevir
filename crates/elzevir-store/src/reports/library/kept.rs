@@ -468,7 +468,7 @@ fn result(
         ran_on,
         ran_at: row.get(1)?,
         ran_by: row.get(2)?,
-        lines: count(row.get(3)?),
+        lines: Some(count(row.get(3)?)),
         personal,
         until,
         from: match (row.get(9)?, row.get(10)?) {
@@ -497,7 +497,20 @@ pub(in crate::reports) fn list(
         ))?
         .query_map([report], |row| result(row, periods, today))?
         .collect::<rusqlite::Result<_>>()?;
-    Ok(kept.into_iter().flatten().map(|(kept, _)| kept).collect())
+    // An account that runs no report opens none.
+    let granted = granted(db, account, false).ok();
+    Ok((kept.into_iter().flatten())
+        .map(|(kept, _)| {
+            let opens = granted
+                .as_ref()
+                .is_some_and(|held| opens(db, kept.id, held));
+            KeptResult {
+                // How many lines there are is something of what they are of.
+                lines: kept.lines.filter(|_| opens),
+                ..kept
+            }
+        })
+        .collect())
 }
 
 /// A page of a result, of up to `most` lines after the first `skip`.
@@ -543,6 +556,10 @@ pub(in crate::reports) fn page(
             |row| row.get(0),
         )
         .map_err(failed)?;
+    let result = KeptResult {
+        lines: result.lines.filter(|_| content.is_some()),
+        ..result
+    };
     Ok(KeptPage {
         report,
         result,
@@ -551,18 +568,19 @@ pub(in crate::reports) fn page(
     })
 }
 
-/// Whether a kept result opens with what was granted. How many lines it has says something of
-/// what was hidden, so whoever it does not open for is not told (item 3).
+/// Whether a result opens for an account that may read this. Nothing of what is in it, not even
+/// how many lines it has, is said to another.
 pub(super) fn opens(db: &Connection, id: ResultId, granted: &Granted) -> bool {
-    content(db, id, granted, (0, 0)).is_ok()
+    opened(db, id, granted).is_ok()
 }
 
-fn content(
+/// What a result says besides its lines, with the names of the personal fields it read, when it
+/// opens for an account that may read this.
+fn opened(
     db: &Connection,
     id: ResultId,
     granted: &Granted,
-    (skip, most): (u64, u64),
-) -> Result<Content, OpenError> {
+) -> Result<(Stored, Vec<String>), OpenError> {
     let failed = |error: rusqlite::Error| OpenError::Unavailable(error.to_string());
     let list = |row: &Row<'_>, at| -> rusqlite::Result<Option<Vec<i64>>> {
         let list: Option<String> = row.get(at)?;
@@ -608,6 +626,17 @@ fn content(
     if lacks(funds, &held).contains(&true) {
         return Err(OpenError::Funds);
     }
+    Ok((content, personal))
+}
+
+fn content(
+    db: &Connection,
+    id: ResultId,
+    granted: &Granted,
+    (skip, most): (u64, u64),
+) -> Result<Content, OpenError> {
+    let failed = |error: rusqlite::Error| OpenError::Unavailable(error.to_string());
+    let (content, personal) = opened(db, id, granted)?;
     let bounds =
         [skip, most.min(MOST_LINES as u64)].map(|bound| i64::try_from(bound).unwrap_or(i64::MAX));
     let lines = db
