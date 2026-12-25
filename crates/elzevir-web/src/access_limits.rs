@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The library's choices about its staff accounts, handed to what counts refusals, keeps
 //! sessions and draws pages in memory (docs/specs/operations/policy-choices.md, items 48, 61,
-//! 67 and 69).
+//! 67, 69 and 73).
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -22,6 +22,9 @@ pub(crate) fn set(state: &AppState, policy: &StaffPolicy) {
     state.inner.first_weekday.store(weekday, Ordering::Relaxed);
     let own = policy.own_branch_items().value;
     state.inner.own_branch_items.store(own, Ordering::Relaxed);
+    let patrons = policy.patron_suggestions().value;
+    let suggested = &state.inner.patron_suggestions;
+    suggested.store(patrons, Ordering::Relaxed);
 }
 
 /// Reads the choices again, after a change of them and at each staff sign-in that works,

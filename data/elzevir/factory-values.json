@@ -142,12 +142,15 @@
     "staff.accounts.branch_by_network": true,
     "staff.accounts.branch_only_from_network": false,
     "staff.accounts.limited_item_fields": "",
+    "staff.accounts.loan_rules_at_session_branch": false,
+    "staff.accounts.overdue_notices_at_session_branch": false,
     "staff.accounts.protect_system_accounts": true,
     "staff.accounts.record_sign_ins": false,
     "staff.accounts.session_minutes": "1d",
     "staff.accounts.wrong_passwords_before_wait": "",
     "staff.interface.desk_sounds": false,
     "staff.interface.first_weekday": "0",
-    "staff.interface.own_branch_items": false
+    "staff.interface.own_branch_items": false,
+    "staff.interface.patron_suggestions": true
   }
 }

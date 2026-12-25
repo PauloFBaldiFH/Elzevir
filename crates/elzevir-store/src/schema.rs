@@ -1527,6 +1527,13 @@ const MIGRATIONS: &[&str] = &[
     // 383: the choices about the fees of holds (policy-choices.md, item 71), columns added by
     // `circulation_settings::add_hold_fee_columns`.
     "",
+    // 384: which screens of rules open at the branch of the session (staff-profiles.md, item
+    // 61), columns added by `circulation_settings::add_opening_branch_columns`.
+    "",
+    // 385: whether the search of patrons suggests while someone types (policy-choices.md,
+    // item 73), a column added by `circulation_settings::add_patron_suggestions_column` when
+    // missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1665,6 +1672,8 @@ const INSTITUTION_REPORTS_VERSION: i64 = 349;
 const KEPT_REPORTS_VERSION: i64 = 359;
 /// The migration of the network of each branch and of where a session starts (R-02).
 const SESSION_BRANCH_VERSION: i64 = 380;
+/// The migration of the branch the screens of rules open at (R-02).
+const OPENING_BRANCH_VERSION: i64 = 384;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1795,9 +1804,10 @@ const LIMITED_ITEM_FIELDS_VERSION: i64 = 376;
 const OWN_BRANCH_ITEMS_VERSION: i64 = 379;
 /// The migration of the page of the most used titles (W4-11).
 const POPULAR_VERSION: i64 = 382;
-
 /// The migration that adds the choices about the fees of holds.
 const HOLD_FEES_VERSION: i64 = 383;
+/// The migration of the suggestions in the search of patrons (W4-20).
+const PATRON_SUGGESTIONS_VERSION: i64 = 385;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2216,10 +2226,20 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
 }
 
 /// The columns of what a library of several branches chooses for its staff (staff-profiles.md,
-/// items 57 to 60).
+/// items 57 to 61), and of the suggestions of patrons (bar-suggestions.md, item 16), one arm
+/// for each migration, in order.
 fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
-    if version == SESSION_BRANCH_VERSION {
-        crate::circulation_settings::add_session_branch_columns(connection)?;
+    match version {
+        SESSION_BRANCH_VERSION => {
+            crate::circulation_settings::add_session_branch_columns(connection)?;
+        }
+        OPENING_BRANCH_VERSION => {
+            crate::circulation_settings::add_opening_branch_columns(connection)?;
+        }
+        PATRON_SUGGESTIONS_VERSION => {
+            crate::circulation_settings::add_patron_suggestions_column(connection)?;
+        }
+        _ => {}
     }
     add_portal_columns(connection, version)
 }

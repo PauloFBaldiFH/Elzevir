@@ -3181,6 +3181,50 @@ const LIMITED_ITEM_FIELDS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `staff.accounts.loan_rules_at_session_branch`.
+const LOAN_RULES_AT_SESSION_BRANCH: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.loan_rules_at_session_branch",
+    domain: ChoiceDomain::Staff,
+    column: "loan_rules_at_session_branch",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["DefaultToLoggedInLibraryCircRules"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-loan-rules-at-session-branch",
+    search_words: "choice-loan-rules-at-session-branch-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `staff.accounts.overdue_notices_at_session_branch`.
+const OVERDUE_NOTICES_AT_SESSION_BRANCH: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.overdue_notices_at_session_branch",
+    domain: ChoiceDomain::Staff,
+    column: "overdue_notices_at_session_branch",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["DefaultToLoggedInLibraryOverdueTriggers"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-overdue-notices-at-session-branch",
+    search_words: "choice-overdue-notices-at-session-branch-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `staff.accounts.protect_system_accounts`.
 const PROTECT_SYSTEM_ACCOUNTS: ChoiceInfo = ChoiceInfo {
     key: "staff.accounts.protect_system_accounts",
@@ -3325,6 +3369,26 @@ const OWN_BRANCH_ITEMS: ChoiceInfo = ChoiceInfo {
     group: "choice-group-staff-interface",
     question: "choice-own-branch-items",
     search_words: "choice-own-branch-items-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `staff.interface.patron_suggestions`.
+const PATRON_SUGGESTIONS: ChoiceInfo = ChoiceInfo {
+    key: "staff.interface.patron_suggestions",
+    domain: ChoiceDomain::Staff,
+    column: "patron_suggestions",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PatronAutoComplete"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-interface",
+    question: "choice-patron-suggestions",
+    search_words: "choice-patron-suggestions-search",
     permission: ChoicePermission::System,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk],
@@ -3601,6 +3665,10 @@ pub enum ChoiceKey {
     BranchOnlyFromNetwork,
     /// `staff.accounts.limited_item_fields`.
     LimitedItemFields,
+    /// `staff.accounts.loan_rules_at_session_branch`.
+    LoanRulesAtSessionBranch,
+    /// `staff.accounts.overdue_notices_at_session_branch`.
+    OverdueNoticesAtSessionBranch,
     /// `staff.accounts.protect_system_accounts`.
     ProtectSystemAccounts,
     /// `staff.accounts.record_sign_ins`.
@@ -3615,11 +3683,13 @@ pub enum ChoiceKey {
     FirstWeekday,
     /// `staff.interface.own_branch_items`.
     OwnBranchItems,
+    /// `staff.interface.patron_suggestions`.
+    PatronSuggestions,
 }
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 141] = [
+    pub const ALL: [Self; 144] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -3754,6 +3824,8 @@ impl ChoiceKey {
         Self::BranchByNetwork,
         Self::BranchOnlyFromNetwork,
         Self::LimitedItemFields,
+        Self::LoanRulesAtSessionBranch,
+        Self::OverdueNoticesAtSessionBranch,
         Self::ProtectSystemAccounts,
         Self::RecordSignIns,
         Self::SessionMinutes,
@@ -3761,6 +3833,7 @@ impl ChoiceKey {
         Self::DeskSounds,
         Self::FirstWeekday,
         Self::OwnBranchItems,
+        Self::PatronSuggestions,
     ];
 
     /// What the registry declares about this choice.
@@ -3904,6 +3977,8 @@ impl ChoiceKey {
             Self::BranchByNetwork => &BRANCH_BY_NETWORK,
             Self::BranchOnlyFromNetwork => &BRANCH_ONLY_FROM_NETWORK,
             Self::LimitedItemFields => &LIMITED_ITEM_FIELDS,
+            Self::LoanRulesAtSessionBranch => &LOAN_RULES_AT_SESSION_BRANCH,
+            Self::OverdueNoticesAtSessionBranch => &OVERDUE_NOTICES_AT_SESSION_BRANCH,
             Self::ProtectSystemAccounts => &PROTECT_SYSTEM_ACCOUNTS,
             Self::RecordSignIns => &RECORD_SIGN_INS,
             Self::SessionMinutes => &SESSION_MINUTES,
@@ -3911,6 +3986,7 @@ impl ChoiceKey {
             Self::DeskSounds => &DESK_SOUNDS,
             Self::FirstWeekday => &FIRST_WEEKDAY,
             Self::OwnBranchItems => &OWN_BRANCH_ITEMS,
+            Self::PatronSuggestions => &PATRON_SUGGESTIONS,
         }
     }
 
