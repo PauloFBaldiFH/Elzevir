@@ -48,6 +48,7 @@ const RESERVES: &[&str] = &[
     "waitingdate",
     "expirationdate",
     "patron_expiration_date",
+    "reservenotes",
     "suspend",
     "suspend_until",
     "item_level_hold",
@@ -803,10 +804,12 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "TranslateNotices",
     "DefaultLongOverduePatronCategories",
     "DefaultLongOverdueSkipPatronCategories",
+    "OPACHoldsIfAvailableAtPickupExceptions",
     "useDefaultReplacementCost",
     "ProcessingFeeNote",
     "UpdateNotForLoanStatusOnCheckin",
     "UpdateNotForLoanStatusOnCheckout",
+    "SkipHoldTrapOnNotForLoanValue",
 ];
 
 impl Table {

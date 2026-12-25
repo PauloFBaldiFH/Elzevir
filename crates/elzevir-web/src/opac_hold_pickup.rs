@@ -93,6 +93,9 @@ fn page(
                 selected: id == choices.pickup,
                 id: id.0,
                 name,
+                // What closes a branch with the title on its shelf is asked only of a new
+                // hold, as in Koha (`opac-reserve.pl`).
+                closed: false,
             })
             .collect(),
         error: error.map(|key| t.get(key)),

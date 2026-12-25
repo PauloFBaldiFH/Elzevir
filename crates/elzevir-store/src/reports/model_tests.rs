@@ -121,6 +121,11 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
     ),
     (
         "patron_categories",
+        "shelf_pickup_allowed",
+        "a rule of the category, not of what is reported",
+    ),
+    (
+        "patron_categories",
         "self_renewal",
         "a rule of the category, not of what is reported",
     ),
@@ -299,6 +304,11 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
         "holds",
         "created_at",
         "the moment of `placed_on`, which an ended hold does not keep",
+    ),
+    (
+        "holds",
+        "note",
+        "what was written with the hold, in free words",
     ),
     (
         "loans",

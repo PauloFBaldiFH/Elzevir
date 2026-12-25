@@ -1972,6 +1972,28 @@ const PATRON_CHANGES_PICKUP: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac, Channel::Api],
 };
 
+/// `circulation.holds.patron_notes`.
+const PATRON_NOTES: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.patron_notes",
+    domain: ChoiceDomain::Circulation,
+    column: "patron_notes",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OpacHoldNotes"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-patron-notes",
+    search_words: "choice-patron-notes-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::Api],
+};
+
 /// `circulation.holds.patrons_choose_later_day`.
 const PATRONS_CHOOSE_LATER_DAY: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.patrons_choose_later_day",
@@ -2009,6 +2031,26 @@ const PATRONS_SUSPEND_HOLDS: ChoiceInfo = ChoiceInfo {
     group: "choice-group-holds",
     question: "choice-patrons-suspend-holds",
     search_words: "choice-patrons-suspend-holds-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::Api],
+};
+
+/// `circulation.holds.pickup_where_on_shelf`.
+const PICKUP_WHERE_ON_SHELF: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.pickup_where_on_shelf",
+    domain: ChoiceDomain::Circulation,
+    column: "pickup_where_on_shelf",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACHoldsIfAvailableAtPickup"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-pickup-where-on-shelf",
+    search_words: "choice-pickup-where-on-shelf-search",
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Opac, Channel::Api],
@@ -2998,10 +3040,14 @@ pub enum ChoiceKey {
     LaterDayBlocksRenewal,
     /// `circulation.holds.patron_changes_pickup`.
     PatronChangesPickup,
+    /// `circulation.holds.patron_notes`.
+    PatronNotes,
     /// `circulation.holds.patrons_choose_later_day`.
     PatronsChooseLaterDay,
     /// `circulation.holds.patrons_suspend_holds`.
     PatronsSuspendHolds,
+    /// `circulation.holds.pickup_where_on_shelf`.
+    PickupWhereOnShelf,
     /// `circulation.holds.renew_when_copies_fill_holds`.
     RenewWhenCopiesFillHolds,
     /// `circulation.holds.required_days`.
@@ -3165,8 +3211,10 @@ impl ChoiceKey {
         Self::LaterDay,
         Self::LaterDayBlocksRenewal,
         Self::PatronChangesPickup,
+        Self::PatronNotes,
         Self::PatronsChooseLaterDay,
         Self::PatronsSuspendHolds,
+        Self::PickupWhereOnShelf,
         Self::RenewWhenCopiesFillHolds,
         Self::RequiredDays,
         Self::TotalHoldsLimit,
@@ -3297,8 +3345,10 @@ impl ChoiceKey {
             Self::LaterDay => &LATER_DAY,
             Self::LaterDayBlocksRenewal => &LATER_DAY_BLOCKS_RENEWAL,
             Self::PatronChangesPickup => &PATRON_CHANGES_PICKUP,
+            Self::PatronNotes => &PATRON_NOTES,
             Self::PatronsChooseLaterDay => &PATRONS_CHOOSE_LATER_DAY,
             Self::PatronsSuspendHolds => &PATRONS_SUSPEND_HOLDS,
+            Self::PickupWhereOnShelf => &PICKUP_WHERE_ON_SHELF,
             Self::RenewWhenCopiesFillHolds => &RENEW_WHEN_COPIES_FILL_HOLDS,
             Self::RequiredDays => &REQUIRED_DAYS,
             Self::TotalHoldsLimit => &TOTAL_HOLDS_LIMIT,

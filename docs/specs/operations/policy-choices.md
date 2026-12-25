@@ -910,6 +910,22 @@
     and is saved by the switch from Koha. Its effect is in
     [renewal](../circulation/renewal.md), item 6d. `RenewAccruingItemInOpac`
     waits for a payment in the OPAC.
+56. **Picking a hold up where the title is on the shelf, in the group
+    "Holds"** (evolution roadmap item `W2-28`, thirtieth group). Migration 351
+    adds `circulation.holds.pickup_where_on_shelf` (Koha:
+    `OPACHoldsIfAvailableAtPickup`, on), empty at first, and a mark on each
+    patron category for those the rule leaves out (Koha:
+    `OPACHoldsIfAvailableAtPickupExceptions`). The choice has no key in the
+    file and is saved by the switch from Koha. Its effect, in the OPAC and the
+    API only, is in [holds](../circulation/holds.md), item 4.10.
+57. **The note of a hold, in the group "Holds"** (evolution roadmap item
+    `W2-28`, thirty-first group). Migration 351 adds
+    `circulation.holds.patron_notes` (Koha: `OpacHoldNotes`, off), empty at
+    first, and a note to each hold. The choice has no key in the file and is
+    saved by the switch from Koha, which also brings the notes the holds have.
+    Its effect, in the OPAC and the API, is in
+    [holds](../circulation/holds.md), item 7a; the staff write notes whatever
+    it says.
 
 56. **How long the results of reports are kept** (evolution roadmap item
     `RS6-03`; [report studio](reports.md#kept-results), item 5), two
