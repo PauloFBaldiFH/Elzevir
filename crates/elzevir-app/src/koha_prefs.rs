@@ -1414,6 +1414,9 @@ fn koha_choice_value(
                 .map(|value| ChoiceValue::Option(OptionName(value.name())));
         }
         ChoiceKey::LoanCountFields => return loan_count_fields(text),
+        // A portal closed on the day of the switch says nothing about the new one: it is
+        // listed, and the library closes the OPAC itself (maintenance.md, item 6).
+        ChoiceKey::Maintenance if koha_yes(text) => return None,
         // Koha's 0 closes at the next run, the day after the answer; here zero is never
         // (privacy-policy-consent.md, item 19).
         ChoiceKey::UnsubscribeReflectionDays if text == "0" => {
@@ -2635,6 +2638,19 @@ mod tests {
         ];
         expected.sort_by_key(|(choice, _)| *choice);
         assert_eq!(saved, expected);
+    }
+
+    /// An OPAC that Koha kept closed does not open closed here (maintenance.md, item 6).
+    #[test]
+    fn a_closed_opac_is_listed_and_not_brought() {
+        use crate::circulation_settings::ChoiceKey;
+        assert_eq!(koha_choice_value(ChoiceKey::Maintenance, "1"), None);
+        assert_eq!(
+            koha_choice_value(ChoiceKey::Maintenance, "0"),
+            Some(crate::circulation_settings::ChoiceValue::Boolean(false))
+        );
+        let config = prefs_config(&preferences(&[("OpacMaintenance", "1")]));
+        assert!(config.report.policy_choices.is_empty());
     }
 
     #[test]

@@ -1,3 +1,5 @@
+-- Undo migration 355 (the closed OPAC: its column goes with `opac_account_settings`, and
+-- the rebuilt `contents` is dropped, below).
 -- Undo migration 354 (the language and the sound of the staff accounts, whose columns go
 -- with `staff_preferences` below).
 -- Undo migration 353 (its place goes with `contents` and its column with `catalog_settings`
