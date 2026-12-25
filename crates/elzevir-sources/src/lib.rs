@@ -9,12 +9,14 @@ mod cql;
 mod credentials;
 mod job;
 mod kept;
+mod manner;
 mod response;
 mod server_test;
 pub mod z3950;
 mod z3950_client;
 pub mod z3950_server;
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -36,6 +38,7 @@ use elzevir_app::source_servers::{
 use jiff::Timestamp;
 use job::{Place, Places};
 use kept::Question;
+use manner::{MOST_ATTEMPTS, Manner, Unknown};
 
 pub use cql::cql;
 pub use credentials::Credentials;
@@ -294,16 +297,23 @@ impl<T: Transport, D: Dialer> DraftSources<T, D> {
         page: u32,
         read: &(dyn Fn(ReceivedRecord, &str) -> Option<R> + Sync),
     ) -> (SourceOutcome<R>, Told) {
+        let now = Timestamp::now();
+        let learned = self.kept.as_ref().and_then(|kept| kept.manner(server, now));
+        let manner = learned.clone().unwrap_or_default();
         let (answer, told) = match server {
-            DraftServer::Sru(server) => ask_sru(&self.transport, server, fields, page),
+            DraftServer::Sru(server) => ask_sru(&self.transport, server, fields, page, manner),
             DraftServer::Z3950(server) => {
-                let (answer, sign) = z3950_client::ask(&self.dialer, server, fields, page);
+                let (answer, sign) = z3950_client::ask(&self.dialer, server, fields, page, manner);
                 (answer, sign.into())
             }
         };
         let outcome = match answer {
-            Answer::Found(found) => {
+            Answer::Found(mut found, manner) => {
+                found.loosened = manner.loosened(fields);
                 if let Some(kept) = &self.kept {
+                    if learned.unwrap_or_default() != manner {
+                        kept.learn(server, manner, now);
+                    }
                     kept.keep(
                         Question::new(server, fields, page),
                         &found,
@@ -502,11 +512,11 @@ fn ask_sru(
     server: &SruServer,
     fields: &[(DraftField, &str)],
     page: u32,
+    manner: Manner,
 ) -> (Answer, Told) {
     let started = Instant::now();
-    let first = sru_url_of(server, fields, first_of(page), DRAFTS_PER_PAGE);
-    let answer = match retrieve(transport, server, &first, server.timeout) {
-        Ok(answer) => answer,
+    let (answer, server, manner) = match sru_understood(transport, server, fields, page, manner) {
+        Ok(understood) => understood,
         Err(Unanswered::Silent(error)) => {
             let why = no_answer(error, server);
             return (Answer::NoResponse(why), Sign::Silent(why).into());
@@ -514,7 +524,11 @@ fn ask_sru(
         Err(Unanswered::Refused(message, sign)) => {
             return (Answer::Refused(message), sign.into());
         }
+        Err(Unanswered::NotUnderstood(message)) => {
+            return (Answer::Refused(message), Sign::Answered.into());
+        }
     };
+    let server = &*server;
     let mut found = Page::new(page, answer.total);
     let mut more = found.add(answer.records, answer.skipped);
     while more && found.missing() > 0 {
@@ -531,7 +545,51 @@ fn ask_sru(
         sign: Sign::Answered,
         moved_to: answer.moved_to,
     };
-    (Answer::Found(found), told)
+    (Answer::Found(found, manner), told)
+}
+
+/// The first answer of `server` to the search in the way `manner` says and, while it does not
+/// know an index, without it, all within its time limit; with it, the server as it was asked
+/// and the way it was understood (docs/specs/catalog/copy-cataloging.md, item 16e).
+fn sru_understood<'a>(
+    transport: &impl Transport,
+    server: &'a SruServer,
+    fields: &[(DraftField, &str)],
+    page: u32,
+    mut manner: Manner,
+) -> Result<(Retrieved, Cow<'a, SruServer>, Manner), Unanswered> {
+    let started = Instant::now();
+    let mut left = server.timeout;
+    let mut refusal = None;
+    for _ in 0..MOST_ATTEMPTS {
+        let mut asked = Cow::Borrowed(server);
+        if !manner.in_any.is_empty() {
+            // A field with no index of its own is looked for in any field (item 8.3 of
+            // draft-sources.md).
+            let indexes = &mut asked.to_mut().fields;
+            indexes.retain(|field, _| !manner.in_any.contains(field));
+        }
+        let url = sru_url_of(&asked, fields, first_of(page), DRAFTS_PER_PAGE);
+        match retrieve(transport, server, &url, left) {
+            Ok(answer) => return Ok((answer, asked, manner)),
+            Err(Unanswered::NotUnderstood(message)) => {
+                let index = |field| server.fields.get(&field).cloned();
+                let next = manner.simpler(&Unknown::Index(message.clone()), fields, index);
+                // The first refusal is the one of the search as it was set up.
+                let first = refusal.get_or_insert(message).clone();
+                let Some(next) = next else {
+                    return Err(Unanswered::NotUnderstood(first));
+                };
+                manner = next;
+                left = server.timeout.saturating_sub(started.elapsed());
+            }
+            // A server that goes silent after its refusal did answer.
+            Err(unanswered) => {
+                return Err(refusal.map_or(unanswered, Unanswered::NotUnderstood));
+            }
+        }
+    }
+    Err(Unanswered::NotUnderstood(refusal.unwrap_or_default()))
 }
 
 /// The host and the port of an SRU address, without the brackets of an IPv6 one.
@@ -580,6 +638,8 @@ pub(crate) enum Unanswered {
     Silent(TransportError),
     /// The server refused, or its answer cannot be taken, and what that says of it.
     Refused(String, Sign),
+    /// The server refused because it does not have an index it was asked for.
+    NotUnderstood(String),
 }
 
 /// What one searchRetrieve brought.
@@ -648,9 +708,16 @@ fn retrieve(
         return Err(Unanswered::Refused(message, sign()));
     }
     match parse(&answer.body) {
-        Ok(ParsedResponse::Diagnostic(message)) => {
+        Ok(ParsedResponse::Diagnostic {
+            message,
+            unknown_index,
+        }) => {
             let message = server.credentials.hidden_in(message);
-            Err(Unanswered::Refused(message, sign()))
+            Err(if unknown_index {
+                Unanswered::NotUnderstood(message)
+            } else {
+                Unanswered::Refused(message, sign())
+            })
         }
         Ok(ParsedResponse::Records {
             total,
@@ -708,8 +775,8 @@ fn first_of(page: u32) -> u64 {
 
 /// What a server answered, its records still as they came.
 pub(crate) enum Answer {
-    /// The records of the page.
-    Found(Page),
+    /// The records of the page, and the way the server was asked.
+    Found(Page, Manner),
     /// Nothing usable in time.
     NoResponse(NoAnswer),
     /// A refusal, in its words.
@@ -725,6 +792,8 @@ pub(crate) struct Page {
     wanted: u32,
     records: Vec<ReceivedRecord>,
     skipped: u32,
+    /// The fields whose words were looked for in any field.
+    loosened: Vec<DraftField>,
 }
 
 impl Page {
@@ -738,6 +807,7 @@ impl Page {
             wanted: u32::try_from(left).map_or(DRAFTS_PER_PAGE, |left| left.min(DRAFTS_PER_PAGE)),
             records: Vec::new(),
             skipped: 0,
+            loosened: Vec::new(),
         }
     }
 
@@ -809,6 +879,7 @@ impl Page {
             skipped,
             missing,
             kept,
+            loosened: self.loosened,
         }
     }
 }

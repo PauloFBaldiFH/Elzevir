@@ -1,9 +1,12 @@
--- Undo migration 346 (the groups of the reports of the institution; its columns go with
+-- Undo migration 347 (the groups of the reports of the institution; its columns go with
 -- the reports below).
 DROP TABLE report_groups;
--- Undo migration 345 (the desk exceptions and the sign-ins to the OPAC).
+-- Undo migration 346 (the desk exceptions and the sign-ins to the OPAC).
 DROP TABLE opac_sign_ins;
 DROP TABLE desk_exceptions;
+-- Undo migration 345 (what each account saw of what changed).
+DROP TRIGGER staff_account_starts_at_version;
+DROP TABLE staff_changes_seen;
 -- Undo migration 344 (the choices about an ended enrolment and about renewals).
 ALTER TABLE circulation_settings DROP COLUMN renew_when_fine_is_paid;
 ALTER TABLE circulation_settings DROP COLUMN staff_set_automatic_renewal;
