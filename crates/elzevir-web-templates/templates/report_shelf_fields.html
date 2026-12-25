@@ -1,0 +1,6 @@
+<label class="currency-field"><span>{{ t.get("report-group") }}</span>
+<input name="grupo" list="report-groups" maxlength="60" value="{{ shelf.group }}" autocomplete="off"></label>
+<label class="currency-field"><span>{{ t.get("report-subgroup") }}</span>
+<input name="subgrupo" list="report-subgroups" maxlength="60" value="{{ shelf.subgroup }}" autocomplete="off"></label>
+<datalist id="report-groups">{% for name in shelf.groups %}<option value="{{ name }}"></option>{% endfor %}</datalist>
+<datalist id="report-subgroups">{% for name in shelf.subgroups %}<option value="{{ name }}"></option>{% endfor %}</datalist>

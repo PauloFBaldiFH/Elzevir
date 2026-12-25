@@ -1161,7 +1161,7 @@ pub(crate) fn add_later_hold_columns(connection: &Connection) -> rusqlite::Resul
     )
 }
 
-/// The notes the patrons write on their holds (migration 349; policy-choices.md, item 57),
+/// The notes the patrons write on their holds (migration 351; policy-choices.md, item 57),
 /// empty at first.
 const PATRON_NOTE_COLUMNS: [(&str, &str); 1] = [(
     "patron_notes",
@@ -1169,21 +1169,21 @@ const PATRON_NOTE_COLUMNS: [(&str, &str); 1] = [(
          CHECK (patron_notes IN (0, 1))",
 )];
 
-/// Migration 349: adds the column of the choice above, and to each hold its note (holds.md,
+/// Migration 351: adds the column of the choice above, and to each hold its note (holds.md,
 /// item 7a). No hold of before has one.
 pub(crate) fn add_hold_note_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PATRON_NOTE_COLUMNS)?;
     add_hold_column(connection, "note", "ALTER TABLE holds ADD COLUMN note TEXT")
 }
 
-/// Whether a hold filled at a terminal waits for the staff (migration 352; policy-choices.md, item 58), empty at first.
+/// Whether a hold filled at a terminal waits for the staff (migration 354; policy-choices.md, item 58), empty at first.
 const TERMINAL_HOLDS_COLUMNS: [(&str, &str); 1] = [(
     "terminal_holds_wait",
     "ALTER TABLE circulation_settings ADD COLUMN terminal_holds_wait INTEGER
          CHECK (terminal_holds_wait IN (0, 1))",
 )];
 
-/// Migration 352: adds the column of the choice above.
+/// Migration 354: adds the column of the choice above.
 pub(crate) fn add_terminal_holds_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &TERMINAL_HOLDS_COLUMNS)
 }
