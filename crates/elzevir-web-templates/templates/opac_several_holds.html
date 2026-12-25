@@ -1,0 +1,33 @@
+{# Holds on several titles in one step (docs/specs/opac/patron-account.md, item 23b). #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("opac-holds-several") }}{% endblock %}
+{% block content %}
+<div class="opac-narrow">
+<section class="panel" aria-labelledby="hold-title">
+  <h1 id="hold-title" class="hold-record-title">{{ t.get("opac-holds-several") }}</h1>
+  {% if let Some(placed) = placed %}<p class="codes-alert codes-saved" role="status">{{ placed }} <a href="/conta#holds-title">{{ t.get("opac-holds-mine") }}</a></p>{% endif %}
+  {% if let Some(error) = error %}<p class="login-error" role="alert">{{ error }}</p>{% endif %}
+  {% if !titles.is_empty() %}<form method="post" action="/conta/reservar" class="patron-login-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <ul class="opac-list-adding-titles">{% for line in titles %}
+      <li><input type="hidden" name="registro" value="{{ line.instance }}"><a href="/record/{{ line.instance }}">{{ line.title }}</a>{% if let Some(why) = line.why %} <span class="opac-hold-why">{{ why }} <a href="/conta/reservar/{{ line.instance }}" aria-label="{{ t.get_with("opac-holds-alone-of", "title", line.title) }}">{{ t.get("opac-holds-alone") }}</a></span>{% endif %}</li>{% endfor %}
+    </ul>
+    <label for="pickup">{{ t.get("holds-pickup-label") }}</label>
+    <select id="pickup" name="pickup">
+    {% for pickup in pickups %}<option value="{{ pickup.id }}"{% if pickup.selected %} selected{% endif %}>{{ pickup.name }}</option>{% endfor %}
+    </select>
+    <p class="muted">{{ t.get("opac-holds-hint") }}</p>
+    {% if let Some(first) = first_day %}<label for="first-day">{% if first.required %}{{ t.get("holds-first-day-required") }}{% else %}{{ t.get("holds-first-day") }}{% endif %}</label>
+    <input type="date" id="first-day" name="first_day" min="{{ today }}" value="{{ first.typed }}"{% if first.required %} required{% endif %} aria-describedby="first-day-hint">
+    <p class="muted" id="first-day-hint">{{ t.get("opac-hold-first-day-hint") }}</p>
+    {% endif %}<label for="last-day">{% if last_day.required %}{{ t.get("holds-last-day-required") }}{% else %}{{ t.get("holds-last-day") }}{% endif %}</label>
+    <input type="date" id="last-day" name="last_day" min="{{ today }}" value="{{ last_day.typed }}"{% if last_day.required %} required{% endif %} aria-describedby="last-day-hint">
+    <p class="muted" id="last-day-hint">{{ t.get("opac-hold-last-day-hint") }}</p>
+    {% if let Some(note) = note %}<label for="note">{{ t.get("holds-note") }}</label>
+    <textarea id="note" name="note" rows="3" maxlength="1000" aria-describedby="note-hint">{{ note }}</textarea>
+    <p class="muted" id="note-hint">{{ t.get("opac-hold-note-hint") }}</p>
+    {% endif %}<button type="submit">{{ t.get("opac-holds-confirm") }}</button>
+  </form>{% endif %}
+</section>
+</div>
+{% endblock %}

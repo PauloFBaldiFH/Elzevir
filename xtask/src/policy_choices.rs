@@ -53,13 +53,14 @@ const PERMISSIONS: [(&str, &str); 5] = [
 ];
 
 /// Channels, by their registry name, in the order the generated lists keep.
-const CHANNELS: [(&str, &str); 6] = [
+const CHANNELS: [(&str, &str); 7] = [
     ("desk", "Desk"),
     ("opac", "Opac"),
     ("api", "Api"),
     ("sip2", "Sip2"),
     ("periodic_run", "PeriodicRun"),
     ("catalog", "Catalog"),
+    ("harvest", "Harvest"),
 ];
 
 /// One validated choice.
@@ -196,7 +197,10 @@ fn value_type(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String,
                 .and_then(Value::as_bool)
                 .ok_or_else(|| format!("{JSON}: {at}: a boolean needs a boolean `koha_default`"))?;
             let koha = if default { "1" } else { "0" };
-            if let Some(other) = koha_defaults.iter().find(|found| **found != koha) {
+            // What Koha's empty preference stands for, when it holds more than a yes or no.
+            let empty = value.get("koha_empty").and_then(Value::as_bool);
+            let same = |found: &str| found == koha || (found.is_empty() && empty == Some(default));
+            if let Some(other) = koha_defaults.iter().find(|found| !same(found)) {
                 return Err(format!(
                     "{JSON}: {at}: `koha_default` is {default}, but Koha installs {other:?}"
                 ));
@@ -233,9 +237,12 @@ fn value_type(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String,
 /// among them.
 fn options(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, String> {
     let values = strings(value, "options", at)?;
-    // Koha's own names, which are words of ASCII letters and digits (`noFinesWhenClosed`).
+    // Koha's own names, which are words of ASCII letters and digits (`noFinesWhenClosed`),
+    // a weekday's being its number.
     let named = |name: &&str| {
-        name.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+        name.chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphanumeric())
             && name
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')

@@ -223,6 +223,9 @@ prefs-view-full = Abrir completas
 prefs-language = Língua da área da equipe
 prefs-language-library = A da biblioteca ({ $language })
 prefs-language-hint = Muda só o que a sua conta lê. O que vai para leitores e fornecedores, em papel ou por e-mail, continua na língua da biblioteca.
+prefs-week = Primeiro dia da semana
+prefs-week-library = Como a biblioteca escolheu ({ $day })
+prefs-week-hint = Onde começam as semanas do calendário da biblioteca. Não muda nenhum dia fechado nem prazo.
 prefs-sound = Sons do balcão
 prefs-sound-library-none = Como a biblioteca escolheu (sem som)
 prefs-sound-library-every = Como a biblioteca escolheu (com sons)
@@ -1606,6 +1609,15 @@ choice-session-minutes-search = sessão, minutos, tempo, parada, entrada, equipe
 choice-group-staff-interface = Interface da equipe
 choice-desk-sounds = O balcão responde a cada leitura com um som, para as contas que não escolheram nada sobre isso?
 choice-desk-sounds-search = som, sons, áudio, alerta, bipe, silêncio, código de barras, balcão, AudioAlerts
+choice-first-weekday = Em que dia começam as semanas do calendário, para as contas que não escolheram nada sobre isso?
+choice-first-weekday-search = calendário, semana, primeiro dia, domingo, segunda-feira, CalendarFirstDayOfWeek
+choice-first-weekday-0 = Domingo
+choice-first-weekday-1 = Segunda-feira
+choice-first-weekday-2 = Terça-feira
+choice-first-weekday-3 = Quarta-feira
+choice-first-weekday-4 = Quinta-feira
+choice-first-weekday-5 = Sexta-feira
+choice-first-weekday-6 = Sábado
 
 choice-group-desk-blocks = Impedimentos e exceções no balcão
 choice-allow-fine-override = Acima do teto de dívida para empréstimo, quem tem a permissão de exceção no balcão pode emprestar mesmo assim, dando um motivo?
@@ -1816,6 +1828,10 @@ choice-pickup-where-on-shelf = O leitor pode escolher retirar a reserva numa bib
 choice-pickup-where-on-shelf-search = reserva, retirada, estante, disponível, unidade, OPAC, OPACHoldsIfAvailableAtPickup
 choice-patron-notes = O leitor pode escrever uma observação na reserva, no OPAC e na API, e ler a que ela tiver? A equipe sempre pode escrever.
 choice-patron-notes-search = reserva, observação, nota, comentário, recado, leitor, OPAC, OpacHoldNotes
+choice-several-items = Dá para reservar vários exemplares de um título de uma vez?
+choice-several-items-search = reserva, vários exemplares, volumes, qual exemplar, de uma vez, DisplayMultiItemHolds
+choice-several-titles = Dá para reservar vários títulos de uma vez, a partir de uma página de resultados ou de uma lista?
+choice-several-titles-search = reserva, vários títulos, resultados, lista, catálogo, de uma vez, turma, DisplayMultiPlaceHold
 choice-print-slip-when-set-aside = Quando a própria devolução separa o exemplar para uma reserva, a papeleta da reserva vai logo para a impressora?
 choice-print-slip-when-set-aside-search = reserva, papeleta, imprimir, impressora, devolução, separar, automático, HoldsAutoFillPrintSlip
 choice-pass-expired-hold-on = Quando uma reserva que esperava a retirada é cancelada por ter passado do último dia, o exemplar passa na hora para a próxima reserva da fila?
@@ -4664,6 +4680,7 @@ trail-appearance-remove-icon = Ícone da aba do navegador apagado
 trail-appearance-carousel = Carrossel alterado
 trail-appearance-languages = Idiomas do OPAC alterados
 trail-appearance-forms = Forma de datas, horas e valores alterada
+trail-appearance-discovery = Opções dos buscadores alteradas
 trail-subscriptions-create = Assinatura criada
 trail-subscriptions-edit = Assinatura alterada
 trail-subscriptions-edit-history = Histórico da assinatura alterado
@@ -4687,6 +4704,8 @@ trail-acquisitions-close-basket = Cesta fechada
 trail-acquisitions-reopen-basket = Cesta reaberta
 trail-acquisitions-delete-basket = Cesta apagada
 trail-acquisitions-mail-basket-order = Pedido enviado por e-mail
+trail-acquisitions-attach-document = Documento anexado
+trail-acquisitions-detach-document = Documento apagado
 trail-acquisitions-edit-basket-group = Grupo de cestas alterado
 trail-acquisitions-close-basket-group = Grupo de cestas fechado
 trail-acquisitions-reopen-basket-group = Grupo de cestas reaberto
@@ -4736,6 +4755,33 @@ holds-note-of = Observação: { $note }
 holds-starts = a partir de { $date }
 holds-ends = até { $date }
 holds-place = Reservar
+title-holds = Reservar títulos
+title-holds-back = Voltar ao acervo
+title-holds-none = Selecione os títulos no acervo ou em uma lista da biblioteca e escolha “Reservar os selecionados”.
+title-holds-titles = Títulos
+title-holds-patron = Leitor
+title-holds-patron-hint = Número do cartão, CPF ou nome.
+title-holds-for = Para quem são as reservas?
+title-holds-place = Fazer as reservas
+title-holds-selection = Reservar os selecionados
+title-holds-one = Reservar
+title-holds-one-label = Reservar esta instância para um leitor
+title-holds-record = Abrir a ficha do leitor, nas reservas
+title-holds-placed = { $count ->
+    [one] { $count } reserva feita.
+   *[other] { $count } reservas feitas.
+}
+title-holds-some = { $count ->
+    [0] Nenhuma reserva foi feita. Veja o motivo ao lado de cada título.
+    [one] { $count } reserva feita. Os títulos abaixo ficaram de fora; veja o motivo ao lado de cada um.
+   *[other] { $count } reservas feitas. Os títulos abaixo ficaram de fora; veja o motivo ao lado de cada um.
+}
+title-holds-pick = Escolha para qual leitor são as reservas.
+title-holds-patron-missing = Digite o número do cartão ou o nome do leitor.
+title-holds-patron-unknown = Nenhum leitor foi encontrado com essas palavras. Confira o que digitou ou procure na página Leitores.
+title-holds-no-item = Este título não tem exemplar com código de barras, então não há o que reservar.
+title-holds-one-at-a-time = A biblioteca escolheu reservar um título por vez, em “Reservas”, na página Escolhas de política. Abra cada título e faça a reserva ali.
+title-holds-too-many = Selecione no máximo { $most } títulos por vez.
 hold-placed = Reserva feita, { $position }º na fila.
 hold-cancelled = Reserva cancelada.
 checkin-hold-cancelled-on-request = A reserva que aguardava este exemplar foi cancelada, como o leitor havia pedido.
@@ -5408,6 +5454,14 @@ opac-hold-hint = O primeiro exemplar que ficar livre é separado para você na b
 opac-hold-choose-hint = A biblioteca pede que você escolha o exemplar. Ele é separado para você na biblioteca escolhida quando ficar livre; avisamos quando estiver à sua espera.
 opac-hold-which = Qual exemplar
 opac-hold-next-available = O próximo exemplar disponível
+opac-hold-which-several = Quais exemplares
+opac-hold-none-is-next = Deixe todos desmarcados para o próximo exemplar disponível.
+opac-hold-items-choose = Marque ao menos um exemplar.
+opac-hold-items-placed = { $count ->
+    [0] Nenhuma reserva foi feita. Veja o motivo ao lado de cada exemplar.
+    [one] { $count } reserva feita; os exemplares marcados ficaram de fora.
+   *[other] { $count } reservas feitas; os exemplares marcados ficaram de fora.
+}
 opac-hold-item-due = devolução em { $date }
 opac-hold-confirm = Confirmar reserva
 opac-hold-back = Voltar ao registro
@@ -5539,6 +5593,21 @@ opac-hold-not-allowed = As regras da biblioteca não permitem reservar este regi
 opac-hold-on-shelf = Há um exemplar na estante da biblioteca, por isso as regras da biblioteca não aceitam reserva agora: pegue-o emprestado no balcão.
 opac-hold-item-not-allowed = As regras da biblioteca aceitam reserva deste registro só para o próximo exemplar disponível; escolha essa opção.
 opac-hold-item-required = As regras da biblioteca pedem que você escolha o exemplar; escolha um da lista.
+opac-holds-selected = Reservar os selecionados
+opac-holds-several = Reservar vários títulos
+opac-holds-hint = De cada título, o primeiro exemplar que ficar livre é separado para você na biblioteca escolhida; avisamos quando ele estiver esperando.
+opac-holds-confirm = Confirmar as reservas
+opac-holds-none-picked = Marque ao menos um título antes.
+opac-holds-all-placed = Reservas feitas. Avisamos quando cada exemplar estiver esperando.
+opac-holds-placed = { $count ->
+    [0] Nenhuma reserva foi feita.
+    [one] { $count } reserva feita; os títulos abaixo ficaram de fora.
+   *[other] { $count } reservas feitas; os títulos abaixo ficaram de fora.
+}
+opac-holds-mine = Ver suas reservas
+opac-holds-alone = Reservar só este título
+opac-holds-alone-of = Reservar só “{ $title }”
+opac-holds-not-now = A biblioteca não conseguiu responder sobre este título; tente de novo.
 opac-history-title = Histórico de leitura
 opac-history-kept = A biblioteca guarda o registro dos exemplares que você devolve, como você autorizou.
 opac-history-not-kept = A biblioteca não guarda o registro dos exemplares que você devolve.
@@ -6602,7 +6671,7 @@ import-recipe-sample = Primeiros registros novos
 import-recipe-new = Registros novos
 import-recipe-imported = Já importadas, sem mudança
 import-recipe-differs = Já importadas, com diferenças
-import-recipe-matched = Casadas com registros existentes
+import-recipe-matched = Casadas com um registro existente ou com uma linha anterior
 import-recipe-refused = Recusadas
 import-recipe-preserved = Colunas preservadas, guardadas fora da descrição
 import-recipe-other-members = Outras tabelas, não gravadas
@@ -11219,6 +11288,7 @@ bin-period-intro = O que foi apagado do catálogo espera na lixeira. Depois dest
 choice-bin-days = Por quanto tempo a lixeira guarda o que foi apagado, antes de listar para revisão?
 choice-bin-days-search = lixeira, apagado, dias, prazo, guarda, retenção, revisão, limpeza, cleanup_database, deleted-catalog
 choice-channel-catalog = no catálogo
+choice-channel-harvest = na coleta por outros catálogos
 bin-period-option-for-ever = Para sempre: nada é listado para revisão
 bin-period-option-days = Por um número de dias
 bin-period-number = Dias
@@ -12657,6 +12727,19 @@ harvest-sets-error-search = Nada foi salvo: o OPAC não faria esta busca inteira
 harvest-sets-error-many = Nada foi salvo: a biblioteca já tem { $limit } conjuntos, o máximo que guarda. Apague um antes.
 harvest-sets-error-gone = Nada foi salvo: alguém apagou este conjunto enquanto isso.
 harvest-sets-error-stale = Nada foi salvo: alguém mudou este conjunto enquanto isso. O que você digitou continua aqui; salve de novo para ficar com o seu.
+harvest-items-title = Exemplares na coleta
+choice-harvest-items = Enviar os exemplares junto com os registros que outros catálogos coletam?
+choice-harvest-items-search = coleta, oai, oai-pmh, exemplares, catálogo coletivo, compartilhar, 952, include_items, OAI-PMH:ConfFile
+harvest-items-no = Não: sai só a descrição de cada título
+harvest-items-yes = Sim: também cada exemplar que o público vê, com código de barras, unidade, localização, número de chamada, situação e nota pública. Nunca a nota da equipe, o preço nem quem vendeu ou doou
+harvest-items-records = { $count ->
+    [0] Nenhum registro do OPAC tem exemplares agora.
+    [one] 1 registro do OPAC tem exemplares agora.
+   *[other] { $count } registros do OPAC têm exemplares agora.
+}
+harvest-items-again = Quando isto muda, quem coleta os recebe de novo. O formato Dublin Core nunca leva exemplares.
+harvest-items-saved = Salvo. A próxima coleta já segue a escolha.
+harvest-items-error-stale = Nada foi salvo: alguém mudou as configurações do catálogo enquanto isso. A escolha abaixo é a que vale agora; escolha de novo e salve.
 
 # What the public does not see by rule (docs/specs/catalog/opac-visibility.md, items 18 to 21).
 opac-rules-title = O que o público não vê
@@ -12946,6 +13029,16 @@ appearance-forms-hint = O sinal antes dos centavos é também o que a equipe usa
 appearance-forms-save = Salvar datas, horas e valores
 appearance-forms-saved = Datas, horas e valores salvos.
 appearance-forms-error = Escolha uma das formas da lista.
+appearance-discovery = Buscadores da internet
+appearance-discovery-intro = Como quem não conhece a biblioteca encontra ela e os livros dela no Google, no Bing e em outros buscadores.
+appearance-discovery-engines = Deixar os buscadores mostrarem o OPAC
+appearance-discovery-engines-hint = Eles recebem a lista dos registros que todos veem. Registros ocultos, as páginas da equipe e as contas dos leitores nunca entram nela. Com a opção desligada, cada página pede aos buscadores que a deixem de fora, o que pode levar algumas semanas.
+appearance-discovery-description = A biblioteca em uma ou duas frases
+appearance-discovery-description-hint = Até 300 caracteres; os buscadores costumam mostrar os primeiros 160. Aparece embaixo do nome da biblioteca nos resultados e na prévia de um link compartilhado.
+appearance-discovery-save = Salvar buscadores
+appearance-discovery-saved = Opções dos buscadores salvas.
+appearance-discovery-error = A descrição passa de 300 caracteres. Encurte e salve de novo.
+opac-opensearch-description = Pesquisar no catálogo de { $name }
 appearance-background-image-saved = Imagem de fundo salva e em uso.
 appearance-background-image-removed = Imagem de fundo apagada. O desenho escolhido antes está em uso.
 appearance-error-background = Escolha um fundo da lista.
@@ -14796,6 +14889,7 @@ basket-error-uncertain-price = O preço de uma linha está marcado como incerto.
 basket-error-nothing-to-order = Nenhuma linha é nova ou encomendada, então não há o que pedir.
 basket-error-no-orders-contact = O fornecedor não tem contato marcado para receber pedidos.
 basket-error-mail-address = O endereço para onde o pedido foi não é um endereço de e-mail.
+basket-error-has-documents = Uma cesta com documentos não é apagada. Apague antes os documentos, na página Documentos da cesta.
 invoice-error-number-missing = A nota fiscal precisa de um número.
 invoice-error-number-too-long = O número da nota fiscal tem de 1 a 100 caracteres.
 invoice-error-already-closed = Esta nota fiscal já está fechada.
@@ -14814,6 +14908,7 @@ invoice-error-merge-too-many = Junte no máximo 100 notas fiscais numa só de ca
 invoice-error-merge-vendors = As notas fiscais a juntar precisam ser todas do mesmo fornecedor.
 invoice-error-merge-states = As notas fiscais a juntar precisam estar todas abertas ou todas fechadas.
 invoice-error-has-lines = Uma nota fiscal com linhas recebidas não é apagada.
+invoice-error-has-documents = Uma nota fiscal com documentos não é apagada. Apague antes os documentos, na página Documentos da nota.
 invoice-merge-title = Juntar notas fiscais
 invoice-merge-kept = Mantida
 invoice-merge-keep = Manter esta
@@ -15277,6 +15372,39 @@ order-sheet-format-tab = Texto separado por tabulações (.tsv)
 order-sheet-download = Baixar a planilha
 order-sheet-yes = Sim
 order-sheet-no = Não
+purchase-files-link = { $count ->
+    [0] Documentos
+   *[other] Documentos ({ $count })
+}
+purchase-files-title = Documentos da compra
+purchase-files-back-invoice = Voltar à nota fiscal { $number }
+purchase-files-none = Nenhum documento ainda.
+purchase-files-name = Documento
+purchase-files-what = O que é
+purchase-files-size = Tamanho
+purchase-files-added = Anexado em
+purchase-files-new = Anexar um documento
+purchase-files-hint = Até 20 MB: PDF, imagem (PNG, JPEG, TIFF), documento de texto ou planilha (Word, Excel, OpenDocument), CSV, texto simples, XML ou assinatura digital (P7S). Só a equipe que abre esta página pode baixar; ele nunca aparece no OPAC.
+purchase-files-file = Arquivo
+purchase-files-description = O que é (opcional)
+purchase-files-attach = Anexar
+purchase-files-attached = Documento anexado.
+purchase-files-detached = Documento apagado.
+purchase-files-delete = Apagar
+purchase-files-delete-one = Apagar { $name }
+purchase-files-delete-warning = O documento sai desta página de vez. O registro dele no Histórico fica, sem o nome do arquivo.
+purchase-files-delete-confirm = Apagar este documento
+purchase-files-error-owner = Esta cesta ou nota fiscal não existe mais.
+purchase-files-error-unknown = Este documento não está mais aqui. Alguém pode já tê-lo apagado.
+purchase-files-error-empty = Nenhum arquivo foi enviado, ou o arquivo está vazio. Escolha o arquivo e envie de novo.
+purchase-files-error-too-large = O arquivo passa de 20 MB. Salve em um tamanho menor, ou divida, e envie de novo.
+purchase-files-error-type = Este tipo de arquivo não é aceito. Envie um PDF, uma imagem, um documento de texto, uma planilha, um XML ou uma assinatura digital.
+purchase-files-error-content = O conteúdo do arquivo não é o que o nome diz. Abra no programa de onde ele veio, salve de novo e envie.
+purchase-files-error-description = A descrição aceita até 255 caracteres, em uma linha.
+purchase-files-error-too-many = Há 100 documentos aqui, que é o limite. Apague um antes de anexar outro.
+purchase-files-error-already-here = Este mesmo arquivo já está na lista.
+purchase-files-error-no-room = O disco do servidor não tem espaço para o arquivo. Avise quem cuida do servidor.
+purchase-files-error-damaged = O arquivo guardado no servidor sumiu ou está danificado. Avise quem cuida do servidor: ele pode voltar de um backup.
 order-sheet-back-title = Trazer a planilha de volta
 order-sheet-back-file-title = Escolha o arquivo
 order-sheet-back-other = Trazer outro arquivo

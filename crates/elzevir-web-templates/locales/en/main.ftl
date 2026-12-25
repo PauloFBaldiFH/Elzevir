@@ -230,6 +230,9 @@ prefs-view-full = Open full
 prefs-language = Language of the staff interface
 prefs-language-library = The library's ({ $language })
 prefs-language-hint = It changes only what your account reads. What goes to patrons and vendors, on paper or by e-mail, stays in the library's language.
+prefs-week = First day of the week
+prefs-week-library = As the library chose ({ $day })
+prefs-week-hint = Where the weeks of the library's calendar start. It changes no closed day and no due date.
 prefs-sound = Sounds of the desk
 prefs-sound-library-none = As the library chose (no sound)
 prefs-sound-library-every = As the library chose (with sounds)
@@ -3356,6 +3359,15 @@ choice-session-minutes-search = session, minutes, time, idle, sign-in, staff, de
 choice-group-staff-interface = Staff interface
 choice-desk-sounds = Does the desk answer each reading with a sound, for the accounts that chose nothing about it?
 choice-desk-sounds-search = sound, audio, alert, beep, silence, barcode, desk, AudioAlerts
+choice-first-weekday = On which day do the weeks of the calendar start, for the accounts that chose nothing about it?
+choice-first-weekday-search = calendar, week, first day, weekday, Sunday, Monday, CalendarFirstDayOfWeek
+choice-first-weekday-0 = Sunday
+choice-first-weekday-1 = Monday
+choice-first-weekday-2 = Tuesday
+choice-first-weekday-3 = Wednesday
+choice-first-weekday-4 = Thursday
+choice-first-weekday-5 = Friday
+choice-first-weekday-6 = Saturday
 
 choice-group-desk-blocks = Desk blocks and exceptions
 choice-allow-fine-override = Above the checkout debt limit, may someone with the desk exception permission lend anyway, giving a reason?
@@ -3564,6 +3576,10 @@ choice-pickup-where-on-shelf = May patrons choose to pick a hold up at a library
 choice-pickup-where-on-shelf-search = hold, pickup, shelf, available, branch, OPAC, OPACHoldsIfAvailableAtPickup
 choice-patron-notes = May patrons write a note on a hold, in the OPAC and the API, and read the one it has? Staff may always write one.
 choice-patron-notes-search = hold, note, comment, message, patron, OPAC, OpacHoldNotes
+choice-several-items = Can holds be placed on several items of a title in one step?
+choice-several-items-search = hold, several items, volumes, which item, one step, DisplayMultiItemHolds
+choice-several-titles = Can holds be placed on several titles in one step, from a page of results or a list?
+choice-several-titles-search = hold, several titles, results, list, catalog, one step, class, DisplayMultiPlaceHold
 choice-print-slip-when-set-aside = When the return itself sets an Item aside for a hold, is the slip of the hold sent to the printer at once?
 choice-print-slip-when-set-aside-search = hold, slip, print, printer, return desk, set aside, automatic, HoldsAutoFillPrintSlip
 choice-pass-expired-hold-on = When a hold waiting for pickup is cancelled for being past its last day, does its Item go at once to the next hold in the queue?
@@ -6409,6 +6425,7 @@ trail-appearance-remove-icon = Browser icon deleted
 trail-appearance-carousel = Carousel changed
 trail-appearance-languages = OPAC languages changed
 trail-appearance-forms = Form of dates, times and amounts changed
+trail-appearance-discovery = What search engines are told changed
 trail-subscriptions-create = Subscription created
 trail-subscriptions-edit = Subscription changed
 trail-subscriptions-edit-history = Subscription history changed
@@ -6432,6 +6449,8 @@ trail-acquisitions-close-basket = Basket closed
 trail-acquisitions-reopen-basket = Basket reopened
 trail-acquisitions-delete-basket = Basket deleted
 trail-acquisitions-mail-basket-order = Order sent by e-mail
+trail-acquisitions-attach-document = Document attached
+trail-acquisitions-detach-document = Document deleted
 trail-acquisitions-edit-basket-group = Basket group changed
 trail-acquisitions-close-basket-group = Basket group closed
 trail-acquisitions-reopen-basket-group = Basket group reopened
@@ -6481,6 +6500,33 @@ holds-note-of = Note: { $note }
 holds-starts = from { $date }
 holds-ends = until { $date }
 holds-place = Place hold
+title-holds = Place holds on titles
+title-holds-back = Back to the catalog
+title-holds-none = Select the titles in the catalog or in a library list, and choose “Place holds on the selected”.
+title-holds-titles = Titles
+title-holds-patron = Patron
+title-holds-patron-hint = Card number, ID number or name.
+title-holds-for = Who are the holds for?
+title-holds-place = Place the holds
+title-holds-selection = Place holds on the selected
+title-holds-one = Place hold
+title-holds-one-label = Place a hold on this instance for a patron
+title-holds-record = Open the patron’s record, with the holds
+title-holds-placed = { $count ->
+    [one] { $count } hold placed.
+   *[other] { $count } holds placed.
+}
+title-holds-some = { $count ->
+    [0] No hold was placed. See why beside each title.
+    [one] { $count } hold placed. The titles below were left out; see why beside each one.
+   *[other] { $count } holds placed. The titles below were left out; see why beside each one.
+}
+title-holds-pick = Choose which patron the holds are for.
+title-holds-patron-missing = Type the patron’s card number or name.
+title-holds-patron-unknown = No patron was found with these words. Check them, or search on the Patrons page.
+title-holds-no-item = This title has no item with a barcode, so there is nothing to hold.
+title-holds-one-at-a-time = The library chose to place holds on one title at a time, under “Holds” in Policy choices. Open each title and place its hold there.
+title-holds-too-many = Select at most { $most } titles at a time.
 hold-placed = Hold placed, place { $position } in the queue.
 hold-cancelled = Hold cancelled.
 checkin-hold-cancelled-on-request = The hold that waited for this Item was cancelled, as its patron had asked.
@@ -7150,6 +7196,14 @@ opac-hold-hint = The first copy to come free is set aside for you at the library
 opac-hold-choose-hint = The library asks you to choose the item. It is set aside for you at the library you choose when it comes free; we let you know when it is waiting.
 opac-hold-which = Which item
 opac-hold-next-available = The next item available
+opac-hold-which-several = Which items
+opac-hold-none-is-next = Leave them all unchecked for the next item available.
+opac-hold-items-choose = Check at least one item.
+opac-hold-items-placed = { $count ->
+    [0] No hold was placed. See why beside each item.
+    [one] { $count } hold placed; the checked items were left out.
+   *[other] { $count } holds placed; the checked items were left out.
+}
 opac-hold-item-due = due { $date }
 opac-hold-confirm = Confirm hold
 opac-hold-back = Back to the record
@@ -7281,6 +7335,21 @@ opac-hold-not-allowed = This record cannot be held under the library's rules.
 opac-hold-on-shelf = A copy is on the shelf at the library, so the library’s rules take no hold now: borrow it at the desk.
 opac-hold-item-not-allowed = The library’s rules take holds on this record for the next item available only; choose that option.
 opac-hold-item-required = The library’s rules ask you to choose the item; choose one of the list.
+opac-holds-selected = Place holds on the selected
+opac-holds-several = Place holds on several titles
+opac-holds-hint = On each title, the first copy to come free is set aside for you at the library you choose; we let you know when it is waiting.
+opac-holds-confirm = Confirm holds
+opac-holds-none-picked = Select at least one title first.
+opac-holds-all-placed = Holds placed. You will be told when each item is waiting.
+opac-holds-placed = { $count ->
+    [0] No hold was placed.
+    [one] { $count } hold placed; the titles below were left out.
+   *[other] { $count } holds placed; the titles below were left out.
+}
+opac-holds-mine = See your holds
+opac-holds-alone = Hold this title by itself
+opac-holds-alone-of = Hold “{ $title }” by itself
+opac-holds-not-now = The library could not answer about this title; try again.
 opac-history-title = Reading history
 opac-history-kept = The library keeps a record of the items you return, as you agreed.
 opac-history-not-kept = The library does not keep a record of the items you return.
@@ -8197,7 +8266,7 @@ import-recipe-sample = First new records
 import-recipe-new = New records
 import-recipe-imported = Already imported, unchanged
 import-recipe-differs = Already imported, different
-import-recipe-matched = Matched to existing records
+import-recipe-matched = Matched to an existing record or to an earlier row
 import-recipe-refused = Refused
 import-recipe-preserved = Preserved columns, kept outside the description
 import-recipe-other-members = Other tables, not written
@@ -11225,6 +11294,7 @@ bin-period-intro = What was deleted from the catalog waits in the bin. After thi
 choice-bin-days = For how long does the bin keep what was deleted, before listing it for review?
 choice-bin-days-search = bin, trash, deleted, days, period, retention, review, purge, cleanup_database, deleted-catalog
 choice-channel-catalog = in the catalog
+choice-channel-harvest = in the harvest by other catalogs
 bin-period-option-for-ever = For ever: nothing is listed for review
 bin-period-option-days = For a number of days
 bin-period-number = Days
@@ -12656,6 +12726,19 @@ harvest-sets-error-search = Nothing was saved: the OPAC would not make this sear
 harvest-sets-error-many = Nothing was saved: the library already has { $limit } sets, the most it keeps. Delete one first.
 harvest-sets-error-gone = Nothing was saved: someone deleted this set meanwhile.
 harvest-sets-error-stale = Nothing was saved: someone changed this set meanwhile. What you typed is still here; save again to keep yours.
+harvest-items-title = Items in the harvest
+choice-harvest-items = Send the items with the records that other catalogs harvest?
+choice-harvest-items-search = harvest, oai, oai-pmh, items, copies, union catalog, share, 952, include_items, OAI-PMH:ConfFile
+harvest-items-no = No: only the description of each title goes out
+harvest-items-yes = Yes: also each item the public sees, with barcode, branch, location, call number, situation and public note. Never the staff note, the price or who sold or donated it
+harvest-items-records = { $count ->
+    [0] No record of the OPAC has items now.
+    [one] 1 record of the OPAC has items now.
+   *[other] { $count } records of the OPAC have items now.
+}
+harvest-items-again = When this changes, whoever harvests receives them again. The Dublin Core format never carries items.
+harvest-items-saved = Saved. The next harvest already follows it.
+harvest-items-error-stale = Nothing was saved: someone changed the catalog settings meanwhile. The choice below is the one in force now; choose again and save.
 
 # What the public does not see by rule (docs/specs/catalog/opac-visibility.md, items 18 to 21).
 opac-rules-title = What the public does not see
@@ -12945,6 +13028,16 @@ appearance-forms-hint = The mark before the cents is also the one the staff type
 appearance-forms-save = Save dates, times and amounts
 appearance-forms-saved = Dates, times and amounts saved.
 appearance-forms-error = Choose one of the forms of the list.
+appearance-discovery = Search engines
+appearance-discovery-intro = How people who do not know the library find it, and its books, in Google, Bing and other search engines.
+appearance-discovery-engines = Let search engines show the OPAC
+appearance-discovery-engines-hint = They receive the list of the records everyone sees. Hidden records, the staff pages and patron accounts are never on it. When this is off, each page asks search engines to leave it out, which can take them some weeks.
+appearance-discovery-description = The library in a sentence or two
+appearance-discovery-description-hint = Up to 300 characters; search engines usually show the first 160. It appears under the name of the library in the results and in the preview of a shared link.
+appearance-discovery-save = Save search engines
+appearance-discovery-saved = Search engine settings saved.
+appearance-discovery-error = The description is longer than 300 characters. Shorten it and save again.
+opac-opensearch-description = Search the catalog of { $name }
 appearance-background-image-saved = Background image saved and in use.
 appearance-background-image-removed = Background image deleted. The drawing chosen before is in use.
 appearance-error-background = Choose a background from the list.
@@ -14792,6 +14885,7 @@ basket-error-uncertain-price = A line's price is marked uncertain. Confirm the p
 basket-error-nothing-to-order = No line is new or ordered, so there is nothing to order.
 basket-error-no-orders-contact = The vendor has no contact marked to receive orders.
 basket-error-mail-address = The address the order went to does not read as an e-mail address.
+basket-error-has-documents = A basket with documents is not deleted. Delete its documents first, on the Documents page of the basket.
 invoice-error-number-missing = The invoice needs a number.
 invoice-error-number-too-long = The invoice's number takes 1 to 100 characters.
 invoice-error-already-closed = This invoice is closed already.
@@ -14810,6 +14904,7 @@ invoice-error-merge-too-many = Merge at most 100 invoices into one at a time.
 invoice-error-merge-vendors = The invoices to merge must all be from the same vendor.
 invoice-error-merge-states = The invoices to merge must be all open or all closed.
 invoice-error-has-lines = An invoice with received lines is not deleted.
+invoice-error-has-documents = An invoice with documents is not deleted. Delete its documents first, on the Documents page of the invoice.
 invoice-merge-title = Merge invoices
 invoice-merge-kept = Kept
 invoice-merge-keep = Keep this one
@@ -15273,6 +15368,39 @@ order-sheet-format-tab = Text separated by tabs (.tsv)
 order-sheet-download = Download the spreadsheet
 order-sheet-yes = Yes
 order-sheet-no = No
+purchase-files-link = { $count ->
+    [0] Documents
+   *[other] Documents ({ $count })
+}
+purchase-files-title = Documents of the purchase
+purchase-files-back-invoice = Back to invoice { $number }
+purchase-files-none = No document yet.
+purchase-files-name = Document
+purchase-files-what = What it is
+purchase-files-size = Size
+purchase-files-added = Attached
+purchase-files-new = Attach a document
+purchase-files-hint = Up to 20 MB: PDF, image (PNG, JPEG, TIFF), text document or spreadsheet (Word, Excel, OpenDocument), CSV, plain text, XML or digital signature (P7S). Only staff who open this page can download it; it never shows on the OPAC.
+purchase-files-file = File
+purchase-files-description = What it is (optional)
+purchase-files-attach = Attach
+purchase-files-attached = Document attached.
+purchase-files-detached = Document deleted.
+purchase-files-delete = Delete
+purchase-files-delete-one = Delete { $name }
+purchase-files-delete-warning = The document leaves this page for good. Its record in the History stays, without the file's name.
+purchase-files-delete-confirm = Delete this document
+purchase-files-error-owner = This basket or invoice no longer exists.
+purchase-files-error-unknown = This document is no longer here. Someone may have deleted it already.
+purchase-files-error-empty = No file was sent, or the file is empty. Choose the file and send it again.
+purchase-files-error-too-large = The file is over 20 MB. Save it in a smaller size, or split it, and send it again.
+purchase-files-error-type = This type of file is not accepted. Send a PDF, an image, a text document, a spreadsheet, an XML or a digital signature.
+purchase-files-error-content = The content of the file is not what its name says. Open it in the program it came from, save it again and send it.
+purchase-files-error-description = The description takes up to 255 characters, in one line.
+purchase-files-error-too-many = There are 100 documents here, which is the limit. Delete one before attaching another.
+purchase-files-error-already-here = This very file is already on the list.
+purchase-files-error-no-room = The server's disk has no room for the file. Tell whoever takes care of the server.
+purchase-files-error-damaged = The file kept on the server is missing or damaged. Tell whoever takes care of the server: it can come back from a backup.
 order-sheet-back-title = Bring the spreadsheet back
 order-sheet-back-file-title = Choose the file
 order-sheet-back-other = Bring another file

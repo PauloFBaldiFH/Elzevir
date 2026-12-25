@@ -405,7 +405,9 @@ async fn list_page(
     let action = page_of(list.id);
     let page_link = |number: usize| format!("{action}?pagina={number}");
     let refusal = notices.iter().any(|notice| notice.refused);
+    let holding = crate::title_holds::offered(state, session).await.several();
     let mut response = render(&StaffLibraryList {
+        holding,
         t,
         csrf: &session.csrf,
         heading: list.name.clone(),

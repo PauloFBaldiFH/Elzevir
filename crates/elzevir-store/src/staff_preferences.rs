@@ -9,6 +9,7 @@ use elzevir_app::staff_preferences::{
     PreferencesSaved, Sound, StaffPreferences, StoredPreferences,
 };
 use elzevir_domain::language::Language;
+use elzevir_domain::staff_policy::FirstWeekday;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::cached::CachedStatements;
@@ -55,15 +56,17 @@ pub(crate) fn save(
     connection
         .execute(
             "INSERT INTO staff_preferences
-                 (staff_id, revision, first_screen, density, opening_view, language, sound)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+                 (staff_id, revision, first_screen, density, opening_view, language, sound,
+                  first_weekday)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
              ON CONFLICT (staff_id) DO UPDATE SET
                  revision = excluded.revision,
                  first_screen = excluded.first_screen,
                  density = excluded.density,
                  opening_view = excluded.opening_view,
                  language = excluded.language,
-                 sound = excluded.sound",
+                 sound = excluded.sound,
+                 first_weekday = excluded.first_weekday",
             params![
                 saved.staff.0,
                 stored.revision + 1,
@@ -72,6 +75,7 @@ pub(crate) fn save(
                 chosen.opening_view.map(OpeningView::as_str),
                 chosen.language.map(Language::tag),
                 chosen.sound.map(Sound::as_str),
+                chosen.first_weekday.map(FirstWeekday::koha_name),
             ],
         )
         .map_err(StoreError::from)?;
@@ -133,7 +137,8 @@ fn lists(connection: &Connection, staff: i64) -> Result<ListViews, rusqlite::Err
 fn stored(connection: &Connection, staff: i64) -> Result<StoredPreferences, rusqlite::Error> {
     connection
         .query_row_cached(
-            "SELECT revision, first_screen, density, opening_view, language, sound
+            "SELECT revision, first_screen, density, opening_view, language, sound,
+                    first_weekday
              FROM staff_preferences WHERE staff_id = ?1",
             [staff],
             |row| {
@@ -148,6 +153,7 @@ fn stored(connection: &Connection, staff: i64) -> Result<StoredPreferences, rusq
                         // A language that a later version no longer has is the library's.
                         language: named(4)?.as_deref().and_then(Language::from_tag),
                         sound: named(5)?.as_deref().and_then(Sound::parse),
+                        first_weekday: named(6)?.as_deref().and_then(FirstWeekday::from_koha),
                     },
                 })
             },

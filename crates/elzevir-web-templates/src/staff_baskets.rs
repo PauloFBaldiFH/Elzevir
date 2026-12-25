@@ -5,7 +5,7 @@
 
 use askama::Template;
 
-use crate::{BasketTotalsView, I18n, Notice, OrderLineRow, OrderSheetChoice};
+use crate::{BasketTotalsView, I18n, Notice, OrderLineRow, OrderSheetChoice, PurchaseFilesLink};
 
 /// One choice of a select or a box of a list.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -193,6 +193,8 @@ pub struct StaffBasket<'a> {
     pub send_order: Option<String>,
     /// The basket's History, once it exists (docs/specs/catalog/history.md, section 8).
     pub history: Option<String>,
+    /// Its documents, once it exists (docs/specs/acquisitions/purchase-documents.md).
+    pub documents: Option<PurchaseFilesLink>,
     /// A stored basket's lines; `None` for a new basket, or when the library keeps no
     /// lines (item 24).
     pub lines: Option<Vec<OrderLineRow>>,

@@ -244,6 +244,9 @@ pub enum BasketChangeRefusal {
     /// No line is new or ordered, so the order would list nothing (item 8).
     #[error("no line to order")]
     NothingToOrder,
+    /// The basket has documents, so it is not deleted (purchase-documents.md, item 7).
+    #[error("the basket has {0} documents")]
+    HasDocuments(u32),
     /// No contact of the vendor receives orders (item 8; Koha: `no_email`).
     #[error("the vendor has no contact for orders")]
     NoOrdersContact,
@@ -274,6 +277,7 @@ impl BasketChangeRefusal {
             Self::NoLines => "basket-error-no-lines",
             Self::UncertainPrice => "basket-error-uncertain-price",
             Self::NothingToOrder => "basket-error-nothing-to-order",
+            Self::HasDocuments(_) => "basket-error-has-documents",
             Self::NoOrdersContact => "basket-error-no-orders-contact",
             Self::MailAddress => "basket-error-mail-address",
         }

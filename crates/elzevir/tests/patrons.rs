@@ -67,8 +67,11 @@ mod renewals_on_the_opac;
 mod report_favorites;
 mod report_questions;
 mod return_claims_page;
+mod several_items;
+mod several_titles;
 mod shelf_pickup;
 mod shelf_sessions;
+mod staff_title_holds;
 mod store_access;
 mod title_history;
 
