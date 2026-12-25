@@ -56,6 +56,7 @@ fn held_and_paid(data: &Path, ana: i64) -> (i64, i64, i64) {
             pickup: BranchId(1),
             from: None,
             until: None,
+            note: None,
             at: at("2026-11-20T10:00:00"),
             by_patron: false,
         })),

@@ -1,0 +1,81 @@
+global.configurations	primary	key
+global.logins	primary	id
+global.schemas	primary	schema
+global.translations	primary	language+key
+global.versions	primary	installed_versions
+single.access_cards	primary	id
+single.access_control	foreign	access_card_id	single.access_cards	id
+single.access_control	foreign	user_id	single.users	id
+single.access_control	primary	id
+single.authorities_brief_formats	primary	datafield
+single.authorities_form_datafields	primary	datafield
+single.authorities_form_subfields	foreign	datafield	single.authorities_form_datafields	datafield
+single.authorities_form_subfields	primary	datafield+subfield
+single.authorities_idx_autocomplete	primary	id
+single.authorities_idx_fields	primary	record_id+indexing_group_id+word+datafield
+single.authorities_idx_sort	primary	record_id+indexing_group_id
+single.authorities_indexing_groups	primary	id
+single.authorities_records	primary	id
+single.authorities_search_results	primary	search_id+indexing_group_id+record_id
+single.authorities_searches	primary	id
+single.backups	primary	id
+single.biblio_brief_formats	primary	datafield
+single.biblio_form_datafields	primary	datafield
+single.biblio_form_subfields	foreign	datafield	single.biblio_form_datafields	datafield
+single.biblio_form_subfields	primary	datafield+subfield
+single.biblio_holdings	foreign	record_id	single.biblio_records	id
+single.biblio_holdings	primary	id
+single.biblio_idx_autocomplete	primary	id
+single.biblio_idx_fields	primary	record_id+indexing_group_id+word+datafield
+single.biblio_idx_sort	primary	record_id+indexing_group_id
+single.biblio_indexing_groups	primary	id
+single.biblio_records	primary	id
+single.biblio_search_results	primary	search_id+indexing_group_id+record_id
+single.biblio_searches	primary	id
+single.configurations	primary	key
+single.digital_media	primary	id
+single.holding_creation_counter	primary	id
+single.holding_form_datafields	primary	datafield
+single.holding_form_subfields	foreign	datafield	single.holding_form_datafields	datafield
+single.holding_form_subfields	primary	datafield+subfield
+single.lending_fines	foreign	lending_id	single.lendings	id
+single.lending_fines	foreign	user_id	single.users	id
+single.lending_fines	primary	id
+single.lendings	foreign	holding_id	single.biblio_holdings	id
+single.lendings	foreign	previous_lending_id	single.lendings	id
+single.lendings	foreign	user_id	single.users	id
+single.lendings	primary	id
+single.logins	primary	id
+single.orders	foreign	quotation_id	single.quotations	id
+single.orders	primary	id
+single.permissions	foreign	login_id	single.logins	id
+single.permissions	primary	login_id+permission
+single.quotations	foreign	supplier_id	single.suppliers	id
+single.quotations	primary	id
+single.request_quotation	foreign	quotation_id	single.quotations	id
+single.request_quotation	foreign	request_id	single.requests	id
+single.request_quotation	primary	request_id+quotation_id
+single.requests	primary	id
+single.reservations	foreign	record_id	single.biblio_records	id
+single.reservations	foreign	user_id	single.users	id
+single.reservations	primary	id
+single.suppliers	primary	id
+single.translations	primary	language+key
+single.users	primary	id
+single.users_fields	primary	key
+single.users_types	primary	id
+single.users_values	foreign	key	single.users_fields	key
+single.users_values	foreign	user_id	single.users	id
+single.users_values	primary	user_id+key
+single.vocabulary_brief_formats	primary	datafield
+single.vocabulary_form_datafields	primary	datafield
+single.vocabulary_form_subfields	foreign	datafield	single.vocabulary_form_datafields	datafield
+single.vocabulary_form_subfields	primary	datafield+subfield
+single.vocabulary_idx_autocomplete	primary	id
+single.vocabulary_idx_fields	primary	record_id+indexing_group_id+word+datafield
+single.vocabulary_idx_sort	primary	record_id+indexing_group_id
+single.vocabulary_indexing_groups	primary	id
+single.vocabulary_records	primary	id
+single.vocabulary_search_results	primary	search_id+indexing_group_id+record_id
+single.vocabulary_searches	primary	id
+single.z3950_addresses	primary	id

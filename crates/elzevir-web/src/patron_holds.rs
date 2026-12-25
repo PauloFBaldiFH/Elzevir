@@ -63,6 +63,10 @@ pub(crate) fn hold_rows(t: &I18n, holds: &[PatronHold]) -> Vec<HoldRow> {
             } else {
                 status(t, hold)
             },
+            note: hold
+                .note
+                .as_deref()
+                .map(|note| t.get_with("holds-note-of", "note", note)),
             slip: hold.found.map(|_| crate::hold_slip::url(hold.id.0)),
             queue: hold
                 .found
@@ -287,6 +291,7 @@ enum Asked {
         level: HoldLevel,
         pickup: Pickup,
         days: (Option<Date>, Option<Date>),
+        note: String,
     },
     Cancel(HoldId, Option<CancellationReasonId>),
     Suspension(HoldId, SuspensionChange),
@@ -298,7 +303,7 @@ fn read_form(fields: Vec<(String, String)>) -> Option<(String, Option<BranchId>,
     let (mut csrf, mut desk, mut op) = (String::new(), None, None);
     let (mut barcode, mut level, mut pickup) = (String::new(), None, None);
     let (mut first_day, mut last_day) = (None, None);
-    let mut reason = None;
+    let (mut reason, mut note) = (None, String::new());
     let mut until: Vec<(i64, String)> = Vec::new();
     for (name, value) in fields {
         if let Some(hold) = name.strip_prefix("until-") {
@@ -316,6 +321,7 @@ fn read_form(fields: Vec<(String, String)>) -> Option<(String, Option<BranchId>,
             "first-day" | "last-day" if value.trim().is_empty() => {}
             "first-day" => first_day = Some(value.trim().parse::<Date>().ok()?),
             "last-day" => last_day = Some(value.trim().parse::<Date>().ok()?),
+            "note" => note = value,
             // The empty choice is a cancellation without a reason.
             "reason" if value.is_empty() => {}
             "reason" => reason = Some(CancellationReasonId(value.parse().ok()?)),
@@ -329,6 +335,7 @@ fn read_form(fields: Vec<(String, String)>) -> Option<(String, Option<BranchId>,
             level: level?,
             pickup: pickup?,
             days: (first_day, last_day),
+            note,
         },
         other => match other.split_once(':')? {
             ("cancel", hold) => Asked::Cancel(HoldId(hold.parse().ok()?), reason),
@@ -379,13 +386,16 @@ pub(crate) async fn change(
     let t = &state.inner.i18n;
     let patron = PatronId(id);
     let at = now(&state);
+    let mut typed = String::new();
     let command = match asked {
         Asked::Place {
             barcode,
             level,
             pickup,
             days: (from, until),
+            note,
         } => {
+            typed.clone_from(&note);
             let Ok(pickup) = pickup.branch(&state, &barcode, desk).await else {
                 return StatusCode::SERVICE_UNAVAILABLE.into_response();
             };
@@ -396,6 +406,7 @@ pub(crate) async fn change(
                 pickup,
                 from,
                 until,
+                note: Some(note),
                 at,
                 by_patron: false,
             })
@@ -414,10 +425,12 @@ pub(crate) async fn change(
         }),
     };
     let mut outcome = Outcome::of(PatronSection::Holds, desk);
+    outcome.hold_note = typed;
     let actor = session.identity.id;
     let writer = Arc::clone(&loans);
     match tokio::task::spawn_blocking(move || writer.circulate(actor, command)).await {
         Ok(Ok(CirculationOutput::HoldPlaced(placed))) => {
+            outcome.hold_note.clear();
             outcome.notices.push(ok(
                 t.get_numbers("hold-placed", &[("position", u64::from(placed.priority))])
             ));
@@ -535,6 +548,7 @@ mod tests {
             found,
             expires_on: expires_on.map(|day| day.parse().unwrap()),
             suspended: None,
+            note: None,
             giving_up: GivingUp::Ask,
             pickup_may_change: false,
         }

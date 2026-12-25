@@ -316,6 +316,10 @@ pub(crate) struct CategoryForm {
     /// (docs/specs/circulation/account.md, item 25a).
     #[serde(default)]
     long_overdue_spared: Option<String>,
+    /// Ticked when the category's patrons may pick a hold up where the title is on the shelf
+    /// (docs/specs/circulation/holds.md, item 4.10).
+    #[serde(default)]
+    shelf_pickup_allowed: Option<String>,
     /// The list of relationships, one per line (item 1).
     #[serde(default)]
     relationships: String,
@@ -388,6 +392,12 @@ fn category_commands(form: &CategoryForm) -> Result<Vec<PatronCommand>, PatronRe
             CategoryChange::SetLongOverdue {
                 category: PatronCategoryId(id),
                 spared: form.long_overdue_spared.is_some(),
+            },
+        ));
+        commands.push(PatronCommand::ChangeCategory(
+            CategoryChange::SetShelfPickup {
+                category: PatronCategoryId(id),
+                allowed: form.shelf_pickup_allowed.is_some(),
             },
         ));
     }
@@ -529,6 +539,7 @@ async fn categories_page(
                     may_guarantee: category.may_guarantee,
                     expiry_notice: category.expiry_notice,
                     long_overdue_spared: category.long_overdue_spared,
+                    shelf_pickup_allowed: category.shelf_pickup_allowed,
                     guarantees_limit: shown_limit(category.limits.guarantees),
                     family_limit: shown_limit(category.limits.family),
                     fee: category.fee.map(|fee| {

@@ -216,3 +216,57 @@ fn dump_tables_keep_the_permission_revision_and_class_of_their_set() {
     let id = new.strip_prefix(&format!("{patrons}/")).unwrap();
     assert!(page.contains(&format!("{IMPORT}/{id}/tabelas/apagar-dump")));
 }
+
+#[test]
+fn staff_see_what_the_dump_declares_and_choose_where_its_values_differ() {
+    let dir = tempfile::tempdir().unwrap();
+    account(dir.path());
+    // The values of `tipo` are all among the works', and the dump declares
+    // that it refers to the kinds, which do not have them.
+    let rows =
+        |from: u32| -> Vec<String> { (from..from + 40).map(|n| format!("({n},'t{n}')")).collect() };
+    let copies: Vec<_> = (0..80)
+        .map(|n| format!("({},{})", n + 900, 101 + n % 40))
+        .collect();
+    let sql = format!(
+        "CREATE TABLE `obras` (`id` int, `titulo` text, PRIMARY KEY (`id`));
+INSERT INTO `obras` VALUES {};
+CREATE TABLE `tipos` (`id` int, `nome` text, PRIMARY KEY (`id`));
+INSERT INTO `tipos` VALUES {};
+CREATE TABLE `copias` (`tombo` int, `tipo` int, FOREIGN KEY (`tipo`) REFERENCES `tipos` (`id`));
+INSERT INTO `copias` VALUES {};
+",
+        rows(101).join(","),
+        rows(501).join(","),
+        copies.join(",")
+    );
+    let dump = stage(dir.path(), &[("sistema.sql", &sql)]);
+    let made = cli(
+        dir.path(),
+        "table-set",
+        &[&dump, "1", "obras", "tipos", "copias"],
+    );
+    let id = made.split_whitespace().nth(1).unwrap();
+    let (_server, address) = start(dir.path());
+    let bia = sign_in(address, "bia");
+    let t = elzevir_web_templates::I18n::english().unwrap();
+    let url = format!("{IMPORT}/{id}");
+    let page = get(address, &bia, &url);
+    let route = format!("{url}/receita/propor");
+    let body = format!("csrf={}&revision=1", csrf(&page));
+    let proposal = form(address, &route, &bia, &body);
+    assert_status(&proposal, 200);
+    assert!(proposal.contains(&t.get("import-propose-primary")));
+    assert!(proposal.contains("<li>2 · tipos.csv · id</li>"));
+    assert!(proposal.contains(&t.get("import-propose-disagreements")));
+    let field = "name=\"choose-3-2\"";
+    assert!(proposal.contains(&format!(
+        "{field} value=\"2:1\"> 2 · tipos.csv · id · {}",
+        t.get("import-propose-declared")
+    )));
+    assert!(proposal.contains(&format!("{field} value=\"1:1\"> 1 · obras.csv · id")));
+    let chosen = form(address, &route, &bia, &format!("{body}&choose-3-2=1%3A1"));
+    assert_status(&chosen, 200);
+    assert!(chosen.contains(&format!("{field} value=\"1:1\" checked")));
+    assert!(chosen.contains(&t.get("import-propose-by-you")));
+}

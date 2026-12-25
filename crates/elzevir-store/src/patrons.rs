@@ -15,6 +15,7 @@ use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::long_overdue::spare;
+use crate::shelf_pickup::allow;
 use crate::{CommandFailed, StoreError, WriteTx};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -426,6 +427,9 @@ fn change_category(
             crate::category_ages::set_category(connection, category, ages)
         }
         CategoryChange::SetLongOverdue { category, spared } => spare(connection, category, spared),
+        CategoryChange::SetShelfPickup { category, allowed } => {
+            allow(connection, category, allowed)
+        }
         CategoryChange::SetSelfRenewal { category, rule } => {
             crate::self_renewal::set_category(connection, category, &rule)
         }

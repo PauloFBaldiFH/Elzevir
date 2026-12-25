@@ -75,6 +75,7 @@ pub use harvest_sets::{
     HarvestSetField, HarvestSetPage, HarvestSetRow, HarvestSetsPage, HarvestSource, HarvestSources,
 };
 pub use home_carousel::{CarouselCover, HomeCarouselView};
+mod opac_cite;
 mod opac_lists;
 mod opac_routing_lists;
 mod opac_serial_alerts;
@@ -239,6 +240,7 @@ pub use opac_account::{
     OpacRegistration, OpacRelative, OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure,
     PrivacyMonth, RegistrationStep, RegistrationValues,
 };
+pub use opac_cite::{CitedReference, OpacCite};
 pub use opac_lists::{
     AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,
     OpacLists, OpacOwnList, OpacOwnLists, OwnListForms, OwnListRow, OwnListSharing, RemovableTitle,

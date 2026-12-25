@@ -1432,10 +1432,15 @@ const MIGRATIONS: &[&str] = &[
     include_str!("report_groups.sql"),
     // 350: the column models of the baskets' spreadsheets (order-sheets.md, item 8).
     include_str!("order_sheets.sql"),
-    // 351: the results of reports that are kept (reports.md, "Kept results"); the choices of
+    // 351: where a hold is picked up and its note (policy-choices.md, items 56 and 57), columns
+    // added by `shelf_pickup::add_columns`, `circulation_settings::add_hold_note_columns`.
+    "",
+    // 352: the statuses whose Items fill no hold (holds.md, item 13).
+    include_str!("statuses_without_holds.sql"),
+    // 353: the results of reports that are kept (reports.md, "Kept results"); the choices of
     // their validity are columns `circulation_settings::add_kept_report_columns` adds.
     include_str!("kept_reports.sql"),
-    // 352: the reports that answer by address (reports.md, "Reports by address").
+    // 354: the reports that answer by address (reports.md, "Reports by address").
     include_str!("report_addresses.sql"),
 ];
 
@@ -1572,7 +1577,7 @@ const DESK_COUNTS_VERSION: i64 = 347;
 /// The migration that gives the institution its reports (RS6-01).
 const INSTITUTION_REPORTS_VERSION: i64 = 349;
 /// The migration of the results of reports that are kept (RS6-03).
-const KEPT_REPORTS_VERSION: i64 = 351;
+const KEPT_REPORTS_VERSION: i64 = 353;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1672,6 +1677,8 @@ pub(crate) const TABLE_SYSTEM_VERSION: i64 = 341;
 
 /// The migration that adds the choices about an ended enrolment and about renewals.
 const RENEWAL_CHOICES_VERSION: i64 = 344;
+/// The migration that adds where a hold is picked up and its note.
+const HOLD_PLACES_VERSION: i64 = 351;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2047,6 +2054,10 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
             crate::circulation_settings::add_expired_patron_columns(connection)?;
             crate::circulation_settings::add_staff_set_automatic_column(connection)?;
             crate::circulation_settings::add_renew_when_paid_column(connection)?;
+        }
+        HOLD_PLACES_VERSION => {
+            crate::shelf_pickup::add_columns(connection)?;
+            crate::circulation_settings::add_hold_note_columns(connection)?;
         }
         _ => {}
     }

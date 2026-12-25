@@ -1,13 +1,20 @@
--- Undo migration 352 (the reports that answer by address).
+-- Undo migration 354 (the reports that answer by address).
 DROP TABLE report_answers;
 DROP TABLE report_keys;
 DROP TABLE report_addresses;
--- Undo migration 351 (the results of reports that are kept).
+-- Undo migration 353 (the results of reports that are kept).
 DROP TABLE report_result_patrons;
 DROP TABLE report_result_lines;
 DROP TABLE report_results;
 ALTER TABLE circulation_settings DROP COLUMN kept_patron_reports;
 ALTER TABLE circulation_settings DROP COLUMN kept_reports;
+-- Undo migration 352 (the statuses whose Items fill no hold).
+DROP TABLE statuses_without_holds;
+-- Undo migration 351 (where a hold is picked up and its note).
+ALTER TABLE circulation_settings DROP COLUMN patron_notes;
+ALTER TABLE holds DROP COLUMN note;
+ALTER TABLE patron_categories DROP COLUMN shelf_pickup_allowed;
+ALTER TABLE circulation_settings DROP COLUMN pickup_where_on_shelf;
 -- Undo migration 350 (the column models of the baskets' spreadsheets).
 DROP TABLE order_sheet_models;
 -- Undo migration 349 (the groups of the reports of the institution; its columns go with

@@ -142,7 +142,7 @@ fn sorting_titles(connection: &Connection) -> rusqlite::Result<HashMap<InstanceI
 fn first_hold(connection: &Connection, hold: HoldId) -> rusqlite::Result<PullListHold> {
     let mut statement = connection.prepare_cached(
         "SELECT h.patron_id, p.surname, coalesce(p.preferred_name, p.first_name),
-                coalesce(h.starts_on, h.placed_on), b.name, i.barcode
+                coalesce(h.starts_on, h.placed_on), b.name, i.barcode, h.note
          FROM holds h
          JOIN patrons p ON p.id = h.patron_id
          JOIN branches b ON b.id = h.pickup_id
@@ -159,6 +159,7 @@ fn first_hold(connection: &Connection, hold: HoldId) -> rusqlite::Result<PullLis
             placed_on: date(&placed_on, 3)?,
             pickup: row.get(4)?,
             only_item: row.get(5)?,
+            note: row.get(6)?,
         })
     })
 }
