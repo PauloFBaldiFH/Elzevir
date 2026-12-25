@@ -1709,6 +1709,8 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::Renew(_)
         | CirculationCommand::ReturnClaim(_)
         | CirculationCommand::RehearseRenewals(_)
+        // Recorded in the patron's name (docs/specs/circulation/discharge.md, item 21).
+        | CirculationCommand::Discharge(DischargeCommand::Ask(_))
         | CirculationCommand::MarkNotice { .. }
         | CirculationCommand::ResendNotice { .. } => Permission::OperateDesk,
         // Koha: `circulate_remaining_permissions` too; the back office of item 41.
