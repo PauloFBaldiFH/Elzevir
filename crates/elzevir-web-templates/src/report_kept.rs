@@ -21,8 +21,8 @@ pub struct KeptRow {
     pub ran_at: String,
     /// Who ran it.
     pub ran_by: String,
-    /// How many lines it has.
-    pub lines: u64,
+    /// How many lines it has, when it opens for the account.
+    pub lines: Option<u64>,
     /// Until when it is kept, in words.
     pub until: String,
     /// Whether nothing is left of it but its place.
