@@ -330,12 +330,12 @@ fn no_address_opens_a_document_without_the_permission() {
         .unwrap();
     for session in ["", buyer.as_str()] {
         for path in [
-            format!("/aquisicao/cestas/{}/documentos/{number}", basket.0),
-            format!("/repositorio/{number}"),
-            format!("/repositorio/1/arquivos/{number}"),
-            format!("/repositorio/{hash}"),
+            format!("/repository/{number}"),
+            format!("/repository/1/files/{number}/versions/1"),
+            format!("/repository/{hash}"),
+            format!("/repository/{hash}/files/{hash}/versions/1"),
             format!("/repository/objects/sha256/{hash}"),
-            format!("/arquivos/{hash}"),
+            format!("/api/v1/repository/{hash}"),
         ] {
             without_it(session, &path, "404");
         }
