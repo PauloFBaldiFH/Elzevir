@@ -10631,8 +10631,8 @@ bin-period-past = { $count ->
    *[other] { $count } linhas já passaram do prazo.
 }
 bin-period-batches = { $count ->
-    [one] 1 mudança em muitos registros também passou do prazo.
-   *[other] { $count } mudanças em muitos registros também passaram do prazo.
+    [one] 1 mudança em muitos registros ou importação também passou do prazo.
+   *[other] { $count } mudanças em muitos registros e importações também passaram do prazo.
 }
 bin-period-change = Mudar o prazo
 bin-period-kept-then-purged = Guardado na lixeira e depois apagado para sempre sozinho: { $value }.
@@ -10657,12 +10657,12 @@ bin-past-description-only = { $count ->
    *[other] { $count } outras linhas foram apagadas antes de existir a lixeira, só têm a descrição e ficam.
 }
 bin-past-batches = { $count ->
-    [one] 1 mudança em muitos registros também passou do prazo. Depois disto ela não pode mais ser desfeita; os registros ficam como estão.
-   *[other] { $count } mudanças em muitos registros também passaram do prazo. Depois disto elas não podem mais ser desfeitas; os registros ficam como estão.
+    [one] 1 mudança em muitos registros ou importação também passou do prazo. Depois disto ela não pode mais ser desfeita; os registros ficam como estão.
+   *[other] { $count } mudanças em muitos registros e importações também passaram do prazo. Depois disto elas não podem mais ser desfeitas; os registros ficam como estão.
 }
 bin-past-emptied = { $count ->
-    [one] 1 mudança em muitos registros não pode mais ser desfeita.
-   *[other] { $count } mudanças em muitos registros não podem mais ser desfeitas.
+    [one] 1 mudança em muitos registros ou importação não pode mais ser desfeita.
+   *[other] { $count } mudanças em muitos registros e importações não podem mais ser desfeitas.
 }
 bin-past-needed = { $count ->
     [one] 1 linha ficou, porque outra da lixeira precisa dela. Abra-a pela lista para ver qual.
