@@ -217,6 +217,7 @@ mod opac_password_change;
 mod opac_privacy;
 mod opac_reading_history;
 mod opac_rules;
+mod opac_search_suggestions;
 mod opac_self_renewal;
 mod opac_suggestions;
 mod order_cancel_reasons;
@@ -286,6 +287,7 @@ mod record_batches;
 mod record_batches_done;
 mod record_comparing;
 mod record_defaults;
+mod record_deletion;
 mod record_duplicates;
 mod record_fields;
 mod record_form;
@@ -1869,8 +1871,7 @@ pub fn router(state: AppState) -> Router {
 fn routes(state: AppState) -> Router {
     let routes = Router::new()
         .route("/", get(opac::home))
-        .route("/search", get(opac::search))
-        .route("/search/contagem", get(opac::count))
+        .merge(opac_search_suggestions::routes())
         .merge(repository::routes())
         .merge(repository_staff::routes(&state))
         .route("/record/{id}", get(opac::record))
@@ -2743,6 +2744,7 @@ fn block_routes() -> Router<AppState> {
         .merge(undoing::routes())
         .merge(draft_comparing::routes())
         .merge(family_deletion::routes())
+        .merge(record_deletion::routes())
         .route(
             "/equipe/acervo/instancia/{id}/campos",
             get(record_fields::record_fields),

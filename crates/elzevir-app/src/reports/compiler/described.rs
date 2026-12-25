@@ -15,6 +15,9 @@ const WORK: u8 = 2;
 const INSTANCE: u8 = 3;
 const ITEM: u8 = 4;
 
+/// "Academic theses", of the LCGFT.
+const THESES: &str = "http://id.loc.gov/authorities/genreForms/gf2014026039";
+
 /// A rule over lists of words, each a text with spaces between them.
 pub type WordRule = fn(&[&str]) -> Option<i64>;
 
@@ -74,6 +77,16 @@ pub(super) fn carrier(instance: &Reached) -> String {
         "carrier_kind({}, {})",
         classes(INSTANCE, &id),
         codes(INSTANCE, &id, "carrier", "carriers")
+    )
+}
+
+/// Whether a Work is an academic thesis: what `bf:dissertation` describes, or a Work with the
+/// term "Academic theses" of the LCGFT as its genre, which is how a record of a book says so.
+pub(super) fn thesis(work: &str) -> String {
+    format!(
+        "EXISTS (SELECT 1 FROM statements s JOIN ontology_names n ON n.id = s.property \
+         WHERE s.subject_kind = {WORK} AND s.subject_id = {work} AND s.parent IS NULL \
+         AND (n.name = 'dissertation' OR (n.name = 'genreForm' AND s.iri = '{THESES}')))"
     )
 }
 
