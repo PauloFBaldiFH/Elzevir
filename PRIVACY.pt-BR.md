@@ -2,7 +2,7 @@
 
 # Política de privacidade do Elzevir
 
-Versão de 24/12/2026. Ela descreve o Elzevir publicado neste repositório.
+Versão de 25/12/2026. Ela descreve o Elzevir publicado neste repositório.
 
 O Elzevir é um sistema de bibliotecas que cada biblioteca instala no próprio computador ou servidor. Esta política separa duas coisas:
 
