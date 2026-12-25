@@ -341,15 +341,6 @@ fn routing_command() -> WriteCommand {
     })
 }
 
-/// Deletes the routing list of a subscription that does not exist.
-fn routing_command() -> WriteCommand {
-    WriteCommand::RoutingLists(elzevir_app::routing_lists::RoutingListCommand {
-        subscription: SubscriptionId(1),
-        row_version: 0,
-        change: elzevir_app::routing_lists::RoutingChange::Delete,
-    })
-}
-
 /// A command that needs `permission`, and nothing in the store to succeed or fail on.
 fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
     let at: jiff::Zoned = "2026-12-04T10:00:00-03:00[America/Sao_Paulo]"
