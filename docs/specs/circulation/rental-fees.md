@@ -1,6 +1,6 @@
 # Fees of loans
 
-> Status: evolution item `W2-33`, PR 2 of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit): the fee of a loan, by the loan, by the day or by the hour, and its discount. The fees of holds are [PR 1](hold-fees.md), and what a self-check terminal says of a fee is PR 3. Follows [ADR 0023](../../adr/0023-fees-as-circulation-policy.md). Based on Koha 26.05.06.
+> Status: evolution item `W2-33`, PR 2 of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit): the fee of a loan, by the loan, by the day or by the hour, and its discount. The fees of holds are [PR 1](hold-fees.md), and what a self-check terminal says of a fee is PR 3 ([SIP2](sip2.md), items 26a and 28b). Follows [ADR 0023](../../adr/0023-fees-as-circulation-policy.md). Based on Koha 26.05.06.
 
 A library may charge for lending an Item, such as a film or a bestseller of the rental shelf. A library with no such rule charges nothing and sees nothing of this page.
 
@@ -41,8 +41,8 @@ A library may charge for lending an Item, such as a film or a bestseller of the 
 - 226 cases recorded on the oracle with `tools/koha-parity/rental_fees.pl` in `crates/elzevir-store/tests/data/koha-rental-fees-oracle.tsv`: 72 of the fixed fee and its discount, 130 of the fee by time on open and closed days, 8 loans and renewals from end to end, 8 of the debt of a list and 8 of the confirmation. All are replayed by `checkout_policy_choices::rental_fees` with the same answers.
 - What the desk, the portal and the API say of a fee: `rental_fees` in `crates/elzevir/tests/patrons.rs`. What the switch brings: `koha_migration::rental_fees` and `crates/elzevir/tests/koha_switch_page.rs`.
 - What never happens (a discount above the fee, closed days that add): property tests in `elzevir-domain`, `rental_fee`.
+- What a terminal says and asks: 73 cases recorded on the oracle with `tools/koha-parity/sip_fees.pl` in `crates/elzevir/tests/data/koha-sip2-fees-oracle.tsv`, 51 checkouts and 22 renewals, replayed over the network by `crates/elzevir/tests/sip2_server.rs`.
 
 ## 7. Outside this part
 
-- What a terminal says of a fee, `BV` and `BO` of SIP2: PR 3 of the item. Until then a terminal lends and charges with no word of it, except where item 11 asks, which refuses the loan there.
 - The fee in the notice of an automatic renewal: Koha's text does not have it either.
