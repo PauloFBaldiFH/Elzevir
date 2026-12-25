@@ -1,3 +1,10 @@
+-- Undo migration 388 (the cash registers and their sessions).
+DROP TABLE cash_session_lines;
+DROP TABLE cash_movements;
+DROP TABLE cash_counts;
+DROP TABLE cash_sessions;
+DROP TABLE cash_registers;
+ALTER TABLE patron_payment_methods DROP COLUMN is_cash;
 -- Undo migration 387 (the permission and the choices of the offline desks).
 DROP INDEX offline_lines_by_file;
 ALTER TABLE circulation_settings DROP COLUMN offline_payments;

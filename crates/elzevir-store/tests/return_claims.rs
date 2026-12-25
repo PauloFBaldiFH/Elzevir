@@ -346,6 +346,7 @@ impl Library {
             at: on(day),
             send: None,
             method: None,
+            register: None,
         }))
         .unwrap();
     }

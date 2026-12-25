@@ -81,6 +81,7 @@ mod calendar;
 mod capture_confirmation;
 mod capture_lookup;
 mod capture_usage;
+mod cash;
 mod catalog;
 mod category_ages;
 mod circulation_rules;

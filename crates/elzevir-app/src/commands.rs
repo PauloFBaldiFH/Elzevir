@@ -220,6 +220,9 @@ pub enum WriteCommand {
     /// Receives or settles what a desk did without the server
     /// (docs/specs/circulation/offline.md).
     Offline(crate::offline::OfflineCommand),
+    /// Changes the cash registers or their sessions
+    /// (docs/specs/circulation/cash-register.md).
+    Cash(crate::cash::CashCommand),
     /// Changes what the library expects of a record, or reads the catalog for it
     /// (docs/specs/catalog/quality-rules.md, items 8 and 11).
     QualityRules(QualityRulesCommand),
@@ -670,6 +673,8 @@ pub enum WriteOutput {
     Modules,
     /// A file or a line of an offline desk was dealt with.
     Offline(crate::offline::OfflineOutput),
+    /// A cash register or a session of one was changed.
+    Cash(crate::cash::CashOutput),
     /// The rules of what a record must have were saved or read the catalog.
     QualityRules,
     /// The default values of a content type were kept or removed.
@@ -854,6 +859,9 @@ pub enum WriteRefusal {
     /// A file or a line of an offline desk was refused.
     #[error(transparent)]
     Offline(#[from] crate::offline::OfflineRefusal),
+    /// A cash register or a session of one was not changed.
+    #[error(transparent)]
+    Cash(#[from] crate::cash::CashRefusal),
     /// A change to what the library expects of a record was refused.
     #[error(transparent)]
     QualityRules(#[from] QualityRulesRefusal),
@@ -1404,6 +1412,7 @@ impl WriteCommand {
             Self::OaiSets(command) => command.kind(),
             Self::Modules(command) => command.kind(),
             Self::Offline(command) => command.kind(),
+            Self::Cash(command) => command.kind(),
             Self::QualityRules(command) => command.kind(),
             Self::RecordDefaults(command) => command.kind(),
             Self::AuthorTable(command) => command.kind(),
@@ -1570,6 +1579,11 @@ impl WriteCommand {
             Self::AssistantTurn(_, _) => Permission::Assistant,
             // Koha: `circulate_remaining_permissions` (offline.md, item 28).
             Self::Offline(_) => Permission::OfflineOperations,
+            // The registers are of who keeps what the library charges, and their sessions of
+            // who receives payments, until the module brings its own (cash-register.md,
+            // item 32).
+            Self::Cash(command) if command.keeps_registers() => Permission::MoneyPolicy,
+            Self::Cash(_) => Permission::ReceivePayments,
             // Koha: `parameters.manage_search_targets`. Whoever catalogs marks the servers of
             // their own searches, below (copy-cataloging.md, item 4).
             Self::SourceServers(command) if !command.is_mark() => Permission::CatalogServers,
@@ -1624,6 +1638,7 @@ impl WriteCommand {
             Self::Catalog(CatalogCommand::AddDeskRecord(record)) => Some(record.branch),
             Self::Staff(StaffCommand::ActiveBranch(change)) => Some(BranchId(change.to)),
             Self::Offline(command) => Some(command.branch()),
+            Self::Cash(command) => Some(command.branch()),
             _ => None,
         }
     }

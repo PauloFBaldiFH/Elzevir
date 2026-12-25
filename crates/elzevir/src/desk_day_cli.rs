@@ -508,6 +508,7 @@ fn pay(
             at,
             method,
             send: None,
+            register: None,
         }),
     )?;
     let answer = match done {
@@ -540,6 +541,7 @@ fn void(store: &ElzevirStore, borrowernumber: u64, at: Zoned) -> Replayed {
             note: None,
             desk: branch,
             at,
+            register: None,
         }),
     )?;
     let answer = match done {

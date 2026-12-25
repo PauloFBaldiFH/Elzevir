@@ -105,6 +105,10 @@ pub enum AuditEntity {
     Report,
     /// An address outside the accounts that gets results of reports.
     ReportDestination,
+    /// A cash register (docs/specs/circulation/cash-register.md, item 42).
+    CashRegister,
+    /// One use of a cash register, from its opening to its count.
+    CashSession,
 }
 
 /// The id of the one [`AuditEntity::CirculationRules`] entity.
@@ -130,7 +134,7 @@ pub const OAI_SETS: i64 = 8;
 
 impl AuditEntity {
     /// Every kind, in number order.
-    pub const ALL: [Self; 29] = [
+    pub const ALL: [Self; 31] = [
         Self::Hub,
         Self::Work,
         Self::Instance,
@@ -160,6 +164,8 @@ impl AuditEntity {
         Self::Task,
         Self::Report,
         Self::ReportDestination,
+        Self::CashRegister,
+        Self::CashSession,
     ];
 
     /// The number `audit_entities.entity_kind` stores. Hub to Item keep the numbers of
@@ -196,6 +202,8 @@ impl AuditEntity {
             Self::Task => 27,
             Self::Report => 28,
             Self::ReportDestination => 29,
+            Self::CashRegister => 30,
+            Self::CashSession => 31,
         }
     }
 
@@ -494,6 +502,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::OaiSets(_) => one(E::Settings, OAI_SETS),
         WriteCommand::Modules(_) => one(E::Settings, MODULES),
         WriteCommand::Offline(_) => offline(output),
+        WriteCommand::Cash(command) => cash(command, output),
         WriteCommand::QualityRules(_) => one(E::Settings, QUALITY_SETTINGS),
         WriteCommand::RecordDefaults(_) => one(E::Settings, RECORD_DEFAULTS),
         WriteCommand::CirculationSettings(_) => one(E::Settings, CIRCULATION_SETTINGS),
@@ -891,6 +900,31 @@ fn lent(patron: PatronId, barcode: &str, output: &CirculationOutput) -> Touched 
         .barcode(barcode)
         .maybe(AuditEntity::Hold, filled.or(back))
         .or(Untouched::Run)
+}
+
+/// The register, and the session of it that was opened, counted or closed.
+fn cash(command: &crate::cash::CashCommand, output: &WriteOutput) -> Touched {
+    use crate::cash::{CashCommand, CashOutput};
+    let done = as_variant!(output, WriteOutput::Cash).copied();
+    let register = match command {
+        CashCommand::ChangeRegister { register, .. } | CashCommand::Open { register, .. } => {
+            Some(*register)
+        }
+        CashCommand::AddRegister { .. } => {
+            done.and_then(|done| as_variant!(done, CashOutput::Register))
+        }
+        CashCommand::Move { .. } | CashCommand::Count { .. } | CashCommand::Explain { .. } => None,
+    };
+    Touches::default()
+        .maybe(
+            AuditEntity::CashRegister,
+            register.map(|register| register.0),
+        )
+        .maybe(
+            AuditEntity::CashSession,
+            done.and_then(CashOutput::session).map(|session| session.0),
+        )
+        .or(Untouched::Internal)
 }
 
 /// The Item, the patrons, and the hold of a line that an offline desk made, once applied.
