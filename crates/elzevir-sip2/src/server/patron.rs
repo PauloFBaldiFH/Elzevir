@@ -19,10 +19,10 @@ use jiff::Zoned;
 use jiff::civil::Date;
 
 use super::{Session, Unavailable};
-use crate::request::{PatronInformation, PatronStatus, SummaryKind};
+use crate::request::{BlockPatron, PatronEnable, PatronInformation, PatronStatus, SummaryKind};
 use crate::response::{
-    KnownPatron, PatronCounts, PatronDetails, PatronFlag, PatronFlags, PatronInformationResponse,
-    PatronStatusResponse, Response, Summary,
+    KnownPatron, PatronCounts, PatronDetails, PatronEnableResponse, PatronFlag, PatronFlags,
+    PatronInformationResponse, PatronStatusResponse, Response, Summary,
 };
 
 /// The debt limit Koha takes when none is set (`noissuescharge || 5`).
@@ -178,26 +178,25 @@ pub(crate) fn shown(date: Date) -> String {
     date.strftime("%d/%m/%Y").to_string()
 }
 
+/// The flags of a debt over the limit: Koha's `excessive_fees` compares the patron's own debt
+/// with their own limit only.
+fn over_limit(found: &FoundPatron) -> PatronFlags {
+    if found.standing.over_limit == Some(OverLimit::Own) {
+        PatronFlags::default()
+            .with(PatronFlag::ExcessiveFines)
+            .with(PatronFlag::ExcessiveFees)
+    } else {
+        PatronFlags::default()
+    }
+}
+
 /// What the `24` and the `64` say of a patron found, with `password_ok` as the message
 /// checks it.
 fn known(session: &Session<'_>, found: &FoundPatron, password_ok: Option<bool>) -> KnownPatron {
     let standing = found.standing;
-    let mut flags = PatronFlags::default();
+    let mut flags = over_limit(found);
     if standing.blocked() {
-        for flag in [
-            PatronFlag::ChargeDenied,
-            PatronFlag::RenewalDenied,
-            PatronFlag::RecallDenied,
-            PatronFlag::HoldDenied,
-        ] {
-            flags = flags.with(flag);
-        }
-    }
-    // Koha's `excessive_fees` compares the patron's own debt with their own limit only.
-    if standing.over_limit == Some(OverLimit::Own) {
-        flags = flags
-            .with(PatronFlag::ExcessiveFines)
-            .with(PatronFlag::ExcessiveFees);
+        flags = DENIED.into_iter().fold(flags, PatronFlags::with);
     }
     let mut message = "Greetings from Elzevir. ".to_owned();
     if standing.expired {
@@ -265,6 +264,64 @@ pub(crate) fn status(
         language: asked.language.clone(),
         now: now.datetime(),
         institution: asked.institution.clone().unwrap_or_default(),
+        patron_id: asked.patron.clone().unwrap_or_default(),
+        patron,
+    }))
+}
+
+/// The flags that deny a loan, a renewal, a recall and a hold.
+const DENIED: [PatronFlag; 4] = [
+    PatronFlag::ChargeDenied,
+    PatronFlag::RenewalDenied,
+    PatronFlag::RecallDenied,
+    PatronFlag::HoldDenied,
+];
+
+/// `01`: the card is told blocked in the answer, and nothing changes. Koha ends the
+/// connection when nobody has the card; here the answer says so.
+///
+/// Koha: `C4::SIP::Sip::MsgType::handle_block_patron`, `C4::SIP::ILS::Patron::block`.
+pub(crate) fn block(
+    session: &Session<'_>,
+    asked: &BlockPatron,
+    now: &Zoned,
+) -> Result<Response, Unavailable> {
+    let patron = find(session, asked.patron.as_deref(), now)?.map(|found| {
+        let mut patron = known(session, &found, None);
+        patron.flags = DENIED.into_iter().fold(patron.flags, PatronFlags::with);
+        patron.screen_message = Some("Block feature not implemented".to_owned());
+        patron
+    });
+    Ok(Response::PatronStatus(PatronStatusResponse {
+        language: "000".to_owned(),
+        now: now.datetime(),
+        institution: asked.institution.clone().unwrap_or_default(),
+        patron_id: asked.patron.clone().unwrap_or_default(),
+        patron,
+    }))
+}
+
+/// `25`: with no password or the right one the answer denies nothing, and nothing changes.
+///
+/// Koha: `C4::SIP::ILS::Patron::enable`.
+pub(crate) fn enable(
+    session: &Session<'_>,
+    asked: &PatronEnable,
+    now: &Zoned,
+) -> Result<Response, Unavailable> {
+    let patron = find(session, asked.patron.as_deref(), now)?.map(|found| {
+        let ok =
+            (asked.patron_password.as_deref()).map(|password| found.password_matches(password));
+        let mut patron = known(session, &found, ok);
+        if ok != Some(false) {
+            patron.flags = over_limit(&found);
+            patron.screen_message = Some("Enable feature not implemented.".to_owned());
+        }
+        patron
+    });
+    Ok(Response::PatronEnable(PatronEnableResponse {
+        now: now.datetime(),
+        institution: session.terminal.institution.clone(),
         patron_id: asked.patron.clone().unwrap_or_default(),
         patron,
     }))

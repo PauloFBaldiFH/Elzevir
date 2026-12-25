@@ -5,7 +5,7 @@
 use elzevir_app::circulation_rules::CirculationDeskError;
 use elzevir_app::self_check::{HoldPatron, OpenCharge, SelfCheck, SelfCheckItem};
 use elzevir_domain::account::DebitType;
-use elzevir_domain::catalog::{BranchId, ItemId, Money};
+use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money};
 use elzevir_domain::hold::HoldId;
 use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
@@ -32,7 +32,8 @@ const ITEM: &str = "SELECT i.id, coalesce(i.barcode, ''), n.title, home.name, ho
         (SELECT count(*) FROM holds h WHERE h.instance_id = i.instance_id
             AND (h.found IS NOT NULL OR h.starts_on IS NULL OR h.starts_on <= ?2)),
         EXISTS (SELECT 1 FROM holds h WHERE h.item_id = i.id AND h.found IS NOT NULL),
-        (SELECT h.expires_on FROM holds h WHERE h.item_id = i.id AND h.found = 'W')
+        (SELECT h.expires_on FROM holds h WHERE h.item_id = i.id AND h.found = 'W'),
+        i.instance_id
      FROM items i
      JOIN instances n ON n.id = i.instance_id
      JOIN branches home ON home.id = i.home_branch
@@ -61,6 +62,7 @@ fn item_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<SelfCheckItem> {
         .transpose()?;
     Ok(SelfCheckItem {
         id: ItemId(row.get(0)?),
+        instance: InstanceId(row.get(14)?),
         barcode: row.get(1)?,
         title: row.get(2)?,
         home_branch: row.get(3)?,
@@ -141,6 +143,17 @@ impl SelfCheck for ElzevirStore {
     fn open_charges(&self, patron: PatronId) -> Result<Vec<OpenCharge>, CirculationDeskError> {
         self.readers()
             .read(|c| open_charges(c, patron))
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn branch_named(&self, name: &str) -> Result<Option<BranchId>, CirculationDeskError> {
+        self.readers()
+            .read(|c| {
+                c.query_row("SELECT id FROM branches WHERE name = ?1", [name], |row| {
+                    row.get(0).map(BranchId)
+                })
+                .optional()
+            })
             .map_err(|error| unavailable(&error))
     }
 

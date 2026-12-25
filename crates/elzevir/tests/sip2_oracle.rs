@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Each message of the Koha SIP2 recording is answered the same by the Elzevir server
 //! (docs/specs/circulation/sip2.md; `scenarios/circulacao/sip2.koha.json`, recorded with
-//! `tools/sip2-recorder`). The greeting and the `BX` are the known deviations DEV-0003
-//! and DEV-0004.
+//! `tools/sip2-recorder`). The greeting is the known deviation
+//! DEV-0004.
 
 #![expect(
     clippy::unwrap_used,
@@ -261,9 +261,8 @@ fn as_recorded(ours: &str) -> String {
 }
 
 fn with_deviations(koha: &str) -> String {
-    // DEV-0004: the greeting; DEV-0003: the messages Elzevir v0 does not support.
+    // DEV-0004: the greeting.
     koha.replace("Greetings from Koha.", "Greetings from Elzevir.")
-        .replace("|BXYYYYYYYYYYYNYYYY|", "|BXYYYNYYYYYYYNNNYY|")
 }
 
 #[test]
