@@ -582,6 +582,20 @@ member.
    route is `POST /equipe/acervo/importar/{id}/receita/gravar`.
 10. **Search.** Created records are indexed like any catalog record and
     found by title and by identifier.
+11. **What a page reads (6b).** The first preview of a member reads the
+    whole source set, checks every member's SHA-256, and rehearses the
+    recipe; a recipe that is not offerable goes no further. It then keeps
+    beside the batch that the recipe was offerable, how many data rows the
+    member has, and the place and SHA-256 of each block of 1,024 rows. A
+    later preview or confirmation reads only the blocks its page needs and
+    refuses the page when their digests differ, so the bytes written are
+    still the bytes rehearsed. What is kept names the set, the recipe
+    (whose digest covers the engine and every member), the member and the
+    Elzevir version; any difference reads and rehearses everything again.
+    It holds no cell of the source, counts against the staging quota and is
+    removed with the batch. Without it, each page of a member of a million
+    rows would read the million rows again
+    ([measurements](../../evidence/import-v4/scale/README.md)).
 
 ## Writing items
 
@@ -990,7 +1004,9 @@ the patrons of one member through the writer of
 
    The preview gives the counts, the refused rows' numbers and reasons, and
    no patron data. A page with only `matched`, `differs` and `refused` rows
-   still advances when confirmed.
+   still advances when confirmed. Only the first page reads the whole set
+   and rehearses the recipe; the others read their own rows, as in point 11
+   of "Writing a recipe".
 
 8. **Confirmation.** The stamp covers the batch, its revision,
    `recipe_sha256`, the page's first row and the digest of every row of the
