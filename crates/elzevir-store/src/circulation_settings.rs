@@ -1058,7 +1058,7 @@ pub(crate) fn add_sign_in_columns(connection: &Connection) -> rusqlite::Result<(
     )
 }
 
-/// Migration 379: where a staff session starts (staff-profiles.md, items 58 to 60), empty
+/// Migration 380: where a staff session starts (staff-profiles.md, items 58 to 60), empty
 /// at first, so Koha's defaults hold and, with no network typed, nothing changes.
 pub(crate) fn add_session_branch_columns(connection: &Connection) -> rusqlite::Result<()> {
     for column in [
@@ -1144,7 +1144,7 @@ pub(crate) fn add_limited_item_fields_column(connection: &Connection) -> rusqlit
 }
 
 /// Whether the catalog shows only the Items of the branch the session is at, of the library
-/// and of each account (migration 378; policy-choices.md, item 69), empty at first.
+/// and of each account (migration 379; policy-choices.md, item 69), empty at first.
 pub(crate) fn add_own_branch_items_columns(connection: &Connection) -> rusqlite::Result<()> {
     for (table, sql) in [
         (

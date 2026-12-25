@@ -953,8 +953,9 @@ fn serials(values: &mut Values) -> Vec<(&'static str, Setting)> {
 }
 
 /// `[notices]`: where answers and returned mail go (notices.md, items 18a and 18b), and the
-/// report of overdue notices on paper (item 33e), and who gets a copy of them (item 18d). An
-/// address that does not read as one stays in `[koha_legacy]`.
+/// reports to the staff of overdue notices on paper (item 33e) and of holds passed on
+/// (holds.md, item 18b.6), and who gets a copy of the notices (item 18d). An address that does
+/// not read as one stays in `[koha_legacy]`.
 fn notices(values: &mut Values) -> Option<Section> {
     let mut settings = Vec::new();
     for (name, key) in [
@@ -962,6 +963,7 @@ fn notices(values: &mut Values) -> Option<Section> {
         ("ReturnpathDefault", "email_return_path"),
         ("AddressForFailedOverdueNotices", "overdue_report_to"),
         ("NoticeBcc", "notice_copy_to"),
+        ("ExpireReservesAutoFillEmail", "passed_on_report_to"),
     ] {
         let address = values.get(name).trim();
         if elzevir_domain::acquisitions::vendor::Contact::accepts_email(address) {
@@ -1868,6 +1870,7 @@ mod tests {
             ("ReturnpathDefault", "devolvidos@example.org"),
             ("AddressForFailedOverdueNotices", "avisos@example.org"),
             ("NoticeBcc", "copias@example.org"),
+            ("ExpireReservesAutoFillEmail", "reservas@example.org"),
         ]));
         let toml = table(&config.toml);
         assert_eq!(
@@ -1904,14 +1907,15 @@ mod tests {
                 "email_reply_to = \"atendimento@example.org\"\n\
                  email_return_path = \"devolvidos@example.org\"\n\
                  overdue_report_to = \"avisos@example.org\"\n\
-                 notice_copy_to = \"copias@example.org\""
+                 notice_copy_to = \"copias@example.org\"\n\
+                 passed_on_report_to = \"reservas@example.org\""
             )
             .into()
         );
         assert_eq!(toml["catalog"]["auto_barcode"], "incremental".into());
         assert_eq!(toml["serials"]["staff_issue_count"], 10.into());
         assert_eq!(toml["opac"]["serial_issue_count"], 100.into());
-        assert_eq!(config.report.placed.len(), 25);
+        assert_eq!(config.report.placed.len(), 26);
         assert!(!toml.contains_key("koha_legacy"));
     }
 

@@ -177,6 +177,10 @@ pub enum WriteCommand {
     /// One reviewed page of a recipe written to the catalog (ADR 0016).
     #[serde(skip)]
     ImportRecipe(Box<crate::import::recipe::write::Page>),
+    /// Everything that is left of a recipe confirmed, stopped or gone on
+    /// with (ADR 0048).
+    #[serde(skip)]
+    ConfirmRecipe(crate::import::recipe::confirm::ConfirmationCommand),
     /// One reviewed page of a recipe's patron member (ADR 0020).
     #[serde(skip)]
     ImportRecipePatrons(Box<crate::import::recipe::patron_write::PatronPage>),
@@ -364,6 +368,7 @@ enum AuditPayload<'a> {
         assistance: &'a crate::capture_confirmation::Assistance,
     },
     ReportRun(&'a crate::reports::studio::Run),
+    RecipeConfirmation(&'a crate::import::recipe::confirm::ConfirmationCommand),
     ReportKept {
         report_id: i64,
         revision: i64,
@@ -602,6 +607,13 @@ pub enum WriteOutput {
         /// Item identities bound to stored Items by barcode.
         items_bound: usize,
     },
+    /// A confirmation of everything that is left of a recipe was made, or
+    /// changed state; its number.
+    RecipeConfirmed(i64),
+    /// A part of a confirmed recipe was not written: a row stopped it, or
+    /// nobody is writing that confirmation any more. The confirmation says
+    /// which.
+    RecipeStopped,
     /// One reviewed page of a recipe's patron member committed.
     RecipePatronsImported {
         /// Patrons created.
@@ -1247,6 +1259,7 @@ impl WriteCommand {
             Self::ImportRecipe(page) => AuditPayload::Registration {
                 rows: page.rows.len(),
             },
+            Self::ConfirmRecipe(command) => AuditPayload::RecipeConfirmation(command),
             Self::ImportRecipePatrons(page) => AuditPayload::Registration {
                 rows: page.rows.len(),
             },
@@ -1352,6 +1365,7 @@ impl WriteCommand {
             Self::ImportMovements(_) => "movements.import",
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportRecipe(_) => "recipe.import",
+            Self::ConfirmRecipe(_) => "recipe.confirm",
             Self::ImportRecipePatrons(_) => "recipe.import_patrons",
             Self::CancelImportBatch(_) => "import.batch_cancelled",
             Self::ImportAuthorities(_) => "authorities.import",
@@ -1453,8 +1467,8 @@ impl WriteCommand {
             | Self::KeepReportResult(..)
             | Self::DeleteReportResult(..)
             | Self::ChangeReportSchedule(..)
-            | Self::NoteReportSchedule(_)
-            | Self::ReportDelivery(DeliveryCommand::Note(_) | DeliveryCommand::Address(..)) => Permission::RunReports,
+            | Self::NoteReportSchedule(_) => Permission::RunReports,
+            Self::ReportDelivery(command) => command.permission(),
             Self::ChangeReportAddress(_, change) => change.permission(),
             Self::SaveReport(_, _)
             | Self::ChangeReportLibrary { .. }
@@ -1562,7 +1576,6 @@ impl WriteCommand {
             | Self::Photograph(_)
             | Self::MissedSearches(MissedSearchCommand::Keep(_))
             | Self::SelectCapture(_)
-            | Self::ReportDelivery(DeliveryCommand::Change(..))
             | Self::AiCenter(_) => Permission::System,
             // Koha: `tools.upload_local_cover_images`; here editing the record is enough
             // (covers.md, section 5). Koha: `catalogue` to build a label batch and
@@ -1583,6 +1596,7 @@ impl WriteCommand {
             | Self::MigrateKohaAuthorities(_)
             | Self::ImportRegistrations(_)
             | Self::ImportRecipe(_)
+            | Self::ConfirmRecipe(_)
             | Self::CancelImportBatch(_) => Permission::Cataloguing,
         }
     }
@@ -2043,6 +2057,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::QueueExpiryNotices { .. }
         | CirculationCommand::QueueHoldReminders { .. }
         | CirculationCommand::MarkOverdueReport { .. }
+        | CirculationCommand::MarkPassedOnReport { .. }
         | CirculationCommand::QueueAccountMessage { .. } => Permission::NoticesPolicy,
     }
 }
