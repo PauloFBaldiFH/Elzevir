@@ -95,6 +95,7 @@
       <li><a href="/equipe/acervo/importar/{{ batch.id }}">{{ batch.label }} · {{ batch.id }}</a>{% if let Some(removal) = batch.removal %} · {{ removal }}{% endif %}</li>
     {% endfor %}</ul>
     {% endif %}
+    <p><a href="/equipe/acervo/importacoes">{{ t.get("past-imports-open") }}</a></p>
     {% if !receipts.is_empty() %}
     <h2>{{ t.get("import-recent-results") }}</h2>
     <ul>{% for id in receipts %}
@@ -815,7 +816,7 @@
     </details>
   {% when ImportView::Result with (receipt) %}
     <h2>{{ t.get("import-result") }}</h2>
-    {% if let Some(import) = receipt.import %}<p>{{ import }}</p>{% endif %}
+    {% if let Some((import, url)) = receipt.import.as_ref() %}<p>{{ import }} <a href="{{ url }}">{{ t.get("past-imports-open") }}</a></p>{% endif %}
     {% if receipt.removed %}<p>{{ t.get("import-removed") }}</p>{% endif %}
     <dl>{% for count in receipt.counts %}<dt>{{ t.get(count.0) }}</dt><dd>{{ count.1 }}</dd>{% endfor %}</dl>
     {% if !receipt.refusals.is_empty() %}

@@ -202,7 +202,7 @@ async fn purge_until(state: &AppState, session: &ActiveSession, until: Date) -> 
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let editor = Arc::clone(&state.inner.staff_ports.editor);
     let actor = session.identity.id;
-    let reader = state.record_batches.clone();
+    let reader = state.batches.records.clone();
     tokio::task::spawn_blocking(move || {
         let deletions = catalog.past_deletions(until).ok()?;
         let batches = match reader {
