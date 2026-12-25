@@ -1,5 +1,8 @@
--- Undo migration 349 (the column models of the baskets' spreadsheets).
+-- Undo migration 350 (the column models of the baskets' spreadsheets).
 DROP TABLE order_sheet_models;
+-- Undo migration 349 (the groups of the reports of the institution; its columns go with
+-- the reports below).
+DROP TABLE report_groups;
 -- Undo migration 348 (the terms marked as noise).
 DROP TABLE missed_search_noise;
 -- Undo migration 347 (the desk exceptions and the sign-ins to the OPAC).
