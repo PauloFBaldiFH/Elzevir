@@ -211,7 +211,7 @@ fn dispatch(
         WriteCommand::Circulation(command) => crate::circulation_rules::apply(tx, command),
         WriteCommand::Board(command) => crate::board::apply(tx, command),
         WriteCommand::Content(command) => crate::contents::apply(tx, command),
-        WriteCommand::KeepMissedSearches(kept) => crate::missed_searches::keep(tx, kept),
+        WriteCommand::MissedSearches(command) => crate::missed_searches::apply(tx, command),
         WriteCommand::Appearance(command) => crate::appearance::apply(tx, command),
         WriteCommand::AuthorTable(command) => crate::author_tables::apply(tx, command),
         WriteCommand::CatalogSettings(command) => crate::catalog_settings::apply(tx, command),
