@@ -12101,6 +12101,18 @@ sources-starting-about = O Elzevir traz uma lista de bibliotecas que deixam copi
 sources-starting-see = Ver os servidores públicos
 sources-starting-hint = Marque os que interessam à biblioteca, começando pelos do seu país e da sua língua. Eles entram como listados: ficam guardados, e a busca não os consulta até alguém da equipe pedir.
 sources-starting-known = Publicado em { $place }. Respondeu pela última vez em { $day }.
+sources-latest-title = Lista mais recente de servidores públicos
+sources-latest-about = O projeto confere esta lista todo mês. O botão lê a mais recente no GitHub, que vê apenas o endereço de rede da biblioteca. Nada entra até você escolher.
+sources-latest-do = Ler a lista mais recente
+sources-latest-no-response = O GitHub não respondeu, por isso a lista mais recente não foi lida. Abaixo está a que veio com o Elzevir. Confira a conexão com a internet e tente de novo.
+sources-latest-status = O GitHub respondeu com HTTP { $status }, por isso a lista mais recente não foi lida. Abaixo está a que veio com o Elzevir. Tente de novo mais tarde.
+sources-latest-unreadable = O que o GitHub enviou não é uma lista que esta versão do Elzevir lê. Abaixo está a que veio com ele. Atualizar o Elzevir pode resolver.
+sources-starting-added = Novo: entrou nesta lista em { $day }.
+sources-newcomers =
+    { $count ->
+        [one] { $count } servidor público novo para escolher
+       *[other] { $count } servidores públicos novos para escolher
+    }
 sources-import-title = Importar uma lista de servidores
 sources-import-file = O arquivo
 sources-import-other = Ler outro arquivo
