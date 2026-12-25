@@ -322,6 +322,7 @@ fn lend(store: &ElzevirStore, desk: u32, done: &AtomicBool) -> Vec<Duration> {
                 exception: None,
                 keep_loan_period: false,
                 automatic_renewal: false,
+                later_in_list: false,
                 chosen_due: None,
                 at: at.clone(),
             }))
