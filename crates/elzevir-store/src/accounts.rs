@@ -16,7 +16,7 @@ use elzevir_domain::account::{
 };
 use elzevir_domain::catalog::{BranchId, ItemId, Money};
 use elzevir_domain::patron::PatronId;
-use elzevir_domain::policy::CirculationPolicy;
+use elzevir_domain::policy::{CirculationPolicy, Resolved};
 use jiff::Zoned;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -270,7 +270,7 @@ pub(crate) fn close_overdue(
 
 /// The patron's debits that still owe, oldest first: the given ids, or all of them.
 /// `None` when an id is not one of them.
-fn owing(
+pub(crate) fn owing(
     connection: &Connection,
     patron: PatronId,
     only: &[AccountLineId],
@@ -401,15 +401,14 @@ const fn refused_payment(refusal: PayRefusal) -> CommandFailed<WriteRefusal> {
     CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Pay(refusal)))
 }
 
-/// The name of the method the money was received in, which `policy` may require (account.md,
+/// The name of the method the money was received in, which may be `required` (account.md,
 /// item 54).
 fn method_stated(
     connection: &Connection,
     request: &PaymentRequest,
-    policy: &CirculationPolicy,
+    required: Resolved<bool>,
 ) -> Result<Option<String>, CommandFailed<WriteRefusal>> {
     let refused = refused_payment;
-    let required = policy.require_payment_method();
     let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
     Ok(match request.method {
         None if required.value && request.kind == PaymentKind::Payment => {
@@ -439,6 +438,17 @@ pub(crate) fn pay(
     request: &PaymentRequest,
     policy: &CirculationPolicy,
 ) -> Applied {
+    receive_payment(connection, request, policy, policy.require_payment_method())
+}
+
+/// [`pay`], with whether the payment must state its method: one received at a desk without a
+/// server does not (docs/specs/circulation/offline.md, item 20).
+pub(crate) fn receive_payment(
+    connection: &Connection,
+    request: &PaymentRequest,
+    policy: &CirculationPolicy,
+    method_required: Resolved<bool>,
+) -> Applied {
     let refused = refused_payment;
     let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
     if !exists(
@@ -461,7 +471,7 @@ pub(crate) fn pay(
     if request.lines.len() > MAX_LINES_PER_PAYMENT {
         return Err(refused(PayRefusal::UnknownLine));
     }
-    let method = method_stated(connection, request, policy)?;
+    let method = method_stated(connection, request, method_required)?;
     let chosen = owing(connection, request.patron, &request.lines)
         .map_err(storage)?
         .ok_or_else(|| refused(PayRefusal::UnknownLine))?;

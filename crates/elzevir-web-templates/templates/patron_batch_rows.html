@@ -2,7 +2,7 @@
 <table class="code-table">
 <thead><tr><th scope="col">{{ t.get("patron-name") }}</th><th scope="col">{{ t.get("patron-cardnumber") }}</th><th scope="col">{{ t.get("patron-batch-before") }}</th><th scope="col">{{ t.get("patron-batch-after") }}</th></tr></thead>
 <tbody>
-{% for row in rows %}<tr><th scope="row"><a href="{{ row.url }}">{{ row.name }}</a></th><td>{{ row.cardnumber }}</td><td>{{ row.before }}</td><td>{{ row.after }}{% if let Some(since) = row.since %} <span class="muted">{{ t.get_with("patron-batch-since", "value", since) }}</span>{% endif %}</td></tr>
+{% for row in rows %}<tr><th scope="row">{% if let Some(url) = row.url %}<a href="{{ url }}">{{ row.name }}</a>{% else %}{{ row.name }}{% endif %}</th><td>{{ row.cardnumber }}</td><td>{{ row.before }}</td><td>{{ row.after }}{% if let Some(since) = row.since %} <span class="muted">{{ t.get_with("patron-batch-since", "value", since) }}</span>{% endif %}</td></tr>
 {% endfor %}</tbody>
 </table>
 </div>

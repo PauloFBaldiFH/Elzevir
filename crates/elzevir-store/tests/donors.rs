@@ -304,10 +304,10 @@ fn a_patron_is_a_donor_by_the_link_alone() {
     assert_eq!(details.address, "Rua das Acácias, 1");
 
     // Only who may see patrons reads the name in the list, or finds the donor by it.
-    let list = |sees_patrons, text: &str| {
+    let list = |names_for, text: &str| {
         let query = DonorQuery {
             text: text.to_owned(),
-            sees_patrons,
+            names_for,
             page: 0,
         };
         let page = library.store.donors(&query).unwrap();
@@ -317,9 +317,9 @@ fn a_patron_is_a_donor_by_the_link_alone() {
             .collect::<Vec<_>>()
     };
     let known = DonorName::Known("Zilda Quintanilha".to_owned());
-    assert_eq!(list(true, "quintan"), [known]);
-    assert_eq!(list(false, ""), [DonorName::Patron]);
-    assert_eq!(list(false, "quintan"), []);
+    assert_eq!(list(Some(StaffId(0)), "quintan"), [known]);
+    assert_eq!(list(None, ""), [DonorName::Patron]);
+    assert_eq!(list(None, "quintan"), []);
 
     // Who may not see patrons still keeps the notes.
     let notes = |id| DonorCommand::Edit {

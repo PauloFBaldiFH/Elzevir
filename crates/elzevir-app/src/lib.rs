@@ -154,6 +154,7 @@ pub mod no_renewal;
 pub mod notice_center;
 pub mod notices;
 pub mod oai;
+pub mod offline;
 pub mod offline_file;
 pub mod opac;
 pub mod opac_lists;

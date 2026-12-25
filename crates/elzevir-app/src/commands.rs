@@ -208,6 +208,9 @@ pub enum WriteCommand {
     OaiSets(OaiSetCommand),
     /// Switches a module on or off (docs/specs/operations/modules.md, item 21).
     Modules(ModuleCommand),
+    /// Receives or settles what a desk did without the server
+    /// (docs/specs/circulation/offline.md).
+    Offline(crate::offline::OfflineCommand),
     /// Changes what the library expects of a record, or reads the catalog for it
     /// (docs/specs/catalog/quality-rules.md, items 8 and 11).
     QualityRules(QualityRulesCommand),
@@ -635,6 +638,8 @@ pub enum WriteOutput {
     OaiSets(OaiSetId),
     /// A module was switched on or off.
     Modules,
+    /// A file or a line of an offline desk was dealt with.
+    Offline(crate::offline::OfflineOutput),
     /// The rules of what a record must have were saved or read the catalog.
     QualityRules,
     /// The default values of a content type were kept or removed.
@@ -814,6 +819,9 @@ pub enum WriteRefusal {
     /// A module was not switched.
     #[error(transparent)]
     Modules(#[from] ModuleRefusal),
+    /// A file or a line of an offline desk was refused.
+    #[error(transparent)]
+    Offline(#[from] crate::offline::OfflineRefusal),
     /// A change to what the library expects of a record was refused.
     #[error(transparent)]
     QualityRules(#[from] QualityRulesRefusal),
@@ -1406,6 +1414,7 @@ impl WriteCommand {
             Self::OpacRules(command) => command.kind(),
             Self::OaiSets(command) => command.kind(),
             Self::Modules(command) => command.kind(),
+            Self::Offline(command) => command.kind(),
             Self::QualityRules(command) => command.kind(),
             Self::RecordDefaults(command) => command.kind(),
             Self::AuthorTable(command) => command.kind(),
@@ -1559,6 +1568,9 @@ impl WriteCommand {
             Self::Board(_) | Self::Appearance(_) => Permission::OpacAppearance,
             Self::CirculationSettings(command) => command.permission(),
             Self::AssistantTurn(_, _) => Permission::Assistant,
+            // An offline line goes past the rules of the desk, as an exception does, until the
+            // module brings the permission of its own (offline.md, item 28).
+            Self::Offline(_) => Permission::DeskException,
             // Koha: `parameters.manage_search_targets`. Whoever catalogs marks the servers of
             // their own searches, below (copy-cataloging.md, item 4).
             Self::SourceServers(command) if !command.is_mark() => Permission::CatalogServers,

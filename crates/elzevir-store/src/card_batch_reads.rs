@@ -13,7 +13,7 @@ use elzevir_app::staff::StaffId;
 use elzevir_domain::patron::PatronId;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
-use crate::{CommandFailed, ElzevirStore, SubmitError};
+use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError};
 
 /// A batch with its entry count and the logins of who created and last changed it.
 const BATCH: &str = "SELECT b.id, b.description,
@@ -189,19 +189,40 @@ impl CardBatches for ElzevirStore {
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 
-    fn patrons_by_card(&self, numbers: &[String]) -> Result<Vec<Option<PatronId>>, CardBatchError> {
+    fn patrons_by_card(
+        &self,
+        actor: StaffId,
+        numbers: &[String],
+    ) -> Result<Vec<Option<PatronId>>, CardBatchError> {
         self.readers()
-            .read(|connection| read_by_card(connection, numbers))
-            .map_err(|error: rusqlite::Error| unavailable(&error))
+            .read(|connection| {
+                crate::patron_sight::only_seen(
+                    connection,
+                    actor,
+                    read_by_card(connection, numbers)?,
+                )
+            })
+            .map_err(|error: StoreError| unavailable(&error))
     }
 
     fn card_data(
         &self,
+        actor: StaffId,
         patrons: &[PatronId],
     ) -> Result<Vec<Option<PatronCardData>>, CardBatchError> {
         self.readers()
-            .read(|connection| crate::card_print_reads::read_card_data(connection, patrons))
-            .map_err(|error: rusqlite::Error| unavailable(&error))
+            .read(|connection| {
+                let asked = patrons.iter().copied().map(Some).collect();
+                let seen = crate::patron_sight::only_seen(connection, actor, asked)?;
+                let mut cards = crate::card_print_reads::read_card_data(connection, patrons)?;
+                for (card, seen) in cards.iter_mut().zip(seen) {
+                    if seen.is_none() {
+                        *card = None;
+                    }
+                }
+                Ok(cards)
+            })
+            .map_err(|error: StoreError| unavailable(&error))
     }
 
     fn card_print_defaults(&self) -> Result<CardPrintDefaults, CardBatchError> {

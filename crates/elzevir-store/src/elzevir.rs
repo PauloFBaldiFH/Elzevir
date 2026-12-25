@@ -223,9 +223,7 @@ fn dispatch(
         WriteCommand::AiCenter(command) => crate::ai_center::apply(tx, command),
         WriteCommand::OwnAi(command) => crate::own_ai_key::apply(tx, command),
         WriteCommand::CaptureUsage(scope, event) => crate::capture_usage::apply(tx, *scope, event),
-        WriteCommand::AssistantTurn(scope, event) => {
-            crate::capture_usage::apply_turn(tx, *scope, event)
-        }
+        WriteCommand::AssistantTurn(s, event) => crate::capture_usage::apply_turn(tx, *s, event),
         WriteCommand::ConfirmCapture(c) => crate::capture_confirmation::apply(tx, c),
         WriteCommand::Repository(cmd) => crate::repository::dispatch(tx, cmd),
         WriteCommand::Staff(command) => staff(tx, command),
@@ -240,6 +238,7 @@ fn dispatch(
         WriteCommand::CatalogSettings(command) => crate::catalog_settings::apply(tx, command),
         WriteCommand::OpacRules(command) => crate::opac_rules::apply(tx, command),
         WriteCommand::Modules(command) => crate::module_settings::apply(tx, command),
+        WriteCommand::Offline(command) => crate::offline::apply(tx, command),
         WriteCommand::OaiSets(command) => crate::oai_sets::apply(tx, command),
         WriteCommand::QualityRules(command) => crate::quality_rules::apply(tx, command),
         WriteCommand::RecordDefaults(command) => crate::record_defaults::apply(tx, command),

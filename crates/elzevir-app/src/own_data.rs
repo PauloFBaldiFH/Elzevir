@@ -21,6 +21,7 @@ pub const SECTIONS: &[&str] = &[
     "loan_notes",
     "returned_loans",
     "return_claims",
+    "offline_lines",
     "discharges",
     "holds",
     "ended_holds",

@@ -14,6 +14,7 @@ use elzevir_app::card_batches::{
     CardBatchChanged, CardBatchCommand, CardBatchId, CardBatchOutput, CardBatchRefusal,
     CardBatches, CardEntryId, CardList, CardListRefusal, Direction, MAX_LINES,
 };
+use elzevir_app::staff::StaffId;
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{BatchAdded, I18n, Notice};
 use serde::Deserialize;
@@ -54,7 +55,7 @@ async fn page_with(
     shown: Shown,
 ) -> Response {
     match read(batches, id, page).await {
-        Ok(batch) => batch_page(state, session, &batch, shown),
+        Ok(batch) => batch_page(state, session, &batch, shown).await,
         Err(response) => *response,
     }
 }
@@ -92,11 +93,12 @@ fn list_refusal(t: &I18n, refusal: CardListRefusal) -> String {
 /// The patrons the card numbers find, in the list's order, and the numbers none answers.
 async fn found(
     batches: Arc<dyn CardBatches>,
+    actor: StaffId,
     list: &CardList,
 ) -> Result<(Vec<PatronId>, Vec<String>), Box<Response>> {
     let numbers = list.numbers.clone();
     let Ok(Ok(answered)) =
-        tokio::task::spawn_blocking(move || batches.patrons_by_card(&numbers)).await
+        tokio::task::spawn_blocking(move || batches.patrons_by_card(actor, &numbers)).await
     else {
         return Err(Box::new(StatusCode::SERVICE_UNAVAILABLE.into_response()));
     };
@@ -141,7 +143,7 @@ async fn add(
             return page_with(&state, &session, batches, id, LAST_PAGE, shown).await;
         }
     };
-    let (patrons, not_found) = match found(Arc::clone(&batches), &list).await {
+    let (patrons, not_found) = match found(Arc::clone(&batches), session.identity.id, &list).await {
         Ok(found) => found,
         Err(response) => return *response,
     };

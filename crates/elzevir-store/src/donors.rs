@@ -4,6 +4,8 @@
 //! The donor of a patron keeps only the link, and the name, address and contact are read
 //! from the patron's record each time (item 4).
 
+use std::collections::BTreeSet;
+
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::donors::{
     DonorChangeRefusal, DonorCommand, DonorEdit, DonorId, DonorLine, DonorName, DonorOutput,
@@ -11,7 +13,9 @@ use elzevir_app::donors::{
 };
 use elzevir_app::listing::sort_key;
 use elzevir_app::staff::StaffId;
+use elzevir_app::staff_profiles::Reach;
 use elzevir_domain::acquisitions::donor::{Donor, DonorDetails, DonorIdentity, DonorKind};
+use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, Row, params};
@@ -53,7 +57,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &DonorCommand) -> Result<WriteOut
             donor,
             same_name,
             today,
-        } => add(connection, donor, *same_name, *today)?,
+        } => add((connection, tx.actor()), donor, *same_name, *today)?,
         DonorCommand::Edit {
             id,
             row_version,
@@ -62,7 +66,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &DonorCommand) -> Result<WriteOut
         } => {
             current(connection, *id, *row_version, false)?;
             match donor {
-                DonorEdit::Whole(donor) => write(connection, *id, donor, *same_name)?,
+                DonorEdit::Whole(donor) => write((connection, tx.actor()), *id, donor, *same_name)?,
                 DonorEdit::Notes(notes) => write_notes(connection, *id, notes)?,
             }
             DonorOutput::Saved(*id)
@@ -123,12 +127,12 @@ fn erase(
 }
 
 fn add(
-    connection: &Connection,
+    (connection, actor): (&Connection, Option<i64>),
     donor: &Donor,
     same_name: bool,
     today: Date,
 ) -> Result<DonorOutput, Failed> {
-    let (kind, columns) = columns(connection, None, donor, same_name)?;
+    let (kind, columns) = columns((connection, actor), None, donor, same_name)?;
     connection
         .execute(
             "INSERT INTO donors (kind, patron_id, name, address, email, phone, notes, created_on)
@@ -149,12 +153,12 @@ fn add(
 }
 
 fn write(
-    connection: &Connection,
+    (connection, actor): (&Connection, Option<i64>),
     id: DonorId,
     donor: &Donor,
     same_name: bool,
 ) -> Result<(), Failed> {
-    let (kind, columns) = columns(connection, Some(id), donor, same_name)?;
+    let (kind, columns) = columns((connection, actor), Some(id), donor, same_name)?;
     connection
         .execute(
             "UPDATE donors SET kind = ?2, patron_id = ?3, name = ?4, address = ?5, email = ?6,
@@ -199,7 +203,7 @@ struct Columns {
 
 /// The columns of `donor`, once the patron is found and the name compared (items 4 and 5).
 fn columns(
-    connection: &Connection,
+    (connection, actor): (&Connection, Option<i64>),
     own: Option<DonorId>,
     donor: &Donor,
     same_name: bool,
@@ -227,8 +231,12 @@ fn columns(
                     |row| row.get(0).map(PatronId),
                 )
                 .optional()
-                .map_err(storage)?
-                .ok_or_else(|| refused(DonorChangeRefusal::NoCardholder))?;
+                .map_err(storage)?;
+            // One the account does not see is answered as nobody, as in a search.
+            let patron = match patron {
+                Some(patron) if !crate::patron_sight::hides(connection, actor, patron)? => patron,
+                _ => return Err(refused(DonorChangeRefusal::NoCardholder)),
+            };
             let already = connection
                 .query_row(
                     "SELECT id FROM donors WHERE patron_id = ?1",
@@ -310,15 +318,27 @@ fn full_name(first: Option<String>, surname: &str) -> String {
     )
 }
 
-/// What the pages call a donor (item 9), of the columns `d.name, p.id IS NOT NULL,
+/// Whose names a page may show of the donors who are patrons (item 9; staff-profiles.md,
+/// item 42c): nobody's for an account that may not see patrons.
+pub(crate) fn sight_of(
+    connection: &Connection,
+    names_for: Option<StaffId>,
+) -> Result<Reach, StoreError> {
+    names_for.map_or_else(
+        || Ok(Reach::Only(BTreeSet::new())),
+        |actor| crate::patron_sight::sight(connection, actor.0),
+    )
+}
+
+/// What the pages call a donor (item 9), of the columns `d.name, p.branch_id,
 /// p.first_name, p.surname` from `at` on.
-fn called(row: &Row<'_>, at: usize, sees_patrons: bool) -> rusqlite::Result<DonorName> {
-    if !row.get::<_, bool>(at + 1)? {
+fn called(row: &Row<'_>, at: usize, sight: &Reach) -> rusqlite::Result<DonorName> {
+    let Some(home) = row.get::<_, Option<i64>>(at + 1)? else {
         return Ok(row
             .get::<_, Option<String>>(at)?
             .map_or(DonorName::Erased, DonorName::Known));
-    }
-    if !sees_patrons {
+    };
+    if !sight.covers(BranchId(home)) {
         return Ok(DonorName::Patron);
     }
     let surname: String = row.get(at + 3)?;
@@ -329,27 +349,27 @@ fn called(row: &Row<'_>, at: usize, sees_patrons: bool) -> rusqlite::Result<Dono
 pub(crate) fn name(
     connection: &Connection,
     id: DonorId,
-    sees_patrons: bool,
+    sight: &Reach,
 ) -> rusqlite::Result<DonorName> {
     connection
         .prepare_cached(
-            "SELECT d.name, p.id IS NOT NULL, p.first_name, p.surname
+            "SELECT d.name, p.branch_id, p.first_name, p.surname
              FROM donors d LEFT JOIN patrons p ON p.id = d.patron_id WHERE d.id = ?1",
         )?
-        .query_row([id.0], |row| called(row, 0, sees_patrons))
+        .query_row([id.0], |row| called(row, 0, sight))
 }
 
-fn read_all(connection: &Connection, sees_patrons: bool) -> rusqlite::Result<Vec<DonorLine>> {
+fn read_all(connection: &Connection, sight: &Reach) -> rusqlite::Result<Vec<DonorLine>> {
     connection
         .prepare_cached(
-            "SELECT d.id, d.kind, d.name, p.id IS NOT NULL, coalesce(p.preferred_name, p.first_name), p.surname
+            "SELECT d.id, d.kind, d.name, p.branch_id, coalesce(p.preferred_name, p.first_name), p.surname
              FROM donors d LEFT JOIN patrons p ON p.id = d.patron_id",
         )?
         .query_map([], |row| {
             Ok(DonorLine {
                 id: DonorId(row.get(0)?),
                 kind: kind(row, 1)?,
-                name: called(row, 2, sees_patrons)?,
+                name: called(row, 2, sight)?,
             })
         })?
         .collect()
@@ -409,9 +429,12 @@ fn unavailable(error: &impl std::fmt::Display) -> DonorsError {
 impl Donors for ElzevirStore {
     fn donors(&self, query: &DonorQuery) -> Result<DonorPage, DonorsError> {
         self.readers()
-            .read(|connection| read_all(connection, query.sees_patrons))
+            .read(|connection| {
+                let sight = sight_of(connection, query.names_for)?;
+                Ok(read_all(connection, &sight)?)
+            })
             .map(|lines| found(lines, query))
-            .map_err(|error: rusqlite::Error| unavailable(&error))
+            .map_err(|error: StoreError| unavailable(&error))
     }
 
     fn donor(&self, id: DonorId) -> Result<Option<StoredDonor>, DonorsError> {

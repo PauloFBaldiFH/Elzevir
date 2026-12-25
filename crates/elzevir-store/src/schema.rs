@@ -1497,7 +1497,9 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 372: the reports on a schedule and their results (reports.md, "Reports on a schedule").
     include_str!("report_schedules.sql"),
-    // 373: what was confirmed to be written at once from a staged set (import-recipe.md,
+    // 373: what the desks did while the server was out (circulation/offline.md, item 17).
+    include_str!("offline_lines.sql"),
+    // 374: what was confirmed to be written at once from a staged set (import-recipe.md,
     // "Confirming everything at once").
     include_str!("recipe_confirmations.sql"),
 ];
