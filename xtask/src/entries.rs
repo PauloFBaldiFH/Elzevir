@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 
 use ra_ap_rustc_lexer::{FrontmatterAllowed, LiteralKind, TokenKind, tokenize};
 
-use crate::{modules, screens};
+use crate::{modules, policy_choices, screens};
 
 /// The web crate's sources.
 const WEB_SOURCES: &str = "crates/elzevir-web/src";
@@ -48,6 +48,12 @@ pub(crate) fn run(root: &Path) -> Result<(), String> {
         commands.push_str(&read(&source.file)?);
     }
     errors.extend(modules::unknown_commands(&modules, &commands));
+    let choices: serde_json::Value = serde_json::from_str(&read(&root.join(policy_choices::JSON))?)
+        .map_err(|e| format!("{}: {e}", policy_choices::JSON))?;
+    let choices: Vec<String> = (choices["choices"].as_array().into_iter().flatten())
+        .filter_map(|choice| choice["key"].as_str().map(str::to_owned))
+        .collect();
+    errors.extend(modules::unknown_choices(&modules, &choices, &commands));
     for path in FLUENT {
         let source = read(&root.join(path))?;
         let keys = fluent_keys(&source);

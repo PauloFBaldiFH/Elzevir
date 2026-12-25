@@ -1,3 +1,9 @@
+-- Undo migration 374 (the permission and the choices of the offline desks).
+DROP INDEX offline_lines_by_file;
+ALTER TABLE circulation_settings DROP COLUMN offline_payments;
+ALTER TABLE circulation_settings DROP COLUMN offline_oldest_days;
+DELETE FROM staff_permissions WHERE permission = 'offline_operations';
+DELETE FROM staff_profile_permissions WHERE permission = 'offline_operations';
 -- Undo migration 373 (what the desks did while the server was out).
 DROP TABLE offline_lines;
 DROP TABLE offline_files;

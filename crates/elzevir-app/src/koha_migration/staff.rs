@@ -188,6 +188,8 @@ pub fn koha_permissions(
                     || sub(CIRCULATE, "force_checkout")
                     || sub(CIRCULATE, "override_renewals")
             }
+            // Koha: `offline_circ/process_koc.pl`.
+            Permission::OfflineOperations => sub(CIRCULATE, "circulate_remaining_permissions"),
             // Koha gives it to every desk account while `SpecifyDueDate` is on
             // (staff-profiles.md, item 41).
             Permission::ChooseDueDate => {

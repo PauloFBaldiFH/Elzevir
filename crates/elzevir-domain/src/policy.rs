@@ -242,6 +242,10 @@ pub struct CirculationRow {
     pub several_titles: Option<bool>,
     /// `circulation.holds.several_items` (Koha: `DisplayMultiItemHolds`).
     pub several_items: Option<bool>,
+    /// `circulation.offline.offline_oldest_days`, which Koha does not have.
+    pub offline_oldest_days: Option<u32>,
+    /// `circulation.offline.offline_payments`, which Koha does not have.
+    pub offline_payments: Option<bool>,
     /// `circulation.holds.patrons_choose_later_day` (Koha: `OPACAllowHoldDateInFuture`).
     pub patrons_choose_later_day: Option<bool>,
     /// `circulation.holds.required_days` (Koha: `OPACMandatoryHoldDates`).
@@ -502,6 +506,8 @@ impl CirculationRow {
         print_slip_when_set_aside: None,
         several_titles: None,
         several_items: None,
+        offline_oldest_days: None,
+        offline_payments: None,
         patrons_choose_later_day: None,
         required_hold_days: None,
         count_holds_days_ahead: None,
@@ -681,6 +687,8 @@ pub struct CirculationPolicy {
     print_slip_when_set_aside: Resolved<bool>,
     several_titles: Resolved<bool>,
     several_items: Resolved<bool>,
+    offline_oldest_days: Resolved<u32>,
+    offline_payments: Resolved<bool>,
     patrons_choose_later_day: Resolved<bool>,
     required_hold_days: Resolved<RequiredHoldDays>,
     count_holds_days_ahead: Resolved<u32>,
@@ -1473,6 +1481,14 @@ impl CirculationPolicy {
             several_items: saved_or_koha(
                 row.saved(row.several_items),
                 koha_boolean(ChoiceKey::SeveralItems),
+            ),
+            offline_oldest_days: saved_or_koha(
+                row.saved(row.offline_oldest_days),
+                koha_whole_number(ChoiceKey::OfflineOldestDays),
+            ),
+            offline_payments: saved_or_koha(
+                row.saved(row.offline_payments),
+                koha_boolean(ChoiceKey::OfflinePayments),
             ),
             patrons_choose_later_day: saved_or_koha(
                 row.saved(row.patrons_choose_later_day),
@@ -2547,6 +2563,19 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn several_items(&self) -> Resolved<bool> {
         self.several_items
+    }
+
+    /// How many days old a line of an offline desk may be before it waits for a person
+    /// (docs/specs/circulation/offline.md, item 36).
+    #[must_use]
+    pub const fn offline_oldest_days(&self) -> Resolved<u32> {
+        self.offline_oldest_days
+    }
+
+    /// Whether the file of an offline desk may bring payments (item 36 there).
+    #[must_use]
+    pub const fn offline_payments(&self) -> Resolved<bool> {
+        self.offline_payments
     }
 
     /// Whether patrons may too, where the staff may (Koha: `OPACAllowHoldDateInFuture`, off).

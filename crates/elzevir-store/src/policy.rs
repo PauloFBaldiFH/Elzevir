@@ -233,7 +233,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     renew_when_fine_is_paid, discharge_on_date_at_once, pickup_where_on_shelf,
                     patron_notes, terminal_holds_wait,
                     kept_patron_reports, kept_reports, allow_hold_policy_override,
-                    pass_expired_hold_on, print_slip_when_set_aside, several_titles, several_items
+                    pass_expired_hold_on, print_slip_when_set_aside, several_titles, several_items,
+                    offline_oldest_days, offline_payments
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -377,6 +378,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     print_slip_when_set_aside: flag(row, 122)?,
                     several_titles: flag(row, 123)?,
                     several_items: flag(row, 124)?,
+                    offline_oldest_days: whole(row, 125)?,
+                    offline_payments: flag(row, 126)?,
                 })
             },
         )

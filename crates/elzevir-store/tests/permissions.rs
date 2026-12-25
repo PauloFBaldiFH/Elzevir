@@ -435,6 +435,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         // expiry guards the expiry worklist (renewal-and-expiry.md, item 14).
         // The desk exception and the chosen due date are checked with the checkout they allow
         // (desk-exceptions.md; checkout.md, item 36).
+        // The offline operations belong to a module that starts off, tested in `offline.rs`.
         // Seeing patrons opens a record and a card batch, which operating the desk opens too
         // (staff-profiles.md, item 43b).
         // Seeing the patrons of other branches opens nothing by itself (item 42b).
@@ -445,6 +446,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::ReportExport
         | Permission::CheckExpiry
         | Permission::DeskException
+        | Permission::OfflineOperations
         | Permission::ChooseDueDate => {
             panic!("{permission:?} guards no command")
         }

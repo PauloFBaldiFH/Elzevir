@@ -1830,6 +1830,13 @@ choice-patron-notes = O leitor pode escrever uma observação na reserva, no OPA
 choice-patron-notes-search = reserva, observação, nota, comentário, recado, leitor, OPAC, OpacHoldNotes
 choice-several-items = Dá para reservar vários exemplares de um título de uma vez?
 choice-several-items-search = reserva, vários exemplares, volumes, qual exemplar, de uma vez, DisplayMultiItemHolds
+choice-group-offline = Operações sem conexão
+choice-offline-oldest-days = Quantos dias pode ter uma linha do arquivo de um balcão sem conexão antes de esperar por uma pessoa? No máximo 365: um número maior vale 365.
+choice-offline-oldest-days-search = sem conexão, offline, arquivo, planilha, koc, dias, antiga, esperar
+choice-offline-oldest-days-no-origin = O Koha não tem preferência para isto: lá uma linha de qualquer idade é aplicada.
+choice-offline-payments = O arquivo de um balcão sem conexão pode trazer pagamentos?
+choice-offline-payments-search = sem conexão, offline, arquivo, planilha, koc, pagamento, dinheiro
+choice-offline-payments-no-origin = O Koha não tem preferência para isto: lá os pagamentos do arquivo são sempre aceitos.
 choice-several-titles = Dá para reservar vários títulos de uma vez, a partir de uma página de resultados ou de uma lista?
 choice-several-titles-search = reserva, vários títulos, resultados, lista, catálogo, de uma vez, turma, DisplayMultiPlaceHold
 choice-print-slip-when-set-aside = Quando a própria devolução separa o exemplar para uma reserva, a papeleta da reserva vai logo para a impressora?
@@ -10456,6 +10463,7 @@ staff-permission-operate_desk = Operar o balcão: emprestar, receber de volta e 
 staff-permission-manage_restrictions = Gerir restrições: restringir um leitor e retirar uma restrição
 staff-permission-circulation_back_office = Retaguarda da circulação: transferências, reservas a separar e situações dos exemplares
 staff-permission-desk_exception = Exceções no balcão: passar por cima de uma regra que a matriz de impedimentos manda para exceção, dando um motivo
+staff-permission-offline_operations = Operações sem conexão: enviar o arquivo de um balcão que trabalhou sem o servidor e decidir as linhas que esperam
 staff-permission-choose_due_date = Escolher a data de devolução: emprestar com data diferente da que o prazo dá; depois do prazo, também é preciso a exceção no balcão
 staff-permission-see_patrons = Ver leitores: buscar e abrir o cadastro
 staff-permission-see_other_branch_patrons = Ver leitores de outras unidades: os inscritos fora das unidades onde a conta trabalha
@@ -10527,6 +10535,7 @@ staff-permission-about-operate_desk = Abre Devolução, Renovação, Avisos impr
 staff-permission-about-manage_restrictions = No cadastro do leitor, restringe com um motivo e retira uma restrição ou suspensão antes do fim. Anda junto com o balcão.
 staff-permission-about-circulation_back_office = Abre Reservas a separar, Transferências, Situação do exemplar, as notas dos leitores nos empréstimos e os motivos de cancelamento de reserva. Não empresta nada.
 staff-permission-about-desk_exception = No empréstimo e na renovação, segue adiante onde as regras recusariam. Cada exceção fica registrada com o motivo. Risco: passa por cima dos limites da biblioteca.
+staff-permission-about-offline_operations = Lança os empréstimos, devoluções e pagamentos do arquivo no dia em que foram feitos. Risco: o que já aconteceu é lançado mesmo além dos limites da biblioteca, e cada limite ultrapassado fica escrito na linha.
 staff-permission-about-choose_due_date = No empréstimo, escolhe uma data de devolução diferente da do prazo. Uma data depois do prazo pede também a exceção no balcão. Cada escolha fica registrada.
 staff-permission-about-see_patrons = Abre Leitores e Lotes de carteirinhas e mostra dados pessoais. Não muda nada.
 staff-permission-about-see_other_branch_patrons = Não muda nada para a conta que trabalha em todas as unidades. Sem ela, a conta limitada a algumas unidades só acha e abre os leitores delas.
@@ -12620,6 +12629,16 @@ module-repository-records-on = { $records ->
         [one] 1 registro volta ao portal com o seu depósito.
        *[other] { $records } registros voltam ao portal com os seus depósitos.
     }
+module-offline = Operações sem conexão
+module-offline-about = Lança o que o balcão fez enquanto o servidor ou a rede estava fora, a partir do arquivo da ferramenta de balcão do Koha ou de uma planilha.
+module-offline-on = A Circulação ganha a página onde se envia o arquivo e se decidem as linhas que precisam de uma pessoa. Vêm junto duas escolhas da política, uma permissão e um campo dos relatórios de empréstimos.
+module-offline-off = { $files ->
+        [0] Nenhum arquivo foi enviado. Saem a página, as duas escolhas da política, a permissão e o campo dos relatórios de empréstimos.
+        [one] Sai a página com o único arquivo enviado, junto com as duas escolhas da política, a permissão e o campo dos relatórios de empréstimos. Os empréstimos que ele lançou ficam como estão.
+       *[other] Sai a página com os { $files } arquivos enviados, junto com as duas escolhas da política, a permissão e o campo dos relatórios de empréstimos. Os empréstimos que eles lançaram ficam como estão.
+    }
+module-offline-open = Ainda não dá para desligar. Linhas que esperam por uma pessoa: { $waiting }. Linhas ainda não examinadas: { $received }. Dê um fim a cada uma antes.
+module-offline-way = Ver o que espera
 
 # The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i).
 harvest-sets-title = Coleta por outros catálogos

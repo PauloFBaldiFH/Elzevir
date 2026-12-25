@@ -2097,6 +2097,38 @@
       "consumers": ["desk", "opac", "api"]
     },
     {
+      "key": "circulation.offline.offline_oldest_days",
+      "type": "whole_number",
+      "koha_default": "30",
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-offline-oldest-days-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-offline",
+      "question": "choice-offline-oldest-days",
+      "search_words": "choice-offline-oldest-days-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
+      "key": "circulation.offline.offline_payments",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-offline-payments-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-offline",
+      "question": "choice-offline-payments",
+      "search_words": "choice-offline-payments-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "circulation.discharges.discharge_on_date_at_once",
       "type": "boolean",
       "koha_default": false,

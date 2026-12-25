@@ -484,6 +484,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::PrintSlipWhenSetAside => row.print_slip_when_set_aside.is_some(),
         ChoiceKey::SeveralTitles => row.several_titles.is_some(),
         ChoiceKey::SeveralItems => row.several_items.is_some(),
+        ChoiceKey::OfflineOldestDays => row.offline_oldest_days.is_some(),
+        ChoiceKey::OfflinePayments => row.offline_payments.is_some(),
         ChoiceKey::PatronNotes => row.patron_hold_notes.is_some(),
         ChoiceKey::PatronsChooseLaterDay => row.patrons_choose_later_day.is_some(),
         ChoiceKey::RequiredDays => row.required_hold_days.is_some(),

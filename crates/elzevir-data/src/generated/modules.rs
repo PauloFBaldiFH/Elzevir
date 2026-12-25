@@ -10,6 +10,8 @@ use crate::module::ModuleInfo;
 pub enum Module {
     /// `repository`.
     Repository,
+    /// `offline`.
+    Offline,
 }
 
 impl Module {
@@ -21,7 +23,7 @@ impl Module {
                 module: Self::Repository,
                 key: "repository",
                 starts_on: true,
-                hub: "repository",
+                hub: Some("repository"),
                 routes: &[
                     "/equipe/acervo/instancia/{instance}/deposito",
                     "/equipe/acervo/instancia/{instance}/deposito/arquivos",
@@ -34,10 +36,28 @@ impl Module {
                     "/repository/{deposit}/files/{file}/versions/{seq}",
                 ],
                 commands: &["repository."],
+                choices: &[],
+                permissions: &[],
+            },
+            Self::Offline => &ModuleInfo {
+                module: Self::Offline,
+                key: "offline",
+                starts_on: false,
+                hub: None,
+                routes: &[
+                    "/equipe/circulacao/offline",
+                    "/equipe/circulacao/offline/arquivos/{file}",
+                    "/equipe/circulacao/offline/conferir",
+                    "/equipe/circulacao/offline/linhas/{line}",
+                    "/equipe/circulacao/offline/planilha",
+                ],
+                commands: &["offline."],
+                choices: &["circulation.offline."],
+                permissions: &["offline_operations"],
             },
         }
     }
 }
 
 /// Every module, in the order of the registry.
-pub static MODULES: &[ModuleInfo] = &[*Module::Repository.info()];
+pub static MODULES: &[ModuleInfo] = &[*Module::Repository.info(), *Module::Offline.info()];

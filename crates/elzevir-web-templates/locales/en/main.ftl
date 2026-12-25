@@ -3582,6 +3582,13 @@ choice-patron-notes = May patrons write a note on a hold, in the OPAC and the AP
 choice-patron-notes-search = hold, note, comment, message, patron, OPAC, OpacHoldNotes
 choice-several-items = Can holds be placed on several items of a title in one step?
 choice-several-items-search = hold, several items, volumes, which item, one step, DisplayMultiItemHolds
+choice-group-offline = Offline operations
+choice-offline-oldest-days = How many days old may a line of an offline desk's file be before it waits for a person? At most 365: a larger number counts as 365.
+choice-offline-oldest-days-search = offline, file, spreadsheet, koc, days, old, wait, no connection
+choice-offline-oldest-days-no-origin = Koha has no preference for this: it applies a line of any age.
+choice-offline-payments = Can the file of an offline desk bring payments?
+choice-offline-payments-search = offline, file, spreadsheet, koc, payment, money, no connection
+choice-offline-payments-no-origin = Koha has no preference for this: it always takes the payments of a file.
 choice-several-titles = Can holds be placed on several titles in one step, from a page of results or a list?
 choice-several-titles-search = hold, several titles, results, list, catalog, one step, class, DisplayMultiPlaceHold
 choice-print-slip-when-set-aside = When the return itself sets an Item aside for a hold, is the slip of the hold sent to the printer at once?
@@ -10462,6 +10469,7 @@ staff-permission-operate_desk = Operate the desk: lend, take back and renew
 staff-permission-manage_restrictions = Manage restrictions: restrict a patron and lift a restriction
 staff-permission-circulation_back_office = Circulation back office: transfers, holds to set aside and Item statuses
 staff-permission-desk_exception = Desk exceptions: go past a rule that the block matrix sends to an exception, giving a reason
+staff-permission-offline_operations = Offline operations: send the file of a desk that worked without the server, and decide the lines that wait
 staff-permission-choose_due_date = Choose the due date: lend with a due date other than the loan period's; after it, a desk exception is also needed
 staff-permission-see_patrons = See patrons: find them and open their records
 staff-permission-see_other_branch_patrons = See patrons of other branches: those enrolled outside the branches where the account works
@@ -10533,6 +10541,7 @@ staff-permission-about-operate_desk = Opens Return, Renewal, Printed notices and
 staff-permission-about-manage_restrictions = On the patron's record, restricts a patron with a reason, and lifts a restriction or a suspension before its end. Goes together with the desk.
 staff-permission-about-circulation_back_office = Opens Holds to pull, Transfers, Item status, the patrons’ notes on loans and the reasons for cancelling a hold. It lends nothing.
 staff-permission-about-desk_exception = At checkout and renewal, goes ahead where the rules would refuse. Each exception is logged with its reason. Risk: it goes past the library's limits.
+staff-permission-about-offline_operations = Records the loans, returns and payments of the file on the day they were made. Risk: what already happened is recorded even past the limits of the library, and each limit passed is written on the line.
 staff-permission-about-choose_due_date = At checkout, chooses a due date other than the loan period's. A date after the loan period also needs desk exception. Each choice is logged.
 staff-permission-about-see_patrons = Opens Patrons and Card batches and shows personal data. Changes nothing.
 staff-permission-about-see_other_branch_patrons = Changes nothing for an account that works at every branch. Without it, an account limited to some branches finds and opens only their patrons.
@@ -12619,6 +12628,16 @@ module-repository-records-on = { $records ->
         [one] 1 record comes back to the portal with its deposit.
        *[other] { $records } records come back to the portal with their deposits.
     }
+module-offline = Offline operations
+module-offline-about = Records what the desk did while the server or the network was out, from the file of Koha's desk tool or from a spreadsheet.
+module-offline-on = The Circulation hub gains the page where the file is sent and where the lines that need a person are decided. Two policy choices, a permission and a field of the loan reports come with it.
+module-offline-off = { $files ->
+        [0] No file was sent. The page, its two policy choices, its permission and its field of the loan reports leave.
+        [one] The page with the one file sent leaves, with its two policy choices, its permission and its field of the loan reports. The loans it recorded stay as they are.
+       *[other] The page with the { $files } files sent leaves, with its two policy choices, its permission and its field of the loan reports. The loans they recorded stay as they are.
+    }
+module-offline-open = It cannot be switched off yet. Lines that wait for a person: { $waiting }. Lines not looked at: { $received }. Give each of them an end first.
+module-offline-way = See what waits
 
 # The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i).
 harvest-sets-title = Harvest by other catalogs

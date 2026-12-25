@@ -1341,6 +1341,26 @@ pub(crate) fn add_several_items_column(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &SEVERAL_ITEMS_COLUMNS)
 }
 
+/// The choices about offline desks (migration 374; policy-choices.md, items 68 and 69), empty
+/// at first.
+const OFFLINE_COLUMNS: [(&str, &str); 2] = [
+    (
+        "offline_oldest_days",
+        "ALTER TABLE circulation_settings ADD COLUMN offline_oldest_days INTEGER
+             CHECK (offline_oldest_days BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "offline_payments",
+        "ALTER TABLE circulation_settings ADD COLUMN offline_payments INTEGER
+             CHECK (offline_payments IN (0, 1))",
+    ),
+];
+
+/// Migration 374: adds the columns of the choices above.
+pub(crate) fn add_offline_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &OFFLINE_COLUMNS)
+}
+
 /// Adds the column `name` to the holds with `statement`, unless it is already there.
 fn add_hold_column(connection: &Connection, name: &str, statement: &str) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -1468,6 +1488,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::LaterDay => "later_day",
         ChoiceKey::PatronNotes => "patron_notes",
         ChoiceKey::SeveralItems => "several_items",
+        ChoiceKey::OfflineOldestDays => "offline_oldest_days",
+        ChoiceKey::OfflinePayments => "offline_payments",
         ChoiceKey::SeveralTitles => "several_titles",
         ChoiceKey::PrintSlipWhenSetAside => "print_slip_when_set_aside",
         ChoiceKey::PassExpiredHoldOn => "pass_expired_hold_on",

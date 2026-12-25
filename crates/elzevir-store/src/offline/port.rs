@@ -1,90 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The port of the offline desks: one command a line, in order of time.
 
-use elzevir_app::loans::LoanId;
 use elzevir_app::offline::{
-    ActKind, AppliedLines, ApplyLine, LineDecision, LineResult, LineState, OfflineCommand,
-    OfflineDesk, OfflineError, OfflineFileId, OfflineLineId, OfflineLineView, OfflineOutput,
-    OfflineRefusal, PassedRule, ReceivedFile, SentFile, WaitReason, joined, split,
+    AppliedLines, ApplyLine, LineDecision, LineNow, LineResult, LineState, LinesAsked,
+    OfflineCommand, OfflineDesk, OfflineError, OfflineFileId, OfflineFileView, OfflineLineId,
+    OfflineLineView, OfflineOutput, OfflineRefusal, ReceivedFile, SentFile,
 };
 use elzevir_app::staff::StaffId;
-use elzevir_domain::catalog::{BranchId, ItemId, Money};
+use elzevir_domain::catalog::ItemId;
 use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
-use rusqlite::types::Type;
-use rusqlite::{Connection, OptionalExtension as _, Row, params};
+use rusqlite::Connection;
 
-use super::{WriteCommand, WriteOutput, WriteRefusal};
+use super::{WriteCommand, WriteOutput, WriteRefusal, pages};
 use crate::{CommandFailed, ElzevirStore, SubmitError};
-
-const COLUMNS: &str =
-    "id, file_id, branch_id, made_at, act, coalesce(card, ''), barcode, amount, state, waits,
-                       passed, patron_id, item_id, loan_id, reason";
-
-fn view(row: &Row<'_>) -> rusqlite::Result<OfflineLineView> {
-    let text = |column: usize| row.get::<_, String>(column);
-    let unknown = |column: usize| {
-        rusqlite::Error::FromSqlConversionFailure(column, Type::Text, "an unknown name".into())
-    };
-    Ok(OfflineLineView {
-        id: OfflineLineId(row.get(0)?),
-        file: OfflineFileId(row.get(1)?),
-        branch: BranchId(row.get(2)?),
-        made_at: text(3)?.parse().map_err(|error: jiff::Error| {
-            rusqlite::Error::FromSqlConversionFailure(3, Type::Text, error.into())
-        })?,
-        act: ActKind::parse(&text(4)?).ok_or_else(|| unknown(4))?,
-        card: text(5)?,
-        barcode: text(6)?,
-        amount: row.get::<_, Option<i64>>(7)?.map(Money),
-        state: LineState::parse(&text(8)?).ok_or_else(|| unknown(8))?,
-        waits: split(&text(9)?, WaitReason::parse),
-        passed: split(&text(10)?, PassedRule::parse),
-        patron: row.get::<_, Option<i64>>(11)?.map(PatronId),
-        item: row.get::<_, Option<i64>>(12)?.map(ItemId),
-        loan: row.get::<_, Option<i64>>(13)?.map(LoanId),
-        reason: text(14)?,
-    })
-}
-
-fn one(connection: &Connection, line: OfflineLineId) -> rusqlite::Result<Option<OfflineLineView>> {
-    connection
-        .prepare_cached(&format!(
-            "SELECT {COLUMNS} FROM offline_lines WHERE id = ?1"
-        ))?
-        .query_row([line.0], view)
-        .optional()
-}
-
-fn page(
-    connection: &Connection,
-    states: &[LineState],
-    offset: usize,
-    most: usize,
-) -> rusqlite::Result<(Vec<OfflineLineView>, usize)> {
-    // The names are ours and hold no comma.
-    let states = format!(",{},", joined(states, LineState::as_str));
-    let lines = connection
-        .prepare_cached(&format!(
-            "SELECT {COLUMNS} FROM offline_lines WHERE instr(?1, ',' || state || ',') > 0
-             ORDER BY made_at, id LIMIT ?2 OFFSET ?3"
-        ))?
-        .query_map(
-            params![
-                states,
-                i64::try_from(most).unwrap_or(i64::MAX),
-                i64::try_from(offset).unwrap_or(i64::MAX)
-            ],
-            view,
-        )?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
-    let total: i64 = connection
-        .prepare_cached(
-            "SELECT count(*) FROM offline_lines WHERE instr(?1, ',' || state || ',') > 0",
-        )?
-        .query_row([states], |row| row.get(0))?;
-    Ok((lines, usize::try_from(total).unwrap_or(0)))
-}
 
 fn unavailable(error: impl std::fmt::Display) -> OfflineError {
     OfflineError::Unavailable(error.to_string())
@@ -111,6 +40,17 @@ impl ElzevirStore {
             }
             Err(failure) => Err(unavailable(failure)),
         }
+    }
+
+    /// What the library knows now of who and what `line` names.
+    fn known_now(
+        &self,
+        connection: &Connection,
+        line: &OfflineLineView,
+        now: &Zoned,
+    ) -> rusqlite::Result<LineNow> {
+        let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
+        pages::known_now(connection, line, (now.date(), &policy))
     }
 
     fn apply_line(&self, actor: StaffId, asked: ApplyLine) -> Result<LineResult, OfflineError> {
@@ -154,7 +94,12 @@ impl OfflineDesk for ElzevirStore {
         now: &Zoned,
         most: usize,
     ) -> Result<AppliedLines, OfflineError> {
-        let (lines, total) = self.offline_lines(&[LineState::Received], 0, most)?;
+        let (lines, total) = self.offline_lines(LinesAsked {
+            file: None,
+            states: &[LineState::Received],
+            offset: 0,
+            most,
+        })?;
         let mut done = AppliedLines {
             left: total,
             ..AppliedLines::default()
@@ -194,7 +139,7 @@ impl OfflineDesk for ElzevirStore {
             } => {
                 let kept = self
                     .readers()
-                    .read(|connection| one(connection, line))
+                    .read(|connection| pages::one(connection, line))
                     .map_err(unavailable)?
                     .ok_or(OfflineRefusal::UnknownLine)?;
                 if kept.state != LineState::Waiting {
@@ -213,12 +158,55 @@ impl OfflineDesk for ElzevirStore {
 
     fn offline_lines(
         &self,
-        states: &[LineState],
-        offset: usize,
-        most: usize,
+        asked: LinesAsked<'_>,
     ) -> Result<(Vec<OfflineLineView>, usize), OfflineError> {
         self.readers()
-            .read(|connection| page(connection, states, offset, most))
+            .read(|connection| pages::lines(connection, asked))
+            .map_err(unavailable)
+    }
+
+    fn offline_line(
+        &self,
+        line: OfflineLineId,
+        now: &Zoned,
+    ) -> Result<Option<(OfflineLineView, LineNow)>, OfflineError> {
+        self.readers()
+            .read(|connection| {
+                pages::one(connection, line)?
+                    .map(|line| -> Result<_, rusqlite::Error> {
+                        let known = self.known_now(connection, &line, now)?;
+                        Ok((line, known))
+                    })
+                    .transpose()
+            })
+            .map_err(unavailable)
+    }
+
+    fn next_waiting(&self, line: OfflineLineId) -> Result<Option<OfflineLineId>, OfflineError> {
+        self.readers()
+            .read(|connection| pages::next_waiting(connection, line))
+            .map_err(unavailable)
+    }
+
+    fn offline_files(
+        &self,
+        offset: usize,
+        most: usize,
+    ) -> Result<(Vec<OfflineFileView>, usize), OfflineError> {
+        self.readers()
+            .read(|connection| pages::files(connection, offset, most))
+            .map_err(unavailable)
+    }
+
+    fn offline_file(&self, file: OfflineFileId) -> Result<Option<OfflineFileView>, OfflineError> {
+        self.readers()
+            .read(|connection| pages::file(connection, file))
+            .map_err(unavailable)
+    }
+
+    fn made_offline(&self, patron: PatronId) -> Result<Vec<(ItemId, String)>, OfflineError> {
+        self.readers()
+            .read(|connection| pages::made_offline(connection, patron))
             .map_err(unavailable)
     }
 }

@@ -2604,6 +2604,46 @@ const UPDATE_ITEM_LOST_STATUS_WHEN_WRITEOFF: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.offline.offline_oldest_days`.
+const OFFLINE_OLDEST_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.offline.offline_oldest_days",
+    domain: ChoiceDomain::Circulation,
+    column: "offline_oldest_days",
+    value: ChoiceType::WholeNumber { koha_default: 30 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-offline-oldest-days-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-offline",
+    question: "choice-offline-oldest-days",
+    search_words: "choice-offline-oldest-days-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.offline.offline_payments`.
+const OFFLINE_PAYMENTS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.offline.offline_payments",
+    domain: ChoiceDomain::Circulation,
+    column: "offline_payments",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-offline-payments-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-offline",
+    question: "choice-offline-payments",
+    search_words: "choice-offline-payments-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.printed_notices.email_overdues_no_email`.
 const EMAIL_OVERDUES_NO_EMAIL: ChoiceInfo = ChoiceInfo {
     key: "circulation.printed_notices.email_overdues_no_email",
@@ -3333,6 +3373,10 @@ pub enum ChoiceKey {
     UpdateItemLostStatusWhenPaid,
     /// `circulation.lost_items.update_item_lost_status_when_writeoff`.
     UpdateItemLostStatusWhenWriteoff,
+    /// `circulation.offline.offline_oldest_days`.
+    OfflineOldestDays,
+    /// `circulation.offline.offline_payments`.
+    OfflinePayments,
     /// `circulation.printed_notices.email_overdues_no_email`.
     EmailOverduesNoEmail,
     /// `circulation.printed_notices.print_notices_max_lines`.
@@ -3383,7 +3427,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 134] = [
+    pub const ALL: [Self; 136] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -3495,6 +3539,8 @@ impl ChoiceKey {
         Self::StaffSetAutomaticRenewal,
         Self::UpdateItemLostStatusWhenPaid,
         Self::UpdateItemLostStatusWhenWriteoff,
+        Self::OfflineOldestDays,
+        Self::OfflinePayments,
         Self::EmailOverduesNoEmail,
         Self::PrintNoticesMaxLines,
         Self::KeptPatronReports,
@@ -3638,6 +3684,8 @@ impl ChoiceKey {
             Self::StaffSetAutomaticRenewal => &STAFF_SET_AUTOMATIC_RENEWAL,
             Self::UpdateItemLostStatusWhenPaid => &UPDATE_ITEM_LOST_STATUS_WHEN_PAID,
             Self::UpdateItemLostStatusWhenWriteoff => &UPDATE_ITEM_LOST_STATUS_WHEN_WRITEOFF,
+            Self::OfflineOldestDays => &OFFLINE_OLDEST_DAYS,
+            Self::OfflinePayments => &OFFLINE_PAYMENTS,
             Self::EmailOverduesNoEmail => &EMAIL_OVERDUES_NO_EMAIL,
             Self::PrintNoticesMaxLines => &PRINT_NOTICES_MAX_LINES,
             Self::KeptPatronReports => &KEPT_PATRON_REPORTS,
