@@ -1321,8 +1321,8 @@ impl WriteCommand {
             // the whole team's, as in the draft, and only what the public sees needs the
             // portal's permission (docs/specs/interface/noticeboard.md, item 3).
             Self::Board(command) if !command.is_public() => Permission::StaffInterface,
-            Self::RecordReportRun(_, _)
-            | Self::SaveReport(_, _)
+            Self::RecordReportRun(_, _) => Permission::RunReports,
+            Self::SaveReport(_, _)
             | Self::ChangeReportLibrary { .. }
             | Self::ChangeReportGroup { .. } => Permission::ReportStudio,
             // Koha: `tools.edit_additional_contents`.
@@ -1586,6 +1586,13 @@ impl WriteCommand {
                 granted.contains(&Permission::DeleteRecords)
                     && granted.contains(&Permission::DeleteItems)
             }
+            // Whoever runs reports marks favorites too; the writer then checks that the report
+            // is of the institution (reports.md, "Running apart from creating").
+            Self::RecordReportRun(_, _)
+            | Self::ChangeReportLibrary {
+                change: LibraryChange::Favorite(_),
+                ..
+            } => crate::reports::institution::may_run(granted),
             _ => granted.contains(&self.permission()),
         }
     }

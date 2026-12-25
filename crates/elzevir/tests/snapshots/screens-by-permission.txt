@@ -166,4 +166,4 @@
 /equipe/relatorios/estudio: report_studio
 /equipe/relatorios/estudio/assistente: none
 /equipe/relatorios/estudio/modelos: report_studio
-/equipe/relatorios/instituicao: report_studio
+/equipe/relatorios/instituicao: run_reports report_studio
