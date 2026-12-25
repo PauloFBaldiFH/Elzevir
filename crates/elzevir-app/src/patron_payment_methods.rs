@@ -19,6 +19,9 @@ pub struct PaymentMethod {
     pub id: PaymentMethodId,
     /// Its name.
     pub name: String,
+    /// Whether money received by it goes into the drawer
+    /// (docs/specs/circulation/cash-register.md, item 16).
+    pub is_cash: bool,
 }
 
 /// A change of the register.
@@ -35,6 +38,13 @@ pub enum PaymentMethodChange {
         id: PaymentMethodId,
         /// Its new name.
         name: String,
+    },
+    /// Whether the method is cash; lines already written keep what it was.
+    SetCash {
+        /// The method.
+        id: PaymentMethodId,
+        /// Whether it is cash.
+        is_cash: bool,
     },
     /// The method is no longer offered; payments already received keep its name.
     Remove {
@@ -66,7 +76,7 @@ impl PaymentMethodChange {
                 id,
                 name: checked(&name)?,
             },
-            remove @ Self::Remove { .. } => remove,
+            other @ (Self::SetCash { .. } | Self::Remove { .. }) => other,
         })
     }
 }

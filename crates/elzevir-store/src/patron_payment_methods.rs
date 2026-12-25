@@ -68,6 +68,10 @@ pub(crate) fn change(
                 params![id.0, name],
             )
         }
+        PaymentMethodChange::SetCash { id, is_cash } => connection.execute(
+            "UPDATE patron_payment_methods SET is_cash = ?2 WHERE id = ?1",
+            params![id.0, is_cash],
+        ),
         PaymentMethodChange::Remove { id } => {
             connection.execute("DELETE FROM patron_payment_methods WHERE id = ?1", [id.0])
         }
@@ -84,13 +88,14 @@ pub(crate) fn change(
 /// Every method, by name.
 pub(crate) fn methods(connection: &Connection) -> rusqlite::Result<Vec<PaymentMethod>> {
     let mut statement = connection.prepare_cached(
-        "SELECT id, name FROM patron_payment_methods ORDER BY name COLLATE NOCASE, id",
+        "SELECT id, name, is_cash FROM patron_payment_methods ORDER BY name COLLATE NOCASE, id",
     )?;
     statement
         .query_map([], |row| {
             Ok(PaymentMethod {
                 id: PaymentMethodId(row.get(0)?),
                 name: row.get(1)?,
+                is_cash: row.get(2)?,
             })
         })?
         .collect()
@@ -105,16 +110,16 @@ pub(crate) fn any(connection: &Connection) -> rusqlite::Result<bool> {
     )
 }
 
-/// The name of a method of the register.
-pub(crate) fn name(
+/// The name of a method of the register, and whether it is cash.
+pub(crate) fn stated(
     connection: &Connection,
     method: PaymentMethodId,
-) -> rusqlite::Result<Option<String>> {
+) -> rusqlite::Result<Option<(String, bool)>> {
     connection
         .query_row(
-            "SELECT name FROM patron_payment_methods WHERE id = ?1",
+            "SELECT name, is_cash FROM patron_payment_methods WHERE id = ?1",
             [method.0],
-            |row| row.get(0),
+            |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()
 }

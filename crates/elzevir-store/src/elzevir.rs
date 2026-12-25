@@ -240,6 +240,7 @@ fn dispatch(
         WriteCommand::OpacRules(command) => crate::opac_rules::apply(tx, command),
         WriteCommand::Modules(command) => crate::module_settings::apply(tx, command),
         WriteCommand::Offline(command) => crate::offline::apply(tx, command),
+        WriteCommand::Cash(command) => crate::cash::apply(tx, command),
         WriteCommand::OaiSets(command) => crate::oai_sets::apply(tx, command),
         WriteCommand::QualityRules(command) => crate::quality_rules::apply(tx, command),
         WriteCommand::RecordDefaults(command) => crate::record_defaults::apply(tx, command),

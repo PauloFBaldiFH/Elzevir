@@ -454,6 +454,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::OverdueNoticesAtSessionBranch => {
             rows.staff.overdue_notices_at_session_branch.is_some()
         }
+        ChoiceKey::RequestsOfOwnBranches => rows.staff.requests_of_own_branches.is_some(),
+        ChoiceKey::TransfersNeedEveryBranch => rows.staff.transfers_need_every_branch.is_some(),
         ChoiceKey::DeskSounds => rows.staff.desk_sounds.is_some(),
         ChoiceKey::FirstWeekday => rows.staff.first_weekday.is_some(),
         ChoiceKey::LimitedItemFields => rows.staff.limited_item_fields.is_some(),

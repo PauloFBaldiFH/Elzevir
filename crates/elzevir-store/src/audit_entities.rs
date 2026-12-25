@@ -419,6 +419,7 @@ const PAST: &[(&str, E, Found)] = &[
     ("appearance.languages", E::Settings, Fixed(APPEARANCE)),
     ("appearance.forms", E::Settings, Fixed(APPEARANCE)),
     ("appearance.discovery", E::Settings, Fixed(APPEARANCE)),
+    ("appearance.full_text", E::Settings, Fixed(APPEARANCE)),
     ("appearance.migrate_koha", E::Settings, Fixed(APPEARANCE)),
     (
         "catalog_settings.save",

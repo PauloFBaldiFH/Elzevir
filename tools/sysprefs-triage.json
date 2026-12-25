@@ -1605,14 +1605,12 @@
       "nota": "Permissions apply to the whole institution. The card gives each profile its reach: in which branches it works, sees pending work and reads patrons. It replaces Koha's one switch for everything."
     },
     "IndependentBranchesPatronModifications": {
-      "destino": "planejada",
-      "item": "R-02",
-      "nota": "Permissions apply to the whole institution. The card gives each profile its reach: in which branches it works, sees pending work and reads patrons. It replaces Koha's one switch for everything."
+      "destino": "escolha",
+      "nota": "`staff.accounts.requests_of_own_branches` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 42d), set under Administration > Policy choices; the switch saves the value Koha had. It limits the accounts that work at some branches; one that works at every branch stands for Koha's superlibrarian."
     },
     "IndependentBranchesTransfers": {
-      "destino": "planejada",
-      "item": "R-02",
-      "nota": "Permissions apply to the whole institution. The card gives each profile its reach: in which branches it works, sees pending work and reads patrons. It replaces Koha's one switch for everything."
+      "destino": "escolha",
+      "nota": "`staff.accounts.transfers_need_every_branch` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 42d), set under Administration > Policy choices; the switch saves the value Koha had. It limits the accounts that work at some branches; one that works at every branch stands for Koha's superlibrarian."
     },
     "intranet_includes": {
       "destino": "plataforma",

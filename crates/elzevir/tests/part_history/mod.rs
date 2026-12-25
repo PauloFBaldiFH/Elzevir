@@ -76,6 +76,7 @@ fn held_and_paid(data: &Path, ana: i64) -> (i64, i64, i64) {
             at: at("2026-11-21T10:00:00"),
             method: None,
             send: None,
+            register: None,
         })),
     );
     let patron = elzevir_app::patrons::PatronDesk::patron(&store, PatronId(ana))

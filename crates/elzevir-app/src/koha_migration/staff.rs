@@ -29,6 +29,10 @@ pub struct KohaStaff {
     /// gets circulation here: the switch grants it as report branch (item 39).
     #[serde(default)]
     pub report_branch: Option<String>,
+    /// Koha's home library when Koha kept each library apart (`IndependentBranches`) and the
+    /// account was not a superlibrarian: the only branch where it works (item 42d).
+    #[serde(default)]
+    pub only_branch: Option<String>,
 }
 
 /// The Koha profiles and the accounts that follow them (item 18).
@@ -69,6 +73,8 @@ pub struct KohaStaffMigrated {
     pub logins_taken: usize,
     /// Report branches granted from Koha's home library (item 39).
     pub report_branches: usize,
+    /// Accounts that work only at Koha's home library (item 42d).
+    pub limited: usize,
     /// The profiles the accounts follow that hold a permission given knowingly
     /// ([`Permission::GIVEN_KNOWINGLY`]), with those permissions (item 48).
     pub to_confirm: Vec<(String, BTreeSet<Permission>)>,
@@ -252,6 +258,8 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     let none = BTreeSet::new();
     let chooses_due_date =
         super::transfer_limits::preference(tables, "SpecifyDueDate").as_deref() == Some("1");
+    let apart =
+        super::transfer_limits::preference(tables, "IndependentBranches").as_deref() == Some("1");
     let mut accounts = Vec::new();
     for row in rows(Table::Borrowers) {
         let flags = number(text(row, "flags").as_deref()).unwrap_or(0);
@@ -272,6 +280,9 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
                         && runs_reports(flags, sub.unwrap_or(&none)))
                     .then(|| text(row, "branchcode"))
                     .flatten(),
+                    only_branch: (apart && flags & (1 << SUPERLIBRARIAN) == 0)
+                        .then(|| text(row, "branchcode"))
+                        .flatten(),
                     permissions,
                     borrowernumber: borrower.unwrap_or(0),
                 }),
@@ -476,6 +487,7 @@ mod tests {
             permissions: permissions.iter().copied().collect(),
             borrowernumber: 0,
             report_branch: None,
+            only_branch: None,
         };
         let desk = [Permission::StaffInterface, Permission::OperateDesk];
         let all = Permission::ALL;

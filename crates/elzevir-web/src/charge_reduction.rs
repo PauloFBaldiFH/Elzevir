@@ -271,6 +271,8 @@ async fn post(
                 desk,
                 at: now(state),
                 send,
+                register: None,
+                method: None,
             };
             match reduced(state, &session, &loans, request).await {
                 Ok(done) => done,

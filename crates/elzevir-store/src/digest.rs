@@ -125,7 +125,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'patron_categories', 'patron_origins', 'circulation_rules',
                             'calendar_weekly', 'calendar_annual', 'calendar_dates', 'opening_hours',
                             'loans', 'offline_files', 'offline_lines', 'returned_loans', 'loan_renewals', 'desk_exceptions', 'opac_sign_ins', 'local_uses', 'movement_receipts', 'transfers', 'transfer_limits', 'policy_loss_charges', 'desk_status_rules', 'statuses_without_holds', 'shelf_rules', 'items_in_passing', 'items_without_renewal',
-                            'patron_restrictions', 'patron_messages', 'patron_batch_rows', 'restriction_types', 'account_lines', 'account_offsets', 'patron_payment_methods',
+                            'patron_restrictions', 'patron_messages', 'patron_batch_rows', 'restriction_types', 'account_lines', 'account_offsets', 'patron_payment_methods', 'cash_registers', 'cash_sessions', 'cash_counts', 'cash_movements', 'cash_session_lines',
                             'holds', 'ended_holds', 'overdue_notice_rules',
                             'notices', 'notice_items', 'notice_suggestions', 'notice_serial_issues', 'notice_cancelled_holds', 'notice_payments', 'notice_payment_lines', 'notice_placed_holds', 'notice_loan_notes', 'loan_notes', 'daily_runs', 'task_runs', 'write_refusals', 'release_photographs', 'release_entries', 'staff_changes_seen',
                             'hold_notice_preferences', 'due_notice_preferences', 'notice_texts', 'notice_short_texts',

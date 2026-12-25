@@ -188,6 +188,11 @@ impl TrailReader for ElzevirStore {
             AuditEntity::GiftEntry => "SELECT CAST(id AS TEXT) FROM gift_entries WHERE id = ?1",
             AuditEntity::Report => "SELECT name FROM report_definitions WHERE id = ?1",
             AuditEntity::ReportDestination => "SELECT name FROM report_destinations WHERE id = ?1",
+            AuditEntity::CashRegister => "SELECT name FROM cash_registers WHERE id = ?1",
+            AuditEntity::CashSession => {
+                "SELECT r.name FROM cash_sessions s JOIN cash_registers r ON r.id = s.register_id
+                 WHERE s.id = ?1"
+            }
             AuditEntity::Subscription => {
                 "SELECT n.title FROM subscriptions s JOIN instances n ON n.id = s.instance_id
                  WHERE s.id = ?1"
