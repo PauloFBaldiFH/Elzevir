@@ -20,8 +20,8 @@ use elzevir_app::patrons::PatronCategory;
 use elzevir_app::staff::Permission;
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_web_templates::{
-    I18n, MissedDaysView, OnOrderView, OpacExemptCategory, OpacRuleGroup, OpacRuleOption,
-    OpacRulesPage, WhoReportsView,
+    I18n, MissedDaysView, NextShelfView, OnOrderView, OpacExemptCategory, OpacRuleGroup,
+    OpacRuleOption, OpacRulesPage, WhoReportsView,
 };
 use serde::Deserialize;
 
@@ -128,6 +128,8 @@ struct Read {
     who_reports: Option<WhoReportsView>,
     /// The form of the page of the most used titles.
     popular: Option<OnOrderView>,
+    /// The form of the next shelf.
+    shelf: Option<NextShelfView>,
 }
 
 async fn read(state: &AppState, store: &Arc<dyn OpacRulesStore>) -> Result<Read, Box<Response>> {
@@ -167,6 +169,7 @@ async fn read_asking(
             missed_days: crate::missed_days::view(&worker_state, asked),
             who_reports: crate::report_choice::view(&worker_state),
             popular: crate::popular::view(&worker_state),
+            shelf: crate::next_shelf::view(&worker_state),
             rules,
         })
     };
@@ -437,6 +440,7 @@ fn page(
         missed_days: read.missed_days.clone(),
         who_reports: read.who_reports.clone(),
         popular: read.popular.clone(),
+        shelf: read.shelf.clone(),
     });
     (status, body).into_response()
 }
@@ -464,7 +468,7 @@ pub(crate) async fn form(
     let said = Said {
         notice: match params.feito.as_deref() {
             Some("salvo") => Some(state.inner.i18n.get("opac-rules-saved")),
-            Some("a-caminho" | "erros" | "populares") => {
+            Some("a-caminho" | "erros" | "populares" | "estante") => {
                 Some(state.inner.i18n.get("opac-on-order-saved"))
             }
             Some("buscas") => Some(state.inner.i18n.get("missed-days-saved")),
