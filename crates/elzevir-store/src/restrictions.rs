@@ -5,8 +5,10 @@
 //! commands are in `manual_restrictions`).
 
 use elzevir_app::circulation_settings::Impact;
+use elzevir_app::discharges::DischargeId;
 use elzevir_app::restrictions::{
-    HeldRestriction, RestrictionCause, RestrictionId, RuleRestriction, StaffRestriction,
+    ClosingRestriction, HeldRestriction, RestrictionCause, RestrictionId, RuleRestriction,
+    StaffRestriction,
 };
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy};
@@ -163,8 +165,10 @@ pub(crate) fn restrictions(
     let mut statement = connection.prepare_cached(
         "SELECT r.kind, r.expires, r.id, r.type_name, r.reason, r.patron_text,
                 (SELECT s.login FROM staff_accounts s WHERE s.id = r.staff_id),
-                substr(r.created_at, 1, 10), r.origin
+                substr(r.created_at, 1, 10), r.origin, d.id
          FROM patron_restrictions r
+         LEFT JOIN patron_discharges d ON d.patron_id = r.patron_id
+              AND d.restriction_id = r.id AND d.reversed_at IS NULL
          WHERE r.patron_id = ?1 AND (r.expires IS NULL OR r.expires > ?2)
          ORDER BY r.kind = 'MANUAL', r.kind, r.id",
     )?;
@@ -175,7 +179,13 @@ pub(crate) fn restrictions(
                 .get::<_, String>(7)?
                 .parse()
                 .map_err(|error: jiff::Error| malformed(7, error))?;
-            let cause = if kind == MANUAL {
+            let cause = if let Some(discharge) = row.get(9)? {
+                RestrictionCause::Closing(ClosingRestriction {
+                    discharge: DischargeId(discharge),
+                    since: made_on,
+                    by: row.get(6)?,
+                })
+            } else if kind == MANUAL {
                 RestrictionCause::Staff(StaffRestriction {
                     id: RestrictionId(row.get(2)?),
                     type_name: row.get(3)?,
