@@ -30,7 +30,7 @@
 {% if kept.rows.is_empty() %}<p>{{ t.get("report-kept-none") }}</p>
 {% else %}<div class="report-table"><table>
 <thead><tr><th scope="col">{{ t.get("report-kept-when") }}</th><th scope="col">{{ t.get("report-kept-who") }}</th><th scope="col">{{ t.get("report-kept-size") }}</th><th scope="col">{{ t.get("report-kept-until") }}</th></tr></thead>
-<tbody>{% for row in kept.rows %}<tr><td><a href="{{ row.address }}">{{ row.ran_at }}</a></td><td>{{ row.ran_by }}</td><td>{% if row.emptied %}{{ t.get("report-kept-is-emptied") }}{% else %}{{ row.lines }}{% endif %}</td><td>{{ row.until }}</td></tr>
+<tbody>{% for row in kept.rows %}<tr><td><a href="{{ row.address }}">{{ row.ran_at }}</a></td><td>{{ row.ran_by }}</td><td>{% if row.emptied %}{{ t.get("report-kept-is-emptied") }}{% else %}{% match row.lines %}{% when Some(lines) %}{{ lines }}{% when None %}{{ t.get("report-kept-not-yours") }}{% endmatch %}{% endif %}</td><td>{{ row.until }}</td></tr>
 {% endfor %}</tbody></table></div>{% endif %}</section>{% endif %}
 </div>
 {% endblock %}

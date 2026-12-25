@@ -8,6 +8,10 @@
   <meta property="og:site_name" content="{{ t.site_name() }}">
   {% if let Some(address) = told.address %}<link rel="canonical" href="{{ address }}">
   <meta property="og:url" content="{{ address }}">{% endif %}
+  {# docs/specs/opac/record-as-data.md, item 3. #}
+  <link rel="alternate" type="text/turtle" href="/record/{{ id }}.ttl">
+  <link rel="alternate" type="application/rdf+xml" href="/record/{{ id }}.rdf">
+  <link rel="alternate" type="application/ld+json" href="/record/{{ id }}.jsonld">
   {% if let Some(image) = told.image %}<meta property="og:image" content="{{ image }}">{% endif %}
   {# Its writer leaves no `<` in it. #}
   <script type="application/ld+json">{{ told.json_ld|safe }}</script>
@@ -26,6 +30,8 @@
           <li><a href="/record/{{ id }}/export?format=bibtex" download>BibTeX</a></li>
           <li><a href="/record/{{ id }}/export?format=mods" download>MODS</a></li>
           <li><a href="/record/{{ id }}/export?format=dc" download>Dublin Core</a></li>
+          <li><a href="/record/{{ id }}.ttl" download="elzevir-{{ id }}.ttl">BIBFRAME (Turtle)</a></li>
+          <li><a href="/record/{{ id }}.rdf" download="elzevir-{{ id }}.rdf">BIBFRAME (RDF/XML)</a></li>
         </ul>
       </details>
       {% if let Some(url) = hold_url %}<a class="tool-btn tool-hold" href="{{ url }}">{{ t.get("opac-hold-place") }}</a>{% endif %}

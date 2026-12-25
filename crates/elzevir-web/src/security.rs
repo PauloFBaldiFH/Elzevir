@@ -86,19 +86,24 @@ pub(crate) enum RouteClass {
 }
 
 /// The first path segments that are public. `api` is public except the patron's part.
-const PUBLIC_SEGMENTS: [&str; 14] = [
+const PUBLIC_SEGMENTS: [&str; 19] = [
     "",
     "api",
+    "bibframe",
     "capa",
     "cgi-bin",
     "listas",
     "media",
     "news",
     "oai",
+    "opensearch.xml",
     "page",
     "record",
     "repository",
+    "robots.txt",
     "search",
+    "sitemap",
+    "sitemap.xml",
     "sru",
     "static",
 ];
@@ -210,6 +215,8 @@ mod tests {
             "/api/v1/instances/7",
             "/api/v1/patrons-of-the-arts",
             "/listas/2",
+            "/robots.txt",
+            "/sitemap/2",
             "/cgi-bin/koha/opac-detail.pl",
         ] {
             assert_eq!(RouteClass::of(path), RouteClass::Public, "{path}");

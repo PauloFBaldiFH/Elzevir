@@ -11,15 +11,18 @@ use std::path::PathBuf;
 
 use elzevir_app::reports::compiler::{Filled, Given, columns};
 use elzevir_app::reports::definition::open;
+use elzevir_app::reports::kept::{Answered, Keep, KeptReports, MOST_KEPT};
 use elzevir_app::reports::model::EntityId;
 use elzevir_app::reports::run::DEADLINE;
-use elzevir_app::reports::{run as app_run, sql as app_sql};
+use elzevir_app::reports::studio::{Draft, LibraryChange};
+use elzevir_app::reports::{ReportReader, run as app_run, sql as app_sql};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::acquisitions::totals::FundValues;
 use rusqlite::Connection;
 
 use super::compiler_tests::any_report;
 use super::{run, sql};
+use crate::{ElzevirHandler, ElzevirStore, StoreConfig};
 
 /// Sees patrons, with the first branch granted.
 const EAST: StaffId = StaffId(7);
@@ -31,7 +34,7 @@ const BOTH: StaffId = StaffId(9);
 const TODAY: jiff::civil::Date = jiff::civil::date(2024, 3, 15);
 
 /// What only the second branch may see: its patrons, their loans, holds and accounts, its
-/// renewals and uses in the library, its transfers, notices, and subscriptions. How many loans
+/// renewals, uses in the library, exceptions, and sign-ins, its transfers, notices, and subscriptions. How many loans
 /// an Item or a patron of the first branch has stays as it was, because a count is a fact of the
 /// record it is on, whatever the branch ("Report model").
 const OF_THE_WEST: &str =
@@ -48,6 +51,10 @@ const OF_THE_WEST: &str =
      UPDATE loan_renewals SET item_id = 3, renewed_at = '2023-07-07T09:00:00-04:00', channel = 4
         WHERE branch_id = 2;
      UPDATE local_uses SET item_id = 3, used_at = '2023-07-07T09:00:00-04:00' WHERE branch_id = 2;
+     UPDATE desk_exceptions SET kind = 3, item_id = 3, staff_id = NULL, reason_id = NULL,
+        opened_at = '2023-07-07T09:00:00-04:00' WHERE branch_id = 2;
+     UPDATE opac_sign_ins SET day = '2023-07-07', category_id = 2, sign_ins = 77
+        WHERE branch_id = 2;
      UPDATE holds SET patron_id = 6, placed_on = '2023-07-07', channel = 1,
         created_at = '2023-07-07T09:00:00-04:00' WHERE pickup_id = 2;
      UPDATE ended_holds SET patron_id = 6, placed_on = '2022-07-07', channel = 1,
@@ -115,6 +122,13 @@ const SAMPLE: &str =
          INSERT INTO loan_renewals (id, loan_id, item_id, branch_id, renewed_at, channel) VALUES
             (1, 14, 4, 1, '2023-02-09T15:00:00-05:00', 2),
             (2, 23, 4, 2, '2024-03-13T09:00:00-04:00', 2);
+         INSERT INTO desk_exception_reasons (id, name) VALUES (1, 'Course reading');
+         INSERT INTO desk_exceptions (id, kind, item_id, branch_id, staff_id, reason_id,
+                                      opened_at) VALUES
+            (1, 1, 1, 1, 7, 1, '2024-03-11T09:00:00-04:00'),
+            (2, 1, 4, 2, 7, 1, '2024-03-11T09:00:00-04:00');
+         INSERT INTO opac_sign_ins (id, day, branch_id, category_id, sign_ins) VALUES
+            (1, '2024-03-11', 1, 1, 4), (2, '2024-03-11', 2, 1, 4);
          INSERT INTO local_uses (id, item_id, branch_id, used_at) VALUES
             (1, 1, 1, '2024-03-11T09:00:00-04:00'), (2, 4, 2, '2024-03-11T09:00:00-04:00');
          INSERT INTO holds (id, patron_id, instance_id, item_id, pickup_id, priority, placed_on,
@@ -395,19 +409,24 @@ fn statements(libraries: &Libraries, account: StaffId, about: &[EntityId]) -> (u
     (answered / 2, differ)
 }
 
+/// A report in blocks.
+fn drawn(choices: &mut Choices, about: &[EntityId]) -> any_report::Drawn {
+    let entity = choices.entity(about);
+    let first = EntityId::ALL.iter().position(|each| *each == entity);
+    // The first choice of a drawn report is its entity.
+    let drawn: Vec<_> = std::iter::once(u16::try_from(first.unwrap()).unwrap())
+        .chain((1..80).map(|_| choices.next()))
+        .collect();
+    any_report::draw(&drawn, false)
+}
+
 /// The same for reports in blocks.
 fn blocks(libraries: &Libraries, account: StaffId, about: &[EntityId]) -> (usize, Vec<String>) {
     let mut choices = Choices(1);
     let mut answered = 0;
     let mut differ = Vec::new();
     for _ in 0..300 {
-        let entity = choices.entity(about);
-        let first = EntityId::ALL.iter().position(|each| *each == entity);
-        // The first choice of a drawn report is its entity.
-        let drawn: Vec<_> = std::iter::once(u16::try_from(first.unwrap()).unwrap())
-            .chain((1..80).map(|_| choices.next()))
-            .collect();
-        let any_report::Drawn { body, answers } = any_report::draw(&drawn, false);
+        let any_report::Drawn { body, answers } = drawn(&mut choices, about);
         let report = open(&body.to_string()).unwrap();
         let [plain, changed] = libraries.over_both(|mut library| {
             let filled = Filled {
@@ -430,6 +449,98 @@ fn blocks(libraries: &Libraries, account: StaffId, about: &[EntityId]) -> (usize
         }
     }
     (answered / 2, differ)
+}
+
+/// The results that [`BOTH`] keeps of many reports, as `account` finds them in the list and when
+/// it opens each: how many open over the two libraries, how many do not, and what differs.
+fn kept(
+    libraries: &Libraries,
+    account: StaffId,
+    about: &[EntityId],
+) -> (usize, usize, Vec<String>) {
+    let mut opened = [0, 0];
+    let [plain, changed] = libraries.paths.each_ref().map(|path| {
+        let store = ElzevirStore::open(path, &StoreConfig::default(), ElzevirHandler).unwrap();
+        let mut choices = Choices(1);
+        let mut found = Vec::new();
+        for _ in 0..3 {
+            let report = of_everyone(&store);
+            for _ in 0..MOST_KEPT {
+                let any_report::Drawn { body, answers } = drawn(&mut choices, about);
+                let definition = open(&body.to_string()).unwrap();
+                let filled = Filled {
+                    report: &definition,
+                    answers: &answers,
+                    today: TODAY,
+                    funds: FundValues::default(),
+                };
+                let whole = store
+                    .read_whole(BOTH, filled)
+                    .map_err(|error| error.to_string());
+                let Ok(whole) = whole else { continue };
+                let keep = Keep {
+                    report_id: report,
+                    revision: 1,
+                    name: "Of everyone".to_owned(),
+                    body: body.to_string(),
+                    ran_on: TODAY,
+                    answered: Answered::default(),
+                    whole,
+                    by_address: None,
+                };
+                let id = store.keep_result(BOTH, keep).unwrap();
+                let listed = store.kept_results(account, report, TODAY).unwrap();
+                let listed = listed.into_iter().find(|kept| kept.id == id).unwrap();
+                let read = store.kept_page(account, (report, id), TODAY, (0, 200));
+                opened[usize::from(read.is_err())] += 1;
+                let read = read.map(|page| (page.result.lines, page.content));
+                let listed = (listed.lines, listed.personal, listed.until, listed.emptied);
+                found.push((body, format!("{listed:?} {read:?}")));
+            }
+        }
+        found
+    });
+    assert_eq!(plain.len(), changed.len());
+    let differ = plain
+        .into_iter()
+        .zip(changed)
+        .filter(|(plain, changed)| plain != changed)
+        .map(|((body, plain), (_, changed))| format!("{body}\n{plain}\n{changed}"))
+        .collect();
+    (opened[0] / 2, opened[1] / 2, differ)
+}
+
+/// A report of the institution, which every account of these runs.
+fn of_everyone(store: &ElzevirStore) -> i64 {
+    let draft = Draft {
+        id: 0,
+        revision: 0,
+        name: "Of everyone".to_owned(),
+        mode: "blocks".to_owned(),
+        body: r#"{"version": 2, "entity": "branch",
+                  "show": {"rows": {"columns": [{"field": "name"}]}}}"#
+            .to_owned(),
+    };
+    let report = store.save_draft(BOTH, draft).unwrap();
+    let give = LibraryChange::Give {
+        revision: 1,
+        name: format!("Of everyone {report}"),
+        shelf: None,
+    };
+    store.change_library(BOTH, report, give).unwrap();
+    report
+}
+
+#[test]
+fn no_kept_result_tells_what_another_branch_has() {
+    let libraries = libraries(OF_THE_WEST);
+    for account in [EAST, DESK] {
+        let (opened, refused, differ) = kept(&libraries, account, &EntityId::ALL);
+        assert!(opened > 70 && refused > 30, "{opened} {refused}");
+        assert!(differ.is_empty(), "{} differ, {}", differ.len(), differ[0]);
+    }
+    let (.., differ) = kept(&libraries, BOTH, &EntityId::ALL);
+    assert!(differ.len() > 2);
 }
 
 #[test]
