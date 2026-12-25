@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
 use std::thread::JoinHandle;
 
+use elzevir_app::modules::ModuleSwitches;
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy};
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, Zoned};
@@ -45,10 +46,12 @@ pub trait CommandHandler: Send + 'static {
     ) -> Result<Self::Output, CommandFailed<Self::Rejection>>;
 }
 
-/// What the writer knows of the library beside the database: the values of its file.
+/// What the writer knows of the library beside the database: the values of its file, and
+/// which modules are on.
 struct Library {
     circulation: CirculationFile,
     time_zone: TimeZone,
+    modules: ModuleSwitches,
 }
 
 /// The write side of one command: its connection (inside the command's savepoint) and the
@@ -93,6 +96,12 @@ impl WriteTx<'_> {
             .parse()
             .map_err(|_| StoreError::Sqlite(format!("the audit log has the time `{at}`")))?;
         Ok(at.to_zoned(self.library.time_zone.clone()))
+    }
+
+    /// Which modules are on.
+    #[must_use]
+    pub const fn modules(&self) -> &ModuleSwitches {
+        &self.library.modules
     }
 
     /// The staff account the command comes from; `None` for the system (the command line,
@@ -250,6 +259,7 @@ impl<H: CommandHandler> WriterHandle<H> {
         let library = Library {
             circulation: config.circulation,
             time_zone: config.time_zone.clone(),
+            modules: config.modules.clone(),
         };
         let watch = Arc::new(QueueWatch::of(config.queue_capacity.get()));
         let watched = Arc::clone(&watch);
