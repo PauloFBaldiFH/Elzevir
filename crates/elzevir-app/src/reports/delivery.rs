@@ -14,7 +14,7 @@ use super::kept::{KeptResult, OpenError, ResultId};
 use super::schedule::ScheduleId;
 use super::studio::PreviewError;
 use crate::notices::MailNowError;
-use crate::staff::StaffId;
+use crate::staff::{Permission, StaffId};
 
 /// The most accounts, and the most destinations, that a schedule names.
 pub const MOST_RECIPIENTS: usize = 10;
@@ -375,6 +375,16 @@ impl DeliveryCommand {
             Self::Note(note) => note.outcome.kind(),
             Self::Change(_, change) => change.kind(),
             Self::Address(..) => "reports.own_address",
+        }
+    }
+
+    /// The permission it needs: where the results of the library go is a matter of the
+    /// system; the rest is of who runs reports.
+    #[must_use]
+    pub const fn permission(&self) -> Permission {
+        match self {
+            Self::Note(_) | Self::Address(..) => Permission::RunReports,
+            Self::Change(..) => Permission::System,
         }
     }
 }
