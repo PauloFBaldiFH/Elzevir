@@ -9,11 +9,10 @@ use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::bin_purge::{
-    BATCHES_PER_REQUEST, DELETIONS_PER_REQUEST, PastPurged, empty_all, purge_all,
+    BATCHES_PER_REQUEST, DELETIONS_PER_REQUEST, PastPurged, empty_all, empty_kept, purge_all,
 };
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
 use elzevir_app::editing::{Edit, EditFailed};
-use elzevir_app::record_batches::empty_batch;
 use elzevir_app::record_bin::PurgeDeletion;
 use elzevir_app::staff::Permission;
 use elzevir_domain::bin_period::BinPeriod;
@@ -118,6 +117,7 @@ fn page(
         offers: can_go > done.map_or(0, |done| done.purged.needed) || batches > 0,
         batches: some("bin-past-batches", batches),
         batch_list: crate::record_batches_done::list_for(state, session),
+        import_list: crate::past_imports::sees(state, session).then_some(crate::past_imports::PATH),
         emptied: done.and_then(|done| some("bin-past-emptied", done.purged.batches)),
         total: numbers("bin-past-total", can_go),
         most: some(
@@ -202,13 +202,13 @@ async fn purge_until(state: &AppState, session: &ActiveSession, until: Date) -> 
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let editor = Arc::clone(&state.inner.staff_ports.editor);
     let actor = session.identity.id;
-    let reader = state.batches.records.clone();
+    let (batches, imports) = (
+        state.batches.records.clone(),
+        state.batches.imports.reader.clone(),
+    );
     tokio::task::spawn_blocking(move || {
         let deletions = catalog.past_deletions(until).ok()?;
-        let batches = match reader {
-            Some(reader) => reader.past_batches(until).ok()?,
-            None => Vec::new(),
-        };
+        let kept = crate::bin_period::kept_until(batches.as_deref(), imports.as_deref(), until)?;
         let (mut purged, mut end) = purge_all(&deletions, DELETIONS_PER_REQUEST, |deletion| {
             match editor.apply(actor, Edit::PurgeDeletion(PurgeDeletion { deletion })) {
                 Ok(CatalogOutput::Purged(purged)) => Ok(Ok(purged)),
@@ -218,13 +218,9 @@ async fn purge_until(state: &AppState, session: &ActiveSession, until: Date) -> 
         });
         if end.is_ok() {
             let now = jiff::Timestamp::now();
-            (purged.batches, end) = empty_all(&batches, BATCHES_PER_REQUEST, |batch| {
-                empty_batch(batch, now, |command| {
-                    match editor.apply(actor, Edit::Batch(Box::new(command))) {
-                        Ok(CatalogOutput::Batch(slice)) => Ok(slice),
-                        Ok(_) | Err(_) => Err(()),
-                    }
-                })
+            (purged.batches, end) = empty_all(&kept, BATCHES_PER_REQUEST, |kept| {
+                let write = |edit| editor.apply(actor, edit).map_err(|_| ());
+                empty_kept(kept, now, write, || ())
             });
         }
         Some(Done {
