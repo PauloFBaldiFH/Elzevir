@@ -9279,6 +9279,7 @@ report-sent-ran-at = Ran at
 report-sent-lines = Result
 report-sent-until = Kept until
 report-sent-from = Sent by
+report-sent-closed = Your permissions no longer open it
 report-sent-emptied = Emptied: a patron in it left the library
 report-sent-mail = Tell me by e-mail
 report-sent-mail-hint = Each result sent to you also gives you a message. With something personal of a patron in it, the message has only the link, which asks you to sign in. Leave it empty to get none.

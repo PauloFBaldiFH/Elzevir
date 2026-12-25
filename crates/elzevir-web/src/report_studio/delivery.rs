@@ -85,6 +85,8 @@ async fn show_sent(
             ran_at: moment(state, t, &sent.result.ran_at),
             lines: if sent.result.emptied {
                 t.get("report-sent-emptied")
+            } else if !sent.opens {
+                t.get("report-sent-closed")
             } else {
                 t.get_numbers("report-schedule-lines", &[("lines", sent.result.lines)])
             },

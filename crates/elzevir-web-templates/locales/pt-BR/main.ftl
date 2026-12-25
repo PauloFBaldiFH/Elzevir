@@ -7684,6 +7684,7 @@ report-sent-ran-at = Executado em
 report-sent-lines = Resultado
 report-sent-until = Guardado até
 report-sent-from = Enviado por
+report-sent-closed = Suas permissões não abrem mais este resultado
 report-sent-emptied = Esvaziado: um leitor que estava nele saiu da biblioteca
 report-sent-mail = Avisar por e-mail
 report-sent-mail-hint = Cada resultado enviado para você também gera uma mensagem. Quando ele tem algo pessoal de um leitor, a mensagem leva só o link, que pede para entrar. Deixe vazio para não receber nenhuma.

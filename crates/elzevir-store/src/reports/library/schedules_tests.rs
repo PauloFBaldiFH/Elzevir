@@ -78,7 +78,7 @@ impl Library {
         self.gives_of(report_id, schedule, &branches())
     }
 
-    fn gives_of(
+    pub(super) fn gives_of(
         &self,
         report_id: i64,
         schedule: ScheduleId,

@@ -338,3 +338,28 @@ fn a_patron_who_leaves_empties_what_was_sent() {
     let sent = library.store.sent_to(StaffId(EAST), TODAY).unwrap();
     assert!(sent[0].result.emptied);
 }
+
+#[test]
+fn a_result_sent_says_whether_it_still_opens() {
+    let library = library();
+    let report = library.save("Patrons", &patrons());
+    library.give(report, "Patrons of the library");
+    let grant = |sql: &str| library.db.execute_batch(sql).unwrap();
+    grant("INSERT INTO staff_permissions (staff_id, permission) VALUES (8, 'see_patrons')");
+    let schedule = library.sends(report, to(&[DESK], &[])).unwrap();
+    let kept = library.gives_of(report, schedule, &patrons()).unwrap();
+    assert!(library.ends(&library.pending()[0], Outcome::Shown));
+    let opens = || {
+        let sent = library.store.sent_to(StaffId(DESK), TODAY).unwrap();
+        assert_eq!((sent.len(), sent[0].result.id), (1, kept));
+        sent[0].opens
+    };
+    assert!(opens());
+    // One that lost a branch, or the permission, is not told how many lines there are.
+    grant("UPDATE report_branch_grants SET branch_id = 2 WHERE staff_id = 8");
+    assert!(!opens());
+    grant("INSERT INTO report_branch_grants (staff_id, branch_id) VALUES (8, 1)");
+    assert!(opens());
+    grant("DELETE FROM staff_permissions WHERE staff_id = 8 AND permission = 'see_patrons'");
+    assert!(!opens());
+}

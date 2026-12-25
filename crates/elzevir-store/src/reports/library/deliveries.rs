@@ -22,6 +22,7 @@ use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use super::{kept, schedules};
+use crate::reports::run::granted;
 use crate::reports::{count, failed};
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
 
@@ -295,6 +296,8 @@ fn sent_to(
         "SELECT d.id, d.name FROM report_results r JOIN report_definitions d ON d.id = r.report_id
          WHERE r.id = ?1",
     )?;
+    let granted = granted(db, account, false).ok();
+    let opens = |id| (granted.as_ref()).is_some_and(|granted| kept::opens(db, id, granted));
     let mut sent = Vec::new();
     for (result, _) in results.into_iter().flatten() {
         let (report_id, title) =
@@ -303,6 +306,7 @@ fn sent_to(
             sent.push(SentToMe {
                 report_id,
                 title,
+                opens: opens(result.id),
                 result,
             });
         }

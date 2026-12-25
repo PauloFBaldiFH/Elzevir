@@ -388,6 +388,8 @@ pub struct SentToMe {
     pub title: String,
     /// The result.
     pub result: KeptResult,
+    /// Whether it still opens for the account, with its lines.
+    pub opens: bool,
 }
 
 /// A file in a message.
