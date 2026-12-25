@@ -61,7 +61,12 @@ pub(super) fn subscription(command: &SubscriptionCommand, output: &WriteOutput) 
         | SubscriptionCommand::Renew { id, .. }
         | SubscriptionCommand::Close { id, .. }
         | SubscriptionCommand::Reopen { id, .. } => one(E::Subscription, id.0),
-        SubscriptionCommand::ChangeSeveral(_) | SubscriptionCommand::UndoSeveral { .. } => {
+        SubscriptionCommand::ChangeSeveral(_)
+        | SubscriptionCommand::PlanSeveral { .. }
+        | SubscriptionCommand::CallOffSeveral { .. }
+        | SubscriptionCommand::MakePlanned { .. }
+        | SubscriptionCommand::StopPlanned { .. }
+        | SubscriptionCommand::UndoSeveral { .. } => {
             let changed = as_variant!(output, WriteOutput::Subscriptions).and_then(|done| {
                 if let SubscriptionOutput::Batch(done) = done {
                     Some(&done.changed)

@@ -458,6 +458,8 @@ const fn stored_field(refusal: SubscriptionRefusal) -> &'static str {
         | SubscriptionRefusal::BatchSize
         | SubscriptionRefusal::BatchChangesNothing
         | SubscriptionRefusal::UnknownBatch
+        | SubscriptionRefusal::BatchDay
+        | SubscriptionRefusal::BatchNotWaiting
         | SubscriptionRefusal::BatchUndone => "form",
     }
 }
