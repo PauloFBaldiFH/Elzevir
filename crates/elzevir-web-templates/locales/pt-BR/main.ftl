@@ -7481,6 +7481,7 @@ report-kept-by-address = { $who }, por endereço
 report-kept-size = Linhas
 report-kept-until = Guardado até
 report-kept-no-limit = Alguém apagar
+report-kept-not-yours = Lê o que a sua conta não pode ver
 report-kept-is-emptied = Esvaziado: um leitor que estava nele foi anonimizado
 report-kept-about = Executado em { $when } por { $who }. Ele não muda e fica guardado até { $until }.
 report-kept-about-no-limit = Executado em { $when } por { $who }. Ele não muda e fica guardado até alguém apagar.
