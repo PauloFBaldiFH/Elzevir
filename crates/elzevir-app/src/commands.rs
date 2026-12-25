@@ -1269,6 +1269,21 @@ impl WriteCommand {
         }
     }
 
+    /// Whether this is a confirmed page of an import, with up to a thousand rows and all
+    /// that goes with them, which the writer puts in a transaction of its own.
+    #[must_use]
+    pub const fn writes_a_page(&self) -> bool {
+        matches!(
+            self,
+            Self::ImportAuthorities(_)
+                | Self::ImportMovements(_)
+                | Self::ImportPatrons(_)
+                | Self::ImportRegistrations(_)
+                | Self::ImportRecipe(_)
+                | Self::ImportRecipePatrons(_)
+        )
+    }
+
     /// Short, stable name for the audit log.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
