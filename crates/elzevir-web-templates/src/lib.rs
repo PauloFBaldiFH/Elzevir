@@ -76,7 +76,8 @@ mod loan_notes;
 mod markdown;
 mod opac_account;
 pub use harvest_sets::{
-    HarvestSetField, HarvestSetPage, HarvestSetRow, HarvestSetsPage, HarvestSource, HarvestSources,
+    HarvestItemsView, HarvestSetField, HarvestSetPage, HarvestSetRow, HarvestSetsPage,
+    HarvestSource, HarvestSources,
 };
 pub use home_carousel::{CarouselCover, HomeCarouselView};
 mod opac_cite;

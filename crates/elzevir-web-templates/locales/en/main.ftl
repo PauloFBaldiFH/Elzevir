@@ -8172,7 +8172,7 @@ import-recipe-sample = First new records
 import-recipe-new = New records
 import-recipe-imported = Already imported, unchanged
 import-recipe-differs = Already imported, different
-import-recipe-matched = Matched to existing records
+import-recipe-matched = Matched to an existing record or to an earlier row
 import-recipe-refused = Refused
 import-recipe-preserved = Preserved columns, kept outside the description
 import-recipe-other-members = Other tables, not written
@@ -11055,6 +11055,7 @@ bin-period-intro = What was deleted from the catalog waits in the bin. After thi
 choice-bin-days = For how long does the bin keep what was deleted, before listing it for review?
 choice-bin-days-search = bin, trash, deleted, days, period, retention, review, purge, cleanup_database, deleted-catalog
 choice-channel-catalog = in the catalog
+choice-channel-harvest = in the harvest by other catalogs
 bin-period-option-for-ever = For ever: nothing is listed for review
 bin-period-option-days = For a number of days
 bin-period-number = Days
@@ -12486,6 +12487,19 @@ harvest-sets-error-search = Nothing was saved: the OPAC would not make this sear
 harvest-sets-error-many = Nothing was saved: the library already has { $limit } sets, the most it keeps. Delete one first.
 harvest-sets-error-gone = Nothing was saved: someone deleted this set meanwhile.
 harvest-sets-error-stale = Nothing was saved: someone changed this set meanwhile. What you typed is still here; save again to keep yours.
+harvest-items-title = Items in the harvest
+choice-harvest-items = Send the items with the records that other catalogs harvest?
+choice-harvest-items-search = harvest, oai, oai-pmh, items, copies, union catalog, share, 952, include_items, OAI-PMH:ConfFile
+harvest-items-no = No: only the description of each title goes out
+harvest-items-yes = Yes: also each item the public sees, with barcode, branch, location, call number, situation and public note. Never the staff note, the price or who sold or donated it
+harvest-items-records = { $count ->
+    [0] No record of the OPAC has items now.
+    [one] 1 record of the OPAC has items now.
+   *[other] { $count } records of the OPAC have items now.
+}
+harvest-items-again = When this changes, whoever harvests receives them again. The Dublin Core format never carries items.
+harvest-items-saved = Saved. The next harvest already follows it.
+harvest-items-error-stale = Nothing was saved: someone changed the catalog settings meanwhile. The choice below is the one in force now; choose again and save.
 
 # What the public does not see by rule (docs/specs/catalog/opac-visibility.md, items 18 to 21).
 opac-rules-title = What the public does not see

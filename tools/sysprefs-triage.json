@@ -2120,9 +2120,8 @@
       "nota": "The sets are always as recent as the OPAC's search, with the Items, and there is nothing to turn on or to schedule (oai-pmh.md, item 11d)."
     },
     "OAI-PMH:ConfFile": {
-      "destino": "planejada",
-      "item": "W4-17",
-      "nota": "It is a file with more formats and with items in the records. The server offers `oai_dc`, `marc21`, `marcxml` and BIBFRAME (oai-pmh.md, item 10). Sending the items comes with the screen of the sets."
+      "destino": "escolha",
+      "nota": "It is a file with more formats and with items in the records. The server offers `oai_dc`, `marc21`, `marcxml` and BIBFRAME (oai-pmh.md, item 10), and whether the items go out is `catalog.portal.harvest_items` of data/elzevir/policy-choices.json (oai-pmh.md, item 15a), set under Administration > Harvest by other catalogs. The dump has the address of the file, not the file, so the switch asks the library to choose."
     },
     "OAI-PMH:DeletedRecord": {
       "destino": "fixo",
