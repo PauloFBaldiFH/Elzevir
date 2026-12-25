@@ -1,0 +1,34 @@
+{# What waits in purchasing (docs/specs/acquisitions/fund-in-view.md, items 5 to 9). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("purchase-pendings-title") }}{% endblock %}
+{% block content %}
+<div class="currencies vendors baskets">
+<p class="vendors-back"><a class="currency-link" href="/equipe/modulo/aquisicoes">{{ t.get("purchase-pendings-back") }}</a></p>
+<h1>{{ t.get("purchase-pendings-title") }}</h1>
+{% for notice in notices %}<p class="codes-alert codes-refused" role="alert">{{ notice.text }}</p>{% endfor %}
+<nav aria-label="{{ t.get("purchase-pendings-title") }}"><ul class="purchase-pending-tabs">{% for tab in tabs %}<li><a class="tool-btn" href="{{ tab.href }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.title }}</a></li>{% endfor %}</ul></nav>
+<h2>{{ title }}</h2>
+<p class="form-hint">{{ hint }}</p>
+{% if let Some(days) = days %}<form method="get" action="/equipe/aquisicao/pendencias" class="late-orders-filter">
+  <input type="hidden" name="lista" value="{{ list }}">
+  <label><span>{{ t.get("purchase-pendings-days") }}</span><input type="text" name="dias" value="{{ days }}" inputmode="numeric" maxlength="4" size="5"></label>
+  <button type="submit" class="tool-btn">{{ t.get("late-orders-filter") }}</button>
+</form>{% endif %}
+<p role="status">{{ count }}</p>
+{% if !rows.is_empty() %}
+<table class="currency-table">
+  <thead><tr>{% for column in columns %}<th scope="col"{% if column.number %} class="currency-rate"{% endif %}>{{ column.label }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for row in rows %}<tr>{% for (column, cell) in columns.iter().zip(row.iter()) %}{% if loop.first %}<th scope="row">{% if let Some(href) = cell.href %}<a href="{{ href }}">{{ cell.text }}</a>{% else %}{{ cell.text }}{% endif %}</th>{% else %}<td data-label="{{ column.label }}"{% if column.number %} class="currency-rate"{% endif %}>{% if let Some(href) = cell.href %}<a href="{{ href }}">{{ cell.text }}</a>{% else %}{{ cell.text }}{% endif %}</td>{% endif %}{% endfor %}</tr>{% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% if previous.is_some() || next.is_some() %}
+<nav class="invoice-pages" aria-label="{{ t.get("purchase-pendings-pages") }}">
+  {% if let Some(url) = previous %}<a class="currency-link" href="{{ url }}" rel="prev">{{ t.get("invoices-previous") }}</a>{% endif %}
+  {% if let Some(url) = next %}<a class="currency-link" href="{{ url }}" rel="next">{{ t.get("invoices-next") }}</a>{% endif %}
+</nav>
+{% endif %}
+</div>
+{% endblock %}

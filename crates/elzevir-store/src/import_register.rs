@@ -414,7 +414,7 @@ pub(crate) fn bound(
 }
 
 /// When the command being written was entered in the audit log.
-fn entered_at(tx: &WriteTx<'_>) -> Result<i64, StoreError> {
+pub(crate) fn entered_at(tx: &WriteTx<'_>) -> Result<i64, StoreError> {
     Ok(tx.connection().query_row_cached(
         "SELECT unixepoch(at) FROM audit_log WHERE seq = ?1",
         params![tx.audit_seq()],

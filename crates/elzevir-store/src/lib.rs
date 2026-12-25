@@ -53,10 +53,13 @@ pub use joint_catalog::{
     catalog_cursor, review_catalog_page, review_joint_catalog, review_joint_catalog_member,
     review_joint_catalog_selection,
 };
+mod purchase_overview;
 #[cfg(any(test, feature = "ready-database"))]
 mod ready_database;
 mod recipe_catalog;
 pub use recipe_catalog::{RecipeReviewer, review_recipe_page};
+mod recipe_confirm;
+pub use recipe_confirm::{recipe_changes, recipe_confirmation};
 mod recipe_patrons;
 pub use recipe_patrons::{recipe_patron_access, recipe_patron_cursor, review_recipe_patron_page};
 mod age_moves;
