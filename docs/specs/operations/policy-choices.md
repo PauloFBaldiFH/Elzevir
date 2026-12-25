@@ -1116,6 +1116,16 @@
     move money, so a change states its reason. Their effect is in [fees of
     loans](../circulation/rental-fees.md), items 5, 11 and 12.
 
+80. **What is kept to the branches of an account, in the group "Staff and
+    access"** (evolution roadmap item `R-02`, third part). Migration 391 adds
+    two columns to `staff_settings`, empty at first:
+    `staff.accounts.requests_of_own_branches` (Koha:
+    `IndependentBranchesPatronModifications`, no) and
+    `staff.accounts.transfers_need_every_branch` (Koha:
+    `IndependentBranchesTransfers`, no). They need the system permission, have
+    no key in the file, and are saved by the switch from Koha. Their effect is
+    in [staff profiles](staff-profiles.md), item 42d.
+
 ## 2. Koha origins
 
 Koha keeps its preferences as rows of one key and value table,
