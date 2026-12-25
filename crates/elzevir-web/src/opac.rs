@@ -31,7 +31,7 @@ use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
     ActiveFilter, AdvancedPanel, CoverLink, DigitalFile, FacetLink, FamilyLine, HeadingsView, I18n,
     IconText, ItemLine, OnlineLink, OpacHome, OpacNotFound, OpacRecord, OpacRecordBody,
-    OpacResults, OpacWithdrawn, RecentCard, ResultLine, ResultsPanel, url_encode,
+    OpacResults, OpacWithdrawn, RecentCard, ResultLine, ResultsPanel, url_encode, with_words,
 };
 
 use crate::catalog::family_line;
@@ -698,6 +698,7 @@ fn results_page<'a>(
         })
         .collect();
     let t = &state.inner.i18n;
+    let browsing = headings.is_some();
     let chosen = results.collection.as_ref().map(|value| value.id);
     let link = |value: &CollectionValue, url: String| FacetLink {
         // A collection deleted since it was chosen has no name left.
@@ -751,9 +752,32 @@ fn results_page<'a>(
         library_pages: Vec::new(),
         headings,
         suggestion: None,
+        no_results: if browsing {
+            Vec::new()
+        } else {
+            no_results(t, results)
+        },
         see: Vec::new(),
         saving,
     }
+}
+
+/// The most of the words searched that the library's text repeats.
+const REPEATED_WORDS: usize = 200;
+
+/// What the library says under a search of the catalog that found nothing, with the words
+/// searched in it (docs/specs/opac/searches-without-result.md, items 23 to 25).
+fn no_results(t: &I18n, results: &ResultsPage) -> Vec<String> {
+    let nothing = results.total == 0 && !results.query.is_empty();
+    if !nothing || results.scope != OpacScope::Catalog {
+        return Vec::new();
+    }
+    let words: String = results.query.chars().take(REPEATED_WORDS).collect();
+    t.site_blocks()
+        .opac_no_results
+        .iter()
+        .map(|html| with_words(html, &words))
+        .collect()
 }
 
 /// `GET /record/{id}`.

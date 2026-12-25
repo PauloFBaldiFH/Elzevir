@@ -68,6 +68,29 @@ This pull request changes no behavior, as the card requires. The measurement ask
 
    The small window touches one place (`crates/elzevir-store/src/import.rs` and the queue it uses) and keeps the writer simple. It is the likely first step. The choice belongs to the lane that owns the next batch item (`W2-23`).
 
+   Done on 2026-12-25 with the small window; the next section has the numbers.
+
+## The import with a small window (6b)
+
+Delivery 6b of the import plan took the first way, the small window (Paulo, 2026-12-25). Commands sent with `submit_waiting` hold at most `StoreConfig::bulk_window` places of the queue, and wait for a place outside it. A place is free again when the writer takes its command. So a desk waits behind the transaction in progress and one window, never behind a full queue. The queue stays first in, first out, and `submit` does not change.
+
+One run of 20 s for each load on 2026-12-25, release (bench) profile without LTO, in a cloud container with four cores, in milliseconds. This machine is slower than the one of the first table: with nothing else running, its 95th percentile is 21.8 ms instead of 6.7. A window of 1,024 is the queue as it was.
+
+```sh
+ELZEVIR_BENCH_WINDOW=1024 cargo bench -p elzevir --bench writer_queue -- "nothing|import"
+```
+
+| Import of 10,000 records, window | Checkouts | p50 | p95 | p99 | Maximum | Busy | Import alone, records per second |
+|---|---|---|---|---|---|---|---|
+| 1,024, as before | 120 | 736.8 | **981.4** | 983.1 | 983.1 | 16 | 1,243 |
+| 32 | 1,224 | 77.9 | **111.8** | 120.1 | 340.4 | 0 | not measured |
+| 16 | 2,008 | 50.9 | **77.5** | 89.1 | 109.4 | 0 | 1,096 |
+| **8, chosen** | 2,712 | 27.8 | **43.9** | 50.5 | 59.1 | 0 | 1,031 |
+
+- **The window is 8.** It is the largest of the four inside the budget of 50 ms on this machine, and no desk was told to try again. The 32 suggested above came from the faster machine.
+- **The import alone is 17% slower**, 1,031 records per second instead of 1,243 (20,000 records in 19.4 s instead of 16.1 s, ten runs each), because fewer records share a transaction. A million records would take about 16 minutes instead of 13.
+- **With the batch of 1,000 Items at the same time**, a window of 32 gave 139.4 ms against 1,227.6 ms before. A window of 8 was not measured with it.
+
 ## The change of many patrons (W2-23)
 
 `W2-23` measured its batch with the same bench before it was finished. The load "change of 20,000 patrons" moves the end of the enrolment of 20,000 patrons, the largest list the screen accepts, and opens a new batch as soon as the last one ends. The change goes to the writer in slices of 500 patrons, one command and one transaction each, and each slice waits for the one before it. So the desk waits behind at most one slice.
