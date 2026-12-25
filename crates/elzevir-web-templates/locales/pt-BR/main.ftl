@@ -1787,6 +1787,10 @@ choice-holds-on-damaged-items = Um exemplar danificado pode ser reservado e aten
 choice-holds-on-damaged-items-search = reserva, danificado, estragado, conserto, situação, exemplar, AllowHoldsOnDamagedItems
 choice-holds-on-own-loans = O leitor pode reservar um título que já está com ele? Com "Não", ele devolve primeiro.
 choice-holds-on-own-loans-search = reserva, empréstimo, mesmo, título, novamente, fila, AllowHoldsOnPatronsPossessions
+choice-pickup-where-on-shelf = O leitor pode escolher retirar a reserva numa biblioteca que tem o título na estante? Com "Não", ele vai até lá e o leva emprestado.
+choice-pickup-where-on-shelf-search = reserva, retirada, estante, disponível, unidade, OPAC, OPACHoldsIfAvailableAtPickup
+choice-patron-notes = O leitor pode escrever uma observação na reserva, no OPAC e na API, e ler a que ela tiver? A equipe sempre pode escrever.
+choice-patron-notes-search = reserva, observação, nota, comentário, recado, leitor, OPAC, OpacHoldNotes
 choice-renew-when-copies-fill-holds = Um empréstimo pode ser renovado quando outros exemplares na estante bastam para todos os que esperam pelo título? Com "Não", qualquer reserva que o exemplar poderia atender impede a renovação.
 choice-renew-when-copies-fill-holds-search = reserva, renovação, renovar, exemplares, exemplar, estante, fila, espera, automática, AllowRenewalIfOtherItemsAvailable
 choice-group-enrolment = Inscrição
@@ -2793,6 +2797,8 @@ calendar-error-dates = Essas datas não formam um intervalo: o último dia vem a
 checkout-error-unknown-barcode = Nenhum exemplar tem este código de barras.
 hold-error-first-day-past = O primeiro dia escolhido para a reserva já passou. Escolha hoje ou um dia depois, ou deixe vazio.
 hold-error-later-day-not-allowed = A biblioteca não aceita reserva para um dia futuro. Origem: Escolhas de política, grupo "Reservas". Deixe o primeiro dia vazio ou mude essa escolha.
+hold-error-note-not-allowed = A biblioteca não aceita observação do leitor na reserva. Origem: Escolhas de política, grupo "Reservas". Deixe a observação vazia ou mude essa escolha.
+hold-error-note-too-long = A observação passa de 1.000 caracteres, o máximo que uma reserva guarda. Encurte o texto e reserve de novo.
 hold-error-last-before-first = O último dia escolhido para a reserva vem antes do primeiro. Mude um dos dois.
 hold-error-first-day-missing = A biblioteca pede o primeiro dia da reserva. Escolha o dia e reserve de novo.
 hold-error-last-day-missing = A biblioteca pede o último dia da reserva. Escolha o dia e reserve de novo.
@@ -4451,6 +4457,13 @@ trail-reports-run-own = o relatório { $number }
 trail-reports-run-received = um relatório compartilhado por um colega
 trail-reports-run-unsaved = um relatório ainda não salvo
 trail-reports-save = Relatório salvo
+trail-reports-give = Entregue à instituição como “{ $name }”
+trail-reports-shelve = Posto em outro grupo
+trail-reports-remove = Apagado para todos: “{ $name }”
+trail-reports-group = Grupo de relatórios alterado
+trail-report-about = Histórico do relatório “{ $name }”
+trail-report-gone = Histórico do relatório { $number }, que foi apagado
+trail-report-back = Voltar ao relatório
 trail-catalog-create-branch = Unidade cadastrada: { $name }
 trail-catalog-create-policy = Política de circulação cadastrada: { $name }
 trail-catalog-change-registry-create = Cadastrada: { $name }
@@ -4475,6 +4488,10 @@ trail-rules-about = Regras de circulação
 trail-rules-back = Voltar às regras de circulação
 trail-catalog-settings-about = Configurações do catálogo
 trail-catalog-settings-back = Voltar às configurações do catálogo
+trail-harvest-sets-about = Coleta por outros catálogos
+trail-harvest-sets-added = Conjunto “{ $name }” ({ $spec }) criado, com a busca { $search }
+trail-harvest-sets-changed = Conjunto “{ $name }” ({ $spec }) salvo, com a busca { $search }
+trail-harvest-sets-deleted = Conjunto “{ $name }” apagado
 trail-opac-rules-about = O que o público não vê
 trail-opac-rules-back = Voltar às regras
 trail-opac-rules-save = { $count ->
@@ -4503,6 +4520,7 @@ trail-patrons-update-category = Categoria salva: { $name }
 trail-patrons-delete-category = Categoria apagada
 trail-patrons-set-category-guarantee = Regras de fiadores alteradas
 trail-patrons-set-category-long-overdue = Mudou se os exemplares em atraso são marcados sozinhos como perdidos
+trail-patrons-set-category-shelf-pickup = Mudou se estes leitores retiram a reserva onde o título está na estante
 trail-patrons-set-category-expiry-notice = Mudou se todos são avisados de que a inscrição está perto do fim
 trail-patrons-set-category-ages = Idades da categoria alteradas
 trail-patrons-set-category-self-renewal = Renovação pelo leitor alterada
@@ -4597,6 +4615,8 @@ holds-first-day = Primeiro dia em que interessa (opcional)
 holds-first-day-required = Primeiro dia em que interessa
 holds-last-day = Último dia em que ainda interessa (opcional)
 holds-last-day-required = Último dia em que ainda interessa
+holds-note = Observação (opcional)
+holds-note-of = Observação: { $note }
 holds-starts = a partir de { $date }
 holds-ends = até { $date }
 holds-place = Reservar
@@ -4606,6 +4626,7 @@ checkin-hold-cancelled-on-request = A reserva que aguardava este exemplar foi ca
 checkin-hold-reserved = Atende a uma reserva com retirada em { $branch }.
 checkin-hold-in-transit = Foi enviado para uma reserva com retirada em { $branch }.
 checkin-hold-waiting = Já aguarda aqui a retirada da reserva.
+checkin-hold-note = Observação da reserva: { $note }
 checkin-hold-set-aside = Separar para a reserva
 hold-set-aside-done = Está separado para a reserva.
 hold-set-aside-waiting = Coloque na estante de reservas; aguarda retirada até { $date }.
@@ -5252,6 +5273,19 @@ opac-self-renewal-debt = Você não pode renovar a inscrição aqui: a dívida �
 opac-self-renewal-no-later-day = Renovar agora não daria mais tempo à sua inscrição. Fale com a biblioteca.
 opac-hold-place = Reservar
 opac-save-record = Salvar registro
+opac-cite = Citar
+opac-cite-list = Citar estes títulos
+opac-cite-title = Citar
+opac-cite-back = Voltar ao registro
+opac-cite-back-list = Voltar à lista
+opac-cite-copy-all = Copiar todas
+opac-cite-copy-failed = O navegador não deixou copiar o texto. Selecione-o e copie à mão.
+opac-cite-check = Feita a partir do registro da biblioteca. Confira com a obra antes de entregar o seu texto.
+opac-cite-files = Arquivos para gerenciadores de referências
+opac-cite-left-out = { $count ->
+    [one] 1 título da lista ficou sem referência, porque o registro está incompleto.
+   *[other] { $count } títulos da lista ficaram sem referência, porque os registros estão incompletos.
+}
 opac-hold-hint = O primeiro exemplar que ficar livre é separado para você na biblioteca escolhida; avisamos quando estiver à sua espera.
 opac-hold-choose-hint = A biblioteca pede que você escolha o exemplar. Ele é separado para você na biblioteca escolhida quando ficar livre; avisamos quando estiver à sua espera.
 opac-hold-which = Qual exemplar
@@ -5364,6 +5398,9 @@ opac-hold-first-day-hint = A reserva guarda o lugar na fila, e nenhum exemplar �
 opac-hold-first-day-past = O primeiro dia já passou; escolha hoje ou um dia depois.
 opac-hold-first-day-missing = Escolha o primeiro dia em que interessa.
 opac-hold-later-day-not-allowed = A biblioteca não aceita reserva para um dia futuro; deixe o primeiro dia vazio.
+opac-hold-note-not-allowed = A biblioteca não aceita observação na reserva; deixe o campo vazio.
+opac-hold-note-too-long = A observação passa de 1.000 caracteres; encurte o texto.
+opac-hold-note-hint = Quem procura o título na biblioteca lê a observação, por exemplo qual volume você precisa.
 opac-hold-last-before-first = O último dia vem antes do primeiro; mude um dos dois.
 opac-hold-last-day-missing = Escolha o último dia em que ainda interessa.
 opac-hold-last-day-hint = Se nenhum exemplar ficar livre até lá, a reserva se encerra sozinha.
@@ -5374,6 +5411,8 @@ opac-hold-expired = A sua inscrição venceu. Renove-a no balcão da biblioteca 
 opac-hold-debt = Você deve mais que o limite para reservar; pague no balcão da biblioteca.
 opac-hold-already = Você já tem uma reserva deste registro.
 opac-hold-already-lent = Este título já está com você; é possível reservá-lo de novo depois de devolver.
+opac-hold-title-at-pickup = A biblioteca escolhida tem este título na estante: leve-o emprestado lá ou escolha outra biblioteca.
+opac-hold-pickup-on-shelf = { $branch } (está na estante de lá)
 opac-hold-too-many = Você já tem o máximo de reservas permitido.
 opac-hold-not-allowed = As regras da biblioteca não permitem reservar este registro.
 opac-hold-on-shelf = Há um exemplar na estante da biblioteca, por isso as regras da biblioteca não aceitam reserva agora: pegue-o emprestado no balcão.
@@ -5667,6 +5706,7 @@ draft-tie-title = Só o título é igual:
 draft-bring-instance = Só a Instância, nesta Obra
 draft-bring-expression = Como outra Obra desta família
 draft-under-work = Nova Instância da Obra “{ $work }”, que não muda.
+draft-left-out = Não veio, porque este catálogo não tem lugar para isso: { $properties }. O registro recebido fica guardado.
 draft-keys = As setas percorrem os registros. 1 traz a Obra e a Instância; 2, só a Instância para a Obra que este catálogo tem.
 draft-compare = Comparar e completar
 draft-beside = Os dois registros lado a lado
@@ -6135,6 +6175,12 @@ desk-status-saved = Regras do balcão gravadas.
 desk-status-error-number = A situação precisa ser um número de -99 a 99.
 desk-status-error-same = A regra dá a situação que o exemplar já tem. Escolha outra.
 desk-status-error-checkout = No empréstimo, a regra precisa dar uma situação. Só avisar a equipe vale apenas na devolução.
+desk-status-error-fills = Só uma situação abaixo de zero pode ficar fora das reservas. O exemplar com uma acima de zero já não atende reserva.
+no-hold-status-title = Situações que não atendem reserva
+no-hold-status-hint = O exemplar com situação de "não circula" acima de zero não atende reserva. O que tem situação abaixo de zero, como encomendado, é separado para a primeira reserva quando é devolvido. Ponha aqui as que não devem atender, como a de um exemplar ainda em preparo.
+no-hold-status-empty = Nenhuma: toda situação abaixo de zero atende reserva.
+no-hold-status-number = Número da situação, de -99 a -1
+no-hold-status-remove = Voltar a atender reservas
 checkin-status-moved = A situação do exemplar passou de "{ $from }" para "{ $to }".
 checkin-status-told = Situação deste exemplar: { $status }.
 checkin-lost-refunded = A cobrança da reposição foi devolvida: { $amount }.
@@ -6231,6 +6277,11 @@ import-propose-parent = Aponta para
 import-propose-by = Decidido por
 import-propose-by-you = Você
 import-propose-by-values = Os valores
+import-propose-by-source = O dump
+import-propose-primary = Chaves primárias declaradas pelo dump
+import-propose-declared = declarada pelo dump
+import-propose-disagreements = O dump e os valores discordam
+import-propose-disagreements-help = O dump declara que estas colunas apontam para uma tabela, e os valores apontam para outra. Escolha a certa ou deixe sem decidir.
 import-propose-with-orphans = Referências com linhas que não encontram nada. Declare-as no texto da receita se confirmar.
 import-propose-orphans = Linhas que não encontram nada
 import-propose-orphan-values = Valores que não encontram nada
@@ -7191,6 +7242,47 @@ studio-library-added = Relatório adicionado aos favoritos.
 studio-library-removed = Relatório retirado dos favoritos.
 studio-library-skipped = Uma alteração adicional não foi enviada. Confira a lista antes de tentar novamente.
 studio-library-error = Não foi possível atualizar o relatório. Tente novamente.
+report-all-title = Relatórios da instituição
+report-all-about = Quem abre o Estúdio de relatórios abre, executa e altera estes relatórios. Cada conta continua vendo só o que as suas permissões deixam.
+report-all-empty = A instituição ainda não tem relatórios. Entregue um dos seus, pelo histórico de revisões dele, no
+report-all-count = { $total ->
+    [one] 1 relatório. Página { $page } de { $pages }.
+   *[other] { $total } relatórios. Página { $page } de { $pages }.
+ }
+report-all-open = Detalhes
+report-all-saved-by = Revisão { $number }, gravada por { $who } em { $when } (UTC).
+report-all-saved = Revisão { $number }, gravada em { $when } (UTC).
+report-all-delete = Apagar este relatório
+report-all-delete-about = Ele deixa de existir para todos, com todas as revisões. As cópias já feitas ficam com quem as fez. O Histórico guarda o título.
+report-all-delete-now = Apagar para todos
+report-all-refused = Nada foi alterado: o relatório ou o grupo não existe mais, ou a sua conta não pode alterá-lo. Abra a página de novo para ver como está.
+report-all-behind = Nada foi gravado: { $who } gravou uma revisão mais nova em { $when } (UTC). Abra a revisão atual e faça a sua alteração nela.
+report-all-taken = Nada foi gravado: outro relatório já tem este título. Escolha outro.
+report-all-full = Nada foi gravado: cabem { $most } relatórios aqui, e todos os lugares estão em uso. Apague um primeiro.
+report-group = Grupo
+report-subgroup = Subgrupo
+report-group-any = Qualquer grupo
+report-group-none = Sem grupo
+report-group-invalid = Um nome tem até 60 caracteres em uma linha, e um subgrupo precisa de um grupo.
+report-shelf-title = Onde ele fica
+report-shelf-hint = Escolha um grupo que já existe ou escreva um novo. Sem grupo, o relatório aparece primeiro na lista.
+report-groups-title = Grupos de relatórios
+report-groups-about = Dar a um grupo o nome de outro junta os dois.
+report-groups-empty = Ainda não há grupos. Um grupo é criado quando um relatório é posto nele.
+report-group-count = { $count ->
+    [0] Nenhum relatório
+    [one] 1 relatório
+   *[other] { $count } relatórios
+ }
+report-group-rename = Renomear
+report-group-delete = Apagar
+report-group-delete-about = Os relatórios dele ficam, sem grupo. Os subgrupos dentro dele também são apagados.
+report-group-delete-now = Apagar o grupo
+report-give-title = Entregar à instituição
+report-give-about = O relatório sai dos seus, com as revisões, e passa a ser de todos. Quem abre o Estúdio de relatórios pode executá-lo, alterá-lo e apagá-lo. Para ficar com um só seu, faça uma cópia.
+report-give-name = Escreva um título de até 100 caracteres.
+report-give-now = Entregar a todos
+studio-saved-by = Gravada por
 studio-received = Compartilhados comigo
 studio-sharing = Compartilhar esta revisão
 studio-sharing-note = Confira o título e a definição antes de compartilhar. O destinatário pode salvar uma cópia privada. Revogar o acesso ou salvar uma nova revisão impede novas aberturas. As cópias já feitas ficam com o destinatário.
@@ -7275,6 +7367,7 @@ studio-send-none-holds = O Elzevir ainda não tem uma ferramenta que altere muit
 studio-send-note-patrons = Vão todos os leitores do relatório, não só os desta página. A ferramenta abre em outra aba, e nada muda até você confirmar nela. O Histórico da sua conta registra que você os mandou.
 studio-send-record-batch = Alterar registros em lote
 studio-send-library-list = Adicionar a uma lista da biblioteca
+studio-send-record-deletion = Apagar registros em lote
 studio-send-note-records = Vão todos os registros do relatório, não só os desta página. A ferramenta abre em outra aba, e nada muda até você confirmar nela.
 studio-send-none = Essa ferramenta não recebe o que este relatório lista. Rode o relatório de novo e escolha uma das ferramentas que ele oferece.
 studio-send-forbidden = “{ $tool }” pede uma permissão que esta conta não tem: { $permission }. Quem cuida das contas da equipe pode dá-la.
@@ -10185,6 +10278,7 @@ self-renewal-error-days = Os dias vão de 0 a 32.767, em números inteiros.
 self-renewal-error-debt = Digite a dívida como um valor, por exemplo 12,50.
 self-renewal-error-text = São no máximo 10 perguntas, e cada texto tem no máximo 500 caracteres.
 patron-category-long-overdue = Nunca marcar sozinho como perdidos os exemplares em atraso destes leitores
+patron-category-shelf-pickup = Pode sempre retirar a reserva numa biblioteca que tem o título na estante
 guarantor-view-title = O que os fiadores veem
 guarantor-view-staff-hint = Os fiadores que são leitores veem isto na própria conta do OPAC.
 guarantor-view-checkouts = Empréstimos atuais
@@ -10361,6 +10455,41 @@ delete-selection-left = { $count ->
     [one] O acervo parou de responder: 1 família não foi tentada e continua selecionada.
    *[other] O acervo parou de responder: { $count } famílias não foram tentadas e continuam selecionadas.
 }
+delete-records-title = Apagar os registros do relatório
+delete-records-confirm = { $count ->
+    [one] Apagar 1 registro
+   *[other] Apagar { $count } registros
+}
+delete-records-kept = { $count ->
+    [one] 1 registro fica
+   *[other] { $count } registros ficam
+}
+delete-records-gone = { $count ->
+    [one] 1 registro do relatório não está mais no acervo.
+   *[other] { $count } registros do relatório não estão mais no acervo.
+}
+delete-records-done = { $count ->
+    [0] Nenhum registro foi apagado
+    [one] 1 registro foi para a lixeira
+   *[other] { $count } registros foram para a lixeira
+}
+delete-records-stayed = { $count ->
+    [one] 1 registro ficou
+   *[other] { $count } registros ficaram
+}
+delete-records-left = { $count ->
+    [one] O acervo parou de responder: 1 registro não foi tentado. Rode o relatório de novo para enviá-lo.
+   *[other] O acervo parou de responder: { $count } registros não foram tentados. Rode o relatório de novo para enviá-los.
+}
+delete-records-changed = Mudou desde a prévia. Rode o relatório de novo antes de apagar.
+delete-records-work-question = Se uma obra ficar sem instâncias, o que acontece com ela?
+delete-records-work-stays = Ela fica, sem instâncias
+delete-records-work-goes = Ela vai junto, e o hub dela fica
+delete-records-work-and-hub-go = Ela vai junto, e também um hub que ficar sem obras
+delete-records-hub-question = Se um hub ficar sem obras, o que acontece com ele?
+delete-records-hub-stays = Ele fica, sem obras
+delete-records-hub-goes = Ele vai junto
+delete-records-bin = Abrir a lixeira
 history-block-deleted = Apagado: { $block }
 
 # Desfazer uma alteração (docs/specs/catalog/undo.md)
@@ -11171,6 +11300,7 @@ sources-charset-hint = Mude só quando os acentos saírem errados.
 sources-url = Endereço
 sources-version = Versão do SRU
 sources-schema = Esquema do registro
+sources-schema-hint = O comum é “marcxml”. Para registros em BIBFRAME, escreva o nome que este servidor dá, como “bibframe2” ou “lc_bf_instance”.
 sources-indexes = Índices de busca
 sources-indexes-hint = Como este servidor chama cada campo da busca, por exemplo “bath.isbn”. Um campo em branco é procurado no índice de qualquer campo.
 sources-attributes = Atributos de busca
@@ -11881,6 +12011,58 @@ catalog-settings-save = Salvar
 catalog-settings-saved = Configurações do catálogo salvas.
 catalog-settings-error-stale = Alguém mudou as configurações do catálogo enquanto isso. Confira e salve de novo.
 catalog-settings-error-format = Escolha um dos formatos.
+
+# The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i).
+harvest-sets-title = Coleta por outros catálogos
+harvest-sets-hint = Um conjunto é uma parte do catálogo que outra biblioteca ou um portal pode copiar sozinha, como uma coleção digital. Cada um acompanha uma busca do OPAC: o que entra ou sai da busca entra ou sai do conjunto. O que o público não vê não está em nenhum conjunto.
+harvest-sets-address = Os outros catálogos coletam por este endereço:
+harvest-sets-off = Ninguém pode coletar agora: o servidor de coleta está desligado na configuração do servidor (a seção [oai] do elzevir.toml). Os conjuntos ficam guardados e passam a ser oferecidos quando ele for ligado.
+harvest-sets-total = { $count ->
+        [0] Nenhum conjunto ainda. Sem conjuntos, só o catálogo inteiro é oferecido.
+        [one] { $count } conjunto
+       *[other] { $count } conjuntos
+    }
+harvest-sets-new = Novo conjunto
+harvest-sets-one = Conjunto { $name }
+harvest-sets-back = Voltar aos conjuntos
+harvest-sets-name = Nome
+harvest-sets-spec = Código do conjunto (setSpec)
+harvest-sets-spec-hint = Os outros catálogos pedem o conjunto por este código. Use letras sem acento, números, hífen e sublinhado; dois-pontos põem um conjunto dentro de outro, como em teses:direito. Mudar o código interrompe quem já coleta o conjunto.
+harvest-sets-source = O que ele tem
+harvest-sets-other = Outra busca, escrita no campo seguinte
+harvest-sets-source-saved = Buscas salvas
+harvest-sets-search = Outra busca do OPAC
+harvest-sets-source-hint = Escolha na lista, ou deixe “Outra busca” e cole o endereço de uma busca feita no OPAC. Uma busca salva que o OPAC não consegue fazer inteira não aparece na lista.
+harvest-sets-description = Descrição (opcional)
+harvest-sets-description-hint = Para quem coleta: o que o conjunto tem e a quem interessa.
+harvest-sets-now = Registros agora
+harvest-sets-count = { $count ->
+        [0] Nenhum registro
+        [one] { $count } registro
+       *[other] { $count } registros
+    }
+harvest-sets-stopped = O OPAC já não faz esta busca inteira, por isso o conjunto parou de acompanhar o catálogo. Abra-o e escolha de novo.
+harvest-sets-preview = Ver quantos registros
+harvest-sets-previewed = { $count ->
+        [0] Ainda não foi salvo. Nenhum registro estaria neste conjunto agora.
+        [one] Ainda não foi salvo. { $count } registro estaria neste conjunto agora.
+       *[other] Ainda não foi salvo. { $count } registros estariam neste conjunto agora.
+    }
+harvest-sets-see = Ver no OPAC
+harvest-sets-saved = Conjunto salvo. A próxima coleta já o encontra.
+harvest-sets-deleted = Conjunto apagado. Os registros dele continuam no catálogo.
+harvest-sets-delete = Apagar este conjunto
+harvest-sets-delete-warning = Os outros catálogos não poderão mais pedir este conjunto, e o protocolo não tem como avisá-los. Nenhum registro é apagado do catálogo.
+harvest-sets-delete-confirm = Apagar o conjunto
+harvest-sets-error-spec = Nada foi salvo: o código tem de 1 a { $limit } caracteres, só letras sem acento, números e - _ . ! ~ * ' ( ), com dois-pontos entre os níveis.
+harvest-sets-error-taken = Nada foi salvo: outro conjunto já tem o código { $spec }. Escolha outro.
+harvest-sets-error-name = Nada foi salvo: o nome tem de 1 a { $limit } caracteres.
+harvest-sets-error-description = Nada foi salvo: a descrição tem { $given } caracteres, e o máximo é { $limit }.
+harvest-sets-error-empty = Nada foi salvo: diga o que o conjunto tem. Escolha na lista, ou escreva outra busca.
+harvest-sets-error-search = Nada foi salvo: o OPAC não faria esta busca inteira, ou ela encontra o catálogo todo, e o conjunto teria mais do que você escolheu. Escolha na lista, ou faça a busca no OPAC e cole o endereço dela.
+harvest-sets-error-many = Nada foi salvo: a biblioteca já tem { $limit } conjuntos, o máximo que guarda. Apague um antes.
+harvest-sets-error-gone = Nada foi salvo: alguém apagou este conjunto enquanto isso.
+harvest-sets-error-stale = Nada foi salvo: alguém mudou este conjunto enquanto isso. O que você digitou continua aqui; salve de novo para ficar com o seu.
 
 # What the public does not see by rule (docs/specs/catalog/opac-visibility.md, items 18 to 21).
 opac-rules-title = O que o público não vê
@@ -14460,6 +14642,90 @@ cancel-reasons-name = Nome do motivo
 cancel-reasons-new = Novo motivo
 cancel-reasons-saved = Salvo.
 cancel-reasons-link = Motivos de cancelamento de pedidos
+order-sheet-title = Planilha das linhas
+order-sheet-hint = Uma linha da planilha para cada linha do pedido. As canceladas ficam de fora.
+order-sheet-model = Colunas
+order-sheet-standard = Colunas padrão
+order-sheet-format = Tipo de arquivo
+order-sheet-format-model = O das colunas escolhidas
+order-sheet-format-xlsx = Excel (.xlsx)
+order-sheet-format-ods = OpenDocument (.ods)
+order-sheet-format-semicolon = Texto separado por ponto e vírgula (.csv)
+order-sheet-format-comma = Texto separado por vírgulas (.csv)
+order-sheet-format-tab = Texto separado por tabulações (.tsv)
+order-sheet-download = Baixar a planilha
+order-sheet-yes = Sim
+order-sheet-no = Não
+order-sheet-models-title = Modelos de colunas das planilhas
+order-sheet-models-hint = Quais colunas a planilha de uma cesta tem, em que ordem e com que títulos, como os que o setor de compras pede. Quem trabalha com cestas pode escolher um modelo.
+order-sheet-models-empty = Ainda não há modelos. As colunas padrão estão sempre disponíveis.
+order-sheet-models-back = Voltar aos modelos
+order-sheet-model-new = Novo modelo de colunas
+order-sheet-model-record = Modelo de colunas
+order-sheet-model-name = Nome do modelo
+order-sheet-model-saved = O modelo foi salvo.
+order-sheet-model-deleted = O modelo foi apagado.
+order-sheet-model-delete = Apagar o modelo
+order-sheet-model-delete-hint = Os arquivos já baixados continuam como estão.
+order-sheet-column = Coluna
+order-sheet-columns = Colunas no arquivo
+order-sheet-position = Posição
+order-sheet-heading = Título próprio
+order-sheet-position-of = Posição da coluna { $column }
+order-sheet-heading-of = Título próprio da coluna { $column }
+order-sheet-columns-hint = Dê um número a cada coluna que o arquivo terá: a 1 vem primeiro. Uma coluna sem número fica de fora, e o título dela não é guardado. Deixe o título vazio para usar o nome da coluna.
+order-sheet-error-name = O nome do modelo tem de 1 a 100 caracteres.
+order-sheet-error-name-taken = Outro modelo já tem este nome. Escolha outro.
+order-sheet-error-no-columns = O modelo não tem nenhuma coluna. Dê uma posição a pelo menos uma.
+order-sheet-error-repeated-column = A coluna { $column } aparece duas vezes.
+order-sheet-error-position = A posição da coluna { $column } não é um número inteiro a partir de 1.
+order-sheet-error-heading = O título da coluna { $column } tem no máximo 100 caracteres.
+order-sheet-error-repeated-heading = O título da coluna { $column } já é o de outra coluna. Dê a ela um título próprio.
+order-sheet-error-unknown = Este modelo foi apagado.
+order-sheet-error-stale = Alguém mudou este modelo depois que você o abriu. Abra de novo para ver como está agora e faça a sua mudança.
+order-sheet-column-line = Número da linha do pedido
+order-sheet-column-status = Situação
+order-sheet-column-created = Criada em
+order-sheet-column-title = Título
+order-sheet-column-author = Autor
+order-sheet-column-publisher = Editora
+order-sheet-column-published = Data de publicação
+order-sheet-column-edition = Edição
+order-sheet-column-series = Série
+order-sheet-column-isbn = ISBN
+order-sheet-column-quantity = Exemplares
+order-sheet-column-received = Exemplares recebidos
+order-sheet-column-fund = Código do fundo
+order-sheet-column-fund-name = Nome do fundo
+order-sheet-column-budget = Orçamento
+order-sheet-column-currency = Moeda
+order-sheet-column-list-price = Preço de lista
+order-sheet-column-discount = Desconto (%)
+order-sheet-column-tax-rate = Alíquota de imposto (%)
+order-sheet-column-replacement = Preço de reposição
+order-sheet-column-unit = Preço unitário efetivo
+order-sheet-column-retail-included = Preço de varejo com imposto
+order-sheet-column-retail-excluded = Preço de varejo sem imposto
+order-sheet-column-estimated-included = Custo estimado com imposto
+order-sheet-column-estimated-excluded = Custo estimado sem imposto
+order-sheet-column-tax-value = Imposto da linha
+order-sheet-column-total = Total com imposto
+order-sheet-column-uncertain = Preço incerto
+order-sheet-column-expected = Previsão de chegada
+order-sheet-column-note = Nota para a equipe
+order-sheet-column-vendor-note = Nota para o fornecedor
+order-sheet-column-basket = Número da cesta
+order-sheet-column-basket-name = Nome da cesta
+order-sheet-column-contract = Contrato
+order-sheet-column-contract-number = Número do contrato
+order-sheet-column-billing = Unidade de faturamento
+order-sheet-column-delivery = Unidade de entrega
+order-sheet-column-group = Grupo de cestas
+order-sheet-column-group-billing = Unidade de faturamento do grupo
+order-sheet-column-group-delivery = Local de entrega do grupo
+order-sheet-column-vendor = Fornecedor
+order-sheet-column-vendor-account = Número da conta no fornecedor
+order-sheet-column-vendor-address = Endereço do fornecedor
 order-search-link = Buscar linhas de pedido
 order-search-title = Linhas de pedido
 order-search-hint = Encontre as linhas de todas as cestas por título, ISBN, fornecedor, cesta, fundo, situação ou dia do pedido. Todos os critérios informados devem valer; linhas canceladas só aparecem quando a situação as pede.

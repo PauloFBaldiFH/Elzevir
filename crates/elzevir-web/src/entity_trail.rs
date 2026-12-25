@@ -279,6 +279,19 @@ const OPAC_RULES: Kept = Kept {
     back: "trail-opac-rules-back",
 };
 
+/// The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i), one entity.
+const HARVEST_SETS: Kept = Kept {
+    entity: AuditEntity::Settings,
+    access: crate::harvest_sets::offered,
+    scope: "",
+    page: |_| crate::harvest_sets::LIST.to_owned(),
+    address: |_| format!("{}/historico", crate::harvest_sets::LIST),
+    about: "trail-harvest-sets-about",
+    gone: "trail-harvest-sets-about",
+    list: crate::harvest_sets::LIST,
+    back: "harvest-sets-back",
+};
+
 /// The servers records are copied from (docs/specs/catalog/copy-cataloging.md, item 4).
 const SOURCE_SERVER: Kept = Kept {
     entity: AuditEntity::SourceServer,
@@ -290,6 +303,20 @@ const SOURCE_SERVER: Kept = Kept {
     gone: "trail-source-server-gone",
     list: crate::source_servers::LIST,
     back: "trail-source-server-back",
+};
+
+/// A saved report (docs/specs/operations/reports.md, "Reports of the institution", item 7).
+/// Whether the account may open this one is asked before the page is read.
+const REPORT: Kept = Kept {
+    entity: AuditEntity::Report,
+    access: crate::report_studio::uses_studio,
+    scope: "",
+    page: |id| format!("/equipe/relatorios/estudio/{id}/historico"),
+    address: |id| format!("/equipe/relatorios/estudio/{id}/alteracoes"),
+    about: "trail-report-about",
+    gone: "trail-report-gone",
+    list: crate::report_studio::institution::LIST,
+    back: "trail-report-back",
 };
 
 /// A task of the server, whose name is the interface's and not the store's.
@@ -446,6 +473,11 @@ const RECENT: &[(&str, &Kept, Option<i64>)] = &[
     ),
     (
         "administration",
+        &HARVEST_SETS,
+        Some(elzevir_app::audit_entities::OAI_SETS),
+    ),
+    (
+        "administration",
         &APPEARANCE,
         Some(elzevir_app::audit_entities::APPEARANCE),
     ),
@@ -530,6 +562,7 @@ pub(crate) fn routes() -> Router<AppState> {
             get(policy),
         )
         .route("/equipe/leitores/categorias/{id}/historico", get(category))
+        .route("/equipe/relatorios/estudio/{id}/alteracoes", get(report))
         .route("/equipe/admin/regras/historico", get(rules))
         .route("/equipe/admin/catalogo/historico", get(catalog_settings))
         .route("/equipe/admin/visibilidade/historico", get(opac_rules))
@@ -538,6 +571,7 @@ pub(crate) fn routes() -> Router<AppState> {
             "/equipe/admin/valores-padrao/historico",
             get(record_defaults),
         )
+        .route("/equipe/admin/coleta/historico", get(harvest_sets))
         .route("/equipe/admin/aparencia/historico", get(appearance))
         .route("/equipe/admin/escolhas/historico", get(circulation_choices))
         .route("/equipe/admin/ia/historico", get(ai_center))
@@ -703,6 +737,12 @@ one!(
     elzevir_app::audit_entities::RECORD_DEFAULTS
 );
 one!(
+    /// `GET /equipe/admin/coleta/historico`: the History of the sets offered for harvest.
+    harvest_sets,
+    HARVEST_SETS,
+    elzevir_app::audit_entities::OAI_SETS
+);
+one!(
     /// `GET /equipe/admin/escolhas/historico`: the policy choices' History.
     circulation_choices,
     CIRCULATION_CHOICES,
@@ -720,6 +760,21 @@ one!(
     APPEARANCE,
     elzevir_app::audit_entities::APPEARANCE
 );
+
+/// `GET /equipe/relatorios/estudio/{id}/alteracoes`: a report's History. That of a report of
+/// one person is only theirs. One that is gone was of the institution, because a person's own
+/// is never deleted.
+pub(crate) async fn report(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Query(query): Query<TrailQuery>,
+) -> Response {
+    match crate::report_studio::institution::may_read(&state, &headers, id).await {
+        Ok(()) => history(&state, &headers, id, query.page(), &REPORT).await,
+        Err(response) => response,
+    }
+}
 
 /// What the page read.
 struct Read {

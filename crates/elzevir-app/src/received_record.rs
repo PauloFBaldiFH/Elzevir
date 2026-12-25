@@ -1,19 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A record as a source sent it, brought to MARC21 in UTF-8 when it is UNIMARC
-//! (docs/specs/catalog/draft-sources.md, items 14a and 14b).
+//! (docs/specs/catalog/draft-sources.md, items 14a and 14b), or read into the model when it
+//! is BIBFRAME (docs/specs/catalog/copy-cataloging.md, item 33).
 
 use elzevir_marc::Record;
 
 use crate::catalog::OriginalRecord;
-use crate::drafts::{Draft, DraftSummary, without_local_fields};
+use crate::drafts::{Draft, DraftSummary, FoundRecord, without_local_fields};
+use crate::rdf::{foreign_record, read_rdf_xml};
 use crate::unimarc::{UnimarcCharset, decode_as, recognizes, to_marc21};
 
 /// One record of an answer, ready for the mapping.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReceivedRecord {
-    /// MARC21 in UTF-8: the record itself, or the projection of a UNIMARC one.
-    pub record: Record,
-    /// The UNIMARC record behind a projection.
+    /// The record itself, or the MARC21 projection of a UNIMARC one.
+    pub record: FoundRecord,
+    /// The UNIMARC record behind a projection, or the BIBFRAME document.
     pub original: Option<OriginalRecord>,
 }
 
@@ -26,10 +28,27 @@ impl ReceivedRecord {
             Self::unimarc(&record, UnimarcCharset::Utf8)
         } else {
             Some(Self {
-                record,
+                record: record.into(),
                 original: None,
             })
         }
+    }
+
+    /// The record an RDF/XML document describes in BIBFRAME, with the document kept beside
+    /// it. `None` when it cannot be read or describes none.
+    #[must_use]
+    pub fn bibframe(document: Vec<u8>) -> Option<Self> {
+        let found = foreign_record(&read_rdf_xml(&document).ok()?)?;
+        Some(Self {
+            record: FoundRecord::Bibframe(Box::new(found)),
+            original: Some(OriginalRecord {
+                serialization: "RDF/XML".to_owned(),
+                bytes: document,
+                declared: "UTF-8".to_owned(),
+                decoded: "UTF-8".to_owned(),
+                family: "BIBFRAME".to_owned(),
+            }),
+        })
     }
 
     /// The MARC21 projection of the UNIMARC `record`, its characters read as `charset`
@@ -48,7 +67,7 @@ impl ReceivedRecord {
         let mut bytes = Vec::new();
         kept.write_iso2709(&mut bytes).ok()?;
         Some(Self {
-            record: to_marc21(&kept),
+            record: to_marc21(&kept).into(),
             original: Some(OriginalRecord {
                 serialization: "ISO 2709".to_owned(),
                 bytes,
@@ -189,6 +208,26 @@ mod tests {
             fields: vec![data(*b"245", &[(b'a', b"Dom Casmurro")])],
         };
         let received = ReceivedRecord::of_utf8(marc21.clone()).unwrap();
-        assert_eq!((received.record, received.original), (marc21, None));
+        assert_eq!(
+            (received.record, received.original),
+            (FoundRecord::Marc(marc21), None)
+        );
+    }
+
+    #[test]
+    fn a_bibframe_document_becomes_a_draft_that_keeps_it() {
+        let document = include_bytes!("../tests/data/bibframe/book.rdf").to_vec();
+        let received = ReceivedRecord::bibframe(document.clone()).unwrap();
+        let draft = received.draft("sru:Exemplo").unwrap();
+        assert_eq!(draft.summary.title, "O rio das águas claras : romance");
+        assert_eq!(draft.summary.author.as_deref(), Some("Prado, Lia, 1950-"));
+        assert_eq!(draft.summary.isbns, ["9780000000002"]);
+        let new = approved(&draft).unwrap();
+        assert_eq!(new.source, None);
+        assert_eq!(new.instance.origin.as_deref(), Some("sru:Exemplo"));
+        let original = new.instance.original.unwrap();
+        assert_eq!(original.family, "BIBFRAME");
+        assert_eq!(original.bytes, document);
+        assert_eq!(ReceivedRecord::bibframe(b"<rdf".to_vec()), None);
     }
 }

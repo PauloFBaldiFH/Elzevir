@@ -2100,6 +2100,7 @@ draft-tie-title = Same title only:
 draft-bring-instance = Only the Instance, in this Work
 draft-bring-expression = As another Work of this family
 draft-under-work = New Instance of the Work “{ $work }”, which does not change.
+draft-left-out = Not brought, because this catalog has no place for it: { $properties }. The record as received is kept.
 draft-keys = Arrows walk the records. 1 brings the Work and the Instance, 2 only the Instance into the Work this catalog has.
 draft-compare = Compare and complete
 draft-beside = The two records side by side
@@ -3511,6 +3512,10 @@ choice-holds-on-damaged-items = May a damaged item be held and fill a hold? With
 choice-holds-on-damaged-items-search = hold, damaged, broken, repair, status, item, AllowHoldsOnDamagedItems
 choice-holds-on-own-loans = May a patron hold a title they already have on loan? With "No", they return it first.
 choice-holds-on-own-loans-search = hold, loan, same, title, again, queue, AllowHoldsOnPatronsPossessions
+choice-pickup-where-on-shelf = May patrons choose to pick a hold up at a library that has the title on the shelf? With "No", they go there and borrow it.
+choice-pickup-where-on-shelf-search = hold, pickup, shelf, available, branch, OPAC, OPACHoldsIfAvailableAtPickup
+choice-patron-notes = May patrons write a note on a hold, in the OPAC and the API, and read the one it has? Staff may always write one.
+choice-patron-notes-search = hold, note, comment, message, patron, OPAC, OpacHoldNotes
 choice-renew-when-copies-fill-holds = Can a loan be renewed when other copies on the shelf are enough for everyone waiting for the title? With "No", any hold the item could fill stops the renewal.
 choice-renew-when-copies-fill-holds-search = hold, renewal, renew, copies, copy, shelf, queue, waiting, automatic, AllowRenewalIfOtherItemsAvailable
 choice-group-enrolment = Enrolment
@@ -4517,6 +4522,8 @@ calendar-error-dates = These dates do not make a range: the last day comes befor
 checkout-error-unknown-barcode = No item has this barcode.
 hold-error-first-day-past = The first day chosen for the hold has already gone by. Choose today or a later day, or leave it empty.
 hold-error-later-day-not-allowed = The library takes no hold for a later day. Source: Policy choices, group "Holds". Leave the first day empty, or change that choice.
+hold-error-note-not-allowed = The library takes no note from patrons on a hold. Source: Policy choices, group "Holds". Leave the note empty, or change that choice.
+hold-error-note-too-long = The note has more than 1,000 characters, the most a hold keeps. Shorten it and place the hold again.
 hold-error-last-before-first = The last day chosen for the hold comes before the first one. Change one of the two.
 hold-error-first-day-missing = The library asks for the first day of the hold. Choose it and place the hold again.
 hold-error-last-day-missing = The library asks for the last day of the hold. Choose it and place the hold again.
@@ -6172,6 +6179,13 @@ trail-reports-run-own = report { $number }
 trail-reports-run-received = a report shared by a colleague
 trail-reports-run-unsaved = a report not saved yet
 trail-reports-save = Report saved
+trail-reports-give = Given to the institution as "{ $name }"
+trail-reports-shelve = Put in another group
+trail-reports-remove = Deleted for everyone: "{ $name }"
+trail-reports-group = Group of reports changed
+trail-report-about = History of the report "{ $name }"
+trail-report-gone = History of report { $number }, which was deleted
+trail-report-back = Back to the report
 trail-catalog-create-branch = Branch added: { $name }
 trail-catalog-create-policy = Circulation policy added: { $name }
 trail-catalog-change-registry-create = Added: { $name }
@@ -6196,6 +6210,10 @@ trail-rules-about = Circulation rules
 trail-rules-back = Back to the circulation rules
 trail-catalog-settings-about = Catalog settings
 trail-catalog-settings-back = Back to the catalog settings
+trail-harvest-sets-about = Harvest by other catalogs
+trail-harvest-sets-added = Set “{ $name }” ({ $spec }) added, with the search { $search }
+trail-harvest-sets-changed = Set “{ $name }” ({ $spec }) saved, with the search { $search }
+trail-harvest-sets-deleted = Set “{ $name }” deleted
 trail-opac-rules-about = What the public does not see
 trail-opac-rules-back = Back to the rules
 trail-opac-rules-save = { $count ->
@@ -6224,6 +6242,7 @@ trail-patrons-update-category = Category saved: { $name }
 trail-patrons-delete-category = Category deleted
 trail-patrons-set-category-guarantee = Guarantor rules changed
 trail-patrons-set-category-long-overdue = Whether overdue Items are declared lost by themselves changed
+trail-patrons-set-category-shelf-pickup = Whether these patrons pick holds up where the title is on the shelf changed
 trail-patrons-set-category-expiry-notice = Whether everyone is told that the enrolment is about to end changed
 trail-patrons-set-category-ages = Ages of the category changed
 trail-patrons-set-category-self-renewal = Renewal by the patron changed
@@ -6318,6 +6337,8 @@ holds-first-day = First day it is wanted (optional)
 holds-first-day-required = First day it is wanted
 holds-last-day = Last day it is still wanted (optional)
 holds-last-day-required = Last day it is still wanted
+holds-note = Note (optional)
+holds-note-of = Note: { $note }
 holds-starts = from { $date }
 holds-ends = until { $date }
 holds-place = Place hold
@@ -6327,6 +6348,7 @@ checkin-hold-cancelled-on-request = The hold that waited for this Item was cance
 checkin-hold-reserved = It fills a hold to pick up at { $branch }.
 checkin-hold-in-transit = It was sent for a hold to pick up at { $branch }.
 checkin-hold-waiting = It is already waiting here for its hold.
+checkin-hold-note = Note of the hold: { $note }
 checkin-hold-set-aside = Set aside for the hold
 hold-set-aside-done = It is set aside for the hold.
 hold-set-aside-waiting = Put it on the hold shelf; it waits until { $date }.
@@ -6970,6 +6992,19 @@ opac-self-renewal-debt = You cannot renew your enrolment here: { $owed } is owed
 opac-self-renewal-no-later-day = Renewing now would not give your enrolment more time. Please talk to the library.
 opac-hold-place = Place a hold
 opac-save-record = Save record
+opac-cite = Cite
+opac-cite-list = Cite these titles
+opac-cite-title = Cite
+opac-cite-back = Back to the record
+opac-cite-back-list = Back to the list
+opac-cite-copy-all = Copy all
+opac-cite-copy-failed = The browser did not let the text be copied. Select it and copy it by hand.
+opac-cite-check = Made from the library's record. Check it against the work before you hand in your text.
+opac-cite-files = Files for reference managers
+opac-cite-left-out = { $count ->
+    [one] 1 title of the list has no reference, because its record is incomplete.
+   *[other] { $count } titles of the list have no reference, because their records are incomplete.
+}
 opac-hold-hint = The first copy to come free is set aside for you at the library you choose; we let you know when it is waiting.
 opac-hold-choose-hint = The library asks you to choose the item. It is set aside for you at the library you choose when it comes free; we let you know when it is waiting.
 opac-hold-which = Which item
@@ -7082,6 +7117,9 @@ opac-hold-first-day-hint = The hold keeps its place in the queue, and no copy is
 opac-hold-first-day-past = The first day has already gone by; choose today or a later day.
 opac-hold-first-day-missing = Choose the first day you want it.
 opac-hold-later-day-not-allowed = The library takes no hold for a later day; leave the first day empty.
+opac-hold-note-not-allowed = The library takes no note on a hold; leave it empty.
+opac-hold-note-too-long = The note has more than 1,000 characters; shorten it.
+opac-hold-note-hint = The staff who look for the title read it, for example which volume you need.
 opac-hold-last-before-first = The last day comes before the first one; change one of the two.
 opac-hold-last-day-missing = Choose the last day you still want it.
 opac-hold-last-day-hint = If no copy is free by then, the hold ends by itself.
@@ -7092,6 +7130,8 @@ opac-hold-expired = Your enrolment has ended. Renew it at the library desk to pl
 opac-hold-debt = You owe more than the limit for placing holds; please pay at the library desk.
 opac-hold-already = You already have a hold on this record.
 opac-hold-already-lent = You already have this title on loan; you can hold it again after you return it.
+opac-hold-title-at-pickup = The library you chose has this title on the shelf: borrow it there, or choose another library.
+opac-hold-pickup-on-shelf = { $branch } (it is on the shelf there)
 opac-hold-too-many = You have as many holds as allowed.
 opac-hold-not-allowed = This record cannot be held under the library's rules.
 opac-hold-on-shelf = A copy is on the shelf at the library, so the library’s rules take no hold now: borrow it at the desk.
@@ -7725,6 +7765,12 @@ desk-status-saved = Rules of the desk saved.
 desk-status-error-number = The status must be a number from -99 to 99.
 desk-status-error-same = The rule gives the status the Item already has. Choose another one.
 desk-status-error-checkout = When an Item is lent, the rule must give a status. Telling the staff works only for returns.
+desk-status-error-fills = Only a status below zero can be left out of the holds. An Item with one above zero fills no hold already.
+no-hold-status-title = Statuses whose Items fill no hold
+no-hold-status-hint = An Item with a "not for loan" status above zero fills no hold. One with a status below zero, such as on order, is set aside for the first hold when it is returned. Put here the ones below zero that should not be, such as an Item still being processed.
+no-hold-status-empty = None: every status below zero fills holds.
+no-hold-status-number = Status number, from -99 to -1
+no-hold-status-remove = Fill holds again
 checkin-status-moved = The status of the Item changed from "{ $from }" to "{ $to }".
 checkin-status-told = Status of this Item: { $status }.
 checkin-lost-refunded = The replacement charge was refunded: { $amount }.
@@ -7821,6 +7867,11 @@ import-propose-parent = Refers to
 import-propose-by = Decided by
 import-propose-by-you = You
 import-propose-by-values = The values
+import-propose-by-source = The dump
+import-propose-primary = Primary keys declared by the dump
+import-propose-declared = declared by the dump
+import-propose-disagreements = The dump and the values disagree
+import-propose-disagreements-help = The dump declares that these columns refer to one table, and their values point to another. Choose the right one, or leave it undecided.
 import-propose-with-orphans = References with rows that match nothing. Declare them in the recipe text if you confirm them.
 import-propose-orphans = Rows that match nothing
 import-propose-orphan-values = Values that match nothing
@@ -8781,6 +8832,47 @@ studio-library-added = Report added to favorites.
 studio-library-removed = Report removed from favorites.
 studio-library-skipped = An additional change was not sent. Check the list before trying again.
 studio-library-error = Could not update the report. Please try again.
+report-all-title = Reports of the institution
+report-all-about = Everyone who opens the Report Studio opens, runs, and changes these reports. Each account still sees only what its own permissions let it see.
+report-all-empty = The institution has no report yet. Give it one of yours, from its revision history, in the
+report-all-count = { $total ->
+    [one] 1 report. Page { $page } of { $pages }.
+   *[other] { $total } reports. Page { $page } of { $pages }.
+ }
+report-all-open = Details
+report-all-saved-by = Revision { $number }, saved by { $who } at { $when } (UTC).
+report-all-saved = Revision { $number }, saved at { $when } (UTC).
+report-all-delete = Delete this report
+report-all-delete-about = It stops existing for everyone, with all its revisions. Copies already made stay with whoever made them. The History keeps its title.
+report-all-delete-now = Delete for everyone
+report-all-refused = Nothing was changed: the report or the group is not there any more, or your account may not change it. Open the page again to see how it stands.
+report-all-behind = Nothing was saved: { $who } saved a newer revision at { $when } (UTC). Open the current revision and make your change there.
+report-all-taken = Nothing was saved: another report has this title. Choose another one.
+report-all-full = Nothing was saved: there can be { $most } reports here, and all are in use. Delete one first.
+report-group = Group
+report-subgroup = Subgroup
+report-group-any = Any group
+report-group-none = No group
+report-group-invalid = A name takes up to 60 characters in one line, and a subgroup needs a group.
+report-shelf-title = Where it stands
+report-shelf-hint = Pick a group that is there or write a new one. Without a group, the report is listed first.
+report-groups-title = Groups of reports
+report-groups-about = Giving a group the name of another joins the two.
+report-groups-empty = There is no group yet. One is created when a report is put in it.
+report-group-count = { $count ->
+    [0] No reports
+    [one] 1 report
+   *[other] { $count } reports
+ }
+report-group-rename = Rename
+report-group-delete = Delete
+report-group-delete-about = Its reports stay, with no group. The subgroups inside it are deleted too.
+report-group-delete-now = Delete the group
+report-give-title = Give to the institution
+report-give-about = The report leaves yours, with its revisions, and becomes everyone's. Whoever opens the Report Studio can run it, change it, and delete it. To keep one for yourself, make a copy.
+report-give-name = Write a title of up to 100 characters.
+report-give-now = Give to everyone
+studio-saved-by = Saved by
 studio-received = Shared with me
 studio-sharing = Share this revision
 studio-sharing-note = Review the title and definition before sharing. The recipient can save a private copy. Revoking access or saving a new revision prevents future opens. Copies already made stay with the recipient.
@@ -8865,6 +8957,7 @@ studio-send-none-holds = Elzevir has no tool yet that changes many holds at once
 studio-send-note-patrons = Every patron of the report goes, not only those on this page. The tool opens in another tab, and nothing changes until you confirm there. The History of your account notes that you sent them.
 studio-send-record-batch = Change records in batch
 studio-send-library-list = Add to a library list
+studio-send-record-deletion = Delete records in batch
 studio-send-note-records = Every record of the report goes, not only those on this page. The tool opens in another tab, and nothing changes until you confirm there.
 studio-send-none = That tool does not take what this report lists. Run the report again and choose one of the tools it offers.
 studio-send-forbidden = “{ $tool }” needs a permission this account does not have: { $permission }. Whoever manages the staff accounts can give it.
@@ -10191,6 +10284,7 @@ self-renewal-error-days = The days go from 0 to 32,767, in whole numbers.
 self-renewal-error-debt = Type the debt as an amount, such as 12.50.
 self-renewal-error-text = There are at most 10 questions, and each text has at most 500 characters.
 patron-category-long-overdue = Never declare these patrons' overdue Items lost by themselves
+patron-category-shelf-pickup = May always pick a hold up at a library that has the title on the shelf
 guarantor-view-title = What the guarantors see
 guarantor-view-staff-hint = The guarantors who are patrons see these on their own OPAC account.
 guarantor-view-checkouts = Current loans
@@ -10367,6 +10461,41 @@ delete-selection-left = { $count ->
     [one] The catalog stopped answering: 1 family was not tried, and is still selected.
    *[other] The catalog stopped answering: { $count } families were not tried, and are still selected.
 }
+delete-records-title = Delete the records of the report
+delete-records-confirm = { $count ->
+    [one] Delete 1 record
+   *[other] Delete { $count } records
+}
+delete-records-kept = { $count ->
+    [one] 1 record stays
+   *[other] { $count } records stay
+}
+delete-records-gone = { $count ->
+    [one] 1 record of the report is no longer in the catalog.
+   *[other] { $count } records of the report are no longer in the catalog.
+}
+delete-records-done = { $count ->
+    [0] No record was deleted
+    [one] 1 record sent to the bin
+   *[other] { $count } records sent to the bin
+}
+delete-records-stayed = { $count ->
+    [one] 1 record stayed
+   *[other] { $count } records stayed
+}
+delete-records-left = { $count ->
+    [one] The catalog stopped answering: 1 record was not tried. Run the report again to send it.
+   *[other] The catalog stopped answering: { $count } records were not tried. Run the report again to send them.
+}
+delete-records-changed = It changed since the preview. Run the report again before you delete it.
+delete-records-work-question = If a Work is left without Instances, what happens to it?
+delete-records-work-stays = It stays, without Instances
+delete-records-work-goes = It goes too, and its Hub stays
+delete-records-work-and-hub-go = It goes too, and so does a Hub left without Works
+delete-records-hub-question = If a Hub is left without Works, what happens to it?
+delete-records-hub-stays = It stays, without Works
+delete-records-hub-goes = It goes too
+delete-records-bin = Open the bin
 history-block-deleted = Deleted: { $block }
 
 # Undoing a change (docs/specs/catalog/undo.md)
@@ -11177,6 +11306,7 @@ sources-charset-hint = Change it only when accents come out wrong.
 sources-url = Address
 sources-version = SRU version
 sources-schema = Record schema
+sources-schema-hint = “marcxml” is the usual one. For records in BIBFRAME, write the name this server gives, such as “bibframe2” or “lc_bf_instance”.
 sources-indexes = Search indexes
 sources-indexes-hint = How this server names each field of a search, such as “bath.isbn”. A field left blank is searched in the index of any field.
 sources-attributes = Search attributes
@@ -11880,6 +12010,58 @@ catalog-settings-save = Save
 catalog-settings-saved = Catalog settings saved.
 catalog-settings-error-stale = Someone changed the catalog settings meanwhile. Review them and save again.
 catalog-settings-error-format = Choose one of the formats.
+
+# The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i).
+harvest-sets-title = Harvest by other catalogs
+harvest-sets-hint = A set is a part of the catalog that another library or a portal can copy on its own, such as a digital collection. Each one follows a search of the OPAC: what enters or leaves the search enters or leaves the set. What the public does not see is in no set.
+harvest-sets-address = Other catalogs harvest from this address:
+harvest-sets-off = Nobody can harvest now: the harvest server is off in the server's configuration (the [oai] section of elzevir.toml). The sets are kept and start to be offered when it is turned on.
+harvest-sets-total = { $count ->
+        [0] No set yet. Without sets, only the whole catalog is offered.
+        [one] { $count } set
+       *[other] { $count } sets
+    }
+harvest-sets-new = New set
+harvest-sets-one = Set { $name }
+harvest-sets-back = Back to the sets
+harvest-sets-name = Name
+harvest-sets-spec = Code of the set (setSpec)
+harvest-sets-spec-hint = The other catalogs ask for the set by this code. Use letters without accents, digits, hyphen and underscore; a colon puts one set inside another, as in theses:law. Changing it interrupts whoever already harvests the set.
+harvest-sets-source = What is in it
+harvest-sets-other = Another search, written in the next field
+harvest-sets-source-saved = Saved searches
+harvest-sets-search = Another search of the OPAC
+harvest-sets-source-hint = Choose from the list, or leave “Another search” and paste the address of a search made in the OPAC. A saved search that the OPAC cannot make whole is not in the list.
+harvest-sets-description = Description (optional)
+harvest-sets-description-hint = For whoever harvests: what the set has and for whom it is.
+harvest-sets-now = Records now
+harvest-sets-count = { $count ->
+        [0] No record
+        [one] { $count } record
+       *[other] { $count } records
+    }
+harvest-sets-stopped = The OPAC no longer makes this search whole, so the set stopped following the catalog. Open it and choose again.
+harvest-sets-preview = See how many records
+harvest-sets-previewed = { $count ->
+        [0] Not saved yet. No record would be in this set now.
+        [one] Not saved yet. { $count } record would be in this set now.
+       *[other] Not saved yet. { $count } records would be in this set now.
+    }
+harvest-sets-see = See them in the OPAC
+harvest-sets-saved = Set saved. The next harvest already has it.
+harvest-sets-deleted = Set deleted. Its records stay in the catalog.
+harvest-sets-delete = Delete this set
+harvest-sets-delete-warning = The other catalogs can no longer ask for this set, and the protocol has no way to tell them. No record is deleted from the catalog.
+harvest-sets-delete-confirm = Delete the set
+harvest-sets-error-spec = Nothing was saved: the code has 1 to { $limit } characters, only letters without accents, digits and - _ . ! ~ * ' ( ), with a colon between levels.
+harvest-sets-error-taken = Nothing was saved: another set already has the code { $spec }. Choose another.
+harvest-sets-error-name = Nothing was saved: the name has 1 to { $limit } characters.
+harvest-sets-error-description = Nothing was saved: the description has { $given } characters, and the most is { $limit }.
+harvest-sets-error-empty = Nothing was saved: say what is in the set. Choose from the list, or write another search.
+harvest-sets-error-search = Nothing was saved: the OPAC would not make this search whole, or it finds the entire catalog, so the set would have more than you chose. Choose from the list, or make the search in the OPAC and paste its address.
+harvest-sets-error-many = Nothing was saved: the library already has { $limit } sets, the most it keeps. Delete one first.
+harvest-sets-error-gone = Nothing was saved: someone deleted this set meanwhile.
+harvest-sets-error-stale = Nothing was saved: someone changed this set meanwhile. What you typed is still here; save again to keep yours.
 
 # What the public does not see by rule (docs/specs/catalog/opac-visibility.md, items 18 to 21).
 opac-rules-title = What the public does not see
@@ -14456,6 +14638,90 @@ cancel-reasons-name = Name of the reason
 cancel-reasons-new = New reason
 cancel-reasons-saved = Saved.
 cancel-reasons-link = Reasons for cancelling orders
+order-sheet-title = Spreadsheet of the lines
+order-sheet-hint = Every line that is not cancelled, one a row. Cancelled lines stay out.
+order-sheet-model = Columns
+order-sheet-standard = Standard columns
+order-sheet-format = Kind of file
+order-sheet-format-model = The one of the columns chosen
+order-sheet-format-xlsx = Excel (.xlsx)
+order-sheet-format-ods = OpenDocument (.ods)
+order-sheet-format-semicolon = Text separated by semicolons (.csv)
+order-sheet-format-comma = Text separated by commas (.csv)
+order-sheet-format-tab = Text separated by tabs (.tsv)
+order-sheet-download = Download the spreadsheet
+order-sheet-yes = Yes
+order-sheet-no = No
+order-sheet-models-title = Column models for spreadsheets
+order-sheet-models-hint = Which columns the spreadsheet of a basket has, in which order and under which headings, such as those your purchasing office asks for. Everyone who works with baskets can choose a model.
+order-sheet-models-empty = No models yet. The standard columns are always offered.
+order-sheet-models-back = Back to the models
+order-sheet-model-new = New column model
+order-sheet-model-record = Column model
+order-sheet-model-name = Name of the model
+order-sheet-model-saved = The model is saved.
+order-sheet-model-deleted = The model is deleted.
+order-sheet-model-delete = Delete the model
+order-sheet-model-delete-hint = Files already downloaded stay as they are.
+order-sheet-column = Column
+order-sheet-columns = Columns in the file
+order-sheet-position = Position
+order-sheet-heading = Heading of your own
+order-sheet-position-of = Position of the column { $column }
+order-sheet-heading-of = Heading of your own for the column { $column }
+order-sheet-columns-hint = Give a number to each column the file has: 1 comes first. A column without a number stays out, and its heading is not kept. Leave the heading empty to use the name of the column.
+order-sheet-error-name = The name of the model takes 1 to 100 characters.
+order-sheet-error-name-taken = Another model already has this name. Choose another one.
+order-sheet-error-no-columns = The model has no column. Give a position to at least one.
+order-sheet-error-repeated-column = The column { $column } is there twice.
+order-sheet-error-position = The position of the column { $column } is not a whole number from 1 on.
+order-sheet-error-heading = The heading of the column { $column } takes at most 100 characters.
+order-sheet-error-repeated-heading = The heading of the column { $column } is already the heading of another column. Give it one of its own.
+order-sheet-error-unknown = This model was deleted.
+order-sheet-error-stale = Someone changed this model after you opened it. Open it again to see how it is now, then make your change.
+order-sheet-column-line = Order line number
+order-sheet-column-status = Status
+order-sheet-column-created = Created on
+order-sheet-column-title = Title
+order-sheet-column-author = Author
+order-sheet-column-publisher = Publisher
+order-sheet-column-published = Date of publication
+order-sheet-column-edition = Edition
+order-sheet-column-series = Series
+order-sheet-column-isbn = ISBN
+order-sheet-column-quantity = Copies
+order-sheet-column-received = Copies received
+order-sheet-column-fund = Fund code
+order-sheet-column-fund-name = Fund name
+order-sheet-column-budget = Budget
+order-sheet-column-currency = Currency
+order-sheet-column-list-price = List price
+order-sheet-column-discount = Discount (%)
+order-sheet-column-tax-rate = Tax rate (%)
+order-sheet-column-replacement = Replacement price
+order-sheet-column-unit = Unit price
+order-sheet-column-retail-included = Retail price with tax
+order-sheet-column-retail-excluded = Retail price without tax
+order-sheet-column-estimated-included = Estimated cost with tax
+order-sheet-column-estimated-excluded = Estimated cost without tax
+order-sheet-column-tax-value = Tax on the line
+order-sheet-column-total = Total with tax
+order-sheet-column-uncertain = Uncertain price
+order-sheet-column-expected = Expected on
+order-sheet-column-note = Note for staff
+order-sheet-column-vendor-note = Note for the vendor
+order-sheet-column-basket = Basket number
+order-sheet-column-basket-name = Basket name
+order-sheet-column-contract = Contract
+order-sheet-column-contract-number = Contract number
+order-sheet-column-billing = Billing branch
+order-sheet-column-delivery = Delivery branch
+order-sheet-column-group = Basket group
+order-sheet-column-group-billing = Billing branch of the group
+order-sheet-column-group-delivery = Delivery place of the group
+order-sheet-column-vendor = Vendor
+order-sheet-column-vendor-account = Account number at the vendor
+order-sheet-column-vendor-address = Address of the vendor
 order-search-link = Search order lines
 order-search-title = Order lines
 order-search-hint = Find the lines of every basket by title, ISBN, vendor, basket, fund, status or the day ordered. Every criterion given must hold; cancelled lines show only when the status asks for them.

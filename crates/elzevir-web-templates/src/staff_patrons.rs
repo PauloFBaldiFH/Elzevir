@@ -161,6 +161,8 @@ pub struct StaffPatron<'a> {
     pub cancel_reasons: Vec<(i64, String)>,
     /// Whether the staff member may place and cancel holds (the holds permission).
     pub may_hold: bool,
+    /// The note typed for a hold that was refused, kept in the form.
+    pub hold_note: String,
     /// Whether a hold may enter the queue on a later day (holds.md, item 3b).
     pub hold_later: bool,
     /// The entry of the pickup list the library's choice starts with, by value and name,
@@ -785,6 +787,8 @@ pub struct HoldRow {
     /// The slip to print, for a hold with an Item set aside (docs/specs/circulation/
     /// holds.md, item 50).
     pub slip: Option<String>,
+    /// Its note, when it has one (docs/specs/circulation/holds.md, item 7a).
+    pub note: Option<String>,
     /// The queue of the title, for a hold in it (docs/specs/circulation/holds.md, item 60).
     pub queue: Option<String>,
     /// From when it counts and until when it stays in the queue, when it has such days.
@@ -893,6 +897,10 @@ pub struct StaffPatronCategories<'a> {
 }
 
 /// One category as its form shows it.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is one box of the category that staff tick on its own"
+)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CategoryLine {
     /// Category id.
@@ -913,6 +921,8 @@ pub struct CategoryLine {
     pub expiry_notice: bool,
     /// Whether the long overdue run leaves its patrons alone.
     pub long_overdue_spared: bool,
+    /// Whether its patrons may pick a hold up where the title is on the shelf.
+    pub shelf_pickup_allowed: bool,
     /// What its patrons' guarantees may owe (`12,50`), empty for no limit.
     pub guarantees_limit: String,
     /// What its patrons' families may owe (`12,50`), empty for no limit.

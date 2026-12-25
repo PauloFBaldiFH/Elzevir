@@ -215,7 +215,7 @@ fn a_search_brings_the_page_of_each_z3950_server() {
     // MARC-8 by its leader, brought to UTF-8.
     let second = drafts.get(1).unwrap();
     assert_eq!(second.summary.title, "Contos do serta\u{303}o");
-    assert_eq!(second.record.leader.get(9), Some(&b'a'));
+    assert_eq!(second.record.marc().unwrap().leader.get(9), Some(&b'a'));
     // Init, Search, the Present, one more for the rest of the page, and Close.
     assert_eq!(asked_tags(&asked, "z.example.org"), [20, 22, 24, 24, 48]);
 

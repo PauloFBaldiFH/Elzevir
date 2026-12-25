@@ -5,7 +5,7 @@
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::desk_statuses::{
-    DeskMoment, DeskStatusChange, DeskStatusRule, StatusMove, checked,
+    DeskMoment, DeskStatusChange, DeskStatusRule, StatusMove, checked, checked_fills,
 };
 use elzevir_domain::catalog::PolicyId;
 use elzevir_domain::desk_status::at_the_desk;
@@ -92,6 +92,29 @@ pub(crate) fn write(connection: &Connection, rule: &DeskStatusRule) -> rusqlite:
     Ok(())
 }
 
+/// The statuses below zero whose Items fill no hold, in order (holds.md, item 13).
+pub(crate) fn without_holds(connection: &Connection) -> rusqlite::Result<Vec<i64>> {
+    connection
+        .prepare_cached("SELECT status FROM statuses_without_holds ORDER BY status")?
+        .query_map([], |row| row.get(0))?
+        .collect()
+}
+
+/// Says whether an Item with `status` fills holds.
+pub(crate) fn write_fills(
+    connection: &Connection,
+    status: i64,
+    fills: bool,
+) -> rusqlite::Result<()> {
+    let sql = if fills {
+        "DELETE FROM statuses_without_holds WHERE status = ?1"
+    } else {
+        "INSERT OR IGNORE INTO statuses_without_holds (status) VALUES (?1)"
+    };
+    connection.execute(sql, [status])?;
+    Ok(())
+}
+
 /// Applies `circ.change_desk_status`.
 pub(crate) fn change(
     connection: &Connection,
@@ -119,6 +142,10 @@ pub(crate) fn change(
             policy,
             from,
         } => remove(connection, (*moment, *policy, *from)).map_err(StoreError::from)?,
+        DeskStatusChange::FillsHolds { status, fills } => {
+            checked_fills(*status).map_err(|refusal| refused(refusal.into()))?;
+            write_fills(connection, *status, *fills).map_err(StoreError::from)?;
+        }
     }
     Ok(WriteOutput::Circulation(
         CirculationOutput::DeskStatusChanged,

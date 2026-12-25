@@ -23,6 +23,7 @@ use elzevir_domain::hold::{
 };
 use elzevir_domain::hold_days::{check_days, state_in_queue};
 use elzevir_domain::hold_end::{past_end, queue_end, waiting_end};
+use elzevir_domain::hold_note::check_note;
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::policy::HoldPlacer;
@@ -37,6 +38,7 @@ use crate::loans::USE_DAYS_MODE;
 use crate::notices::{WaitingHold, queue_hold_notice};
 use crate::renewals::expired;
 use crate::restrictions::restricted;
+use crate::shelf_pickup;
 use crate::{CommandFailed, StoreError};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -184,10 +186,18 @@ fn kept_out(
     policy: &CirculationPolicy,
 ) -> rusqlite::Result<bool> {
     let on_damaged = policy.holds_on_damaged_items().value;
+    let left_out = crate::desk_statuses::without_holds(connection)?;
     connection.query_row(
         "SELECT not_for_loan, damaged <> 0 FROM items WHERE id = ?1",
         [item.0],
-        |row| Ok(kept_from_holds(row.get(0)?, row.get(1)?, on_damaged)),
+        |row| {
+            Ok(kept_from_holds(
+                row.get(0)?,
+                &left_out,
+                row.get(1)?,
+                on_damaged,
+            ))
+        },
     )
 }
 
@@ -241,6 +251,12 @@ pub(crate) fn hold_choices(
     let holds = current_holds(connection, patron)?;
     let branches = branches(connection)?;
     let limits = limits_of(connection, items.iter().map(|shelved| &shelved.item))?;
+    let closed = shelf_pickup::closed(
+        connection,
+        (HoldPlacer::Patron, holder.category),
+        instance.0,
+        policy,
+    )?;
     let facts = HoldRequestFacts {
         rules: &rules,
         patron: &holder,
@@ -252,6 +268,7 @@ pub(crate) fn hold_choices(
         today,
         placer: HoldPlacer::Patron,
         already_lent: already_lent(connection, patron, instance.0, policy)?,
+        closed: &closed,
     };
     Ok(Some(elzevir_domain::hold::hold_choices(&facts)))
 }
@@ -277,6 +294,22 @@ pub(crate) fn fix_priority(connection: &Connection, instance: i64) -> rusqlite::
         )?;
     }
     Ok(())
+}
+
+/// The day the hold enters the queue, when it is a later one, and its note (holds.md, items 3b
+/// and 7a).
+fn day_and_note(
+    hold: &NewHold<'_>,
+    policy: &CirculationPolicy,
+) -> Result<(Option<Date>, Option<String>), HoldRefused> {
+    let starts = match hold.days {
+        Some(days) => check_days(policy.hold_days(hold.placer), hold.at.date(), days)
+            .map_err(HoldRefused::Days)?,
+        None => None,
+    };
+    let may_write = hold.placer == HoldPlacer::Staff || policy.patron_hold_notes().value;
+    let note = check_note(may_write, hold.note).map_err(HoldRefused::Note)?;
+    Ok((starts, note))
 }
 
 /// Applies `circ.place_hold`: checks the hold as Koha's REST API does and puts it at the end
@@ -315,6 +348,7 @@ pub(crate) fn place_hold(
         pickup: request.pickup,
         placer,
         days: Some((request.from, request.until)),
+        note: request.note.as_deref(),
         at: &request.at,
     };
     place(connection, &hold, channel, policy)
@@ -331,15 +365,16 @@ pub(crate) struct NewHold<'a> {
     /// The first and the last day asked for. `None` when nobody was asked, and then the choices
     /// about these days do not apply.
     pub(crate) days: Option<(Option<Date>, Option<Date>)>,
+    pub(crate) note: Option<&'a str>,
     pub(crate) at: &'a jiff::Zoned,
 }
 
-/// Refuses `hold` when the rules do not allow it. Gives the later day it starts, if any.
+/// Refuses `hold` when the rules do not allow it. Gives the later day it starts and its note.
 fn check(
     connection: &Connection,
     hold: &NewHold<'_>,
     policy: &CirculationPolicy,
-) -> Result<Option<Date>, CommandFailed<WriteRefusal>> {
+) -> Result<(Option<Date>, Option<String>), CommandFailed<WriteRefusal>> {
     let today = hold.at.date();
     let patron = hold_patron(connection, hold.patron, today)
         .map_err(storage)?
@@ -353,11 +388,14 @@ fn check(
     let items = instance_items(connection, hold.instance.0, policy).map_err(storage)?;
     let limits =
         limits_of(connection, items.iter().map(|shelved| &shelved.item)).map_err(storage)?;
-    let starts = match hold.days {
-        Some(days) => check_days(policy.hold_days(hold.placer), today, days)
-            .map_err(|refusal| refused(HoldRefused::Days(refusal)))?,
-        None => None,
-    };
+    let (starts, note) = day_and_note(hold, policy).map_err(refused)?;
+    let closed = shelf_pickup::closed(
+        connection,
+        (hold.placer, patron.category),
+        hold.instance.0,
+        policy,
+    )
+    .map_err(storage)?;
     let facts = HoldRequestFacts {
         rules: &rules,
         patron: &patron,
@@ -370,10 +408,11 @@ fn check(
         placer: hold.placer,
         already_lent: already_lent(connection, hold.patron, hold.instance.0, policy)
             .map_err(storage)?,
+        closed: &closed,
     };
     check_hold(&facts, hold.target, hold.pickup, &policy.hold(hold.placer))
         .map_err(|refusal| refused(HoldRefused::Rules(refusal)))?;
-    Ok(starts)
+    Ok((starts, note))
 }
 
 /// Places `hold` at the end of its Instance's queue when the rules allow it, and keeps the
@@ -384,7 +423,7 @@ pub(crate) fn place(
     channel: HoldChannel,
     policy: &CirculationPolicy,
 ) -> Result<HoldPlaced, CommandFailed<WriteRefusal>> {
-    let starts = check(connection, hold, policy)?;
+    let (starts, note) = check(connection, hold, policy)?;
     let today = hold.at.date();
     let until = hold.days.and_then(|(_, until)| until);
     let instance = hold.instance.0;
@@ -399,8 +438,8 @@ pub(crate) fn place(
         .execute(
             "INSERT INTO holds (patron_id, instance_id, item_id, pickup_id, priority, placed_on,
                                 created_at, item_level, channel, wanted_until, expires_on,
-                                starts_on)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?3 IS NOT NULL, ?8, ?9, ?10, ?11)",
+                                starts_on, note)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?3 IS NOT NULL, ?8, ?9, ?10, ?11, ?12)",
             params![
                 hold.patron.0,
                 instance,
@@ -416,7 +455,8 @@ pub(crate) fn place(
                 until.map(|day| day.to_string()),
                 queue_end(starts.unwrap_or(today), until, policy.hold_end())
                     .map(|day| day.to_string()),
-                starts.map(|day| day.to_string())
+                starts.map(|day| day.to_string()),
+                note
             ],
         )
         .map_err(storage)?;
@@ -509,7 +549,7 @@ pub(crate) fn patron_holds(
         "SELECT h.id, n.title, i.barcode, b.name, h.placed_on, h.priority,
                 h.expires_on, h.suspended, h.suspended_until,
                 h.found, r.hold_id IS NOT NULL, p.branch_id, p.category_id, i.policy_id,
-                h.instance_id, h.starts_on
+                h.instance_id, h.starts_on, h.note
          FROM holds h
          JOIN patrons p ON p.id = h.patron_id
          JOIN instances n ON n.id = h.instance_id
@@ -540,6 +580,7 @@ pub(crate) fn patron_holds(
                 found,
                 expires_on: expires_on.map(|day| date(&day, 6)).transpose()?,
                 suspended,
+                note: row.get(16)?,
                 giving_up: giving_up(row, &rules, 9)?,
                 pickup_may_change: movable.lets(found, suspended.is_some()),
             })
@@ -611,7 +652,16 @@ pub(crate) fn hold_at_checkin(
         .iter()
         .find(|hold| hold.id == found.hold())
         .map_or(item.item.holding, |hold| hold.pickup);
-    Ok(Some(CheckinHold { found, pickup }))
+    let note = connection.query_row(
+        "SELECT note FROM holds WHERE id = ?1",
+        [found.hold().0],
+        |row| row.get(0),
+    )?;
+    Ok(Some(CheckinHold {
+        found,
+        pickup,
+        note,
+    }))
 }
 
 /// The last day of a hold that goes back to the queue: the one asked for, or the library's
