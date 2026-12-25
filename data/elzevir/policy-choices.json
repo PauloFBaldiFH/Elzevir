@@ -2079,6 +2079,22 @@
       "consumers": ["desk", "opac", "api"]
     },
     {
+      "key": "circulation.discharges.discharge_on_date_at_once",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-discharge-on-date-at-once-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-discharges",
+      "question": "choice-discharge-on-date-at-once",
+      "search_words": "choice-discharge-on-date-at-once-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac"]
+    },
+    {
       "key": "circulation.discharges.use_discharge",
       "type": "boolean",
       "koha_default": false,
@@ -2091,7 +2107,7 @@
       "search_words": "choice-use-discharge-search",
       "permission": "circulation_policy",
       "sensitivity": "ordinary",
-      "consumers": ["desk"]
+      "consumers": ["desk", "opac"]
     },
     {
       "key": "staff.accounts.session_minutes",
