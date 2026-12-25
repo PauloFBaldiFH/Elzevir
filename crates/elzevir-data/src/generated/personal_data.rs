@@ -752,8 +752,15 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
 ];
 
 /// The tables of what the public does that keep nobody's data (item 27a).
-pub const ANONYMOUS_TABLES: &[AnonymousTable] = &[AnonymousTable {
-    table: "missed_searches",
-    columns: &["day", "term", "searches"],
-    why: "What the public searched for and did not find: the words, the day and how many times. Nothing says who searched, from where or at what hour; words that look like a document, a phone or an e-mail address are never kept, and staff see a term only when it was searched twice or more (docs/specs/opac/searches-without-result.md).",
-}];
+pub const ANONYMOUS_TABLES: &[AnonymousTable] = &[
+    AnonymousTable {
+        table: "missed_searches",
+        columns: &["day", "term", "searches"],
+        why: "What the public searched for and did not find: the words, the day and how many times. Nothing says who searched, from where or at what hour; words that look like a document, a phone or an e-mail address are never kept, and staff see a term only when it was searched twice or more (docs/specs/opac/searches-without-result.md).",
+    },
+    AnonymousTable {
+        table: "missed_search_noise",
+        columns: &["term", "day"],
+        why: "The words of the public that staff marked as noise, and the day of the mark. Nothing says who searched them, and because the words may be a name the mark expires like the counts, and the audit log never has the words (docs/specs/opac/searches-without-result.md, items 17 and 18).",
+    },
+];
