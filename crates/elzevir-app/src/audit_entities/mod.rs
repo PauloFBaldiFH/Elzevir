@@ -932,6 +932,15 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
                 .or(Untouched::Run)
         }
         CirculationCommand::Discharge(command) => one(E::Patron, command.patron().0),
+        CirculationCommand::DischargeClass(_) => as_variant!(
+            output,
+            CirculationOutput::DischargeClass
+        )
+        .map_or(Touched::Nothing(Untouched::Run), |slice| {
+            Touches::default()
+                .ids(E::Patron, slice.changed.iter().map(|id| id.0))
+                .or(Untouched::Run)
+        }),
         CirculationCommand::ReturnClaim(command) => {
             let (patron, item) = command.about();
             patron_and_item(patron, item)

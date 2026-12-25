@@ -24,6 +24,24 @@ pub(super) fn rights(db: &Connection, account: StaffId) -> rusqlite::Result<Opti
     .optional()
 }
 
+/// Whether an account runs this report of the institution, or marks it, without the Studio, and
+/// whether it takes files. Nothing for a report that is a person's.
+pub(super) fn runner(
+    db: &Connection,
+    account: StaffId,
+    report: i64,
+) -> rusqlite::Result<Option<bool>> {
+    db.prepare_cached(
+        "SELECT max(permission='report_export')
+         FROM staff_permissions WHERE staff_id=?1
+           AND NOT EXISTS (SELECT 1 FROM disabled_staff WHERE staff_id=?1)
+           AND EXISTS (SELECT 1 FROM report_definitions WHERE id=?2 AND owner IS NULL)
+         HAVING max(permission='staff_interface') AND max(permission='run_reports')",
+    )?
+    .query_row([account.0, report], |row| row.get(0))
+    .optional()
+}
+
 fn eligible(
     db: &Connection,
     owner: StaffId,
