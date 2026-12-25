@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 use clap::Args;
 use elzevir_app::authority_sources::{AuthorityDraft, AuthorityQuery, AuthoritySource};
 use elzevir_app::drafts::{DraftQuery, DraftSource, SourceOutcome, SourceResult, TypedQuery};
+use elzevir_app::record_address::{AtAddress, RecordAddress};
 use elzevir_app::server_test::{ServerTest, ServerTester, TestStep};
 use elzevir_app::source_search::{AskedServer, Listener, SearchEvent, Stop, limit_of};
 use elzevir_app::source_servers::{
@@ -299,11 +300,12 @@ impl HttpTransport {
     }
 }
 
-impl Transport for HttpTransport {
-    fn get(
+impl HttpTransport {
+    /// Fetches `url`, following what it leads to at most [`MAX_REDIRECTS`] times.
+    fn follow(
         &self,
         url: &str,
-        authorization: Option<&str>,
+        asked: Headers<'_>,
         own_network: bool,
         timeout: Duration,
     ) -> Result<HttpAnswer, TransportError> {
@@ -318,7 +320,10 @@ impl Transport for HttpTransport {
         let mut for_good = true;
         for _ in 0..=MAX_REDIRECTS {
             let left = timeout.saturating_sub(started.elapsed());
-            let allowed = authorization.filter(|_| keeps_login(url, &at));
+            let allowed = Headers {
+                authorization: asked.authorization.filter(|_| keeps_login(url, &at)),
+                ..asked
+            };
             // Behind a proxy no name is looked up here, but an address written as one is.
             if !own_network && is_inside(&at) {
                 return Err(TransportError::NotPublic);
@@ -333,10 +338,48 @@ impl Transport for HttpTransport {
         }
         Err(TransportError::NoResponse)
     }
+}
+
+impl Transport for HttpTransport {
+    fn get(
+        &self,
+        url: &str,
+        authorization: Option<&str>,
+        own_network: bool,
+        timeout: Duration,
+    ) -> Result<HttpAnswer, TransportError> {
+        let asked = Headers {
+            authorization,
+            accept: None,
+        };
+        self.follow(url, asked, own_network, timeout)
+    }
+
+    fn get_as(
+        &self,
+        url: &str,
+        accept: &str,
+        timeout: Duration,
+    ) -> Result<HttpAnswer, TransportError> {
+        let asked = Headers {
+            authorization: None,
+            accept: Some(accept),
+        };
+        self.follow(url, asked, false, timeout)
+    }
 
     fn direct(&self) -> bool {
         self.agent.config().proxy().is_none()
     }
+}
+
+/// What a request says besides its address.
+#[derive(Clone, Copy)]
+struct Headers<'a> {
+    /// The login, never sent to another host.
+    authorization: Option<&'a str>,
+    /// The forms of answer it takes, when it takes only some.
+    accept: Option<&'a str>,
 }
 
 /// Most times one request follows a server that says the answer is elsewhere.
@@ -423,13 +466,16 @@ fn is_cause<E: std::error::Error + 'static>(error: &io::Error) -> bool {
 fn get_one(
     agent: &ureq::Agent,
     url: &str,
-    authorization: Option<&str>,
+    asked: Headers<'_>,
     timeout: Duration,
 ) -> Result<Answered, TransportError> {
     let within = |step| limit_of(step, url.starts_with("https://"), timeout);
     let mut request = agent.get(url);
-    if let Some(authorization) = authorization {
+    if let Some(authorization) = asked.authorization {
         request = request.header("Authorization", authorization);
+    }
+    if let Some(accept) = asked.accept {
+        request = request.header("Accept", accept);
     }
     let mut response = request
         .config()
@@ -788,6 +834,20 @@ impl DraftSource for LoggedSources {
             self.until(stop).search_each(query, page, stop, hear);
         });
     }
+
+    fn record_at(&self, address: &RecordAddress) -> Option<AtAddress> {
+        let started = Instant::now();
+        let read = DraftSource::record_at(&self.now(), address)?;
+        let outcome = match read {
+            AtAddress::Found(_) => "found",
+            AtAddress::NoResponse(_) => "no_response",
+            AtAddress::Status(_) | AtAddress::NoRecord => "refused",
+        };
+        // Position 0: an address somebody pasted, and no server of the list.
+        let millis = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        logging::emit(&self.instance, DRAFT(0, outcome, millis));
+        Some(read)
+    }
 }
 
 impl AuthoritySource for LoggedSources {
@@ -950,7 +1010,7 @@ mod tests {
             .http_status_as_error(false)
             .build();
         let behind = HttpTransport::of(&config);
-        let answer = behind.get("http://sru.example.org/cat", None, false, limit);
+        let answer = behind.get_as("http://sru.example.org/cat", "text/turtle", limit);
         assert_eq!(answer, Err(TransportError::NotPublic));
         let (opened, request) = asked.join().unwrap();
         assert!(
@@ -958,6 +1018,7 @@ mod tests {
             "{opened}"
         );
         assert!(request.starts_with("GET /cat "), "{request}");
+        assert!(request.contains("accept: text/turtle\r\n"), "{request}");
     }
 
     /// docs/specs/catalog/copy-cataloging.md, item 19a.
