@@ -83,6 +83,7 @@ pub(crate) async fn hub(
     let Some(entry) = HUBS
         .iter()
         .find(|entry| entry.key != ADMINISTRATION && entry.route.rsplit('/').next() == Some(&slug))
+        .filter(|entry| state.modules.has_hub(entry.key))
     else {
         return StatusCode::NOT_FOUND.into_response();
     };

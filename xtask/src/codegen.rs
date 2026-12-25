@@ -123,6 +123,7 @@ fn all_files(root: &Path) -> Result<Vec<Generated>, String> {
     ];
     files.push(personal_data(root)?);
     files.push(glossary(root)?);
+    files.push(modules(root)?);
     files.extend(
         crate::vocabularies::files(&vocabularies, VOCABULARIES_JSON, &header)?
             .into_iter()
@@ -165,6 +166,15 @@ fn glossary(root: &Path) -> Result<Generated, String> {
     Ok(Generated {
         name: "glossary.rs".to_owned(),
         source: crate::glossary::generate(&terms, &header(crate::glossary::JSON))?,
+    })
+}
+
+/// The registry of modules, validated.
+fn modules(root: &Path) -> Result<Generated, String> {
+    let modules = crate::modules::read(&read_json(&root.join(crate::modules::JSON))?)?;
+    Ok(Generated {
+        name: "modules.rs".to_owned(),
+        source: crate::modules::generate(&modules, &header(crate::modules::JSON))?,
     })
 }
 
@@ -303,6 +313,7 @@ fn module_index() -> String {
          pub(crate) mod marc21_framework_9xx;\n\
          pub(crate) mod marc8;\n\
          pub(crate) mod marc8_eacc;\n\
+         pub(crate) mod modules;\n\
          pub(crate) mod personal_data;\n\
          pub(crate) mod policy_choices;\n\
          pub(crate) mod search_fields;\n\

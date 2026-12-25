@@ -188,6 +188,7 @@ mod loan_notes;
 mod loan_ports;
 mod loan_refusals;
 mod manual_entry;
+mod modules;
 mod move_search;
 mod new_record;
 mod new_work;
@@ -529,8 +530,7 @@ pub struct AppState {
     photos: PhotoStation,
     assistant: AssistantStation,
     capture_writer: Option<Arc<dyn elzevir_app::capture_confirmation::CaptureWriter>>,
-    repository: Option<repository::Access>,
-    desk: Option<repository_staff::Desk>,
+    modules: modules::Modules,
     imports: Option<Arc<importing::Imports>>,
     patrons: Option<Arc<dyn elzevir_app::patrons::PatronDesk>>,
     loans: Option<Arc<dyn elzevir_app::loans::LoanDesk>>,
@@ -808,8 +808,7 @@ impl AppState {
             photos: PhotoStation::default(),
             assistant: AssistantStation::default(),
             capture_writer: None,
-            repository: None,
-            desk: None,
+            modules: modules::Modules::default(),
             patrons: None,
             loans: None,
             item_statuses: None,
@@ -901,25 +900,6 @@ impl AppState {
         }
     }
 
-    /// Attach staff repository operations to the institution's existing writer.
-    #[must_use]
-    pub fn with_repository_desk(
-        mut self,
-        port: Arc<dyn elzevir_app::repository::RepositoryDesk>,
-    ) -> Self {
-        self.desk = Some(repository_staff::Desk::new(port));
-        self
-    }
-    /// Connect public deposit pages and downloads for this institution.
-    #[must_use]
-    pub fn with_repository(
-        mut self,
-        port: Arc<dyn elzevir_app::repository::PublicRepository>,
-    ) -> Self {
-        self.repository = Some(repository::Access::new(port));
-        self.inner.i18n.set_repository(true);
-        self
-    }
     /// Connects the prepared imports for this institution.
     ///
     /// # Errors
@@ -1975,6 +1955,12 @@ fn item_grid_routes() -> Router<AppState> {
 /// gets its header, and every answer gets the page headers.
 fn layered(routes: Router<AppState>, state: AppState) -> Router {
     routes
+        // Closest to the routes: an address of a module that is off then passes through
+        // the rest like one that never existed.
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            modules::gate,
+        ))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             policy_consent::gate,

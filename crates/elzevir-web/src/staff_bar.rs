@@ -107,7 +107,7 @@ pub(crate) fn catalogues(_: &AppState, session: &ActiveSession) -> bool {
 }
 
 pub(crate) fn repository_staff(state: &AppState, session: &ActiveSession) -> bool {
-    state.desk.is_some() && catalogues(state, session)
+    state.modules.repository_desk().is_some() && catalogues(state, session)
 }
 
 pub(crate) fn imports(state: &AppState, session: &ActiveSession) -> bool {
@@ -419,7 +419,10 @@ fn header_of<'a>(
         returns,
         personal,
     } = around;
-    let hub = page.path.and_then(hub_at);
+    let hub = page
+        .path
+        .and_then(hub_at)
+        .filter(|hub| state.modules.has_hub(hub.key));
     let escopo = last(pairs, "escopo");
     let permitted: Vec<&ScopeEntry> = SCOPES
         .iter()

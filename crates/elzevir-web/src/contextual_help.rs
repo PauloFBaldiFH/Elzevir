@@ -178,7 +178,7 @@ fn in_use(state: &AppState, topic: Topic) -> bool {
     match topic {
         Topic::Photos | Topic::Daily => state.photos.is_open(),
         Topic::Settings => state.capture_settings.is_some(),
-        Topic::Deposit(_) => state.desk.is_some(),
+        Topic::Deposit(_) => state.modules.repository_desk().is_some(),
         Topic::CallNumber(CallNumberStep::Profiles | CallNumberStep::Tables) => {
             state.catalog_settings.is_some()
         }
