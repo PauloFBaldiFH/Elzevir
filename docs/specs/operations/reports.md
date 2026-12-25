@@ -511,7 +511,7 @@ A definition is what the author of a block report wrote. Format version 2, read 
      | --- | --- | --- |
      | `year` | the year | a number |
      | `month` | the month of its year | its name and the year |
-     | `week` | the week, from Sunday, as in the calendar of the library | its first day |
+     | `week` | the week, from Sunday for everyone, whatever day their calendars start on | its first day |
      | `month_of_year` | the month whatever the year | its name |
      | `day_of_month` | the day of the month | a number |
      | `weekday` | the day of the week | its name |

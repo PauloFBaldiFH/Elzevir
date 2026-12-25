@@ -1492,13 +1492,16 @@ const MIGRATIONS: &[&str] = &[
     // columns added by `circulation_settings::add_several_titles_column`,
     // `circulation_settings::add_several_items_column`.
     "",
-    // 371: the fields of an Item a limited account changes (policy-choices.md, item 67), a
+    // 371: the first day of the week (policy-choices.md, item 67), columns added by
+    // `circulation_settings::add_first_weekday_columns` when missing.
+    "SELECT 1;",
+    // 372: the fields of an Item a limited account changes (policy-choices.md, item 67), a
     // column added by `circulation_settings::add_limited_item_fields_column`.
     "",
-    // 372: the choices about the fees of holds (policy-choices.md, item 68), columns added by
+    // 373: the choices about the fees of holds (policy-choices.md, item 68), columns added by
     // `circulation_settings::add_hold_fee_columns`.
     "",
-    // 373: the choices about the fees of loans (policy-choices.md, item 69), columns added by
+    // 374: the choices about the fees of loans (policy-choices.md, item 69), columns added by
     // `circulation_settings::add_rental_fee_columns`.
     "",
 ];
@@ -1757,13 +1760,15 @@ const HARVEST_ITEMS_VERSION: i64 = 367;
 const DISCOVERY_VERSION: i64 = 369;
 /// The migration that adds holds on several titles or Items in one step.
 const SEVERAL_HOLDS_VERSION: i64 = 370;
+/// The migration of the first day of the week (W4-08).
+const FIRST_WEEKDAY_VERSION: i64 = 371;
 /// The migration that adds the fields of an Item a limited account changes.
-const LIMITED_ITEM_FIELDS_VERSION: i64 = 371;
+const LIMITED_ITEM_FIELDS_VERSION: i64 = 372;
 
 /// The migration that adds the choices about the fees of holds.
-const HOLD_FEES_VERSION: i64 = 372;
+const HOLD_FEES_VERSION: i64 = 373;
 /// The migration that adds the choices about the fees of loans.
-const RENTAL_FEES_VERSION: i64 = 373;
+const RENTAL_FEES_VERSION: i64 = 374;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2165,6 +2170,9 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
         SEVERAL_HOLDS_VERSION => {
             crate::circulation_settings::add_several_titles_column(connection)?;
             crate::circulation_settings::add_several_items_column(connection)?;
+        }
+        FIRST_WEEKDAY_VERSION => {
+            crate::circulation_settings::add_first_weekday_columns(connection)?;
         }
         LIMITED_ITEM_FIELDS_VERSION => {
             crate::circulation_settings::add_limited_item_fields_column(connection)?;
