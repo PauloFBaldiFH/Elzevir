@@ -661,6 +661,9 @@ pub struct Page {
     pub lineage: Lineage,
     /// The Item side of the stamp, for a recipe that maps Items.
     pub items: Option<ItemChoice>,
+    /// The confirmation this page is a part of. Its rows are then judged by
+    /// what the person was shown, and [`Self::stamp`] is not read.
+    pub confirmed: Option<super::confirm::Confirmed>,
 }
 
 /// What a written page records about its import (spec `import-recipe.md`,

@@ -459,6 +459,11 @@ impl Explorer {
             drop(tx.send(answer));
         });
     }
+    /// Whether the places of this computer are still being found, in a thread of their own.
+    #[cfg(test)]
+    pub(crate) fn is_finding_places(&self) -> bool {
+        self.finding.is_some()
+    }
     pub(crate) fn poll(&mut self) {
         if let Some(found) = self.finding.as_ref().and_then(|rx| rx.try_recv().ok()) {
             self.places.extend(found);

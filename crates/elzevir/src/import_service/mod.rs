@@ -8,6 +8,7 @@ mod expiry;
 mod library;
 mod movements;
 mod ordering;
+mod recipe_confirm;
 mod recipe_patrons;
 mod recipe_write;
 mod registration;
@@ -136,6 +137,7 @@ pub(crate) fn execute(
                 | BatchCommand::RecipeWrite(..)
                 | BatchCommand::RecipeWhole(..)
                 | BatchCommand::LastRecipeWhole(..)
+                | BatchCommand::StopRecipe(..)
         )
         || matches!(&command, BatchCommand::PatronWrite(_, _, request)
             if matches!(request.document, Document::Catalog(_))))
@@ -217,12 +219,11 @@ fn execute_batch(
             let batch = load_revision(&id, revision)?;
             propose_recipe(batches, batch, &request)
         }
-        BatchCommand::RecipeWrite(id, revision, request) => {
-            let batch = load_revision(&id, revision)?;
-            recipe_write::run(data_dir, operator, live, batches, batch, &request)
-        }
-        command @ (BatchCommand::RecipeWhole(..) | BatchCommand::LastRecipeWhole(..)) => {
-            whole_command(data_dir, operator, batches, mixed_access, command)
+        command @ (BatchCommand::RecipeWrite(..)
+        | BatchCommand::RecipeWhole(..)
+        | BatchCommand::LastRecipeWhole(..)
+        | BatchCommand::StopRecipe(..)) => {
+            write_command(data_dir, operator, live, batches, mixed_access, command)
         }
         command @ (BatchCommand::PatronRecipe(..)
         | BatchCommand::PatronPropose(..)
@@ -331,24 +332,34 @@ fn propose_recipe(
         .map_err(BatchError::Invalid)
 }
 
-/// Reviews every row a recipe has still to write, or shows the last such
-/// review.
-fn whole_command(
+/// Reviews or, with the stamp of that review, writes the next page of a
+/// recipe or everything that is left of it; or shows the last review of
+/// everything, or stops its writing.
+fn write_command(
     data_dir: &Path,
     operator: u64,
+    live: LiveStore<'_>,
     batches: Batches,
     mixed_access: bool,
     command: BatchCommand,
 ) -> Result<BatchReply, BatchError> {
     let load = |id: &str| load_for_access(&batches, id, mixed_access);
     match command {
+        BatchCommand::RecipeWrite(id, revision, request) => {
+            let batch = current_batch(load(&id)?, revision)?;
+            recipe_write::run(data_dir, operator, live, batches, batch, &request)
+        }
         BatchCommand::RecipeWhole(id, revision, request, from) => {
             let batch = current_batch(load(&id)?, revision)?;
+            if request.approval.is_some() {
+                return recipe_confirm::run(data_dir, operator, live, batches, batch, &request);
+            }
             recipe_write::whole(data_dir, operator, batches, batch, &request, from)
         }
         BatchCommand::LastRecipeWhole(id, from) => {
-            recipe_write::last(data_dir, operator, &batches, &load(&id)?, from)
+            recipe_confirm::standing(data_dir, operator, &batches, &load(&id)?, from)
         }
+        BatchCommand::StopRecipe(id) => recipe_confirm::stop(data_dir, operator, live, &load(&id)?),
         _ => Err(BatchError::Missing("inaccessible batch".into())),
     }
 }

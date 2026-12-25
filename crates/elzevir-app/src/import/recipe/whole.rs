@@ -7,6 +7,7 @@
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 
+use super::confirm::ConfirmedReport;
 use super::item_write::{ItemListed, ItemOutcome};
 use super::project::ProjectedRow;
 use super::write::{Listed, Outcome, Review, SAMPLE, WriteRequest};
@@ -127,6 +128,8 @@ pub struct EndedReview {
     /// because rows were written or the set changed, or when someone else
     /// asked for it.
     pub review: Option<WholeReview>,
+    /// What came of its confirmation, once it was confirmed.
+    pub confirmed: Option<ConfirmedReport>,
 }
 
 /// Adds the pages of a source up.
