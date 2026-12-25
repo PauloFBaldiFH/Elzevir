@@ -618,6 +618,8 @@ pub enum Source {
     Content,
     /// What carries the content of an Instance, by its classes.
     Carrier,
+    /// Whether a Work is an academic thesis: it has a `bf:dissertation`, or that genre.
+    Thesis,
     /// A note of an Item.
     Note(NoteOf),
     /// Whether a loan still out was due before the day of the run, for a yes or no; or how many
@@ -883,25 +885,13 @@ fn flaws(entity: &Entity) -> Vec<String> {
                 flaws.extend(list_flaw(entity, field));
                 false
             }
-            Source::Content | Source::Carrier => {
-                let list = match field.source {
-                    Source::Content => FixedList::ContentKind,
-                    _ => FixedList::CarrierKind,
-                };
-                if !stored_in("instances") || field.kind != Kind::Fixed(list) {
-                    flaws.push(format!("{} is not of an Instance", field.name));
-                }
+            Source::Content | Source::Carrier | Source::Thesis | Source::Granted => {
+                flaws.extend(place_flaw(entity, field));
                 false
             }
             Source::Overdue => {
                 if !of_a_loan(entity) || !matches!(field.kind, Kind::Number | Kind::YesNo) {
                     flaws.push(format!("{} is not of a loan", field.name));
-                }
-                false
-            }
-            Source::Granted => {
-                if !stored_in("branches") || field.kind != Kind::YesNo {
-                    flaws.push(format!("{} is not of a branch", field.name));
                 }
                 false
             }
@@ -926,6 +916,27 @@ fn flaws(entity: &Entity) -> Vec<String> {
         }
     }
     flaws
+}
+
+/// What is wrong with a field that only the rows of one table have.
+#[cfg(test)]
+fn place_flaw(entity: &Entity, field: &Field) -> Option<String> {
+    let (table, kind, place) = match field.source {
+        Source::Content => (
+            "instances",
+            Kind::Fixed(FixedList::ContentKind),
+            "an Instance",
+        ),
+        Source::Carrier => (
+            "instances",
+            Kind::Fixed(FixedList::CarrierKind),
+            "an Instance",
+        ),
+        Source::Thesis => ("works", Kind::YesNo, "a Work"),
+        _ => ("branches", Kind::YesNo, "a branch"),
+    };
+    (entity.stored != Stored::Table(table) || field.kind != kind)
+        .then(|| format!("{} is not of {place}", field.name))
 }
 
 /// What is wrong with a field worked out from the rows of a list.
@@ -1157,6 +1168,7 @@ mod tests {
                     source: Source::Granted,
                     ..Field::new("mine", "", Kind::YesNo)
                 },
+                Field::new("thesis", "", Kind::YesNo).from(Source::Thesis),
             ],
             relations: &[],
             many: &[],
@@ -1184,6 +1196,7 @@ mod tests {
                 "spent is charged to no fund",
                 "hour is nothing of a moment",
                 "mine is not of a branch",
+                "thesis is not of a Work",
             ]
         );
     }

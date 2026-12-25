@@ -292,6 +292,20 @@ const SOURCE_SERVER: Kept = Kept {
     back: "trail-source-server-back",
 };
 
+/// A saved report (docs/specs/operations/reports.md, "Reports of the institution", item 7).
+/// Whether the account may open this one is asked before the page is read.
+const REPORT: Kept = Kept {
+    entity: AuditEntity::Report,
+    access: crate::report_studio::uses_studio,
+    scope: "",
+    page: |id| format!("/equipe/relatorios/estudio/{id}/historico"),
+    address: |id| format!("/equipe/relatorios/estudio/{id}/alteracoes"),
+    about: "trail-report-about",
+    gone: "trail-report-gone",
+    list: crate::report_studio::institution::LIST,
+    back: "trail-report-back",
+};
+
 /// A task of the server, whose name is the interface's and not the store's.
 const TASK: Kept = Kept {
     entity: AuditEntity::Task,
@@ -530,6 +544,7 @@ pub(crate) fn routes() -> Router<AppState> {
             get(policy),
         )
         .route("/equipe/leitores/categorias/{id}/historico", get(category))
+        .route("/equipe/relatorios/estudio/{id}/alteracoes", get(report))
         .route("/equipe/admin/regras/historico", get(rules))
         .route("/equipe/admin/catalogo/historico", get(catalog_settings))
         .route("/equipe/admin/visibilidade/historico", get(opac_rules))
@@ -720,6 +735,21 @@ one!(
     APPEARANCE,
     elzevir_app::audit_entities::APPEARANCE
 );
+
+/// `GET /equipe/relatorios/estudio/{id}/alteracoes`: a report's History. That of a report of
+/// one person is only theirs. One that is gone was of the institution, because a person's own
+/// is never deleted.
+pub(crate) async fn report(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Query(query): Query<TrailQuery>,
+) -> Response {
+    match crate::report_studio::institution::may_read(&state, &headers, id).await {
+        Ok(()) => history(&state, &headers, id, query.page(), &REPORT).await,
+        Err(response) => response,
+    }
+}
 
 /// What the page read.
 struct Read {

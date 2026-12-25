@@ -5,13 +5,15 @@
 <nav><a href="/equipe/relatorios/estudio?id={{ id }}">{{ t.get("studio-open-current") }}</a>
 {% if revision < latest_revision || !edited_here %}<a href="?revision={{ revision }}&amp;edit=true">{{ t.get("studio-edit-revision") }}</a>{% endif %}
 <a href="/equipe/relatorios/estudio?id={{ id }}&amp;copy_revision={{ revision }}">{{ t.get("studio-copy") }}</a>
+{% if of_institution %}<a href="/equipe/relatorios/instituicao/{{ id }}">{{ t.get("report-all-title") }}</a>{% else %}<a href="/equipe/relatorios/estudio/{{ id }}/instituicao">{{ t.get("report-give-title") }}</a>{% endif %}
+<a href="/equipe/relatorios/estudio/{{ id }}/alteracoes">{{ t.get("history-heading") }}</a>
 {% if can_export %}<a href="/equipe/relatorios/estudio/{{ id }}/definicao?revision={{ revision }}">{{ t.get("studio-definition-download") }}</a>{% endif %}</nav>
 <h1>{{ t.get("studio-history") }} · {{ name }}</h1>
 <h2>{{ t.get("studio-revision") }} {{ revision }}</h2>
 <pre><code>{{ body }}</code></pre>
 {% if !asks.is_empty() %}<h3>{{ t.get("studio-sql-asks") }}</h3>
 <dl>{% for (name, title, answer) in asks %}<dt><code>{{ name }}</code></dt><dd>{% if let Some(title) = title %}{{ title }} · {% endif %}{{ answer }}</dd>{% endfor %}</dl>{% endif %}
-{% if revision == latest_revision && (can_export || !recipients.is_empty()) %}
+{% if !of_institution && revision == latest_revision && (can_export || !recipients.is_empty()) %}
 <section id="sharing"><h2>{{ t.get("studio-sharing") }}</h2>
 <p>{{ t.get("studio-sharing-note") }}</p>
 {% if can_export %}
@@ -26,10 +28,10 @@
 <button name="revoke" value="{{ recipient }}">{{ t.get("studio-revoke") }} · {{ login }}</button></form>
 {% endfor %}</section>{% endif %}
 <table><thead><tr><th scope="col">{{ t.get("studio-revision") }}</th>
-<th scope="col">{{ t.get("studio-method") }}</th><th scope="col">{{ t.get("studio-saved-at") }}</th></tr></thead>
-<tbody>{% for (number, mode, saved_at) in revisions %}<tr>
+<th scope="col">{{ t.get("studio-method") }}</th><th scope="col">{{ t.get("studio-saved-at") }}</th><th scope="col">{{ t.get("studio-saved-by") }}</th></tr></thead>
+<tbody>{% for (number, mode, saved_at, saved_by) in revisions %}<tr>
 <th scope="row"><a href="?revision={{ number }}"{% if *number == revision %} aria-current="page"{% endif %}>{{ number }}</a></th>
-<td>{% if mode == "sql" %}{{ t.get("studio-sql") }}{% else %}{{ t.get("studio-blocks") }}{% endif %}</td><td>{{ saved_at }}</td>
+<td>{% if mode == "sql" %}{{ t.get("studio-sql") }}{% else %}{{ t.get("studio-blocks") }}{% endif %}</td><td>{{ saved_at }}</td><td>{% if let Some(who) = saved_by %}{{ who }}{% else %}{{ t.get("trail-no-account") }}{% endif %}</td>
 </tr>{% endfor %}</tbody></table>
 </div>
 {% endblock %}
