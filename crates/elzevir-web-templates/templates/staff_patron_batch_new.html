@@ -28,9 +28,11 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <fieldset>
     <legend>{{ t.get("patron-batch-who") }}</legend>
-    <p><label><input type="radio" name="way" value="cards"{% if !form.by_filter %} checked{% endif %}> {{ t.get("patron-batch-by-cards") }}</label></p>
+    {% if let Some(sent) = form.sent %}<p><label><input type="radio" name="way" value="patrons"{% if sent.chosen %} checked{% if preview.is_none() && form.questions.is_none() %} autofocus{% endif %}{% endif %}> {{ sent.label }}</label>
+    <input type="hidden" name="patrons" value="{{ sent.patrons }}"></p>{% endif %}
+    <p><label><input type="radio" name="way" value="cards"{% if !form.by_filter && !form.by_sent() %} checked{% endif %}> {{ t.get("patron-batch-by-cards") }}</label></p>
     <p><label for="batch-cards">{{ t.get("patron-batch-cards") }}</label><br>
-    <textarea id="batch-cards" name="cards" rows="6" cols="24" autocomplete="off" spellcheck="false" aria-describedby="batch-cards-hint"{% if preview.is_none() && form.questions.is_none() %} autofocus{% endif %}>{{ form.cards }}</textarea><br>
+    <textarea id="batch-cards" name="cards" rows="6" cols="24" autocomplete="off" spellcheck="false" aria-describedby="batch-cards-hint"{% if !form.by_sent() && preview.is_none() && form.questions.is_none() %} autofocus{% endif %}>{{ form.cards }}</textarea><br>
     <span id="batch-cards-hint" class="form-hint">{{ t.get("patron-batch-cards-hint") }}</span></p>
     <p><label><input type="radio" name="way" value="filter"{% if form.by_filter %} checked{% endif %}> {{ t.get("patron-batch-by-filter") }}</label></p>
     <p><label>{{ t.get("patron-category") }}

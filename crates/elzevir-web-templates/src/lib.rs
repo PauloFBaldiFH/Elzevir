@@ -5,6 +5,8 @@
 //! (English first, then Brazilian Portuguese; docs/architecture/04-decisions.md, §1 item 7).
 
 mod advanced_panel;
+mod bar_suggestions;
+pub use bar_suggestions::{BarSuggestion, BarSuggestions};
 mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
 mod report_editor;
@@ -149,6 +151,7 @@ mod staff_order_file;
 mod staff_order_lines;
 mod staff_outside_ages;
 mod staff_overdue_loans;
+mod staff_past_imports;
 mod staff_patrons;
 mod staff_preferences;
 mod staff_print_images;
@@ -231,7 +234,7 @@ pub use opac_subscriptions::{
 };
 pub use patron_batches::{
     PatronBatchField, PatronBatchForm, PatronBatchLine, PatronBatchPreview, PatronBatchRow,
-    StaffPatronBatch, StaffPatronBatchNew, StaffPatronBatches,
+    PatronBatchSent, StaffPatronBatch, StaffPatronBatchNew, StaffPatronBatches,
 };
 pub use patron_details::{
     DetailInput, DetailRequestView, ErasureRequestView, OpacDetails, RegistrationView,
@@ -434,6 +437,9 @@ pub use staff_order_lines::{
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
 pub use staff_outside_ages::{OutsideAgesCount, OutsideAgesRow, StaffOutsideAges};
 pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
+pub use staff_past_imports::{
+    PastImport, PastImportLeft, PastImportListed, PastImportProgress, PastImportUndo, PastImports,
+};
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, AutomaticRenewalBox, CategoryLine, CategoryMoveView,
     ChosenDueField, CodeList, DeleteSection, DependentView, DeskFound, DeskFoundItem, DeskOption,
