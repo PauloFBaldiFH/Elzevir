@@ -944,7 +944,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `AudioAlerts` | `0` | Planned choice (`W4-08`): The desk answers with text and color in the result strip, and with no sound. A sound for what needs attention helps who reads barcodes without looking at the screen, and is a preference of each person. |
+| `AudioAlerts` | `0` | Policy choice: `staff.interface.desk_sounds` of data/elzevir/policy-choices.json (docs/specs/interface/account-preferences.md, item 31), set under Administration > Policy choices; the switch saves what Koha had. It is what the accounts start with: each may choose another sound, or none. |
 | `AuthorityXSLTDetailsDisplay` | (empty) | Platform: It points at files that turn MARC into a page of Koha. The staff pages are drawn from the model and belong to the program. |
 | `AuthorityXSLTResultsDisplay` | (empty) | Platform: It points at files that turn MARC into a page of Koha. The staff pages are drawn from the model and belong to the program. |
 | `Display856uAsImage` | `OFF` | Interface: An image of the edition is one of its covers (covers.md). The other links of the record are shown as addresses. |
