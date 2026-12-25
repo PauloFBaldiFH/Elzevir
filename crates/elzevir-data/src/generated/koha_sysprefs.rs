@@ -3372,7 +3372,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "1",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "OPACShibOnly",
@@ -5003,21 +5003,21 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "1",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "ShelfBrowserUsesHomeBranch",
         default: "1",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "ShelfBrowserUsesLocation",
         default: "1",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "ShowAllCheckins",

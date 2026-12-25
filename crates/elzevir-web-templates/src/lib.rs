@@ -76,6 +76,7 @@ mod harvest_sets;
 mod home_carousel;
 mod loan_notes;
 mod markdown;
+mod next_shelf;
 mod opac_account;
 pub use harvest_sets::{
     HarvestItemsView, HarvestSetField, HarvestSetPage, HarvestSetRow, HarvestSetsPage,
@@ -251,6 +252,7 @@ pub use found_by::{DiscoveryGroup, OpenSearch, SiteMap, SiteMapIndex, SiteMapRec
 pub use list_choices::{ListChoices, ListColumn};
 pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
 pub use markdown::{markdown_excerpt, markdown_html, with_words};
+pub use next_shelf::{NextShelfView, OpacShelf, ShelfStand};
 pub use opac_account::{
     HoldDayField, HoldGivingUp, HoldItemChoice, HoldTitle, NewPasswordStep, OpacAccount,
     OpacGuarantorView, OpacHoldForm, OpacHoldPickup, OpacHoldRow, OpacLoan, OpacLogin, OpacNote,
@@ -1575,6 +1577,8 @@ pub struct ItemLine {
     pub location: Option<String>,
     /// Call number.
     pub call_number: Option<String>,
+    /// The shelf it stands on (docs/specs/opac/next-shelf.md, item 2).
+    pub shelf: Option<String>,
     /// Whether it is available.
     pub available: bool,
     /// Its status, as shown.

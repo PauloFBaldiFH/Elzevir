@@ -1964,6 +1964,28 @@
       "consumers": ["opac"]
     },
     {
+      "key": "catalog.portal.next_shelf",
+      "type": "option_set",
+      "options": ["shown", "branch", "location", "collection"],
+      "koha_default": "shown,branch,location,collection",
+      "koha_each": {
+        "shown": "OPACShelfBrowser",
+        "branch": "ShelfBrowserUsesHomeBranch",
+        "location": "ShelfBrowserUsesLocation",
+        "collection": "ShelfBrowserUsesCcode"
+      },
+      "exceptions": [],
+      "koha_origin": ["OPACShelfBrowser", "ShelfBrowserUsesHomeBranch", "ShelfBrowserUsesLocation", "ShelfBrowserUsesCcode"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "opac-rules-title",
+      "question": "choice-next-shelf",
+      "search_words": "choice-next-shelf-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
       "key": "circulation.desk_search.item_barcode_fallback_search",
       "type": "boolean",
       "koha_default": false,

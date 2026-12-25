@@ -1,7 +1,8 @@
--- Undo migration 388 (the choices about the fees of loans).
+-- Undo migration 389 (the choices about the fees of loans).
 ALTER TABLE circulation_settings DROP COLUMN list_asks_debt_once;
 ALTER TABLE circulation_settings DROP COLUMN confirm_rental_fee;
 ALTER TABLE circulation_settings DROP COLUMN rental_skips_closed_days;
+-- Undo migration 388 (the next shelf, whose column goes with `catalog_settings` below).
 -- Undo migration 387 (the permission and the choices of the offline desks).
 DROP INDEX offline_lines_by_file;
 ALTER TABLE circulation_settings DROP COLUMN offline_payments;
