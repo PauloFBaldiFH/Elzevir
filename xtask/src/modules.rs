@@ -14,7 +14,7 @@ use crate::{entries::instantiates, screens};
 pub(crate) const JSON: &str = "data/elzevir/modules.json";
 
 /// The fields of an entry, all required.
-const FIELDS: [&str; 5] = ["key", "starts_on", "hub", "sources", "routes"];
+const FIELDS: [&str; 6] = ["key", "starts_on", "hub", "sources", "routes", "commands"];
 
 /// One module of the registry.
 #[derive(Debug)]
@@ -25,6 +25,8 @@ pub(crate) struct Module {
     /// Files, or folders ending in `/`, of the web crate's sources.
     sources: Vec<String>,
     routes: Vec<String>,
+    /// How the kinds of its commands in the audit log start, each ending in `.`.
+    commands: Vec<String>,
 }
 
 impl Module {
@@ -62,6 +64,24 @@ pub(crate) fn read(json: &Value) -> Result<Vec<Module>, String> {
         }
         if let Some(twice) = module.routes.iter().find(|route| !routes.insert(*route)) {
             return Err(format!("{JSON}: {twice} is there twice"));
+        }
+    }
+    let commands: Vec<&String> = modules.iter().flat_map(|module| &module.commands).collect();
+    for (at, start) in commands.iter().enumerate() {
+        if !start.ends_with('.') || start.len() < 2 {
+            return Err(format!(
+                "{JSON}: {start:?} does not end a domain with a dot"
+            ));
+        }
+        let others = commands
+            .iter()
+            .enumerate()
+            .filter(|(other, _)| *other != at);
+        if let Some((_, other)) = others
+            .into_iter()
+            .find(|(_, o)| o.starts_with(start.as_str()))
+        {
+            return Err(format!("{JSON}: the commands {other:?} are there twice"));
         }
     }
     Ok(modules)
@@ -111,6 +131,7 @@ fn module(entry: &Value) -> Result<Module, String> {
         hub: text("hub")?,
         sources: list("sources")?,
         routes: list("routes")?,
+        commands: list("commands")?,
     })
 }
 
@@ -135,17 +156,31 @@ pub(crate) fn generate(modules: &[Module], header: &str) -> Result<String, Strin
     for module in modules {
         writeln!(
             out,
-            "    ModuleInfo {{ module: Module::{}, key: {:?}, starts_on: {}, hub: {:?}, routes: &{:?} }},",
+            "    ModuleInfo {{ module: Module::{}, key: {:?}, starts_on: {}, hub: {:?}, routes: &{:?}, commands: &{:?} }},",
             module.variant(),
             module.key,
             module.starts_on,
             module.hub,
             module.routes,
+            module.commands,
         )
         .map_err(|e| e.to_string())?;
     }
     out.push_str("];\n");
     Ok(out)
+}
+
+/// The commands of the registry that no command of the application, whose `sources` these
+/// are, starts with (item 6).
+pub(crate) fn unknown_commands(modules: &[Module], sources: &str) -> Vec<String> {
+    modules
+        .iter()
+        .flat_map(|module| module.commands.iter().map(move |start| (module, start)))
+        .filter(|(_, start)| !sources.contains(&format!("=> \"{start}")))
+        .map(|(module, start)| {
+            format!("{JSON}: no command of {} starts with {start:?}", module.key)
+        })
+        .collect()
 }
 
 /// The disagreements between the registry, the routes `declared` in the modules' sources
@@ -211,6 +246,7 @@ mod tests {
         json!({ "modules": [{
             "key": "home_delivery", "starts_on": false, "hub": "portal",
             "sources": ["delivery.rs", "trips/"], "routes": ["/equipe/entregas", "/entregas/{id}"],
+            "commands": ["delivery."],
         }] })
     }
 
@@ -277,6 +313,9 @@ mod tests {
         let mut no_hub = screens("/equipe/entregas");
         no_hub.hubs.clear();
         one(&ROUTES, &no_hub, "names no hub");
+        assert!(unknown_commands(&modules, "Self::Go => \"delivery.go\"").is_empty());
+        let unknown = unknown_commands(&modules, "Self::Go => \"deliveries.go\"");
+        assert!(unknown.concat().contains("starts with \"delivery.\""));
     }
 
     #[test]
@@ -289,6 +328,8 @@ mod tests {
         assert!(with("/modules/0/key", json!("Home")).contains("odd key"));
         assert!(with("/modules/0/routes", json!([])).contains("lacks routes"));
         assert!(with("/modules/0/routes", json!(["/a", "/a"])).contains("/a is there twice"));
+        assert!(with("/modules/0/commands", json!(["delivery"])).contains("with a dot"));
+        assert!(with("/modules/0/commands", json!(["a.", "a.b."])).contains("are there twice"));
         let entry = registry().pointer("/modules/0").unwrap().clone();
         assert!(with("/modules", json!([entry, entry])).contains("is there twice"));
         let mut odd = entry;
