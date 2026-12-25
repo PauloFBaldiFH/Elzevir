@@ -1031,7 +1031,7 @@
     rule neither changes anything. Both move money, so a change states its
     reason. Their effect is in [hold fees](../circulation/hold-fees.md), items 3
     to 7.
-70. **The fee of a loan** (evolution roadmap item `W2-33`). In the group "Closed
+72. **The fee of a loan** (evolution roadmap item `W2-33`). In the group "Closed
     days", `circulation.closed_days.rental_skips_closed_days` (on) says whether
     the days the library is closed cost nothing in a fee by the day or by the
     hour. Koha asks it of each item type (`rentalcharge_daily_calendar`,
