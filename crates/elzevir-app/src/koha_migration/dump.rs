@@ -837,6 +837,7 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "UpdateItemLocationOnCheckout",
     "AllowHoldPolicyOverride",
     "ItemsDeniedRenewal",
+    "IndependentBranches",
 ];
 
 impl Table {

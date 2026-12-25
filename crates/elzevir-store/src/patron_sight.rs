@@ -8,12 +8,14 @@ use std::collections::BTreeSet;
 use elzevir_app::commands::{WriteCommand, WriteRefusal};
 use elzevir_app::notices::NoticeId;
 use elzevir_app::patron_batches::BatchId;
+use elzevir_app::patron_details::DetailsCommand;
 use elzevir_app::patron_sight::{Named, named};
-use elzevir_app::patrons::PatronRefusal;
+use elzevir_app::patrons::{PatronCommand, PatronRefusal};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::Reach;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::staff_policy::StaffPolicy;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::cached::CachedStatements;
@@ -48,6 +50,23 @@ pub(crate) fn seen_by(
     actor: StaffId,
 ) -> Result<Option<String>, StoreError> {
     Ok(branches(&sight(connection, actor.0)?))
+}
+
+/// The branches whose changes of details `actor` finds and decides: those whose patrons it
+/// sees or, when the library chose so, only those where it works (item 42d).
+///
+/// Koha: `members/members-update.pl`, limited to the library of the session by
+/// `IndependentBranchesPatronModifications`.
+pub(crate) fn detail_requests(connection: &Connection, actor: i64) -> Result<Reach, StoreError> {
+    let sight = sight(connection, actor)?;
+    let row = crate::policy::staff_row(connection)?;
+    if sight == Reach::Everywhere
+        && StaffPolicy::resolve(&row).requests_of_own_branches().value
+        && matches!(standing(connection, actor)?, Standing::Active(_))
+    {
+        return read_reach(connection, actor);
+    }
+    Ok(sight)
 }
 
 /// The home branch of `patron` when it is outside `sight`; `None` for a patron in sight and
@@ -145,7 +164,12 @@ pub(crate) fn check(
     if named == Named::default() {
         return Ok(());
     }
-    let sight = read_reach(connection, actor)?.over_patrons(granted);
+    let sight = match command {
+        WriteCommand::Patrons(PatronCommand::Details(
+            DetailsCommand::Approve(_) | DetailsCommand::Deny(_),
+        )) => detail_requests(connection, actor)?,
+        _ => read_reach(connection, actor)?.over_patrons(granted),
+    };
     if sight == Reach::Everywhere {
         return Ok(());
     }

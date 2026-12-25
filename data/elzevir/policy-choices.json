@@ -2428,6 +2428,36 @@
       "consumers": ["desk"]
     },
     {
+      "key": "staff.accounts.requests_of_own_branches",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["IndependentBranchesPatronModifications"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-staff-access",
+      "question": "choice-requests-of-own-branches",
+      "search_words": "choice-requests-of-own-branches-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
+      "key": "staff.accounts.transfers_need_every_branch",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["IndependentBranchesTransfers"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-staff-access",
+      "question": "choice-transfers-need-every-branch",
+      "search_words": "choice-transfers-need-every-branch-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "staff.interface.desk_sounds",
       "type": "boolean",
       "koha_default": false,

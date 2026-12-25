@@ -1,3 +1,6 @@
+-- Undo migration 391 (what an account of some branches does not do for the others).
+ALTER TABLE staff_settings DROP COLUMN transfers_need_every_branch;
+ALTER TABLE staff_settings DROP COLUMN requests_of_own_branches;
 -- Undo migration 390 (what on-site loans count for and become).
 ALTER TABLE circulation_settings DROP COLUMN switch_on_site;
 ALTER TABLE circulation_settings DROP COLUMN on_site_counts_in_limit;

@@ -1549,6 +1549,9 @@ const MIGRATIONS: &[&str] = &[
     // 390: what on-site loans count for and become (policy-choices.md, items 77 and 78),
     // columns added by `circulation_settings::add_on_site_loans_columns`.
     "",
+    // 391: what an account of some branches does not do for the others (staff-profiles.md, item
+    // 42d), columns added by `circulation_settings::add_own_branch_columns`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1689,6 +1692,8 @@ const KEPT_REPORTS_VERSION: i64 = 359;
 const SESSION_BRANCH_VERSION: i64 = 380;
 /// The migration of the branch the screens of rules open at (R-02).
 const OPENING_BRANCH_VERSION: i64 = 384;
+/// The migration of what is kept to the branches of an account (R-02).
+const OWN_BRANCH_VERSION: i64 = 391;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -2278,6 +2283,7 @@ fn add_network_choice_columns(connection: &Connection, version: i64) -> Result<(
             crate::circulation_settings::add_holds_per_item_column(connection)?;
         }
         OFFLINE_CHOICES_VERSION => crate::circulation_settings::add_offline_columns(connection)?,
+        OWN_BRANCH_VERSION => crate::circulation_settings::add_own_branch_columns(connection)?,
         _ => {}
     }
     add_portal_columns(connection, version)
