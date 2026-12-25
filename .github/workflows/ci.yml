@@ -318,9 +318,10 @@ jobs:
     # The name the ruleset requires; the other platforms are in main.yml.
     name: test (linux-x86_64)
     needs: test-part
-    # Always runs: a skipped job counts as passed, so a failed, cancelled or skipped
-    # part has to fail this one.
-    if: ${{ always() }}
+    # Runs also after a failed part: a skipped job counts as passed, so that part has to
+    # fail this one. In a cancelled run GitHub marks this job cancelled, which never counts
+    # as passed; always() would make it wait for a machine and hold the run of a newer push.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     steps:
       - name: Every part passed
