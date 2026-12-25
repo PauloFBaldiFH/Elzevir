@@ -93,6 +93,7 @@ mod content_translation;
 mod contents;
 mod contents_shown;
 mod contextual_help;
+mod copy_ports;
 mod cords;
 mod cover_choices;
 mod covers;
@@ -295,6 +296,7 @@ mod print_notices;
 mod print_preview;
 mod print_sheets;
 mod protocol_ports;
+mod purchase_fields;
 mod purchase_files;
 mod purchase_ports;
 mod purchase_routes;
@@ -313,6 +315,7 @@ mod record_fields;
 mod record_form;
 mod record_merging;
 mod record_order_lines;
+mod record_reports;
 mod record_templates;
 mod record_unmerging;
 mod record_use;
@@ -321,6 +324,7 @@ mod registries;
 mod relation_map;
 mod release_inventory;
 mod renewal_desk;
+mod report_choice;
 mod report_download;
 mod report_studio;
 mod reports;
@@ -652,8 +656,7 @@ pub struct AppState {
     /// The catalog settings (docs/specs/catalog/automatic-barcodes.md, item 16).
     catalog_settings: Option<Arc<dyn elzevir_app::catalog_settings::CatalogSettingsStore>>,
     opac_rules: Option<Arc<dyn elzevir_app::opac_rules::OpacRulesStore>>,
-    source_servers: Option<Arc<dyn elzevir_app::source_servers::SourceServers>>,
-    server_tester: Option<Arc<dyn elzevir_app::server_test::ServerTester>>,
+    copying: copy_ports::CopyPorts,
     quality_rules: Option<Arc<dyn elzevir_app::quality_rules::QualityRulesStore>>,
     record_defaults: Option<Arc<dyn elzevir_app::record_defaults::RecordDefaultsStore>>,
     /// The records that are possibly one (docs/specs/catalog/record-merge.md, section 11);
@@ -764,6 +767,8 @@ struct Shared {
     missed: Arc<elzevir_app::missed_searches::MissedSearches>,
     /// What the server wrote of it, once connected.
     missed_book: OnceLock<Arc<dyn elzevir_app::missed_searches::MissedSearchBook>>,
+    /// The mistakes the public reports in the records, when they are connected.
+    record_reports: OnceLock<Arc<dyn elzevir_app::record_reports::RecordReports>>,
     config: WebConfig,
 }
 
@@ -810,6 +815,7 @@ impl Shared {
             carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
             missed: Arc::default(),
             missed_book: OnceLock::new(),
+            record_reports: OnceLock::new(),
             config,
         }
     }
@@ -921,8 +927,7 @@ impl AppState {
             appearance: None,
             catalog_settings: None,
             opac_rules: None,
-            source_servers: None,
-            server_tester: None,
+            copying: copy_ports::CopyPorts::default(),
             quality_rules: None,
             record_defaults: None,
             record_duplicates: None,
@@ -1500,28 +1505,6 @@ impl AppState {
         rules: Arc<dyn elzevir_app::opac_rules::OpacRulesStore>,
     ) -> Self {
         self.opac_rules = Some(rules);
-        self
-    }
-
-    /// Connects the list of servers records are copied from (docs/specs/catalog/
-    /// copy-cataloging.md, items 6b to 6h). Without it, its pages answer 404.
-    #[must_use]
-    pub fn with_source_servers(
-        mut self,
-        servers: Arc<dyn elzevir_app::source_servers::SourceServers>,
-    ) -> Self {
-        self.source_servers = Some(servers);
-        self
-    }
-
-    /// Connects the test of a server (docs/specs/catalog/copy-cataloging.md, item 5).
-    /// Without it, the pages of the servers offer no test.
-    #[must_use]
-    pub fn with_server_tester(
-        mut self,
-        tester: Arc<dyn elzevir_app::server_test::ServerTester>,
-    ) -> Self {
-        self.server_tester = Some(tester);
         self
     }
 
@@ -2331,10 +2314,8 @@ fn appearance_routes() -> Router<AppState> {
         .merge(language_settings::routes())
         .merge(form_settings::routes())
         .merge(discovery::routes())
-        .route(
-            "/equipe/admin/aparencia/carrossel",
-            post(carousel_settings::save),
-        )
+        .merge(record_reports::routes())
+        .merge(carousel_settings::routes())
 }
 
 /// The serials settings pages (docs/specs/serials/frequencies-and-patterns.md, item 16).

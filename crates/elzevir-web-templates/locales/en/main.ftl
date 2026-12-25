@@ -1582,6 +1582,9 @@ history-told-apart = Marked as not the same record
 history-listed-again = Listed again as a possible duplicate
 history-items-purged = Items deleted for good from the bin: { $items }
 history-item-moved = Item moved to another record
+history-mistake-reported = The public reported a mistake
+history-report-solved = A mistake reported by the public was marked as solved
+history-report-reopened = A mistake reported by the public was reopened
 history-cataloging-finished = Cataloging said to be done
 history-created-at-desk = Created at the desk, as a minimal record
 history-desk-record-shown = Minimal record reviewed: shown to the public
@@ -3372,6 +3375,26 @@ choice-first-weekday-3 = Wednesday
 choice-first-weekday-4 = Thursday
 choice-first-weekday-5 = Friday
 choice-first-weekday-6 = Saturday
+choice-limited-item-fields = Which fields of an Item may an account change that has only the permission to change some fields of Items? With nothing marked, every field.
+choice-limited-item-fields-search = items, fields, limited, restricted, batch, permission, location, status, SubfieldsToAllowForRestrictedBatchmod, SubfieldsToAllowForRestrictedEditing
+choice-limited-item-fields-home_branch = Home branch
+choice-limited-item-fields-holding_branch = Current branch
+choice-limited-item-fields-policy = Circulation policy
+choice-limited-item-fields-location = Shelving location
+choice-limited-item-fields-collection = Collection
+choice-limited-item-fields-call_number = Call number
+choice-limited-item-fields-copy_number = Copy number
+choice-limited-item-fields-inventory_number = Accession number
+choice-limited-item-fields-price = Price
+choice-limited-item-fields-replacement_price = Replacement price
+choice-limited-item-fields-acquired_on = Acquisition date
+choice-limited-item-fields-lost = Lost
+choice-limited-item-fields-damaged = Damaged
+choice-limited-item-fields-withdrawn = Withdrawn
+choice-limited-item-fields-not_for_loan = Not for loan
+choice-limited-item-fields-restricted = Restricted
+choice-limited-item-fields-public_note = Public note
+choice-limited-item-fields-staff_note = Staff note
 
 choice-group-desk-blocks = Desk blocks and exceptions
 choice-allow-fine-override = Above the checkout debt limit, may someone with the desk exception permission lend anyway, giving a reason?
@@ -6455,6 +6478,11 @@ trail-acquisitions-delete-basket = Basket deleted
 trail-acquisitions-mail-basket-order = Order sent by e-mail
 trail-acquisitions-attach-document = Document attached
 trail-acquisitions-detach-document = Document deleted
+trail-acquisitions-add-field = Field of purchases created
+trail-acquisitions-edit-field = Field of purchases changed
+trail-acquisitions-delete-field = Field of purchases deleted
+trail-acquisitions-fill-fields = Fields of the library filled
+trail-acquisitions-migrate-koha-fields = Fields of purchases brought from Koha
 trail-acquisitions-edit-basket-group = Basket group changed
 trail-acquisitions-close-basket-group = Basket group closed
 trail-acquisitions-reopen-basket-group = Basket group reopened
@@ -7035,6 +7063,7 @@ opac-privacy-kept-messages = Messages to you and about you
 opac-privacy-kept-batches = What the library changed in your record together with those of other patrons
 opac-privacy-kept-telegram-links = Telegram chats linked to you
 opac-privacy-kept-suggestions = Your purchase suggestions
+opac-privacy-kept-record-reports = Mistakes you reported in records of the catalog
 opac-privacy-kept-lists = Lists you keep or that are shared with you
 opac-privacy-kept-serial-alerts = Alerts of new issues you asked for
 opac-privacy-kept-routing-lists = Routing lists that name you
@@ -10679,6 +10708,7 @@ staff-permission-currencies = Currencies and exchange rates
 staff-permission-vendors = Vendors and their contacts
 staff-permission-contracts = Vendors' contracts
 staff-permission-labels_and_cards = Labels and patron cards: sheets, printers and designs
+staff-permission-change_item_fields = Change some fields of Items: in Item batches, the ones the library chose
 staff-permission-delete_items = Delete Items, one at a time or from a list
 staff-permission-delete_records = Delete Instances, Works and Hubs, and restore what was deleted
 staff-permission-purge_bin = Delete for good what is in the bin (cannot be undone)
@@ -10751,6 +10781,7 @@ staff-permission-about-currencies = Opens Currencies: the exchange rates that ne
 staff-permission-about-vendors = Opens Vendors and Payment methods: adds, changes and deletes vendors and their contacts.
 staff-permission-about-contracts = On a vendor's page, adds, changes and deletes the contracts.
 staff-permission-about-labels_and_cards = Opens the sheets, printer adjustments, designs and images of labels and cards. Printing Item labels needs cataloging.
+staff-permission-about-change_item_fields = In Item batches, changes the fields chosen in Administration, Policy choices, group Staff and access, and nothing else of the catalog. Statuses also need the back office of circulation. Who catalogs does not need it.
 staff-permission-about-delete_items = Deletes an Item in the catalog, or many in Item batches. Goes together with cataloging. Deleted Items go to the bin, from which this permission also restores them.
 staff-permission-about-delete_records = Deletes a whole record from the catalog, with its Items, and restores from the bin what was deleted. Goes together with cataloging.
 staff-permission-about-purge_bin = Deletes for good what is in the bin of the catalog. Goes together with deleting records. Risk: the records cannot be recovered.
@@ -12172,6 +12203,18 @@ sources-starting-about = Elzevir comes with a list of libraries that let others 
 sources-starting-see = See the public servers
 sources-starting-hint = Tick the ones the library wants, starting with those of its own country and language. They enter as listed: they are kept, and the search does not ask them until someone on the staff says so.
 sources-starting-known = Published at { $place }. Last answered on { $day }.
+sources-latest-title = Latest list of public servers
+sources-latest-about = The project checks this list every month. The button reads the latest one from GitHub, which sees only the network address of the library. Nothing enters until you choose.
+sources-latest-do = Read the latest list
+sources-latest-no-response = GitHub did not answer, so the latest list was not read. Below is the one that came with Elzevir. Check the internet connection and try again.
+sources-latest-status = GitHub answered with HTTP { $status }, so the latest list was not read. Below is the one that came with Elzevir. Try again later.
+sources-latest-unreadable = What GitHub sent is not a list this version of Elzevir reads. Below is the one that came with it. Updating Elzevir may solve this.
+sources-starting-added = New: entered this list on { $day }.
+sources-newcomers =
+    { $count ->
+        [one] { $count } new public server to choose
+       *[other] { $count } new public servers to choose
+    }
 sources-import-title = Import a list of servers
 sources-import-file = The file
 sources-import-other = Read another file
@@ -12947,6 +12990,64 @@ opac-on-the-way = { $count ->
 }
 
 ## What waits for the cataloger (docs/specs/catalog/quality-rules.md, section 5).
+opac-report-link = Report a mistake
+opac-report-title = Report a mistake in this record
+opac-report-intro = Is something wrong on this page, such as the author, the title, the subject or the description? Tell the library, and whoever looks after the catalog will check it.
+opac-report-label = What is wrong?
+opac-report-hint = Up to { $most } characters. Say what is wrong and, if you know, what is right. Do not write personal data, such as phone numbers or documents.
+opac-report-named = Tell the library who I am, so that it can ask me about it
+opac-report-send = Send
+opac-report-sent = Thank you. The library received your message and will check the record.
+opac-report-back = Back to the record
+opac-report-error-off = Nothing was sent: the library no longer takes these messages here. Ask at the desk.
+opac-report-error-record = Nothing was sent: this record is no longer in the catalog.
+opac-report-error-short = Nothing was sent: write at least { $least } characters.
+opac-report-error-long = Nothing was sent: the text is longer than { $most } characters. Shorten it and send again.
+opac-report-error-record-full = Nothing was sent: several people already reported mistakes in this record, and the library has yet to check them. Thank you for telling us.
+opac-report-error-too-many = Nothing was sent: too many messages are waiting for the library. Try again in a few days, or tell someone at the desk.
+record-reports-title = Mistakes reported by the public
+record-reports-intro = What visitors and patrons said is wrong in a record, the oldest first. Open the record, correct what has to be corrected, and mark the line as solved. A solved line is deleted after 180 days.
+record-reports-off = Nobody can report a mistake now: the choice is off.
+record-reports-choice = Change who can report
+record-reports-total = { $count ->
+        [0] No mistake waiting
+        [one] 1 mistake waiting
+       *[other] { $count } mistakes waiting
+    }
+record-reports-total-all = { $count ->
+        [0] No mistake reported
+        [one] 1 mistake reported, counting the solved ones
+       *[other] { $count } mistakes reported, counting the solved ones
+    }
+record-reports-show-all = Show the solved ones too
+record-reports-show-waiting = Show only those waiting
+record-reports-record = Record
+record-reports-text = What the person wrote
+record-reports-sent = Sent on
+record-reports-action = Action
+record-reports-named = Sent by a patron who said who they are. Whoever works with patrons can see who.
+record-reports-named-open = Open the record of the patron who sent it
+record-reports-solved-on = Solved on { $day }
+record-reports-solve = Solved
+record-reports-solve-of = Solved: { $title }
+record-reports-reopen = Reopen
+record-reports-reopen-of = Reopen: { $title }
+record-reports-solved-done = Marked as solved.
+record-reports-reopened-done = It waits on the list again.
+record-reports-gone = Nothing changed: this line was no longer as you saw it. Someone marked it before you, or the record was deleted.
+record-reports-pages = Pages of the mistakes reported
+choice-record-reports = Who can report a mistake in a record of the OPAC?
+choice-record-reports-search = opac, portal, mistake, error, wrong, report, correction, record, concern, OpacCatalogConcerns
+record-reports-option-nobody = Nobody: the OPAC does not offer it
+record-reports-option-patrons = Patrons signed in to their account
+record-reports-option-anyone = Anyone who reads the record, without signing in. A hidden field and limits keep programs out
+record-reports-value-nobody = nobody
+record-reports-value-patrons = patrons signed in
+record-reports-value-anyone = anyone
+hub-pending-record-reports = { $count ->
+        [one] 1 mistake reported by the public
+       *[other] { $count } mistakes reported by the public
+    }
 to-catalog-title = Titles received to catalog
 to-catalog-intro = The first copy of each of these titles came on an order, as a gift or in an exchange, and its record may still be as short as it was written then. A title leaves by itself when its record has everything the library expects, or when you say its cataloging is done.
 to-catalog-total = { $count ->
@@ -15042,6 +15143,7 @@ invoice-error-merge-vendors = The invoices to merge must all be from the same ve
 invoice-error-merge-states = The invoices to merge must be all open or all closed.
 invoice-error-has-lines = An invoice with received lines is not deleted.
 invoice-error-has-documents = An invoice with documents is not deleted. Delete its documents first, on the Documents page of the invoice.
+invoice-error-fields-differ = These invoices have different values in a field of the library that takes only one, or more values than it takes. Open the page Fields of the library of each invoice, leave there the value that is right, and merge again.
 invoice-merge-title = Merge invoices
 invoice-merge-kept = Kept
 invoice-merge-keep = Keep this one
@@ -15536,6 +15638,58 @@ purchase-files-error-content = The content of the file is not what its name says
 purchase-files-error-description = The description takes up to 255 characters, in one line.
 purchase-files-error-too-many = There are 100 documents here, which is the limit. Delete one before attaching another.
 purchase-files-error-already-here = This very file is already on the list.
+purchase-fields-title = Fields of the library on purchases
+purchase-fields-hint = Create the fields your purchases need, such as the number of the process or of the commitment. They are filled on the page of each basket or invoice.
+purchase-fields-back = Back to the fields
+purchase-fields-of-baskets = Fields of baskets
+purchase-fields-of-invoices = Fields of invoices
+purchase-fields-none = No fields yet.
+purchase-fields-unsaved = What you typed on this form is not saved. Leave anyway?
+purchase-field-new = New field
+purchase-field-record = Field of purchases
+purchase-field-name = Field name
+purchase-field-kind = What it holds
+purchase-field-kind-text = Text
+purchase-field-kind-date = Date
+purchase-field-kind-list = Choice from a list
+purchase-field-repeatable = Several values
+purchase-field-repeatable-hint = Takes several values
+purchase-field-searchable = Found in the search
+purchase-field-searchable-hint = Purchases are found by it in the search
+purchase-field-used = Purchases that fill it
+purchase-field-options = Options of the list
+purchase-field-options-hint = Only for a choice from a list. A new label changes the option on every purchase that has it. Empty an option to delete it.
+purchase-field-option = Option
+purchase-field-new-options = New options, one a line
+purchase-field-saved = The field was saved.
+purchase-field-deleted = The field was deleted.
+purchase-field-delete = Delete the field
+purchase-field-delete-hint = No purchase fills this field. Deleting it cannot be undone.
+purchase-field-delete-confirm = Delete the field
+purchase-field-error-stale = Someone changed this while you were typing. Open the page again to see how it is now, and then make your change.
+purchase-field-error-unknown = This field no longer exists. Look at the list of fields again.
+purchase-field-error-name = A field name has 1 to 256 characters, in one line.
+purchase-field-error-name-taken = Another field of the same list already has this name. Type another one.
+purchase-field-error-too-many = There are already 50 fields, the most this list takes. Delete one that no purchase fills.
+purchase-field-error-options = A list has from 1 to 200 options, all different, each with up to 256 characters.
+purchase-field-error-kind-in-use = Purchases already fill this field, so what it holds does not change. Create another field.
+purchase-field-error-has-repeats = Some purchase has more than one value in this field. Leave one value there before asking for a single one.
+purchase-field-error-option-in-use = Some purchase has the option you deleted. Change that purchase first, or give the option a new label.
+purchase-field-error-in-use = { $count ->
+    [one] One purchase fills this field, so it is not deleted. Empty the field there first.
+   *[other] { $count } purchases fill this field, so it is not deleted. Empty the field there first.
+}
+purchase-field-error-value = The marked field does not take what was typed. A text has up to 255 characters, a date needs day, month and year, and a list takes only its options.
+purchase-field-error-one-value = The marked field takes only one value.
+purchase-field-error-too-many-values = The marked field takes at most 20 values.
+purchase-filling-title = Fields of the library
+purchase-filling-hint = Leave empty what does not apply. In a field that takes several values, an empty box appears after you save.
+purchase-filling-none = The library has no fields here yet.
+purchase-filling-choose = No choice
+purchase-filling-link = { $filled ->
+    [0] Fill the fields of the library
+   *[other] Fields of the library ({ $filled } of { $count } filled)
+}
 purchase-files-error-no-room = The server's disk has no room for the file. Tell whoever takes care of the server.
 purchase-files-error-damaged = The file kept on the server is missing or damaged. Tell whoever takes care of the server: it can come back from a backup.
 order-sheet-back-title = Bring the spreadsheet back
@@ -15667,6 +15821,7 @@ order-search-field-title = Title
 order-search-field-isbn = ISBN
 order-search-field-vendor = Vendor
 order-search-field-basket = Basket name or number
+order-search-field-own = Fields of the library, such as the process number
 order-search-field-from = Ordered from
 order-search-field-to = Ordered until
 order-search-any-fund = Any fund
@@ -16295,6 +16450,9 @@ item-batches-error-nothing = Choose at least one field to change.
 item-batches-error-no-mode = The field "{ $field }" has a text; choose Replace with the text or Add to the end.
 item-batches-error-no-text = The field "{ $field }" needs a text to replace or add.
 item-batches-error-no-moment = The change came without its moment. Send it again from the form.
+item-batches-error-not-for-account = Your account changes only the fields the library chose, and "{ $field }" is not one of them. Nothing was changed. Ask who catalogs, or ask for the choice to change in Administration, Policy choices.
+item-batches-limited = Your account changes only these fields of the Items, chosen by the library.
+item-batches-limited-none = The library left no field for your account in this form. The fields are chosen in Administration, Policy choices.
 item-batches-result = Result
 item-batches-result-summary = { $changed } changed, { $unchanged } unchanged, { $refused } refused, { $missing } not found
 item-batches-outcome = Result

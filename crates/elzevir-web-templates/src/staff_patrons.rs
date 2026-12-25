@@ -1544,6 +1544,7 @@ mod tests {
 
     fn loan(item: i64, new: bool) -> LoanLine {
         LoanLine {
+            offline: None,
             barcode: item.to_string(),
             title: String::new(),
             item,

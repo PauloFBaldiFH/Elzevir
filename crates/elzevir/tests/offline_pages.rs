@@ -7,8 +7,6 @@
     reason = "integration helpers fail the test on error"
 )]
 
-mod store_access;
-
 use std::io::{Cursor, Read as _};
 use std::net::SocketAddr;
 use std::path::Path;
@@ -28,9 +26,9 @@ use elzevir_app::staff::{Permission, hash_password};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::patron::Enrolment;
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 use jiff::{SignedDuration, Timestamp};
-use store_access::{open, submit};
 
 const PATH: &str = "/equipe/circulacao/offline";
 const MODULES: &str = "/equipe/admin/modulos";
@@ -256,10 +254,12 @@ fn cookie(answer: &Answer, name: &str) -> String {
         .to_owned()
 }
 
-/// Two branches, one book with the Items 0001 to 0004, two patrons, and four accounts: `all`
-/// may do everything, `desk` only sends, `cat` only catalogs, and `none` lends.
-fn library(data: &Path) {
-    let store = open(data);
+fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
+    store.submit(command).unwrap().wait().unwrap()
+}
+
+/// Three accounts: `all` may do everything, `desk` only sends, and `none` only lends.
+fn accounts(store: &ElzevirStore) {
     for (login, permissions) in [
         ("all", Permission::ALL.into()),
         ("desk", vec![Permission::OfflineOperations]),
@@ -268,7 +268,7 @@ fn library(data: &Path) {
         let mut permissions = permissions;
         permissions.push(Permission::StaffInterface);
         submit(
-            &store,
+            store,
             WriteCommand::Staff(StaffCommand::Create {
                 login: login.to_owned(),
                 password_hash: hash_password("synthetic-password").unwrap(),
@@ -276,6 +276,57 @@ fn library(data: &Path) {
             }),
         );
     }
+}
+
+/// One book with four Items.
+fn book(store: &ElzevirStore) {
+    let WriteOutput::Catalog(CatalogOutput::Record { instance, .. }) = submit(
+        store,
+        WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(NewRecord {
+            work_title: "Dom Casmurro".to_owned(),
+            work_description: elzevir_domain::statement::Description::default(),
+            hub: None,
+            relations: Vec::new(),
+            classification: None,
+            classification_scheme: None,
+            summary: None,
+            audience: None,
+            languages: Vec::new(),
+            contributions: Vec::new(),
+            subjects: Vec::new(),
+            items: RecordItems::default(),
+            source: None,
+            instance: NewInstance {
+                title: "Dom Casmurro".to_owned(),
+                ..NewInstance::default()
+            },
+        }))),
+    ) else {
+        panic!("no record");
+    };
+    for barcode in ["0001", "0002", "0003", "0004"] {
+        submit(
+            store,
+            WriteCommand::Catalog(CatalogCommand::AddItem(Box::new(NewItem {
+                instance,
+                item: ItemData {
+                    barcode: Some(barcode.to_owned()),
+                    ..ItemData::new("B1", "P1")
+                },
+            }))),
+        );
+    }
+}
+
+/// The accounts, two branches, one book with the Items 0001 to 0004, and two patrons.
+fn library(data: &Path) {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    accounts(&store);
     let names = [
         (CodeTable::Branch, "B1", "Central"),
         (CodeTable::Branch, "B2", "Bairro"),
@@ -338,42 +389,7 @@ fn library(data: &Path) {
             .into(),
         })),
     );
-    let WriteOutput::Catalog(CatalogOutput::Record { instance, .. }) = submit(
-        &store,
-        WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(NewRecord {
-            work_title: "Dom Casmurro".to_owned(),
-            work_description: elzevir_domain::statement::Description::default(),
-            hub: None,
-            relations: Vec::new(),
-            classification: None,
-            classification_scheme: None,
-            summary: None,
-            audience: None,
-            languages: Vec::new(),
-            contributions: Vec::new(),
-            subjects: Vec::new(),
-            items: RecordItems::default(),
-            source: None,
-            instance: NewInstance {
-                title: "Dom Casmurro".to_owned(),
-                ..NewInstance::default()
-            },
-        }))),
-    ) else {
-        panic!("no record");
-    };
-    for barcode in ["0001", "0002", "0003", "0004"] {
-        submit(
-            &store,
-            WriteCommand::Catalog(CatalogCommand::AddItem(Box::new(NewItem {
-                instance,
-                item: ItemData {
-                    barcode: Some(barcode.to_owned()),
-                    ..ItemData::new("B1", "P1")
-                },
-            }))),
-        );
-    }
+    book(&store);
     store.shutdown().unwrap();
 }
 
@@ -386,14 +402,8 @@ fn ago(hours: i64) -> String {
 
 const HEADINGS: &str = "Date and time,Operation,Card number,Barcode or amount\n";
 
-/// Items 27 to 32 and 34: the module is switched on, a file is sent, what waits is decided,
-/// and only then can the module be switched off.
-#[test]
-fn a_file_is_sent_confirmed_and_decided() {
-    let data = tempfile::tempdir().unwrap();
-    library(data.path());
-    let (server, address) = start(data.path());
-    let all = Person::sign_in(address, "all");
+/// What the other pages say of the module, off and then on.
+fn starts_off_and_is_switched_on(all: &Person) {
     // It starts off: the address is not there, and neither is the permission.
     all.get(PATH).is(404);
     all.get("/equipe/admin/perfis")
@@ -411,6 +421,17 @@ fn a_file_is_sent_confirmed_and_decided() {
         .is(200)
         .says(&["offline_oldest_days"]);
     all.get("/equipe/modulo/circulacao").is(200).says(&[PATH]);
+}
+
+/// Items 27 to 32 and 34: the module is switched on, a file is sent, what waits is decided,
+/// and only then can the module be switched off.
+#[test]
+fn a_file_is_sent_confirmed_and_decided() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let all = Person::sign_in(address, "all");
+    starts_off_and_is_switched_on(&all);
     let desk = Person::sign_in(address, "desk");
     let none = Person::sign_in(address, "none");
     none.get(PATH).is(403).says(&["Offline operations"]);

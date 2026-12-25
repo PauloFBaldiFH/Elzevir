@@ -1303,6 +1303,38 @@ fn the_migration_of_the_search_engines_keeps_what_was_chosen_when_it_runs_again(
 }
 
 #[test]
+fn the_migration_of_the_record_reports_keeps_them_when_it_runs_again() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    let (before, version) = (RECORD_REPORTS_VERSION - 1, RECORD_REPORTS_VERSION);
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, before, false).unwrap();
+    migrate_range(&mut connection, before, version, false).unwrap();
+    let choice = |connection: &Connection| -> String {
+        connection
+            .query_row(
+                "SELECT record_reports FROM catalog_settings WHERE id = 1",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap()
+    };
+    assert_eq!(choice(&connection), "nobody");
+    connection
+        .execute_batch(
+            "PRAGMA foreign_keys = OFF;
+             UPDATE catalog_settings SET record_reports = 'anyone';
+             INSERT INTO record_reports (instance_id, note, reported_at) VALUES (1, 'Errado.', 1);",
+        )
+        .unwrap();
+    migrate_range(&mut connection, before, version, false).unwrap();
+    assert_eq!(choice(&connection), "anyone");
+    let kept: i64 = connection
+        .query_row("SELECT count(*) FROM record_reports", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(kept, 1);
+}
+
+#[test]
 fn migration_190_gives_the_order_permissions_to_administration_holders_and_runs_again() {
     let mut connection = Connection::open_in_memory().unwrap();
     migrate_range(&mut connection, 0, 60, true).unwrap();

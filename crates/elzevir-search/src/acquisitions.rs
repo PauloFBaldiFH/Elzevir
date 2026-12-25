@@ -63,7 +63,8 @@ struct Fields {
     /// The suggestion's or vendor's id.
     id: Field,
     /// A suggestion's title, author, publisher and series, a vendor's name and other
-    /// names, a line's title, or an invoice's number, vendor and records, as words.
+    /// names, a line's title, or an invoice's number, vendor,
+    /// records and fields of the library's own, as words.
     words: Field,
     /// The ISBN without hyphens; a line has one per ISBN of its record, an invoice one per
     /// ISBN of the records received on it.
@@ -80,6 +81,8 @@ struct Fields {
     vendor_words: Field,
     /// A line's basket's name, as words.
     basket_words: Field,
+    /// What fills a line's basket's fields of the library's own, as words.
+    own_words: Field,
     /// A line's basket's id.
     basket: Field,
     /// A line's fund's id.
@@ -111,7 +114,8 @@ fn schema() -> (Schema, Fields) {
         archived: builder.add_bool_field("archived", INDEXED),
         active: builder.add_bool_field("active", INDEXED),
         vendor_words: builder.add_text_field("vendor_words", names.clone()),
-        basket_words: builder.add_text_field("basket_words", names),
+        basket_words: builder.add_text_field("basket_words", names.clone()),
+        own_words: builder.add_text_field("own_words", names),
         basket: builder.add_u64_field("basket", INDEXED),
         fund: builder.add_u64_field("fund", INDEXED),
         ordered_on: builder.add_i64_field("ordered_on", INDEXED),
@@ -230,6 +234,9 @@ impl AcquisitionsIndex {
         }
         document.add_text(fields.vendor_words, &source.vendor_name);
         document.add_text(fields.basket_words, &source.basket_name);
+        for text in &source.own {
+            document.add_text(fields.own_words, text);
+        }
         document.add_u64(fields.basket, id(source.basket.0));
         document.add_u64(fields.fund, id(source.fund.0));
         document.add_text(fields.status, source.status.as_str());
@@ -245,7 +252,7 @@ impl AcquisitionsIndex {
         document.add_u64(fields.id, id(source.id.0));
         document.add_text(fields.words, &source.number);
         document.add_text(fields.words, &source.vendor_name);
-        for text in &source.records {
+        for text in source.records.iter().chain(&source.own) {
             document.add_text(fields.words, text);
         }
         for isbn in &source.isbns {
@@ -343,6 +350,7 @@ impl AcquisitionsIndex {
         };
         words(fields.words, &asked.title)?;
         words(fields.vendor_words, &asked.vendor)?;
+        words(fields.own_words, &asked.own)?;
         if let Ok(basket) = asked.basket.trim().parse::<u64>() {
             // Koha's history search takes a number for the basket's number.
             let by_name = Self::all_of(self.terms_in(fields.basket_words, &asked.basket));
@@ -753,6 +761,7 @@ mod tests {
             fund: FundId(1),
             status: LineStatus::Ordered,
             ordered_on: date(2027, 3, 10),
+            own: Vec::new(),
         }
     }
 
@@ -778,6 +787,7 @@ mod tests {
         let index = AcquisitionsIndex::in_memory().unwrap();
         let rios = LineDocument {
             isbns: vec![SuggestionDocument::isbn_key("85-7232-040-x")],
+            own: vec!["23000.001234/2027-11".to_owned()],
             ..line(
                 1,
                 "Rios do interior",
@@ -826,6 +836,17 @@ mod tests {
             ..LineQuery::default()
         };
         assert_eq!(lines_found(&index, &vendor), [3]);
+        // By what fills the library's own fields, which the words of a title never find.
+        let own = |text: &str| LineQuery {
+            own: text.to_owned(),
+            ..LineQuery::default()
+        };
+        assert_eq!(lines_found(&index, &own("23000.001234/2027-11")), [1]);
+        assert_eq!(
+            lines_found(&index, &own("23000.009999/2027-11")),
+            Vec::<i64>::new()
+        );
+        assert_eq!(lines_found(&index, &title("23000")), Vec::<i64>::new());
         // The basket by its name's words or by its number; cancelled lines are left out
         // unless asked for.
         let basket = |text: &str, status| LineQuery {
@@ -917,6 +938,7 @@ mod tests {
                     .filter(|isbn| !isbn.is_empty())
                     .map(SuggestionDocument::isbn_key)
                     .collect(),
+                own: vec![format!("2027NE{id}")],
             };
         let apply = |invoices, gone| {
             index
@@ -950,6 +972,7 @@ mod tests {
                 .collect()
         };
         assert_eq!(found("agencia alfa"), [3, 1]);
+        assert_eq!(found("2027ne2"), [2]);
         assert_eq!(found("nf 200"), [2]);
         assert_eq!(found("mendes serra"), [1]);
         assert_eq!(found("8572320400"), Vec::<i64>::new());

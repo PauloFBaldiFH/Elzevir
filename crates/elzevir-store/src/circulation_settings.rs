@@ -1103,6 +1103,24 @@ pub(crate) fn add_first_weekday_columns(connection: &Connection) -> rusqlite::Re
     Ok(())
 }
 
+/// Migration 376: the fields of an Item that a limited account changes (policy-choices.md,
+/// item 68), empty at first.
+pub(crate) fn add_limited_item_fields_column(connection: &Connection) -> rusqlite::Result<()> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('staff_settings')
+                         WHERE name = 'limited_item_fields')",
+        [],
+        |row| row.get(0),
+    )?;
+    if present {
+        return Ok(());
+    }
+    connection.execute_batch(
+        "ALTER TABLE staff_settings ADD COLUMN limited_item_fields TEXT
+             CHECK (length(limited_item_fields) <= 256)",
+    )
+}
+
 /// What is done to a scanned barcode (migration 325; policy-choices.md, item 49), empty at
 /// first.
 const BARCODE_FILTER_COLUMNS: [(&str, &str); 1] = [(
@@ -1341,7 +1359,7 @@ pub(crate) fn add_several_items_column(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &SEVERAL_ITEMS_COLUMNS)
 }
 
-/// The choices about offline desks (migration 374; policy-choices.md, items 68 and 69), empty
+/// The choices about offline desks (migration 377; policy-choices.md, items 69 and 70), empty
 /// at first.
 const OFFLINE_COLUMNS: [(&str, &str); 2] = [
     (
@@ -1356,7 +1374,7 @@ const OFFLINE_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 374: adds the columns of the choices above.
+/// Migration 377: adds the columns of the choices above.
 pub(crate) fn add_offline_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &OFFLINE_COLUMNS)
 }
@@ -1514,6 +1532,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::SessionMinutes => "session_minutes",
         ChoiceKey::DeskSounds => "desk_sounds",
         ChoiceKey::FirstWeekday => "first_weekday",
+        ChoiceKey::LimitedItemFields => "limited_item_fields",
         ChoiceKey::OverduesBlockCheckout => "overdues_block_checkout",
         ChoiceKey::RestrictionBlocksRenewing => "restriction_blocks_renewing",
         ChoiceKey::BlockWithdrawnReturns => "block_withdrawn_returns",

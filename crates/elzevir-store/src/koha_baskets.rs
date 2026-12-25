@@ -7,7 +7,7 @@
 //! through the switched branches and the staff through their logins. A basket whose
 //! vendor did not come is left out and listed; so are its lines, by the lines' switch.
 
-use elzevir_app::baskets::{BasketOutput, BasketsSwitched};
+use elzevir_app::baskets::{BasketId, BasketOutput, BasketsSwitched};
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::koha_migration::{KohaBasket, KohaBasketGroup, KohaBasketsBatch};
 use elzevir_app::koha_verify::{FoundBasket, FoundGroup};
@@ -344,4 +344,26 @@ pub(crate) fn koha_baskets(
         })?
         .collect::<rusqlite::Result<_>>()?;
     Ok(rows)
+}
+
+impl crate::ElzevirStore {
+    /// The baskets the switch brought, by Koha's `basketno`, for their fields
+    /// (purchase-fields.md, item 16).
+    ///
+    /// # Errors
+    /// The database could not be read.
+    pub fn koha_basket_numbers(&self) -> Result<BTreeMap<String, BasketId>, StoreError> {
+        self.readers()
+            .read(|connection| {
+                connection
+                    .prepare(
+                        "SELECT k.koha_key, b.id
+                         FROM koha_keys k JOIN baskets b ON b.id = k.local_id
+                         WHERE k.kind = ?1",
+                    )?
+                    .query_map([BASKET_KEY], |row| Ok((row.get(0)?, BasketId(row.get(1)?))))?
+                    .collect::<rusqlite::Result<_>>()
+            })
+            .map_err(StoreError::from)
+    }
 }

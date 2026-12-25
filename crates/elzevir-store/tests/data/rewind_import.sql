@@ -1,9 +1,18 @@
--- Undo migration 374 (the permission and the choices of the offline desks).
+-- Undo migration 377 (the permission and the choices of the offline desks).
 DROP INDEX offline_lines_by_file;
 ALTER TABLE circulation_settings DROP COLUMN offline_payments;
 ALTER TABLE circulation_settings DROP COLUMN offline_oldest_days;
 DELETE FROM staff_permissions WHERE permission = 'offline_operations';
 DELETE FROM staff_profile_permissions WHERE permission = 'offline_operations';
+-- Undo migration 376 (the fields of an Item a limited account changes).
+ALTER TABLE staff_settings DROP COLUMN limited_item_fields;
+-- Undo migration 375 (the library's own fields on purchases).
+DROP TABLE purchase_field_values;
+DROP TABLE purchase_field_options;
+DROP TABLE purchase_fields;
+-- Undo migration 374 (the mistakes the public reports; the choice's column goes with
+-- `catalog_settings` below).
+DROP TABLE record_reports;
 -- Undo migration 373 (what the desks did while the server was out).
 DROP TABLE offline_lines;
 DROP TABLE offline_files;

@@ -291,6 +291,12 @@ pub enum Permission {
     ///
     /// Koha: the `tools.label_creator` permission.
     LabelsAndCards,
+    /// May change, in Item batches, the fields of Items the library chose for it, and nothing
+    /// else of the catalog (docs/specs/catalog/item-batches.md, items 40 to 44).
+    ///
+    /// Koha: `tools.items_batchmod` and `editcatalogue.edit_items`, with their `_restricted`
+    /// permissions.
+    ChangeItemFields,
     /// May delete Items, one at a time or from a list
     /// (docs/specs/catalog/item-batches.md, item 22).
     ///
@@ -373,7 +379,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 72] = [
+    pub const ALL: [Self; 73] = [
         Self::StaffInterface,
         Self::Assistant,
         Self::System,
@@ -408,6 +414,7 @@ impl Permission {
         Self::FastCataloging,
         Self::PublicLists,
         Self::LabelsAndCards,
+        Self::ChangeItemFields,
         Self::DeleteItems,
         Self::DeleteRecords,
         Self::PurgeBin,
@@ -517,6 +524,7 @@ impl Permission {
             Self::Contracts => "contracts",
             Self::PublicLists => "public_lists",
             Self::LabelsAndCards => "labels_and_cards",
+            Self::ChangeItemFields => "change_item_fields",
             Self::DeleteItems => "delete_items",
             Self::DeleteRecords => "delete_records",
             Self::PurgeBin => "purge_bin",
@@ -596,6 +604,7 @@ impl Permission {
             "contracts" => Some(Self::Contracts),
             "public_lists" => Some(Self::PublicLists),
             "labels_and_cards" => Some(Self::LabelsAndCards),
+            "change_item_fields" => Some(Self::ChangeItemFields),
             "delete_items" => Some(Self::DeleteItems),
             "delete_records" => Some(Self::DeleteRecords),
             "purge_bin" => Some(Self::PurgeBin),

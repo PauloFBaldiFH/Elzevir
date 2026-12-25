@@ -14,7 +14,7 @@ use axum::routing::{get, post};
 use elzevir_app::batch::selection;
 use elzevir_app::catalog::CodeLists;
 use elzevir_app::item_list::{
-    ItemList, ListKind, ListLine, ListRefusal, MAX_LIST_BYTES, selection_list,
+    ItemList, ListKind, ListLine, ListRefusal, MAX_LIST_BYTES, may_change_lists, selection_list,
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::ItemId;
@@ -61,7 +61,7 @@ pub(crate) fn routes() -> Router<AppState> {
         )
 }
 
-/// A staff member who may change Items (cataloguing, item 1) or delete them (item 22),
+/// A staff member who may change Items (items 1 and 40) or delete them (item 22),
 /// or the answer to give.
 pub(crate) fn session_of(
     state: &AppState,
@@ -70,7 +70,7 @@ pub(crate) fn session_of(
     let Some(session) = current_session(state, headers) else {
         return Err(Box::new(Redirect::to("/equipe/login").into_response()));
     };
-    if !session.identity.can(Permission::Cataloguing)
+    if !may_change_lists(&session.identity.permissions)
         && !session.identity.can(Permission::DeleteItems)
     {
         return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
@@ -239,9 +239,13 @@ async fn shown_list(state: &AppState, session: &ActiveSession, posted: &Posted) 
     if crate::label_batches::keeps_batches(state, session) {
         report.label_items = found.items.iter().map(|item| item.0).collect();
     }
-    let change = if session.identity.can(Permission::Cataloguing) {
+    let change = if may_change_lists(&session.identity.permissions) {
+        let fields = match crate::item_batch_change::fields_for(state, session).await {
+            Ok(fields) => fields,
+            Err(status) => return (status, "library choices unavailable").into_response(),
+        };
         let statuses = crate::item_batch_change::status_names_for(state, session).await;
-        crate::item_batch_change::form_of(t, &codes, &found, statuses.as_deref(), &[])
+        crate::item_batch_change::form_of(t, &codes, &found, (statuses.as_deref(), fields), &[])
     } else {
         None
     };
@@ -305,6 +309,10 @@ pub(crate) fn refusal_text(t: &I18n, refusal: ListRefusal) -> String {
         ),
         ListRefusal::NothingToAdd(column) => t.get_texts(
             "item-batches-error-no-text",
+            &[("field", &t.get(&field_key(column.name())))],
+        ),
+        ListRefusal::NotForAccount(column) => t.get_texts(
+            "item-batches-error-not-for-account",
             &[("field", &t.get(&field_key(column.name())))],
         ),
         ListRefusal::Empty => t.get("item-batches-error-empty"),

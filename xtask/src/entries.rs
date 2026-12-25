@@ -50,9 +50,13 @@ pub(crate) fn run(root: &Path) -> Result<(), String> {
     errors.extend(modules::unknown_commands(&modules, &commands));
     let choices: serde_json::Value = serde_json::from_str(&read(&root.join(policy_choices::JSON))?)
         .map_err(|e| format!("{}: {e}", policy_choices::JSON))?;
-    let choices: Vec<String> = (choices["choices"].as_array().into_iter().flatten())
-        .filter_map(|choice| choice["key"].as_str().map(str::to_owned))
-        .collect();
+    let choices: Vec<String> = (choices
+        .get("choices")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten())
+    .filter_map(|choice| choice["key"].as_str().map(str::to_owned))
+    .collect();
     errors.extend(modules::unknown_choices(&modules, &choices, &commands));
     for path in FLUENT {
         let source = read(&root.join(path))?;

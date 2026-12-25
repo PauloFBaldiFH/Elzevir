@@ -1618,6 +1618,26 @@ choice-first-weekday-3 = Quarta-feira
 choice-first-weekday-4 = Quinta-feira
 choice-first-weekday-5 = Sexta-feira
 choice-first-weekday-6 = Sábado
+choice-limited-item-fields = Quais campos do exemplar pode mudar uma conta que só tem a permissão de mudar alguns campos de exemplares? Sem nada marcado, todos.
+choice-limited-item-fields-search = exemplares, campos, limitada, restrita, lote, permissão, localização, situação, SubfieldsToAllowForRestrictedBatchmod, SubfieldsToAllowForRestrictedEditing
+choice-limited-item-fields-home_branch = Unidade de origem
+choice-limited-item-fields-holding_branch = Unidade atual
+choice-limited-item-fields-policy = Política de circulação
+choice-limited-item-fields-location = Localização na estante
+choice-limited-item-fields-collection = Coleção
+choice-limited-item-fields-call_number = Número de chamada
+choice-limited-item-fields-copy_number = Número do exemplar
+choice-limited-item-fields-inventory_number = Tombo
+choice-limited-item-fields-price = Preço
+choice-limited-item-fields-replacement_price = Preço de reposição
+choice-limited-item-fields-acquired_on = Data de aquisição
+choice-limited-item-fields-lost = Perdido
+choice-limited-item-fields-damaged = Danificado
+choice-limited-item-fields-withdrawn = Retirado
+choice-limited-item-fields-not_for_loan = Não circula
+choice-limited-item-fields-restricted = Restrito
+choice-limited-item-fields-public_note = Nota pública
+choice-limited-item-fields-staff_note = Nota interna
 
 choice-group-desk-blocks = Impedimentos e exceções no balcão
 choice-allow-fine-override = Acima do teto de dívida para empréstimo, quem tem a permissão de exceção no balcão pode emprestar mesmo assim, dando um motivo?
@@ -4706,6 +4726,11 @@ trail-acquisitions-delete-basket = Cesta apagada
 trail-acquisitions-mail-basket-order = Pedido enviado por e-mail
 trail-acquisitions-attach-document = Documento anexado
 trail-acquisitions-detach-document = Documento apagado
+trail-acquisitions-add-field = Campo das compras criado
+trail-acquisitions-edit-field = Campo das compras alterado
+trail-acquisitions-delete-field = Campo das compras apagado
+trail-acquisitions-fill-fields = Campos da biblioteca preenchidos
+trail-acquisitions-migrate-koha-fields = Campos das compras trazidos do Koha
 trail-acquisitions-edit-basket-group = Grupo de cestas alterado
 trail-acquisitions-close-basket-group = Grupo de cestas fechado
 trail-acquisitions-reopen-basket-group = Grupo de cestas reaberto
@@ -5289,6 +5314,7 @@ opac-privacy-kept-messages = Mensagens para você e sobre você
 opac-privacy-kept-batches = O que a biblioteca mudou no seu cadastro junto com o de outros leitores
 opac-privacy-kept-telegram-links = Conversas do Telegram ligadas a você
 opac-privacy-kept-suggestions = Suas sugestões de compra
+opac-privacy-kept-record-reports = Erros que você apontou em registros do catálogo
 opac-privacy-kept-lists = Listas que você mantém ou que foram compartilhadas com você
 opac-privacy-kept-serial-alerts = Alertas de fascículos novos que você pediu
 opac-privacy-kept-routing-lists = Listas de circulação que citam você
@@ -9684,6 +9710,9 @@ history-told-apart = Marcado como registro diferente
 history-listed-again = Voltou à lista de possíveis duplicados
 history-items-purged = Exemplares apagados para sempre da lixeira: { $items }
 history-item-moved = Exemplar movido para outro registro
+history-mistake-reported = O público apontou um erro
+history-report-solved = Um erro apontado pelo público foi marcado como resolvido
+history-report-reopened = Um erro apontado pelo público foi reaberto
 history-cataloging-finished = Catalogação dada como pronta
 history-created-at-desk = Criado no balcão, como registro mínimo
 history-desk-record-shown = Registro mínimo revisado: mostrado ao público
@@ -10673,6 +10702,7 @@ staff-permission-currencies = Moedas e câmbio
 staff-permission-vendors = Fornecedores e seus contatos
 staff-permission-contracts = Contratos dos fornecedores
 staff-permission-labels_and_cards = Etiquetas e carteirinhas: folhas, impressoras e layouts
+staff-permission-change_item_fields = Mudar alguns campos de exemplares: em Lotes de exemplares, os que a biblioteca escolheu
 staff-permission-delete_items = Apagar exemplares, um por vez ou por lista
 staff-permission-delete_records = Apagar instâncias, obras e hubs, e restaurar o que foi apagado
 staff-permission-purge_bin = Apagar para sempre o que está na lixeira (não pode ser desfeito)
@@ -10745,6 +10775,7 @@ staff-permission-about-currencies = Abre Moedas: o câmbio que os novos pedidos 
 staff-permission-about-vendors = Abre Fornecedores e Formas de pagamento: cria, altera e apaga fornecedores e seus contatos.
 staff-permission-about-contracts = Na página do fornecedor, cria, altera e apaga os contratos.
 staff-permission-about-labels_and_cards = Abre as folhas, os ajustes de impressora, os desenhos e as imagens de etiquetas e carteirinhas. Imprimir etiquetas de exemplares pede catalogação.
+staff-permission-about-change_item_fields = Em Lotes de exemplares, muda os campos escolhidos em Administração, Escolhas de política, grupo Equipe e acesso, e nada mais do catálogo. As situações também pedem a retaguarda da circulação. Quem cataloga não precisa dela.
 staff-permission-about-delete_items = Apaga um exemplar no catálogo, ou muitos em Lotes de exemplares. Anda junto com a catalogação. Exemplares apagados vão para a lixeira, de onde esta permissão também os restaura.
 staff-permission-about-delete_records = Apaga um registro inteiro do catálogo, com os exemplares, e restaura da lixeira o que foi apagado. Anda junto com a catalogação.
 staff-permission-about-purge_bin = Apaga para sempre o que está na lixeira do catálogo. Anda junto com apagar registros. Risco: os registros não podem ser recuperados.
@@ -12166,6 +12197,18 @@ sources-starting-about = O Elzevir traz uma lista de bibliotecas que deixam copi
 sources-starting-see = Ver os servidores públicos
 sources-starting-hint = Marque os que interessam à biblioteca, começando pelos do seu país e da sua língua. Eles entram como listados: ficam guardados, e a busca não os consulta até alguém da equipe pedir.
 sources-starting-known = Publicado em { $place }. Respondeu pela última vez em { $day }.
+sources-latest-title = Lista mais recente de servidores públicos
+sources-latest-about = O projeto confere esta lista todo mês. O botão lê a mais recente no GitHub, que vê apenas o endereço de rede da biblioteca. Nada entra até você escolher.
+sources-latest-do = Ler a lista mais recente
+sources-latest-no-response = O GitHub não respondeu, por isso a lista mais recente não foi lida. Abaixo está a que veio com o Elzevir. Confira a conexão com a internet e tente de novo.
+sources-latest-status = O GitHub respondeu com HTTP { $status }, por isso a lista mais recente não foi lida. Abaixo está a que veio com o Elzevir. Tente de novo mais tarde.
+sources-latest-unreadable = O que o GitHub enviou não é uma lista que esta versão do Elzevir lê. Abaixo está a que veio com ele. Atualizar o Elzevir pode resolver.
+sources-starting-added = Novo: entrou nesta lista em { $day }.
+sources-newcomers =
+    { $count ->
+        [one] { $count } servidor público novo para escolher
+       *[other] { $count } servidores públicos novos para escolher
+    }
 sources-import-title = Importar uma lista de servidores
 sources-import-file = O arquivo
 sources-import-other = Ler outro arquivo
@@ -12948,6 +12991,64 @@ opac-on-the-way = { $count ->
 }
 
 ## O que espera o catalogador (docs/specs/catalog/quality-rules.md, seção 5).
+opac-report-link = Apontar um erro
+opac-report-title = Apontar um erro neste registro
+opac-report-intro = Alguma coisa está errada nesta página, como o autor, o título, o assunto ou a descrição? Conte para a biblioteca, e quem cuida do catálogo vai conferir.
+opac-report-label = O que está errado?
+opac-report-hint = Até { $most } caracteres. Diga o que está errado e, se souber, o que é o certo. Não escreva dados pessoais, como telefone ou documento.
+opac-report-named = Dizer à biblioteca quem eu sou, para ela poder me perguntar
+opac-report-send = Enviar
+opac-report-sent = Obrigado. A biblioteca recebeu a sua mensagem e vai conferir o registro.
+opac-report-back = Voltar ao registro
+opac-report-error-off = Nada foi enviado: a biblioteca não recebe mais estas mensagens por aqui. Fale no balcão.
+opac-report-error-record = Nada foi enviado: este registro não está mais no catálogo.
+opac-report-error-short = Nada foi enviado: escreva pelo menos { $least } caracteres.
+opac-report-error-long = Nada foi enviado: o texto passa de { $most } caracteres. Encurte e envie de novo.
+opac-report-error-record-full = Nada foi enviado: várias pessoas já apontaram erros neste registro, e a biblioteca ainda vai conferir. Obrigado por avisar.
+opac-report-error-too-many = Nada foi enviado: há mensagens demais esperando a biblioteca. Tente de novo em alguns dias, ou avise no balcão.
+record-reports-title = Erros apontados pelo público
+record-reports-intro = O que visitantes e leitores disseram que está errado em um registro, do mais antigo ao mais novo. Abra o registro, corrija o que for preciso e marque a linha como resolvida. Uma linha resolvida é apagada depois de 180 dias.
+record-reports-off = Ninguém pode apontar um erro agora: a escolha está desligada.
+record-reports-choice = Mudar quem pode apontar
+record-reports-total = { $count ->
+        [0] Nenhum erro esperando
+        [one] 1 erro esperando
+       *[other] { $count } erros esperando
+    }
+record-reports-total-all = { $count ->
+        [0] Nenhum erro apontado
+        [one] 1 erro apontado, contando os resolvidos
+       *[other] { $count } erros apontados, contando os resolvidos
+    }
+record-reports-show-all = Mostrar também os resolvidos
+record-reports-show-waiting = Mostrar só os que esperam
+record-reports-record = Registro
+record-reports-text = O que a pessoa escreveu
+record-reports-sent = Enviado em
+record-reports-action = Ação
+record-reports-named = Enviado por um leitor que se identificou. Quem trabalha com leitores pode ver quem é.
+record-reports-named-open = Abrir a ficha do leitor que enviou
+record-reports-solved-on = Resolvido em { $day }
+record-reports-solve = Resolvido
+record-reports-solve-of = Resolvido: { $title }
+record-reports-reopen = Reabrir
+record-reports-reopen-of = Reabrir: { $title }
+record-reports-solved-done = Marcado como resolvido.
+record-reports-reopened-done = Voltou a esperar na lista.
+record-reports-gone = Nada mudou: esta linha já não estava como você viu. Alguém a marcou antes, ou o registro foi apagado.
+record-reports-pages = Páginas dos erros apontados
+choice-record-reports = Quem pode apontar um erro em um registro do OPAC?
+choice-record-reports-search = opac, portal, erro, errado, apontar, correção, registro, mensagem, OpacCatalogConcerns
+record-reports-option-nobody = Ninguém: o OPAC não oferece
+record-reports-option-patrons = Leitores que entraram na conta
+record-reports-option-anyone = Qualquer pessoa que lê o registro, sem entrar na conta. Um campo escondido e limites barram os programas
+record-reports-value-nobody = ninguém
+record-reports-value-patrons = leitores que entraram na conta
+record-reports-value-anyone = qualquer pessoa
+hub-pending-record-reports = { $count ->
+        [one] 1 erro apontado pelo público
+       *[other] { $count } erros apontados pelo público
+    }
 to-catalog-title = Títulos recebidos a catalogar
 to-catalog-intro = O primeiro exemplar de cada um destes títulos chegou por um pedido, uma doação ou uma permuta, e o registro pode ainda estar tão curto quanto foi escrito na chegada. O título sai sozinho quando o registro tem tudo o que a biblioteca espera, ou quando você diz que a catalogação está pronta.
 to-catalog-total = { $count ->
@@ -15046,6 +15147,7 @@ invoice-error-merge-vendors = As notas fiscais a juntar precisam ser todas do me
 invoice-error-merge-states = As notas fiscais a juntar precisam estar todas abertas ou todas fechadas.
 invoice-error-has-lines = Uma nota fiscal com linhas recebidas não é apagada.
 invoice-error-has-documents = Uma nota fiscal com documentos não é apagada. Apague antes os documentos, na página Documentos da nota.
+invoice-error-fields-differ = Estas notas têm valores diferentes em um campo da biblioteca que aceita um só, ou mais valores do que ele aceita. Abra a página Campos da biblioteca de cada nota, deixe o valor certo e junte de novo.
 invoice-merge-title = Juntar notas fiscais
 invoice-merge-kept = Mantida
 invoice-merge-keep = Manter esta
@@ -15540,6 +15642,58 @@ purchase-files-error-content = O conteúdo do arquivo não é o que o nome diz. 
 purchase-files-error-description = A descrição aceita até 255 caracteres, em uma linha.
 purchase-files-error-too-many = Há 100 documentos aqui, que é o limite. Apague um antes de anexar outro.
 purchase-files-error-already-here = Este mesmo arquivo já está na lista.
+purchase-fields-title = Campos da biblioteca nas compras
+purchase-fields-hint = Crie os campos de que as suas compras precisam, como o número do processo ou o do empenho. Eles são preenchidos na página de cada cesta ou nota fiscal.
+purchase-fields-back = Voltar aos campos
+purchase-fields-of-baskets = Campos das cestas
+purchase-fields-of-invoices = Campos das notas fiscais
+purchase-fields-none = Nenhum campo ainda.
+purchase-fields-unsaved = O que você digitou neste formulário não foi salvo. Sair mesmo assim?
+purchase-field-new = Novo campo
+purchase-field-record = Campo das compras
+purchase-field-name = Nome do campo
+purchase-field-kind = O que ele guarda
+purchase-field-kind-text = Texto
+purchase-field-kind-date = Data
+purchase-field-kind-list = Escolha de uma lista
+purchase-field-repeatable = Vários valores
+purchase-field-repeatable-hint = Aceita vários valores
+purchase-field-searchable = Entra na busca
+purchase-field-searchable-hint = A busca encontra as compras por ele
+purchase-field-used = Compras que o preenchem
+purchase-field-options = Opções da lista
+purchase-field-options-hint = Só para uma escolha de lista. Um nome novo muda a opção em todas as compras que a têm. Esvazie uma opção para apagá-la.
+purchase-field-option = Opção
+purchase-field-new-options = Novas opções, uma por linha
+purchase-field-saved = O campo foi salvo.
+purchase-field-deleted = O campo foi apagado.
+purchase-field-delete = Apagar o campo
+purchase-field-delete-hint = Nenhuma compra preenche este campo. Apagar não tem volta.
+purchase-field-delete-confirm = Apagar o campo
+purchase-field-error-stale = Alguém mudou isto enquanto você digitava. Abra a página de novo para ver como está agora e depois faça a sua mudança.
+purchase-field-error-unknown = Este campo não existe mais. Veja de novo a lista de campos.
+purchase-field-error-name = O nome do campo tem de 1 a 256 caracteres, em uma linha.
+purchase-field-error-name-taken = Outro campo da mesma lista já tem este nome. Digite outro.
+purchase-field-error-too-many = Já existem 50 campos, o máximo desta lista. Apague um que nenhuma compra preencha.
+purchase-field-error-options = Uma lista tem de 1 a 200 opções, todas diferentes, cada uma com até 256 caracteres.
+purchase-field-error-kind-in-use = Já há compras que preenchem este campo, então o que ele guarda não muda. Crie outro campo.
+purchase-field-error-has-repeats = Alguma compra tem mais de um valor neste campo. Deixe um só valor nela antes de pedir valor único.
+purchase-field-error-option-in-use = Alguma compra tem a opção que você apagou. Mude antes essa compra, ou dê outro nome à opção.
+purchase-field-error-in-use = { $count ->
+    [one] Uma compra preenche este campo, por isso ele não é apagado. Esvazie antes o campo nela.
+   *[other] { $count } compras preenchem este campo, por isso ele não é apagado. Esvazie antes o campo nelas.
+}
+purchase-field-error-value = O campo marcado não aceita o que foi digitado. Um texto tem até 255 caracteres, uma data precisa de dia, mês e ano, e uma lista só aceita as suas opções.
+purchase-field-error-one-value = O campo marcado aceita um valor só.
+purchase-field-error-too-many-values = O campo marcado aceita no máximo 20 valores.
+purchase-filling-title = Campos da biblioteca
+purchase-filling-hint = Deixe vazio o que não se aplica. Em um campo que aceita vários valores, outra caixa vazia aparece depois de salvar.
+purchase-filling-none = A biblioteca ainda não tem campos aqui.
+purchase-filling-choose = Sem escolha
+purchase-filling-link = { $filled ->
+    [0] Preencher os campos da biblioteca
+   *[other] Campos da biblioteca ({ $filled } de { $count } preenchidos)
+}
 purchase-files-error-no-room = O disco do servidor não tem espaço para o arquivo. Avise quem cuida do servidor.
 purchase-files-error-damaged = O arquivo guardado no servidor sumiu ou está danificado. Avise quem cuida do servidor: ele pode voltar de um backup.
 order-sheet-back-title = Trazer a planilha de volta
@@ -15671,6 +15825,7 @@ order-search-field-title = Título
 order-search-field-isbn = ISBN
 order-search-field-vendor = Fornecedor
 order-search-field-basket = Nome ou número da cesta
+order-search-field-own = Campos da biblioteca, como o número do processo
 order-search-field-from = Pedido desde
 order-search-field-to = Pedido até
 order-search-any-fund = Qualquer fundo
@@ -16305,6 +16460,9 @@ item-batches-error-nothing = Escolha ao menos um campo para alterar.
 item-batches-error-no-mode = O campo "{ $field }" tem texto; escolha Substituir pelo texto ou Acrescentar ao final.
 item-batches-error-no-text = O campo "{ $field }" precisa de um texto para substituir ou acrescentar.
 item-batches-error-no-moment = A alteração chegou sem o momento. Envie de novo pelo formulário.
+item-batches-error-not-for-account = Sua conta muda só os campos que a biblioteca escolheu, e "{ $field }" não é um deles. Nada foi alterado. Fale com quem cataloga, ou peça a mudança da escolha em Administração, Escolhas de política.
+item-batches-limited = Sua conta muda só estes campos dos exemplares, escolhidos pela biblioteca.
+item-batches-limited-none = A biblioteca não deixou nenhum campo para a sua conta neste formulário. Os campos são escolhidos em Administração, Escolhas de política.
 item-batches-result = Resultado
 item-batches-result-summary = { $changed ->
     [0] 0 alterados

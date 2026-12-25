@@ -224,5 +224,11 @@ of day: a loan of 10:30 begins at 00:00. Neither is reproduced.
   History; and what erasing and the daily run leave.
 - `elzevir-app`, `offline_file`: both files, both languages, the faults of a line,
   the refusals of a file, the limits, and two properties: a file cut at any byte
-  invents no line, and no bytes stop the reader.
+  invents no line, and no bytes stop the reader. The spreadsheet to fill in is read back.
+- `elzevir`, `tests/offline_pages.rs`: on the running server, the module off and on; a
+  file refused, read, confirmed twice, and sent again; a line corrected, accepted, and
+  discarded; a line already decided; and the module that is not switched off meanwhile.
+- `elzevir`, `tests/modules.rs`: the addresses and the commands of the module, and what
+  the other pages say of it, on and off.
+- `e2e/offline.mjs`: the desk's whole way by keyboard, in Chromium and Firefox.
 - `fuzz/fuzz_targets/offline_file.rs`: the reader against arbitrary bytes.

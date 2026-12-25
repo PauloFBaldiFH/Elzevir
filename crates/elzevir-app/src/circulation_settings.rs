@@ -129,14 +129,14 @@ impl<'de> Deserialize<'de> for OptionName {
 /// the set stays `Copy`. It is kept as places among every name the set choices of the
 /// registry declare, and logged as the names.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-pub struct OptionSet(u32);
+pub struct OptionSet(u64);
 
 impl OptionSet {
     /// No value.
     pub const EMPTY: Self = Self(0);
 
     /// Every name the set choices of the registry declare, each once, in the registry's
-    /// order. A test keeps them within the 32 places of the set.
+    /// order. A test keeps them within the 64 places of the set.
     fn declared() -> Vec<&'static str> {
         let mut names: Vec<&'static str> = Vec::new();
         for choice in ChoiceKey::ALL {
@@ -156,7 +156,7 @@ impl OptionSet {
         let declared = Self::declared();
         names.into_iter().try_fold(Self::EMPTY, |set, name| {
             let place = declared.iter().position(|value| *value == name)?;
-            let bit = 1_u32.checked_shl(u32::try_from(place).ok()?)?;
+            let bit = 1_u64.checked_shl(u32::try_from(place).ok()?)?;
             Some(Self(set.0 | bit))
         })
     }
@@ -177,7 +177,7 @@ impl OptionSet {
             .filter(|(place, _)| {
                 u32::try_from(*place)
                     .ok()
-                    .and_then(|place| 1_u32.checked_shl(place))
+                    .and_then(|place| 1_u64.checked_shl(place))
                     .is_some_and(|bit| self.0 & bit != 0)
             })
             .map(|(_, name)| name)
@@ -737,6 +737,15 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::FirstWeekday => {
             named_by(policies.staff.first_weekday(), FirstWeekday::koha_name)
         }
+        ChoiceKey::LimitedItemFields => {
+            let resolved = policies.staff.limited_item_fields();
+            Resolved {
+                value: ChoiceValue::OptionSet(
+                    OptionSet::of(resolved.value.names()).unwrap_or(OptionSet::EMPTY),
+                ),
+                source: resolved.source,
+            }
+        }
         ChoiceKey::ReturnBeforeExpiry => boolean(policy.return_before_expiry()),
         ChoiceKey::RequirePaymentMethod => boolean(policy.require_payment_method()),
         ChoiceKey::AllowFineOverride => boolean(policy.allow_fine_override()),
@@ -1241,7 +1250,7 @@ mod tests {
     /// the domain knows is a declared name, so a status in force is never dropped.
     #[test]
     fn a_set_keeps_its_names_and_logs_them() {
-        assert!(OptionSet::declared().len() <= 32);
+        assert!(OptionSet::declared().len() <= 64);
         for status in IgnoredStatus::ALL {
             assert!(OptionSet::of([status.koha_name()]).is_some(), "{status:?}");
         }
