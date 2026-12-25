@@ -6171,6 +6171,7 @@ cash-registers-archive = Archive
 cash-registers-restore = Bring back
 cash-registers-archived = archived
 cash-pay-at = Cash register
+cash-pay-choose = Choose the register
 cash-pay-open = { $name } (open)
 cash-pay-shut = { $name } (shut)
 cash-refund-method = How the money is given back
@@ -7744,6 +7745,10 @@ offline-decided-before = Another person already decided this line.
 offline-decided-applied = Recorded: { $line }.
 offline-decided-known = The library already had it, and nothing was repeated: { $line }.
 offline-decided-closed = Closed without recording: { $line }.
+hub-pending-cash-counts = { $count ->
+    [one] { $count } count of a cash register waits for a reason
+   *[other] { $count } counts of cash registers wait for a reason
+}
 hub-pending-offline-lines = { $count ->
     [one] 1 operation done without the server waits for a person
    *[other] { $count } operations done without the server wait for a person

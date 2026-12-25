@@ -4371,6 +4371,7 @@ cash-registers-archive = Arquivar
 cash-registers-restore = Trazer de volta
 cash-registers-archived = arquivado
 cash-pay-at = Caixa
+cash-pay-choose = Escolha o caixa
 cash-pay-open = { $name } (aberto)
 cash-pay-shut = { $name } (fechado)
 cash-refund-method = Como o dinheiro é devolvido
@@ -5945,6 +5946,10 @@ offline-decided-before = Outra pessoa já decidiu esta linha.
 offline-decided-applied = Lançada: { $line }.
 offline-decided-known = A biblioteca já tinha, e nada se repetiu: { $line }.
 offline-decided-closed = Encerrada sem lançar: { $line }.
+hub-pending-cash-counts = { $count ->
+    [one] { $count } contagem de caixa espera um motivo
+   *[other] { $count } contagens de caixa esperam um motivo
+}
 hub-pending-offline-lines = { $count ->
     [one] 1 operação feita sem o servidor espera por uma pessoa
    *[other] { $count } operações feitas sem o servidor esperam por uma pessoa

@@ -11,14 +11,18 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::accounts::{
     AccountLine, AccountLineId, LineKind, ReduceCharge, ReduceRefusal, SendId,
 };
+use elzevir_app::cash::CashRegisterId;
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, CirculationRefusal};
 use elzevir_app::loans::LoanDesk;
+use elzevir_app::patron_payment_methods::PaymentMethodId;
 use elzevir_app::patrons::{PatronCommand, PatronDesk, PatronDeskError};
 use elzevir_app::staff::Permission;
 use elzevir_domain::account::{DebitType, Reduction, RefundTo};
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::patron::PatronId;
-use elzevir_web_templates::{I18n, Notice, PatronSection, ReductionTyped, StaffChargeReduction};
+use elzevir_web_templates::{
+    CashChoice, I18n, Notice, PatronSection, ReductionTyped, StaffChargeReduction,
+};
 use serde::Deserialize;
 
 use crate::circulation::{
@@ -126,11 +130,16 @@ async fn page(
         // The opening is logged before the data leaves the server.
         patrons.apply(actor, PatronCommand::View(patron))?;
         let account = loans.account(patron).map_err(unavailable)?;
+        let methods = if asked == Asked::Refund {
+            loans.payment_methods().map_err(unavailable)?
+        } else {
+            Vec::new()
+        };
         let charge = account.into_iter().find(|found| found.id == line);
-        Ok::<_, PatronDeskError>(charge.map(|charge| (stored, charge)))
+        Ok::<_, PatronDeskError>(charge.map(|charge| (stored, charge, methods)))
     })
     .await;
-    let (stored, charge) = match read {
+    let (stored, charge, methods) = match read {
         Ok(Ok(Some(read))) => read,
         Ok(Ok(None)) => return StatusCode::NOT_FOUND.into_response(),
         Ok(Err(error)) => return failed(&error),
@@ -140,6 +149,12 @@ async fn page(
     let desks = match desks(state, at.or(Some(stored.fields.branch))).await {
         Ok(desks) => desks,
         Err(response) => return response,
+    };
+    let desk = desks.iter().find(|desk| desk.selected).map(|desk| desk.id);
+    let cash = if asked == Asked::Refund {
+        crate::cash::choice(state, session, desk).await
+    } else {
+        CashChoice::default()
     };
     let Ok(send) = crate::security::random_token() else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
@@ -180,6 +195,11 @@ async fn page(
         notices,
         desks,
         typed,
+        payment_methods: methods
+            .into_iter()
+            .map(|one| (one.id.0, one.name))
+            .collect(),
+        cash,
         warns,
     });
     if response.status() == StatusCode::OK {
@@ -201,6 +221,21 @@ pub(crate) struct ReductionForm {
     /// Where a refund goes: `patron` or `credit`; a discount has none.
     #[serde(default)]
     to: String,
+    /// The method the money is handed back in; empty when it is not stated.
+    #[serde(default)]
+    method: String,
+    /// The cash register it comes out of; empty when none was chosen.
+    #[serde(default)]
+    register: String,
+}
+
+/// The number of a choice; `None` for the option that says nothing was chosen.
+fn chosen(text: &str) -> Result<Option<i64>, std::num::ParseIntError> {
+    if text.is_empty() {
+        Ok(None)
+    } else {
+        text.parse().map(Some)
+    }
 }
 
 /// `POST /equipe/leitores/{id}/conta/{line}/desconto`.
@@ -254,7 +289,15 @@ async fn post(
         return refusal;
     }
     let (patron, line) = (PatronId(patron), AccountLineId(line));
+    let (Ok(method), Ok(register)) = (chosen(&form.method), chosen(&form.register)) else {
+        return (StatusCode::BAD_REQUEST, "unknown choice").into_response();
+    };
+    // Only what is handed to the patron leaves the drawer.
+    let register = register
+        .filter(|_| reduction == Reduction::Refund(RefundTo::Patron))
+        .map(CashRegisterId);
     let typed = ReductionTyped {
+        method,
         amount: form.amount,
         reason: form.reason,
         credit: reduction == Reduction::Refund(RefundTo::Credit),
@@ -271,8 +314,10 @@ async fn post(
                 desk,
                 at: now(state),
                 send,
-                register: None,
-                method: None,
+                register,
+                method: method
+                    .filter(|_| reduction == Reduction::Refund(RefundTo::Patron))
+                    .map(PaymentMethodId),
             };
             match reduced(state, &session, &loans, request).await {
                 Ok(done) => done,
@@ -305,6 +350,8 @@ async fn reduced(
 ) -> Result<Result<Outcome, Vec<Notice>>, Response> {
     let t = &state.inner.i18n;
     let (reduction, amount) = (request.reduction, request.amount);
+    // Even when refused, so the form comes back with the register that was chosen.
+    crate::cash::chosen(state, session, (request.desk, request.register));
     let mut outcome = Outcome::of(PatronSection::Account, Some(request.desk));
     let command = CirculationCommand::ReduceCharge(request);
     match circulate(loans, session.identity.id, command, t).await? {

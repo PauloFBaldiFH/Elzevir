@@ -12,7 +12,7 @@ use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::loans::LoanDesk;
 use elzevir_app::patron_payment_methods::{PaymentMethodChange, PaymentMethodId};
 use elzevir_app::staff::Permission;
-use elzevir_web_templates::{Notice, StaffPatronPaymentMethods};
+use elzevir_web_templates::{Notice, PaymentMethodRow, StaffPatronPaymentMethods};
 use serde::Deserialize;
 
 use crate::circulation::{ok, open_for};
@@ -51,8 +51,13 @@ async fn page(
         ),
         methods: methods
             .into_iter()
-            .map(|method| (method.id.0, method.name))
+            .map(|method| PaymentMethodRow {
+                id: method.id.0,
+                name: method.name,
+                is_cash: method.is_cash,
+            })
             .collect(),
+        cash: state.modules.cash().is_some(),
     });
     if refusal && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
@@ -68,7 +73,7 @@ pub(crate) async fn methods(State(state): State<AppState>, headers: HeaderMap) -
     }
 }
 
-/// A method added, renamed or removed.
+/// A method added, renamed, removed, or marked as cash.
 #[derive(Deserialize)]
 pub(crate) struct MethodForm {
     csrf: String,
@@ -78,6 +83,9 @@ pub(crate) struct MethodForm {
     name: String,
     #[serde(default)]
     remove: Option<String>,
+    /// `yes` or `no`: whether the method is cash.
+    #[serde(default)]
+    cash: Option<String>,
 }
 
 /// `POST /equipe/circulacao/formas-de-pagamento`.
@@ -93,7 +101,16 @@ pub(crate) async fn change(
     if !tokens_match(&session.csrf, &form.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
+    let is_cash = match form.cash.as_deref() {
+        None => None,
+        Some("yes") => Some(true),
+        Some("no") => Some(false),
+        Some(_) => return StatusCode::BAD_REQUEST.into_response(),
+    };
     let change = match (form.id.map(PaymentMethodId), form.remove.is_some()) {
+        (Some(id), false) if let Some(is_cash) = is_cash => {
+            PaymentMethodChange::SetCash { id, is_cash }
+        }
         (Some(id), true) => PaymentMethodChange::Remove { id },
         (Some(id), false) => PaymentMethodChange::Rename {
             id,

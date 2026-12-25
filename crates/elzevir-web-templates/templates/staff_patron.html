@@ -246,6 +246,12 @@
     {% endfor %}
     </tbody>
   </table></div>
+  {% if (may_pay || may_write_off) && !cash.registers.is_empty() %}<p class="account-cash">
+    <label for="account-register">{{ t.get("cash-pay-at") }}</label>
+    <select form="patron-account-form" id="account-register" name="register">
+      {% if cash.unchosen %}<option value="">{{ t.get("cash-pay-choose") }}</option>{% endif %}{% for register in cash.registers %}<option value="{{ register.id }}"{% if register.selected %} selected{% endif %}>{{ register.name }}</option>{% endfor %}
+    </select>
+  </p>{% endif %}
   {% if (may_pay || may_write_off) && owed.is_some() %}
   <p class="account-pay">
     <label for="account-amount">{{ t.get("account-amount-to-pay") }}</label>

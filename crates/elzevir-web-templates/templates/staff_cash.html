@@ -1,0 +1,28 @@
+{# The cash registers of a branch (docs/specs/circulation/cash-register.md, item 36). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("cash-title") }}{% endblock %}
+{% block content %}
+<div class="registries cash">
+<h1>{{ t.get("cash-title") }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<p class="form-hint">{{ t.get("cash-hint") }}</p>
+{% if branches.is_empty() %}<p>{{ t.get("staff-reach-nowhere") }}</p>
+{% else %}
+{% if branches.len() > 1 %}<form method="get" action="/equipe/circulacao/caixa" class="waiting-filter">
+  <label>{{ t.get("cash-branch") }} <select name="biblioteca">{% for branch in branches %}<option value="{{ branch.id }}"{% if branch.selected %} selected{% endif %}>{{ branch.name }}</option>{% endfor %}</select></label>
+  <button type="submit">{{ t.get("cash-show") }}</button>
+</form>{% endif %}
+<p class="muted">{{ total }}</p>
+{% if rows.is_empty() %}
+<p>{% if keeps %}<a href="/equipe/admin/caixas" autofocus>{{ t.get("cash-none-keep") }}</a>{% else %}{{ t.get("cash-none-ask") }}{% endif %}</p>
+{% else %}
+<div class="table-scroll"><table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("cash-register") }}</th><th scope="col">{{ t.get("cash-state") }}</th></tr></thead>
+  <tbody>{% for row in rows %}<tr><th scope="row"><a href="{{ row.href }}"{% if loop.first %} autofocus{% endif %}>{{ row.name }}</a>{% if row.is_default %} <span class="muted">({{ t.get("cash-default") }})</span>{% endif %}{% if !row.description.is_empty() %}<div class="muted">{{ row.description }}</div>{% endif %}</th><td>{{ row.state }}{% if let Some((waits, url)) = row.waiting %}<div><a href="{{ url }}">{{ waits }}</a></div>{% endif %}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% if keeps %}<p><a href="/equipe/admin/caixas">{{ t.get("cash-registers-title") }}</a></p>{% endif %}
+{% endif %}
+{% endif %}
+</div>
+{% endblock %}

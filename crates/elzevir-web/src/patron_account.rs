@@ -12,6 +12,7 @@ use elzevir_app::accounts::{
     AccountLine, AccountLineId, AlreadyRecorded, LineKind, MAX_LINES_PER_PAYMENT,
     ManualEntryRefusal, PayRefusal, PaymentRequest, ReduceRefusal, SendId, UseCredits, VoidRequest,
 };
+use elzevir_app::cash::CashRegisterId;
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
 };
@@ -130,6 +131,7 @@ struct PayForm {
     note: String,
     amount: String,
     method: Option<PaymentMethodId>,
+    register: Option<CashRegisterId>,
     desk: Option<i64>,
     lines: Vec<AccountLineId>,
     send: Option<SendId>,
@@ -162,6 +164,7 @@ fn read_form(fields: Vec<(String, String)>) -> Option<PayForm> {
         note: String::new(),
         amount: String::new(),
         method: None,
+        register: None,
         desk: None,
         lines: Vec::new(),
         send: None,
@@ -178,6 +181,9 @@ fn read_form(fields: Vec<(String, String)>) -> Option<PayForm> {
             // The first option says that the method was not stated.
             "method" if value.is_empty() => {}
             "method" => form.method = Some(PaymentMethodId(value.parse().ok()?)),
+            // The first option says that no register was chosen.
+            "register" if value.is_empty() => {}
+            "register" => form.register = Some(CashRegisterId(value.parse().ok()?)),
             "void" => form.void = Some(AccountLineId(value.parse().ok()?)),
             "note" => form.note = value,
             "desk" => form.desk = value.parse().ok(),
@@ -381,6 +387,8 @@ async fn recorded(
 ) -> Result<Outcome, Response> {
     let t = &state.inner.i18n;
     let actor = session.identity.id;
+    // Even when refused, so the form comes back with the register that was chosen.
+    crate::cash::chosen(state, session, (desk, form.register));
     let mut outcome = Outcome::of(PatronSection::Account, Some(desk));
     if let Some(line) = form.void {
         let note = form.note.trim();
@@ -390,7 +398,7 @@ async fn recorded(
             note: (!note.is_empty()).then(|| note.to_owned()),
             desk,
             at: now(state),
-            register: None,
+            register: form.register,
         });
         outcome.notices = void_notices(loans, actor, command, t).await?;
         return Ok(outcome);
@@ -408,6 +416,8 @@ async fn recorded(
         outcome.notices.push(refused(t.get("account-error-amount")));
         return Ok(outcome);
     };
+    // As with the method, only a payment puts money in a register.
+    let register = form.register.filter(|_| kind == PaymentKind::Payment);
     let command = CirculationCommand::Pay(PaymentRequest {
         patron,
         kind,
@@ -418,7 +428,7 @@ async fn recorded(
         desk,
         at: now(state),
         send: Some(send),
-        register: None,
+        register,
     });
     match circulate(loans, actor, command, t).await? {
         Ok(CirculationOutput::Paid(paid)) => {

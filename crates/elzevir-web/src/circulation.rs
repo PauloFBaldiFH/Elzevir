@@ -221,7 +221,8 @@ pub(crate) fn money(t: &I18n, Money(cents): Money) -> String {
 /// [`crate::loan_refusals::loan_refusal_notices`], which names the rule that decided.
 pub(crate) fn refusal_notices(t: &I18n, refusal: &CirculationRefusal) -> Vec<Notice> {
     let most = crate::charge_reduction::most_notice(t, refusal);
-    vec![most.unwrap_or_else(|| refused(t.get(refusal.message_key())))]
+    let said = most.or_else(|| crate::cash::no_session(t, refusal));
+    vec![said.unwrap_or_else(|| refused(t.get(refusal.message_key())))]
 }
 
 /// What finding a lost Item did to its charges
@@ -1008,6 +1009,8 @@ pub(crate) async fn page(
     // The record is open: this patron is the service in progress (interface §24.4, item 5).
     crate::service::begin(state, session, headers, id).await;
     let lines = loan_lines(t, &current, &moment, (outcome.lent.as_deref(), &held));
+    let desk = at.unwrap_or(patron.fields.branch).0;
+    let cash = crate::cash::choice(state, session, Some(desk)).await;
     let beside = match beside(state, session, (at, &patron), lines, outcome.messages).await {
         Ok(beside) => beside,
         Err(response) => return response,
@@ -1076,6 +1079,7 @@ pub(crate) async fn page(
         account: account_rows(t, &account),
         ready: crate::patron_holds::ready_lines(t, &holds, day),
         payment_methods: methods,
+        cash,
         holds: crate::patron_holds::hold_rows(t, &holds),
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
         may_hold,

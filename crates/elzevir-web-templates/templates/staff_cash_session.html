@@ -1,0 +1,56 @@
+{# One use of a cash register (docs/specs/circulation/cash-register.md, item 39). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="registries cash">
+<p class="back-link"><a href="/equipe/circulacao/caixa">{{ t.get("cash-title") }}</a> · <a href="{{ register_url }}">{{ t.get("cash-go-register") }}</a></p>
+<h1 tabindex="-1"{% if asks.is_none() %} autofocus{% endif %}>{{ title }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<dl class="card-summary">{% for fact in facts %}<div class="summary-row"><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>{% endfor %}</dl>
+{% if let Some(after) = asks %}
+<form method="post" action="{{ url }}" class="content-form" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="acao" value="contar">
+  <input type="hidden" name="depois" value="{{ after }}">
+  <h2>{{ t.get("cash-count-again-title") }}</h2>
+  <label>{{ t.get("cash-counted") }} <input type="text" name="contado" value="{{ typed.counted }}" inputmode="decimal" maxlength="12" required autofocus></label>
+  <div class="form-actions"><button type="submit">{{ t.get("cash-count") }}</button></div>
+</form>
+<form method="post" action="{{ url }}" class="content-form" data-warn-unsaved{% if warns %}="typed"{% endif %} autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="acao" value="explicar">
+  <input type="hidden" name="depois" value="{{ after }}">
+  <h2>{{ t.get("cash-explain-title") }}</h2>
+  <p class="form-hint" id="cash-explain-hint">{{ t.get("cash-explain-hint") }}</p>
+  <label>{{ t.get("cash-reason") }} <textarea name="motivo" rows="2" maxlength="500" required aria-describedby="cash-explain-hint">{{ typed.reason }}</textarea></label>
+  <div class="form-actions"><button type="submit" class="quiet">{{ t.get("cash-explain") }}</button></div>
+</form>
+{% endif %}
+{% if !counts.is_empty() %}<section aria-labelledby="cash-counts">
+<h2 id="cash-counts">{{ t.get("cash-counts") }}</h2>
+<div class="table-scroll"><table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("cash-when") }}</th><th scope="col">{{ t.get("cash-counted") }}</th><th scope="col">{{ t.get("cash-who") }}</th></tr></thead>
+  <tbody>{% for row in counts %}<tr><th scope="row">{{ row.when }}</th><td class="account-money">{{ row.counted }}</td><td>{{ row.who }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+</section>{% endif %}
+{% if let Some(takings) = takings %}<section aria-labelledby="cash-takings">
+<h2 id="cash-takings">{{ t.get("cash-takings") }}</h2>
+{% if takings.is_empty() %}<p class="muted">{{ t.get("cash-takings-none") }}</p>
+{% else %}<div class="table-scroll"><table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("cash-method") }}</th><th scope="col">{{ t.get("cash-in-drawer") }}</th><th scope="col">{{ t.get("cash-received") }}</th><th scope="col">{{ t.get("cash-given-back") }}</th></tr></thead>
+  <tbody>{% for row in takings %}<tr><th scope="row">{{ row.method }}</th><td>{{ row.in_drawer }}</td><td class="account-money">{{ row.received }}</td><td class="account-money">{{ row.given_back }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>{% endif %}
+</section>{% endif %}
+<section aria-labelledby="cash-movements">
+<h2 id="cash-movements">{{ t.get("cash-movements") }}</h2>
+{% if movements.is_empty() %}<p class="muted">{{ t.get("cash-movements-none") }}</p>
+{% else %}<div class="table-scroll"><table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("cash-when") }}</th><th scope="col">{{ t.get("cash-way") }}</th><th scope="col">{{ t.get("cash-amount") }}</th><th scope="col">{{ t.get("cash-reason") }}</th><th scope="col">{{ t.get("cash-who") }}</th></tr></thead>
+  <tbody>{% for row in movements %}<tr><th scope="row">{{ row.when }}</th><td>{{ row.way }}</td><td class="account-money">{{ row.amount }}</td><td>{{ row.reason }}</td><td>{{ row.who }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>{% endif %}
+</section>
+</div>
+{% endblock %}

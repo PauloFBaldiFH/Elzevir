@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{I18n, PatronSection};
+use crate::{CashChoice, I18n, PatronSection};
 
 /// The patron search.
 #[derive(Template)]
@@ -152,6 +152,9 @@ pub struct StaffPatron<'a> {
     /// The methods a payment may be received in, by id and name (account.md, item 51); none
     /// when the library keeps no register or nothing is owed.
     pub payment_methods: Vec<(i64, String)>,
+    /// The cash registers of the desk, where the money of a payment goes and the money of a
+    /// void comes from (docs/specs/circulation/cash-register.md, item 35).
+    pub cash: CashChoice,
     /// Whether credits wait while the patron owes (account.md, item 40).
     pub credits_wait: bool,
     /// Whether the staff member may discount a charge (account.md, item 45).
@@ -723,6 +726,10 @@ pub struct StaffChargeReduction<'a> {
     pub desks: Vec<DeskOption>,
     /// What the fields start with.
     pub typed: ReductionTyped,
+    /// The methods a refund may be handed back in, by id and name.
+    pub payment_methods: Vec<(i64, String)>,
+    /// The cash registers it may come out of.
+    pub cash: CashChoice,
     /// Whether the form came back refused, so leaving it asks first.
     pub warns: bool,
 }
@@ -736,6 +743,8 @@ pub struct ReductionTyped {
     pub reason: String,
     /// Whether a refund stays as credit; otherwise the patron takes it away.
     pub credit: bool,
+    /// The method it is handed back in.
+    pub method: Option<i64>,
 }
 
 /// The form of a manual charge or credit, as typed.
@@ -786,8 +795,22 @@ pub struct StaffPatronPaymentMethods<'a> {
     pub notices: Vec<Notice>,
     /// How many methods there are, in words.
     pub total: String,
-    /// The methods: id and name.
-    pub methods: Vec<(i64, String)>,
+    /// The methods.
+    pub methods: Vec<PaymentMethodRow>,
+    /// Whether the library has cash registers, so each method says whether it goes into the
+    /// drawer (docs/specs/circulation/cash-register.md, item 16).
+    pub cash: bool,
+}
+
+/// A method payments are received in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PaymentMethodRow {
+    /// Its id.
+    pub id: i64,
+    /// Its name.
+    pub name: String,
+    /// Whether it goes into the drawer.
+    pub is_cash: bool,
 }
 
 /// One of the patron's holds.
