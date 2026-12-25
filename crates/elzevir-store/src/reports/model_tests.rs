@@ -25,6 +25,16 @@ const RETAIL: &str = "the list price before the discount, in the currency of the
 const LEFT_OUT: &[(&str, &str, &str)] = &[
     ("items", "row_version", "edit control"),
     (
+        "desk_exceptions",
+        "id",
+        "the number of its row, which nothing else shows",
+    ),
+    (
+        "opac_sign_ins",
+        "id",
+        "the number of its row, which nothing else shows",
+    ),
+    (
         "local_uses",
         "id",
         "the number of its row, which nothing else shows",
@@ -609,7 +619,7 @@ fn columns_of(db: &Connection, entity: &Entity) -> BTreeMap<String, Column> {
 }
 
 /// Relations from a number a row keeps after what it names was deleted.
-const KEPT_NUMBERS: [(&str, &str); 7] = [
+const KEPT_NUMBERS: [(&str, &str); 8] = [
     ("loan", "item"),
     ("movement", "item"),
     ("hold", "instance"),
@@ -617,6 +627,7 @@ const KEPT_NUMBERS: [(&str, &str); 7] = [
     ("account_line", "item"),
     ("account_line", "branch"),
     ("transfer", "item"),
+    ("desk_exception", "item"),
 ];
 
 /// Links that are in another table, with its column.

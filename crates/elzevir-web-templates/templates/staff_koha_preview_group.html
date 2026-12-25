@@ -4,6 +4,8 @@
 <div class="registries koha-switch">
 <h1>{{ name }}</h1>
 <p class="form-hint">{{ advice }}</p>
+{% if let Some(note) = note %}<p class="form-hint">{{ note }}</p>{% endif %}
+{% if let Some((url, name)) = open %}<p><a href="{{ url }}">{{ name }}</a></p>{% endif %}
 {% if lines.is_empty() %}<p class="form-hint" role="status">{{ t.get("koha-switch-empty-list") }}</p>{% else %}
 <p class="muted" role="status">{{ t.get_numbers("koha-switch-page", [("first", first), ("last", first + lines.len() as u64 - 1), ("total", total)]) }}</p>
 <ul>{% for line in lines %}<li>{{ line }}</li>{% endfor %}</ul>

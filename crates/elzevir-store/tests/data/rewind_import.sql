@@ -1,17 +1,20 @@
--- Undo migration 351 (what an Item has when its loan is not renewed).
+-- Undo migration 352 (what an Item has when its loan is not renewed).
 DROP TABLE items_without_renewal;
--- Undo migration 350 (whether a hold filled at a terminal waits for the staff).
+-- Undo migration 351 (whether a hold filled at a terminal waits for the staff).
 ALTER TABLE circulation_settings DROP COLUMN terminal_holds_wait;
--- Undo migration 349 (where an Item is kept once it passes the desk).
+-- Undo migration 350 (where an Item is kept once it passes the desk).
 DROP TABLE items_in_passing;
 DROP TABLE shelf_rules;
--- Undo migration 348 (the statuses whose Items fill no hold).
+-- Undo migration 349 (the statuses whose Items fill no hold).
 DROP TABLE statuses_without_holds;
--- Undo migration 347 (where a hold is picked up and its note).
+-- Undo migration 348 (where a hold is picked up and its note).
 ALTER TABLE circulation_settings DROP COLUMN patron_notes;
 ALTER TABLE holds DROP COLUMN note;
 ALTER TABLE patron_categories DROP COLUMN shelf_pickup_allowed;
 ALTER TABLE circulation_settings DROP COLUMN pickup_where_on_shelf;
+-- Undo migration 347 (the desk exceptions and the sign-ins to the OPAC).
+DROP TABLE opac_sign_ins;
+DROP TABLE desk_exceptions;
 -- Undo migration 346 (how each staff account sees each list).
 DROP TABLE staff_list_hidden_columns;
 DROP TABLE staff_list_views;
