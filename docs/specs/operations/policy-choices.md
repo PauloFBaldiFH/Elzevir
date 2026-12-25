@@ -1045,15 +1045,31 @@
     They need the system permission, have no key in the file, and are saved by
     the switch from Koha. Their effect is in [staff profiles](staff-profiles.md),
     items 57 to 60. With no network typed for any branch, nothing changes.
+71. **The fee of a hold, in the group "Holds"** (evolution roadmap item `W2-33`).
+    `circulation.holds.hold_fee_mode` (Koha: `HoldFeeMode`, `not_always`) says
+    when the patron pays it, and `circulation.holds.title_hold_fee` (Koha:
+    `TitleHoldFeeStrategy`, `highest`) which of the Items' fees a hold on the
+    title has. The amount is the circulation rule `hold_fee`, so with no such
+    rule neither changes anything. Both move money, so a change states its
+    reason. Their effect is in [hold fees](../circulation/hold-fees.md), items 3
+    to 7.
 
-71. **On-site loans in the loan limit, in the group "Loans and due dates"**
-    (evolution roadmap item `W2-29`). Migration 383 adds
+72. **The branch the screens of rules open at, in the group "Staff and access"**
+    (evolution roadmap item `R-02`, third part). Migration 384 adds two columns
+    to `staff_settings`, empty at first: `staff.accounts.loan_rules_at_session_branch`
+    (Koha: `DefaultToLoggedInLibraryCircRules`, no) and
+    `staff.accounts.overdue_notices_at_session_branch` (Koha:
+    `DefaultToLoggedInLibraryOverdueTriggers`, no). They need the system
+    permission, have no key in the file, and are saved by the switch from Koha.
+    Their effect is in [staff profiles](staff-profiles.md), item 61.
+73. **On-site loans in the loan limit, in the group "Loans and due dates"**
+    (evolution roadmap item `W2-29`). Migration 385 adds
     `circulation.loans.on_site_counts_in_limit` (Koha:
     `ConsiderOnSiteCheckoutsAsNormalCheckouts`, on), empty at first. It has no
     key in the file, and the switch from Koha saves it. Its effect is in
     [checkout](../circulation/checkout.md), item 4.
-72. **From on-site to regular in one step, in the group "Loans and due dates"**
-    (evolution roadmap item `W2-29`). Migration 383 also adds
+74. **From on-site to regular in one step, in the group "Loans and due dates"**
+    (evolution roadmap item `W2-29`). Migration 385 also adds
     `circulation.loans.switch_on_site` (Koha: `SwitchOnSiteCheckouts`, off),
     empty at first, with no key in the file; the switch from Koha saves it. Its
     effect is in [checkout](../circulation/checkout.md), item 23.

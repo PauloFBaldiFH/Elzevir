@@ -141,6 +141,7 @@ mod gift_titles;
 mod gifts;
 mod harvest_sets;
 mod history;
+mod hold_fee_texts;
 mod hold_history;
 mod hold_queue;
 mod hold_reasons;

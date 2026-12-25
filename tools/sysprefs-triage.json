@@ -970,19 +970,17 @@
       "nota": "With words, by relevance; without words, by title (advanced-search.md, item 10). Showing the newest first, common in public libraries, becomes a choice of the group \"Catalog and search\"."
     },
     "DefaultToLoggedInLibraryCircRules": {
-      "destino": "planejada",
-      "item": "R-02",
-      "nota": "The screens of rules open with every branch. Opening at the branch where the account works comes with the reach of staff by branch."
+      "destino": "escolha",
+      "nota": "`staff.accounts.loan_rules_at_session_branch` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 61), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "DefaultToLoggedInLibraryNoticesSlips": {
       "destino": "planejada",
-      "item": "R-02",
-      "nota": "The screens of rules open with every branch. Opening at the branch where the account works comes with the reach of staff by branch."
+      "item": "R-05",
+      "nota": "The text of a notice is the institution's, with no text by branch, so there is no branch to open at. It comes with the texts of each branch."
     },
     "DefaultToLoggedInLibraryOverdueTriggers": {
-      "destino": "planejada",
-      "item": "R-02",
-      "nota": "The screens of rules open with every branch. Opening at the branch where the account works comes with the reach of staff by branch."
+      "destino": "escolha",
+      "nota": "`staff.accounts.overdue_notices_at_session_branch` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 61), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "Display856uAsImage": {
       "destino": "interface",
@@ -1253,9 +1251,8 @@
       "nota": "`circulation.holds.expire_waiting_holds` of data/elzevir/policy-choices.json, in the group \"Holds\" (docs/specs/circulation/holds.md, item 18), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "ExpireReservesMaxPickUpDelayCharge": {
-      "destino": "planejada",
-      "item": "W2-33",
-      "nota": "No charge for a hold not picked up today (holds.md, section 6). The card brings the fee, and with it how much."
+      "destino": "regra",
+      "nota": "The rule `expire_reserves_charge`: the switch writes the amount as the rule of any branch, category and policy when Koha has no such rule (docs/specs/circulation/hold-fees.md, item 8)."
     },
     "ExpireReservesOnHolidays": {
       "destino": "escolha",
@@ -1442,9 +1439,8 @@
       "nota": "A terminal cannot cancel a hold yet: SIP2 message `15` comes with this card (sip2.md, item 13)."
     },
     "HoldFeeMode": {
-      "destino": "planejada",
-      "item": "W2-33",
-      "nota": "Hold fees come with this card, with the moment they are charged and the one that applies when the copies differ."
+      "destino": "escolha",
+      "nota": "`circulation.holds.hold_fee_mode` of data/elzevir/policy-choices.json (docs/specs/circulation/hold-fees.md, item 3), set under Administration."
     },
     "HoldRatioDefault": {
       "destino": "planejada",
@@ -3707,9 +3703,8 @@
       "nota": "`staff.accounts.session_minutes` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 26a), in minutes, set under Administration > Policy choices; the switch saves the time Koha had. It ends the staff session; a patron session keeps its 30 minutes."
     },
     "TitleHoldFeeStrategy": {
-      "destino": "planejada",
-      "item": "W2-33",
-      "nota": "Hold fees come with this card, with the moment they are charged and the one that applies when the copies differ."
+      "destino": "escolha",
+      "nota": "`circulation.holds.title_hold_fee` of data/elzevir/policy-choices.json (docs/specs/circulation/hold-fees.md, item 4), set under Administration."
     },
     "todaysIssuesDefaultSortOrder": {
       "destino": "interface",

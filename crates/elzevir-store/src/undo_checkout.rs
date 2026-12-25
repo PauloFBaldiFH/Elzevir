@@ -134,7 +134,12 @@ fn since(
         return Ok(Err(HappenedSince::Renewed));
     }
     let charged: bool = connection.query_row(
-        "SELECT EXISTS (SELECT 1 FROM account_lines WHERE patron_id = ?1 AND loan_id = ?2)",
+        // The fee of the hold that the checkout answered is about the Item, not the loan.
+        "SELECT EXISTS (
+             SELECT 1 FROM account_lines a JOIN loans l ON l.id = ?2
+             WHERE a.patron_id = ?1
+               AND (a.loan_id = l.id OR (a.debit_type = 'RESERVE' AND a.item_id = l.item_id
+                                         AND a.created_at = l.issued_at)))",
         params![request.patron.0, request.loan.0],
         |row| row.get(0),
     )?;

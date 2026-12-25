@@ -1,6 +1,12 @@
--- Undo migration 383 (what on-site loans count for and become).
+-- Undo migration 385 (what on-site loans count for and become).
 ALTER TABLE circulation_settings DROP COLUMN switch_on_site;
 ALTER TABLE circulation_settings DROP COLUMN on_site_counts_in_limit;
+-- Undo migration 384 (which screens of rules open at the branch of the session).
+ALTER TABLE staff_settings DROP COLUMN overdue_notices_at_session_branch;
+ALTER TABLE staff_settings DROP COLUMN loan_rules_at_session_branch;
+-- Undo migration 383 (the choices about the fees of holds).
+ALTER TABLE circulation_settings DROP COLUMN title_hold_fee;
+ALTER TABLE circulation_settings DROP COLUMN hold_fee_mode;
 -- Undo migration 382 (the page of the most used titles, whose column goes with
 -- `catalog_settings` below).
 -- Undo migration 381 (the last discovery of servers to copy records from).

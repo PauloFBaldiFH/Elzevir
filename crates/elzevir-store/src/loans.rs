@@ -538,6 +538,55 @@ fn renews_itself(
         || elzevir_domain::auto_renewal::marks_loan(rules, scope)
 }
 
+/// A loan that passed every check, ready to be written.
+struct Agreed<'a> {
+    rules: &'a [CirculationRule],
+    item: &'a Item,
+    /// The Item for its queue, and the hold that answered for it.
+    hold: (&'a HoldItem, Option<ItemHold>),
+    due: &'a Zoned,
+    auto_renew: bool,
+}
+
+/// Writes the loan, fills the hold it answers and charges that hold's fee.
+fn write_loan(
+    connection: &Connection,
+    (request, actor): (&CheckoutRequest, Option<i64>),
+    agreed: &Agreed<'_>,
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<(LoanId, BeforeCheckout, Option<Money>)> {
+    let item = agreed.item;
+    let (loan, mut before) = record_loan(
+        connection,
+        (item.id, item.holding_branch),
+        request,
+        agreed.due,
+        (agreed.auto_renew, policy, actor),
+    )?;
+    let until = policy.holds_counted_until(request.at.date());
+    let at = request.at.to_string();
+    let (hold_item, answered) = agreed.hold;
+    before.hold = fill_at_checkout(
+        connection,
+        agreed.rules,
+        (hold_item, item.instance),
+        request.patron,
+        answered,
+        (&at, until),
+    )?;
+    if before.hold.is_none() {
+        return Ok((loan, before, None));
+    }
+    let hold_fee = crate::hold_fees::at_checkout(
+        connection,
+        agreed.rules,
+        (request.patron, hold_item),
+        policy,
+        (request.desk, request.at.date(), &at),
+    )?;
+    Ok((loan, before, hold_fee))
+}
+
 /// Applies `circ.checkout` inside the writer's transaction.
 ///
 /// The rules that apply are those of the Item's holding branch before the loan, the
@@ -682,25 +731,15 @@ pub(crate) fn lend(
     }
     .map_err(|_| refused(CheckoutRefusal::NoDueDate))?;
     let due = shorten(chosen.unwrap_or(due), shortened, request, &mut check.alerts);
-    let auto_renew = renews_itself(request, policy, &rules, &scope);
-    let (loan, mut before) = record_loan(
-        connection,
-        (item.id, item.holding_branch),
-        request,
-        &due,
-        (auto_renew, policy, actor),
-    )
-    .map_err(storage)?;
-    let until = policy.holds_counted_until(request.at.date());
-    before.hold = fill_at_checkout(
-        connection,
-        &rules,
-        (&hold_item, item.instance),
-        request.patron,
-        answered,
-        (&request.at.to_string(), until),
-    )
-    .map_err(storage)?;
+    let agreed = Agreed {
+        rules: &rules,
+        item: &item,
+        hold: (&hold_item, answered),
+        due: &due,
+        auto_renew: renews_itself(request, policy, &rules, &scope),
+    };
+    let (loan, before, hold_fee) =
+        write_loan(connection, (request, actor), &agreed, policy).map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::CheckedOut(
         CheckedOut {
             loan,
@@ -708,6 +747,7 @@ pub(crate) fn lend(
             alerts: check.alerts,
             before,
             returned_from,
+            hold_fee,
         },
     )))
 }

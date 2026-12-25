@@ -1330,7 +1330,10 @@ pub(crate) fn checkout_notices(t: &I18n, barcode: &str, lent: &CheckedOut) -> Ve
             Alert::Debt(owed) => t.get_with("checkout-alert-debt", "amount", &money(t, owed.owed)),
         })
     });
-    std::iter::once(done).chain(alerts).collect()
+    let fee = lent
+        .hold_fee
+        .map(|fee| ok(t.get_with("checkout-hold-fee", "amount", &money(t, fee))));
+    std::iter::once(done).chain(alerts).chain(fee).collect()
 }
 
 /// Whether nothing in the collection has the code read, so it may be a patron's card.
