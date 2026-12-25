@@ -71,6 +71,10 @@ impl ItemDeletion {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DeleteRefusal {
+    /// It is of a branch where the account does not work, and the library keeps the Items of
+    /// each branch to who works there (staff-profiles.md, item 42e). Koha:
+    /// `not_same_branch`.
+    OtherBranch,
     /// It is on loan. Koha: `book_on_loan`.
     OnLoan,
     /// It fills a hold: set aside, waiting or in transit to the pickup branch. Koha:
@@ -91,8 +95,9 @@ pub enum DeleteRefusal {
 
 impl DeleteRefusal {
     /// Every reason, in the order the writer checks them.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::OnLoan,
+        Self::OtherBranch,
         Self::FillsHold,
         Self::HasHolds,
         Self::Linked,
@@ -105,6 +110,7 @@ impl DeleteRefusal {
     pub const fn name(self) -> &'static str {
         match self {
             Self::OnLoan => "on-loan",
+            Self::OtherBranch => "other-branch",
             Self::FillsHold => "fills-hold",
             Self::HasHolds => "has-holds",
             Self::Linked => "linked",

@@ -1093,6 +1093,12 @@ pub(crate) fn add_own_branch_columns(connection: &Connection) -> rusqlite::Resul
     )
 }
 
+/// Migration 395: whether the Items of a branch are changed only by who works there
+/// (staff-profiles.md, item 42e), empty at first, so nothing changes.
+pub(crate) fn add_kept_items_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_staff_flags(connection, &["branches_kept_apart"])
+}
+
 /// Adds to `staff_settings` the yes-or-no columns it lacks.
 fn add_staff_flags(connection: &Connection, columns: &[&str]) -> rusqlite::Result<()> {
     for column in columns {
@@ -1742,6 +1748,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::OverdueNoticesAtSessionBranch => "overdue_notices_at_session_branch",
         ChoiceKey::RequestsOfOwnBranches => "requests_of_own_branches",
         ChoiceKey::TransfersNeedEveryBranch => "transfers_need_every_branch",
+        ChoiceKey::BranchesKeptApart => "branches_kept_apart",
         ChoiceKey::DeskSounds => "desk_sounds",
         ChoiceKey::FirstWeekday => "first_weekday",
         ChoiceKey::LimitedItemFields => "limited_item_fields",

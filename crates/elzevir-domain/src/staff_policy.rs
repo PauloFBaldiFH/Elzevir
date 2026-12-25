@@ -126,6 +126,9 @@ pub struct StaffRow {
     /// `staff.accounts.transfers_need_every_branch`
     /// (Koha: `IndependentBranchesTransfers`).
     pub transfers_need_every_branch: Option<bool>,
+    /// `staff.accounts.branches_kept_apart`
+    /// (Koha: `IndependentBranches`).
+    pub branches_kept_apart: Option<bool>,
     /// `staff.interface.desk_sounds` (Koha: `AudioAlerts`).
     pub desk_sounds: Option<bool>,
     /// `staff.interface.first_weekday` (Koha: `CalendarFirstDayOfWeek`).
@@ -155,6 +158,7 @@ impl StaffRow {
         overdue_notices_at_session_branch: None,
         requests_of_own_branches: None,
         transfers_need_every_branch: None,
+        branches_kept_apart: None,
         desk_sounds: None,
         first_weekday: None,
         limited_item_fields: None,
@@ -199,6 +203,7 @@ pub struct StaffPolicy {
     overdue_notices_at_session_branch: Resolved<bool>,
     requests_of_own_branches: Resolved<bool>,
     transfers_need_every_branch: Resolved<bool>,
+    branches_kept_apart: Resolved<bool>,
     desk_sounds: Resolved<bool>,
     first_weekday: Resolved<FirstWeekday>,
     limited_item_fields: Resolved<ItemFields>,
@@ -249,6 +254,10 @@ impl StaffPolicy {
             transfers_need_every_branch: row.saved_or(
                 row.transfers_need_every_branch,
                 koha_boolean(ChoiceKey::TransfersNeedEveryBranch),
+            ),
+            branches_kept_apart: row.saved_or(
+                row.branches_kept_apart,
+                koha_boolean(ChoiceKey::BranchesKeptApart),
             ),
             desk_sounds: row.saved_or(row.desk_sounds, koha_boolean(ChoiceKey::DeskSounds)),
             first_weekday: row.saved_or(row.first_weekday, koha_first_weekday()),
@@ -344,6 +353,13 @@ impl StaffPolicy {
     #[must_use]
     pub const fn transfers_need_every_branch(&self) -> Resolved<bool> {
         self.transfers_need_every_branch
+    }
+
+    /// Whether only an account that works at the home branch of an Item changes or deletes it
+    /// (Koha: `IndependentBranches`, off).
+    #[must_use]
+    pub const fn branches_kept_apart(&self) -> Resolved<bool> {
+        self.branches_kept_apart
     }
 
     /// Whether the accounts that chose nothing hear the sounds of the desk

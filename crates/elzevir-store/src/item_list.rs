@@ -14,7 +14,7 @@ use elzevir_app::item_list::{
     ListRefusal, ListSet, ListedFields, ListedOutcome,
 };
 use elzevir_app::item_status::ItemStatusChanged;
-use elzevir_app::items::ItemFields;
+use elzevir_app::items::{ItemColumn, ItemFields, RowProblem};
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{
     BranchId, CollectionId, InstanceId, ItemId, Money, PolicyId, SublocationId,
@@ -55,6 +55,7 @@ pub(crate) fn change_item_list(
             ListRefusal::NotForAccount(field),
         )));
     }
+    let reach = crate::items_apart::kept_to(tx)?;
     let mut outcomes = Vec::with_capacity(change.items.len());
     let mut changed_instances: Vec<InstanceId> = Vec::new();
     for &item in &change.items {
@@ -76,6 +77,11 @@ pub(crate) fn change_item_list(
         check_places(connection, &places_of(&after), |column, problem| {
             problems.push((column, problem));
         })?;
+        if !reach.covers(listed.fields.home_branch) {
+            problems.push((ItemColumn::Row, RowProblem::OtherBranch));
+        } else if !reach.covers(after.home_branch) {
+            problems.push((ItemColumn::HomeBranch, RowProblem::OtherBranch));
+        }
         let columns = listed.fields.changed(&after);
         let withdraws = after.status.withdrawn != 0 && columns.contains(&ListColumn::Withdrawn);
         let kept = if withdraws {
