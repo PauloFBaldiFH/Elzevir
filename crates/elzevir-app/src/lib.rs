@@ -81,6 +81,7 @@ pub mod desk_statuses;
 pub mod discharges;
 pub mod discovery;
 pub mod donors;
+pub mod draft_comparison;
 pub mod draft_lines;
 pub mod drafts;
 pub mod duplicates;

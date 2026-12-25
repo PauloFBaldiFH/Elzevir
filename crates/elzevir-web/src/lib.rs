@@ -111,6 +111,7 @@ mod discharge_check;
 mod discharge_requests;
 mod discharges;
 mod donors;
+mod draft_comparing;
 mod draft_station;
 mod due_notices;
 mod duplicates;
@@ -2753,6 +2754,7 @@ fn block_routes() -> Router<AppState> {
         .merge(desk_records::routes())
         .merge(record_defaults::routes())
         .merge(undoing::routes())
+        .merge(draft_comparing::routes())
         .merge(family_deletion::routes())
         .route(
             "/equipe/acervo/instancia/{id}/campos",
