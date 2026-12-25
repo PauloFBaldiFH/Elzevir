@@ -30,6 +30,7 @@ use crate::staff::current_session;
 use crate::{AppState, render};
 
 mod choice;
+mod discover;
 mod form;
 mod health;
 mod list;
@@ -51,6 +52,10 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/admin/servidores", get(list))
         .route("/equipe/admin/servidores/novo", get(new).post(add))
         .route("/equipe/admin/servidores/exportar", get(transfer::export))
+        .route(
+            "/equipe/admin/servidores/descobrir",
+            get(discover::page).post(discover::act),
+        )
         .route(
             "/equipe/admin/servidores/lista-inicial",
             get(transfer::starting).post(transfer::latest),

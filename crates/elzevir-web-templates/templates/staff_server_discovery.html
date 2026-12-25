@@ -1,0 +1,85 @@
+{# The discovery of other servers (docs/specs/catalog/copy-cataloging.md, items 41 to 41e). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("sources-discovery-title") }}{% endblock %}
+{% block content %}
+<div class="currencies vendors servers">
+<p><a href="/equipe/admin/servidores">{{ t.get("sources-back") }}</a></p>
+<h1>{{ t.get("sources-discovery-title") }}</h1>
+<p class="form-hint">{{ t.get("sources-discovery-about") }}</p>
+{% if let Some(text) = refused %}<p id="discovery-refused" class="codes-alert codes-refused" role="alert">{{ text }}</p>{% endif %}
+{% if !lines.is_empty() %}
+<section aria-labelledby="discovery-progress">
+<h2 id="discovery-progress">{{ t.get("sources-discovery-progress") }}</h2>
+<div class="codes-alert" role="status">{% for line in lines %}<p>{{ line }}</p>{% endfor %}</div>
+<form method="post" action="/equipe/admin/servidores/descobrir">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if let Some(action) = action %}<button type="submit" class="tool-btn" name="acao" value="{{ action.value }}"{% if refused.is_none() %} autofocus{% endif %}>{{ action.text }}</button>{% endif %}
+  {% if running %}<a class="tool-btn" href="/equipe/admin/servidores/descobrir">{{ t.get("sources-discovery-refresh") }}</a>{% endif %}
+</form>
+</section>
+{% endif %}
+{% if let Some(results) = results %}
+<section aria-labelledby="discovery-found">
+<h2 id="discovery-found">{{ t.get("sources-discovery-found") }}</h2>
+<nav class="contents-tabs" aria-label="{{ t.get("sources-discovery-tabs") }}">{% for tab in tabs %}<a href="{{ tab.url }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}</nav>
+<p class="vendors-count">{{ results.count }}</p>
+{% if !results.choose.is_empty() %}
+<p class="form-hint">{{ t.get("sources-starting-hint") }}</p>
+<form method="post" action="/equipe/admin/servidores/importar/confirmar">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="lista" value="{{ results.list }}">
+  <div class="servers-scroll">
+  <table class="currency-table servers-table">
+    <thead><tr>
+      <th scope="col">{{ t.get("sources-import-enters") }}</th>
+      <th scope="col">{{ t.get("sources-name") }}</th>
+      <th scope="col">{{ t.get("sources-records") }}</th>
+      <th scope="col">{{ t.get("sources-format") }}</th>
+      <th scope="col">{{ t.get("sources-address") }}</th>
+      <th scope="col">{{ t.get("sources-country") }}</th>
+    </tr></thead>
+    <tbody>
+    {% for server in results.choose %}
+    <tr>
+      <td><input type="checkbox" name="servidor" value="{{ server.place }}" aria-label="{{ server.label }}"></td>
+      <th scope="row">{{ server.name }}{% if !server.notes.is_empty() %}<ul class="servers-notes">{% for note in server.notes %}<li>{{ note }}</li>{% endfor %}</ul>{% endif %}</th>
+      <td>{{ server.records }}</td>
+      <td>{{ server.format }}</td>
+      <td class="servers-address">{{ server.address }}</td>
+      <td>{{ server.country }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p><button type="submit" class="vendors-add">{{ t.get("sources-discovery-confirm") }}</button></p>
+</form>
+{% endif %}
+{% if !results.left_out.is_empty() %}
+<div class="servers-scroll">
+<table class="currency-table servers-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("sources-name") }}</th>
+    <th scope="col">{{ t.get("sources-address") }}</th>
+    <th scope="col">{{ t.get("sources-discovery-tested-on") }}</th>
+    <th scope="col">{{ t.get("sources-import-why") }}</th>
+  </tr></thead>
+  <tbody>{% for server in results.left_out %}<tr><th scope="row">{{ server.name }}</th><td class="servers-address">{{ server.address }}</td><td>{{ server.day }}</td><td>{{ server.why }}</td></tr>{% endfor %}</tbody>
+</table>
+</div>
+{% endif %}
+{% if results.previous.is_some() || results.next.is_some() %}<nav class="servers-pages" aria-label="{{ t.get("sources-pages") }}">{% if let Some(url) = results.previous %}<a rel="prev" href="{{ url }}">{{ t.get("sources-page-previous") }}</a>{% endif %} {% if let Some(url) = results.next %}<a rel="next" href="{{ url }}">{{ t.get("sources-page-next") }}</a>{% endif %}</nav>{% endif %}
+</section>
+{% endif %}
+<section aria-labelledby="discovery-start">
+<h2 id="discovery-start">{% if lines.is_empty() %}{{ t.get("sources-discovery-start-title") }}{% else %}{{ t.get("sources-discovery-again-title") }}{% endif %}</h2>
+<p class="form-hint">{{ t.get("sources-discovery-start-hint") }}</p>
+<form method="post" action="/equipe/admin/servidores/descobrir">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label class="currency-field"><span>{{ t.get("sources-discovery-countries") }}</span><input type="text" name="paises" value="{{ countries }}" maxlength="200" autocomplete="off" placeholder="BR, PT"{% if refused.is_some() %} aria-invalid="true" aria-describedby="discovery-refused" autofocus{% else if lines.is_empty() %} autofocus{% endif %}></label>
+  <button type="submit" class="vendors-add" name="acao" value="comecar">{% if lines.is_empty() %}{{ t.get("sources-discovery-start") }}{% else %}{{ t.get("sources-discovery-again") }}{% endif %}</button>
+</form>
+</section>
+</div>
+{% endblock %}

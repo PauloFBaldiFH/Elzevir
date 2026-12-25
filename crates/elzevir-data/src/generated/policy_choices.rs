@@ -3004,6 +3004,70 @@ const MAINTENANCE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `staff.accounts.ask_branch`.
+const ASK_BRANCH: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.ask_branch",
+    domain: ChoiceDomain::Staff,
+    column: "ask_branch",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ForceLibrarySelection"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-ask-branch",
+    search_words: "choice-ask-branch-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `staff.accounts.branch_by_network`.
+const BRANCH_BY_NETWORK: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.branch_by_network",
+    domain: ChoiceDomain::Staff,
+    column: "branch_by_network",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["StaffLoginLibraryBasedOnIP"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-branch-by-network",
+    search_words: "choice-branch-by-network-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `staff.accounts.branch_only_from_network`.
+const BRANCH_ONLY_FROM_NETWORK: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.branch_only_from_network",
+    domain: ChoiceDomain::Staff,
+    column: "branch_only_from_network",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["StaffLoginRestrictLibraryByIP"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-branch-only-from-network",
+    search_words: "choice-branch-only-from-network-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `staff.accounts.limited_item_fields`.
 const LIMITED_ITEM_FIELDS: ChoiceInfo = ChoiceInfo {
     key: "staff.accounts.limited_item_fields",
@@ -3457,6 +3521,12 @@ pub enum ChoiceKey {
     PatronDetails,
     /// `opac.portal.maintenance`.
     Maintenance,
+    /// `staff.accounts.ask_branch`.
+    AskBranch,
+    /// `staff.accounts.branch_by_network`.
+    BranchByNetwork,
+    /// `staff.accounts.branch_only_from_network`.
+    BranchOnlyFromNetwork,
     /// `staff.accounts.limited_item_fields`.
     LimitedItemFields,
     /// `staff.accounts.protect_system_accounts`.
@@ -3477,7 +3547,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 136] = [
+    pub const ALL: [Self; 139] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -3606,6 +3676,9 @@ impl ChoiceKey {
         Self::PasswordChange,
         Self::PatronDetails,
         Self::Maintenance,
+        Self::AskBranch,
+        Self::BranchByNetwork,
+        Self::BranchOnlyFromNetwork,
         Self::LimitedItemFields,
         Self::ProtectSystemAccounts,
         Self::RecordSignIns,
@@ -3751,6 +3824,9 @@ impl ChoiceKey {
             Self::PasswordChange => &PASSWORD_CHANGE,
             Self::PatronDetails => &PATRON_DETAILS,
             Self::Maintenance => &MAINTENANCE,
+            Self::AskBranch => &ASK_BRANCH,
+            Self::BranchByNetwork => &BRANCH_BY_NETWORK,
+            Self::BranchOnlyFromNetwork => &BRANCH_ONLY_FROM_NETWORK,
             Self::LimitedItemFields => &LIMITED_ITEM_FIELDS,
             Self::ProtectSystemAccounts => &PROTECT_SYSTEM_ACCOUNTS,
             Self::RecordSignIns => &RECORD_SIGN_INS,

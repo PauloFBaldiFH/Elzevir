@@ -14,6 +14,7 @@ use elzevir_app::registries::{
 };
 use elzevir_domain::barcode_format::BarcodePrefix;
 use elzevir_domain::catalog::{BranchId, CollectionId, PolicyId, SublocationId};
+use elzevir_domain::work_network::WorkNetwork;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::cached::CachedStatements;
@@ -156,6 +157,11 @@ pub(crate) fn change_registry(tx: &WriteTx<'_>, change: &RegistryChange) -> Chan
             set_barcode_prefix(connection, branch, prefix.as_deref())?;
             Some(RegistryEntry::Branch(branch))
         }
+        RegistryChange::WorkNetwork { branch, network } => {
+            exists(connection, &BRANCHES, branch.0)?;
+            set_work_network(connection, branch.0, network.as_deref())?;
+            Some(RegistryEntry::Branch(branch))
+        }
         RegistryChange::NewItemPlace { branch, place } => {
             exists(connection, &BRANCHES, branch.0)?;
             set_new_item_place(connection, branch, place)?;
@@ -296,6 +302,47 @@ fn set_barcode_prefix(
         )
         .map_err(StoreError::from)?;
     Ok(())
+}
+
+/// Sets or removes the network of `branch`. Two branches may have the same one, as two desks
+/// behind one address do.
+pub(crate) fn set_work_network(
+    connection: &Connection,
+    branch: i64,
+    network: Option<&str>,
+) -> Result<(), StoreError> {
+    match network {
+        None => connection.execute(
+            "DELETE FROM branch_work_networks WHERE branch_id = ?1",
+            params![branch],
+        )?,
+        Some(network) => connection.execute(
+            "INSERT INTO branch_work_networks (branch_id, network) VALUES (?1, ?2)
+             ON CONFLICT (branch_id) DO UPDATE SET network = excluded.network",
+            params![branch, network],
+        )?,
+    };
+    Ok(())
+}
+
+/// The network of every branch that has one.
+pub(crate) fn work_networks(
+    c: &Connection,
+) -> Result<BTreeMap<BranchId, WorkNetwork>, rusqlite::Error> {
+    let mut statement = c.prepare_cached("SELECT branch_id, network FROM branch_work_networks")?;
+    let rows = statement.query_map([], |row| {
+        Ok((BranchId(row.get(0)?), row.get::<_, String>(1)?))
+    })?;
+    let mut networks = BTreeMap::new();
+    for row in rows {
+        let (branch, text) = row?;
+        // The writer checks every network; a row that is not one anyway is left out rather
+        // than failing the page.
+        if let Ok(Some(network)) = WorkNetwork::parse(&text) {
+            networks.insert(branch, network);
+        }
+    }
+    Ok(networks)
 }
 
 /// Sets or removes the shelving place where the new Items of `branch` start: one of the
