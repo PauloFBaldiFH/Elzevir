@@ -1085,6 +1085,7 @@ patron-error-unknown = Esse leitor não existe mais.
 patron-error-other-branch = Esta conta não vê os leitores dessa unidade. Escolha uma das unidades dela, ou peça a permissão "Ver leitores de outras unidades".
 patron-sight-only = Esta conta vê só os leitores de: { $branches }. Leitores de outras unidades não aparecem na busca.
 patron-sight-nobody = Esta conta não trabalha em nenhuma unidade, e por isso não vê leitores. Peça a quem gerencia contas da equipe que escolha onde ela trabalha.
+patron-sight-elsewhere = Um leitor de { $branch }
 patron-sight-refused-title = Leitor de outra unidade
 patron-sight-refused = Este leitor é inscrito em { $branch }, e esta conta não vê os leitores dessa unidade. Nada foi aberto nem mudado.
 patron-sight-next = Peça a alguém dessa unidade que atenda o leitor, ou peça a quem gerencia contas da equipe a permissão "Ver leitores de outras unidades".
