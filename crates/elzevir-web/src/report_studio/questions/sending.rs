@@ -90,7 +90,7 @@ static DESTINATIONS: [Destination; 5] = [
         of: &[EntityId::Instance, EntityId::Work],
         label: "studio-send-record-batch",
         permissions: &[Permission::Cataloguing],
-        is_here: |state| state.record_batches.is_some(),
+        is_here: |state| state.batches.records.is_some(),
         action: crate::record_batches::CHOSEN,
         posts: Some("application/x-www-form-urlencoded"),
         most: MAX_RECORDS,

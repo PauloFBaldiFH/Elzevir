@@ -62,7 +62,7 @@ pub(crate) fn opened(
     if !changes(state, &session) {
         return Err(Box::new(crate::refusal::lacks(&[Permission::Cataloguing])));
     }
-    let reader = state.record_batches.clone();
+    let reader = state.batches.records.clone();
     let reader = reader.ok_or_else(|| Box::new(unavailable()))?;
     Ok((session, reader))
 }

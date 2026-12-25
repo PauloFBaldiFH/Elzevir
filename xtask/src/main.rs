@@ -28,6 +28,7 @@ mod codegen;
 mod currencies;
 mod deviations;
 mod entries;
+mod factory_values;
 mod file_size;
 mod glossary;
 mod i18n;

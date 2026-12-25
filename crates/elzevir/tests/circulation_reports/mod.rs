@@ -414,11 +414,8 @@ fn circulation_blocks_keep_periods_and_grants_out_of_saved_revisions() {
     assert!(get(&cir, "/modelos").contains(template));
     let form = get(&cir, template);
     assert_status(&form, 200);
-    assert!(form.contains(r#"data-source-version="101""#));
-    assert!(form.contains(r#"name="from""#) && form.contains(r#"name="to""#));
-    for action in ["sql", "browse", "count", "full_csv", "to_sql"] {
-        assert!(!form.contains(&format!(r#"value="{action}""#)));
-    }
+    assert_opens_in_blocks(&form, "movements", &["from", "to"]);
+    assert_no_action(&form, &["sql", "browse", "count", "full_csv", "to_sql"]);
     let token = csrf(&form);
     let blocks = r#"{"version":101,"columns":["local_uses","branch_name"],"filter":{"greater":"local_uses"}}"#;
     let post = |definition: &str, end: &str, format: &str| {
@@ -469,7 +466,12 @@ fn circulation_blocks_keep_periods_and_grants_out_of_saved_revisions() {
     // A report of the catalog is not saved from this form.
     assert_status(&post(inventory, "2026-03-02", "save&id=1&revision=2"), 400);
     assert!(get(&cir, "").contains("DeskTotals"));
-    assert!(get(&cir, "?id=1").contains(r#"data-source-version="101""#));
+    // A test of a total has no block, so changing the report leads to the form, not back here.
+    for change in ["/1/montar", "/1/historico?edit=true"] {
+        assert!(get(&cir, change).contains("location: /equipe/relatorios/estudio?id=1&form=true"));
+    }
+    assert!(get(&cir, "?id=1").contains("/equipe/relatorios/estudio/1/rodar"));
+    assert!(get(&cir, "?id=1&form=true").contains(r#"data-source-version="101""#));
     let file = get(&cir, "/1/definicao");
     assert_status(&file, 200);
     assert!(
@@ -521,8 +523,7 @@ fn patron_blocks_use_current_home_grants_and_an_inclusive_activity_threshold() {
     assert!(get(&cir, "/modelos").contains(template));
     let form = get(&cir, template);
     assert_status(&form, 200);
-    assert!(form.contains(r#"data-source-version="102""#));
-    assert!(form.contains(r#"name="from""#) && !form.contains(r#"name="to""#));
+    assert_opens_in_blocks(&form, "patrons", &["since"]);
     let token = csrf(&form);
     let blocks = r#"{"version":102,"columns":["branch_name","registered","active"],"filter":null}"#;
     let post = |definition: &str, date: &str, format: &str| {
@@ -556,7 +557,7 @@ fn patron_blocks_use_current_home_grants_and_an_inclusive_activity_threshold() {
         );
     }
     assert_status(&run("save"), 303);
-    assert!(get(&cir, "?id=1").contains(r#"data-source-version="102""#));
+    assert_opens_in_blocks(&get(&cir, "/1/montar"), "patrons", &["since"]);
     let file = get(&cir, "/1/definicao");
     assert!(
         file.contains(blocks)
@@ -715,6 +716,39 @@ fn assert_rolling_draft(draft: &str, definition: &str) {
     };
     let span = date_input("from").until(date_input("to")).unwrap();
     assert_eq!(span.get_days() + 1, 30);
+}
+
+fn assert_no_action(form: &str, actions: &[&str]) {
+    for action in actions {
+        assert!(!form.contains(&format!(r#"value="{action}""#)), "{action}");
+    }
+}
+
+/// The page opens a line for each branch in the block editor, measured over this list, with
+/// these questions and no other.
+fn assert_opens_in_blocks(page: &str, list: &str, questions: &[&str]) {
+    let page = page.replace("&#34;", "\"").replace("&quot;", "\"");
+    let (_, definition) = page
+        .split_once(r#"<textarea name="definition" hidden>"#)
+        .unwrap_or_else(|| panic!("the page has no block editor: {page}"));
+    let definition = definition.split_once("</textarea>").unwrap().0;
+    let definition: serde_json::Value = serde_json::from_str(definition.trim()).unwrap();
+    let text = |of: &serde_json::Value, at: &str| {
+        let found = of.pointer(at).and_then(serde_json::Value::as_str);
+        found
+            .unwrap_or_else(|| panic!("{at}: {definition}"))
+            .to_owned()
+    };
+    assert_eq!(text(&definition, "/entity"), "branch");
+    assert_eq!(text(&definition, "/show/rows/columns/1/list/of"), list);
+    let asked: Vec<_> = (definition
+        .get("questions")
+        .and_then(|asked| asked.as_array()))
+    .into_iter()
+    .flatten()
+    .map(|question| text(question, "/name"))
+    .collect();
+    assert_eq!(asked, questions, "{definition}");
 }
 
 fn editor_definition(page: &str) -> String {

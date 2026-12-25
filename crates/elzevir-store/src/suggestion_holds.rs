@@ -95,6 +95,7 @@ pub(crate) fn settle(
         target: HoldTarget::Record,
         pickup: BranchId(pickup),
         placer,
+        days: None,
         at,
     };
     let policy = tx.circulation_policy()?;
