@@ -10,7 +10,7 @@ The switch prints what it applied, kept without effect and did not bring when it
 
 1. `elzevir report-koha-switch --data-dir DIR DUMP` reads the dump and changes nothing in the library but the audit log. It takes the same dump as `switch-from-koha`, plain or compressed, and the same kind of directory: one made by `elzevir init`, still without a catalog or patrons from Koha. With the server running it stops before reading.
 2. It prints the report and records it as one audit entry of kind `koha.switch_previewed`. No table is added. Each run records a new report, and the latest is the one that counts.
-3. `--lang` chooses `en` or `pt-BR`; without it the language is the system's. `--annex` prints every line of every group after the report.
+3. `--lang` chooses `en` or `pt-BR`; without it the language is the system's. `--annex` prints every line of every group after the report. `--saved-sql` prints the saved SQL reports with their texts, which are recorded nowhere ([what stays in Koha](koha-left-behind.md), item 22).
 4. **Which copy it is about.** The report carries the SHA-256 of the dump, taken over the SQL itself, so that the same dump compressed or not is the same copy. The first twelve characters are shown. Two dumps of the same Koha are two copies: `mysqldump` writes its own time at the end, and a day of work in Koha changes what is there.
 
 ### What it says

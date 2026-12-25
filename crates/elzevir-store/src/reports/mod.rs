@@ -18,6 +18,8 @@ mod corpus_tests;
 mod cross_tests;
 #[cfg(test)]
 mod described_tests;
+#[cfg(test)]
+mod desk_tests;
 mod fund_orders;
 mod gifts;
 #[cfg(test)]

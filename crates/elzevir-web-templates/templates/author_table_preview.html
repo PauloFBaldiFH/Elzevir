@@ -53,7 +53,8 @@
 <button type="button" data-export>{{ t.get("tp-export") }}</button>
 <div data-publish hidden>
 <p data-publish-text></p>
-<button type="button" data-publish-go>{{ t.get("tp-publish") }}</button>
+<p class="digits-misfit" id="publish-misfit" data-misfit-text hidden></p>
+<button type="button" data-publish-go aria-describedby="publish-misfit">{{ t.get("tp-publish") }}</button>
 <button type="button" data-publish-cancel>{{ t.get("call-cancel") }}</button>
 </div>
 </div>
