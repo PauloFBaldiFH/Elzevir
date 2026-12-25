@@ -1,8 +1,7 @@
--- Undo migration 353 (the Works with no Instance, in an index of their own).
 -- Undo migration 354 (the last discovery of servers to copy records from).
 DROP TABLE discovered_servers;
 DROP TABLE server_discovery;
--- Undo migration 348 (the Works with no Instance, in an index of their own).
+-- Undo migration 353 (the Works with no Instance, in an index of their own).
 DROP TRIGGER lone_work_contributor_renamed;
 DROP TRIGGER lone_work_contributor_removed;
 DROP TRIGGER lone_work_contributor_changed;
