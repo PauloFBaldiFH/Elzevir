@@ -341,3 +341,77 @@ fn save_list_writes_what_the_opac_shows_in_the_list_sort() {
         3
     );
 }
+
+#[test]
+fn a_list_and_a_record_are_cited_without_what_the_opac_hides() {
+    let (_dir, store, index, instances) = library(4);
+    let list = change(
+        &store,
+        LibraryListChange::Create {
+            name: ListName::parse("Summer reading").unwrap(),
+            sort: ListSort::DateAdded,
+            instances: vec![instances[3], instances[0], instances[1], instances[2]],
+        },
+    );
+    let cite = format!("/listas/{}/cite", list.0);
+    assert_eq!(
+        get(&app(&store, &index), &cite).0,
+        StatusCode::NOT_FOUND,
+        "not published yet"
+    );
+    change(
+        &store,
+        LibraryListChange::Publish {
+            list,
+            published: true,
+        },
+    );
+    let opac = app(&store, &index);
+    let list_page = get(&opac, &format!("/listas/{}", list.0)).1;
+    assert!(
+        list_page.contains(&format!("href=\"{cite}\">Cite these titles")),
+        "{list_page}"
+    );
+    let references = |page: &str| -> Vec<String> {
+        page.split("<p class=\"card-reference\">")
+            .skip(1)
+            .map(|rest| rest.split_once("</p>").unwrap().0.to_owned())
+            .collect()
+    };
+    let (status, page) = get(&opac, &cite);
+    assert_eq!(status, StatusCode::OK);
+    let all = references(&page);
+    assert_eq!(all.len(), 3, "the hidden one is left out: {page}");
+    let mut alone: Vec<String> = [instances[0], instances[2], instances[3]]
+        .iter()
+        .flat_map(|id| {
+            let record = get(&opac, &format!("/record/{}", id.0)).1;
+            assert!(record.contains(&format!("href=\"/record/{}/cite\">Cite", id.0)));
+            let (status, page) = get(&opac, &format!("/record/{}/cite", id.0));
+            assert_eq!(status, StatusCode::OK);
+            assert!(page.contains(&format!("/record/{}/export?format=ris", id.0)));
+            let one = references(&page);
+            assert_eq!(one.len(), 1, "{page}");
+            one
+        })
+        .collect();
+    assert!(
+        all.is_sorted_by_key(|reference| reference.to_lowercase()),
+        "{all:?}"
+    );
+    alone.sort();
+    let mut sorted = all.clone();
+    sorted.sort();
+    assert_eq!(sorted, alone);
+
+    for missing in [
+        format!("/record/{}/cite", instances[1].0),
+        "/record/999999/cite".to_owned(),
+        "/record/x/cite".to_owned(),
+        "/listas/999/cite".to_owned(),
+        // This library keeps no lists of patrons.
+        "/conta/listas/1/cite".to_owned(),
+    ] {
+        assert_eq!(get(&opac, &missing).0, StatusCode::NOT_FOUND, "{missing}");
+    }
+}

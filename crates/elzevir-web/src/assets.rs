@@ -324,6 +324,17 @@ pub(crate) async fn items_script() -> impl IntoResponse {
     )
 }
 
+/// The sounds of the desk (docs/specs/interface/account-preferences.md, items 25 and 26).
+pub(crate) async fn sound_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-sound.js"),
+    )
+}
+
 /// The readings of a live inventory (inventory.md, section 6).
 pub(crate) async fn shelf_script() -> impl IntoResponse {
     (

@@ -130,8 +130,9 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     let guarantors = crate::koha_guarantors_cli::migrate(store, &read.plan)
         .map_err(|e| format!("guarantors: {e}"))?;
     report.push(crate::koha_guarantors_cli::report(&read.plan, &guarantors));
+    let no_results = read.config.report.no_results.as_deref();
     let (contents, contents_read) =
-        crate::koha_contents_cli::migrate(store, &read.plan, language, read.today)
+        crate::koha_contents_cli::migrate(store, &read.plan, language, read.today, no_results)
             .map_err(|e| format!("news and pages: {e}"))?;
     report.push(crate::koha_contents_cli::report(&contents, &contents_read));
     crate::koha_appearance_cli::migrate(store, &read.config.report)

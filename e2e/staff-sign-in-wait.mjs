@@ -74,7 +74,8 @@ async function check(browser, name) {
   assert.equal(await alert(page), "Invalid username or password. Wait 30 seconds before trying again.", name);
   // The login is kept and the password field is ready for the next try.
   assert.equal(await page.inputValue("#login"), login, name);
-  assert.equal(await page.evaluate(() => document.activeElement?.id), "password", name);
+  // A browser may give the focus of `autofocus` just after the page's load.
+  await page.waitForFunction(() => document.activeElement?.id === "password", null, { timeout: 5000 });
 
   // From the sixth on, the answer carries the wait and the password is not checked.
   let left = 30;

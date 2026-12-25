@@ -1756,6 +1756,57 @@ fn migration_249_gives_the_privacy_policy_to_system_holders_and_runs_again() {
     assert_eq!(save("minutes_60").unwrap(), 1);
 }
 
+/// Migration 353 (docs/specs/opac/searches-without-result.md, items 19 and 23): the new
+/// place, and what goes with a content when its table is rebuilt.
+#[test]
+fn the_migration_of_the_empty_search_keeps_what_follows_a_content() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    let before = MISSED_DAYS_VERSION - 1;
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, before, false).unwrap();
+    connection
+        .execute_batch(
+            "PRAGMA foreign_keys = ON;
+             INSERT INTO contents (id, kind, title, body, audience, updated_at, slug, state,
+                                   on_home, in_footer)
+                 VALUES (4, 'page', 'Horário', 'x', 'opac', 0, 'horario', 'published', 1, 0);
+             INSERT INTO page_former_slugs (slug, page_id) VALUES ('horas', 4);
+             INSERT INTO content_versions (id, page_id, title, format, body, saved_at)
+                 VALUES (7, 4, 'Horas', 'markdown', 'antes', 0);
+             INSERT INTO content_translations (content_id, language, title, format, body,
+                                               updated_at, row_version)
+                 VALUES (4, 'en', 'Hours', 'markdown', 'open', 0, 3);",
+        )
+        .unwrap();
+    let block = "INSERT INTO contents (kind, title, body, audience, place, updated_at)
+                 VALUES ('block', 'Nada', 'x', 'opac', 'opac_no_results', 0)";
+    assert!(connection.execute(block, []).is_err());
+    for from in [before, before] {
+        connection
+            .pragma_update(None, "user_version", from)
+            .unwrap();
+        migrate_range(&mut connection, before, MISSED_DAYS_VERSION, false).unwrap();
+    }
+    connection.execute(block, []).unwrap();
+    let count = |sql: &str| -> i64 { connection.query_row(sql, [], |row| row.get(0)).unwrap() };
+    for kept in [
+        "SELECT count(*) FROM page_former_slugs WHERE slug = 'horas' AND page_id = 4",
+        "SELECT count(*) FROM content_versions WHERE id = 7 AND page_id = 4",
+        "SELECT count(*) FROM content_translations
+          WHERE content_id = 4 AND language = 'en' AND row_version = 3",
+        "SELECT count(*) FROM catalog_settings WHERE missed_search_days IS NULL",
+    ] {
+        assert_eq!(count(kept), 1, "{kept}");
+    }
+    let days = |days: i64| {
+        connection.execute(
+            "UPDATE catalog_settings SET missed_search_days = ?1",
+            [days],
+        )
+    };
+    assert!(days(366).is_err() && days(-1).is_err() && days(0).is_ok());
+}
+
 /// A merge can put a new migration in the middle of the list without a conflict, which would
 /// give a number that libraries already ran to other SQL. Every entry from 229 on says its
 /// number, so the numbers written must follow one another up to the last entry.

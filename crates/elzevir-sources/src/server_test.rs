@@ -89,7 +89,7 @@ fn label(record: ReceivedRecord, records: ServerRecords) -> Option<String> {
     match records {
         ServerRecords::Bibliographic => record.draft("").map(|draft| draft.summary.title),
         ServerRecords::Authority => {
-            AuthorityDraft::of(&record.record, "").map(|draft| draft.heading.heading)
+            AuthorityDraft::of(record.record.marc()?, "").map(|draft| draft.heading.heading)
         }
     }
 }

@@ -32,6 +32,7 @@ use elzevir_web_templates::{
     ActiveFilter, AdvancedPanel, CoverLink, DigitalFile, FacetLink, FamilyLine, HeadingsView, I18n,
     IconText, ItemLine, OnlineLink, OpacHome, OpacNotFound, OpacRecord, OpacRecordBody,
     OpacResults, OpacWithdrawn, PickedTitles, RecentCard, ResultLine, ResultsPanel, url_encode,
+    with_words,
 };
 
 use crate::catalog::family_line;
@@ -419,11 +420,11 @@ pub(crate) async fn search(
     headers: HeaderMap,
     Query(pairs): Query<Vec<(String, String)>>,
 ) -> Response {
-    let params = SearchParams::from_pairs(&pairs, state.repository.is_some());
+    let params = SearchParams::from_pairs(&pairs, state.modules.repository().is_some());
     let ports = state.inner.opac.clone();
     let repository = state
-        .repository
-        .as_ref()
+        .modules
+        .repository()
         .map(|access| Arc::clone(&access.port));
     let patron = crate::opac_rules::signed_in(&state, &headers);
     let worker_state = state.clone();
@@ -530,7 +531,7 @@ pub(crate) async fn search(
 
 /// What a patron the rules do not hold for sees is not the public's: no cache keeps it
 /// (docs/specs/catalog/opac-visibility.md, item 28).
-fn kept_by_no_cache(answer: Response, sight: OpacSight) -> Response {
+pub(crate) fn kept_by_no_cache(answer: Response, sight: OpacSight) -> Response {
     match sight {
         OpacSight::Public => answer,
         OpacSight::Exempt => crate::patron_login::no_store(answer),
@@ -546,7 +547,7 @@ pub(crate) async fn count(
     Query(pairs): Query<Vec<(String, String)>>,
 ) -> Response {
     let index = Arc::clone(&state.inner.opac.index);
-    let repository = state.repository.is_some();
+    let repository = state.modules.repository().is_some();
     let patron = crate::opac_rules::signed_in(&state, &headers);
     let worker_state = state.clone();
     let slot = state.search_slot().await;
@@ -705,6 +706,7 @@ fn results_page<'a>(
         })
         .collect();
     let t = &state.inner.i18n;
+    let browsing = headings.is_some();
     let chosen = results.collection.as_ref().map(|value| value.id);
     let link = |value: &CollectionValue, url: String| FacetLink {
         // A collection deleted since it was chosen has no name left.
@@ -758,9 +760,32 @@ fn results_page<'a>(
         library_pages: Vec::new(),
         headings,
         suggestion: None,
+        no_results: if browsing {
+            Vec::new()
+        } else {
+            no_results(t, results)
+        },
         see: Vec::new(),
         picked,
     }
+}
+
+/// The most of the words searched that the library's text repeats.
+const REPEATED_WORDS: usize = 200;
+
+/// What the library says under a search of the catalog that found nothing, with the words
+/// searched in it (docs/specs/opac/searches-without-result.md, items 23 to 25).
+fn no_results(t: &I18n, results: &ResultsPage) -> Vec<String> {
+    let nothing = results.total == 0 && !results.query.is_empty();
+    if !nothing || results.scope != OpacScope::Catalog {
+        return Vec::new();
+    }
+    let words: String = results.query.chars().take(REPEATED_WORDS).collect();
+    t.site_blocks()
+        .opac_no_results
+        .iter()
+        .map(|html| with_words(html, &words))
+        .collect()
 }
 
 /// `GET /record/{id}`.
@@ -909,7 +934,7 @@ fn record_covers(state: &AppState, id: InstanceId) -> Vec<CoverLink> {
 /// The public page of the published deposit of `id`. A deposit that cannot be read now
 /// leaves the record without its files, as the record stays readable.
 fn published_page(state: &AppState, id: InstanceId) -> Option<DepositPage> {
-    let port = &state.repository.as_ref()?.port;
+    let port = &state.modules.repository()?.port;
     let deposit = port.for_instance(id).ok().flatten()?;
     port.page(deposit).ok()
 }
