@@ -23,6 +23,7 @@ use crate::circulation_rules::{CirculationCommand, CirculationOutput, Circulatio
 use crate::circulation_settings::{CirculationSettingsCommand, CirculationSettingsRefusal};
 use crate::contents::{ContentCommand, ContentOutput, ContentRefusal};
 use crate::covers::{CoverCommand, CoverOutput, CoverRefusal};
+use crate::discharge_classes::DischargeClassCommand;
 use crate::discharges::DischargeCommand;
 use crate::invoices::InvoiceCommand;
 use crate::loan_notes::LoanNoteCommand;
@@ -1733,10 +1734,13 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
             StaffRestrictionCommand::Place(_) | StaffRestrictionCommand::Lift(_),
         ) => Permission::ManageRestrictions,
         // Koha: `borrowers.edit_borrowers`, which here is a permission of its own.
-        CirculationCommand::Discharge(DischargeCommand::Reverse(_)) => {
+        CirculationCommand::Discharge(DischargeCommand::Reverse(_))
+        | CirculationCommand::DischargeClass(DischargeClassCommand::Reverse { .. }) => {
             Permission::ReverseDischarges
         }
-        CirculationCommand::Discharge(_) => Permission::IssueDischarges,
+        CirculationCommand::Discharge(_) | CirculationCommand::DischargeClass(_) => {
+            Permission::IssueDischarges
+        }
         // Koha: `reserveforothers`.
         CirculationCommand::PlaceHold(_)
         | CirculationCommand::CancelHold(_)
