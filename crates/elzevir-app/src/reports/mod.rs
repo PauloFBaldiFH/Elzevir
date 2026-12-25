@@ -7,6 +7,7 @@ pub mod catalog;
 pub mod compiler;
 mod conversion;
 pub mod definition;
+pub mod delivery;
 pub mod explanation;
 pub mod file;
 pub mod guided;
@@ -19,6 +20,7 @@ pub mod questions;
 pub mod ready;
 pub use conversion::{ConversionDiagnostic, ConversionError, SqlPosition};
 pub mod run;
+pub mod schedule;
 pub mod spreadsheet;
 pub mod sql;
 pub mod studio;
@@ -266,7 +268,12 @@ pub struct ReturnLine {
 pub struct ReportError(pub String);
 
 /// Port: reading the reports. The store implements it from the read pool.
-pub trait ReportReader: kept::KeptReports + address::ReportAddresses {
+pub trait ReportReader:
+    kept::KeptReports
+    + address::ReportAddresses
+    + schedule::ReportSchedules
+    + delivery::ReportDeliveries
+{
     /// One page of a block report with its total, both from one snapshot, as this operator
     /// may read it now.
     ///

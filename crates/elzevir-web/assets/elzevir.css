@@ -2338,6 +2338,8 @@ table[data-hide~="20"] > * > tr > :nth-child(20)):not([colspan]) { display: none
 .list-choices > form { display: grid; gap: 8px; justify-items: start; padding: 12px; border: 1px solid var(--elzevir-color-border); }
 .list-choices fieldset { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; }
 @media print { .list-choices { display: none; } }
+.own-items { display: inline; margin: 0; }
+.items-elsewhere { font-size: 0.78rem; color: var(--text-muted); list-style: none; }
 .nav-pins, .nav-hubs { display: grid; gap: 8px; margin: 0; padding-left: 1.6em; }
 .nav-hubs { padding-left: 0; list-style: none; }
 .nav-pins select { width: auto; max-width: 100%; }
@@ -2630,6 +2632,7 @@ button.quiet { border: 1px solid var(--elzevir-color-border-strong); background:
 @media (forced-colors:active) {.report-chart :is(svg, g[class^=series], [class^=series] svg) {fill:CanvasText; stroke:CanvasText}}
 #report-lines :is(th, td) {padding:.4rem .75rem; text-align:start; border-block-end:1px solid var(--elzevir-color-border)}
 .report-questions .report-choices {display:grid; gap:.35rem; max-height:16rem; overflow:auto}
+.report-questions .report-weekdays {display:flex; flex-wrap:wrap; gap:.35rem 1rem; margin-inline-start:1.6rem}
 .studio-comparison-tools {
   display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));
   gap:.75rem; margin-block:1rem; align-items:end;
@@ -2651,7 +2654,7 @@ button.quiet { border: 1px solid var(--elzevir-color-border-strong); background:
 .studio-condition {padding:.6rem; margin:.5rem 0; background:var(--elzevir-color-canvas)}
 .studio-condition .studio-condition {margin-inline-start:min(2vw,1rem)}
 .studio-condition select {border-radius:1rem; padding:.25rem .65rem}
-.studio-table {overflow-x:auto}
+.studio-table {position:relative; overflow-x:auto}
 .studio-table th {position:sticky; top:0; background:var(--elzevir-color-bg)}
 .report-studio button:focus-visible, .report-studio select:focus-visible {outline:2px solid var(--elzevir-color-primary); outline-offset:2px}
 main:has(.report-studio), main:has(.ready-reports) {max-width:80rem}

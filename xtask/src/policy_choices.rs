@@ -237,12 +237,15 @@ fn value_type(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String,
 /// among them.
 fn options(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, String> {
     let values = strings(value, "options", at)?;
-    // Koha's own names, which are words of ASCII letters and digits (`noFinesWhenClosed`).
+    // Koha's own names, which are words of ASCII letters and digits (`noFinesWhenClosed`),
+    // a weekday's being its number.
     let named = |name: &&str| {
-        name.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+        let word = name.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
             && name
                 .chars()
-                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+        let number = !name.is_empty() && name.chars().all(|c| c.is_ascii_digit());
+        word || number
     };
     let mut unique = values.clone();
     unique.sort_unstable();
@@ -268,7 +271,21 @@ fn options(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, St
             "{JSON}: {at}: `koha_empty` {name:?} is not one of the `options`"
         ));
     }
-    let same = |found: &str| found == default || (found.is_empty() && empty == Some(default));
+    // The option Koha's "no" (`0`) stands for, where Elzevir's choice says more than yes or no.
+    let off = match value.get("koha_off") {
+        Some(_) => Some(text(value, "koha_off", at)?),
+        None => None,
+    };
+    if let Some(name) = off.filter(|name| !values.contains(name)) {
+        return Err(format!(
+            "{JSON}: {at}: `koha_off` {name:?} is not one of the `options`"
+        ));
+    }
+    let same = |found: &str| {
+        found == default
+            || (found.is_empty() && empty == Some(default))
+            || (found == "0" && off == Some(default))
+    };
     if let Some(each) = value.get("koha_defaults") {
         each_default(value, each, at, koha_defaults)?;
     } else if let Some(other) = koha_defaults.iter().find(|found| !same(found)) {
@@ -372,14 +389,14 @@ fn option_set(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String,
     let mut unique = values.clone();
     unique.sort_unstable();
     unique.dedup();
-    // A set is kept in 16 bits.
+    // The places of a set are kept in one number.
     if values.is_empty()
-        || values.len() > 16
+        || values.len() > 24
         || unique.len() != values.len()
         || !values.iter().all(named)
     {
         return Err(format!(
-            "{JSON}: {at}: `options` names one to 16 different values, each a word of ASCII letters and digits"
+            "{JSON}: {at}: `options` names one to 24 different values, each a word of ASCII letters and digits"
         ));
     }
     let default = same_default(value, at, koha_defaults)?;
@@ -906,6 +923,8 @@ mod tests {
         // Koha's own names, such as `noFinesWhenClosed`, are words of letters and digits.
         assert!(with(json!(["allow", "block it"]), "allow").is_err());
         assert!(with(json!(["allow", "2block"]), "allow").is_err());
+        // A whole number is a name too, as Koha's of each weekday.
+        assert!(with(json!(["allow", "0", "1"]), "allow").is_ok());
         assert!(with(json!(["block", "blockitem"]), "allow").is_err());
         assert!(matches!(
             with(json!(["allow", "block"]), "block"),

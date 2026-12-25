@@ -22,6 +22,7 @@ use elzevir_domain::hold_days::RequiredHoldDays;
 use elzevir_domain::hold_end::HoldEndUnit;
 use elzevir_domain::hold_pickup::MovableStatuses;
 use elzevir_domain::holds_to_pull::PullLoss;
+use elzevir_domain::item_fields::ItemFields;
 use elzevir_domain::kept_for::KeptFor;
 use elzevir_domain::loan_counts::LoanCountFields;
 use elzevir_domain::notice::OverdueRestrictionEnd;
@@ -35,7 +36,7 @@ use elzevir_domain::policy_consent::PolicyConsent;
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::return_claim::ClaimCharge;
 use elzevir_domain::service_idle::ServiceIdle;
-use elzevir_domain::staff_policy::StaffRow;
+use elzevir_domain::staff_policy::{FirstWeekday, StaffRow};
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::withdrawal::WithdrawalBlocks;
 use rusqlite::{Connection, OptionalExtension, Row};
@@ -144,7 +145,11 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
     Ok(connection
         .query_row(
             "SELECT protect_system_accounts, record_sign_ins, row_version,
-                    wrong_passwords_before_wait, session_minutes, desk_sounds
+                    wrong_passwords_before_wait, session_minutes, desk_sounds,
+                    first_weekday, limited_item_fields, own_branch_items,
+                    ask_branch,
+                    branch_by_network,
+                    branch_only_from_network
                FROM staff_settings WHERE id = 1",
             [],
             |row| {
@@ -155,6 +160,14 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     wrong_passwords_before_wait: row.get(3)?,
                     session_minutes: row.get(4)?,
                     desk_sounds: flag(row, 5)?,
+                    first_weekday: named(row, 6, FirstWeekday::from_koha)?,
+                    limited_item_fields: row
+                        .get::<_, Option<String>>(7)?
+                        .map(|names| ItemFields::from_names(&names)),
+                    own_branch_items: flag(row, 8)?,
+                    ask_branch: flag(row, 9)?,
+                    branch_by_network: flag(row, 10)?,
+                    branch_only_from_network: flag(row, 11)?,
                 })
             },
         )

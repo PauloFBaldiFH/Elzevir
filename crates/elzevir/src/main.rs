@@ -76,6 +76,7 @@ mod koha_overdue_rules_cli;
 mod koha_places_cli;
 mod koha_prefs_cli;
 mod koha_print_settings_cli;
+mod koha_purchase_fields_cli;
 mod koha_report_groups_cli;
 mod koha_search_filters_cli;
 mod koha_serials_cli;
@@ -122,6 +123,8 @@ mod publish_cli;
 mod publishing;
 mod pull_koha_cli;
 mod release;
+mod report_mail;
+mod report_schedule_run;
 mod repository_cli;
 mod repository_fs;
 mod repository_public;
@@ -819,6 +822,8 @@ struct OpacExtras {
     claims: Option<notice_mail::VendorMailer>,
     /// The mail server of baskets' orders, when the library has one.
     orders: Option<notice_mail::VendorMailer>,
+    /// The mail server of the results of reports, when the library has one.
+    reports: Option<report_mail::ReportMailer>,
 }
 
 impl OpacExtras {
@@ -842,6 +847,7 @@ impl OpacExtras {
             cover_finder: cover_finder::NetworkFinder::of(&loaded.covers),
             claims: notice_mail::VendorMailer::claims(loaded, instance),
             orders: notice_mail::VendorMailer::orders(loaded, instance),
+            reports: report_mail::ReportMailer::of(loaded, instance),
         }
     }
 
@@ -870,6 +876,10 @@ impl OpacExtras {
         };
         let state = match self.orders {
             Some(mail) => state.with_order_mail(Arc::new(mail)),
+            None => state,
+        };
+        let state = match self.reports {
+            Some(mail) => state.with_report_mail(Arc::new(mail)),
             None => state,
         };
         let Some((names, mail)) = self.registration else {
@@ -1018,6 +1028,7 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_cords(Arc::clone(store) as _)
         .with_appearance(Arc::clone(store) as _)
         .with_public_records(Arc::clone(store) as _)
+        .with_record_reports(Arc::clone(store) as _)
         .with_catalog_settings(Arc::clone(store) as _)
         .with_opac_rules(Arc::clone(store) as _)
         .with_oai_sets(Arc::clone(store) as _)
@@ -1080,6 +1091,7 @@ fn with_acquisitions(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_order_lines(Arc::clone(store) as _)
         .with_invoices(Arc::clone(store) as _)
         .with_late_orders(Arc::clone(store) as _)
+        .with_purchase_fields(Arc::clone(store) as _)
 }
 
 /// What the page of the system's health reads: the database and the indexes, the probe of a
@@ -1549,10 +1561,10 @@ fn serve_controlled(
                 loaded.phone.clone(),
             ),
         )?;
+        works.reports_by(Some(app.state.clone()));
         let missed = missed_searches_run::Keeper::new(&store, &app.state, &loaded, &instance);
         let held = (&works, &store, data_dir.as_path());
         let mut runs = background.spawn(&runtime, held, app.state.texts(), ran_by)?;
-        drop(works);
         runs.push(runtime.spawn(missed.clone().run(control.receiver())));
         let result = runtime.block_on(run_http(
             settings,
@@ -1562,6 +1574,9 @@ fn serve_controlled(
             Arc::clone(&probe),
             operations.client(),
         ));
+        // The interface holds the tasks, and they hold it.
+        works.reports_by(None);
+        drop(works);
         // The run holds the store; it ends with the server, or is dropped with the runtime.
         runs.iter().for_each(tokio::task::JoinHandle::abort);
         drop(indexer);

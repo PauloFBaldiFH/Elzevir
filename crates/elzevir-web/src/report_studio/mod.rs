@@ -11,6 +11,7 @@ mod assisted;
 )]
 mod chart;
 mod circulation;
+pub(crate) mod delivery;
 mod editor;
 mod fund_orders;
 mod guided;
@@ -22,6 +23,8 @@ mod model_tests;
 mod panel;
 mod questions;
 pub(crate) use questions::address::report as by_address;
+pub use questions::scheduled::{ScheduledRound, run_scheduled_reports, scheduled_reports_due};
+pub(crate) use questions::schedules;
 mod runs;
 #[cfg(test)]
 mod samples;
@@ -1040,8 +1043,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
     use axum::routing::get;
     axum::Router::new()
         .merge(address::routes())
+        .merge(delivery::routes())
         .merge(institution::routes())
         .merge(questions::kept::routes())
+        .merge(schedules::routes())
         .route(
             "/equipe/relatorios/estudio/{id}/definicao",
             get(transfer::download),

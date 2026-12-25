@@ -7,6 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_domain::language::Language;
+use elzevir_domain::staff_policy::FirstWeekday;
 use serde::{Deserialize, Serialize};
 
 use crate::staff::{StaffDirectoryError, StaffId};
@@ -133,6 +134,13 @@ pub struct Preferences {
     /// What the desk says by sound; what the library's accounts start with when not chosen.
     #[serde(default)]
     pub sound: Option<Sound>,
+    /// The day its calendars start the week on; the library's when not chosen.
+    #[serde(default)]
+    pub first_weekday: Option<FirstWeekday>,
+    /// Whether the catalog shows it only the Items of the branch its session is at; what the
+    /// library's accounts start with when not chosen.
+    #[serde(default)]
+    pub own_branch_items: Option<bool>,
 }
 
 /// What is stored for an account.

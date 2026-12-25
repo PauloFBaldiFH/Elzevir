@@ -4,9 +4,12 @@
 
 pub(crate) mod address;
 mod asked;
+pub(super) mod deliver;
 pub(super) mod files;
 pub(super) mod kept;
 mod numbers;
+pub(crate) mod scheduled;
+pub(crate) mod schedules;
 mod sending;
 
 use std::sync::Arc;
@@ -16,7 +19,7 @@ use axum::extract::{Form, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::reports::compiler::{CompileError, Filled, Given};
-use elzevir_app::reports::definition::{self, Checked, Named};
+use elzevir_app::reports::definition::{self, Asked, Checked, Named, Question};
 use elzevir_app::reports::kept::KeptResult;
 use elzevir_app::reports::questions::Mistake;
 use elzevir_app::reports::run::{self, Narrow, ReportPage, RunError};
@@ -181,6 +184,18 @@ pub(super) enum Runs {
 }
 
 impl Runs {
+    fn questions(&self) -> impl Iterator<Item = (&Question, Asked)> {
+        (self.blocks()).into_iter().flat_map(Checked::questions)
+    }
+
+    /// The blocks, of a report written in them.
+    fn blocks(&self) -> Option<&Checked> {
+        match self {
+            Self::Blocks(report) => Some(report),
+            Self::Sql(_) => None,
+        }
+    }
+
     /// The headings of its columns, given what the run says of them.
     fn headings(&self, t: &I18n, heads: run::Heads) -> Vec<lines::Heading> {
         match self {
@@ -561,7 +576,7 @@ impl Opened {
 
     /// Whether what it gives can be kept.
     fn keeps(&self) -> bool {
-        matches!(self.running.report, Runs::Blocks(_))
+        self.running.report.blocks().is_some()
     }
 
     fn page(
@@ -630,6 +645,10 @@ impl Opened {
             questions,
             refusal,
             result,
+            schedules: match self.saved {
+                Saved::Own(id) if self.keeps() => Some(schedules::list_of(id)),
+                _ => None,
+            },
             kept: match self.saved {
                 // A statement keeps nothing, though the report may have been of blocks before.
                 Saved::Own(id) if self.keeps() || !self.kept.is_empty() => Some(KeptList {

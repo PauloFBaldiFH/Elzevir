@@ -127,6 +127,21 @@ pub enum ReportRefusal {
         /// How many there can be.
         most: usize,
     },
+    /// The report has as many schedules as it can.
+    #[error("the report already has {most} schedules")]
+    ManySchedules {
+        /// How many there can be.
+        most: usize,
+    },
+    /// A destination has this name.
+    #[error("another destination has this name")]
+    TakenDestination,
+    /// The institution has as many destinations as it can.
+    #[error("there are already {most} destinations")]
+    ManyDestinations {
+        /// How many there can be.
+        most: usize,
+    },
     /// The report reads what the public may not.
     #[error("the report cannot be public")]
     NotPublic(super::address::NotPublic),

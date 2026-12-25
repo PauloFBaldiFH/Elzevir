@@ -103,6 +103,8 @@ pub enum AuditEntity {
     Task,
     /// A saved report, of a person or of the institution.
     Report,
+    /// An address outside the accounts that gets results of reports.
+    ReportDestination,
 }
 
 /// The id of the one [`AuditEntity::CirculationRules`] entity.
@@ -128,7 +130,7 @@ pub const OAI_SETS: i64 = 8;
 
 impl AuditEntity {
     /// Every kind, in number order.
-    pub const ALL: [Self; 28] = [
+    pub const ALL: [Self; 29] = [
         Self::Hub,
         Self::Work,
         Self::Instance,
@@ -157,6 +159,7 @@ impl AuditEntity {
         Self::GiftEntry,
         Self::Task,
         Self::Report,
+        Self::ReportDestination,
     ];
 
     /// The number `audit_entities.entity_kind` stores. Hub to Item keep the numbers of
@@ -192,6 +195,7 @@ impl AuditEntity {
             Self::GiftEntry => 26,
             Self::Task => 27,
             Self::Report => 28,
+            Self::ReportDestination => 29,
         }
     }
 
@@ -357,6 +361,7 @@ fn one(entity: AuditEntity, id: i64) -> Touched {
 #[must_use]
 #[expect(clippy::too_many_lines, reason = "one arm for each group of commands")]
 pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
+    use crate::reports::delivery::{DeliveryCommand, Outcome as O};
     use AuditEntity as E;
     match command {
         WriteCommand::SelectCapture(_) | WriteCommand::AiCenter(_) | WriteCommand::OwnAi(_) => {
@@ -369,7 +374,26 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         // history; the audit row names it (backup.md, "The previous copy").
         | WriteCommand::PreviousCopyRemoved(_)
         | WriteCommand::PreviousCopyPutBack(_)
-        | WriteCommand::RestoreLeftoversRemoved(_) => Touched::Nothing(Untouched::Internal),
+        | WriteCommand::RestoreLeftoversRemoved(_)
+        // The result it keeps, or why there is none, shows on the page of the report.
+        | WriteCommand::NoteReportSchedule(_) => Touched::Nothing(Untouched::Internal),
+        WriteCommand::ReportDelivery(DeliveryCommand::Note(note)) => match note.outcome {
+            // A message about to leave; what became of it is another line.
+            O::Waiting => Touched::Nothing(Untouched::Internal),
+            O::Shown | O::Told | O::Sent | O::Not(_) => one(E::Report, note.report_id),
+        },
+        WriteCommand::ReportDelivery(DeliveryCommand::Change(staff, change)) => {
+            use crate::reports::delivery::DestinationChange as C;
+            let touched = Touches::default().id(E::StaffAccount, staff.0);
+            match change {
+                C::Make(_) => touched.maybe(
+                    E::ReportDestination,
+                    as_variant!(output, WriteOutput::ReportDestinationMade).copied(),
+                ),
+                C::Set(id, _) | C::Delete(id, _) => touched.id(E::ReportDestination, id.0),
+            }
+            .or(Untouched::Bulk)
+        }
         WriteCommand::ConfirmCapture(_) => {
             let Some(family) = as_variant!(output, WriteOutput::Capture) else {
                 return Touched::Nothing(Untouched::Bulk);
@@ -379,7 +403,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
                 .id(E::Instance, family.instance.0)
                 .or(Untouched::Bulk)
         }
-        WriteCommand::RecordReportRun(staff, _) | WriteCommand::ChangeReportGroup { by: staff, .. } => one(E::StaffAccount, staff.0),
+        WriteCommand::RecordReportRun(staff, _) | WriteCommand::ReportDelivery(DeliveryCommand::Address(staff, _)) | WriteCommand::ChangeReportGroup { by: staff, .. } => one(E::StaffAccount, staff.0),
         WriteCommand::KeepReportResult(staff, keep) => of_report(*staff, keep.report_id),
         WriteCommand::ChangeReportAddress(staff, change) => {
             use crate::reports::address::AddressChange as C;
@@ -388,6 +412,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
                 C::NewKey(_) | C::DeleteKey { .. } => one(E::StaffAccount, staff.0),
             }
         }
+        WriteCommand::ChangeReportSchedule(staff, changed) => of_report(*staff, changed.report_id),
         WriteCommand::DeleteReportResult(staff, report_id, _) => of_report(*staff, *report_id),
         WriteCommand::SaveReport(staff, _) => Touches::default()
             .id(E::StaffAccount, staff.0)
@@ -460,11 +485,14 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
             }
         },
         WriteCommand::PatronLists(_) => Touched::Nothing(Untouched::PatronPrivate),
+        WriteCommand::RecordReports(_) => as_variant!(output, WriteOutput::RecordReported)
+            .map_or(Touched::Nothing(Untouched::Run), |instance| one(E::Instance, instance.0)),
         WriteCommand::Appearance(_) => one(E::Settings, APPEARANCE),
         WriteCommand::AuthorTable(_) | WriteCommand::CatalogSettings(_) => one(E::Settings, CATALOG_SETTINGS),
         WriteCommand::OpacRules(_) => one(E::Settings, OPAC_SETTINGS),
         WriteCommand::OaiSets(_) => one(E::Settings, OAI_SETS),
         WriteCommand::Modules(_) => one(E::Settings, MODULES),
+        WriteCommand::Offline(_) => offline(output),
         WriteCommand::QualityRules(_) => one(E::Settings, QUALITY_SETTINGS),
         WriteCommand::RecordDefaults(_) => one(E::Settings, RECORD_DEFAULTS),
         WriteCommand::CirculationSettings(_) => one(E::Settings, CIRCULATION_SETTINGS),
@@ -482,6 +510,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::OrderLines(command) => families::line(command, output),
         WriteCommand::Invoices(command) => families::invoice(command, output),
         WriteCommand::PurchaseFiles(command) => families::purchase_file(command),
+        WriteCommand::PurchaseFields(command) => families::purchase_field(command),
         WriteCommand::LateOrders(command) => families::late_order(command),
         WriteCommand::Budgets(command) => families::budget(command, output),
         // The run is in the history of its task (tasks.md, item 5).
@@ -860,6 +889,35 @@ fn lent(patron: PatronId, barcode: &str, output: &CirculationOutput) -> Touched 
         .ids(AuditEntity::Patron, returned_from)
         .barcode(barcode)
         .maybe(AuditEntity::Hold, filled.or(back))
+        .or(Untouched::Run)
+}
+
+/// The Item, the patrons, and the hold of a line that an offline desk made, once applied.
+fn offline(output: &WriteOutput) -> Touched {
+    let line = as_variant!(output, WriteOutput::Offline)
+        .and_then(|output| as_variant!(output, crate::offline::OfflineOutput::Line))
+        .filter(|line| line.state == Some(crate::offline::LineState::Applied));
+    let patrons = [
+        line.and_then(|line| line.patron),
+        line.and_then(|line| line.returned_from),
+    ];
+    Touches::default()
+        .ids(
+            AuditEntity::Patron,
+            patrons.into_iter().flatten().map(|p| p.0),
+        )
+        .maybe(
+            AuditEntity::Item,
+            line.and_then(|line| line.item).map(|item| item.0),
+        )
+        .maybe(
+            AuditEntity::Hold,
+            line.and_then(|line| line.hold).map(|hold| hold.0),
+        )
+        .maybe(
+            AuditEntity::AccountLine,
+            line.and_then(|line| line.credit).map(|credit| credit.0),
+        )
         .or(Untouched::Run)
 }
 

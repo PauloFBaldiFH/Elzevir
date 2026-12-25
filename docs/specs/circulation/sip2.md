@@ -84,7 +84,7 @@ The task has two parts, each in its own PR:
 
 25. **Item Information** (`17`), by barcode: status `10` in transit, `12` lost, `04` checked out, `08` set aside for a hold, `01` damaged, `02` with negative "not for loan," `03` available. Security marker `02` and fee type `01` are fixed as in Koha. `AQ`, `AP`, and `BG` take home, current, and home branch names. `CF` carries record holds, `AH` the due date, and `CM` the last day of a hold waiting for this item.
 26. **Checkout** (`11`) in `C4::SIP::ILS::checkout` order at the terminal branch desk:
-    1. unknown card: `Invalid Patron`. Unknown barcode: `Invalid Item`;
+    1. unknown card, which is also what the card of a patron out of the terminal account's sight is ([staff profiles](../operations/staff-profiles.md), item 42c): `Invalid Patron`. Unknown barcode: `Invalid Item`;
     2. blocked patron: `Patron debarred` (suspended), `Patron expired on <data>`, `Patron has fines`, or `Patron blocked`;
     3. checked out to another patron: `Item checked out to another patron`;
     4. desk rejection: `Issue failed : <motivo>`, with Koha reason name (`TOO_MANY`, `NOT_FOR_LOAN`, `WTHDRAWN`, `RESTRICTED`, `DEBT`, `EXPIRED`, `DEBARRED`);

@@ -16,6 +16,7 @@ use elzevir_app::staff_preferences::{
 };
 use elzevir_app::trail::TrailReader;
 use elzevir_domain::language::Language;
+use elzevir_domain::staff_policy::FirstWeekday;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
 fn open(dir: &tempfile::TempDir) -> ElzevirStore {
@@ -59,6 +60,8 @@ fn chosen() -> Preferences {
         opening_view: Some(OpeningView::Full),
         language: Some(Language::English),
         sound: Some(Sound::Every),
+        first_weekday: Some(FirstWeekday::Monday),
+        own_branch_items: Some(true),
     }
 }
 

@@ -9,7 +9,7 @@ use elzevir_app::reports::address::{
     ReportAddresses, Validity,
 };
 use elzevir_app::reports::institution::ReportRefusal;
-use elzevir_app::reports::kept::{Keep, KeptReports};
+use elzevir_app::reports::kept::{Keep, KeptFrom, KeptReports, Origin};
 use elzevir_app::reports::studio::PreviewError;
 use elzevir_app::staff::{Permission, StaffId};
 use jiff::civil::date;
@@ -78,7 +78,7 @@ impl Library {
             ran_on: TODAY,
             answered: answered(),
             whole: self.whole(body).unwrap(),
-            by_address: Some(ByAddress {
+            origin: Origin::Address(ByAddress {
                 asked: key_hash(asked),
                 key,
             }),
@@ -240,7 +240,7 @@ fn an_answer_is_given_again_only_to_the_same_question_while_it_is_valid() {
     library.answer(report, &body, "a", None);
     let listed = library.listed(report, TODAY);
     assert_eq!(listed.len(), 1);
-    assert!(listed[0].by_address);
+    assert_eq!(listed[0].from, KeptFrom::Address);
     for asked in 0..MOST_ANSWERS {
         library.answer(report, &body, &asked.to_string(), None);
     }

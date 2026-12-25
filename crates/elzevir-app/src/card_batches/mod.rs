@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use crate::label_batches::trimmed_description;
 pub use crate::label_batches::{Direction, PAGE_SIZE, RECENT, pages};
 use crate::print_settings::{CardDesignId, SheetId};
+use crate::staff::StaffId;
 pub use print::{MAX_PRINT, PatronCardData, PrintedValue};
 
 /// The most entries a card batch holds (item 32).
@@ -365,19 +366,24 @@ pub trait CardBatches: Send + Sync {
 
     /// For each card number, the patron it finds as the staff search by card number does
     /// (item 34): whose card it is, else whose card it was before a replacement; never an
-    /// anonymized patron.
+    /// anonymized patron, nor one `actor` does not see (staff-profiles.md, item 42c).
     ///
     /// # Errors
     /// [`CardBatchError::Unavailable`] when storage fails.
-    fn patrons_by_card(&self, numbers: &[String]) -> Result<Vec<Option<PatronId>>, CardBatchError>;
+    fn patrons_by_card(
+        &self,
+        actor: StaffId,
+        numbers: &[String],
+    ) -> Result<Vec<Option<PatronId>>, CardBatchError>;
 
     /// For each patron, what a card prints of them, or `None` for a patron deleted or
-    /// anonymized (item 39); one pass for the whole print.
+    /// anonymized (item 39) or that `actor` does not see; one pass for the whole print.
     ///
     /// # Errors
     /// [`CardBatchError::Unavailable`] when storage fails.
     fn card_data(
         &self,
+        actor: StaffId,
         patrons: &[PatronId],
     ) -> Result<Vec<Option<PatronCardData>>, CardBatchError>;
 
@@ -393,7 +399,7 @@ pub trait CardBatches: Send + Sync {
     /// [`CardBatchError`] when it is refused or storage fails.
     fn change_card_batch(
         &self,
-        actor: crate::staff::StaffId,
+        actor: StaffId,
         command: CardBatchCommand,
     ) -> Result<CardBatchOutput, CardBatchError>;
 }

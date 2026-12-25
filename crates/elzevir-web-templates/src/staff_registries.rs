@@ -40,6 +40,8 @@ pub struct BranchPart {
     /// Barcode prefix, for the branch, year and month format of automatic barcodes;
     /// empty when it has none.
     pub barcode_prefix: String,
+    /// The addresses of its computers; empty when it has no network.
+    pub network: String,
     /// The shelving place where its new Items start; 0 when it chose none.
     pub new_item_place: i64,
     /// Its shelving places, in name order.

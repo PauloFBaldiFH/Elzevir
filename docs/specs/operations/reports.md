@@ -511,7 +511,7 @@ A definition is what the author of a block report wrote. Format version 2, read 
      | --- | --- | --- |
      | `year` | the year | a number |
      | `month` | the month of its year | its name and the year |
-     | `week` | the week, from Sunday, as in the calendar of the library | its first day |
+     | `week` | the week, from Sunday for everyone, whatever day their calendars start on | its first day |
      | `month_of_year` | the month whatever the year | its name |
      | `day_of_month` | the day of the month | a number |
      | `weekday` | the day of the week | its name |
@@ -1084,7 +1084,7 @@ What the fixed reports and the wizards of Koha leave to SQL: which rules the des
 
 ## Reports of the institution
 
-> Status: `RS6-01`. Basis: Koha's saved reports (`reports/guided_reports.pl`, `C4/Reports/Guided.pm`, tables `saved_sql` and `authorised_values` with `REPORT_GROUP` and `REPORT_SUBGROUP`). Migration @MIGRATION@.
+> Status: `RS6-01`. Basis: Koha's saved reports (`reports/guided_reports.pl`, `C4/Reports/Guided.pm`, tables `saved_sql` and `authorised_values` with `REPORT_GROUP` and `REPORT_SUBGROUP`). Migration 349.
 
 In Koha every saved report belongs to everyone who opens reports. Until here every report of the Studio belonged to one person, and another could only take a copy. A library needs both.
 
@@ -1126,7 +1126,7 @@ In Koha a member of the staff may run the saved reports without being able to wr
 
 ## Kept results
 
-> Status: `RS6-03`. Basis: Koha's stored results (`misc/cronjobs/runreport.pl --store-results`, `C4::Reports::Guided::store_results` and `format_results`, table `saved_reports`) and their deletion (`misc/cronjobs/cleanup_database.pl --reports`). Choice 1 of the [four approved by Paulo on 2026-12-23](../../architecture/03-reconstruction-strategy.md#report-studio-phases-r5-to-r8-adr-0027). Migration @MIGRATION@.
+> Status: `RS6-03`. Basis: Koha's stored results (`misc/cronjobs/runreport.pl --store-results`, `C4::Reports::Guided::store_results` and `format_results`, table `saved_reports`) and their deletion (`misc/cronjobs/cleanup_database.pl --reports`). Choice 1 of the [four approved by Paulo on 2026-12-23](../../architecture/03-reconstruction-strategy.md#report-studio-phases-r5-to-r8-adr-0027). Migration 359.
 
 A statistic of last month cannot be read again next year: the loans went on, and the patrons were anonymized. Koha stores a result when a scheduled task asks for it, and deletes it only if the server was told to.
 
@@ -1151,7 +1151,7 @@ A statistic of last month cannot be read again next year: the loans went on, and
 
 ## Reports by address
 
-> Status: `RS6-06`. Basis: Koha's `svc/report` and `opac/svc/report`, the columns `public` and `cache_expiry` of `saved_sql`, and the preference `SvcMaxReportRows`. Migration @MIGRATION@, which doc 03 did not foresee: the mark, the keys, and what a kept result answers.
+> Status: `RS6-06`. Basis: Koha's `svc/report` and `opac/svc/report`, the columns `public` and `cache_expiry` of `saved_sql`, and the preference `SvcMaxReportRows`. Migration 366, which doc 03 did not foresee: the mark, the keys, and what a kept result answers.
 
 A page of the library's site shows the books that arrived this month; a spreadsheet of the city hall reads the loans of the year. In Koha every saved report answers at an address, to whoever signs in with a password, and one marked public answers anybody.
 
@@ -1171,6 +1171,56 @@ A page of the library's site shows the books that arrived this month; a spreadsh
 | `/equipe/relatorios/instituicao/{id}/endereco` | `POST` marks a report, or takes the mark away |
 | `/equipe/relatorios/chaves` | The keys of one's own account: the list, a new one, deletion |
 | `/api/v1/reports/{id}` | The result |
+
+## Reports on a schedule
+
+> Status: `RS6-04`. Basis: Koha's task scheduler (`tools/scheduler.pl`, `C4::Scheduler`), which hands a saved report to the `at` daemon of the server for one run, and `misc/cronjobs/runreport.pl`, which a cron table repeats. Migration 372. The rules of time are those of the [scheduler of the copies](scheduler.md).
+
+The numbers of the month are asked for on its first day, by somebody who has to remember. In Koha the page schedules one run; a run every month is a line in a file of the server, which nobody at the desk sees.
+
+1. **A schedule** belongs to a report and has a name, the days it runs, the time, and the answers it asks with. The days are any of the week, or one of the month; a month without the 29th, 30th, or 31st runs on its last day. The time is that of the library's clock. A report has up to 10 schedules. A report in SQL has none, because its result is not kept.
+2. **Who makes it.** Whoever may run the report, on its page, for one's own account. A schedule belongs to the account that made it, which changes it, pauses it, resumes it, and deletes it; whoever changes the reports of the institution sees those of its reports and pauses or deletes any.
+3. **Answers.** The page asks the questions of the report as a run does. A day can also be told by its place: today, yesterday, the first or the last day of last month, the first day of this month, the first or the last day of last year, or the first day of this year. It is read again on every run, so "last month" is always the month before. A report that asks for something personal typed in words, such as the name or the card of a patron, takes no schedule: the answer would stay beyond the record of the patron.
+4. **The run** reads the whole report with what its account may read at that moment, and [keeps the result](#kept-results), with all that a kept result has: its validity, its permissions on opening, and its end when a patron in it leaves. It is listed on the page of the report with the name of the schedule. The last 12 results of a schedule stay; an older one goes when a new one comes, and they are not among the 100 that people keep.
+5. **Once for each day.** A run is of its scheduled day, and that day is claimed before it starts, in the database. So it runs once, also when the server restarts or the clock goes back for daylight saving time; a time that the clock skips runs at the first minute after. With the server off at the time, the latest day missed runs as soon as it is back, once, however many were missed. A new, changed, or resumed schedule makes up for nothing before that moment. A day claimed more than two days ahead comes from a wrong clock, and the schedule starts over.
+6. **Beside the desk.** Runs go one after the other, each within the deadline and the limit of concurrent runs of the Studio ("Report run", items 5 and 7). It takes a place only while another is left for a person; otherwise it waits for the next minute.
+7. **When it does not run.** The result of the day says why, with what to do: the account was disabled, no longer runs reports, or lost a permission or a branch that the report reads; the report changed and asks something else; the deadline; the size of a kept result. The next day runs again. After 3 days in a row for a reason that only a person can remove, the schedule pauses and says so.
+8. **In view.** Every schedule is on the screen of the tasks of the server (`W4-06`) with its last run, its result, and its next time, and on the page of its report. How many lines the last run gave is told only to an account the result opens for, since that number says something of the branches it lacks; another reads that there was a result. A report with schedules says how many go when it is deleted.
+9. **History.** Making, changing, pausing, resuming, and deleting a schedule are in the History of the report and of the account. A run is noted as on the page, by the account of the schedule, with the personal fields it read and never an answer.
+10. **From Koha.** The schedules of a Koha live in the server, not in its database, and are not read; the switch list says so (`RS7-05`).
+11. **Differences from Koha.** A schedule repeats without a file of the server. It runs with the permissions of an account, asked each time, where Koha runs any SQL with all of the database. A missed run is made up for. The result stays in the library, and sending it is a choice of its own (`RS6-05`), where Koha has no other way out of the page than an e-mail.
+
+| Address | What it is |
+|---|---|
+| `/equipe/relatorios/estudio/{id}/agendas` | The schedules of a report, and the form of a new one |
+| `/equipe/relatorios/estudio/{id}/agendas/{schedule}` | One schedule to change; `POST` saves it |
+| `/equipe/relatorios/estudio/{id}/agendas/{schedule}/pausar` | `POST` pauses or resumes it |
+| `/equipe/relatorios/estudio/{id}/agendas/{schedule}/apagar` | `POST` deletes it |
+
+## Delivery of a report
+
+> Status: `RS6-05`. Basis: `misc/cronjobs/runreport.pl` of Koha (`--email`, `--to`, `--from`, `--subject`, `--send_empty`, `--format`, `--attachment`, and the upload to a file server) and `tools/scheduler.pl`, which sends the address of the result or the text of it to any address typed on the page. Migration 377.
+
+A result that stays on a page is seen by whoever remembers to look. A schedule can also say who gets it, and Elzevir asks, when it is sent, whether each of them may still have it.
+
+1. **Who gets it.** A schedule names up to 10 accounts and up to 10 destinations. Without any, it keeps its result and nothing else changes. The result is delivered after it is [kept](#kept-results), and never without being kept: what was sent can be opened again while it is valid.
+2. **An account** finds the result under "Results sent to me", with the title, the day, the lines, and until when it is kept. One that no longer opens with the permissions and branches of the account says so and does not say how many lines there are. Any account that runs reports can be named for a report of the institution; a report of one's own has only its author to name. With an e-mail address, which each account sets for itself on that page, it also gets a message.
+3. **A destination** is an address outside the accounts, such as the secretary of a school or the office of the city: a name, an e-mail address, and whether it is marked for personal data. Only an administrator makes, changes, and deletes one. A deleted destination leaves the schedules that name it.
+4. **The permission is that of the moment.** Before each delivery Elzevir asks for the account what it asks when it opens the result: that it still enters and runs the report, sees the entity and the personal fields in it, and has the branches it was of. Otherwise nothing is delivered to that account, and the schedule says to whom and why.
+5. **A result with a patron** has something personal of theirs. By e-mail to an account it is only a link, which asks for the sign-in; no line, no answer, and no file goes in the message (Paulo, 2026-12-23). It goes to a destination only when that is marked for personal data (Paulo, 2026-12-23), and then as a file, since nobody there signs in; the page says so where the mark is put. Without the mark the delivery is refused, and the schedule says which destination and who can mark it.
+6. **A result without patrons** goes as a CSV file in the message, when the account of the schedule downloads reports and, for an account, when that one does too; otherwise as a link. A file over 5 MB is a link for an account, and is refused for a destination, with the limit.
+7. **The message** has the title of the report, the day, how many lines, and the link, which is of the public address of the server; without one it says where in Elzevir the result is. The title of a report is written by a person and goes in the message, so the page asks for none that names a patron.
+8. **An empty result** is kept and is delivered only if the schedule asks for it. By default it does not go.
+9. **When the e-mail does not go**, Elzevir tries again every round for a day, and then says so on the schedule. Without a mail server in the configuration the page offers no destination and says what is missing; the accounts still find their results.
+10. **What became of each delivery** is on the page of the schedule: to whom, when, and how, or why not. It stays with the kept result and goes with it.
+11. **History.** Each delivery is noted in the History of the report, to which account or destination, with the personal fields the result has. Destinations have their own History, with who marked them for personal data.
+12. **When a patron leaves**, a result that has something of theirs is emptied, here as on the page. A file already sent is out of the reach of Elzevir; the screen of a destination marked for personal data says so.
+13. **Differences from Koha.** Koha sends to any address typed on the page, with the patrons in it, as the user of the database. Here the address is of an account or of a destination an administrator made. Upload to a file server is not built: a result [by address](#reports-by-address) is what another system reads.
+
+| Address | What it is |
+|---|---|
+| `/equipe/relatorios/entregas` | The results sent to the account, and its e-mail address |
+| `/equipe/relatorios/destinos` | The destinations of the institution |
 
 ## Reporting Studio • first analytical surface
 

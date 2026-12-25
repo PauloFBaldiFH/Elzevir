@@ -109,6 +109,10 @@ pub(crate) enum Event {
     /// and that stayed because another needs them, or `None` when it failed
     /// (docs/specs/catalog/record-bin.md, item 56).
     BinPurged(Option<[u64; 3]>),
+    /// The reports on a schedule that gave a result and that gave none in one round, and their
+    /// results that were delivered and that were not, or `None` when the round failed
+    /// (docs/specs/operations/reports.md, "Reports on a schedule").
+    ReportsScheduled(Option<[u64; 4]>),
     /// The counts of searches without a result could not be written; they wait. That they
     /// were is never logged (docs/specs/opac/searches-without-result.md, item 10).
     MissedSearchesNotKept,
@@ -152,6 +156,9 @@ pub(crate) enum Event {
     /// A basket's order did not go to the vendor; nothing was recorded, and never the
     /// addresses (docs/specs/acquisitions/orders.md, item 8).
     OrderMailFailed,
+    /// The result of a report did not go; its schedule says so, and never the address
+    /// (docs/specs/operations/reports.md, "Delivery of a report").
+    ReportMailFailed,
     /// One draft source answered the capture station (estacao-de-captura.md, item 15):
     /// its position among the draft sources in use, never its name or the query. Position 0
     /// is an address somebody pasted, or a service asked last (copy-cataloging.md, items 34
@@ -261,6 +268,9 @@ fn mail_failed(instance: &str, event: Event) {
         Event::OrderMailFailed => {
             tracing::error!(target: TARGET, institution = "local", instance, event = "acquisitions.order_mail_failed", "basket order mail not sent; nothing was recorded");
         }
+        Event::ReportMailFailed => {
+            tracing::error!(target: TARGET, institution = "local", instance, event = "reports.mail_failed", "report result not sent; tried again for a day");
+        }
         _ => {
             tracing::error!(target: TARGET, institution = "local", instance, event = "patrons.recovery_mail_failed", "password recovery mail not sent; the link was taken back");
         }
@@ -304,6 +314,18 @@ fn version_not_recorded(instance: &str) {
 fn task_not_recorded(instance: &str, task: Option<elzevir_app::tasks::Task>) {
     let task = task.map_or("all", elzevir_app::tasks::Task::as_str);
     tracing::warn!(target: TARGET, institution = "local", instance, event = "tasks.not_recorded", task, "the history of the tasks could not be written; retried at the next run");
+}
+
+/// The reports the server ran on their schedule.
+fn reports_scheduled(instance: &str, counts: Option<[u64; 4]>) {
+    match counts {
+        Some([kept, stopped, delivered, refused]) => {
+            tracing::info!(target: TARGET, institution = "local", instance, event = "reports.scheduled", kept, stopped, delivered, refused, "reports run on their schedule");
+        }
+        None => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "reports.schedule_failed", "running the reports on a schedule failed; looked at again in a minute");
+        }
+    }
 }
 
 /// The accounts closed once the days to change one's mind were over.
@@ -585,6 +607,7 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::ImagesForgotten(removed) => images_forgotten(instance, removed),
         Event::ImportBatchesExpired(counts) => import_batches_expired(instance, counts),
         Event::BinPurged(counts) => bin_purged(instance, counts),
+        Event::ReportsScheduled(counts) => reports_scheduled(instance, counts),
         Event::MissedSearchesNotKept => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "opac.missed_searches_not_kept", "writing the searches without a result failed; retried in a quarter of an hour");
         }
@@ -605,7 +628,8 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::RecoveryMailFailed
         | Event::RegistrationMailFailed
         | Event::ClaimMailFailed
-        | Event::OrderMailFailed => {
+        | Event::OrderMailFailed
+        | Event::ReportMailFailed => {
             mail_failed(instance, event);
         }
         Event::RuntimeCleanupFailed => runtime_cleanup_failed(instance),

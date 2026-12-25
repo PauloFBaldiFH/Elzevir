@@ -6,6 +6,7 @@ use elzevir_app::circulation_rules::CirculationDeskError;
 use elzevir_app::self_check::{HoldPatron, SelfCheck, SelfCheckItem};
 use elzevir_domain::catalog::{BranchId, ItemId};
 use elzevir_domain::hold::HoldId;
+use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::OptionalExtension;
@@ -86,7 +87,7 @@ impl SelfCheck for ElzevirStore {
         self.readers()
             .read(|c| {
                 c.query_row(
-                    "SELECT p.cardnumber, p.first_name, p.surname, p.email, p.phone
+                    "SELECT p.cardnumber, p.first_name, p.surname, p.email, p.phone, p.id
                      FROM holds h JOIN patrons p ON p.id = h.patron_id WHERE h.id = ?1",
                     [hold.0],
                     |row| {
@@ -96,6 +97,7 @@ impl SelfCheck for ElzevirStore {
                             surname: row.get(2)?,
                             email: row.get(3)?,
                             phone: row.get(4)?,
+                            id: PatronId(row.get(5)?),
                         })
                     },
                 )

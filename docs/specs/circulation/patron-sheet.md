@@ -37,6 +37,7 @@ Task 8.4 is delivered in three parts:
    - the surname is missing (`missing_criticals surname`);
    - the branch is missing or unknown (`branchcode`), or the category (`categorycode`);
    - a date does not read (`bad_date`, with the column);
+   - the account that imports does not see the patrons of the line's branch, or the patron the line matches (`other_branch`; [staff profiles](../operations/staff-profiles.md), item 42c);
    - the card number is missing, or another patron has it (`invalid_cardnumber`). Koha accepts a line without a card number; the Elzevir requires one (deviation);
    - a value breaks a rule of the patron record: too long, an e-mail without `@`, an invalid CPF (`invalid_field`, with the field). Koha keeps such values; the Elzevir refuses the line, since the staff can fix the file (deviation);
    - an additional field is unknown, not in its list, repeated where it may not be, or unique and held by another patron (Koha: `patron_attribute_invalid_type`, `patron_attribute_non_repeatable`, `patron_attribute_unique_id_constraint`).

@@ -110,6 +110,8 @@ pub fn koha_permissions(
     let sub = |bit: u32, code: &str| module(bit) || granted.contains(&(bit, code.to_owned()));
     // Koha: `members/boraccount.pl`, `members/pay.pl` and `members/maninvoice.pl`.
     let account = |code: &str| sub(UPDATE_CHARGES, code) && sub(BORROWERS, "edit_borrowers");
+    let patrons = |code: &str| sub(BORROWERS, code);
+    let desk = || sub(CIRCULATE, "circulate_remaining_permissions");
     Permission::ALL
         .into_iter()
         .filter(|permission| match permission {
@@ -149,6 +151,11 @@ pub fn koha_permissions(
             Permission::Contracts => sub(ACQUISITION, "contracts_manage"),
             Permission::PublicLists => sub(LISTS, "edit_public_lists"),
             Permission::LabelsAndCards => sub(TOOLS, "label_creator"),
+            // Which fields comes from the two preferences of the restricted permissions
+            // (item-batches.md, item 44).
+            Permission::ChangeItemFields => {
+                sub(TOOLS, "items_batchmod") || sub(EDIT_CATALOGUE, "edit_items")
+            }
             Permission::DeleteItems => sub(TOOLS, "items_batchdel"),
             Permission::Budgets => sub(ACQUISITION, "period_manage"),
             Permission::Funds => sub(ACQUISITION, "budget_manage"),
@@ -173,9 +180,7 @@ pub fn koha_permissions(
             // Koha purges on the server, with no permission of its own (record-bin.md, item
             // 44): only who may do everything there may do it here.
             Permission::PurgeBin => flags & (1 << SUPERLIBRARIAN) != 0,
-            Permission::OperateDesk | Permission::CirculationBackOffice => {
-                sub(CIRCULATE, "circulate_remaining_permissions")
-            }
+            Permission::OperateDesk | Permission::CirculationBackOffice => desk(),
             // Whoever has `edit_catalogue` does the same with cataloguing (desk-record.md,
             // item 11).
             Permission::FastCataloging => sub(EDIT_CATALOGUE, "fast_cataloging"),
@@ -184,15 +189,11 @@ pub fn koha_permissions(
             // the two permissions of its own go past a suspension and a renewal limit
             // (docs/specs/circulation/desk-exceptions.md, item 2).
             Permission::DeskException => {
-                sub(CIRCULATE, "circulate_remaining_permissions")
-                    || sub(CIRCULATE, "force_checkout")
-                    || sub(CIRCULATE, "override_renewals")
+                desk() || sub(CIRCULATE, "force_checkout") || sub(CIRCULATE, "override_renewals")
             }
             // Koha gives it to every desk account while `SpecifyDueDate` is on
             // (staff-profiles.md, item 41).
-            Permission::ChooseDueDate => {
-                chooses_due_date && sub(CIRCULATE, "circulate_remaining_permissions")
-            }
+            Permission::ChooseDueDate => chooses_due_date && desk(),
             Permission::Holds => sub(RESERVE_FOR_OTHERS, "place_holds"),
             Permission::ReorderHolds => sub(RESERVE_FOR_OTHERS, "modify_holds_priority"),
             Permission::ReceivePayments => account("remaining_permissions"),
@@ -201,19 +202,17 @@ pub fn koha_permissions(
             // The account page asks its own two permissions besides the action's.
             Permission::Discount => account("discount") && account("remaining_permissions"),
             Permission::Refund => account("refund") && account("remaining_permissions"),
-            Permission::SeePatrons => {
-                sub(BORROWERS, "list_borrowers") || sub(BORROWERS, "edit_borrowers")
-            }
+            Permission::SeePatrons => patrons("list_borrowers") || patrons("edit_borrowers"),
             Permission::SeeOtherBranchPatrons => sub(BORROWERS, ANY_LIBRARY),
             Permission::EditPatrons
             | Permission::IssueDischarges
-            | Permission::ReverseDischarges => sub(BORROWERS, "edit_borrowers"),
-            Permission::MergePatrons => sub(BORROWERS, "merge_borrowers"),
+            | Permission::ReverseDischarges => patrons("edit_borrowers"),
+            Permission::MergePatrons => patrons("merge_borrowers"),
             Permission::AnonymizePatrons => {
-                sub(BORROWERS, "delete_borrowers") && sub(TOOLS, "delete_anonymize_patrons")
+                patrons("delete_borrowers") && sub(TOOLS, "delete_anonymize_patrons")
             }
             Permission::PatronPrivacy => {
-                sub(BORROWERS, "view_checkout_history") && sub(BORROWERS, "view_holds_history")
+                patrons("view_checkout_history") && patrons("view_holds_history")
             }
             Permission::ReportStudio | Permission::ReportSql => sub(REPORTS, "create_reports"),
             Permission::RunReports | Permission::ReportExport => sub(REPORTS, "execute_reports"),

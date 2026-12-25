@@ -9,6 +9,8 @@ use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::item_status::{StatusKind, StatusName};
 use elzevir_app::loans::ReturnDate;
+use elzevir_app::offline::ActKind;
+use elzevir_app::reports::delivery::Outcome;
 use elzevir_app::trail::{
     AuthorityEdited, OpenedReport, Part, PartChange, PatronPart, ReadHow, ServerPart, TrailEntry,
     TrailReader, VendorPart, What, describe,
@@ -206,6 +208,15 @@ impl<'a> Words<'a> {
                 Vec::new(),
             ),
             What::Paid { kind, amount } => (paid_text(t, kind, amount), Vec::new()),
+            What::Offline {
+                act,
+                barcode,
+                amount,
+                moment,
+            } => (
+                offline_text(t, act, (&barcode, amount), moment.datetime()),
+                Vec::new(),
+            ),
             What::Restricted { until, reason } => {
                 (restricted_text(t, said(&[]), until, &reason), Vec::new())
             }
@@ -252,6 +263,11 @@ impl<'a> Words<'a> {
                 fields,
                 how,
             } => (read_patrons(t, report, &fields, &how), Vec::new()),
+            What::Delivered {
+                to,
+                outcome,
+                fields,
+            } => (delivered(t, &to, outcome, &fields), Vec::new()),
             What::Authority(edited) => (authority_edited(t, &edited), Vec::new()),
         }
     }
@@ -352,8 +368,24 @@ impl<'a> Words<'a> {
     }
 }
 
-/// Personal data of patrons read in a report, by the labels of the fields.
-fn read_patrons(t: &I18n, report: OpenedReport, fields: &[String], how: &ReadHow) -> String {
+/// The result of a report that was sent to somebody, or was not.
+fn delivered(t: &I18n, to: &str, outcome: Outcome, fields: &[String]) -> String {
+    let how = crate::report_studio::schedules::outcome(t, outcome);
+    let texts = [
+        ("to", to),
+        ("how", &*how),
+        ("fields", &patron_labels(t, fields)),
+    ];
+    let key = if fields.is_empty() {
+        "trail-reports-delivered"
+    } else {
+        "trail-reports-delivered-patrons"
+    };
+    t.get_texts(key, &texts)
+}
+
+/// Personal fields of patrons by their labels.
+fn patron_labels(t: &I18n, fields: &[String]) -> String {
     let patron = elzevir_app::reports::model::EntityId::Patron.entity();
     let fields: Vec<_> = (fields.iter())
         .map(|name| match patron.field(name) {
@@ -362,6 +394,11 @@ fn read_patrons(t: &I18n, report: OpenedReport, fields: &[String], how: &ReadHow
             None => name.clone(),
         })
         .collect();
+    fields.join(", ")
+}
+
+/// Personal data of patrons read in a report, by the labels of the fields.
+fn read_patrons(t: &I18n, report: OpenedReport, fields: &[String], how: &ReadHow) -> String {
     let report = match report {
         OpenedReport::Own(number) => {
             t.get_with("trail-reports-run-own", "number", &number.to_string())
@@ -369,7 +406,7 @@ fn read_patrons(t: &I18n, report: OpenedReport, fields: &[String], how: &ReadHow
         OpenedReport::Received => t.get("trail-reports-run-received"),
         OpenedReport::Unsaved => t.get("trail-reports-run-unsaved"),
     };
-    let fields = fields.join(", ");
+    let fields = patron_labels(t, fields);
     let texts = [("report", &*report), ("fields", &fields)];
     match how {
         ReadHow::Opened => t.get_texts("trail-reports-run-patrons", &texts),
@@ -476,6 +513,26 @@ fn paid_text(t: &I18n, kind: PaymentKind, amount: Money) -> String {
         PaymentKind::Compensation => "trail-paid-compensation",
     };
     t.get_with(kind, "amount", &crate::circulation::money(t, amount))
+}
+
+/// What a desk did while the server was out, and when (offline.md, item 29).
+fn offline_text(
+    t: &I18n,
+    act: ActKind,
+    (barcode, amount): (&str, Option<Money>),
+    at: jiff::civil::DateTime,
+) -> String {
+    let key = match act {
+        ActKind::Checkout => "trail-offline-checkout",
+        ActKind::Return => "trail-offline-return",
+        ActKind::Payment => "trail-offline-payment",
+    };
+    let amount = amount.map_or_else(String::new, |amount| crate::circulation::money(t, amount));
+    let date = crate::return_when::moment(t, at);
+    t.get_texts(
+        key,
+        &[("barcode", barcode), ("amount", &amount), ("date", &date)],
+    )
 }
 
 /// The line of a restriction the staff placed or lifted, `said`: until when it holds, and why

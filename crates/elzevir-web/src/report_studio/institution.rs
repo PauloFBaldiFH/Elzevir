@@ -87,6 +87,19 @@ impl Opened {
             .map_err(|refused| *refused)
     }
 
+    /// The same, for whoever keeps the destinations of the institution.
+    pub(super) async fn to_administer(
+        state: &AppState,
+        headers: &HeaderMap,
+    ) -> Result<Self, Response> {
+        let who = super::super::reports::staff_access(state, headers).await;
+        let who = who.map_err(|refused| *refused)?;
+        if !who.1.permissions.contains(&Permission::System) {
+            return Err(StatusCode::FORBIDDEN.into_response());
+        }
+        Self::with(state, who).map_err(|refused| *refused)
+    }
+
     /// The same, for a form that carries the token of the session.
     pub(super) async fn to_change(
         state: &AppState,
@@ -188,8 +201,15 @@ pub(super) fn why(t: &I18n, refusal: &ReportRefusal) -> String {
         ReportRefusal::ManyKept { most } => {
             t.get_with("report-kept-many", "most", &most.to_string())
         }
+        ReportRefusal::ManySchedules { most } => {
+            t.get_with("report-schedule-many", "most", &most.to_string())
+        }
         ReportRefusal::ManyKeys { most } => {
             t.get_with("report-key-many", "most", &most.to_string())
+        }
+        ReportRefusal::TakenDestination => t.get("report-destination-taken"),
+        ReportRefusal::ManyDestinations { most } => {
+            t.get_with("report-destination-many", "most", &most.to_string())
         }
         ReportRefusal::NotPublic(why) => why_not_public(t, *why),
         ReportRefusal::Full { most } => t.get_with("report-all-full", "most", &most.to_string()),
@@ -449,10 +469,12 @@ pub(super) async fn show_one(
                 .find(|report| report.saved.0 == id)
                 .and_then(|report| report.shelf);
             let kept = reader.kept_results(account, id, today)?.len();
-            Ok((shelf, reader.report_groups()?, kept, reader.marked(id)?))
+            let schedules = reader.schedules(account, id)?.len();
+            let marked = reader.marked(id)?;
+            Ok((shelf, reader.report_groups()?, (kept, schedules), marked))
         })
         .await;
-    let (shelf, groups, kept, marked) = match read {
+    let (shelf, groups, (kept, schedules), marked) = match read {
         Ok(read) => read,
         Err(response) => return response,
     };
@@ -471,13 +493,14 @@ pub(super) async fn show_one(
         revision: history.selected.revision,
         saved: last.map_or_else(String::new, |last| saved(&state.inner.i18n, last)),
         runs: questions::runs_here(&history.selected),
-        kept: (kept > 0).then(|| {
-            let kept = [("kept", kept as u64)];
-            state
-                .inner
-                .i18n
-                .get_numbers("report-all-delete-kept", &kept)
-        }),
+        goes: [
+            (kept, "report-all-delete-kept", "kept"),
+            (schedules, "report-all-delete-schedules", "schedules"),
+        ]
+        .into_iter()
+        .filter(|(count, ..)| *count > 0)
+        .map(|(count, key, name)| state.inner.i18n.get_numbers(key, &[(name, count as u64)]))
+        .collect(),
         shelf: ReportShelf::new(group, subgroup, &names(&groups), unsaved),
         address: address_of(&state.inner.i18n, opened, &history, marked),
         notice: notice.as_ref(),

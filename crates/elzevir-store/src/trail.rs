@@ -46,7 +46,18 @@ impl TrailReader for ElzevirStore {
                     .query_row(params![entity.number(), id], |row| row.get(0))?;
                 let entries = c
                     .prepare_cached(
-                        "SELECT l.seq, l.kind, l.at, s.login, l.command
+                        // A checkout made offline ends the loan of whoever had the Item: in
+                        // that patron's History it is the return, and nothing else
+                        // (docs/specs/circulation/offline.md, item 22).
+                        "SELECT l.seq,
+                                CASE WHEN l.kind = 'offline.apply' AND ?1 = ?5
+                                      AND json_extract(l.command, '$.Offline.Apply.act') = 'Checkout'
+                                      AND NOT EXISTS (
+                                          SELECT 1 FROM offline_lines o
+                                          WHERE o.id = json_extract(l.command, '$.Offline.Apply.line')
+                                            AND o.patron_id = ?2)
+                                     THEN 'offline.returned_at_checkout' ELSE l.kind END,
+                                l.at, s.login, l.command
                          FROM audit_entities e
                          JOIN audit_log l ON l.seq = e.audit_seq
                          LEFT JOIN staff_accounts s ON s.id = l.actor
@@ -55,7 +66,13 @@ impl TrailReader for ElzevirStore {
                          LIMIT ?3 OFFSET ?4",
                     )?
                     .query_map(
-                        params![entity.number(), id, sql_number(limit), sql_number(offset)],
+                        params![
+                            entity.number(),
+                            id,
+                            sql_number(limit),
+                            sql_number(offset),
+                            AuditEntity::Patron.number()
+                        ],
                         entry_of,
                     )?
                     .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -170,6 +187,7 @@ impl TrailReader for ElzevirStore {
             AuditEntity::Donor => "SELECT CAST(id AS TEXT) FROM donors WHERE id = ?1",
             AuditEntity::GiftEntry => "SELECT CAST(id AS TEXT) FROM gift_entries WHERE id = ?1",
             AuditEntity::Report => "SELECT name FROM report_definitions WHERE id = ?1",
+            AuditEntity::ReportDestination => "SELECT name FROM report_destinations WHERE id = ?1",
             AuditEntity::Subscription => {
                 "SELECT n.title FROM subscriptions s JOIN instances n ON n.id = s.instance_id
                  WHERE s.id = ?1"

@@ -52,6 +52,7 @@ mod hold_notes;
 mod hold_pickup_change;
 mod holds_filled_at_checkin;
 mod item_history;
+mod limited_items;
 mod manual_entry_page;
 mod opac_item_holds;
 mod operate_by_code;
@@ -85,6 +86,11 @@ impl Drop for Server {
 }
 
 fn start(data: &Path) -> (Server, SocketAddr) {
+    start_with(data, &[])
+}
+
+/// Starts the server with more arguments.
+fn start_with(data: &Path, more: &[&str]) -> (Server, SocketAddr) {
     let path = data.join("output.log");
     let output = std::fs::File::create(&path).unwrap();
     let mut server = Server(
@@ -92,6 +98,7 @@ fn start(data: &Path) -> (Server, SocketAddr) {
             .args(["serve", "--data-dir"])
             .arg(data)
             .args(["--listen", "127.0.0.1:0"])
+            .args(more)
             .stdout(output.try_clone().unwrap())
             .stderr(output)
             .spawn()

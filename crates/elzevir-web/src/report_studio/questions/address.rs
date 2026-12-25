@@ -13,7 +13,8 @@ use elzevir_app::reports::ReportReader;
 use elzevir_app::reports::address::{Addressed, ByAddress, KeyId, Validity};
 use elzevir_app::reports::compiler::{CompileError, Filled, Given};
 use elzevir_app::reports::definition::{self, Checked};
-use elzevir_app::reports::kept::{Keep, KeepError, KeptPage, OpenError, Whole};
+use elzevir_app::reports::file::FileFormat;
+use elzevir_app::reports::kept::{Keep, KeepError, KeptPage, OpenError, Origin, Whole};
 use elzevir_app::reports::run::{Heads, RunError, Totals};
 use elzevir_app::reports::studio::{Cell, Operation, PreviewError, Run, RunRevision};
 use elzevir_domain::acquisitions::amount::DecimalMark;
@@ -216,7 +217,7 @@ fn json(
     title: &str,
     whole: (Heads, Vec<Vec<Option<Cell>>>, Option<Totals>),
 ) -> Result<Vec<u8>, Refused> {
-    files::json(t, report, title, whole).map_err(|_| Refused::TooLarge)
+    files::in_memory(t, report, title, FileFormat::Json, whole).map_err(|_| Refused::TooLarge)
 }
 
 /// Who asks, and the report that answers them.
@@ -292,7 +293,7 @@ impl Caller {
             ran_on: today,
             answered: kept::answered(&asking.questions, &asking.typed),
             whole: Whole::default(),
-            by_address: Some(ByAddress {
+            origin: Origin::Address(ByAddress {
                 asked: asking.hash.clone(),
                 key: self.key,
             }),

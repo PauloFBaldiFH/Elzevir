@@ -4,6 +4,7 @@
 
 mod address;
 mod converted;
+mod deliveries;
 mod editor;
 mod files;
 mod institution;
@@ -13,6 +14,7 @@ mod numbers;
 mod panel;
 mod patrons;
 mod pressed;
+mod schedules;
 mod sending;
 mod slots;
 mod statement_questions;

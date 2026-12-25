@@ -5,6 +5,9 @@
 pub(crate) mod address;
 #[cfg(test)]
 mod address_tests;
+pub(crate) mod deliveries;
+#[cfg(test)]
+mod deliveries_tests;
 pub(crate) mod institution;
 #[cfg(test)]
 mod institution_tests;
@@ -12,6 +15,9 @@ pub(crate) mod kept;
 #[cfg(test)]
 mod kept_tests;
 pub(super) mod pins;
+pub(crate) mod schedules;
+#[cfg(test)]
+mod schedules_tests;
 pub(super) mod sharing;
 
 use crate::{CommandFailed, StoreError, WriteTx};

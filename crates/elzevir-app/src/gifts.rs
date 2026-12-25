@@ -450,8 +450,9 @@ pub struct EntryQuery {
     pub waiting: bool,
     /// Only the ones of this donor.
     pub donor: Option<DonorId>,
-    /// Whether the operator may see who a donor who is a patron is.
-    pub sees_patrons: bool,
+    /// The account a donor who is a patron is named for, when it sees them; none for one who
+    /// may not see patrons.
+    pub names_for: Option<StaffId>,
     /// The page, from 0.
     pub page: usize,
 }
@@ -486,14 +487,14 @@ pub trait Gifts: Send + Sync {
     /// [`GiftsError::Unavailable`].
     fn gift_entries(&self, query: &EntryQuery) -> Result<EntryPage, GiftsError>;
 
-    /// One entry; `sees_patrons` says whether a donor who is a patron is named.
+    /// One entry; a donor who is a patron is named when `names_for` sees them.
     ///
     /// # Errors
     /// [`GiftsError::Unavailable`].
     fn gift_entry(
         &self,
         id: GiftEntryId,
-        sees_patrons: bool,
+        names_for: Option<StaffId>,
     ) -> Result<Option<StoredEntry>, GiftsError>;
 
     /// The place of the Item made last from the entry, which the next one mostly shares

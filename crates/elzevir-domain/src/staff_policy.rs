@@ -5,9 +5,98 @@
 
 use std::time::Duration;
 
-use elzevir_data::policy_choice::ChoiceKey;
+use elzevir_data::policy_choice::{ChoiceKey, ChoiceType};
+use serde::{Deserialize, Serialize};
 
+use crate::item_fields::ItemFields;
 use crate::policy::{Resolved, Source, koha_boolean, koha_whole_number};
+
+/// The day a week starts on in the calendars (Koha: `CalendarFirstDayOfWeek`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FirstWeekday {
+    /// Sunday.
+    Sunday,
+    /// Monday.
+    Monday,
+    /// Tuesday.
+    Tuesday,
+    /// Wednesday.
+    Wednesday,
+    /// Thursday.
+    Thursday,
+    /// Friday.
+    Friday,
+    /// Saturday.
+    Saturday,
+}
+
+impl FirstWeekday {
+    /// Every day, Sunday first.
+    pub const ALL: [Self; 7] = [
+        Self::Sunday,
+        Self::Monday,
+        Self::Tuesday,
+        Self::Wednesday,
+        Self::Thursday,
+        Self::Friday,
+        Self::Saturday,
+    ];
+
+    /// Koha's name of the day, which the registry and the stored rows use: its number, 0 for
+    /// Sunday.
+    #[must_use]
+    pub const fn koha_name(self) -> &'static str {
+        match self {
+            Self::Sunday => "0",
+            Self::Monday => "1",
+            Self::Tuesday => "2",
+            Self::Wednesday => "3",
+            Self::Thursday => "4",
+            Self::Friday => "5",
+            Self::Saturday => "6",
+        }
+    }
+
+    /// The day Koha names `name`, if any; `const` so the registry's default resolves at
+    /// compile time.
+    #[must_use]
+    pub const fn from_koha(name: &str) -> Option<Self> {
+        match name.as_bytes() {
+            b"0" => Some(Self::Sunday),
+            b"1" => Some(Self::Monday),
+            b"2" => Some(Self::Tuesday),
+            b"3" => Some(Self::Wednesday),
+            b"4" => Some(Self::Thursday),
+            b"5" => Some(Self::Friday),
+            b"6" => Some(Self::Saturday),
+            _ => None,
+        }
+    }
+
+    /// The seven days in the order of a week that starts on this one, each as its number, 0
+    /// for Sunday.
+    #[must_use]
+    pub fn week(self) -> [u8; 7] {
+        let mut days = [0, 1, 2, 3, 4, 5, 6];
+        days.rotate_left(self as usize);
+        days
+    }
+}
+
+/// The value a new Koha installation has for `CalendarFirstDayOfWeek`, from the registry.
+const fn koha_first_weekday() -> FirstWeekday {
+    match ChoiceKey::FirstWeekday.info().value {
+        ChoiceType::Options { koha_default, .. } => match FirstWeekday::from_koha(koha_default) {
+            Some(value) => value,
+            None => FirstWeekday::Sunday,
+        },
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::WholeNumber { .. }
+        | ChoiceType::OptionSet { .. } => FirstWeekday::Sunday,
+    }
+}
 
 /// The institution row of the domain, `staff_settings`: a column per choice, `None` where the
 /// library saved nothing.
@@ -21,8 +110,21 @@ pub struct StaffRow {
     pub wrong_passwords_before_wait: Option<u32>,
     /// `staff.accounts.session_minutes` (Koha: `timeout`).
     pub session_minutes: Option<u32>,
+    /// `staff.accounts.ask_branch` (Koha: `ForceLibrarySelection`).
+    pub ask_branch: Option<bool>,
+    /// `staff.accounts.branch_by_network` (Koha: `StaffLoginLibraryBasedOnIP`).
+    pub branch_by_network: Option<bool>,
+    /// `staff.accounts.branch_only_from_network` (Koha: `StaffLoginRestrictLibraryByIP`).
+    pub branch_only_from_network: Option<bool>,
     /// `staff.interface.desk_sounds` (Koha: `AudioAlerts`).
     pub desk_sounds: Option<bool>,
+    /// `staff.interface.first_weekday` (Koha: `CalendarFirstDayOfWeek`).
+    pub first_weekday: Option<FirstWeekday>,
+    /// `staff.accounts.limited_item_fields` (Koha: `SubfieldsToAllowForRestrictedBatchmod`,
+    /// `SubfieldsToAllowForRestrictedEditing`).
+    pub limited_item_fields: Option<ItemFields>,
+    /// `staff.interface.own_branch_items` (Koha: `FilterSearchResultsByLoggedInBranch`).
+    pub own_branch_items: Option<bool>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -34,7 +136,13 @@ impl StaffRow {
         record_sign_ins: None,
         wrong_passwords_before_wait: None,
         session_minutes: None,
+        ask_branch: None,
+        branch_by_network: None,
+        branch_only_from_network: None,
         desk_sounds: None,
+        first_weekday: None,
+        limited_item_fields: None,
+        own_branch_items: None,
         row_version: 0,
     };
 
@@ -67,7 +175,13 @@ pub struct StaffPolicy {
     record_sign_ins: Resolved<bool>,
     wrong_passwords_before_wait: Resolved<u32>,
     session_minutes: Resolved<u32>,
+    ask_branch: Resolved<bool>,
+    branch_by_network: Resolved<bool>,
+    branch_only_from_network: Resolved<bool>,
     desk_sounds: Resolved<bool>,
+    first_weekday: Resolved<FirstWeekday>,
+    limited_item_fields: Resolved<ItemFields>,
+    own_branch_items: Resolved<bool>,
 }
 
 impl StaffPolicy {
@@ -89,7 +203,22 @@ impl StaffPolicy {
                 row.session_minutes,
                 koha_whole_number(ChoiceKey::SessionMinutes),
             ),
+            ask_branch: row.saved_or(row.ask_branch, koha_boolean(ChoiceKey::AskBranch)),
+            branch_by_network: row.saved_or(
+                row.branch_by_network,
+                koha_boolean(ChoiceKey::BranchByNetwork),
+            ),
+            branch_only_from_network: row.saved_or(
+                row.branch_only_from_network,
+                koha_boolean(ChoiceKey::BranchOnlyFromNetwork),
+            ),
             desk_sounds: row.saved_or(row.desk_sounds, koha_boolean(ChoiceKey::DeskSounds)),
+            first_weekday: row.saved_or(row.first_weekday, koha_first_weekday()),
+            limited_item_fields: row.saved_or(row.limited_item_fields, ItemFields::NONE),
+            own_branch_items: row.saved_or(
+                row.own_branch_items,
+                koha_boolean(ChoiceKey::OwnBranchItems),
+            ),
         }
     }
 
@@ -126,11 +255,55 @@ impl StaffPolicy {
         self.session_minutes
     }
 
+    /// Whether signing in asks at which branch
+    /// (Koha: `ForceLibrarySelection`, off).
+    #[must_use]
+    pub const fn ask_branch(&self) -> Resolved<bool> {
+        self.ask_branch
+    }
+
+    /// Whether a session starts at the branch whose network the computer is on
+    /// (Koha: `StaffLoginLibraryBasedOnIP`, on).
+    #[must_use]
+    pub const fn branch_by_network(&self) -> Resolved<bool> {
+        self.branch_by_network
+    }
+
+    /// Whether a branch with a network is worked at only from it
+    /// (Koha: `StaffLoginRestrictLibraryByIP`, off).
+    #[must_use]
+    pub const fn branch_only_from_network(&self) -> Resolved<bool> {
+        self.branch_only_from_network
+    }
+
     /// Whether the accounts that chose nothing hear the sounds of the desk
     /// (docs/specs/interface/account-preferences.md, item 31; Koha: `AudioAlerts`, off).
     #[must_use]
     pub const fn desk_sounds(&self) -> Resolved<bool> {
         self.desk_sounds
+    }
+
+    /// The day the calendars start their weeks on, for the accounts that chose nothing
+    /// (docs/specs/interface/account-preferences.md, item 31; Koha:
+    /// `CalendarFirstDayOfWeek`, Sunday).
+    #[must_use]
+    pub const fn first_weekday(&self) -> Resolved<FirstWeekday> {
+        self.first_weekday
+    }
+
+    /// The fields of an Item that an account which changes only some of them may change;
+    /// none chosen limits nothing (Koha: `SubfieldsToAllowForRestrictedBatchmod`, empty).
+    #[must_use]
+    pub const fn limited_item_fields(&self) -> Resolved<ItemFields> {
+        self.limited_item_fields
+    }
+
+    /// Whether the catalog shows only the Items of the branch the session is at, for the
+    /// accounts that chose nothing (docs/specs/catalog/listing.md, item 23b; Koha:
+    /// `FilterSearchResultsByLoggedInBranch`, no).
+    #[must_use]
+    pub const fn own_branch_items(&self) -> Resolved<bool> {
+        self.own_branch_items
     }
 
     /// How many wrong passwords in a row start a wait. Where Koha counts nothing, the usual
@@ -168,6 +341,22 @@ mod tests {
         );
         assert_eq!(policy.record_sign_ins(), Resolved::koha_default(false));
         assert_eq!(policy.desk_sounds(), Resolved::koha_default(false));
+        assert_eq!(policy.own_branch_items(), Resolved::koha_default(false));
+    }
+
+    #[test]
+    fn a_week_starts_on_any_day_and_holds_the_seven() {
+        for (number, day) in (0_u8..).zip(FirstWeekday::ALL) {
+            assert_eq!(FirstWeekday::from_koha(day.koha_name()), Some(day));
+            let mut week = day.week();
+            assert_eq!(week[0], number);
+            week.sort_unstable();
+            assert_eq!(week, [0, 1, 2, 3, 4, 5, 6]);
+        }
+        assert_eq!(FirstWeekday::Monday.week(), [1, 2, 3, 4, 5, 6, 0]);
+        assert_eq!(FirstWeekday::from_koha("7"), None);
+        let koha = StaffPolicy::koha_defaults().first_weekday();
+        assert_eq!(koha, Resolved::koha_default(FirstWeekday::Sunday));
     }
 
     #[test]

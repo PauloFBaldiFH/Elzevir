@@ -12,6 +12,7 @@ use crate::catalog::CatalogReadError;
 use crate::circulation_rules::CirculationCommand;
 use crate::commands::WriteCommand;
 use crate::patrons::{PatronCommand, PatronFields, ReadingHistory};
+use crate::reports::delivery::Outcome;
 use crate::restrictions::StaffRestrictionCommand;
 use crate::return_claims::{ClaimSettlement, ReturnClaimCommand};
 
@@ -56,9 +57,14 @@ impl TrailEntry {
         // Read by field and not as a whole command: the line of an ended loan or hold lost its
         // patron and keeps its desk (docs/specs/circulation/lgpd.md, item 36).
         let command: Value = serde_json::from_str(&self.command).ok()?;
-        let (name, request) = command.get("Circulation")?.as_object()?.iter().next()?;
+        let family = command
+            .get("Circulation")
+            .or_else(|| command.get("Offline"))?;
+        let (name, request) = family.as_object()?.iter().next()?;
         let field = match name.as_str() {
-            "Checkout" | "Checkin" | "Renew" | "Pay" | "VoidCredit" | "SetHoldAside" => "desk",
+            "Checkout" | "Checkin" | "Renew" | "Pay" | "VoidCredit" | "SetHoldAside" | "Apply" => {
+                "desk"
+            }
             "Transfer" => "from",
             _ => return None,
         };
@@ -309,6 +315,18 @@ pub enum What {
         /// How much.
         amount: elzevir_domain::catalog::Money,
     },
+    /// What a desk did while the server was out was recorded later, from its file
+    /// (docs/specs/circulation/offline.md, item 29).
+    Offline {
+        /// What was done.
+        act: crate::offline::ActKind,
+        /// The Item's barcode, empty for a payment.
+        barcode: String,
+        /// How much was paid, for a payment.
+        amount: Option<elzevir_domain::catalog::Money>,
+        /// When it was done.
+        moment: jiff::Zoned,
+    },
     /// The staff restricted the patron, or lifted a restriction they had placed
     /// (docs/specs/circulation/suspension.md, item 20).
     Restricted {
@@ -400,6 +418,16 @@ pub enum What {
         fields: Vec<String>,
         /// What was done with it.
         how: ReadHow,
+    },
+    /// The result of a report was delivered to an account or a destination, or was not
+    /// (docs/specs/operations/reports.md, "Delivery of a report").
+    Delivered {
+        /// The login of the account or the name of the destination.
+        to: String,
+        /// What became of it.
+        outcome: Outcome,
+        /// The personal fields of patrons in it, by their names in the report model.
+        fields: Vec<String>,
     },
     /// Policy choices were saved (`Some`) or emptied back to the file or Koha's default
     /// (`None`), in the order the command gives them (policy-choices.md, item 21).
@@ -508,6 +536,18 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
     };
     match &command {
         WriteCommand::Circulation(circulation) => circulation_line(entry, circulation),
+        WriteCommand::Offline(crate::offline::OfflineCommand::Apply(line)) => {
+            // The store says so of the patron whose loan the checkout ended.
+            if entry.kind == "offline.returned_at_checkout" {
+                return done(Some(&line.barcode));
+            }
+            What::Offline {
+                act: line.act,
+                barcode: line.barcode.clone(),
+                amount: line.amount,
+                moment: line.moment.clone(),
+            }
+        }
         WriteCommand::Patrons(PatronCommand::SetReadingHistory {
             reading_history, ..
         }) => What::Turned {
@@ -696,6 +736,13 @@ fn staff_line(kind: &str, staff: &crate::commands::StaffCommand) -> Option<What>
     })
 }
 
+/// The personal fields of patrons that a logged command names.
+fn patron_fields(command: &Value) -> Vec<String> {
+    (command.get("patron_fields"))
+        .and_then(|fields| serde_json::from_value(fields.clone()).ok())
+        .unwrap_or_default()
+}
+
 /// The line of a report that read personal data of patrons
 /// (docs/specs/operations/reports.md, "Patrons in a report"). Any other run is a line of its
 /// kind.
@@ -708,19 +755,44 @@ fn report_line(entry: &TrailEntry) -> Option<What> {
             name: command.get("name")?.as_str()?.to_owned(),
         });
     }
-    if matches!(&*entry.kind, "reports.new_key" | "reports.delete_key") {
+    if matches!(
+        &*entry.kind,
+        "reports.new_key"
+            | "reports.delete_key"
+            | "reports.schedule"
+            | "reports.change_schedule"
+            | "reports.delete_destination"
+    ) {
         let command = serde_json::from_str::<Value>(&entry.command).ok()?;
         return Some(What::Named {
             kind: entry.kind.clone(),
             name: command.get("name")?.as_str()?.to_owned(),
         });
     }
+    // Whether it is marked for personal data is told by the sentence.
+    if matches!(
+        &*entry.kind,
+        "reports.new_destination" | "reports.change_destination"
+    ) {
+        let command = serde_json::from_str::<Value>(&entry.command).ok()?;
+        let personal = command.get("personal")?.as_bool()?;
+        return Some(What::Named {
+            kind: format!("{}{}", entry.kind, if personal { "_personal" } else { "" }),
+            name: command.get("name")?.as_str()?.to_owned(),
+        });
+    }
+    if matches!(&*entry.kind, "reports.deliver" | "reports.not_delivered") {
+        let command = serde_json::from_str::<Value>(&entry.command).ok()?;
+        return Some(What::Delivered {
+            to: command.get("to")?.as_str()?.to_owned(),
+            outcome: Outcome::of_code(command.get("outcome")?.as_str()?)?,
+            fields: patron_fields(&command),
+        });
+    }
     if matches!(&*entry.kind, "reports.keep" | "reports.delete_result") {
         let command = serde_json::from_str::<Value>(&entry.command).ok()?;
         let report = command.get("report_id")?.as_i64()?;
-        let fields: Vec<String> = (command.get("patron_fields"))
-            .and_then(|fields| serde_json::from_value(fields.clone()).ok())
-            .unwrap_or_default();
+        let fields = patron_fields(&command);
         return Some(if fields.is_empty() {
             What::Named {
                 kind: entry.kind.clone(),

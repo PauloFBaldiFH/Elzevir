@@ -311,11 +311,21 @@ fn each_account_reads_its_own_language() {
     drop(server);
 }
 
+/// Saves the first choice of the library about its staff interface.
+fn choose(address: SocketAddr, cookie: &str, choice: &str, value: &str) {
+    const CHOICES: &str = "/equipe/admin/escolhas";
+    let page = request(address, "GET", CHOICES, cookie, "");
+    let headers = format!("{cookie}Content-Type: application/x-www-form-urlencoded\r\n");
+    let token = csrf(&page);
+    let body = format!("csrf={token}&row_version=1&choice={choice}&action=save&value={value}");
+    let chose = request(address, "POST", CHOICES, &headers, &body);
+    assert_eq!(status(&chose), "303", "{chose}");
+}
+
 /// The library's choice of sounds holds for the accounts that chose nothing, from their next
 /// page on, and what an account chose wins, silence included (item 31).
 #[test]
 fn the_library_chooses_the_sounds_its_accounts_start_with() {
-    const CHOICES: &str = "/equipe/admin/escolhas";
     const NO_SOUND: &str = "As the library chose (no sound)";
     let data = tempfile::tempdir().unwrap();
     with_accounts(data.path());
@@ -331,14 +341,7 @@ fn the_library_chooses_the_sounds_its_accounts_start_with() {
     assert!(page.contains(NO_SOUND), "{page}");
     assert!(!hears(&adm) && !hears(&new));
 
-    let page = request(address, "GET", CHOICES, &adm, "");
-    let headers = format!("{adm}Content-Type: application/x-www-form-urlencoded\r\n");
-    let body = format!(
-        "csrf={}&row_version=1&choice=staff.interface.desk_sounds&action=save&value=yes",
-        csrf(&page)
-    );
-    let chose = request(address, "POST", CHOICES, &headers, &body);
-    assert_eq!(status(&chose), "303", "{chose}");
+    choose(address, &adm, "staff.interface.desk_sounds", "yes");
     assert!(hears(&adm) && hears(&new));
     let page = request(address, "GET", PAGE, &new, "");
     assert!(
@@ -360,5 +363,152 @@ fn the_library_chooses_the_sounds_its_accounts_start_with() {
         request(address, "GET", "/equipe", account, "").contains("elzevir-sound.js")
     };
     assert!(after(&adm) && !after(&new));
+    drop(server);
+}
+
+/// The weeks of the calendar start where the account chose, or else the library, and each
+/// weekday keeps the number its forms send (item 31).
+#[test]
+fn the_calendar_starts_its_weeks_where_the_account_reads_them() {
+    /// The first heading of the grid, then the first weekday of the list and of the hours.
+    fn starts(page: &str) -> [&str; 3] {
+        [
+            "<th scope=\"col\">",
+            "<select name=\"weekday\">",
+            "name=\"opens_",
+        ]
+        .map(|mark| {
+            let rest = page.split_once(mark).unwrap().1;
+            let rest = rest.strip_prefix("<option value=\"").unwrap_or(rest);
+            rest.split(['<', '"']).next().unwrap()
+        })
+    }
+    const CALENDAR: &str = "/equipe/admin/calendario";
+    let data = tempfile::tempdir().unwrap();
+    with_accounts(data.path());
+    let (server, address) = start(data.path());
+    let adm = sign_in(address, "adm");
+    let calendar = || request(address, "GET", CALENDAR, &adm, "");
+    assert_eq!(starts(&calendar()), ["Sunday", "0", "0"]);
+
+    choose(address, &adm, "staff.interface.first_weekday", "1");
+    assert_eq!(starts(&calendar()), ["Monday", "1", "1"]);
+    let page = request(address, "GET", PAGE, &adm, "");
+    assert!(page.contains("As the library chose (Monday)"), "{page}");
+
+    assert_eq!(status(&save(address, &adm, "semana=7")), "400");
+    assert_eq!(status(&save(address, &adm, "semana=6")), "303");
+    assert_eq!(starts(&calendar()), ["Saturday", "6", "6"]);
+    drop(server);
+}
+
+/// Works at `branch` from now on.
+fn work_at(address: SocketAddr, cookie: &str, branch: u8) {
+    let headers = format!("{cookie}Content-Type: application/x-www-form-urlencoded\r\n");
+    let page = request(address, "GET", "/equipe", cookie, "");
+    let body = format!("csrf={}&unidade={branch}&volta=/equipe", csrf(&page));
+    let moved = request(address, "POST", "/equipe/unidade", &headers, &body);
+    assert_eq!(status(&moved), "303", "{moved}");
+}
+
+/// The catalog narrows the Items to the branch of the session, by the library's choice or the
+/// account's, leaves no title out, and shows the Item of a barcode that was read
+/// (listing.md, item 23b).
+#[test]
+fn the_catalog_shows_the_items_of_ones_own_branch_and_counts_the_others() {
+    const CATALOG: &str = "/equipe/acervo";
+    const ONLY_MINE: &str = "Show only the items of my branch";
+    const EVERY: &str = "Show the items of every branch";
+    const ELSEWHERE: &str = "+1 in another branch";
+    let data = tempfile::tempdir().unwrap();
+    with_accounts(data.path());
+    let (server, address) = start(data.path());
+    let (adm, new) = (sign_in(address, "adm"), sign_in(address, "new"));
+    let there = sign_in(address, "adm");
+    // The one Item, 0001, is of branch 2.
+    work_at(address, &adm, 1);
+    work_at(address, &there, 2);
+    work_at(address, &new, 1);
+    let seen = |account: &str, asked: &str| {
+        let page = request(address, "GET", &format!("{CATALOG}{asked}"), account, "");
+        assert_eq!(status(&page), "200", "{page}");
+        assert!(page.contains("Dom Casmurro"), "{asked}: {page}");
+        let none = page.contains("None in your branch");
+        assert_eq!(none, page.contains(ELSEWHERE), "{asked}: {page}");
+        assert_eq!(none, !page.contains("#0001"), "{asked}: {page}");
+        assert!(!page.contains("No copies"), "{asked}: {page}");
+        !none
+    };
+    assert!(seen(&adm, "") && seen(&new, "?q=casmurro"));
+
+    let switch = |account: &str, csrf: &str, fields: &str| {
+        let headers = format!("{account}Content-Type: application/x-www-form-urlencoded\r\n");
+        let to = "/equipe/preferencias/exemplares";
+        request(
+            address,
+            "POST",
+            to,
+            &headers,
+            &format!("csrf={csrf}&{fields}"),
+        )
+    };
+    let page = request(address, "GET", "/equipe/acervo?q=casmurro", &adm, "");
+    assert!(page.contains(ONLY_MINE) && !page.contains(EVERY), "{page}");
+    assert!(
+        page.contains(r#"name="volta" value="/equipe/acervo?q=casmurro""#),
+        "{page}"
+    );
+    let token = csrf(&page).to_owned();
+    assert_eq!(status(&switch(&adm, "x", "exemplares=meus")), "403");
+    assert_eq!(status(&switch(&adm, &token, "exemplares=outros")), "400");
+    let kept = switch(
+        &adm,
+        &token,
+        "exemplares=meus&volta=/equipe/acervo?q%3Dcasmurro",
+    );
+    assert_eq!(status(&kept), "303", "{kept}");
+    assert!(
+        kept.contains("/equipe/acervo?q=casmurro#own-items"),
+        "{kept}"
+    );
+    let away = switch(
+        &adm,
+        &token,
+        "exemplares=meus&volta=https://elsewhere.example/",
+    );
+    assert!(!away.contains("elsewhere.example"), "{away}");
+
+    // The listing, a search and the rows that come with the scroll; the other session of the
+    // account sees its own branch, and the other account sees everything.
+    assert!(!seen(&adm, "") && !seen(&adm, "?q=casmurro") && !seen(&adm, "?q=casmurro&from=0"));
+    assert!(seen(&there, "") && seen(&new, ""));
+    // A barcode that was read shows its Item, whatever its branch.
+    assert!(seen(&adm, "?q=0001"));
+    assert!(request(address, "GET", CATALOG, &adm, "").contains(EVERY));
+
+    // The library's choice holds for who chose nothing, and the switch wins over it.
+    choose(address, &adm, "staff.interface.own_branch_items", "yes");
+    assert!(!seen(&new, ""));
+    let page = request(address, "GET", PAGE, &new, "");
+    assert!(
+        page.contains("As the library chose (only of your branch)"),
+        "{page}"
+    );
+    assert_eq!(
+        status(&save(address, &new, "exemplares=todos&linhas=compact")),
+        "303"
+    );
+    assert!(seen(&new, "") && !seen(&adm, ""));
+    let page = request(address, "GET", CATALOG, &new, "");
+    let kept = switch(&new, csrf(&page), "exemplares=meus");
+    assert_eq!(status(&kept), "303", "{kept}");
+    // The switch leaves the account's other preferences as they were.
+    let page = request(address, "GET", PAGE, &new, "");
+    assert!(
+        page.contains(r#"<option value="compact" selected>"#),
+        "{page}"
+    );
+    assert!(page.contains(r#"<option value="meus" selected>"#), "{page}");
+    assert_eq!(status(&save(address, &new, "exemplares=outros")), "400");
     drop(server);
 }

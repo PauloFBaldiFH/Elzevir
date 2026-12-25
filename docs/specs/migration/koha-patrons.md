@@ -15,7 +15,7 @@ A library switching from Koha to Elzevir first imports its collection (MARC or S
 
 ### Branches
 
-5. Each `branches` row becomes a branch. Use `branchname` as the name and a comma-separated address made from `branchaddress1` through `3`, `branchcity`, `branchstate`, `branchzip`, and `branchcountry`. Bring over `branchphone`, `branchemail`, and `branchurl`. If a branch already has the code in the boundary table (created by the collection import or `koha-codes`), apply the data to that branch. Otherwise create a branch with the code.
+5. Each `branches` row becomes a branch. Use `branchname` as the name and a comma-separated address made from `branchaddress1` through `3`, `branchcity`, `branchstate`, `branchzip`, and `branchcountry`. Bring over `branchphone`, `branchemail`, and `branchurl`. `branchip` becomes the network of the branch ([staff profiles](../operations/staff-profiles.md), item 57), written the way Elzevir writes it; a value that is not an address is left out, and an empty one keeps what the library typed. If a branch already has the code in the boundary table (created by the collection import or `koha-codes`), apply the data to that branch. Otherwise create a branch with the code.
 
 ### Categories
 
