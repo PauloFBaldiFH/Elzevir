@@ -130,6 +130,7 @@ fn a_change_of_the_work_says_and_keeps_how_many_editions_show_it() {
             title: "Varanda sem fim".to_owned(),
             ..NewInstance::default()
         },
+        source: None,
     };
     submit(
         &library.store,

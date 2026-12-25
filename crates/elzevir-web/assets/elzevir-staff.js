@@ -1895,6 +1895,12 @@ document.addEventListener("submit", async (event) => {
     location.assign(PAGE + "?feito=tabela&section=" + encodeURIComponent(section) +
       "&revision=" + revision + "#author-table");
   }
+  // A number rule made for another system is said beside the question, never decided here.
+  function advise(box, text) {
+    const note = box.querySelector("[data-misfit-text]");
+    note.textContent = text ?? "";
+    note.hidden = !text;
+  }
   function clear(panel) {
     checks.get(panel)?.abort();
     checks.delete(panel);
@@ -2040,6 +2046,7 @@ document.addEventListener("submit", async (event) => {
       const publish = panel.querySelector("[data-publish]");
       publish.querySelector("[data-publish-text]").textContent =
         msg("publish-confirm") + " — " + (section === "" ? msg("default-section") : section);
+      advise(publish, json.warning);
       publish.hidden = false;
       publish.querySelector("[data-publish-cancel]").onclick = () => clear(panel);
       publish.querySelector("[data-publish-go]").onclick = async () => {
@@ -2081,6 +2088,7 @@ document.addEventListener("submit", async (event) => {
       text.dataset.base ??= text.textContent;
       text.textContent = list.querySelector("thead th").textContent + " " +
         event.target.dataset.rollback + ": " + text.dataset.base;
+      advise(confirm, event.target.dataset.misfit);
       confirm.hidden = false;
       status.textContent = "";
       confirm.querySelector("[data-go]").focus();

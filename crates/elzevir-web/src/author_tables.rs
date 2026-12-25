@@ -18,7 +18,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::AppState;
-use crate::catalog_settings::open;
+use crate::catalog_settings::{misfit_text, open};
 use crate::security::{random_token, tokens_match};
 use crate::session::{ActiveSession, HeldReview};
 use crate::staff::{SESSION_COOKIE, cookie};
@@ -258,7 +258,9 @@ pub(crate) async fn review(
         if kept.is_none() {
             return StatusCode::FORBIDDEN.into_response();
         }
-        axum::Json(json!({ "token": token, "report": report })).into_response()
+        // What the profile rules make of the declared system, before anything is published.
+        let warning = misfit_text(&fresh.profiles, &section, system, &worker.inner.i18n);
+        axum::Json(json!({ "token": token, "report": report, "warning": warning })).into_response()
     })
     .await
     .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
