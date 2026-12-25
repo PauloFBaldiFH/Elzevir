@@ -353,9 +353,13 @@ pub(crate) async fn expire_holds(
 ) -> TaskEnd {
     let run = CirculationCommand::ExpireHolds { at: at.clone() };
     let done = match submit(store, run).await {
-        Some(CirculationOutput::HoldsExpired { cancelled }) => (
+        Some(CirculationOutput::HoldsExpired {
+            cancelled,
+            passed_on,
+        }) => (
             Event::HoldsExpired {
                 cancelled: count(cancelled),
+                passed_on: count(passed_on.len()),
             },
             Some(cancelled),
         ),

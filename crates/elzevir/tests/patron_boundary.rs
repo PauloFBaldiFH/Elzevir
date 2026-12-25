@@ -38,12 +38,13 @@ fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
     store.submit(command).unwrap().wait().unwrap()
 }
 
-/// The 200 records of the staff export, two staff accounts (every permission, and every
-/// permission but patrons) and the patron, whose id is 1 like the first Item and record.
+/// The 200 records of the staff export, three staff accounts (two with every permission, and
+/// one with every permission but patrons) and the patron, whose id is 1 like the first Item and record.
 fn library() -> tempfile::TempDir {
     let (dir, store) = common::imported();
     for (login, permissions) in [
         ("all", Permission::ALL.to_vec()),
+        ("wide", Permission::ALL.to_vec()),
         (
             "nopatrons",
             Permission::ALL
@@ -134,6 +135,67 @@ fn fixture(database: &Path, branch: i64) {
                  VALUES (1, 1, 'Leituras', 'title', 0, 0, 1764590400, 1764590400);
              INSERT INTO record_list_entries (list_id, instance_id, added_at, added_by)
                  VALUES (1, 1, 1764590400, 1);"
+        ))
+        .unwrap();
+}
+
+/// The patron on every list the staff interface keeps: a hold waiting and one queued, a note
+/// on a loan, notices to print and sent, a donor with a gift, a routing list, the requests
+/// that wait for staff, an enrolment about to end, a batch, and cards to print.
+fn on_every_list(database: &Path, branch: i64) {
+    Connection::open(database)
+        .unwrap()
+        .execute_batch(&format!(
+            "UPDATE patrons SET expires = date('now', '+10 days') WHERE id = 1;
+             UPDATE loans SET due = '2026-12-02T23:59:00-03:00[America/Sao_Paulo]';
+             INSERT INTO holds (patron_id, instance_id, item_id, pickup_id, priority,
+                                placed_on, created_at, found, waiting_since, expires_on)
+                 SELECT 1, instance_id, id, {branch}, 0, '2026-12-01',
+                        '2026-12-01T10:00:00-03:00[America/Sao_Paulo]', 'W', '2026-12-02',
+                        '2099-12-31'
+                 FROM items WHERE id = 3;
+             INSERT INTO holds (patron_id, instance_id, pickup_id, priority, placed_on,
+                                created_at)
+                 VALUES (1, 1, {branch}, 1, '2026-12-01',
+                         '2026-12-01T10:00:00-03:00[America/Sao_Paulo]');
+             INSERT INTO loan_notes (loan_id, item_id, branch_id, note, noted_at)
+                 SELECT id, item_id, branch_id, 'Folha solta', 1764590400 FROM loans;
+             INSERT INTO notices (patron_id, kind, level, branch_id, transport, to_address,
+                                  status, day, created_at)
+                 VALUES (1, 'OVERDUE', 1, {branch}, 'print', NULL, 'pending', '2026-12-20',
+                         '2026-12-20T10:00:00-03:00[America/Sao_Paulo]'),
+                        (1, 'OVERDUE', 1, {branch}, 'email', 'zebedeu@example.org', 'failed',
+                         '2026-12-20', '2026-12-20T10:00:00-03:00[America/Sao_Paulo]');
+             INSERT INTO donors (id, kind, patron_id, created_on)
+                 VALUES (1, 'person', 1, '2026-12-01');
+             INSERT INTO gift_entries (id, kind, donor_id, branch_id, received_on)
+                 VALUES (1, 'gift', 1, {branch}, '2026-12-01');
+             INSERT INTO subscriptions (id, instance_id, branch_id, frequency_id, pattern_id,
+                                        value_x, value_y, value_z, inner_x, inner_y, inner_z,
+                                        first_issue, start_date)
+                 SELECT 1, 1, {branch}, (SELECT min(id) FROM serial_frequencies),
+                        (SELECT min(id) FROM serial_patterns), 1, 1, 1, 0, 0, 0,
+                        '2026-01-01', '2026-01-01';
+             INSERT INTO routing_lists (subscription_id) VALUES (1);
+             INSERT INTO routing_list_patrons (subscription_id, patron_id, position)
+                 VALUES (1, 1, 1);
+             INSERT INTO serial_alerts (patron_id, subscription_id, asked_at)
+                 VALUES (1, 1, 1764590400);
+             INSERT INTO patron_detail_requests (patron_id, changes, asked_at)
+                 VALUES (1, '{{\"phone\":\"5555\"}}', 1764590400);
+             INSERT INTO patron_erasure_requests (patron_id, asked_at) VALUES (1, 1764590400);
+             INSERT INTO patron_discharges (patron_id, kind, requested_at)
+                 VALUES (1, 'on_date', '2026-12-01T10:00:00-03:00[America/Sao_Paulo]');
+             INSERT INTO operation_batches (id, domain, change, started_at, finished_at, asked,
+                                            changed)
+                 VALUES (1, 'patrons', '{{\"expires\":\"2027-12-31\"}}', 1764590400,
+                         1764590400, 1, 1);
+             INSERT INTO patron_batch_rows (batch_id, patron_id, before, after, state)
+                 VALUES (1, 1, '2026-12-31', '2027-12-31', 1);
+             INSERT INTO card_batches (id, created_at, changed_at)
+                 VALUES (1, '2026-12-01T10:00:00-03:00[America/Sao_Paulo]',
+                         '2026-12-01T10:00:00-03:00[America/Sao_Paulo]');
+             INSERT INTO card_batch_entries (batch_id, position, patron_id) VALUES (1, 1, 1);"
         ))
         .unwrap();
 }
@@ -326,6 +388,106 @@ fn only_marked_staff_pages_show_a_patron() {
     );
     assert!(page.contains("Suggested by a patron"), "{page}");
     drop(server);
+}
+
+/// The staff pages that still name a patron of a branch the account does not see. The second
+/// part of roadmap item R-02 takes each one out of here; a new page is never added.
+const AWAITING_THE_LISTS: [&str; 16] = [
+    "/equipe/aquisicao/doacoes/1",
+    "/equipe/aquisicao/doadores",
+    "/equipe/aquisicao/doadores/1",
+    "/equipe/aquisicao/sugestoes",
+    "/equipe/aquisicao/sugestoes/1",
+    "/equipe/circulacao/aguardando",
+    "/equipe/circulacao/avisos",
+    "/equipe/circulacao/central-de-avisos",
+    "/equipe/circulacao/filas/1",
+    "/equipe/circulacao/notas",
+    "/equipe/etiquetas/lotes/carteirinhas/1",
+    "/equipe/leitores/alteracoes",
+    "/equipe/leitores/lotes/1",
+    "/equipe/leitores/quitacoes",
+    "/equipe/periodicos/assinaturas/1",
+    "/equipe/periodicos/assinaturas/1/circulacao",
+];
+
+/// An account limited to a branch that is not the patron's, with every permission but the
+/// one to see the patrons of other branches (staff-profiles.md, item 42b): no address of
+/// the staff interface names the patron to it, and the record says why.
+#[test]
+fn no_staff_page_names_a_patron_of_a_branch_out_of_sight() {
+    let data = library();
+    let branch: i64 = Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .query_row("SELECT branch_id FROM patrons WHERE id = 1", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    on_every_list(&data.path().join("elzevir.db"), branch);
+    Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO branches (id, name) VALUES (9001, 'Unidade Fictícia');
+             INSERT INTO staff_reach (staff_id)
+                 SELECT id FROM staff_accounts WHERE login = 'all';
+             INSERT INTO staff_reach_branches (staff_id, branch_id)
+                 SELECT id, 9001 FROM staff_accounts WHERE login = 'all';
+             DELETE FROM staff_permissions
+                 WHERE permission = 'see_other_branch_patrons'
+                   AND staff_id = (SELECT id FROM staff_accounts WHERE login = 'all');",
+        )
+        .unwrap();
+    let (server, address) = start(data.path());
+    let awaiting: BTreeSet<String> = AWAITING_THE_LISTS.map(str::to_owned).into();
+    // An account at every branch sees the patron on the lists, on the enrolments about to end
+    // and on the record, so silence for the other account means something.
+    let mut lists: Vec<String> = awaiting.iter().cloned().collect();
+    lists.extend(["/equipe/leitores/vencimentos", "/equipe/leitores/1"].map(str::to_owned));
+    let (wide, _) = sign_in(address, "wide", "synthetic-password");
+    assert_eq!(
+        naming_the_patron(address, &wide, &lists),
+        lists.into_iter().collect()
+    );
+    // Each of them carries the mark, which also keeps it out of the browser's cache.
+    let marked: BTreeSet<String> = marked().into_iter().map(|(route, _)| route).collect();
+    assert_eq!(awaiting.difference(&marked).next(), None);
+    let (session, token) = sign_in(address, "all", "synthetic-password");
+    let html = format!("{session}Accept: text/html\r\n");
+    let showing = naming_the_patron(address, &session, &staff_addresses());
+    assert_eq!(showing, awaiting, "pages that name a patron out of sight");
+    // The record is refused in words, for reading and for a form made by hand.
+    let record = request(address, "GET", "/equipe/leitores/1", &html, "");
+    assert!(record.starts_with("HTTP/1.0 403"), "{record}");
+    assert!(record.contains("Unidade Fictícia"), "{record}");
+    let posted = request(
+        address,
+        "POST",
+        "/equipe/leitores/1/cpf",
+        &format!("{html}Content-Type: application/x-www-form-urlencoded\r\n"),
+        &format!("csrf={token}"),
+    );
+    assert!(posted.starts_with("HTTP/1.0 403"), "{posted}");
+    // The search says whose patrons it looked at, the same for somebody and for nobody.
+    let search = |typed: &str| {
+        let path = format!("/equipe/leitores?q={typed}");
+        let page = request(address, "GET", &path, &html, "");
+        assert!(page.contains("Unidade Fictícia"), "{page}");
+        page.matches("role=\"status\"").count()
+    };
+    assert_eq!(search("Zebedeu"), search("Ninguem"));
+    // Nothing was opened, so the record's History has no line of this account.
+    drop(server);
+    let opened: i64 = Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .query_row(
+            "SELECT count(*) FROM audit_log
+                 WHERE kind IN ('patrons.view', 'patrons.reveal_cpf')
+                   AND actor = (SELECT id FROM staff_accounts WHERE login = 'all')",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(opened, 0);
 }
 
 /// The barcode of Item 1, on loan to the patron, and of a returnable Item whose record the

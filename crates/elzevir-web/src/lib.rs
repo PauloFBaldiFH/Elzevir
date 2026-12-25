@@ -275,6 +275,7 @@ mod patron_recovery;
 mod patron_registration;
 mod patron_restrictions;
 mod patron_sheet;
+mod patron_sight;
 mod patron_situation;
 mod patron_trail;
 mod patrons;
@@ -736,6 +737,8 @@ struct Shared {
     discharge_checks: patron_login::Attempts,
     /// Refused staff sign-ins and their waits (staff-profiles.md, items 21 to 26).
     staff_sign_ins: staff_sign_in::SignInGuard,
+    /// Whether accounts that chose nothing hear the sounds of the desk.
+    desk_sounds: std::sync::atomic::AtomicBool,
     /// The home carousel's titles, kept until the index commits
     /// (docs/specs/opac/cover-carousel.md, item 4).
     carousel: elzevir_app::carousel::Carousel,
@@ -784,6 +787,7 @@ impl Shared {
             attempts: patron_login::Attempts::default(),
             discharge_checks: patron_login::Attempts::of(discharge_check::MOST_WRONG),
             staff_sign_ins: staff_sign_in::SignInGuard::default(),
+            desk_sounds: std::sync::atomic::AtomicBool::new(false),
             carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
             missed: Arc::default(),
             missed_book: OnceLock::new(),
@@ -2018,6 +2022,10 @@ fn layered(routes: Router<AppState>, state: AppState) -> Router {
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             modules::gate,
+        ))
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            patron_sight::gate,
         ))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),

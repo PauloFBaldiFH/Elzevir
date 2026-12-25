@@ -21,6 +21,8 @@ pub struct StaffRow {
     pub wrong_passwords_before_wait: Option<u32>,
     /// `staff.accounts.session_minutes` (Koha: `timeout`).
     pub session_minutes: Option<u32>,
+    /// `staff.interface.desk_sounds` (Koha: `AudioAlerts`).
+    pub desk_sounds: Option<bool>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -32,6 +34,7 @@ impl StaffRow {
         record_sign_ins: None,
         wrong_passwords_before_wait: None,
         session_minutes: None,
+        desk_sounds: None,
         row_version: 0,
     };
 
@@ -64,6 +67,7 @@ pub struct StaffPolicy {
     record_sign_ins: Resolved<bool>,
     wrong_passwords_before_wait: Resolved<u32>,
     session_minutes: Resolved<u32>,
+    desk_sounds: Resolved<bool>,
 }
 
 impl StaffPolicy {
@@ -85,6 +89,7 @@ impl StaffPolicy {
                 row.session_minutes,
                 koha_whole_number(ChoiceKey::SessionMinutes),
             ),
+            desk_sounds: row.saved_or(row.desk_sounds, koha_boolean(ChoiceKey::DeskSounds)),
         }
     }
 
@@ -121,6 +126,13 @@ impl StaffPolicy {
         self.session_minutes
     }
 
+    /// Whether the accounts that chose nothing hear the sounds of the desk
+    /// (docs/specs/interface/account-preferences.md, item 31; Koha: `AudioAlerts`, off).
+    #[must_use]
+    pub const fn desk_sounds(&self) -> Resolved<bool> {
+        self.desk_sounds
+    }
+
     /// How many wrong passwords in a row start a wait. Where Koha counts nothing, the usual
     /// number holds: a door that never slows a guess is not offered.
     #[must_use]
@@ -155,6 +167,7 @@ mod tests {
             Resolved::koha_default(true)
         );
         assert_eq!(policy.record_sign_ins(), Resolved::koha_default(false));
+        assert_eq!(policy.desk_sounds(), Resolved::koha_default(false));
     }
 
     #[test]

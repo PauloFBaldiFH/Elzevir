@@ -485,15 +485,15 @@ pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, AutomaticRenewalBox, CategoryLine, CategoryMoveView,
     ChosenDueField, CodeList, DeleteSection, DependentView, DeskFound, DeskFoundItem, DeskOption,
     DuplicateRow, DuplicatesView, EnrolmentEnding, EntryTyped, ExtraInput, FieldRule,
-    FirstCategoryView, GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, LentNowRow,
-    ListedCode, LoanCountLine, LoanLine, Notice, PasswordSection, PatronClaims, PatronFieldForm,
-    PatronFormRules, PatronFormValues, PatronHeader, PatronLine, PatronWarnings, ReductionTyped,
-    RestrictionLift, RestrictionRow, RestrictionTyped, SheetChoices, SheetLineView, SheetResult,
-    SituationAction, SituationRow, SlipLine, SlipSection, StaffChargeReduction, StaffCheckin,
-    StaffCheckoutSlip, StaffHoldHistory, StaffLoanCounts, StaffManualEntry, StaffPatron,
-    StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors,
-    StaffPatronPaymentMethods, StaffPatronRestrictions, StaffPatronSheet, StaffPatrons,
-    StaffRenewal, StaffRestrictionTypes, StatusChip,
+    FirstCategoryView, GuarantorRow, HoldExceptionForm, HoldHistoryRow, HoldRow,
+    HoldSuspensionAction, LentNowRow, ListedCode, LoanCountLine, LoanLine, Notice, PasswordSection,
+    PatronClaims, PatronFieldForm, PatronFormRules, PatronFormValues, PatronHeader, PatronLine,
+    PatronWarnings, ReductionTyped, RestrictionLift, RestrictionRow, RestrictionTyped,
+    SheetChoices, SheetLineView, SheetResult, SituationAction, SituationRow, SlipLine, SlipSection,
+    StaffChargeReduction, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffLoanCounts,
+    StaffManualEntry, StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm,
+    StaffPatronGuarantors, StaffPatronPaymentMethods, StaffPatronRestrictions, StaffPatronSheet,
+    StaffPatrons, StaffRenewal, StaffRestrictionTypes, StatusChip,
 };
 pub use staff_preferences::StaffPreferences;
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};
@@ -575,7 +575,7 @@ pub use staff_vendors::{
     StaffPaymentMethods, StaffVendor, StaffVendorContracts, StaffVendors, VendorContracts,
     VendorCurrency, VendorForm, VendorRow, VendorSubscriptions,
 };
-pub use staff_waiting_holds::{StaffWaitingHolds, WaitingGroupView, WaitingRowView};
+pub use staff_waiting_holds::{PassedOnView, StaffWaitingHolds, WaitingGroupView, WaitingRowView};
 pub use staff_what_changed::{ChangeRow, ChangesNotice, StaffWhatChanged};
 pub use subscription_batches::{
     StaffSubscriptionBatch, StaffSubscriptionBatchNew, StaffSubscriptionBatches,

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Placing and cancelling holds at the desk (docs/specs/circulation/holds.md).
 
-use elzevir_domain::catalog::{BranchId, InstanceId};
+use crate::desk_exceptions::{DeskException, DeskExceptionRefusal};
+use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::hold::{Found, HoldMatch, HoldRefusal};
 use elzevir_domain::hold_days::HoldDaysRefusal;
 use elzevir_domain::hold_note::HoldNoteRefusal;
@@ -157,6 +158,25 @@ pub struct HoldRequest {
     /// item 3).
     #[serde(default)]
     pub by_patron: bool,
+    /// The desk exception that places it against the rules, where the library lets one
+    /// (docs/specs/circulation/desk-exceptions.md, item 37).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exception: Option<DeskException>,
+}
+
+/// Why a hold the rules refuse was not placed through a desk exception
+/// (docs/specs/circulation/desk-exceptions.md, item 37).
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum HoldExceptionRefusal {
+    /// The rules refuse it, and an exception with its reason would place it.
+    #[error("{0}: a desk exception is needed")]
+    Needed(HoldRefusal),
+    /// The rules refuse it, and the account does not have the Desk exceptions permission.
+    #[error("{0}: the account may not open a desk exception")]
+    NotPermitted(HoldRefusal),
+    /// The exception's reason was refused.
+    #[error(transparent)]
+    Reason(DeskExceptionRefusal),
 }
 
 /// A hold cancelled at the desk.
@@ -348,6 +368,17 @@ pub struct CheckinHold {
     pub note: Option<String>,
 }
 
+/// A hold that took the Item of an expired one by itself (holds.md, item 18b).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PassedOn {
+    /// The hold.
+    pub hold: HoldId,
+    /// Its patron.
+    pub patron: PatronId,
+    /// The Item it took.
+    pub item: ItemId,
+}
+
 /// An Item set aside at the desk for a hold the checkin found.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HoldAside {
@@ -407,6 +438,10 @@ pub enum HoldRefused {
     /// The library's rules refuse it.
     #[error(transparent)]
     Rules(#[from] HoldRefusal),
+    /// The library's rules refuse it, and the exception that would place it is missing or
+    /// refused.
+    #[error(transparent)]
+    Exception(HoldExceptionRefusal),
     /// The hold is waiting or in transit, so only the desk cancels it.
     #[error("the hold is already set aside")]
     SetAside,
@@ -480,7 +515,11 @@ impl HoldRefused {
             Self::Move(QueueMoveRefusal::NoSuchPosition { .. }) => "queue-error-no-position",
             Self::MoveReason(MoveReasonRefusal::Missing) => "queue-error-no-reason",
             Self::MoveReason(MoveReasonRefusal::TooLong) => "queue-error-long-reason",
-            Self::Rules(refusal) => match refusal {
+            Self::Exception(HoldExceptionRefusal::Reason(refusal)) => refusal.message_key(),
+            Self::Rules(refusal)
+            | Self::Exception(
+                HoldExceptionRefusal::Needed(refusal) | HoldExceptionRefusal::NotPermitted(refusal),
+            ) => match refusal {
                 // Only a patron is told to fetch the title from the shelf, never the staff.
                 HoldRefusal::PickupNotValid | HoldRefusal::TitleAtPickup => "hold-error-pickup",
                 HoldRefusal::Expired => "hold-error-expired",

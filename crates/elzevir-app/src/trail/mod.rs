@@ -870,9 +870,13 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             exception: request.exception.clone(),
             chosen_due: None,
         },
-        CirculationCommand::PlaceHold(request) => {
-            named(Some(&request.barcode), Some(request.patron.0))
-        }
+        CirculationCommand::PlaceHold(request) => What::Done {
+            kind: entry.kind.clone(),
+            barcode: Some(request.barcode.clone()),
+            patron: Some(request.patron.0),
+            exception: request.exception.clone(),
+            chosen_due: None,
+        },
         CirculationCommand::Pay(payment) => What::Paid {
             kind: payment.kind,
             amount: payment.amount,
