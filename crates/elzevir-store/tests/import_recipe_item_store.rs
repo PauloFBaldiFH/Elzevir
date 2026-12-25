@@ -349,3 +349,26 @@ fn a_barcode_stored_after_the_review_refuses_the_page() {
     assert!(refused.contains("recipe page changed"), "{refused}");
     assert_eq!(library.items().len(), 2);
 }
+
+/// ADR 0048, item 4: the copies of a title that repeats an ISBN go to the record of the earlier
+/// one, on the same page as on a later one.
+#[test]
+fn copies_of_a_repeated_title_go_to_the_earlier_record() {
+    let library = library();
+    let again = "3,Dom Casmurro,9780306406157,CA-003,Central,Central,Normal";
+    let (review, page) = library.review("origin-a", keep(), &[BOOKS[0], BOOKS[1], again], false);
+    assert_eq!((review.counts.new, review.counts.matched), (2, 1));
+    library.write(page).unwrap();
+    let stored = library.items();
+    let of = |code: &str| {
+        stored
+            .iter()
+            .find(|(_, barcode)| barcode.as_deref() == Some(code))
+            .map(|(instance, _)| *instance)
+    };
+    assert_eq!(stored.len(), 3);
+    assert!(of("CA-001").is_some());
+    assert_eq!(of("CA-001"), of("CA-003"));
+    assert_ne!(of("CA-001"), of("CA-002"));
+    assert_eq!(library.origins(), 3);
+}

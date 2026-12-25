@@ -6,7 +6,7 @@ use elzevir_app::import::recipe::{
     Column, Decision, Engine, Format, Mapping, Member, Reader, Recipe, Source, VERSION,
     project::{ProjectedRow, Projector},
     write::{
-        Change, Choice, Counts, Kept, OnMatch, Outcome, Refusal, Review, Seen, classify,
+        Change, Choice, Counts, Earlier, Kept, OnMatch, Outcome, Refusal, Review, Seen, classify,
         differences,
     },
 };
@@ -116,7 +116,7 @@ fn a_known_identity_is_imported_or_differs_never_matched() {
         source_row: None,
     };
     assert_eq!(
-        classify(&projected, &same, choice, &mapped),
+        classify(&projected, &same, choice, &mapped, &Earlier::default()),
         Outcome::Imported { instance: 7 }
     );
     let edited = row(&plan, "1,Dom Casmurro,9780306406157,3. ed.").unwrap();
@@ -131,7 +131,13 @@ fn a_known_identity_is_imported_or_differs_never_matched() {
         change,
     };
     assert_eq!(
-        classify(&projected, &changed(None), choice, &mapped),
+        classify(
+            &projected,
+            &changed(None),
+            choice,
+            &mapped,
+            &Earlier::default()
+        ),
         differs(None),
         "a record bound before step 4m says neither"
     );
@@ -140,7 +146,8 @@ fn a_known_identity_is_imported_or_differs_never_matched() {
             &projected,
             &changed(Some(&projected.row_sha256)),
             choice,
-            &mapped
+            &mapped,
+            &Earlier::default()
         ),
         differs(Some(Change::EditedInElzevir))
     );
@@ -149,7 +156,8 @@ fn a_known_identity_is_imported_or_differs_never_matched() {
             &projected,
             &changed(Some(&edited.row_sha256)),
             choice,
-            &mapped
+            &mapped,
+            &Earlier::default()
         ),
         differs(Some(Change::ChangedInSource))
     );
@@ -173,15 +181,33 @@ fn an_unknown_identity_is_new_matched_or_refused() {
     let projected = row(&plan, "1,Dom Casmurro,9780306406157,").unwrap();
     let seen = |candidates: Vec<i64>| Seen::Unbound { candidates };
     assert_eq!(
-        classify(&projected, &seen(vec![]), choice, &mapped),
+        classify(
+            &projected,
+            &seen(vec![]),
+            choice,
+            &mapped,
+            &Earlier::default()
+        ),
         Outcome::New
     );
     assert_eq!(
-        classify(&projected, &seen(vec![4]), choice, &mapped),
+        classify(
+            &projected,
+            &seen(vec![4]),
+            choice,
+            &mapped,
+            &Earlier::default()
+        ),
         Outcome::Matched { instance: 4 }
     );
     assert_eq!(
-        classify(&projected, &seen(vec![4, 5]), choice, &mapped),
+        classify(
+            &projected,
+            &seen(vec![4, 5]),
+            choice,
+            &mapped,
+            &Earlier::default()
+        ),
         Outcome::Refused {
             reason: Refusal::Ambiguous,
             link: None,
@@ -192,7 +218,79 @@ fn an_unknown_identity_is_new_matched_or_refused() {
         on_match: OnMatch::Keep,
     };
     assert_eq!(
-        classify(&projected, &seen(vec![4, 5]), unmatched, &mapped),
+        classify(
+            &projected,
+            &seen(vec![4, 5]),
+            unmatched,
+            &mapped,
+            &Earlier::default()
+        ),
+        Outcome::New
+    );
+}
+
+/// ADR 0048, item 4: rows of the page are compared with each other as a later
+/// page would be with the catalog.
+#[test]
+fn a_row_that_repeats_an_identifier_goes_to_the_earlier_record() {
+    let plan = standard();
+    let mapped = targets(&plan).unwrap();
+    let keep = Choice::default_for(mapped.iter().map(String::as_str));
+    let create = Choice {
+        on_match: OnMatch::Create,
+        ..keep
+    };
+    let first = row(&plan, "1,Dom Casmurro,9780306406157,").unwrap();
+    let other = row(&plan, "2,Iracema,9781234567897,").unwrap();
+    let again = row(&plan, "3,Dom Casmurro,9780306406157,").unwrap();
+    let none = Seen::Unbound {
+        candidates: Vec::new(),
+    };
+    let stored = Seen::Unbound {
+        candidates: vec![4],
+    };
+    let noted = |outcome: &Outcome, choice| {
+        let mut earlier = Earlier::default();
+        earlier.add(&first, outcome, choice);
+        earlier
+    };
+
+    let earlier = noted(&Outcome::New, keep);
+    assert_eq!(
+        classify(&again, &none, keep, &mapped, &earlier),
+        Outcome::Repeats { row: first.row }
+    );
+    assert_eq!(
+        classify(&other, &none, keep, &mapped, &earlier),
+        Outcome::New
+    );
+    assert_eq!(
+        classify(&again, &stored, keep, &mapped, &earlier),
+        Outcome::Refused {
+            reason: Refusal::Ambiguous,
+            link: None,
+        },
+        "a stored record and an earlier row are two"
+    );
+    assert_eq!(
+        classify(
+            &again,
+            &none,
+            keep,
+            &mapped,
+            &noted(&Outcome::Matched { instance: 4 }, keep)
+        ),
+        Outcome::New,
+        "a row that creates nothing gives the catalog no identifier"
+    );
+    assert_eq!(
+        classify(
+            &again,
+            &none,
+            create,
+            &mapped,
+            &noted(&Outcome::New, create)
+        ),
         Outcome::New
     );
 }
@@ -210,6 +308,7 @@ fn counts_add_each_outcome_and_carry_no_values() {
             change: None,
         },
         Outcome::Matched { instance: 3 },
+        Outcome::Repeats { row: 2 },
         Outcome::Refused {
             reason: Refusal::Ambiguous,
             link: None,
@@ -225,7 +324,7 @@ fn counts_add_each_outcome_and_carry_no_values() {
             counts.matched,
             counts.refused
         ),
-        (2, 1, 1, 1, 1)
+        (2, 1, 1, 2, 1)
     );
     let json = serde_json::to_value(Outcome::Differs {
         instance: 2,

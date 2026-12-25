@@ -1,6 +1,18 @@
--- Undo migration 367 (the reports on a schedule).
+-- Undo migration 372 (the reports on a schedule).
 DROP TABLE report_scheduled_results;
 DROP TABLE report_schedules;
+-- Undo migration 371 (the first day of the week; the accounts' column goes with
+-- `staff_preferences` below).
+ALTER TABLE staff_settings DROP COLUMN first_weekday;
+-- Undo migration 370 (holds on several titles or Items in one step).
+ALTER TABLE circulation_settings DROP COLUMN several_items;
+ALTER TABLE circulation_settings DROP COLUMN several_titles;
+-- Undo migration 369 (what the library tells search engines, whose columns go with
+-- `appearance` below).
+-- Undo migration 368 (the documents of purchases).
+DROP TABLE purchase_files;
+-- Undo migration 367 (its column goes with `catalog_settings` below).
+DROP TRIGGER harvest_items_changed;
 -- Undo migration 366 (the reports that answer by address).
 DROP TABLE report_answers;
 DROP TABLE report_keys;

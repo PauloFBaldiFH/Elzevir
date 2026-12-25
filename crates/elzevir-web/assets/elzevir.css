@@ -945,6 +945,8 @@ main > #advanced-panel { --card-bg: var(--elzevir-color-surface); --text-muted: 
 /* "Save to a list" (lists.md, item 19): a checkbox before each result, the link under its copies. */
 .opac-results-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
 .opac-results-head p { margin: 0; }
+.opac-picked { display: flex; flex-wrap: wrap; gap: 8px; }
+.opac-hold-why { display: block; }
 .opac-hit.has-pick { grid-template-columns: auto 48px minmax(0, 1fr) minmax(10rem, 16rem); }
 .opac-hit-pick { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--elzevir-color-primary); }
 .opac-hit-save { font-weight: 600; }

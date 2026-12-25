@@ -25,9 +25,9 @@ pub struct StaffCalendar<'a> {
     pub previous_url: String,
     /// Address of the month after.
     pub next_url: String,
-    /// Names of the weekdays, Sunday first.
-    pub weekdays: Vec<String>,
-    /// The weeks of the month, Sunday first; days of other months are empty.
+    /// Number, 0 for Sunday, and name of each weekday, in the order the account reads a week.
+    pub weekdays: Vec<(u8, String)>,
+    /// The weeks of the month, in the same order; days of other months are empty.
     pub weeks: Vec<Vec<DayCell>>,
     /// Closed weekdays.
     pub weekly: Vec<EntryLine>,
@@ -35,7 +35,7 @@ pub struct StaffCalendar<'a> {
     pub annual: Vec<EntryLine>,
     /// Dated entries from the first day of the month on.
     pub dated: Vec<EntryLine>,
-    /// The opening hours of the seven weekdays, Sunday first.
+    /// The opening hours of the seven weekdays, in the same order.
     pub hours: Vec<HoursLine>,
     /// Months to choose from, `1` January first.
     pub months: Vec<String>,
@@ -65,6 +65,8 @@ pub struct DayCell {
 /// The opening hours of one weekday in their form.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HoursLine {
+    /// The number of the weekday, 0 for Sunday, which names its fields.
+    pub number: u8,
     /// The weekday, as shown.
     pub weekday: String,
     /// `HH:MM`, empty when none.

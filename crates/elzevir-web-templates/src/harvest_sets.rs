@@ -24,12 +24,28 @@ pub struct HarvestSetRow {
     pub stopped: bool,
 }
 
+/// The choice of sending the Items with the records (item 15a).
+pub struct HarvestItemsView {
+    /// The version of the settings the form edits.
+    pub row_version: i64,
+    /// Whether they go out now.
+    pub on: bool,
+    /// How many records it is about, in words.
+    pub records: String,
+    /// The last change, in words.
+    pub last: Option<String>,
+}
+
 /// `GET /equipe/admin/coleta`.
 #[derive(Template)]
 #[template(path = "staff_harvest_sets.html")]
 pub struct HarvestSetsPage<'a> {
     /// Interface texts.
     pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The choice of sending the Items.
+    pub items: Option<HarvestItemsView>,
     /// The address harvesters ask, when the library answers them.
     pub address: Option<&'a str>,
     /// How many sets there are, in words.
