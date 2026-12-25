@@ -189,8 +189,6 @@ topics! {
     Attachments {
         /// Files attached to patron records.
         PatronFiles,
-        /// Files attached to invoices, baskets and other records.
-        RecordFiles,
         /// Patron photographs.
         PatronPhotos,
     }
@@ -348,6 +346,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "itemtypes"
         | "library_hours"
         | "message_attributes"
+        | "misc_files"
         | "oai_sets"
         | "oai_sets_descriptions"
         | "oai_sets_mappings"
@@ -575,7 +574,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "reports_dictionary" => counted(Topic::ReportDefinitions),
 
         "borrower_files" => counted(Topic::PatronFiles),
-        "misc_files" => counted(Topic::RecordFiles),
         "patronimage" => counted(Topic::PatronPhotos),
 
         "marc_modification_templates" => counted(Topic::MarcTemplates),

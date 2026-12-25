@@ -43,6 +43,7 @@ mod dump;
 mod ended_holds;
 mod guarantors;
 mod history;
+mod invoice_files;
 mod invoices;
 mod item_statuses;
 mod label_batches;
@@ -144,6 +145,7 @@ pub use guarantors::{
     KohaOutsideGuarantor, LINKS_PER_COMMAND, LinkLeftover,
 };
 pub use history::{KohaHistoryBatch, KohaHistoryMigrated, KohaReturnedLoan, RETURNED_PER_COMMAND};
+pub use invoice_files::{KohaInvoiceFile, KohaInvoiceFiles};
 pub use invoices::{
     InvoiceLeftOut, InvoicesRead, KohaAdjustmentRow, KohaInvoice, KohaInvoiceAdjustment,
     KohaInvoiceRow, KohaInvoiceRows, KohaInvoicesBatch, KohaReceipt, KohaReceiptRow,
@@ -775,6 +777,8 @@ pub struct KohaPlan {
     pub vendor_extras: KohaVendorExtras,
     /// The rows of `aqinvoices` and `aqinvoice_adjustments` (receiving.md, item 21).
     pub invoices: KohaInvoiceRows,
+    /// The files of invoices (purchase-documents.md, item 12).
+    pub invoice_files: KohaInvoiceFiles,
     /// The lists that come, by Koha number (lists.md, items 30 to 35).
     pub lists: Vec<KohaList>,
     /// What reading the lists fitted or left out (lists.md, item 36).
