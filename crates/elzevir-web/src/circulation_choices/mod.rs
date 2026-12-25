@@ -432,6 +432,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::PatronDetails => rows.opac.patron_details.is_some(),
         ChoiceKey::ApproveDetails => rows.opac.approve_details.is_some(),
         ChoiceKey::PasswordChange => rows.opac.password_change.is_some(),
+        ChoiceKey::Maintenance => rows.opac.maintenance.is_some(),
         ChoiceKey::ProtectSystemAccounts => rows.staff.protect_system_accounts.is_some(),
         ChoiceKey::RecordSignIns => rows.staff.record_sign_ins.is_some(),
         ChoiceKey::WrongPasswordsBeforeWait => rows.staff.wrong_passwords_before_wait.is_some(),

@@ -860,6 +860,24 @@ pub(crate) fn add_hold_subject_columns(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &HOLD_SUBJECT_COLUMNS)
 }
 
+/// Migration 355: adds whether the OPAC is closed for maintenance (maintenance.md, item 1) to
+/// the row of the OPAC, when it lacks the column.
+pub(crate) fn add_maintenance_column(connection: &Connection) -> rusqlite::Result<()> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('opac_account_settings')
+                         WHERE name = 'maintenance')",
+        [],
+        |row| row.get(0),
+    )?;
+    if !present {
+        connection.execute_batch(
+            "ALTER TABLE opac_account_settings ADD COLUMN maintenance INTEGER
+             CHECK (maintenance IN (0, 1))",
+        )?;
+    }
+    Ok(())
+}
+
 /// Migration 292: adds the column of the Items on loan to another patron.
 pub(crate) fn add_auto_return_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &AUTO_RETURN_COLUMN)
@@ -1176,14 +1194,14 @@ pub(crate) fn add_hold_note_columns(connection: &Connection) -> rusqlite::Result
     add_hold_column(connection, "note", "ALTER TABLE holds ADD COLUMN note TEXT")
 }
 
-/// Whether a hold filled at a terminal waits for the staff (migration 356; policy-choices.md, item 58), empty at first.
+/// Whether a hold filled at a terminal waits for the staff (migration 357; policy-choices.md, item 58), empty at first.
 const TERMINAL_HOLDS_COLUMNS: [(&str, &str); 1] = [(
     "terminal_holds_wait",
     "ALTER TABLE circulation_settings ADD COLUMN terminal_holds_wait INTEGER
          CHECK (terminal_holds_wait IN (0, 1))",
 )];
 
-/// Migration 356: adds the column of the choice above.
+/// Migration 357: adds the column of the choice above.
 pub(crate) fn add_terminal_holds_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &TERMINAL_HOLDS_COLUMNS)
 }
@@ -1318,6 +1336,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PatronDetails => "patron_details",
         ChoiceKey::ApproveDetails => "approve_details",
         ChoiceKey::PasswordChange => "password_change",
+        ChoiceKey::Maintenance => "maintenance",
         ChoiceKey::ProtectSystemAccounts => "protect_system_accounts",
         ChoiceKey::RecordSignIns => "record_sign_ins",
         ChoiceKey::WrongPasswordsBeforeWait => "wrong_passwords_before_wait",
