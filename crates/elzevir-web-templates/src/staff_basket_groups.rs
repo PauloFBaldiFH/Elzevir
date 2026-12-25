@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{BasketChoice, BasketFact, I18n, Notice};
+use crate::{BasketChoice, BasketFact, I18n, Notice, OrderSheetChoice};
 
 /// One group on a vendor's groups page.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -122,6 +122,9 @@ pub struct StaffBasketGroup<'a> {
     pub baskets: Vec<GroupBasketLink>,
     /// The buttons of a stored group.
     pub actions: Option<GroupActions>,
+    /// The form that writes a closed group's lines to a spreadsheet (order-sheets.md,
+    /// item 9).
+    pub sheet: Option<OrderSheetChoice>,
     /// Whether closing may go on to the order's PDF, a printer being connected.
     pub print_on_close: bool,
 }

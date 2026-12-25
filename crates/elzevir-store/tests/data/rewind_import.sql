@@ -1,3 +1,5 @@
+-- Undo migration 341 (the column models of the baskets' spreadsheets).
+DROP TABLE order_sheet_models;
 -- Undo migration 340 (what each version of the installation had).
 DROP TABLE release_entries;
 DROP TABLE release_photographs;

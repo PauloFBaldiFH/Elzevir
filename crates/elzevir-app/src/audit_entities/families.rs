@@ -274,7 +274,9 @@ pub(super) fn line(command: &LineCommand, output: &WriteOutput) -> Touched {
             .id(E::Basket, duplication.basket.0)
             .maybe(E::Fund, duplication.fund.map(|fund| fund.0))
             .or(Untouched::Run),
-        LineCommand::ChangeCancelReason(_) => Touched::Nothing(Untouched::NoHistory),
+        LineCommand::ChangeCancelReason(_) | LineCommand::ChangeSheetModel(_) => {
+            Touched::Nothing(Untouched::NoHistory)
+        }
         LineCommand::MigrateKoha(_) => Touched::Nothing(Untouched::Bulk),
     }
 }
