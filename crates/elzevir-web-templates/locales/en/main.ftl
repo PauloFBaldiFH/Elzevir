@@ -3368,6 +3368,10 @@ choice-renew-when-fine-is-paid = When the whole fine of a late loan is paid, is 
 choice-renew-when-fine-is-paid-search = renew, renewal, fine, pay, payment, late, overdue, write off, RenewAccruingItemWhenPaid
 choice-on-site-checkouts = Does the desk lend items to be used inside the library, due the same day?
 choice-on-site-checkouts-search = on-site, reading room, local use, inside the library, OnSiteCheckouts
+choice-switch-on-site = When a patron borrows the item they are using inside the library, does the on-site loan end and the usual one start in one step? With "No", the desk returns it first.
+choice-switch-on-site-search = on-site, reading room, inside the library, take home, switch, change, regular loan, SwitchOnSiteCheckouts
+choice-on-site-counts-in-limit = Does an item lent for use inside the library count toward the loan limit? With "No", only the limit of on-site loans counts it.
+choice-on-site-counts-in-limit-search = on-site, reading room, inside the library, limit, maximum, count, how many, ConsiderOnSiteCheckoutsAsNormalCheckouts
 choice-record-local-use = When an item that is not on loan is returned, is it counted as used inside the library?
 choice-record-local-use-search = local use, in-house use, return, statistics, RecordLocalUseOnReturn
 choice-later-day = Can a hold be placed for a later day, to enter the queue then?
@@ -5672,6 +5676,7 @@ loan-renewal-fee = renewing costs { $amount }
 checkout-confirm-rental-fee = This loan has a fee of { $amount }, added to the patron's account.
 loan-next-confirm-rental-fee = To lend it, tell the patron the amount and confirm.
 checkout-alert-returned = Another patron had this item; it was returned first.
+checkout-alert-switched-from-on-site = It was on loan for use inside the library; that loan ended and this one took its place.
 checkout-alert-shortened = Loan shortened to { $days ->
     [one] 1 day
    *[other] { $days } days

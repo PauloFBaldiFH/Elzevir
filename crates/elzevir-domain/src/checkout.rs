@@ -15,6 +15,7 @@ use crate::due_date::{DaysMode, HardDueDate, HardDueDateCompare, LengthUnit, Loa
 use crate::high_holds::HighHolds;
 use crate::patron::PatronCategoryId;
 use crate::policy::{Resolved, Source};
+use crate::repeated_reading::repeats;
 use crate::suspension::SuspensionEnd;
 
 /// One loan the patron has now, as the limits count it.
@@ -43,7 +44,8 @@ pub struct LimitQuery {
     /// Whether an on-site checkout of this Item by this patron becomes a normal one
     /// (`SwitchOnSiteCheckouts`), so that it does not count twice.
     pub switching_on_site: bool,
-    /// `ConsiderOnSiteCheckoutsAsNormalCheckouts`.
+    /// Whether on-site loans count toward the loan limit too
+    /// (`ConsiderOnSiteCheckoutsAsNormalCheckouts`).
     pub on_site_counts_as_normal: bool,
 }
 
@@ -313,8 +315,32 @@ fn policy_has_own_limit(
 pub enum LoanHolder {
     /// On loan to the patron asking.
     ThisPatron,
+    /// On loan to the patron asking, inside the library, and the on-site loan ends as the
+    /// usual one starts (`SwitchOnSiteCheckouts`).
+    ThisPatronOnSite,
     /// On loan to another patron.
     AnotherPatron,
+}
+
+impl LoanHolder {
+    /// The Item the patron asking already has, lent on site at `on_site_since` or for home
+    /// (`None`), when a checkout at `at` is `on_site` or not, and the library `switches`
+    /// on-site loans. A reading that repeats the checkout that made the loan changes nothing:
+    /// a reader that beeped twice must not send the Item home.
+    ///
+    /// Koha: `C4::Circulation::CanBookBeIssued` (`ONSITE_CHECKOUT_WILL_BE_SWITCHED`), which
+    /// also "switches" an on-site loan to another on-site one.
+    #[must_use]
+    pub fn this_patron(
+        on_site_since: Option<&jiff::Zoned>,
+        (at, on_site): (&jiff::Zoned, bool),
+        switches: bool,
+    ) -> Self {
+        match on_site_since {
+            Some(since) if switches && !on_site && !repeats(since, at) => Self::ThisPatronOnSite,
+            _ => Self::ThisPatron,
+        }
+    }
 }
 
 /// The Item's status numbers (0 is normal) and its current loan.
@@ -710,6 +736,9 @@ impl HeldFor {
 pub enum Alert {
     /// Another patron had the Item; it is returned first (`RETURNED_FROM_ANOTHER`).
     ReturnedFromAnother,
+    /// The patron used the Item inside the library, and that loan ends as this one starts
+    /// (`ONSITE_CHECKOUT_WILL_BE_SWITCHED`, a message in Koha).
+    SwitchedFromOnSite,
     /// The Item is lost (`ITEM_LOST`).
     Lost(i64),
     /// The patron owes this, below the limit, and the library chose to warn only
@@ -890,6 +919,7 @@ pub fn check_checkout(facts: &CheckoutFacts, settings: &CheckoutSettings) -> Che
     debt_lines(facts, settings, &mut check);
     match facts.item.on_loan {
         Some(LoanHolder::ThisPatron) => check.confirm.push(Confirm::Renew),
+        Some(LoanHolder::ThisPatronOnSite) => check.alerts.push(Alert::SwitchedFromOnSite),
         Some(LoanHolder::AnotherPatron) if settings.auto_return_checked_out => {
             check.alerts.push(Alert::ReturnedFromAnother);
         }

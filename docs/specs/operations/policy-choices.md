@@ -1091,6 +1091,17 @@
     (yes). With "no", a payment that a file brings waits for a person, who records it
     or discards it. Koha has no preference for it and always records it. Its effect is
     in [offline circulation](../circulation/offline.md), items 21 and 36.
+77. **On-site loans in the loan limit, in the group "Loans and due dates"**
+    (evolution roadmap item `W2-29`). Migration 390 adds
+    `circulation.loans.on_site_counts_in_limit` (Koha:
+    `ConsiderOnSiteCheckoutsAsNormalCheckouts`, on), empty at first. It has no
+    key in the file, and the switch from Koha saves it. Its effect is in
+    [checkout](../circulation/checkout.md), item 4.
+78. **From on-site to regular in one step, in the group "Loans and due dates"**
+    (evolution roadmap item `W2-29`). Migration 390 also adds
+    `circulation.loans.switch_on_site` (Koha: `SwitchOnSiteCheckouts`, off),
+    empty at first, with no key in the file; the switch from Koha saves it. Its
+    effect is in [checkout](../circulation/checkout.md), item 23.
 79. **The fee of a loan** (evolution roadmap item `W2-33`). In the group "Closed
     days", `circulation.closed_days.rental_skips_closed_days` (on) says whether
     the days the library is closed cost nothing in a fee by the day or by the

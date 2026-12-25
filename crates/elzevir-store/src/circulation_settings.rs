@@ -1435,6 +1435,26 @@ pub(crate) fn add_several_titles_column(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &SEVERAL_TITLES_COLUMNS)
 }
 
+/// What on-site loans count for and become (migration 390;
+/// policy-choices.md, items 77 and 78), empty at first.
+const ON_SITE_LOANS_COLUMNS: [(&str, &str); 2] = [
+    (
+        "on_site_counts_in_limit",
+        "ALTER TABLE circulation_settings ADD COLUMN on_site_counts_in_limit INTEGER
+             CHECK (on_site_counts_in_limit IN (0, 1))",
+    ),
+    (
+        "switch_on_site",
+        "ALTER TABLE circulation_settings ADD COLUMN switch_on_site INTEGER
+             CHECK (switch_on_site IN (0, 1))",
+    ),
+];
+
+/// Migration 390: adds the columns above.
+pub(crate) fn add_on_site_loans_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &ON_SITE_LOANS_COLUMNS)
+}
+
 /// Whether holds are placed on several Items of a title in one step (migration 370; policy-choices.md, item 66), empty at first.
 const SEVERAL_ITEMS_COLUMNS: [(&str, &str); 1] = [(
     "several_items",
@@ -1657,6 +1677,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::ListAsksDebtOnce => "list_asks_debt_once",
         ChoiceKey::TitleHoldFee => "title_hold_fee",
         ChoiceKey::HoldsPerItem => "holds_per_item",
+        ChoiceKey::OnSiteCountsInLimit => "on_site_counts_in_limit",
+        ChoiceKey::SwitchOnSite => "switch_on_site",
         ChoiceKey::SeveralItems => "several_items",
         ChoiceKey::OfflineOldestDays => "offline_oldest_days",
         ChoiceKey::OfflinePayments => "offline_payments",

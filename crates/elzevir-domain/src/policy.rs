@@ -264,6 +264,10 @@ pub struct CirculationRow {
     pub list_asks_debt_once: Option<bool>,
     /// `circulation.holds.title_hold_fee` (Koha: `TitleHoldFeeStrategy`).
     pub title_hold_fee: Option<TitleHoldFee>,
+    /// `circulation.loans.on_site_counts_in_limit` (Koha: `ConsiderOnSiteCheckoutsAsNormalCheckouts`).
+    pub on_site_counts_in_limit: Option<bool>,
+    /// `circulation.loans.switch_on_site` (Koha: `SwitchOnSiteCheckouts`).
+    pub switch_on_site: Option<bool>,
     /// `circulation.holds.several_items` (Koha: `DisplayMultiItemHolds`).
     pub several_items: Option<bool>,
     /// `circulation.holds.holds_per_item` (Koha: `HoldRatioDefault`).
@@ -536,6 +540,8 @@ impl CirculationRow {
         confirm_rental_fee: None,
         list_asks_debt_once: None,
         title_hold_fee: None,
+        on_site_counts_in_limit: None,
+        switch_on_site: None,
         several_items: None,
         holds_per_item: None,
         offline_oldest_days: None,
@@ -723,6 +729,8 @@ pub struct CirculationPolicy {
     confirm_rental_fee: Resolved<bool>,
     list_asks_debt_once: Resolved<bool>,
     title_hold_fee: Resolved<TitleHoldFee>,
+    on_site_counts_in_limit: Resolved<bool>,
+    switch_on_site: Resolved<bool>,
     several_items: Resolved<bool>,
     holds_per_item: Resolved<u32>,
     offline_oldest_days: Resolved<u32>,
@@ -1221,6 +1229,14 @@ impl CirculationPolicy {
                 koha_boolean(ChoiceKey::ListAsksDebtOnce),
             ),
             title_hold_fee: saved_or_koha(row.saved(row.title_hold_fee), koha_title_hold_fee()),
+            on_site_counts_in_limit: saved_or_koha(
+                row.saved(row.on_site_counts_in_limit),
+                koha_boolean(ChoiceKey::OnSiteCountsInLimit),
+            ),
+            switch_on_site: saved_or_koha(
+                row.saved(row.switch_on_site),
+                koha_boolean(ChoiceKey::SwitchOnSite),
+            ),
             several_items: saved_or_koha(
                 row.saved(row.several_items),
                 koha_boolean(ChoiceKey::SeveralItems),
@@ -2339,6 +2355,20 @@ impl CirculationPolicy {
         self.title_hold_fee
     }
 
+    /// Whether an on-site loan counts toward the loan limit too (Koha:
+    /// `ConsiderOnSiteCheckoutsAsNormalCheckouts`, on).
+    #[must_use]
+    pub const fn on_site_counts_in_limit(&self) -> Resolved<bool> {
+        self.on_site_counts_in_limit
+    }
+
+    /// Whether an on-site loan becomes a regular one when the same patron borrows the Item
+    /// (Koha: `SwitchOnSiteCheckouts`, off).
+    #[must_use]
+    pub const fn switch_on_site(&self) -> Resolved<bool> {
+        self.switch_on_site
+    }
+
     /// Whether holds are placed on several Items of a title in one step (Koha:
     /// `DisplayMultiItemHolds`, off).
     #[must_use]
@@ -2701,6 +2731,10 @@ mod checkin_blocks_oracle;
 #[cfg(test)]
 #[path = "policy_auto_return_oracle.rs"]
 mod auto_return_oracle;
+
+#[cfg(test)]
+#[path = "policy_on_site_oracle.rs"]
+mod on_site_oracle;
 
 #[cfg(test)]
 #[path = "policy_several_copies_oracle.rs"]

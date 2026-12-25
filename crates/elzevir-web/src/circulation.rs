@@ -1336,6 +1336,7 @@ pub(crate) fn checkout_notices(t: &I18n, barcode: &str, lent: &CheckedOut) -> Ve
                 shortened_text(t, "checkout-alert-not-shortened", shortened)
             }
             Alert::ReturnedFromAnother => t.get("checkout-alert-returned"),
+            Alert::SwitchedFromOnSite => t.get("checkout-alert-switched-from-on-site"),
             // The library chose to warn only below the limit (desk-exceptions.md, item 9).
             Alert::Debt(owed) => t.get_with("checkout-alert-debt", "amount", &money(t, owed.owed)),
         })
