@@ -241,6 +241,7 @@ mod order_line_transfer;
 mod order_receipt_form;
 mod order_relations;
 mod order_sheet_models;
+mod order_sheet_return;
 mod order_sheets;
 mod outside_ages;
 mod overdue_loans;
@@ -2446,6 +2447,7 @@ fn basket_routes() -> Router<AppState> {
         )
         .merge(purchase_routes::basket_group_pages())
         .merge(order_sheet_models::routes())
+        .merge(order_sheet_return::routes())
 }
 
 fn suggestion_routes() -> Router<AppState> {

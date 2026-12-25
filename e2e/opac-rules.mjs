@@ -81,7 +81,8 @@ async function walk(browser, base, { PAGE, mark, closed }) {
   await marked.focus();
   await page.keyboard.press("Space");
   assert.ok(await marked.isChecked());
-  await page.locator('button[value="previa"]').focus();
+  // The page of the OPAC has other forms, with buttons of their own.
+  await page.locator('form:has(input[name="regra"]) button[value="previa"]').focus();
   await page.keyboard.press("Enter");
   await page.waitForSelector(".rules-preview");
   assert.deepEqual(asked, [], "the form that was sent keeps its marks and asks nothing");
@@ -105,7 +106,6 @@ async function walk(browser, base, { PAGE, mark, closed }) {
   await open();
   await marked.focus();
   await page.keyboard.press("Space");
-  // The page of the OPAC has a second form, for the copies on the way, with a button of its own.
   await page.locator('form:has(input[name="regra"]) button[value="salvar"]').focus();
   await page.keyboard.press("Enter");
   await page.waitForURL(`${base}${PAGE}?feito=salvo`);
