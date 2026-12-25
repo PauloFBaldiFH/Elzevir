@@ -725,21 +725,34 @@ fn listed(
     change: &PatronChange,
 ) -> rusqlite::Result<(Vec<Candidate>, Vec<String>)> {
     let found = crate::card_batch_reads::read_by_card(connection, cards)?;
-    let asked = Asked::of(change);
-    let mut one = connection.prepare(&format!("{} AND p.id = :patron", candidates()))?;
-    let mut patrons = Vec::with_capacity(cards.len());
     let mut not_found = Vec::new();
-    let mut seen = std::collections::BTreeSet::new();
+    let mut numbers = Vec::with_capacity(cards.len());
     for (card, id) in cards.iter().zip(found) {
         match id {
             None => not_found.push(card.clone()),
-            Some(id) if seen.insert(id) => {
-                let named = asked.deciding(&[(":patron", &id.0)]);
-                patrons.push(one.query_row(named.as_slice(), |row| candidate(row, change))?);
-            }
-            Some(_) => {}
+            Some(id) => numbers.push(id),
         }
     }
+    Ok((sent(connection, &numbers, change)?.0, not_found))
+}
+
+/// The patrons with these numbers, each once and by surname and first name, and how many
+/// were anonymized or deleted (item 5).
+fn sent(
+    connection: &Connection,
+    numbers: &[PatronId],
+    change: &PatronChange,
+) -> rusqlite::Result<(Vec<Candidate>, usize)> {
+    let asked = Asked::of(change);
+    let mut one = connection.prepare(&format!("{} AND p.id = :patron", candidates()))?;
+    let numbers: std::collections::BTreeSet<_> = numbers.iter().copied().collect();
+    let mut patrons = Vec::with_capacity(numbers.len());
+    for id in &numbers {
+        let named = asked.deciding(&[(":patron", &id.0)]);
+        let found = one.query_row(named.as_slice(), |row| candidate(row, change));
+        patrons.extend(found.optional()?);
+    }
+    let gone = numbers.len() - patrons.len();
     patrons.sort_by(|left, right| {
         (&left.surname, &left.first_name, left.patron).cmp(&(
             &right.surname,
@@ -747,7 +760,7 @@ fn listed(
             right.patron,
         ))
     });
-    Ok((patrons, not_found))
+    Ok((patrons, gone))
 }
 
 fn preview(
@@ -756,10 +769,20 @@ fn preview(
     change: &PatronChange,
     day: Date,
 ) -> rusqlite::Result<Result<Preview, ChoiceRefusal>> {
-    let (patrons, not_found) = match choice {
-        Choice::Cards(cards) => listed(connection, cards, change)?,
+    let mut shown = Preview::default();
+    let patrons = match choice {
+        Choice::Cards(cards) => {
+            let (patrons, not_found) = listed(connection, cards, change)?;
+            shown.not_found = not_found;
+            patrons
+        }
+        Choice::Patrons(numbers) => {
+            let (patrons, gone) = sent(connection, numbers, change)?;
+            shown.gone = gone;
+            patrons
+        }
         Choice::Filter(filter) => match filtered(connection, filter, change, day)? {
-            Ok(patrons) => (patrons, Vec::new()),
+            Ok(patrons) => patrons,
             Err(total) => return Ok(Err(ChoiceRefusal::TooMany(total))),
         },
     };
@@ -767,10 +790,6 @@ fn preview(
     let ages = match change {
         PatronChange::Category(new) => crate::category_ages::range_of(connection, new.category)?,
         _ => AgeRange::default(),
-    };
-    let mut shown = Preview {
-        not_found,
-        ..Preview::default()
     };
     for patron in patrons {
         match patron.decision {
