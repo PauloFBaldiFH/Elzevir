@@ -1762,6 +1762,22 @@
       "consumers": ["catalog", "periodic_run"]
     },
     {
+      "key": "catalog.portal.harvest_items",
+      "type": "boolean",
+      "koha_default": false,
+      "koha_empty": false,
+      "exceptions": [],
+      "koha_origin": ["OAI-PMH:ConfFile"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "harvest-sets-title",
+      "question": "choice-harvest-items",
+      "search_words": "choice-harvest-items-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["harvest"]
+    },
+    {
       "key": "catalog.portal.opac_on_order",
       "type": "boolean",
       "koha_default": false,

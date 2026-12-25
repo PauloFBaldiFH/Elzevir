@@ -1478,6 +1478,11 @@ const MIGRATIONS: &[&str] = &[
     include_str!("module_settings.sql"),
     // 365: the Works with no Instance, in an index of their own (moving.md, item 28).
     include_str!("lone_works.sql"),
+    // 366: the reports that answer by address (reports.md, "Reports by address").
+    include_str!("report_addresses.sql"),
+    // 367: the choice of sending the Items to who harvests (oai-pmh.md, items 15a and 15b),
+    // a column and a trigger added by `harvest_items::migrate` when missing.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1728,6 +1733,8 @@ const TERMINAL_HOLDS_VERSION: i64 = 357;
 const DESK_SOUNDS_VERSION: i64 = 362;
 /// The migration that adds the choices about holds at the desk.
 const HOLD_DESK_CHOICES_VERSION: i64 = 363;
+/// The migration of the choice of sending the Items to who harvests (W4-17).
+const HARVEST_ITEMS_VERSION: i64 = 367;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2049,6 +2056,7 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
             crate::circulation_settings::add_hold_columns(connection)?;
         }
         ON_THE_WAY_VERSION => crate::on_the_way::add_choice(connection)?,
+        HARVEST_ITEMS_VERSION => crate::harvest_items::migrate(connection)?,
         BLOCK_ROWS_VERSION => {
             crate::circulation_settings::add_checkout_block_columns(connection)?;
             crate::circulation_settings::add_checkin_block_columns(connection)?;

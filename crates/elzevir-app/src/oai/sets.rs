@@ -286,6 +286,14 @@ pub enum OaiSetError {
 
 /// Port: the sets as the staff changes them. The store implements it.
 pub trait OaiSetEditor: OaiSetStore {
+    /// How many records the public sees have an Item it sees too: what the choice of
+    /// sending the Items is about (item 15a).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn records_with_items(&self) -> Result<u64, OaiUnavailable>;
+
     /// Applies `command` as `actor`, waiting for the writer.
     ///
     /// # Errors

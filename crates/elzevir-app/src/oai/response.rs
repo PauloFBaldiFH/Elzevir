@@ -362,9 +362,17 @@ fn metadata(
     format: MetadataFormat,
 ) -> Result<Option<String>, OaiRecordError> {
     if format == MetadataFormat::Bibframe {
-        return Ok(super::bibframe(catalog, instance, &settings.resources)?);
+        let items = catalog.sends_items()?;
+        return Ok(super::bibframe(
+            catalog,
+            instance,
+            &settings.resources,
+            items,
+        )?);
     }
-    let Some(marc) = super::marc(catalog, instance)? else {
+    // Dublin Core has nothing to say of an Item.
+    let items = format != MetadataFormat::OaiDc && catalog.sends_items()?;
+    let Some(marc) = super::marc(catalog, instance, items)? else {
         return Ok(None);
     };
     if format == MetadataFormat::OaiDc {

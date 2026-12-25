@@ -4,6 +4,7 @@
 //! Every change to an institution's data is one of these values, sent to the writer
 //! thread. Commands that change credentials use a separate audit payload.
 
+use crate::reports::address::{AddressChange, Validity};
 use crate::reports::studio::LibraryChange;
 use crate::restrictions::StaffRestrictionCommand;
 use std::collections::BTreeSet;
@@ -102,6 +103,9 @@ pub enum WriteCommand {
     /// which one.
     #[serde(skip)]
     DeleteReportResult(StaffId, i64, crate::reports::kept::ResultId),
+    /// A change to what answers by address, and the keys (reports.md, "Reports by address").
+    #[serde(skip)]
+    ChangeReportAddress(StaffId, AddressChange),
     /// `reports.bring_groups`: the groups of reports the switch from Koha found, by name. One
     /// already here stays as it is (reports.md, "Reports of the institution", item 8).
     #[serde(skip)]
@@ -346,6 +350,14 @@ enum AuditPayload<'a> {
     ReportResultDeleted {
         report_id: i64,
         result: i64,
+    },
+    ReportAddress {
+        report_id: i64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        minutes: Option<i64>,
+    },
+    ReportKey {
+        name: &'a str,
     },
     ReportShare {
         report_id: i64,
@@ -1166,6 +1178,7 @@ impl WriteCommand {
                 report_id: *report_id,
                 result: result.0,
             },
+            Self::ChangeReportAddress(_, change) => address_audit(change),
             Self::SaveReport(_, draft) => AuditPayload::Report {
                 report_id: draft.id,
                 previous_revision: draft.revision,
@@ -1306,6 +1319,7 @@ impl WriteCommand {
             Self::ChangeReportGroup { .. } => "reports.group",
             Self::KeepReportResult(..) => "reports.keep",
             Self::DeleteReportResult(..) => "reports.delete_result",
+            Self::ChangeReportAddress(_, change) => change.kind(),
             Self::ImportMovements(_) => "movements.import",
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportRecipe(_) => "recipe.import",
@@ -1405,6 +1419,7 @@ impl WriteCommand {
             Self::RecordReportRun(_, _)
             | Self::KeepReportResult(..)
             | Self::DeleteReportResult(..) => Permission::RunReports,
+            Self::ChangeReportAddress(_, change) => change.permission(),
             Self::SaveReport(_, _)
             | Self::ChangeReportLibrary { .. }
             | Self::ChangeReportGroup { .. } => Permission::ReportStudio,
@@ -1676,6 +1691,10 @@ impl WriteCommand {
             Self::RecordReportRun(_, _)
             | Self::KeepReportResult(..)
             | Self::DeleteReportResult(..)
+            | Self::ChangeReportAddress(
+                _,
+                AddressChange::NewKey(_) | AddressChange::DeleteKey { .. },
+            )
             | Self::ChangeReportLibrary {
                 change: LibraryChange::Favorite(_),
                 ..
@@ -1762,6 +1781,26 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
         },
         _ => return None,
     })
+}
+
+/// Payload of what is done to the address of a report and to the keys that open it; never the
+/// hash of a key.
+fn address_audit(change: &AddressChange) -> AuditPayload<'_> {
+    match change {
+        AddressChange::Mark {
+            report_id,
+            validity,
+        } => AuditPayload::ReportAddress {
+            report_id: *report_id,
+            minutes: validity.map(Validity::minutes),
+        },
+        AddressChange::Publish { report_id, .. } => AuditPayload::ReportAddress {
+            report_id: *report_id,
+            minutes: None,
+        },
+        AddressChange::NewKey(key) => AuditPayload::ReportKey { name: &key.name },
+        AddressChange::DeleteKey { name, .. } => AuditPayload::ReportKey { name },
+    }
 }
 
 /// The audit payload of the serial issue commands that carry language packs: the late

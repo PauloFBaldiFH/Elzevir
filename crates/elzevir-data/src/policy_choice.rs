@@ -216,6 +216,8 @@ pub enum Channel {
     PeriodicRun,
     /// The staff screens of the catalog.
     Catalog,
+    /// The OAI-PMH server, where other catalogs harvest this one.
+    Harvest,
 }
 
 /// Everything the registry declares about one choice.
