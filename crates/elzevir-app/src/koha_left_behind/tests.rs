@@ -178,11 +178,12 @@ fn additional_fields_say_how_many_records_fill_them() {
         "CREATE TABLE `additional_fields` (`id` int, `tablename` varchar(255), `name` \
          varchar(255));\n\
          INSERT INTO `additional_fields` VALUES (1,'subscription','Shelf'),\
-         (2,'aqbasket','Process number');\n\
+         (2,'aqorders','Room'),(3,'aqbasket','Process number');\n\
          CREATE TABLE `additional_field_values` (`id` int, `field_id` int, `value` \
          varchar(255));\n\
          INSERT INTO `additional_field_values` VALUES (1,2,'hidden'),(2,2,'hidden');",
     );
+    // The basket's field comes, so it is not left behind.
     let field = |table: &str, name: &str, values| LeftLine::AdditionalField {
         table: table.to_owned(),
         name: name.to_owned(),
@@ -191,7 +192,7 @@ fn additional_fields_say_how_many_records_fill_them() {
     assert_eq!(
         left.lines,
         [
-            field("aqbasket", "Process number", 2),
+            field("aqorders", "Room", 2),
             field("subscription", "Shelf", 0)
         ]
     );

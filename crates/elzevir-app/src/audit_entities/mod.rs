@@ -464,6 +464,8 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
             }
         },
         WriteCommand::PatronLists(_) => Touched::Nothing(Untouched::PatronPrivate),
+        WriteCommand::RecordReports(_) => as_variant!(output, WriteOutput::RecordReported)
+            .map_or(Touched::Nothing(Untouched::Run), |instance| one(E::Instance, instance.0)),
         WriteCommand::Appearance(_) => one(E::Settings, APPEARANCE),
         WriteCommand::AuthorTable(_) | WriteCommand::CatalogSettings(_) => one(E::Settings, CATALOG_SETTINGS),
         WriteCommand::OpacRules(_) => one(E::Settings, OPAC_SETTINGS),
@@ -487,6 +489,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::OrderLines(command) => families::line(command, output),
         WriteCommand::Invoices(command) => families::invoice(command, output),
         WriteCommand::PurchaseFiles(command) => families::purchase_file(command),
+        WriteCommand::PurchaseFields(command) => families::purchase_field(command),
         WriteCommand::LateOrders(command) => families::late_order(command),
         WriteCommand::Budgets(command) => families::budget(command, output),
         // The run is in the history of its task (tasks.md, item 5).

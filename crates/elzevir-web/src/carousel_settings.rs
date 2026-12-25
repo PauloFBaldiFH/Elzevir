@@ -4,10 +4,11 @@
 
 use std::sync::Arc;
 
-use axum::Form;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
+use axum::routing::post;
+use axum::{Form, Router};
 use elzevir_app::appearance::{Appearance, AppearanceCommand};
 use elzevir_app::carousel::{
     CarouselCount, CarouselModel, CarouselRead, CarouselSettings, CarouselSource, HomeCarousel,
@@ -25,6 +26,11 @@ use crate::security::tokens_match;
 
 /// The value of the source that means the new titles.
 const NEW_TITLES: &str = "novidades";
+
+/// The addresses of the carousel's group.
+pub(crate) fn routes() -> Router<AppState> {
+    Router::new().route("/equipe/admin/aparencia/carrossel", post(save))
+}
 
 const fn model_key(model: CarouselModel) -> &'static str {
     match model {

@@ -11,6 +11,7 @@
 <p class="form-hint">{{ t.get("sources-hint") }}</p>
 <p class="servers-file"><a href="/equipe/admin/servidores/importar">{{ t.get("sources-import") }}</a> <a href="/equipe/admin/servidores/exportar?formato=json" download>{{ t.get("sources-export-json") }}</a> <a href="/equipe/admin/servidores/exportar?formato=csv" download>{{ t.get("sources-export-csv") }}</a></p>
 {% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}"{% if focus_notice %} tabindex="-1" autofocus{% endif %}>{{ notice.text }}</p>{% endif %}
+{% if let Some(text) = newcomers %}<p class="form-hint"><a href="/equipe/admin/servidores/lista-inicial">{{ text }}</a></p>{% endif %}
 <nav class="contents-tabs" aria-label="{{ t.get("sources-tabs") }}">{% for tab in tabs %}<a href="{{ tab.url }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}</nav>
 {% if let Some(link) = alone %}<p class="servers-warning"><a href="{{ link.url }}">{{ link.label }}</a></p>{% endif %}
 {% if let Some(text) = warning %}<p class="codes-alert codes-refused servers-warning">{{ text }}</p>{% endif %}

@@ -261,6 +261,10 @@ fn migrate_after_lines(
         crate::koha_invoice_files_cli::run(store, files, plan)
             .map_err(|e| format!("files of invoices: {e}"))?,
     );
+    report.push(
+        crate::koha_purchase_fields_cli::run(store, plan)
+            .map_err(|e| format!("fields of baskets and invoices: {e}"))?,
+    );
     Ok(())
 }
 

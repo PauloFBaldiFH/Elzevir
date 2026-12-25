@@ -11,14 +11,16 @@ use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::item_list::{
     FoundItem, ItemList, ItemListChange, ItemResult, ListColumn, ListKind, ListLine, ListLoans,
-    ListedFields, ListedOutcome,
+    ListRefusal, ListSet, ListedFields, ListedOutcome,
 };
 use elzevir_app::item_status::ItemStatusChanged;
 use elzevir_app::items::ItemFields;
+use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{
     BranchId, CollectionId, InstanceId, ItemId, Money, PolicyId, SublocationId,
 };
 use elzevir_domain::item_note::ItemNotes;
+use elzevir_domain::staff_policy::StaffPolicy;
 use elzevir_domain::statement::{EntityKind, EntityRef, Statement};
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -26,6 +28,7 @@ use crate::catalog::{record_changed, refused, status_at};
 use crate::item_status::kept_from_withdrawal;
 use crate::items::check_places;
 use crate::returns::{LoanEnd, close_loan};
+use crate::staff_profiles::Standing;
 use crate::statements::{read_statements, replace_property};
 use crate::{CommandFailed, StoreError, WriteTx};
 
@@ -47,6 +50,11 @@ pub(crate) fn change_item_list(
         .rechecked()
         .map_err(|refusal| refused(CatalogRefusal::ItemList(refusal)))?;
     let connection = tx.connection();
+    if let Some(field) = beyond_the_account(connection, tx.actor(), &change)? {
+        return Err(refused(CatalogRefusal::ItemList(
+            ListRefusal::NotForAccount(field),
+        )));
+    }
     let mut outcomes = Vec::with_capacity(change.items.len());
     let mut changed_instances: Vec<InstanceId> = Vec::new();
     for &item in &change.items {
@@ -118,6 +126,37 @@ pub(crate) fn change_item_list(
         record_changed(tx, instance)?;
     }
     Ok(CatalogOutput::ItemListChanged(outcomes))
+}
+
+/// The first field of the change that the account may not set: one that changes only some
+/// fields of Items keeps to those the library chose (item-batches.md, item 42). No account
+/// is the code itself (tests, the command line), as for every command.
+///
+/// Koha: `tools/batchMod.pl` and `cataloguing/additem.pl`, which draw no field for the
+/// others.
+fn beyond_the_account(
+    connection: &Connection,
+    actor: Option<i64>,
+    change: &ItemListChange,
+) -> Result<Option<ListColumn>, StoreError> {
+    let Some(actor) = actor else {
+        return Ok(None);
+    };
+    let limited = match crate::staff_profiles::standing(connection, actor)? {
+        Standing::Active(granted) => !granted.contains(&Permission::Cataloguing),
+        Standing::NoAccount | Standing::Disabled => false,
+    };
+    if !limited {
+        return Ok(None);
+    }
+    let chosen = StaffPolicy::resolve(&crate::policy::staff_row(connection)?)
+        .limited_item_fields()
+        .value;
+    Ok(change
+        .set
+        .iter()
+        .map(ListSet::column)
+        .find(|column| !chosen.allows(column.name())))
 }
 
 /// The statements' subject that is `item`.
