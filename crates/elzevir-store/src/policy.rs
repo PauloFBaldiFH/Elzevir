@@ -35,7 +35,7 @@ use elzevir_domain::policy_consent::PolicyConsent;
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::return_claim::ClaimCharge;
 use elzevir_domain::service_idle::ServiceIdle;
-use elzevir_domain::staff_policy::StaffRow;
+use elzevir_domain::staff_policy::{FirstWeekday, StaffRow};
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::withdrawal::WithdrawalBlocks;
 use rusqlite::{Connection, OptionalExtension, Row};
@@ -144,7 +144,8 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
     Ok(connection
         .query_row(
             "SELECT protect_system_accounts, record_sign_ins, row_version,
-                    wrong_passwords_before_wait, session_minutes, desk_sounds
+                    wrong_passwords_before_wait, session_minutes, desk_sounds,
+                    first_weekday
                FROM staff_settings WHERE id = 1",
             [],
             |row| {
@@ -155,6 +156,7 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
                     wrong_passwords_before_wait: row.get(3)?,
                     session_minutes: row.get(4)?,
                     desk_sounds: flag(row, 5)?,
+                    first_weekday: named(row, 6, FirstWeekday::from_koha)?,
                 })
             },
         )
