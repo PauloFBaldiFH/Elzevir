@@ -52,6 +52,7 @@
 /equipe/admin/regras/historico: circulation_policy money_policy
 /equipe/admin/saude: tasks
 /equipe/admin/servidores: catalog_servers
+/equipe/admin/servidores/descobrir: catalog_servers
 /equipe/admin/servidores/importar: catalog_servers
 /equipe/admin/servidores/novo: catalog_servers
 /equipe/admin/tarefas: tasks

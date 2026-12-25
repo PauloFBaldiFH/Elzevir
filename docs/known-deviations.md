@@ -502,3 +502,16 @@ date: 2026-12-24
 ```
 
 Koha applies every line of an offline desk over what it finds: it lends an Item that was lent to somebody else since, ending the newer loan before it began; it takes away what was set aside for another patron; it renews when the patron already has the Item; and the same line sent twice renews or pays twice. In Elzevir each of these waits in a list for a person, and a line sent again does nothing. These are 5 of the 14 recorded cases; the due dates, the loan of somebody else ended at the line's moment, and the return are the same as Koha's ([offline circulation](specs/circulation/offline.md), item 21).
+
+## DEV-0037: The fee of a hold on a title is always the one the patron was told
+
+```deviation
+id: DEV-0037
+area: reservas
+koha: Koha::Hold::calculate_hold_fee, C4::Reserves::AddReserve
+scenarios: crates/elzevir-store/tests/data/koha-hold-fees-oracle.tsv
+decided_by: Paulo
+date: 2026-12-22
+```
+
+Koha works out the fee of a hold on a title after placing it, from the Items the patron could still hold. The hold just placed counts against the patron's own limits, so with one hold allowed per record, Koha's default, or at the last hold the category allows, no Item is left and nothing is charged, though the portal had announced the fee. Koha also counts the Items that are lost. Elzevir works the fee out before placing the hold, from the Items that may answer it, and charges what it told the patron. These are 6 of the 120 recorded cases; the others are the same as Koha's ([hold fees](specs/circulation/hold-fees.md), item 7).

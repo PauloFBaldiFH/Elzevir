@@ -725,6 +725,25 @@ opac-lists-none = The library has not published any list yet.
 opac-lists-all = All lists
 opac-list-sort = Order
 opac-list-sort-apply = Sort
+popular-title = Most popular
+popular-by = Show the
+popular-borrowed = Most borrowed
+popular-held = Most held
+popular-period = In the
+popular-months = { $count ->
+    [one] last month
+   *[other] last { $count } months
+}
+popular-branch = Library
+popular-every-branch = Every library
+popular-show = Show
+popular-none = No title was borrowed or held by enough people in this period.
+popular-how = Counted once a day over everyone. A title is here only when at least three people took part, and nobody is identified.
+choice-popular-titles = Have a page of the most borrowed and most held titles in the OPAC?
+choice-popular-titles-search = opac, portal, popular, most borrowed, most held, top, best, showcase, OpacTopissue
+popular-choice-no = No: only the showcases you put on a page show them
+popular-choice-yes = Yes: the OPAC bar has “Most popular”, and the showcases lead to it
+popular-choice-hint = A title appears only when at least three people borrowed or held it, so nobody can tell who did.
 opac-list-empty = This list has no titles to show yet.
 opac-list-save = Save list
 opac-list-pages = Pages of the list
@@ -3536,6 +3555,16 @@ choice-decrease-loan-high-holds-control = How are the waiting holds compared wit
 choice-decrease-loan-high-holds-control-search = holds, waiting, count, items, threshold, decreaseLoanHighHoldsControl
 choice-decrease-loan-high-holds-control-static = Shorter once the holds on the title exceed the number
 choice-decrease-loan-high-holds-control-dynamic = Shorter once the holds exceed the title's holdable items plus the number
+choice-hold-fee-mode = When does the patron pay the fee of a hold? How much comes from the circulation rules; without a rule there is no fee.
+choice-hold-fee-mode-search = holds, fee, charge, account, moment, queue, checkout, HoldFeeMode
+choice-hold-fee-mode-not_always = When the hold is placed, only if every item is on loan and somebody else is already waiting
+choice-hold-fee-mode-any_time_is_placed = Whenever a hold is placed
+choice-hold-fee-mode-any_time_is_collected = When the held item is lent to the patron
+choice-title-hold-fee = When the items of a title have different hold fees, which one does a hold on the title pay?
+choice-title-hold-fee-search = holds, title, fee, items, highest, lowest, most common, TitleHoldFeeStrategy
+choice-title-hold-fee-highest = The highest
+choice-title-hold-fee-lowest = The lowest, which is none when one of the items has no fee
+choice-title-hold-fee-most_common = The one most items have
 choice-decrease-loan-high-holds-value = How many waiting holds are allowed before a loan is shorter?
 choice-decrease-loan-high-holds-value-search = holds, waiting, number, threshold, decreaseLoanHighHoldsValue
 choice-decrease-loan-high-holds-duration = How many days does the shorter loan last, where no circulation rule sets it?
@@ -5578,6 +5607,7 @@ circulation-desk = Desk at
 checkout-done = Lent until { $date }: { $barcode }.
 checkout-alert-lost = The item was lost; it is found now.
 checkout-alert-debt = The patron owes { $amount }. The library chose to only warn below the checkout debt limit (Administration > Policy choices).
+checkout-hold-fee = Hold fee of { $amount } added to the patron's account. The amount comes from the “Hold fee” rule (Administration > Circulation rules).
 checkout-alert-returned = Another patron had this item; it was returned first.
 checkout-alert-shortened = Loan shortened to { $days ->
     [one] 1 day
@@ -6612,6 +6642,11 @@ title-holds-no-item = This title has no item with a barcode, so there is nothing
 title-holds-one-at-a-time = The library chose to place holds on one title at a time, under “Holds” in Policy choices. Open each title and place its hold there.
 title-holds-too-many = Select at most { $most } titles at a time.
 hold-placed = Hold placed, place { $position } in the queue.
+hold-fee-now = Hold fee: { $amount }, added to the patron's account when the hold is placed.
+hold-fee-at-pickup = Hold fee: { $amount }, added to the patron's account when the item is lent.
+hold-fee-of-item = hold fee { $amount }
+hold-fee-charged = Hold fee of { $amount } added to the patron's account. The amount comes from the “Hold fee” rule (Administration > Circulation rules).
+hold-fee-due-at-pickup = This hold has a fee of { $amount }, added to the patron's account when the item is lent. The amount comes from the “Hold fee” rule (Administration > Circulation rules).
 hold-cancelled = Hold cancelled.
 checkin-hold-cancelled-on-request = The hold that waited for this Item was cancelled, as its patron had asked.
 checkin-hold-reserved = It fills a hold to pick up at { $branch }.
@@ -7288,6 +7323,8 @@ opac-cite-left-out = { $count ->
 }
 opac-hold-hint = The first copy to come free is set aside for you at the library you choose; we let you know when it is waiting.
 opac-hold-choose-hint = The library asks you to choose the item. It is set aside for you at the library you choose when it comes free; we let you know when it is waiting.
+opac-hold-fee-now = This hold costs { $amount }, added to your account when you place it.
+opac-hold-fee-at-pickup = This hold costs { $amount }, added to your account when you borrow the item.
 opac-hold-which = Which item
 opac-hold-next-available = The next item available
 opac-hold-which-several = Which items
@@ -12186,6 +12223,50 @@ sources-choice-failed = The choice was not kept, because the system did not answ
 sources-import = Import a list
 sources-export-json = Export the list (JSON)
 sources-export-csv = Export for a spreadsheet (CSV)
+sources-discovery-title = Discover servers
+sources-discovery-about = Elzevir reads the directories where libraries publish their servers and tests each one with up to three searches, one server at a time. It takes hours and goes on in the background, also after Elzevir is closed and opened again. No server enters the list until you choose it.
+sources-discovery-progress = Progress
+sources-discovery-running = Going on. You can leave this page.
+sources-discovery-paused = Stopped for now. What it found is kept.
+sources-discovery-finished = Finished.
+sources-discovery-pages = { $read } of { $all } pages of directories read.
+sources-discovery-pages-failed = { $count ->
+        [one] 1 page did not answer, and its servers are missing here.
+       *[other] { $count } pages did not answer, and their servers are missing here.
+    }
+sources-discovery-servers = { $tested } of { $all } servers tested.
+sources-discovery-limited = Only servers of: { $countries }.
+sources-discovery-pause = Stop for now
+sources-discovery-resume = Go on
+sources-discovery-refresh = Show the progress now
+sources-discovery-found = What it found
+sources-discovery-tabs = Kinds of result
+sources-discovery-tab-usable = Can be used ({ $count })
+sources-discovery-tab-password = Need a password ({ $count })
+sources-discovery-tab-moved = Moved ({ $count })
+sources-discovery-tab-useless = Not accepted ({ $count })
+sources-discovery-tab-failed = Did not work ({ $count })
+sources-discovery-count = { $count ->
+        [0] No server here yet that the list lacks.
+        [one] 1 server that the list lacks.
+       *[other] { $count } servers that the list lacks. Page { $page } of { $pages }.
+    }
+sources-discovery-confirm = Add the ones ticked to the list
+sources-discovery-tested-on = Tested on
+sources-discovery-slow = It works, but took more than 5 seconds to answer.
+sources-discovery-unsteady = It worked once and then stopped answering. Test it again before using it.
+sources-discovery-libraries = Published for { $count } libraries.
+sources-discovery-password = It refused who it does not know: “{ $said }”. Next step: ask that library for a login and add the server with it.
+sources-discovery-moved = It answers at another address: { $address }. Next step: add a server with that address.
+sources-discovery-finds-anything = It finds records for a word that no record has, so its answers cannot be trusted.
+sources-discovery-finds-nothing = It found nothing for words that any catalog has.
+sources-discovery-start-title = Start
+sources-discovery-again-title = Start again
+sources-discovery-start-hint = Write the countries that interest the library, and the discovery is shorter. A server whose address does not say its country is tested only when this field is empty. Starting again erases the results above; the list of servers does not change.
+sources-discovery-countries = Countries, two letters each
+sources-discovery-countries-refused = “{ $part }” is not a country, so nothing started. Next step: write two letters for each one, such as BR, PT, up to 20.
+sources-discovery-start = Discover
+sources-discovery-again = Discover again
 sources-starting-title = Public servers
 sources-starting-about = Elzevir comes with a list of libraries that let others copy their records. None of them is in use: you see the list and choose.
 sources-starting-see = See the public servers

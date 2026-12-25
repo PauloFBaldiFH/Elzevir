@@ -1769,6 +1769,16 @@ choice-decrease-loan-high-holds-control = Como as reservas em espera são compar
 choice-decrease-loan-high-holds-control-search = reservas, espera, contagem, exemplares, limite, decreaseLoanHighHoldsControl
 choice-decrease-loan-high-holds-control-static = Mais curto quando as reservas do título passam do número
 choice-decrease-loan-high-holds-control-dynamic = Mais curto quando as reservas passam dos exemplares reserváveis do título mais o número
+choice-hold-fee-mode = Quando o leitor paga a tarifa de uma reserva? O valor vem das regras de circulação; sem regra, não há tarifa.
+choice-hold-fee-mode-search = reservas, tarifa, cobrança, conta, momento, fila, empréstimo, HoldFeeMode
+choice-hold-fee-mode-not_always = Ao reservar, só se todos os exemplares estão emprestados e outra pessoa já espera
+choice-hold-fee-mode-any_time_is_placed = Sempre que uma reserva é feita
+choice-hold-fee-mode-any_time_is_collected = Quando o exemplar reservado é emprestado ao leitor
+choice-title-hold-fee = Quando os exemplares de um título têm tarifas de reserva diferentes, qual delas vale para a reserva do título?
+choice-title-hold-fee-search = reservas, título, tarifa, exemplares, maior, menor, mais comum, TitleHoldFeeStrategy
+choice-title-hold-fee-highest = A maior
+choice-title-hold-fee-lowest = A menor, que é nenhuma quando um dos exemplares não tem tarifa
+choice-title-hold-fee-most_common = A que a maioria dos exemplares tem
 choice-decrease-loan-high-holds-value = Quantas reservas em espera são aceitas antes de o empréstimo ficar mais curto?
 choice-decrease-loan-high-holds-value-search = reservas, espera, número, limite, decreaseLoanHighHoldsValue
 choice-decrease-loan-high-holds-duration = Quantos dias dura o empréstimo mais curto, onde nenhuma regra de circulação o define?
@@ -3818,6 +3828,7 @@ circulation-desk = Balcão em
 checkout-done = Emprestado até { $date }: { $barcode }.
 checkout-alert-lost = O exemplar estava perdido; agora foi encontrado.
 checkout-alert-debt = O leitor deve { $amount }. A biblioteca escolheu só avisar abaixo do teto de dívida para empréstimo (Administração > Escolhas de política).
+checkout-hold-fee = Tarifa de reserva de { $amount } lançada na conta do leitor. O valor vem da regra “Tarifa de reserva” (Administração > Regras de circulação).
 checkout-alert-returned = Outro leitor tinha este exemplar; ele foi devolvido antes.
 checkout-alert-shortened = Prazo reduzido para { $days ->
     [one] 1 dia
@@ -4850,6 +4861,11 @@ title-holds-no-item = Este título não tem exemplar com código de barras, ent�
 title-holds-one-at-a-time = A biblioteca escolheu reservar um título por vez, em “Reservas”, na página Escolhas de política. Abra cada título e faça a reserva ali.
 title-holds-too-many = Selecione no máximo { $most } títulos por vez.
 hold-placed = Reserva feita, { $position }º na fila.
+hold-fee-now = Tarifa de reserva: { $amount }, lançada na conta do leitor ao fazer a reserva.
+hold-fee-at-pickup = Tarifa de reserva: { $amount }, lançada na conta do leitor quando o exemplar for emprestado.
+hold-fee-of-item = tarifa de reserva { $amount }
+hold-fee-charged = Tarifa de reserva de { $amount } lançada na conta do leitor. O valor vem da regra “Tarifa de reserva” (Administração > Regras de circulação).
+hold-fee-due-at-pickup = Esta reserva tem tarifa de { $amount }, lançada na conta do leitor quando o exemplar for emprestado. O valor vem da regra “Tarifa de reserva” (Administração > Regras de circulação).
 hold-cancelled = Reserva cancelada.
 checkin-hold-cancelled-on-request = A reserva que aguardava este exemplar foi cancelada, como o leitor havia pedido.
 checkin-hold-reserved = Atende a uma reserva com retirada em { $branch }.
@@ -5529,6 +5545,8 @@ opac-cite-left-out = { $count ->
 }
 opac-hold-hint = O primeiro exemplar que ficar livre é separado para você na biblioteca escolhida; avisamos quando estiver à sua espera.
 opac-hold-choose-hint = A biblioteca pede que você escolha o exemplar. Ele é separado para você na biblioteca escolhida quando ficar livre; avisamos quando estiver à sua espera.
+opac-hold-fee-now = Esta reserva custa { $amount }, lançados na sua conta ao confirmar.
+opac-hold-fee-at-pickup = Esta reserva custa { $amount }, lançados na sua conta quando você pegar o exemplar emprestado.
 opac-hold-which = Qual exemplar
 opac-hold-next-available = O próximo exemplar disponível
 opac-hold-which-several = Quais exemplares
@@ -8807,6 +8825,25 @@ opac-lists-none = A biblioteca ainda não publicou nenhuma lista.
 opac-lists-all = Todas as listas
 opac-list-sort = Ordem
 opac-list-sort-apply = Ordenar
+popular-title = Mais procurados
+popular-by = Mostrar os
+popular-borrowed = Mais emprestados
+popular-held = Mais reservados
+popular-period = No período
+popular-months = { $count ->
+    [one] último mês
+   *[other] últimos { $count } meses
+}
+popular-branch = Biblioteca
+popular-every-branch = Todas as bibliotecas
+popular-show = Mostrar
+popular-none = Nenhum título foi emprestado ou reservado por gente suficiente neste período.
+popular-how = Contado uma vez por dia, somando todas as pessoas. Um título só aparece aqui com pelo menos três pessoas, e ninguém é identificado.
+choice-popular-titles = Ter no OPAC uma página dos títulos mais emprestados e mais reservados?
+choice-popular-titles-search = opac, portal, populares, mais emprestados, mais reservados, mais procurados, vitrine, OpacTopissue
+popular-choice-no = Não: só aparecem nas vitrines que você puser em uma página
+popular-choice-yes = Sim: a barra do OPAC ganha “Mais procurados”, e as vitrines levam até lá
+popular-choice-hint = Um título só aparece com pelo menos três pessoas que o levaram ou reservaram, para ninguém descobrir quem foi.
 opac-list-empty = Esta lista ainda não tem títulos para mostrar.
 opac-list-save = Salvar lista
 opac-list-pages = Páginas da lista
@@ -12180,6 +12217,50 @@ sources-choice-failed = A escolha não foi guardada, porque o sistema não respo
 sources-import = Importar uma lista
 sources-export-json = Exportar a lista (JSON)
 sources-export-csv = Exportar para planilha (CSV)
+sources-discovery-title = Descobrir servidores
+sources-discovery-about = O Elzevir lê os diretórios em que as bibliotecas publicam os seus servidores e testa cada um com até três buscas, um servidor por vez. Leva horas e continua em segundo plano, também depois de fechar e abrir o Elzevir. Nenhum servidor entra na lista sem você escolher.
+sources-discovery-progress = Andamento
+sources-discovery-running = Em andamento. Você pode sair desta página.
+sources-discovery-paused = Parada por enquanto. O que ela achou está guardado.
+sources-discovery-finished = Terminada.
+sources-discovery-pages = { $read } de { $all } páginas de diretórios lidas.
+sources-discovery-pages-failed = { $count ->
+        [one] 1 página não respondeu, e os servidores dela faltam aqui.
+       *[other] { $count } páginas não responderam, e os servidores delas faltam aqui.
+    }
+sources-discovery-servers = { $tested } de { $all } servidores testados.
+sources-discovery-limited = Só servidores de: { $countries }.
+sources-discovery-pause = Parar por enquanto
+sources-discovery-resume = Continuar
+sources-discovery-refresh = Mostrar o andamento agora
+sources-discovery-found = O que ela achou
+sources-discovery-tabs = Tipos de resultado
+sources-discovery-tab-usable = Dá para usar ({ $count })
+sources-discovery-tab-password = Pedem senha ({ $count })
+sources-discovery-tab-moved = Mudaram ({ $count })
+sources-discovery-tab-useless = Não aceitos ({ $count })
+sources-discovery-tab-failed = Não funcionaram ({ $count })
+sources-discovery-count = { $count ->
+        [0] Ainda não há aqui servidor que falte na lista.
+        [one] 1 servidor que falta na lista.
+       *[other] { $count } servidores que faltam na lista. Página { $page } de { $pages }.
+    }
+sources-discovery-confirm = Incluir os marcados na lista
+sources-discovery-tested-on = Testado em
+sources-discovery-slow = Funciona, mas levou mais de 5 segundos para responder.
+sources-discovery-unsteady = Funcionou uma vez e depois parou de responder. Teste de novo antes de usar.
+sources-discovery-libraries = Publicado para { $count } bibliotecas.
+sources-discovery-password = Recusou quem não conhece: “{ $said }”. Próximo passo: peça um login a essa biblioteca e inclua o servidor com ele.
+sources-discovery-moved = Responde em outro endereço: { $address }. Próximo passo: inclua um servidor com esse endereço.
+sources-discovery-finds-anything = Acha registros para uma palavra que nenhum registro tem, então não dá para confiar nas respostas.
+sources-discovery-finds-nothing = Não achou nada para palavras que qualquer catálogo tem.
+sources-discovery-start-title = Começar
+sources-discovery-again-title = Começar de novo
+sources-discovery-start-hint = Escreva os países que interessam à biblioteca, e a descoberta fica mais curta. Um servidor cujo endereço não diz o país só é testado quando este campo está vazio. Começar de novo apaga os resultados acima; a lista de servidores não muda.
+sources-discovery-countries = Países, com duas letras cada
+sources-discovery-countries-refused = “{ $part }” não é um país, por isso nada começou. Próximo passo: escreva duas letras para cada um, como BR, PT, até 20.
+sources-discovery-start = Descobrir
+sources-discovery-again = Descobrir de novo
 sources-starting-title = Servidores públicos
 sources-starting-about = O Elzevir traz uma lista de bibliotecas que deixam copiar os seus registros. Nenhuma está em uso: você vê a lista e escolhe.
 sources-starting-see = Ver os servidores públicos

@@ -1860,7 +1860,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Rule,
     },
     KohaSyspref {
         name: "ExpireReservesOnHolidays",
@@ -2154,7 +2154,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "not_always",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "HoldRatioDefault",
@@ -3911,7 +3911,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "OpacTrustedCheckout",
@@ -5444,7 +5444,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "highest",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "TraceCompleteSubfields",

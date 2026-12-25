@@ -1,0 +1,123 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/hold_fees.pl
+# placed: mode	of Items that differ	hold on	Items	other holds	per record	in all	at the hold	at the checkout
+# expired: the rule	the preference	charged
+placed	not_always	highest	Item 1	on the shelf	none	5	10	-	-
+placed	not_always	highest	Item 1	on the shelf	one	5	10	-	-
+placed	not_always	highest	Item 1	one on the shelf	none	5	10	-	-
+placed	not_always	highest	Item 1	one on the shelf	one	5	10	-	-
+placed	not_always	highest	Item 1	on loan	none	5	10	-	-
+placed	not_always	highest	Item 1	on loan	one	5	10	1.00	-
+placed	not_always	highest	Item 3	on the shelf	none	5	10	-	-
+placed	not_always	highest	Item 3	on the shelf	one	5	10	-	-
+placed	not_always	highest	Item 3	one on the shelf	none	5	10	-	-
+placed	not_always	highest	Item 3	one on the shelf	one	5	10	-	-
+placed	not_always	highest	Item 3	on loan	none	5	10	-	-
+placed	not_always	highest	Item 3	on loan	one	5	10	3.00	-
+placed	not_always	highest	Item 4	on the shelf	none	5	10	-	-
+placed	not_always	highest	Item 4	on the shelf	one	5	10	-	-
+placed	not_always	highest	Item 4	one on the shelf	none	5	10	-	-
+placed	not_always	highest	Item 4	one on the shelf	one	5	10	-	-
+placed	not_always	highest	Item 4	on loan	none	5	10	-	-
+placed	not_always	highest	Item 4	on loan	one	5	10	-	-
+placed	not_always	highest	the record	on the shelf	none	5	10	-	-
+placed	not_always	highest	the record	on the shelf	one	5	10	-	-
+placed	not_always	highest	the record	one on the shelf	none	5	10	-	-
+placed	not_always	highest	the record	one on the shelf	one	5	10	-	-
+placed	not_always	highest	the record	on loan	none	5	10	-	-
+placed	not_always	highest	the record	on loan	one	5	10	3.00	-
+placed	any_time_is_placed	highest	Item 1	on the shelf	none	5	10	1.00	-
+placed	any_time_is_placed	highest	Item 1	on the shelf	one	5	10	1.00	-
+placed	any_time_is_placed	highest	Item 1	one on the shelf	none	5	10	1.00	-
+placed	any_time_is_placed	highest	Item 1	one on the shelf	one	5	10	1.00	-
+placed	any_time_is_placed	highest	Item 1	on loan	none	5	10	1.00	-
+placed	any_time_is_placed	highest	Item 1	on loan	one	5	10	1.00	-
+placed	any_time_is_placed	highest	Item 3	on the shelf	none	5	10	3.00	-
+placed	any_time_is_placed	highest	Item 3	on the shelf	one	5	10	3.00	-
+placed	any_time_is_placed	highest	Item 3	one on the shelf	none	5	10	3.00	-
+placed	any_time_is_placed	highest	Item 3	one on the shelf	one	5	10	3.00	-
+placed	any_time_is_placed	highest	Item 3	on loan	none	5	10	3.00	-
+placed	any_time_is_placed	highest	Item 3	on loan	one	5	10	3.00	-
+placed	any_time_is_placed	highest	Item 4	on the shelf	none	5	10	-	-
+placed	any_time_is_placed	highest	Item 4	on the shelf	one	5	10	-	-
+placed	any_time_is_placed	highest	Item 4	one on the shelf	none	5	10	-	-
+placed	any_time_is_placed	highest	Item 4	one on the shelf	one	5	10	-	-
+placed	any_time_is_placed	highest	Item 4	on loan	none	5	10	-	-
+placed	any_time_is_placed	highest	Item 4	on loan	one	5	10	-	-
+placed	any_time_is_placed	highest	the record	on the shelf	none	5	10	3.00	-
+placed	any_time_is_placed	highest	the record	on the shelf	one	5	10	3.00	-
+placed	any_time_is_placed	highest	the record	one on the shelf	none	5	10	3.00	-
+placed	any_time_is_placed	highest	the record	one on the shelf	one	5	10	3.00	-
+placed	any_time_is_placed	highest	the record	on loan	none	5	10	3.00	-
+placed	any_time_is_placed	highest	the record	on loan	one	5	10	3.00	-
+placed	any_time_is_collected	highest	Item 1	on the shelf	none	5	10	-	1.00
+placed	any_time_is_collected	highest	Item 1	on the shelf	one	5	10	-	1.00
+placed	any_time_is_collected	highest	Item 1	one on the shelf	none	5	10	-	1.00
+placed	any_time_is_collected	highest	Item 1	one on the shelf	one	5	10	-	1.00
+placed	any_time_is_collected	highest	Item 1	on loan	none	5	10	-	1.00
+placed	any_time_is_collected	highest	Item 1	on loan	one	5	10	-	1.00
+placed	any_time_is_collected	highest	Item 3	on the shelf	none	5	10	-	3.00
+placed	any_time_is_collected	highest	Item 3	on the shelf	one	5	10	-	3.00
+placed	any_time_is_collected	highest	Item 3	one on the shelf	none	5	10	-	3.00
+placed	any_time_is_collected	highest	Item 3	one on the shelf	one	5	10	-	3.00
+placed	any_time_is_collected	highest	Item 3	on loan	none	5	10	-	3.00
+placed	any_time_is_collected	highest	Item 3	on loan	one	5	10	-	3.00
+placed	any_time_is_collected	highest	Item 4	on the shelf	none	5	10	-	-
+placed	any_time_is_collected	highest	Item 4	on the shelf	one	5	10	-	-
+placed	any_time_is_collected	highest	Item 4	one on the shelf	none	5	10	-	-
+placed	any_time_is_collected	highest	Item 4	one on the shelf	one	5	10	-	-
+placed	any_time_is_collected	highest	Item 4	on loan	none	5	10	-	-
+placed	any_time_is_collected	highest	Item 4	on loan	one	5	10	-	-
+placed	any_time_is_collected	highest	the record	on the shelf	none	5	10	-	1.00
+placed	any_time_is_collected	highest	the record	on the shelf	one	5	10	-	1.00
+placed	any_time_is_collected	highest	the record	one on the shelf	none	5	10	-	1.00
+placed	any_time_is_collected	highest	the record	one on the shelf	one	5	10	-	1.00
+placed	any_time_is_collected	highest	the record	on loan	none	5	10	-	1.00
+placed	any_time_is_collected	highest	the record	on loan	one	5	10	-	1.00
+placed	any_time_is_placed	highest	the record	on loan	none	5	10	3.00	-
+placed	any_time_is_placed	highest	the record	on loan, 3 is for reference	none	5	10	1.00	-
+placed	any_time_is_placed	highest	the record	on loan, 3 is lost	none	5	10	3.00	-
+placed	any_time_is_placed	highest	the record	on loan, 3 is on order	none	5	10	3.00	-
+placed	any_time_is_placed	highest	the record	on the shelf	none	5	10	3.00	-
+placed	any_time_is_placed	highest	the record	one on the shelf	none	5	10	3.00	-
+placed	any_time_is_placed	lowest	the record	on loan	none	5	10	-	-
+placed	any_time_is_placed	lowest	the record	on loan, 3 is for reference	none	5	10	-	-
+placed	any_time_is_placed	lowest	the record	on loan, 3 is lost	none	5	10	-	-
+placed	any_time_is_placed	lowest	the record	on loan, 3 is on order	none	5	10	-	-
+placed	any_time_is_placed	lowest	the record	on the shelf	none	5	10	-	-
+placed	any_time_is_placed	lowest	the record	one on the shelf	none	5	10	-	-
+placed	any_time_is_placed	most_common	the record	on loan	none	5	10	1.00	-
+placed	any_time_is_placed	most_common	the record	on loan, 3 is for reference	none	5	10	1.00	-
+placed	any_time_is_placed	most_common	the record	on loan, 3 is lost	none	5	10	1.00	-
+placed	any_time_is_placed	most_common	the record	on loan, 3 is on order	none	5	10	1.00	-
+placed	any_time_is_placed	most_common	the record	on the shelf	none	5	10	1.00	-
+placed	any_time_is_placed	most_common	the record	one on the shelf	none	5	10	1.00	-
+placed	not_always	highest	the record	on loan	one	no rule	10	-	-
+placed	any_time_is_placed	highest	the record	on loan	one	no rule	10	-	-
+placed	any_time_is_collected	highest	the record	on loan	one	no rule	10	-	1.00
+placed	any_time_is_placed	highest	Item 3	on loan	one	no rule	10	3.00	-
+placed	not_always	highest	the record	on loan	one	no limit	10	3.00	-
+placed	any_time_is_placed	highest	the record	on loan	one	no limit	10	3.00	-
+placed	any_time_is_collected	highest	the record	on loan	one	no limit	10	-	1.00
+placed	any_time_is_placed	highest	Item 3	on loan	one	no limit	10	3.00	-
+placed	not_always	highest	the record	on loan	one	1	10	-	-
+placed	any_time_is_placed	highest	the record	on loan	one	1	10	-	-
+placed	any_time_is_collected	highest	the record	on loan	one	1	10	-	1.00
+placed	any_time_is_placed	highest	Item 3	on loan	one	1	10	3.00	-
+placed	not_always	highest	the record	on loan	one	2	10	3.00	-
+placed	any_time_is_placed	highest	the record	on loan	one	2	10	3.00	-
+placed	any_time_is_collected	highest	the record	on loan	one	2	10	-	1.00
+placed	any_time_is_placed	highest	Item 3	on loan	one	2	10	3.00	-
+placed	any_time_is_placed	highest	the record	on loan	one	5	1	-	-
+placed	any_time_is_placed	highest	Item 3	on loan	one	5	1	3.00	-
+expired	none	blank	-
+expired	none	0	-
+expired	none	4.00	4.00
+expired	blank	blank	-
+expired	blank	0	-
+expired	blank	4.00	-
+expired	0	blank	-
+expired	0	0	-
+expired	0	4.00	-
+expired	2.50	blank	2.50
+expired	2.50	0	2.50
+expired	2.50	4.00	2.50

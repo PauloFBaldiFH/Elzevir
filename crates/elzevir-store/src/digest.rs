@@ -136,7 +136,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'item_status_names', 'return_claims', 'patron_discharges', 'hold_cancellation_reasons', 'hold_cancellation_requests',
                             'instance_datestamps', 'oai_sets', 'module_settings', 'oai_set_records', 'oai_sets_read', 'koha_keys', 'koha_external_id_type', 'covers', 'cover_lookups', 'cover_links', 'cover_searches',
                             'capture_confirmations', 'capture_institution', 'capture_settings', 'ai_center', 'ai_own_keys',
-                            'source_servers', 'source_server_fields', 'source_server_logins', 'source_server_own_network', 'source_server_marks', 'source_server_entry', 'source_server_health', 'source_server_days', 'lone_work_changes',
+                            'source_servers', 'source_server_fields', 'source_server_logins', 'source_server_own_network', 'source_server_marks', 'source_server_entry', 'source_server_health', 'source_server_days', 'server_discovery', 'discovered_servers', 'lone_work_changes',
                             'serial_frequencies', 'serial_patterns', 'serial_pattern_counters',
                             'subscriptions', 'subscription_renewals', 'subscription_batch_rows', 'subscription_irregular', 'serial_issues', 'subscription_history',
                             'suggestions', 'suggestion_reasons', 'availability_changes', 'opac_item_rules', 'opac_settings', 'opac_exempt_categories', 'opac_copy_changes', 'opac_record_changes', 'suggestion_changes',

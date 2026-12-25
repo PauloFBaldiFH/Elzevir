@@ -1,3 +1,11 @@
+-- Undo migration 383 (the choices about the fees of holds).
+ALTER TABLE circulation_settings DROP COLUMN title_hold_fee;
+ALTER TABLE circulation_settings DROP COLUMN hold_fee_mode;
+-- Undo migration 382 (the page of the most used titles, whose column goes with
+-- `catalog_settings` below).
+-- Undo migration 381 (the last discovery of servers to copy records from).
+DROP TABLE discovered_servers;
+DROP TABLE server_discovery;
 -- Undo migration 380 (the network of each branch and where a staff session starts).
 DROP TABLE branch_work_networks;
 ALTER TABLE staff_settings DROP COLUMN branch_only_from_network;

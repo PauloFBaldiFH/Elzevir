@@ -217,15 +217,15 @@ Items 52 to 61: `crates/elzevir-store/tests/hold_rules/move_hold.rs` replays `cr
 
 ## 5. Configuration
 
-`maxreserves`, `ReservesControlBranch`, `ReservesNeedReturns`, `AllowHoldsOnDamagedItems`, `AllowHoldsOnPatronsPossessions`, `ReservesMaxPickUpDelay` (7), `ExcludeHolidaysFromMaxPickUpDelay` (off), `LocalHoldsPriority` (none), `TrapHoldsOnOrder` (on), `HoldsAutoFill` (off, staff confirm), `ExpireReservesOnHolidays` (on), and `ExpireReservesMaxPickUpDelayCharge` (0) follow Koha defaults until they come to `elzevir.toml`. The rules in items 4 and 5 are ordinary circulation rules. `ExpireReservesMaxPickUpDelay` is `expire_waiting` in `[circulation.holds]` (item 18).
+`maxreserves`, `ReservesControlBranch`, `ReservesNeedReturns`, `AllowHoldsOnDamagedItems`, `AllowHoldsOnPatronsPossessions`, `ReservesMaxPickUpDelay` (7), `ExcludeHolidaysFromMaxPickUpDelay` (off), `LocalHoldsPriority` (none), `TrapHoldsOnOrder` (on), `HoldsAutoFill` (off, staff confirm), and `ExpireReservesOnHolidays` (on) follow Koha defaults until they come to `elzevir.toml`. The fee of a hold and of one not picked up are in [hold fees](hold-fees.md). The rules in items 4 and 5 are ordinary circulation rules. `ExpireReservesMaxPickUpDelay` is `expire_waiting` in `[circulation.holds]` (item 18).
 
 ## 6. Outside this part
 
 - Changing the first or the last day of a hold already placed, notes, and minimum priority (`lowestPriority`, a hold kept at the end of the queue).
 - Suspending all of a patron's holds at once (`SuspendAll`). Patrons suspend and resume them one at a time through OPAC and the API ([patron account](../opac/patron-account.md), item 25a; [API](../opac/api.md), item 16a).
 - Holds by material type and item group, and branch groups.
-- Hold fee (`HoldFeeMode`), age restriction, and patrons placing holds online.
+- Age restriction.
 - Overriding the rules (`AllowHoldPolicyOverride`), including item 4.8: Koha's desk form offers an item on the shelf to staff who may override.
-- Cancelling or requeueing another patron's hold when confirming checkout (`cancelreserve`), hold fee charged on fulfillment, expired-hold charge (`expire_reserves_charge`), patron-requested hold expiry, and expiry deferred on closed days.
+- Cancelling or requeueing another patron's hold when confirming checkout (`cancelreserve`), patron-requested hold expiry, and expiry deferred on closed days.
 - A reason for a cancellation by the patron or by the expiry run (`cancel_expired_holds.pl --reason`), and the hold history in the OPAC (Koha: `OPACHoldsHistory`, off by default).
 - Computed hold queue (`RealTimeHoldsQueue`), pick list, pickup desk (`desk_id`), and patron notices (task 3.9).
