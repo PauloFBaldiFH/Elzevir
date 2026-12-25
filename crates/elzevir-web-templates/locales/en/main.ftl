@@ -725,6 +725,25 @@ opac-lists-none = The library has not published any list yet.
 opac-lists-all = All lists
 opac-list-sort = Order
 opac-list-sort-apply = Sort
+popular-title = Most popular
+popular-by = Show the
+popular-borrowed = Most borrowed
+popular-held = Most held
+popular-period = In the
+popular-months = { $count ->
+    [one] last month
+   *[other] last { $count } months
+}
+popular-branch = Library
+popular-every-branch = Every library
+popular-show = Show
+popular-none = No title was borrowed or held by enough people in this period.
+popular-how = Counted once a day over everyone. A title is here only when at least three people took part, and nobody is identified.
+choice-popular-titles = Have a page of the most borrowed and most held titles in the OPAC?
+choice-popular-titles-search = opac, portal, popular, most borrowed, most held, top, best, showcase, OpacTopissue
+popular-choice-no = No: only the showcases you put on a page show them
+popular-choice-yes = Yes: the OPAC bar has “Most popular”, and the showcases lead to it
+popular-choice-hint = A title appears only when at least three people borrowed or held it, so nobody can tell who did.
 opac-list-empty = This list has no titles to show yet.
 opac-list-save = Save list
 opac-list-pages = Pages of the list
@@ -12186,6 +12205,50 @@ sources-choice-failed = The choice was not kept, because the system did not answ
 sources-import = Import a list
 sources-export-json = Export the list (JSON)
 sources-export-csv = Export for a spreadsheet (CSV)
+sources-discovery-title = Discover servers
+sources-discovery-about = Elzevir reads the directories where libraries publish their servers and tests each one with up to three searches, one server at a time. It takes hours and goes on in the background, also after Elzevir is closed and opened again. No server enters the list until you choose it.
+sources-discovery-progress = Progress
+sources-discovery-running = Going on. You can leave this page.
+sources-discovery-paused = Stopped for now. What it found is kept.
+sources-discovery-finished = Finished.
+sources-discovery-pages = { $read } of { $all } pages of directories read.
+sources-discovery-pages-failed = { $count ->
+        [one] 1 page did not answer, and its servers are missing here.
+       *[other] { $count } pages did not answer, and their servers are missing here.
+    }
+sources-discovery-servers = { $tested } of { $all } servers tested.
+sources-discovery-limited = Only servers of: { $countries }.
+sources-discovery-pause = Stop for now
+sources-discovery-resume = Go on
+sources-discovery-refresh = Show the progress now
+sources-discovery-found = What it found
+sources-discovery-tabs = Kinds of result
+sources-discovery-tab-usable = Can be used ({ $count })
+sources-discovery-tab-password = Need a password ({ $count })
+sources-discovery-tab-moved = Moved ({ $count })
+sources-discovery-tab-useless = Not accepted ({ $count })
+sources-discovery-tab-failed = Did not work ({ $count })
+sources-discovery-count = { $count ->
+        [0] No server here yet that the list lacks.
+        [one] 1 server that the list lacks.
+       *[other] { $count } servers that the list lacks. Page { $page } of { $pages }.
+    }
+sources-discovery-confirm = Add the ones ticked to the list
+sources-discovery-tested-on = Tested on
+sources-discovery-slow = It works, but took more than 5 seconds to answer.
+sources-discovery-unsteady = It worked once and then stopped answering. Test it again before using it.
+sources-discovery-libraries = Published for { $count } libraries.
+sources-discovery-password = It refused who it does not know: “{ $said }”. Next step: ask that library for a login and add the server with it.
+sources-discovery-moved = It answers at another address: { $address }. Next step: add a server with that address.
+sources-discovery-finds-anything = It finds records for a word that no record has, so its answers cannot be trusted.
+sources-discovery-finds-nothing = It found nothing for words that any catalog has.
+sources-discovery-start-title = Start
+sources-discovery-again-title = Start again
+sources-discovery-start-hint = Write the countries that interest the library, and the discovery is shorter. A server whose address does not say its country is tested only when this field is empty. Starting again erases the results above; the list of servers does not change.
+sources-discovery-countries = Countries, two letters each
+sources-discovery-countries-refused = “{ $part }” is not a country, so nothing started. Next step: write two letters for each one, such as BR, PT, up to 20.
+sources-discovery-start = Discover
+sources-discovery-again = Discover again
 sources-starting-title = Public servers
 sources-starting-about = Elzevir comes with a list of libraries that let others copy their records. None of them is in use: you see the list and choose.
 sources-starting-see = See the public servers

@@ -3112,6 +3112,22 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::source_servers::offered,
     },
     Screen {
+        route: "/equipe/admin/servidores/descobrir",
+        name_key: "sources-discovery-title",
+        hub: "administration",
+        kind: "operation",
+        from: None,
+        words: &[
+            "discover",
+            "find",
+            "descobrir",
+            "procurar",
+            "servidores",
+            "z39.50",
+        ],
+        allowed: crate::source_servers::offered,
+    },
+    Screen {
         route: "/equipe/admin/servidores/{id}",
         name_key: "sources-title",
         hub: "administration",

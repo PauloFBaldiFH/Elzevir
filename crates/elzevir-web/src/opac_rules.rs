@@ -126,6 +126,8 @@ struct Read {
     missed_days: Option<MissedDaysView>,
     /// The form of who may report a mistake.
     who_reports: Option<WhoReportsView>,
+    /// The form of the page of the most used titles.
+    popular: Option<OnOrderView>,
 }
 
 async fn read(state: &AppState, store: &Arc<dyn OpacRulesStore>) -> Result<Read, Box<Response>> {
@@ -164,6 +166,7 @@ async fn read_asking(
             on_order: crate::opac_on_order::view(&worker_state),
             missed_days: crate::missed_days::view(&worker_state, asked),
             who_reports: crate::report_choice::view(&worker_state),
+            popular: crate::popular::view(&worker_state),
             rules,
         })
     };
@@ -433,6 +436,7 @@ fn page(
         on_order: read.on_order.clone(),
         missed_days: read.missed_days.clone(),
         who_reports: read.who_reports.clone(),
+        popular: read.popular.clone(),
     });
     (status, body).into_response()
 }
@@ -460,7 +464,9 @@ pub(crate) async fn form(
     let said = Said {
         notice: match params.feito.as_deref() {
             Some("salvo") => Some(state.inner.i18n.get("opac-rules-saved")),
-            Some("a-caminho" | "erros") => Some(state.inner.i18n.get("opac-on-order-saved")),
+            Some("a-caminho" | "erros" | "populares") => {
+                Some(state.inner.i18n.get("opac-on-order-saved"))
+            }
             Some("buscas") => Some(state.inner.i18n.get("missed-days-saved")),
             _ => None,
         },

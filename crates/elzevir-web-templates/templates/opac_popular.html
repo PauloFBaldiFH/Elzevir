@@ -1,0 +1,24 @@
+{# docs/specs/opac/showcases-of-use.md, items 5 to 7. #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("popular-title") }}{% endblock %}
+{% block content %}
+<h1>{{ t.get("popular-title") }}</h1>
+<div class="opac-list-bar">
+  <form class="opac-list-sort" method="get" action="/popular">
+    <label for="popular-by">{{ t.get("popular-by") }}</label>
+    <select id="popular-by" name="by">{% for choice in uses %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select>
+    <label for="popular-period">{{ t.get("popular-period") }}</label>
+    <select id="popular-period" name="months">{% for choice in periods %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select>
+    {% if !branches.is_empty() %}<label for="popular-branch">{{ t.get("popular-branch") }}</label>
+    <select id="popular-branch" name="branch">{% for choice in branches %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select>{% endif %}
+    <button type="submit">{{ t.get("popular-show") }}</button>
+  </form>
+</div>
+<section id="results">
+{% if rows.is_empty() %}<p class="muted">{{ t.get("popular-none") }}</p>{% else %}
+<ol class="results opac-cards">
+  {% for row in rows %}{% include "opac_hit.html" %}{% endfor %}
+</ol>{% endif %}
+<p class="muted">{{ t.get("popular-how") }}</p>
+</section>
+{% endblock %}

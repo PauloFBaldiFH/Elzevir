@@ -8807,6 +8807,25 @@ opac-lists-none = A biblioteca ainda não publicou nenhuma lista.
 opac-lists-all = Todas as listas
 opac-list-sort = Ordem
 opac-list-sort-apply = Ordenar
+popular-title = Mais procurados
+popular-by = Mostrar os
+popular-borrowed = Mais emprestados
+popular-held = Mais reservados
+popular-period = No período
+popular-months = { $count ->
+    [one] último mês
+   *[other] últimos { $count } meses
+}
+popular-branch = Biblioteca
+popular-every-branch = Todas as bibliotecas
+popular-show = Mostrar
+popular-none = Nenhum título foi emprestado ou reservado por gente suficiente neste período.
+popular-how = Contado uma vez por dia, somando todas as pessoas. Um título só aparece aqui com pelo menos três pessoas, e ninguém é identificado.
+choice-popular-titles = Ter no OPAC uma página dos títulos mais emprestados e mais reservados?
+choice-popular-titles-search = opac, portal, populares, mais emprestados, mais reservados, mais procurados, vitrine, OpacTopissue
+popular-choice-no = Não: só aparecem nas vitrines que você puser em uma página
+popular-choice-yes = Sim: a barra do OPAC ganha “Mais procurados”, e as vitrines levam até lá
+popular-choice-hint = Um título só aparece com pelo menos três pessoas que o levaram ou reservaram, para ninguém descobrir quem foi.
 opac-list-empty = Esta lista ainda não tem títulos para mostrar.
 opac-list-save = Salvar lista
 opac-list-pages = Páginas da lista
@@ -12180,6 +12199,50 @@ sources-choice-failed = A escolha não foi guardada, porque o sistema não respo
 sources-import = Importar uma lista
 sources-export-json = Exportar a lista (JSON)
 sources-export-csv = Exportar para planilha (CSV)
+sources-discovery-title = Descobrir servidores
+sources-discovery-about = O Elzevir lê os diretórios em que as bibliotecas publicam os seus servidores e testa cada um com até três buscas, um servidor por vez. Leva horas e continua em segundo plano, também depois de fechar e abrir o Elzevir. Nenhum servidor entra na lista sem você escolher.
+sources-discovery-progress = Andamento
+sources-discovery-running = Em andamento. Você pode sair desta página.
+sources-discovery-paused = Parada por enquanto. O que ela achou está guardado.
+sources-discovery-finished = Terminada.
+sources-discovery-pages = { $read } de { $all } páginas de diretórios lidas.
+sources-discovery-pages-failed = { $count ->
+        [one] 1 página não respondeu, e os servidores dela faltam aqui.
+       *[other] { $count } páginas não responderam, e os servidores delas faltam aqui.
+    }
+sources-discovery-servers = { $tested } de { $all } servidores testados.
+sources-discovery-limited = Só servidores de: { $countries }.
+sources-discovery-pause = Parar por enquanto
+sources-discovery-resume = Continuar
+sources-discovery-refresh = Mostrar o andamento agora
+sources-discovery-found = O que ela achou
+sources-discovery-tabs = Tipos de resultado
+sources-discovery-tab-usable = Dá para usar ({ $count })
+sources-discovery-tab-password = Pedem senha ({ $count })
+sources-discovery-tab-moved = Mudaram ({ $count })
+sources-discovery-tab-useless = Não aceitos ({ $count })
+sources-discovery-tab-failed = Não funcionaram ({ $count })
+sources-discovery-count = { $count ->
+        [0] Ainda não há aqui servidor que falte na lista.
+        [one] 1 servidor que falta na lista.
+       *[other] { $count } servidores que faltam na lista. Página { $page } de { $pages }.
+    }
+sources-discovery-confirm = Incluir os marcados na lista
+sources-discovery-tested-on = Testado em
+sources-discovery-slow = Funciona, mas levou mais de 5 segundos para responder.
+sources-discovery-unsteady = Funcionou uma vez e depois parou de responder. Teste de novo antes de usar.
+sources-discovery-libraries = Publicado para { $count } bibliotecas.
+sources-discovery-password = Recusou quem não conhece: “{ $said }”. Próximo passo: peça um login a essa biblioteca e inclua o servidor com ele.
+sources-discovery-moved = Responde em outro endereço: { $address }. Próximo passo: inclua um servidor com esse endereço.
+sources-discovery-finds-anything = Acha registros para uma palavra que nenhum registro tem, então não dá para confiar nas respostas.
+sources-discovery-finds-nothing = Não achou nada para palavras que qualquer catálogo tem.
+sources-discovery-start-title = Começar
+sources-discovery-again-title = Começar de novo
+sources-discovery-start-hint = Escreva os países que interessam à biblioteca, e a descoberta fica mais curta. Um servidor cujo endereço não diz o país só é testado quando este campo está vazio. Começar de novo apaga os resultados acima; a lista de servidores não muda.
+sources-discovery-countries = Países, com duas letras cada
+sources-discovery-countries-refused = “{ $part }” não é um país, por isso nada começou. Próximo passo: escreva duas letras para cada um, como BR, PT, até 20.
+sources-discovery-start = Descobrir
+sources-discovery-again = Descobrir de novo
 sources-starting-title = Servidores públicos
 sources-starting-about = O Elzevir traz uma lista de bibliotecas que deixam copiar os seus registros. Nenhuma está em uso: você vê a lista e escolhe.
 sources-starting-see = Ver os servidores públicos
