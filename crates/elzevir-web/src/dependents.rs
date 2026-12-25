@@ -7,6 +7,7 @@ use std::sync::Arc;
 use axum::response::Response;
 use elzevir_app::guarantors::message_key;
 use elzevir_app::patrons::{Patron, PatronDesk, PatronDeskError};
+use elzevir_app::staff::StaffId;
 use elzevir_domain::guarantor::{GuarantorRefusal, SharedField, SharedFields};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::patron_form::{FormField, PatronForm};
@@ -92,11 +93,15 @@ pub(crate) struct Known {
 }
 
 impl Known {
-    /// `None` when there is no such patron.
+    /// `None` when there is no such patron, or the account does not see them.
     pub(crate) fn read(
         desk: &dyn PatronDesk,
+        actor: StaffId,
         guarantor: PatronId,
     ) -> Result<Option<Self>, PatronDeskError> {
+        if desk.out_of_sight(actor, guarantor)?.is_some() {
+            return Ok(None);
+        }
         let Some(patron) = desk.patron(guarantor)? else {
             return Ok(None);
         };

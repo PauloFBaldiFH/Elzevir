@@ -38,6 +38,7 @@ use crate::circulation::refused;
 use crate::invoice_receiving::{receiver, receiving_page};
 use crate::invoices::{Opened, open_to_post, read, refused_field, send};
 use crate::order_line_items::{self, ItemsTyped};
+use crate::patron_sight::Elsewhere;
 use crate::render;
 use crate::serials::patterns::today;
 use crate::suggestion_cost::fund_groups;
@@ -117,6 +118,8 @@ struct Read {
     /// The suggestion the line was ordered for, with the library's staff reasons
     /// (item 18).
     suggestion: Option<(LineSuggestion, Vec<String>)>,
+    /// The reader who suggested it, when the account does not see them.
+    elsewhere: Elsewhere,
 }
 
 /// Reads invoice `id` and line `line`; a line that is not one of the invoice's vendor's
@@ -166,6 +169,13 @@ async fn read_both(
         Some(suggestion) => Some((suggestion, staff_reasons(state).await?)),
         None => None,
     };
+    let reader = suggestion
+        .iter()
+        .filter_map(|(made, _)| made.reader.as_ref());
+    let reader = reader.map(|patron| patron.id).collect();
+    let elsewhere = Elsewhere::among(state, &opened.session, reader)
+        .await
+        .map_err(|status| Box::new(status.into_response()))?;
     let vendors = Arc::clone(&opened.vendors);
     let vendor = invoice.vendor;
     let includes_tax = blocking(move || vendors.vendor(vendor))
@@ -193,6 +203,7 @@ async fn read_both(
         makes_items,
         last_item,
         suggestion,
+        elsewhere,
     })
 }
 
@@ -222,6 +233,9 @@ fn suggestion_part(
     let reader = suggestion.reader.as_ref().map(|reader| {
         if !sees_patrons {
             return t.get("worklist-reader-withheld");
+        }
+        if let Some(words) = read.elsewhere.words(reader.id) {
+            return words.to_owned();
         }
         let name = match &reader.first_name {
             Some(first) => format!("{first} {}", reader.surname),

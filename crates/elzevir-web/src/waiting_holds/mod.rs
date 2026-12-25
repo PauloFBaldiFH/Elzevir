@@ -3,6 +3,7 @@
 //! the actions on the holds ticked there (docs/specs/circulation/holds.md, items 26 to
 //! 46).
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axum::extract::{Query, State};
@@ -14,14 +15,16 @@ use elzevir_app::waiting_holds::{
     PageOf, PassedOnHold, ROWS_PER_PAGE, WaitingGroup, WaitingHold, WaitingPage, page_of,
 };
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::patron::PatronId;
 use jiff::civil::Date;
 use serde::Deserialize;
 
 use elzevir_web_templates::{
-    DeskOption, I18n, Notice, PassedOnView, StaffWaitingHolds, WaitingGroupView, WaitingRowView,
+    I18n, Notice, PassedOnView, StaffWaitingHolds, WaitingGroupView, WaitingRowView,
 };
 
 use crate::circulation::unavailable;
+use crate::patron_sight::{Elsewhere, split, work_at};
 use crate::patrons::{failed, full_name, shown, today};
 use crate::session::ActiveSession;
 use crate::{AppState, render};
@@ -78,12 +81,14 @@ pub(crate) fn sees_waiting_holds(session: &ActiveSession) -> bool {
 }
 
 /// What the page read: the branches, the page or the last page's number, the holds that took
-/// an Item by themselves, and the library's cancellation reasons.
+/// an Item by themselves, the library's cancellation reasons, and the patrons the operator
+/// does not see.
 type Read = (
     Vec<elzevir_app::catalog::Named<BranchId>>,
     PageOf,
     Vec<PassedOnHold>,
     Vec<elzevir_app::hold_reasons::CancellationReason>,
+    BTreeMap<PatronId, BranchId>,
 );
 
 /// `GET /equipe/circulacao/aguardando`: every branch unless one is chosen.
@@ -132,6 +137,11 @@ async fn show(
     let Some(loans) = state.loans.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
+    let at = match work_at(state, session, chosen, Permission::Holds).await {
+        Ok(at) => at,
+        Err(response) => return response,
+    };
+    let chosen = at.branch;
     let actor = session.identity.id;
     let now = today(state);
     // After an action the list may be shorter: its result lines stay with the last page.
@@ -150,19 +160,16 @@ async fn show(
             PageOf::PastTheEnd(last) if clamp => page_of(holds, now, last),
             page => page,
         };
+        let mut elsewhere = BTreeMap::new();
         if let PageOf::Shown(shown) = &page {
+            let (seen, others) = split(&*patrons, actor, named(shown, &passed_on))?;
+            elsewhere = others;
             // The opening is logged before the names leave the server (holds.md, item 30).
-            let mut named = shown.patrons();
-            for hold in &passed_on {
-                if !named.contains(&hold.patron) {
-                    named.push(hold.patron);
-                }
-            }
             patrons.apply(
                 actor,
                 PatronCommand::ViewWaitingHolds {
                     branch: chosen,
-                    patrons: named,
+                    patrons: seen,
                 },
             )?;
         }
@@ -172,10 +179,11 @@ async fn show(
             page,
             passed_on,
             reasons,
+            elsewhere,
         )))
     })
     .await;
-    let (branches, page, passed_on, reasons) = match read {
+    let (branches, page, passed_on, reasons, elsewhere) = match read {
         Ok(Ok(Some(read))) => read,
         Ok(Ok(None)) => return (StatusCode::NOT_FOUND, "no such branch").into_response(),
         Ok(Err(error)) => return failed(&error),
@@ -186,6 +194,7 @@ async fn show(
         // A page past the end goes to the last one, as the patron list does.
         PageOf::PastTheEnd(last) => return Redirect::to(&page_url(chosen, last)).into_response(),
     };
+    let elsewhere = Elsewhere::said(state, elsewhere).await;
     let t = &state.inner.i18n;
     render(&StaffWaitingHolds {
         t,
@@ -199,14 +208,8 @@ async fn show(
             .into_iter()
             .map(|reason| (reason.id.0, reason.name))
             .collect(),
-        branches: branches
-            .into_iter()
-            .map(|branch| DeskOption {
-                id: branch.id.0,
-                selected: Some(branch.id) == chosen,
-                name: branch.name,
-            })
-            .collect(),
+        every: at.every(),
+        branches: at.options(branches),
         counts: counts(t, &page),
         range: range(t, &page),
         previous_url: (page.page > 1).then(|| page_url(chosen, page.page - 1)),
@@ -215,10 +218,21 @@ async fn show(
             .get_numbers("waiting-passed-on", &[("count", number(passed_on.len()))]),
         passed_on: passed_on
             .into_iter()
-            .map(|hold| passed_on_view(t, hold))
+            .map(|hold| passed_on_view(t, &elsewhere, hold))
             .collect(),
-        groups: groups(t, page),
+        groups: groups(t, &elsewhere, page),
     })
+}
+
+/// The patrons of both lists of the page, each once.
+fn named(page: &WaitingPage, passed_on: &[PassedOnHold]) -> Vec<PatronId> {
+    let mut named = page.patrons();
+    for hold in passed_on {
+        if !named.contains(&hold.patron) {
+            named.push(hold.patron);
+        }
+    }
+    named
 }
 
 fn number(count: usize) -> u64 {
@@ -267,7 +281,7 @@ const fn group_keys(group: WaitingGroup) -> (&'static str, &'static str, &'stati
     }
 }
 
-fn groups(t: &I18n, page: WaitingPage) -> Vec<WaitingGroupView> {
+fn groups(t: &I18n, elsewhere: &Elsewhere, page: WaitingPage) -> Vec<WaitingGroupView> {
     let counts = page.counts;
     let mut views: Vec<WaitingGroupView> = Vec::new();
     let mut current = None;
@@ -288,7 +302,7 @@ fn groups(t: &I18n, page: WaitingPage) -> Vec<WaitingGroupView> {
             });
         }
         if let Some(view) = views.last_mut() {
-            view.rows.push(row_view(t, row.hold));
+            view.rows.push(row_view(t, elsewhere, row.hold));
         }
     }
     views
@@ -298,12 +312,17 @@ fn day(t: &I18n, day: Option<Date>) -> String {
     day.map_or_else(|| t.get("waiting-unknown-day"), |day| shown(t, day))
 }
 
-fn row_view(t: &I18n, hold: WaitingHold) -> WaitingRowView {
+fn row_view(t: &I18n, elsewhere: &Elsewhere, hold: WaitingHold) -> WaitingRowView {
+    let (patron, patron_url) = elsewhere.person(
+        hold.patron,
+        full_name(&hold.surname, hold.first_name.as_deref()),
+        patron_url(hold.patron.0),
+    );
     WaitingRowView {
         hold: hold.hold.0,
         slip_url: crate::hold_slip::url(hold.hold.0),
-        patron: full_name(&hold.surname, hold.first_name.as_deref()),
-        patron_url: patron_url(hold.patron.0),
+        patron,
+        patron_url,
         title: hold.title,
         barcode: hold.barcode.unwrap_or_else(|| "—".to_owned()),
         pickup: hold.pickup,
@@ -312,14 +331,19 @@ fn row_view(t: &I18n, hold: WaitingHold) -> WaitingRowView {
     }
 }
 
-fn passed_on_view(t: &I18n, hold: PassedOnHold) -> PassedOnView {
+fn passed_on_view(t: &I18n, elsewhere: &Elsewhere, hold: PassedOnHold) -> PassedOnView {
+    let (patron, patron_url) = elsewhere.person(
+        hold.patron,
+        full_name(&hold.surname, hold.first_name.as_deref()),
+        patron_url(hold.patron.0),
+    );
     PassedOnView {
         slip_url: hold
             .send_to
             .is_none()
             .then(|| crate::hold_slip::url(hold.hold.0)),
-        patron: full_name(&hold.surname, hold.first_name.as_deref()),
-        patron_url: patron_url(hold.patron.0),
+        patron,
+        patron_url,
         title: hold.title,
         barcode: hold.barcode.unwrap_or_else(|| "—".to_owned()),
         at: hold.at,
