@@ -1,3 +1,9 @@
+-- Undo migration 367 (its column goes with `catalog_settings` below).
+DROP TRIGGER harvest_items_changed;
+-- Undo migration 366 (the reports that answer by address).
+DROP TABLE report_answers;
+DROP TABLE report_keys;
+DROP TABLE report_addresses;
 -- Undo migration 365 (the Works with no Instance, in an index of their own).
 DROP TRIGGER lone_work_contributor_renamed;
 DROP TRIGGER lone_work_contributor_removed;

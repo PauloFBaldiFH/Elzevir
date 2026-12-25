@@ -538,6 +538,14 @@ member.
    the identity to the new one. A row whose identifier matches more than
    one stored Instance is refused; a page that holds a refused row cannot
    be confirmed, and choosing no matching writes those rows as new.
+   Rows of the source are matched with each other in the same way
+   ([ADR 0048](../../adr/0048-confirming-a-whole-recipe-import.md), item 4):
+   a row whose identifier an earlier row already brought is `matched` to the
+   record of that row, and its copies go there. Which titles share a record
+   does not depend on where a page ends. A row that shares its identifiers
+   with two records, stored or created by earlier rows, is refused. "Create
+   anyway" gives each row its own record, and the records that this import
+   created never make a row ambiguous.
 5. **Preview.** For each row the preview gives one outcome:
    - `new`: it will be created;
    - `imported`: its identity is known and every mapped property has the

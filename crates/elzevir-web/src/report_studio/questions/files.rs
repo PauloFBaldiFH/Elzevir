@@ -11,7 +11,7 @@ use elzevir_app::reports::compiler::{Filled, Given};
 use elzevir_app::reports::definition::Checked;
 use elzevir_app::reports::file::{FileCell, FileError, FileFormat, ReportFile};
 use elzevir_app::reports::kept::Content;
-use elzevir_app::reports::run::{Piece, RunError, Totals};
+use elzevir_app::reports::run::{Heads, Piece, RunError, Totals};
 use elzevir_app::reports::sql::{self, SqlError};
 use elzevir_app::reports::studio::{Cell, Download};
 use elzevir_app::staff::Permission;
@@ -241,6 +241,26 @@ fn sent(
 }
 
 type Sheet = ReportFile<BufWriter<std::fs::File>>;
+
+/// A whole result as the JSON of a file, in memory: a kept result has a limit of bytes.
+pub(super) fn json(
+    t: &I18n,
+    report: &Checked,
+    title: &str,
+    (heads, lines, totals): (Heads, Vec<Vec<Option<Cell>>>, Option<Totals>),
+) -> Result<Vec<u8>, FileError> {
+    let columns = headings(t, report, &heads);
+    let names: Vec<_> = columns.iter().map(|column| column.text.clone()).collect();
+    let out = io::Cursor::new(Vec::new());
+    let mut file = ReportFile::new(out, FileFormat::Json, title, &names)?;
+    for line in lines {
+        file.line(&cells(t, &columns, line))?;
+    }
+    if let Some(totals) = totals {
+        file.totals("", cells(t, &columns, totals))?;
+    }
+    Ok(file.finish()?.0.into_inner())
+}
 
 fn begin(
     out: std::fs::File,

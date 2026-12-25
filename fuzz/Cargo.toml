@@ -171,8 +171,22 @@ doc = false
 bench = false
 
 [[bin]]
+name = "report_statement"
+path = "fuzz_targets/report_statement.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "guided_discovery"
 path = "fuzz_targets/guided_discovery.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "offline_file"
+path = "fuzz_targets/offline_file.rs"
 test = false
 doc = false
 bench = false

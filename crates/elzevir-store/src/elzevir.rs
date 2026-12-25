@@ -186,6 +186,7 @@ fn dispatch(
         WriteCommand::DeleteReportResult(by, report_id, result) => {
             reports::kept::delete(tx, *by, *report_id, *result)
         }
+        WriteCommand::ChangeReportAddress(by, change) => reports::address::change(tx, *by, change),
         WriteCommand::SaveReport(owner, draft) => reports::save(tx, *owner, draft),
         WriteCommand::ImportMovements(cmd) => crate::movement_import::apply(tx, cmd),
         WriteCommand::ImportRecipe(page) => crate::recipe_catalog::write(tx, page),

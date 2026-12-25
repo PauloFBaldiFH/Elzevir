@@ -138,6 +138,7 @@ pub use staff_profiles::Standing;
 mod error;
 mod export;
 mod expression;
+mod harvest_items;
 mod history;
 mod hold_cancellation_notice;
 mod hold_cancellation_requests;

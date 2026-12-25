@@ -123,7 +123,48 @@ pub struct ReportOfAll<'a> {
     pub kept: Option<String>,
     /// Where it stands.
     pub shelf: ReportShelf,
+    /// What it says of its address, unless it is written in SQL.
+    pub address: Option<ReportAddress>,
     /// Why a change was refused.
+    pub notice: Option<&'a Notice>,
+}
+
+/// How a report answers at an address of the API.
+pub struct ReportAddress {
+    /// For how long an answer can be given again: minutes, words, and whether it is chosen.
+    pub validities: Vec<(i64, String, bool)>,
+    /// The name of each question in the address, and what it asks.
+    pub parameters: Vec<(String, String)>,
+    /// Whether it answers.
+    pub marked: bool,
+    /// The login of who made it public, when it is.
+    pub public_by: Option<String>,
+    /// Why it cannot be public, when it cannot.
+    pub closed: Option<String>,
+    /// Whether this account may make it public.
+    pub administers: bool,
+}
+
+/// The keys of an account, that open reports by address.
+#[derive(Template)]
+#[template(path = "report_keys.html")]
+pub struct ReportKeys<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Session token of the forms.
+    pub csrf: &'a str,
+    /// Each key: number, name, the day it was made, the last day it works, and the day it was
+    /// last used, in words.
+    pub rows: Vec<(i64, String, String, String, String)>,
+    /// The key just made, which is shown this once.
+    pub made: Option<&'a str>,
+    /// The name as it was typed.
+    pub name: &'a str,
+    /// The days a key can last: how many, words, and whether it is chosen.
+    pub days: Vec<(i64, String, bool)>,
+    /// Whether what the fields hold was typed and refused.
+    pub unsaved: bool,
+    /// What was done, or why it was not.
     pub notice: Option<&'a Notice>,
 }
 
