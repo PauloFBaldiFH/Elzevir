@@ -1466,7 +1466,7 @@ const MIGRATIONS: &[&str] = &[
      ) STRICT;",
     // 361: the permission to see the patrons of other branches (staff-profiles.md, item 42b).
     include_str!("other_branch_patrons.sql"),
-    // 362: the choices about holds at the desk (policy-choices.md, items 61 to 63), columns added
+    // 362: the choices about holds at the desk (policy-choices.md, items 62 to 64), columns added
     // by `circulation_settings::add_hold_override_column`,
     // `circulation_settings::add_pass_on_columns`, `circulation_settings::add_print_slip_column`.
     "",

@@ -1242,7 +1242,7 @@ pub(crate) fn add_hold_override_column(connection: &Connection) -> rusqlite::Res
 }
 
 /// Whether the Item of an expired hold goes to the next one (migration 362;
-/// policy-choices.md, item 62), empty at first.
+/// policy-choices.md, item 63), empty at first.
 const PASS_ON_COLUMNS: [(&str, &str); 1] = [(
     "pass_expired_hold_on",
     "ALTER TABLE circulation_settings ADD COLUMN pass_expired_hold_on INTEGER
@@ -1260,7 +1260,7 @@ pub(crate) fn add_pass_on_columns(connection: &Connection) -> rusqlite::Result<(
     )
 }
 
-/// Whether the slip of a hold is printed at once (migration 362; policy-choices.md, item 63), empty at first.
+/// Whether the slip of a hold is printed at once (migration 362; policy-choices.md, item 64), empty at first.
 const PRINT_SLIP_COLUMNS: [(&str, &str); 1] = [(
     "print_slip_when_set_aside",
     "ALTER TABLE circulation_settings ADD COLUMN print_slip_when_set_aside INTEGER
