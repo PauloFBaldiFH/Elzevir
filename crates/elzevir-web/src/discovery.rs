@@ -60,6 +60,12 @@ const NOT_READ: [&str; 9] = [
 
 /// `GET /robots.txt` (item 13).
 async fn robots(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    // Nothing of a catalog only for who signed in is for a search engine
+    // (docs/specs/opac/closed-catalog.md, item 7).
+    if !state.inner.i18n.portal().public_catalog {
+        let text = "User-agent: *\nDisallow: /\n";
+        return ([(header::CONTENT_TYPE, "text/plain; charset=utf-8")], text).into_response();
+    }
     let mut text = String::from("User-agent: *\n");
     for path in NOT_READ {
         text.push_str("Disallow: ");

@@ -6,7 +6,8 @@
 > the exception at the desk (items 8 to 15); pull request 3 the renewal of
 > overdue loans (items 16 to 18); pull request 4 the matrix screen and the
 > record of what each permission opens (items 19 and 20). Card `W2-28` adds
-> the checkout rows (items 21 to 24).
+> the checkout rows (items 21 to 24). Card `W2-35` adds the authorization of
+> another account at the same screen (items 39 to 43).
 
 Koha spreads the confirmations and blocks of the desk over independent
 preferences (`AllowFineOverride`, `AllFinesNeedOverride`,
@@ -86,7 +87,7 @@ becomes data.
     Elzevir asks for an exception instead. The refusal line says what is owed,
     the limit and its source, and the next step: for an account with the
     permission, "open a desk exception"; for one without it, "ask someone with
-    the Desk exceptions permission", with no button. With the permission, the
+    the Desk exceptions permission", who may authorize it there (item 39). The
     record shows the barcode with the form: a reason from the register, an
     optional note of up to 500 characters, and "Open the exception and lend".
     The focus goes to the reason, or to the note while the register is empty.
@@ -353,7 +354,7 @@ becomes data.
       the hold, and the next step. An account with the permission finds, in
       the hold section, a form with the reason (item 12) and "Open the
       exception and place the hold", which keeps what was asked; the others
-      read whom to ask. In Koha any account that places holds goes past the
+      read whom to ask, and the form asks who authorizes it (item 39). In Koha any account that places holds goes past the
       rules with a confirmation of the browser.
     - The exception goes into the audit entry of the hold, and the History
       of the patron, of the Item and of the hold shows it (item 14).
@@ -369,12 +370,40 @@ becomes data.
     differs on purpose: the API lets the second hold on the same Item
     through, and Koha's staff page, which this desk follows, does not. Exit
     class: N3 for the row, N2 for the form.
+39. **Authorized on the spot** (evolution roadmap item `W2-35`; form B of
+    S-SEG-02). When the account at the desk may not open an exception, the
+    form of the exception, at a checkout, at a renewal or at a hold, also asks
+    for the username and the password of who authorizes it. That person types
+    them at the same screen; the session of the desk goes on as it was. An
+    account with the permission sees no such fields, and whatever they carry
+    is ignored.
+40. **Who may authorize.** An active account with the Desk exceptions
+    permission, whose reach covers the branch of the desk ([staff
+    profiles](../operations/staff-profiles.md), item 42a; a hold belongs to no
+    desk). The password is checked as at a sign-in: the same count of refused
+    attempts, the same waits and the same audit entry (staff profiles, items
+    21 to 25). A missing or refused password, an account without the
+    permission and one of another branch each say that nothing was done and
+    what comes next, and the form comes back with the reason, the note and the
+    username. The password never comes back.
+41. **One operation only.** The username and the password travel with the
+    operation they authorize and are kept nowhere: no token, no session and
+    nothing for the next reading. A second exception asks again. The command
+    carries who authorized, never the password, and the store reads that
+    account's permission and reach again before writing (item 11).
+42. **History.** The exception in the audit entry keeps the id and the
+    username of who authorized it, beside the account that operated. The
+    History of the patron, of the Item and of the hold ends the line with
+    "Authorized by" and the username.
+43. **Enter in the password field** opens the exception it was typed for, and
+    not the button "Lend" that comes first on the page.
 
 ## 2. Out of scope
 
-- Authorization by another account at the same screen (form B of S-SEG-02)
-  and requests in a queue (form C): roadmap evolution wave 2 and the network
-  study.
+- Requests in a queue, answered from another place (form C of S-SEG-02): the
+  network study.
+- The list of codes, the bar and the renewal desk open no exception; the
+  patron's record does.
 - The other rows of the matrix: the renewal limit and the earliest renewal
   date, with the renewal by exception of `W2-17`.
 - The split of the circulation permission into operate the desk, manage

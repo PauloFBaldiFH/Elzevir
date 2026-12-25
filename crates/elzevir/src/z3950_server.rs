@@ -19,6 +19,10 @@ use crate::logging;
 
 /// Most connections at a time; the next one is closed (item 3).
 const MAX_CONNECTIONS: usize = 64;
+/// Whether anyone may read the catalog now: the library's choice, asked at each connection
+/// and each message (docs/specs/opac/closed-catalog.md, item 5).
+pub(crate) type IsPublic = Arc<dyn Fn() -> bool + Send + Sync>;
+
 /// How often a waiting connection or the listener looks at the stop flag.
 const POLL: Duration = Duration::from_millis(250);
 
@@ -99,12 +103,12 @@ pub(crate) fn open(
     settings: Option<&Z3950Settings>,
     catalog: &Arc<dyn OaiCatalog>,
     index: &Arc<TantivyIndex>,
-    instance: &str,
+    (instance, public): (&str, &IsPublic),
 ) -> Result<Option<Listener>, String> {
     let Some(settings) = settings else {
         return Ok(None);
     };
-    let (listener, address) = start(settings, catalog, index, instance)?;
+    let (listener, address) = start(settings, catalog, index, (instance, public))?;
     println!("Z39.50 on {address}");
     Ok(Some(listener))
 }
@@ -114,7 +118,7 @@ pub(crate) fn start(
     settings: &Z3950Settings,
     catalog: &Arc<dyn OaiCatalog>,
     index: &Arc<TantivyIndex>,
-    instance: &str,
+    (instance, public): (&str, &IsPublic),
 ) -> Result<(Listener, SocketAddr), String> {
     let catalog = Z3950Catalog {
         catalog: Arc::clone(catalog),
@@ -131,10 +135,18 @@ pub(crate) fn start(
     let active = Arc::new(AtomicUsize::new(0));
     let thread = {
         let (stop, active, timeout) = (Arc::clone(&stop), Arc::clone(&active), settings.timeout);
-        let instance = instance.to_owned();
+        let (instance, public) = (instance.to_owned(), Arc::clone(public));
         std::thread::Builder::new()
             .name("z3950".to_owned())
-            .spawn(move || accept(&listener, &catalog, &instance, (&stop, &active), timeout))
+            .spawn(move || {
+                accept(
+                    &listener,
+                    &catalog,
+                    (&instance, &public),
+                    (&stop, &active),
+                    timeout,
+                );
+            })
             .map_err(|e| e.to_string())?
     };
     Ok((
@@ -150,7 +162,7 @@ pub(crate) fn start(
 fn accept(
     listener: &TcpListener,
     catalog: &Z3950Catalog,
-    instance: &str,
+    (instance, public): (&str, &IsPublic),
     (stop, active): (&Arc<AtomicBool>, &Arc<AtomicUsize>),
     timeout: Duration,
 ) {
@@ -160,19 +172,21 @@ fn accept(
             std::thread::sleep(POLL);
             continue;
         };
-        if active.load(Ordering::SeqCst) >= MAX_CONNECTIONS {
-            // Dropping the stream closes it without a response (item 3).
+        if active.load(Ordering::SeqCst) >= MAX_CONNECTIONS || !public() {
+            // Dropping the stream closes it without a response (item 3; closed-catalog.md,
+            // item 5).
             drop(stream);
             continue;
         }
         active.fetch_add(1, Ordering::SeqCst);
         let (catalog, stop, instance) = (catalog.clone(), Arc::clone(stop), instance.to_owned());
+        let public = Arc::clone(public);
         let spawned = std::thread::Builder::new()
             .name("z3950-client".to_owned())
             .spawn({
                 let active = Arc::clone(active);
                 move || {
-                    if let Ok(mut connection) = Connection::new(stream, stop, timeout) {
+                    if let Ok(mut connection) = Connection::new(stream, stop, timeout, public) {
                         let log = |event: Z3950Event| logging::z3950_request(&instance, &event);
                         // A write that fails means the client is gone.
                         let _closed = serve(&mut connection, &catalog, &log).is_ok();
@@ -193,10 +207,16 @@ struct Connection {
     stream: TcpStream,
     stop: Arc<AtomicBool>,
     timeout: Duration,
+    public: IsPublic,
 }
 
 impl Connection {
-    fn new(stream: TcpStream, stop: Arc<AtomicBool>, timeout: Duration) -> io::Result<Self> {
+    fn new(
+        stream: TcpStream,
+        stop: Arc<AtomicBool>,
+        timeout: Duration,
+        public: IsPublic,
+    ) -> io::Result<Self> {
         stream.set_nonblocking(false)?;
         stream.set_read_timeout(Some(POLL))?;
         stream.set_write_timeout(Some(timeout))?;
@@ -204,6 +224,7 @@ impl Connection {
             stream,
             stop,
             timeout,
+            public,
         })
     }
 }
@@ -221,6 +242,10 @@ impl Read for Connection {
             match self.stream.read(buffer) {
                 Err(error)
                     if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {}
+                // The library closed the catalog while this client was connected.
+                Ok(_) if !(self.public)() => {
+                    return Err(io::Error::from(ErrorKind::ConnectionAborted));
+                }
                 other => return other,
             }
         }

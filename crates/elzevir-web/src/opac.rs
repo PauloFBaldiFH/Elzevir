@@ -885,10 +885,10 @@ pub(crate) async fn record_page(
                     .map(|page| digital_files(t, page))
                     .unwrap_or_default(),
                 // The same link for everyone: the hold page asks who is signed in.
-                hold_url: (state.accounts.is_some() && state.loans.is_some() && !items.is_empty())
+                hold_url: (state.has_accounts() && state.loans.is_some() && !items.is_empty())
                     .then(|| format!("/conta/reservar/{}", id.0)),
                 // The same link for everyone too: the form asks who is signed in.
-                suggest_url: (state.accounts.is_some() && state.suggestion_settings.is_some())
+                suggest_url: (state.has_accounts() && state.suggestion_settings.is_some())
                     .then(|| format!("/conta/sugestoes/nova?registro={}", id.0)),
                 // A list keeps public records only.
                 list_url: (state.keeps_patron_lists() && record.public)

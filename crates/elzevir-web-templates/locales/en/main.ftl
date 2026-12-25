@@ -442,6 +442,10 @@ opac-welcome-author = Library
 opac-account = Patron account
 opac-login-title = Sign in to the catalog
 opac-login-hint = See your loans, holds and renewals.
+opac-closed-sign-in = This library's catalog is only for who has an account. Sign in to search.
+opac-no-accounts-title = No accounts here
+opac-no-accounts-text = This library does not offer patron accounts on the internet. To see your loans, renew or place a hold, talk to the library.
+opac-no-accounts-closed = This library's catalog is not open to the public, and it does not offer patron accounts on the internet. Talk to the library.
 opac-login-card = Card number
 opac-login-password = Password
 opac-login-submit = Sign in
@@ -2071,6 +2075,7 @@ items-error-barcode-taken = Another item already has this barcode.
 items-error-unknown-item = This item is not one of this edition's items.
 items-error-no-barcode-prefix = This row's home branch has no barcode prefix, which automatic barcodes need. Type a barcode, or give the branch a prefix in Branches and policies.
 items-error-no-automatic-barcode = No automatic barcode is left for this row. Type a barcode.
+items-error-other-branch = This account does not work at that branch, and the library keeps the items of each branch to who works there (Policy choices, Staff and access). Ask somebody of that branch.
 new-family = New family
 new-family-hint = N
 pile = Process a pile
@@ -2423,6 +2428,7 @@ past-import-why-barcode-taken = Another item now has the barcode it had
 past-import-why-place-missing = The branch or the policy it had no longer exists
 past-import-why-partly = Undone, but something it named no longer exists
 past-import-why-item-on-loan = An item is on loan
+past-import-why-item-other-branch = An item belongs to a branch where this account does not work
 past-import-why-item-fills-hold = An item is set aside for a hold
 past-import-why-item-has-holds = An item has holds
 past-import-why-item-linked = Another description names an item of it
@@ -3085,7 +3091,7 @@ koha-switch-step-guarantors = Read by the switch for the guarantors.
 koha-switch-step-covers = Read by the switch for the covers.
 koha-switch-step-label-templates = Read by the switch for the label templates.
 koha-switch-step-authority-records = Read by the switch for the authority records.
-koha-switch-step-appearance = Read by the switch for the library's name.
+koha-switch-step-appearance = Read by the switch for the Appearance page.
 koha-switch-step-languages = Read by the switch for the languages of the OPAC and the way dates, times and amounts are written.
 koha-switch-step-notice-languages = Read by the switch for the language of the notices of each patron.
 koha-switch-step-new-items = Read by the switch for the location where the new items of each branch start.
@@ -3286,7 +3292,7 @@ koha-left-topic-patron-messages = messages left on patron records
 koha-left-topic-tags = tags given by patrons
 koha-left-topic-comments = comments on titles
 koha-left-topic-ratings = star ratings
-koha-left-topic-catalog-concerns = catalog concerns
+koha-left-topic-catalog-concerns = answers to the catalog concerns
 koha-left-topic-problem-reports = problems reported in the OPAC
 koha-left-topic-item-groups = item groups
 koha-left-topic-item-bundles = item bundles
@@ -3440,6 +3446,10 @@ choice-password-change-search = patron, account, password, change, opac, OpacPas
 choice-group-portal = OPAC
 choice-opac-maintenance = Is the OPAC closed for maintenance?
 choice-opac-maintenance-search = opac, closed, maintenance, update, offline, OpacMaintenance
+choice-public-catalog = May anyone read the catalog, without signing in?
+choice-public-catalog-search = opac, catalog, public, private, closed, restricted, sign in, school, company, api, sru, z39.50, oai-pmh, OpacPublic, RESTPublicAPI, RESTPublicAnonymousRequests
+choice-patron-accounts = Do patrons have an account in the OPAC?
+choice-patron-accounts-search = opac, account, sign in, password, patron, online, opacuserlogin
 choice-group-staff-access = Staff and access
 choice-protect-system-accounts = May only who has the system permission change the accounts and profiles that have it?
 choice-protect-system-accounts-search = staff, account, profile, permission, password, administrator, system, superlibrarian, ProtectSuperlibrarianPrivileges
@@ -3463,6 +3473,8 @@ choice-requests-of-own-branches = Does an account that works at some branches fi
 choice-requests-of-own-branches-search = patron, details, change, request, approve, branch, library, own, IndependentBranchesPatronModifications
 choice-transfers-need-every-branch = May only an account that works at every branch send an Item to another branch? What a return sends by itself goes on.
 choice-transfers-need-every-branch-search = transfer, send, item, branch, library, own, IndependentBranchesTransfers
+choice-branches-kept-apart = Does only an account that works at the home branch of an Item change or delete it? An account that works at every branch changes them all.
+choice-branches-kept-apart-search = item, change, delete, branch, library, independent, own, IndependentBranches
 choice-group-staff-interface = Staff interface
 choice-desk-sounds = Does the desk answer each reading with a sound, for the accounts that chose nothing about it?
 choice-desk-sounds-search = sound, audio, alert, beep, silence, barcode, desk, AudioAlerts
@@ -3782,6 +3794,17 @@ choice-preview-staff-passwords = { $patrons ->
     [one] One patron uses a password the staff set, and would be asked for another the next time they use the account.
    *[other] { $patrons } patrons use a password the staff set, and would be asked for another the next time they use the account.
 }
+choice-preview-catalog-closes = { $patrons ->
+    [one] One patron has a password and would still read the catalog after signing in.
+   *[other] { $patrons } patrons have a password and would still read the catalog after signing in.
+} { $others ->
+    [one] One patron has none and would need to get one.
+   *[other] { $others } have none and would need to get one.
+} The API, SRU, Z39.50, the harvesting by other catalogs and the covers close with the pages. If the OPAC has no patron accounts, only the staff gets in.
+choice-preview-accounts-end = { $patrons ->
+    [one] One patron has a password and could no longer sign in to the OPAC to see loans, renew or place holds.
+   *[other] { $patrons } patrons have a password and could no longer sign in to the OPAC to see loans, renew or place holds.
+} The passwords are kept. If the catalog is only for who signs in, only the staff gets in.
 choice-patron-hidden-fields = Which fields does the library leave out of the patron form? What is already on file stays, and a field left out is never required.
 choice-patron-hidden-fields-search = patron form, registration, fields, hidden, leave out, unwanted, BorrowerUnwantedField
 choice-patron-hidden-fields-first_name = First name
@@ -5683,6 +5706,11 @@ desk-exception-renew = Open the exception and renew
 desk-exception-hold = Open the exception and place the hold
 hold-exception-next = The library lets a desk exception place it (Desk blocks and exceptions, in the policy choices). Next: give the reason in the hold section, below.
 hold-exception-ask = The library lets a desk exception place it (Desk blocks and exceptions, in the policy choices). Next: ask someone with the Desk exceptions permission to open one.
+desk-exception-authorize-hint = Someone with the Desk exceptions permission can authorize it here with their own account. It is good for this operation only, and you stay signed in.
+desk-exception-authorize-login = Username of who authorizes
+desk-exception-authorize-missing = Nothing was done: the username and the password of who authorizes the exception are missing.
+desk-exception-authorize-lacks = Nothing was done: { $login } does not have the Desk exceptions permission. Next: ask someone who has it.
+desk-exception-authorize-beyond = Nothing was done: the permissions of { $login } do not hold at this branch. Next: ask someone who may open an exception here.
 desk-exception-error-reason = Choose one of the library's reasons for the exception.
 desk-exception-error-unknown = That reason is no longer offered; choose one from the list again.
 desk-exception-error-note = Write the reason for the exception.
@@ -6308,6 +6336,7 @@ trail-patrons-undo-batch = Batch { $batch } undone:
 trail-circ-checkout = Lent { $barcode }
 trail-chosen-due = with the due date { $date } asked for at the desk
 trail-desk-exception = through a desk exception: { $reason }.
+trail-desk-exception-authorized = Authorized by { $login }.
 trail-desk-exception-note = through a desk exception: { $reason } ({ $note }).
 trail-circ-undo-checkout = Checkout of { $barcode } undone
 trail-undo-reason = because: { $reason }.
@@ -8424,6 +8453,7 @@ return-claim-error-settled = This claim was already settled meanwhile. Open the 
 item-status-error-unknown = No such item.
 item-status-error-stale = Someone changed this status meanwhile; check it and try again.
 item-status-error-number = Choose a status from the list.
+item-status-error-other-branch = This item belongs to a branch where this account does not work, and the library keeps the items of each branch to who works there (Policy choices, Staff and access). Next: ask somebody of that branch to change it.
 item-status-error-label = A name has 1 to 80 characters.
 item-status-error-taken = Another number of this status has this name.
 item-status-error-withdraw-on-loan = This item is on loan, and the library chose not to withdraw items on loan. Next: take the item back, then withdraw it, or change the choice under Administration.
@@ -16874,11 +16904,13 @@ item-batches-refused-reasons = { $refused } ({ $reasons })
 item-batches-not-found-count = { $count } not found
 item-batches-deleted-summary = { $deleted }, { $refused }, { $missing }
 item-batches-refusal-on-loan = On loan
+item-batches-refusal-other-branch = It belongs to a branch where this account does not work
 item-batches-refusal-fills-hold = Set aside for a hold
 item-batches-refusal-has-holds = A hold asks for this Item
 item-batches-refusal-linked = Another description links to this Item
 item-batches-refusal-last-item-for-hold = Last Item of a record with holds
 item-batches-refusal-in-transit = In transit between branches
+item-batches-refusals-other-branch = { $count } of a branch where this account does not work
 item-batches-refusals-on-loan = { $count } on loan
 item-batches-refusals-fills-hold = { $count } set aside for a hold
 item-batches-refusals-has-holds = { $count ->

@@ -30,6 +30,9 @@ Who reads a record may know that it is wrong: the author is another, the subject
 16. The History of the record says that the public reported a mistake, and who marked it as solved or reopened it. `audit_log` has the record and the moment, never the text nor whether it has a name (`catalog.report_record`, `catalog.solve_record_report`, `catalog.reopen_record_report`).
 17. A signed report is in the patron's data export. Anonymizing the patron takes the name off the report, which stays. Merging two patron records moves it to the one kept.
 18. **Switching from Koha.** `OpacCatalogConcerns` on becomes "patrons signed in", which is who Koha lets in, and off becomes "nobody".
+19. **Koha's open concerns** (`tickets` without a day of solution) come to the cataloger's list, as one text with the title and the body, with the patron who reported and the day. They come whatever the choice and the limits of item 7, since the library asked for them. A text longer than 1,000 characters is cut, and the report of the switch says how many were.
+20. A concern of a record that did not come stays in Koha, and so does a solved one. When its patron did not come, or was anonymized, the concern comes without a name. Switching again adds nothing twice.
+21. The answers to the concerns (`ticket_updates`) stay in Koha: they are a conversation of the staff, and here the record keeps what was done, in its History. The list of what was left behind counts them.
 
 ## 4. Edge cases
 

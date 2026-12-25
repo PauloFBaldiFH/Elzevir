@@ -87,7 +87,7 @@ date: 2026-11-26
 
 Koha starts the patron screen message with `Greetings from Koha. ` and writes branches (`AO`, `AQ`, `AP`, `BG`, `CT`) by `branchcode` and patron category (`PC`) by `categorycode`. Elzevir writes `Greetings from Elzevir. ` and uses names for branches and categories because the core has no branch or category codes ([architectural boundary](../CLAUDE.md)). A terminal configured with a Koha branch code switches to the name registered in Elzevir ([SIP2](specs/circulation/sip2.md), items 16 and 30).
 
-## DEV-0005: SIP2 charges no checkout or renewal fees
+## DEV-0005: SIP2 charges no checkout or renewal fees (closed)
 
 ```deviation
 id: DEV-0005
@@ -98,7 +98,7 @@ decided_by: Paulo
 date: 2026-11-26
 ```
 
-Koha reports the item type's rental fee in `12` and `30` (`BV`, `BH`, `BT`). Elzevir has no item types or checkout fees, so `BV` is omitted from those responses ([SIP2](specs/circulation/sip2.md), item 30).
+**Closed** by item `W2-33`: Elzevir has loan fees now and says them in `12` and `30` as Koha does, with the fields `BV`, `BH` and `BT` ([SIP2](specs/circulation/sip2.md), items 26a and 28a). No difference is accepted under this number any more; the section stays because the numbers are not used again.
 
 ## DEV-0006: Deleting an Item in transit is refused
 
@@ -445,11 +445,11 @@ id: DEV-0032
 area: z3950
 koha: Koha::Z3950Responder::Session::fetch_handler, Koha::Filter::MARC::ViewPolicy::filter
 scenarios: crates/elzevir-app/tests/data/koha-public-items-oracle.tsv
-decided_by: proposed, awaiting Paulo
+decided_by: Paulo
 date: 2026-12-25
 ```
 
-Koha's Z39.50 and SRU servers send the record as it is in the index, with every subfield of the `952`: the note only the staff reads (`$x`), the prices, who sold or gave the Item, its internal numbers and its circulation counts. The same record downloaded from the OPAC goes through `ViewPolicy`, which hides the staff note there. Both were recorded on the oracle (`tools/koha-parity/public_items.pl`). Elzevir sends the same closed list of subfields by every way out ([what the public does not see](specs/catalog/opac-visibility.md), item 11a). The barcode, the branches, the shelving place, the collection, the call number, the statuses and the public note go out as in Koha. The staff's exports keep everything. Paulo chose on 2026-12-25 that the prices and the origin never go to other catalogs, asked about OAI-PMH; hiding the staff note here is the safe side while the proposal waits for the answer.
+Koha's Z39.50 and SRU servers send the record as it is in the index, with every subfield of the `952`: the note only the staff reads (`$x`), the prices, who sold or gave the Item, its internal numbers and its circulation counts. The same record downloaded from the OPAC goes through `ViewPolicy`, which hides the staff note there. Both were recorded on the oracle (`tools/koha-parity/public_items.pl`). Elzevir sends the same closed list of subfields by every way out ([what the public does not see](specs/catalog/opac-visibility.md), item 11a). The barcode, the branches, the shelving place, the collection, the call number, the statuses and the public note go out as in Koha. The staff's exports keep everything. Paulo chose on 2026-12-25 that the prices and the origin never go to other catalogs, asked about OAI-PMH, and on the same day (14:08 BRT) that the staff note never does, asked about Z39.50 and SRU.
 
 ## DEV-0033: A lent Item leaves every location it only passes through
 

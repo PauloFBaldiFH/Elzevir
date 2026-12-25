@@ -43,6 +43,14 @@ pub struct OpacMaintenance<'a> {
     pub t: &'a I18n,
 }
 
+/// The accounts of an OPAC that has none (docs/specs/opac/closed-catalog.md, item 10).
+#[derive(Template)]
+#[template(path = "opac_no_accounts.html")]
+pub struct OpacNoAccounts<'a> {
+    /// Interface texts, in the visitor's language.
+    pub t: &'a I18n,
+}
+
 /// Nothing answers at the address asked.
 #[derive(Template)]
 #[template(path = "staff_not_found.html")]

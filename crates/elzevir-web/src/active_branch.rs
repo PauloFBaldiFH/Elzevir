@@ -84,6 +84,16 @@ pub(crate) async fn institution_branches(state: &AppState) -> BTreeMap<i64, Stri
         .collect()
 }
 
+/// Whether what `staff` may do holds at `desk` (item 42a). A reach that cannot be read
+/// covers no branch.
+pub(crate) async fn covers(state: &AppState, staff: StaffId, desk: BranchId) -> bool {
+    let Some(profiles) = state.staff_profiles.clone() else {
+        return true;
+    };
+    let read = tokio::task::spawn_blocking(move || profiles.reach(staff));
+    matches!(read.await, Ok(Ok(reach)) if reach.covers(desk))
+}
+
 /// Whether the account may work at `desk`, the branch a form names; otherwise the page that
 /// says what it holds, at which branches, and who changes that (item 42a). The writer
 /// refuses the same command, so this only gives the refusal its words.

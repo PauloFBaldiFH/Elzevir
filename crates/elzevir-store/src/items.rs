@@ -16,6 +16,7 @@ use elzevir_app::items::{
     AutomaticBarcodes, GridItem, ItemColumn, ItemFields, ItemGridSource, ItemRow, ItemsUpdate,
     RowProblem, RowRefusal, repeated_barcodes,
 };
+use elzevir_app::staff_profiles::Reach;
 use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::barcode_format::AutomaticRefusal;
 use elzevir_domain::catalog::{
@@ -52,7 +53,8 @@ pub(crate) fn save_items(tx: &WriteTx<'_>, update: &ItemsUpdate) -> Saved {
         });
     }
     let update = &with_read_barcodes(connection, update).map_err(StoreError::from)?;
-    let mut refusals = refusals(connection, instance, &update.rows)?;
+    let reach = crate::items_apart::kept_to(tx)?;
+    let mut refusals = refusals(connection, instance, &update.rows, &reach)?;
     if !refusals.is_empty() {
         refusals.sort_by_key(|refusal| refusal.row);
         return Err(refused(CatalogRefusal::ItemRows(refusals)));
@@ -191,6 +193,7 @@ fn refusals(
     connection: &Connection,
     instance: InstanceId,
     rows: &[ItemRow],
+    reach: &Reach,
 ) -> Result<Vec<RowRefusal>, StoreError> {
     let mut refusals = repeated_barcodes(rows);
     let mut owned = Vec::with_capacity(rows.len());
@@ -228,6 +231,11 @@ fn refusals(
             refuse(ItemColumn::Row, RowProblem::UnknownItem);
         }
         check_places(connection, &row.fields, &mut refuse)?;
+        if let Some((column, problem)) =
+            crate::items_apart::row_problem(connection, reach, row.id, &row.fields)?
+        {
+            refuse(column, problem);
+        }
         if let Some(barcode) = &row.fields.barcode {
             let holder = lookup(
                 connection,

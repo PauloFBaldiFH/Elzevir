@@ -10,6 +10,7 @@
     reason = "integration helpers fail the test on error"
 )]
 
+mod closed_catalog;
 mod running_server;
 
 use std::collections::{BTreeMap, BTreeSet};

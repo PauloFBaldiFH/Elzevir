@@ -438,6 +438,7 @@ fn an_undone_checkout_loses_the_patron_with_its_undo() {
         reason: DeskException {
             reason: None,
             note: "Wrong book".to_owned(),
+            authorized_by: None,
         },
         at: day(2),
     })));

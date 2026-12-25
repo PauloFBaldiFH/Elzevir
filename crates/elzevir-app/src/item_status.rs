@@ -182,6 +182,10 @@ pub enum ItemStatusRefusal {
     /// The library chose not to withdraw an Item in this situation (item 6).
     #[error("the library withdraws no item in this situation: {}", .0.koha_name())]
     NotWithdrawn(WithdrawalBlock),
+    /// The Item is of a branch where the account does not work, and the library keeps the
+    /// Items of each branch to who works there (staff-profiles.md, item 42e).
+    #[error("the item belongs to a branch where this account does not work")]
+    OtherBranch,
 }
 
 impl ItemStatusRefusal {
@@ -192,6 +196,7 @@ impl ItemStatusRefusal {
             Self::UnknownItem => "item-status-error-unknown",
             Self::Stale => "item-status-error-stale",
             Self::BadNumber => "item-status-error-number",
+            Self::OtherBranch => "item-status-error-other-branch",
             Self::BadLabel => "item-status-error-label",
             Self::LabelTaken => "item-status-error-taken",
             Self::NotWithdrawn(WithdrawalBlock::OnLoan) => "item-status-error-withdraw-on-loan",

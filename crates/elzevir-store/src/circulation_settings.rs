@@ -1093,6 +1093,12 @@ pub(crate) fn add_own_branch_columns(connection: &Connection) -> rusqlite::Resul
     )
 }
 
+/// Migration 396: whether the Items of a branch are changed only by who works there
+/// (staff-profiles.md, item 42e), empty at first, so nothing changes.
+pub(crate) fn add_kept_items_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_staff_flags(connection, &["branches_kept_apart"])
+}
+
 /// Adds to `staff_settings` the yes-or-no columns it lacks.
 fn add_staff_flags(connection: &Connection, columns: &[&str]) -> rusqlite::Result<()> {
     for column in columns {
@@ -1484,21 +1490,21 @@ pub(crate) fn add_on_site_use_columns(connection: &Connection) -> rusqlite::Resu
     add_missing(connection, &ON_SITE_USE_COLUMNS)
 }
 
-/// What the desk does when the patron is younger than the Work's audience (migration 395;
-/// policy-choices.md, item 83), empty at first.
+/// What the desk does when the patron is younger than the Work's audience (migration 397;
+/// policy-choices.md, item 85), empty at first.
 const YOUNGER_THAN_AUDIENCE_COLUMN: [(&str, &str); 1] = [(
     "younger_than_audience",
     "ALTER TABLE circulation_settings ADD COLUMN younger_than_audience TEXT
          CHECK (younger_than_audience IN ('noblock', 'confirmation', 'block'))",
 )];
 
-/// Migration 395: adds the column of the choice above.
+/// Migration 397: adds the column of the choice above.
 pub(crate) fn add_younger_than_audience_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &YOUNGER_THAN_AUDIENCE_COLUMN)
 }
 
-/// Whether a title the patron had before is asked about, and how long ago (migration 396;
-/// policy-choices.md, items 84 and 85), empty at first.
+/// Whether a title the patron had before is asked about, and how long ago (migration 398;
+/// policy-choices.md, items 86 and 87), empty at first.
 const PREVIOUS_LOAN_COLUMNS: [(&str, &str); 2] = [
     (
         "ask_previous_loan",
@@ -1512,7 +1518,7 @@ const PREVIOUS_LOAN_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 396: adds the columns above.
+/// Migration 398: adds the columns above.
 pub(crate) fn add_previous_loan_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PREVIOUS_LOAN_COLUMNS)
 }
@@ -1607,6 +1613,26 @@ pub(crate) fn add_rental_fee_columns(connection: &Connection) -> rusqlite::Resul
     add_missing(connection, &RENTAL_FEE_COLUMNS)
 }
 
+/// Whether anyone reads the catalog and whether patrons have accounts (migration 395;
+/// docs/specs/opac/closed-catalog.md, items 1 and 9), empty at first.
+const CLOSED_CATALOG_COLUMNS: [(&str, &str); 2] = [
+    (
+        "public_catalog",
+        "ALTER TABLE opac_account_settings ADD COLUMN public_catalog INTEGER
+         CHECK (public_catalog IN (0, 1))",
+    ),
+    (
+        "patron_accounts",
+        "ALTER TABLE opac_account_settings ADD COLUMN patron_accounts INTEGER
+         CHECK (patron_accounts IN (0, 1))",
+    ),
+];
+
+/// Migration 395: adds the columns of the choices above.
+pub(crate) fn add_closed_catalog_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing_to(connection, "opac_account_settings", &CLOSED_CATALOG_COLUMNS)
+}
+
 /// Adds the column `name` to the holds with `statement`, unless it is already there.
 fn add_hold_column(connection: &Connection, name: &str, statement: &str) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -1643,11 +1669,19 @@ pub(crate) fn add_missing(
     connection: &Connection,
     columns: &[(&str, &str)],
 ) -> rusqlite::Result<()> {
+    add_missing_to(connection, "circulation_settings", columns)
+}
+
+/// Adds the `columns` that `table` lacks, each with its statement.
+fn add_missing_to(
+    connection: &Connection,
+    table: &str,
+    columns: &[(&str, &str)],
+) -> rusqlite::Result<()> {
     for (column, sql) in columns.iter().copied() {
         let present: bool = connection.query_row(
-            "SELECT EXISTS (SELECT 1 FROM pragma_table_info('circulation_settings')
-                             WHERE name = ?1)",
-            [column],
+            "SELECT EXISTS (SELECT 1 FROM pragma_table_info(?1) WHERE name = ?2)",
+            [table, column],
             |row| row.get(0),
         )?;
         if !present {
@@ -1764,6 +1798,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::ApproveDetails => "approve_details",
         ChoiceKey::PasswordChange => "password_change",
         ChoiceKey::Maintenance => "maintenance",
+        ChoiceKey::PublicCatalog => "public_catalog",
+        ChoiceKey::PatronAccounts => "patron_accounts",
         ChoiceKey::ProtectSystemAccounts => "protect_system_accounts",
         ChoiceKey::RecordSignIns => "record_sign_ins",
         ChoiceKey::WrongPasswordsBeforeWait => "wrong_passwords_before_wait",
@@ -1775,6 +1811,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::OverdueNoticesAtSessionBranch => "overdue_notices_at_session_branch",
         ChoiceKey::RequestsOfOwnBranches => "requests_of_own_branches",
         ChoiceKey::TransfersNeedEveryBranch => "transfers_need_every_branch",
+        ChoiceKey::BranchesKeptApart => "branches_kept_apart",
         ChoiceKey::DeskSounds => "desk_sounds",
         ChoiceKey::FirstWeekday => "first_weekday",
         ChoiceKey::LimitedItemFields => "limited_item_fields",
@@ -2086,6 +2123,19 @@ fn notice_impact(
     }
 }
 
+/// The patrons with a password and those without one, who are not anonymized.
+fn sign_in_counts(connection: &Connection) -> rusqlite::Result<(u64, u64)> {
+    connection.query_row(
+        "SELECT count(password_hash), count(*) - count(password_hash)
+           FROM patrons WHERE anonymized_at IS NULL",
+        [],
+        |row| {
+            let count = |n: i64| u64::try_from(n).unwrap_or(0);
+            Ok((count(row.get(0)?), count(row.get(1)?)))
+        },
+    )
+}
+
 /// How many enrolments the desk marks as about to end, with the days in force and with `days`.
 fn departure_impact(
     connection: &Connection,
@@ -2148,6 +2198,14 @@ impl ElzevirStore {
             }
             (ChoiceKey::ChangeStaffPassword, ChoiceValue::Boolean(true)) => {
                 crate::staff_set_passwords::impact(connection).map(Some)
+            }
+            (ChoiceKey::PublicCatalog, ChoiceValue::Boolean(false)) => {
+                let (patrons, others) = sign_in_counts(connection)?;
+                Ok(Some(Impact::PatronsWhoSignIn { patrons, others }))
+            }
+            (ChoiceKey::PatronAccounts, ChoiceValue::Boolean(false)) => {
+                let (patrons, _) = sign_in_counts(connection)?;
+                Ok(Some(Impact::AccountsWithoutOpac { patrons }))
             }
             _ => notice_impact(connection, choice, value, at.date()),
         }

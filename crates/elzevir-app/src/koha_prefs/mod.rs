@@ -273,6 +273,9 @@ pub struct PrefsReport {
     /// The languages of Koha's OPAC and its forms of dates, times and amounts
     /// (docs/specs/opac/language.md, items 22 to 24).
     pub languages: crate::koha_languages::KohaLanguages,
+    /// What search engines and the link resolver were told
+    /// (docs/specs/opac/found-by-search-engines.md, item 19).
+    pub public_pages: crate::koha_public_pages::KohaPublicPages,
     /// The style, script and icon preferences set in Koha, which are not carried over
     /// (appearance.md, item 9).
     pub appearance_review: Vec<&'static str>,
@@ -944,6 +947,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
             .filter(|html| !html.trim().is_empty())
             .map(str::to_owned),
         languages: crate::koha_languages::KohaLanguages::read(|name| values.get(name)),
+        public_pages: crate::koha_public_pages::KohaPublicPages::read(|name| values.get(name)),
         appearance_review: appearance_review(&values),
         read: preferences.len(),
         oai_to_review,
@@ -1532,10 +1536,12 @@ fn legacy(values: &Values, report: &mut PrefsReport) -> String {
         if syspref.is_none_or(|syspref| syspref.default != value) {
             report.lines.push(PreferenceLine {
                 name: name.to_owned(),
-                fate: crate::koha_languages::refused_by(name, value).map_or_else(
-                    || PreferenceFate::left(syspref),
-                    |field| PreferenceFate::FieldRefuses(field.to_owned()),
-                ),
+                fate: crate::koha_languages::refused_by(name, value)
+                    .or_else(|| crate::koha_public_pages::refused_by(name, value))
+                    .map_or_else(
+                        || PreferenceFate::left(syspref),
+                        |field| PreferenceFate::FieldRefuses(field.to_owned()),
+                    ),
             });
         }
         match syspref {

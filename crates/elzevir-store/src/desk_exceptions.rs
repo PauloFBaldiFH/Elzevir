@@ -8,6 +8,7 @@ use elzevir_app::desk_exceptions::{
 };
 use elzevir_app::loans::MovementKind;
 use elzevir_app::staff::Permission;
+use elzevir_domain::catalog::BranchId;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::StoreError;
@@ -136,9 +137,34 @@ pub(crate) fn migrate(connection: &Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
+/// Whether the exception, if there is one, comes from an account that may open it: the one
+/// that operates, or the one that authorized it on the spot (desk-exceptions.md, items 11
+/// and 39). The permission of the second, and that it holds at `desk`, are read now,
+/// whatever the page checked before; a hold belongs to no desk.
+pub(crate) fn allowed(
+    connection: &Connection,
+    (actor, desk): (Option<i64>, Option<BranchId>),
+    exception: Option<&DeskException>,
+) -> Result<bool, StoreError> {
+    let Some(authorizer) = exception.and_then(|exception| exception.authorized_by.as_ref()) else {
+        return may_open(connection, actor);
+    };
+    let holds = matches!(
+        crate::staff_profiles::standing(connection, authorizer.id.0)?,
+        crate::staff_profiles::Standing::Active(granted)
+            if granted.contains(&Permission::DeskException)
+    );
+    Ok(match desk {
+        Some(desk) if holds => {
+            crate::staff_profiles::read_reach(connection, authorizer.id.0)?.covers(desk)
+        }
+        _ => holds,
+    })
+}
+
 /// Whether the account may open a desk exception (desk-exceptions.md, item 11). No account
 /// is the code itself (tests, the command line), as for every command.
-pub(crate) fn may_open(connection: &Connection, actor: Option<i64>) -> Result<bool, StoreError> {
+fn may_open(connection: &Connection, actor: Option<i64>) -> Result<bool, StoreError> {
     let Some(actor) = actor else {
         return Ok(true);
     };

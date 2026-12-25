@@ -2361,6 +2361,7 @@ fn koha_messages(done: &Cancellation) -> String {
                 "error_delitem:{}",
                 match why {
                     DeleteRefusal::OnLoan => "book_on_loan",
+                    DeleteRefusal::OtherBranch => "not_same_branch",
                     DeleteRefusal::FillsHold => "book_reserved",
                     DeleteRefusal::HasHolds => "item_has_holds",
                     DeleteRefusal::Linked => "linked_analytics",

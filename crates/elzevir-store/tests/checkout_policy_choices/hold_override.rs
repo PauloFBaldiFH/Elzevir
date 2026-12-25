@@ -56,6 +56,7 @@ fn because(note: &str) -> DeskException {
     DeskException {
         reason: None,
         note: note.to_owned(),
+        authorized_by: None,
     }
 }
 

@@ -84,7 +84,8 @@ fn the_desk_opens_an_exception_only_with_the_permission() {
     let patron = owing(data.path());
     let (server, address) = start(data.path());
 
-    // Without the permission: the line says who can let it through, and no button does.
+    // Without the permission: the line says who can let it through, and the form asks for
+    // their password (on_the_spot.rs).
     let at_desk = desk(address, patron, "cir");
     let refused = at_desk("lend", "0001");
     assert!(refused.starts_with("HTTP/1.0 422 "), "{refused}");
@@ -96,11 +97,14 @@ fn the_desk_opens_an_exception_only_with_the_permission() {
         "{refused}"
     );
     assert!(!refused.contains("value=\"confirm:0001\""), "{refused}");
-    assert!(!refused.contains("value=\"except:0001\""), "{refused}");
-    // A forged exception is refused by the server, and nothing is lent.
+    assert!(
+        refused.contains("name=\"authorizer_password\""),
+        "{refused}"
+    );
+    // An exception that nobody authorized is refused, and nothing is lent.
     let forged = at_desk("except%3A0001", "&exception_note=forged");
     assert!(
-        forged.contains("This account does not have the Desk exceptions permission"),
+        forged.contains("Nothing was done: the username and the password of who authorizes"),
         "{forged}"
     );
     let forged_confirm = at_desk("confirm%3A0001", "");
@@ -117,6 +121,7 @@ fn the_desk_opens_an_exception_only_with_the_permission() {
         "{asked}"
     );
     assert!(asked.contains("value=\"except:0001\""), "{asked}");
+    assert!(!asked.contains("authorizer_"), "{asked}");
     assert!(
         asked.contains(r#"name="exception_note" maxlength="500" rows="2" autofocus"#),
         "{asked}"
@@ -151,4 +156,5 @@ fn the_desk_opens_an_exception_only_with_the_permission() {
     drop(server);
 }
 
+mod on_the_spot;
 mod renewal;

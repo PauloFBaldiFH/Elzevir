@@ -24,6 +24,9 @@ use std::time::{Duration, Instant};
 
 use elzevir_app::bin_listing::BinQuery;
 use elzevir_app::catalog::{CatalogCommand, CatalogReader, InstanceChange, InstanceUpdate};
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore as _,
+};
 use elzevir_app::commands::WriteCommand;
 use elzevir_app::drafts::{DraftQuery, DraftSource, SourceOutcome, TypedQuery};
 use elzevir_app::opac_rules::{ItemRule, OpacRulesCommand};
@@ -580,21 +583,19 @@ fn a_copy_a_rule_hides_is_left_out_of_the_record_sent() {
     assert_eq!(total(&client.search("biblios", 1028, "1511")), 0);
 }
 
-#[test]
-fn the_server_listens_from_the_configuration() {
-    let (dir, store) = imported();
-    drop(store);
+/// The binary serving `data`, and where its Z39.50 server listens.
+fn listening(data: &std::path::Path) -> (Process, SocketAddr) {
     std::fs::write(
-        dir.path().join("elzevir.toml"),
+        data.join("elzevir.toml"),
         "[z3950]\nlisten = \"127.0.0.1:0\"\n",
     )
     .unwrap();
-    let log = dir.path().join("output.log");
+    let log = data.join("output.log");
     let output = std::fs::File::create(&log).unwrap();
     let mut process = Process(
         Command::new(env!("CARGO_BIN_EXE_elzevir"))
             .args(["serve", "--data-dir"])
-            .arg(dir.path())
+            .arg(data)
             .args(["--listen", "127.0.0.1:0"])
             .stdout(output.try_clone().unwrap())
             .stderr(output)
@@ -602,18 +603,55 @@ fn the_server_listens_from_the_configuration() {
             .unwrap(),
     );
     let deadline = Instant::now() + Duration::from_secs(20);
-    let address: SocketAddr = loop {
+    loop {
         let printed = std::fs::read_to_string(&log).unwrap();
         if let Some(address) = printed
             .lines()
             .find_map(|line| line.strip_prefix("Z39.50 on "))
         {
-            break address.parse().unwrap();
+            return (process, address.parse().unwrap());
         }
         assert!(process.0.try_wait().unwrap().is_none(), "{printed}");
         assert!(Instant::now() < deadline, "{printed}");
         std::thread::sleep(Duration::from_millis(20));
-    };
+    }
+}
+
+/// docs/specs/opac/closed-catalog.md, item 5.
+#[test]
+fn a_catalog_only_for_who_signed_in_closes_the_connection() {
+    let (dir, store) = imported();
+    let row_version = store.rows().unwrap().version(ChoiceKey::PublicCatalog);
+    store
+        .submit(WriteCommand::CirculationSettings(
+            CirculationSettingsCommand::Save {
+                choice: Choice(ChoiceKey::PublicCatalog),
+                value: ChoiceValue::Boolean(false),
+                row_version,
+                reason: None,
+            },
+        ))
+        .unwrap()
+        .wait()
+        .unwrap();
+    store.shutdown().unwrap();
+    let (_process, address) = listening(dir.path());
+    let mut stream = TcpStream::connect(address).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
+    // The server may close before or after the request arrives; either way nothing comes.
+    let _sent = stream.write_all(&init_request("test", &Credentials::default()));
+    let mut answer = Vec::new();
+    let _ended = stream.read_to_end(&mut answer);
+    assert!(answer.is_empty(), "{answer:?}");
+}
+
+#[test]
+fn the_server_listens_from_the_configuration() {
+    let (dir, store) = imported();
+    drop(store);
+    let (_process, address) = listening(dir.path());
     let mut client = Client::new(address);
     // The binary indexes in the background: the search finds the record once it is in.
     let deadline = Instant::now() + Duration::from_secs(20);

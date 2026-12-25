@@ -1,0 +1,232 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The catalog only for who signed in, and the OPAC without patron accounts
+//! (docs/specs/opac/closed-catalog.md).
+
+use axum::extract::{Request, State};
+use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
+use axum::middleware::Next;
+use axum::response::{IntoResponse, Response};
+use elzevir_web_templates::{OpacNoAccounts, PortalOffers};
+
+use crate::patron_login::{current_patron, no_store, sign_in_then};
+use crate::staff::current_session;
+use crate::{AppState, render};
+
+/// What answers without a sign-in while the catalog is closed (item 3). Any other address
+/// is closed, so that a new page is closed until somebody decides otherwise.
+const OPEN: [&str; 10] = [
+    // Each asks for its own sign-in, session, token or key.
+    "/equipe",
+    "/conta",
+    "/api/v1/patron",
+    "/api/v1/reports",
+    // The contract of the API, which holds nothing of the library.
+    "/api/v1/openapi.json",
+    // What the pages above load, and the language they are read in.
+    "/static",
+    "/media",
+    "/idioma",
+    // Whoever receives a discharge checks that it is genuine.
+    "/nada-consta",
+    "/robots.txt",
+];
+
+/// The addresses for programs, which have no page to show a sign-in on.
+const PROGRAMS: [&str; 3] = ["/api", "/oai", "/sru"];
+
+/// The accounts of patrons, on the pages and in the API.
+const ACCOUNTS: [&str; 2] = ["/conta", "/api/v1/patron"];
+
+/// Whether `path` is one of `areas` or inside it.
+fn within(path: &str, areas: &[&str]) -> bool {
+    areas.iter().any(|area| {
+        path.strip_prefix(area)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    })
+}
+
+/// Whether `address`, which may carry a query, is a page of the catalog: one the sign-in
+/// leads back to (item 4).
+pub(crate) fn is_catalog_page(address: &str) -> bool {
+    let path = address.split('?').next().unwrap_or_default();
+    path.starts_with('/')
+        && !path.starts_with("//")
+        && !within(path, &OPEN)
+        && !within(path, &PROGRAMS)
+}
+
+/// Whether `path` is the library's own privacy policy, when it is written as a page of the
+/// OPAC: people read it before they have an account (item 3).
+fn is_policy(state: &AppState, path: &str) -> bool {
+    let Some(url) = state.inner.config.policy_url.as_deref() else {
+        return false;
+    };
+    let after_scheme = url.split_once("://").map_or(url, |(_, rest)| rest);
+    path.starts_with("/page/")
+        && after_scheme
+            .find('/')
+            .and_then(|start| after_scheme.get(start..))
+            .is_some_and(|own| own.split(['?', '#']).next() == Some(path))
+}
+
+/// Whether the request comes from who signed in: a patron, a staff member, or a program
+/// with a patron's token (item 2).
+fn signed_in(state: &AppState, headers: &HeaderMap, path: &str) -> bool {
+    if within(path, &["/api"]) {
+        // The API reads no cookie (docs/specs/opac/api.md, item 1).
+        return state.has_accounts() && crate::api::bearer(state, headers).is_some();
+    }
+    (state.has_accounts() && current_patron(state, headers).is_some())
+        || current_session(state, headers).is_some()
+}
+
+/// The answer to who did not sign in (item 4).
+fn refused(request: &Request) -> Response {
+    let path = request.uri().path();
+    if within(path, &["/api"]) {
+        return no_store(crate::api::unauthorized());
+    }
+    let headers = request.headers();
+    let reads_pages = headers
+        .get(header::ACCEPT)
+        .and_then(|accept| accept.to_str().ok())
+        .is_some_and(|accept| accept.contains("text/html"));
+    let asks = matches!(*request.method(), Method::GET | Method::HEAD);
+    if asks && reads_pages && !within(path, &PROGRAMS) {
+        let address = request
+            .uri()
+            .path_and_query()
+            .map_or(path, axum::http::uri::PathAndQuery::as_str);
+        return no_store(sign_in_then(address));
+    }
+    let mut response = no_store(
+        (
+            StatusCode::FORBIDDEN,
+            "the catalog is only for who signed in",
+        )
+            .into_response(),
+    );
+    if headers.contains_key("hx-request") {
+        // Part of a page whose session ended: the browser goes to the sign-in.
+        response
+            .headers_mut()
+            .insert("hx-redirect", HeaderValue::from_static("/conta/entrar"));
+    }
+    response
+}
+
+/// The answer of the accounts while the OPAC has none (item 10).
+fn no_accounts(state: &AppState, path: &str) -> Response {
+    if within(path, &["/api"]) {
+        return no_store(crate::api::error(StatusCode::NOT_FOUND, "not_found"));
+    }
+    let mut response = render(&OpacNoAccounts {
+        t: &state.inner.i18n,
+    })
+    .into_response();
+    if response.status() == StatusCode::OK {
+        *response.status_mut() = StatusCode::NOT_FOUND;
+    }
+    no_store(response)
+}
+
+/// Keeps an answer of a closed catalog out of shared caches, and has the browser ask again
+/// each time, so that nothing stays readable after signing out (item 6).
+fn keep_from_others(mut response: Response) -> Response {
+    let headers = response.headers_mut();
+    let kept_nowhere = headers
+        .get(header::CACHE_CONTROL)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.contains("no-store"));
+    if !kept_nowhere {
+        headers.insert(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("private, no-cache"),
+        );
+    }
+    response
+}
+
+/// Lets in only who signed in while the catalog is closed, and answers for the accounts the
+/// OPAC does not have. A choice that cannot be read lets nobody into the catalog.
+///
+/// Koha: `C4::Auth::get_template_and_user`, with `authnotrequired` from `OpacPublic`
+pub(crate) async fn gate(State(state): State<AppState>, request: Request, next: Next) -> Response {
+    let path = request.uri().path();
+    if within(path, &["/static", "/media"]) {
+        return next.run(request).await;
+    }
+    let policy = match crate::policy_in_force::read_opac(&state).await {
+        Ok(policy) => policy,
+        Err(_) if within(path, &["/equipe"]) => return next.run(request).await,
+        Err(status) => return status.into_response(),
+    };
+    let offers = PortalOffers {
+        public_catalog: policy.public_catalog().value,
+        accounts: policy.patron_accounts().value,
+    };
+    state.inner.i18n.set_portal(offers);
+    if !offers.accounts && within(path, &ACCOUNTS) {
+        return no_accounts(&state, path);
+    }
+    if offers.public_catalog || within(path, &OPEN) || is_policy(&state, path) {
+        return next.run(request).await;
+    }
+    if signed_in(&state, request.headers(), path) {
+        return keep_from_others(next.run(request).await);
+    }
+    refused(&request)
+}
+
+impl AppState {
+    /// Whether patrons sign in on this OPAC: the server keeps their accounts and the library
+    /// did not choose an OPAC without them (item 9).
+    pub(crate) fn has_accounts(&self) -> bool {
+        self.accounts.is_some() && self.inner.i18n.portal().accounts
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{OPEN, is_catalog_page, within};
+
+    #[test]
+    fn what_is_not_named_is_closed() {
+        for path in [
+            "/",
+            "/search",
+            "/record/1",
+            "/capa/1",
+            "/listas/2",
+            "/sitemap.xml",
+            "/oai",
+            "/sru",
+            "/api/v1/search",
+            "/api/v1/instances/1",
+            "/bibframe/instances/1",
+            "/contas",
+            "/a-new-page",
+        ] {
+            assert!(!within(path, &OPEN), "{path}");
+        }
+        for path in ["/equipe", "/conta/entrar", "/api/v1/patron/tokens"] {
+            assert!(within(path, &OPEN), "{path}");
+        }
+    }
+
+    #[test]
+    fn the_sign_in_leads_back_to_pages_and_not_to_programs() {
+        for page in ["/", "/search?q=/oai", "/record/7", "/page/horarios"] {
+            assert!(is_catalog_page(page), "{page}");
+        }
+        for other in [
+            "",
+            "search",
+            "//example.org",
+            "/oai?verb=Identify",
+            "/equipe",
+        ] {
+            assert!(!is_catalog_page(other), "{other}");
+        }
+    }
+}
