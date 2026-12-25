@@ -62,7 +62,7 @@ fn rules(moment: DeskMoment, written: &str) -> Vec<ShelfRule> {
 
 /// Every case of `tools/koha-parity/shelf_rule.pl`. In Koha a lent Item leaves the cart by
 /// itself and leaves `PROC` only by a rule; here it leaves any location it passes through,
-/// so the lent Items Koha keeps in `PROC` go back to their own (DEV-0031).
+/// so the lent Items Koha keeps in `PROC` go back to their own (DEV-0032).
 #[test]
 fn an_item_is_kept_where_koha_keeps_it() {
     let recorded = include_str!("data/koha-shelf-rule-oracle.tsv");
