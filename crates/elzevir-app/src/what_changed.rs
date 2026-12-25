@@ -8,6 +8,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
+use crate::staff::StaffId;
+
 /// How many versions the installation remembers (item 5).
 pub const KEPT_VERSIONS: usize = 24;
 
@@ -186,10 +188,47 @@ pub fn to_record(
     })
 }
 
-/// The photographs could not be read.
+/// An account saw what changed up to a version, so the notice does not come back (item 12).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChangesSeen {
+    /// The account, which sends the command itself.
+    pub staff: StaffId,
+    /// The version that was running.
+    pub version: String,
+}
+
+/// The photographs could not be read, or what an account saw could not be recorded.
 #[derive(Debug, thiserror::Error)]
-#[error("the photographs of the versions could not be read: {0}")]
-pub struct PhotographReadError(pub String);
+#[error("the photographs of the versions: {0}")]
+pub struct PhotographError(pub String);
+
+/// Port: what each version of this installation had, and what each account saw of it.
+pub trait ReleaseHistory: Send + Sync {
+    /// The versions this installation remembers, oldest first; the last is the one running.
+    ///
+    /// # Errors
+    /// When the storage cannot be read.
+    fn photographed_versions(&self) -> Result<Vec<String>, PhotographError>;
+
+    /// What `version` had, when this installation remembers it.
+    ///
+    /// # Errors
+    /// When the storage cannot be read.
+    fn photograph(&self, version: &str) -> Result<Option<Photograph>, PhotographError>;
+
+    /// The version up to which `staff` saw what changed; `None` for an account from before
+    /// the first photograph that never said so.
+    ///
+    /// # Errors
+    /// When the storage cannot be read.
+    fn changes_seen(&self, staff: StaffId) -> Result<Option<String>, PhotographError>;
+
+    /// Records what an account saw.
+    ///
+    /// # Errors
+    /// When the storage refuses.
+    fn see_changes(&self, seen: ChangesSeen) -> Result<(), PhotographError>;
+}
 
 #[cfg(test)]
 mod tests {

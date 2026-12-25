@@ -25,6 +25,11 @@ bar-hint-subscriptions = Título, ISSN ou número de chamada…
 bar-hint-orders = Título da obra pedida…
 bar-hint-contents = Palavras de uma notícia ou página…
 bar-advanced = Pesquisa avançada
+bar-suggestions = Sugestões
+bar-suggestions-count = { $count ->
+    [one] 1 sugestão. A seta para baixo escolhe.
+   *[other] { $count } sugestões. A seta para baixo escolhe uma.
+}
 bar-strip = O que as leituras fizeram
 bar-strip-count = Nesta sequência: { $done } feitas, { $refused } recusadas.
 bar-strip-failed = { $code }: o servidor não respondeu; leia de novo.
@@ -2535,6 +2540,39 @@ hub-pending-health-troubles = { $count ->
     [one] 1 parte do sistema precisa de atenção
    *[other] { $count } partes do sistema precisam de atenção
 }
+
+## O que uma atualização mudou (docs/specs/operations/what-changed.md)
+
+changes-title = O que mudou
+changes-intro = As telas da equipe e as escolhas da biblioteca que são diferentes entre duas versões do Elzevir. Uma escolha nova faz o que o valor dela diz, até alguém mudar.
+changes-first = Não há versão anterior para comparar. Depois da próxima atualização, esta página mostra o que mudou.
+changes-since = Comparar com a versão
+changes-compare = Comparar
+changes-between = Da versão { $since } para a versão { $version }, que está em uso agora.
+changes-none = As duas versões têm as mesmas telas e as mesmas escolhas.
+changes-name = Nome
+changes-place = Onde fica
+changes-factory = Valor com que veio
+changes-new-choices = Escolhas novas
+changes-other-factory = Escolhas que agora vêm com outro valor
+changes-new-screens = Telas novas
+changes-gone-choices = Escolhas que saíram
+changes-gone-screens = Telas que saíram
+changes-notice-title = O Elzevir foi atualizado para a versão { $version }
+changes-notice-screens = { $count ->
+    [one] 1 tela nova.
+   *[other] { $count } telas novas.
+}
+changes-notice-choices = { $count ->
+    [one] 1 escolha nova.
+   *[other] { $count } escolhas novas.
+}
+changes-notice-gone = { $count ->
+    [one] 1 tela ou escolha saiu.
+   *[other] { $count } telas ou escolhas saíram.
+}
+changes-notice-see = Ver o que mudou
+changes-notice-close = Fechar este aviso
 
 ## A saúde do sistema (docs/specs/operations/system-health.md)
 
@@ -5595,6 +5633,7 @@ draft-missing = Registros que o servidor não enviou:
 draft-next = Próxima página
 draft-kept = Resposta guardada: o servidor a enviou em { $when }.
 draft-again = Perguntar de novo
+draft-loosened = Este servidor não busca por: { $fields }. As palavras foram procuradas em qualquer campo.
 draft-approve = ✓ Aprovar
 draft-from = Rascunho de
 authority-class-unknown = Escolha uma classe.

@@ -32,6 +32,11 @@ bar-hint-subscriptions = Title, ISSN or call number…
 bar-hint-orders = Title of the ordered work…
 bar-hint-contents = Words of a news item or a page…
 bar-advanced = Advanced search
+bar-suggestions = Suggestions
+bar-suggestions-count = { $count ->
+    [one] 1 suggestion. The down arrow chooses it.
+   *[other] { $count } suggestions. The down arrow chooses one.
+}
 bar-strip = What the readings did
 bar-strip-count = In this sequence: { $done } done, { $refused } refused.
 bar-strip-failed = { $code }: the server did not answer; read it again.
@@ -2046,6 +2051,7 @@ draft-missing = Records the server did not send:
 draft-next = Next page
 draft-kept = Kept answer: the server sent it on { $when }.
 draft-again = Ask again
+draft-loosened = This server does not search by: { $fields }. The words were looked for in any field.
 draft-approve = ✓ Approve
 draft-from = Draft from
 draft-duplicate = This catalog already has ISBN
@@ -4202,6 +4208,39 @@ hub-pending-health-troubles = { $count ->
     [one] 1 part of the system needs attention
    *[other] { $count } parts of the system need attention
 }
+
+## What an update changed (docs/specs/operations/what-changed.md)
+
+changes-title = What changed
+changes-intro = The staff screens and the library's choices that differ between two versions of Elzevir. A new choice does what its value says until someone changes it.
+changes-first = There is no earlier version to compare with. After the next update, this page shows what changed.
+changes-since = Compare with version
+changes-compare = Compare
+changes-between = From version { $since } to version { $version }, which is running now.
+changes-none = The two versions have the same screens and the same choices.
+changes-name = Name
+changes-place = Where
+changes-factory = Value it came with
+changes-new-choices = New choices
+changes-other-factory = Choices that come with another value now
+changes-new-screens = New screens
+changes-gone-choices = Choices that are gone
+changes-gone-screens = Screens that are gone
+changes-notice-title = Elzevir was updated to version { $version }
+changes-notice-screens = { $count ->
+    [one] 1 new screen.
+   *[other] { $count } new screens.
+}
+changes-notice-choices = { $count ->
+    [one] 1 new choice.
+   *[other] { $count } new choices.
+}
+changes-notice-gone = { $count ->
+    [one] 1 screen or choice is gone.
+   *[other] { $count } screens or choices are gone.
+}
+changes-notice-see = See what changed
+changes-notice-close = Close this notice
 
 ## The health of the system (docs/specs/operations/system-health.md)
 
