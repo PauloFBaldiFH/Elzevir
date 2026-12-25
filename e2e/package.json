@@ -49,6 +49,7 @@
     "desk-registration": "node desk-registration.mjs",
     "patron-record-zones": "node patron-record-zones.mjs",
     "hold-queue": "node hold-queue.mjs",
+    "hold-slip-print": "node hold-slip-print.mjs",
     "see-references": "node see-references.mjs",
     "notice-preview": "node notice-preview.mjs",
     "opac-cite": "node opac-cite.mjs",

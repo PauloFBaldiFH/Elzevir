@@ -392,7 +392,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
             match change {
                 // What a person keeps for themselves changes nothing of the report.
                 C::Favorite(_) | C::Category(_) | C::Share { .. } => touched,
-                C::Give { .. } | C::Shelve(_) | C::Remove { .. } => touched.id(E::Report, *report_id),
+                C::Give { .. } | C::Shelve(_) | C::Remove { .. } | C::Pin { .. } => touched.id(E::Report, *report_id),
             }
             .or(Untouched::Bulk)
         }
@@ -806,6 +806,22 @@ fn checked_in(request: &crate::loans::CheckinRequest, output: &CirculationOutput
         .or(Untouched::Run)
 }
 
+/// The holds that took the Item of an expired one, with their patrons and Items (holds.md,
+/// item 18b). The run alone touches nobody.
+fn passed_on(output: &CirculationOutput) -> Touched {
+    let CirculationOutput::HoldsExpired { passed_on, .. } = output else {
+        return Touched::Nothing(Untouched::Run);
+    };
+    Touches::default()
+        .ids(AuditEntity::Hold, passed_on.iter().map(|done| done.hold.0))
+        .ids(
+            AuditEntity::Patron,
+            passed_on.iter().map(|done| done.patron.0),
+        )
+        .ids(AuditEntity::Item, passed_on.iter().map(|done| done.item.0))
+        .or(Untouched::Run)
+}
+
 /// The holds ticked, and the patrons of those acted on (holds.md, item 36).
 fn waiting_holds(
     change: &crate::waiting_holds::WaitingHoldsChange,
@@ -1005,11 +1021,11 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             notice(output)
         }
         CirculationCommand::SetDueNotices { category, .. } => one(E::PatronCategory, category.0),
+        CirculationCommand::ExpireHolds { .. } => passed_on(output),
         CirculationCommand::CancelTransfer(_)
         | CirculationCommand::ResumeSuspendedHolds { .. }
         | CirculationCommand::ChargeOverdues { .. }
         | CirculationCommand::MarkLongOverdue { .. }
-        | CirculationCommand::ExpireHolds { .. }
         | CirculationCommand::ForgetReturnClaims { .. }
         | CirculationCommand::ReadTelegram { .. }
         | CirculationCommand::QueueOverdueNotices { .. }

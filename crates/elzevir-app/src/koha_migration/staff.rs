@@ -92,6 +92,9 @@ const SERIALS: u32 = 15;
 const STAFF_ACCESS: u32 = 17;
 const LISTS: u32 = 20;
 
+/// The `borrowers` sub-permission to see the patrons of every library.
+const ANY_LIBRARY: &str = "view_borrower_infos_from_any_libraries";
+
 /// What `C4::Auth::haspermission` grants an account with `flags` and the sub-permissions
 /// `granted`, as `(module_bit, code)`, for each Koha page (item 17). `chooses_due_date` is
 /// Koha's `SpecifyDueDate`, which lets every desk account type a due date (item 41).
@@ -201,6 +204,7 @@ pub fn koha_permissions(
             Permission::SeePatrons => {
                 sub(BORROWERS, "list_borrowers") || sub(BORROWERS, "edit_borrowers")
             }
+            Permission::SeeOtherBranchPatrons => sub(BORROWERS, ANY_LIBRARY),
             Permission::EditPatrons
             | Permission::IssueDischarges
             | Permission::ReverseDischarges => sub(BORROWERS, "edit_borrowers"),
@@ -341,6 +345,7 @@ mod tests {
                 Permission::CirculationBackOffice,
                 Permission::DeskException,
                 Permission::SeePatrons,
+                Permission::SeeOtherBranchPatrons,
                 Permission::EditPatrons,
                 Permission::MergePatrons,
                 Permission::PatronPrivacy,

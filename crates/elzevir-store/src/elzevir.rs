@@ -70,6 +70,10 @@ impl CommandHandler for ElzevirHandler {
         command.audit_payload()
     }
 
+    fn alone(command: &WriteCommand) -> bool {
+        command.writes_a_page()
+    }
+
     fn apply(
         &mut self,
         tx: &WriteTx<'_>,

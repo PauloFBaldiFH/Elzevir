@@ -245,6 +245,14 @@ impl ReportReader for ElzevirStore {
         run::visit(&mut reader, operator, filled, EXPORT_DEADLINE, visit)
     }
 
+    fn pinned_reports(&self) -> Result<Vec<elzevir_app::reports::panel::Pinned>, ReportError> {
+        self.readers().read(library::pins::pinned).map_err(failed)
+    }
+
+    fn reports_to_pin(&self) -> Result<Vec<elzevir_app::reports::panel::Offered>, ReportError> {
+        self.readers().read(library::pins::offered).map_err(failed)
+    }
+
     fn list_choices(
         &self,
         lists: Vec<elzevir_app::reports::model::CodeList>,
@@ -284,6 +292,13 @@ impl ReportReader for ElzevirStore {
             studio::fund_preview(lines, definition, amount)
         })
         .map_err(failed)
+    }
+
+    fn granted_branches(&self, operator: StaffId) -> Result<Vec<BranchId>, ReportError> {
+        self.readers()
+            .read(|db| circulation::assigned_to(db, operator))
+            .map(|of| of.into_iter().map(|(branch, _)| branch).collect())
+            .map_err(failed)
     }
 
     fn circulation_branches(

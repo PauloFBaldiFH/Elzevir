@@ -253,6 +253,7 @@ mod patron_merge;
 mod patron_messages;
 mod patron_payment_methods;
 mod patron_sheet;
+mod patron_sight;
 mod print_defaults;
 mod print_images;
 mod print_settings;

@@ -97,6 +97,7 @@ pub(crate) fn settle(
         placer,
         days: None,
         note: None,
+        exception: None,
         at,
     };
     let policy = tx.circulation_policy()?;

@@ -30,9 +30,9 @@ use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_domain::written_forms::AmountForm;
 use elzevir_web_templates::{
-    AsideForm, AutomaticRenewalBox, CodeList, DeskOption, I18n, MessagesPanel, Notice, NoticeRow,
-    PatronAlertRow, PatronRoutingRow, PatronSection, ReadingLine, ReturnWhen, StaffCheckin,
-    StaffPatron,
+    AsideForm, AutomaticRenewalBox, CodeList, DeskOption, HoldExceptionForm, I18n, MessagesPanel,
+    Notice, NoticeRow, PatronAlertRow, PatronRoutingRow, PatronSection, ReadingLine, ReturnWhen,
+    StaffCheckin, StaffPatron,
 };
 use jiff::Zoned;
 use serde::Deserialize;
@@ -84,6 +84,9 @@ pub(crate) struct Outcome {
     pub(crate) automatic_renewal: bool,
     /// The note typed for a hold that was refused.
     pub(crate) hold_note: String,
+    /// The hold the rules refuse and a desk exception would place (desk-exceptions.md,
+    /// item 37).
+    pub(crate) hold_exception: Option<HoldExceptionForm>,
     pub(crate) desk: Option<BranchId>,
     /// The barcode just lent, whose cord is drawn.
     pub(crate) lent: Option<String>,
@@ -1057,6 +1060,7 @@ pub(crate) async fn page(
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
         may_hold,
         hold_note: outcome.hold_note,
+        hold_exception: outcome.hold_exception,
         hold_later: beside.hold_form.later,
         pickup_of_item: crate::patron_holds::pickup_of_item(beside.hold_form.pickup)
             .map(|(value, name)| (value, t.get(name))),
@@ -1185,14 +1189,14 @@ impl CirculationForm {
             .map_or(self.barcode.as_str(), |(_, code)| code)
     }
 
-    /// The exception as posted. A reason that does not read as `{id}|{name}` is one the
-    /// register does not offer, so the server refuses it (desk-exceptions.md, item 12).
+    /// The exception as posted.
     fn exception(&self) -> DeskException {
         posted_exception(&self.exception_reason, &self.exception_note)
     }
 }
 
-/// A reason and a note as the record's form posts them.
+/// The exception of a form's two fields. A reason that does not read as `{id}|{name}` is
+/// one the register does not offer, so the server refuses it (desk-exceptions.md, item 12).
 pub(crate) fn posted_exception(reason: &str, note: &str) -> DeskException {
     let reason = match reason.split_once('|') {
         Some((id, name)) => Some(GivenReason {
@@ -1949,6 +1953,9 @@ pub(crate) async fn checked_in(
                 .as_ref()
                 .filter(|_| sets_aside && back.set_aside.is_some())
                 .map(|hold| crate::hold_slip::url(hold.found.hold().0));
+            if line.slip.is_some() && crate::hold_slip::printed_at_once(state).await {
+                line.print_slip = Some(at.to_string());
+            }
             line.notices = facts(t, code, &back, &names, &state.inner.config.time_zone);
             let dated = returned_line(t, code, &back, returned.as_ref(), &at);
             if let (Some(first), Some(dated)) = (line.notices.first_mut(), dated) {

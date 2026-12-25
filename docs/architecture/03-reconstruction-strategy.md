@@ -638,8 +638,8 @@ The 2026-11-28 revision adds independent authority and patron imports to the uni
 | 4p | Holdout evaluation as the phase 4 exit: freeze engine and thresholds, then import a data family no agent has seen, with every profile disabled, after approval. |
 | 5a to 5c, merged | [ADR 0036](../adr/0036-import-step-5-review-and-binary-sources.md), merged by 2026-12-25: choosing among ambiguous references, column diagnosis with declared cleaning, and the PostgreSQL custom archive, version 1.16. |
 | 5d and 5e, blocked | Biblioteca Fácil, and ISIS and PHL. No reader until there is a sample without personal data, its layout and version, and totals from the system itself. |
-| 6a | The tables of a database dump as the source of a recipe, without a script outside the product. Four deliveries, 6a.1 to 6a.4, under [ADR 0047](../adr/0047-tables-of-a-dump-as-recipe-members.md) (Paulo, 2026-12-25). |
-| 6b | Scale: rehearsal, writing, resuming and undoing measured at 1,000, 100,000 and 1,000,000 rows, and what is slow corrected. Includes the desk's wait during an import, about 0.9 s at the 95th percentile against a budget of 50 ms ([T-MED-01](../performance/t-med-01-writer-queue.md)). |
+| 6a, merged | The tables of a database dump as the source of a recipe, without a script outside the product. Four deliveries, 6a.1 to 6a.4, under [ADR 0047](../adr/0047-tables-of-a-dump-as-recipe-members.md) (Paulo, 2026-12-25). |
+| 6b, done | Scale: rehearsal, writing, resuming and undoing measured at 1,000, 100,000 and 1,000,000 rows, and what is slow corrected. Includes the desk's wait during an import, about 0.9 s at the 95th percentile against a budget of 50 ms ([T-MED-01](../performance/t-med-01-writer-queue.md)), now 44 ms. [Measurements](../evidence/import-v4/scale/README.md). |
 | 6c | Operation: full disk, a stop in the middle and a restored backup, tested, and a guide. Removal of idle batches and undoing an import of records already exist. |
 | 6d | Authorized pilot with one library's copy, on Paulo's machine or the oracle VM, with reports free of personal data. Paulo names the library and gets its authorization. Exit N4. |
 | 6e | Optional AI that proposes a reviewable recipe from column names and counts. Decided after the pilot. |
@@ -1140,7 +1140,7 @@ Koha migration, pull request slices and lane, card by card:
 | # | Koha migration | Pull requests | Lane |
 |---|---|---|---|
 | `W4-01` | `HoldRatioDefault`; the rest as in the Report Studio cards | 1, the choice; the rest as in the Report Studio cards | J |
-| `W4-02` to `W4-04` | As in the Report Studio cards | None of their own | Report Studio |
+| `W4-02` to `W4-04` | As in the Report Studio cards | None of their own; that of `RS5-05` for `W4-04` | Report Studio |
 | `W4-05` | None | 3: reading and screen; refusals counted and the desk without the index; pending work and the rehearsal of the restore | O |
 | `W4-06` | None | 3: the registry of tasks and their history; the screen and "Run now"; backups, covers and index on the same screen | O |
 | `W4-07` | `OpacMaintenance`, as a text | 3: what each version has; the page and its notice; the OPAC page while updating | O |
@@ -1171,7 +1171,7 @@ Reversal: each card reverts by reverting its pull requests, and a migration by i
 | F | Closing Acquisitions and Serials | `W4-14`, `W4-15` | `baskets.rs`, `invoices.rs`, `order_lines.rs`, the serials screens |
 | J | Administration and profiles | `W4-01` (the choice), `W4-18`, `W4-19` | `policy-choices.json`, `circulation_choices.rs`, `opac_config.rs`, `init.rs` |
 
-**One migration at a time, across every open wave.** Whoever coordinates the lanes gives the turn. In this wave only `W4-02` to `W4-04`, `W4-12`, `W4-15` and `W4-20` create none.
+**One migration at a time, across every open wave.** Whoever coordinates the lanes gives the turn. In this wave only `W4-02`, `W4-03`, `W4-12`, `W4-15` and `W4-20` create none.
 
 **Beside the work already in progress:**
 
@@ -1603,7 +1603,7 @@ Groups: **R5** results that work, **R6** institution and delivery, **R7** SQL an
 | `RS8-03` | A library with reports saved before phase R1, reports of the institution, schedules, and kept results is upgraded and restored from a backup: every report opens and runs, every schedule keeps its next run, and kept results past their validity do not come back. |
 | `RS8-04` | A matrix names, for every acceptance line of phases R1 to R8, the test that proves it. A person builds, runs, schedules, and reads a report in a validation session, with a screen reader in one of them; the cards that await N4 close with the record of that session, or stay open with what the session found. |
 
-**The seven rules and Koha migration.** Three cards write: `RS6-01` (ownership and groups), `RS6-03` (kept results), and `RS6-04` (schedules). Each has its migration, numbered by the lane that holds the queue at the time, writes through the writer thread, and shows in History. From Koha come the names of the report groups (`RS6-01`) and the list of saved reports with their destinations (`RS7-05`); saved SQL is not run and not converted by machine, and the schedules of a Koha, which live in the task scheduler of its server and not in its database, are named in the switch list as not readable. Rule 3 (search) applies to the library of reports: a report of the institution is found by name and group. Rule 5 applies to `RS7-05` as reconciliation with the oracle copy.
+**The seven rules and Koha migration.** Four cards write: `RS5-05` (which reports are pinned to the manager's page), `RS6-01` (ownership and groups), `RS6-03` (kept results), and `RS6-04` (schedules). Each has its migration, numbered by the lane that holds the queue at the time, writes through the writer thread, and shows in History. From Koha come the names of the report groups (`RS6-01`) and the list of saved reports with their destinations (`RS7-05`); saved SQL is not run and not converted by machine, and the schedules of a Koha, which live in the task scheduler of its server and not in its database, are named in the switch list as not readable. Rule 3 (search) applies to the library of reports: a report of the institution is found by name and group. Rule 5 applies to `RS7-05` as reconciliation with the oracle copy.
 
 | # | Pull requests | Lane | Reversal |
 |---|---|---|---|
@@ -1611,7 +1611,7 @@ Groups: **R5** results that work, **R6** institution and delivery, **R7** SQL an
 | `RS5-02` | 1 | E | A link on a cell; the report is unchanged |
 | `RS5-03` | 2: Items and records; patrons | E | The send point is a registry; removing an entry removes one destination |
 | `RS5-04` | 1 (one migration, not foreseen here: no exception was a row of its own, and no sign-in was recorded) | P | Each is a set of entities |
-| `RS5-05` | 1 | E | The page reads saved reports; removing it changes none |
+| `RS5-05` | 1 (one migration) | E | The page reads saved reports; removing it, with the table of the pinned ones, changes none |
 | `RS6-01` | 2: ownership and groups (one migration); the library screens | P | A personal report is unaffected |
 | `RS6-02` | 1 | P | The permission is additive |
 | `RS6-03` | 2: keeping and opening (one migration); validity and anonymization | P | Nothing is kept unless asked |

@@ -31,6 +31,7 @@ const fn situation_key(situation: MatrixSituation) -> &'static str {
         MatrixSituation::LostAtCheckin => "block-matrix-lost-return",
         MatrixSituation::WithdrawnOnLoan => "block-matrix-withdraw-on-loan",
         MatrixSituation::WithdrawnInTransit => "block-matrix-withdraw-in-transit",
+        MatrixSituation::HoldRefused => "block-matrix-hold-refused",
     }
 }
 

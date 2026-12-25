@@ -5,10 +5,11 @@
 //! `serials/subscription-detail.pl`).
 
 use elzevir_app::order_lines::PaidLine;
+use elzevir_app::subscription_figures::Figure;
 use elzevir_app::subscription_panel::cost_by_year;
 use elzevir_app::subscriptions::SubscriptionId;
 use elzevir_domain::acquisitions::basket_totals::{LineTotal, line_total};
-use elzevir_web_templates::{I18n, SubscriptionCost, SubscriptionOrderRow};
+use elzevir_web_templates::{I18n, SubscriptionCost, SubscriptionOrderRow, SubscriptionYear};
 
 use crate::AppState;
 use crate::baskets::{basket_page, orders};
@@ -16,6 +17,7 @@ use crate::budgets::balance_text;
 use crate::invoices::{invoice_page, keeps_invoices};
 use crate::order_line_pages::{line_page_of, line_sum, rounding, status_text};
 use crate::patrons::shown;
+use crate::serials::figures::Opened;
 use crate::session::ActiveSession;
 
 /// What `subscription` costs, its lines newest first; `None` without the Acquisitions
@@ -25,6 +27,7 @@ pub(crate) async fn cost(
     state: &AppState,
     session: &ActiveSession,
     subscription: SubscriptionId,
+    opened: &Opened<'_>,
 ) -> Option<SubscriptionCost> {
     let lines = state.order_lines.clone()?;
     let read = tokio::task::spawn_blocking(move || lines.subscription_lines(subscription)).await;
@@ -62,7 +65,15 @@ pub(crate) async fn cost(
         ),
         years: years
             .into_iter()
-            .map(|(year, cost)| (year.to_string(), balance_text(t, cost)))
+            .map(|(year, cost)| {
+                let label = t.get_with("subscription-cost-year", "year", &year.to_string());
+                SubscriptionYear {
+                    year: year.to_string(),
+                    cost: balance_text(t, cost),
+                    rows: opened.rows(Figure::Cost { year }, &label),
+                    label,
+                }
+            })
             .collect(),
     })
 }
