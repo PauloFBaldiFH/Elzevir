@@ -30,7 +30,7 @@ use elzevir_app::patrons::{
 };
 use elzevir_app::record_lists::{LibraryListChange, LibraryListCommand, LibraryListOutput};
 use elzevir_app::staff::hash_password;
-use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::catalog::{InstanceId, Money};
 use elzevir_domain::patron::{Enrolment, PatronCategoryId};
 use elzevir_domain::record_list::{ListName, ListSort};
 use elzevir_domain::statement::Description;
@@ -54,6 +54,8 @@ const HIDDEN: [&str; 7] = [
     "TOMBO-OCULTO",
     "nota do exemplar oculto",
 ];
+/// What only the staff may read of the copy the public sees (item 11a).
+const STAFFS: [&str; 5] = ["recado da equipe", "43.21", "43,21", "87.65", "87,65"];
 
 fn open(data: &Path) -> ElzevirStore {
     ElzevirStore::open(
@@ -117,8 +119,8 @@ fn copy(
         call_number: Some(call_number.to_owned()),
         location: hidden.then(|| "Cofre".to_owned()),
         collection: hidden.then(|| "Reserva".to_owned()),
-        price: None,
-        replacement_price: None,
+        price: (!hidden).then_some(Money(4321)),
+        replacement_price: (!hidden).then_some(Money(8765)),
         copy_number: None,
         status: if hidden {
             ItemStatus {
@@ -134,7 +136,7 @@ fn copy(
         acquired_on: None,
         notes: ItemNotes {
             public: hidden.then(|| "nota do exemplar oculto".to_owned()),
-            ..ItemNotes::default()
+            staff: (!hidden).then(|| "recado da equipe".to_owned()),
         },
     };
     let added = NewItem { instance, item };
@@ -262,12 +264,22 @@ fn leaks(
     session: &str,
     asked: &BTreeSet<String>,
 ) -> BTreeMap<String, &'static str> {
+    said(address, session, asked, &HIDDEN)
+}
+
+/// The addresses that answer with one of `texts`, each with the first one said.
+fn said(
+    address: SocketAddr,
+    session: &str,
+    asked: &BTreeSet<String>,
+    texts: &[&'static str],
+) -> BTreeMap<String, &'static str> {
     asked
         .iter()
         .filter_map(|path| {
             let answer = request(address, "GET", path, session, "");
-            let said = HIDDEN.into_iter().find(|text| answer.contains(text))?;
-            Some((path.clone(), said))
+            let found = texts.iter().find(|text| answer.contains(**text))?;
+            Some((path.clone(), *found))
         })
         .collect()
 }
@@ -400,6 +412,8 @@ fn no_public_address_says_what_a_rule_hides() {
     }
     assert!(cover(address, 1).starts_with("HTTP/1.0 200 "));
     assert_eq!(found(address, "OCULTO-2"), 1);
+    // What is the staff's in a copy the public sees is nowhere, rule or no rule.
+    assert_eq!(said(address, "", &asked, &STAFFS), BTreeMap::new());
     drop(server);
 
     let rules = every_criterion(data.path());
