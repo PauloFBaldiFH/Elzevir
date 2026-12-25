@@ -2597,6 +2597,28 @@ const BARCODE_FILTER: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
 };
 
+/// `circulation.loans.keep_on_site`.
+const KEEP_ON_SITE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.loans.keep_on_site",
+    domain: ChoiceDomain::Circulation,
+    column: "keep_on_site",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OnSiteCheckoutAutoCheck"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-loans-and-due-dates",
+    question: "choice-keep-on-site",
+    search_words: "choice-keep-on-site-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.loans.loan_count_fields`.
 const LOAN_COUNT_FIELDS: ChoiceInfo = ChoiceInfo {
     key: "circulation.loans.loan_count_fields",
@@ -2660,6 +2682,28 @@ const ON_SITE_COUNTS_IN_LIMIT: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.loans.on_site_when_blocked`.
+const ON_SITE_WHEN_BLOCKED: ChoiceInfo = ChoiceInfo {
+    key: "circulation.loans.on_site_when_blocked",
+    domain: ChoiceDomain::Circulation,
+    column: "on_site_when_blocked",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OnSiteCheckoutsForce"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-loans-and-due-dates",
+    question: "choice-on-site-when-blocked",
+    search_words: "choice-on-site-when-blocked-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
 };
 
 /// `circulation.loans.patron_loan_notes`.
@@ -3811,12 +3855,16 @@ pub enum ChoiceKey {
     AutomaticRenewalNotices,
     /// `circulation.loans.barcode_filter`.
     BarcodeFilter,
+    /// `circulation.loans.keep_on_site`.
+    KeepOnSite,
     /// `circulation.loans.loan_count_fields`.
     LoanCountFields,
     /// `circulation.loans.on_site_checkouts`.
     OnSiteCheckouts,
     /// `circulation.loans.on_site_counts_in_limit`.
     OnSiteCountsInLimit,
+    /// `circulation.loans.on_site_when_blocked`.
+    OnSiteWhenBlocked,
     /// `circulation.loans.patron_loan_notes`.
     PatronLoanNotes,
     /// `circulation.loans.patrons_control_automatic_renewal`.
@@ -3905,7 +3953,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 152] = [
+    pub const ALL: [Self; 154] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -4013,9 +4061,11 @@ impl ChoiceKey {
         Self::AutomaticRenewalBase,
         Self::AutomaticRenewalNotices,
         Self::BarcodeFilter,
+        Self::KeepOnSite,
         Self::LoanCountFields,
         Self::OnSiteCheckouts,
         Self::OnSiteCountsInLimit,
+        Self::OnSiteWhenBlocked,
         Self::PatronLoanNotes,
         Self::PatronsControlAutomaticRenewal,
         Self::RecordLocalUse,
@@ -4174,9 +4224,11 @@ impl ChoiceKey {
             Self::AutomaticRenewalBase => &AUTOMATIC_RENEWAL_BASE,
             Self::AutomaticRenewalNotices => &AUTOMATIC_RENEWAL_NOTICES,
             Self::BarcodeFilter => &BARCODE_FILTER,
+            Self::KeepOnSite => &KEEP_ON_SITE,
             Self::LoanCountFields => &LOAN_COUNT_FIELDS,
             Self::OnSiteCheckouts => &ON_SITE_CHECKOUTS,
             Self::OnSiteCountsInLimit => &ON_SITE_COUNTS_IN_LIMIT,
+            Self::OnSiteWhenBlocked => &ON_SITE_WHEN_BLOCKED,
             Self::PatronLoanNotes => &PATRON_LOAN_NOTES,
             Self::PatronsControlAutomaticRenewal => &PATRONS_CONTROL_AUTOMATIC_RENEWAL,
             Self::RecordLocalUse => &RECORD_LOCAL_USE,
