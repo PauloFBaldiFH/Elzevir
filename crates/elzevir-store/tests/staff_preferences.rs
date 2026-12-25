@@ -12,9 +12,10 @@ use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_preferences::{
     Density, ListView, ListViewSaved, ListViews, OpeningView, Preferences, PreferencesError,
-    PreferencesSaved, StaffPreferences, StoredPreferences,
+    PreferencesSaved, Sound, StaffPreferences, StoredPreferences,
 };
 use elzevir_app::trail::TrailReader;
+use elzevir_domain::language::Language;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
 fn open(dir: &tempfile::TempDir) -> ElzevirStore {
@@ -56,6 +57,8 @@ fn chosen() -> Preferences {
         first_screen: Some("/equipe/acervo".to_owned()),
         density: Some(Density::Roomy),
         opening_view: Some(OpeningView::Full),
+        language: Some(Language::English),
+        sound: Some(Sound::Every),
     }
 }
 

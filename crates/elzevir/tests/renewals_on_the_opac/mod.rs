@@ -6,6 +6,8 @@ use elzevir_app::circulation_settings::{
     Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, OptionSet,
 };
 
+use elzevir_app::no_renewal::{NoRenewal, NoRenewalChange};
+
 use super::*;
 use crate::store_access::lend_first_item;
 
@@ -180,6 +182,67 @@ fn an_expired_patron_renews_alone_only_where_the_library_lets_them() {
             );
         }
     }
+}
+
+/// What the library leaves out of renewals is not renewed on the page nor through the API
+/// (docs/specs/circulation/renewal.md, item 9b).
+#[test]
+fn an_item_left_out_of_renewals_is_not_renewed_by_the_patron() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    stock(data.path());
+    let store = open(data.path());
+    for command in [
+        CirculationCommand::SetRules(RuleChange {
+            scope: RuleScopeKey::default(),
+            values: vec![("renewalsallowed".to_owned(), Some("5".to_owned()))],
+        }),
+        CirculationCommand::ChangeNoRenewal(NoRenewalChange {
+            items: NoRenewal::Collection(None),
+            renews: false,
+        }),
+    ] {
+        submit(&store, WriteCommand::Circulation(command));
+    }
+    lend_first_item(&store, ana, "2026-11-19T10:00:00-03:00");
+    store.shutdown().unwrap();
+    let (_server, address) = start_with_password(data.path(), ana);
+    let patron = patron_sign_in(address);
+    let page = request(address, "GET", "/conta", &patron, "");
+    let posted = request(
+        address,
+        "POST",
+        "/conta/renovar",
+        &format!("{patron}Content-Type: application/x-www-form-urlencoded\r\n"),
+        &format!("csrf={}&barcode=0001", csrf(&page)),
+    );
+    assert!(
+        posted.contains("location: /conta?recusa=left_out"),
+        "{posted}"
+    );
+    let why = request(address, "GET", "/conta?recusa=left_out", &patron, "");
+    assert!(
+        why.contains("The library does not renew items like this one."),
+        "{why}"
+    );
+    let token = api_token(address);
+    let (_, _, loans) = api(
+        address,
+        "GET",
+        "/api/v1/patron/loans",
+        "/api/v1/patron/loans",
+        Some(&token),
+        "",
+    );
+    let (status, _, answer) = api(
+        address,
+        "POST",
+        &format!("/api/v1/patron/loans/{}/renewal", loans[0]["item"]),
+        "/api/v1/patron/loans/{item}/renewal",
+        Some(&token),
+        "",
+    );
+    assert_eq!((status, &answer["reason"]), (409, &"left_out".into()));
 }
 
 #[test]

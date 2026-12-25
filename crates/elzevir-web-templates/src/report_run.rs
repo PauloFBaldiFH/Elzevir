@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{CsvOptions, I18n};
+use crate::{CsvOptions, I18n, KeptList};
 
 /// A saved report, ready to run or just run.
 #[derive(Template)]
@@ -37,6 +37,8 @@ pub struct ReportRun<'a> {
     pub refusal: Option<String>,
     /// A page of its lines, once it ran.
     pub result: Option<ReportRunLines>,
+    /// What is kept of it, for a report that keeps its results.
+    pub kept: Option<KeptList>,
 }
 
 /// One question with what was answered so far.
@@ -123,6 +125,8 @@ pub struct ReportRunLines {
     pub sends_note: Option<String>,
     /// How a CSV file starts out, for an account that may download the report.
     pub file: Option<CsvOptions>,
+    /// Where the form goes to keep the whole result, where it can be kept.
+    pub keep: Option<String>,
 }
 
 /// The chart of a report. Places and lengths are percentages, ready for the attributes of SVG.

@@ -248,7 +248,7 @@ fn a_place_deleted_since_is_left_out_or_found_by_its_name() {
             name: "Outra estante".to_owned(),
         },
     );
-    library.write("UPDATE sublocations SET id = 3;");
+    library.write("UPDATE sublocations SET id = 3 WHERE name = 'Outra estante';");
     change(
         &library,
         RegistryChange::Create {
@@ -269,7 +269,12 @@ fn a_place_deleted_since_is_left_out_or_found_by_its_name() {
             "SELECT c.name || coalesce(i.sublocation_id, '') FROM items i
              JOIN collections c ON c.id = i.collection_id WHERE i.id = {item}"
         ),
-        Some("Coleção fictícia".to_owned())
+        // It was only passing through the shelving place that is gone, so it is at its own.
+        Some("Coleção fictícia5".to_owned())
+    );
+    assert_eq!(
+        library.number_of("SELECT count(*) FROM items_in_passing"),
+        0
     );
 }
 
