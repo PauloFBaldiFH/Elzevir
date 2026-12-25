@@ -150,11 +150,10 @@ Short names of the places:
 | `RS8-01` | No row outside the granted branches and no personal field without the permission, by any way out | store `hostile_tests.rs`: for blocks and SQL, `no_question_finds_what_another_branch_has`, `no_question_finds_who_a_patron_is_without_the_permission`, `no_question_finds_the_fund_of_someone_else`; for the kept result, `no_kept_result_tells_what_another_branch_has`; for the schedule, `no_schedule_tells_what_another_branch_has`; for the address, `no_answer_by_address_tells_what_another_branch_has`, `no_report_that_can_be_public_tells_who_a_patron_is` |
 | | The fuzz targets run with the new blocks | `report_compiler`, `report_statement`, and `guided_report`, every night in `fuzz.yml` |
 | `RS8-02` | The desk beside reports, and a file of 2,000,000 rows with flat memory | **by hand**: [record](../../performance/reports-beside-the-desk.md) of 2026-12-25. The 95th percentile of a checkout is at most 11.6 ms at 2,000,000 Items and 33 ms at 30,000, under the 50 ms of its budget |
+| `RS8-03` | After an upgrade and a restored backup, reports of before phase R1 open and run, schedules keep their next run, and kept results past their validity do not come back | store `library/upgrade_tests.rs`: `every_report_of_before_the_engine_opens_and_runs`, `a_restored_library_keeps_its_reports_and_the_next_run_of_each_schedule`, `a_kept_result_past_its_validity_does_not_come_back_with_a_backup` |
 
 ## What is not proven
 
-1. **That a schedule leaves a place for a person.** It takes one of the two places only while the other is free (`questions/scheduled.rs`). This was read in the code and measured beside the desk, but no test fails if it changes.
-2. **Two promises rest on review and not on a test.** That adding a field is one declaration (`RS1-01`), and that no ready report has a local code (`RS7-04`): no list of the local codes of every library exists to test against.
-3. **Parity with Koha is of the catalog counts only** (`RS2-06`). The reports with loans, holds, accounts, and patrons are proven over fictional data. Their counts were never compared with a Koha.
-4. **Nobody has used it.** The editor, the results, and the manager's page await N4: no session with a person, with or without a screen reader, has happened.
-5. **Not on `main` yet.** `RS8-03` (upgrade and restore with saved reports, schedules, and kept results). Its line enters this matrix with the pull request that brings it.
+1. **Two promises rest on review and not on a test.** That adding a field is one declaration (`RS1-01`), and that no ready report has a local code (`RS7-04`): no list of the local codes of every library exists to test against.
+2. **Parity with Koha is of the catalog counts only** (`RS2-06`). The reports with loans, holds, accounts, and patrons are proven over fictional data. Their counts were never compared with a Koha.
+3. **Nobody has used it.** The editor, the results, and the manager's page await N4: no session with a person, with or without a screen reader, has happened.

@@ -17,6 +17,7 @@ use elzevir_app::staff::{Permission, StaffAccount};
 use elzevir_web_templates::I18n;
 use jiff::civil::Date;
 use jiff::{Timestamp, Zoned};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 use super::{Questions, Saved, Typed, field_of, kept, values, word};
 use crate::AppState;
@@ -49,7 +50,7 @@ pub async fn scheduled_reports_due(state: &AppState) -> Result<bool, ReportError
     if pending.iter().any(|one| one.due(now.timestamp())) {
         return Ok(true);
     }
-    if state.inner.report_slots.available_permits() < 2 {
+    if !has_room(&state.inner.report_slots) {
         return Ok(false);
     }
     let schedules = away(move || reader.running_schedules()).await?;
@@ -76,12 +77,7 @@ pub async fn run_scheduled_reports(state: &AppState) -> Result<ScheduledRound, R
         let Some(day) = schedule.due(&now) else {
             continue;
         };
-        // The last place is for a person.
-        let slots = Arc::clone(&state.inner.report_slots);
-        if slots.available_permits() < 2 {
-            break;
-        }
-        let Ok(slot) = slots.try_acquire_owned() else {
+        let Some(slot) = place(&state.inner.report_slots) else {
             break;
         };
         let (state, reader) = (state.clone(), Arc::clone(&reader));
@@ -97,6 +93,18 @@ pub async fn run_scheduled_reports(state: &AppState) -> Result<ScheduledRound, R
     }
     super::deliver::deliver(state, &reader, &mut round).await?;
     Ok(round)
+}
+
+/// Whether a schedule may take a place to run a report: the last one is for a person.
+fn has_room(slots: &Semaphore) -> bool {
+    slots.available_permits() >= 2
+}
+
+/// The place of a schedule, when it leaves another for a person.
+fn place(slots: &Arc<Semaphore>) -> Option<OwnedSemaphorePermit> {
+    has_room(slots)
+        .then(|| Arc::clone(slots).try_acquire_owned().ok())
+        .flatten()
 }
 
 pub(super) async fn away<T: Send + 'static>(
@@ -235,4 +243,28 @@ pub(super) fn place_words(t: &I18n, place: Place) -> String {
         "report-schedule-place-{}",
         place.word().replace('_', "-")
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_schedule_leaves_the_last_place_for_a_person() {
+        let slots = Arc::new(Semaphore::new(crate::REPORT_PLACES));
+        let person = || Arc::clone(&slots).try_acquire_owned();
+
+        // While a schedule runs there is a place for a person, and none for another schedule.
+        let schedule = place(&slots).unwrap();
+        assert!(!has_room(&slots) && place(&slots).is_none());
+        let first = person().unwrap();
+        assert!(person().is_err());
+        drop(schedule);
+
+        // Beside a person a schedule waits, so that a second person finds the place.
+        assert!(!has_room(&slots) && place(&slots).is_none());
+        let second = person().unwrap();
+        drop((first, second));
+        assert!(has_room(&slots) && place(&slots).is_some());
+    }
 }
