@@ -284,6 +284,7 @@ mod print_preview;
 mod print_sheets;
 mod protocol_ports;
 mod purchase_files;
+mod purchase_ports;
 mod purchase_suggestions;
 mod quality_rules;
 mod quick_labels;
@@ -580,8 +581,8 @@ pub struct AppState {
     order_lines: Option<Arc<dyn elzevir_app::order_lines::OrderLines>>,
     /// Vendors' invoices (docs/specs/acquisitions/receiving.md, items 1 to 9).
     invoices: Option<Arc<dyn elzevir_app::invoices::Invoices>>,
-    /// The documents of baskets and invoices.
-    purchase_files: Option<Arc<dyn elzevir_app::purchase_files::PurchaseFiles>>,
+    /// What a purchase keeps beside its lines.
+    purchases: purchase_ports::PurchasePorts,
     /// Late order lines and their claims (docs/specs/acquisitions/late-orders.md).
     late_orders: Option<Arc<dyn elzevir_app::late_orders::LateOrders>>,
     /// The library's lists of Instances (docs/specs/opac/lists.md).
@@ -866,7 +867,7 @@ impl AppState {
             basket_groups: None,
             order_lines: None,
             invoices: None,
-            purchase_files: None,
+            purchases: purchase_ports::PurchasePorts::default(),
             late_orders: None,
             library_lists: None,
             patron_lists: None,
@@ -2436,8 +2437,7 @@ fn basket_routes() -> Router<AppState> {
         )
         .merge(basket_group_routes())
         .merge(order_sheet_models::routes())
-        .merge(order_sheet_return::routes())
-        .merge(purchase_files::routes())
+        .merge(purchase_ports::routes())
 }
 
 fn basket_group_routes() -> Router<AppState> {

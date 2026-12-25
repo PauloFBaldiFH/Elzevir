@@ -83,7 +83,7 @@ impl AppState {
     /// 404.
     #[must_use]
     pub fn with_purchase_files(mut self, files: Arc<dyn PurchaseFiles>) -> Self {
-        self.purchase_files = Some(files);
+        self.purchases.files = Some(files);
         self
     }
 }
@@ -102,7 +102,7 @@ pub(crate) async fn link(
     state: &AppState,
     owner: PurchaseOwner,
 ) -> Answer<Option<PurchaseFilesLink>> {
-    let Some(files) = state.purchase_files.clone() else {
+    let Some(files) = state.purchases.files.clone() else {
         return Ok(None);
     };
     let count = blocking(move || files.files(owner)).await?.len();
@@ -145,7 +145,7 @@ async fn place(state: &AppState, headers: &HeaderMap, owner: PurchaseOwner) -> A
             (opened.session, stored.invoice.number, changes)
         }
     };
-    let Some(files) = state.purchase_files.clone() else {
+    let Some(files) = state.purchases.files.clone() else {
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
     };
     Ok(Place {
