@@ -6,6 +6,7 @@ mod converted;
 mod editor;
 mod files;
 mod institution;
+mod kept;
 mod loans;
 mod numbers;
 mod patrons;

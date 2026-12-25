@@ -219,6 +219,12 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
         Impact::NextServices => {
             return t.get_with("choice-preview-next-services", "value", &shown_value);
         }
+        Impact::KeptReports { now, over } => {
+            return t.get_numbers(
+                "choice-preview-kept-reports",
+                &[("now", now), ("over", over)],
+            );
+        }
         Impact::PatronsToTell { day, ending, told } => {
             return t.get_texts(
                 "choice-preview-expiry-notice",
@@ -558,6 +564,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::PatronChangesPickup => row.patron_changes_pickup.is_some(),
         ChoiceKey::PatronLoanNotes => row.patron_loan_notes.is_some(),
         ChoiceKey::PolicyConsent => row.policy_consent.is_some(),
+        ChoiceKey::KeptPatronReports => row.kept_patron_reports.is_some(),
+        ChoiceKey::KeptReports => row.kept_reports.is_some(),
         ChoiceKey::UnsubscribeReflectionDays => row.unsubscribe_reflection_days.is_some(),
         ChoiceKey::ChangeStaffPassword => row.change_staff_password.is_some(),
         ChoiceKey::LoanCountFields => row.loan_count_fields.is_some(),

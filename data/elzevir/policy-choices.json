@@ -1743,6 +1743,55 @@
       ]
     },
     {
+      "key": "circulation.privacy.kept_patron_reports",
+      "type": "options",
+      "options": [
+        "days_7",
+        "days_15",
+        "days_30",
+        "days_60",
+        "days_90",
+        "days_180",
+        "days_365"
+      ],
+      "koha_default": "days_30",
+      "exceptions": [],
+      "koha_origin": [],
+      "no_koha_origin": "choice-kept-patron-reports-no-origin",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-privacy",
+      "question": "choice-kept-patron-reports",
+      "search_words": "choice-kept-patron-reports-search",
+      "permission": "privacy_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "periodic_run"]
+    },
+    {
+      "key": "circulation.privacy.kept_reports",
+      "type": "options",
+      "options": [
+        "no_limit",
+        "days_30",
+        "days_90",
+        "days_365",
+        "years_2",
+        "years_5"
+      ],
+      "koha_default": "no_limit",
+      "exceptions": [],
+      "koha_origin": [],
+      "koha_job": "cleanup_database.pl --reports",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-privacy",
+      "question": "choice-kept-reports",
+      "search_words": "choice-kept-reports-search",
+      "permission": "privacy_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "periodic_run"]
+    },
+    {
       "key": "catalog.bin.bin_days",
       "type": "whole_number",
       "koha_default": "0",

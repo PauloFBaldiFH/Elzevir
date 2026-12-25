@@ -1455,18 +1455,21 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 358: what an Item has when its loan is not renewed (renewal.md, item 9b).
     include_str!("items_without_renewal.sql"),
-    // 359: the choices about holds at the desk (policy-choices.md, items 59 to 61), columns added
+    // 359: the results of reports that are kept (reports.md, "Kept results"); the choices of
+    // their validity are columns `circulation_settings::add_kept_report_columns` adds.
+    include_str!("kept_reports.sql"),
+    // 360: the choices about holds at the desk (policy-choices.md, items 59 to 61), columns added
     // by `circulation_settings::add_hold_override_column`,
     // `circulation_settings::add_pass_on_columns`, `circulation_settings::add_print_slip_column`.
     "",
-    // 360: holds on several titles or Items in one step (policy-choices.md, items 62 and 63),
+    // 361: holds on several titles or Items in one step (policy-choices.md, items 62 and 63),
     // columns added by `circulation_settings::add_several_titles_column`,
     // `circulation_settings::add_several_items_column`.
     "",
-    // 361: the fields of an Item a limited account changes (policy-choices.md, item 64), a
+    // 362: the fields of an Item a limited account changes (policy-choices.md, item 64), a
     // column added by `circulation_settings::add_limited_item_fields_column`.
     "",
-    // 362: the choices about the fees of holds (policy-choices.md, item 65), columns added by
+    // 363: the choices about the fees of holds (policy-choices.md, item 65), columns added by
     // `circulation_settings::add_hold_fee_columns`.
     "",
 ];
@@ -1603,6 +1606,8 @@ const LOAN_RENEWALS_VERSION: i64 = 338;
 const DESK_COUNTS_VERSION: i64 = 347;
 /// The migration that gives the institution its reports (RS6-01).
 const INSTITUTION_REPORTS_VERSION: i64 = 349;
+/// The migration of the results of reports that are kept (RS6-03).
+const KEPT_REPORTS_VERSION: i64 = 359;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1714,14 +1719,14 @@ const STAFF_LANGUAGE_VERSION: i64 = 354;
 /// The migration that adds whether a hold filled at a terminal waits for the staff.
 const TERMINAL_HOLDS_VERSION: i64 = 357;
 /// The migration that adds the choices about holds at the desk.
-const HOLD_DESK_CHOICES_VERSION: i64 = 359;
+const HOLD_DESK_CHOICES_VERSION: i64 = 360;
 /// The migration that adds holds on several titles or Items in one step.
-const SEVERAL_HOLDS_VERSION: i64 = 360;
+const SEVERAL_HOLDS_VERSION: i64 = 361;
 /// The migration that adds the fields of an Item a limited account changes.
-const LIMITED_ITEM_FIELDS_VERSION: i64 = 361;
+const LIMITED_ITEM_FIELDS_VERSION: i64 = 362;
 
 /// The migration that adds the choices about the fees of holds.
-const HOLD_FEES_VERSION: i64 = 362;
+const HOLD_FEES_VERSION: i64 = 363;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1980,6 +1985,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         LOAN_RENEWALS_VERSION => crate::loan_renewals::migrate(connection)?,
         DESK_COUNTS_VERSION => crate::desk_exceptions::migrate(connection)?,
         INSTITUTION_REPORTS_VERSION => crate::reports::library::institution::migrate(connection)?,
+        KEPT_REPORTS_VERSION => crate::circulation_settings::add_kept_report_columns(connection)?,
         PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
         PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
         OWN_KEYS_VERSION => crate::ai_center::add_choice(connection, "own_keys")?,

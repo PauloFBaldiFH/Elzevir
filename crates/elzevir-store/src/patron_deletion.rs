@@ -86,6 +86,7 @@ pub(crate) fn delete(
         return Err(refused(PatronRefusal::HasMovement(*kind)));
     }
     crate::patron_privacy::forget_identity(connection, patron)?;
+    crate::reports::library::kept::forget_patron(connection, patron).map_err(StoreError::from)?;
     // The declaration names the record itself first, and the others reference it.
     for table in PERSONAL_TABLES.iter().rev() {
         for link in table.links {
