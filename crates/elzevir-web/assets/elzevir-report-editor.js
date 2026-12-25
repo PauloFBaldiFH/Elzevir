@@ -119,6 +119,8 @@
   // ---------------------------------------------------------------- Where a block is
 
   const ROOTS = ["rows", "summary"];
+  /** The blocks that name a list, and hold conditions of its rows. */
+  const OVER_LISTS = ["some", "listed", "counted"];
 
   /** The workspace the blocks of a toolbox are for, or the block's own. */
   const board = (block) => block.workspace.targetWorkspace ?? block.workspace;
@@ -136,7 +138,7 @@
     if (ROOTS.includes(block.type)) return subject(block);
     for (let at = block.getSurroundParent(); at; at = at.getSurroundParent()) {
       if (ROOTS.includes(at.type)) return subject(at);
-      if (["some", "listed"].includes(at.type)) return listOf(at)?.target ?? null;
+      if (OVER_LISTS.includes(at.type)) return listOf(at)?.target ?? null;
     }
     return subject(reports(board(block))[0]);
   }
@@ -148,7 +150,7 @@
   }
 
   /** What the fields of this block are of: of the list, when it names one. */
-  const ownerOf = (block) => (block.type === "listed" ? (listOf(block)?.target ?? null) : entityOf(block));
+  const ownerOf = (block) => (["listed", "counted"].includes(block.type) ? (listOf(block)?.target ?? null) : entityOf(block));
 
   /** The field a block names, with what is read instead. */
   function pathOf(block) {
@@ -162,8 +164,9 @@
 
   const reachOf = (block) => reach(ownerOf(block), pathOf(block));
 
-  /** The blocks that compare: a field of a row, and a measure of a line of a summary. */
-  const TESTS = ["test", "kept"];
+  /** The blocks that compare: a field of a row, a measure of a line of a summary, and what a
+   * list of a row comes to. */
+  const TESTS = ["test", "kept", "counted"];
 
   /** What a measure of a field gives: how many there are is a number, and always there, and
    * another is of the type of the field, with none where there was nothing to measure. */
@@ -173,7 +176,7 @@
   /** What a block compares. */
   function testedBy(block) {
     const field = reachOf(block);
-    if (!field || block.type !== "kept") return field;
+    if (!field || block.type === "test") return field;
     const measure = block.getFieldValue("MEASURE");
     return { ...measured(measure, field), label: `${word(`measure-${measure}`)}: ${field.label}` };
   }
@@ -737,6 +740,13 @@
     ],
   });
 
+  /** A comparison of what a list comes to, with the conditions of its rows under it. */
+  const countedShape = () => {
+    const named = [choice("MANY", "lists"), choice("MEASURE", "measures", "count"), choice("FIELD0", "fields")];
+    const shape = comparison(word("counted"), ...named);
+    return { ...shape, lines: [...shape.lines, under("where", "WHERE", "condition")] };
+  };
+
   /** Each block: its colour, what it stacks or plugs into, and its lines, as Blockly has them. */
   const shapes = () => ({
     rows: {
@@ -802,6 +812,7 @@
     },
     test: comparison("%1", choice("FIELD0", "fields")),
     kept: comparison(word("kept"), choice("MEASURE", "measures", "count"), choice("FIELD0", "fields")),
+    counted: countedShape(),
     entry: { colour: COLOURS.condition, stacks: "entry", lines: [[word("entry"), slot("VALUE")]] },
     all: { colour: COLOURS.condition, stacks: "condition", lines: [under("all", "WHERE", "condition")] },
     any: { colour: COLOURS.condition, stacks: "condition", lines: [under("any", "WHERE", "condition")] },
@@ -916,6 +927,7 @@
     measure: instead,
     test: compares,
     kept: compares,
+    counted: compares,
     question: {
       saveExtraState() {
         return { name: this.asked };
@@ -967,7 +979,7 @@
       contents: [
         part("part-report", COLOURS.report, ROOTS),
         part("part-shown", COLOURS.shown, ["column", "listed", "across", "order", "total", "measure", "chart"]),
-        part("part-conditions", COLOURS.condition, ["test", "some", "kept", "all", "any", "not", "entry"]),
+        part("part-conditions", COLOURS.condition, ["test", "some", "counted", "kept", "all", "any", "not", "entry"]),
         part("part-values", COLOURS.value, ["question", "answer", ...Object.keys(RELATIVE), "text", "number", "day", "amount"]),
       ],
     };
@@ -981,14 +993,14 @@
   function sortOf(block) {
     const types = block.getDescendants(false).map(({ type }) => type);
     if (types.includes("kept")) return "lines";
-    return types.includes("test") || types.includes("some") ? "rows" : null;
+    return ["test", "some", "counted"].some((type) => types.includes(type)) ? "rows" : null;
   }
 
   /** The conditions that fit where a block would be put. */
   function sortAt(connection) {
     const owner = connection.getSourceBlock();
     const input = connection.getParentInput();
-    if (input && [...ROOTS, "some", "listed"].includes(owner.type)) return input.name === "KEEP" ? "lines" : "rows";
+    if (input && [...ROOTS, ...OVER_LISTS].includes(owner.type)) return input.name === "KEEP" ? "lines" : "rows";
     const above = owner.getTopStackBlock().previousConnection?.targetConnection;
     return above ? sortAt(above) : sortOf(owner.getRootBlock());
   }
@@ -1066,6 +1078,7 @@
     const SUITS = {
       test: [["TEST", CHOICES.tests]],
       kept: [["MEASURE", CHOICES.measures], ["TEST", CHOICES.tests]],
+      counted: [["MEASURE", CHOICES.measures], ["TEST", CHOICES.tests]],
       measure: [["MEASURE", CHOICES.measures]],
       listed: [["READ", CHOICES.reads]],
     };
@@ -1210,6 +1223,12 @@
         return { type: "not", inputs: inputs({ WHERE: stackState(part, entity) }) };
       case "some":
         return { type: "some", ...listState(part, entity) };
+      case "measured": {
+        const { list, measure, is } = holding(part, "list", "measure", "is");
+        const { fields, inputs: where } = listState(list, entity);
+        const test = testState({ field: measure, is }, entity && listAt(entity, list.of)?.target);
+        return { ...test, type: "counted", fields: { ...test.fields, ...fields }, inputs: { ...test.inputs, ...where } };
+      }
       default:
         return { type: kind, inputs: inputs({ WHERE: chain(part.map((one) => partState(one, entity))) }) };
     }
@@ -1418,7 +1437,7 @@
     test(block) {
       const test = block.getFieldValue("TEST");
       const path = this.path(block);
-      const field = block.type === "kept" ? { [block.getFieldValue("MEASURE")]: path } : path;
+      const field = block.type !== "test" ? { [block.getFieldValue("MEASURE")]: path } : path;
       if (test === "") {
         if (path !== null) this.gap(block, "test");
         return null;
@@ -1442,6 +1461,11 @@
           return this.test(block);
         case "some":
           return { some: this.list(block) };
+        case "counted": {
+          const list = this.list(block);
+          const test = this.test(block)?.where;
+          return test && { measured: { list, measure: test.field, is: test.is } };
+        }
         case "not":
           return { not: this.stack(block) ?? this.gap(block, "condition") };
         default: {
