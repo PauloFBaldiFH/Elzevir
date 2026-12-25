@@ -23,6 +23,7 @@
     <div class="policy-choice-preview rules-answer" role="group" aria-labelledby="{{ module.key }}-before" tabindex="-1"{% if refused.is_none() %} autofocus{% endif %}>
       <h3 id="{{ module.key }}-before">{{ form.heading }}</h3>
       {% for line in form.lines %}<p>{{ line }}</p>{% endfor %}
+      {% if let Some((url, text)) = &form.way %}<p><a href="{{ url }}">{{ text }}</a></p>{% endif %}
       <p>{{ t.get("modules-kept") }}</p>
     </div>
     <div class="form-actions">

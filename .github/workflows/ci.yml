@@ -225,6 +225,9 @@ jobs:
       - name: Check that the patron record's Situation agrees with the desk's answers in Chromium and Firefox
         working-directory: e2e
         run: npm run patron-record-zones -- ../target/debug/elzevir chromium firefox
+      - name: Check that the file of a desk without the server is sent and decided by keyboard in Chromium and Firefox
+        working-directory: e2e
+        run: npm run offline -- ../target/debug/elzevir chromium firefox
       - name: Check that a hold moves in the queue of its title by keyboard in Chromium and Firefox
         working-directory: e2e
         run: npm run hold-queue -- ../target/debug/elzevir chromium firefox

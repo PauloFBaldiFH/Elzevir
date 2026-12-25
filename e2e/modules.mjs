@@ -66,7 +66,7 @@ async function walk(browser, base) {
     await page.waitForURL(base + address);
   };
   const switched = async (ask, before, press, after) => {
-    await enter(page.getByRole("link", { name: ask }), `${PAGE}?modulo=repository`);
+    await enter(page.getByRole("link", { name: ask }).and(page.locator('[href$="modulo=repository"]')), `${PAGE}?modulo=repository`);
     let answer = await focus(page);
     assert.match(answer.text, before);
     assert.ok(answer.seen, "no header over the preview");

@@ -116,6 +116,10 @@ pub struct StaffRow {
     pub branch_by_network: Option<bool>,
     /// `staff.accounts.branch_only_from_network` (Koha: `StaffLoginRestrictLibraryByIP`).
     pub branch_only_from_network: Option<bool>,
+    /// `staff.accounts.loan_rules_at_session_branch` (Koha: `DefaultToLoggedInLibraryCircRules`).
+    pub loan_rules_at_session_branch: Option<bool>,
+    /// `staff.accounts.overdue_notices_at_session_branch` (Koha: `DefaultToLoggedInLibraryOverdueTriggers`).
+    pub overdue_notices_at_session_branch: Option<bool>,
     /// `staff.interface.desk_sounds` (Koha: `AudioAlerts`).
     pub desk_sounds: Option<bool>,
     /// `staff.interface.first_weekday` (Koha: `CalendarFirstDayOfWeek`).
@@ -125,6 +129,8 @@ pub struct StaffRow {
     pub limited_item_fields: Option<ItemFields>,
     /// `staff.interface.own_branch_items` (Koha: `FilterSearchResultsByLoggedInBranch`).
     pub own_branch_items: Option<bool>,
+    /// `staff.interface.patron_suggestions` (Koha: `PatronAutoComplete`).
+    pub patron_suggestions: Option<bool>,
     /// The version of the row, raised by each change.
     pub row_version: i64,
 }
@@ -139,10 +145,13 @@ impl StaffRow {
         ask_branch: None,
         branch_by_network: None,
         branch_only_from_network: None,
+        loan_rules_at_session_branch: None,
+        overdue_notices_at_session_branch: None,
         desk_sounds: None,
         first_weekday: None,
         limited_item_fields: None,
         own_branch_items: None,
+        patron_suggestions: None,
         row_version: 0,
     };
 
@@ -178,10 +187,13 @@ pub struct StaffPolicy {
     ask_branch: Resolved<bool>,
     branch_by_network: Resolved<bool>,
     branch_only_from_network: Resolved<bool>,
+    loan_rules_at_session_branch: Resolved<bool>,
+    overdue_notices_at_session_branch: Resolved<bool>,
     desk_sounds: Resolved<bool>,
     first_weekday: Resolved<FirstWeekday>,
     limited_item_fields: Resolved<ItemFields>,
     own_branch_items: Resolved<bool>,
+    patron_suggestions: Resolved<bool>,
 }
 
 impl StaffPolicy {
@@ -212,12 +224,24 @@ impl StaffPolicy {
                 row.branch_only_from_network,
                 koha_boolean(ChoiceKey::BranchOnlyFromNetwork),
             ),
+            loan_rules_at_session_branch: row.saved_or(
+                row.loan_rules_at_session_branch,
+                koha_boolean(ChoiceKey::LoanRulesAtSessionBranch),
+            ),
+            overdue_notices_at_session_branch: row.saved_or(
+                row.overdue_notices_at_session_branch,
+                koha_boolean(ChoiceKey::OverdueNoticesAtSessionBranch),
+            ),
             desk_sounds: row.saved_or(row.desk_sounds, koha_boolean(ChoiceKey::DeskSounds)),
             first_weekday: row.saved_or(row.first_weekday, koha_first_weekday()),
             limited_item_fields: row.saved_or(row.limited_item_fields, ItemFields::NONE),
             own_branch_items: row.saved_or(
                 row.own_branch_items,
                 koha_boolean(ChoiceKey::OwnBranchItems),
+            ),
+            patron_suggestions: row.saved_or(
+                row.patron_suggestions,
+                koha_boolean(ChoiceKey::PatronSuggestions),
             ),
         }
     }
@@ -276,6 +300,20 @@ impl StaffPolicy {
         self.branch_only_from_network
     }
 
+    /// Whether the loan rules open at the branch the session is at
+    /// (Koha: `DefaultToLoggedInLibraryCircRules`, off).
+    #[must_use]
+    pub const fn loan_rules_at_session_branch(&self) -> Resolved<bool> {
+        self.loan_rules_at_session_branch
+    }
+
+    /// Whether the overdue notices open at the branch the session is at
+    /// (Koha: `DefaultToLoggedInLibraryOverdueTriggers`, off).
+    #[must_use]
+    pub const fn overdue_notices_at_session_branch(&self) -> Resolved<bool> {
+        self.overdue_notices_at_session_branch
+    }
+
     /// Whether the accounts that chose nothing hear the sounds of the desk
     /// (docs/specs/interface/account-preferences.md, item 31; Koha: `AudioAlerts`, off).
     #[must_use]
@@ -304,6 +342,13 @@ impl StaffPolicy {
     #[must_use]
     pub const fn own_branch_items(&self) -> Resolved<bool> {
         self.own_branch_items
+    }
+
+    /// Whether the search of the Patrons module suggests patrons while someone types
+    /// (docs/specs/interface/bar-suggestions.md, item 16; Koha: `PatronAutoComplete`, yes).
+    #[must_use]
+    pub const fn patron_suggestions(&self) -> Resolved<bool> {
+        self.patron_suggestions
     }
 
     /// How many wrong passwords in a row start a wait. Where Koha counts nothing, the usual
@@ -342,6 +387,7 @@ mod tests {
         assert_eq!(policy.record_sign_ins(), Resolved::koha_default(false));
         assert_eq!(policy.desk_sounds(), Resolved::koha_default(false));
         assert_eq!(policy.own_branch_items(), Resolved::koha_default(false));
+        assert_eq!(policy.patron_suggestions(), Resolved::koha_default(true));
     }
 
     #[test]

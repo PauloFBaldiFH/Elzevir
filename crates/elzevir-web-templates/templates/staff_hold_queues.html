@@ -5,6 +5,7 @@
 <h1>{{ t.get("queues-title") }}</h1>
 <p class="form-hint">{{ t.get("queues-intro") }}</p>
 <p class="muted" role="status">{{ summary }}</p>
+{% if let Some(long) = long %}<p><a href="{{ long.url }}"{% if rows.is_empty() %} autofocus{% endif %}>{{ long.text }}</a></p>{% endif %}
 {% if !rows.is_empty() %}
 <nav class="queue-orders" aria-label="{{ t.get("queues-order") }}">
   <span>{{ t.get("queues-order") }}</span>
@@ -19,11 +20,12 @@
     <th scope="col">{{ t.get("waiting-hold-title") }}</th>
     <th scope="col">{{ t.get("queues-holds") }}</th>
     <th scope="col" data-col="queues-copies">{{ t.get("queues-copies") }}</th>
+    <th scope="col" data-col="queues-to-buy">{{ t.get("queues-to-buy") }}</th>
     <th scope="col" data-col="queues-oldest">{{ t.get("queues-oldest") }}</th>
   </tr></thead>
   <tbody>
   {% for row in rows %}
-    <tr><td><a href="{{ row.url }}"{% if loop.first %} autofocus{% endif %}>{{ row.title }}</a>{% if let Some(author) = row.author %} <span class="muted">{{ author }}</span>{% endif %}</td><td>{{ row.queued }}</td><td>{{ row.copies }}</td><td>{{ row.oldest }}</td></tr>
+    <tr><td><a href="{{ row.url }}"{% if loop.first %} autofocus{% endif %}>{{ row.title }}</a>{% if let Some(author) = row.author %} <span class="muted">{{ author }}</span>{% endif %}</td><td>{{ row.queued }}</td><td>{{ row.copies }}</td><td>{% if let Some(more) = row.to_buy %}{{ more }}{% endif %}</td><td>{{ row.oldest }}</td></tr>
   {% endfor %}
   </tbody>
 </table>

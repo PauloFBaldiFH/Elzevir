@@ -580,6 +580,14 @@ pub enum Impact {
         /// Every hold.
         holds: u64,
     },
+    /// The holds for each Item above which a queue is long: the titles whose queue is, now
+    /// and with the value previewed (docs/specs/circulation/holds.md, item 61).
+    LongQueues {
+        /// How many now.
+        now: u64,
+        /// How many with the value previewed.
+        after: u64,
+    },
     /// Overdue loans and renewals: the open loans whose renewal the overdues refuse now and
     /// with the value previewed, at the time of the preview.
     LoansNotRenewing {
@@ -737,8 +745,15 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::AskBranch => boolean(policies.staff.ask_branch()),
         ChoiceKey::BranchByNetwork => boolean(policies.staff.branch_by_network()),
         ChoiceKey::BranchOnlyFromNetwork => boolean(policies.staff.branch_only_from_network()),
+        ChoiceKey::LoanRulesAtSessionBranch => {
+            boolean(policies.staff.loan_rules_at_session_branch())
+        }
+        ChoiceKey::OverdueNoticesAtSessionBranch => {
+            boolean(policies.staff.overdue_notices_at_session_branch())
+        }
         ChoiceKey::DeskSounds => boolean(policies.staff.desk_sounds()),
         ChoiceKey::OwnBranchItems => boolean(policies.staff.own_branch_items()),
+        ChoiceKey::PatronSuggestions => boolean(policies.staff.patron_suggestions()),
         ChoiceKey::FirstWeekday => {
             named_by(policies.staff.first_weekday(), FirstWeekday::koha_name)
         }
@@ -801,7 +816,10 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::ConfirmRentalFee => boolean(policy.confirm_rental_fee()),
         ChoiceKey::ListAsksDebtOnce => boolean(policy.list_asks_debt_once()),
         ChoiceKey::TitleHoldFee => named_by(policy.title_hold_fee(), TitleHoldFee::koha_name),
+        ChoiceKey::HoldsPerItem => whole(policy.holds_per_item()),
         ChoiceKey::SeveralItems => boolean(policy.several_items()),
+        ChoiceKey::OfflineOldestDays => whole(policy.offline_oldest_days()),
+        ChoiceKey::OfflinePayments => boolean(policy.offline_payments()),
         ChoiceKey::PatronNotes => boolean(policy.patron_hold_notes()),
         ChoiceKey::PatronsChooseLaterDay => boolean(policy.patrons_choose_later_day()),
         ChoiceKey::RequiredDays => named_by(policy.required_hold_days(), RequiredHoldDays::name),
