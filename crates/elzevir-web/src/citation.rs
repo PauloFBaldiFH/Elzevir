@@ -277,8 +277,8 @@ async fn written(
 /// repository that cannot answer leaves it out rather than failing the export.
 pub(crate) fn deposit_url(state: &AppState, id: InstanceId, origin: &str) -> Option<String> {
     let deposit = state
-        .repository
-        .as_ref()?
+        .modules
+        .repository()?
         .port
         .for_instance(id)
         .ok()

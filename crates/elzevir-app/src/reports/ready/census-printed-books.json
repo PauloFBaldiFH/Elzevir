@@ -1,0 +1,36 @@
+{
+  "version": 2,
+  "entity": "item",
+  "questions": [{"name": "day", "title": "studio-ready-census-day"}],
+  "show": {
+    "summary": {
+      "groups": [{"field": "home_branch.name"}],
+      "measures": [{"of": {"distinct": "instance.id"}}]
+    }
+  },
+  "filter": {
+    "all": [
+      {
+        "any": [
+          {"where": {"field": "acquired_on", "is": "missing"}},
+          {"where": {"field": "acquired_on", "is": {"at_most": {"question": "day"}}}}
+        ]
+      },
+      {
+        "any": [
+          {"where": {"field": "withdrawn", "is": "no"}},
+          {"where": {"field": "withdrawn_on", "is": {"more": {"question": "day"}}}}
+        ]
+      },
+      {
+        "any": [
+          {"where": {"field": "lost", "is": "no"}},
+          {"where": {"field": "lost_on", "is": {"more": {"question": "day"}}}}
+        ]
+      },
+      {"where": {"field": "instance.work.thesis", "is": "no"}},
+      {"where": {"field": "instance.content", "is": {"equal": {"number": 1}}}},
+      {"where": {"field": "instance.carrier", "is": {"equal": {"number": 1}}}}
+    ]
+  }
+}
