@@ -18,6 +18,10 @@
 {% when ReportAnswer::One(options) %}<select id="q-{{ q.name }}" name="q.{{ q.name }}" required{% call state(q) %}{% endcall %}>
 <option value="">{{ t.get("studio-ask-choose") }}</option>
 {% for (value, label, picked) in options %}<option value="{{ value }}"{% if *picked %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+{% when ReportAnswer::Place { places, by_day, day } %}<select id="q-{{ q.name }}" name="q.{{ q.name }}"{% call state(q) %}{% endcall %}>
+{% for (word, label, picked) in places %}<option value="{{ word }}"{% if *picked %} selected{% endif %}>{{ label }}</option>{% endfor %}
+<option value=""{% if *by_day %} selected{% endif %}>{{ t.get("report-schedule-place-day") }}</option></select>
+<label>{{ t.get("report-schedule-the-day") }} <input type="date" name="d.{{ q.name }}" value="{{ day }}"></label>
 {% when ReportAnswer::Any(_) %}
 {% endmatch %}
 {% call mistake(q) %}{% endcall %}</div>

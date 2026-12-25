@@ -96,6 +96,13 @@ const LISTS: &[(&str, &str)] = &[
          FROM return_claims c LEFT JOIN items i ON i.id = c.item_id
          WHERE c.patron_id = ?1 ORDER BY c.id",
     ),
+    // What they did at a desk without the server, by the file it sent (offline.md, item 26).
+    (
+        "offline_lines",
+        "SELECT l.made_at, l.act, l.barcode, l.amount, b.name AS branch_name, l.settled_at
+         FROM offline_lines l LEFT JOIN branches b ON b.id = l.branch_id
+         WHERE l.patron_id = ?1 ORDER BY l.id",
+    ),
     // The statements that they owed nothing (discharge.md, item 26).
     (
         "discharges",

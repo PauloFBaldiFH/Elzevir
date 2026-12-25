@@ -20,14 +20,17 @@ use crate::StoreError;
 /// all. A command that links no Item (its barcode changed before migration 216) counts as
 /// ended when the patron has no loan. `?1` is the patrons' kind, `?2` the Items'.
 const ENDED_LOAN: &str =
-    "a.kind IN ('circ.checkout', 'circ.undo_checkout', 'circ.renew', 'circ.checkin')
+    "(a.kind IN ('circ.checkout', 'circ.undo_checkout', 'circ.renew', 'circ.checkin')
+      OR (a.kind = 'offline.apply'
+          AND json_extract(a.command, '$.Offline.Apply.act') <> 'Payment'))
     AND NOT EXISTS (
         SELECT 1 FROM audit_entities i JOIN loans l ON l.item_id = i.entity_id
         WHERE i.audit_seq = a.seq AND i.entity_kind = ?2 AND l.patron_id = e.entity_id
           AND a.seq >= coalesce((
               SELECT max(c.seq) FROM audit_entities t JOIN audit_log c ON c.seq = t.audit_seq
-              WHERE t.entity_kind = ?2 AND t.entity_id = l.item_id AND c.kind = 'circ.checkout'
-                AND json_extract(c.command, '$.Circulation.Checkout.at') = l.issued_at), 0))
+              WHERE t.entity_kind = ?2 AND t.entity_id = l.item_id AND c.kind IN ('circ.checkout', 'offline.apply')
+                AND coalesce(json_extract(c.command, '$.Circulation.Checkout.at'),
+                             json_extract(c.command, '$.Offline.Apply.moment')) = l.issued_at), 0))
     AND (EXISTS (SELECT 1 FROM audit_entities i WHERE i.audit_seq = a.seq AND i.entity_kind = ?2)
          OR NOT EXISTS (SELECT 1 FROM loans l WHERE l.patron_id = e.entity_id))";
 
@@ -62,6 +65,9 @@ pub(crate) fn forget(
             lines += take_off(connection, ended, "e.entity_id = ?4", patron.0)?;
         }
     }
+    if part.loans() {
+        lines += crate::offline::forget(connection, Some(patron), None)?;
+    }
     Ok(lines)
 }
 
@@ -80,6 +86,7 @@ pub(crate) fn apply(connection: &Connection, cutoff: Option<&str>) -> Result<usi
             cutoff,
         )?;
     }
+    lines += crate::offline::forget(connection, None, cutoff)?;
     Ok(lines)
 }
 

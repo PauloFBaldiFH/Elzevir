@@ -170,19 +170,26 @@ pub(super) fn of_patron(
     Ok(PatronRequests { waiting, declined })
 }
 
-/// How many requests wait.
-fn count(connection: &Connection) -> rusqlite::Result<usize> {
+/// How many requests wait of the patrons of the branches in `sight`
+/// (`patron_sight::branches`).
+pub(super) fn count(connection: &Connection, sight: Option<&str>) -> rusqlite::Result<usize> {
     let waiting: i64 = connection
         .prepare_cached(
-            "SELECT count(*) FROM patron_discharges WHERE issued_at IS NULL AND closed_at IS NULL",
+            "SELECT count(*) FROM patron_discharges d JOIN patrons p ON p.id = d.patron_id
+             WHERE d.issued_at IS NULL AND d.closed_at IS NULL
+               AND (?1 IS NULL OR p.branch_id IN (SELECT value FROM json_each(?1)))",
         )?
-        .query_row([], |row| row.get(0))?;
+        .query_row([sight], |row| row.get(0))?;
     // A count is never negative.
     Ok(usize::try_from(waiting).unwrap_or(0))
 }
 
 /// A page of the requests that wait, oldest first, with what stops each one now.
-pub(super) fn waiting(connection: &Connection, page: usize) -> rusqlite::Result<WaitingDischarges> {
+pub(super) fn waiting(
+    connection: &Connection,
+    sight: Option<&str>,
+    page: usize,
+) -> rusqlite::Result<WaitingDischarges> {
     let skipped = page.saturating_sub(1).saturating_mul(REQUESTS_PER_PAGE);
     let mut statement = connection.prepare_cached(
         "SELECT d.id, d.kind, d.requested_at, d.requested_by, s.login, p.id,
@@ -191,11 +198,13 @@ pub(super) fn waiting(connection: &Connection, page: usize) -> rusqlite::Result<
          JOIN patrons p ON p.id = d.patron_id
          LEFT JOIN staff_accounts s ON s.id = d.requested_by
          WHERE d.issued_at IS NULL AND d.closed_at IS NULL
+           AND (?3 IS NULL OR p.branch_id IN (SELECT value FROM json_each(?3)))
          ORDER BY d.id LIMIT ?1 OFFSET ?2",
     )?;
-    let page = [REQUESTS_PER_PAGE, skipped].map(|size| i64::try_from(size).unwrap_or(i64::MAX));
+    let [most, skipped] =
+        [REQUESTS_PER_PAGE, skipped].map(|size| i64::try_from(size).unwrap_or(i64::MAX));
     let rows = statement
-        .query_map(page, |row| {
+        .query_map(params![most, skipped, sight], |row| {
             let patron = PatronId(row.get(5)?);
             let first: Option<String> = row.get(6)?;
             let surname: String = row.get(7)?;
@@ -209,7 +218,7 @@ pub(super) fn waiting(connection: &Connection, page: usize) -> rusqlite::Result<
         })?
         .collect::<rusqlite::Result<_>>()?;
     Ok(WaitingDischarges {
-        total: count(connection)?,
+        total: count(connection, sight)?,
         rows,
     })
 }

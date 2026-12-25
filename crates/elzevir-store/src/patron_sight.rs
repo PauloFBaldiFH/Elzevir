@@ -6,9 +6,10 @@
 use std::collections::BTreeSet;
 
 use elzevir_app::commands::{WriteCommand, WriteRefusal};
-use elzevir_app::patron_sight::named;
+use elzevir_app::notices::NoticeId;
+use elzevir_app::patron_sight::{Named, named};
 use elzevir_app::patrons::PatronRefusal;
-use elzevir_app::staff::Permission;
+use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::Reach;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
@@ -40,6 +41,14 @@ pub(crate) fn branches(sight: &Reach) -> Option<String> {
     }
 }
 
+/// The branches whose patrons `actor` sees, as [`branches`] writes them.
+pub(crate) fn seen_by(
+    connection: &Connection,
+    actor: StaffId,
+) -> Result<Option<String>, StoreError> {
+    Ok(branches(&sight(connection, actor.0)?))
+}
+
 /// The home branch of `patron` when it is outside `sight`; `None` for a patron in sight and
 /// for one that does not exist, which each command refuses in its own words.
 pub(crate) fn out_of_sight(
@@ -60,6 +69,17 @@ pub(crate) fn out_of_sight(
     Ok(home.filter(|branch| !sight.covers(*branch)))
 }
 
+/// The patron of `notice`.
+fn addressee(connection: &Connection, notice: NoticeId) -> Result<Option<PatronId>, StoreError> {
+    Ok(connection
+        .query_row_cached(
+            "SELECT patron_id FROM notices WHERE id = ?1",
+            params![notice.0],
+            |row| row.get(0).map(PatronId),
+        )
+        .optional()?)
+}
+
 /// Refuses a command that names a patron `actor`, who holds `granted`, does not see.
 pub(crate) fn check(
     tx: &WriteTx<'_>,
@@ -69,7 +89,7 @@ pub(crate) fn check(
 ) -> Result<(), Failed> {
     let connection = tx.connection();
     let named = named(command);
-    if named.patrons.is_empty() && named.placed_at.is_none() {
+    if named == Named::default() {
         return Ok(());
     }
     let sight = read_reach(connection, actor)?.over_patrons(granted);
@@ -88,6 +108,14 @@ pub(crate) fn check(
         {
             return Err(refused(branch));
         }
+    }
+    if let Some(patron) = (named.notice)
+        .map(|notice| addressee(connection, notice))
+        .transpose()?
+        .flatten()
+        && let Some(branch) = out_of_sight(connection, &sight, patron)?
+    {
+        return Err(refused(branch));
     }
     if let Some(card) = named.card {
         let found = crate::card_batch_reads::read_by_card(connection, &[card.trim().to_owned()])

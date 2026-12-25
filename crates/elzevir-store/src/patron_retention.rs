@@ -64,6 +64,7 @@ pub(crate) fn apply(
     // Items 35 to 38: the log, whether or not the library set a period.
     applied.log_lines = crate::patron_loan_log::apply(connection, kept_from.as_deref())?;
     crate::patron_loan_log::count_switched(connection)?;
+    crate::offline::forget_identities(connection, today).map_err(StoreError::from)?;
     applied.report_results = crate::reports::library::kept::purge(connection, policy, today)
         .map_err(StoreError::from)?;
     if let Some(cutoff) = kept_from {
