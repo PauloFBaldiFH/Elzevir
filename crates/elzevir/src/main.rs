@@ -1197,19 +1197,28 @@ fn web_app(
     };
     let state = extras.turn_on(state, store)?;
     let state = draft_search::connect(state, sources, instance)?;
-    let state = match oai {
-        Some(repository) => state.with_oai(repository),
-        None => state,
-    };
-    let state = match sru {
-        Some(server) => state.with_sru(server),
-        None => state,
-    };
+    let state = with_harvest_and_search(state, oai, sru);
     let state = ai.attach(state, store, (data_dir, &days, instance));
     Ok(WebRuntime {
         router: elzevir_web::router(state.clone()),
         state,
     })
+}
+
+/// `state` with the OAI-PMH and SRU servers the library turned on.
+fn with_harvest_and_search(
+    state: AppState,
+    oai: Option<elzevir_web::OaiRepository>,
+    sru: Option<elzevir_web::SruServer>,
+) -> AppState {
+    let state = match oai {
+        Some(repository) => state.with_oai(repository),
+        None => state,
+    };
+    match sru {
+        Some(server) => state.with_sru(server),
+        None => state,
+    }
 }
 
 /// The records the protocol servers (OAI-PMH, SRU, Z39.50) answer with: the store, with
