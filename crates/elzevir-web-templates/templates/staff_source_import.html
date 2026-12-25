@@ -13,7 +13,7 @@
 {% if !preview.new.is_empty() %}
 <section aria-labelledby="servers-new">
 <h2 id="servers-new">{{ t.get("sources-import-new") }}</h2>
-<p class="form-hint">{{ t.get("sources-import-new-hint") }}</p>
+<p class="form-hint">{% if preview.ticked %}{{ t.get("sources-import-new-hint") }}{% else %}{{ t.get("sources-starting-hint") }}{% endif %}</p>
 <form method="post" action="/equipe/admin/servidores/importar/confirmar">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="lista" value="{{ preview.list }}">
@@ -30,7 +30,7 @@
     <tbody>
     {% for server in preview.new %}
     <tr>
-      <td><input type="checkbox" name="servidor" value="{{ server.place }}" aria-label="{{ server.label }}" checked></td>
+      <td><input type="checkbox" name="servidor" value="{{ server.place }}" aria-label="{{ server.label }}"{% if preview.ticked %} checked{% endif %}></td>
       <th scope="row">{{ server.name }}{% if !server.notes.is_empty() %}<ul class="servers-notes">{% for note in server.notes %}<li>{{ note }}</li>{% endfor %}</ul>{% endif %}</th>
       <td>{{ server.records }}</td>
       <td>{{ server.format }}</td>
@@ -63,6 +63,13 @@
 </table>
 </section>
 {% endif %}
+{% endif %}
+{% if preview.is_none() %}
+<section aria-labelledby="servers-starting">
+<h2 id="servers-starting">{{ t.get("sources-starting-title") }}</h2>
+<p class="form-hint">{{ t.get("sources-starting-about") }}</p>
+<p><a class="tool-btn" href="/equipe/admin/servidores/lista-inicial">{{ t.get("sources-starting-see") }}</a></p>
+</section>
 {% endif %}
 <section aria-labelledby="servers-file">
 <h2 id="servers-file">{% if preview.is_some() %}{{ t.get("sources-import-other") }}{% else %}{{ t.get("sources-import-file") }}{% endif %}</h2>
