@@ -390,9 +390,9 @@ fn only_marked_staff_pages_show_a_patron() {
     drop(server);
 }
 
-/// The staff pages that still name a patron of a branch the account does not see. The second
-/// part of roadmap item R-02 takes each one out of here; a new page is never added.
-const AWAITING_THE_LISTS: [&str; 16] = [
+/// Lists that name the patron of the fixture to an account that sees their branch, so that
+/// their silence for the other account means something. A new list goes in here.
+const NAMING_THE_PATRON: [&str; 16] = [
     "/equipe/aquisicao/doacoes/1",
     "/equipe/aquisicao/doadores",
     "/equipe/aquisicao/doadores/1",
@@ -407,6 +407,23 @@ const AWAITING_THE_LISTS: [&str; 16] = [
     "/equipe/leitores/alteracoes",
     "/equipe/leitores/lotes/1",
     "/equipe/leitores/quitacoes",
+    "/equipe/periodicos/assinaturas/1",
+    "/equipe/periodicos/assinaturas/1/circulacao",
+];
+
+/// The staff pages that still name a patron of a branch the account does not see. The second
+/// part of roadmap item R-02 takes each one out of here; a new page is never added.
+const AWAITING_THE_LISTS: [&str; 12] = [
+    "/equipe/aquisicao/doacoes/1",
+    "/equipe/aquisicao/doadores",
+    "/equipe/aquisicao/doadores/1",
+    "/equipe/aquisicao/sugestoes",
+    "/equipe/aquisicao/sugestoes/1",
+    "/equipe/circulacao/aguardando",
+    "/equipe/circulacao/filas/1",
+    "/equipe/circulacao/notas",
+    "/equipe/etiquetas/lotes/carteirinhas/1",
+    "/equipe/leitores/lotes/1",
     "/equipe/periodicos/assinaturas/1",
     "/equipe/periodicos/assinaturas/1/circulacao",
 ];
@@ -441,7 +458,8 @@ fn no_staff_page_names_a_patron_of_a_branch_out_of_sight() {
     let awaiting: BTreeSet<String> = AWAITING_THE_LISTS.map(str::to_owned).into();
     // An account at every branch sees the patron on the lists, on the enrolments about to end
     // and on the record, so silence for the other account means something.
-    let mut lists: Vec<String> = awaiting.iter().cloned().collect();
+    let naming: BTreeSet<String> = NAMING_THE_PATRON.map(str::to_owned).into();
+    let mut lists: Vec<String> = naming.iter().cloned().collect();
     lists.extend(["/equipe/leitores/vencimentos", "/equipe/leitores/1"].map(str::to_owned));
     let (wide, _) = sign_in(address, "wide", "synthetic-password");
     assert_eq!(
@@ -450,7 +468,7 @@ fn no_staff_page_names_a_patron_of_a_branch_out_of_sight() {
     );
     // Each of them carries the mark, which also keeps it out of the browser's cache.
     let marked: BTreeSet<String> = marked().into_iter().map(|(route, _)| route).collect();
-    assert_eq!(awaiting.difference(&marked).next(), None);
+    assert_eq!(naming.difference(&marked).next(), None);
     let (session, token) = sign_in(address, "all", "synthetic-password");
     let html = format!("{session}Accept: text/html\r\n");
     let showing = naming_the_patron(address, &session, &staff_addresses());
