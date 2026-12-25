@@ -275,6 +275,8 @@ pub struct BatchSlice {
 pub enum Choice {
     /// Card numbers, as typed or scanned.
     Cards(Vec<String>),
+    /// The patrons another page sends, by the numbers of their records (item 5).
+    Patrons(Vec<PatronId>),
     /// Every patron the filter finds.
     Filter(PatronFilter),
 }
@@ -337,15 +339,19 @@ pub enum ChoiceRefusal {
 /// The choice, when it can be read.
 ///
 /// # Errors
-/// [`ChoiceRefusal::Empty`] or [`ChoiceRefusal::ListTooLong`].
+/// [`ChoiceRefusal::Empty`], [`ChoiceRefusal::ListTooLong`], or [`ChoiceRefusal::TooMany`].
 pub fn checked_choice(choice: Choice) -> Result<Choice, ChoiceRefusal> {
     match &choice {
         Choice::Cards(cards) if cards.is_empty() => Err(ChoiceRefusal::Empty),
         Choice::Cards(cards) if cards.len() > MAX_LIST => {
             Err(ChoiceRefusal::ListTooLong(cards.len()))
         }
+        Choice::Patrons(patrons) if patrons.is_empty() => Err(ChoiceRefusal::Empty),
+        Choice::Patrons(patrons) if patrons.len() > MAX_PATRONS => {
+            Err(ChoiceRefusal::TooMany(patrons.len()))
+        }
         Choice::Filter(filter) if filter.is_empty() => Err(ChoiceRefusal::Empty),
-        Choice::Cards(_) | Choice::Filter(_) => Ok(choice),
+        Choice::Cards(_) | Choice::Patrons(_) | Choice::Filter(_) => Ok(choice),
     }
 }
 
@@ -380,6 +386,8 @@ pub struct Preview {
     pub left_out: BTreeMap<Obstacle, usize>,
     /// The card numbers of the list that are nobody's.
     pub not_found: Vec<String>,
+    /// How many of the patrons another page sent were anonymized or deleted.
+    pub gone: usize,
     /// How many of the patrons that would change are outside the ages of the new category
     /// (category-ages.md, item 6).
     pub outside_ages: usize,
@@ -666,6 +674,14 @@ mod tests {
         assert_eq!(
             checked_choice(Choice::Cards(long)),
             Err(ChoiceRefusal::ListTooLong(MAX_LIST + 1))
+        );
+        assert_eq!(
+            checked_choice(Choice::Patrons(Vec::new())),
+            Err(ChoiceRefusal::Empty)
+        );
+        assert_eq!(
+            checked_choice(Choice::Patrons(vec![PatronId(1); MAX_PATRONS + 1])),
+            Err(ChoiceRefusal::TooMany(MAX_PATRONS + 1))
         );
         let filter = Choice::Filter(PatronFilter {
             expires_to: Some(date(2026, 12, 31)),

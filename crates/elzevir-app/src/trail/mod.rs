@@ -252,7 +252,7 @@ pub struct PartChange {
 }
 
 /// What was done with a report that has personal data of patrons.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReadHow {
     /// It was opened on the screen, just run or kept before.
     Opened,
@@ -260,6 +260,8 @@ pub enum ReadHow {
     Downloaded,
     /// Its result was kept.
     Kept,
+    /// Its patrons were sent to a tool, by its name in the Studio.
+    SentTo(String),
 }
 
 /// Whose report was opened with personal data of patrons.
@@ -728,10 +730,10 @@ fn report_line(entry: &TrailEntry) -> Option<What> {
             None => OpenedReport::Received,
         },
         fields: run.patron_fields,
-        how: if run.download.is_some() {
-            ReadHow::Downloaded
-        } else {
-            ReadHow::Opened
+        how: match run.sent_to {
+            Some(tool) => ReadHow::SentTo(tool),
+            None if run.download.is_some() => ReadHow::Downloaded,
+            None => ReadHow::Opened,
         },
     })
 }

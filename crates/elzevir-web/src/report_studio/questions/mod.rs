@@ -33,6 +33,8 @@ use elzevir_web_templates::{CsvOptions, I18n, KeptList, ReportRun, ReportRunLine
 
 pub(super) use asked::{Questions, field_of, label, lists_of, offers};
 
+pub(crate) use sending::tool_label;
+
 pub(super) use numbers::{LIST, open as open_number};
 
 use super::lines::View;
@@ -477,7 +479,7 @@ async fn answer(
             Ok(file) => file,
             Err(stopped) => return refuse(stopped.words(t)),
         };
-        if !opened.record(Operation::Full, noted, &personal).await {
+        if !opened.record(Operation::Full, noted, &personal, None).await {
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
         return file;
@@ -491,13 +493,19 @@ async fn answer(
             Ok(listed) => listed,
             Err(stopped) => return refuse(stopped.words(t)),
         };
-        if !(opened.record(Operation::Browse, None, &listed.personal)).await {
+        let personal = to.noted(&listed.personal);
+        let sent_to = Some(to.name());
+        if !(opened.record(Operation::Browse, None, &personal, sent_to)).await {
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
         return opened.sent(&state, to, &listed);
     }
     match opened.running.run(&state, answers, view).await {
-        Ok((_, page)) if !opened.record(Operation::Browse, None, &page.personal).await => {
+        Ok((_, page))
+            if !opened
+                .record(Operation::Browse, None, &page.personal, None)
+                .await =>
+        {
             StatusCode::SERVICE_UNAVAILABLE.into_response()
         }
         Ok((view, page)) => opened.page(
@@ -542,6 +550,7 @@ impl Opened {
         operation: Operation,
         download: Option<Download>,
         personal: &[&'static str],
+        sent_to: Option<&'static str>,
     ) -> bool {
         let reader = Arc::clone(&self.running.reader);
         let operator = self.running.operator;
@@ -558,6 +567,7 @@ impl Opened {
             },
             unsaved: self.saved.is_sent(),
             patron_fields: personal.iter().map(|&name| name.to_owned()).collect(),
+            sent_to: sent_to.map(str::to_owned),
         };
         let recorded: Result<Result<(), PreviewError>, _> =
             tokio::task::spawn_blocking(move || reader.record_run(operator, run)).await;

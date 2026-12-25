@@ -4441,6 +4441,7 @@ trail-reports-favorite = Favorito de relatório atualizado
 trail-reports-run = Resposta do relatório preparada
 trail-reports-run-patrons = Abriu { $report } com dados de leitores: { $fields }
 trail-reports-run-patrons-file = Baixou { $report } com dados de leitores: { $fields }
+trail-reports-run-patrons-sent = Mandou { $report } para “{ $tool }” com dados de leitores: { $fields }
 trail-reports-run-own = o relatório { $number }
 trail-reports-run-received = um relatório compartilhado por um colega
 trail-reports-run-unsaved = um relatório ainda não salvo
@@ -6449,6 +6450,10 @@ patron-batch-title = Lote { $batch }
 patron-batch-new-title = Alterar vários leitores
 patron-batch-new-hint = Escolha os leitores e a alteração e veja o que ela faria. Nada é gravado antes de você confirmar.
 patron-batch-who = Quais leitores
+patron-batch-by-sent = { $count ->
+    [one] 1 leitor enviado por outra página
+   *[other] { $count } leitores enviados por outra página
+}
 patron-batch-by-cards = Os números de carteirinha abaixo
 patron-batch-cards = Números de carteirinha
 patron-batch-cards-hint = Um por linha, digitados, colados ou lidos com o leitor de código de barras. No máximo 1.000.
@@ -6481,6 +6486,10 @@ patron-batch-changing = { $count ->
 patron-batch-right = { $count ->
     [one] 1 leitor já está com este valor
    *[other] { $count } leitores já estão com este valor
+}
+patron-batch-gone-since = { $count ->
+    [one] 1 leitor foi anonimizado ou apagado depois disso e fica de fora
+   *[other] { $count } leitores foram anonimizados ou apagados depois disso e ficam de fora
 }
 patron-batch-left-category = { $count ->
     [one] 1 leitor fica como está: o campo { $field } não é da categoria dele
@@ -7379,6 +7388,10 @@ studio-send-title = Mandar o resultado inteiro para uma ferramenta
 studio-send-note = Vão todos os exemplares do relatório, não só os desta página. A ferramenta abre em outra aba, e nada muda até você confirmar nela.
 studio-send-item-batch = Alterar ou apagar em lote
 studio-send-item-labels = Adicionar a um lote de etiquetas
+studio-send-patron-batch = Alterar leitores em lote
+studio-send-patron-cards = Adicionar a um lote de carteirinhas
+studio-send-none-holds = O Elzevir ainda não tem uma ferramenta que altere muitas reservas de uma vez. Cada uma se altera na ficha do título ou no cadastro do leitor.
+studio-send-note-patrons = Vão todos os leitores do relatório, não só os desta página. A ferramenta abre em outra aba, e nada muda até você confirmar nela. O Histórico da sua conta registra que você os mandou.
 studio-send-none = Essa ferramenta não recebe o que este relatório lista. Rode o relatório de novo e escolha uma das ferramentas que ele oferece.
 studio-send-forbidden = “{ $tool }” pede uma permissão que esta conta não tem: { $permission }. Quem cuida das contas da equipe pode dá-la.
 studio-sent-items = { $count ->
@@ -7387,6 +7400,13 @@ studio-sent-items = { $count ->
    *[other] { $count } exemplares do relatório estão prontos para ir.
 }
 studio-sent-left = O relatório tem { $total } exemplares, e { $left } deles não estão aqui. Filtre o relatório para ter menos e mande o resto depois destes.
+studio-sent-patrons = { $count ->
+    [0] O relatório não tem nenhum leitor agora. Volte a ele e rode-o de novo.
+    [one] { $count } leitor do relatório está pronto para ir.
+   *[other] { $count } leitores do relatório estão prontos para ir.
+}
+studio-sent-left-patrons = O relatório tem { $total } leitores, e { $left } deles não estão aqui. Filtre o relatório para ter menos e mande o resto depois destes.
+studio-sent-part-patrons = Abrir com os leitores { $first } a { $last }
 studio-sent-parts = A ferramenta recebe até { $most } por vez, por isso eles estão em { $parts } partes. Cada uma abre em outra aba: termine uma, feche-a e abra a próxima daqui.
 studio-sent-part = Abrir com os exemplares { $first } a { $last }
 studio-chart-name = { $measure }, por { $groups }

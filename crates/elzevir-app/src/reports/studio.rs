@@ -389,6 +389,9 @@ pub struct Run {
     /// The personal fields of a patron it showed or used, by their names in the report model.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub patron_fields: Vec<String>,
+    /// The tool that got the records it lists, by its name in the Studio.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sent_to: Option<String>,
 }
 
 /// The link is evaluated at read time and never stored in the audit.
