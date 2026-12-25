@@ -177,8 +177,6 @@ topics! {
         TableSettings,
         /// Fields added to the item search.
         ItemSearchFields,
-        /// OAI-PMH sets.
-        OaiSets,
         /// Repositories records are harvested from.
         OaiHarvest,
         /// Keys and accounts of other services: API, sign-in, SMS and e-books.
@@ -350,6 +348,9 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "itemtypes"
         | "library_hours"
         | "message_attributes"
+        | "oai_sets"
+        | "oai_sets_descriptions"
+        | "oai_sets_mappings"
         | "old_issues"
         | "old_reserves"
         | "overduerules"
@@ -422,6 +423,7 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "oauth_access_tokens"
         | "permissions"
         | "search_field"
+        | "oai_sets_biblios"
         | "search_marc_map"
         | "search_marc_to_field"
         | "sessions"
@@ -493,9 +495,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "matchpoint_component_norms"
         | "matchpoint_components"
         | "matchpoints"
-        | "oai_sets_biblios"
-        | "oai_sets_descriptions"
-        | "oai_sets_mappings"
         | "patron_list_patrons"
         | "preservation_processing_attributes"
         | "preservation_processing_attributes_items"
@@ -568,7 +567,6 @@ pub(super) fn place(table: &str) -> Option<Place> {
         "localization" => counted(Topic::Translations),
         "columns_settings" | "tables_settings" => counted(Topic::TableSettings),
         "items_search_fields" => counted(Topic::ItemSearchFields),
-        "oai_sets" => counted(Topic::OaiSets),
         "oai_servers" => counted(Topic::OaiHarvest),
         "api_keys" | "branches_overdrive" | "identity_providers" | "sms_providers" => {
             counted(Topic::ServiceAccounts)

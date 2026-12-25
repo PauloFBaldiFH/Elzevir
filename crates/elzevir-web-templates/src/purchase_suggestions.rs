@@ -3,7 +3,7 @@
 
 use askama::Template;
 
-use crate::{I18n, Notice};
+use crate::{FigureRows, I18n, Notice};
 
 /// One of the two reason lists, as the page draws it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -326,6 +326,8 @@ pub struct StaffSuggestions<'a> {
     pub funds: Vec<FundGroup>,
     /// The fund filter's value: empty for every fund, `nenhum` or a fund's id.
     pub fund: String,
+    /// The rows as a report, for staff with the reports; `None` when they are none or searched.
+    pub report: Option<FigureRows>,
     /// The rows of the tab.
     pub rows: Vec<WorklistLine>,
     /// The statuses staff may set.
