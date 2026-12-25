@@ -2,7 +2,7 @@
 //! The screens and choices each version of this installation had, on `SQLite`
 //! (docs/specs/operations/what-changed.md, items 1 to 5).
 
-use elzevir_app::commands::{StaffCommand, WriteCommand};
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::StaffId;
 use elzevir_app::what_changed::{
     ChangesSeen, Entry, EntryKind, KEPT_VERSIONS, Photograph, PhotographError, RecordPhotograph,
@@ -11,12 +11,21 @@ use elzevir_app::what_changed::{
 use rusqlite::{Connection, OptionalExtension as _, params};
 
 use crate::cached::CachedStatements;
-use crate::{ElzevirStore, WriteTx};
+use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
+
+/// Applies the command that records the running version.
+pub(crate) fn apply(
+    tx: &WriteTx<'_>,
+    ask: &RecordPhotograph,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    record(tx, ask).map_err(StoreError::from)?;
+    Ok(WriteOutput::Photographed)
+}
 
 /// Records what the running version has, in place of what the same version had, and forgets
 /// the versions gone back from and those past [`KEPT_VERSIONS`]. Koha keeps no such record:
 /// `about.pl` only shows the release's text.
-pub(crate) fn record(tx: &WriteTx<'_>, ask: &RecordPhotograph) -> rusqlite::Result<()> {
+fn record(tx: &WriteTx<'_>, ask: &RecordPhotograph) -> rusqlite::Result<()> {
     let connection = tx.connection();
     connection.execute_cached(
         "INSERT INTO release_photographs (version, first_at) VALUES (?1, ?2)
