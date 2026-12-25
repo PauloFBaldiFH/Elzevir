@@ -3,6 +3,8 @@
 //! (docs/specs/serials/subscription-batches.md; evolution roadmap item W3-21; ADR 0026,
 //! decision 10).
 
+use std::collections::BTreeMap;
+
 use elzevir_domain::catalog::{BranchId, CollectionId, SublocationId};
 use elzevir_domain::serial::frequency::FrequencyRule;
 use elzevir_domain::serial::prediction::Length;
@@ -13,8 +15,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::patron_batches::BatchId;
 use crate::purchase_suggestions::SuggestionFields;
+use crate::staff::StaffId;
 use crate::subscription_expiry::{SkippedRenewal, renewal_of_several};
-use crate::subscriptions::{Subscription, SubscriptionId, SubscriptionsError};
+use crate::subscriptions::{Subscription, SubscriptionId, SubscriptionRefusal, SubscriptionsError};
 use crate::vendors::VendorId;
 
 /// Most subscriptions of one batch, which is one transaction of the writer (item 3).
@@ -191,6 +194,139 @@ pub struct NewSubscriptionBatch {
     pub at: Timestamp,
 }
 
+/// A subscription of a batch that waits for its day (item 16).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WaitingSubscription {
+    /// The subscription.
+    pub id: SubscriptionId,
+    /// What it held when the batch was left for the day.
+    pub before: HeldBySubscription,
+    /// The purchase suggestion its renewal adds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suggestion: Option<SuggestionFields>,
+}
+
+/// Why a batch left for a day did not change one of its subscriptions (item 18).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LeftOut {
+    /// What the batch changes in it is not what it was when the batch was left for the day.
+    Changed,
+    /// It is not in the library any more.
+    Gone,
+    /// It cannot take the change any more.
+    Refused(SkippedRenewal),
+}
+
+impl LeftOut {
+    /// The Fluent key of the reason.
+    #[must_use]
+    pub const fn message_key(self) -> &'static str {
+        match self {
+            Self::Changed => "subscription-batch-left-changed",
+            Self::Gone => "subscription-batch-left-gone",
+            Self::Refused(why) => why.message_key(),
+        }
+    }
+}
+
+/// Why a batch left for a day changed nothing at all (item 19).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Stopped {
+    /// Who left it has no account or permission any more.
+    NotAllowed,
+    /// The vendor is gone or inactive.
+    Vendor,
+    /// The branch, the shelving place or the collection is gone.
+    Place,
+}
+
+impl Stopped {
+    /// What a refusal of the whole batch means for it, when it is one that lasts.
+    #[must_use]
+    pub const fn of(refusal: &SubscriptionRefusal) -> Option<Self> {
+        match refusal {
+            SubscriptionRefusal::UnknownVendor | SubscriptionRefusal::InactiveVendor => {
+                Some(Self::Vendor)
+            }
+            SubscriptionRefusal::UnknownBranch
+            | SubscriptionRefusal::SublocationOfAnotherBranch
+            | SubscriptionRefusal::CollectionOfAnotherBranch => Some(Self::Place),
+            _ => None,
+        }
+    }
+
+    /// The Fluent key of the reason.
+    #[must_use]
+    pub const fn message_key(self) -> &'static str {
+        match self {
+            Self::NotAllowed => "subscription-batch-stopped-permission",
+            Self::Vendor => "subscription-batch-stopped-vendor",
+            Self::Place => "subscription-batch-stopped-place",
+        }
+    }
+}
+
+/// The day a batch was left for, and what came of it (items 16 to 19).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Plan {
+    /// The day, in the library's time zone.
+    pub on: Date,
+    /// The change.
+    pub change: SubscriptionChange,
+    /// The subscriptions still to change; none once its day came.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waiting: Vec<WaitingSubscription>,
+    /// Those left out on the day, each with why.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub left: Vec<(SubscriptionId, LeftOut)>,
+    /// Why nothing was changed on the day.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stopped: Option<Stopped>,
+}
+
+/// The change of a batch as the register keeps it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum KeptChange {
+    /// One left for a day.
+    Planned(Plan),
+    /// One made at once.
+    AtOnce(SubscriptionChange),
+}
+
+impl KeptChange {
+    /// What it changes.
+    #[must_use]
+    pub const fn change(&self) -> SubscriptionChange {
+        match self {
+            Self::Planned(plan) => plan.change,
+            Self::AtOnce(change) => *change,
+        }
+    }
+}
+
+/// How far ahead a batch can be left for (item 16).
+pub const MAX_DAYS_AHEAD: i32 = 366;
+
+/// Whether a batch can be left on `today` for the day `on`: a day to come, within a year.
+#[must_use]
+pub fn can_wait_for(on: Date, today: Date) -> bool {
+    on > today && (on - today).get_days() <= MAX_DAYS_AHEAD
+}
+
+/// A batch whose day came.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DueBatch {
+    /// The batch.
+    pub batch: BatchId,
+    /// Whether it renews, which asks for the permission to renew.
+    pub renewal: bool,
+    /// Who left it for the day, while the account exists.
+    pub author: Option<StaffId>,
+}
+
 /// What a batch or its undoing did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SubscriptionBatchDone {
@@ -215,6 +351,10 @@ pub struct SubscriptionBatchRow {
     pub at: Timestamp,
     /// How many subscriptions changed.
     pub changed: u64,
+    /// The day it was left for, when it was not made at once.
+    pub plan: Option<Plan>,
+    /// Whether its subscriptions still wait for the day.
+    pub waits: bool,
     /// When it was undone, and by whom.
     pub undone: Option<(Timestamp, Option<String>)>,
 }
@@ -252,6 +392,8 @@ pub struct SubscriptionBatchPage {
     pub batch: SubscriptionBatchRow,
     /// Its subscriptions; one deleted since is not among them.
     pub rows: Vec<ChangedSubscription>,
+    /// The titles of the subscriptions its plan names, those that still exist.
+    pub titles: BTreeMap<SubscriptionId, String>,
 }
 
 /// The batches of subscriptions, read.
@@ -273,6 +415,12 @@ pub trait SubscriptionBatches: Send + Sync {
         &self,
         id: BatchId,
     ) -> Result<Option<SubscriptionBatchPage>, SubscriptionsError>;
+
+    /// The batches left for `today` or a day before it that still wait, the oldest day first.
+    ///
+    /// # Errors
+    /// [`SubscriptionsError::Unavailable`] when storage fails.
+    fn due_batches(&self, today: Date) -> Result<Vec<DueBatch>, SubscriptionsError>;
 }
 
 #[cfg(test)]
