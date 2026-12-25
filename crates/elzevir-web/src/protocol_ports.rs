@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use elzevir_app::oai::OaiSetEditor;
+use elzevir_app::oai::{OaiCatalog, OaiSetEditor};
 
 use crate::{AppState, OaiRepository, SruServer};
 
@@ -18,6 +18,8 @@ pub(crate) struct ProtocolPorts {
     pub sets: Option<Arc<dyn OaiSetEditor>>,
     /// SRU, at `/sru`.
     pub sru: Option<SruServer>,
+    /// The records as other programs read them, for a record as data.
+    pub public_records: Option<Arc<dyn OaiCatalog>>,
 }
 
 impl AppState {
@@ -39,6 +41,14 @@ impl AppState {
     #[must_use]
     pub fn with_sru(mut self, server: SruServer) -> Self {
         self.protocols.sru = Some(server);
+        self
+    }
+
+    /// Connects the records the programs of others read at the addresses of the OPAC
+    /// (docs/specs/opac/record-as-data.md). Without them no record answers as data.
+    #[must_use]
+    pub fn with_public_records(mut self, records: Arc<dyn OaiCatalog>) -> Self {
+        self.protocols.public_records = Some(records);
         self
     }
 }
