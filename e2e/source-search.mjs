@@ -147,12 +147,32 @@ async function walk(browser, base, password, silent, quick) {
   await shows(answer("Silent"), "Not asked:");
   await shows(lines, "O rio das águas claras");
   await stop.waitFor({ state: "hidden" });
+  await pasted(page, station);
   await tryNow(page, base, silent);
   await oneLine(page, base, silent);
   silent.on("connection", found);
   await intoTheCatalog(page, base);
   await besideTheStored(page, base);
   await page.close();
+}
+
+// The address of a record is read by keyboard, apart from the search, and this computer is
+// not on the public network (items 34 to 34c).
+async function pasted(page, station) {
+  const box = station.locator(".draft-by-address");
+  await box.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("127.0.0.1/record");
+  await page.keyboard.press("Enter");
+  await box.getByText("That is not the address of a page.").waitFor();
+  const field = await page.evaluate(() => document.activeElement.name);
+  assert.equal(field, "address", "a refusal goes back to the field");
+  await page.keyboard.press("Home");
+  await page.keyboard.type("http://");
+  await page.keyboard.press("Enter");
+  await box.getByText("only public ones are read here").waitFor();
+  assert.equal(await station.locator(".draft-lines > li").count(), 1, "the lines of the search stay");
 }
 
 // The same edition from two servers is one line, the more complete record first, and an

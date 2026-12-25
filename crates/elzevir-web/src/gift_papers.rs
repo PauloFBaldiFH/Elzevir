@@ -250,7 +250,7 @@ async fn printed(
         .ok_or_else(|| Box::new(missing()))?;
     let codes = codes(state).await?;
     let details = details(state, &opened.session, donor).await?;
-    let t = &state.inner.i18n;
+    let t = state.library_texts();
     let written = written(t, paper, &stored, &details, &codes, today(state));
     let (name, pdf) = match paper {
         Paper::Agreement => (

@@ -201,6 +201,31 @@ async function check(name, browser, base) {
   await elsewhere.close();
   assert.equal(await lines(page), "8px", `${name}: back to the standard in the first browser`);
 
+  // The sounds of the desk and the language of the account (items 25 to 30). The browser
+  // cannot hear, so the page says which sound it played: "!" for attention.
+  await page.goto(`${base}/equipe/preferencias`);
+  await page.getByRole("button", { name: "Try the sounds" }).focus();
+  await page.keyboard.press("Enter");
+  await page.locator("[data-sound-try] [role=status]").filter({ hasText: /./ }).waitFor();
+  await page.getByLabel("Sounds of the desk").selectOption("attention");
+  await page.getByLabel("Language of the staff interface").selectOption("pt-BR");
+  await page.getByRole("button", { name: "Save my preferences" }).focus();
+  await page.keyboard.press("Enter");
+  await page.waitForURL(`${base}/equipe/preferencias?salvo=1`);
+  assert.equal(await page.locator("html").getAttribute("lang"), "pt-BR", name);
+  assert.equal(await page.locator("main h1").textContent(), "Minhas preferências", name);
+  const sounded = () => page.evaluate(() => document.documentElement.dataset.sounded ?? "");
+  await page.goto(`${base}/equipe/circulacao/devolucao`);
+  assert.equal(await sounded(), "", `${name}: no sound before a reading`);
+  await page.locator("#checkin-barcode").fill("NOBODY-HAS-IT");
+  await page.keyboard.press("Enter");
+  await page.locator("main .strip-refused").waitFor();
+  await page.waitForFunction(() => document.documentElement.dataset.sounded === "!", null, { timeout: 5000 });
+  await page.goto(`${base}/equipe/preferencias`);
+  await page.getByRole("button", { name: "Voltar ao padrão" }).click();
+  await page.waitForURL(`${base}/equipe/preferencias?salvo=1`);
+  assert.equal(await page.locator("html").getAttribute("lang"), "en", `${name}: back to the library's language`);
+
   // The bar and "New" follow the hub (§22 items 4 and 7, W2-10): each hub page takes a
   // search typed at once to its own list, and Alt+N starts with what the hub creates.
   const hubs = [

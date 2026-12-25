@@ -18,9 +18,11 @@ mod turtle;
 mod xml;
 
 pub use authority::authority_graph;
+pub(crate) use foreign::{Elsewhere, elsewhere, is_instance};
 pub use foreign::{ForeignRecord, foreign_record};
 pub use items::HeldItem;
 pub use parse::{MAX_XML_BYTES, RdfReadError, read_rdf_xml, read_turtle};
+pub(crate) use parse::{foreign_nodes, is_xml};
 pub use read::{ReadRecord, records_from};
 pub use record::{foreign_terms, record_graph};
 pub use turtle::write_turtle;

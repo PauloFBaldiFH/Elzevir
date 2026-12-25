@@ -444,6 +444,14 @@ fn status_routes() -> axum::Router<AppState> {
             "/equipe/circulacao/situacoes/balcao",
             post(crate::desk_statuses::change),
         )
+        .route(
+            "/equipe/circulacao/situacoes/lugares",
+            post(crate::shelf_rules::change),
+        )
+        .route(
+            "/equipe/circulacao/situacoes/renovacao",
+            post(crate::no_renewal::change),
+        )
 }
 
 /// The circulation routes.
@@ -1441,7 +1449,7 @@ pub(crate) async fn operate(
                 Err(response) => return response,
             };
             outcome.notices = crate::checkin_line::card_notices(state, barcode, &back, &names);
-            let moved = crate::desk_statuses::moved_notice(state, back.status).await;
+            let moved = crate::desk_statuses::moved_notice(state, &back).await;
             outcome.notices.extend(moved);
         }
         Ok(Ok(_)) => {}
@@ -1946,7 +1954,7 @@ pub(crate) async fn checked_in(
             if let (Some(first), Some(dated)) = (line.notices.first_mut(), dated) {
                 *first = dated;
             }
-            let moved = crate::desk_statuses::moved_notice(state, back.status).await;
+            let moved = crate::desk_statuses::moved_notice(state, &back).await;
             line.notices.extend(moved);
             line.next = Some(next_step(t, &back, &names, (desk, sets_aside, item.marked)).text);
             line.title = item.title;
