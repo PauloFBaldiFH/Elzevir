@@ -425,10 +425,10 @@ date: 2026-12-19
 
 Koha's discharge cancels the holds and restricts the patron, and leaves the enrolment with the end it had, sometimes years ahead. In Elzevir the closing also ends the enrolment, on the day of the statement; one that had already ended keeps its day. The time the library keeps the data of a patron who left then counts from the closing. Reversing the closing gives the former end back, unless the enrolment was renewed since. The holds and the restriction are the same as Koha's in the 27 recorded cases ([discharge](specs/circulation/discharge.md), items 13 to 15).
 
-## DEV-0030: The server refuses the pickup branch that the hold form closes
+## DEV-0031: The server refuses the pickup branch that the hold form closes
 
 ```deviation
-id: DEV-0030
+id: DEV-0031
 area: reservas
 koha: opac-reserve.pl
 scenarios: crates/elzevir-domain/tests/data/koha-shelf-pickup-oracle.tsv
@@ -438,10 +438,10 @@ date: 2026-12-22
 
 With `OPACHoldsIfAvailableAtPickup` off, Koha's OPAC hold form does not let the patron choose a branch that has the title on the shelf. When the form is sent, `opac-reserve.pl` means to check it again, but it adds a set of Items where it meant to add their number, so the check never refuses and a request made by hand is accepted. Elzevir refuses it on the server, in the OPAC and in the API. The branches closed are the same as in Koha's form in all 40 recorded cases ([holds](specs/circulation/holds.md), item 4.10).
 
-## DEV-0031: A lent Item leaves every location it only passes through
+## DEV-0032: A lent Item leaves every location it only passes through
 
 ```deviation
-id: DEV-0031
+id: DEV-0032
 area: circulacao
 koha: C4::Circulation::AddIssue
 scenarios: crates/elzevir-domain/tests/data/koha-shelf-rule-oracle.tsv
@@ -451,10 +451,10 @@ date: 2026-12-22
 
 Koha has two locations an Item only passes through, `CART` (the shelving cart) and `PROC` (processing). A loan takes the Item out of the cart, back to its own location, but leaves it in `PROC` until a rule moves it, though the Item is with the patron. In Elzevir the library says which locations are of passage, and a loan takes the Item out of any of them. This is 8 of the 156 recorded cases; the other 148 are the same as Koha's ([Item status](specs/circulation/lost-items.md), item 2b).
 
-## DEV-0032: A hold filled at a terminal stays in the queue until the staff read the Item in
+## DEV-0033: A hold filled at a terminal stays in the queue until the staff read the Item in
 
 ```deviation
-id: DEV-0032
+id: DEV-0033
 area: sip2
 koha: C4::Reserves::ModReserveAffect
 scenarios: crates/elzevir/tests/data/koha-terminal-hold-oracle.tsv
