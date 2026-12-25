@@ -118,6 +118,7 @@ fn a_damaged_item_and_a_title_on_loan_are_held_as_in_koha() {
             today: jiff::civil::date(2026, 12, 22),
             placer: HoldPlacer::Staff,
             already_lent: lent == "1" && !policy.holds_on_own_loans().value,
+            younger_than: None,
             closed: &[],
         };
         for (target, answer) in [

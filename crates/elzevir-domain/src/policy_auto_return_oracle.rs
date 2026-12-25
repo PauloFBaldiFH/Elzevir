@@ -53,6 +53,7 @@ fn an_item_on_loan_to_another_patron_is_lent_as_in_koha() {
             too_many: None,
             held_for_another: None,
             title_on_loan: false,
+            younger_than: None,
         };
         let policy = CirculationPolicy::resolve(&CirculationFile::default(), &row);
         let check = check_checkout(&facts, &policy.checkout());

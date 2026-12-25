@@ -245,6 +245,9 @@ pub enum MatrixSituation {
     HeldForAnother,
     /// A patron with overdue loans at checkout (Koha: `OverduesBlockCirc`).
     OverdueAtCheckout,
+    /// A patron younger than the audience of the Work (Koha: `AgeRestrictionMarker` and
+    /// `AgeRestrictionOverride`).
+    TooYoung,
     /// A suspended or restricted patron at renewal (Koha: `RestrictionBlockRenewing`).
     RestrictedAtRenewal,
     /// A withdrawn Item at check-in (Koha: `BlockReturnOfWithdrawnItems`).
@@ -431,11 +434,32 @@ const fn overdue_checkout_row(policy: &elzevir_domain::policy::CirculationPolicy
     )
 }
 
+/// The row of a patron younger than the audience of the Work.
+const fn too_young_row(policy: &elzevir_domain::policy::CirculationPolicy) -> MatrixRow {
+    use elzevir_domain::audience::YoungerThanAudience;
+    let young = policy.younger_than_audience();
+    row(
+        MatrixSituation::TooYoung,
+        match young.value {
+            YoungerThanAudience::Allow => MatrixAnswer::Allows,
+            YoungerThanAudience::Confirm => MatrixAnswer::AsksToConfirm,
+            YoungerThanAudience::Block => MatrixAnswer::Blocks,
+        },
+        &[
+            MatrixAnswer::Allows,
+            MatrixAnswer::AsksToConfirm,
+            MatrixAnswer::Blocks,
+        ],
+        crate::circulation_settings::ChoiceKey::YoungerThanAudience,
+        young.source,
+    )
+}
+
 /// The rows of the block matrix, read from the policy in force (item 19). The answers are
 /// those the desk gives: the server applies the same choices at the desk, and the OPAC and
 /// SIP2 never open an exception (item 3).
 #[must_use]
-pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) -> [MatrixRow; 16] {
+pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) -> [MatrixRow; 17] {
     use crate::circulation_settings::ChoiceKey;
     let over = policy.allow_fine_override();
     let under = policy.all_fines_need_override();
@@ -494,6 +518,7 @@ pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) ->
         several_copies_row(policy),
         held_item_row(policy),
         overdue_checkout_row(policy),
+        too_young_row(policy),
         row(
             MatrixSituation::RestrictedAtRenewal,
             if restricted.value {

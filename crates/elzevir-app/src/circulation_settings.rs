@@ -6,6 +6,7 @@
 /// The registry's key of a choice, for the stores that write a column per choice.
 pub use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_data::policy_choice::{ChoiceDomain, ChoicePermission, ChoiceType, Sensitivity};
+use elzevir_domain::audience::YoungerThanAudience;
 use elzevir_domain::barcode_filter::BarcodeFilter;
 use elzevir_domain::category_move::OnCategoryChange;
 use elzevir_domain::checkout::LostItemCheckout;
@@ -763,6 +764,9 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::AllowNotForLoanOverride => boolean(policy.allow_not_for_loan_override()),
         ChoiceKey::LostItemCheckout => {
             named_by(policy.lost_item_checkout(), LostItemCheckout::koha_name)
+        }
+        ChoiceKey::YoungerThanAudience => {
+            named_by(policy.younger_than_audience(), YoungerThanAudience::name)
         }
         ChoiceKey::OverduesBlockCheckout => named_by(
             policy.overdues_block_checkout(),

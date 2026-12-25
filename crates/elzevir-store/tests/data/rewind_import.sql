@@ -1,3 +1,5 @@
+-- Undo migration 385 (the age the audience of a Work starts at).
+ALTER TABLE circulation_settings DROP COLUMN younger_than_audience;
 -- Undo migration 384 (who uses the library on site and the box kept).
 ALTER TABLE circulation_settings DROP COLUMN keep_on_site;
 ALTER TABLE circulation_settings DROP COLUMN on_site_when_blocked;

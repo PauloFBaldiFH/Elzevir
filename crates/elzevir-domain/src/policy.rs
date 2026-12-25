@@ -16,6 +16,7 @@ use elzevir_data::policy_choice::{ChoiceKey, ChoiceType};
 use jiff::civil::Date;
 
 use crate::account::DebtSettings;
+use crate::audience::YoungerThanAudience;
 use crate::barcode_filter::BarcodeFilter;
 use crate::calendar::Calendar;
 use crate::catalog::Money;
@@ -277,6 +278,9 @@ pub struct CirculationRow {
     pub auto_use_credits: Option<bool>,
     /// `circulation.desk_blocks.overdues_block_checkout` (Koha: `OverduesBlockCirc`).
     pub overdues_block_checkout: Option<OverduesBlockCheckout>,
+    /// `circulation.desk_blocks.younger_than_audience` (Koha: `AgeRestrictionMarker` and
+    /// `AgeRestrictionOverride`).
+    pub younger_than_audience: Option<YoungerThanAudience>,
     /// `circulation.desk_blocks.restriction_blocks_renewing` (Koha:
     /// `RestrictionBlockRenewing`).
     pub restriction_blocks_renewing: Option<bool>,
@@ -526,6 +530,7 @@ impl CirculationRow {
         overdue_restriction_end: None,
         auto_use_credits: None,
         overdues_block_checkout: None,
+        younger_than_audience: None,
         restriction_blocks_renewing: None,
         block_withdrawn_returns: None,
         block_lost_returns: None,
@@ -708,6 +713,7 @@ pub struct CirculationPolicy {
     block_withdrawing_when: Resolved<WithdrawalBlocks>,
     overdue_restriction_end: Resolved<OverdueRestrictionEnd>,
     overdues_block_checkout: Resolved<OverduesBlockCheckout>,
+    younger_than_audience: Resolved<YoungerThanAudience>,
     restriction_blocks_renewing: Resolved<bool>,
     block_withdrawn_returns: Resolved<bool>,
     block_lost_returns: Resolved<bool>,
@@ -1373,6 +1379,10 @@ impl CirculationPolicy {
                 row.saved(row.overdues_block_checkout),
                 koha_overdues_at_checkout(),
             ),
+            younger_than_audience: saved_or_koha(
+                row.saved(row.younger_than_audience),
+                YoungerThanAudience::koha_default(),
+            ),
             restriction_blocks_renewing: saved_or_koha(
                 row.saved(row.restriction_blocks_renewing),
                 koha_boolean(ChoiceKey::RestrictionBlocksRenewing),
@@ -1829,6 +1839,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn overdues_block_checkout(&self) -> Resolved<OverduesBlockCheckout> {
         self.overdues_block_checkout
+    }
+
+    /// What the desk does when the patron is younger than the Work's audience (Koha:
+    /// `AgeRestrictionMarker`, empty, and `AgeRestrictionOverride`).
+    #[must_use]
+    pub const fn younger_than_audience(&self) -> Resolved<YoungerThanAudience> {
+        self.younger_than_audience
     }
 
     /// Whether a suspended or restricted patron renews nothing (Koha:
@@ -2771,6 +2788,7 @@ impl CirculationPolicy {
             allow_not_for_loan_override: self.allow_not_for_loan_override.value,
             lost_item: self.lost_item_checkout,
             overdues: self.overdues_block_checkout,
+            younger_than_audience: self.younger_than_audience,
             auto_return_checked_out: self.auto_return_checked_out.value,
             several_copies: self.allow_several_copies,
             held_item: self.allow_held_item_checkout,
@@ -2938,6 +2956,10 @@ mod checkin_blocks_oracle;
 #[cfg(test)]
 #[path = "policy_auto_return_oracle.rs"]
 mod auto_return_oracle;
+
+#[cfg(test)]
+#[path = "policy_audience_oracle.rs"]
+mod audience_oracle;
 
 #[cfg(test)]
 #[path = "policy_on_site_oracle.rs"]

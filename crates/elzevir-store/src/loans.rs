@@ -11,6 +11,7 @@ use elzevir_app::loans::{
 use elzevir_app::offline::PassedRule;
 use elzevir_app::staff::Permission;
 use elzevir_app::undo_checkout::BeforeCheckout;
+use elzevir_domain::audience::YoungerThanAudience;
 use elzevir_domain::calendar::Calendar;
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkout::{
@@ -37,6 +38,7 @@ use crate::circulation_rules::read_rules;
 use crate::desk_notices::{DeskItem, DeskNotice, queue_desk_notice};
 use crate::guarantors::family_debt;
 use crate::holds::{ItemHold, fill_at_checkout, high_holds_record, hold_for_checkout};
+use crate::patron_desk::optional_day;
 use crate::restrictions::restricted;
 use crate::{CommandFailed, StoreError};
 
@@ -552,6 +554,34 @@ pub(crate) fn checkout(
     lend(connection, (request, actor), policy, None)
 }
 
+/// The age the audience of the Instance's Work starts at, when the patron is younger on
+/// `today` and the library minds it (docs/specs/circulation/checkout.md, item 23d).
+///
+/// Koha: `C4::Circulation::CanBookBeIssued` (`AGE_RESTRICTION`).
+pub(crate) fn younger_than(
+    connection: &Connection,
+    (patron, instance): (PatronId, i64),
+    (today, policy): (Date, &CirculationPolicy),
+) -> rusqlite::Result<Option<u8>> {
+    if policy.younger_than_audience().value == YoungerThanAudience::Allow {
+        return Ok(None);
+    }
+    let found: Option<(String, Option<Date>)> = connection
+        .prepare_cached(
+            "SELECT w.audience, p.date_of_birth
+             FROM instances i JOIN works w ON w.id = i.work_id JOIN patrons p ON p.id = ?2
+             WHERE i.id = ?1 AND w.audience IS NOT NULL AND p.date_of_birth IS NOT NULL",
+        )?
+        .query_row(params![instance, patron.0], |row| {
+            let born: String = row.get(1)?;
+            Ok((row.get(0)?, optional_day(Some(&born))?))
+        })
+        .optional()?;
+    Ok(found.and_then(|(audience, born)| {
+        elzevir_domain::audience::younger_than(&audience, born, today)
+    }))
+}
+
 /// Stops at the rules that refuse the checkout. When it already happened, at a desk without a
 /// server, a rule stops nothing: `past` takes those it went past
 /// (docs/specs/circulation/offline.md, item 20).
@@ -578,6 +608,7 @@ fn past_the_rules(
         Impossible::Withdrawn => PassedRule::Withdrawn,
         Impossible::Restricted => PassedRule::Restricted,
         Impossible::Held { .. } => PassedRule::Queue,
+        Impossible::TooYoung(_) => PassedRule::TooYoung,
     }));
     past.extend(check.confirm.drain(..).filter_map(|rule| {
         Some(match rule {
@@ -591,6 +622,7 @@ fn past_the_rules(
             Confirm::Lost { .. } => PassedRule::Lost,
             Confirm::Held(_) => PassedRule::Queue,
             Confirm::TitleOnLoan { .. } => PassedRule::TitleOnLoan,
+            Confirm::TooYoung(_) => PassedRule::TooYoung,
             // Who had the Item is told apart before the line is applied, and the rest is
             // about dates that an offline line does not choose.
             Confirm::Renew
@@ -644,6 +676,12 @@ pub(crate) fn lend(
             too_many: too_many(&rules, &query, &loans),
             held_for_another: held_for_another(answered, request.patron),
             title_on_loan: title_on_loan(connection, &item, request.patron).map_err(storage)?,
+            younger_than: younger_than(
+                connection,
+                (request.patron, item.instance),
+                (request.at.date(), policy),
+            )
+            .map_err(storage)?,
         },
         &policy.checkout(),
     );

@@ -38,7 +38,7 @@ fn day(text: &str) -> rusqlite::Result<Date> {
     })
 }
 
-fn optional_day(text: Option<&str>) -> rusqlite::Result<Option<Date>> {
+pub(crate) fn optional_day(text: Option<&str>) -> rusqlite::Result<Option<Date>> {
     text.map(day).transpose()
 }
 

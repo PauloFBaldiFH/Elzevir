@@ -7,6 +7,7 @@
 
 use elzevir_app::circulation_rules::CirculationDeskError;
 use elzevir_app::policy::CirculationPolicies;
+use elzevir_domain::audience::YoungerThanAudience;
 use elzevir_domain::barcode_filter::BarcodeFilter;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::category_move::OnCategoryChange;
@@ -248,7 +249,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     on_site_counts_in_limit,
                     switch_on_site,
                     on_site_when_blocked,
-                    keep_on_site
+                    keep_on_site,
+                    younger_than_audience
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -396,6 +398,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     switch_on_site: flag(row, 126)?,
                     on_site_when_blocked: flag(row, 127)?,
                     keep_on_site: flag(row, 128)?,
+                    younger_than_audience: named(row, 129, YoungerThanAudience::from_name)?,
                 })
             },
         )

@@ -1056,6 +1056,29 @@ const RESTRICTION_BLOCKS_RENEWING: ChoiceInfo = ChoiceInfo {
     ],
 };
 
+/// `circulation.desk_blocks.younger_than_audience`.
+const YOUNGER_THAN_AUDIENCE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.younger_than_audience",
+    domain: ChoiceDomain::Circulation,
+    column: "younger_than_audience",
+    value: ChoiceType::Options {
+        values: &["noblock", "confirmation", "block"],
+        koha_default: "noblock",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AgeRestrictionMarker", "AgeRestrictionOverride"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-younger-than-audience",
+    search_words: "choice-younger-than-audience-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
+};
+
 /// `circulation.desk_search.item_barcode_fallback_search`.
 const ITEM_BARCODE_FALLBACK_SEARCH: ChoiceInfo = ChoiceInfo {
     key: "circulation.desk_search.item_barcode_fallback_search",
@@ -2433,6 +2456,28 @@ const BARCODE_FILTER: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
 };
 
+/// `circulation.loans.keep_on_site`.
+const KEEP_ON_SITE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.loans.keep_on_site",
+    domain: ChoiceDomain::Circulation,
+    column: "keep_on_site",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OnSiteCheckoutAutoCheck"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-loans-and-due-dates",
+    question: "choice-keep-on-site",
+    search_words: "choice-keep-on-site-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.loans.loan_count_fields`.
 const LOAN_COUNT_FIELDS: ChoiceInfo = ChoiceInfo {
     key: "circulation.loans.loan_count_fields",
@@ -2496,6 +2541,28 @@ const ON_SITE_COUNTS_IN_LIMIT: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.loans.on_site_when_blocked`.
+const ON_SITE_WHEN_BLOCKED: ChoiceInfo = ChoiceInfo {
+    key: "circulation.loans.on_site_when_blocked",
+    domain: ChoiceDomain::Circulation,
+    column: "on_site_when_blocked",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OnSiteCheckoutsForce"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-loans-and-due-dates",
+    question: "choice-on-site-when-blocked",
+    search_words: "choice-on-site-when-blocked-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
 };
 
 /// `circulation.loans.patron_loan_notes`.
@@ -3409,6 +3476,8 @@ pub enum ChoiceKey {
     RestrictFailedNotices,
     /// `circulation.desk_blocks.restriction_blocks_renewing`.
     RestrictionBlocksRenewing,
+    /// `circulation.desk_blocks.younger_than_audience`.
+    YoungerThanAudience,
     /// `circulation.desk_search.item_barcode_fallback_search`.
     ItemBarcodeFallbackSearch,
     /// `circulation.discharges.discharge_on_date_at_once`.
@@ -3531,12 +3600,16 @@ pub enum ChoiceKey {
     AutomaticRenewalNotices,
     /// `circulation.loans.barcode_filter`.
     BarcodeFilter,
+    /// `circulation.loans.keep_on_site`.
+    KeepOnSite,
     /// `circulation.loans.loan_count_fields`.
     LoanCountFields,
     /// `circulation.loans.on_site_checkouts`.
     OnSiteCheckouts,
     /// `circulation.loans.on_site_counts_in_limit`.
     OnSiteCountsInLimit,
+    /// `circulation.loans.on_site_when_blocked`.
+    OnSiteWhenBlocked,
     /// `circulation.loans.patron_loan_notes`.
     PatronLoanNotes,
     /// `circulation.loans.patrons_control_automatic_renewal`.
@@ -3615,7 +3688,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 141] = [
+    pub const ALL: [Self; 144] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -3656,6 +3729,7 @@ impl ChoiceKey {
         Self::OverduesBlockRenewing,
         Self::RestrictFailedNotices,
         Self::RestrictionBlocksRenewing,
+        Self::YoungerThanAudience,
         Self::ItemBarcodeFallbackSearch,
         Self::DischargeOnDateAtOnce,
         Self::UseDischarge,
@@ -3717,9 +3791,11 @@ impl ChoiceKey {
         Self::AutomaticRenewalBase,
         Self::AutomaticRenewalNotices,
         Self::BarcodeFilter,
+        Self::KeepOnSite,
         Self::LoanCountFields,
         Self::OnSiteCheckouts,
         Self::OnSiteCountsInLimit,
+        Self::OnSiteWhenBlocked,
         Self::PatronLoanNotes,
         Self::PatronsControlAutomaticRenewal,
         Self::RecordLocalUse,
@@ -3804,6 +3880,7 @@ impl ChoiceKey {
             Self::OverduesBlockRenewing => &OVERDUES_BLOCK_RENEWING,
             Self::RestrictFailedNotices => &RESTRICT_FAILED_NOTICES,
             Self::RestrictionBlocksRenewing => &RESTRICTION_BLOCKS_RENEWING,
+            Self::YoungerThanAudience => &YOUNGER_THAN_AUDIENCE,
             Self::ItemBarcodeFallbackSearch => &ITEM_BARCODE_FALLBACK_SEARCH,
             Self::DischargeOnDateAtOnce => &DISCHARGE_ON_DATE_AT_ONCE,
             Self::UseDischarge => &USE_DISCHARGE,
@@ -3867,9 +3944,11 @@ impl ChoiceKey {
             Self::AutomaticRenewalBase => &AUTOMATIC_RENEWAL_BASE,
             Self::AutomaticRenewalNotices => &AUTOMATIC_RENEWAL_NOTICES,
             Self::BarcodeFilter => &BARCODE_FILTER,
+            Self::KeepOnSite => &KEEP_ON_SITE,
             Self::LoanCountFields => &LOAN_COUNT_FIELDS,
             Self::OnSiteCheckouts => &ON_SITE_CHECKOUTS,
             Self::OnSiteCountsInLimit => &ON_SITE_COUNTS_IN_LIMIT,
+            Self::OnSiteWhenBlocked => &ON_SITE_WHEN_BLOCKED,
             Self::PatronLoanNotes => &PATRON_LOAN_NOTES,
             Self::PatronsControlAutomaticRenewal => &PATRONS_CONTROL_AUTOMATIC_RENEWAL,
             Self::RecordLocalUse => &RECORD_LOCAL_USE,

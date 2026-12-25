@@ -589,6 +589,7 @@ const fn hold_reason(refusal: &HoldRefused) -> &'static str {
             HoldRefusal::ItemChoiceNotAllowed => "item_not_allowed",
             HoldRefusal::ItemChoiceRequired => "item_required",
             HoldRefusal::AlreadyLent => "already_on_loan",
+            HoldRefusal::TooYoung { .. } => "too_young",
             HoldRefusal::TitleAtPickup => "on_shelf_at_pickup",
             _ => "not_allowed",
         },

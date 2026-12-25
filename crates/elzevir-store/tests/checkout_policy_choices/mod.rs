@@ -59,6 +59,7 @@ mod staff_access;
 mod statuses_without_holds;
 mod undo;
 mod withdrawal;
+mod younger_patron;
 
 /// When the choices screen is opened, after every loan of these tests is due.
 fn previewed() -> Zoned {

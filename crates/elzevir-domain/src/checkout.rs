@@ -9,6 +9,7 @@ use elzevir_data::RuleKind;
 use jiff::civil::Date;
 
 use crate::account::{DebtCheck, DebtSettings, check_debt};
+use crate::audience::YoungerThanAudience;
 use crate::catalog::{BranchId, Money, PolicyId};
 use crate::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
 use crate::due_date::{DaysMode, HardDueDate, HardDueDateCompare, LengthUnit, LoanRule};
@@ -428,6 +429,15 @@ impl OverduesBlockCheckout {
     }
 }
 
+/// The patron is younger than the Work's audience.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TooYoung {
+    /// The age the audience starts at.
+    pub from: u8,
+    /// Where the choice that minds it comes from.
+    pub origin: Source,
+}
+
 /// The library's settings for checkouts, with Koha's defaults.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -442,6 +452,9 @@ pub struct CheckoutSettings {
     pub auto_return_checked_out: bool,
     /// `OverduesBlockCirc` (Koha: `noblock`), with its source, which the reason carries.
     pub overdues: Resolved<OverduesBlockCheckout>,
+    /// What a Work for older people does (`AgeRestrictionMarker`,
+    /// `AgeRestrictionOverride`).
+    pub younger_than_audience: Resolved<YoungerThanAudience>,
     /// `AllowMultipleIssuesOnABiblio` (Koha: on), with its source, which the confirmation
     /// carries.
     pub several_copies: Resolved<bool>,
@@ -492,6 +505,8 @@ pub enum Impossible {
         /// Where `AllowHoldCheckoutOverride`, which refuses, comes from.
         origin: Source,
     },
+    /// The patron is younger than the Work's audience (`AGE_RESTRICTION`).
+    TooYoung(TooYoung),
 }
 
 impl Impossible {
@@ -510,6 +525,7 @@ impl Impossible {
             Self::NotForLoan(_) => &["NOT_FOR_LOAN"],
             Self::Withdrawn => &["WTHDRAWN"],
             Self::Restricted => &["RESTRICTED"],
+            Self::TooYoung(_) => &["AGE_RESTRICTION"],
             Self::Held { held, .. } => match held {
                 HeldFor::Waiting => &["RESERVE_WAITING"],
                 HeldFor::InTransit => &["TRANSFERRED"],
@@ -574,6 +590,8 @@ pub enum Confirm {
         /// Where `AllowMultipleIssuesOnABiblio`, which asks to confirm, comes from.
         origin: Source,
     },
+    /// The patron is younger than the Work's audience (`AGE_RESTRICTION`).
+    TooYoung(TooYoung),
 }
 
 impl Confirm {
@@ -597,7 +615,8 @@ impl Confirm {
             | Self::Lost { .. }
             | Self::Held(_)
             | Self::HighHolds { .. }
-            | Self::TitleOnLoan { .. } => false,
+            | Self::TitleOnLoan { .. }
+            | Self::TooYoung(_) => false,
         }
     }
 
@@ -633,6 +652,7 @@ impl Confirm {
             Self::NotForLoan(_) => "NOT_FOR_LOAN_FORCING",
             Self::Lost { .. } => "ITEM_LOST",
             Self::TitleOnLoan { .. } => "BIBLIO_ALREADY_ISSUED",
+            Self::TooYoung(_) => "AGE_RESTRICTION",
             Self::Held(held) => held.koha_key(),
             Self::HighHolds { .. } => "HIGHHOLDS",
             Self::DuePast(_) => "INVALID_DATE",
@@ -861,6 +881,9 @@ pub struct CheckoutFacts {
     /// Whether the patron has another Item of the same Instance on loan, unless the Instance
     /// is subscribed to: each issue of a serial is an Item of it.
     pub title_on_loan: bool,
+    /// The age the Work's audience starts at, when the patron is younger
+    /// ([`crate::audience::younger_than`]).
+    pub younger_than: Option<u8>,
 }
 
 /// The patron's overdue loans, which a suspended patron is not told of: like Koha, the
@@ -879,6 +902,22 @@ fn overdue_line(facts: &CheckoutFacts, settings: &CheckoutSettings, check: &mut 
         OverduesBlockCheckout::Allow => {}
         OverduesBlockCheckout::Confirm => check.confirm.push(Confirm::Overdue(overdue)),
         OverduesBlockCheckout::Block => check.impossible.push(Impossible::Overdue(overdue)),
+    }
+}
+
+/// A Work whose audience starts at an age the patron does not have yet.
+///
+/// Koha: `C4::Circulation::CanBookBeIssued` (`AGE_RESTRICTION`).
+fn age_line(facts: &CheckoutFacts, settings: &CheckoutSettings, check: &mut CheckoutCheck) {
+    let Some(from) = facts.younger_than else {
+        return;
+    };
+    let origin = settings.younger_than_audience.source;
+    let too_young = TooYoung { from, origin };
+    match settings.younger_than_audience.value {
+        YoungerThanAudience::Allow => {}
+        YoungerThanAudience::Confirm => check.confirm.push(Confirm::TooYoung(too_young)),
+        YoungerThanAudience::Block => check.impossible.push(Impossible::TooYoung(too_young)),
     }
 }
 
@@ -952,6 +991,7 @@ pub fn check_checkout(facts: &CheckoutFacts, settings: &CheckoutSettings) -> Che
         check.impossible.push(Impossible::PatronExpired(day));
     }
     debt_lines(facts, settings, &mut check);
+    age_line(facts, settings, &mut check);
     match facts.item.on_loan {
         Some(LoanHolder::ThisPatron) => check.confirm.push(Confirm::Renew),
         Some(LoanHolder::ThisPatronOnSite) => check.alerts.push(Alert::SwitchedFromOnSite),
@@ -1330,6 +1370,7 @@ mod tests {
             too_many: Some(limit.clone()),
             held_for_another: Some(HeldFor::Reserved),
             title_on_loan: false,
+            younger_than: None,
         };
         let check = check_checkout(&facts, &CheckoutSettings::default());
         assert_eq!(
@@ -1360,6 +1401,7 @@ mod tests {
             several_copies: Resolved::koha_default(true),
             held_item: Resolved::koha_default(true),
             overdues: Resolved::koha_default(OverduesBlockCheckout::Block),
+            younger_than_audience: Resolved::koha_default(YoungerThanAudience::Allow),
             debt: DebtSettings::default(),
         };
         let check = check_checkout(&facts, &strict);
@@ -1408,6 +1450,7 @@ mod tests {
             too_many: Some(zero.clone()),
             held_for_another: None,
             title_on_loan: false,
+            younger_than: None,
         };
         assert_eq!(
             check_checkout(&renewing, &CheckoutSettings::default()).confirm,
@@ -1460,6 +1503,7 @@ mod tests {
             too_many: None,
             held_for_another: None,
             title_on_loan: false,
+            younger_than: None,
         };
         let over = Owed {
             owed: Money(501),
@@ -1503,6 +1547,7 @@ mod tests {
             too_many: None,
             held_for_another: None,
             title_on_loan: false,
+            younger_than: None,
         };
         let quiet = CheckoutSettings {
             debt: DebtSettings {

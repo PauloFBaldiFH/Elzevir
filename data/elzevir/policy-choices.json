@@ -520,6 +520,26 @@
       "consumers": ["desk", "sip2"]
     },
     {
+      "key": "circulation.desk_blocks.younger_than_audience",
+      "type": "options",
+      "options": ["noblock", "confirmation", "block"],
+      "koha_default": "noblock",
+      "koha_defaults": {
+        "AgeRestrictionMarker": "",
+        "AgeRestrictionOverride": "0"
+      },
+      "exceptions": [],
+      "koha_origin": ["AgeRestrictionMarker", "AgeRestrictionOverride"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-desk-blocks",
+      "question": "choice-younger-than-audience",
+      "search_words": "choice-younger-than-audience-search",
+      "permission": "money_policy",
+      "sensitivity": "patron_block",
+      "consumers": ["desk", "opac", "api", "sip2"]
+    },
+    {
       "key": "circulation.desk_blocks.restriction_blocks_renewing",
       "type": "boolean",
       "koha_default": false,

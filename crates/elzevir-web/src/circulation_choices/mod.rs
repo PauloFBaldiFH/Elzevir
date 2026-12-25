@@ -506,6 +506,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::OverdueRestrictionEnd => row.overdue_restriction_end.is_some(),
         ChoiceKey::AutoUseCredits => row.auto_use_credits.is_some(),
         ChoiceKey::OverduesBlockCheckout => row.overdues_block_checkout.is_some(),
+        ChoiceKey::YoungerThanAudience => row.younger_than_audience.is_some(),
         ChoiceKey::RestrictionBlocksRenewing => row.restriction_blocks_renewing.is_some(),
         ChoiceKey::BlockWithdrawnReturns => row.block_withdrawn_returns.is_some(),
         ChoiceKey::BlockLostReturns => row.block_lost_returns.is_some(),
