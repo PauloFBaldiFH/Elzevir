@@ -13,6 +13,7 @@ use elzevir_app::self_registration::{
     Known, REQUEST_LIFE, Registered, RegistrationOffer, RegistrationRequest, SelfRegistration,
     SelfRegistrations, WAITING_PAGE, WaitingPage, WaitingPatron, may_be, same_person,
 };
+use elzevir_app::staff::StaffId;
 use elzevir_app::staff_profiles::Reach;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
@@ -378,29 +379,40 @@ impl SelfRegistrations for ElzevirStore {
 
     fn waiting_patrons(
         &self,
+        actor: StaffId,
         category: PatronCategoryId,
         offset: usize,
     ) -> Result<WaitingPage, PatronAccountError> {
         self.readers()
             .read(|c| {
+                let sight = crate::patron_sight::seen_by(c, actor)?;
+                let sight = sight.as_deref();
                 Ok(WaitingPage {
-                    rows: waiting_rows(c, category, offset)?,
-                    total: waiting_total(c, category)?,
+                    rows: waiting_rows(c, sight, category, offset)?,
+                    total: waiting_total(c, sight, category)?,
                 })
             })
-            .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
+            .map_err(|error: StoreError| PatronAccountError(error.to_string()))
     }
 
-    fn waiting_count(&self, category: PatronCategoryId) -> Result<u64, PatronAccountError> {
+    fn waiting_count(
+        &self,
+        actor: StaffId,
+        category: PatronCategoryId,
+    ) -> Result<u64, PatronAccountError> {
         self.readers()
-            .read(|c| waiting_total(c, category))
-            .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
+            .read(|c| {
+                let sight = crate::patron_sight::seen_by(c, actor)?;
+                Ok(waiting_total(c, sight.as_deref(), category)?)
+            })
+            .map_err(|error: StoreError| PatronAccountError(error.to_string()))
     }
 }
 
 /// One page of the patrons in the waiting category (item 40a).
 fn waiting_rows(
     connection: &Connection,
+    sight: Option<&str>,
     category: PatronCategoryId,
     offset: usize,
 ) -> rusqlite::Result<Vec<WaitingPatron>> {
@@ -410,13 +422,15 @@ fn waiting_rows(
                     p.enrolled
              FROM patrons p JOIN branches b ON b.id = p.branch_id
              WHERE p.category_id = ?1 AND p.anonymized_at IS NULL
+               AND (?4 IS NULL OR p.branch_id IN (SELECT value FROM json_each(?4)))
              ORDER BY p.enrolled, p.id LIMIT ?2 OFFSET ?3",
         )?
         .query_map(
             params![
                 category.0,
                 i64::try_from(WAITING_PAGE).unwrap_or(i64::MAX),
-                i64::try_from(offset).unwrap_or(i64::MAX)
+                i64::try_from(offset).unwrap_or(i64::MAX),
+                sight
             ],
             |row| {
                 let enrolled: String = row.get(5)?;
@@ -440,12 +454,17 @@ fn waiting_rows(
 }
 
 /// How many patrons [`waiting_rows`] lists over all its pages.
-fn waiting_total(connection: &Connection, category: PatronCategoryId) -> rusqlite::Result<u64> {
+fn waiting_total(
+    connection: &Connection,
+    sight: Option<&str>,
+    category: PatronCategoryId,
+) -> rusqlite::Result<u64> {
     connection
         .prepare_cached(
-            "SELECT count(*) FROM patrons WHERE category_id = ?1 AND anonymized_at IS NULL",
+            "SELECT count(*) FROM patrons p WHERE p.category_id = ?1 AND p.anonymized_at IS NULL
+               AND (?2 IS NULL OR p.branch_id IN (SELECT value FROM json_each(?2)))",
         )?
-        .query_row([category.0], |row| row.get::<_, i64>(0))
+        .query_row(params![category.0, sight], |row| row.get::<_, i64>(0))
         .map(|count| u64::try_from(count).unwrap_or(0))
 }
 

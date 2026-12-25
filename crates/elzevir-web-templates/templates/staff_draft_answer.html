@@ -12,7 +12,7 @@
   {% for id in joined.gone %}<li data-line="{{ id }}" data-gone></li>{% endfor %}
   {% for line in joined.lines %}
   <li class="draft-line" data-line="{{ line.id }}" data-points="{{ line.points }}">
-    <div class="draft">{% call joined_record(line.best) %}{% endcall %}</div>
+    <div class="draft">{% call joined_record(line.best) %}{% endcall %}<button type="button" data-action="draft-work" data-draft="{{ line.best.draft.key }}">{{ t.get("draft-bring-work") }}</button></div>
     {% if !line.library.is_empty() %}
     <ul class="draft-library" aria-label="{{ t.get("draft-library") }}">
       {% for note in line.library %}

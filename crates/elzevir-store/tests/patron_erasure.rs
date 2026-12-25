@@ -169,11 +169,18 @@ fn a_request_waits_with_its_first_day_until_taken_back() {
         library.state(library.ana),
         Some(ErasureState::Waiting { asked_at: at(0) })
     );
-    let waiting = ErasureRequests::waiting(&library.store).unwrap();
+    let waiting = ErasureRequests::waiting(&library.store, StaffId(0)).unwrap();
     assert_eq!(waiting.len(), 1);
     assert_eq!(waiting[0].name, "Ana Ávila");
     assert_eq!(waiting[0].cardnumber, "100");
-    assert_eq!(library.store.patrons_work().unwrap().erasure_requests, 1);
+    assert_eq!(
+        library
+            .store
+            .patrons_work(StaffId(0))
+            .unwrap()
+            .erasure_requests,
+        1
+    );
 
     let withdraw = || library.store.send(ErasureCommand::Withdraw(library.ana));
     assert_eq!(
@@ -181,7 +188,14 @@ fn a_request_waits_with_its_first_day_until_taken_back() {
         Ok(ErasureOutput::Withdrawn(library.ana))
     );
     assert_eq!(library.state(library.ana), None);
-    assert_eq!(library.store.patrons_work().unwrap().erasure_requests, 0);
+    assert_eq!(
+        library
+            .store
+            .patrons_work(StaffId(0))
+            .unwrap()
+            .erasure_requests,
+        0
+    );
     assert_eq!(withdraw().unwrap(), Err(PatronRefusal::NoDetailRequest));
     // The patron acted, not the staff.
     assert_eq!(
@@ -231,7 +245,7 @@ fn a_loan_stands_in_the_way_until_it_ends_and_a_debt_does_not() {
     };
     assert_eq!(own.obstacles, expected);
     assert_eq!(
-        ErasureRequests::waiting(&library.store).unwrap()[0].obstacles,
+        ErasureRequests::waiting(&library.store, StaffId(0)).unwrap()[0].obstacles,
         expected
     );
     assert_eq!(
@@ -250,7 +264,11 @@ fn a_loan_stands_in_the_way_until_it_ends_and_a_debt_does_not() {
         Ok(PatronOutput::Anonymized(_))
     ));
     assert!(library.store.own(ana).unwrap().is_none());
-    assert!(ErasureRequests::waiting(&library.store).unwrap().is_empty());
+    assert!(
+        ErasureRequests::waiting(&library.store, StaffId(0))
+            .unwrap()
+            .is_empty()
+    );
     assert_eq!(
         library.count("SELECT count(*) FROM patron_erasure_requests"),
         0
@@ -308,7 +326,11 @@ fn declining_needs_a_reason_the_patron_reads_and_the_log_does_not_keep() {
             answer: REASON.to_owned(),
         })
     );
-    assert!(ErasureRequests::waiting(&library.store).unwrap().is_empty());
+    assert!(
+        ErasureRequests::waiting(&library.store, StaffId(0))
+            .unwrap()
+            .is_empty()
+    );
     assert_eq!(
         library.count("SELECT count(*) FROM audit_log WHERE instr(command, 'processo') > 0"),
         0

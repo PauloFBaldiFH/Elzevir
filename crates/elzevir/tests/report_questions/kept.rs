@@ -11,7 +11,7 @@ use super::institution::{Who, only_runs, refuses};
 use super::{STUDIO, keep, run, shelve, stacks};
 
 /// The address a page leads to, which must be `path` with a number after it.
-fn led_to(page: &str, path: &str) -> String {
+pub(super) fn led_to(page: &str, path: &str) -> String {
     assert_status(page, 303);
     let to = page
         .lines()

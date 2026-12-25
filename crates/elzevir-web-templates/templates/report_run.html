@@ -7,6 +7,7 @@
 <nav>{% if writes %}<a href="/equipe/relatorios/estudio">{{ t.get("studio-title") }}</a>{% else %}<a href="/equipe/relatorios/instituicao">{{ t.get("report-all-title") }}</a>{% endif %}
 {% if let Some((id, sql)) = changes %}{% if *sql %}<a href="/equipe/relatorios/estudio/{{ id }}/sql">{{ t.get("studio-sql-edit") }}</a>{% else %}<a href="/equipe/relatorios/estudio/{{ id }}/montar">{{ t.get("studio-editor-edit") }}</a>{% endif %}
 <a href="/equipe/relatorios/estudio/{{ id }}/historico">{{ t.get("studio-history") }}</a>{% endif %}
+{% if let Some(schedules) = schedules %}<a href="{{ schedules }}">{{ t.get("report-schedules-title") }}</a>{% endif %}
 {% if received %}<a href="{{ action }}?copy=true">{{ t.get("studio-copy") }}</a>{% endif %}</nav>
 <h1>{{ name }}</h1>
 {% if let Some(about) = about %}{% if !about.is_empty() %}<p id="report-about">{{ about }}</p>{% endif %}

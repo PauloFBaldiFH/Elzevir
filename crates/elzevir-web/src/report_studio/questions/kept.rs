@@ -13,8 +13,8 @@ use elzevir_app::reports::ReportReader;
 use elzevir_app::reports::compiler::{Filled, Given};
 use elzevir_app::reports::definition::{self, Checked};
 use elzevir_app::reports::kept::{
-    Answered, Content, Keep, KeepError, KeptPage, KeptResult, MOST_BYTES, MOST_LINES, MOST_PATRONS,
-    OpenError, ResultId, Whole,
+    Answered, Content, Keep, KeepError, KeptFrom, KeptPage, KeptResult, MOST_BYTES, MOST_LINES,
+    MOST_PATRONS, OpenError, Origin, ResultId, Whole,
 };
 use elzevir_app::reports::run::{Keys, ReportPage, RunError, drawn as chart_lines};
 use elzevir_app::reports::studio::{Cell, Download, Operation, PreviewError, Run, RunRevision};
@@ -73,10 +73,12 @@ pub(super) fn rows(state: &AppState, report: i64, kept: &[KeptResult]) -> Vec<Ke
 
 fn who(t: &I18n, kept: &KeptResult) -> String {
     let who = (kept.ran_by.clone()).unwrap_or_else(|| t.get("trail-no-account"));
-    if kept.by_address {
-        t.get_with("report-kept-by-address", "who", &who)
-    } else {
-        who
+    match &kept.from {
+        KeptFrom::Person => who,
+        KeptFrom::Address => t.get_with("report-kept-by-address", "who", &who),
+        KeptFrom::Schedule(name) => {
+            t.get_texts("report-kept-by-schedule", &[("name", name), ("who", &who)])
+        }
     }
 }
 
@@ -152,7 +154,7 @@ impl Opened {
             ran_on: today,
             answered: answered(&self.questions, typed),
             whole: Whole::default(),
-            by_address: None,
+            origin: Origin::Person,
         };
         let kept = tokio::task::spawn_blocking(move || {
             let _slot = slot;
