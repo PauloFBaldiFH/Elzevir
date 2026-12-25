@@ -7,6 +7,7 @@ pub(crate) mod batches;
 pub(crate) mod claims;
 pub(crate) mod cover;
 pub(crate) mod expiry;
+pub(crate) mod figures;
 pub(crate) mod frequencies;
 pub(crate) mod history;
 pub(crate) mod instance_subscriptions;

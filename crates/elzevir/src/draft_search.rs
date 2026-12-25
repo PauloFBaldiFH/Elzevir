@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 
 use clap::Args;
 use elzevir_app::authority_sources::{AuthorityDraft, AuthorityQuery, AuthoritySource};
+use elzevir_app::basic_records::{BasicAnswers, BasicIsbn};
 use elzevir_app::drafts::{DraftQuery, DraftSource, SourceOutcome, SourceResult, TypedQuery};
 use elzevir_app::record_address::{AtAddress, RecordAddress};
 use elzevir_app::server_test::{ServerTest, ServerTester, TestStep};
@@ -475,7 +476,9 @@ fn get_one(
         request = request.header("Authorization", authorization);
     }
     if let Some(accept) = asked.accept {
-        request = request.header("Accept", accept);
+        // A site that is no server of the list is told which program asks.
+        let name = concat!("Elzevir/", env!("CARGO_PKG_VERSION"));
+        request = request.header("Accept", accept).header("User-Agent", name);
     }
     let mut response = request
         .config()
@@ -803,6 +806,19 @@ impl LoggedSources {
     }
 }
 
+impl LoggedSources {
+    /// Logs what an address outside the list of servers answered, as position 0.
+    fn log_address(&self, answer: &AtAddress, started: Instant) {
+        let outcome = match answer {
+            AtAddress::Found(_) => "found",
+            AtAddress::NoResponse(_) => "no_response",
+            AtAddress::Status(_) | AtAddress::NoRecord => "refused",
+        };
+        let millis = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        logging::emit(&self.instance, DRAFT(0, outcome, millis));
+    }
+}
+
 impl DraftSource for LoggedSources {
     fn sources(&self) -> Vec<AskedServer> {
         self.now().sources()
@@ -838,15 +854,17 @@ impl DraftSource for LoggedSources {
     fn record_at(&self, address: &RecordAddress) -> Option<AtAddress> {
         let started = Instant::now();
         let read = DraftSource::record_at(&self.now(), address)?;
-        let outcome = match read {
-            AtAddress::Found(_) => "found",
-            AtAddress::NoResponse(_) => "no_response",
-            AtAddress::Status(_) | AtAddress::NoRecord => "refused",
-        };
-        // Position 0: an address somebody pasted, and no server of the list.
-        let millis = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-        logging::emit(&self.instance, DRAFT(0, outcome, millis));
+        self.log_address(&read, started);
         Some(read)
+    }
+
+    fn basic_records(&self, isbn: &BasicIsbn) -> BasicAnswers {
+        let started = Instant::now();
+        let answers = self.now().basic_records(isbn);
+        if let Some((_, last)) = answers.last() {
+            self.log_address(last, started);
+        }
+        answers
     }
 }
 

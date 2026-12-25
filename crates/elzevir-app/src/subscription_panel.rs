@@ -69,7 +69,8 @@ pub struct Panel {
 }
 
 /// Whether an issue in `state` came to the library.
-const fn came(state: IssueState) -> bool {
+#[must_use]
+pub const fn came(state: IssueState) -> bool {
     match state {
         IssueState::Arrived
         | IssueState::Circulating
