@@ -15,7 +15,7 @@ use elzevir_app::holds::{HoldLevel, HoldRequest};
 use elzevir_app::loans::LoanDesk;
 use elzevir_app::opac_lists::MAX_ADDING;
 use elzevir_app::patrons::{PatronDesk, PatronDeskError, PatronQuery};
-use elzevir_app::staff::Permission;
+use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
@@ -222,22 +222,29 @@ enum For {
 
 /// Finds the patron: the one picked among those the same words found, the one whose card
 /// number was typed, or the ones found, for the operator to pick. A name never chooses by
-/// itself, even when it finds one patron only.
-fn patron_of(patrons: &dyn PatronDesk, typed: &Typed) -> Result<For, PatronDeskError> {
+/// itself, even when it finds one patron only. A patron `actor` does not see is answered as
+/// nobody, also when a page kept from before names them
+/// (docs/specs/operations/staff-profiles.md, item 42b).
+fn patron_of(
+    patrons: &dyn PatronDesk,
+    actor: StaffId,
+    typed: &Typed,
+) -> Result<For, PatronDeskError> {
     if let Some(picked) = typed
         .picked
         .filter(|_| typed.patron.is_empty() || typed.patron == typed.found_by)
     {
-        return Ok(patrons
-            .patron(picked)?
-            .map_or(For::Nobody("title-holds-patron-unknown"), |_| {
-                For::One(picked)
-            }));
+        let found = patrons.patron(picked)?.is_some();
+        return Ok(if found && patrons.out_of_sight(actor, picked)?.is_none() {
+            For::One(picked)
+        } else {
+            For::Nobody("title-holds-patron-unknown")
+        });
     }
     let Some(query) = PatronQuery::parse(&typed.patron) else {
         return Ok(For::Nobody("title-holds-patron-missing"));
     };
-    let found = patrons.search(&query)?;
+    let found = patrons.search(actor, &query)?;
     Ok(match found.as_slice() {
         [] => For::Nobody("title-holds-patron-unknown"),
         [one] if one.cardnumber == typed.patron => For::One(one.id),
@@ -255,12 +262,18 @@ fn patron_of(patrons: &dyn PatronDesk, typed: &Typed) -> Result<For, PatronDeskE
     })
 }
 
-/// The patron being served at this session, to be picked without typing.
+/// The patron being served at this session, to be picked without typing, while the account
+/// sees them.
 async fn served(session: &ActiveSession, patrons: Arc<dyn PatronDesk>) -> Vec<PatronPick> {
     let Some(serving) = session.serving else {
         return Vec::new();
     };
-    let read = tokio::task::spawn_blocking(move || patrons.patron(serving)).await;
+    let actor = session.identity.id;
+    let read = tokio::task::spawn_blocking(move || match patrons.out_of_sight(actor, serving)? {
+        Some(_) => Ok(None),
+        None => patrons.patron(serving),
+    })
+    .await;
     let Ok(Ok(Some(patron))) = read else {
         return Vec::new();
     };
@@ -472,12 +485,13 @@ async fn place(
     shown
         .notices
         .extend(too_many(&state, &policy, titles.len()));
-    let (found, typed) =
-        match tokio::task::spawn_blocking(move || (patron_of(&*patrons, &typed), typed)).await {
-            Ok((Ok(found), typed)) => (found, typed),
-            Ok((Err(error), _)) => return crate::patrons::failed(&error),
-            Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
-        };
+    let actor = session.identity.id;
+    let find = move || (patron_of(&*patrons, actor, &typed), typed);
+    let (found, typed) = match tokio::task::spawn_blocking(find).await {
+        Ok((Ok(found), typed)) => (found, typed),
+        Ok((Err(error), _)) => return crate::patrons::failed(&error),
+        Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    };
     let patron = shown.held_by(t, found);
     // One title with Items chosen places a hold on each of them.
     let on_items = titles.len() == 1 && !typed.items.is_empty();
