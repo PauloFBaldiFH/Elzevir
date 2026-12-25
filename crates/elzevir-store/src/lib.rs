@@ -110,6 +110,7 @@ mod elzevir;
 mod enrolment_fees;
 mod enrolments_ending;
 mod expiry_notices;
+mod full_text;
 mod funds;
 mod gifts;
 mod guarantors;

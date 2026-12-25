@@ -3467,6 +3467,28 @@ const RECORD_SIGN_INS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `staff.accounts.requests_of_own_branches`.
+const REQUESTS_OF_OWN_BRANCHES: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.requests_of_own_branches",
+    domain: ChoiceDomain::Staff,
+    column: "requests_of_own_branches",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["IndependentBranchesPatronModifications"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-requests-of-own-branches",
+    search_words: "choice-requests-of-own-branches-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `staff.accounts.session_minutes`.
 const SESSION_MINUTES: ChoiceInfo = ChoiceInfo {
     key: "staff.accounts.session_minutes",
@@ -3482,6 +3504,28 @@ const SESSION_MINUTES: ChoiceInfo = ChoiceInfo {
     group: "choice-group-staff-access",
     question: "choice-session-minutes",
     search_words: "choice-session-minutes-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `staff.accounts.transfers_need_every_branch`.
+const TRANSFERS_NEED_EVERY_BRANCH: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.transfers_need_every_branch",
+    domain: ChoiceDomain::Staff,
+    column: "transfers_need_every_branch",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["IndependentBranchesTransfers"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-transfers-need-every-branch",
+    search_words: "choice-transfers-need-every-branch-search",
     permission: ChoicePermission::System,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk],
@@ -3889,8 +3933,12 @@ pub enum ChoiceKey {
     ProtectSystemAccounts,
     /// `staff.accounts.record_sign_ins`.
     RecordSignIns,
+    /// `staff.accounts.requests_of_own_branches`.
+    RequestsOfOwnBranches,
     /// `staff.accounts.session_minutes`.
     SessionMinutes,
+    /// `staff.accounts.transfers_need_every_branch`.
+    TransfersNeedEveryBranch,
     /// `staff.accounts.wrong_passwords_before_wait`.
     WrongPasswordsBeforeWait,
     /// `staff.interface.desk_sounds`.
@@ -3905,7 +3953,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 152] = [
+    pub const ALL: [Self; 154] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -4052,7 +4100,9 @@ impl ChoiceKey {
         Self::OverdueNoticesAtSessionBranch,
         Self::ProtectSystemAccounts,
         Self::RecordSignIns,
+        Self::RequestsOfOwnBranches,
         Self::SessionMinutes,
+        Self::TransfersNeedEveryBranch,
         Self::WrongPasswordsBeforeWait,
         Self::DeskSounds,
         Self::FirstWeekday,
@@ -4213,7 +4263,9 @@ impl ChoiceKey {
             Self::OverdueNoticesAtSessionBranch => &OVERDUE_NOTICES_AT_SESSION_BRANCH,
             Self::ProtectSystemAccounts => &PROTECT_SYSTEM_ACCOUNTS,
             Self::RecordSignIns => &RECORD_SIGN_INS,
+            Self::RequestsOfOwnBranches => &REQUESTS_OF_OWN_BRANCHES,
             Self::SessionMinutes => &SESSION_MINUTES,
+            Self::TransfersNeedEveryBranch => &TRANSFERS_NEED_EVERY_BRANCH,
             Self::WrongPasswordsBeforeWait => &WRONG_PASSWORDS_BEFORE_WAIT,
             Self::DeskSounds => &DESK_SOUNDS,
             Self::FirstWeekday => &FIRST_WEEKDAY,

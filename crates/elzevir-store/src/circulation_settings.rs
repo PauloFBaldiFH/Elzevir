@@ -1084,6 +1084,15 @@ pub(crate) fn add_opening_branch_columns(connection: &Connection) -> rusqlite::R
     )
 }
 
+/// Migration 391: what an account that works at some branches does not do for the others
+/// (staff-profiles.md, item 42d), empty at first, so nothing changes.
+pub(crate) fn add_own_branch_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_staff_flags(
+        connection,
+        &["requests_of_own_branches", "transfers_need_every_branch"],
+    )
+}
+
 /// Adds to `staff_settings` the yes-or-no columns it lacks.
 fn add_staff_flags(connection: &Connection, columns: &[&str]) -> rusqlite::Result<()> {
     for column in columns {
@@ -1709,6 +1718,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::BranchOnlyFromNetwork => "branch_only_from_network",
         ChoiceKey::LoanRulesAtSessionBranch => "loan_rules_at_session_branch",
         ChoiceKey::OverdueNoticesAtSessionBranch => "overdue_notices_at_session_branch",
+        ChoiceKey::RequestsOfOwnBranches => "requests_of_own_branches",
+        ChoiceKey::TransfersNeedEveryBranch => "transfers_need_every_branch",
         ChoiceKey::DeskSounds => "desk_sounds",
         ChoiceKey::FirstWeekday => "first_weekday",
         ChoiceKey::LimitedItemFields => "limited_item_fields",

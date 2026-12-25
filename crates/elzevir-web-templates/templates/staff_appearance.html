@@ -153,6 +153,33 @@
     </div>
   </form>
 </section>
+<section class="appearance-languages" aria-labelledby="appearance-full-text-title">
+  <h2 id="appearance-full-text-title">{{ t.get("appearance-full-text") }}</h2>
+  <p class="muted">{{ t.get("appearance-full-text-intro") }}</p>
+  <form method="post" action="/equipe/admin/aparencia/texto-completo" id="appearance-full-text-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="row_version" value="{{ row_version }}">
+    <label for="full-text-proxy">{{ t.get("appearance-full-text-proxy") }}</label>
+    <input id="full-text-proxy" name="proxy" value="{{ full_text.proxy }}" maxlength="500" inputmode="url" spellcheck="false" autocomplete="off" aria-describedby="full-text-proxy-hint">
+    <p class="form-hint" id="full-text-proxy-hint">{{ t.get("appearance-full-text-proxy-hint") }}</p>
+    <label for="full-text-sites">{{ t.get("appearance-full-text-sites") }}</label>
+    <textarea id="full-text-sites" name="sites" rows="5" spellcheck="false" aria-describedby="full-text-sites-hint">{{ full_text.sites }}</textarea>
+    <p class="form-hint" id="full-text-sites-hint">{{ t.get("appearance-full-text-sites-hint") }}</p>
+    <label for="full-text-resolver">{{ t.get("appearance-full-text-resolver") }}</label>
+    <input id="full-text-resolver" name="resolver" value="{{ full_text.resolver }}" maxlength="500" inputmode="url" spellcheck="false" autocomplete="off" aria-describedby="full-text-resolver-hint">
+    <p class="form-hint" id="full-text-resolver-hint">{{ t.get("appearance-full-text-resolver-hint") }}</p>
+    <label for="full-text-label">{{ t.get("appearance-full-text-label") }}</label>
+    <input id="full-text-label" name="label" value="{{ full_text.label }}" maxlength="60" placeholder="{{ t.get("opac-full-text") }}">
+    <fieldset>
+      <legend>{{ t.get("appearance-full-text-kinds") }}</legend>
+      {% for kind in full_text.kinds %}<label class="check-line"><input type="checkbox" name="kind" value="{{ kind.value }}"{% if kind.chosen %} checked{% endif %}> {{ kind.label }}</label>
+      {% endfor %}
+    </fieldset>
+    <div class="form-actions">
+      <button type="submit">{{ t.get("appearance-full-text-save") }}</button>
+    </div>
+  </form>
+</section>
 <section class="appearance-carousel" aria-labelledby="appearance-carousel-title">
   <h2 id="appearance-carousel-title">{{ t.get("appearance-carousel") }}</h2>
   <p class="muted">{{ t.get("appearance-carousel-intro") }}</p>
