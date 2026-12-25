@@ -26,6 +26,8 @@ pub struct StaffWaitingHolds<'a> {
     pub today: String,
     /// The library's cancellation reasons, by id and name.
     pub reasons: Vec<(i64, String)>,
+    /// Whether the list offers every branch at once.
+    pub every: bool,
     /// The pickup branches; none selected means every branch.
     pub branches: Vec<DeskOption>,
     /// The holds of each group and the total, in one sentence.
@@ -53,8 +55,8 @@ pub struct PassedOnView {
     pub title: String,
     /// The patron, surname first.
     pub patron: String,
-    /// The holds part of the patron's record.
-    pub patron_url: String,
+    /// The holds part of the patron's record; none for a patron out of sight.
+    pub patron_url: Option<String>,
     /// The branch whose hold shelf has the Item.
     pub at: String,
     /// What to do with the Item.
@@ -85,8 +87,8 @@ pub struct WaitingRowView {
     pub hold: i64,
     /// The patron, surname first.
     pub patron: String,
-    /// The holds part of the patron's record, where the hold is cancelled.
-    pub patron_url: String,
+    /// The holds part of the patron's record, where the hold is cancelled. None for a patron out of sight.
+    pub patron_url: Option<String>,
     /// The title.
     pub title: String,
     /// The barcode of the Item set aside, or a dash.

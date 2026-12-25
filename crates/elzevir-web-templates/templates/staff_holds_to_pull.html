@@ -14,7 +14,7 @@
 <form method="get" action="/equipe/circulacao/separar" class="pull-filter print-hide">
   <label>{{ t.get("pull-first") }} <input type="date" name="de" value="{{ first }}" required></label>
   <label>{{ t.get("pull-last") }} <input type="date" name="ate" value="{{ last }}" required></label>
-  <label>{{ t.get("pull-branch") }} <select name="biblioteca"><option value="">{{ t.get("pull-every-branch") }}</option>{% for branch in branches %}<option value="{{ branch.id }}"{% if branch.selected %} selected{% endif %}>{{ branch.name }}</option>{% endfor %}</select></label>
+  <label>{{ t.get("pull-branch") }} <select name="biblioteca">{% if every %}<option value="">{{ t.get("pull-every-branch") }}</option>{% endif %}{% for branch in branches %}<option value="{{ branch.id }}"{% if branch.selected %} selected{% endif %}>{{ branch.name }}</option>{% endfor %}</select></label>
   {% if let Some(order) = order %}<input type="hidden" name="ordem" value="{{ order }}">{% endif %}
   <button type="submit">{{ t.get("pull-show") }}</button>
 </form>
@@ -30,7 +30,7 @@
   <div class="pull-main">
     <h2 class="pull-title">{{ row.title }}</h2>
     {% if let Some(byline) = row.byline %}<p class="pull-byline">{{ byline }}</p>{% endif %}
-    <p class="pull-hold"><a href="{{ row.patron_url }}">{{ row.patron }}</a>, {{ row.hold_line }}{% if let Some(only) = row.only_item %}, <strong>{{ only }}</strong>{% endif %}</p>
+    <p class="pull-hold">{% if let Some(url) = row.patron_url %}<a href="{{ url }}">{{ row.patron }}</a>{% else %}<span class="muted">{{ row.patron }}</span>{% endif %}, {{ row.hold_line }}{% if let Some(only) = row.only_item %}, <strong>{{ only }}</strong>{% endif %}</p>
     {% if let Some(note) = row.note %}<p class="pull-hold">{{ note }}</p>{% endif %}
     <p class="pull-counts">{{ row.counts }}</p>
     <table class="pull-items">

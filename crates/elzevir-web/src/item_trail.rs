@@ -12,7 +12,7 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::patrons::{PatronDesk, ReadingHistory};
-use elzevir_app::staff::Permission;
+use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::trail::{TRAIL_PAGE_SIZE, TrailItem, TrailPage, What, describe};
 use elzevir_app::undo::Saved;
 use elzevir_domain::patron::PatronId;
@@ -78,10 +78,11 @@ pub(crate) async fn history(
         entity: EntityKind::Item,
         id,
     };
+    let actor = session.identity.id;
     let read = tokio::task::spawn_blocking(move || {
         let offset = (page - 1).saturating_mul(TRAIL_PAGE_SIZE);
         let read = trail.trail(AuditEntity::Item, id, offset, TRAIL_PAGE_SIZE)?;
-        let named = patrons.map_or_else(BTreeMap::new, |desk| named(desk.as_ref(), &read));
+        let named = patrons.map_or_else(BTreeMap::new, |desk| named(desk.as_ref(), actor, &read));
         Ok::<_, CatalogReadError>(Read {
             item: trail.item(id)?,
             desks: desks(trail.as_ref(), &read.entries)?,
@@ -140,8 +141,9 @@ pub(crate) async fn history(
 }
 
 /// The patrons the page's lines name who may be named: on record and keeping a reading
-/// history. A patron who keeps none would have the Item's History tell what they read.
-fn named(desk: &dyn PatronDesk, page: &TrailPage) -> BTreeMap<i64, String> {
+/// history. A patron who keeps none would have the Item's History tell what they read, and
+/// one of a branch whose patrons the account does not see is left out as well.
+fn named(desk: &dyn PatronDesk, actor: StaffId, page: &TrailPage) -> BTreeMap<i64, String> {
     let mut names = BTreeMap::new();
     for entry in &page.entries {
         let What::Done {
@@ -155,7 +157,8 @@ fn named(desk: &dyn PatronDesk, page: &TrailPage) -> BTreeMap<i64, String> {
             continue;
         }
         // A patron the desk cannot read is left unnamed, like one who keeps no history.
-        if let Ok(Some(found)) = desk.patron(PatronId(patron))
+        if matches!(desk.out_of_sight(actor, PatronId(patron)), Ok(None))
+            && let Ok(Some(found)) = desk.patron(PatronId(patron))
             && found.fields.reading_history == ReadingHistory::Kept
         {
             names.insert(

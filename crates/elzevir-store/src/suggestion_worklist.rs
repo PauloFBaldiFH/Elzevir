@@ -177,9 +177,11 @@ pub(crate) fn apply_batch(
 /// The filters of the worklist on the suggestion `s`: the search (item 25), with the found
 /// ids as a JSON array in `?1` (NULL without a search) and the card number in `?2`; the
 /// branch in `?3`, whether archived rows show in `?4`, whether only rows without a fund
-/// show in `?5` and the fund rows must have in `?6` (budgets.md, item 21).
+/// show in `?5` and the fund rows must have in `?6` (budgets.md, item 21); the branches whose
+/// patrons a card number may find in `?7` (staff-profiles.md, item 42c).
 const FILTERED: &str = "(?1 IS NULL OR s.id IN (SELECT value FROM json_each(?1))
-         OR s.patron_id IN (SELECT id FROM patrons WHERE cardnumber = ?2))
+         OR s.patron_id IN (SELECT id FROM patrons WHERE cardnumber = ?2
+             AND (?7 IS NULL OR branch_id IN (SELECT value FROM json_each(?7)))))
      AND (?3 IS NULL OR s.branch_id = ?3) AND (?4 OR s.archived = 0)
      AND (NOT ?5 OR NOT EXISTS (SELECT 1 FROM suggestion_costs c
          WHERE c.suggestion_id = s.id AND c.fund_id IS NOT NULL))
@@ -191,7 +193,11 @@ const FILTERED: &str = "(?1 IS NULL OR s.id IN (SELECT value FROM json_each(?1))
 pub(crate) fn worklist(
     connection: &Connection,
     query: &WorklistQuery,
-) -> rusqlite::Result<Worklist> {
+) -> Result<Worklist, StoreError> {
+    let sight = (query.asked_by)
+        .map(|actor| crate::patron_sight::seen_by(connection, actor))
+        .transpose()?
+        .flatten();
     let branch = query.branch.map(|branch| branch.0);
     let found_ids = query.search.as_ref().map(|search| {
         let ids: Vec<String> = search.found.iter().map(|id| id.0.to_string()).collect();
@@ -213,7 +219,8 @@ pub(crate) fn worklist(
         branch,
         query.archived,
         without_fund,
-        fund_id
+        fund_id,
+        sight
     ];
     let found: Vec<(SuggestionStatus, u32)> = counted
         .query_map(filters, |row| Ok((status_at(row, 0)?, row.get(1)?)))?
@@ -238,7 +245,7 @@ pub(crate) fn worklist(
          LEFT JOIN staff_accounts a ON a.id = s.manager_id
          LEFT JOIN suggestion_costs c ON c.suggestion_id = s.id
          LEFT JOIN funds f ON f.id = c.fund_id
-         WHERE {FILTERED} AND s.status = ?7
+         WHERE {FILTERED} AND s.status = ?8
          ORDER BY s.suggested_on DESC, s.id DESC"
     ))?;
     let rows = statement
@@ -250,6 +257,7 @@ pub(crate) fn worklist(
                 query.archived,
                 without_fund,
                 fund_id,
+                sight,
                 query.status.as_str()
             ],
             row_of,
