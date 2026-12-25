@@ -1439,6 +1439,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("statuses_without_holds.sql"),
     // 353: the Works with no Instance, in an index of their own (moving.md, item 28).
     include_str!("lone_works.sql"),
+    // 354: the last discovery of servers to copy records from (copy-cataloging.md, item 41).
+    include_str!("server_discovery.sql"),
 ];
 
 /// The migration that creates `match_keys`.

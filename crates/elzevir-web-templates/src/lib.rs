@@ -549,8 +549,9 @@ pub use staff_shelf_inventory::{
     StaffShelfSessions,
 };
 pub use staff_source_servers::{
-    ChosenServer, ImportedServer, KeptServer, SearchedServers, ServerAction, ServerChoice,
-    ServerConflict, ServerForm, ServerHealth, ServerImportPage, ServerIndex, ServerLink,
+    ChosenServer, DiscoveredServers, DiscoveryAction, DiscoveryTab, ImportedServer, KeptServer,
+    LeftOutServer, SearchedServers, ServerAction, ServerChoice, ServerConflict,
+    ServerDiscoveryPage, ServerForm, ServerHealth, ServerImportPage, ServerIndex, ServerLink,
     ServerPreview, ServerRow, ServerTab, ServerTestResult, ServerTestStep, SourceChoice,
     SourceChoiceAnswer, SourceServerPage, SourceServersPage, SourceSlot, StationSources,
 };

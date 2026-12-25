@@ -33,7 +33,8 @@ pub(crate) fn station_sources(
         ServerRecords::Authority => state.authority_sources.as_ref()?(staff).authority_sources(),
     };
     let sources = state
-        .source_servers
+        .copying
+        .servers
         .as_deref()
         .and_then(|port| shown(&state.inner.i18n, port, staff, records).ok())
         .unwrap_or_else(|| StationSources {
@@ -158,7 +159,7 @@ pub(super) async fn choose(
         Ok(session) => session.identity.id,
         Err(status) => return status.into_response(),
     };
-    let Some(port) = state.source_servers.clone() else {
+    let Some(port) = state.copying.servers.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let Some(records) = ServerRecords::from_name(&chosen.records) else {

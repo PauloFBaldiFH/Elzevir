@@ -142,7 +142,7 @@ fn result(
 }
 
 /// Why `step` failed, and what to do.
-fn reason(t: &I18n, entry: &ServerEntry, step: TestStep, why: &TestFailure) -> String {
+pub(super) fn reason(t: &I18n, entry: &ServerEntry, step: TestStep, why: &TestFailure) -> String {
     let address = match &entry.access {
         ServerAccess::Sru(sru) => sru.url.clone(),
         ServerAccess::Z3950(z3950) => z3950.host.clone(),

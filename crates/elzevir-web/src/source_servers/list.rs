@@ -571,7 +571,7 @@ fn page(
     let shown = Shown {
         t,
         params,
-        can_test: state.server_tester.is_some(),
+        can_test: state.copying.tester.is_some(),
         asked: within(|entry| entry.state == ServerState::InUse && entry.can_be_asked()),
         order: within(|entry| entry.state != ServerState::Hidden),
         alone: &servers.alone,
@@ -603,6 +603,7 @@ fn page(
             .any(|action| action.focus)
     });
     render(&SourceServersPage {
+        discovery: super::discover::offered(state),
         t,
         csrf: &session.csrf,
         focus_notice: notice.is_some() && !focused,

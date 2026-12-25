@@ -14,12 +14,15 @@ use std::path::Path;
 use std::time::Duration;
 
 use elzevir_app::commands::{StaffCommand, WriteCommand};
+use elzevir_app::server_discovery::{
+    DiscoveryCommand, Progress, Published, Reservation, Verdict, gather, server_key,
+};
 use elzevir_app::source_health::{
     DaySums, Health, Heard, Misconfigured, PauseReason, Sign, Standing,
 };
 use elzevir_app::source_search::NoAnswer;
-use elzevir_app::source_servers::{ServerCommand, ServerId, SourceServers};
-use elzevir_app::staff::{Permission, hash_password};
+use elzevir_app::source_servers::{ServerCommand, ServerId, SourceServers, read_list};
+use elzevir_app::staff::{Permission, StaffId, hash_password};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
@@ -1078,4 +1081,99 @@ fn the_public_servers_come_unticked_and_only_the_chosen_enter() {
     assert!(list.contains("No search asks a server.") || !list.contains("A search asks 1"));
     let again = ana.get(&format!("{LIST}/lista-inicial"));
     assert_eq!(again.matches("name=\"servidor\"").count(), new - 1);
+}
+
+/// A discovery that read every page, tested two servers and was stopped, in a library that
+/// is closed. Nothing is left to ask, so going on with it uses no network.
+fn discovered(data: &Path) {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let list = r#"[
+        {"name": "Biblioteca Alfa", "kind": "z3950", "host": "alfa.example.br", "database": "books", "country": "BR"},
+        {"name": "Biblioteca Beta", "kind": "z3950", "host": "beta.example.br", "database": "books", "country": "BR"}
+    ]"#;
+    let lines = read_list(list.as_bytes()).unwrap().lines;
+    let published = lines.into_iter().map(|line| Published {
+        entry: line.entry.unwrap(),
+        place: "https://www.z-brary.com/b".to_owned(),
+    });
+    let found = gather(published.collect(), &[]);
+    let keys: Vec<String> = found.iter().map(|one| server_key(&one.entry)).collect();
+    let countries = vec!["BR".to_owned()];
+    let say = |staff, command| {
+        store
+            .change_server(staff, ServerCommand::Discovery(command))
+            .unwrap();
+    };
+    let ana = Some(StaffId(1));
+    say(ana, DiscoveryCommand::Start { countries });
+    let mut found = Some(found);
+    for page in 0..Progress::all_pages() {
+        // The second page does not answer.
+        let found = (page != 1).then(|| found.take().unwrap_or_default());
+        say(None, DiscoveryCommand::PageRead { page, found });
+    }
+    let verdicts = [
+        Verdict::Reserved(Reservation::Slow),
+        Verdict::NeedsPassword("no guests".to_owned()),
+    ];
+    for (key, verdict) in keys.into_iter().zip(verdicts) {
+        let day = jiff::civil::date(2026, 12, 23);
+        say(None, DiscoveryCommand::Tested { key, verdict, day });
+    }
+    say(ana, DiscoveryCommand::Pause);
+    store.shutdown().unwrap();
+}
+
+/// Items 41 to 41e.
+#[test]
+fn what_a_discovery_found_enters_only_when_somebody_chooses_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let (server, address) = library(dir.path());
+    let ana = Person::of(address, "ana");
+    let discover = format!("{LIST}/descobrir");
+    assert!(ana.get(LIST).contains(&discover));
+    let page = ana.get(&discover);
+    assert!(page.contains("value=\"comecar\""), "{page}");
+    assert!(!page.contains("value=\"pausar\""), "{page}");
+    let refused = ana.post(&discover, "acao=comecar&paises=BR%2C+Portugal");
+    assert!(refused.contains(" 422 "), "{refused}");
+    assert!(refused.contains("Portugal”"), "{refused}");
+    assert!(refused.contains("value=\"BR, Portugal\""), "{refused}");
+    let cata = Person::of(address, "cata");
+    assert!(!cata.get(&discover).contains("value=\"comecar\""));
+    drop(server);
+
+    discovered(dir.path());
+    let (_server, address) = start(dir.path());
+    let ana = Person::of(address, "ana");
+    let page = ana.get(&discover);
+    for said in [
+        "Stopped for now.",
+        "1 page did not answer",
+        "2 of 2 servers tested.",
+        "Only servers of: BR.",
+        "Can be used (1)",
+        "Need a password (1)",
+        "more than 5 seconds",
+        "value=\"continuar\"",
+    ] {
+        assert!(page.contains(said), "{said}: {page}");
+    }
+    assert_eq!(page.matches("name=\"servidor\"").count(), 1);
+    assert!(!ticked(&page), "none is ticked");
+    let others = ana.get(&format!("{discover}?resultado=password"));
+    assert!(others.contains("Biblioteca Beta"), "{others}");
+    assert!(others.contains("“no guests”"), "{others}");
+
+    ana.confirm(&page, &[1]);
+    assert!(ana.get(LIST).contains("Biblioteca Alfa"));
+    assert!(!ana.get(&discover).contains("name=\"servidor\""));
+
+    let on = ana.post(&discover, "acao=continuar");
+    assert!(!on.contains("value=\"continuar\""), "{on}");
 }

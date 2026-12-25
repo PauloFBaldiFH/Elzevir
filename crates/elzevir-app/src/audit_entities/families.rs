@@ -145,7 +145,8 @@ pub(super) fn source_server(command: &ServerCommand, output: &WriteOutput) -> To
                 ServerOutput::Moved
                 | ServerOutput::Removed
                 | ServerOutput::Marked
-                | ServerOutput::Heard,
+                | ServerOutput::Heard
+                | ServerOutput::Discovery,
             )
             | None => Touched::Nothing(Untouched::Run),
         },
@@ -154,7 +155,7 @@ pub(super) fn source_server(command: &ServerCommand, output: &WriteOutput) -> To
         | ServerCommand::Move { id, .. }
         | ServerCommand::Remove { id, .. } => one(E::SourceServer, id.0),
         ServerCommand::Mark { .. } => Touched::Nothing(Untouched::NoHistory),
-        ServerCommand::Heard(_) => Touched::Nothing(Untouched::Run),
+        ServerCommand::Heard(_) | ServerCommand::Discovery(_) => Touched::Nothing(Untouched::Run),
     }
 }
 

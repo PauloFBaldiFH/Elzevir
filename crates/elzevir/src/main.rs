@@ -30,6 +30,7 @@ mod desk_day_cli;
 mod desktop;
 mod diagnostic_logs;
 mod diagnostics;
+mod discovery_run;
 mod draft_search;
 mod due_notices_koha_cli;
 mod file_owner;
@@ -1195,7 +1196,7 @@ fn web_app(
         state.with_phone(Arc::new(notice_phone::Phone(phone)))
     };
     let state = extras.turn_on(state, store)?;
-    let state = draft_search::connect(state, sources, instance)?;
+    let state = draft_search::connect(state, store, sources, instance)?;
     let state = match oai {
         Some(repository) => state.with_oai(repository),
         None => state,
@@ -1363,13 +1364,21 @@ impl Background {
     fn spawn(
         self,
         runtime: &tokio::runtime::Runtime,
-        (works, store): (&Arc<task_works::Works>, &Arc<ElzevirStore>),
+        (works, store, data_dir): (&Arc<task_works::Works>, &Arc<ElzevirStore>, &Path),
         texts: I18n,
         (instance, control): (&str, &shutdown::Control),
     ) -> Result<Vec<tokio::task::JoinHandle<()>>, String> {
         let t = Arc::new(texts.clone());
         let spoken = Arc::new(NoticeLanguages::of(texts)?);
         let mut runs = works.spawn(runtime);
+        // It waits for somebody to discover servers (docs/specs/catalog/copy-cataloging.md,
+        // item 41).
+        runs.push(runtime.spawn(discovery_run::run(
+            Arc::clone(store),
+            data_dir.to_owned(),
+            self.time_zone.clone(),
+            control.receiver(),
+        )));
         if let Some(mail) = self.mail {
             runs.push(runtime.spawn(notice_mail::run(
                 Arc::clone(store),
@@ -1506,7 +1515,8 @@ fn serve_controlled(
             ),
         )?;
         let missed = missed_searches_run::Keeper::new(&store, &app.state, &loaded, &instance);
-        let mut runs = background.spawn(&runtime, (&works, &store), app.state.texts(), ran_by)?;
+        let mut runs =
+            background.spawn(&runtime, (&works, &store, data_dir), app.state.texts(), ran_by)?;
         drop(works);
         runs.push(runtime.spawn(missed.clone().run(control.receiver())));
         let result = runtime.block_on(run_http(

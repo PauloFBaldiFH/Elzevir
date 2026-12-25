@@ -10,6 +10,7 @@ use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::drafts::DraftField;
+use crate::server_discovery::DiscoveryCommand;
 use crate::source_health::{DaySums, Health, Heard};
 use crate::staff::StaffId;
 
@@ -583,6 +584,8 @@ pub enum ServerCommand {
     Import(Vec<ServerEntry>),
     /// How the servers of one search are after it (item 21).
     Heard(Vec<Heard>),
+    /// The discovery of other servers (items 41 to 41e).
+    Discovery(DiscoveryCommand),
 }
 
 impl ServerCommand {
@@ -606,6 +609,7 @@ impl ServerCommand {
             Self::MigrateKoha(_) => "sources.migrate_koha_servers",
             Self::Import(_) => "sources.import_servers",
             Self::Heard(_) => "sources.heard_servers",
+            Self::Discovery(command) => command.kind(),
         }
     }
 }
@@ -628,6 +632,8 @@ pub enum ServerOutput {
     Marked,
     /// How the servers are is kept.
     Heard,
+    /// The discovery is where the command left it.
+    Discovery,
     /// The servers of the file that entered. None when they had entered before.
     Entered(Vec<ServerId>),
     /// The servers of another list that entered, and what became of the rest.
