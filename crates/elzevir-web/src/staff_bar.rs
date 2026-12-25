@@ -721,7 +721,8 @@ fn with_header(
 ) -> Option<String> {
     let start = page.find(SHORT_HEADER_OPEN)?;
     let root = page.find(ROOT_ELEMENT)? + ROOT_ELEMENT.len();
-    let attributes = crate::staff_preferences::root_attributes(&session.preferences);
+    let sound = crate::staff_preferences::sound(state, &session.preferences);
+    let attributes = crate::staff_preferences::root_attributes(&session.preferences, sound);
     let query_start = start + SHORT_HEADER_OPEN.len();
     let query = page.get(query_start..)?;
     let query = query.get(..query.find('"')?)?;
@@ -734,7 +735,7 @@ fn with_header(
     let header = header_of(state, session, &pairs, at, around)
         .render()
         .ok()?;
-    let sounds = crate::staff_preferences::sound_script(&session.preferences);
+    let sounds = crate::staff_preferences::sound_script(sound);
     let size = page.len() + attributes.len() + sounds.len() + header.len();
     let mut drawn = String::with_capacity(size);
     drawn.push_str(page.get(..root)?);

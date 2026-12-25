@@ -1466,21 +1466,24 @@ const MIGRATIONS: &[&str] = &[
      ) STRICT;",
     // 361: the permission to see the patrons of other branches (staff-profiles.md, item 42b).
     include_str!("other_branch_patrons.sql"),
-    // 362: the choices about holds at the desk (policy-choices.md, items 61 to 63), columns added
+    // 362: whether accounts start with the sounds of the desk (policy-choices.md, item 61), a
+    // column added by `circulation_settings::add_desk_sounds_column` when missing.
+    "SELECT 1;",
+    // 363: the choices about holds at the desk (policy-choices.md, items 62 to 64), columns added
     // by `circulation_settings::add_hold_override_column`,
     // `circulation_settings::add_pass_on_columns`, `circulation_settings::add_print_slip_column`.
     "",
-    // 363: holds on several titles or Items in one step (policy-choices.md, items 62 and 63),
+    // 364: holds on several titles or Items in one step (policy-choices.md, items 62 and 63),
     // columns added by `circulation_settings::add_several_titles_column`,
     // `circulation_settings::add_several_items_column`.
     "",
-    // 364: the fields of an Item a limited account changes (policy-choices.md, item 64), a
+    // 365: the fields of an Item a limited account changes (policy-choices.md, item 64), a
     // column added by `circulation_settings::add_limited_item_fields_column`.
     "",
-    // 365: the choices about the fees of holds (policy-choices.md, item 65), columns added by
+    // 366: the choices about the fees of holds (policy-choices.md, item 65), columns added by
     // `circulation_settings::add_hold_fee_columns`.
     "",
-    // 366: the choices about the fees of loans (policy-choices.md, item 66), columns added by
+    // 367: the choices about the fees of loans (policy-choices.md, item 66), columns added by
     // `circulation_settings::add_rental_fee_columns`.
     "",
 ];
@@ -1729,17 +1732,19 @@ const MISSED_DAYS_VERSION: i64 = 353;
 const STAFF_LANGUAGE_VERSION: i64 = 354;
 /// The migration that adds whether a hold filled at a terminal waits for the staff.
 const TERMINAL_HOLDS_VERSION: i64 = 357;
+/// The migration of the choice about the sounds of the desk (W4-08).
+const DESK_SOUNDS_VERSION: i64 = 362;
 /// The migration that adds the choices about holds at the desk.
-const HOLD_DESK_CHOICES_VERSION: i64 = 362;
+const HOLD_DESK_CHOICES_VERSION: i64 = 363;
 /// The migration that adds holds on several titles or Items in one step.
-const SEVERAL_HOLDS_VERSION: i64 = 363;
+const SEVERAL_HOLDS_VERSION: i64 = 364;
 /// The migration that adds the fields of an Item a limited account changes.
-const LIMITED_ITEM_FIELDS_VERSION: i64 = 364;
+const LIMITED_ITEM_FIELDS_VERSION: i64 = 365;
 
 /// The migration that adds the choices about the fees of holds.
-const HOLD_FEES_VERSION: i64 = 365;
+const HOLD_FEES_VERSION: i64 = 366;
 /// The migration that adds the choices about the fees of loans.
-const RENTAL_FEES_VERSION: i64 = 366;
+const RENTAL_FEES_VERSION: i64 = 367;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2130,6 +2135,7 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
         TERMINAL_HOLDS_VERSION => {
             crate::circulation_settings::add_terminal_holds_column(connection)?;
         }
+        DESK_SOUNDS_VERSION => crate::circulation_settings::add_desk_sounds_column(connection)?,
         HOLD_DESK_CHOICES_VERSION => {
             crate::circulation_settings::add_hold_override_column(connection)?;
             crate::circulation_settings::add_pass_on_columns(connection)?;

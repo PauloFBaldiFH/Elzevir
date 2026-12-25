@@ -71,6 +71,8 @@ pub(crate) struct RenderedRecord {
     online: bool,
     /// Whether everyone sees it; no when rendered for a patron the rules do not hold for.
     public: bool,
+    /// What it tells the programs that read it.
+    told: crate::found_by::Told,
 }
 
 /// An Instance's id and the language its record was rendered in.
@@ -677,6 +679,7 @@ pub(crate) fn result_line(row: &ResultRow, beside: &BesideRows) -> ResultLine {
             .and_then(ShownCover::sketch)
             .map(|sketch| sketch.as_str().to_owned()),
         on_the_way: beside.on_the_way.get(&row.hit.instance.0).cloned(),
+        coins: crate::found_by::row_coins(&row.hit),
         saving: false,
         picking: false,
     }
@@ -849,8 +852,10 @@ pub(crate) async fn record_page(
         Ok(Ok(Some((record, items, family, deposit, blocks, sight)))) => {
             let (covers, hosts, links, subscriptions, on_the_way) = blocks;
             let t = &state.inner.i18n;
+            let origin = crate::catalog::request_origin(&state, headers);
             let page = render(&OpacRecord {
                 t,
+                told: record.told.at(origin.as_deref(), id, covers.first()),
                 title: &record.title,
                 work_id: record.work.0,
                 work_fields: &record.work_fields,
@@ -1054,6 +1059,7 @@ fn rendered_record(
         head,
         online: elzevir_app::description::has_online_access(&page.instance.electronic_locations),
         public: page.instance.is_public(),
+        told: crate::found_by::Told::of(&page.instance),
     });
     if let Some(version) = version {
         cache.put(id, t.language(), version, Arc::clone(&record));
