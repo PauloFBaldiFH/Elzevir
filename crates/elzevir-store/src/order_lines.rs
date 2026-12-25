@@ -1006,6 +1006,24 @@ impl OrderLines for ElzevirStore {
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 
+    fn records_of_isbn(&self, key: &str) -> Result<Vec<(InstanceId, String)>, LinesError> {
+        self.readers()
+            .read(|connection| {
+                connection
+                    .prepare_cached(
+                        "SELECT i.id, i.title FROM match_keys k
+                         JOIN instances i ON i.id = k.instance_id
+                         WHERE k.rule = ?1 AND k.key = ?2 ORDER BY i.id LIMIT 2",
+                    )?
+                    .query_map(
+                        rusqlite::params![elzevir_domain::catalog::MatchRule::Isbn.code(), key],
+                        |row| Ok((InstanceId(row.get(0)?), row.get(1)?)),
+                    )?
+                    .collect()
+            })
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
     fn relations(
         &self,
         id: LineId,

@@ -32,13 +32,14 @@ use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::purchasing::Purchasing;
 use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
 use elzevir_domain::acquisitions::vendor::Vendor;
-use elzevir_domain::catalog::{BranchId, InstanceId};
+use elzevir_domain::catalog::{BranchId, InstanceId, MatchRule};
 use elzevir_domain::serial::prediction::Length;
 use elzevir_domain::serial::subscription::Terms;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
 mod order_line_from_source;
 mod order_on_the_way;
+mod order_sheet_back;
 mod sru_stand_in;
 
 struct Server(Child);
@@ -2291,13 +2292,17 @@ fn group_and_record(data: &Path, basket: BasketId, instance: InstanceId) {
             "UPDATE instances SET publisher = 'Editora Fictícia', date = '2027' WHERE id = {0};
              INSERT INTO instance_identifiers (instance_id, position, kind, value)
                  VALUES ({0}, 0, 1, '0306406152');
+             INSERT INTO match_keys (rule, key, instance_id)
+                 VALUES ({2}, '9780306406157', {0});
              INSERT INTO agents (id, kind, heading) VALUES (900, 1, 'Silva, Ana Fictícia');
              INSERT INTO contributions (work_id, position, agent_id, is_primary)
                  SELECT work_id, 0, 900, 1 FROM instances WHERE id = {0};
              INSERT INTO basket_groups (id, vendor_id, name, closed)
                  SELECT 5, vendor_id, 'Edital 12', 1 FROM baskets WHERE id = {1};
              INSERT INTO basket_group_baskets VALUES ({1}, 5);",
-            instance.0, basket.0
+            instance.0,
+            basket.0,
+            MatchRule::Isbn.code()
         ))
         .unwrap();
 }

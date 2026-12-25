@@ -467,7 +467,9 @@ pub use staff_order_lines::{
 };
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
 pub use staff_order_sheets::{
-    OrderSheetChoice, SheetColumnField, SheetModelRow, StaffSheetModel, StaffSheetModels,
+    OrderSheetChoice, ReturnedChange, ReturnedMissing, ReturnedPreview, ReturnedResult,
+    ReturnedRowView, SheetColumnField, SheetModelRow, StaffOrderSheetReturn, StaffSheetModel,
+    StaffSheetModels,
 };
 pub use staff_outside_ages::{OutsideAgesCount, OutsideAgesRow, StaffOutsideAges};
 pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};

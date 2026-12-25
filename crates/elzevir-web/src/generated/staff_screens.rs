@@ -2102,6 +2102,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::order_line_pages::keeps_order_lines,
     },
     Screen {
+        route: "/equipe/aquisicao/cestas/{id}/planilha/trazer",
+        name_key: "order-sheet-back-title",
+        hub: "acquisitions",
+        kind: "operation",
+        from: None,
+        words: &[],
+        allowed: crate::order_line_pages::keeps_order_lines,
+    },
+    Screen {
         route: "/equipe/aquisicao/grupos/{id}",
         name_key: "basket-group-record",
         hub: "acquisitions",
