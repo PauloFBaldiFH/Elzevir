@@ -89,6 +89,35 @@ impl Library {
         library
     }
 
+    /// The same library after its server stopped and started.
+    fn reopened(self) -> Self {
+        let Self {
+            _dir: dir,
+            database,
+            store,
+            branch,
+        } = self;
+        store.shutdown().unwrap();
+        let store = ElzevirStore::open(&database, &StoreConfig::default(), ElzevirHandler).unwrap();
+        Self {
+            _dir: dir,
+            database,
+            store,
+            branch,
+        }
+    }
+
+    fn account(&self, login: &str, permissions: &[Permission]) -> StaffId {
+        self.run(WriteCommand::Staff(StaffCommand::Create {
+            login: login.to_owned(),
+            password_hash: "not a hash".to_owned(),
+            permissions: permissions.iter().copied().collect(),
+        }));
+        StaffId(self.number(&format!(
+            "SELECT id FROM staff_accounts WHERE login = '{login}'"
+        )))
+    }
+
     fn submit(&self, command: WriteCommand) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
         self.store.submit(command).unwrap().wait()
     }
@@ -460,6 +489,18 @@ fn a_published_deposit_keeps_its_record_public() {
     assert!(library.is_public(thesis));
 }
 
+/// Gives each record a published deposit.
+fn publish(raw: &rusqlite::Connection, records: &[InstanceId]) {
+    for record in records {
+        raw.execute(
+            "INSERT INTO repo_deposits (id, instance_id, state, created_at, published_at)
+             VALUES (CAST(printf('%016d', ?1) AS BLOB), ?1, 'published', 1, 2)",
+            [record.0],
+        )
+        .unwrap();
+    }
+}
+
 /// The switch of modules (docs/specs/operations/modules.md, items 21 to 28).
 #[test]
 fn the_repository_off_hides_the_record_that_had_only_its_deposit() {
@@ -470,14 +511,7 @@ fn the_repository_off_hides_the_record_that_had_only_its_deposit() {
     library.save(&[ANY_LOST], None).unwrap();
     let raw = rusqlite::Connection::open(&library.database).unwrap();
     raw.busy_timeout(std::time::Duration::from_secs(5)).unwrap();
-    for (id, record) in [(1, thesis), (2, on_the_shelf)] {
-        raw.execute(
-            "INSERT INTO repo_deposits (id, instance_id, state, created_at, published_at)
-             VALUES (CAST(printf('%016d', ?1) AS BLOB), ?2, 'published', 1, 2)",
-            [id, record.0],
-        )
-        .unwrap();
-    }
+    publish(&raw, &[thesis, on_the_shelf]);
     let long_ago = || {
         raw.execute(
             "UPDATE instance_datestamps SET changed_at = '2001-01-01T00:00:00Z'",
@@ -492,18 +526,8 @@ fn the_repository_off_hides_the_record_that_had_only_its_deposit() {
             record.0
         )) == 1
     };
-    let account = |login: &str, permissions: &[Permission]| {
-        library.run(WriteCommand::Staff(StaffCommand::Create {
-            login: login.to_owned(),
-            password_hash: "not a hash".to_owned(),
-            permissions: permissions.iter().copied().collect(),
-        }));
-        StaffId(library.number(&format!(
-            "SELECT id FROM staff_accounts WHERE login = '{login}'"
-        )))
-    };
-    let admin = account("adm", &Permission::ALL);
-    let cataloger = account("cat", &[Permission::Cataloguing]);
+    let admin = library.account("adm", &Permission::ALL);
+    let cataloger = library.account("cat", &[Permission::Cataloguing]);
     let store = &library.store;
     let switch = |on, row_version| ModuleCommand::Switch {
         module: Module::Repository,
@@ -564,20 +588,7 @@ fn the_repository_off_hides_the_record_that_had_only_its_deposit() {
     assert!(!store.module_switches().is_on(Module::Repository));
 
     // The choice outlives the server.
-    let Library {
-        _dir,
-        database,
-        store,
-        branch,
-    } = library;
-    store.shutdown().unwrap();
-    let store = ElzevirStore::open(&database, &StoreConfig::default(), ElzevirHandler).unwrap();
-    let library = Library {
-        _dir,
-        database,
-        store,
-        branch,
-    };
+    let library = library.reopened();
     let store = &library.store;
     assert!(!store.module_switches().is_on(Module::Repository));
     store.change_module(admin, switch(true, 1)).unwrap();
