@@ -47,6 +47,7 @@ pub(crate) async fn home(
     pending.extend(crate::waiting_registrations::home_chips(&state, &session).await);
     pending.extend(crate::enrolments_ending::home_chip(&state, &session).await);
     pending.extend(crate::outside_ages::home_chip(&state, &session).await);
+    pending.extend(crate::opac_maintenance::home_chip(&state, &session).await);
     pending.extend(crate::serials::expiry::home_chip(&state, &session).await);
     let personal = crate::personal_nav::of(&state, &session).await;
     render(&StaffHome {

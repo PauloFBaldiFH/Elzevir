@@ -654,7 +654,7 @@ async fn print_page(
         start,
         gone,
         print,
-    } = prepared(t, read, params);
+    } = prepared(state.library_texts(), read, params);
     let urls = image_urls(&read.images);
     let done = match print {
         Some(print) => printed(state.label_printer.clone(), print, urls, separator(t)).await,
@@ -766,7 +766,7 @@ async fn pdf_answer(
     ) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let t = &state.inner.i18n;
+    let t = state.library_texts();
     let (Some(print), Some(design)) = (prepared(t, &read, params).print, read.offers.design) else {
         return source.back_to_form(query);
     };

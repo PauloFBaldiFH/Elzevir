@@ -1,9 +1,15 @@
--- Undo migration 353 (the results of reports that are kept).
+-- Undo migration 356 (the results of reports that are kept).
 DROP TABLE report_result_patrons;
 DROP TABLE report_result_lines;
 DROP TABLE report_results;
 ALTER TABLE circulation_settings DROP COLUMN kept_patron_reports;
 ALTER TABLE circulation_settings DROP COLUMN kept_reports;
+-- Undo migration 355 (the closed OPAC: its column goes with `opac_account_settings`, and
+-- the rebuilt `contents` is dropped, below).
+-- Undo migration 354 (the language and the sound of the staff accounts, whose columns go
+-- with `staff_preferences` below).
+-- Undo migration 353 (its place goes with `contents` and its column with `catalog_settings`
+-- below).
 -- Undo migration 352 (the statuses whose Items fill no hold).
 DROP TABLE statuses_without_holds;
 -- Undo migration 351 (where a hold is picked up and its note).
