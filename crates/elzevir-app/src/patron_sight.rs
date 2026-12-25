@@ -193,6 +193,8 @@ fn circulation(command: &CirculationCommand) -> Named<'_> {
         | CirculationCommand::ChangePaymentMethod(_)
         | CirculationCommand::ChangeStatusName(_)
         | CirculationCommand::SetTransferLimits(_)
+        | CirculationCommand::ChangeShelfRule(_)
+        | CirculationCommand::ChangeNoRenewal(_)
         | CirculationCommand::SetLossCharge(_)
         | CirculationCommand::ChangeDeskStatus(_)
         | CirculationCommand::ChangeCancellationReason(_)
