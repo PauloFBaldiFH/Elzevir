@@ -183,6 +183,7 @@ mod late_orders;
 mod library_list_adding;
 mod library_lists;
 mod link_lines;
+mod list_views;
 mod loan_counts;
 mod loan_notes;
 mod loan_ports;
@@ -345,6 +346,7 @@ mod vendor_purchasing;
 mod vendors;
 mod waiting_holds;
 mod waiting_registrations;
+mod what_changed;
 
 use elzevir_domain::call_number::AuthorTable;
 use std::sync::Arc;
@@ -2027,6 +2029,7 @@ fn staff_session_routes() -> Router<AppState> {
         .route("/equipe/unidade", post(active_branch::change))
         .merge(service::routes())
         .merge(staff_preferences::routes())
+        .merge(list_views::routes())
         .route(
             personal_nav::PATH,
             get(personal_nav::page).post(personal_nav::save),
@@ -2871,6 +2874,7 @@ fn admin_routes() -> Router<AppState> {
         .merge(own_key::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
         .merge(tasks::routes())
         .merge(system_health::routes())
+        .merge(what_changed::routes())
         .merge(serial_routes())
         .merge(serials::batches::routes())
         .merge(serials::cover::routes())

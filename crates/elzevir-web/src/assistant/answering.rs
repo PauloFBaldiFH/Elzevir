@@ -15,7 +15,7 @@ use elzevir_app::assistant::{
 };
 use elzevir_app::catalog::CodeLists;
 use elzevir_app::staff::{Permission, StaffIdentity};
-use elzevir_app::staff_preferences::Preferences;
+use elzevir_app::staff_preferences::{ListViews, Preferences};
 use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
@@ -86,6 +86,7 @@ impl Asker {
             csrf: String::new(),
             branch: self.branch,
             preferences: Preferences::default(),
+            lists: ListViews::new(),
             // The patron being served is never known here (assistant.md, section 6).
             serving: None,
             kept_due: None,

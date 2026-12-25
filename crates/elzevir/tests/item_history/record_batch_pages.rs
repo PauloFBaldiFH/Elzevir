@@ -462,11 +462,16 @@ fn what_a_batch_keeps_goes_with_what_is_past_the_period_of_the_bin() {
         .execute_batch("UPDATE operation_batches SET started_at = started_at - 40 * 86400;")
         .unwrap();
     let bin = request(address, "GET", "/equipe/acervo/lixeira", &fim, "");
-    says(&bin, &["1 change in many records is past it too.", PAST]);
+    says(
+        &bin,
+        &["1 change in many records or import is past it too.", PAST],
+    );
     let shown = past(&fim);
     says(
         &shown,
-        &["1 change in many records is past the period too. Afterwards it can no longer be undone"],
+        &[
+            "1 change in many records or import is past the period too. Afterwards it can no longer be undone",
+        ],
     );
     // Who may not open the list of batches gets no link to it.
     assert!(!shown.contains(LIST), "{shown}");
@@ -476,7 +481,7 @@ fn what_a_batch_keeps_goes_with_what_is_past_the_period_of_the_bin() {
     let done = request(address, "POST", PAST, &format!("{fim}{form}"), &body);
     says(
         &done,
-        &["1 change in many records can no longer be undone."],
+        &["1 change in many records or import can no longer be undone."],
     );
     assert!(!done.contains("name=\"ate\""), "{done}");
 

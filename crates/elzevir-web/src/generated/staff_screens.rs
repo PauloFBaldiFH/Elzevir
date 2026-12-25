@@ -1368,7 +1368,7 @@ pub(crate) static SCREENS: &[Screen] = &[
         kind: "operation",
         from: None,
         words: &[],
-        allowed: crate::discharges::issues_discharges,
+        allowed: crate::discharges::works_with_discharges,
     },
     Screen {
         route: "/equipe/leitores/{id}/conta/debito",
@@ -2493,6 +2493,24 @@ pub(crate) static SCREENS: &[Screen] = &[
         from: None,
         words: &[],
         allowed: crate::tasks::offered,
+    },
+    Screen {
+        route: "/equipe/admin/o-que-mudou",
+        name_key: "changes-title",
+        hub: "administration",
+        kind: "worklist",
+        from: None,
+        words: &[
+            "update",
+            "version",
+            "new",
+            "release",
+            "atualização",
+            "versão",
+            "novidades",
+            "novo",
+        ],
+        allowed: crate::what_changed::offered,
     },
     Screen {
         route: "/equipe/admin/saude",
