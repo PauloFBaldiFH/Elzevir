@@ -87,6 +87,21 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &SubscriptionCommand) -> Applied 
         SubscriptionCommand::UndoSeveral { batch, renewal, at } => {
             crate::subscription_batches::undo(tx, *batch, *renewal, *at)?
         }
+        SubscriptionCommand::PlanSeveral { batch, on } => {
+            crate::subscription_plans::plan(tx, batch, *on)?
+        }
+        SubscriptionCommand::CallOffSeveral { batch, renewal, at } => {
+            crate::subscription_plans::call_off(tx, *batch, *renewal, *at)?
+        }
+        SubscriptionCommand::MakePlanned {
+            batch,
+            renewal,
+            today,
+            at,
+        } => crate::subscription_plans::make(tx, *batch, *renewal, (*today, *at))?,
+        SubscriptionCommand::StopPlanned { batch, why, at } => {
+            crate::subscription_plans::stop(tx, *batch, *why, *at)?
+        }
         SubscriptionCommand::Close { id, row_version } => {
             crate::subscription_renewal::close(tx, *id, *row_version)?
         }
