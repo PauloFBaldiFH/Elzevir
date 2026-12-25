@@ -18,10 +18,14 @@ mod corpus_tests;
 mod cross_tests;
 #[cfg(test)]
 mod described_tests;
+#[cfg(test)]
+mod desk_tests;
 mod fund_orders;
 mod gifts;
 #[cfg(test)]
 mod hold_tests;
+#[cfg(test)]
+mod hostile_tests;
 pub(crate) mod library;
 #[cfg(test)]
 mod loan_tests;

@@ -17,6 +17,7 @@ use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 
 use crate::authority_duplicates::folded;
+use crate::staff::StaffId;
 
 /// How many different terms one day keeps (item 8): a robot that searches at random fills
 /// a day, and never the database.
@@ -91,6 +92,46 @@ pub struct KeepMissedSearches {
     pub before: Date,
 }
 
+/// A change of what is kept of the searches without a result.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MissedSearchCommand {
+    /// Adds the counts of the running server.
+    Keep(KeepMissedSearches),
+    /// Forgets a term and stops counting it (item 17).
+    MarkNoise {
+        /// The words, as they are kept.
+        term: String,
+        /// The day of the mark, which expires like a count.
+        on: Date,
+    },
+    /// Counts a term marked as noise again (item 17).
+    CountAgain {
+        /// The words, as they are kept.
+        term: String,
+    },
+}
+
+impl MissedSearchCommand {
+    /// The command's name in the audit log, whose payload is always empty (items 10 and 18).
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Keep(_) => "opac.keep_missed_searches",
+            Self::MarkNoise { .. } => "opac.mark_missed_noise",
+            Self::CountAgain { .. } => "opac.count_missed_again",
+        }
+    }
+}
+
+/// A term marked as noise, and the day it was.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NoiseTerm {
+    /// The words, as they are kept.
+    pub term: String,
+    /// The day of the mark.
+    pub marked: Date,
+}
+
 /// A term the public did not find, over a period.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MissedTerm {
@@ -109,8 +150,39 @@ pub struct MissedTerm {
 #[error("cannot read the searches without a result: {0}")]
 pub struct MissedSearchesError(pub String);
 
-/// Reads what the public searched for and did not find.
-pub trait MissedSearchReader: Send + Sync {
+/// Why the list could not change.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum MissedSearchFailed {
+    /// The account may not change it.
+    #[error("not permitted")]
+    NotPermitted,
+    /// The writer is busy, or storage failed.
+    #[error("the searches without a result are unavailable")]
+    Unavailable,
+}
+
+/// Reads what the public searched for and did not find, and marks noise.
+pub trait MissedSearchBook: Send + Sync {
+    /// Marks `term` as noise on `on`, or counts it again when `on` is `None`, on behalf of
+    /// `actor`; the call blocks until the writer answers.
+    ///
+    /// # Errors
+    ///
+    /// [`MissedSearchFailed`].
+    fn set_noise(
+        &self,
+        actor: StaffId,
+        term: String,
+        on: Option<Date>,
+    ) -> Result<(), MissedSearchFailed>;
+
+    /// The terms marked as noise, in alphabetical order.
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    fn noise_terms(&self) -> Result<Vec<NoiseTerm>, MissedSearchesError>;
+
     /// The terms searched [`SHOWN_FROM`] times or more since `since`, the most searched
     /// first, and how many there are.
     ///
@@ -124,7 +196,7 @@ pub trait MissedSearchReader: Send + Sync {
         limit: usize,
     ) -> Result<(Vec<MissedTerm>, usize), MissedSearchesError>;
 
-    /// The oldest day kept, to know whether there is something past its period.
+    /// The oldest day kept, of a count or of a mark, to know whether there is something past its period.
     ///
     /// # Errors
     ///

@@ -345,6 +345,10 @@ hub-pending-erasure-requests = { $count ->
     [one] 1 pedido para apagar dados
    *[other] { $count } pedidos para apagar dados
 }
+hub-pending-discharge-requests = { $count ->
+    [one] 1 pedido de nada consta
+   *[other] { $count } pedidos de nada consta
+}
 tool-import = Importar registros
 tool-holds-to-pull = Reservas a separar
 tool-holds-waiting = Reservas aguardando retirada
@@ -1730,6 +1734,9 @@ choice-lost-status-when-writeoff-search = perdido, abono, abonado, situação, n
 choice-group-discharges = Nada consta
 choice-use-discharge = A biblioteca emite a declaração de que o leitor nada deve?
 choice-use-discharge-search = nada consta, quitação, declaração, certidão, débito, desligamento, useDischarge
+choice-discharge-on-date-at-once = A declaração "na data" pedida pelo leitor sai na hora, sem esperar uma pessoa?
+choice-discharge-on-date-at-once-search = nada consta, quitação, pedido, automática, na hora, conta
+choice-discharge-on-date-at-once-no-origin = O Koha não tem preferência para isto: lá todo pedido espera uma pessoa.
 choice-group-return-claims = Devoluções que o leitor alega
 choice-claim-returned-charge-fee = Quando o leitor diz que já devolveu um livro emprestado, a perda do livro é cobrada na hora?
 choice-claim-returned-charge-fee-search = alegação, devolvido, já devolvi, perdido, cobrança, tarifa, reposição, ClaimReturnedChargeFee
@@ -5342,6 +5349,9 @@ trail-circ-settle-return-claim-brought = Devolução alegada pelo leitor: o leit
 trail-circ-issue-discharge = Declaração de nada consta emitida, na data
 trail-circ-close-with-discharge = Declaração de nada consta emitida, com o cadastro encerrado
 trail-circ-reverse-discharge = Declaração de nada consta estornada
+trail-circ-ask-discharge = Declaração de nada consta pedida
+trail-circ-withdraw-discharge-request = Pedido de nada consta retirado pelo leitor
+trail-circ-decline-discharge-request = Pedido de nada consta recusado
 trail-circ-mark-loan-notes = { $state ->
     [on] Nota do leitor sobre o empréstimo marcada como vista
    *[off] Nota do leitor sobre o empréstimo marcada como não vista
@@ -5997,6 +6007,72 @@ discharge-paper-on-date = Declaramos que { $name } não tinha, em { $date }, emp
 discharge-paper-closing = Declaramos que { $name } não tinha, em { $date }, empréstimos nem débitos com esta biblioteca, e que a sua inscrição foi encerrada nesse dia.
 discharge-paper-issued = Emitida em { $date }.
 discharge-paper-id-number = CPF: { $number }
+discharge-paper-check = Confira esta declaração em { $address }
+discharge-paper-check-on-site = Confira esta declaração no site da biblioteca, em /nada-consta
+discharges-asked-by-patron = Pedida pelo leitor em { $date }
+discharges-asked-at-desk-by = Registrada no balcão por { $login } em { $date }
+discharges-asked-at-desk = Registrada no balcão em { $date }
+discharges-asked = Pedido registrado. Quem emite a declaração responde.
+discharges-asked-already = O leitor já tem um pedido aguardando, feito em { $date }. Nada mudou.
+discharges-not-waiting = Este pedido não está mais aguardando: o leitor desistiu, ou outro balcão já respondeu.
+discharges-request-title = Pedido aguardando
+discharges-request-hint = Emitir abaixo a declaração pedida responde ao pedido. Se ela não puder ser emitida, recuse.
+discharges-request-waits = Quem emite a declaração responde.
+discharges-decline-reason = Motivo da recusa (o leitor vai ler)
+discharges-decline = Recusar o pedido
+discharges-declined = Pedido recusado. O leitor lê o motivo na conta dele.
+discharges-ask-title = Pedir a declaração
+discharges-ask-hint = A sua conta não emite a declaração. Registre o pedido em nome do leitor, e quem emite responde.
+discharges-ask-kind = Qual declaração
+discharges-ask-closing-hint = O leitor está deixando a biblioteca. Quando ela for emitida, as reservas são canceladas e o cadastro é encerrado.
+discharges-ask = Registrar o pedido
+discharge-requests-title = Pedidos de nada consta
+discharge-requests-hint = Os leitores que pediram a declaração de que nada devem, do pedido mais antigo para o mais novo. Abra o leitor para emitir a declaração ou recusar o pedido.
+discharge-requests-none = Nenhum pedido aguardando.
+discharge-requests-range = Pedidos { $first } a { $last } de { $total }
+discharge-requests-kind = Declaração
+discharge-requests-asked = Pedido
+discharge-requests-ready = Nada. Já pode ser emitida.
+opac-discharge-title = Nada consta
+opac-discharge-intro = Uma declaração da biblioteca de que você não tem empréstimos e nada deve.
+opac-discharge-closed = O seu cadastro foi encerrado em { $date }, com a declaração de nada consta. Se você está voltando à biblioteca, fale com a equipe no balcão.
+opac-discharge-waiting = Você pediu a declaração "{ $kind }" em { $date }. O pedido aguarda a resposta da biblioteca.
+opac-discharge-withdraw = Desistir do pedido
+opac-discharge-withdrawn = Você desistiu do pedido.
+opac-discharge-declined = Em { $date } a biblioteca recusou o seu pedido da declaração "{ $kind }" por este motivo:
+opac-discharge-stopped = A biblioteca só emite a declaração para quem não tem empréstimo nem débito. O que impede agora:
+opac-discharge-stopped-next = Devolva os exemplares e pague o débito na biblioteca, e depois peça aqui. Veja os detalhes em
+opac-discharge-on-date = Na data
+opac-discharge-on-date-hint = Para rematrícula, renovação de bolsa ou processo administrativo. Diz que hoje você não tem empréstimos e nada deve. Você continua usando a biblioteca.
+opac-discharge-ask-on-date = Pedir a declaração na data
+opac-discharge-closing = Encerramento
+opac-discharge-closing-hint = Para quem está de saída: formatura, transferência, mudança. Quando a biblioteca emitir, as suas reservas são canceladas, a sua inscrição termina e você não pega mais emprestado.
+opac-discharge-closing-confirm = Estou deixando a biblioteca
+opac-discharge-ask-closing = Pedir a declaração de encerramento
+opac-discharge-closing-unconfirmed = Nada foi pedido. Para pedir a declaração de encerramento, marque "Estou deixando a biblioteca" e envie de novo.
+opac-discharge-asked = O seu pedido foi enviado à biblioteca.
+opac-discharge-issued-now = A sua declaração foi emitida. Imprima abaixo.
+opac-discharge-asked-already = Você já tem um pedido aguardando, feito em { $date }. Nada mudou.
+opac-discharge-refused = O pedido não foi enviado: você tem empréstimo ou débito. Veja abaixo o que impede.
+opac-discharge-not-offered = A biblioteca não emite a declaração por aqui no momento. Pergunte no balcão.
+opac-discharge-not-waiting = Este pedido não está mais aguardando: a biblioteca já respondeu, ou você desistiu dele.
+opac-discharge-reversed = A biblioteca estornou esta declaração em { $date }, e o código não vale mais.
+discharge-check-title = Conferir uma declaração de nada consta
+discharge-check-hint = Digite o código impresso no pé da declaração: 16 letras e números.
+discharge-check-code = Código
+discharge-check-do = Conferir
+discharge-check-confirmed = Confirmada.
+discharge-check-on-date = Em { $date }, este leitor não tinha empréstimos nem débitos com a biblioteca.
+discharge-check-closing = Em { $date }, este leitor não tinha empréstimos nem débitos com a biblioteca, e a inscrição dele foi encerrada.
+discharge-check-initials = Iniciais do nome
+discharge-check-branch = Biblioteca
+discharge-check-compare = Compare as iniciais, a data e a biblioteca com o papel que você recebeu.
+discharge-check-not-confirmed = Não confirmada.
+discharge-check-not-confirmed-next = Compare o código com o papel e tente de novo. Se ainda assim não confirmar, fale com a biblioteca que emitiu.
+discharge-check-wait = Muitos códigos não foram confirmados. Aguarde { $minutes ->
+    [one] 1 minuto
+   *[other] { $minutes } minutos
+} e tente de novo.
 claims-list-title = Livros a procurar que leitores dizem ter devolvido
 claims-list-intro = Livros emprestados que um leitor diz já ter devolvido. Estão na ordem das estantes, e nenhum leitor é nomeado.
 claims-list-intro-branch = Livros emprestados que um leitor diz já ter devolvido e que deveriam estar em { $branch }. Estão na ordem das estantes, e nenhum leitor é nomeado. Para ver outra unidade, troque-a no cabeçalho.
@@ -6824,6 +6900,8 @@ studio-field-anonymized = Anonimizado
 studio-relation-loan-branch = Unidade do empréstimo
 studio-relation-return-branch = Unidade da devolução
 studio-entity-movement = Movimento de circulação
+studio-entity-desk-exception = Exceção do balcão
+studio-entity-opac-sign-ins = Entradas no OPAC
 studio-many-movements = Movimentos de circulação
 studio-many-patrons = Leitores
 studio-field-branch-granted = É uma das minhas unidades de relatório
@@ -6833,6 +6911,15 @@ studio-field-happened-on = Aconteceu em
 studio-field-happened-at = Aconteceu em, com a hora
 studio-field-happened-hour = Hora em que aconteceu
 studio-field-renewed-by = Renovado por
+studio-field-exception-kind = Exceção em
+studio-field-exception-on = Aberta em
+studio-field-exception-at = Aberta em (com a hora)
+studio-field-exception-reason = Motivo da exceção
+studio-field-exception-staff = Conta da equipe que abriu
+studio-relation-exception-branch = Unidade da exceção
+studio-field-sign-ins-day = Dia das entradas
+studio-field-sign-ins-category = Categoria dos leitores que entraram
+studio-field-sign-ins = Entradas
 studio-relation-movement-branch = Unidade do movimento
 studio-movement-checkout = Empréstimo
 studio-movement-return = Devolução
@@ -7147,6 +7234,7 @@ studio-send-patron-cards = Adicionar a um lote de carteirinhas
 studio-send-none-holds = O Elzevir ainda não tem uma ferramenta que altere muitas reservas de uma vez. Cada uma se altera na ficha do título ou no cadastro do leitor.
 studio-send-note-patrons = Vão todos os leitores do relatório, não só os desta página. A ferramenta abre em outra aba, e nada muda até você confirmar nela. O Histórico da sua conta registra que você os mandou.
 studio-send-record-batch = Alterar registros em lote
+studio-send-library-list = Adicionar a uma lista da biblioteca
 studio-send-note-records = Vão todos os registros do relatório, não só os desta página. A ferramenta abre em outra aba, e nada muda até você confirmar nela.
 studio-send-none = Essa ferramenta não recebe o que este relatório lista. Rode o relatório de novo e escolha uma das ferramentas que ele oferece.
 studio-send-forbidden = “{ $tool }” pede uma permissão que esta conta não tem: { $permission }. Quem cuida das contas da equipe pode dá-la.
@@ -7536,6 +7624,9 @@ studio-ready-authors = Títulos por autor
 studio-ready-publishers = Editoras com mais títulos
 studio-ready-circulation = Empréstimos, devoluções, renovações e usos locais por unidade
 studio-ready-patrons = Leitores cadastrados e ativos por categoria
+studio-ready-lost = Exemplares perdidos e o custo de repor
+studio-ready-exceptions = Exceções do balcão por motivo
+studio-ready-sign-ins = Entradas no OPAC por categoria
 studio-ready-from = De
 studio-ready-to = Até
 studio-ready-branches = Unidades
@@ -7855,6 +7946,8 @@ library-list-join-close = Fechar
 library-list-join-apply = Adicionar
 library-list-join-failed = Não foi possível salvar a lista. Tente de novo.
 library-list-join-open = Abrir a lista
+library-list-adding-existing = Adicionar a uma lista que já existe
+library-list-adding-hint = Um título que já está na lista continua onde está. Cabem até 5.000 títulos em uma lista. Uma lista nova só aparece no OPAC depois de publicada.
 library-list-join-done = { $count ->
     [0] A lista "{ $name }" está vazia.
     [one] A lista "{ $name }" agora tem um título.
@@ -9882,6 +9975,72 @@ staff-report-branches-keep = Manter
 staff-report-branches-saved = Unidades de relatório salvas: { $granted } concedidas, { $revoked } revogadas.
 staff-report-branch-own = Esta conta não pode conceder unidade de relatório a si mesma. Outra conta que gerencia contas da equipe precisa fazer isso.
 staff-report-branch-gone = Uma unidade do formulário não existe mais; as outras mudanças foram salvas.
+
+## O que o público procurou e não achou (docs/specs/opac/searches-without-result.md)
+missed-title = Buscas sem resultado
+missed-intro = O que o público procurou no catálogo e não achou. Um termo daqui pode ser um livro a comprar, outro nome de um assunto que a biblioteca tem, ou ruído.
+missed-limits = Não fica registrado quem procurou. Termos procurados uma única vez e números que parecem documento ou telefone nunca aparecem. Uma busca do último quarto de hora pode ainda não estar aqui, e se perde se faltar energia.
+missed-period = Período
+missed-period-days = Últimos { $days } dias
+missed-total = { $count ->
+    [0] Nenhum termo foi procurado duas vezes sem resultado neste período.
+    [one] 1 termo
+   *[other] { $count } termos
+}
+missed-term = O que foi procurado
+missed-searches = Buscas
+missed-days = Em quantos dias
+missed-last = Último dia
+missed-now = Acha hoje
+missed-now-count = { $count ->
+    [0] Nada
+    [one] 1 registro
+   *[other] { $count } registros
+}
+missed-now-unknown = Não foi possível conferir
+missed-actions = Ações
+missed-suggest = Sugerir compra
+missed-suggest-of = Sugerir compra: { $term }
+missed-authority = Levar a uma autoridade
+missed-authority-of = Levar a uma autoridade: { $term }
+missed-noise = Ruído
+missed-noise-of = Ruído: { $term }
+missed-noise-done = Marcado como ruído, e não é mais contado: { $term }.
+missed-count-again = Voltar a contar
+missed-count-again-of = Voltar a contar: { $term }
+missed-counted-again = Volta a ser contado a partir de agora: { $term }.
+missed-pages = Páginas das buscas sem resultado
+missed-back = Buscas sem resultado
+missed-noise-title = Termos marcados como ruído
+missed-noise-intro = Estes termos não são contados. Cada marca termina depois de 180 dias, porque um termo pode ser o nome de alguém; se ainda for procurado, ele volta à lista.
+missed-noise-total = { $count ->
+    [0] Nenhum termo está marcado como ruído.
+    [one] 1 termo
+   *[other] { $count } termos
+}
+missed-marked = Marcado em
+missed-authority-title = Levar um termo a uma autoridade
+missed-authority-intro = Quem procurar “{ $term }” vai achar os registros da autoridade que você escolher. O termo entra nos termos de busca dela e não aparece para o público.
+missed-authority-search = Começo do nome do assunto, da pessoa ou da organização
+missed-authority-find = Procurar
+missed-authority-subjects = { $total ->
+    [0] Nenhum assunto encontrado
+   *[other] Assuntos: { $shown } de { $total }
+}
+missed-authority-agents = { $total ->
+    [0] Nenhuma pessoa ou organização encontrada
+   *[other] Pessoas e organizações: { $shown } de { $total }
+}
+missed-authority-name = Nome
+missed-authority-works = Obras
+missed-authority-works-count = { $count }
+missed-authority-choose = Escolher
+missed-authority-choose-of = Escolher { $heading }
+missed-authority-done = Termo incluído na autoridade: { $term }. A busca o encontra em alguns instantes.
+missed-authority-known = Nada mudou: esta autoridade já tem este termo. A busca pode levar alguns instantes para achá-lo.
+missed-authority-full = Nada mudou: esta autoridade já tem 50 termos de busca, o máximo. Retire um no registro dela antes.
+missed-authority-changed = Nada mudou: alguém editou esta autoridade no mesmo momento. Escolha-a de novo.
+missed-authority-gone = Nada mudou: esta autoridade não está mais no catálogo. Procure-a de novo.
 
 ## Fiadores
 guarantors-title = Fiadores

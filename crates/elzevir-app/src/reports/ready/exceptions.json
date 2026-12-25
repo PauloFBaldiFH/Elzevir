@@ -1,0 +1,17 @@
+{
+    "version": 2, "entity": "desk_exception",
+    "questions": [
+        {"name": "from", "title": "studio-ready-from"},
+        {"name": "to", "title": "studio-ready-to"}
+    ],
+    "show": {"summary": {
+        "groups": [{"field": "branch.name"}, {"field": "reason"}],
+        "across": "kind",
+        "measures": [{"of": {"count": "kind"}}],
+        "totals": true
+    }},
+    "filter": {"all": [
+        {"where": {"field": "opened_on", "is": {"at_least": {"question": "from"}}}},
+        {"where": {"field": "opened_on", "is": {"at_most": {"question": "to"}}}}
+    ]}
+}

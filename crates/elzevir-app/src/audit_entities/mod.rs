@@ -446,7 +446,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         // The run is in the history of its task (tasks.md, item 5).
         // What a person asked for, and not what the server does every hour.
         WriteCommand::Tasks(TaskCommand::Ask { task, .. }) => one(E::Task, task.number()),
-        WriteCommand::Tasks(_) | WriteCommand::Photograph(_) | WriteCommand::KeepMissedSearches(_) => Touched::Nothing(Untouched::Run),
+        WriteCommand::Tasks(_) | WriteCommand::Photograph(_) | WriteCommand::MissedSearches(_) => Touched::Nothing(Untouched::Run),
     }
 }
 
@@ -685,7 +685,10 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
             .id(E::Patron, id.0)
             .ids(E::Patron, guarantors.iter().filter_map(guarantor_patron))
             .or(Untouched::Run),
-        PatronCommand::ApplyRetention { .. } => Touched::Nothing(Untouched::Run),
+        // The count is of nobody.
+        PatronCommand::ApplyRetention { .. } | PatronCommand::CountSignIn { .. } => {
+            Touched::Nothing(Untouched::Run)
+        }
         PatronCommand::MigrateKoha(_)
         | PatronCommand::MigrateKohaCirculation(_)
         | PatronCommand::MigrateKohaAccounts(_)

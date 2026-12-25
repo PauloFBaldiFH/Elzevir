@@ -15,7 +15,13 @@ mod report_statement;
 mod self_renewal;
 mod staff_invoices;
 mod staff_repository;
-pub use staff_discharges::{DischargeRow, StaffDischarges, StoppedBy};
+pub use opac_discharges::{
+    DischargeAnswer, OpacDischargeCheck, OpacDischargeRow, OpacDischargeWaiting, OpacDischarges,
+};
+pub use staff_discharge_requests::{DischargeRequestRow, StaffDischargeRequests};
+pub use staff_discharges::{
+    DischargeRequested, DischargeRow, DischargeWork, StaffDischarges, StoppedBy,
+};
 pub use staff_invoices::{
     AdjustmentView, AdjustmentsView, AwaitingRow, FundReceivedRow, InvoiceButton, InvoiceDuplicate,
     InvoiceFilterView, InvoiceForm, InvoiceLineRow, InvoiceLinesView, InvoiceRow, MergeRow,
@@ -116,6 +122,7 @@ mod staff_order_search;
 mod staff_refusal;
 mod staff_serial_alerts;
 pub use staff_capture::StaffCapture;
+mod opac_discharges;
 mod patron_sections;
 mod relation_map;
 mod staff_account;
@@ -125,6 +132,7 @@ mod staff_card_batches;
 mod staff_card_designs;
 mod staff_card_print;
 mod staff_claims_to_look_for;
+mod staff_discharge_requests;
 mod staff_discharges;
 mod staff_enrolments_ending;
 mod staff_expiry_worklist;
@@ -148,6 +156,7 @@ mod staff_label_print;
 mod staff_label_range;
 mod staff_late_orders;
 mod staff_library_lists;
+mod staff_missed_searches;
 mod staff_navigation;
 mod staff_notice_center;
 mod staff_notice_rules;
@@ -420,7 +429,11 @@ pub use staff_label_range::StaffLabelRange;
 pub use staff_late_orders::{LateOrderRow, LateVendorChoice, StaffLateOrders};
 pub use staff_library_lists::{
     LibraryListChoice, LibraryListEntryRow, LibraryListOption, LibraryListRow, ListSortChoice,
-    StaffLibraryList, StaffLibraryLists,
+    StaffLibraryList, StaffLibraryListAdding, StaffLibraryLists,
+};
+pub use staff_missed_searches::{
+    MissedAuthorityGroup, MissedAuthorityPage, MissedAuthorityView, MissedNoisePage,
+    MissedPeriodView, MissedSearchesPage, MissedTermView, NoiseTermView,
 };
 pub use staff_navigation::{HubPlace, PinGroup, PinRow, StaffNavigation};
 pub use staff_notice_center::{NoticeRow, NoticeTab, RunRow, StaffNoticeCenter};

@@ -32,7 +32,7 @@ pub(crate) const PATRON_IDLE: Duration = Duration::from_mins(30);
 /// Refusals in a row that lock a card (spec, item 7).
 const MAX_FAILURES: u32 = 5;
 /// How long the refusals count, and how long a card stays locked.
-const WINDOW: Duration = Duration::from_mins(15);
+pub(crate) const WINDOW: Duration = Duration::from_mins(15);
 /// Most cards followed at once, so that random card numbers cannot fill memory.
 const MAX_FOLLOWED: usize = 10_000;
 
@@ -79,6 +79,13 @@ impl Default for Attempts {
 }
 
 impl Attempts {
+    /// Counts that start the wait at the `wrong`th refusal.
+    pub(crate) fn of(wrong: u32) -> Self {
+        let attempts = Self::default();
+        attempts.wait_after(wrong);
+        attempts
+    }
+
     /// Starts the wait at the `wrong`th refusal; the counts already kept go on.
     pub(crate) fn wait_after(&self, wrong: u32) {
         self.most.store(wrong, Ordering::Relaxed);
@@ -307,9 +314,11 @@ pub(crate) async fn log_in_patron(
         }
     };
     state.inner.attempts.succeeded(&card);
+    let patron = identity.id;
     let Ok(id) = state.inner.patron_sessions.start(identity) else {
         return (StatusCode::INTERNAL_SERVER_ERROR, "internal error").into_response();
     };
+    count(&state, patron).await;
     let mut response = Redirect::to(back.as_deref().unwrap_or("/conta")).into_response();
     set_cookie(
         &mut response,
@@ -317,6 +326,15 @@ pub(crate) async fn log_in_patron(
     );
     set_cookie(&mut response, &expired_cookie(LOGIN_CSRF_COOKIE));
     response
+}
+
+/// Counts the sign-in for the reports of the library, without keeping who.
+async fn count(state: &AppState, patron: elzevir_domain::patron::PatronId) {
+    let (Some(accounts), day) = (state.accounts.clone(), crate::patrons::today(state)) else {
+        return;
+    };
+    // A count that cannot be written is given up: a busy store does not keep a patron out.
+    let _uncounted = tokio::task::spawn_blocking(move || accounts.count_sign_in(patron, day)).await;
 }
 
 /// Fields of the sign-out button.

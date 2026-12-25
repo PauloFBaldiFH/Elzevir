@@ -352,6 +352,10 @@ hub-pending-erasure-requests = { $count ->
     [one] 1 request to erase data
    *[other] { $count } requests to erase data
 }
+hub-pending-discharge-requests = { $count ->
+    [one] 1 request for a discharge
+   *[other] { $count } requests for a discharge
+}
 tool-import = Import records
 tool-holds-to-pull = Holds to pull
 tool-holds-waiting = Holds waiting for pickup
@@ -666,6 +670,8 @@ library-list-join-close = Close
 library-list-join-apply = Add
 library-list-join-failed = The list could not be saved. Try again.
 library-list-join-open = Open the list
+library-list-adding-existing = Add to a list you have
+library-list-adding-hint = A title already in the list stays where it is. Up to 5,000 titles fit in one list. A new list stays out of the OPAC until you publish it.
 library-list-join-done = { $count ->
     [one] The list "{ $name }" now has one title.
    *[other] The list "{ $name }" now has { $count } titles.
@@ -3430,6 +3436,9 @@ choice-lost-status-when-writeoff-search = lost, written off, write-off, status, 
 choice-group-discharges = Discharge
 choice-use-discharge = Does the library issue the statement that a patron owes nothing?
 choice-use-discharge-search = discharge, clearance, statement, owes nothing, certificate, leaving, useDischarge
+choice-discharge-on-date-at-once = Is a statement "on the date" that the patron asks for issued at once, without waiting for a person?
+choice-discharge-on-date-at-once-search = discharge, clearance, request, automatic, at once, account
+choice-discharge-on-date-at-once-no-origin = Koha has no preference for this: every request there waits for a person.
 choice-group-return-claims = Returns the patron claims
 choice-claim-returned-charge-fee = When a patron says a book on loan was already returned, is the loss of the book charged at once?
 choice-claim-returned-charge-fee-search = claim, returned, already returned, lost, charge, fee, replacement, ClaimReturnedChargeFee
@@ -7035,6 +7044,9 @@ trail-circ-settle-return-claim-brought = Return the patron claimed: the patron b
 trail-circ-issue-discharge = Discharge issued, on the date
 trail-circ-close-with-discharge = Discharge issued and record closed
 trail-circ-reverse-discharge = Discharge reversed
+trail-circ-ask-discharge = Discharge requested
+trail-circ-withdraw-discharge-request = Request for a discharge withdrawn by the patron
+trail-circ-decline-discharge-request = Request for a discharge declined
 trail-circ-mark-loan-notes = { $state ->
     [on] Patron’s note about the loan marked as seen
    *[off] Patron’s note about the loan marked as not seen
@@ -7585,6 +7597,72 @@ discharge-paper-on-date = We state that { $name } had, on { $date }, no loans an
 discharge-paper-closing = We state that { $name } had, on { $date }, no loans and no debts with this library, and that their enrolment was closed on that day.
 discharge-paper-issued = Issued on { $date }.
 discharge-paper-id-number = ID number: { $number }
+discharge-paper-check = Check this statement at { $address }
+discharge-paper-check-on-site = Check this statement on the library's website, at /nada-consta
+discharges-asked-by-patron = Asked by the patron on { $date }
+discharges-asked-at-desk-by = Recorded at the desk by { $login } on { $date }
+discharges-asked-at-desk = Recorded at the desk on { $date }
+discharges-asked = Request recorded. Whoever issues discharges answers it.
+discharges-asked-already = The patron already has a request waiting, made on { $date }. Nothing changed.
+discharges-not-waiting = This request no longer waits: the patron withdrew it, or it was answered at another desk.
+discharges-request-title = Request that waits
+discharges-request-hint = Issuing below the statement that was asked for answers the request. If it cannot be issued, decline it.
+discharges-request-waits = Whoever issues discharges answers it.
+discharges-decline-reason = Why it is declined (the patron reads it)
+discharges-decline = Decline the request
+discharges-declined = Request declined. The patron reads the reason on their account.
+discharges-ask-title = Request the discharge
+discharges-ask-hint = Your account does not issue discharges. Record the request in the patron's name, and whoever issues them answers it.
+discharges-ask-kind = Which statement
+discharges-ask-closing-hint = The patron is leaving the library. When it is issued, the holds are cancelled and the record is closed.
+discharges-ask = Record the request
+discharge-requests-title = Requests for a discharge
+discharge-requests-hint = The patrons who asked for the statement that they owe nothing, the oldest first. Open the patron to issue it or to decline the request.
+discharge-requests-none = No request waits.
+discharge-requests-range = Requests { $first } to { $last } of { $total }
+discharge-requests-kind = Statement
+discharge-requests-asked = Request
+discharge-requests-ready = Nothing. It can be issued.
+opac-discharge-title = Discharge
+opac-discharge-intro = A statement from the library that you have no loans and owe nothing.
+opac-discharge-closed = Your record was closed on { $date }, with a discharge. If you are coming back to the library, talk to the staff at the desk.
+opac-discharge-waiting = You asked for the statement "{ $kind }" on { $date }. The request waits for the library's answer.
+opac-discharge-withdraw = Withdraw the request
+opac-discharge-withdrawn = You withdrew the request.
+opac-discharge-declined = On { $date } the library declined your request for the statement "{ $kind }" for this reason:
+opac-discharge-stopped = The library issues the statement only to a patron with no loans and no debt. What stops it now:
+opac-discharge-stopped-next = Return the items and pay the debt at the library, and then ask here. See the details in
+opac-discharge-on-date = On the date
+opac-discharge-on-date-hint = To enrol again, renew a grant or for an administrative process. It says that today you have no loans and owe nothing. You go on using the library.
+opac-discharge-ask-on-date = Ask for the statement on the date
+opac-discharge-closing = Closing
+opac-discharge-closing-hint = For those who are leaving: graduation, transfer, moving away. When the library issues it, your holds are cancelled, your enrolment ends and you can no longer borrow.
+opac-discharge-closing-confirm = I am leaving the library
+opac-discharge-ask-closing = Ask for the closing statement
+opac-discharge-closing-unconfirmed = Nothing was asked. To ask for the closing statement, check "I am leaving the library" and send it again.
+opac-discharge-asked = Your request was sent to the library.
+opac-discharge-issued-now = Your statement was issued. Print it below.
+opac-discharge-asked-already = You already have a request waiting, made on { $date }. Nothing changed.
+opac-discharge-refused = The request was not sent: you have a loan or a debt. See below what stops it.
+opac-discharge-not-offered = The library does not issue discharges here now. Ask at the desk.
+opac-discharge-not-waiting = This request no longer waits: the library already answered it, or you withdrew it.
+opac-discharge-reversed = The library reversed this statement on { $date }, and its code no longer holds.
+discharge-check-title = Check a discharge
+discharge-check-hint = Type the code printed at the foot of the statement: 16 letters and digits.
+discharge-check-code = Code
+discharge-check-do = Check
+discharge-check-confirmed = Confirmed.
+discharge-check-on-date = On { $date }, this patron had no loans and no debts with the library.
+discharge-check-closing = On { $date }, this patron had no loans and no debts with the library, and their enrolment was closed.
+discharge-check-initials = Initials of the name
+discharge-check-branch = Library
+discharge-check-compare = Compare the initials, the day and the library with the paper you received.
+discharge-check-not-confirmed = Not confirmed.
+discharge-check-not-confirmed-next = Compare the code with the paper and try again. If it is still not confirmed, talk to the library that issued it.
+discharge-check-wait = Too many codes were not confirmed. Wait { $minutes ->
+    [one] 1 minute
+   *[other] { $minutes } minutes
+} and try again.
 claims-list-title = Books to look for that patrons say they returned
 claims-list-intro = Books on loan that a patron says are already back. They are in the order of the shelves, and no patron is named.
 claims-list-intro-branch = Books on loan that a patron says are already back, and that should be at { $branch }. They are in the order of the shelves, and no patron is named. To see another branch, change it in the header.
@@ -8412,6 +8490,8 @@ studio-field-anonymized = Anonymized
 studio-relation-loan-branch = Checkout branch
 studio-relation-return-branch = Return branch
 studio-entity-movement = Circulation movement
+studio-entity-desk-exception = Desk exception
+studio-entity-opac-sign-ins = Sign-ins to the OPAC
 studio-many-movements = Circulation movements
 studio-many-patrons = Patrons
 studio-field-branch-granted = One of my report branches
@@ -8421,6 +8501,15 @@ studio-field-happened-on = Happened on
 studio-field-happened-at = Happened on, with the time
 studio-field-happened-hour = Hour it happened
 studio-field-renewed-by = Renewed by
+studio-field-exception-kind = Exception in
+studio-field-exception-on = Opened on
+studio-field-exception-at = Opened at
+studio-field-exception-reason = Reason for the exception
+studio-field-exception-staff = Staff account that opened it
+studio-relation-exception-branch = Branch of the exception
+studio-field-sign-ins-day = Day of the sign-ins
+studio-field-sign-ins-category = Category of the patrons who signed in
+studio-field-sign-ins = Sign-ins
 studio-relation-movement-branch = Branch of the movement
 studio-movement-checkout = Checkout
 studio-movement-return = Return
@@ -8735,6 +8824,7 @@ studio-send-patron-cards = Add to a card batch
 studio-send-none-holds = Elzevir has no tool yet that changes many holds at once. Each one is changed on the record of its title or of its patron.
 studio-send-note-patrons = Every patron of the report goes, not only those on this page. The tool opens in another tab, and nothing changes until you confirm there. The History of your account notes that you sent them.
 studio-send-record-batch = Change records in batch
+studio-send-library-list = Add to a library list
 studio-send-note-records = Every record of the report goes, not only those on this page. The tool opens in another tab, and nothing changes until you confirm there.
 studio-send-none = That tool does not take what this report lists. Run the report again and choose one of the tools it offers.
 studio-send-forbidden = “{ $tool }” needs a permission this account does not have: { $permission }. Whoever manages the staff accounts can give it.
@@ -9124,6 +9214,9 @@ studio-ready-authors = Titles by author
 studio-ready-publishers = Publishers with the most titles
 studio-ready-circulation = Checkouts, returns, renewals, and in-house uses by branch
 studio-ready-patrons = Registered and active patrons by category
+studio-ready-lost = Lost Items and what replacing them costs
+studio-ready-exceptions = Desk exceptions by reason
+studio-ready-sign-ins = Sign-ins to the OPAC by category
 studio-ready-from = From
 studio-ready-to = To
 studio-ready-branches = Branches
@@ -9888,6 +9981,72 @@ staff-report-branches-keep = Keep them
 staff-report-branches-saved = Report branches saved: { $granted } granted, { $revoked } revoked.
 staff-report-branch-own = This account cannot grant a report branch to itself. Another account that manages staff accounts must do it.
 staff-report-branch-gone = A branch on the form no longer exists; the other changes were saved.
+
+## What the public searched for and did not find (docs/specs/opac/searches-without-result.md)
+missed-title = Searches without a result
+missed-intro = What the public searched for in the online catalog and did not find. A term here may be a book to buy, another name for a subject you have, or noise.
+missed-limits = Nobody who searched is recorded. Terms searched only once, and numbers that look like documents or phones, are never shown. A search of the last quarter of an hour may not be here yet, and is lost if the power fails.
+missed-period = Period
+missed-period-days = Last { $days } days
+missed-total = { $count ->
+    [0] No term was searched twice without a result in this period.
+    [one] 1 term
+   *[other] { $count } terms
+}
+missed-term = What was searched
+missed-searches = Searches
+missed-days = On how many days
+missed-last = Last day
+missed-now = Finds today
+missed-now-count = { $count ->
+    [0] Nothing
+    [one] 1 record
+   *[other] { $count } records
+}
+missed-now-unknown = Could not check
+missed-actions = Actions
+missed-suggest = Suggest a purchase
+missed-suggest-of = Suggest a purchase: { $term }
+missed-authority = Lead to an authority
+missed-authority-of = Lead to an authority: { $term }
+missed-noise = Noise
+missed-noise-of = Noise: { $term }
+missed-noise-done = Marked as noise, and no longer counted: { $term }.
+missed-count-again = Count again
+missed-count-again-of = Count again: { $term }
+missed-counted-again = Counted again from now on: { $term }.
+missed-pages = Pages of the searches without a result
+missed-back = Searches without a result
+missed-noise-title = Terms marked as noise
+missed-noise-intro = These terms are not counted. Each mark ends after 180 days, because a term may be somebody’s name; if it is still searched, it comes back to the list.
+missed-noise-total = { $count ->
+    [0] No term is marked as noise.
+    [one] 1 term
+   *[other] { $count } terms
+}
+missed-marked = Marked on
+missed-authority-title = Lead a term to an authority
+missed-authority-intro = Who searches for “{ $term }” will find the records of the authority you choose. The term is added to its search terms and is not shown to the public.
+missed-authority-search = Start of the name of the subject, person or organization
+missed-authority-find = Find
+missed-authority-subjects = { $total ->
+    [0] No subject found
+   *[other] Subjects: { $shown } of { $total }
+}
+missed-authority-agents = { $total ->
+    [0] No person or organization found
+   *[other] People and organizations: { $shown } of { $total }
+}
+missed-authority-name = Name
+missed-authority-works = Works
+missed-authority-works-count = { $count }
+missed-authority-choose = Choose
+missed-authority-choose-of = Choose { $heading }
+missed-authority-done = Term added to the authority: { $term }. The search finds it in a few moments.
+missed-authority-known = Nothing changed: this authority already has this term. The search may need a few moments to find it.
+missed-authority-full = Nothing changed: this authority already has 50 search terms, the most it can have. Remove one in its record first.
+missed-authority-changed = Nothing changed: somebody edited this authority at the same moment. Choose it again.
+missed-authority-gone = Nothing changed: this authority is no longer in the catalog. Look for it again.
 
 ## Guarantors (docs/specs/circulation/guarantors.md)
 guarantors-title = Guarantors
