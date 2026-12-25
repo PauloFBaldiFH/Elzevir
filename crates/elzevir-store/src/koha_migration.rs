@@ -127,6 +127,7 @@ fn save_branch(
             ],
         )?;
         crate::registries::prefix_from_koha_code(connection, id, &branch.code)?;
+        save_network(connection, id, branch)?;
         done.branches_updated += 1;
     } else {
         connection.execute(
@@ -136,9 +137,19 @@ fn save_branch(
         let id = connection.last_insert_rowid();
         set_code(connection, Coded::Branch, id, &branch.code)?;
         crate::registries::prefix_from_koha_code(connection, id, &branch.code)?;
+        save_network(connection, id, branch)?;
         done.branches_created += 1;
     }
     Ok(())
+}
+
+/// The network Koha had for the branch (`branchip`); without one, what the library typed stays
+/// (staff-profiles.md, item 60).
+fn save_network(connection: &Connection, id: i64, branch: &KohaBranch) -> Result<(), StoreError> {
+    match branch.network.as_deref() {
+        Some(network) => crate::registries::set_work_network(connection, id, Some(network)),
+        None => Ok(()),
+    }
 }
 
 /// Item 7: a category migrated before stays; one with the name is used; else a new one.

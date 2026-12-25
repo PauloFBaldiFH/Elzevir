@@ -3004,6 +3004,70 @@ const MAINTENANCE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac],
 };
 
+/// `staff.accounts.ask_branch`.
+const ASK_BRANCH: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.ask_branch",
+    domain: ChoiceDomain::Staff,
+    column: "ask_branch",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ForceLibrarySelection"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-ask-branch",
+    search_words: "choice-ask-branch-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `staff.accounts.branch_by_network`.
+const BRANCH_BY_NETWORK: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.branch_by_network",
+    domain: ChoiceDomain::Staff,
+    column: "branch_by_network",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["StaffLoginLibraryBasedOnIP"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-branch-by-network",
+    search_words: "choice-branch-by-network-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `staff.accounts.branch_only_from_network`.
+const BRANCH_ONLY_FROM_NETWORK: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.branch_only_from_network",
+    domain: ChoiceDomain::Staff,
+    column: "branch_only_from_network",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["StaffLoginRestrictLibraryByIP"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-branch-only-from-network",
+    search_words: "choice-branch-only-from-network-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `staff.accounts.limited_item_fields`.
 const LIMITED_ITEM_FIELDS: ChoiceInfo = ChoiceInfo {
     key: "staff.accounts.limited_item_fields",
@@ -3171,6 +3235,28 @@ const FIRST_WEEKDAY: ChoiceInfo = ChoiceInfo {
     group: "choice-group-staff-interface",
     question: "choice-first-weekday",
     search_words: "choice-first-weekday-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `staff.interface.own_branch_items`.
+const OWN_BRANCH_ITEMS: ChoiceInfo = ChoiceInfo {
+    key: "staff.interface.own_branch_items",
+    domain: ChoiceDomain::Staff,
+    column: "own_branch_items",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["FilterSearchResultsByLoggedInBranch"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-interface",
+    question: "choice-own-branch-items",
+    search_words: "choice-own-branch-items-search",
     permission: ChoicePermission::System,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk],
@@ -3435,6 +3521,12 @@ pub enum ChoiceKey {
     PatronDetails,
     /// `opac.portal.maintenance`.
     Maintenance,
+    /// `staff.accounts.ask_branch`.
+    AskBranch,
+    /// `staff.accounts.branch_by_network`.
+    BranchByNetwork,
+    /// `staff.accounts.branch_only_from_network`.
+    BranchOnlyFromNetwork,
     /// `staff.accounts.limited_item_fields`.
     LimitedItemFields,
     /// `staff.accounts.protect_system_accounts`.
@@ -3449,11 +3541,13 @@ pub enum ChoiceKey {
     DeskSounds,
     /// `staff.interface.first_weekday`.
     FirstWeekday,
+    /// `staff.interface.own_branch_items`.
+    OwnBranchItems,
 }
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 135] = [
+    pub const ALL: [Self; 139] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -3582,6 +3676,9 @@ impl ChoiceKey {
         Self::PasswordChange,
         Self::PatronDetails,
         Self::Maintenance,
+        Self::AskBranch,
+        Self::BranchByNetwork,
+        Self::BranchOnlyFromNetwork,
         Self::LimitedItemFields,
         Self::ProtectSystemAccounts,
         Self::RecordSignIns,
@@ -3589,6 +3686,7 @@ impl ChoiceKey {
         Self::WrongPasswordsBeforeWait,
         Self::DeskSounds,
         Self::FirstWeekday,
+        Self::OwnBranchItems,
     ];
 
     /// What the registry declares about this choice.
@@ -3726,6 +3824,9 @@ impl ChoiceKey {
             Self::PasswordChange => &PASSWORD_CHANGE,
             Self::PatronDetails => &PATRON_DETAILS,
             Self::Maintenance => &MAINTENANCE,
+            Self::AskBranch => &ASK_BRANCH,
+            Self::BranchByNetwork => &BRANCH_BY_NETWORK,
+            Self::BranchOnlyFromNetwork => &BRANCH_ONLY_FROM_NETWORK,
             Self::LimitedItemFields => &LIMITED_ITEM_FIELDS,
             Self::ProtectSystemAccounts => &PROTECT_SYSTEM_ACCOUNTS,
             Self::RecordSignIns => &RECORD_SIGN_INS,
@@ -3733,6 +3834,7 @@ impl ChoiceKey {
             Self::WrongPasswordsBeforeWait => &WRONG_PASSWORDS_BEFORE_WAIT,
             Self::DeskSounds => &DESK_SOUNDS,
             Self::FirstWeekday => &FIRST_WEEKDAY,
+            Self::OwnBranchItems => &OWN_BRANCH_ITEMS,
         }
     }
 

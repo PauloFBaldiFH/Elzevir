@@ -45,6 +45,9 @@ fn branches_and_categories() {
         central.url.as_deref(),
         Some("https://biblioteca.example.org")
     );
+    assert_eq!(central.network.as_deref(), Some("192.168.1.0/24"));
+    // What cannot be read as an address is no network.
+    assert_eq!(plan.branches[1].network, None);
     assert_eq!(plan.branches[1].address, None);
     let periods: Vec<_> = plan
         .categories
