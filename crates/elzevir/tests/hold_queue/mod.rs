@@ -483,3 +483,87 @@ fn a_long_queue_offers_a_purchase_suggestion_that_cites_it() {
     }
     drop(server);
 }
+
+/// Saves how many holds for each Item a queue may have, on the screen of the choices, and
+/// returns what the preview said before.
+fn choose_holds_per_item(address: SocketAddr, who: &str, number: u32) -> String {
+    let choices = "/equipe/admin/escolhas";
+    let headers = format!("{who}Content-Type: application/x-www-form-urlencoded\r\n");
+    let page = request(address, "GET", choices, who, "");
+    assert_status(&page, 200);
+    let token = csrf(&page).to_owned();
+    // The form gives the version of the row right before the name of its choice.
+    let (before, _) = page
+        .split_once("value=\"circulation.holds.holds_per_item\"")
+        .unwrap();
+    let (_, form) = before.rsplit_once("<form").unwrap();
+    let row_version = after(form, "name=\"row_version\" value=\"");
+    let post = |action: &str| {
+        let fields = format!(
+            "csrf={token}&row_version={row_version}&choice=circulation.holds.holds_per_item\
+             &value=number&amount={number}&action={action}"
+        );
+        request(address, "POST", choices, &headers, &fields)
+    };
+    let preview = post("preview");
+    assert_status(&preview, 200);
+    assert_status(&post("save"), 303);
+    preview
+}
+
+#[test]
+fn the_number_the_library_chose_changes_the_list_the_queue_and_the_purchase_alike() {
+    let data = tempfile::tempdir().unwrap();
+    let (_, instance) = queued(data.path());
+    let (server, address) = start(data.path());
+    let who = sign_in(address, "compra");
+    let admin = sign_in(address, "regras");
+    let path = format!("{TITLES}/{instance}");
+    let form = format!("/equipe/aquisicao/sugestoes/nova?fila={instance}");
+    let long = format!("{TITLES}?ordem=fila&#38;longas=1");
+    let get = |path: &str| request(address, "GET", path, &who, "");
+
+    // Koha's 3: 61 holds for 2 Items ask for 19 more.
+    let list = get(TITLES);
+    assert!(list.contains("<td>19</td>"), "{list}");
+    assert!(
+        list.contains(&format!(
+            "<a href=\"{long}\">See only the long queue (more than 3 holds"
+        )),
+        "{list}"
+    );
+
+    let preview = choose_holds_per_item(address, &admin, 10);
+    assert!(
+        preview.contains("Titles whose hold queue is long: 1 now, 1 with"),
+        "{preview}"
+    );
+    let list = get(&format!("{TITLES}?ordem=fila&longas=1"));
+    assert!(
+        list.contains("One queue has more than 10 holds") && list.contains("<td>5</td>"),
+        "{list}"
+    );
+    assert!(get(&path).contains("5 more Items would bring it down to 10 for each."));
+    assert!(get(&form).contains("value=\"5\""));
+
+    // Past what the queue has, it is long nowhere.
+    let preview = choose_holds_per_item(address, &admin, 31);
+    assert!(
+        preview.contains("Titles whose hold queue is long: 1 now, 0 with"),
+        "{preview}"
+    );
+    let list = get(TITLES);
+    assert!(
+        list.contains("Dom Casmurro") && !list.contains("See only"),
+        "{list}"
+    );
+    let list = get(&format!("{TITLES}?ordem=fila&longas=1"));
+    assert!(
+        list.contains("No queue has more than 31 holds") && list.contains("See every queue"),
+        "{list}"
+    );
+    assert!(!get(&path).contains("bring it down"));
+    let opened = get(&form);
+    assert!(opened.contains("61 holds for 2 Items") && !opened.contains("value=\"5\""));
+    drop(server);
+}

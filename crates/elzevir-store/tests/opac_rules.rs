@@ -534,12 +534,17 @@ fn the_repository_off_hides_the_record_that_had_only_its_deposit() {
         on,
         row_version,
     };
-    let state = |on, row_version| {
-        vec![ModuleState {
-            module: Module::Repository,
-            on,
-            row_version,
-        }]
+    let state = |on, row_version| ModuleState {
+        module: Module::Repository,
+        on,
+        row_version,
+    };
+    let now = |store: &ElzevirStore| {
+        let modules = store.modules().unwrap();
+        let mut found = modules
+            .into_iter()
+            .filter(|state| state.module == Module::Repository);
+        found.next().unwrap()
     };
     let kept = ModuleUse::Repository(RepositoryUse {
         published: 2,
@@ -549,14 +554,14 @@ fn the_repository_off_hides_the_record_that_had_only_its_deposit() {
     });
 
     // As every library starts; the preview changes nothing.
-    assert_eq!(store.modules().unwrap(), state(true, 0));
+    assert_eq!(now(store), state(true, 0));
     assert_eq!(store.use_of(Module::Repository).unwrap(), kept);
     assert!(library.is_public(thesis));
 
     let before = library.cursor();
     long_ago();
     store.change_module(admin, switch(false, 0)).unwrap();
-    assert_eq!(store.modules().unwrap(), state(false, 1));
+    assert_eq!(now(store), state(false, 1));
     assert!(!store.module_switches().is_on(Module::Repository));
     assert!(!library.is_public(thesis) && library.is_public(on_the_shelf));
     assert_eq!(
@@ -584,7 +589,7 @@ fn the_repository_off_hides_the_record_that_had_only_its_deposit() {
         assert_eq!(store.change_module(actor, command), Err(refusal));
     }
     assert_eq!(store.digest().unwrap(), digest);
-    assert_eq!(store.modules().unwrap(), state(false, 1));
+    assert_eq!(now(store), state(false, 1));
     assert!(!store.module_switches().is_on(Module::Repository));
 
     // The choice outlives the server.
@@ -593,7 +598,7 @@ fn the_repository_off_hides_the_record_that_had_only_its_deposit() {
     assert!(!store.module_switches().is_on(Module::Repository));
     store.change_module(admin, switch(true, 1)).unwrap();
     assert!(store.module_switches().is_on(Module::Repository));
-    assert_eq!(store.modules().unwrap(), state(true, 2));
+    assert_eq!(now(store), state(true, 2));
     assert!(library.is_public(thesis));
 }
 

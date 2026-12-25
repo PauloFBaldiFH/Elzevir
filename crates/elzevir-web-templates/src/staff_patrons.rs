@@ -14,6 +14,8 @@ pub struct StaffPatrons<'a> {
     pub t: &'a I18n,
     /// What was typed.
     pub query: &'a str,
+    /// Where the field asks for suggestions, when the library wants them.
+    pub suggests: Option<&'static str>,
     /// Whether a search ran, so "nothing found" can show.
     pub searched: bool,
     /// Whose patrons the account sees, when not every branch's (docs/specs/operations/
@@ -516,6 +518,9 @@ pub struct LoanLine {
     /// Whether the patron says it was already returned, and the claim is open
     /// (docs/specs/circulation/return-claims.md, item 25).
     pub claimed: bool,
+    /// "Made without the server, sent on …", when it was
+    /// (docs/specs/circulation/offline.md, item 34).
+    pub offline: Option<String>,
 }
 
 /// A line of the patron's account as shown.
@@ -1553,6 +1558,7 @@ mod tests {
 
     fn loan(item: i64, new: bool) -> LoanLine {
         LoanLine {
+            offline: None,
             barcode: item.to_string(),
             title: String::new(),
             item,

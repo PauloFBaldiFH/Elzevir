@@ -147,6 +147,35 @@ pub(crate) async fn active(state: &AppState, session: &ActiveSession) -> Option<
         .map(|branch| BranchId(branch.id))
 }
 
+/// The branch a screen of rules opens at (item 61): the one its address names, zero being
+/// every branch; without one, the session's where the library chose so and has several.
+pub(crate) async fn rules_open_at(
+    state: &AppState,
+    session: &ActiveSession,
+    named: Option<i64>,
+    at_session: fn(&StaffPolicy) -> bool,
+) -> Option<BranchId> {
+    if named.is_some() {
+        return crate::circulation_rules::chosen(named).map(BranchId);
+    }
+    let read = {
+        let state = state.clone();
+        tokio::task::spawn_blocking(move || {
+            at_session(&session_choices(&state))
+                && state
+                    .inner
+                    .opac
+                    .catalog
+                    .codes()
+                    .is_ok_and(|codes| codes.branches.len() > 1)
+        })
+    };
+    if !read.await.unwrap_or(false) {
+        return None;
+    }
+    active(state, session).await
+}
+
 /// Of the branches `ids`, the one a session that chose `chosen` is at.
 fn at(chosen: Option<i64>, ids: &[i64]) -> Option<i64> {
     chosen

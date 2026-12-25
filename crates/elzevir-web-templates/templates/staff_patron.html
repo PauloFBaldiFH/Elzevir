@@ -165,7 +165,7 @@
       <td><input form="patron-loans-form" type="checkbox" name="loan" value="{{ loan.barcode }}" aria-label="{{ t.get_texts("loans-mark", [("title", loan.title.as_str()), ("barcode", loan.barcode.as_str())]) }}"></td>
       <th scope="row">{{ loan.title }} <code>{{ loan.barcode }}</code></th>
       <td><span class="due-chip tone-{{ loan.urgency }}">{{ loan.due }}</span></td>
-      <td>{% if loan.held %}{{ t.get("loan-held") }} · {% endif %}{{ loan.renewals_left }}{% if let Some(renewals) = loan.renewals %} · {{ renewals }}{% endif %}{% if let Some(auto) = loan.auto_renewal %} · {{ auto }}{% endif %}</td>
+      <td>{% if loan.held %}{{ t.get("loan-held") }} · {% endif %}{{ loan.renewals_left }}{% if let Some(renewals) = loan.renewals %} · {{ renewals }}{% endif %}{% if let Some(auto) = loan.auto_renewal %} · {{ auto }}{% endif %}{% if let Some(offline) = loan.offline %} · {{ offline }}{% endif %}</td>
       <td><span class="loan-actions"><button type="submit" formaction="/equipe/leitores/{{ id }}/circulacao?secao=emprestimos" name="op" value="renew:{{ loan.barcode }}">{{ t.get("loans-renew") }}</button> <button type="submit" formaction="/equipe/leitores/{{ id }}/circulacao?secao=emprestimos" name="op" value="return:{{ loan.barcode }}">{{ t.get("loans-return") }}</button> <a href="/equipe/leitores/{{ id }}/alegacoes{% if !loan.claimed %}?exemplar={{ loan.item }}{% endif %}">{% if loan.claimed %}{{ t.get("return-claims-claimed") }}{% else %}{{ t.get("return-claims-link") }}{% endif %}</a></span></td>
     </tr>{% endfor %}</tbody>
   </table></div>
@@ -429,6 +429,7 @@
       {% if loan.claimed %}<span class="loan-meta"><a href="/equipe/leitores/{{ id }}/alegacoes">{{ t.get("return-claims-claimed") }}</a></span>{% endif %}
       <span class="loan-meta z-full">{{ loan.renewals_left }}{% if let Some(renewals) = loan.renewals %} · {{ renewals }}{% endif %}</span>
       {% if let Some(auto) = loan.auto_renewal %}<span class="loan-meta loan-auto-renew">{{ auto }}</span>{% endif %}
+      {% if let Some(offline) = loan.offline %}<span class="loan-meta z-full">{{ offline }}</span>{% endif %}
       <span class="loan-actions">
         <button type="submit" name="op" value="renew:{{ loan.barcode }}" title="{{ t.get("loans-renew") }}" aria-label="{{ t.get("loans-renew") }}"><svg aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-renew"></use></svg><span class="z-full">{{ t.get("loans-renew") }}</span></button>
         <button type="submit" name="op" value="return:{{ loan.barcode }}" title="{{ t.get("loans-return") }}" aria-label="{{ t.get("loans-return") }}"><svg aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#circ-return"></use></svg><span class="z-full">{{ t.get("loans-return") }}</span></button>

@@ -103,6 +103,15 @@ pub enum ModuleRefusal {
         /// Whether it is on.
         on: bool,
     },
+    /// Lines of the offline desks have no end yet, and only the module gives them one
+    /// (docs/specs/circulation/offline.md, item 27).
+    #[error("{waiting} offline lines wait for a person and {received} were not looked at")]
+    OfflineLines {
+        /// Those that wait for a person.
+        waiting: u64,
+        /// Those that nobody looked at yet.
+        received: u64,
+    },
 }
 
 /// A module could not be read or switched.
@@ -138,6 +147,19 @@ pub struct ModuleState {
 pub enum ModuleUse {
     /// The digital repository.
     Repository(RepositoryUse),
+    /// The offline desks.
+    Offline(OfflineUse),
+}
+
+/// What the library keeps of its offline desks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct OfflineUse {
+    /// Files received.
+    pub files: u64,
+    /// Lines that wait for a person.
+    pub waiting: u64,
+    /// Lines received and not looked at yet.
+    pub received: u64,
 }
 
 /// What the library keeps in its digital repository.
