@@ -316,6 +316,10 @@ pub(crate) fn report(plan: &KohaPlan, done: &KohaMigrated) -> String {
         done.messages, plan.messages_left
     ));
     lines.push(format!(
+        "discharges and requests for one: {} migrated, {} left out",
+        done.discharges, plan.discharges_left
+    ));
+    lines.push(format!(
         "restriction types: {} added to the register; {} comments cut to {MAX_REASON_CHARS} characters",
         done.restriction_types, plan.cut_comments
     ));

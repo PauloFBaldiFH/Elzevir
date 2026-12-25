@@ -214,7 +214,7 @@ pub(super) fn waiting(connection: &Connection, page: usize) -> rusqlite::Result<
     })
 }
 
-fn full(first: Option<&str>, surname: &str) -> String {
+pub(super) fn full(first: Option<&str>, surname: &str) -> String {
     match first {
         Some(first) => format!("{first} {surname}"),
         None => surname.to_owned(),

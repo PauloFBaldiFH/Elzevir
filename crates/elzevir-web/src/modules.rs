@@ -44,10 +44,22 @@ impl Modules {
 }
 
 impl AppState {
+    /// Whether the library has a digital repository now.
+    pub(crate) fn has_repository(&self) -> bool {
+        self.modules.repository_is_on()
+    }
+
     /// The switches of this server, shared with every copy of the state.
     #[must_use]
     pub fn module_switches(&self) -> ModuleSwitches {
         self.modules.switches.clone()
+    }
+
+    /// Asks `switches` which modules are on: the store's, so that pages and commands agree.
+    #[must_use]
+    pub fn with_module_switches(mut self, switches: ModuleSwitches) -> Self {
+        self.modules.switches = switches;
+        self
     }
 
     /// Attach staff repository operations to the institution's existing writer.
