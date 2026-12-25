@@ -158,26 +158,22 @@ fn holds(page: &str, facts: &[&str]) {
 
 /// The sheet as the purchasing office sends it back.
 fn returned(went: &str) -> String {
-    let mut lines: Vec<String> = rows(went).into_iter().map(str::to_owned).collect();
-    let (first, count) = (lines[1].clone(), lines[0].split(';').count());
+    let sheet = rows(went);
+    let [headings, first, ..] = sheet.as_slice() else {
+        panic!("headings and a line: {went}")
+    };
     // Three copies at 1,234.56 with the marks of another country, and another title.
-    lines[1] = first
+    let changed = first
         .replace(";2;20.12;", ";3;1.234,56;")
         .replace("Romance Fictício das Marés", "Outro título");
-    assert_ne!(lines[1], first);
+    assert_ne!(changed, *first);
     // The second line is gone; two titles arrive, one known by an ISBN without its zero.
-    lines.truncate(2);
-    let place = |heading: &str| {
-        lines[0]
-            .split(';')
-            .position(|name| name == heading)
-            .unwrap()
-    };
     let row = |cells: &[(&str, &str)]| {
-        let mut row = vec![""; count];
-        for (heading, value) in cells {
-            row[place(heading)] = value;
-        }
+        let cell = |heading| {
+            let found = cells.iter().find(|(name, _)| *name == heading);
+            found.map_or("", |(_, value)| *value)
+        };
+        let row: Vec<_> = headings.split(';').map(cell).collect();
         row.join(";")
     };
     let added = [
@@ -190,6 +186,7 @@ fn returned(went: &str) -> String {
         row(&[("ISBN", "306406152"), ("List price", "5.00")]),
         row(&[("Copies", "9")]),
     ];
+    let mut lines = vec![(*headings).to_owned(), changed];
     lines.extend(added);
     lines.join("\r\n")
 }
