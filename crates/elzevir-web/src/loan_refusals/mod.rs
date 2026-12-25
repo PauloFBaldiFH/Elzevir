@@ -277,6 +277,19 @@ fn due_beyond(t: &I18n, (chosen, period): (&Zoned, &Zoned), sources: &Sources<'_
     )
 }
 
+/// The parts of the question of a title the patron has or had (checkout.md, item 23g).
+fn had_before(t: &I18n, loan: PreviousLoan, origin: Source, sources: &Sources<'_>) -> Explained {
+    let text = match loan {
+        PreviousLoan::OnLoan => "checkout-confirm-title-on-loan",
+        PreviousLoan::Returned => "checkout-confirm-had-before",
+    };
+    line(
+        t.get(text),
+        setting_source(t, Setting::Choice(ChoiceKey::AskPreviousLoan), origin),
+        next_for_choice(t, "loan-next-confirm-another-copy", sources),
+    )
+}
+
 /// The parts of a reason a checkout asks to confirm.
 pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Explained {
     match reason {
@@ -341,14 +354,7 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
             next_for_choice(t, "loan-next-confirm-found", sources),
         ),
         Confirm::TooYoung(young) => too_young(t, *young, "loan-next-confirm-too-young", sources),
-        Confirm::PreviousLoan { loan, origin } => line(
-            t.get(match loan {
-                PreviousLoan::OnLoan => "checkout-confirm-title-on-loan",
-                PreviousLoan::Returned => "checkout-confirm-had-before",
-            }),
-            setting_source(t, Setting::Choice(ChoiceKey::AskPreviousLoan), *origin),
-            next_for_choice(t, "loan-next-confirm-another-copy", sources),
-        ),
+        Confirm::PreviousLoan { loan, origin } => had_before(t, *loan, *origin, sources),
         Confirm::TitleOnLoan { origin } => line(
             t.get("checkout-confirm-title-on-loan"),
             setting_source(t, Setting::Choice(ChoiceKey::AllowSeveralCopies), *origin),
