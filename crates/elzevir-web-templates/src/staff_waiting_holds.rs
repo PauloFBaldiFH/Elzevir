@@ -32,12 +32,37 @@ pub struct StaffWaitingHolds<'a> {
     pub counts: String,
     /// "Holds 1 to 50 of 120", when there is any.
     pub range: Option<String>,
+    /// The heading of the holds below, with how many they are.
+    pub passed_on_heading: String,
+    /// The holds that took the Item of an expired one by themselves, on every page.
+    pub passed_on: Vec<PassedOnView>,
     /// The groups with rows on this page, in the page's order.
     pub groups: Vec<WaitingGroupView>,
     /// The previous page, when there is one.
     pub previous_url: Option<String>,
     /// The next page, when there is one.
     pub next_url: Option<String>,
+}
+
+/// A hold that took the Item of an expired one by itself, and what to do with the Item.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PassedOnView {
+    /// The barcode of the Item, or a dash.
+    pub barcode: String,
+    /// The title.
+    pub title: String,
+    /// The patron, surname first.
+    pub patron: String,
+    /// The holds part of the patron's record.
+    pub patron_url: String,
+    /// The branch whose hold shelf has the Item.
+    pub at: String,
+    /// What to do with the Item.
+    pub next: String,
+    /// The day it passed to this hold, as shown.
+    pub since: String,
+    /// The slip to print, when the Item waits here.
+    pub slip_url: Option<String>,
 }
 
 /// The rows of one group on the page.

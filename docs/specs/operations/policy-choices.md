@@ -936,6 +936,52 @@
     It has no key in the file, and its permission is **system**. The switch brings
     it only when it is off. Its effect is in
     [maintenance](../opac/maintenance.md).
+59. **A hold filled at a terminal, in the group "Holds"** (evolution roadmap item
+    `W2-28`, thirty-fourth group). Migration 357 adds
+    `circulation.holds.terminal_holds_wait` (Koha: `HoldsNeedProcessingSIP`,
+    off), empty at first. It has no key in the file, and the switch from Koha
+    saves it. Its effect is in [holds](../circulation/holds.md), item 14b.
+60. **How long the results of reports are kept** (evolution roadmap item
+    `RS6-03`; [report studio](reports.md#kept-results), item 5), two
+    choices in the group "Privacy", for whoever keeps the **privacy
+    policy**, without a reason. `kept_patron_reports` is for a result with
+    something personal of a patron: 7, 15, **30** (the default), 60, 90,
+    180, or 365 days. Koha deletes such results only by a job nobody has to
+    schedule, and tells neither kind apart, so this choice has no origin
+    there and says why. It has no option without a limit on purpose.
+    `kept_reports` is for the others: **without limit** (the default), 30,
+    90, or 365 days, 2 or 5 years; its origin is the job
+    `cleanup_database.pl --reports`. The validity counts from the day the
+    report ran, so a shorter time ends older results as well. The preview
+    says how many results are kept and how many of them the time looked at
+    would end.
+61. **The sounds of the desk, in the group "Staff interface"** (evolution
+    roadmap item `W4-08`). Migration 362 adds one column to `staff_settings`,
+    empty at first: `staff.interface.desk_sounds` (Koha: `AudioAlerts`, no).
+    It needs the system permission, has no key in the file, and is saved by
+    the switch from Koha. It holds for the accounts that chose nothing about
+    sounds. The web layer is given it as the values of item 48. Its effect is
+    in [account preferences](../interface/account-preferences.md), item 31.
+62. **A hold the rules refuse, in the group "Desk blocks and exceptions"**
+    (evolution roadmap item `W2-28`, thirty-sixth group). Migration 363 adds
+    `circulation.desk_blocks.allow_hold_policy_override` (Koha:
+    `AllowHoldPolicyOverride`, off), empty at first. It has no key in the
+    file, a change needs its reason, and the switch from Koha saves it. Its
+    effect and its proof are in
+    [desk exceptions](../circulation/desk-exceptions.md), items 37 and 38.
+63. **The Item of an expired hold, in the group "Holds"** (evolution roadmap item
+    `W2-28`, thirty-seventh group). Migration 363 adds
+    `circulation.holds.pass_expired_hold_on` (Koha: `ExpireReservesAutoFill`,
+    off), empty at first, and to each hold the day it was passed on. It has no
+    key in the file, and the switch from Koha saves it. Its effect is in
+    [holds](../circulation/holds.md), item 18b.
+64. **The slip of a hold printed at once, in the group "Holds"** (evolution roadmap item
+    `W2-28`, thirty-eighth group). Migration 363 adds
+    `circulation.holds.print_slip_when_set_aside` (Koha:
+    `HoldsAutoFillPrintSlip`, off), empty at first. It has no key in the file,
+    and the switch from Koha saves it. It acts only where the check-in sets
+    Items aside by itself. Its effect is in
+    [holds](../circulation/holds.md), item 50a.
 
 ## 2. Koha origins
 

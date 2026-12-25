@@ -483,6 +483,14 @@ pub struct LabelPlace {
     pub position: i64,
 }
 
+/// The place an Item goes back to from the one it only passes through
+/// (docs/specs/circulation/lost-items.md, item 2b).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Passing {
+    /// Its own place, when it has one.
+    pub own: Option<Named<SublocationId>>,
+}
+
 /// An Item.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemImage {
@@ -508,6 +516,9 @@ pub struct ItemImage {
     pub copy_number: Option<String>,
     /// Its shelving place.
     pub sublocation: Option<Named<SublocationId>>,
+    /// Set while it only passes through that place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub passing: Option<Passing>,
     /// Its collection.
     pub collection: Option<Named<CollectionId>>,
     /// Its statuses.

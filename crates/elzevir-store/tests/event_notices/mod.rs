@@ -74,6 +74,7 @@ impl Library {
             from: None,
             until: None,
             note: None,
+            exception: None,
         }))
         .is_ok()
     }

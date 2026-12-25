@@ -24,6 +24,9 @@ use crate::renewal::{
 pub enum AutoRenewalRefusal {
     /// An on-site loan (Koha: `onsite_checkout`).
     OnSite,
+    /// The library does not renew loans of Items like this one (Koha:
+    /// `item_denied_renewal`).
+    LeftOut,
     /// The patron's enrolment ended, and the library renews nothing for such a patron
     /// (Koha: `auto_account_expired`).
     Expired,
@@ -48,8 +51,9 @@ pub enum AutoRenewalRefusal {
 
 impl AutoRenewalRefusal {
     /// Every refusal.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::OnSite,
+        Self::LeftOut,
         Self::Expired,
         Self::TooLate,
         Self::DebtFirst,
@@ -66,6 +70,7 @@ impl AutoRenewalRefusal {
     pub const fn code(self) -> &'static str {
         match self {
             Self::OnSite => "onsite_checkout",
+            Self::LeftOut => "item_denied_renewal",
             Self::Expired => "auto_account_expired",
             Self::TooLate => "auto_too_late",
             Self::TooSoon => "auto_too_soon",
@@ -142,6 +147,7 @@ impl AutoRenewal {
                 | Self::Refused(
                     AutoRenewalRefusal::TooMany
                         | AutoRenewalRefusal::OnHold
+                        | AutoRenewalRefusal::LeftOut
                         | AutoRenewalRefusal::Restricted
                         | AutoRenewalRefusal::Overdue
                         | AutoRenewalRefusal::TooLate
@@ -277,6 +283,9 @@ pub fn auto_renewal(
     use AutoRenewalRefusal as Why;
     if facts.on_site {
         return AutoRenewal::Refused(Why::OnSite);
+    }
+    if facts.left_out.is_some() {
+        return AutoRenewal::Refused(Why::LeftOut);
     }
     if let Err(refusal) = ends_automatic(facts, settings, made) {
         return AutoRenewal::Refused(match refusal {
@@ -437,6 +446,7 @@ mod tests {
             other_overdue: false,
             balance: Money(0),
             on_hold: false,
+            left_out: None,
             now,
         };
         change(&mut facts);

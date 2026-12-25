@@ -21,11 +21,15 @@ use std::time::{Duration, Instant};
 
 use elzevir_app::calendar::{CalendarAction, CalendarChange, HolidayText};
 use elzevir_app::catalog::ItemStatus;
-use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
+use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange};
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore as _,
+};
 use elzevir_app::commands::WriteOutput;
 use elzevir_app::commands::{StaffCommand, WriteCommand};
-use elzevir_app::holds::{HoldLevel, HoldRequest};
-use elzevir_app::loans::CheckoutRequest;
+use elzevir_app::holds::{HoldAside, HoldLevel, HoldRequest};
+use elzevir_app::loans::{CheckinRequest, CheckoutRequest, LoanDesk as _};
+use elzevir_app::no_renewal::{NoRenewal, NoRenewalChange};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronDesk, PatronFields, PatronOutput, ReadingHistory,
 };
@@ -34,6 +38,7 @@ use elzevir_domain::catalog::BranchId;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::guarantor::{GuaranteeLimits, GuaranteeRule, Guarantor};
+use elzevir_domain::hold::{Found, HoldMatch};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_sip2::{Desk, Encoding, SipEvent, Terminal, Terminator, serve};
 use elzevir_store::ElzevirStore;
@@ -86,11 +91,17 @@ struct Setup {
     other: PatronId,
     store: Arc<ElzevirStore>,
     unit: BranchId,
+    /// Another branch, where a hold may be picked up.
+    annex: BranchId,
 }
 
 fn library(dir: &tempfile::TempDir) -> Setup {
-    let codes: BTreeSet<(bool, String)> =
-        [(true, "Central".to_owned()), (false, "Livros".to_owned())].into();
+    let codes: BTreeSet<(bool, String)> = [
+        (true, "Central".to_owned()),
+        (true, "Anexo".to_owned()),
+        (false, "Livros".to_owned()),
+    ]
+    .into();
     let library = Library::new(dir, &codes, "Central", "Adulto");
     let rules: Vec<RecordedRules> = serde_json::from_str(
         r#"[{"context": {"library_id": "*", "patron_category_id": "*", "item_type_id": "*"},
@@ -167,6 +178,7 @@ fn library(dir: &tempfile::TempDir) -> Setup {
         category: library.category,
         other,
         unit: library.branches["Central"],
+        annex: library.branches["Anexo"],
         store: Arc::new(library.store),
     }
 }
@@ -273,6 +285,35 @@ fn a_terminal_signs_in_lends_renews_and_takes_back() {
             .all(|event| event.terminal.as_deref() == Some("term1"))
     );
     assert!(events.iter().all(|event| event.outcome == "answered"));
+}
+
+/// What the library leaves out of renewals is not renewed at the terminal, with the text of
+/// Koha (docs/specs/circulation/renewal.md, item 9b).
+#[test]
+fn a_terminal_says_that_the_item_is_not_renewed() {
+    let dir = tempfile::tempdir().unwrap();
+    let setup = library(&dir);
+    submit(
+        &setup.store,
+        WriteCommand::Circulation(CirculationCommand::ChangeNoRenewal(NoRenewalChange {
+            items: NoRenewal::Collection(None),
+            renews: false,
+        })),
+    )
+    .unwrap();
+    let (answers, _) = converse(
+        &setup,
+        &[
+            "9300CNterm1|COterminal-secret|",
+            &format!("11YN{NOW}                  AOCentral|AA000001|AB1001|ADleitura-segura|"),
+            &format!("29NN{NOW}                  AOCentral|AA000001|AB1001|"),
+        ],
+    );
+    assert!(answers[2].starts_with("300"), "{answers:?}");
+    assert!(
+        answers[2].contains("AFItem renewal is not allowed"),
+        "{answers:?}"
+    );
 }
 
 /// The oracle's branch and rule: closed on Sundays, 1.00 a day, and loans of eleven open
@@ -566,6 +607,7 @@ fn a_checkin_with_a_hold_waiting_sets_it_aside_and_names_who_asked() {
     submit(
         &setup.store,
         WriteCommand::Circulation(CirculationCommand::PlaceHold(HoldRequest {
+            exception: None,
             patron: setup.other,
             barcode: "1001".to_owned(),
             level: HoldLevel::Item,
@@ -600,6 +642,105 @@ fn a_checkin_with_a_hold_waiting_sets_it_aside_and_names_who_asked() {
         format!("18080201{item}CM20261203    235900|"),
     ];
     assert_eq!(answers, expected);
+}
+
+/// The staff read the Item in and confirm the hold it answers.
+fn read_in(setup: &Setup) {
+    let at = zoned("2026-11-26T15:00:00");
+    let checkin = CirculationCommand::Checkin(CheckinRequest {
+        barcode: "1001".to_owned(),
+        desk: setup.unit,
+        at: at.clone(),
+        returned: None,
+        at_desk: true,
+        fill_hold: false,
+    });
+    let Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) =
+        submit(&setup.store, WriteCommand::Circulation(checkin))
+    else {
+        panic!("not checked in");
+    };
+    if let Some(HoldMatch::Reserved(hold)) = done.hold.map(|hold| hold.found) {
+        let aside = CirculationCommand::SetHoldAside(HoldAside {
+            hold,
+            barcode: "1001".to_owned(),
+            desk: setup.unit,
+            at,
+        });
+        submit(&setup.store, WriteCommand::Circulation(aside)).unwrap();
+    }
+}
+
+/// What a terminal does to a hold, and the staff after it, against the cases recorded on the
+/// Koha oracle by `tools/koha-parity/terminal_hold.pl` (holds.md, item 14b). Koha says `P`,
+/// in processing, of the hold that waits for the staff: here it is still in the queue. The
+/// patron is told once the hold is waiting, in both.
+#[test]
+fn a_hold_filled_at_a_terminal_waits_for_the_staff_when_the_library_chose_so() {
+    let cases = include_str!("data/koha-terminal-hold-oracle.tsv")
+        .lines()
+        .filter(|line| !line.starts_with('#'));
+    let mut compared = 0;
+    for case in cases {
+        let [waits, pickup, terminal, told, staff, told_after] =
+            case.split('\t').collect::<Vec<_>>()[..]
+        else {
+            panic!("{case}");
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let setup = library(&dir);
+        let row_version = setup.store.circulation_row().unwrap().row_version;
+        submit(
+            &setup.store,
+            WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
+                choice: Choice(ChoiceKey::TerminalHoldsWait),
+                value: ChoiceValue::Boolean(waits == "yes"),
+                row_version,
+                reason: None,
+            }),
+        )
+        .unwrap();
+        let hold = HoldRequest {
+            exception: None,
+            patron: setup.other,
+            barcode: "1001".to_owned(),
+            level: HoldLevel::Item,
+            pickup: if pickup == "here" {
+                setup.unit
+            } else {
+                setup.annex
+            },
+            from: None,
+            until: None,
+            note: None,
+            at: zoned("2026-11-26T14:00:00"),
+            by_patron: false,
+        };
+        submit(
+            &setup.store,
+            WriteCommand::Circulation(CirculationCommand::PlaceHold(hold)),
+        )
+        .unwrap();
+        let state = || match setup.store.holds(setup.other).unwrap()[0].found {
+            Some(Found::Waiting) => ("W", "1"),
+            Some(Found::InTransit) => ("T", "0"),
+            None => ("P", "0"),
+        };
+        let (answers, _) = converse(
+            &setup,
+            &[
+                "9300CNterm1|COterminal-secret|",
+                &format!("09N{NOW}{NOW}APCentral|AOCentral|AB1001|"),
+            ],
+        );
+        // The terminal names who asked in either case.
+        assert!(answers[1].contains("CY000002|"), "{case}: {answers:?}");
+        assert_eq!(state(), (terminal, told), "{case}: after the terminal");
+        read_in(&setup);
+        assert_eq!(state(), (staff, told_after), "{case}: after the staff");
+        compared += 1;
+    }
+    assert_eq!(compared, 4);
 }
 
 #[test]

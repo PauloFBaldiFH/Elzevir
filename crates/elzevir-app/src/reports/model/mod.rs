@@ -271,6 +271,20 @@ impl Entity {
         self.key.first().copied().unwrap_or("id")
     }
 
+    /// The column with the number of the patron a row is about, when it is about one: its own
+    /// for the patrons themselves, whose data an anonymization erases, or the one that leads to
+    /// them.
+    #[must_use]
+    pub fn person(&self) -> Option<&'static str> {
+        if self.erased.is_some() {
+            return Some(self.identifier());
+        }
+        (self.relations.iter()).find_map(|relation| match relation.link {
+            Link::Column(column) if relation.target == EntityId::Patron => Some(column),
+            _ => None,
+        })
+    }
+
     /// The field of this name, if the entity declares it.
     #[must_use]
     pub fn field(&self, name: &str) -> Option<&'static Field> {
@@ -654,6 +668,12 @@ pub enum Charge {
     Spent,
     /// Given to the fund, and neither ordered nor spent.
     Available,
+    /// What an order line costs in all, whatever its fund is charged: the price paid, or the
+    /// estimate while there is none, times the copies (docs/specs/acquisitions/orders.md).
+    Cost {
+        /// With the tax.
+        taxed: bool,
+    },
 }
 
 /// The first entry of a list, in its order, with a number the product fixes.
@@ -823,9 +843,11 @@ pub struct Many {
 /// Whether what an entity is charged is asked of a fund, or of a line that is charged to one.
 #[cfg(test)]
 fn charged_to_a_fund(entity: &Entity, charge: Charge) -> bool {
-    let of_a_line = matches!(charge, Charge::Ordered | Charge::Spent)
-        && entity.stored.table() == Some("order_lines");
-    of_a_line || entity.stored.table() == Some("funds")
+    match entity.stored.table() {
+        Some("order_lines") => charge != Charge::Available,
+        Some("funds") => !matches!(charge, Charge::Cost { .. }),
+        _ => false,
+    }
 }
 
 /// What is wrong with a declaration, for the tests that hold the model together.
@@ -1033,6 +1055,9 @@ fn names_flaws(entity: &Entity) -> Vec<String> {
     if entity.erased.is_none() && !deleted && entity.fields.iter().any(personal) {
         flaws.push(format!("{} never loses its personal data", entity.name));
     }
+    if entity.person().is_none() && entity.fields.iter().any(personal) {
+        flaws.push(format!("{} does not say whose data it has", entity.name));
+    }
     if entity.scope != Scope::Institution && entity.needs.is_empty() {
         flaws.push(format!("{} asks for no permission", entity.name));
     }
@@ -1179,6 +1204,7 @@ mod tests {
                 "enrolled is declared twice",
                 "tag_100 is not a plain word",
                 "patron never loses its personal data",
+                "patron does not say whose data it has",
                 "patron asks for no permission",
                 "surname shows personal data unmarked",
                 "name is no name",

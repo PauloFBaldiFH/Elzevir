@@ -112,6 +112,7 @@ pub const fn renewal_answer(check: Result<(), &RenewalRefusal>) -> &'static str 
     match check {
         Ok(()) => "ok",
         Err(RenewalRefusal::OnSite) => "onsite_checkout",
+        Err(RenewalRefusal::LeftOut { .. }) => "item_denied_renewal",
         Err(RenewalRefusal::TooMany { .. }) => "too_many",
         Err(RenewalRefusal::Restricted { .. }) => "restriction",
         Err(RenewalRefusal::Overdue { .. }) => "overdue",
@@ -381,6 +382,12 @@ mod tests {
         let soonest: jiff::Zoned = "2026-12-01T00:00[America/Sao_Paulo]".parse().unwrap();
         for (refusal, word) in [
             (RenewalRefusal::OnSite, "onsite_checkout"),
+            (
+                RenewalRefusal::LeftOut {
+                    by: elzevir_domain::no_renewal::NoRenewal::Withdrawn(1),
+                },
+                "item_denied_renewal",
+            ),
             (
                 RenewalRefusal::TooMany {
                     renewals: 1,

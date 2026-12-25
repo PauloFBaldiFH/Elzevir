@@ -14,7 +14,9 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Barrier};
 use std::time::Duration;
 
-use elzevir_store::{CommandFailed, CommandHandler, Store, StoreConfig, SubmitError, WriteTx};
+use elzevir_store::{
+    CommandFailed, CommandHandler, Pending, Store, StoreConfig, SubmitError, WriteTx,
+};
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 
@@ -27,6 +29,11 @@ enum Command {
     WriteThenRefuse {
         key: String,
     },
+    /// Large, so it goes alone; it answers 1 when it has the transaction for itself.
+    Page {
+        key: String,
+        refuse: bool,
+    },
     /// Holds the writer until this one of [`GATES`] opens.
     WaitForGate(usize),
     /// Ends the writer thread.
@@ -35,7 +42,7 @@ enum Command {
 
 /// One for each test that fills the queue, which opens it: until then, `WaitForGate` holds
 /// the writer, so the test does not depend on how fast the machine is.
-static GATES: [AtomicBool; 3] = [const { AtomicBool::new(false) }; 3];
+static GATES: [AtomicBool; 4] = [const { AtomicBool::new(false) }; 4];
 
 #[derive(Debug, PartialEq, Eq)]
 struct Refused;
@@ -51,6 +58,7 @@ impl CommandHandler for Counters {
         match command {
             Command::Add { .. } => "add",
             Command::WriteThenRefuse { .. } => "write_then_refuse",
+            Command::Page { .. } => "page",
             Command::WaitForGate(_) => "wait_for_gate",
             Command::Panic => "panic",
         }
@@ -58,6 +66,10 @@ impl CommandHandler for Counters {
 
     fn audit_payload(command: &Command) -> impl Serialize {
         command
+    }
+
+    fn alone(command: &Command) -> bool {
+        matches!(command, Command::Page { .. })
     }
 
     fn apply(
@@ -89,6 +101,20 @@ impl CommandHandler for Counters {
                     .map_err(|e| CommandFailed::Storage(e.into()))?;
                 tx.emit_effect("counter_changed", key)?;
                 Err(CommandFailed::Rejected(Refused))
+            }
+            Command::Page { key, refuse } => {
+                let shared = tx.connection().execute_batch("ROLLBACK TO elzevir_command");
+                tx.connection()
+                    .execute(
+                        "INSERT INTO counters (key, value) VALUES (?1, 1)",
+                        params![key],
+                    )
+                    .map_err(|e| CommandFailed::Storage(e.into()))?;
+                tx.emit_effect("counter_changed", key)?;
+                if *refuse {
+                    return Err(CommandFailed::Rejected(Refused));
+                }
+                Ok(i64::from(shared.is_err()))
             }
             Command::Panic => panic!("a test ends the writer thread"),
             Command::WaitForGate(gate) => {
@@ -414,6 +440,54 @@ fn bulk_work_does_not_wait_for_a_writer_that_is_gone() {
         GATES[2].store(true, Ordering::SeqCst);
         assert_eq!(import.join().unwrap(), Some(SubmitError::Closed));
     });
+}
+
+#[test]
+fn a_page_has_a_transaction_of_its_own_and_a_refused_one_leaves_no_trace() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir.path().join("elzevir.db"), &StoreConfig::default());
+    let add = |key: &str| Command::Add {
+        key: key.to_owned(),
+        by: 1,
+    };
+    let page = |key: &str, refuse| Command::Page {
+        key: key.to_owned(),
+        refuse,
+    };
+    let commands = [
+        Command::WaitForGate(3),
+        add("before"),
+        page("page", false),
+        add("between"),
+        page("refused", true),
+        page("last", false),
+        add("after"),
+    ];
+    // All of them are in the queue before the writer can take the second.
+    let pending: Vec<_> = commands
+        .iter()
+        .map(|command| store.submit(command.clone()).unwrap())
+        .collect();
+    GATES[3].store(true, Ordering::SeqCst);
+    let answers: Vec<_> = pending.into_iter().map(Pending::wait).collect();
+    assert_eq!(
+        answers,
+        [
+            Ok(0),
+            Ok(1),
+            Ok(1),
+            Ok(1),
+            Err(CommandFailed::Rejected(Refused)),
+            Ok(1),
+            Ok(1),
+        ]
+    );
+    let kept: Vec<_> = counters(&store).into_keys().collect();
+    assert_eq!(kept, ["after", "before", "between", "last", "page"]);
+    // In the order they came, without the refused one.
+    let mut expected = commands.to_vec();
+    expected.remove(4);
+    assert_eq!(audit(&store), expected);
 }
 
 #[test]

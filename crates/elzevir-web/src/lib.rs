@@ -128,6 +128,7 @@ mod facets;
 mod family_deletion;
 mod form_sections;
 mod form_settings;
+mod found_by;
 mod fund_form;
 mod fund_uses;
 mod funds;
@@ -199,10 +200,12 @@ mod lone_works;
 mod manual_entry;
 mod missed_days;
 mod missed_searches;
+mod module_pages;
 mod modules;
 mod move_search;
 mod new_record;
 mod new_work;
+mod no_renewal;
 mod notice_center;
 mod notice_preview;
 mod notice_rules;
@@ -274,6 +277,7 @@ mod patron_recovery;
 mod patron_registration;
 mod patron_restrictions;
 mod patron_sheet;
+mod patron_sight;
 mod patron_situation;
 mod patron_trail;
 mod patrons;
@@ -288,6 +292,7 @@ mod print_notices;
 mod print_preview;
 mod print_sheets;
 mod protocol_ports;
+mod purchase_routes;
 mod purchase_suggestions;
 mod quality_rules;
 mod quick_labels;
@@ -328,6 +333,7 @@ mod service;
 mod session;
 mod shelf_inventory;
 mod shelf_place;
+mod shelf_rules;
 mod shipments;
 mod short_notices;
 mod source_servers;
@@ -734,6 +740,8 @@ struct Shared {
     discharge_checks: patron_login::Attempts,
     /// Refused staff sign-ins and their waits (staff-profiles.md, items 21 to 26).
     staff_sign_ins: staff_sign_in::SignInGuard,
+    /// Whether accounts that chose nothing hear the sounds of the desk.
+    desk_sounds: std::sync::atomic::AtomicBool,
     /// The home carousel's titles, kept until the index commits
     /// (docs/specs/opac/cover-carousel.md, item 4).
     carousel: elzevir_app::carousel::Carousel,
@@ -782,6 +790,7 @@ impl Shared {
             attempts: patron_login::Attempts::default(),
             discharge_checks: patron_login::Attempts::of(discharge_check::MOST_WRONG),
             staff_sign_ins: staff_sign_in::SignInGuard::default(),
+            desk_sounds: std::sync::atomic::AtomicBool::new(false),
             carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
             missed: Arc::default(),
             missed_book: OnceLock::new(),
@@ -1981,7 +1990,7 @@ fn routes(state: AppState) -> Router {
         .merge(block_routes())
         .merge(board_routes())
         .merge(content_routes())
-        .merge(suggestion_routes().merge(invoice_routes()))
+        .merge(suggestion_routes().merge(purchase_routes::invoice_pages()))
         .merge(appearance_routes())
         .merge(patron_routes().merge(account_pages()))
         .merge(admin_routes().merge(source_servers::routes()))
@@ -2028,6 +2037,10 @@ fn layered(routes: Router<AppState>, state: AppState) -> Router {
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             modules::gate,
+        ))
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            patron_sight::gate,
         ))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
@@ -2455,99 +2468,9 @@ fn basket_routes() -> Router<AppState> {
             order_cancel_reasons::PAGE,
             get(order_cancel_reasons::show).post(order_cancel_reasons::change),
         )
-        .merge(basket_group_routes())
+        .merge(purchase_routes::basket_group_pages())
         .merge(order_sheet_models::routes())
         .merge(order_sheet_return::routes())
-}
-
-fn basket_group_routes() -> Router<AppState> {
-    Router::new()
-        .route(
-            "/equipe/aquisicao/fornecedores/{id}/grupos",
-            get(basket_groups::list).post(basket_groups::add),
-        )
-        .route(
-            "/equipe/aquisicao/fornecedores/{id}/grupos/novo",
-            get(basket_groups::new),
-        )
-        .route(
-            "/equipe/aquisicao/grupos/{id}",
-            get(basket_groups::show).post(basket_groups::save),
-        )
-        .route(
-            "/equipe/aquisicao/grupos/{id}/fechar",
-            post(basket_groups::close),
-        )
-        .route(
-            "/equipe/aquisicao/grupos/{id}/reabrir",
-            post(basket_groups::reopen),
-        )
-        .route(
-            "/equipe/aquisicao/grupos/{id}/apagar",
-            post(basket_groups::delete),
-        )
-        .route(
-            "/equipe/aquisicao/grupos/{id}/pdf",
-            get(basket_group_order::pdf),
-        )
-}
-
-/// The pages of vendors' invoices (docs/specs/acquisitions/receiving.md, item 9).
-fn invoice_routes() -> Router<AppState> {
-    Router::new()
-        .route(invoices::LIST, get(invoices::list))
-        .route(
-            "/equipe/aquisicao/notas-fiscais/nova",
-            get(invoices::new).post(invoices::add),
-        )
-        .route(
-            invoice_merge::MERGE,
-            get(invoice_merge::show).post(invoice_merge::merge),
-        )
-        .route(
-            "/equipe/aquisicao/notas-fiscais/{id}",
-            get(invoices::show).post(invoices::save),
-        )
-        .route(
-            "/equipe/aquisicao/notas-fiscais/{id}/fechar",
-            post(invoices::close),
-        )
-        .route(
-            "/equipe/aquisicao/notas-fiscais/{id}/reabrir",
-            post(invoices::reopen),
-        )
-        .route(
-            "/equipe/aquisicao/notas-fiscais/{id}/apagar",
-            post(invoices::delete),
-        )
-        .route(
-            "/equipe/aquisicao/notas-fiscais/{id}/ajustes",
-            post(invoice_adjustments::add),
-        )
-        .route(
-            "/equipe/aquisicao/notas-fiscais/{id}/ajustes/{adjustment}",
-            post(invoice_adjustments::save),
-        )
-        .route(
-            "/equipe/aquisicao/notas-fiscais/{id}/receber",
-            get(invoice_receiving::show),
-        )
-        .route(
-            "/equipe/aquisicao/notas-fiscais/{id}/receber/{line}",
-            get(order_receipt_form::show).post(order_receipt_form::receive),
-        )
-        .route(
-            "/equipe/aquisicao/notas-fiscais/{id}/receber/{line}/desfazer",
-            post(invoice_receiving::undo),
-        )
-        .route(
-            "/equipe/aquisicao/fornecedores/{id}/recebimentos",
-            get(shipments::show).post(shipments::create),
-        )
-        .route(
-            invoice_adjustments::REASONS,
-            get(invoice_adjustments::reasons).post(invoice_adjustments::change_reason),
-        )
 }
 
 fn suggestion_routes() -> Router<AppState> {
@@ -2774,6 +2697,7 @@ fn block_routes() -> Router<AppState> {
         .merge(desk_records::routes())
         .merge(record_defaults::routes())
         .merge(harvest_sets::routes())
+        .merge(module_pages::routes())
         .merge(undoing::routes())
         .merge(draft_comparing::routes())
         .merge(family_deletion::routes())

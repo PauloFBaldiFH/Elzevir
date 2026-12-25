@@ -169,6 +169,18 @@ fn exempt(connection: &Connection, categories: &[PatronCategoryId]) -> rusqlite:
     Ok(())
 }
 
+/// Runs `change`, which may change what the public finds, and announces every Instance it
+/// hid or showed.
+pub(crate) fn with_records_turned<T>(
+    connection: &Connection,
+    change: impl FnOnce() -> rusqlite::Result<T>,
+) -> Result<T, StoreError> {
+    let before = hidden(connection)?;
+    let changed = change()?;
+    announce(connection, &before, &hidden(connection)?)?;
+    Ok(changed)
+}
+
 /// Notes every Instance whose visible Items or whose own visibility changed, for the
 /// index (item 13) and for OAI-PMH (item 14).
 fn announce(connection: &Connection, before: &Hidden, after: &Hidden) -> rusqlite::Result<()> {
@@ -248,7 +260,7 @@ fn counted(count: i64) -> u64 {
 }
 
 /// The query of a view, as the database holds it.
-fn view(connection: &Connection, name: &str) -> rusqlite::Result<String> {
+pub(crate) fn view(connection: &Connection, name: &str) -> rusqlite::Result<String> {
     let sql: String = connection.query_row(
         "SELECT sql FROM sqlite_schema WHERE type = 'view' AND name = ?1",
         [name],

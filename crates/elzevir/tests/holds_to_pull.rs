@@ -304,6 +304,7 @@ fn library(data: &Path) -> i64 {
     submit(
         &store,
         WriteCommand::Circulation(CirculationCommand::PlaceHold(HoldRequest {
+            exception: None,
             patron: ana,
             barcode: "0001".to_owned(),
             level: HoldLevel::Record,

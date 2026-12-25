@@ -450,3 +450,42 @@ date: 2026-12-25
 ```
 
 Koha's Z39.50 and SRU servers send the record as it is in the index, with every subfield of the `952`: the note only the staff reads (`$x`), the prices, who sold or gave the Item, its internal numbers and its circulation counts. The same record downloaded from the OPAC goes through `ViewPolicy`, which hides the staff note there. Both were recorded on the oracle (`tools/koha-parity/public_items.pl`). Elzevir sends the same closed list of subfields by every way out ([what the public does not see](specs/catalog/opac-visibility.md), item 11a). The barcode, the branches, the shelving place, the collection, the call number, the statuses and the public note go out as in Koha. The staff's exports keep everything. Paulo chose on 2026-12-25 that the prices and the origin never go to other catalogs, asked about OAI-PMH; hiding the staff note here is the safe side while the proposal waits for the answer.
+
+## DEV-0033: A lent Item leaves every location it only passes through
+
+```deviation
+id: DEV-0033
+area: circulacao
+koha: C4::Circulation::AddIssue
+scenarios: crates/elzevir-domain/tests/data/koha-shelf-rule-oracle.tsv
+decided_by: Paulo
+date: 2026-12-22
+```
+
+Koha has two locations an Item only passes through, `CART` (the shelving cart) and `PROC` (processing). A loan takes the Item out of the cart, back to its own location, but leaves it in `PROC` until a rule moves it, though the Item is with the patron. In Elzevir the library says which locations are of passage, and a loan takes the Item out of any of them. This is 8 of the 156 recorded cases; the other 148 are the same as Koha's ([Item status](specs/circulation/lost-items.md), item 2b).
+
+## DEV-0034: A hold filled at a terminal stays in the queue until the staff read the Item in
+
+```deviation
+id: DEV-0034
+area: sip2
+koha: C4::Reserves::ModReserveAffect
+scenarios: crates/elzevir/tests/data/koha-terminal-hold-oracle.tsv
+decided_by: Paulo
+date: 2026-12-22
+```
+
+With `HoldsNeedProcessingSIP`, Koha ties the hold to the Item returned at the terminal and calls it "in processing" until the staff confirm it. Elzevir leaves the hold in its place in the queue: it is in the list of holds to pull, the Item is lent to nobody else without a warning, and the staff's check-in offers the hold and tells the patron, as in Koha. Two things differ meanwhile: the hold does not say that a copy was found, and the terminal's item information gives the status of an available Item with one hold (`03`) where Koha gives `08`, on the hold shelf. If the Item answers another hold when the staff read it in, that one is offered ([holds](specs/circulation/holds.md), item 14b).
+
+## DEV-0035: The Item of an expired hold is passed on only when the next patron can have it
+
+```deviation
+id: DEV-0035
+area: reservas
+koha: Koha::Hold::cancel, C4::Reserves::CancelExpiredReserves
+scenarios: crates/elzevir-store/tests/data/koha-expired-hold-next-oracle.tsv
+decided_by: Paulo
+date: 2026-12-22
+```
+
+With `ExpireReservesAutoFill`, Koha gives the Item of an expired hold to the next hold in the queue even when the Item is marked lost or withdrawn, and tells the patron it is ready. It also cancels the holds one by one, so an Item can go to a hold that is past its own day too: its patron is told to come, and the same run cancels the hold a moment later. In Elzevir a lost or withdrawn Item stays as it is, and the run ends every hold past its day before passing any Item on. These are 3 of the 26 recorded cases; the other 23 are the same as Koha's ([holds](specs/circulation/holds.md), item 18b).

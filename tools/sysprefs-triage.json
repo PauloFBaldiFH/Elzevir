@@ -164,9 +164,8 @@
       "nota": "A hold is for one item or for any copy of the edition. Choosing by material comes with the hold on the Work, where the editions and media are together."
     },
     "AllowHoldPolicyOverride": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Staff follow the hold rules like everyone (holds.md, section 6). Going past them becomes a row of the block matrix, with the reason kept."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.allow_hold_policy_override` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 37), set under Administration."
     },
     "AllowHoldsOnDamagedItems": {
       "destino": "escolha",
@@ -350,9 +349,8 @@
       "nota": "A copy from the library's own shelves is a request of kind copy, over the interlibrary request (ADR 0040)."
     },
     "AudioAlerts": {
-      "destino": "planejada",
-      "item": "W4-08",
-      "nota": "The desk answers with text and color in the result strip, and with no sound. A sound for what needs attention helps who reads barcodes without looking at the screen, and is a preference of each person."
+      "destino": "escolha",
+      "nota": "`staff.interface.desk_sounds` of data/elzevir/policy-choices.json (docs/specs/interface/account-preferences.md, item 31), set under Administration > Policy choices; the switch saves what Koha had. It is what the accounts start with: each may choose another sound, or none."
     },
     "AuthDisplayHierarchy": {
       "destino": "planejada",
@@ -1247,9 +1245,8 @@
       "nota": "The panel opens with its rows, filters and order in one place, by `Alt+K` (advanced-search.md, item 14)."
     },
     "ExpireReservesAutoFill": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "When a hold expires, the next one is found when staff check the item in (holds.md, item 18). Passing it on at once becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.pass_expired_hold_on` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 18b), set under Administration."
     },
     "ExpireReservesAutoFillEmail": {
       "destino": "planejada",
@@ -1466,18 +1463,16 @@
       "nota": "`circulation.holds.fill_holds_at_checkin` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 14a), set under Administration."
     },
     "HoldsAutoFillPrintSlip": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "In Koha it opens the slip only of a hold that HoldsAutoFill set aside, so it comes with that choice. The slip itself is on the list of holds waiting for pickup (holds.md, item 47)."
+      "destino": "escolha",
+      "nota": "`circulation.holds.print_slip_when_set_aside` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 50a), set under Administration."
     },
     "HoldsLog": {
       "destino": "fixo",
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "HoldsNeedProcessingSIP": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A return at a SIP2 terminal sets the item aside for the hold at once (sip2.md, item 27), which tells the patron to come before staff take the item to the shelf. Waiting for staff becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.terminal_holds_wait` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 14b), set under Administration."
     },
     "HoldsQueueParallelLoopsCount": {
       "destino": "plataforma",
@@ -1735,9 +1730,8 @@
       "nota": "The call number is suggested from the classification and the author of the record (call-number.md), and the import reads it from the item itself."
     },
     "ItemsDeniedRenewal": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "The number of renewals of the circulation rule is what denies one (0 renewals for a policy). Denying by location, collection or status, such as new books, becomes a choice of the group \"Loan and due date\"."
+      "destino": "regra",
+      "nota": "The list of what is not renewed, on the page of the Item statuses, by location, collection, circulation policy or status (docs/specs/circulation/renewal.md, item 9b); the switch brings it."
     },
     "JobsNotificationMethod": {
       "destino": "plataforma",
@@ -3815,14 +3809,12 @@
       "nota": "`circulation.enrolment.update_expiry_date_on_category_change` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 58), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "UpdateItemLocationOnCheckin": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Moving an item from \"processing\" or \"new books\" to its shelf when it passes the desk is done by hand today. The rule becomes a choice of the desk, written with the library's own locations."
+      "destino": "regra",
+      "nota": "The library writes, on the page of the status names, where the items of each branch go when returned (lost-items.md, item 2b), also in passing, as Koha's cart. The switch brings the rules and what is on the cart or in processing."
     },
     "UpdateItemLocationOnCheckout": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Moving an item from \"processing\" or \"new books\" to its shelf when it passes the desk is done by hand today. The rule becomes a choice of the desk, written with the library's own locations."
+      "destino": "regra",
+      "nota": "The same rules, for an item that is lent (lost-items.md, item 2b). A lent item always leaves a location it only passes through."
     },
     "UpdateItemLostStatusWhenPaid": {
       "destino": "escolha",

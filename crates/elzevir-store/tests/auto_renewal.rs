@@ -16,6 +16,7 @@ use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::holds::{HoldLevel, HoldRequest};
 use elzevir_app::loans::{CheckinRequest, CheckoutRequest, LoanDesk, RenewRequest};
+use elzevir_app::no_renewal::{NoRenewal, NoRenewalChange};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
@@ -301,6 +302,7 @@ impl Library {
         let placed = submit(
             &self.store,
             WriteCommand::Circulation(CirculationCommand::PlaceHold(HoldRequest {
+                exception: None,
                 patron,
                 barcode: barcode.to_owned(),
                 level: HoldLevel::Item,
@@ -467,6 +469,7 @@ fn a_hold_a_debt_and_age_refuse_and_a_patron_can_turn_it_off() {
     let placed = submit(
         &library.store,
         WriteCommand::Circulation(CirculationCommand::PlaceHold(HoldRequest {
+            exception: None,
             patron: bia,
             barcode: "0001".to_owned(),
             level: HoldLevel::Item,
@@ -675,4 +678,26 @@ fn the_loans_show_the_automatic_renewal_while_the_patron_has_it_on() {
             PatronRefusal::UnknownPatron
         )))
     ));
+}
+
+/// A loan the library leaves out does not renew itself, and says so once in the notice
+/// (docs/specs/circulation/renewal.md, item 9b).
+#[test]
+fn an_item_left_out_of_renewals_does_not_renew_itself() {
+    let library = library();
+    let ana = library.patron("1", None);
+    library.lend("0001", ana, "2026-11-21");
+    submit(
+        &library.store,
+        WriteCommand::Circulation(CirculationCommand::ChangeNoRenewal(NoRenewalChange {
+            items: NoRenewal::Collection(None),
+            renews: false,
+        })),
+    )
+    .unwrap();
+    assert_eq!(library.run("2026-12-06"), (0, 1));
+    assert_eq!(
+        library.loan("0001"),
+        result("2026-12-05", 0, Some("item_denied_renewal"))
+    );
 }

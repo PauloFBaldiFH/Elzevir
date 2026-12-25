@@ -117,6 +117,8 @@ impl Numbers {
             carried.push((format!("line.{number}"), written(&line)));
         }
         if any {
+            // A list that opens lists already carries itself.
+            carried.retain(|field| !shown.carried.contains(field));
             shown.carried.extend(carried);
             shown.opens = Some(t.get("studio-number-opens"));
         }
