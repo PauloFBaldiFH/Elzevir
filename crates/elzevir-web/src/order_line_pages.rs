@@ -1328,6 +1328,7 @@ async fn add_with_record(
                         LineOutput::Removed(_)
                         | LineOutput::Cancelled(_)
                         | LineOutput::CancelReasonChanged
+                        | LineOutput::SheetModelChanged
                         | LineOutput::Transferred(_)
                         | LineOutput::Duplicated(_)
                         | LineOutput::Switched(_),
@@ -1476,6 +1477,7 @@ pub(crate) async fn add(
                     LineOutput::Removed(_)
                     | LineOutput::Cancelled(_)
                     | LineOutput::CancelReasonChanged
+                    | LineOutput::SheetModelChanged
                     | LineOutput::Transferred(_)
                     | LineOutput::Duplicated(_)
                     | LineOutput::Switched(_),

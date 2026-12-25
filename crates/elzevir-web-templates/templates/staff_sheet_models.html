@@ -1,0 +1,19 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("order-sheet-models-title") }}{% endblock %}
+{% block content %}
+<div class="currencies vendors baskets">
+<p class="vendors-back"><a class="currency-link" href="/equipe/aquisicao/cestas">{{ t.get("cancel-reasons-back") }}</a></p>
+<h1>{{ t.get("order-sheet-models-title") }}</h1>
+<p class="form-hint">{{ t.get("order-sheet-models-hint") }}</p>
+{% for notice in notices %}<p class="codes-alert" role="status">{{ notice.text }}</p>{% endfor %}
+<p><a class="tool-btn" href="/equipe/aquisicao/modelos-de-planilha/novo">{{ t.get("order-sheet-model-new") }}</a></p>
+{% if models.is_empty() %}<p class="currency-empty">{{ t.get("order-sheet-models-empty") }}</p>{% else %}
+<table class="currency-table">
+  <thead><tr><th scope="col">{{ t.get("order-sheet-model-name") }}</th><th scope="col">{{ t.get("order-sheet-format") }}</th><th scope="col" class="currency-rate">{{ t.get("order-sheet-columns") }}</th></tr></thead>
+  <tbody>
+  {% for model in models %}<tr><th scope="row"><a href="{{ model.href }}">{{ model.name }}</a></th><td data-label="{{ t.get("order-sheet-format") }}">{{ model.format }}</td><td class="currency-rate" data-label="{{ t.get("order-sheet-columns") }}">{{ model.columns }}</td></tr>{% endfor %}
+  </tbody>
+</table>{% endif %}
+</div>
+{% endblock %}

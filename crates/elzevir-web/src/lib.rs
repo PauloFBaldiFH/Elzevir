@@ -229,6 +229,8 @@ mod order_line_subscription;
 mod order_line_transfer;
 mod order_receipt_form;
 mod order_relations;
+mod order_sheet_models;
+mod order_sheets;
 mod outside_ages;
 mod overdue_loans;
 mod own_key;
@@ -2435,6 +2437,7 @@ fn basket_routes() -> Router<AppState> {
             get(order_cancel_reasons::show).post(order_cancel_reasons::change),
         )
         .merge(basket_group_routes())
+        .merge(order_sheet_models::routes())
 }
 
 fn basket_group_routes() -> Router<AppState> {
