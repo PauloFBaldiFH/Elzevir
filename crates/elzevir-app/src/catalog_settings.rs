@@ -8,6 +8,7 @@ use elzevir_domain::barcode_format::{AutomaticRefusal, BarcodePrefix};
 use elzevir_domain::bin_period::BinPeriod;
 use serde::{Deserialize, Serialize};
 
+use crate::missed_searches::KeptDays;
 use crate::staff::StaffId;
 
 pub use elzevir_data::policy_choice::CatalogChoiceKey;
@@ -26,6 +27,9 @@ pub enum CatalogChoice {
     ///
     /// Koha: `OPACAcquisitionDetails`.
     OpacOnOrder(bool),
+    /// How many days the searches of the public without a result are kept
+    /// (docs/specs/opac/searches-without-result.md, item 19).
+    MissedSearchDays(Option<KeptDays>),
 }
 
 impl CatalogChoice {
@@ -36,6 +40,7 @@ impl CatalogChoice {
             Self::BinDays(_) => CatalogChoiceKey::BinDays,
             Self::BinAutoPurge(_) => CatalogChoiceKey::BinAutoPurge,
             Self::OpacOnOrder(_) => CatalogChoiceKey::OpacOnOrder,
+            Self::MissedSearchDays(_) => CatalogChoiceKey::MissedSearchDays,
         }
     }
 
@@ -46,6 +51,7 @@ impl CatalogChoice {
             CatalogChoiceKey::BinDays => Self::BinDays(None),
             CatalogChoiceKey::BinAutoPurge => Self::BinAutoPurge(false),
             CatalogChoiceKey::OpacOnOrder => Self::OpacOnOrder(false),
+            CatalogChoiceKey::MissedSearchDays => Self::MissedSearchDays(None),
         }
     }
 }
@@ -99,6 +105,9 @@ pub struct CatalogSettings {
     pub bin_auto_purge: bool,
     /// Whether the OPAC says how many copies of a title are on the way.
     pub opac_on_order: bool,
+    /// How many days the searches without a result are kept; `None` until the library
+    /// chooses.
+    pub missed_search_days: Option<KeptDays>,
     /// Its version, for an edit.
     pub row_version: i64,
 }
@@ -115,6 +124,13 @@ impl CatalogSettings {
     #[must_use]
     pub fn bin_period_in_force(&self) -> BinPeriod {
         self.bin_period.unwrap_or_default()
+    }
+
+    /// How many days the searches without a result are kept: the saved number, else half a
+    /// year.
+    #[must_use]
+    pub fn missed_days_in_force(&self) -> KeptDays {
+        self.missed_search_days.unwrap_or_default()
     }
 }
 

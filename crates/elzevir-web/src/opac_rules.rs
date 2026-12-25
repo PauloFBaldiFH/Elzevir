@@ -11,6 +11,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::catalog::CodeLists;
 use elzevir_app::item_status::{StatusKind, StatusName};
+use elzevir_app::missed_searches::KeptDays;
 use elzevir_app::opac_rules::{
     HiddenCount, ItemRule, OpacRules, OpacRulesCommand, OpacRulesError, OpacRulesRefusal,
     OpacRulesStore, OpacSight, RuleStatus,
@@ -19,7 +20,8 @@ use elzevir_app::patrons::PatronCategory;
 use elzevir_app::staff::Permission;
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_web_templates::{
-    I18n, OnOrderView, OpacExemptCategory, OpacRuleGroup, OpacRuleOption, OpacRulesPage,
+    I18n, MissedDaysView, OnOrderView, OpacExemptCategory, OpacRuleGroup, OpacRuleOption,
+    OpacRulesPage,
 };
 use serde::Deserialize;
 
@@ -120,9 +122,20 @@ struct Read {
     categories: Vec<PatronCategory>,
     /// The form of the copies on the way.
     on_order: Option<OnOrderView>,
+    /// The form of the period of the searches without a result.
+    missed_days: Option<MissedDaysView>,
 }
 
 async fn read(state: &AppState, store: &Arc<dyn OpacRulesStore>) -> Result<Read, Box<Response>> {
+    read_asking(state, store, None).await
+}
+
+/// [`read`], with what keeping the searches without a result for `asked` days would delete.
+async fn read_asking(
+    state: &AppState,
+    store: &Arc<dyn OpacRulesStore>,
+    asked: Option<KeptDays>,
+) -> Result<Read, Box<Response>> {
     let store = Arc::clone(store);
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let statuses = state.item_statuses.clone();
@@ -147,6 +160,7 @@ async fn read(state: &AppState, store: &Arc<dyn OpacRulesStore>) -> Result<Read,
                 .map_err(|error| unavailable(&error))?
                 .unwrap_or_default(),
             on_order: crate::opac_on_order::view(&worker_state),
+            missed_days: crate::missed_days::view(&worker_state, asked),
             rules,
         })
     };
@@ -414,6 +428,7 @@ fn page(
         notice: said.notice,
         refused: said.refused.map(|(_, message)| message),
         on_order: read.on_order.clone(),
+        missed_days: read.missed_days.clone(),
     });
     (status, body).into_response()
 }
@@ -423,6 +438,9 @@ fn page(
 pub(crate) struct PageParams {
     #[serde(default)]
     feito: Option<String>,
+    /// The period previewed for the searches without a result.
+    #[serde(default)]
+    dias: Option<u16>,
 }
 
 /// `GET /equipe/admin/visibilidade` (item 18).
@@ -439,11 +457,12 @@ pub(crate) async fn form(
         notice: match params.feito.as_deref() {
             Some("salvo") => Some(state.inner.i18n.get("opac-rules-saved")),
             Some("a-caminho") => Some(state.inner.i18n.get("opac-on-order-saved")),
+            Some("buscas") => Some(state.inner.i18n.get("missed-days-saved")),
             _ => None,
         },
         ..Said::default()
     };
-    match read(&state, &store).await {
+    match read_asking(&state, &store, params.dias.and_then(KeptDays::new)).await {
         Ok(read) => page(&state, &session, &read, None, said),
         Err(response) => *response,
     }

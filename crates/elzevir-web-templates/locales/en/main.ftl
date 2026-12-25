@@ -9479,10 +9479,11 @@ contents-none-areas = No area entries yet. An area entry is a text shown in a fi
 contents-new-block-title = New area entry
 contents-edit-block-title = Edit area entry
 contents-field-place = Place
-contents-place-hint = The footer and the sign-in places show only blocks for every branch.
+contents-place-hint = The footer, the sign-in places and the search without a result show only blocks for every branch. In a block for the search without a result, {"{words}"} becomes what the visitor searched, in the text or in the address of a link.
 contents-place-opac-home = OPAC home, under the noticeboard
 contents-place-opac-footer = Foot of every OPAC page
 contents-place-opac-sign-in = OPAC patron sign-in
+contents-place-opac-no-results = OPAC search without a result
 contents-place-staff-home = Staff home, under the noticeboard
 contents-place-staff-sign-in = Staff sign-in page
 contents-place-routing-slip = Routing slip of serials
@@ -9975,6 +9976,25 @@ staff-report-branch-gone = A branch on the form no longer exists; the other chan
 missed-title = Searches without a result
 missed-intro = What the public searched for in the online catalog and did not find. A term here may be a book to buy, another name for a subject you have, or noise.
 missed-limits = Nobody who searched is recorded. Terms searched only once, and numbers that look like documents or phones, are never shown. A search of the last quarter of an hour may not be here yet, and is lost if the power fails.
+missed-kept = Everything is kept for { $value } and then deleted.
+missed-kept-nothing = The library chose not to keep these searches: nothing is counted.
+missed-kept-change = Change the period
+choice-missed-search-days = For how many days are the searches of the public without a result kept?
+choice-missed-search-days-search = opac, portal, search, nothing found, no result, terms, days, period, keep, retention, privacy
+choice-missed-search-days-no-origin = Koha has no preference for this: it does not count the searches that find nothing.
+missed-days-hint = From 0 to 365. Zero counts nothing and deletes what there was. The terms marked as noise are forgotten in the same period.
+missed-days-none = no days, nothing counted
+missed-days-unsaved = nothing saved (180 days, from Elzevir)
+missed-days-source-default = In force: { $value }, from Elzevir. The library saved no period.
+missed-days-source-library = In force: { $value }, saved by the library.
+missed-days-preview = { $count ->
+    [0] nothing kept today is past that period.
+    [one] 1 term has searches or a mark past that period, which would be deleted.
+   *[other] { $count } terms have searches or a mark past that period, which would be deleted.
+}
+missed-days-saved = Saved. The list already follows it, and what is past the period is deleted within a quarter of an hour.
+missed-days-reset = Go back to 180 days
+missed-days-error-days = Nothing was saved: type a number of days from 0 to { $most }.
 missed-period = Period
 missed-period-days = Last { $days } days
 missed-total = { $count ->
@@ -10007,7 +10027,7 @@ missed-counted-again = Counted again from now on: { $term }.
 missed-pages = Pages of the searches without a result
 missed-back = Searches without a result
 missed-noise-title = Terms marked as noise
-missed-noise-intro = These terms are not counted. Each mark ends after 180 days, because a term may be somebody’s name; if it is still searched, it comes back to the list.
+missed-noise-intro = These terms are not counted. Each mark is kept for { $value } at most, because a term may be somebody’s name; if it is still searched, it comes back to the list.
 missed-noise-total = { $count ->
     [0] No term is marked as noise.
     [one] 1 term
