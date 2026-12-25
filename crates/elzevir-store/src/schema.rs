@@ -1450,7 +1450,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("maintenance_blocks.sql"),
     // 356: where an Item is kept once it passes the desk (lost-items.md, item 2b).
     include_str!("shelf_rules.sql"),
-    // 357: whether a hold filled at a terminal waits for the staff (policy-choices.md, item 58),
+    // 357: whether a hold filled at a terminal waits for the staff (policy-choices.md, item 59),
     // added by `circulation_settings::add_terminal_holds_column`.
     "",
     // 358: what an Item has when its loan is not renewed (renewal.md, item 9b).
