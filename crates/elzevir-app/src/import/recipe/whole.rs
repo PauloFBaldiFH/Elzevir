@@ -9,7 +9,7 @@ use sha2::{Digest as _, Sha256};
 
 use super::item_write::{ItemListed, ItemOutcome};
 use super::project::ProjectedRow;
-use super::write::{Listed, Outcome, Review, SAMPLE};
+use super::write::{Listed, Outcome, Review, SAMPLE, WriteRequest};
 use crate::catalog::NewRecord;
 
 /// Listed rows one answer carries.
@@ -104,6 +104,29 @@ pub struct WholeReview {
     pub recipe_sha256: String,
     /// Stamp over the question and the outcome of every row.
     pub stamp: String,
+}
+
+/// The last review of everything asked about a batch.
+pub enum LastReview {
+    /// None was asked, or it left nothing.
+    Absent,
+    /// One that has not ended, with the data rows it went through and how
+    /// many there are. It goes on, or it was interrupted.
+    Midway(u64, u64),
+    /// One that ended.
+    Ended(Box<EndedReview>),
+}
+
+/// A review of everything that ended, with what was asked.
+pub struct EndedReview {
+    /// Revision of the batch it read.
+    pub revision: u64,
+    /// The recipe and the choices reviewed.
+    pub request: WriteRequest,
+    /// What was found; `None` when it no longer answers for what is left,
+    /// because rows were written or the set changed, or when someone else
+    /// asked for it.
+    pub review: Option<WholeReview>,
 }
 
 /// Adds the pages of a source up.
