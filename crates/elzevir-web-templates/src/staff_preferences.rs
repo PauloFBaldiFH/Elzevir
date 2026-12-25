@@ -37,6 +37,10 @@ pub struct StaffPreferences<'a> {
     pub library_language: &'static str,
     /// The stored name of what the desk says by sound; empty for the library's choice.
     pub sound: &'static str,
+    /// Number and name of each weekday, and whether the account starts its weeks on it.
+    pub weekdays: Vec<(&'static str, String, bool)>,
+    /// The day the library's weeks start on, by name.
+    pub library_weekday: String,
     /// Whether the library's accounts start with the sounds.
     pub library_sounds: bool,
 }

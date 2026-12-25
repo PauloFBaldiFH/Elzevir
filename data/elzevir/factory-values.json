@@ -138,6 +138,7 @@
     "staff.accounts.record_sign_ins": false,
     "staff.accounts.session_minutes": "1d",
     "staff.accounts.wrong_passwords_before_wait": "",
-    "staff.interface.desk_sounds": false
+    "staff.interface.desk_sounds": false,
+    "staff.interface.first_weekday": "0"
   }
 }

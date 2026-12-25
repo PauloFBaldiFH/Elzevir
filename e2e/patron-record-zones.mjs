@@ -591,7 +591,8 @@ async function endOfService(name, page) {
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await page.waitForURL(/\/equipe\/leitores\?atendimento=encerrado$/);
-  assert.equal((await focus(page)).id, "patron-query", `${name}: ready for the next card`);
+  // The browser gives an `autofocus` field its focus after the page has loaded.
+  await until(page, async () => (await focus(page)).id === "patron-query", `the search field, ready for the next card (${name})`);
   const html = await page.content();
   assert.ok(!html.includes(EXPIRED.surname) && !html.includes("service-back"), `${name}: nothing of the patron is left`);
 }
