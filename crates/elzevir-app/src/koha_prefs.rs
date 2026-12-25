@@ -2019,6 +2019,12 @@ mod tests {
                 word("1"),
             ),
             (
+                "FilterSearchResultsByLoggedInBranch",
+                "1",
+                ChoiceKey::OwnBranchItems,
+                ChoiceValue::Boolean(true),
+            ),
+            (
                 "OnSiteCheckouts",
                 "1",
                 ChoiceKey::OnSiteCheckouts,

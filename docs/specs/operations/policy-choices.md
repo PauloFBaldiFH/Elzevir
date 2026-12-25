@@ -1023,7 +1023,25 @@
     the permission `change_item_fields` and without cataloguing
     ([item batches](../catalog/item-batches.md), items 40 to 44). With nothing
     marked, they change every field, as in Koha.
-69. **The fee of a hold, in the group "Holds"** (evolution roadmap item `W2-33`).
+69. **The Items of one's own branch, in the group "Staff interface"**
+    (evolution roadmap item `W4-08`). Migration 378 adds one column to
+    `staff_settings`, empty at first: `staff.interface.own_branch_items`
+    (Koha: `FilterSearchResultsByLoggedInBranch`, no). The rest is as in item
+    61. Its effect is in [listing](../catalog/listing.md), item 23b.
+
+70. **Where a staff session starts, in the group "Staff and access"** (evolution
+    roadmap item `R-02`, third part). Migration 379 adds three columns to
+    `staff_settings`, empty at first:
+    - `staff.accounts.ask_branch` (Koha: `ForceLibrarySelection`, no);
+    - `staff.accounts.branch_by_network` (Koha: `StaffLoginLibraryBasedOnIP`,
+      yes);
+    - `staff.accounts.branch_only_from_network` (Koha:
+      `StaffLoginRestrictLibraryByIP`, no).
+
+    They need the system permission, have no key in the file, and are saved by
+    the switch from Koha. Their effect is in [staff profiles](staff-profiles.md),
+    items 57 to 60. With no network typed for any branch, nothing changes.
+71. **The fee of a hold, in the group "Holds"** (evolution roadmap item `W2-33`).
     `circulation.holds.hold_fee_mode` (Koha: `HoldFeeMode`, `not_always`) says
     when the patron pays it, and `circulation.holds.title_hold_fee` (Koha:
     `TitleHoldFeeStrategy`, `highest`) which of the Items' fees a hold on the
@@ -1031,7 +1049,7 @@
     rule neither changes anything. Both move money, so a change states its
     reason. Their effect is in [hold fees](../circulation/hold-fees.md), items 3
     to 7.
-70. **The fee of a loan** (evolution roadmap item `W2-33`). In the group "Closed
+72. **The fee of a loan** (evolution roadmap item `W2-33`). In the group "Closed
     days", `circulation.closed_days.rental_skips_closed_days` (on) says whether
     the days the library is closed cost nothing in a fee by the day or by the
     hour. Koha asks it of each item type (`rentalcharge_daily_calendar`,

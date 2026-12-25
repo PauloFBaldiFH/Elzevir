@@ -2338,6 +2338,8 @@ table[data-hide~="20"] > * > tr > :nth-child(20)):not([colspan]) { display: none
 .list-choices > form { display: grid; gap: 8px; justify-items: start; padding: 12px; border: 1px solid var(--elzevir-color-border); }
 .list-choices fieldset { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; }
 @media print { .list-choices { display: none; } }
+.own-items { display: inline; margin: 0; }
+.items-elsewhere { font-size: 0.78rem; color: var(--text-muted); list-style: none; }
 .nav-pins, .nav-hubs { display: grid; gap: 8px; margin: 0; padding-left: 1.6em; }
 .nav-hubs { padding-left: 0; list-style: none; }
 .nav-pins select { width: auto; max-width: 100%; }

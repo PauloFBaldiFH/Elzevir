@@ -8,6 +8,7 @@ use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::authority_duplicates::folded;
+use elzevir_app::server_discovery::{newcomers, starting_list};
 use elzevir_app::source_search::NoAnswer;
 use elzevir_app::source_servers::{
     MAX_ASKED, ServerAccess, ServerEntry, ServerId, ServerRecords, ServerState, SourceServer,
@@ -395,6 +396,16 @@ impl Shown<'_> {
     }
 }
 
+/// How many public servers entered the starting list lately and are not here, when any is
+/// (item 40e).
+fn newcomers_text(state: &AppState, servers: &[SourceServer]) -> Option<String> {
+    let list = starting_list().ok()?;
+    let here = servers.iter().map(|server| &server.entry);
+    let count = newcomers(&list, here, crate::patrons::today(state));
+    let numbers = [("count", number(count))];
+    (count > 0).then(|| state.inner.i18n.get_numbers("sources-newcomers", &numbers))
+}
+
 pub(super) fn number(count: usize) -> u64 {
     u64::try_from(count).unwrap_or(u64::MAX)
 }
@@ -571,7 +582,7 @@ fn page(
     let shown = Shown {
         t,
         params,
-        can_test: state.server_tester.is_some(),
+        can_test: state.copying.tester.is_some(),
         asked: within(|entry| entry.state == ServerState::InUse && entry.can_be_asked()),
         order: within(|entry| entry.state != ServerState::Hidden),
         alone: &servers.alone,
@@ -603,6 +614,8 @@ fn page(
             .any(|action| action.focus)
     });
     render(&SourceServersPage {
+        discovery: super::discover::offered(state),
+        newcomers: newcomers_text(state, servers),
         t,
         csrf: &session.csrf,
         focus_notice: notice.is_some() && !focused,

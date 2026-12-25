@@ -93,6 +93,7 @@ mod content_translation;
 mod contents;
 mod contents_shown;
 mod contextual_help;
+mod copy_ports;
 mod cords;
 mod cover_choices;
 mod covers;
@@ -250,6 +251,7 @@ mod order_sheet_return;
 mod order_sheets;
 mod outside_ages;
 mod overdue_loans;
+mod own_items;
 mod own_key;
 mod own_list_adding;
 mod own_list_invitation;
@@ -656,8 +658,7 @@ pub struct AppState {
     /// The catalog settings (docs/specs/catalog/automatic-barcodes.md, item 16).
     catalog_settings: Option<Arc<dyn elzevir_app::catalog_settings::CatalogSettingsStore>>,
     opac_rules: Option<Arc<dyn elzevir_app::opac_rules::OpacRulesStore>>,
-    source_servers: Option<Arc<dyn elzevir_app::source_servers::SourceServers>>,
-    server_tester: Option<Arc<dyn elzevir_app::server_test::ServerTester>>,
+    copying: copy_ports::CopyPorts,
     quality_rules: Option<Arc<dyn elzevir_app::quality_rules::QualityRulesStore>>,
     record_defaults: Option<Arc<dyn elzevir_app::record_defaults::RecordDefaultsStore>>,
     /// The records that are possibly one (docs/specs/catalog/record-merge.md, section 11);
@@ -760,6 +761,8 @@ struct Shared {
     desk_sounds: std::sync::atomic::AtomicBool,
     /// The day their weeks start on, 0 for Sunday.
     first_weekday: std::sync::atomic::AtomicU8,
+    /// Whether they see in the catalog only the Items of their branch.
+    own_branch_items: std::sync::atomic::AtomicBool,
     /// The home carousel's titles, kept until the index commits
     /// (docs/specs/opac/cover-carousel.md, item 4).
     carousel: elzevir_app::carousel::Carousel,
@@ -813,6 +816,7 @@ impl Shared {
             staff_sign_ins: staff_sign_in::SignInGuard::default(),
             desk_sounds: std::sync::atomic::AtomicBool::new(false),
             first_weekday: std::sync::atomic::AtomicU8::new(0),
+            own_branch_items: std::sync::atomic::AtomicBool::new(false),
             carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
             missed: Arc::default(),
             missed_book: OnceLock::new(),
@@ -928,8 +932,7 @@ impl AppState {
             appearance: None,
             catalog_settings: None,
             opac_rules: None,
-            source_servers: None,
-            server_tester: None,
+            copying: copy_ports::CopyPorts::default(),
             quality_rules: None,
             record_defaults: None,
             record_duplicates: None,
@@ -1507,28 +1510,6 @@ impl AppState {
         rules: Arc<dyn elzevir_app::opac_rules::OpacRulesStore>,
     ) -> Self {
         self.opac_rules = Some(rules);
-        self
-    }
-
-    /// Connects the list of servers records are copied from (docs/specs/catalog/
-    /// copy-cataloging.md, items 6b to 6h). Without it, its pages answer 404.
-    #[must_use]
-    pub fn with_source_servers(
-        mut self,
-        servers: Arc<dyn elzevir_app::source_servers::SourceServers>,
-    ) -> Self {
-        self.source_servers = Some(servers);
-        self
-    }
-
-    /// Connects the test of a server (docs/specs/catalog/copy-cataloging.md, item 5).
-    /// Without it, the pages of the servers offer no test.
-    #[must_use]
-    pub fn with_server_tester(
-        mut self,
-        tester: Arc<dyn elzevir_app::server_test::ServerTester>,
-    ) -> Self {
-        self.server_tester = Some(tester);
         self
     }
 
@@ -2111,6 +2092,7 @@ fn staff_session_routes() -> Router<AppState> {
         .merge(service::routes())
         .merge(staff_preferences::routes())
         .merge(list_views::routes())
+        .merge(own_items::routes())
         .route(
             personal_nav::PATH,
             get(personal_nav::page).post(personal_nav::save),

@@ -101,6 +101,7 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
             }],
             instances: vec![FamilyInstance {
                 opac_hidden: false,
+                elsewhere: 0,
                 hidden_by_rule: false,
                 id: InstanceId(n * 10),
                 version: 1,
@@ -384,6 +385,14 @@ fn state_with_catalog(
             login: "duda".to_owned(),
             password_hash: hash_password("s3cret").unwrap(),
             permissions: [Permission::StaffInterface, Permission::DeleteItems].into(),
+            active: true,
+        },
+        // Keeps the servers records are copied from.
+        StaffAccount {
+            id: StaffId(5),
+            login: "elis".to_owned(),
+            password_hash: hash_password("s3cret").unwrap(),
+            permissions: [Permission::StaffInterface, Permission::CatalogServers].into(),
             active: true,
         },
     ]);
@@ -2792,6 +2801,8 @@ mod edition;
 mod item_batches;
 #[path = "staff_catalog/kept.rs"]
 mod kept;
+#[path = "staff_catalog/latest_servers.rs"]
+mod latest_servers;
 #[path = "staff_catalog/lines.rs"]
 mod lines;
 #[path = "staff_catalog/lone_works.rs"]
