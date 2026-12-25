@@ -372,6 +372,17 @@ pub enum ScanCode<'a> {
     Barcode(&'a str),
     /// An ISBN as its 13-digit match key.
     Isbn(&'a str),
+    /// An ISSN as its match key.
+    Issn(&'a str),
+    /// The control number a source gave to a record copied from it.
+    Source {
+        /// The source.
+        origin: &'a str,
+        /// The format of the record and the agency that gave the number.
+        system: &'a str,
+        /// The number.
+        number: &'a str,
+    },
 }
 
 /// The owner of a scanned code.

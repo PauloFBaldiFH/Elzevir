@@ -5,7 +5,7 @@ use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal, Rule
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::desk_statuses::DeskMoment;
 use elzevir_app::loans::{
-    CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanId, RecentLoan,
+    CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanId, MovementKind, RecentLoan,
     checked_barcode,
 };
 use elzevir_app::staff::Permission;
@@ -244,16 +244,16 @@ fn held_for_another(answered: Option<ItemHold>, patron: PatronId) -> Option<Held
         })
 }
 
-/// Stores the loan, queues the checkout notice from `rules_branch`, the branch whose rules
-/// the loan follows (Koha's `CircControl`), and moves the Item to the desk's branch and
-/// finds it if it was lost (Koha: `AddIssue` and `SendCirculationAlert`). Returns with the
-/// loan what it found, to undo it.
+/// Stores the loan with the exception it was made through, queues the checkout notice from
+/// `rules_branch`, the branch whose rules the loan follows (Koha's `CircControl`), and moves
+/// the Item to the desk's branch and finds it if it was lost (Koha: `AddIssue` and
+/// `SendCirculationAlert`). Returns with the loan what it found, to undo it.
 fn record_loan(
     connection: &Connection,
     (item, rules_branch): (i64, BranchId),
     request: &CheckoutRequest,
     due: &impl std::fmt::Display,
-    (auto_renew, policy): (bool, &CirculationPolicy),
+    (auto_renew, policy, actor): (bool, &CirculationPolicy, Option<i64>),
 ) -> rusqlite::Result<(LoanId, BeforeCheckout)> {
     let mut before = crate::undo_checkout::before(connection, item, request.patron)?;
     connection.execute(
@@ -270,6 +270,9 @@ fn record_loan(
         ],
     )?;
     let loan = LoanId(connection.last_insert_rowid());
+    let used = (MovementKind::Checkout, item, request.desk.0);
+    let at = request.at.to_string();
+    crate::desk_exceptions::note(connection, request.exception.as_ref(), used, &at, actor)?;
     let due = due.to_string();
     let lent = DeskItem {
         item,
@@ -612,7 +615,7 @@ struct Agreed<'a> {
 /// fee.
 fn lend(
     connection: &Connection,
-    request: &CheckoutRequest,
+    (request, actor): (&CheckoutRequest, Option<i64>),
     agreed: &Agreed<'_>,
     policy: &CirculationPolicy,
 ) -> rusqlite::Result<(LoanId, BeforeCheckout, Option<Money>)> {
@@ -622,7 +625,7 @@ fn lend(
         (item.id, item.holding_branch),
         request,
         agreed.due,
-        (agreed.auto_renew, policy),
+        (agreed.auto_renew, policy, actor),
     )?;
     let until = policy.holds_counted_until(request.at.date());
     let at = request.at.to_string();
@@ -751,7 +754,8 @@ pub(crate) fn checkout(
         rental,
         auto_renew: renews_itself(request, policy, &rules, &scope),
     };
-    let (loan, before, hold_fee) = lend(connection, request, &agreed, policy).map_err(storage)?;
+    let (loan, before, hold_fee) =
+        lend(connection, (request, actor), &agreed, policy).map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::CheckedOut(
         CheckedOut {
             loan,

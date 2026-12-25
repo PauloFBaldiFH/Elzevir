@@ -34,7 +34,8 @@ pub type SourceInputs = Box<dyn Iterator<Item = Result<SourceInput, String>> + S
 pub struct SourceSet {
     /// Stable namespace of the producing installation.
     pub origin: String,
-    /// Digest of the enclosing original when the files came from an archive.
+    /// Digest of the enclosing original when the members came from an archive
+    /// or from a database dump.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub archive_sha256: Option<String>,
     /// Selected originals in submission order.
@@ -61,6 +62,9 @@ pub struct SourceMember {
     pub format: ImportFormat,
     /// First position with identical content, if any.
     pub duplicate_of: Option<usize>,
+    /// How the member was written, when it is a table of a dump (ADR 0047).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extraction: Option<super::dump_tables::Extraction>,
 }
 
 /// Reproducible evidence from a specific source set and revision.
@@ -76,6 +80,16 @@ pub struct SourceReview<T> {
     pub sources: SourceSet,
     /// Structural findings for this invocation.
     pub report: T,
+}
+
+/// What a member that is a database dump holds.
+#[derive(Serialize)]
+pub struct DumpMember {
+    /// Position of the member in the set.
+    pub member: usize,
+    /// Its tables, without any value.
+    #[serde(flatten)]
+    pub dump: super::dump_tables::DumpTables,
 }
 
 /// An import recipe checked and rehearsed against one source set.
@@ -338,6 +352,16 @@ pub enum BatchCommand {
     ClassCancel(String, super::independent::Class, u64),
     /// Create a separate source set from one-based positions in a reviewed inventory.
     ArchiveSet(String, u64, String, Vec<usize>),
+    /// List the tables of a member that is a database dump; the member can be
+    /// left out when the set has one (ADR 0047).
+    DumpTables(String, u64, Option<usize>),
+    /// Create a separate source set from chosen tables of a dump.
+    TableSet(
+        String,
+        u64,
+        Option<usize>,
+        Vec<super::dump_tables::TableChoice>,
+    ),
     /// Inspect one verified original by digest and reader.
     Inspect(String, u64, String, super::inspection::Request),
     /// Check and rehearse an import recipe against a reviewable source set.
@@ -450,6 +474,8 @@ pub struct OrderBatch {
 pub enum BatchReply {
     /// Inventory of a verified original.
     Inspection(Box<SourceReview<InspectedMember>>),
+    /// The tables of a member that is a database dump.
+    DumpTables(Box<SourceReview<DumpMember>>),
     /// A recipe's rehearsal against the source set.
     Recipe(Box<SourceReview<RecipeReview>>),
     /// The next page a recipe writes, or the page it just wrote.
