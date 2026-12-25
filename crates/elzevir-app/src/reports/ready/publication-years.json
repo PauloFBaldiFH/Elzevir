@@ -1,0 +1,25 @@
+{
+  "version": 2,
+  "entity": "instance",
+  "questions": [
+    {"name": "from", "title": "studio-ready-from"},
+    {"name": "to", "title": "studio-ready-to"}
+  ],
+  "show": {
+    "rows": {
+      "columns": [
+        {"field": "publication_year"},
+        {"field": "title"},
+        {"field": "work.primary_agent.heading"},
+        {"field": "publisher"}
+      ],
+      "order": [{"by": "publication_year"}]
+    }
+  },
+  "filter": {
+    "all": [
+      {"where": {"field": "publication_year", "is": {"at_least": {"question": "from"}}}},
+      {"where": {"field": "publication_year", "is": {"at_most": {"question": "to"}}}}
+    ]
+  }
+}

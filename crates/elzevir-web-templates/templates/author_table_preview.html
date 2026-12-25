@@ -33,6 +33,11 @@
 <p class="form-hint">{{ t.get("tp-publication-help") }}</p>
 <label>{{ t.get("tp-source") }}<input name="source" maxlength="256" autocomplete="off"></label>
 <label>{{ t.get("tp-edition") }}<input name="edition" maxlength="256" autocomplete="off"></label>
+<label>{{ t.get("tp-system") }}<select name="system" aria-describedby="tp-system-hint">
+<option value="">{{ t.get("table-system-none") }}</option>
+<option value="pha">{{ t.get("table-system-pha") }}</option>
+<option value="cutter_sanborn">{{ t.get("table-system-cutter-sanborn") }}</option>
+</select><span class="form-hint" id="tp-system-hint">{{ t.get("tp-system-hint") }}</span></label>
 <button type="submit" data-review formaction="/equipe/admin/catalogo/tabela/revisao">{{ t.get("tp-review") }}</button>
 </fieldset>
 </form>
