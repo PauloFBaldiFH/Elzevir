@@ -21,6 +21,11 @@ jiff.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["sync"] }
 
+[features]
+# Tests only: a new database is copied from one already migrated instead of running every
+# migration again (docs/development/ready-database.md). Never part of a release build.
+ready-database = []
+
 [dev-dependencies]
 stats_alloc.workspace = true
 tempfile.workspace = true
