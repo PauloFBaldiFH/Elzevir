@@ -4,6 +4,7 @@
 
 pub(crate) mod address;
 mod asked;
+pub(super) mod deliver;
 pub(super) mod files;
 pub(super) mod kept;
 mod numbers;

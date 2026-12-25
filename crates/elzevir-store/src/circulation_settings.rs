@@ -1122,7 +1122,7 @@ pub(crate) fn add_limited_item_fields_column(connection: &Connection) -> rusqlit
 }
 
 /// Whether the catalog shows only the Items of the branch the session is at, of the library
-/// and of each account (migration 377; policy-choices.md, item 69), empty at first.
+/// and of each account (migration 378; policy-choices.md, item 69), empty at first.
 pub(crate) fn add_own_branch_items_columns(connection: &Connection) -> rusqlite::Result<()> {
     for (table, sql) in [
         (

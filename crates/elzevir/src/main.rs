@@ -122,6 +122,7 @@ mod publish_cli;
 mod publishing;
 mod pull_koha_cli;
 mod release;
+mod report_mail;
 mod report_schedule_run;
 mod repository_cli;
 mod repository_fs;
@@ -820,6 +821,8 @@ struct OpacExtras {
     claims: Option<notice_mail::VendorMailer>,
     /// The mail server of baskets' orders, when the library has one.
     orders: Option<notice_mail::VendorMailer>,
+    /// The mail server of the results of reports, when the library has one.
+    reports: Option<report_mail::ReportMailer>,
 }
 
 impl OpacExtras {
@@ -843,6 +846,7 @@ impl OpacExtras {
             cover_finder: cover_finder::NetworkFinder::of(&loaded.covers),
             claims: notice_mail::VendorMailer::claims(loaded, instance),
             orders: notice_mail::VendorMailer::orders(loaded, instance),
+            reports: report_mail::ReportMailer::of(loaded, instance),
         }
     }
 
@@ -871,6 +875,10 @@ impl OpacExtras {
         };
         let state = match self.orders {
             Some(mail) => state.with_order_mail(Arc::new(mail)),
+            None => state,
+        };
+        let state = match self.reports {
+            Some(mail) => state.with_report_mail(Arc::new(mail)),
             None => state,
         };
         let Some((names, mail)) = self.registration else {

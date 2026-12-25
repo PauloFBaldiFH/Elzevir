@@ -1024,7 +1024,7 @@
     ([item batches](../catalog/item-batches.md), items 40 to 44). With nothing
     marked, they change every field, as in Koha.
 69. **The Items of one's own branch, in the group "Staff interface"**
-    (evolution roadmap item `W4-08`). Migration 377 adds one column to
+    (evolution roadmap item `W4-08`). Migration 378 adds one column to
     `staff_settings`, empty at first: `staff.interface.own_branch_items`
     (Koha: `FilterSearchResultsByLoggedInBranch`, no). The rest is as in item
     61. Its effect is in [listing](../catalog/listing.md), item 23b.

@@ -168,8 +168,10 @@
 /equipe/portal/buscas-sem-resultado: news_and_pages
 /equipe/preferencias: everyone
 /equipe/relatorios: everyone
+/equipe/relatorios/destinos: system
 /equipe/relatorios/devolucoes: operate_desk
 /equipe/relatorios/emprestimos: operate_desk
+/equipe/relatorios/entregas: run_reports report_studio
 /equipe/relatorios/estudio: report_studio
 /equipe/relatorios/estudio/assistente: none
 /equipe/relatorios/estudio/modelos: report_studio
