@@ -1665,14 +1665,14 @@ a.card-works { text-decoration: none; }
 .record-defaults-values > div { display: grid; grid-template-columns: minmax(8rem, 14rem) 1fr; gap: 12px; padding: 4px 0; }
 .record-defaults-values dt { font-weight: 700; }
 .record-defaults-values dd { margin: 0; overflow-wrap: anywhere; }
-.draft-tools button, .draft-query button, .draft-by-address button, .draft-search-state button, .draft-source button { font: inherit; border: 1px solid var(--card-border); border-radius: 8px; padding: 5px 12px; background: transparent; color: var(--text-main); cursor: pointer; }
+.draft-tools button, .draft-query button, .draft-by-address button, .draft-last button, .draft-search-state button, .draft-source button { font: inherit; border: 1px solid var(--card-border); border-radius: 8px; padding: 5px 12px; background: transparent; color: var(--text-main); cursor: pointer; }
 .draft-query { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
 .draft-query label { display: flex; flex-direction: column; gap: 2px; font-size: 0.8rem; color: var(--text-muted); }
 .draft-query input { font: inherit; min-width: 0; width: 12rem; max-width: 100%; padding: 5px 8px; border: 1px solid var(--card-border); border-radius: 6px; background: var(--card-bg); color: var(--text-main); }
 .draft-more-fields { flex-basis: 100%; }
 .draft-more-fields summary { cursor: pointer; font-size: 0.8rem; color: var(--text-muted); }
 .draft-more-fields .draft-query { margin-block-start: 6px; }
-.draft-by-address { margin-block-start: 8px; }
+.draft-by-address, .draft-last { margin-block-start: 8px; }
 .draft-by-address summary { cursor: pointer; font-size: 0.8rem; color: var(--text-muted); }
 .draft-by-address label { display: inline-flex; flex-direction: column; gap: 2px; margin-block-start: 6px; font-size: 0.8rem; color: var(--text-muted); max-width: 100%; }
 .draft-by-address input { font: inherit; width: 32rem; max-width: 100%; padding: 5px 8px; border: 1px solid var(--card-border); border-radius: 6px; background: var(--card-bg); color: var(--text-main); }

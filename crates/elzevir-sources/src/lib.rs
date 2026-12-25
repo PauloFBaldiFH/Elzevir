@@ -10,6 +10,7 @@ mod cql;
 mod credentials;
 mod job;
 mod kept;
+mod last_resort;
 mod manner;
 mod response;
 mod server_test;
@@ -24,6 +25,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use elzevir_app::authority_sources::{AuthorityDraft, AuthorityQuery, AuthoritySource};
+use elzevir_app::basic_records::{BasicAnswers, BasicIsbn};
 use elzevir_app::drafts::{
     DRAFTS_PER_PAGE, Draft, DraftField, DraftQuery, DraftSource, MAX_DRAFT_PAGE, ReceivedRecord,
     SourceOutcome, SourceResult,
@@ -957,6 +959,10 @@ impl<T: Transport, D: Dialer> DraftSource for DraftSources<T, D> {
 
     fn record_at(&self, address: &RecordAddress) -> Option<AtAddress> {
         Some(record_at(&self.transport, address))
+    }
+
+    fn basic_records(&self, isbn: &BasicIsbn) -> BasicAnswers {
+        last_resort::basic_records(&self.transport, &self.pace.last_resorts, isbn)
     }
 }
 

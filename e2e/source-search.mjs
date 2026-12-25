@@ -49,6 +49,8 @@ const authored = (isbn, year) => FOUND.replace("9780000000002", isbn).replace("s
 const EDITIONS = {
   9780000000019: authored("9780000000019", 2001),
   9780000000026: authored("9780000000026", 2015),
+  // A book this server does not have.
+  9780000000057: FOUND.replace("<numberOfRecords>1<", "<numberOfRecords>0<").replace(/<records>.*<\/records>/s, ""),
   // With a subject that the first two do not have.
   9780000000033: authored("9780000000033", 2019).replace("</record></recordData>", `<datafield tag="650" ind1=" " ind2="4"><subfield code="a">Pontes</subfield></datafield></record></recordData>`),
 };
@@ -148,6 +150,13 @@ async function walk(browser, base, password, silent, quick) {
   await shows(lines, "O rio das águas claras");
   await stop.waitFor({ state: "hidden" });
   await pasted(page, station);
+  // The basic record is offered only when nothing was found. Nobody is asked here: the
+  // services are not simulated.
+  const last = station.locator('[data-action="draft-last"]');
+  assert.ok(await last.isHidden());
+  await station.locator('[name="isbn"]').fill("9780000000057");
+  await station.locator('[name="isbn"]').press("Enter");
+  await last.waitFor();
   await tryNow(page, base, silent);
   await oneLine(page, base, silent);
   silent.on("connection", found);
