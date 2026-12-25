@@ -185,8 +185,8 @@ fn pieces(text: &str) -> Vec<(Piece<'_>, bool)> {
 /// The age the audience `text` starts at, from 1 to 21, or `None` when it states none: the
 /// first age with a classification or a word for age before it ("PEGI 12", "Ages 8-12"),
 /// "years" after it, on itself or on the end of its range ("14 anos", "6 a 10 anos"), or a
-/// plus sign beside it ("16+"). An age that is only a ceiling ("até 10 anos") states none,
-/// unless the text refuses who is under it ("não recomendado para menores de 16 anos").
+/// plus sign beside it ("16+"). An age that is only a ceiling (`até 10 anos`) states none,
+/// unless the text refuses who is under it (`não recomendado para menores de 16 anos`).
 ///
 /// Koha: `C4::Circulation::GetAgeRestriction`, which reads the number after a marker.
 #[must_use]
