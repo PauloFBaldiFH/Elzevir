@@ -744,6 +744,204 @@ fn a_hold_filled_at_a_terminal_waits_for_the_staff_when_the_library_chose_so() {
     assert_eq!(compared, 4);
 }
 
+/// The debits of the patron after the `last` account line, as the recording writes them; the
+/// terminal's branch is the only one that may charge.
+fn debits(dir: &tempfile::TempDir, setup: &Setup, last: i64) -> String {
+    let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let mut statement = connection
+        .prepare(
+            "SELECT debit_type, amount, branch_id FROM account_lines
+             WHERE id > ?1 AND debit_type IS NOT NULL ORDER BY id",
+        )
+        .unwrap();
+    let lines: Vec<String> = statement
+        .query_map([last], |row| {
+            let (kind, amount): (String, i64) = (row.get(0)?, row.get(1)?);
+            let desk = row.get::<_, Option<i64>>(2)? == Some(setup.unit.0);
+            Ok(format!(
+                "{kind}:{amount}:{}",
+                if desk { "desk" } else { "other" }
+            ))
+        })
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    if lines.is_empty() {
+        "-".to_owned()
+    } else {
+        lines.join(" ")
+    }
+}
+
+/// An amount of the recording, in cents.
+fn cents(amount: &str) -> i64 {
+    let (whole, part) = amount.split_once('.').unwrap_or((amount, ""));
+    format!("{whole}{part:0<2}").parse().unwrap()
+}
+
+/// Prepares one case: no loan and no debt left, then the loan it starts from, then its rules.
+fn prepare(dir: &tempfile::TempDir, setup: &Setup, loan: &str, rules: &[(&str, &str)]) -> i64 {
+    let set = |values: &[(&str, &str)]| {
+        let change = RuleChange {
+            scope: RuleScopeKey::default(),
+            values: values
+                .iter()
+                .map(|(rule, value)| ((*rule).to_owned(), Some((*value).to_owned())))
+                .collect(),
+        };
+        let command = WriteCommand::Circulation(CirculationCommand::SetRules(change));
+        submit(&setup.store, command).unwrap();
+    };
+    let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    connection
+        .execute_batch("DELETE FROM loans; UPDATE account_lines SET outstanding = 0;")
+        .unwrap();
+    set(&[
+        ("rental_fee", "0"),
+        ("rental_fee_daily", "0"),
+        ("maxissueqty", "99"),
+        ("issuelength", "5"),
+        ("renewalperiod", "3"),
+        (
+            "renewalsallowed",
+            if loan == "no_renewals" { "0" } else { "5" },
+        ),
+    ]);
+    if matches!(loan, "theirs" | "no_renewals") {
+        let checkout = CheckoutRequest {
+            patron: setup.patron,
+            barcode: "1001".to_owned(),
+            desk: setup.unit,
+            on_site: false,
+            automatic_renewal: false,
+            confirmed: true,
+            exception: None,
+            keep_loan_period: false,
+            later_in_list: false,
+            chosen_due: None,
+            at: zoned("2026-11-26T14:00:00"),
+        };
+        let command = WriteCommand::Circulation(CirculationCommand::Checkout(checkout));
+        submit(&setup.store, command).unwrap();
+    }
+    if loan == "too_many" {
+        set(&[("maxissueqty", "0")]);
+    }
+    set(rules);
+    connection
+        .query_row(
+            "SELECT coalesce(max(id), 0) FROM account_lines",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap()
+}
+
+/// What a terminal is told of a fee and what is charged, against the cases recorded on the
+/// Koha oracle by `tools/koha-parity/sip_fees.pl` (sip2.md, items 26a and 28b).
+/// With `all`, the renewal is asked with "renew all", which renews with the same Koha function
+/// and says no fee.
+fn fees_as_koha(message: &str, all: bool, expected: usize) {
+    let dir = tempfile::tempdir().unwrap();
+    let setup = library(&dir);
+    let cases = include_str!("data/koha-sip2-fees-oracle.tsv")
+        .lines()
+        .filter_map(|line| line.strip_prefix(message)?.strip_prefix('\t'));
+    let mut compared = 0;
+    for case in cases {
+        let [
+            loan,
+            fixed,
+            daily,
+            discount,
+            asks,
+            ack,
+            made,
+            kind,
+            amount,
+            said,
+            charged,
+        ] = case.split('\t').collect::<Vec<_>>()[..]
+        else {
+            panic!("{case}");
+        };
+        let discount = if discount == "none" { "0" } else { discount };
+        let rules = [
+            ("rental_fee", fixed),
+            ("rental_fee_daily", daily),
+            ("rentaldiscount", discount),
+        ];
+        let last = prepare(&dir, &setup, loan, &rules);
+        let row_version = setup.store.circulation_row().unwrap().row_version;
+        let save = CirculationSettingsCommand::Save {
+            choice: Choice(ChoiceKey::ConfirmRentalFee),
+            value: ChoiceValue::Boolean(asks == "1"),
+            row_version,
+            reason: Some("Council of November".to_owned()),
+        };
+        submit(&setup.store, WriteCommand::CirculationSettings(save)).unwrap();
+
+        let ack = match ack {
+            "-" => String::new(),
+            ack => format!("BO{ack}|"),
+        };
+        let sent = match message {
+            "checkout" => format!(
+                "11YN{NOW}                  AOCentral|AA000001|AB1001|{ack}ADleitura-segura|"
+            ),
+            _ if all => format!("65{NOW}AOCentral|AA000001|{ack}"),
+            _ => format!("29NN{NOW}                  AOCentral|AA000001|AB1001|{ack}"),
+        };
+        let (answers, _) = converse(&setup, &["9300CNterm1|COterminal-secret|", &sent]);
+        let answer = &answers[1];
+        if all {
+            let listed = if made == "yes" { "BM1001|" } else { "BN1001|" };
+            assert!(answer.contains(listed), "{case}: {answer}");
+        } else {
+            let done = if made == "yes" { '1' } else { '0' };
+            assert_eq!(answer.chars().nth(2), Some(done), "{case}: {answer}");
+        }
+        if amount == "-" || all {
+            assert!(!answer.contains("|BV"), "{case}: {answer}");
+        } else {
+            let fee = format!("|BV{amount}|BHBRL|BT{kind}|");
+            assert!(answer.contains(&fee), "{case}: {answer}");
+        }
+        // Koha names a limit by the first key of a hash, in an order of its own.
+        if loan != "too_many" && !all {
+            let words = answer.split_once("|AF").map_or("-", |(_, rest)| {
+                rest.split_once('|').map_or(rest, |(words, _)| words)
+            });
+            assert_eq!(words, said, "{case}: {answer}");
+        }
+        let charged: Vec<String> = charged
+            .split(' ')
+            .map(|debit| match debit.split(':').collect::<Vec<_>>()[..] {
+                [kind, amount, branch] => format!("{kind}:{}:{branch}", cents(amount)),
+                _ => debit.to_owned(),
+            })
+            .collect();
+        assert_eq!(debits(&dir, &setup, last), charged.join(" "), "{case}");
+        compared += 1;
+    }
+    assert_eq!(compared, expected);
+}
+
+#[test]
+fn a_terminal_asks_the_patron_to_accept_the_fee_of_a_loan_as_kohas_does() {
+    fees_as_koha("checkout", false, 51);
+}
+
+#[test]
+fn a_terminal_asks_the_patron_to_accept_the_fee_of_a_renewal_as_kohas_does() {
+    fees_as_koha("renewal", false, 22);
+}
+
+#[test]
+fn renewing_all_leaves_out_a_loan_whose_fee_the_patron_did_not_accept() {
+    fees_as_koha("renewal", true, 22);
+}
+
 #[test]
 fn a_terminal_does_not_know_the_patrons_its_account_does_not_see() {
     let dir = tempfile::tempdir().unwrap();
