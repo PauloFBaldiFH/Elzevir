@@ -32,13 +32,14 @@ use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::purchasing::Purchasing;
 use elzevir_domain::acquisitions::rate::{Discount, TaxRate};
 use elzevir_domain::acquisitions::vendor::Vendor;
-use elzevir_domain::catalog::{BranchId, InstanceId};
+use elzevir_domain::catalog::{BranchId, InstanceId, MatchRule};
 use elzevir_domain::serial::prediction::Length;
 use elzevir_domain::serial::subscription::Terms;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
 mod order_line_from_source;
 mod order_on_the_way;
+mod order_sheet_back;
 mod sru_stand_in;
 
 struct Server(Child);
@@ -2272,4 +2273,190 @@ fn subscription_page_lists(
         assert!(page.contains(fact), "{fact}: {page}");
     }
     assert!(!page.contains("href=\"/equipe/aquisicao"), "{page}");
+}
+
+/// Gives the record what a sheet says of it, puts the closed basket in a closed group, and
+/// adds a colleague who only keeps groups.
+fn group_and_record(data: &Path, basket: BasketId, instance: InstanceId) {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    account(&store, "grupos", Permission::BasketGroups);
+    store.shutdown().unwrap();
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .execute_batch(&format!(
+            "UPDATE instances SET publisher = 'Editora Fictícia', date = '2027' WHERE id = {0};
+             INSERT INTO instance_identifiers (instance_id, position, kind, value)
+                 VALUES ({0}, 0, 1, '0306406152');
+             INSERT INTO match_keys (rule, key, instance_id)
+                 VALUES ({2}, '9780306406157', {0});
+             INSERT INTO agents (id, kind, heading) VALUES (900, 1, 'Silva, Ana Fictícia');
+             INSERT INTO contributions (work_id, position, agent_id, is_primary)
+                 SELECT work_id, 0, 900, 1 FROM instances WHERE id = {0};
+             INSERT INTO basket_groups (id, vendor_id, name, closed)
+                 SELECT 5, vendor_id, 'Edital 12', 1 FROM baskets WHERE id = {1};
+             INSERT INTO basket_group_baskets VALUES ({1}, 5);",
+            instance.0,
+            basket.0,
+            MatchRule::Isbn.code()
+        ))
+        .unwrap();
+}
+
+/// The rows of a sheet of text, after its mark of UTF-8.
+fn rows(response: &str) -> Vec<&str> {
+    body(response)
+        .strip_prefix('\u{feff}')
+        .unwrap()
+        .lines()
+        .collect()
+}
+
+/// W4-14, part 1: the lines come out under the standard columns or a model of the library.
+#[test]
+fn a_basket_s_lines_are_downloaded_under_the_library_s_columns() {
+    let data = tempfile::tempdir().unwrap();
+    let (basket, instance) = library(data.path());
+    group_and_record(data.path(), basket, instance);
+    let (_server, address) = start(data.path());
+    let buyer = sign_in(address, "compras");
+    let basket_page = format!("/equipe/aquisicao/cestas/{}", basket.0);
+    let sheet = format!("{basket_page}/planilha");
+    let new_line = format!("{basket_page}/linhas/nova");
+    let page = get(address, &buyer, &basket_page);
+    assert!(body(&page).contains(&format!("action=\"{sheet}\"")));
+
+    // A basket without lines has the headings alone.
+    let empty = get(address, &buyer, &format!("{sheet}?formato=semicolon"));
+    assert_status(&empty, 200);
+    assert_eq!(rows(&empty).len(), 1);
+
+    let token = csrf(body(&page));
+    let saved = post(
+        address,
+        &buyer,
+        &new_line,
+        &[
+            ("csrf", &token),
+            ("record", &instance.0.to_string()),
+            ("fund", "1"),
+            ("currency", "USD"),
+            ("quantity", "2"),
+            ("list_price", "20.123456"),
+            ("discount", "12.3456"),
+            ("tax_rate", "5"),
+            ("note", "=1+1"),
+        ],
+    );
+    assert_status(&saved, 303);
+
+    let standard = get(address, &buyer, &format!("{sheet}?formato=semicolon"));
+    assert_status(&standard, 200);
+    assert!(
+        standard.contains("attachment; filename=\"Livros-2027.csv\""),
+        "{standard}"
+    );
+    let lines = rows(&standard);
+    assert_eq!(lines.len(), 2, "{standard}");
+    assert!(
+        lines[0].starts_with("Order line number;Contract;"),
+        "{standard}"
+    );
+    for value in [
+        ";0306406152;",
+        "Silva, Ana Fictícia",
+        "Romance Fictício das Marés",
+        ";2;20.123456;USD;12.3456;5;",
+        "'=1+1",
+        ";LIV;No;",
+    ] {
+        assert!(lines[1].contains(value), "{value}: {standard}");
+    }
+    models_choose_the_columns(address, &buyer, &sheet);
+
+    // Whoever may not open the page may not have the file either.
+    let groups = sign_in(address, "grupos");
+    let cataloguer = sign_in(address, "cat");
+    let group_sheet = "/equipe/aquisicao/grupos/5/planilha?formato=tab";
+    assert_status(&get(address, &cataloguer, &sheet), 403);
+    assert_status(&get(address, &groups, &sheet), 403);
+    assert_status(&get(address, "", &sheet), 303);
+    assert_status(&get(address, &buyer, group_sheet), 403);
+    let shown = get(address, &groups, "/equipe/aquisicao/grupos/5");
+    assert!(body(&shown).contains("action=\"/equipe/aquisicao/grupos/5/planilha\""));
+    assert!(!body(&shown).contains("modelos-de-planilha"));
+    let grouped = get(address, &groups, group_sheet);
+    assert_status(&grouped, 200);
+    assert_eq!(rows(&grouped).len(), 2, "{grouped}");
+}
+
+/// The models' pages: refusals keep what was typed, and a saved model names the columns.
+fn models_choose_the_columns(address: SocketAddr, buyer: &str, sheet: &str) {
+    const MODELS: &str = "/equipe/aquisicao/modelos-de-planilha";
+    let new = get(address, buyer, &format!("{MODELS}/novo"));
+    assert_status(&new, 200);
+    assert!(
+        body(&new).contains("name=\"position-line\" value=\"1\""),
+        "{new}"
+    );
+    let token = csrf(body(&new));
+    let send = |path: &str, version: &str, heading: &str, position: &str| {
+        post(
+            address,
+            buyer,
+            path,
+            &[
+                ("csrf", &token),
+                ("row_version", version),
+                ("name", "Edital"),
+                ("format", "comma"),
+                ("position-group", "3"),
+                ("position-total", position),
+                ("heading-total", heading),
+                ("position-isbn", "1"),
+            ],
+        )
+    };
+    let twice = send(MODELS, "0", "isbn", "2");
+    assert_status(&twice, 422);
+    assert!(
+        body(&twice).contains("is already the heading of another column"),
+        "{twice}"
+    );
+    assert!(body(&twice).contains("name=\"heading-total\" value=\"isbn\""));
+    assert_status(&send(MODELS, "0", "Valor", "dois"), 422);
+    assert_status(&send(MODELS, "0", "Valor", "2"), 303);
+
+    let list = get(address, buyer, MODELS);
+    assert!(body(&list).contains("Edital"), "{list}");
+    let model = format!("{MODELS}/1");
+    let stale = send(&model, "9", "Valor", "2");
+    assert_status(&stale, 422);
+    assert!(body(&stale).contains("Someone changed this model"));
+
+    let chosen = get(address, buyer, &format!("{sheet}?modelo=1"));
+    assert_status(&chosen, 200);
+    // The form's prices go to the cent (orders.md, item 16), so a copy costs 88.19, or
+    // 92.5995 with 5% of tax. The page shows two copies to the cent; the sheet keeps all.
+    let basket = get(address, buyer, sheet.trim_end_matches("/planilha"));
+    assert!(body(&basket).contains("185.20"), "{basket}");
+    assert_eq!(
+        rows(&chosen),
+        ["ISBN,Valor,Basket group", "0306406152,185.199,Edital 12"]
+    );
+    let unknown_kind = get(address, buyer, &format!("{sheet}?modelo=1&formato=nada"));
+    assert_status(&unknown_kind, 400);
+    let deleted = post(
+        address,
+        buyer,
+        &format!("{model}/apagar"),
+        &[("csrf", &token), ("row_version", "1")],
+    );
+    assert_status(&deleted, 303);
+    assert_status(&get(address, buyer, &format!("{sheet}?modelo=1")), 404);
+    assert_status(&get(address, buyer, &model), 404);
 }

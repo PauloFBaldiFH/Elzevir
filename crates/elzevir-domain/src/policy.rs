@@ -202,6 +202,8 @@ pub struct CirculationRow {
     pub holds_on_damaged_items: Option<bool>,
     /// `circulation.holds.holds_on_own_loans` (Koha: `AllowHoldsOnPatronsPossessions`).
     pub holds_on_own_loans: Option<bool>,
+    /// `circulation.holds.pickup_where_on_shelf` (Koha: `OPACHoldsIfAvailableAtPickup`).
+    pub pickup_where_on_shelf: Option<bool>,
     /// `circulation.closed_days.pickup_skips_closed_days` (Koha: `ExcludeHolidaysFromMaxPickUpDelay`).
     pub pickup_skips_closed_days: Option<bool>,
     /// `circulation.closed_days.expire_holds_on_closed_days` (Koha: `ExpireReservesOnHolidays`).
@@ -224,6 +226,8 @@ pub struct CirculationRow {
     pub default_hold_end_unit: Option<HoldEndUnit>,
     /// `circulation.holds.later_day` (Koha: `AllowHoldDateInFuture`).
     pub holds_for_later_day: Option<bool>,
+    /// `circulation.holds.patron_notes` (Koha: `OpacHoldNotes`).
+    pub patron_hold_notes: Option<bool>,
     /// `circulation.holds.patrons_choose_later_day` (Koha: `OPACAllowHoldDateInFuture`).
     pub patrons_choose_later_day: Option<bool>,
     /// `circulation.holds.required_days` (Koha: `OPACMandatoryHoldDates`).
@@ -432,6 +436,8 @@ pub struct CirculationRow {
     pub update_item_when_lost_from_hold_list: Option<u32>,
     /// `circulation.discharges.use_discharge` (Koha: `useDischarge`).
     pub use_discharge: Option<bool>,
+    /// `circulation.discharges.discharge_on_date_at_once`.
+    pub discharge_on_date_at_once: Option<bool>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -459,6 +465,7 @@ impl CirculationRow {
         fill_holds_at_checkin: None,
         holds_on_damaged_items: None,
         holds_on_own_loans: None,
+        pickup_where_on_shelf: None,
         pickup_skips_closed_days: None,
         expire_holds_on_closed_days: None,
         debt_blocks_automatic_renewal: None,
@@ -470,6 +477,7 @@ impl CirculationRow {
         default_hold_end_after: None,
         default_hold_end_unit: None,
         holds_for_later_day: None,
+        patron_hold_notes: None,
         patrons_choose_later_day: None,
         required_hold_days: None,
         count_holds_days_ahead: None,
@@ -552,6 +560,7 @@ impl CirculationRow {
         can_mark_holds_to_pull_as_lost: None,
         update_item_when_lost_from_hold_list: None,
         use_discharge: None,
+        discharge_on_date_at_once: None,
         row_version: 0,
     };
 
@@ -627,6 +636,7 @@ pub struct CirculationPolicy {
     fill_holds_at_checkin: Resolved<bool>,
     holds_on_damaged_items: Resolved<bool>,
     holds_on_own_loans: Resolved<bool>,
+    pickup_where_on_shelf: Resolved<bool>,
     pickup_skips_closed_days: Resolved<bool>,
     expire_holds_on_closed_days: Resolved<bool>,
     debt_blocks_automatic_renewal: Resolved<bool>,
@@ -638,6 +648,7 @@ pub struct CirculationPolicy {
     default_hold_end_after: Resolved<u32>,
     default_hold_end_unit: Resolved<HoldEndUnit>,
     holds_for_later_day: Resolved<bool>,
+    patron_hold_notes: Resolved<bool>,
     patrons_choose_later_day: Resolved<bool>,
     required_hold_days: Resolved<RequiredHoldDays>,
     count_holds_days_ahead: Resolved<u32>,
@@ -695,6 +706,7 @@ pub struct CirculationPolicy {
     settled_loss: SettledLossChoices,
     pull_loss: PullLossChoices,
     use_discharge: Resolved<bool>,
+    discharge_on_date_at_once: Resolved<bool>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -1348,6 +1360,10 @@ impl CirculationPolicy {
                 row.saved(row.holds_on_own_loans),
                 koha_boolean(ChoiceKey::HoldsOnOwnLoans),
             ),
+            pickup_where_on_shelf: saved_or_koha(
+                row.saved(row.pickup_where_on_shelf),
+                koha_boolean(ChoiceKey::PickupWhereOnShelf),
+            ),
             pickup_skips_closed_days: saved_or_koha(
                 row.saved(row.pickup_skips_closed_days),
                 koha_boolean(ChoiceKey::PickupSkipsClosedDays),
@@ -1381,6 +1397,10 @@ impl CirculationPolicy {
             holds_for_later_day: saved_or_koha(
                 row.saved(row.holds_for_later_day),
                 koha_boolean(ChoiceKey::LaterDay),
+            ),
+            patron_hold_notes: saved_or_koha(
+                row.saved(row.patron_hold_notes),
+                koha_boolean(ChoiceKey::PatronNotes),
             ),
             patrons_choose_later_day: saved_or_koha(
                 row.saved(row.patrons_choose_later_day),
@@ -1472,6 +1492,10 @@ impl CirculationPolicy {
             use_discharge: saved_or_koha(
                 row.saved(row.use_discharge),
                 koha_boolean(ChoiceKey::UseDischarge),
+            ),
+            discharge_on_date_at_once: saved_or_koha(
+                row.saved(row.discharge_on_date_at_once),
+                koha_boolean(ChoiceKey::DischargeOnDateAtOnce),
             ),
             print_notices_max_lines: saved_or_koha(
                 row.saved(row.print_notices_max_lines),
@@ -2164,6 +2188,13 @@ impl CirculationPolicy {
         self.use_discharge
     }
 
+    /// Whether a request "on the date" is issued without waiting for a person (discharge.md,
+    /// item 22).
+    #[must_use]
+    pub const fn discharge_on_date_at_once(&self) -> Resolved<bool> {
+        self.discharge_on_date_at_once
+    }
+
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).
     #[must_use]
     pub const fn renewal_base(&self) -> Resolved<RenewalBase> {
@@ -2280,6 +2311,13 @@ impl CirculationPolicy {
         self.holds_on_own_loans
     }
 
+    /// Whether a patron who places a hold may pick it up at a branch that has the title on
+    /// the shelf (Koha: `OPACHoldsIfAvailableAtPickup`, on).
+    #[must_use]
+    pub const fn pickup_where_on_shelf(&self) -> Resolved<bool> {
+        self.pickup_where_on_shelf
+    }
+
     /// Whether the days the pickup branch is closed stay out of the days a hold waits (Koha:
     /// `ExcludeHolidaysFromMaxPickUpDelay`, off).
     #[must_use]
@@ -2367,6 +2405,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn holds_for_later_day(&self) -> Resolved<bool> {
         self.holds_for_later_day
+    }
+
+    /// Whether the patrons write a note on a hold and read the one it has, in the OPAC and
+    /// through the API (Koha: `OpacHoldNotes`, off). The staff always may.
+    #[must_use]
+    pub const fn patron_hold_notes(&self) -> Resolved<bool> {
+        self.patron_hold_notes
     }
 
     /// Whether patrons may too, where the staff may (Koha: `OPACAllowHoldDateInFuture`, off).
@@ -2706,6 +2751,10 @@ mod several_copies_oracle;
 #[cfg(test)]
 #[path = "policy_hold_subjects_oracle.rs"]
 mod hold_subjects_oracle;
+
+#[cfg(test)]
+#[path = "policy_shelf_pickup_oracle.rs"]
+mod shelf_pickup_oracle;
 
 #[cfg(test)]
 #[path = "policy_hold_closed_days_oracle.rs"]

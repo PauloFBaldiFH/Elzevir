@@ -172,6 +172,86 @@ fn what_patrons_answered_to_the_privacy_policy_comes_once() {
     );
 }
 
+/// Koha's discharges, read after [`DUMP`]: patron 1 has the restriction `DISCHARGE`, and
+/// patron 2 has none; the last row is of a patron who does not come.
+const DISCHARGES: &[u8] = b"CREATE TABLE `discharges` (`discharge_id` int, `borrower` int, \
+`needed` timestamp, `validated` timestamp);
+INSERT INTO `discharges` VALUES (1,1,NULL,'2023-02-01 15:00:00'),\
+(2,1,'2024-04-30 15:00:00','2024-05-01 15:00:00'),(3,1,'2024-06-01 15:00:00',NULL),\
+(4,2,'2025-03-01 15:00:00','2025-03-02 15:00:00'),(5,2,'2026-10-01 15:00:00',NULL),\
+(6,2,'2026-10-02 15:00:00',NULL),(7,999,NULL,'2026-10-02 15:00:00');
+";
+
+/// The last statement holds with its restriction, the others come reversed on the day of
+/// the switch, and one request waits (discharge.md, items 25 and 25a).
+#[test]
+fn the_discharges_of_koha_come_with_the_restriction_that_holds_them() {
+    use elzevir_app::discharges::{Discharges, ReverseDischarge};
+
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let plan = plan(
+        &[DUMP, DISCHARGES].concat()[..],
+        date(2026, 11, 26),
+        &TimeZone::get("America/Sao_Paulo").unwrap(),
+    )
+    .unwrap();
+    assert_eq!(plan.discharges_left, 3);
+    assert_eq!(migrate(&store, &plan).discharges, 4);
+    assert_eq!(migrate(&store, &plan).discharges, 0);
+    assert_eq!(
+        rows(
+            &store,
+            "SELECT p.cardnumber || '|' || d.kind || '|' || coalesce(substr(requested_at, 1, 16), '-')
+                 || '|' || coalesce(substr(issued_at, 1, 16), '-')
+                 || '|' || coalesce(substr(reversed_at, 1, 16), '-')
+                 || '|' || coalesce(r.type_name, '-') || '|' || coalesce(d.code, 'no code')
+             FROM patron_discharges d JOIN patrons p ON p.id = d.patron_id
+             LEFT JOIN patron_restrictions r ON r.id = d.restriction_id ORDER BY d.id"
+        ),
+        [
+            "A0001|closing|-|2023-02-01T12:00|2026-11-26T00:00|-|no code",
+            "A0001|closing|2024-04-30T12:00|2024-05-01T12:00|-|Discharge|no code",
+            "A0002|closing|2025-03-01T12:00|2025-03-02T12:00|2026-11-26T00:00|-|no code",
+            "A0002|closing|2026-10-01T12:00|-|-|-|no code",
+        ]
+    );
+    // The first is closed here too, and the reversal takes off the restriction Koha placed.
+    let first = PatronId(1);
+    assert_eq!(
+        rows(&store, "SELECT cardnumber FROM patrons WHERE id = 1"),
+        ["A0001"]
+    );
+    let at = date(2026, 11, 27)
+        .at(9, 0, 0, 0)
+        .in_tz("America/Sao_Paulo")
+        .unwrap();
+    let reversal = CirculationCommand::Discharge(
+        elzevir_app::discharges::DischargeCommand::Reverse(ReverseDischarge {
+            patron: first,
+            discharge: store.discharges(first).unwrap()[0].id,
+            reason: "Voltou".to_owned(),
+            desk: elzevir_domain::catalog::BranchId(1),
+            at,
+        }),
+    );
+    let ends = "SELECT expires FROM patrons WHERE id = 1";
+    let before = rows(&store, ends);
+    store
+        .submit(WriteCommand::Circulation(reversal))
+        .unwrap()
+        .wait()
+        .unwrap();
+    assert_eq!(rows(&store, ends), before);
+    assert!(
+        rows(
+            &store,
+            "SELECT type_name FROM patron_restrictions WHERE type_name = 'Discharge'"
+        )
+        .is_empty()
+    );
+}
+
 /// Every restriction with its type, reason and origin, and the types the library made.
 fn restrictions_come_with_their_types(store: &ElzevirStore) {
     assert_eq!(
@@ -217,6 +297,7 @@ fn migrates_and_runs_again_without_doubling() {
         done,
         KohaMigrated {
             messages: 0,
+            discharges: 0,
             policy_answers: 2,
             branches_created: 2,
             branches_updated: 0,

@@ -46,6 +46,8 @@ pub struct PullListHold {
     pub pickup: String,
     /// The barcode of the one Item it asks for; `None` when any Item fills it.
     pub only_item: Option<String>,
+    /// Its note, when it has one (holds.md, item 7a).
+    pub note: Option<String>,
 }
 
 /// One row of the list: an Instance with Items to pull.

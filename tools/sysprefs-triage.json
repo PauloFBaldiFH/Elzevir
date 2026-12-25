@@ -2332,9 +2332,8 @@
       "nota": "The words searched are not marked. A record is also found by the stem of the word, by a variant form of a name and by a subject that shows only on its page, so marking the typed text alone would mislead about why it came."
     },
     "OpacHoldNotes": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A hold takes no note from the patron. It becomes a choice of the group \"Holds\", with who reads the note."
+      "destino": "escolha",
+      "nota": "`circulation.holds.patron_notes` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 7a), set under Administration."
     },
     "OPACHoldRequests": {
       "destino": "planejada",
@@ -2346,14 +2345,12 @@
       "nota": "The ended holds are shown to the patron who chose to keep a history, and only to them (patron-account.md, items 75 to 77). For the others there is nothing kept to show."
     },
     "OPACHoldsIfAvailableAtPickup": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A hold may be picked up at a branch that has the title on the shelf, as in Koha by default. The rule \"on shelf holds\" decides for the whole title (holds.md, item 4.8); deciding by the pickup branch becomes a choice of the group \"Holds\"."
+      "destino": "escolha",
+      "nota": "`circulation.holds.pickup_where_on_shelf` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 4.10), set under Administration."
     },
     "OPACHoldsIfAvailableAtPickupExceptions": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A hold may be picked up at a branch that has the title on the shelf, as in Koha by default. The rule \"on shelf holds\" decides for the whole title (holds.md, item 4.8); deciding by the pickup branch becomes a choice of the group \"Holds\"."
+      "destino": "regra",
+      "nota": "Each patron category says whether its patrons may always pick a hold up where the title is on the shelf (docs/specs/circulation/holds.md, item 4.10). The switch reads the list to mark the categories."
     },
     "OPACISBD": {
       "destino": "plataforma",
@@ -3445,9 +3442,8 @@
       "nota": "The answer to a check-in has no sorting bin (sip2.md, item 27). Libraries with a sorter need it, so it comes with the terminals as registered accounts."
     },
     "SkipHoldTrapOnNotForLoanValue": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "An item with a positive \"not for loan\" status fills no hold, and one on order may (holds.md, item 13). Keeping out only some of those statuses, such as an item still being processed, becomes a choice of the group \"Holds\"."
+      "destino": "regra",
+      "nota": "The library lists, on the page of the status names, the statuses below zero whose items fill no hold (holds.md, item 13), and the switch brings the ones of Koha. A status above zero never fills one. Zero is not taken: in Koha it would leave every available item out of the holds."
     },
     "SMSSendAdditionalOptions": {
       "destino": "config",

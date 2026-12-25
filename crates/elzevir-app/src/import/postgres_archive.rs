@@ -12,9 +12,11 @@ use std::io::{self, BufRead, BufReader, ErrorKind, Read};
 
 use flate2::read::ZlibDecoder;
 
+use crate::import::declared_keys;
+
 use super::{
     Inventory, InventoryError, MAX_HEADER, MAX_LINE, MAX_TABLES, Place, TableInventory, count_row,
-    identifier, metadata, parse_statement,
+    identifier, parse_copy, text,
 };
 
 /// The first bytes of an archive.
@@ -366,7 +368,7 @@ fn contents(source: &mut Source<impl Read>, compression: Compression) -> Result<
         match kind.as_str() {
             "ENCODING" => {
                 let setting = definition.trim().trim_end_matches(';');
-                if !metadata(setting) {
+                if text::setting(setting).is_err() {
                     return Err("only UTF-8 archives are supported".into());
                 }
                 utf8 = true;
@@ -392,6 +394,13 @@ fn contents(source: &mut Source<impl Read>, compression: Compression) -> Result<
                 };
                 if contents.rows.insert(id, rows).is_some() {
                     return Err("repeated entry in the table of contents".into());
+                }
+            }
+            "CONSTRAINT" | "FK CONSTRAINT" => {
+                if let Some((table, key)) = declared_keys::altered(&definition)
+                    && let Some(table) = contents.tables.get_mut(&table)
+                {
+                    table.keys.add(key);
                 }
             }
             _ => {}
@@ -425,10 +434,7 @@ fn statement(copy: Option<&str>) -> Result<(String, Vec<String>), Reason> {
     if copy.len() > MAX_HEADER {
         return Err("COPY statement limit exceeded".into());
     }
-    match parse_statement(copy.strip_suffix(';').unwrap_or(copy))? {
-        Some((table, Some(columns))) => Ok((table, columns)),
-        _ => Err("expected a COPY statement for the table data".into()),
-    }
+    Ok(parse_copy(copy.strip_suffix(';').unwrap_or(copy))?)
 }
 
 /// Reads one block of COPY text to its end, giving each row to `visit`.

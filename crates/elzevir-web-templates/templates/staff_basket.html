@@ -53,6 +53,7 @@
   {% endif %}
 </section>
 {% endif %}
+{% if let Some(sheet) = sheet %}{% include "staff_order_sheet_choice.html" %}{% endif %}
 {% if let Some(who) = managed_by %}<p class="form-hint basket-managed-by">{{ who }}</p>{% endif %}
 {% if let Some(form) = form %}
 <form class="currency-form basket-form" method="post" action="{{ form.action }}" aria-labelledby="basket-form-title">

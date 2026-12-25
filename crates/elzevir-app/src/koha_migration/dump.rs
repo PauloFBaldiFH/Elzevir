@@ -48,6 +48,7 @@ const RESERVES: &[&str] = &[
     "waitingdate",
     "expirationdate",
     "patron_expiration_date",
+    "reservenotes",
     "suspend",
     "suspend_until",
     "item_level_hold",
@@ -279,6 +280,8 @@ pub(super) enum Table {
     RestrictionTypes,
     /// `patron_consent` (privacy-policy-consent.md, item 13).
     PolicyAnswers,
+    /// `discharges` (docs/specs/circulation/discharge.md, item 25).
+    Discharges,
     Items,
     Issues,
     Reserves,
@@ -306,7 +309,7 @@ pub(super) enum Table {
     /// `borrower_attributes`.
     Attributes,
     /// `authorised_values`, for the options of the attribute types and the names of the
-    /// item statuses.
+    /// item statuses and of the groups of reports.
     AuthorisedValues,
     /// `currency`, for the SIP2 currency (patron-attributes.md, item 20).
     Currencies,
@@ -803,10 +806,12 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "TranslateNotices",
     "DefaultLongOverduePatronCategories",
     "DefaultLongOverdueSkipPatronCategories",
+    "OPACHoldsIfAvailableAtPickupExceptions",
     "useDefaultReplacementCost",
     "ProcessingFeeNote",
     "UpdateNotForLoanStatusOnCheckin",
     "UpdateNotForLoanStatusOnCheckout",
+    "SkipHoldTrapOnNotForLoanValue",
 ];
 
 impl Table {
@@ -841,6 +846,7 @@ impl Table {
             Self::Debarments => &["borrowernumber", "type", "expiration", "created", "comment"],
             Self::RestrictionTypes => &["code", "display_text", "is_system"],
             Self::PolicyAnswers => &["borrowernumber", "type", "given_on", "refused_on"],
+            Self::Discharges => &["discharge_id", "borrower", "needed", "validated"],
             Self::Messages => &[
                 "borrowernumber",
                 "branchcode",
@@ -894,7 +900,7 @@ impl Table {
             Self::AttributeTypes => ATTRIBUTE_TYPES,
             Self::AttributeTypeBranches => &["bat_code"],
             Self::Attributes => &["id", "borrowernumber", "code", "attribute"],
-            Self::AuthorisedValues => &["id", "category", "authorised_value", "lib"],
+            Self::AuthorisedValues => &["id", "category", "authorised_value", "lib", "lib_opac"],
             Self::Currencies => CURRENCY,
             Self::MessageAttributes => &["message_attribute_id", "message_name"],
             Self::MessagePreferences => MESSAGE_PREFERENCES,
@@ -1094,6 +1100,7 @@ impl Table {
             | Self::Messages
             | Self::PolicyAnswers
             | Self::UserPermissions => "borrowernumber",
+            Self::Discharges => "discharge_id",
             Self::Items | Self::SerialItems => "itemnumber",
             Self::Issues | Self::OldIssues => "issue_id",
             Self::Reserves | Self::OldReserves => "reserve_id",
@@ -1272,6 +1279,7 @@ impl Target for KohaTables {
             "messages" => Some(Table::Messages),
             "restriction_types" => Some(Table::RestrictionTypes),
             "patron_consent" => Some(Table::PolicyAnswers),
+            "discharges" => Some(Table::Discharges),
             "items" => Some(Table::Items),
             "issues" => Some(Table::Issues),
             "reserves" => Some(Table::Reserves),

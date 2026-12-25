@@ -15,7 +15,7 @@ use super::*;
 
 const ON_ORDER: i64 = -1;
 
-fn set(library: &Library, change: DeskStatusChange) -> Result<(), CirculationRefusal> {
+pub(super) fn set(library: &Library, change: DeskStatusChange) -> Result<(), CirculationRefusal> {
     match submit(
         &library.store,
         WriteCommand::Circulation(CirculationCommand::ChangeDeskStatus(change)),
@@ -41,7 +41,7 @@ fn status_of(library: &Library, barcode: &str) -> i64 {
     ))
 }
 
-fn with_status(not_for_loan: i64) -> ItemStatus {
+pub(super) fn with_status(not_for_loan: i64) -> ItemStatus {
     ItemStatus {
         not_for_loan,
         ..ItemStatus::default()

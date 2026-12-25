@@ -7,6 +7,7 @@ use std::sync::Arc;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::basic_records::is_basic;
 use elzevir_app::catalog::{CatalogReadError, NewIdentifier, NewInstance, NewRecord};
 use elzevir_app::description::printed_book;
 use elzevir_app::drafts::approved;
@@ -15,6 +16,7 @@ use elzevir_app::listing::{ScanCode, scanned_isbn};
 use elzevir_app::record_defaults::{RecordDefaults, TEXT, content_of};
 use elzevir_app::source_servers::ServerRecords;
 use elzevir_app::staff::Permission;
+use elzevir_data::bibframe;
 use elzevir_domain::catalog::{IdentifierKind, InstanceId, WorkId};
 use elzevir_domain::statement::{Description, Statement};
 use elzevir_web_templates::{DraftNote, DraftStation, FormPart, FormSection, I18n, NewRecordForm};
@@ -23,6 +25,7 @@ use serde::Deserialize;
 use crate::form_sections::{instance_sections, work_sections};
 use crate::host_field::{ChosenHost, new_instance_sections};
 use crate::record_defaults::{self, mark_defaults};
+use crate::record_fields::joined;
 use crate::record_form::is_filled;
 use crate::source_servers::station_sources;
 use crate::staff::current_session;
@@ -160,6 +163,11 @@ pub(crate) fn drafted(state: &AppState, key: &str) -> Result<Drafted, Box<Respon
                 .to_owned(),
             duplicates: Vec::new(),
             work: None,
+            basic: is_basic(&draft.origin),
+            left_out: joined(draft.left_out().iter().map(|name| {
+                let label = bibframe::property(name).map_or(name.as_str(), |found| found.label);
+                state.inner.i18n.ontology(name, label)
+            })),
         },
     })
 }

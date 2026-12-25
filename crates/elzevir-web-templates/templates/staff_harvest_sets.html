@@ -1,0 +1,39 @@
+{# The sets offered for harvest (docs/specs/opac/oai-pmh.md, item 11i). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("harvest-sets-title") }}{% endblock %}
+{% block content %}
+<div class="currencies vendors servers">
+<div class="vendors-head">
+  <h1>{{ t.get("harvest-sets-title") }}</h1>
+  <a class="vendors-add" href="/equipe/admin/coleta/novo">{{ t.get("harvest-sets-new") }}</a>
+</div>
+<p class="form-hint">{{ t.get("harvest-sets-hint") }}</p>
+<p class="vendor-history"><a href="/equipe/admin/coleta/historico">{{ t.get("trail-item-link") }}</a></p>
+{% if let Some((text, refused)) = notice %}<p class="codes-alert{% if refused %} codes-refused{% endif %}" role="{% if refused %}alert{% else %}status{% endif %}" tabindex="-1" autofocus>{{ text }}</p>{% endif %}
+{% if let Some(address) = address %}<p>{{ t.get("harvest-sets-address") }} <code>{{ address }}</code></p>{% else %}<p class="codes-alert servers-warning">{{ t.get("harvest-sets-off") }}</p>{% endif %}
+<p class="vendors-count">{{ total }}</p>
+{% if !rows.is_empty() %}
+<div class="servers-scroll">
+<table class="currency-table servers-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("harvest-sets-name") }}</th>
+    <th scope="col">{{ t.get("harvest-sets-spec") }}</th>
+    <th scope="col">{{ t.get("harvest-sets-source") }}</th>
+    <th scope="col">{{ t.get("harvest-sets-now") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+  <tr>
+    <th scope="row"><a class="currency-link vendor-name" href="{{ row.url }}">{{ row.name }}</a></th>
+    <td><code>{{ row.spec }}</code></td>
+    <td>{{ row.source }}{% if row.stopped %}<span class="servers-left-out">{{ t.get("harvest-sets-stopped") }}</span>{% endif %}</td>
+    <td>{% if let Some(count) = row.count %}<a href="{{ row.found }}">{{ count }}</a>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+</div>
+{% endblock %}

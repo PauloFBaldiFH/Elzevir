@@ -568,3 +568,137 @@ fn instances_reach_a_library_list_in_the_order_of_the_report() {
     let page = send(addr, &sender, &format!("{STUDIO}/2/rodar"), "");
     assert!(!page.contains(r#"value="library-list""#), "{page}");
 }
+
+/// Records whose titles begin with "Extra", for a report that deletes them.
+fn weeded(db: &rusqlite::Connection) {
+    // The Hub 80 has the Work 81 alone, with two Instances. The Work 82 has two, one of
+    // another title. The Instance 900 has the Item.
+    db.execute_batch(
+        "INSERT INTO hubs (id, title) VALUES (80, 'Hub');
+         INSERT INTO works (id, title, hub_id) VALUES (81, 'Extra both', 80);
+         INSERT INTO works (id, title) VALUES (82, 'Extra one'), (83, 'Extra bought');
+         INSERT INTO instances (id, work_id, title) VALUES
+            (811, 81, 'Extra first'), (812, 81, 'Extra second'),
+            (821, 82, 'Extra third'), (822, 82, 'Kept'), (831, 83, 'Extra changed');
+         INSERT INTO instances (id, work_id, title)
+            SELECT 900, work_id, 'Extra shelved' FROM instances LIMIT 1;
+         UPDATE items SET instance_id = 900;",
+    )
+    .unwrap();
+}
+
+/// The text as a form sends it.
+fn encoded(text: &str) -> String {
+    text.bytes()
+        .map(|byte| {
+            if byte.is_ascii_alphanumeric() {
+                char::from(byte).to_string()
+            } else {
+                format!("%{byte:02X}")
+            }
+        })
+        .collect()
+}
+
+fn ids(db: &rusqlite::Connection, sql: &str) -> Vec<i64> {
+    db.prepare(sql)
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+}
+
+#[test]
+fn records_are_deleted_after_a_preview_and_the_rest_says_why_it_stayed() {
+    const CHOSEN: &str = "/equipe/acervo/registros/exclusao";
+    const CONFIRM: &str = "/equipe/acervo/registros/exclusao/confirmar";
+    let data = sharing_accounts();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    shelve(&db, 1);
+    weeded(&db);
+    permit(&db, "delete_records");
+    let (_server, addr) = start(data.path());
+    let sender = sign_in(addr, "sender");
+    let headers = format!("{sender}Content-Type: application/x-www-form-urlencoded\r\n");
+    let ids = |sql: &str| ids(&db, sql);
+    let definition = json!({
+        "version": 2, "entity": "instance",
+        "filter": {"where": {"field": "title", "is": {"starts_with": {"text": "Extra"}}}},
+        "show": {"rows": {"columns": [{"field": "title"}], "order": [{"by": "id"}]}}
+    });
+    assert_status(&keep(addr, &sender, "Weeding", &definition), 303);
+    let page = send(addr, &sender, &format!("{STUDIO}/1/rodar"), "");
+    let ready = press(addr, &sender, &page, "record-deletion");
+    let parts = sent(&ready, "instances").concat();
+    assert_eq!(parts, ["811 812 821 831 900"]);
+
+    // The preview deletes nothing, and keeps the one with an Item, for want of a permission.
+    let token = csrf(&ready);
+    let form = format!("csrf={token}&instances={}", parts[0].replace(' ', "+"));
+    let preview = request(addr, "POST", CHOSEN, &headers, &form);
+    assert_status(&preview, 200);
+    for said in [
+        "Delete 4 records",
+        "<li>4 Instances</li>",
+        "1 record stays",
+        "<strong>Extra shelved</strong>: It has Items",
+        "If a Work is left without Instances, what happens to it?",
+    ] {
+        assert!(preview.contains(said), "{said}: {preview}");
+    }
+    let titled = "SELECT id FROM instances WHERE title LIKE 'Extra%' ORDER BY id";
+    assert_eq!(ids(titled), [811, 812, 821, 831, 900]);
+    let records = preview
+        .split("<input")
+        .find(|tag| attribute(tag, "name").as_deref() == Some("records"))
+        .and_then(|tag| attribute(tag, "value"))
+        .unwrap();
+    let confirm = |records: &str, more: &str| {
+        let form = format!("csrf={token}&records={}{more}", encoded(records));
+        request(addr, "POST", CONFIRM, &headers, &form)
+    };
+
+    // Without an answer about the Works nothing goes, nor with Items that may not go.
+    assert_status(&confirm(&records, ""), 400);
+    let items = records.replace(r#""with_items":false"#, r#""with_items":true"#);
+    assert_status(&confirm(&items, "&emptied=Stay"), 403);
+    assert_eq!(ids(titled).len(), 5);
+
+    // One changed since: it stays. The last Instance takes the Work and the Hub along.
+    db.execute(
+        "UPDATE instances SET row_version = row_version + 1 WHERE id = 831",
+        [],
+    )
+    .unwrap();
+    let done = confirm(&records, "&emptied=Hub");
+    assert_status(&done, 200);
+    for said in [
+        "3 records sent to the bin",
+        "<p>1 Hub</p><p>1 Work</p><p>3 Instances</p>",
+        "1 record stayed",
+        "<strong>Extra changed</strong>: It changed since the preview.",
+    ] {
+        assert!(done.contains(said), "{said}: {done}");
+    }
+    assert_eq!(ids(titled), [831, 900]);
+    assert_eq!(
+        ids("SELECT id FROM works WHERE id IN (81, 82, 83)"),
+        [82, 83]
+    );
+    assert!(ids("SELECT id FROM hubs WHERE id = 80").is_empty());
+
+    // Sent again, those that went are not there, and nothing else goes.
+    let again = request(addr, "POST", CHOSEN, &headers, &form);
+    assert!(
+        again.contains("3 records of the report are no longer in the catalog.")
+            && again.contains("Delete 1 record"),
+        "{again}"
+    );
+    let forged = request(addr, "POST", CHOSEN, &headers, "csrf=no&instances=831");
+    assert_status(&forged, 403);
+    let other = sign_in(addr, "other");
+    let headers = format!("{other}Content-Type: application/x-www-form-urlencoded\r\n");
+    let refused = request(addr, "POST", CONFIRM, &headers, "csrf=no&records=[]");
+    assert_status(&refused, 403);
+}

@@ -2433,7 +2433,7 @@ impl DraftSource for Sources {
     }
 
     fn search_one(&self, server: ServerId, _: &DraftQuery, _: u32) -> Option<SourceResult> {
-        let record = bibframe_to_marc(&stored(10).record, None);
+        let record = bibframe_to_marc(&stored(10).record, None).into();
         let (source, outcome) = match server {
             ServerId(0) => (
                 "Exemplo",
@@ -2766,6 +2766,8 @@ async fn a_closed_stream_stops_the_search() {
         .unwrap();
 }
 
+#[path = "staff_catalog/address.rs"]
+mod address;
 #[path = "staff_catalog/advanced_search.rs"]
 mod advanced_search;
 #[path = "staff_catalog/authority_form.rs"]

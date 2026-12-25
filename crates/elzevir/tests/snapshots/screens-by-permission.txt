@@ -30,6 +30,9 @@
 /equipe/admin/calendario: circulation_policy
 /equipe/admin/catalogo: catalog_policy
 /equipe/admin/catalogo/historico: catalog_policy
+/equipe/admin/coleta: catalog_policy
+/equipe/admin/coleta/historico: catalog_policy
+/equipe/admin/coleta/novo: catalog_policy
 /equipe/admin/escolhas: system circulation_policy money_policy privacy_policy
 /equipe/admin/escolhas/historico: system circulation_policy money_policy privacy_policy
 /equipe/admin/escolhas/matriz: system circulation_policy money_policy privacy_policy
@@ -64,6 +67,8 @@
 /equipe/aquisicao/fornecedores/novo: vendors
 /equipe/aquisicao/linhas: orders all_orders
 /equipe/aquisicao/linhas/copiar: orders all_orders
+/equipe/aquisicao/modelos-de-planilha: orders all_orders
+/equipe/aquisicao/modelos-de-planilha/novo: orders all_orders
 /equipe/aquisicao/moedas: currencies
 /equipe/aquisicao/motivos: purchase_suggestions
 /equipe/aquisicao/motivos-de-ajuste: currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive
@@ -127,6 +132,8 @@
 /equipe/leitores/lotes/novo: edit_patrons
 /equipe/leitores/novo: edit_patrons
 /equipe/leitores/planilha: edit_patrons
+/equipe/leitores/quitacoes: none
+/equipe/leitores/quitacoes/turma: none
 /equipe/leitores/vencimentos: edit_patrons
 /equipe/listas: public_lists
 /equipe/mapa: everyone
@@ -152,6 +159,7 @@
 /equipe/periodicos/receber: receive_issues
 /equipe/periodicos/reclamacoes: claim_issues
 /equipe/periodicos/vencimentos: check_expiry
+/equipe/portal/buscas-sem-resultado: news_and_pages
 /equipe/preferencias: everyone
 /equipe/relatorios: everyone
 /equipe/relatorios/devolucoes: operate_desk
@@ -159,3 +167,4 @@
 /equipe/relatorios/estudio: report_studio
 /equipe/relatorios/estudio/assistente: none
 /equipe/relatorios/estudio/modelos: report_studio
+/equipe/relatorios/instituicao: run_reports report_studio
