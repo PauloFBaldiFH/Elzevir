@@ -178,6 +178,8 @@ pub enum ImportView {
     Proposal(Box<ProposalView>),
     /// The review of the next recipe page, or what writing it did.
     RecipeWrite(Box<RecipeWriteView>),
+    /// The review of everything a recipe has still to write.
+    RecipeWhole(RecipeWholeView),
     /// A recipe for a set captured for patrons, checked and rehearsed.
     PatronRecipe(Box<PatronRecipeView>),
     /// The review of the next patron page, or what writing it did.
@@ -442,6 +444,70 @@ pub struct RecipeWriteView {
     pub links: Vec<(usize, &'static str, u64, u64)>,
     /// Whether the recipe maps patrons, written after the catalog pages.
     pub patrons: bool,
+    /// How much of the source it is of.
+    pub extent: ReviewExtent,
+}
+
+/// How much of a source a review went through.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum ReviewExtent {
+    /// The next page.
+    Page,
+    /// Everything that is left.
+    Whole,
+}
+
+/// The review of everything a recipe has still to write (ADR 0048).
+pub struct RecipeWholeView {
+    /// Batch ID, for navigation.
+    pub batch: String,
+    /// The address of this page.
+    pub url: String,
+    /// How it stands.
+    pub state: RecipeWholeState,
+}
+
+impl RecipeWholeView {
+    /// Whether the page is read again until the review ends.
+    #[must_use]
+    pub const fn going_on(&self) -> bool {
+        matches!(self.state, RecipeWholeState::GoingOn { .. })
+    }
+}
+
+/// How a review of everything stands.
+pub enum RecipeWholeState {
+    /// It goes on.
+    GoingOn {
+        /// Rows gone through.
+        done: u64,
+        /// Rows in all; zero while the source is still being checked.
+        of: u64,
+    },
+    /// It stopped before its end.
+    Interrupted,
+    /// Rows were written, or the set changed, since it was made.
+    Stale,
+    /// It ended.
+    Ended(Box<RecipeWholeEnded>),
+}
+
+/// What a review of everything found.
+pub struct RecipeWholeEnded {
+    /// The review, shaped as that of one page.
+    pub write: RecipeWriteView,
+    /// Whether everything can be written, in words.
+    pub verdict: String,
+    /// When the last backup was made, or that there is none.
+    pub backup: Option<String>,
+    /// Which rows of each list are shown, when there are more.
+    pub shown: Option<String>,
+    /// Rows and titles of new records from all over the source.
+    pub spread: Vec<(u64, String)>,
+    /// The page of the lists before this one.
+    pub previous_url: Option<String>,
+    /// The page of the lists after this one.
+    pub next_url: Option<String>,
 }
 
 /// The Items part of one page review.
@@ -465,6 +531,12 @@ pub struct RecipeWriteItems {
 }
 
 impl RecipeWriteView {
+    /// Whether this is everything that is left, and not one page.
+    #[must_use]
+    pub fn whole(&self) -> bool {
+        self.extent == ReviewExtent::Whole
+    }
+
     /// Whether the reviewed page may be confirmed.
     #[must_use]
     pub fn confirmable(&self) -> bool {

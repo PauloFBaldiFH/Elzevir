@@ -22,6 +22,8 @@ mod recipe_links;
 mod recipe_patrons;
 #[path = "staff_import/recipe_propose.rs"]
 mod recipe_propose;
+#[path = "staff_import/recipe_whole.rs"]
+mod recipe_whole;
 #[path = "staff_import/registration.rs"]
 mod registration;
 #[path = "staff_import/selection.rs"]
@@ -1997,9 +1999,16 @@ fn staff_recipe_rehearsal_names_a_preserved_column_of_personal_data() {
 /// Stages one CSV of fictional titles with a unique key and an ISBN column, and
 /// returns its batch and a recipe the rehearsal can offer for writing.
 fn writable_source(data: &Path) -> Result<(String, String), Box<dyn std::error::Error>> {
+    writable_rows(
+        data,
+        "id,titulo,isbn\n1,Dom Casmurro,9780306406157\n2,Iracema,\n",
+    )
+}
+
+/// The same with other titles under the same header.
+fn writable_rows(data: &Path, rows: &str) -> Result<(String, String), Box<dyn std::error::Error>> {
     use elzevir_app::import::recipe::Engine;
     use sha2::Digest;
-    let rows = "id,titulo,isbn\n1,Dom Casmurro,9780306406157\n2,Iracema,\n";
     let file = data.join("livros.csv");
     std::fs::write(&file, rows)?;
     let output = Command::new(env!("CARGO_BIN_EXE_elzevir"))
