@@ -187,6 +187,8 @@ fn dispatch(
             reports::kept::delete(tx, *by, *report_id, *result)
         }
         WriteCommand::ChangeReportAddress(by, change) => reports::address::change(tx, *by, change),
+        WriteCommand::ChangeReportSchedule(by, cmd) => reports::schedules::change(tx, *by, cmd),
+        WriteCommand::NoteReportSchedule(note) => reports::schedules::note(tx, note),
         WriteCommand::SaveReport(owner, draft) => reports::save(tx, *owner, draft),
         WriteCommand::ImportMovements(cmd) => crate::movement_import::apply(tx, cmd),
         WriteCommand::ImportRecipe(page) => crate::recipe_catalog::write(tx, page),

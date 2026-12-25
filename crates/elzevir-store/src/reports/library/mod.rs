@@ -12,6 +12,9 @@ pub(crate) mod kept;
 #[cfg(test)]
 mod kept_tests;
 pub(super) mod pins;
+pub(crate) mod schedules;
+#[cfg(test)]
+mod schedules_tests;
 pub(super) mod sharing;
 
 use crate::{CommandFailed, StoreError, WriteTx};
