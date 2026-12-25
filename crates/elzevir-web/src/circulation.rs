@@ -926,6 +926,7 @@ async fn beside(
     let messages = crate::patron_messages::panel(state, patron, messages).await?;
     let (serial_alerts, routing_lists) = crate::serials::patron_rows(state, session, id).await;
     let (loans, claims) = crate::return_claims::on_record(state, id, loans).await;
+    let loans = crate::offline::on_record(state, id, loans).await;
     let send = crate::security::random_token()
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE.into_response())?;
     Ok(Beside {

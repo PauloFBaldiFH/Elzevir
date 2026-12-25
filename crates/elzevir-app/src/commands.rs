@@ -1620,6 +1620,7 @@ impl WriteCommand {
             Self::Circulation(command) => command.desk(),
             Self::Catalog(CatalogCommand::AddDeskRecord(record)) => Some(record.branch),
             Self::Staff(StaffCommand::ActiveBranch(change)) => Some(BranchId(change.to)),
+            Self::Offline(command) => Some(command.branch()),
             _ => None,
         }
     }

@@ -7247,6 +7247,178 @@ loan-note-error-off = The library does not take notes about loans on the account
 loan-note-error-no-loan = This item is not on loan to you, so it has no note.
 loan-note-error-too-long = The note is too long: write up to 500 characters.
 tool-loan-notes = Patrons’ notes on loans
+offline-title = Operations without the server
+offline-hint = When the server or the network is out, the desk writes down each checkout, return and payment, in a spreadsheet or in Koha’s desk tool. Send that file here afterwards: each line is recorded on the day and at the time it was done, and what does not fit waits for a person.
+offline-send = Send a file
+offline-where = Branch where the desk was
+offline-file = File
+offline-file-hint = A spreadsheet (.xlsx, .ods or .csv) with the four columns, or the .koc file of Koha’s desk tool. Sending the same file again repeats nothing.
+offline-blank = Spreadsheet to fill in
+offline-check = Check the file
+offline-branch = Branch
+offline-waiting = What waits for a person
+offline-waiting-total = { $count ->
+    [0] No line waits.
+    [one] 1 line waits, listed by when it was done.
+   *[other] { $count } lines wait, listed by when they were done.
+}
+offline-waiting-pages = Pages of the lines that wait
+offline-files = Files sent
+offline-files-total = { $count ->
+    [0] No file was sent.
+    [one] 1 file, the last sent first.
+   *[other] { $count } files, the last sent first.
+}
+offline-files-pages = Pages of the files sent
+offline-lines-pages = Pages of the lines of the file
+offline-number = File
+offline-sent = Sent
+offline-sent-who = Sent on { $when } by { $who }
+offline-sent-unknown = Sent on { $when }
+offline-lines = Lines
+offline-state = What became of it
+offline-file-open = Waiting for a person: { $waiting }. Not looked at: { $received }.
+offline-file-done = Every line has an end
+offline-when = Done at
+offline-act = Operation
+offline-card = Card number
+offline-barcode = Item barcode
+offline-amount = Amount paid
+offline-what = Barcode or amount
+offline-why = Why it waits
+offline-patron = Patron
+offline-record = Open the record
+offline-line = Line that waits
+offline-line-title = { $act } of { $when }
+offline-act-checkout = Checkout
+offline-act-checkout-words = check out, loan, lent, issue
+offline-act-return = Return
+offline-act-return-words = returned, check in, checkin
+offline-act-payment = Payment
+offline-act-payment-words = pay, paid
+offline-column-time = Date and time
+offline-column-time-words = time, date, when
+offline-column-act = Operation
+offline-column-act-words = act, action, command
+offline-column-card = Card number
+offline-column-card-words = card, cardnumber, patron card
+offline-column-last = Barcode or amount
+offline-column-last-words = barcode, item barcode, amount
+offline-sheet = Desk without the server
+offline-sheet-file = desk-without-the-server
+offline-refused-too-large = Nothing was read: the file has more than { $count } MB. Split it and send each part.
+offline-refused-too-many = Nothing was read: the file has more than { $count } lines. Split it and send each part.
+offline-refused-empty = Nothing was read: the file has no line besides the headings.
+offline-refused-version = Nothing was read: the file says it is of version { $version }, and only version 1.0 of Koha’s desk tool is known. Write the operations in the spreadsheet instead.
+offline-refused-no-column = Nothing was read: the spreadsheet has no column “{ $column }”. Its first line has to name the four columns, as the spreadsheet to fill in does.
+offline-refused-two-columns = Nothing was read: the spreadsheet has more than one column “{ $column }”. Leave only one.
+offline-refused-unreadable = Nothing was read: the file is neither a spreadsheet nor a .koc file. Save it as .xlsx, .ods or .csv and send it again.
+offline-refused-unreadable-line = Nothing was read: line { $line } has a quotation mark without its pair. Put it right and send the file again.
+offline-fault-time = The date or the time cannot be read
+offline-fault-act = The operation is neither a checkout, a return nor a payment
+offline-fault-card = The card number is missing or too long
+offline-fault-barcode = The barcode is missing or too long
+offline-fault-amount = The amount cannot be read
+offline-fault-cut = The file ends in the middle of this line
+offline-preview-title = Check the file before recording
+offline-preview-branch = Branch: { $branch }
+offline-preview-gone = That file is no longer here to be confirmed: it is kept for 30 minutes. Nothing was recorded. Send it again.
+offline-read-checkouts = Checkouts: { $count }
+offline-read-returns = Returns: { $count }
+offline-read-payments = Payments: { $count }, { $sum } in all
+offline-read-moments = From { $first } to { $last }
+offline-unread = Lines that could not be read
+offline-unread-total = { $count ->
+    [one] 1 line could not be read and will not be recorded. Put it right in the file and send the whole file again, now or later: what was recorded does not repeat.
+   *[other] { $count } lines could not be read and will not be recorded; { $shown } are shown. Put them right in the file and send the whole file again, now or later: what was recorded does not repeat.
+}
+offline-line-number = Line of the file
+offline-wrong = What is wrong
+offline-nothing-yet = Nothing was recorded yet.
+offline-nothing-read = No line could be read, so there is nothing to record.
+offline-confirm = Record these operations
+offline-another = Choose another file
+offline-file-title = File { $number } of a desk without the server
+offline-sent-before = This very file had already been sent on { $when }. What was recorded then was not repeated.
+offline-going-on = Recording the lines
+offline-stopped = { $count ->
+    [one] The recording stopped before its end: nobody looked at 1 line yet.
+   *[other] The recording stopped before its end: nobody looked at { $count } lines yet.
+}
+offline-go-on = Go on recording
+offline-file-read = Lines in the file: { $count }
+offline-file-new = New lines, listed below: { $count }
+offline-file-known = Already here from another file: { $count }
+offline-file-unread = Could not be read: { $count }
+offline-count-applied = Recorded: { $count }
+offline-count-known = The library already had it: { $count }
+offline-count-waiting = Waiting for a person: { $count }
+offline-count-discarded = Closed without recording: { $count }
+offline-state-received = Not looked at yet
+offline-state-waiting = Waits for a person
+offline-state-applied = Recorded
+offline-state-known = The library already had it
+offline-state-discarded = Closed without recording
+offline-closed-who = Closed on { $when } by { $who }
+offline-wait-unknown_card = No patron has this card number
+offline-wait-unknown_barcode = No item has this barcode
+offline-wait-lent_since = The item was lent or renewed after this
+offline-wait-seen_since = The item passed a desk or an inventory after this
+offline-wait-same_patron = The patron already had this item
+offline-wait-set_aside = The item is set aside, or on its way, for someone else
+offline-wait-over_debt = The payment is of more than the patron owes
+offline-wait-repeat = The same file has another payment equal to this one
+offline-wait-future = The date is still to come
+offline-wait-too_old = It is older than the library takes without a person
+offline-wait-payments_off = The library chose not to take payments from a file: record it on the patron’s account, or change that policy choice
+offline-wait-refused = The desk refuses this operation as the library is set now, for instance because no loan rule gives a due date
+offline-accept-seen_since = Record it even though the item was seen after this
+offline-accept-set_aside = Record it even though the item is set aside for someone else
+offline-accept-over_debt = Record it: what is left over becomes the patron’s credit
+offline-accept-repeat = Record it: they were two payments
+offline-accept-too_old = Record it even though it is this old
+offline-passed-suspended = The patron was suspended
+offline-passed-overdue = The patron had overdue items
+offline-passed-expired = The patron’s enrolment had ended
+offline-passed-debt = The patron owed more than the limit
+offline-passed-guarantees_debt = Those the patron answers for owed more than the limit
+offline-passed-family_debt = The patron’s family owed more than the limit
+offline-passed-too_many = The patron was at the limit of loans
+offline-passed-cannot_borrow = The patron’s category does not borrow
+offline-passed-not_for_loan = The item was not for loan
+offline-passed-withdrawn = The item was withdrawn
+offline-passed-restricted = The item was restricted
+offline-passed-lost = The item was marked as lost
+offline-passed-queue = Someone was in the hold queue for the item
+offline-passed-title_on_loan = The patron already had another copy of this title
+offline-passed-payment_method = The method of the payment is not known
+offline-wrote = What the desk wrote
+offline-now = What the library knows now
+offline-now-patron = The card is of
+offline-now-owed = Owes now
+offline-now-item = The barcode is of
+offline-now-loan = On loan since { $when } to
+offline-now-aside = Set aside for
+offline-apply-title = Record it
+offline-accept = I read this, and it is right
+offline-apply = Record the operation
+offline-close-title = Close it without recording
+offline-close-hint = Nothing changes for the patron or the item. The line stays in the page of its file, with the reason.
+offline-reason = Reason
+offline-close = Close without recording
+offline-see-file = See the whole file
+offline-still-waits = Nothing was recorded: the line still waits, for what is said below.
+offline-reason-needed = Nothing was changed: say why the line is closed, in at most 500 characters.
+offline-decided-before = Another person already decided this line.
+offline-decided-applied = Recorded: { $line }.
+offline-decided-known = The library already had it, and nothing was repeated: { $line }.
+offline-decided-closed = Closed without recording: { $line }.
+hub-pending-offline-lines = { $count ->
+    [one] 1 operation done without the server waits for a person
+   *[other] { $count } operations done without the server wait for a person
+}
+loan-made-offline = made without the server, sent on { $when }
+
 loan-notes-title = Patrons’ notes on loans
 loan-notes-hint = What patrons wrote on their account about an item they have. A note nobody has seen stays here after the return; marked as seen, it goes with the loan.
 loan-notes-off = The library does not take notes about loans now. An administrator turns them on under Policy choices, in “Holds and loan period”.
@@ -8907,6 +9079,7 @@ studio-field-renewed-on = Last renewed on
 studio-field-renewed-at = Last renewed on, with the time
 studio-field-auto-renew = Renewed automatically
 studio-field-on-site = For use on site
+studio-field-offline = Made without the server
 studio-field-loan-category = Patron category
 studio-field-patron-id = Patron number
 studio-field-patron-name = Name (surname, preferred or first name)

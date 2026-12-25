@@ -290,6 +290,8 @@ pub enum OfflineCommand {
     Discard {
         /// Which line.
         line: OfflineLineId,
+        /// Where it was done.
+        desk: BranchId,
         /// Why.
         reason: String,
         /// When.
@@ -305,6 +307,16 @@ impl OfflineCommand {
             Self::Receive(_) => "offline.receive",
             Self::Apply(_) => "offline.apply",
             Self::Discard { .. } => "offline.discard",
+        }
+    }
+
+    /// The branch of the desk, which the account's reach must cover (item 28).
+    #[must_use]
+    pub const fn branch(&self) -> BranchId {
+        match self {
+            Self::Receive(file) => file.branch,
+            Self::Apply(line) => line.desk,
+            Self::Discard { desk, .. } => *desk,
         }
     }
 }
@@ -415,6 +427,8 @@ pub struct OfflineLineView {
 /// Which lines to read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LinesAsked<'a> {
+    /// The branch where they were done; `None` for every branch.
+    pub branch: Option<BranchId>,
     /// The file that brought them; `None` for every file.
     pub file: Option<OfflineFileId>,
     /// Where they are.
@@ -537,14 +551,15 @@ pub trait OfflineDesk: Send + Sync {
     /// [`OfflineError`].
     fn receive(&self, actor: StaffId, file: SentFile) -> Result<ReceivedFile, OfflineError>;
 
-    /// Looks at the lines received, oldest moment first, at most `most` of them, each in its
-    /// own transaction.
+    /// Looks at the lines received from the desks of `branch`, oldest moment first, at most
+    /// `most` of them, each in its own transaction.
     ///
     /// # Errors
     /// [`OfflineError`]; the lines before the one that failed stay settled.
     fn apply_received(
         &self,
         actor: StaffId,
+        branch: BranchId,
         now: &Zoned,
         most: usize,
     ) -> Result<AppliedLines, OfflineError>;
@@ -580,18 +595,20 @@ pub trait OfflineDesk: Send + Sync {
         now: &Zoned,
     ) -> Result<Option<(OfflineLineView, LineNow)>, OfflineError>;
 
-    /// The line that waits after `line` in the order of time, or else the first one.
+    /// The line of the same branch that waits after `line` in the order of time, or else the
+    /// first one.
     ///
     /// # Errors
     /// [`OfflineError`].
     fn next_waiting(&self, line: OfflineLineId) -> Result<Option<OfflineLineId>, OfflineError>;
 
-    /// The files, the last sent first, with how many there are.
+    /// The files of `branch`, or of every one, the last sent first, with how many there are.
     ///
     /// # Errors
     /// [`OfflineError`].
     fn offline_files(
         &self,
+        branch: Option<BranchId>,
         offset: usize,
         most: usize,
     ) -> Result<(Vec<OfflineFileView>, usize), OfflineError>;

@@ -278,6 +278,7 @@ async fn count(
         Count::WaitingHolds => at_branch(counts.circulation.map(|work| work.waiting_holds)),
         Count::LoanNotes => at_branch(counts.circulation.map(|work| work.loan_notes)),
         Count::NoticesToPrint => own(counts.circulation.map(|work| work.notices_to_print)),
+        Count::OfflineLines => at_branch(crate::offline::opening_count(state, counts.branch).await),
         Count::DetailRequests => own(counts.patrons.map(|work| work.detail_requests)),
         Count::SelfRegistrations => {
             own(crate::waiting_registrations::opening_count(state, session).await)

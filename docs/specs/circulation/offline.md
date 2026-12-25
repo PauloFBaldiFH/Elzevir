@@ -49,7 +49,8 @@ duplicates a loan or a payment, and every conflict is shown to the staff.**
    **card**, and **barcode or amount**. Other columns are ignored. A column
    missing, or named twice, refuses the file and says which.
 10. **Words.** The names of the columns and of the acts are those of the interface
-    in each of its languages, without regard to case, accents, or signs.
+    in each of its languages, or another common word for the same, without regard to
+    case, accents, or signs.
 11. **The moment** is `2026-12-07 10:30`, with or without seconds, with a space or
     a `T` between the two; or the date as the library writes it
     (`07/12/2026`, `07.12.2026`, `12/07/2026`); or the number by which a workbook
@@ -154,21 +155,24 @@ duplicates a loan or a payment, and every conflict is shown to the staff.**
     who sent it, when, from which branch, how many lines were new, already there, or not
     read, and each of its new lines with what became of it, the rules it went past
     (item 20), and why it was discarded, by whom, and when.
-32. **What waits** is on the first page, oldest moment first, 50 a page, with the total,
+32. **What waits** is on the first page, by the branch where it was done, as the other
+    work lists are ([staff profiles](../operations/staff-profiles.md), item 42c): an
+    account that does not see every branch gets the lines, the files, and the applying of
+    its own. They come oldest moment first, 50 a page, with the total,
     and its count is in the hub under "Pending". Each line opens its own page
     (`/equipe/circulacao/offline/linhas/{n}`), which says what the desk wrote, why it
     waits, and **what the library knows now**: whose card it is, which book has the
     barcode, who has it and since when, for whom it is set aside, and how much is owed.
     From there the person applies it, correcting the card or the barcode and ticking
     each reason that may be accepted, or discards it with a reason. The page then goes to
-    the next line that waits. A patron whom the account does not see
+    the next line of that branch that waits. A patron whom the account does not see
     ([staff profiles](../operations/staff-profiles.md), item 42b) has their branch in
     the place of the name.
 33. **The spreadsheet to fill in** is handed out on the first page: an `.xlsx` with the
     four columns in the language of the interface, every cell as text, so that a barcode
     keeps its zeros. It has no list of patrons (item 38).
-34. **The loan on the patron record** says "made offline, sent on…".
-35. **The reports of loans** have the field "Made offline". A report that already uses it
+34. **The loan on the patron record** says "made without the server, sent on…".
+35. **The reports of loans** have the field "Made without the server". A report that already uses it
     goes on working with the module off.
 36. **Choices of the library**, in the group "Offline operations"
     ([policy choices](../operations/policy-choices.md)): `circulation.offline.offline_oldest_days`,

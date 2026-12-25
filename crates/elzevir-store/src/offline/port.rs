@@ -7,7 +7,7 @@ use elzevir_app::offline::{
     OfflineLineView, OfflineOutput, OfflineRefusal, ReceivedFile, SentFile,
 };
 use elzevir_app::staff::StaffId;
-use elzevir_domain::catalog::ItemId;
+use elzevir_domain::catalog::{BranchId, ItemId};
 use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
 use rusqlite::Connection;
@@ -91,10 +91,12 @@ impl OfflineDesk for ElzevirStore {
     fn apply_received(
         &self,
         actor: StaffId,
+        branch: BranchId,
         now: &Zoned,
         most: usize,
     ) -> Result<AppliedLines, OfflineError> {
         let (lines, total) = self.offline_lines(LinesAsked {
+            branch: Some(branch),
             file: None,
             states: &[LineState::Received],
             offset: 0,
@@ -123,10 +125,20 @@ impl OfflineDesk for ElzevirStore {
         decision: LineDecision,
         now: &Zoned,
     ) -> Result<LineResult, OfflineError> {
+        let kept = self
+            .readers()
+            .read(|connection| pages::one(connection, line))
+            .map_err(unavailable)?
+            .ok_or(OfflineRefusal::UnknownLine)?;
         match decision {
             LineDecision::Discard { reason } => {
-                let at = now.clone();
-                self.send_offline(actor, OfflineCommand::Discard { line, reason, at })?;
+                let discard = OfflineCommand::Discard {
+                    line,
+                    desk: kept.branch,
+                    reason,
+                    at: now.clone(),
+                };
+                self.send_offline(actor, discard)?;
                 Ok(LineResult {
                     state: Some(LineState::Discarded),
                     ..LineResult::default()
@@ -137,11 +149,6 @@ impl OfflineDesk for ElzevirStore {
                 barcode,
                 accepted,
             } => {
-                let kept = self
-                    .readers()
-                    .read(|connection| pages::one(connection, line))
-                    .map_err(unavailable)?
-                    .ok_or(OfflineRefusal::UnknownLine)?;
                 if kept.state != LineState::Waiting {
                     return Err(OfflineRefusal::Settled.into());
                 }
@@ -190,11 +197,12 @@ impl OfflineDesk for ElzevirStore {
 
     fn offline_files(
         &self,
+        branch: Option<BranchId>,
         offset: usize,
         most: usize,
     ) -> Result<(Vec<OfflineFileView>, usize), OfflineError> {
         self.readers()
-            .read(|connection| pages::files(connection, offset, most))
+            .read(|connection| pages::files(connection, branch, offset, most))
             .map_err(unavailable)
     }
 

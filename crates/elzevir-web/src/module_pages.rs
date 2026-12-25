@@ -128,6 +128,16 @@ fn open_lines(t: &I18n, waiting: u64, received: u64) -> Option<String> {
     })
 }
 
+/// The page where what keeps a module from being switched off is settled.
+fn way(t: &I18n, kept: &ModuleUse) -> Option<(&'static str, String)> {
+    match kept {
+        ModuleUse::Offline(kept) if kept.waiting + kept.received > 0 => {
+            Some((crate::offline::PATH, t.get("module-offline-way")))
+        }
+        ModuleUse::Offline(_) | ModuleUse::Repository(_) => None,
+    }
+}
+
 /// A module as the page shows it; with what it keeps, the preview of switching it.
 fn view(t: &I18n, state: ModuleState, kept: Option<&ModuleUse>) -> ModuleView {
     let name = t.get(name_key(state.module));
@@ -143,6 +153,7 @@ fn view(t: &I18n, state: ModuleState, kept: Option<&ModuleUse>) -> ModuleView {
             lines: changes(t, kept, on),
             on,
             row_version: state.row_version,
+            way: way(t, kept).filter(|_| !on),
             button: t.get_with(either("modules-do-on", "modules-do-off"), "module", &name),
         }),
         name,

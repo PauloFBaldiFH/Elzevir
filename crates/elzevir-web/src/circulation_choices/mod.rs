@@ -689,7 +689,8 @@ fn page(
     let t = &state.inner.i18n;
     let mut groups: Vec<ChoiceGroupShown> = Vec::new();
     let mut group_keys: Vec<&str> = Vec::new();
-    for choice in ChoiceKey::ALL {
+    let there = |choice: &ChoiceKey| state.modules.has_choice(choice.info().key);
+    for choice in ChoiceKey::ALL.into_iter().filter(there) {
         let group = choice.info().group;
         let one = ChoiceShown {
             locked: crate::staff_bar::locked(t, session, choice_permission(choice)),

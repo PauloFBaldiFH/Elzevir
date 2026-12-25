@@ -47,7 +47,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &OfflineCommand) -> Result<WriteO
     let output = match command {
         OfflineCommand::Receive(file) => OfflineOutput::Received(receive(tx, file)?),
         OfflineCommand::Apply(asked) => OfflineOutput::Line(settle(tx, asked)?),
-        OfflineCommand::Discard { line, reason, at } => {
+        OfflineCommand::Discard {
+            line, reason, at, ..
+        } => {
             discard(tx, *line, (reason, at))?;
             OfflineOutput::Discarded
         }

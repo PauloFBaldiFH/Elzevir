@@ -1,0 +1,40 @@
+{# What one file did (docs/specs/circulation/offline.md, items 30 and 31). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="registries offline">
+<h1 tabindex="-1" autofocus>{{ title }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+{% for line in from %}<p class="muted">{{ line }}</p>{% endfor %}
+{# While the applying goes on, this part is read again until it ends. #}
+<div id="offline-file-state"{% if progress.is_some() %} hx-get="{{ url }}" hx-select="#offline-file-state" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+{% if let Some(progress) = progress %}
+<p><label for="offline-progress">{{ t.get("offline-going-on") }}</label> <progress id="offline-progress" max="{{ progress.of }}" value="{{ progress.done }}"></progress></p>
+<p><a href="{{ url }}">{{ t.get("past-import-refresh") }}</a></p>
+{% endif %}
+{% if let Some(stopped) = stopped %}
+<p class="form-alert" role="alert">{{ stopped }}</p>
+<form method="post" action="{{ url }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button type="submit">{{ t.get("offline-go-on") }}</button>
+</form>
+{% endif %}
+<ul>{% for line in counts %}<li>{{ line }}</li>{% endfor %}</ul>
+{% if !rows.is_empty() %}
+<div class="table-scroll">
+<table class="waiting-table">
+  <thead><tr><th scope="col">{{ t.get("offline-when") }}</th><th scope="col">{{ t.get("offline-act") }}</th><th scope="col">{{ t.get("offline-what") }}</th><th scope="col">{{ t.get("offline-patron") }}</th><th scope="col">{{ t.get("offline-state") }}</th></tr></thead>
+  <tbody>
+  {% for row in rows %}<tr><th scope="row">{{ row.when }}</th><td>{{ row.act }}</td><td>{% if let Some(url) = row.item_url %}<a href="{{ url }}">{{ row.what }}</a>{% else %}{{ row.what }}{% endif %}</td><td>{% if let Some(url) = row.patron_url %}<a href="{{ url }}">{{ t.get("offline-record") }}</a>{% endif %}</td><td>{% if let Some(href) = row.href %}<a href="{{ href }}">{{ row.state }}</a>{% else %}{{ row.state }}{% endif %}{% for detail in row.details %}<div class="muted">{{ detail }}</div>{% endfor %}</td></tr>
+  {% endfor %}</tbody>
+</table>
+</div>
+{% endif %}
+</div>
+{% if turn.previous_url.is_some() || turn.next_url.is_some() %}<nav class="patron-pages" aria-label="{{ t.get("offline-lines-pages") }}">
+{% if let Some(url) = turn.previous_url %}<a href="{{ url }}" rel="prev">{{ t.get("waiting-previous") }}</a>{% endif %}
+{% if let Some(url) = turn.next_url %}<a href="{{ url }}" rel="next">{{ t.get("waiting-next") }}</a>{% endif %}
+</nav>{% endif %}
+<p><a href="/equipe/circulacao/offline">{{ t.get("offline-title") }}</a></p>
+</div>
+{% endblock %}

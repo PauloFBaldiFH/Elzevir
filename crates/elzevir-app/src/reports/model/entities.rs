@@ -2,6 +2,7 @@
 //! The entities of the catalog, the branches, the loans, and the patrons, one line per field
 //! (docs/specs/operations/reports.md, "Report model").
 
+use elzevir_data::module::Module;
 use elzevir_domain::catalog::{IdentifierKind, Vocabulary};
 
 use super::super::projections::Owner;
@@ -878,6 +879,7 @@ pub(super) static LOAN: Entity = Entity {
                 ("renewed_at", "renewed_at"),
                 ("auto_renew", "auto_renew"),
                 ("on_site", "on_site"),
+                ("offline", MADE_OFFLINE),
                 ("patron_id", "patron_id"),
                 ("category_id", CATEGORY_NOW),
                 ("returned_at", "NULL"),
@@ -900,6 +902,7 @@ pub(super) static LOAN: Entity = Entity {
                 ("renewed_at", "renewed_at"),
                 ("auto_renew", "NULL"),
                 ("on_site", "on_site"),
+                ("offline", RETURNED_MADE_OFFLINE),
                 ("patron_id", "patron_id"),
                 ("category_id", "category_id"),
                 ("returned_at", "returned_at"),
@@ -944,6 +947,7 @@ pub(super) static LOAN: Entity = Entity {
         // Only an open loan can still be renewed.
         Field::new("auto_renew", "studio-field-auto-renew", Kind::YesNo).optional(),
         Field::new("on_site", "studio-field-on-site", Kind::YesNo),
+        Field::new("offline", "studio-field-offline", Kind::YesNo).of_module(Module::Offline),
         // The one the patron has now, or had when the loan ended (item 2 of the fixed reports).
         Field::new("category", "studio-field-loan-category", CATEGORIES)
             .column("category_id")
@@ -991,6 +995,13 @@ pub(super) static LOAN: Entity = Entity {
 
 /// The category the patron of an open loan has today.
 const CATEGORY_NOW: &str = "(SELECT p.category_id FROM patrons p WHERE p.id = loans.patron_id)";
+/// Whether an open loan came from the file of a desk without the server
+/// (docs/specs/circulation/offline.md, item 35).
+const MADE_OFFLINE: &str = "EXISTS(SELECT 1 FROM offline_lines o WHERE o.loan_id = loans.id \
+     AND o.act = 'checkout' AND o.state = 'applied')";
+/// The same of a loan that ended.
+const RETURNED_MADE_OFFLINE: &str = "EXISTS(SELECT 1 FROM offline_lines o \
+     WHERE o.loan_id = returned_loans.loan_id AND o.act = 'checkout' AND o.state = 'applied')";
 /// The patron of the loan a renewal is of, which is open or ended.
 const RENEWED_PATRON: &str = "coalesce((SELECT l.patron_id FROM loans l \
      WHERE l.id = loan_renewals.loan_id), \

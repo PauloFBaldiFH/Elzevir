@@ -16,9 +16,9 @@
 <label for="profile-name-{{ profile.id }}">{{ t.get("staff-profiles-name") }}</label>
 <input type="text" id="profile-name-{{ profile.id }}" name="name" value="{{ profile.name }}" maxlength="80" required>
 <fieldset class="permission-list"><legend>{{ t.get("staff-profiles-permissions") }}</legend>
-{% for item in profile.boxes %}<label><input type="checkbox" name="permission" value="{{ item.value }}" aria-describedby="about-{{ profile.id }}-{{ item.value }}"{% if item.checked %} checked{% endif %}> {{ item.label }}</label>
+{% for item in profile.boxes %}{% if item.hidden %}<input type="hidden" name="permission" value="{{ item.value }}">{% else %}<label><input type="checkbox" name="permission" value="{{ item.value }}" aria-describedby="about-{{ profile.id }}-{{ item.value }}"{% if item.checked %} checked{% endif %}> {{ item.label }}</label>
 <p class="form-hint" id="about-{{ profile.id }}-{{ item.value }}">{{ item.about }}</p>
-{% endfor %}</fieldset>
+{% endif %}{% endfor %}</fieldset>
 <p class="form-hint">{{ profile.accounts }}</p>
 <p class="entity-history-link"><a href="/equipe/admin/perfis/{{ profile.id }}/historico">{{ t.get("trail-item-link") }}</a></p>
 <button type="submit" name="action" value="save">{{ t.get("registries-save") }}</button>

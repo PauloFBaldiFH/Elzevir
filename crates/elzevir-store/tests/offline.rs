@@ -402,13 +402,14 @@ impl Library {
         self.receive(lines);
         let done = self
             .store
-            .apply_received(STAFF, &zoned(NOW), 10_000)
+            .apply_received(STAFF, self.branch, &zoned(NOW), 10_000)
             .unwrap();
         assert_eq!(done.left, 0);
     }
 
     fn lines(&self, states: &[LineState]) -> Vec<OfflineLineView> {
         let asked = LinesAsked {
+            branch: None,
             file: None,
             states,
             offset: 0,
@@ -612,7 +613,10 @@ fn applying_goes_on_from_where_it_stopped() {
         lends("2026-12-10 10:01:00", ANA, "0002"),
     ];
     library.receive(file.clone());
-    let done = library.store.apply_received(STAFF, &zoned(NOW), 2).unwrap();
+    let done = library
+        .store
+        .apply_received(STAFF, library.branch, &zoned(NOW), 2)
+        .unwrap();
     assert_eq!((done.settled, done.waiting, done.left), (2, 0, 1));
     // The oldest go first.
     let left = library.lines(&[LineState::Received]);
@@ -835,7 +839,7 @@ fn a_return_without_a_loan_goes_on_to_the_hold() {
     library.receive(vec![returns("2026-12-18 12:00:00", "0001")]);
     library
         .store
-        .apply_received(STAFF, &zoned(NOW), 10)
+        .apply_received(STAFF, library.branch, &zoned(NOW), 10)
         .unwrap();
     assert_eq!(library.only().state, LineState::Applied);
     let waiting: i64 = library.read("SELECT id FROM holds WHERE found = 'W'");
@@ -1030,6 +1034,7 @@ fn the_module_stays_on_while_a_line_has_no_end() {
     let digest = library.store.digest().unwrap();
     let discard = WriteCommand::Offline(OfflineCommand::Discard {
         line: OfflineLineId(1),
+        desk: library.branch,
         reason: "tarde".to_owned(),
         at: zoned(NOW),
     });
@@ -1121,7 +1126,7 @@ fn the_pages_say_what_became_of_a_file_and_what_is_known_now() {
         pays("2026-12-13 09:00:00", ANA, 900),
     ]);
     let store = &library.store;
-    let (files, total) = store.offline_files(0, 1).unwrap();
+    let (files, total) = store.offline_files(None, 0, 1).unwrap();
     assert_eq!((files.len(), total), (1, 2));
     let second = files.first().unwrap();
     assert_eq!((second.read, second.new, second.unread), (3, 3, 0));
@@ -1130,6 +1135,7 @@ fn the_pages_say_what_became_of_a_file_and_what_is_known_now() {
     assert_eq!(shown.states, [(LineState::Applied, 1)]);
     let of_file = |states| {
         let asked = LinesAsked {
+            branch: Some(library.branch),
             file: Some(first.file),
             states,
             offset: 0,

@@ -5501,6 +5501,178 @@ loan-note-error-off = A biblioteca não recebe notas sobre empréstimos pela con
 loan-note-error-no-loan = Este exemplar não está emprestado a você, por isso não tem nota.
 loan-note-error-too-long = A nota é longa demais: escreva até 500 caracteres.
 tool-loan-notes = Notas dos leitores nos empréstimos
+offline-title = Operações sem o servidor
+offline-hint = Quando o servidor ou a rede cai, o balcão anota cada empréstimo, devolução e pagamento, numa planilha ou na ferramenta de balcão do Koha. Depois, envie esse arquivo aqui: cada linha é lançada no dia e na hora em que foi feita, e o que não combina espera por uma pessoa.
+offline-send = Enviar um arquivo
+offline-where = Unidade onde estava o balcão
+offline-file = Arquivo
+offline-file-hint = Uma planilha (.xlsx, .ods ou .csv) com as quatro colunas, ou o arquivo .koc da ferramenta de balcão do Koha. Enviar o mesmo arquivo de novo não repete nada.
+offline-blank = Planilha para preencher
+offline-check = Conferir o arquivo
+offline-branch = Unidade
+offline-waiting = O que espera por uma pessoa
+offline-waiting-total = { $count ->
+    [0] Nenhuma linha espera.
+    [one] 1 linha espera, pela data em que foi feita.
+   *[other] { $count } linhas esperam, pela data em que foram feitas.
+}
+offline-waiting-pages = Páginas das linhas que esperam
+offline-files = Arquivos enviados
+offline-files-total = { $count ->
+    [0] Nenhum arquivo foi enviado.
+    [one] 1 arquivo, o último enviado primeiro.
+   *[other] { $count } arquivos, o último enviado primeiro.
+}
+offline-files-pages = Páginas dos arquivos enviados
+offline-lines-pages = Páginas das linhas do arquivo
+offline-number = Arquivo
+offline-sent = Envio
+offline-sent-who = Enviado em { $when } por { $who }
+offline-sent-unknown = Enviado em { $when }
+offline-lines = Linhas
+offline-state = O que aconteceu
+offline-file-open = Esperam por uma pessoa: { $waiting }. Ainda não examinadas: { $received }.
+offline-file-done = Todas as linhas têm um fim
+offline-when = Feita em
+offline-act = Operação
+offline-card = Número da carteirinha
+offline-barcode = Código de barras do exemplar
+offline-amount = Valor pago
+offline-what = Código de barras ou valor
+offline-why = Por que espera
+offline-patron = Leitor
+offline-record = Abrir a ficha
+offline-line = Linha que espera
+offline-line-title = { $act } de { $when }
+offline-act-checkout = Empréstimo
+offline-act-checkout-words = emprestar, emprestado, retirada
+offline-act-return = Devolução
+offline-act-return-words = devolver, devolvido
+offline-act-payment = Pagamento
+offline-act-payment-words = pagar, pago
+offline-column-time = Data e hora
+offline-column-time-words = data, hora, horário, quando
+offline-column-act = Operação
+offline-column-act-words = ação, comando
+offline-column-card = Número da carteirinha
+offline-column-card-words = carteirinha, cartão, número do cartão, matrícula
+offline-column-last = Código de barras ou valor
+offline-column-last-words = código de barras, código, valor
+offline-sheet = Balcão sem o servidor
+offline-sheet-file = balcao-sem-o-servidor
+offline-refused-too-large = Nada foi lido: o arquivo tem mais de { $count } MB. Divida-o e envie cada parte.
+offline-refused-too-many = Nada foi lido: o arquivo tem mais de { $count } linhas. Divida-o e envie cada parte.
+offline-refused-empty = Nada foi lido: o arquivo não tem nenhuma linha além dos títulos das colunas.
+offline-refused-version = Nada foi lido: o arquivo diz ser da versão { $version }, e só a versão 1.0 da ferramenta de balcão do Koha é conhecida. Escreva as operações na planilha.
+offline-refused-no-column = Nada foi lido: falta na planilha a coluna “{ $column }”. A primeira linha precisa trazer os nomes das quatro colunas, como na planilha para preencher.
+offline-refused-two-columns = Nada foi lido: a planilha tem mais de uma coluna “{ $column }”. Deixe só uma.
+offline-refused-unreadable = Nada foi lido: o arquivo não é uma planilha nem um arquivo .koc. Salve como .xlsx, .ods ou .csv e envie de novo.
+offline-refused-unreadable-line = Nada foi lido: a linha { $line } tem aspas sem o par. Corrija e envie o arquivo de novo.
+offline-fault-time = Não dá para ler a data ou a hora
+offline-fault-act = A operação não é empréstimo, devolução nem pagamento
+offline-fault-card = O número da carteirinha falta ou é longo demais
+offline-fault-barcode = O código de barras falta ou é longo demais
+offline-fault-amount = Não dá para ler o valor
+offline-fault-cut = O arquivo termina no meio desta linha
+offline-preview-title = Confira o arquivo antes de lançar
+offline-preview-branch = Unidade: { $branch }
+offline-preview-gone = Esse arquivo não está mais aqui para ser confirmado: ele fica guardado por 30 minutos. Nada foi lançado. Envie-o de novo.
+offline-read-checkouts = Empréstimos: { $count }
+offline-read-returns = Devoluções: { $count }
+offline-read-payments = Pagamentos: { $count }, { $sum } ao todo
+offline-read-moments = De { $first } a { $last }
+offline-unread = Linhas que não puderam ser lidas
+offline-unread-total = { $count ->
+    [one] 1 linha não pôde ser lida e não será lançada. Corrija-a no arquivo e envie o arquivo inteiro de novo, agora ou depois: o que já foi lançado não se repete.
+   *[other] { $count } linhas não puderam ser lidas e não serão lançadas; { $shown } aparecem aqui. Corrija-as no arquivo e envie o arquivo inteiro de novo, agora ou depois: o que já foi lançado não se repete.
+}
+offline-line-number = Linha do arquivo
+offline-wrong = O que está errado
+offline-nothing-yet = Nada foi lançado ainda.
+offline-nothing-read = Nenhuma linha pôde ser lida, e por isso não há nada para lançar.
+offline-confirm = Lançar estas operações
+offline-another = Escolher outro arquivo
+offline-file-title = Arquivo { $number } de um balcão sem o servidor
+offline-sent-before = Este mesmo arquivo já tinha sido enviado em { $when }. O que foi lançado naquela vez não se repetiu.
+offline-going-on = Lançando as linhas
+offline-stopped = { $count ->
+    [one] O lançamento parou antes do fim: 1 linha ainda não foi examinada.
+   *[other] O lançamento parou antes do fim: { $count } linhas ainda não foram examinadas.
+}
+offline-go-on = Continuar o lançamento
+offline-file-read = Linhas no arquivo: { $count }
+offline-file-new = Linhas novas, listadas abaixo: { $count }
+offline-file-known = Já estavam aqui por outro arquivo: { $count }
+offline-file-unread = Não puderam ser lidas: { $count }
+offline-count-applied = Lançadas: { $count }
+offline-count-known = A biblioteca já tinha: { $count }
+offline-count-waiting = Esperam por uma pessoa: { $count }
+offline-count-discarded = Encerradas sem lançar: { $count }
+offline-state-received = Ainda não examinada
+offline-state-waiting = Espera por uma pessoa
+offline-state-applied = Lançada
+offline-state-known = A biblioteca já tinha
+offline-state-discarded = Encerrada sem lançar
+offline-closed-who = Encerrada em { $when } por { $who }
+offline-wait-unknown_card = Nenhum leitor tem esta carteirinha
+offline-wait-unknown_barcode = Nenhum exemplar tem este código de barras
+offline-wait-lent_since = O exemplar foi emprestado ou renovado depois disto
+offline-wait-seen_since = O exemplar passou por um balcão ou por um inventário depois disto
+offline-wait-same_patron = O leitor já estava com este exemplar
+offline-wait-set_aside = O exemplar está separado, ou a caminho, para outra pessoa
+offline-wait-over_debt = O pagamento é maior do que o leitor deve
+offline-wait-repeat = O mesmo arquivo tem outro pagamento igual a este
+offline-wait-future = A data ainda não chegou
+offline-wait-too_old = É mais antiga do que a biblioteca aceita sem uma pessoa
+offline-wait-payments_off = A biblioteca escolheu não receber pagamentos por arquivo: lance-o na conta do leitor ou mude essa escolha da política
+offline-wait-refused = O balcão recusa esta operação do jeito que a biblioteca está configurada agora, por exemplo porque nenhuma regra dá a data de devolução
+offline-accept-seen_since = Lançar mesmo que o exemplar tenha sido visto depois disto
+offline-accept-set_aside = Lançar mesmo que o exemplar esteja separado para outra pessoa
+offline-accept-over_debt = Lançar: o que sobra vira crédito do leitor
+offline-accept-repeat = Lançar: foram dois pagamentos
+offline-accept-too_old = Lançar mesmo sendo tão antiga
+offline-passed-suspended = O leitor estava suspenso
+offline-passed-overdue = O leitor tinha exemplares atrasados
+offline-passed-expired = A inscrição do leitor estava vencida
+offline-passed-debt = O leitor devia mais que o limite
+offline-passed-guarantees_debt = As pessoas por quem o leitor responde deviam mais que o limite
+offline-passed-family_debt = A família do leitor devia mais que o limite
+offline-passed-too_many = O leitor estava no limite de empréstimos
+offline-passed-cannot_borrow = A categoria do leitor não toma emprestado
+offline-passed-not_for_loan = O exemplar não era para empréstimo
+offline-passed-withdrawn = O exemplar tinha sido baixado do acervo
+offline-passed-restricted = O exemplar tinha uso restrito
+offline-passed-lost = O exemplar estava marcado como perdido
+offline-passed-queue = Havia alguém na fila de reservas do exemplar
+offline-passed-title_on_loan = O leitor já estava com outro exemplar deste título
+offline-passed-payment_method = A forma do pagamento não é conhecida
+offline-wrote = O que o balcão anotou
+offline-now = O que a biblioteca sabe agora
+offline-now-patron = A carteirinha é de
+offline-now-owed = Deve agora
+offline-now-item = O código de barras é de
+offline-now-loan = Emprestado desde { $when } para
+offline-now-aside = Separado para
+offline-apply-title = Lançar
+offline-accept = Li isto, e está certo
+offline-apply = Lançar a operação
+offline-close-title = Encerrar sem lançar
+offline-close-hint = Nada muda para o leitor nem para o exemplar. A linha continua na página do arquivo, com o motivo.
+offline-reason = Motivo
+offline-close = Encerrar sem lançar
+offline-see-file = Ver o arquivo inteiro
+offline-still-waits = Nada foi lançado: a linha ainda espera, pelo que está escrito abaixo.
+offline-reason-needed = Nada mudou: diga por que a linha é encerrada, em até 500 caracteres.
+offline-decided-before = Outra pessoa já decidiu esta linha.
+offline-decided-applied = Lançada: { $line }.
+offline-decided-known = A biblioteca já tinha, e nada se repetiu: { $line }.
+offline-decided-closed = Encerrada sem lançar: { $line }.
+hub-pending-offline-lines = { $count ->
+    [one] 1 operação feita sem o servidor espera por uma pessoa
+   *[other] { $count } operações feitas sem o servidor esperam por uma pessoa
+}
+loan-made-offline = feito sem o servidor, enviado em { $when }
+
 loan-notes-title = Notas dos leitores nos empréstimos
 loan-notes-hint = O que os leitores escreveram na conta sobre um exemplar que está com eles. Uma nota que ninguém viu fica aqui depois da devolução; marcada como vista, ela sai junto com o empréstimo.
 loan-notes-off = A biblioteca não recebe notas sobre empréstimos agora. Quem administra liga isso em Escolhas de política, em “Reservas e prazo do empréstimo”.
@@ -7311,6 +7483,7 @@ studio-field-renewed-on = Última renovação em
 studio-field-renewed-at = Última renovação em, com a hora
 studio-field-auto-renew = Renovação automática
 studio-field-on-site = Para uso local
+studio-field-offline = Feito sem o servidor
 studio-field-loan-category = Categoria do leitor
 studio-field-patron-id = Número do leitor
 studio-field-patron-name = Nome completo (sobrenome, nome social ou nome)

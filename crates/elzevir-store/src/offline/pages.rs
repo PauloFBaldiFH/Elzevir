@@ -76,25 +76,28 @@ pub(super) fn lines(
     let names: Vec<_> = asked.states.iter().map(|state| state.as_str()).collect();
     let states = serde_json::json!(names).to_string();
     let file = asked.file.map(|file| file.0);
+    let branch = asked.branch.map(|branch| branch.0);
     let of_file = if file.is_some() {
         "l.file_id = ?2"
     } else {
         "?2 IS NULL"
     };
-    let from =
-        format!("offline_lines l WHERE {of_file} AND l.state IN (SELECT value FROM json_each(?1))");
+    let from = format!(
+        "offline_lines l WHERE {of_file} AND l.state IN (SELECT value FROM json_each(?1))
+         AND (?3 IS NULL OR l.branch_id = ?3)"
+    );
     let lines = connection
         .prepare_cached(&format!(
-            "SELECT {COLUMNS} FROM {from} ORDER BY l.made_at, l.id LIMIT ?3 OFFSET ?4"
+            "SELECT {COLUMNS} FROM {from} ORDER BY l.made_at, l.id LIMIT ?4 OFFSET ?5"
         ))?
         .query_map(
-            params![states, file, bound(asked.most), bound(asked.offset)],
+            params![states, file, branch, bound(asked.most), bound(asked.offset)],
             view,
         )?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let total: i64 = connection
         .prepare_cached(&format!("SELECT count(*) FROM {from}"))?
-        .query_row(params![states, file], |row| row.get(0))?;
+        .query_row(params![states, file, branch], |row| row.get(0))?;
     Ok((lines, usize::try_from(total).unwrap_or(0)))
 }
 
@@ -105,9 +108,9 @@ pub(super) fn next_waiting(
     connection
         .prepare_cached(
             "SELECT w.id FROM offline_lines w
-             LEFT JOIN offline_lines this ON this.id = ?1
+             JOIN offline_lines this ON this.id = ?1 AND this.branch_id = w.branch_id
              WHERE w.state = 'waiting' AND w.id <> ?1
-             ORDER BY coalesce((w.made_at, w.id) > (this.made_at, this.id), 0) DESC,
+             ORDER BY (w.made_at, w.id) > (this.made_at, this.id) DESC,
                       w.made_at, w.id
              LIMIT 1",
         )?
@@ -153,20 +156,24 @@ fn with_states(
 
 pub(super) fn files(
     connection: &Connection,
+    branch: Option<BranchId>,
     offset: usize,
     most: usize,
 ) -> rusqlite::Result<(Vec<OfflineFileView>, usize)> {
+    let branch = branch.map(|branch| branch.0);
     let read = connection
-        .prepare_cached(&format!("{FILE} ORDER BY f.id DESC LIMIT ?1 OFFSET ?2"))?
-        .query_map([bound(most), bound(offset)], file_view)?
+        .prepare_cached(&format!(
+            "{FILE} WHERE ?1 IS NULL OR f.branch_id = ?1 ORDER BY f.id DESC LIMIT ?2 OFFSET ?3"
+        ))?
+        .query_map(params![branch, bound(most), bound(offset)], file_view)?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let files = read
         .into_iter()
         .map(|file| with_states(connection, file))
         .collect::<rusqlite::Result<_>>()?;
     let total: i64 = connection
-        .prepare_cached("SELECT count(*) FROM offline_files")?
-        .query_row([], |row| row.get(0))?;
+        .prepare_cached("SELECT count(*) FROM offline_files WHERE ?1 IS NULL OR branch_id = ?1")?
+        .query_row([branch], |row| row.get(0))?;
     Ok((files, usize::try_from(total).unwrap_or(0)))
 }
 

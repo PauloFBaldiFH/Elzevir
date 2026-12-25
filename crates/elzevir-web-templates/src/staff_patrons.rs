@@ -504,6 +504,9 @@ pub struct LoanLine {
     /// Whether the patron says it was already returned, and the claim is open
     /// (docs/specs/circulation/return-claims.md, item 25).
     pub claimed: bool,
+    /// "Made without the server, sent on …", when it was
+    /// (docs/specs/circulation/offline.md, item 34).
+    pub offline: Option<String>,
 }
 
 /// A line of the patron's account as shown.
