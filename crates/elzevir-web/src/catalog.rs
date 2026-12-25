@@ -668,6 +668,7 @@ pub(crate) async fn catalog(
     }
     let zoom = zoom(&headers, &session, ZoomScreen::Catalog);
     let shown = shown(&page, &params, &decor, &codes, t, can_catalogue);
+    let title_holding = crate::title_holds::offered(&state, &session).await;
     let page = StaffCatalog {
         t: &state.inner.i18n,
         csrf: &session.csrf,
@@ -678,6 +679,7 @@ pub(crate) async fn catalog(
         lend_served: crate::service::lend_served(&session).filter(|_| can_circulate),
         can_subscribe: state.subscriptions.is_some()
             && session.identity.can(Permission::CreateSubscriptions),
+        title_holding,
         list_adding: if crate::library_lists::keeps_library_lists(&state, &session) {
             ListAdding::Offered
         } else {

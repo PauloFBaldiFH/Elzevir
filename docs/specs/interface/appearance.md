@@ -14,7 +14,8 @@ Elzevir serves libraries of every size, many of them small, with one person who 
    - an **accent**, one of the colors of item 3, *teal* by default;
    - a **background** of the OPAC pages, *dots* by default (items 15 to 18);
    - a **browser icon**, empty or an image the server keeps (items 19 to 21);
-   - the **languages of the OPAC** ([language](../opac/language.md), item 15).
+   - the **languages of the OPAC** ([language](../opac/language.md), item 15);
+   - what **search engines** are told ([found by search engines](../opac/found-by-search-engines.md), items 10 to 12).
 2. **Where it shows.**
    - The OPAC bar and the staff bar show the logo and the name in place of Elzevir's mark and name, linking to their home as before. With a name and no logo, the name shows alone; with a logo and no name, the logo shows with the name "Elzevir" as its text alternative; with neither, the bars stay as they are. A long name is cut with "…" on a narrow screen, and its whole text stays in the link's title.
    - The browser tab reads "page · name" in both interfaces, and "page · Elzevir" without a name.

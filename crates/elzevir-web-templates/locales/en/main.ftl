@@ -3568,6 +3568,10 @@ choice-pickup-where-on-shelf = May patrons choose to pick a hold up at a library
 choice-pickup-where-on-shelf-search = hold, pickup, shelf, available, branch, OPAC, OPACHoldsIfAvailableAtPickup
 choice-patron-notes = May patrons write a note on a hold, in the OPAC and the API, and read the one it has? Staff may always write one.
 choice-patron-notes-search = hold, note, comment, message, patron, OPAC, OpacHoldNotes
+choice-several-items = Can holds be placed on several items of a title in one step?
+choice-several-items-search = hold, several items, volumes, which item, one step, DisplayMultiItemHolds
+choice-several-titles = Can holds be placed on several titles in one step, from a page of results or a list?
+choice-several-titles-search = hold, several titles, results, list, catalog, one step, class, DisplayMultiPlaceHold
 choice-print-slip-when-set-aside = When the return itself sets an Item aside for a hold, is the slip of the hold sent to the printer at once?
 choice-print-slip-when-set-aside-search = hold, slip, print, printer, return desk, set aside, automatic, HoldsAutoFillPrintSlip
 choice-pass-expired-hold-on = When a hold waiting for pickup is cancelled for being past its last day, does its Item go at once to the next hold in the queue?
@@ -6388,6 +6392,7 @@ trail-appearance-remove-icon = Browser icon deleted
 trail-appearance-carousel = Carousel changed
 trail-appearance-languages = OPAC languages changed
 trail-appearance-forms = Form of dates, times and amounts changed
+trail-appearance-discovery = What search engines are told changed
 trail-subscriptions-create = Subscription created
 trail-subscriptions-edit = Subscription changed
 trail-subscriptions-edit-history = Subscription history changed
@@ -6462,6 +6467,33 @@ holds-note-of = Note: { $note }
 holds-starts = from { $date }
 holds-ends = until { $date }
 holds-place = Place hold
+title-holds = Place holds on titles
+title-holds-back = Back to the catalog
+title-holds-none = Select the titles in the catalog or in a library list, and choose “Place holds on the selected”.
+title-holds-titles = Titles
+title-holds-patron = Patron
+title-holds-patron-hint = Card number, ID number or name.
+title-holds-for = Who are the holds for?
+title-holds-place = Place the holds
+title-holds-selection = Place holds on the selected
+title-holds-one = Place hold
+title-holds-one-label = Place a hold on this instance for a patron
+title-holds-record = Open the patron’s record, with the holds
+title-holds-placed = { $count ->
+    [one] { $count } hold placed.
+   *[other] { $count } holds placed.
+}
+title-holds-some = { $count ->
+    [0] No hold was placed. See why beside each title.
+    [one] { $count } hold placed. The titles below were left out; see why beside each one.
+   *[other] { $count } holds placed. The titles below were left out; see why beside each one.
+}
+title-holds-pick = Choose which patron the holds are for.
+title-holds-patron-missing = Type the patron’s card number or name.
+title-holds-patron-unknown = No patron was found with these words. Check them, or search on the Patrons page.
+title-holds-no-item = This title has no item with a barcode, so there is nothing to hold.
+title-holds-one-at-a-time = The library chose to place holds on one title at a time, under “Holds” in Policy choices. Open each title and place its hold there.
+title-holds-too-many = Select at most { $most } titles at a time.
 hold-placed = Hold placed, place { $position } in the queue.
 hold-cancelled = Hold cancelled.
 checkin-hold-cancelled-on-request = The hold that waited for this Item was cancelled, as its patron had asked.
@@ -7131,6 +7163,14 @@ opac-hold-hint = The first copy to come free is set aside for you at the library
 opac-hold-choose-hint = The library asks you to choose the item. It is set aside for you at the library you choose when it comes free; we let you know when it is waiting.
 opac-hold-which = Which item
 opac-hold-next-available = The next item available
+opac-hold-which-several = Which items
+opac-hold-none-is-next = Leave them all unchecked for the next item available.
+opac-hold-items-choose = Check at least one item.
+opac-hold-items-placed = { $count ->
+    [0] No hold was placed. See why beside each item.
+    [one] { $count } hold placed; the checked items were left out.
+   *[other] { $count } holds placed; the checked items were left out.
+}
 opac-hold-item-due = due { $date }
 opac-hold-confirm = Confirm hold
 opac-hold-back = Back to the record
@@ -7262,6 +7302,21 @@ opac-hold-not-allowed = This record cannot be held under the library's rules.
 opac-hold-on-shelf = A copy is on the shelf at the library, so the library’s rules take no hold now: borrow it at the desk.
 opac-hold-item-not-allowed = The library’s rules take holds on this record for the next item available only; choose that option.
 opac-hold-item-required = The library’s rules ask you to choose the item; choose one of the list.
+opac-holds-selected = Place holds on the selected
+opac-holds-several = Place holds on several titles
+opac-holds-hint = On each title, the first copy to come free is set aside for you at the library you choose; we let you know when it is waiting.
+opac-holds-confirm = Confirm holds
+opac-holds-none-picked = Select at least one title first.
+opac-holds-all-placed = Holds placed. You will be told when each item is waiting.
+opac-holds-placed = { $count ->
+    [0] No hold was placed.
+    [one] { $count } hold placed; the titles below were left out.
+   *[other] { $count } holds placed; the titles below were left out.
+}
+opac-holds-mine = See your holds
+opac-holds-alone = Hold this title by itself
+opac-holds-alone-of = Hold “{ $title }” by itself
+opac-holds-not-now = The library could not answer about this title; try again.
 opac-history-title = Reading history
 opac-history-kept = The library keeps a record of the items you return, as you agreed.
 opac-history-not-kept = The library does not keep a record of the items you return.
@@ -12795,6 +12850,16 @@ appearance-forms-hint = The mark before the cents is also the one the staff type
 appearance-forms-save = Save dates, times and amounts
 appearance-forms-saved = Dates, times and amounts saved.
 appearance-forms-error = Choose one of the forms of the list.
+appearance-discovery = Search engines
+appearance-discovery-intro = How people who do not know the library find it, and its books, in Google, Bing and other search engines.
+appearance-discovery-engines = Let search engines show the OPAC
+appearance-discovery-engines-hint = They receive the list of the records everyone sees. Hidden records, the staff pages and patron accounts are never on it. When this is off, each page asks search engines to leave it out, which can take them some weeks.
+appearance-discovery-description = The library in a sentence or two
+appearance-discovery-description-hint = Up to 300 characters; search engines usually show the first 160. It appears under the name of the library in the results and in the preview of a shared link.
+appearance-discovery-save = Save search engines
+appearance-discovery-saved = Search engine settings saved.
+appearance-discovery-error = The description is longer than 300 characters. Shorten it and save again.
+opac-opensearch-description = Search the catalog of { $name }
 appearance-background-image-saved = Background image saved and in use.
 appearance-background-image-removed = Background image deleted. The drawing chosen before is in use.
 appearance-error-background = Choose a background from the list.

@@ -304,8 +304,8 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `DefaultLongOverdueSkipPatronCategories` | (empty) | Library data: Each patron category says whether the long overdue run leaves its patrons alone (account.md, item 25a). The switch reads the two lists to mark the categories. |
 | `DisplayAddHoldGroups` | `0` | Deferred: Holds that cancel each other when the first is met. `W4-13` covers the most common case, any edition of the same Work. Resumes when a library in use asks for one hold to be met by any of several titles. |
 | `DisplayClearScreenButton` | `no` | Planned choice (`W2-05`): The card brings the button and the key that end the service and leave the screen clean for the next patron. |
-| `DisplayMultiItemHolds` | `0` | Planned choice (`W2-28`): One hold at a time, on the chosen copy or on any. Several copies at once, for a class, becomes a choice of the group "Holds". |
-| `DisplayMultiPlaceHold` | `1` | Planned choice (`W2-28`): Holds are placed title by title. Several titles from the results in one step becomes a choice of the group "Holds". |
+| `DisplayMultiItemHolds` | `0` | Policy choice: `circulation.holds.several_items` of data/elzevir/policy-choices.json (docs/specs/circulation/holds.md, item 67), set under Administration. |
+| `DisplayMultiPlaceHold` | `1` | Policy choice: `circulation.holds.several_titles` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 23b), set under Administration. |
 | `EmailPatronWhenHoldIsPlaced` | `0` | Policy choice: `circulation.hold_notices.hold_placed_patron_email` of data/elzevir/policy-choices.json, in the group "Notices of renewals and new holds" (docs/specs/circulation/renewal-and-hold-placed-notices.md), set under Administration > Policy choices; the switch saves the value Koha had. |
 | `EnableBooking` | `1` | Planned choice (`H-01`): Booking an Item between two dates is a module of its own, off by default (ADR 0042). |
 | `EnableItemGroupHolds` | `0` | Planned choice (`W7-14`): A hold may ask for a volume, told by the enumeration of the Items, with no third entity. |
