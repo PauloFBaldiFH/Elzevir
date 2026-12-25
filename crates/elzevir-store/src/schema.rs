@@ -1502,6 +1502,8 @@ const MIGRATIONS: &[&str] = &[
     // 374: the mistakes the public reports in the records (record-reports.md); who may
     // report is a column that `record_reports::add_choice` adds when missing.
     include_str!("record_reports.sql"),
+    // 375: the library's own fields on baskets and invoices (purchase-fields.md).
+    include_str!("purchase_fields.sql"),
 ];
 
 /// The migration that creates `match_keys`.
