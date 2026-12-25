@@ -936,7 +936,7 @@
     It has no key in the file, and its permission is **system**. The switch brings
     it only when it is off. Its effect is in
     [maintenance](../opac/maintenance.md).
-58. **A hold filled at a terminal, in the group "Holds"** (evolution roadmap item
+59. **A hold filled at a terminal, in the group "Holds"** (evolution roadmap item
     `W2-28`, thirty-fourth group). Migration 357 adds
     `circulation.holds.terminal_holds_wait` (Koha: `HoldsNeedProcessingSIP`,
     off), empty at first. It has no key in the file, and the switch from Koha
