@@ -16,7 +16,8 @@
         "/repository",
         "/repository/{deposit}",
         "/repository/{deposit}/files/{file}/versions/{seq}"
-      ]
+      ],
+      "commands": ["repository."]
     }
   ]
 }
