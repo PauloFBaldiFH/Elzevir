@@ -1,3 +1,8 @@
+-- Undo migration 379 (the network of each branch and where a staff session starts).
+DROP TABLE branch_work_networks;
+ALTER TABLE staff_settings DROP COLUMN branch_only_from_network;
+ALTER TABLE staff_settings DROP COLUMN branch_by_network;
+ALTER TABLE staff_settings DROP COLUMN ask_branch;
 -- Undo migration 378 (the Items of one's own branch in the catalog; the accounts' column
 -- goes with `staff_preferences` below).
 ALTER TABLE staff_settings DROP COLUMN own_branch_items;

@@ -53,6 +53,14 @@
       <button type="submit" name="action" value="prefix">{{ t.get("registries-save") }}</button>
       <p class="form-hint registry-prefix-hint" id="barcode-prefix-hint-{{ branch.row.id }}">{{ t.get("registries-barcode-prefix-hint") }}</p>
     </form>
+    <form method="post" action="/equipe/admin/cadastros" class="registry-contact registry-prefix">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="list" value="branches">
+      <input type="hidden" name="id" value="{{ branch.row.id }}">
+      <label>{{ t.get("registries-network") }} <input type="text" name="network" value="{{ branch.network }}" maxlength="1000" autocomplete="off" spellcheck="false" aria-describedby="network-hint-{{ branch.row.id }}"></label>
+      <button type="submit" name="action" value="network">{{ t.get("registries-save") }}</button>
+      <p class="form-hint registry-prefix-hint" id="network-hint-{{ branch.row.id }}">{{ t.get("registries-network-hint") }}</p>
+    </form>
     {% if !branch.sublocations.is_empty() %}
     <form method="post" action="/equipe/admin/cadastros" class="registry-contact registry-prefix">
       <input type="hidden" name="csrf" value="{{ csrf }}">

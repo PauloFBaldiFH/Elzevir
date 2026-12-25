@@ -146,7 +146,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'record_list_invitations',
                             'print_sheets', 'printer_adjustments', 'label_designs',
                             'author_table_versions', 'author_table_events',
-                            'inventory_sessions', 'inventory_readings', 'label_batches', 'label_batch_entries', 'label_print_defaults', 'print_images', 'catalog_settings', 'call_number_profiles', 'circulation_settings', 'opac_account_settings', 'staff_settings', 'desk_exception_reasons', 'branch_barcode_prefixes', 'branch_new_item_places', 'card_designs', 'card_printed_fields', 'card_batches', 'card_batch_entries', 'card_print_defaults',
+                            'inventory_sessions', 'inventory_readings', 'label_batches', 'label_batch_entries', 'label_print_defaults', 'print_images', 'catalog_settings', 'call_number_profiles', 'circulation_settings', 'opac_account_settings', 'staff_settings', 'desk_exception_reasons', 'branch_barcode_prefixes', 'branch_work_networks', 'branch_new_item_places', 'card_designs', 'card_printed_fields', 'card_batches', 'card_batch_entries', 'card_print_defaults',
                             'budgets', 'funds', 'fund_users', 'suggestion_costs',
                             'control_numbers', 'host_keys', 'instance_hosts',
                             'part_keys', 'instance_parts', 'work_link_keys', 'instance_link_keys', 'import_catalog_cursors', 'import_activities', 'import_source_rows', 'deleted_items',

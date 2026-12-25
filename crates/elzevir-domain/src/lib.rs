@@ -84,4 +84,5 @@ pub mod suggestion;
 pub mod suspension;
 pub mod symbology;
 pub mod withdrawal;
+pub mod work_network;
 pub mod written_forms;
