@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Read-only structural inventory of the text COPY subset emitted by `pg_dump`.
+//! Read-only structural inventory of the text COPY subset emitted by `pg_dump`,
+//! and of the same rows in its custom archive ([`archive`]).
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::{BufRead, Read};
+use std::io::{BufRead, Cursor, Read};
 
 use serde::Serialize;
 use thiserror::Error;
 
 use super::preview::MAX_IMPORT_FILE_BYTES;
 
+#[path = "postgres_archive.rs"]
+mod archive;
 #[path = "postgres_records.rs"]
 mod records;
 pub use records::RecordColumn;
@@ -32,12 +36,40 @@ pub struct TableInventory {
     pub empty: u64,
 }
 
+/// The tables of one dump and what it holds besides them.
+#[derive(Debug, Default)]
+pub struct Inventory {
+    /// Counts by table name.
+    pub tables: BTreeMap<String, TableInventory>,
+    /// Large objects of a custom archive, which are not table rows and were
+    /// skipped.
+    pub large_objects: u64,
+}
+
 /// A located diagnostic that can safely be shown to the operator.
 #[derive(Debug, Error)]
-#[error("PostgreSQL inventory: line {line}: {reason}")]
+#[error("PostgreSQL inventory: {place}: {reason}")]
 pub struct InventoryError {
-    line: u64,
-    reason: &'static str,
+    place: Place,
+    reason: Cow<'static, str>,
+}
+
+/// Where a dump was refused.
+#[derive(Debug, Clone, Copy)]
+enum Place {
+    /// Physical line of a text dump, from 1.
+    Line(u64),
+    /// Bytes read of a custom archive.
+    Byte(u64),
+}
+
+impl std::fmt::Display for Place {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Line(line) => write!(formatter, "line {line}"),
+            Self::Byte(byte) => write!(formatter, "byte {byte}"),
+        }
+    }
 }
 
 /// Reads a single source to completion, retaining only identifiers and totals.
@@ -45,18 +77,44 @@ pub struct InventoryError {
 ///
 /// # Errors
 /// Rejects incomplete blocks, unsupported SQL, inconsistent layouts and limits.
-pub fn inventory(input: impl BufRead) -> Result<BTreeMap<String, TableInventory>, InventoryError> {
+pub fn inventory(input: impl BufRead) -> Result<Inventory, InventoryError> {
     read_inventory(input, MAX_IMPORT_FILE_BYTES)
 }
 
-fn read_inventory(
-    input: impl BufRead,
-    byte_limit: usize,
-) -> Result<BTreeMap<String, TableInventory>, InventoryError> {
+fn read_inventory(input: impl BufRead, byte_limit: usize) -> Result<Inventory, InventoryError> {
     scan(input, byte_limit, |_, _, _| Ok(()))
 }
 
+/// Reads a text dump or a custom archive, told apart by the first bytes, and
+/// gives each COPY row to `row` with its table and columns.
 pub(super) fn scan(
+    mut input: impl BufRead,
+    byte_limit: usize,
+    row: impl FnMut(&str, &[String], &[u8]) -> Result<(), &'static str>,
+) -> Result<Inventory, InventoryError> {
+    let refused = |reason: &'static str| InventoryError {
+        place: Place::Byte(0),
+        reason: reason.into(),
+    };
+    let mut head = Vec::new();
+    (&mut input)
+        .take(archive::MAGIC.len() as u64)
+        .read_to_end(&mut head)
+        .map_err(|_| refused("input interrupted"))?;
+    if head == archive::MAGIC {
+        return archive::scan(input, byte_limit, row);
+    }
+    if head == archive::TAR {
+        return Err(refused(archive::tar()));
+    }
+    let tables = scan_text(Cursor::new(head).chain(input), byte_limit, row)?;
+    Ok(Inventory {
+        tables,
+        large_objects: 0,
+    })
+}
+
+fn scan_text(
     mut input: impl BufRead,
     byte_limit: usize,
     mut row: impl FnMut(&str, &[String], &[u8]) -> Result<(), &'static str>,
@@ -69,9 +127,9 @@ pub(super) fn scan(
     let mut number = 0;
     loop {
         number += 1;
-        let error = |reason| InventoryError {
-            line: number,
-            reason,
+        let error = |reason: &'static str| InventoryError {
+            place: Place::Line(number),
+            reason: reason.into(),
         };
         line.clear();
         let limit = MAX_LINE.min(byte_limit - bytes) + 1;
